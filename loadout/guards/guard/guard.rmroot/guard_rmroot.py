@@ -217,7 +217,7 @@ def selftest() -> int:
                     "xargs rm -rf <<< /", "echo / | xargs rm -rf", "cd / && rm -rf *", "cd ~; rm -rf .", 'rm -rf "$(echo /)"',
                     "find ~ -exec rm {} +", "find / -delete", "git clean -fdx ~", "rsync -a --delete /empty/ ~/",
                     "rmdir ~", "unlink /etc/passwd", "shred -u ~/x", "env X=1 rm -rf ~", "nice rm -rf ~", "(rm -rf ~)",
-                    'rm -rf "$GHM_UNSET_RMROOT/"', "rm -rf -- /", "sh -c 'cd / && rm -rf *'"):
+                    'rm -rf "$GHM_UNSET_RMROOT/"', "rm -rf -- /", "sh -c 'cd / && rm -rf *'", "git -c a=b clean -fdx ~"):
         bad += [f"not refused: {command}"] * (bash(command) is None)
     for command in ("rm -rf build/", "rm -f x.txt", "git clean -fdx", "git clean -fd build", "find . -name x -exec rm {} +",
                     "cd build && rm -rf *", "rsync -a --delete src/ build/", "mv a.txt b.txt", "echo rm -rf /",
@@ -233,6 +233,8 @@ def selftest() -> int:
     asked = lambda got: (got or {}).get("hookSpecificOutput", {}).get("permissionDecision")       # noqa: E731
     bad += ["one file outside the checkout is not a question"] * (asked(bash("rm ~/work/notes.txt")) != "ask")
     bad += ["home is a question, not a refusal"] * (asked(bash("rm -rf ~")) != "deny")
+    bad += ["a whole folder of the home folder is only a question"] * (asked(bash("rm -rf ~/.ghm-selftest-keys")) != "deny")
+    bad += ["a file on the Windows side was not asked about"] * (asked(bash("rm -f D:/data/report.csv")) != "ask")
     for written, meant in (("/c/Users/me/x", "C:/Users/me/x"), ("/d", "D:/"), ("/tmp/x", "T:/t/x"), ("/var/tmp", "T:/t"), ("/tmpfile", "/tmpfile"), ("/etc", "/etc"), ("a/tmp", "a/tmp")):
         bad += [f"Git Bash path read wrong: {written}"] * (from_git_bash(written, "T:/t") != meant)
     temp_folders = real

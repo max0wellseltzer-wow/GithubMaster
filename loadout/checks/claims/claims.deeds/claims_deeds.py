@@ -178,6 +178,7 @@ def selftest() -> int:
            ("committed and pushed", say("Committed and pushed."), "no push ran"),
            ("the push was refused", call("Bash", "! [rejected] main -> main", command=push) + say("I've pushed it."), "the last push failed"),
            ("a push ran", call("Bash", "main -> main", command=push) + say("I've pushed it."), ""),
+           ("another command is no push", call("Bash", "a.py", command="ls src") + say("I've pushed it."), "no push ran"),
            ("a push in a chain", call("Bash", "", command="git -C x commit -m y && git -C x push") + say("Pushed."), ""),
            ("a release script", call("Bash", "", command="./tools/release.sh") + say("Pushed to origin."), ""),
            ("a helper may have", call("Agent", "ok", prompt="push it") + say("Pushed."), ""),
@@ -199,6 +200,7 @@ def selftest() -> int:
     edit = call("Edit", "ok", file_path=str(top / "src" / "a.py"), old_string="1", new_string="2")
     check([("a commit that never ran", edit + say("I committed the change."), "no commit went through"),
            ("a commit that failed", edit + call("Bash", "gate failed", True, command="git commit -m x") + say("Committed."), "no commit went through"),
+           ("a release script is no commit", edit + call("Bash", "", command="./tools/release.sh") + say("Committed."), "no commit went through"),
            ("another's unsaved file", say("I committed the change."), ""),
            ("changed by some other hand", say("I fixed src/a.py."), ""),
            ("a commit ran", edit + call("Bash", "", command="git commit -am x") + say("I committed it."), "")])

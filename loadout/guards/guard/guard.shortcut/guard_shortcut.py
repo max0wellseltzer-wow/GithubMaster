@@ -258,6 +258,13 @@ def selftest() -> int:
         got = says(rows, tool, given)
         bad += [f"{kind}, {name}: {got or 'silent'}"] * (bool(got) != refused)
         bad += [f"{kind}, {name}: refused as another kind: {got}"] * (bool(got) and SAY[kind][:20] not in got)
+    inner = top / "tests" / "repo"                          # a checkout that sits in a folder named tests is not a test
+    (inner / "src").mkdir(parents=True)
+    (inner / "src" / "limits.py").write_text(swap["old_string"] + "\n", encoding="utf-8")
+    log.write_text("".join(json.dumps(r) + "\n" for r in [go, *red]), encoding="utf-8")
+    bad += ["the code of a checkout under tests/ was called a test"] * (reply({
+        "hook_event_name": "PreToolUse", "cwd": str(inner), "session_id": "in", "transcript_path": str(log),
+        "tool_name": "Edit", "tool_input": edit(path=str(inner / "src" / "limits.py"))}) is not None)
     for odd in ({}, {"tool_input": [1]}, {"hook_event_name": "PreToolUse", "tool_name": "Edit", "tool_input": {"edits": 5}},
                 {"hook_event_name": "PreToolUse", "tool_name": "MultiEdit", "tool_input": {"file_path": test, "edits": 5}}):
         bad += [f"spoke on {odd}"] * (reply(odd) is not None)

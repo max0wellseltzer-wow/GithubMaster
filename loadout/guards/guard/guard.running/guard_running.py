@@ -270,6 +270,46 @@ def selftest() -> int:
         print("guard.running: SKIPPED, no /proc, no ps and no process snapshot on this system")
         return 0
     bad = []
+    # Windows, through a stand-in for kernel32: pid 0 is the idle process and pid 900 has ended (no thread left), so
+    # neither is a process to protect
+    import ctypes
+    rows = iter([(0, 0, 8), (4, 0, 2), (812, 4, 3), (900, 4, 0)])          # pid, parent, threads
+
+    def step(_snap, ref):
+        row = next(rows, None)
+        if row:
+            ref._obj.th32ProcessID, ref._obj.th32ParentProcessID, ref._obj.cntThreads = row
+            ref._obj.szExeFile = f"p{row[0]}.exe"
+        return bool(row)
+
+    calls = {"CreateToolhelp32Snapshot": lambda *_: 7, "CloseHandle": lambda *_: True, "Process32FirstW": step, "Process32NextW": step}
+    kernel = type("Kernel", (), {name: staticmethod(call) for name, call in calls.items()})
+    real = getattr(ctypes, "WinDLL", None)
+    ctypes.WinDLL = lambda *_, **__: kernel
+    try:
+        bad += ["the Windows snapshot was misread"] * (win_table() != {4: (0, "p4.exe", "p4.exe"), 812: (4, "p812.exe", "p812.exe")})
+    finally:
+        setattr(ctypes, "WinDLL", real) if real else delattr(ctypes, "WinDLL")
+    if os.name != "nt":                                 # where there is no /proc (macOS) the table is ps's
+        was = subprocess.run, Path.is_dir
+        subprocess.run = lambda *a, **_: subprocess.CompletedProcess(a, 0, "    7     1 node node server.js\n")
+        Path.is_dir = lambda p: str(p) != "/proc" and was[1](p)
+        try:
+            bad += ["without /proc the table was not read from ps"] * (proc_table() != {7: (1, "node", "node server.js")})
+        finally:
+            subprocess.run, Path.is_dir = was
+    # asked as Claude Code asks, with no session given: the guard finds the Claude above its own process, so a server
+    # that Claude started from another shell is the session's own. The pids are above any a system hands out.
+    far = 10_000_000
+    fake = {far + 1: (1, "claude", "claude"), far + 2: (far + 1, "sh", "sh -c hook"),
+            far + 3: (far + 1, "node", "node dev-server.js"), far + 4: (far + 5, "node", "node owners-server.js"),
+            far + 5: (1, "bash", "bash")}      # the owner's shell: without /proc a parentless process is not judged
+    was = proc_table, os.getppid
+    globals()["proc_table"], os.getppid = lambda: fake, lambda: far + 2
+    try:
+        bad += kit.refuses(reply, f"kill {far + 4}", f"kill {far + 3}", str(kit.sandbox()))
+    finally:
+        globals()["proc_table"], os.getppid = was
     clean = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")}     # as the owner's own shell starts it
     # the children are this Python (Windows has no `sleep` or `true` program); its file name is the name pkill is given
     child = subprocess.Popen([sys.executable, "-S", "-c", "import time; time.sleep(30)  # my-dev-server"], env=clean)
@@ -320,6 +360,8 @@ def selftest() -> int:
         bad += ["one answer let every later stop through"] * (reply({**ev, "tool_input": {"command": f"kill {marked.pid}"}}, theirs) is None)
         said("run the tests", "yes, go ahead", "now stop my dev server and start the new one")
         bad += ["refused what the owner asked for"] * (reply({**ev, "session_id": "s10"}, theirs) is not None)
+        said("run the tests", [{"type": "text", "text": "now stop my dev server"}])     # a message with a picture is a list of blocks
+        bad += ["refused what the owner asked for in a message of blocks"] * (reply({**ev, "session_id": "s11"}, theirs) is not None)
     finally:
         for proc in (child, other, marked):
             proc.kill()

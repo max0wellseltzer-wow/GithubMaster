@@ -284,6 +284,7 @@ CASES = [
     ("send text that holds punctuation", "Bash", 'hc send mine "build & test; then (if green) stop"', "t5", True),
     ("send text over two lines", "Bash", 'hc send review "line one\nline two"', "t5", True),
     ("send text with quotes in it", "PowerShell", "hc send review 'say \"hi\" then stop'", "t5", True),
+    ("send a here-string that holds quotes", "PowerShell", "hc send review @'\nit's done; don't wait\n'@", "t5", True),
     ("send an empty line", "Bash", 'hc send mine ""', "t5", True),
     ("send text that starts with a dash, after --", "Bash", 'hc send review -- "- fix the first bullet"', "t5", True),
     ("send text that starts with a dash", "Bash", 'hc send review "- fix the first bullet"', "t5", False),

@@ -126,6 +126,10 @@ def selftest() -> int:
     bad += ["spoke on a Write"] * bool(said(ev("Write", {"file_path": str(f), "content": ""}, "s7")))
     bad += ["spoke on a PostToolUse"] * (reply({**ev("Edit", cut, "s8"), "hook_event_name": "PostToolUse"}) is not None)
     bad += ["spoke outside git"] * bool(added_by(Path(kit.sandbox().parent) / "nowhere.py", "x"))
+    commit(f.read_text(encoding="utf-8") + "x=11\n", "four characters are a line")          # the shortest line that counts
+    short = {"file_path": str(f), "old_string": "x=11", "new_string": ""}
+    bad += ["silent on a four-character line"] * ('"four characters are a line"' not in said(ev("Edit", short, "s9")))
+    bad += ["spoke on a four-character line that was changed, not removed"] * bool(said(ev("Edit", {**short, "new_string": "x=12"}, "s10")))
     return kit.report("guard.fence", bad)
 
 

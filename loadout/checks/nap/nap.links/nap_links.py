@@ -102,6 +102,7 @@ def selftest() -> int:
     tr = top / "session.jsonl"
     tr.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
     ev = {"hook_event_name": "Stop", "cwd": str(top), "transcript_path": str(tr)}
+    early = ["links were told before the turn ended"] * (reply({**ev, "hook_event_name": "PostToolUse"}) is not None)
     said = (reply(ev) or {}).get("systemMessage", "")
     bad = [f"two broken links were told as {said!r}"] * ("2 links" not in said or "note.md -> missing.md" not in said or "links.txt" not in said)
     got = (kit.home(top) / "nap" / "links.txt").read_text(encoding="utf-8").splitlines()
@@ -129,7 +130,16 @@ def selftest() -> int:
     (top / "sub" / "note.md").write_text("[titled](gone.md \"Gone\")\n", encoding="utf-8")
     bad += ["a dead link with a title was not told"] * ("sub/note.md -> gone.md" not in (reply(ev) or {}).get("systemMessage", ""))
     bad += ["the same dead links were told again after a second edit"] * (reply(ev) is not None)
-    return kit.report("nap.links", bad)
+    (top / "before.md").write_text("[x](gone-before.md)\n", encoding="utf-8")
+    (top / "now.md").write_text("[x](gone-now.md)\n", encoding="utf-8")
+    user = lambda content: {"message": {"role": "user", "content": content}}  # noqa: E731
+    wrote = lambda name: {"message": {"role": "assistant", "content": [{"type": "tool_use", "name": "Write", "input": {"file_path": name, "content": "x"}}]}}  # noqa: E731
+    rows = [user("first"), wrote("before.md"), user("second"), wrote("now.md"), user([{"type": "tool_result", "content": "ok"}]),
+            {"message": {"role": "assistant", "content": "Done."}}]                    # neither of these starts a new turn
+    tr.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    said = (reply(ev) or {}).get("systemMessage", "")
+    bad += [f"not the notes of this turn alone: {said!r}"] * ("gone-now.md" not in said or "1 link " not in said)
+    return kit.report("nap.links", early + bad)
 
 
 if __name__ == "__main__":

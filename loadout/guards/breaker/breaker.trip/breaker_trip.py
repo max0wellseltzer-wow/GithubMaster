@@ -205,6 +205,12 @@ def selftest() -> int:
     bad += ["a success in the transcript did not reset"] * (ask(base + [use("9", "make x"), res("9", "ok", False)], "t5") is not None)
     bad += ["the transcript was read for a subagent"] * (ask(base, "t6", agent_id="sub") is not None)
     bad += ["a tool that is not a shell was answered"] * (say("PreToolUse", tool="Read") is not None)
+    spoke = {"type": "user", "message": {"content": [{"type": "text", "text": "again"}]}}          # typed beside a picture
+    bad += ["the person speaking in a message of blocks did not reset"] * (ask(base + [spoke], "t7") is not None)
+    mixed = base[:1] + [r for i, e in enumerate(("ImportError", "KeyError", "OSError")) for r in (use(str(i), "make x"), res(str(i), e))]
+    bad += ["three different errors in the transcript refused"] * (ask(mixed, "t8") is not None)
+    fail(session="m"), fail(session="m"), fail(session="m")
+    bad += ["another tool's `command` was refused for a shell's failures"] * (say("PreToolUse", tool="mcp__jobs__start", session="m") is not None)
     for item in bad:
         print("  " + item)
     print("BREAKER TRIP FAILED" if bad else "BREAKER TRIP OK")

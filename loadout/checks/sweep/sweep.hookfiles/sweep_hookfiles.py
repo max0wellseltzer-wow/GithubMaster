@@ -205,7 +205,9 @@ def selftest() -> int:
     (top / ".claude" / "sub" / "error-atlas.jsonl").write_text("{}\n", encoding="utf-8")
     (top / "error-atlas.jsonl").write_text("{}\n", encoding="utf-8")
     ev = lambda name: {"hook_event_name": name, "cwd": str(top)}                       # noqa: E731
-    bad = ["Stop said something (it cannot give context)"] * (reply(ev("Stop")) is not None)
+    bad = ["swept on an event that is neither Stop nor SessionStart"] * (
+        reply(ev("PreToolUse")) is not None or ".claude/error-atlas.jsonl" not in kit.git(top, "status", "--porcelain", "-uall"))
+    bad += ["Stop said something (it cannot give context)"] * (reply(ev("Stop")) is not None)
     status = kit.git(top, "status", "--porcelain", "-uall")
     for gone in (".claude/error-atlas.jsonl", ".claude/goal-state.json", ".claude/prompts.log"):
         bad += [f"{gone} still shows in git status"] * (gone in status)
@@ -252,6 +254,8 @@ def worktree_selftest() -> list:
 
 
 def keeplist_selftest() -> list:
+    import contextlib
+    import io
     top = kit.sandbox()
     (top / "settings.json").write_text("{}\n", encoding="utf-8")
     (top / "other.txt").write_text("x\n", encoding="utf-8")
@@ -292,6 +296,27 @@ def keeplist_selftest() -> list:
     status = kit.git(top, "status", "--porcelain", "-uall")
     bad += [f"unkept {p} does not show again" for p in ("settings.json", "preset.txt") if p not in status]
     bad += ["unkeep dropped a path it was not given"] * (kit.kept(top) != ["later.txt"])
+    for text in ("/mine", "/mine\n"):        # an owner's last line, without and with its newline: added to, never joined or spaced
+        (top / "later.txt").unlink(missing_ok=True)
+        ex.write_text(text, encoding="utf-8")
+        reply({"hook_event_name": "Stop", "cwd": str(top)})
+        bad += [f"the exclude file was joined or spaced after {text!r}: {rows(ex)}"] * (rows(ex) != ["/mine", KEEP_MARK, "/later.txt"]
+                                                                                        and rows(ex) != ["/mine", "", KEEP_MARK, "/later.txt"])
+    here = Path.cwd()                        # the command line: keep, kept, unkeep
+    named = os.environ.pop("CLAUDE_PROJECT_DIR", None)
+    os.chdir(top)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            codes = [cli(["keep", "cli.txt"])]
+            bad += ["`keep` did not keep"] * ("cli.txt" not in kit.kept(top))
+            codes += [cli(["kept"])]
+            bad += ["`kept` changed the list or did not print it"] * ("cli.txt" not in kit.kept(top) or "later.txt, cli.txt" not in out.getvalue())
+            codes += [cli(["unkeep", "cli.txt"])]
+            bad += ["`unkeep` did not unkeep"] * (kit.kept(top) != ["later.txt"])
+        bad += [f"the command line failed: {codes}"] * (codes != [0, 0, 0])
+    finally:
+        os.chdir(here)
+        os.environ.update({"CLAUDE_PROJECT_DIR": named} if named else {})
     return bad
 
 

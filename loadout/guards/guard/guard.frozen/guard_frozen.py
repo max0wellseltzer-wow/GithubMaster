@@ -93,7 +93,9 @@ def selftest() -> int:
           ev("Read", file_path=str(run / "sealed" / "key.txt")), ev("Bash", command="cat .flow/r1/sealed/key.txt"), ev("Bash", cwd=run, command="base64 -d sealed/key.txt")]
     yes = [ev("Edit", file_path=str(top / "app.py"), old_string="a", new_string="b"), ev("Read", file_path=str(top / "tests" / "check.py")),
            ev("Bash", command="python tests/check.py"), ev("Write", file_path=str(run / "CASE.json"), content="{}"), ev("Write", file_path=str(run / "review" / "a.py"), content=""),
-           ev("Bash", command="python flow.py done --note 'the key is in .flow/r1/sealed/key.txt'"), ev("Bash", command="git log --grep sealed"), {"tool_name": "Edit", "tool_input": 3}, {}]
+           ev("Bash", command="python flow.py done --note 'the key is in .flow/r1/sealed/key.txt'"), ev("Bash", command="git log --grep sealed"), {"tool_name": "Edit", "tool_input": 3}, {},
+           ev("Bash", command="cat docs/sealed/notes.md"),                 # a `sealed` folder of the work's own, outside a run
+           ev("Bash", cwd=run, command="cat CASE.json")]                   # inside a run, a file that is not sealed
     (run / "state.json").write_text(json.dumps({"id": "r1", "status": "done"}), encoding="utf-8")
     bad = [f"refused though the run is over: {e['tool_input']}" for e in no if reply(e)]
     (run / "state.json").write_text(json.dumps({"id": "r1", "status": "running", "seals": {"SUSPECTS.json": "0"}}), encoding="utf-8")

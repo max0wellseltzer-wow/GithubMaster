@@ -332,6 +332,10 @@ def selftest() -> int:
         'claude -p "wait while you do it"', "claude -p 'for each file (all of them) do a check'", "claude() { command claude --model haiku \"$@\"; }; claude -p x",
         "(claude -p x)", "bash -c 'claude -p \"until it is done, do it\"'", "cat notes.md | claude -p 'watch this'", "gh run watch 12 && claude -p x",
         "pwsh -Command 'claude -p hi'", "f() { claude -p x; }; f", "claude -p x < find.txt") if ask(line) is not None]
+    bad += ["a tight PowerShell loop inside quotes let through"] * (       # no spaces at its braces: only the second reading sees the call
+        "inside a loop" not in str(ask("pwsh -Command 'do{claude -p hi}while(1)'")))
+    bad += ["an SDK call that sends no message was counted as paid"] * (
+        ask("python3 -c \"import anthropic; print(anthropic.Anthropic().models.list())\"", fuse=1) is not None)
     bad += ["500 calls in one line passed the fuse"] * (ask(" & ".join(["claude -p x"] * 500)) is None or ask(" & ".join(["claude -p x"] * 499)) is not None)
     bad += ["five calls in one line passed a fuse of 5"] * (ask(" & ".join(["claude -p x"] * 5), fuse=5) is None or ask(" & ".join(["claude -p x"] * 4), fuse=5) is not None)
     bad += [f"no paid call, refused: {line}" for line in ("watch -n1 git status", "seq 3 | parallel echo", "find . -exec grep claude {} \\;",

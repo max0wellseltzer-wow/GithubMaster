@@ -119,6 +119,7 @@ def selftest() -> int:
         path = top / f"t{i}.jsonl"
         path.write_text("\n".join(lines), encoding="utf-8")
         ev = {"transcript_path": str(path), "cwd": str(top)}
+        bad += [f"{name}: blocked a stop a hook already holds"] * (reply({**ev, "stop_hook_active": True}) is not None)
         got = reply(ev)
         bad += [f"{name}: blocked={got is not None}"] * ((got is not None) != blocked)
         bad += [f"{name}: blocked twice in a row"] * (reply({**ev, "stop_hook_active": True}) is not None)

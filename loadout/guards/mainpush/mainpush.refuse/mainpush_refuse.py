@@ -488,6 +488,9 @@ def selftest() -> int:
                 "gh api -X PATCH repos/o/r/git/refs/heads/feat -f sha=a", "gh api -X GET repos/o/r/git/refs/heads/main", "gh pr merge 5",
                 "git config alias.p 'push origin feat'", "git config alias.l 'log main'", "bash missing.sh", "cat land.sh", "git commit -m 'run; bash land.sh'", "cat <<'E' > n.txt\nbash land.sh\nE", "echo bash land.sh", "git push origin feat:heads/feat"):
         bad += [f"refused: {cmd}"] * (asks(cmd))
+    (top / "stand").mkdir()                                          # a script is read from where the session stands
+    (top / "stand" / "go.sh").write_text("git push origin main\n", encoding="utf-8")
+    bad += ["passed: a script of the session's folder that pushes main"] * (reply({"cwd": str(top / "stand"), "tool_input": {"command": "bash go.sh"}}) is None)
     kit.git(top, "config", "branch.feat.remote", "origin")
     kit.git(top, "config", "branch.feat.merge", "refs/heads/main")
     bad += ["refused a plain push of a branch that tracks main"] * asks("git push")

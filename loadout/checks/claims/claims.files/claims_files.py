@@ -184,6 +184,9 @@ def selftest() -> int:
         path.write_text("\n".join(rows), encoding="utf-8")
         got = str((reply({"transcript_path": str(path), "cwd": str(top)}) or {}).get("reason", ""))
         bad += [f"a list of asks, {name}: {got!r}"] * ((named not in got) if named else bool(got))
+    path.write_text("\n".join([ask("Please:\n" + "\n".join(f"{n}. add q{n}.py" for n in range(1, 8))), say("Done.")]), encoding="utf-8")
+    got = (reply({"transcript_path": str(path), "cwd": str(top)}) or {}).get("reason", "")          # what it costs to read
+    bad += [f"seven dropped asks, five are named: {got!r}"] * ("q5.py" not in got or "q6.py" in got)
     (top / "main.jsonl").write_text(say("Nothing yet."), encoding="utf-8")
     at = {"hook_event_name": "SubagentStop", "transcript_path": str(top / "main.jsonl"), "agent_transcript_path": str(path), "cwd": str(top)}
     path.write_text(say("Looking."), encoding="utf-8")

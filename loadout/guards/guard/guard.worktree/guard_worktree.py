@@ -138,12 +138,16 @@ def selftest() -> int:
         run("worktree", "add", "-q", "wt", "-b", "w")
         wt = top / "wt"
         for line in ("git worktree remove --force wt", "git worktree remove -f wt", "git worktree remove -ff wt",
-                     "cd wt && cd .. && git worktree remove wt --force", *kit.disguised("git worktree remove --force wt")):
+                     "cd wt && cd .. && git worktree remove wt --force",
+                     "rtk proxy git worktree remove -f wt", *kit.disguised("git worktree remove --force wt")):
             bad += [f"not refused: {line}"] * (not verdict(line, top))
         bad += kit.refuses(reply, "git worktree remove --force wt", "git worktree remove wt", str(top))
         bad += ["a clean pushed worktree was refused"] * bool(verdict("git worktree remove wt", top))
         bad += ["git worktree prune was refused"] * bool(verdict("git worktree prune", top))
         (wt / "new.txt").write_text("x")
+        # asked from the event's own folder, which is not the folder this selftest runs in
+        bad += kit.refuses(reply, "git worktree remove wt", "git status", str(top))
+        bad += ["`git -C` from outside the repo was not followed"] * (not verdict("git -C repo worktree remove wt", Path(tmp)))
         for line in ("git worktree remove wt", f"git -C {shlex.quote(str(top))} worktree remove wt", "rm -rf wt", "rm -r -f wt",
                      *kit.disguised("git worktree remove wt"), *kit.disguised("rm -rf wt")):
             bad += [f"a new file was not protected: {line}"] * (not verdict(line, top))

@@ -154,6 +154,12 @@ def selftest() -> int:
     gone = reply(ev("g.py")) or {}
     if gone.get("decision") != "block" or "Claim only" not in gone.get("reason", ""):
         bad.append(f"a holder whose name went was not sent back: {gone}")
+    (top / "g.py").write_text("gate = None\n", encoding="utf-8")
+    if (reply(ev("g.py")) or {}).get("decision") == "block":
+        bad.append("a holder kept as an assignment was sent back")
+    (top / "g.py").write_text("gate_old = None\n", encoding="utf-8")
+    if (reply(ev("g.py")) or {}).get("decision") != "block":
+        bad.append("a holder whose assignment went to another name was not sent back")
     (top / "g.py").write_text("def gate(:\n", encoding="utf-8")
     if (reply(ev("g.py")) or {}).get("decision") != "block":
         bad.append("a holder left unparseable was not sent back")

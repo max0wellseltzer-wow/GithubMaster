@@ -316,6 +316,13 @@ def selftest() -> int:
         with contextlib.redirect_stdout(io.StringIO()) as shown:
             code = by_hand([])
         cases.append(("by hand, nothing new", (code, shown.getvalue()), (0, "nothing to say\n")))
+        git("update-ref", "refs/remotes/origin/main", "HEAD")                  # a branch off the main one, with a commit
+        (root / "src/later.py").write_text(body("later"), encoding="utf-8")
+        for args in (["add", "."], ["commit", "-qm", "y"]):
+            git("-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "user.name=t", "-c", "user.email=t@t", *args)
+        asked = len(calls)
+        run("FINE")
+        cases.append(("what the branch committed is reviewed", (len(calls), "later_3" in calls[-1]), (asked + 1, True)))
         problems = [f"{label}: wanted {want}, got {got}" for label, got, want in cases if got != want]
     ask, kit.gh = real, kept_gh
     for line in problems:

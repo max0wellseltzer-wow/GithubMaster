@@ -117,6 +117,14 @@ def selftest() -> int:
         bad += [f"{name}: blocked twice"] * (reply({"transcript_path": str(path), "stop_hook_active": True}) is not None)
     path.write_text("\n".join([user("go"), queued("do I merge PR 87?"), says("Built.")]), encoding="utf-8")
     bad += ["question not quoted"] * ("merge PR 87" not in str(reply({"transcript_path": str(path)})))
+    noted = json.dumps({"type": "attachment", "attachment": {"type": "hook_additional_context", "prompt": "do I merge PR 87?"}})
+    path.write_text("\n".join([user("go"), noted, says("Built.")]), encoding="utf-8")
+    bad += ["another kind of attachment was read as the owner's question"] * (reply({"transcript_path": str(path)}) is not None)
+    asked = [f"is the {w} ready, " + "really " * 20 + "?" for w in ("parser", "router", "lexer", "cache", "daemon")]
+    path.write_text("\n".join([user(" ".join(asked)), says("Built.")]), encoding="utf-8")
+    told = (reply({"transcript_path": str(path)}) or {}).get("reason", "")           # what it costs to read is bounded
+    bad += ["it did not quote four questions at 120 characters each"] * (
+        any(f'"{q[:120]}"' not in told for q in asked[:4]) or "daemon" in told)
     bad += ["no transcript spoke"] * (reply({}) is not None)
     return kit.report("CLAIMS.ANSWERS", bad)
 

@@ -62,6 +62,13 @@ def selftest() -> int:
                 "keep/__pycache__/notes.txt", ".git/__pycache__/q.pyc", "env2/pyvenv.cfg", "env2/__pycache__/w.pyc"):
         (top / rel).parent.mkdir(parents=True, exist_ok=True)
         (top / rel).write_text("x", encoding="utf-8")
+    other = kit.sandbox()                                       # a folder outside the checkout, linked into it
+    (other / "__pycache__").mkdir()
+    (other / "__pycache__" / "o.pyc").write_text("x", encoding="utf-8")
+    try:
+        (top / "linked").symlink_to(other, target_is_directory=True)
+    except OSError:                                             # Windows without the right to make links
+        pass
     reply({"tool_input": {"command": "ls -la"}, "cwd": str(top)})
     bad += ["swept after a command with no Python"] * (not (top / "a/__pycache__").exists())
     (top / "plain.txt").write_text("x", encoding="utf-8")       # a file beside the folders: not walked as one
@@ -74,6 +81,7 @@ def selftest() -> int:
     for rel, kept in (("a/__pycache__", False), ("a/b/__pycache__", False), ("venv/lib/__pycache__", True),
                       ("keep/__pycache__", True), (".git/__pycache__", True), ("env2/__pycache__", True)):
         bad += [f"{rel}: kept={not kept}"] * ((top / rel).exists() != kept)
+    bad += ["swept a folder outside the checkout, through a link"] * (not (other / "__pycache__").exists())
     for cmd, hit in (("py -3 x.py", True), ("C:/Python312/python.exe a.py", True), ("echo pyproject", False),
                      ("grep python README.md", True), ("npm test", False)):
         bad += [f"{cmd!r}: matched={not hit}"] * (bool(PYTHON.search(cmd)) != hit)

@@ -137,6 +137,27 @@ def selftest() -> int:
     bad += ["the same files were judged again"] * (reply(ev) is not None)
     late.write_text(late.read_text(encoding="utf-8") + "\ndef test_three():\n    pass\n", encoding="utf-8")
     bad += ["changed files were not judged again"] * (reply(ev) is None)
+    kit.git(top, "add", "-A")
+    kit.git(top, "commit", "-qm", "u")
+    cache.mkdir(parents=True, exist_ok=True)
+    (cache / "lastfailed").write_text('{"test_other.py::test_red": true}', encoding="utf-8")
+    later = top / "test_later.py"
+    later.write_text("STATE = []\n\ndef test_a():\n    STATE.append(1)\n\ndef test_b():\n    assert STATE\n", encoding="utf-8")
+    bad += ["an order fault was judged while the last run was red"] * (reply(ev) is not None)
+    (cache / "lastfailed").unlink()
+    global failures                                  # an in-order run that timed out: nothing to compare with
+    real = failures
+    failures = lambda _top, nodes: ["test_later.py::test_b"] if nodes[0].endswith("test_b") else None      # noqa: E731
+    later.write_text(later.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    try:
+        bad += ["spoke though the in-order run timed out"] * (reply(ev) is not None)
+    finally:
+        failures = real
+    later.unlink()
+    # one test has no other order: run twice anyway, this one (red the first time only) would be called an order fault
+    (top / "test_lone.py").write_text("from pathlib import Path\n\ndef test_once():\n    mark = Path('ran.mark')\n"
+                                      "    seen = mark.exists()\n    mark.write_text('x')\n    assert seen\n", encoding="utf-8")
+    bad += ["a lone test was judged for its order"] * (reply(ev) is not None)
     return kit.report("assay.order", bad)
 
 

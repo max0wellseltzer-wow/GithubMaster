@@ -153,6 +153,9 @@ def hook_selftest() -> list:
     kit.git(top, "commit", "-q", "-m", "a log the remote has never seen")
     write("new.md", "# New (append-only)\n- two\n")
     bad += ["a cut in a log that is not pushed yet was not sent back"] * ("new.md" not in said())
+    write("decisions.md", "# Decisions (append-only)\n- one\n")      # behind both the remote and HEAD
+    both = said()
+    bad += [f"a log behind both the remote and HEAD was not named once: {both!r}"] * (both.count("decisions.md lost") != 1)
     return bad
 
 

@@ -124,12 +124,24 @@ def selftest() -> int:
     allowed = ["git push origin feature", "git push -u origin feature", "git push origin branch",
                "git push --force-with-lease origin feature", "git push --force-if-includes origin x", "git status",
                "git commit -m 'git push -f is refused'", "echo git push -f", "git push -o ci.skip origin x",
-               "git push origin HEAD:feature", "git fetch -f origin", "git pull --rebase"]
+               "git push origin HEAD:feature", "git fetch -f origin", "git pull --rebase", "docker push -f image"]
     refused += kit.disguised("git push --force origin main")
     bad = [f"not refused: {line}" for line in refused if not rewrites(line)]
     bad += [f"refused: {line}" for line in allowed if rewrites(line)]
     bad += ["a force after the branch was not refused"] * (not rewrites("git push origin main --force"))
     bad += kit.refuses(reply, "git push -f origin main", "git push origin feature")
+    # deleting a remote branch whose commits another remote branch holds loses nothing: asked in a real checkout
+    top = kit.sandbox()
+    far = top.parent / (top.name + "-far.git")
+    kit.git(top, "init", "-q", "--bare", str(far))
+    kit.git(top, "remote", "add", "origin", str(far))
+    kit.git(top, "push", "-q", "origin", "HEAD:main", "HEAD:old", "HEAD:feature")
+    kit.git(top, "commit", "-q", "--no-verify", "--allow-empty", "-m", "only here")
+    kit.git(top, "push", "-q", "origin", "HEAD:only")
+    for line in ("git push origin --delete old", "git push -d origin old", "git push origin :old", "git push -q origin :refs/heads/old"):
+        bad += [f"a merged branch could not be tidied up: {line}"] * (reply({"tool_name": "Bash", "cwd": str(top), "tool_input": {"command": line}}) is not None)
+    for line in ("git push origin --delete only", "git push origin --delete main", "git push origin :old +feature"):
+        bad += kit.refuses(reply, line, "git status", str(top))
     return kit.report("guard.forcepush", bad)
 
 

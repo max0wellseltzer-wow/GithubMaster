@@ -242,6 +242,8 @@ def selftest() -> int:
         "rounded seconds, bytes as MB": ([tool("real 0m83.412s, 45088768 bytes"), say("The build took 83 s (1.4 min) and wrote 45 MB; it was 43 MiB.")], []),
         "lines it wrote itself": ([json.dumps({"message": {"role": "assistant", "content": [{"type": "tool_use", "name": "Write",
                                     "input": {"content": "x = 1\n" * 26}}]}}), ran, say("I added 26 lines.")], []),
+        "two more lines than it wrote": ([json.dumps({"message": {"role": "assistant", "content": [{"type": "tool_use", "name": "Write",
+                                    "input": {"content": "y\n" * 240}}]}}), ran, say("It wrote 242 lines.")], ["242"]),
         "a value it set itself": ([json.dumps({"message": {"role": "assistant", "content": [{"type": "tool_use", "name": "Edit",
                                     "input": {"new_string": "MAX = 500"}}]}}), ran, say("The batch size is now 500.")], []),
         "a rounded thousand": ([tool("1987 rows"), say("It found 2,000 rows.")], []),

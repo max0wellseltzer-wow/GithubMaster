@@ -145,6 +145,11 @@ def selftest() -> int:
         return [r["said"] for r in kit.load(top, STORE, [])]
 
     bad += ["spoke at a start with nothing carried"] * bool(fire("SessionStart"))
+    for promise, done in (("I will run the importer.", "Finished running the importer."),       # "running" is "run"
+                          ("I will rename the config loader.", "Renamed the loader.")):        # two of three words are enough
+        turn(promise)
+        turn(done)
+        bad += [f"{done!r} did not keep {promise!r}: {held()}"] * bool(held())
     turn("Fixed the parser. I will run the parser tests next.\n- Still need to update docs/guide.md.\nAll else fine.")
     text = fire("SessionStart")
     bad += ["'I will' was not carried"] * ("run the parser tests" not in text)

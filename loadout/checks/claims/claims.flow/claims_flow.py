@@ -93,6 +93,13 @@ def selftest() -> int:
     bad += ["a log changed later is not noticed"] * ("not whole" not in said("The red-lock run is done."))
     (top / ".flow" / "current").unlink()
     bad += ["it speaks with no run here"] * bool(said("The red-lock run is done."))
+    bad += ["a workflow is judged with no run here"] * bool(said("The workflow passed."))
+    (top / ".flow" / "current").write_text("r1", encoding="utf-8")
+    state("stopped: " + "s" * 300)
+    line = "The workflow passed " + "w" * 200 + "."
+    told = (reply({"hook_event_name": "Stop", "cwd": str(top), "last_assistant_message": line}) or {}).get("reason", "")
+    bad += ["what it quotes is not cut at 160 and 200 characters"] * (
+        f'"{line[:160]}"' not in told or f'is: {("stopped: " + "s" * 300)[:200]}. ' not in told)          # what it costs to read
     return kit.report("claims.flow", bad)
 
 
