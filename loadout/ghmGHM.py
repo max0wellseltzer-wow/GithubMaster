@@ -1598,12 +1598,19 @@ REPORTS = {
     "persona": ("bench/personaGHM.py", "a character sheet for each preset, from its exam runs"),
     "roundtrip": ("bench/roundtripGHM.py", "every stack: does it go on, live, and come off again (40 s)"),
     "sheets": ("bench/sheetsGHM.py", "a new exam sheet from a repo's own code: <repo> --out <file>"),
+    "signals": ("agents/agentsGHM.py", "every meter's open findings, each with who should act on it (`ghm agents` is AGENTS.md)"),
     "split": ("bench/splitGHM.py", "where a preset's dollars went, turn by turn: --sheet --model"),
     "touch": ("bench/touchGHM.py", "the pieces that touch a file or a function: <file or function>"),
     "tri": ("bench/triGHM.py", "each preset against bare, measured three ways (needs Deck)"),
     "wintraps": ("bench/wintrapsGHM.py", "code that may break on Windows"),
     "yield": ("bench/yieldGHM.py", "the most right answers for a dollar, by exam"),
 }
+
+
+def report_words(rest: list) -> list:
+    """What `ghm run <name> [...]` hands the report's script. agentsGHM also starts paid agents, so `signals` reaches
+    that one word of it and no other."""
+    return ["signals", *rest[1:]] if rest[0] == "signals" else ["idle"] if rest == ["idle"] else rest[1:]
 
 
 def main(argv: list | None = None) -> int:
@@ -1762,8 +1769,7 @@ def main(argv: list | None = None) -> int:
         program = home() / "workshop" / workshop[rest[0]]
         if not program.is_file():
             raise SystemExit(f"REFUSED: the {rest[0]} comes with a clone of GithubMaster, not with the package.")
-        verb = ["idle"] if rest == ["idle"] else []
-        return subprocess.run([sys.executable, "-B", str(program), *verb, *rest[1:]]).returncode
+        return subprocess.run([sys.executable, "-B", str(program), *report_words(rest)]).returncode
     doors = {"init": init, "update": update, "uninstall": uninstall, "fix": fix, "go": go, "tune": tune, "serve": serve, "shell-integration": shell_integration}
     if word in doors:
         return doors[word](rest)
@@ -1916,6 +1922,8 @@ def selftest() -> int:
                 listed = main(["run"])
             if listed or any(f"\n{name} " not in "\n" + out.getvalue() for name in REPORTS):
                 problems.append("bare `ghm run` did not list every report")
+            if REPORTS.get("signals", ("",))[0] != "agents/agentsGHM.py" or report_words(["signals", "launch"]) != ["signals", "launch"]:
+                problems.append("`ghm run signals` is not agentsGHM's list of findings, and only that")
             try:
                 main(["run", "nosuch"])
                 problems.append("ghm run took a tool it does not have")

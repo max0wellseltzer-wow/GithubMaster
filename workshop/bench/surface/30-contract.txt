@@ -64,13 +64,13 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm preset list` | nothing | one line per preset | 0 | not pinned (list grows) |
 | `ghm away --help` | nothing | usage of the capped overnight run: task, --repo, --max-usd (dollars or auto), --max-tokens, --max-minutes, --plan-stop, --turns, --model, --price | 0 | 35-away |
 | `ghm nightshift` | nothing | usage of the cloud night shift: setup, run, loop, watch, status, schedule (a clone only; the commands need a Claude API key) | 0, 1 an unknown command | 48-nightshift |
-| `ghm factory` | nothing | usage of the ticket line: plan, tick, board, add, say, events, each on the repo you are in (issues labelled `factory`; `--hub <folder>` or `FACTORY_HUB` keeps tickets as files, no GitHub). `board` prints one line a job: stage, runs, dollars, what is next | 0, 2 an unknown word | 58-factory |
+| `ghm factory` | nothing | usage of the ticket line: plan, tick, board, add, owed, say, events, each on the repo you are in (issues labelled `factory`; `--hub <folder>` or `FACTORY_HUB` keeps tickets as files, no GitHub). `board` prints one line a job: stage, runs, dollars, what is next. `owed`, in GithubMaster itself, prints its open findings as `add` commands and files them only with `--yes` | 0, 2 an unknown word | 58-factory |
 | `ghm clinic --help` | nothing | usage: folder, --only, --all | 0 | 36-clinic |
 | `ghm console <ws>` | folder | the numbered menu and the `ghm>` prompt; ends when input ends | 0 | 37-console |
 | `ghm init --help` | nothing | usage: folder, --kind, --purpose, --stack, --owner, --install-tools, --yes (init itself writes, so only the help is pinned) | 0 | 38-init |
 | `ghm preset` | nothing | what presets are and the commands to list, show, apply | 0 | 39-preset |
 | `ghm ready` | nothing | `ALL READY` when the programs it needs are there (never installs without --install-tools) | 0 | 40-ready |
-| `ghm run` | nothing | the workshop's reports, one line each (`arena`, `idle`, `panel`, `lineage` ...), then `ghm run <name> [...]: ...` and `ghm run bench\|lab\|flow: ...` | 0 | 41-run |
+| `ghm run` | nothing | the workshop's reports, one line each (`arena`, `idle`, `panel`, `lineage`, `signals` ...), then `ghm run <name> [...]: ...` and `ghm run bench\|lab\|flow: ...` | 0 | 41-run |
 | `ghm run nosuch` (a name not in that list) | a word | `REFUSED: ghm run has no 'nosuch'. ...` | 1 | 57-run-unknown |
 | `ghm serve --help` | nothing | usage: --port, --lan; no server is started | 0 | 42-serve |
 | `ghm shell-integration bogus` | a word that is not install or remove | `REFUSED: ghm shell-integration [install\|remove]` and nothing written | 2 | 43-shell-integ |
