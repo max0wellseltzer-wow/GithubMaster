@@ -1,6 +1,6 @@
 ---
 name: prune-connectors-all
-description: Turn off every claude.ai connector for one repo, so none of the connectors fetched from the owner's account loads in that repo's sessions, when none of them is used there. Use when the owner wants no claude.ai connectors in a repo, or asks to stop connector tool lists loading. It edits the repo's settings file.
+description: Turns off all claude.ai connectors for one repo. Use when none are used there and the owner wants "no claude.ai connectors" or to stop connector tool lists loading. Edits the repo's settings.
 ---
 
 # Prune connectors (all)
@@ -41,3 +41,7 @@ next:    new sessions only
 
 - Never set it while a claude.ai connector has calls in the window, unless the owner says so after seeing them.
 - This skill does not touch any other repo or the owner's account.
+
+## When
+
+Turn off every claude.ai connector for one repo, so none of the connectors fetched from the owner's account loads in that repo's sessions, when none of them is used there. Use when the owner wants no claude.ai connectors in a repo, or asks to stop connector tool lists loading. It edits the repo's settings file.

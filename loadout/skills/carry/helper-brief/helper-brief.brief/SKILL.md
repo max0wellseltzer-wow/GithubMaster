@@ -1,6 +1,6 @@
 ---
 name: helper-brief-brief
-description: Write the brief for one helper that gets one subtree of the repo and returns one folded card, so the lead never reads the helper's work. Use when a task splits into a part a helper can do alone, or when a big folder must be handed out. Asks before it writes.
+description: Writes the brief for one helper that takes one subtree and returns a folded card. Use when a task splits into a part a helper can do alone, or a big folder must be handed out. Asks before it writes.
 ---
 
 # Helper brief (brief)
@@ -42,3 +42,7 @@ fold:    <the fold step to run when the helper ends>
 - Ask before the write. A brief sends work to another session.
 - The lead does not read the brief or the helper's full report. Only the folded card comes back.
 - The start line names a helper tool. Run it only if the user has that tool and agrees.
+
+## When
+
+Write the brief for one helper that gets one subtree of the repo and returns one folded card, so the lead never reads the helper's work. Use when a task splits into a part a helper can do alone, or when a big folder must be handed out. Asks before it writes.

@@ -1,6 +1,6 @@
 ---
 name: powershell-windows
-description: PowerShell Windows patterns. Critical pitfalls, operator syntax, error handling.
+description: PowerShell Windows patterns, critical pitfalls, operator syntax and error handling. Use when writing or debugging a ".ps1" script or a PowerShell command on Windows.
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash
 ---
 

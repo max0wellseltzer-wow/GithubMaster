@@ -1,6 +1,6 @@
 ---
 name: settle-bets
-description: Judge the open bets on a GithubMaster piece against the bench rows that came after them, and say EFFECTIVE, PARTLY, MIXED, NO EFFECT or HARMFUL with the next step. Use after a piece was edited and benchmarked again, when someone asks whether an edit worked, or to list bets and their verdicts. Reads and writes only the bet ledger.
+description: Judges open bets on a GHM piece against later bench rows (EFFECTIVE to HARMFUL). Use after a piece is edited and re-benchmarked, on "did that edit work", or to list bets and verdicts.
 ---
 
 # Settle bets
@@ -50,3 +50,7 @@ NEXT:     <keep | roll back: <command, not run> | bet one level up>
 - Never edit a bet after it is written: the bet is hashed, and an edited bet is not a bet.
 - Settle counts only rows of the new version, run after the bet, on the bet's model. Other rows are not counted.
 - Rolling back is the user's decision. Print the command; do not run it.
+
+## When
+
+Judge the open bets on a GithubMaster piece against the bench rows that came after them, and say EFFECTIVE, PARTLY, MIXED, NO EFFECT or HARMFUL with the next step. Use after a piece was edited and benchmarked again, when someone asks whether an edit worked, or to list bets and their verdicts. Reads and writes only the bet ledger.

@@ -1,6 +1,6 @@
 ---
 name: research-to-piece-check
-description: Check an existing finding-to-piece table against the repo - every backticked piece, file or command name must exist - and list each row that points at nothing. Use when a survey table is old, before citing it, or when someone asks "is this table still right". Reads only.
+description: Lists rows of a finding-to-piece table that point at nothing. Use when a survey table is old, before citing it, or on "is this table still right". Read only.
 ---
 
 # Research to piece (check)
@@ -29,3 +29,7 @@ RESULT: all names found | <n> names need a fix
 
 - Read only. Do not edit the table here; ask the user first, with the list of changes.
 - A name that is not a path or a piece is not checked. Say so if it matters.
+
+## When
+
+Check an existing finding-to-piece table against the repo - every backticked piece, file or command name must exist - and list each row that points at nothing. Use when a survey table is old, before citing it, or when someone asks "is this table still right". Reads only.

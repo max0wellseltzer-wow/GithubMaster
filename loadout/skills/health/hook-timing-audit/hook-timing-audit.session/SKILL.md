@@ -1,6 +1,6 @@
 ---
 name: hook-timing-audit-session
-description: Show, from past session transcripts, how long each hook ran, how many times it ran, and how often it timed out, so a slow or timing-out hook is found. Use when sessions feel slow, a hook reports a timeout, or someone asks "which hook is slow". Reads transcripts only and changes nothing; to time the hooks now, use hook-timing-audit-run.
+description: Shows hook run times, counts and timeouts from past transcripts. Use when sessions feel slow, a hook reports a timeout, or on "which hook is slow". Read only.
 ---
 
 # Hook timing audit (session)
@@ -31,3 +31,7 @@ sessions. This version reads them, for a number of days and one project's folder
 - Read only.
 - Say that the numbers are lower bounds. A silent hook leaves no record.
 - To time the hooks on this PC now, use hook-timing-audit-run, after a yes.
+
+## When
+
+Show, from past session transcripts, how long each hook ran, how many times it ran, and how often it timed out, so a slow or timing-out hook is found. Use when sessions feel slow, a hook reports a timeout, or someone asks "which hook is slow". Reads transcripts only and changes nothing; to time the hooks now, use hook-timing-audit-run.

@@ -1,6 +1,6 @@
 ---
 name: rent-ledger
-description: For each piece in a preset, show what it bought - the cost and quality with it against the same preset with that piece left out, per question, and cut a piece that earns no receipt. Use when a preset has many pieces, before recommending a preset, or to find which piece does the saving. Reads only.
+description: Shows what each piece in a preset bought by leaving it out, and cuts pieces with no receipt. Use when a preset has many pieces, before recommending it, or on "which piece does the saving". Read only.
 ---
 
 # Rent ledger
@@ -39,3 +39,7 @@ STALE:    <rows past 7 days, or none>
 
 - Only rows with the same pieces' hash count (the bench's `pieces_sha`). A changed piece is a different piece.
 - A piece is never cut from a preset by this skill. The user decides.
+
+## When
+
+For each piece in a preset, show what it bought - the cost and quality with it against the same preset with that piece left out, per question, and cut a piece that earns no receipt. Use when a preset has many pieces, before recommending a preset, or to find which piece does the saving. Reads only.

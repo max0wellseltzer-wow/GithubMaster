@@ -1,6 +1,6 @@
 ---
 name: claude-md-diet-cut
-description: Use when given a sorted CLAUDE.md (lines marked KEEP, CODE-SAYS, STALE-PATH, as claude-md-diet-sort writes) and asked to cut or apply it - remove only the approved code-says and stale-path lines and show the size before and after. Asks for a yes on the exact lines before every change; never cuts a KEEP line.
+description: Cuts only approved code-says and stale-path lines from a sorted CLAUDE.md, showing sizes. Use when asked to "cut" or "apply" the sorted list. Asks for a yes, never cuts KEEP.
 ---
 
 # CLAUDE.md diet (cut)
@@ -23,3 +23,7 @@ cut on the approved line numbers only, and shows the result.
 - Never cut a KEEP line, even when asked in passing. Ask first, with the line shown.
 - Make one cut per approval. A second batch needs a second yes.
 - Do not add new lines, and do not reword the lines that stay.
+
+## When
+
+Use when given a sorted CLAUDE.md (lines marked KEEP, CODE-SAYS, STALE-PATH, as claude-md-diet-sort writes) and asked to cut or apply it - remove only the approved code-says and stale-path lines and show the size before and after. Asks for a yes on the exact lines before every change; never cuts a KEEP line.

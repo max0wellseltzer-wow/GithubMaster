@@ -1,6 +1,6 @@
 ---
 name: refusal-digest-recent
-description: List the last refusals the guards made in the repo, seen or not, grouped by guard and message, so a pattern shows (the same copy refused again and again, one check failing every turn). Use when a guard keeps refusing, to find what keeps tripping a guard, or when the owner asks for the refusal history. Reads only.
+description: Lists recent guard refusals grouped so patterns show. Use when a guard keeps refusing, to find what keeps tripping it, or when the owner asks for "the refusal history". Read only.
 ---
 
 # Refusal digest (recent)
@@ -32,3 +32,7 @@ finding what keeps getting refused, not for telling the owner what is new (use `
 - A guard that refuses often can be right. Say whether the refusals look like real problems or false alarms;
   do not argue for removing a guard.
 - Changes to a guard, a settings file or a deny rule are the owner's decision. Ask first.
+
+## When
+
+List the last refusals the guards made in the repo, seen or not, grouped by guard and message, so a pattern shows (the same copy refused again and again, one check failing every turn). Use when a guard keeps refusing, to find what keeps tripping a guard, or when the owner asks for the refusal history. Reads only.

@@ -1,6 +1,6 @@
 ---
 name: skill-cost-listing
-description: Measure what the skill list costs on every request - each listed skill's name and description in bytes and tokens, its share of the total, and which descriptions to shorten first. Use when adding or installing skills, when sessions feel expensive, when someone asks "how much do my skills cost", or before installing a batch of new skills. Reads only.
+description: Measures what the skill list costs on every request and what to shorten first. Use when adding or installing skills, or on "how much do my skills cost". Read only.
 ---
 
 # Skill cost (listing)
@@ -35,3 +35,7 @@ skill is used or not. This measures that fixed cost. For the per-use cost and bo
   installs only the ones named.
 
 Numbers are estimates (bytes / 4). Say "about".
+
+## When
+
+Measure what the skill list costs on every request - each listed skill's name and description in bytes and tokens, its share of the total, and which descriptions to shorten first. Use when adding or installing skills, when sessions feel expensive, when someone asks "how much do my skills cost", or before installing a batch of new skills. Reads only.

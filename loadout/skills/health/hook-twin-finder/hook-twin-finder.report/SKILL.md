@@ -1,6 +1,6 @@
 ---
 name: hook-twin-finder-report
-description: Find hooks that run twice in a repo, the same script registered in two settings files under different paths, and say what each costs on every start or call. Use when a session start feels heavy, after hooks were copied in, or when someone asks "is any hook running twice". Reads only; to remove a twin, use hook-twin-finder-fix.
+description: Finds hooks registered twice and what each costs. Use when a session start feels heavy, after hooks were copied in, or on "is any hook running twice". Read only.
 ---
 
 # Hook twin finder (report)
@@ -29,3 +29,7 @@ then puts its whole output into every request twice. This report finds those twi
 - Read only.
 - A twin is not always wrong: say which settings file each copy lives in, so the owner can judge.
 - The shared settings file is not edited by this skill, in either version.
+
+## When
+
+Find hooks that run twice in a repo, the same script registered in two settings files under different paths, and say what each costs on every start or call. Use when a session start feels heavy, after hooks were copied in, or when someone asks "is any hook running twice". Reads only; to remove a twin, use hook-twin-finder-fix.

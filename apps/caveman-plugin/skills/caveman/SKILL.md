@@ -1,9 +1,6 @@
 ---
 name: caveman
-description: >
-  GithubMaster's reply style for Max: short, plain and exact, with full numbered steps whenever he must act.
-  Use for /caveman:caveman, "caveman on", "be brief", "less tokens". The plugin's hooks load it at every session
-  start, so it is on until "/caveman:off", "stop caveman" or "normal mode".
+description: GHM's reply style for Max, short and exact, with numbered steps when he must act. Use for /caveman:caveman, "caveman on", "be brief" or "less tokens". On from session start until "stop caveman" or "normal mode".
 ---
 
 # caveman (GithubMaster)
@@ -66,3 +63,7 @@ Known pulls, already settled:
 | `/caveman:steps` | the next reply is a full step-by-step guide |
 | `/caveman:explain` | the next reply explains in full, plain words, for someone new to it |
 | `/caveman:status` | says whether caveman is on, and which hooks run |
+
+## When
+
+GithubMaster's reply style for Max: short, plain and exact, with full numbered steps whenever he must act. Use for /caveman:caveman, "caveman on", "be brief", "less tokens". The plugin's hooks load it at every session start, so it is on until "/caveman:off", "stop caveman" or "normal mode".

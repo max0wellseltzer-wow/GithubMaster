@@ -1,6 +1,6 @@
 ---
 name: practice-recorder-review
-description: Read the owner's practice table and check each row - a quote, an ISO date, a note of whether the owner has re-read it - and list which rules apply to the current task. Use before starting work the table might govern, or when someone asks "what are my rules here". Reads only; changes nothing.
+description: Reads the practice table and lists rules that apply to the task. Use before work the table might govern, or on "what are my rules here". Read only.
 ---
 
 # Practice recorder (review)
@@ -33,3 +33,7 @@ NOT RE-READ BY OWNER: <n> rows marked with the dagger sign
 - A row marked with the dagger sign was copied from another note. Say so.
 - If no row applies, write `APPLIES: none` and go on.
 - Do not change the table here.
+
+## When
+
+Read the owner's practice table and check each row - a quote, an ISO date, a note of whether the owner has re-read it - and list which rules apply to the current task. Use before starting work the table might govern, or when someone asks "what are my rules here". Reads only; changes nothing.

@@ -1,6 +1,6 @@
 ---
 name: wayfinder-ticket-open
-description: Open a new ticket on a wayfinder map - the next number, a slug, the question, the blocking tickets and the type (research, prototype, grilling or task). Use when a map needs a new question answered, or when a finding splits into a new piece of work. Shows the file first and asks before writing it.
+description: Opens a new ticket on a wayfinder map with question, blockers and type. Use when a map needs a new question, or a finding splits into new work. Asks before writing.
 ---
 
 # Wayfinder ticket (open)
@@ -25,3 +25,7 @@ the next session can see the frontier. This writes one new ticket after the user
 - One question per ticket. Two questions are two tickets.
 - Blockers are ticket numbers that exist. Check with the frontier command first.
 - A ticket is never written without the yes.
+
+## When
+
+Open a new ticket on a wayfinder map - the next number, a slug, the question, the blocking tickets and the type (research, prototype, grilling or task). Use when a map needs a new question answered, or when a finding splits into a new piece of work. Shows the file first and asks before writing it.

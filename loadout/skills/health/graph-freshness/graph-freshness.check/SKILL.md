@@ -1,6 +1,6 @@
 ---
 name: graph-freshness-check
-description: Check whether this repo's code graph is behind its code, meaning a commit or a changed code file is newer than the graph. Use at the start of work that uses the graph, when graph answers look old, or when someone asks "is the graph fresh" or "is the map up to date". Reads only and changes nothing. To rebuild, use graph-freshness-rebuild.
+description: Checks whether the code graph is behind the code. Use before using the graph, when answers look old, or on "is the graph fresh" or "is the map up to date". Read only, rebuild is separate.
 ---
 
 # Graph freshness (check)
@@ -32,3 +32,7 @@ This check says whether it is behind, and why. It never rebuilds.
 - `there was no graph` means no graph has been built here yet. Say so, and point to the rebuild version.
 - A file deleted, or moved into an archive folder, and not yet committed, is not seen until the next commit.
   Say so when the owner asks about a deleted file.
+
+## When
+
+Check whether this repo's code graph is behind its code, meaning a commit or a changed code file is newer than the graph. Use at the start of work that uses the graph, when graph answers look old, or when someone asks "is the graph fresh" or "is the map up to date". Reads only and changes nothing. To rebuild, use graph-freshness-rebuild.

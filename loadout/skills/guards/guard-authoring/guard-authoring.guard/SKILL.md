@@ -1,6 +1,6 @@
 ---
 name: guard-authoring-guard
-description: Scaffold a new guard (a PreToolUse hook that refuses a call) in GithubMaster's layout, with its script, its --selftest and its installer, ready to edit. Use when someone asks for a new guard, a hook that blocks a command or edit, or "make a guard for X" in this repo. Writes one new folder; the guard refuses nothing until its pattern is set.
+description: Scaffolds a new GHM guard hook with script, selftest and installer. Use when someone asks for a new guard, a hook that blocks a command or edit, or "make a guard for X". Writes one new folder.
 ---
 
 # Guard authoring (guard)
@@ -41,3 +41,7 @@ shape in one step, so a new guard starts in the same layout as the rest.
 - Only write after the owner's yes on the name and the purpose. Never pick a name for him.
 - The scaffold does nothing until edited: a guard with an empty pattern refuses nothing. Say so in the report.
 - A new guard touches the shared gate only through its installer. Do not edit the other guards.
+
+## When
+
+Scaffold a new guard (a PreToolUse hook that refuses a call) in GithubMaster's layout, with its script, its --selftest and its installer, ready to edit. Use when someone asks for a new guard, a hook that blocks a command or edit, or "make a guard for X" in this repo. Writes one new folder; the guard refuses nothing until its pattern is set.

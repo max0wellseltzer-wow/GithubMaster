@@ -1,6 +1,6 @@
 ---
 name: falsifier-first-manual
-description: Before a code change, name the cheapest existing check that would fail if the change were wrong, then run it before the reply ends. Use before editing or building anything, when a test is picked only after the build, or when someone asks how we know it works. Writes the Falsifier line by hand; installs nothing.
+description: Names the cheapest check that would fail if a change were wrong, then runs it. Use before editing or building, or on "how do we know it works". Installs nothing.
 ---
 
 # Falsifier first (manual)
@@ -41,3 +41,7 @@ VERDICT:   held | broke | too weak (<why, and the sharper one>)
 - The same command, unchanged, before and after.
 - A falsifier that cannot fail proves nothing. Say so instead of reporting a pass.
 - Cost: nothing but the command's own run time.
+
+## When
+
+Before a code change, name the cheapest existing check that would fail if the change were wrong, then run it before the reply ends. Use before editing or building anything, when a test is picked only after the build, or when someone asks how we know it works. Writes the Falsifier line by hand; installs nothing.

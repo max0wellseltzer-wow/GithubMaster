@@ -1,6 +1,6 @@
 ---
 name: deterministic-correction-scan
-description: When the owner corrects the same mistake twice, test how often the mistake is already in the repo - a banned pattern searched across the files, with each match listed. Use when a correction repeats, when the owner says "don't do that again", or before turning a rule into a check. Reads only; writes nothing.
+description: Searches how often a repeated mistake is already in the repo. Use when a correction repeats, on "don't do that again", or before turning a rule into a check. Read only.
 ---
 
 # Deterministic correction (scan)
@@ -34,3 +34,7 @@ Before a check is written, see where the mistake already lives. This scan does t
 - Read only. The scan never edits a file. Fixing the matches is the owner's call.
 - A pattern that matches allowed uses has to be narrowed before a check is written; say how.
 - The check goes into the gate only after the owner says yes (`deterministic-correction-gate`).
+
+## When
+
+When the owner corrects the same mistake twice, test how often the mistake is already in the repo - a banned pattern searched across the files, with each match listed. Use when a correction repeats, when the owner says "don't do that again", or before turning a rule into a check. Reads only; writes nothing.

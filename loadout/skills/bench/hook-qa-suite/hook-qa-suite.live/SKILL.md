@@ -1,6 +1,6 @@
 ---
 name: hook-qa-suite-live
-description: Replay the real recorded mistakes in incidents.txt into real sessions, one at a time, to see whether the hooks catch each one in live use. Use after a hook changes and before shipping it, or when a new incident should become a live test. Starts real sessions; costs a little per incident; asks first.
+description: Replays real recorded mistakes into live sessions to see if hooks catch each. Use after a hook changes and before shipping it, or when a new incident should become a live test. Costs money, asks first.
 ---
 
 # Hook QA suite (live)
@@ -38,3 +38,7 @@ PAGE:      INCIDENTS.md <rewritten>
 
 - Run the static checks first (`hook-qa-suite-static`): a hook that fails there is not worth a live replay.
 - A real secret must never be typed into a session. The incidents list holds only made-up examples; if one is a real key, stop and tell the user.
+
+## When
+
+Replay the real recorded mistakes in incidents.txt into real sessions, one at a time, to see whether the hooks catch each one in live use. Use after a hook changes and before shipping it, or when a new incident should become a live test. Starts real sessions; costs a little per incident; asks first.

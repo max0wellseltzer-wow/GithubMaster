@@ -1,6 +1,6 @@
 ---
 name: pair-grid-report
-description: Read the pair grid of GithubMaster's pieces from the generated STACKS.md and list every pair that conflicts, with the kind of conflict. Use when asked which pieces clash, before putting two pieces in one preset, or to see the grid without running it. Reads only.
+description: Lists every conflicting pair of GHM pieces from STACKS.md. Use when asked "which pieces clash", before putting two pieces in one preset, or to see the pair grid without running it. Read only.
 ---
 
 # Pair grid (report)
@@ -39,3 +39,7 @@ NOTE:     <stale grid | none>
 
 - A missing cell is not a clean cell. Only the words above are conflicts.
 - Read only: do not edit STACKS.md.
+
+## When
+
+Read the pair grid of GithubMaster's pieces from the generated STACKS.md and list every pair that conflicts, with the kind of conflict. Use when asked which pieces clash, before putting two pieces in one preset, or to see the grid without running it. Reads only.

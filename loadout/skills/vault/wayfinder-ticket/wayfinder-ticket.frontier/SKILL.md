@@ -1,6 +1,6 @@
 ---
 name: wayfinder-ticket-frontier
-description: List the frontier of a wayfinder map - every open, unclaimed ticket whose blocking tickets are all closed, so the next piece of work is the one that can start now. Use when starting work on a map, when asked "what is next on this map", or before claiming a ticket. Reads only.
+description: Lists the unblocked, unclaimed tickets of a wayfinder map. Use when starting on a map, on "what is next on this map", or before claiming a ticket. Read only.
 ---
 
 # Wayfinder ticket (frontier)
@@ -29,3 +29,7 @@ NEXT: <id> <slug> - <why, one line>
 
 - Read only. Claiming a ticket is a separate step, with its own yes.
 - A ticket claimed by someone else is not on the frontier. Do not take it.
+
+## When
+
+List the frontier of a wayfinder map - every open, unclaimed ticket whose blocking tickets are all closed, so the next piece of work is the one that can start now. Use when starting work on a map, when asked "what is next on this map", or before claiming a ticket. Reads only.

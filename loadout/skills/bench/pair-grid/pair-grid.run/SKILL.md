@@ -1,6 +1,6 @@
 ---
 name: pair-grid-run
-description: Build the full pair grid of GithubMaster's pieces, install every pair in a throwaway repo, run every piece's selftest and the hostile and worktree checks, and rewrite the generated STACKS.md. Use when the grid is stale after many piece changes, or before a release of the catalogue. Slow; no tokens; asks first.
+description: Builds the full pair grid, runs every piece's checks and rewrites STACKS.md. Use when the grid is stale after many piece changes, or before a catalogue release. Slow, no tokens, asks first.
 ---
 
 # Pair grid (run)
@@ -39,3 +39,7 @@ EXIT:     0 | 1 (<which line>)
 
 - Run it once per change round, not per edit: it is slow.
 - A cell that changes is a finding to report, not a file to hand-fix.
+
+## When
+
+Build the full pair grid of GithubMaster's pieces, install every pair in a throwaway repo, run every piece's selftest and the hostile and worktree checks, and rewrite the generated STACKS.md. Use when the grid is stale after many piece changes, or before a release of the catalogue. Slow; no tokens; asks first.

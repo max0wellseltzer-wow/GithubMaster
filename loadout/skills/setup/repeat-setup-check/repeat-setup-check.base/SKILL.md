@@ -1,6 +1,6 @@
 ---
 name: repeat-setup-check
-description: Check whether a repo or a clone is set up the way a named preset says - each limit, setting, plugin, BY HAND step and piece, marked ok, MISSING, DIFFERS or BY HAND. Use after a fresh clone, before repeating a working setup in another folder, or when someone asks "is this repo set up like lean-long" or "what is missing from my setup". Reads only and changes nothing.
+description: Checks a repo matches a named preset (ok, MISSING, DIFFERS, BY HAND). Use after a fresh clone, on "is this repo set up like lean-long" or "what is missing from my setup". Read only.
 ---
 
 # Repeat setup check
@@ -42,3 +42,7 @@ not carry the settings, so a new clone may lack them. This check says what is in
   `presetGHM.py apply <preset> <repo>`, which is a different step.
 - A `DIFFERS` limit that the owner set by hand is kept by apply. Say so, and do not call it wrong.
 - Run it on a fresh clone to see what a clone lacks. A clone's settings.local.json is never in git.
+
+## When
+
+Check whether a repo or a clone is set up the way a named preset says - each limit, setting, plugin, BY HAND step and piece, marked ok, MISSING, DIFFERS or BY HAND. Use after a fresh clone, before repeating a working setup in another folder, or when someone asks "is this repo set up like lean-long" or "what is missing from my setup". Reads only and changes nothing.

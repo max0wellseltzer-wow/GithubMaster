@@ -1,6 +1,6 @@
 ---
 name: repo-vault-export-canvas
-description: Draw the repo's architecture as an Obsidian canvas - one box per code file with what its docstring says it is, grouped by folder, with arrows for which file uses which - and copy it into a vault after a yes. Use when the user wants a picture of the repo in Obsidian, or asks for an architecture canvas. Needs the code graph built first.
+description: Draws the repo architecture as an Obsidian canvas. Use when the user wants "a picture of the repo in Obsidian" or an "architecture canvas". Needs the code graph, asks first.
 ---
 
 # Repo vault export (canvas)
@@ -24,3 +24,7 @@ graph, and gives it to the user's vault only after they say yes.
 - The canvas is a picture of the most-used files, not every file. Say that when you report.
 - Never write into the user's vault without the yes.
 - Do not edit the canvas by hand.
+
+## When
+
+Draw the repo's architecture as an Obsidian canvas - one box per code file with what its docstring says it is, grouped by folder, with arrows for which file uses which - and copy it into a vault after a yes. Use when the user wants a picture of the repo in Obsidian, or asks for an architecture canvas. Needs the code graph built first.

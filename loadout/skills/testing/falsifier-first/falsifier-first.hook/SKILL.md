@@ -1,6 +1,6 @@
 ---
 name: falsifier-first-hook
-description: Install the decider hook so every session must name a Falsifier line before a change and run it before the reply ends; a session that skips it is sent back once. Use when the manual falsifier habit keeps slipping, or when a repo wants the check enforced. Asks first - adds a line to every prompt.
+description: Installs a hook making each session name and run a Falsifier check. Use when the manual habit keeps slipping, or a repo wants "the check enforced". Asks first.
 ---
 
 # Falsifier first (hook)
@@ -41,3 +41,7 @@ Show the user these steps and let them run them:
 
 - Ask before installing. Never install into a repo the user did not name.
 - The hook is a check on the reply, not on the code: a falsifier that cannot fail still passes.
+
+## When
+
+Install the decider hook so every session must name a Falsifier line before a change and run it before the reply ends; a session that skips it is sent back once. Use when the manual falsifier habit keeps slipping, or when a repo wants the check enforced. Asks first - adds a line to every prompt.

@@ -1,6 +1,6 @@
 ---
 name: lean-headless-task-read
-description: Run one small lookup or count as a headless haiku session that may also read files, search and list files, with the lean stack, and print its answer with its cost. Use when the task needs a repo's files to answer (where something is, how many, what a file says), and a full session would cost more. Spends tokens, so say so first.
+description: Runs one lookup or count as a lean headless haiku session with file access. Use when an answer needs the repo's files (where, how many, what it says) and a full session costs more. Say the spend first.
 ---
 
 # Lean headless task (read)
@@ -34,3 +34,7 @@ checked: <the part you checked, and the file>
 
 - Name the paths in the task. A task that must search the whole repo is a job for the full session.
 - Never put a secret in the task text; it is sent to the model.
+
+## When
+
+Run one small lookup or count as a headless haiku session that may also read files, search and list files, with the lean stack, and print its answer with its cost. Use when the task needs a repo's files to answer (where something is, how many, what a file says), and a full session would cost more. Spends tokens, so say so first.

@@ -1,6 +1,6 @@
 ---
 name: retro
-description: "Conduct a retrospective on a coding session."
+description: Runs a retrospective on a coding session. Use when the user says "retro", "what went well" or "what should we do differently".
 disable-model-invocation: true
 ---
 

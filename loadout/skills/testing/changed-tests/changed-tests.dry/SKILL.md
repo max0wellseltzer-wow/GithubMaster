@@ -1,6 +1,6 @@
 ---
 name: changed-tests-dry
-description: Name which tests would run for the changed files without running any of them, to check the selection before a long test run or to answer which tests cover a change. Use when asked what tests cover a change, or before running a slow suite. Prints the selection and the reason for each test.
+description: Names which tests a change would run, without running them. Use when asked "what tests cover this change", or before a slow suite. Prints why for each test.
 ---
 
 # Changed tests (dry)
@@ -35,3 +35,7 @@ MISSED?:  <files that may be reached another way, or none>
 
 - A dry run proves the selection, not the tests. Nothing has passed or failed yet.
 - Outside git, the selector takes every file under the folder (except hidden folders and node_modules). Say so.
+
+## When
+
+Name which tests would run for the changed files without running any of them, to check the selection before a long test run or to answer which tests cover a change. Use when asked what tests cover a change, or before running a slow suite. Prints the selection and the reason for each test.

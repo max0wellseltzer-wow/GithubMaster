@@ -1,6 +1,6 @@
 ---
 name: workspace-health-check-install-tools
-description: Install the programs a workspace needs that are missing on this PC, using the install commands GithubMaster keeps, after the owner says yes. Use when the readiness check reports a missing program, or when someone says "install what is missing". Installs software on this PC, so it asks first and runs only after a yes.
+description: Installs programs a workspace is missing, after a yes. Use when the readiness check reports a missing program, or on "install what is missing". Asks first.
 ---
 
 # Workspace health check (install tools)
@@ -34,3 +34,7 @@ This version installs the missing ones with the commands GithubMaster keeps. It 
 - Never install without a yes in this conversation.
 - A program with no install command is told to the owner, never guessed.
 - Do not change the stacks or presets while installing; this step only installs programs.
+
+## When
+
+Install the programs a workspace needs that are missing on this PC, using the install commands GithubMaster keeps, after the owner says yes. Use when the readiness check reports a missing program, or when someone says "install what is missing". Installs software on this PC, so it asks first and runs only after a yes.

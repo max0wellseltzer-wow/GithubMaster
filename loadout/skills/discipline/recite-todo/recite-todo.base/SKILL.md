@@ -1,6 +1,6 @@
 ---
 name: recite-todo
-description: Keep the task's checklist in a todo file and rewrite it after every finished item, so the last lines always say what is left and a long session does not repeat or drop steps. Use for any task with five or more steps, for long sessions, or when the user says "keep a todo" or "don't lose track". Asks before creating the file.
+description: Keeps the task checklist in a todo file rewritten after each item. Use for tasks of five steps or more, long sessions, or on "keep a todo" or "don't lose track". Asks before creating it.
 ---
 
 # Recite the to-do
@@ -31,3 +31,7 @@ open items back in front, at the end of the context, where they are read first.
 - Rewrite the file; do not append to it, so it never has two versions of one step.
 - A step is ticked only when its check has passed, not when it was started.
 - The file holds the task's steps only. Notes go in the reply, not in the file.
+
+## When
+
+Keep the task's checklist in a todo file and rewrite it after every finished item, so the last lines always say what is left and a long session does not repeat or drop steps. Use for any task with five or more steps, for long sessions, or when the user says "keep a todo" or "don't lose track". Asks before creating the file.

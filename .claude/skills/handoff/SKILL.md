@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Turn the current conversation into one handoff block to copy and paste into a new session.
+description: Turns the conversation into one block to copy and paste into a new session. Use when the user says "handoff", "hand this off" or "give me something to paste into a new chat".
 argument-hint: "What will the next session be used for?"
 disable-model-invocation: true
 allowed-tools: Bash(git status:*), Bash(git log:*), Bash(rtk git status:*), Bash(rtk git log:*)

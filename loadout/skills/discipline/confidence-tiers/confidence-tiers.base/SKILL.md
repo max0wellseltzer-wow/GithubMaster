@@ -1,6 +1,6 @@
 ---
 name: confidence-tiers
-description: Label every claim in a reply or draft with one evidence tier - S0 proved, S1 estimated, S2 speculative but testable, S3 fascinating but unlikely - and check that each tier has what it needs. Use when a report mixes proven and guessed results, or before sending a finding, forecast or recommendation. Different from source-labels, which marks where an idea came from.
+description: Labels each claim S0 proved, S1 estimated, S2 testable or S3 unlikely and checks support. Use when a report mixes proven and guessed results, or before sending a finding or forecast.
 ---
 
 # Confidence tiers
@@ -28,3 +28,7 @@ script then checks the tags, so an untagged claim cannot get through.
 - Never give an S0 tier for something you only believe. Use S2 and name the test.
 - An S3 claim cannot be the reason for a conclusion. Say so if it is.
 - The tags are for the reader. Do not write them into code comments or saved files unless the user asks.
+
+## When
+
+Label every claim in a reply or draft with one evidence tier - S0 proved, S1 estimated, S2 speculative but testable, S3 fascinating but unlikely - and check that each tier has what it needs. Use when a report mixes proven and guessed results, or before sending a finding, forecast or recommendation. Different from source-labels, which marks where an idea came from.

@@ -1,6 +1,6 @@
 ---
 name: skill-lint-pack-spec
-description: Make a lint for a report or answer shape you use often - take one good example, list its labels and order, add the phrases to forbid, and save the spec after the user says yes. Use when a skill or session keeps drifting from a fixed output shape, or when someone asks for a checker for "our report format". Asks before saving the spec.
+description: Makes a shape lint from one good example and saves it after a yes. Use when output keeps drifting from a format, or someone asks for a checker for "our report format".
 ---
 
 # Lint pack (spec)
@@ -26,3 +26,7 @@ in order, and that no banned phrase slips in. This makes the spec; the run is a 
 - Labels come from the example. Do not add a label the example does not show.
 - A spec with one label checks almost nothing. Use at least three labels.
 - Keep the spec file small. It is read whole each time it is used.
+
+## When
+
+Make a lint for a report or answer shape you use often - take one good example, list its labels and order, add the phrases to forbid, and save the spec after the user says yes. Use when a skill or session keeps drifting from a fixed output shape, or when someone asks for a checker for "our report format". Asks before saving the spec.

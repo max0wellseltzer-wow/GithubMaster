@@ -1,6 +1,6 @@
 ---
 name: defs-map
-description: List the definitions in a repo that the most other files refer to, cut to a token budget, as the map to read first. Use at the start of work on an unfamiliar repo, when asked which functions or classes matter most, or before a change that touches core names.
+description: Lists the most referred-to definitions, within a budget, as a map to read first. Use at the start on an unfamiliar repo, on "which functions matter most", or before changing core names.
 ---
 
 # Definitions map
@@ -35,3 +35,7 @@ read:    <file:line range> for each name you opened
 - Names under three letters, test names and names defined in common files are left out by the tool. A name you
   need that is missing from the map is still a name to look up with grep.
 - The map reads the code graph when there is one. It can be stale on a repo that changed in the last hour.
+
+## When
+
+List the definitions in a repo that the most other files refer to, cut to a token budget, as the map to read first. Use at the start of work on an unfamiliar repo, when asked which functions or classes matter most, or before a change that touches core names.

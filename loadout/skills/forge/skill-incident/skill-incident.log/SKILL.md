@@ -1,6 +1,6 @@
 ---
 name: skill-incident-log
-description: Record a skill misfire as one line the moment it happens - the skill did not trigger when it should have, triggered when it should not, or gave the wrong output - with what was typed, what was wanted and what happened. Use when the user says a skill "did not work", "should have kicked in", "was wrong", or when you notice a skill misfire yourself. Each line later becomes a replay test (skill-incident-replay).
+description: Logs a skill misfire as one line. Use when the user says a skill "did not work", "should have kicked in" or "was wrong", or you notice a misfire yourself.
 ---
 
 # Skill incident (log)
@@ -32,3 +32,7 @@ same for skills.
 - Never edit an old line except its last field (OPEN -> HELD, set only by the replay).
 - The typed message is copied exactly, even with typos: a typo may be why the skill did not trigger.
 - Private data in the typed text (names, keys, emails): replace with `<name>`, `<key>` and say you did.
+
+## When
+
+Record a skill misfire as one line the moment it happens - the skill did not trigger when it should have, triggered when it should not, or gave the wrong output - with what was typed, what was wanted and what happened. Use when the user says a skill "did not work", "should have kicked in", "was wrong", or when you notice a skill misfire yourself. Each line later becomes a replay test (skill-incident-replay).

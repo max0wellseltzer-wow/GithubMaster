@@ -1,6 +1,6 @@
 ---
 name: recipe-replay-match
-description: Find the past recipe for a task like the new one - the files a past session edited and the test that passed. Use at the start of a task that looks like one done before, or when the user says this was done before. Gives a lead, not an order. Reads only.
+description: Finds the past recipe for a similar task, as a lead not an order. Use at the start of a task that looks done before, or when the user says "we did this before". Read only.
 ---
 
 # Recipe replay (match)
@@ -34,3 +34,7 @@ verdict:  USED | CHECKED-AND-OFF | NONE
 - A recipe is a lead, never an order. The new task may differ in one word that matters.
 - Read only. The match never edits or deletes a recipe.
 - Say "not a git repo" in the report if the store cannot be found.
+
+## When
+
+Find the past recipe for a task like the new one - the files a past session edited and the test that passed. Use at the start of a task that looks like one done before, or when the user says this was done before. Gives a lead, not an order. Reads only.

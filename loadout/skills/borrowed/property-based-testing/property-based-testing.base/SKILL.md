@@ -1,6 +1,6 @@
 ---
 name: property-based-testing
-description: "Write, review and debug property-based tests (Hypothesis, fast-check, proptest, jqwik, rapid, Echidna). Use when tests should cover a whole input domain: encode/decode pairs, parsers, normalizers, sort order, numeric code, or a shrunk counterexample to judge."
+description: Writes, reviews and debugs property-based tests (Hypothesis, fast-check, proptest). Use when tests should cover a whole input domain, encode/decode pairs, parsers, normalizers, or to judge a shrunk counterexample.
 license: CC-BY-SA-4.0
 ---
 
@@ -66,3 +66,7 @@ Load the one that matches the task in front of you:
 If the project already uses a PBT library, just write the tests in it. If it does not,
 adding one is a dependency decision that belongs to the user — offer it once with the
 specific property you would write, and take the answer either way.
+
+## When
+
+Write, review and debug property-based tests (Hypothesis, fast-check, proptest, jqwik, rapid, Echidna). Use when tests should cover a whole input domain: encode/decode pairs, parsers, normalizers, sort order, numeric code, or a shrunk counterexample to judge.

@@ -1,6 +1,6 @@
 ---
 name: drill-mode
-description: Work in drill mode for the rest of a task - seven economy rules that keep tool calls batched, output short, checks narrow and reading delegated. Use when a task is large, when token use is a concern, or when the user says "drill", "be lean", or "stop wasting calls". Applies to every step after it is named.
+description: Works by seven economy rules (batched calls, short output, delegated reading). Use on a large task, when token use matters, or when the user says "drill", "be lean" or "stop wasting calls".
 ---
 
 # Drill mode
@@ -29,3 +29,7 @@ after each edit. Drill mode is seven rules, kept in mind for the whole task.
 
 - These rules change how you work, not what the user gets. A check is never skipped to save a step.
 - If a rule blocks the result the user asked for, stop and say which rule and why.
+
+## When
+
+Work in drill mode for the rest of a task - seven economy rules that keep tool calls batched, output short, checks narrow and reading delegated. Use when a task is large, when token use is a concern, or when the user says "drill", "be lean", or "stop wasting calls". Applies to every step after it is named.

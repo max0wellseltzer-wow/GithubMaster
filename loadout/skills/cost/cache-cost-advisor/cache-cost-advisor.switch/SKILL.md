@@ -1,6 +1,6 @@
 ---
 name: cache-cost-advisor-switch
-description: Install the hook that makes a mid-session model switch ask first, with its cost in dollars, when the switch would empty a warm prompt cache. Use when the owner switches models in long sessions, or wants a warning before a switch throws away the cache. It edits the repo's settings file.
+description: Installs a hook that asks, with the dollar cost, before a mid-session model switch drops a warm cache. Use when the owner switches models in long sessions or wants that warning. Edits repo settings.
 ---
 
 # Cache cost advisor (switch)
@@ -36,3 +36,7 @@ trigger:  a model switch while the cache is warm and the conversation is large
 
 - Install only with the owner's yes.
 - The hook asks; it does not block the switch. The owner decides.
+
+## When
+
+Install the hook that makes a mid-session model switch ask first, with its cost in dollars, when the switch would empty a warm prompt cache. Use when the owner switches models in long sessions, or wants a warning before a switch throws away the cache. It edits the repo's settings file.

@@ -1,6 +1,6 @@
 ---
 name: compaction-survival-kit
-description: Recover what a session must not lose after a compaction - the owner's last messages word for word, and the files left uncommitted. Use right after a compaction or a summary, when the owner's rulings may have been paraphrased, or when asked what was left unsaved. Reads only.
+description: Recovers the owner's last messages word for word and uncommitted files after a compaction. Use right after a compaction or summary, when rulings may have been paraphrased, or on "what was left unsaved". Read only.
 ---
 
 # Compaction survival kit
@@ -44,3 +44,7 @@ next:        <the first thing to re-check>
 - The copy is read from scratch, never from the transcript by hand.
 - Run from the repo root, so the installed hook finds this repo.
 - Run from the repo root, so the installed hook finds this repo.
+
+## When
+
+Recover what a session must not lose after a compaction - the owner's last messages word for word, and the files left uncommitted. Use right after a compaction or a summary, when the owner's rulings may have been paraphrased, or when asked what was left unsaved. Reads only.

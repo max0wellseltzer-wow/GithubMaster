@@ -1,16 +1,6 @@
 ---
 name: semgrep
-description: >-
-  Runs a Semgrep security scan over a codebase: detects languages, selects
-  rulesets, presents the plan for explicit approval, then runs every approved
-  ruleset through scripts/run-scans.sh, which batches the semgrep processes and
-  writes scans.json, and merges the output to SARIF. Supports two scan modes,
-  "run all" for full ruleset coverage and "important only" for security
-  findings at medium-to-high confidence and impact. Uses Semgrep Pro for
-  cross-file taint analysis when it is available. Use when asked to scan code
-  for vulnerabilities, run a security audit with Semgrep, find bugs, or perform
-  static analysis. For the same scan without the approval gate, use the
-  /static-analysis:semgrep-scan workflow.
+description: Runs a Semgrep security scan with plan approval and SARIF output, "run all" or "important only". Use when asked to "scan for vulnerabilities", run a Semgrep audit, find bugs or do static analysis.
 allowed-tools: Bash Read Glob AskUserQuestion TaskCreate TaskList TaskUpdate
 ---
 

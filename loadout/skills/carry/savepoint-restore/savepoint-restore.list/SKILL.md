@@ -1,6 +1,6 @@
 ---
 name: savepoint-restore-list
-description: List the working-tree savepoints taken at each prompt, and show which files differ between a savepoint and the folder now. Use when the user asks what changed since an earlier prompt, wants to see a savepoint before restoring it, or lost a file. Reads only.
+description: Lists per-prompt savepoints and the files that differ from now. Use when the user asks "what changed since" an earlier prompt, wants to see a savepoint before restoring, or "lost a file". Read only.
 ---
 
 # Savepoint restore (list)
@@ -33,3 +33,7 @@ restore: not done (use savepoint-restore-restore with a yes)
 
 - Read only. A diff never changes a file.
 - No savepoints means the prompt hook is not installed or has not run yet. Say so.
+
+## When
+
+List the working-tree savepoints taken at each prompt, and show which files differ between a savepoint and the folder now. Use when the user asks what changed since an earlier prompt, wants to see a savepoint before restoring it, or lost a file. Reads only.

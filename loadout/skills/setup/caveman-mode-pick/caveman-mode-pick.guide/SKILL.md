@@ -1,6 +1,6 @@
 ---
 name: caveman-mode-pick-guide
-description: Explain the four ways to add caveman terse replies to a repo (core, gate, later, sub) and suggest one for the session type, with the measured result of each. Use when someone asks "which caveman mode", "how do I make replies terse", or wants the cheapest terse setup. Reads only and changes nothing; to install the chosen one, use caveman-mode-pick-install.
+description: Explains the four caveman terse-reply modes with measured results and suggests one. Use on "which caveman mode" or "how do I make replies terse". Read only.
 ---
 
 # Caveman mode pick (guide)
@@ -39,3 +39,7 @@ the plugin route is what the presets use. Say that plainly.
 - Read only. This version installs nothing.
 - Never call a mode better than another. The measurement says TIE.
 - A session can have one mode. Two modes in one repo both speak; say so if the owner wants both.
+
+## When
+
+Explain the four ways to add caveman terse replies to a repo (core, gate, later, sub) and suggest one for the session type, with the measured result of each. Use when someone asks "which caveman mode", "how do I make replies terse", or wants the cheapest terse setup. Reads only and changes nothing; to install the chosen one, use caveman-mode-pick-install.

@@ -1,6 +1,6 @@
 ---
 name: hook-settings-merge-merge
-description: Add hook groups, deny rules and ask rules to a repo's shared Claude settings file, append-only, so nothing already there is removed and a second run adds nothing. Use after hook-settings-merge-plan has shown the change and the owner has said yes, or when someone says "add this hook to the repo" or "deny this command". Writes the settings file, so it runs only after a yes.
+description: Adds hooks, deny and ask rules to shared settings, append only. Use after the plan got a yes, or on "add this hook to the repo" or "deny this command". Runs only after a yes.
 ---
 
 # Settings merge (merge)
@@ -33,3 +33,7 @@ change can be undone by hand.
 - A hook that already exists under the same script is replaced in place, not doubled. Say so if it appears.
 - The plan can add lines the spec did not list: a PowerShell form of each `Bash(...)` deny or ask rule, and the env line `GHM_OWNER`. Show them with the `+` lines and say the merge tool adds them, so the owner is not asked to approve lines they cannot place.
 - Refused keys (anything but hooks, deny, ask) mean the spec is wrong. Fix the spec and plan again.
+
+## When
+
+Add hook groups, deny rules and ask rules to a repo's shared Claude settings file, append-only, so nothing already there is removed and a second run adds nothing. Use after hook-settings-merge-plan has shown the change and the owner has said yes, or when someone says "add this hook to the repo" or "deny this command". Writes the settings file, so it runs only after a yes.

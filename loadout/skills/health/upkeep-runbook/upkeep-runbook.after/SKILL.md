@@ -1,6 +1,6 @@
 ---
 name: upkeep-runbook-after
-description: Run the gate after a change to GithubMaster or a workspace - every command in the repo's config/checks.txt must pass before the change is committed. Use after editing, before a commit, or when someone asks "is this ready to commit" or "run the gate". Runs the listed checks, so it shows the list first and asks before anything else.
+description: Runs every check in config/checks.txt before a change is committed. Use after editing, before a commit, or when asked "is this ready to commit" or to "run the gate". Asks first.
 ---
 
 # Upkeep runbook (after a change)
@@ -34,3 +34,7 @@ runs it and never edits it. The page of the upkeep vault has the steps.
 - Never edit `config/checks.txt` from this skill. Only an installer adds a line to it.
 - Run the gate only after a yes in this conversation.
 - A failing check is reported with its name. Do not fix code in this skill.
+
+## When
+
+Run the gate after a change to GithubMaster or a workspace - every command in the repo's config/checks.txt must pass before the change is committed. Use after editing, before a commit, or when someone asks "is this ready to commit" or "run the gate". Runs the listed checks, so it shows the list first and asks before anything else.

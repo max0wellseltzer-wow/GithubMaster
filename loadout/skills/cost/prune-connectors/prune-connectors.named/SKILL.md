@@ -1,6 +1,6 @@
 ---
 name: prune-connectors-named
-description: Deny named MCP servers that a repo's sessions never call, so their tool lists stop riding in every request. Use when a session starts with tools from a server nobody used in the repo, after the owner names the servers to drop. It edits the repo's settings file.
+description: Denies named MCP servers a repo never calls so their tool lists stop loading. Use when a session starts with tools from an unused server and the owner names servers to drop. Edits repo settings.
 ---
 
 # Prune connectors (named)
@@ -37,3 +37,7 @@ next:    new sessions only
 
 - Deny only the names the owner gave. A server with calls in the window needs the owner's explicit yes.
 - Undoing it is an edit to the same settings key: ask first.
+
+## When
+
+Deny named MCP servers that a repo's sessions never call, so their tool lists stop riding in every request. Use when a session starts with tools from a server nobody used in the repo, after the owner names the servers to drop. It edits the repo's settings file.

@@ -1,6 +1,6 @@
 ---
 name: bless-audit-report
-description: List GithubMaster's proven defaults for a repo, each HELD or MISSING with the bench receipt that proved it, so the owner sees which measured settings are not in place. Use after a settings change, or when someone asks "which proven settings are missing" or "why is this default here". Reads only; to apply the missing ones, use bless-audit-apply.
+description: Lists GHM's proven defaults as HELD or MISSING with their bench receipts. Use after a settings change, on "which proven settings are missing" or "why is this default here". Read only.
 ---
 
 # Bless audit (report)
@@ -30,3 +30,7 @@ said so. Each blessing has its receipt. This report lists each one and whether t
 - Read only.
 - A `KEPT-OFF` line that is HELD means the lever is off on purpose, because it cost. Do not call it missing.
 - Quote the receipt as written. Do not restate it as a promise.
+
+## When
+
+List GithubMaster's proven defaults for a repo, each HELD or MISSING with the bench receipt that proved it, so the owner sees which measured settings are not in place. Use after a settings change, or when someone asks "which proven settings are missing" or "why is this default here". Reads only; to apply the missing ones, use bless-audit-apply.

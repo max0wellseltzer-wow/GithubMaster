@@ -1,6 +1,6 @@
 ---
 name: name-distance-lint-code
-description: Find function, class and top-level names one character apart in source files, such as load_row and load_rows, before they are read or called by mistake. Use when a module adds or renames names, or when a code review asks for clearer names. Reads only.
+description: Finds names one character apart, such as load_row and load_rows. Use when a module adds or renames names, or a code review asks for "clearer names". Read only.
 ---
 
 # Name distance lint (code)
@@ -30,3 +30,7 @@ risk:   <pairs that meet in one import, or none>
 
 - Read only. Renaming a function is a code change the owner asks for.
 - The script reads definitions only: `def`, `class` and top-level `NAME =`. Names made in loops are not seen.
+
+## When
+
+Find function, class and top-level names one character apart in source files, such as load_row and load_rows, before they are read or called by mistake. Use when a module adds or renames names, or when a code review asks for clearer names. Reads only.

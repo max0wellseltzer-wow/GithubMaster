@@ -1,6 +1,6 @@
 ---
 name: errata-log
-description: Record each error you made and fixed, in a plain log with the test that would have caught it and its class, so repeated kinds of mistake show up. Use after fixing a wrong number, a broken check, a wrong file or a wrong claim, or when asked to keep an errata log. Writes one entry per error.
+description: Logs each fixed error with its class and the test that would catch it. Use after fixing a wrong number, check, file or claim, or when asked to "keep an errata log".
 ---
 
 # Errata log
@@ -37,3 +37,7 @@ OWED:   <check for a class with three entries, or none>
 
 - Append only. The log is history.
 - Quote the error. A paraphrase hides what was wrong.
+
+## When
+
+Record each error you made and fixed, in a plain log with the test that would have caught it and its class, so repeated kinds of mistake show up. Use after fixing a wrong number, a broken check, a wrong file or a wrong claim, or when asked to keep an errata log. Writes one entry per error.

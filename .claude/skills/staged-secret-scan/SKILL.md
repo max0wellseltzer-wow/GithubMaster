@@ -1,6 +1,6 @@
 ---
 name: staged-secret-scan
-description: "Before a push, scan exactly what will leave the machine - the STAGED blobs (or every file changed in origin/main..HEAD) - for key shapes (AWS, GitHub, sk-, Slack, Google, PEM private keys, Telegram, long secret-named literals) and email addresses, printing every finding masked, skipping branch@sha, pkg@version, git@github.com, noreply and example.com look-alikes, and naming submodule pointers to scan inside their own repo. Ships staged_scan.py (one git cat-file process, about 6 s for 478 files). Use this whenever you are about to push, especially a push that adds many files (plan versions, receipts, packets, transcripts, prompt archives), before posting files to the mailbox, or when asked to check a commit or branch for secrets or emails."
+description: Scans staged or outgoing files for keys, secrets and emails, printed masked. Use whenever you are about to push, before posting files to the mailbox, or when asked to check a commit or branch for secrets or emails.
 ---
 # staged-secret-scan
 

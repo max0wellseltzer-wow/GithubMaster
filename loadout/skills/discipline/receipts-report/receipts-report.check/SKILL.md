@@ -1,6 +1,6 @@
 ---
 name: receipts-report-check
-description: Check a receipt-backed report against its log - each claim with a receipt number is tested by a script, every failing claim is named, and claims are downgraded to recall or guess where no receipt fits. Use before sending any report that claims work was done, read or found, or when someone asks "can you prove that". Reads the log; asks before rewriting the report.
+description: Checks each receipt-backed claim against its log and downgrades the unbacked ones. Use before sending a report that claims work was done, or on "can you prove that".
 ---
 
 # Receipts (check)
@@ -26,3 +26,7 @@ only claims that stand go out.
 - A receipted claim that contains `not` fails. Say what you found instead.
 - The checker shows a meaning lie can still pass (the wording can keep one true word). Only QUOTED is strong.
 - Never add a receipt to a claim to make it pass. The receipt must be the entry that backs the claim.
+
+## When
+
+Check a receipt-backed report against its log - each claim with a receipt number is tested by a script, every failing claim is named, and claims are downgraded to recall or guess where no receipt fits. Use before sending any report that claims work was done, read or found, or when someone asks "can you prove that". Reads the log; asks before rewriting the report.

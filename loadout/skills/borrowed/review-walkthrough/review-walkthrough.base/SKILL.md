@@ -1,6 +1,6 @@
 ---
 name: review-walkthrough
-description: "Generates an interactive HTML walkthrough for reviewing code changes. Use only when explicitly called."
+description: Generates an interactive HTML walkthrough for reviewing code changes. Use only when explicitly called, such as "walk me through this diff" or /review-walkthrough.
 license: CC-BY-SA-4.0
 disable-model-invocation: true
 ---

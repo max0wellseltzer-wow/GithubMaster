@@ -1,6 +1,6 @@
 ---
 name: recall-probe-quick
-description: Test whether a session keeps the facts it read after a compaction, using a small planted probe - 4 files, 2 arms (no step, and compact). Use when a compaction or memory piece is in question and a cheap answer is enough. Costs model sessions; asks before it runs.
+description: Tests whether facts survive a compaction with a small planted probe. Use when a compaction or memory piece is in doubt and a cheap answer is enough. Costs model runs, asks first.
 ---
 
 # Recall probe (quick)
@@ -36,3 +36,7 @@ out:     <folder path>
 - Ask before the run: every arm costs model calls.
 - The probe runs on a copy of the repo's own files; the repo itself is not changed.
 - With 4 planted facts, one lost fact is a quarter of the test. Say so, and use recall-probe-full before deciding.
+
+## When
+
+Test whether a session keeps the facts it read after a compaction, using a small planted probe - 4 files, 2 arms (no step, and compact). Use when a compaction or memory piece is in question and a cheap answer is enough. Costs model sessions; asks before it runs.

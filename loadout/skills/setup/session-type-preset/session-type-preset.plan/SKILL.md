@@ -1,6 +1,6 @@
 ---
 name: session-type-preset-plan
-description: Set a repo up for a planning session - reading a large body of notes or code without editing it, breadth first, with the preset deep-read. Use when someone plans, surveys or asks questions across many files before any change, or says "plan this session". Changes the repo settings only after a yes.
+description: Sets a repo up with deep-read for planning without edits. Use when someone plans, surveys or asks across many files before changes, or says "plan this session". Asks first.
 ---
 
 # Session type preset (plan)
@@ -35,3 +35,7 @@ The preset's limits and steps are what the session follows. The owner decides; t
 
 - Never apply without a yes in this conversation.
 - A planning session ends in a written plan, not in edits. If the owner starts to edit, say the preset is a read preset and ask whether to switch to deep.
+
+## When
+
+Set a repo up for a planning session - reading a large body of notes or code without editing it, breadth first, with the preset deep-read. Use when someone plans, surveys or asks questions across many files before any change, or says "plan this session". Changes the repo settings only after a yes.

@@ -1,6 +1,6 @@
 ---
 name: savepoint-restore-restore
-description: Put the working files back as one savepoint had them, or only the paths named, after showing exactly what would change. Use when a change went wrong and the user wants the earlier state back. Asks before it writes; a savepoint is taken first so the restore can be undone.
+description: Puts files back as a savepoint had them, after showing the changes. Use when a change went wrong and the user wants "the earlier state back". Saves a savepoint first and asks before it writes.
 ---
 
 # Savepoint restore (restore)
@@ -38,3 +38,7 @@ undo:      restore <number from the printout>
 - Ask before every restore. It overwrites working files.
 - Never restore a savepoint that does not exist; the tool refuses it, and so must the skill.
 - Files made since the savepoint are left in place. Say so, and name them.
+
+## When
+
+Put the working files back as one savepoint had them, or only the paths named, after showing exactly what would change. Use when a change went wrong and the user wants the earlier state back. Asks before it writes; a savepoint is taken first so the restore can be undone.

@@ -1,6 +1,6 @@
 ---
 name: model-router-read
-description: Name the cheapest model that passed a task kind, from the bench's existing rows - per sheet and arm, each model's runs, right answers and mean cost, and the cheapest model with no wrong run. Use when choosing a model for a kind of task, or before a model-router test. Reads only.
+description: Names the cheapest model with no wrong run for a task kind, from existing bench rows. Use when choosing a model for a kind of task, or before a model-router test. Read only.
 ---
 
 # Model router (read)
@@ -37,3 +37,7 @@ ROUTE:    <model> | none (<why>)
 
 - Same sheet label, same machine only. Rows from another round are not compared.
 - A cheaper model with a WRONG run is not the route.
+
+## When
+
+Name the cheapest model that passed a task kind, from the bench's existing rows - per sheet and arm, each model's runs, right answers and mean cost, and the cheapest model with no wrong run. Use when choosing a model for a kind of task, or before a model-router test. Reads only.

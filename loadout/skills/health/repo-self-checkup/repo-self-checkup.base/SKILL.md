@@ -1,6 +1,6 @@
 ---
 name: repo-self-checkup
-description: Run GithubMaster's own fast static checks on its parts and its whole, about two seconds, and say each fault - compile, load, docstrings, stdlib only, stacks, copies, words and tables. Use before a GithubMaster change is committed, at the start of work in GithubMaster, or when someone asks "is GithubMaster itself sound". Reads only and fixes nothing.
+description: Runs GHM's two-second static checks and names each fault. Use before committing a GHM change, at the start of work in GHM, or on "is GithubMaster itself sound". Read only.
 ---
 
 # Repo self checkup
@@ -33,3 +33,7 @@ for GithubMaster only, not for a workspace (use workspace-health-check-report fo
 - Read only. This skill fixes nothing, even an obvious fault. The owner decides.
 - A fault in a file the change did not touch is still a fault. Report it, and say it was there before.
 - Run it again after a fix to confirm the count.
+
+## When
+
+Run GithubMaster's own fast static checks on its parts and its whole, about two seconds, and say each fault - compile, load, docstrings, stdlib only, stacks, copies, words and tables. Use before a GithubMaster change is committed, at the start of work in GithubMaster, or when someone asks "is GithubMaster itself sound". Reads only and fixes nothing.

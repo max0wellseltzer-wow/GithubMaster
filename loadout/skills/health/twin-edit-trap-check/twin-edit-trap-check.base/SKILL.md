@@ -1,6 +1,6 @@
 ---
 name: twin-edit-trap-check
-description: Check whether a workspace's hook files are copies that differ from GithubMaster's source, so an edit made to a copy would never run or would be lost. Use before editing a hook or a guard, when a fix seems not to take effect, or when someone asks "did I edit the right file". Reads only and changes nothing.
+description: Checks whether hook files are copies drifted from GHM's source. Use before editing a hook or guard, when a fix seems not to take effect, or on "did I edit the right file". Read only.
 ---
 
 # Twin edit trap check
@@ -37,3 +37,7 @@ copy that drifted from the source is a fix that never reached the source. This c
 - Read only. Never copy the source over the copy, or the copy over the source, from this check.
 - Say which file is the one to edit: the source, never the copy.
 - A `differs` copy may hold an edit someone made in the workspace. Report it; the owner decides.
+
+## When
+
+Check whether a workspace's hook files are copies that differ from GithubMaster's source, so an edit made to a copy would never run or would be lost. Use before editing a hook or a guard, when a fix seems not to take effect, or when someone asks "did I edit the right file". Reads only and changes nothing.

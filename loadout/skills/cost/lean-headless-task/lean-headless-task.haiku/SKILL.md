@@ -1,6 +1,6 @@
 ---
 name: lean-headless-task-haiku
-description: Run one small task as a headless haiku session with the lean stack (shell only, no skills, low effort) and print its answer with its cost. Use when the task is a shell job or short check that does not need the full session, or when a cheap second answer or a per-task cost figure is wanted. Spends tokens, so say so first.
+description: Runs a small task as a lean headless haiku session and prints answer and cost. Use when a shell job or short check needs no full session, or for a cheap second answer. Spends tokens, say so first.
 ---
 
 # Lean headless task (haiku)
@@ -33,3 +33,7 @@ checked: <what you checked the answer against>
 
 - Shell only. For a task that must read files, use `lean-headless-task-read`.
 - Never put a secret in the task text; it is sent to the model.
+
+## When
+
+Run one small task as a headless haiku session with the lean stack (shell only, no skills, low effort) and print its answer with its cost. Use when the task is a shell job or short check that does not need the full session, or when a cheap second answer or a per-task cost figure is wanted. Spends tokens, so say so first.

@@ -1,6 +1,6 @@
 ---
 name: practice-recorder-add
-description: Record one owner ruling as a practice row, with the owner's exact words and today's date, in the practices table. Use when the owner gives a standing rule about how to work ("never do X", "always Y", "I do not want Z"), so it is kept in his own words. Asks before every write; the row is never reworded.
+description: Records an owner ruling verbatim with date as a practice row. Use when the owner gives a standing rule such as "never do X", "always Y" or "I do not want Z". Asks before every write.
 ---
 
 # Practice recorder (add)
@@ -28,3 +28,7 @@ adds the owner's exact words as a dated row, after he says yes.
 - One ruling per row. Two rulings are two rows.
 - A row the owner has not seen is not a ruling. Say so in the reply.
 - Never edit or delete an old row from here. Changing a row is the owner's decision, after a yes.
+
+## When
+
+Record one owner ruling as a practice row, with the owner's exact words and today's date, in the practices table. Use when the owner gives a standing rule about how to work ("never do X", "always Y", "I do not want Z"), so it is kept in his own words. Asks before every write; the row is never reworded.

@@ -1,6 +1,6 @@
 ---
 name: indra-memory-patch
-description: Change one fact in a codebook-form memory file (a current table plus a dated change log), keeping the old value with its date and reason. Use when a remembered fact changed and the memory must be updated, when the user says a memory is wrong, or to record a new value. Asks before it writes.
+description: Changes one fact in codebook memory, keeping the old value with date and reason. Use when a remembered fact changed, the user says "a memory is wrong", or to record a new value. Asks first.
 ---
 
 # Indra memory patch
@@ -47,3 +47,7 @@ check:   OK | FAULTS <count>
 - Never edit the file by hand. Hand edits break the one-value rule, and check will refuse them.
 - The file must already be in codebook form: an L1 table with a header, and an L2 change log. If it is not, say so; do not convert it here.
 - The indra gate (indra-check) checks the standard `[id]` form, not this one. Use changelog check for this form.
+
+## When
+
+Change one fact in a codebook-form memory file (a current table plus a dated change log), keeping the old value with its date and reason. Use when a remembered fact changed and the memory must be updated, when the user says a memory is wrong, or to record a new value. Asks before it writes.

@@ -1,6 +1,6 @@
 ---
 name: changed-tests-run
-description: Run only the test files that the changed code could affect, instead of the whole suite, before a commit or at the end of a session. Use when asked to run the tests for what changed, before committing, or when a full run is slow. Runs the changed tests and every test that imports a changed module.
+description: Runs only the tests the changed code could affect. Use when asked to "run the tests for what changed", before committing, or when the full run is slow.
 ---
 
 # Changed tests (run)
@@ -37,3 +37,7 @@ NOT RUN:  <changed files no test imports, or none>
 
 - A changed file with no test importing it is not covered by this run. Say so under NOT RUN.
 - Before a release or after a change to shared code, also run the full suite.
+
+## When
+
+Run only the test files that the changed code could affect, instead of the whole suite, before a commit or at the end of a session. Use when asked to run the tests for what changed, before committing, or when a full run is slow. Runs the changed tests and every test that imports a changed module.

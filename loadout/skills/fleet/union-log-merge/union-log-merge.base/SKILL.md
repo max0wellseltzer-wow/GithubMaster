@@ -1,6 +1,6 @@
 ---
 name: union-log-merge
-description: Resolve a merge conflict in an append-only file (proof rounds, changelogs, rename lists, test case tables, index rows) by keeping both sides in order and dropping only the markers, then check nothing was duplicated or reordered wrongly. Use when both branches added entries at the same place in a log-like file, such as PROOF.md, renames.txt or cases.txt.
+description: Resolves conflicts in append-only files by keeping both sides in order. Use when both branches added entries to a log-like file such as PROOF.md, renames.txt or cases.txt.
 ---
 
 # Union merge for logs
@@ -31,3 +31,7 @@ If a side removed or edited existing lines, it is not a union: resolve it by han
 
 If a snapshot records the file (a `contract` output case that prints CONTRACT.md), re-record that snapshot after
 the union, or the next check fails on a change that is right.
+
+## When
+
+Resolve a merge conflict in an append-only file (proof rounds, changelogs, rename lists, test case tables, index rows) by keeping both sides in order and dropping only the markers, then check nothing was duplicated or reordered wrongly. Use when both branches added entries at the same place in a log-like file, such as PROOF.md, renames.txt or cases.txt.
