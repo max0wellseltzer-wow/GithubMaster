@@ -1,0 +1,1 @@
+2026-12-24T19:20 | C:/GithubMaster | sonnet | 0/1 right | 0 no key | 0 no answer | 2,914,597 tokens | 1283 s | $1.23 | headroom-exam.toml d0d6ea331103 | arm bare

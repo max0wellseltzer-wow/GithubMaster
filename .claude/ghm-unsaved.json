@@ -1,11 +1,75 @@
 {
- "22d0d63a-25a9-4ec6-8eea-61804e7bcd71": {
+ "69b05a53-c623-49b0-b220-37ea01c757ea": {
   "pushed": {
    "C:\\GithubMaster": {
-    "digest": "0bc21d391b36d5fd8ce17512b16b3e54561abae1",
+    "digest": "4227dc72cd171ecf8380e963caa71e4dac347d17",
     "outcome": "refused (refused)"
+   },
+   "C:\\assay": {
+    "digest": "e439fa53ef7bf26701351f4084156dbff0fa3b4f",
+    "outcome": "refused (remote: error: GH007: Your push would publish a private email address.)"
+   },
+   "C:\\Autotrade": {
+    "digest": "df7ed0faf63878f85ccfa7d2f9a73cf89a4989cf",
+    "outcome": "refused (remote: error: GH007: Your push would publish a private email address.)"
+   },
+   "C:\\autotrade.2": {
+    "digest": "a23faa529b6f80ae3ab0c1d6b3652a471c8b02e7",
+    "outcome": "pushed"
+   },
+   "C:\\brain": {
+    "digest": "1bbfa97aa311a4002c24454a724ec64c3ce90211",
+    "outcome": "pushed"
+   },
+   "C:\\deck": {
+    "digest": "4946347724da5d5e5a9bbefff563e6eba25ddb1a",
+    "outcome": "pushed"
+   },
+   "C:\\deck-lab": {
+    "digest": "745cd8552b776dc33829d3b095e2387c4fce3a15",
+    "outcome": "pushed"
+   },
+   "C:\\deck-learn": {
+    "digest": "2f3fa97434980e9a46964c3b43ebf823721beb08",
+    "outcome": "pushed"
+   },
+   "C:\\ghm-nightshift": {
+    "digest": "48df95f4cf2cb6f0527a85c8605998a693bbc40c",
+    "outcome": "pushed"
+   },
+   "C:\\GithubMaster-backup-2026-11-30": {
+    "digest": "f4a95f08c65838037296d00569c8ddb6ba85c0f7",
+    "outcome": "refused (remote: error: GH007: Your push would publish a private email address.)"
+   },
+   "C:\\GithubMaster-old-history": {
+    "digest": "fe5538cee72c2e5bb8d650b602863aa586b8aac1",
+    "outcome": "refused (remote: error: GH007: Your push would publish a private email address.)"
+   },
+   "C:\\longhaul": {
+    "digest": "8f103e35c43614e4f028fb208a411c5702785a5c",
+    "outcome": "pushed"
+   },
+   "C:\\SLOPGITREPOS_andOtherpeoplesFormats": {
+    "digest": "cd8fd0f61706baf4c019230a2e7a791e6e4b0784",
+    "outcome": "refused (refused)"
+   },
+   "C:\\SLOPOG-archives": {
+    "digest": "86cd62f7b1bac35f1bd02423b0ad06fd8e7d47fc",
+    "outcome": "refused (refused)"
+   },
+   "C:\\Autotrade\\tv-forward": {
+    "digest": "7b99cdf41f1b6324526ca3f5982235b5ff8fe9ae",
+    "outcome": "pushed"
+   },
+   "C:\\Autotrade\\tv-screener": {
+    "digest": "4ea58af65befe854d4eb7eb1fb859d4dc3bc0d02",
+    "outcome": "pushed"
+   },
+   "C:\\Autotrade\\tv-tests": {
+    "digest": "f8377bdc0cfbd8ac35972fad39b6db096a28071e",
+    "outcome": "refused (remote: error: GH007: Your push would publish a private email address.)"
    }
   },
-  "said": "[unsaved] GithubMaster: refused (refused), so 143 files uncommitted in GithubMaster, 50 files uncommitted in focused-shtern-35a665, 2 files uncommitted in githubmaster-token-hooks-75924e and 3 more exist only here ; GithubMaster: looks secret, not saved: .claude/rules/memory/.claude_skills_merge-queue_queue_status.py.md, .claude/rules/memory/.claude_startpack.txt.md, .claude/rules/memory/.claude_switchboard.json.md and 31 more ; outside any repo, changed this session: pagefile.sys, swapfile.sys"
+  "said": "[unsaved] GithubMaster: refused (refused), so 220 files uncommitted in GithubMaster, 50 files uncommitted in focused-shtern-35a665, 2 files uncommitted in githubmaster-token-hooks-75924e and 3 more exist only here ; GithubMaster: looks secret, not saved: .claude/rules/memory/.claude_skills_merge-queue_queue_status.py.md, .claude/rules/memory/.claude_startpack.txt.md, .claude/rules/memory/.claude_switchboard.json.md and 31 more ; outside any repo, changed this session: System Volume Information, actions-runner, pagefile.sys"
  }
 }
