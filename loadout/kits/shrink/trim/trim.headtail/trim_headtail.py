@@ -9,7 +9,9 @@ its line number, so the failing test's name is in the text the model reads. Outp
 Carries row folding from trim.rows (folded 2026-12-18): a run of 4 or more alike kept rows (the same directory, or the
 same first 12 characters) shows as the first row and `x n`; paths are compared by directory, not by their first 12 characters.
 Cost every session: one hook run per Bash call, nothing read at start, nothing written.
-Measured: not measured.
+Measured: Replayed 2026-12-19 (trim_bench.py, 147 transcripts, workshop/research/2026-12-18_burst-control/trim-tournament.md):
+saves 182,530 to 282,230 B over trim.pointer but keeps no copy of what it cuts and hid an
+error line nothing later showed; not installed.
 """
 
 from __future__ import annotations

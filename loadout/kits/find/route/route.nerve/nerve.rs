@@ -793,8 +793,25 @@ fn decide(input: &[u8]) -> Result<(), &'static str> {
 fn defer(input: &[u8]) -> ! {
     let Some(dir) = here() else { exit(0) };
     let python = env::var("LACE_NERVE_PYTHON").unwrap_or_else(|_| "python".to_string());
-    let child = Command::new(python).args(["-S", "-B"]).arg(dir.join("nerve.py")).arg("--hook").stdin(Stdio::piped()).spawn();
-    let Ok(mut child) = child else { exit(0) }; // no interpreter: the prompt goes to the model, as when any hook is missing
+    // ETXTBSY (26 on Linux and macOS): the interpreter's file is still open for writing somewhere, as when it was
+    // written a moment ago and a process forked meanwhile holds the handle (a just-installed shim, a busy CI box).
+    // It passes in milliseconds; read as "no interpreter" it dropped the prompt's hook in silence. Tried again.
+    let mut tries = 0;
+    let child = loop {
+        let got = Command::new(&python).args(["-S", "-B"]).arg(dir.join("nerve.py")).arg("--hook").stdin(Stdio::piped()).spawn();
+        match got {
+            Err(e) if e.raw_os_error() == Some(26) && cfg!(unix) && tries < 50 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            other => break other,
+        }
+    };
+    let mut child = match child {
+        Ok(child) => child,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => exit(0), // no interpreter: the prompt goes to the model, as when any hook is missing
+        Err(_) => exit(1), // an interpreter there that cannot start: a hook's plain error, never a silent pass
+    };
     if let Some(mut stdin) = child.stdin.take() {
         let _ = stdin.write_all(input);
     }
@@ -803,7 +820,7 @@ fn defer(input: &[u8]) -> ! {
     // (attack round 18): its failure is passed on as 1, a hook's plain error. So is 2: Claude Code reads a hook's 2
     // as "block this prompt", the Python hook never ends 2 by itself (it blocks with its JSON answer), and python
     // ends 2 when nerve.py is not there, so with the file gone every prompt handed off was refused (round 19).
-    let code = child.wait().ok().and_then(|s| s.code()).unwrap_or(0);
+    let code = child.wait().ok().and_then(|s| s.code()).unwrap_or(1); // killed by a signal: an error, not a pass
     exit(if code == 126 || code == 127 || code == 2 { 1 } else { code })
 }
 

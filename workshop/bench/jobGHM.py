@@ -287,6 +287,9 @@ def chat(cmd: list, wt: Path, env: dict, messages: list) -> tuple:
         turns.append({"k": k, "usd": res.get("total_cost_usd"), "calls": res.get("num_turns"),
                       "read": u.get("cache_read_input_tokens"), "write": u.get("cache_creation_input_tokens"),
                       "out": u.get("output_tokens"), "said": (res.get("result") or "")[:200]})
+        if res.get("api_error"):               # usage_limit_reached and kin: the model did not answer; stop here
+            err = str(res["api_error"])
+            break
     p.stdin.close()
     try:
         p.wait(timeout=600)
@@ -426,6 +429,9 @@ def run_job_arm(job: Path, spec: dict, arm: dict, name: str, i: int, model: str,
         turns += more
         compactions += c
         sid = sid2 or sid
+    if err and "limit" in err:      # the model never answered: no row, so no arm is scored WRONG for it
+        held.unlink(missing_ok=True)
+        raise SystemExit(f"JOB VOID: {job.name}/{name}.{i} hit {err}; nothing was scored. Run again once the window resets.")
     sent_back = sent_backs(transcript(sid))
     graded = grade(job, wt)
     child = sum(json.loads(x).get("usd") or 0 for x in ledger.read_text().splitlines()) if ledger.is_file() else 0
@@ -580,6 +586,15 @@ def selftest() -> int:
             r = run_job_arm(job, pj, {}, "r", 0, "haiku", t, po)
             assert said == ["b"] and r["grade"] == "PASSED 1/1", said
             assert not po.with_suffix(".paused.json").exists(), "the checkpoint outlived its row"
+            # a usage limit is no run: it stops the race and writes no row (GHM Jr, 2026-12-23: a limit made 5 runs
+            # of a bench read as "the plugin failed")
+            g.update(chat=lambda cmd, wt, env, ms: ([], "usage_limit_reached", 0, "s1"))
+            vo = t / "v.0.json"
+            try:
+                run_job_arm(job, {"messages": ["a"]}, {}, "v", 0, "haiku", t, vo)
+                raise AssertionError("a usage-limit run was scored")
+            except SystemExit as stop:
+                assert "VOID" in str(stop) and not vo.exists(), "a usage-limit run wrote a row"
         finally:
             g.update(saved)
         made = new("fresh", t / "jobs")

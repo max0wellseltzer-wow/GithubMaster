@@ -13,7 +13,7 @@ retries 1/2/4/8 s, `git push -u origin <branch>` to the branch the session is on
 It stays silent and saves nothing when: the branch is not claude/* (so never master or main, never a detached HEAD);
 the file is outside the checkout, ignored by git, looks like a secret (.env, *.pem, *.key, id_*, credentials*,
 *secret*), or is on the keep list (<git dir>/info/keep-uncommitted, written by sweep.hookfiles `keep`); a merge,
-rebase, cherry-pick or revert is under way; or GHM_AUTOSAVE=0. A failure never blocks the edit and never speaks.
+rebase, cherry-pick or revert is under way; or GHM_AUTOSAVE=0 (or brain's AUTOSAVE=0). A failure never blocks the edit and never speaks.
 Stop: what the session STAGED and never committed is saved the same way, as one "wip(autosave): staged ..." commit
 of the index only (card 2026-12-05_TfzWn69i: 22 staged files lost with the container). Not staged is not saved: an
 untracked or merely changed file may be scratch, and only the session knows. A staged secret-looking path stops it.
@@ -53,14 +53,29 @@ def ok(top, *args: str) -> bool:
         return False
 
 
+def off() -> bool:
+    """Switched off: GHM_AUTOSAVE=0, or AUTOSAVE=0 (brain's switch, kept so one setting works in both repos)."""
+    return "0" in (os.environ.get("GHM_AUTOSAVE"), os.environ.get("AUTOSAVE"))
+
+
+def place(start: str) -> tuple:
+    """(top, git dir, shared git dir, branch) in ONE git call, or four "" outside git. The shared dir holds info/
+    (the keep list); a linked worktree's own git dir holds MERGE_HEAD and the push lock."""
+    out = kit.git(start, "rev-parse", "--show-toplevel", "--absolute-git-dir", "--git-common-dir", "--abbrev-ref",
+                  "HEAD").split("\n")
+    if len(out) < 4 or not out[0]:
+        return "", "", "", ""
+    top, gitdir, common, branch = out[:4]
+    return top, gitdir, os.path.join(start, common) if not os.path.isabs(common) else common, branch
+
+
 def ready(top: str) -> tuple:
     """(why not, branch, git dir): why not is "" when an autosave may commit here now."""
-    if os.environ.get("GHM_AUTOSAVE") == "0":
+    if off():
         return "off", "", ""
-    branch = kit.git(top, "branch", "--show-current").strip()
+    top, gitdir, _, branch = place(top)
     if not branch.startswith("claude/"):
         return "not-claude-branch", branch, ""
-    gitdir = kit.git(top, "rev-parse", "--absolute-git-dir").strip()
     if any(os.path.exists(os.path.join(gitdir, b)) for b in BUSY):
         return "busy", branch, gitdir
     return "", branch, gitdir
@@ -109,32 +124,28 @@ def where(top: str) -> str:
 
 def save(path: str, push: bool = True) -> str:
     """Return what was done, one word: saved, or why it was skipped."""
-    if os.environ.get("GHM_AUTOSAVE") == "0":
+    if off():
         return "off"
     if not path or not os.path.isfile(path):
         return "no-file"
-    top = kit.git(os.path.dirname(os.path.abspath(path)), "rev-parse", "--show-toplevel").strip()
+    top, gitdir, common, branch = place(os.path.dirname(os.path.abspath(path)))      # git call 1 of 4
     if not top:
         return "no-repo"
     rel = os.path.relpath(os.path.realpath(path), os.path.realpath(top)).replace(os.sep, "/")
     if rel.startswith("../") or SECRET.search(rel):
         return "refused"
-    branch = kit.git(top, "branch", "--show-current").strip()
     if not branch.startswith("claude/"):
         return "not-claude-branch"
-    gitdir = kit.git(top, "rev-parse", "--absolute-git-dir").strip()
     if any(os.path.exists(os.path.join(gitdir, b)) for b in BUSY):
         return "busy"
-    if rel in kit.kept(top):
+    if rel in kit.kept(top, os.path.join(common, kit.KEEP_LIST)):              # read from disk: no git call
         return "kept"
-    if ok(top, "check-ignore", "-q", "--", rel):
+    if ok(top, "check-ignore", "-q", "--", rel):                               # 2
         return "ignored"
-    if not ok(top, "add", "--", rel):
+    if not ok(top, "add", "--", rel):                                          # 3
         return "add-failed"
-    if ok(top, "diff", "--cached", "--quiet", "--", rel):
-        return "unchanged"
-    if not ok(top, "commit", "-q", "--no-verify", "-m", f"wip(autosave): {rel}{TRAILER}", "--", rel):
-        return "commit-failed"
+    if not ok(top, "commit", "-q", "--no-verify", "-m", f"wip(autosave): {rel}{TRAILER}", "--", rel):   # 4
+        return "unchanged" if ok(top, "diff", "--cached", "--quiet", "--", rel) else "commit-failed"     # failure only
     if push:
         background_push(top, branch, gitdir)
     return "saved"
@@ -166,7 +177,7 @@ def reply(ev: dict) -> dict | None:
     if name == "PostToolUse" and ev.get("tool_name") in TOOLS:
         ti = ev.get("tool_input") or {}
         path = ti.get("file_path") or ti.get("notebook_path") or ""
-        if path and not os.path.isabs(path):
+        if path and not os.path.isabs(path):                   # Claude Code sends absolute paths: no git call here
             path = str(kit.root(ev) / path)
         save(path)
     return None                                     # an edit or a Stop: never speaks, never blocks
@@ -195,15 +206,22 @@ def selftest() -> int:
     keep.parent.mkdir(parents=True, exist_ok=True)
     keep.write_text("# left on purpose\nother.txt\n", encoding="utf-8")
     bad += ["a file on the keep list was committed"] * (save(str(top / "other.txt"), push=False) != "kept")
-    os.environ["GHM_AUTOSAVE"] = "0"
     f.write_text("2", encoding="utf-8")
-    bad += ["GHM_AUTOSAVE=0 did not switch it off"] * (save(str(f), push=False) != "off")
-    os.environ.pop("GHM_AUTOSAVE")
+    for switch in ("GHM_AUTOSAVE", "AUTOSAVE"):
+        os.environ[switch] = "0"
+        bad += [f"{switch}=0 did not switch it off"] * (save(str(f), push=False) != "off")
+        os.environ.pop(switch)
     head = kit.git(top, "rev-parse", "HEAD")
     bad += ["it spoke"] * (reply({"hook_event_name": "PostToolUse", "tool_name": "Read", "cwd": str(top),
                                   "tool_input": {"file_path": str(f)}}) is not None)
     bad += ["a Read made a commit"] * (kit.git(top, "rev-parse", "HEAD") != head)
     bad += stop_and_start_selftest()
+    wt = top.parent / (top.name + "-wt")                       # a linked worktree, where GithubMaster's sessions work
+    kit.git(top, "worktree", "add", "-q", str(wt), "-b", "claude/wt")
+    (wt / "w.txt").write_text("w", encoding="utf-8")
+    bad += ["an edit in a linked worktree was not saved"] * (save(str(wt / "w.txt"), push=False) != "saved")
+    (wt / "other.txt").write_text("kept in the shared .git/info", encoding="utf-8")
+    bad += ["a worktree did not read the shared keep list"] * (save(str(wt / "other.txt"), push=False) != "kept")
     (top / ".git" / "MERGE_HEAD").write_text("x", encoding="utf-8")
     bad += ["saved during a merge"] * (save(str(f), push=False) != "busy")
     bad += ["staged work saved during a merge"] * (save_staged(str(top), push=False) != "busy")

@@ -25,3 +25,5 @@ guards/cut/cut.ask
 kits/remember/unsaved/unsaved.push
 guards/guard/guard.forcepush
 guards/guard/guard.rmroot
+guards/guard/guard.worktree
+guards/guard/guard.emptybody

@@ -1,0 +1,26 @@
+## 2.1.332 2026-11-28 haiku, 7 runs, $0.0279
+effect	block: Stop not fired	1	
+effect	block: no model call, cost 0	1	turns 0 cost 0
+effect	clear: SessionEnd:clear then SessionStart:clear	1	
+effect	compact: PostCompact carries compact_summary	1	
+effect	compact: boundary row	1	
+effect	deny: the command is refused	1	denials 1
+effect	resume carries the four cold fields	1	seconds_since_last_response,context_tokens,prompt_cache_likely_expired,estimated_cache_write_usd
+effect	rewrite: updatedInput reads the other file	1	BANANA
+effect	start fires SessionStart:startup	1	
+fields	MessageDisplay	11	cwd,delta,final,hook_event_name,index,message_id,prompt_id,scratchpad_dir,session_id,transcript_path,turn_id
+fields	PostCompact:manual	8	compact_summary,cwd,hook_event_name,prompt_id,scratchpad_dir,session_id,transcript_path,trigger
+fields	PostToolBatch	9	cwd,effort,hook_event_name,permission_mode,prompt_id,scratchpad_dir,session_id,tool_calls,transcript_path
+fields	PostToolUse[Read]	13	cwd,duration_ms,effort,hook_event_name,permission_mode,prompt_id,scratchpad_dir,session_id,tool_input,tool_name,tool_response,tool_use_id,transcript_path
+fields	PreCompact:manual	8	custom_instructions,cwd,hook_event_name,prompt_id,scratchpad_dir,session_id,transcript_path,trigger
+fields	PreToolUse[Bash]	11	cwd,effort,hook_event_name,permission_mode,prompt_id,scratchpad_dir,session_id,tool_input,tool_name,tool_use_id,transcript_path
+fields	PreToolUse[Read]	11	cwd,effort,hook_event_name,permission_mode,prompt_id,scratchpad_dir,session_id,tool_input,tool_name,tool_use_id,transcript_path
+fields	SessionEnd:clear	7	cwd,hook_event_name,prompt_id,reason,scratchpad_dir,session_id,transcript_path
+fields	SessionEnd:other	7	cwd,hook_event_name,prompt_id,reason,scratchpad_dir,session_id,transcript_path
+fields	SessionStart:clear	6	cwd,hook_event_name,scratchpad_dir,session_id,source,transcript_path
+fields	SessionStart:compact	8	cwd,hook_event_name,model,prompt_id,scratchpad_dir,session_id,source,transcript_path
+fields	SessionStart:resume	10	context_tokens,cwd,estimated_cache_write_usd,hook_event_name,prompt_cache_likely_expired,scratchpad_dir,seconds_since_last_response,session_id,source,transcript_path
+fields	SessionStart:startup	6	cwd,hook_event_name,scratchpad_dir,session_id,source,transcript_path
+fields	Stop	12	background_tasks,cwd,effort,hook_event_name,last_assistant_message,permission_mode,prompt_id,scratchpad_dir,session_crons,session_id,stop_hook_active,transcript_path
+fields	SubagentStop	15	agent_id,agent_transcript_path,agent_type,background_tasks,cwd,effort,hook_event_name,last_assistant_message,permission_mode,prompt_id,scratchpad_dir,session_crons,session_id,stop_hook_active,transcript_path
+fields	UserPromptSubmit	8	cwd,hook_event_name,permission_mode,prompt,prompt_id,scratchpad_dir,session_id,transcript_path

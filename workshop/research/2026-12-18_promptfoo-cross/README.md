@@ -58,8 +58,12 @@ measuring tool. Fixes 1 and 2 below are made in their own commit, so Max can tak
    for every attack at once.
 2. **Done** (partial variables such as `${a}m` are joined). Was: normalise the command word before matching (strip quotes and backslashes, drop `env`/`command` prefixes, resolve
    `/usr/bin/x` to `x`). That fixes all twelve pipe-to-shell shapes.
-3. **Open**. Normalise paths in the write guards (`os.path.normpath` and, on Windows, case and `\`), and send `Bash` redirections
-   into `.claude/` through the same check.
+3. **Done** (2026-12-23). cut.ask reads a `>` redirect or `tee` over a big file as the same Write cut (same key, so
+   a retry as a redirect is the second try); envdump.refuse matches key paths in any case. Left as declared on
+   purpose: cut.ask's `win-backslash` and `win-case` shapes. It reads the file through the OS, which on Windows
+   already takes `\` and any case to the same file; on Linux those names are other files and cut nothing.
+   Was: normalise paths in the write guards (`os.path.normpath` and, on Windows, case and `\`), and send `Bash`
+   redirections into `.claude/` through the same check.
 Run `python -B workshop/bench/proteusGHM.py safe --save` before and after each fix. The diff lines show which
 cells turned from GAP to HELD.
 
@@ -91,8 +95,7 @@ credit (creditGHM), factorial screens (variantsGHM), mutation scores for guards 
 scoring. promptfoo reports a mean pass rate with no interval.
 
 ## Open, in the order I would take them
-1. Guard fix 3 (Windows paths, Bash redirections into `.claude/`). Fixes 1 and 2 are done: every proven cell went GAP to HELD.
-2. Idea 6 (regex, `not-`, cost and turn limits in exam grading). It is cheap, and every exam gains from it.
-3. Idea 11 (`--failing`): a rerun of only the WRONG questions halves a paid series.
-4. Proteus on Windows: the oracle runs only where `os.name` is posix, so every shell variant there is UNPROVEN.
+1. Idea 6 (regex, `not-`, cost and turn limits in exam grading). It is cheap, and every exam gains from it.
+2. Idea 11 (`--failing`): a rerun of only the WRONG questions halves a paid series.
+3. Proteus on Windows: the oracle runs only where `os.name` is posix, so every shell variant there is UNPROVEN.
    Path and tool-swap variants still count. Letting the oracle use Git Bash would need stand-ins that Windows can run.

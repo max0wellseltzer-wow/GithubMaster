@@ -1,0 +1,8 @@
+[
+ "--jit",
+ "PreToolUse~pytest|unittest|npm test|npx jest|go test|cargo test|tox=Tests: `pytest -q`; a failure comes cut to evidence. Grep it, do not rerun.",
+ "--jit",
+ "UserPromptSubmit~librar|framework|\\bsdk\\b|package|api docs|install =A library skill: `python3 ../brain/skill-library/librarian/find.py <words>`, read the SKILL.md it names; never install one.",
+ "--graft",
+ "layers.py\" ledger=UserPromptSubmit:after:100000,every:12,cap:4000"
+]

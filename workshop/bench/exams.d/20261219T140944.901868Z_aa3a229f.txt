@@ -1,0 +1,1 @@
+2026-12-18T22:16 | /home/user/GithubMaster/.claude/worktrees/wave3-425 | haiku | 1/1 right | 0 no key | 0 no answer | 3,069,653 tokens | 947 s | $0.13 | headroom-exam.toml d0d6ea331103 | arm bone-ledger

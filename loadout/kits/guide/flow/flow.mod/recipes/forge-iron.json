@@ -1,0 +1,6 @@
+[
+ "--wrap",
+ "PreToolUse@rtk_guard.py=harden,tool:^Bash$",
+ "--wrap",
+ "fractal.py\" hook=cap:800"
+]

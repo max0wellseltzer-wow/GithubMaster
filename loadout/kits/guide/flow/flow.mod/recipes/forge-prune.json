@@ -1,0 +1,8 @@
+[
+ "--wrap",
+ "graph_fresh.py=die:4",
+ "--wrap",
+ "doctorGHM.py=die:4",
+ "--wrap",
+ "readyGHM.py=die:4"
+]
