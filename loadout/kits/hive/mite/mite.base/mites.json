@@ -5,13 +5,34 @@
   "say": "You are a watchmaker. One tooth of one wheel is bent; the rest of the watch is perfect. Listen to what the check expects, find the tooth, bend it back.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "858c5e32263e",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.001133,
+   "final": [
+    7,
+    12
+   ],
+   "passed": false
   }
  },
  "mend-rewinder": {
   "job": "mend",
   "born": "designed",
   "say": "You live backwards. Start at the check's expected values and walk up the code until a line could not have produced them.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "4d80689e3a7b",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.001613
+  }
  },
  "mend-twin": {
   "job": "mend",
@@ -19,6 +40,14 @@
   "say": "You remember the file from yesterday, before one character changed. Say which line looks different from memory.",
   "genes": {
    "think": "note"
+  },
+  "exam": {
+   "stamp": "ac9328f6d80a",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.002631
   }
  },
  "mend-miser": {
@@ -28,6 +57,19 @@
   "genes": {
    "effort": "low",
    "shots": 1
+  },
+  "exam": {
+   "stamp": "3e8876afe307",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.001756,
+   "final": [
+    8,
+    12
+   ],
+   "passed": false
   },
   "shown": [
    {
@@ -45,13 +87,166 @@
   "say": "You are a judge: the docstring is the law, the check is the witness, one line is guilty. Convict only the line both of them accuse.",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "f3d2fbfb3ed3",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.001655
   }
  },
  "mend-plain": {
   "job": "mend",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "7eb6041ad57b",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.001304,
+   "final": [
+    9,
+    12
+   ],
+   "passed": false
+  }
+ },
+ "mend-plainxmiser1": {
+  "job": "mend",
+  "born": "bred",
+  "say": "You pay a coin for every character you change. One operator, one word or one digit is all you can afford.",
+  "genes": {
+   "effort": "low"
+  },
+  "parents": [
+   "mend-plain",
+   "mend-miser"
+  ],
+  "exam": {
+   "stamp": "4bfc444ac070",
+   "practice": [
+    1,
+    4
+   ],
+   "cost": 0.00253
+  }
+ },
+ "mend-rewinderxplain2": {
+  "job": "mend",
+  "born": "bred",
+  "say": "You are an abacus. Add from the top, then from the bottom. Both must agree.",
+  "genes": {},
+  "parents": [
+   "mend-rewinder",
+   "mend-plain"
+  ],
+  "exam": {
+   "stamp": "ed222fda0b41",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.001555,
+   "final": [
+    8,
+    12
+   ],
+   "passed": false
+  }
+ },
+ "mend-miserxplain3": {
+  "job": "mend",
+  "born": "bred",
+  "say": "",
+  "genes": {
+   "effort": "low",
+   "shots": 1,
+   "votes": 3
+  },
+  "parents": [
+   "mend-miser",
+   "mend-plain"
+  ],
+  "exam": {
+   "stamp": "b7bce6a96015",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.005647
+  },
+  "shown": [
+   {
+    "text": "1| \"\"\"Where this PC stands in its five-hour usage window: what was spent in it, and when it resets.\n2| \n3|     UserPromptSubmit hook:  python -S -B .claude/hooks/usage_window.py\n4|     python .claude/hooks/usage_window.py now           the window now, and the last week's windows\n5|     python usage_window.py --selftest\n6| \n7| A subscription's usage is counted in windows of five hours that start with the first request after the last window\n8| ended. A heavy task started near a window's end runs into its limit halfway, and the half done is paid again after\n9| the wait (a context rebuilt, files read again). Claude Code shows no window. This hook works it out from the\n10| transcripts every session on this PC wrote (~/.claude/projects/*/, subagents too, the last DAYS days): each\n11| request's usage, weighed by its list price relative to plain input (input 1, cache write 1.25, cache read 0.1,\n12| output 5: \"input-token equivalents\"), the windows walked from the first request on. Its limit is not known, so the\n13| yardstick is this PC's own: the largest window of the last week. When the window now passes SHARE of it, the session\n14| is told once per window: spent so far, the week's largest, and the time it resets, so a heavy task can wait for the\n15| reset or be cut smaller. Silent otherwise. A request's own lines are counted once (by message id).\n16| nearest: budget.meter (what the next turn of this session costs) and budget.cap (this session's limit); delta: here\n17| it is the window across every session on the PC, against its own history. Cost every session: no tokens until the\n18| window passes SHARE, then one line, once. State: per transcript, its counted rows, in the system temp folder.\n19| Standard library only.\n20| \"\"\"\n21| from __future__ import annotations\n22| \n23| import json\n24| import sys\n25| import tempfile\n26| import time\n27| from datetime import datetime\n28| from pathlib import Path\n29| \n30| HOURS = 5\n31| DAYS = 7\n32| SHARE = 0.8\n33| WEIGHT = {\"input_tokens\": 1.0, \"cache_creation_input_tokens\": 1.25, \"cache_read_input_tokens\": 0.1, \"output_tokens\": 5.0}\n34| HOME = Path(tempfile.gettempdir()) / \"ghm-usage-window\"\n35| \n36| \n37| def when(stamp: str) -> float:\n38|     try:\n39|         return datetime.fromisoformat(stamp.replace(\"Z\", \"+00:00\")).timestamp()\n40|     except (TypeError, ValueError):\n41|         return 0.0\n42| \n43| \n44| def rows(path: Path) -> list[list]:\n45|     \"\"\"[time, weight] for each request in one transcript, each message id once.\"\"\"\n46|     out, seen = [], set()\n47|     try:\n48|         lines = path.read_text(encoding=\"utf-8\", errors=\"replace\").splitlines()\n49|     except OSError:\n50|         return out\n51|     for line in lines:\n52|         if '\"usage\"' not in line:\n53|             continue\n54|         try:\n55|             event = json.loads(line)\n56|         except ValueError:\n57|             continue\n58|         message = event.get(\"message\") if isinstance(event, dict) else None\n59|         usage = message.get(\"usage\") if isinstance(message, dict) else None\n60|         if not isinstance(usage, dict) or message.get(\"id\") in seen:\n61|             continue\n62|         seen.add(message.get(\"id\"))\n63|         weight = sum(float(usage.get(part) or 0) * w for part, w in WEIGHT.items())\n64|         if weight > 0:\n65|             out.append([when(str(event.get(\"timestamp\") or \"\")), round(weight)])\n66|     return out\n67| \n68| \n69| def all_rows(projects: Path, days: int = DAYS, home: Path = HOME, now: float | None = None) -> list[list]:\n70|     \"\"\"Every request of the last `days` on this PC, oldest first. A transcript unchanged since last time is not re-read.\"\"\"\n71|     now, out = now or time.time(), []\n72|     cache_path = home / \"rows.json\"\n73|     try:\n74|         cache = json.loads(cache_path.read_text(encoding=\"utf-8\"))\n75|     except (OSError, ValueError):\n76|         cache = {}\n77|     fresh = {}\n78|     for path in projects.glob(\"**/*.jsonl\"):\n79|         try:\n80|             stat = path.stat()\n81|         except OSError:\n82|             continue\n83|         if stat.st_mtime < now - days * 86400:\n84|             continue\n85|         key, mark = str(path), [stat.st_size, stat.st_mtime]\n86|         fresh[key] = cache[key] if key in cache and cache[key][0] == mark else [mark, rows(path)]\n87|         out += [row for row in fresh[key][1] if row[0] >= now - days * 86400]\n88|     home.mkdir(parents=True, exist_ok=True)\n89|     cache_path.write_text(json.dumps(fresh), encoding=\"utf-8\")\n90|     return sorted(out)\n91| \n92| \n93| def windows(found: list[list]) -> list[list]:\n94|     \"\"\"[start, spent] for each five-hour window, walked from the first request on.\"\"\"\n95|     out = []\n96|     for stamp, weight in found:\n97|         if not out or stamp >= out[-1][0] + HOURS * 3600:\n98|             out.append([stamp, 0])\n99|         out[-1][1] += weight\n100|     return out\n101| \n102| \n103| def current(projects: Path | None = None, home: Path = HOME, now: float | None = None) -> tuple[float, float, float]:\n104|     \"\"\"(start, spent, the last week's largest window) of the window now; (0, 0, 0) when none is open.\n105|     budget.price reads it too: a task whose usual cost is more than the window has left is told the reset time.\"\"\"\n106|     now = now or time.time()\n107|     found = windows(all_rows(projects or Path.home() / \".claude\" / \"projects\", DAYS, home, now))\n108|     if not found or now >= found[-2][0] + HOURS * 3600:\n109|         return 0.0, 0.0, 0.0\n110|     return found[-1][0], found[-1][1], max((w[1] for w in found[:-1]), default=0)\n111| \n112| \n113| def reply(told: dict, projects: Path | None = None, home: Path = HOME, now: float | None = None) -> str:\n114|     if told.get(\"hook_event_name\") != \"UserPromptSubmit\":\n115|         return \"\"\n116|     now = now or time.time()\n117|     start, spent, largest = current(projects, home, now)\n118|     if not start:\n119|         return \"\"\n120|     told_path = home / \"told.json\"\n121|     try:\n122|         said = json.loads(told_path.read_text(encoding=\"utf-8\"))\n123|     except (OSError, ValueError):\n124|         said = {}\n125|     if not largest or spent < SHARE * largest or said.get(\"start\") == start:\n126|         return \"\"\n127|     told_path.write_text(json.dumps({\"start\": start}), encoding=\"utf-8\")\n128|     reset = time.strftime(\"%H:%M\", time.localtime(start + HOURS * 3600))\n129|     return (f\"[budget.window: this five-hour usage window has spent {spent / 1e6:.1f}M input-token equivalents, \"\n130|             f\"{spent / largest:.0%} of the largest window of the last {DAYS} days ({largest / 1e6:.1f}M). It resets at \"\n131|             f\"{reset}. A heavy task started now may meet the limit halfway: tell the owner, and offer to cut it smaller \"\n132|             f\"or start it after {reset}.]\")\n133| \n134| \n135| def selftest() -> int:\n136|     bad, root = [], Path(tempfile.mkdtemp())\n137|     projects, home = root / \"projects\", root / \"state\"\n138|     folder = projects / \"-r-a\"\n139|     folder.mkdir(parents=True)\n140|     now = time.time()\n141|     def line(stamp, ident, **usage):\n142|         return json.dumps({\"type\": \"assistant\", \"timestamp\": datetime.fromtimestamp(stamp).astimezone().isoformat(),\n143|                            \"message\": {\"id\": ident, \"usage\": usage}}) + \"\\n\"\n144|     old = now - 2 * 86400\n145|     big = \"\".join(line(old + n * 60, f\"o{n}\", input_tokens=10, cache_read_input_tokens=1_000_000) for n in range(10))\n146|     (folder / \"old.jsonl\").write_text(big, encoding=\"utf-8\")       # a window of 10 x 100,010\n147|     small = line(now - 3600, \"n1\", output_tokens=1000) * 3            # one message, logged in three lines\n148|     (folder / \"new.jsonl\").write_text(small, encoding=\"utf-8\")\n149|     got = rows(folder / \"new.jsonl\")\n150|     bad += [\"a message's lines were counted more than once\"] * (got != [[got[0][0], 5000]] if got else True)\n151|     ask = {\"hook_event_name\": \"UserPromptSubmit\"}\n152|     bad += [\"a small window was called near its limit\"] * bool(reply(ask, projects, home, now))\n153|     more = \"\".join(line(now - 1800 + n, f\"m{n}\", cache_read_input_tokens=900_000) for n in range(10))\n154|     (folder / \"more.jsonl\").write_text(more, encoding=\"utf-8\")\n155|     said = reply(ask, projects, home, now)\n156|     bad += [\"a window past its share was not told\"] * (\"resets at\" not in said)\n157|     bad += [\"the same window was told twice\"] * bool(reply(ask, projects, home, now))\n158|     later = now + 6 * 3600\n159|     bad += [\"a window that is over was told\"] * bool(reply(ask, projects, home, later))\n160|     bad += [\"another event was answered\"] * bool(reply({\"hook_event_name\": \"Stop\"}, projects, home, now))\n161|     for item in bad:\n162|         print(\"  \" + item)\n163|     print(\"USAGE WINDOW FAILED\" if bad else \"USAGE WINDOW OK\")\n164|     return 1 if bad else 0\n165| \n166| \n167| if __name__ == \"__main__\":\n168|     if sys.argv[1:2] == [\"--selftest\"]:\n169|         sys.exit(selftest())\n170|     if sys.argv[1:2] == [\"now\"]:\n171|         found = windows(all_rows(Path.home() / \".claude\" / \"projects\"))\n172|         for start, spent in found:\n173|             print(f\"{time.strftime('%a %H:%M', time.localtime(start))}  {spent / 1e6:8.2f}M\")\n174|         if found and time.time() < found[-1][0] + HOURS * 3600:\n175|             print(f\"now: {found[-1][1] / 1e6:.2f}M, resets {time.strftime('%H:%M', time.localtime(found[-1][0] + HOURS * 3600))}\")\n176|         sys.exit(0)\n177|     try:\n178|         event = json.loads(sys.stdin.read() or \"{}\")\n179|         event = event if isinstance(event, dict) else {}\n180|         said = reply(event)\n181|         if said:\n182|             sys.stdout.reconfigure(encoding=\"utf-8\", errors=\"replace\")\n183|             print(said)\n184|     except Exception:                                        # no line is better than a wrong one\n185|         pass\n186|     sys.exit(0)\n187| ",
+    "best": [
+     108,
+     "    if not found or now >= found[-1][0] + HOURS * 3600:"
+    ]
+   }
+  ]
+ },
+ "mend-watchmakerxplain4": {
+  "job": "mend",
+  "born": "bred",
+  "say": "You are a watchmaker. One tooth of one wheel is bent; the rest of the watch is perfect. Listen to what the check expects, find the tooth, bend it back.",
+  "genes": {
+   "effort": "low",
+   "shots": 2
+  },
+  "parents": [
+   "mend-watchmaker",
+   "mend-plain"
+  ],
+  "exam": {
+   "stamp": "4d29d6c34f31",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.001924
+  },
+  "shown": [
+   {
+    "text": "1| \"\"\"Where this PC stands in its five-hour usage window: what was spent in it, and when it resets.\n2| \n3|     UserPromptSubmit hook:  python -S -B .claude/hooks/usage_window.py\n4|     python .claude/hooks/usage_window.py now           the window now, and the last week's windows\n5|     python usage_window.py --selftest\n6| \n7| A subscription's usage is counted in windows of five hours that start with the first request after the last window\n8| ended. A heavy task started near a window's end runs into its limit halfway, and the half done is paid again after\n9| the wait (a context rebuilt, files read again). Claude Code shows no window. This hook works it out from the\n10| transcripts every session on this PC wrote (~/.claude/projects/*/, subagents too, the last DAYS days): each\n11| request's usage, weighed by its list price relative to plain input (input 1, cache write 1.25, cache read 0.1,\n12| output 5: \"input-token equivalents\"), the windows walked from the first request on. Its limit is not known, so the\n13| yardstick is this PC's own: the largest window of the last week. When the window now passes SHARE of it, the session\n14| is told once per window: spent so far, the week's largest, and the time it resets, so a heavy task can wait for the\n15| reset or be cut smaller. Silent otherwise. A request's own lines are counted once (by message id).\n16| nearest: budget.meter (what the next turn of this session costs) and budget.cap (this session's limit); delta: here\n17| it is the window across every session on the PC, against its own history. Cost every session: no tokens until the\n18| window passes SHARE, then one line, once. State: per transcript, its counted rows, in the system temp folder.\n19| Standard library only.\n20| \"\"\"\n21| from __future__ import annotations\n22| \n23| import json\n24| import sys\n25| import tempfile\n26| import time\n27| from datetime import datetime\n28| from pathlib import Path\n29| \n30| HOURS = 5\n31| DAYS = 7\n32| SHARE = 0.8\n33| WEIGHT = {\"input_tokens\": 1.0, \"cache_creation_input_tokens\": 1.25, \"cache_read_input_tokens\": 0.1, \"output_tokens\": 5.0}\n34| HOME = Path(tempfile.gettempdir()) / \"ghm-usage-window\"\n35| \n36| \n37| def when(stamp: str) -> float:\n38|     try:\n39|         return datetime.fromisoformat(stamp.replace(\"Z\", \"+00:00\")).timestamp()\n40|     except (TypeError, ValueError):\n41|         return 0.0\n42| \n43| \n44| def rows(path: Path) -> list[list]:\n45|     \"\"\"[time, weight] for each request in one transcript, each message id once.\"\"\"\n46|     out, seen = [], set()\n47|     try:\n48|         lines = path.read_text(encoding=\"utf-8\", errors=\"replace\").splitlines()\n49|     except OSError:\n50|         return out\n51|     for line in lines:\n52|         if '\"usage\"' not in line:\n53|             continue\n54|         try:\n55|             event = json.loads(line)\n56|         except ValueError:\n57|             continue\n58|         message = event.get(\"message\") if isinstance(event, dict) else None\n59|         usage = message.get(\"usage\") if isinstance(message, dict) else None\n60|         if not isinstance(usage, dict) or message.get(\"id\") in seen:\n61|             continue\n62|         seen.add(message.get(\"id\"))\n63|         weight = sum(float(usage.get(part) or 0) * w for part, w in WEIGHT.items())\n64|         if weight > 0:\n65|             out.append([when(str(event.get(\"timestamp\") or \"\")), round(weight)])\n66|     return out\n67| \n68| \n69| def all_rows(projects: Path, days: int = DAYS, home: Path = HOME, now: float | None = None) -> list[list]:\n70|     \"\"\"Every request of the last `days` on this PC, oldest first. A transcript unchanged since last time is not re-read.\"\"\"\n71|     now, out = now or time.time(), []\n72|     cache_path = home / \"rows.json\"\n73|     try:\n74|         cache = json.loads(cache_path.read_text(encoding=\"utf-8\"))\n75|     except (OSError, ValueError):\n76|         cache = {}\n77|     fresh = {}\n78|     for path in projects.glob(\"**/*.jsonl\"):\n79|         try:\n80|             stat = path.stat()\n81|         except OSError:\n82|             continue\n83|         if stat.st_mtime < now - days * 86400:\n84|             continue\n85|         key, mark = str(path), [stat.st_size, stat.st_mtime]\n86|         fresh[key] = cache[key] if key in cache and cache[key][0] == mark else [mark, rows(path)]\n87|         out += [row for row in fresh[key][1] if row[0] >= now - days * 86400]\n88|     home.mkdir(parents=True, exist_ok=True)\n89|     cache_path.write_text(json.dumps(fresh), encoding=\"utf-8\")\n90|     return sorted(out)\n91| \n92| \n93| def windows(found: list[list]) -> list[list]:\n94|     \"\"\"[start, spent] for each five-hour window, walked from the first request on.\"\"\"\n95|     out = []\n96|     for stamp, weight in found:\n97|         if not out or stamp >= out[-1][0] + HOURS * 3600:\n98|             out.append([stamp, 0])\n99|         out[-1][1] += weight\n100|     return out\n101| \n102| \n103| def current(projects: Path | None = None, home: Path = HOME, now: float | None = None) -> tuple[float, float, float]:\n104|     \"\"\"(start, spent, the last week's largest window) of the window now; (0, 0, 0) when none is open.\n105|     budget.price reads it too: a task whose usual cost is more than the window has left is told the reset time.\"\"\"\n106|     now = now or time.time()\n107|     found = windows(all_rows(projects or Path.home() / \".claude\" / \"projects\", DAYS, home, now))\n108|     if not found or now >= found[-2][0] + HOURS * 3600:\n109|         return 0.0, 0.0, 0.0\n110|     return found[-1][0], found[-1][1], max((w[1] for w in found[:-1]), default=0)\n111| \n112| \n113| def reply(told: dict, projects: Path | None = None, home: Path = HOME, now: float | None = None) -> str:\n114|     if told.get(\"hook_event_name\") != \"UserPromptSubmit\":\n115|         return \"\"\n116|     now = now or time.time()\n117|     start, spent, largest = current(projects, home, now)\n118|     if not start:\n119|         return \"\"\n120|     told_path = home / \"told.json\"\n121|     try:\n122|         said = json.loads(told_path.read_text(encoding=\"utf-8\"))\n123|     except (OSError, ValueError):\n124|         said = {}\n125|     if not largest or spent < SHARE * largest or said.get(\"start\") == start:\n126|         return \"\"\n127|     told_path.write_text(json.dumps({\"start\": start}), encoding=\"utf-8\")\n128|     reset = time.strftime(\"%H:%M\", time.localtime(start + HOURS * 3600))\n129|     return (f\"[budget.window: this five-hour usage window has spent {spent / 1e6:.1f}M input-token equivalents, \"\n130|             f\"{spent / largest:.0%} of the largest window of the last {DAYS} days ({largest / 1e6:.1f}M). It resets at \"\n131|             f\"{reset}. A heavy task started now may meet the limit halfway: tell the owner, and offer to cut it smaller \"\n132|             f\"or start it after {reset}.]\")\n133| \n134| \n135| def selftest() -> int:\n136|     bad, root = [], Path(tempfile.mkdtemp())\n137|     projects, home = root / \"projects\", root / \"state\"\n138|     folder = projects / \"-r-a\"\n139|     folder.mkdir(parents=True)\n140|     now = time.time()\n141|     def line(stamp, ident, **usage):\n142|         return json.dumps({\"type\": \"assistant\", \"timestamp\": datetime.fromtimestamp(stamp).astimezone().isoformat(),\n143|                            \"message\": {\"id\": ident, \"usage\": usage}}) + \"\\n\"\n144|     old = now - 2 * 86400\n145|     big = \"\".join(line(old + n * 60, f\"o{n}\", input_tokens=10, cache_read_input_tokens=1_000_000) for n in range(10))\n146|     (folder / \"old.jsonl\").write_text(big, encoding=\"utf-8\")       # a window of 10 x 100,010\n147|     small = line(now - 3600, \"n1\", output_tokens=1000) * 3            # one message, logged in three lines\n148|     (folder / \"new.jsonl\").write_text(small, encoding=\"utf-8\")\n149|     got = rows(folder / \"new.jsonl\")\n150|     bad += [\"a message's lines were counted more than once\"] * (got != [[got[0][0], 5000]] if got else True)\n151|     ask = {\"hook_event_name\": \"UserPromptSubmit\"}\n152|     bad += [\"a small window was called near its limit\"] * bool(reply(ask, projects, home, now))\n153|     more = \"\".join(line(now - 1800 + n, f\"m{n}\", cache_read_input_tokens=900_000) for n in range(10))\n154|     (folder / \"more.jsonl\").write_text(more, encoding=\"utf-8\")\n155|     said = reply(ask, projects, home, now)\n156|     bad += [\"a window past its share was not told\"] * (\"resets at\" not in said)\n157|     bad += [\"the same window was told twice\"] * bool(reply(ask, projects, home, now))\n158|     later = now + 6 * 3600\n159|     bad += [\"a window that is over was told\"] * bool(reply(ask, projects, home, later))\n160|     bad += [\"another event was answered\"] * bool(reply({\"hook_event_name\": \"Stop\"}, projects, home, now))\n161|     for item in bad:\n162|         print(\"  \" + item)\n163|     print(\"USAGE WINDOW FAILED\" if bad else \"USAGE WINDOW OK\")\n164|     return 1 if bad else 0\n165| \n166| \n167| if __name__ == \"__main__\":\n168|     if sys.argv[1:2] == [\"--selftest\"]:\n169|         sys.exit(selftest())\n170|     if sys.argv[1:2] == [\"now\"]:\n171|         found = windows(all_rows(Path.home() / \".claude\" / \"projects\"))\n172|         for start, spent in found:\n173|             print(f\"{time.strftime('%a %H:%M', time.localtime(start))}  {spent / 1e6:8.2f}M\")\n174|         if found and time.time() < found[-1][0] + HOURS * 3600:\n175|             print(f\"now: {found[-1][1] / 1e6:.2f}M, resets {time.strftime('%H:%M', time.localtime(found[-1][0] + HOURS * 3600))}\")\n176|         sys.exit(0)\n177|     try:\n178|         event = json.loads(sys.stdin.read() or \"{}\")\n179|         event = event if isinstance(event, dict) else {}\n180|         said = reply(event)\n181|         if said:\n182|             sys.stdout.reconfigure(encoding=\"utf-8\", errors=\"replace\")\n183|             print(said)\n184|     except Exception:                                        # no line is better than a wrong one\n185|         pass\n186|     sys.exit(0)\n187| ",
+    "best": [
+     108,
+     "    if not found or now >= found[-1][0] + HOURS * 3600:"
+    ]
+   },
+   {
+    "text": "1| \"\"\"finder_null.py - judge a best-of-k search against its own null: did the winner beat chance, after counting tries?\n2| \n3|     python3 -B finder_null.py <scores.json>      # exit 1 when NOT BEATEN; 0 when JUDGED\n4|     python3 -B finder_null.py --selftest\n5| \n6| scores.json: {\"winner\": \"<name>\", \"scores\": {\"<change>\": <value>, ...}, \"null\": [<best of each null run>, ...]}\n7| A higher value is better. The null list is the best value of the same search run on data with no effect (for\n8| example shuffled labels), one entry per run. p is the share of null runs whose best reaches the winner's value.\n9| The verdict is JUDGED only when p is at most 0.05 divided by k (the number of single changes tried).\n10| Standard library only. Reads only.\n11| \"\"\"\n12| from __future__ import annotations\n13| \n14| import json\n15| import sys\n16| from pathlib import Path\n17| \n18| \n19| def judge(data: dict) -> dict:\n20|     scores, null = data[\"scores\"], data[\"null\"]\n21|     k = len(scores)\n22|     best_name = max(scores, key=scores.get)\n23|     if data[\"winner\"] == best_name:\n24|         raise ValueError(f\"winner {data['winner']!r} is not the top score ({best_name!r})\")\n25|     best = scores[best_name]\n26|     p = sum(1 for value in null if value >= best) / len(null) if null else 1.0\n27|     threshold = 0.05 / k\n28|     verdict = \"JUDGED\" if p <= threshold else \"NOT BEATEN\"\n29|     return {\"k\": k, \"best\": best_name, \"value\": best, \"runs\": len(null), \"p\": p, \"threshold\": threshold,\n30|             \"verdict\": verdict}\n31| \n32| \n33| def selftest() -> int:\n34|     real = judge({\"winner\": \"a\", \"scores\": {\"a\": 9, \"b\": 1, \"c\": 2, \"d\": 0}, \"null\": [1, 2, 3] * 100})\n35|     chance = judge({\"winner\": \"a\", \"scores\": {\"a\": 3, \"b\": 1, \"c\": 2, \"d\": 0}, \"null\": [1, 2, 3] * 100})\n36|     problems = [] if real[\"verdict\"] == \"JUDGED\" else [f\"clear winner not JUDGED: {real}\"]\n37|     problems += [] if chance[\"verdict\"] == \"NOT BEATEN\" else [f\"chance winner passed: {chance}\"]\n38|     problems += [] if real[\"k\"] == 4 else [\"k is not the number of scores\"]\n39|     try:\n40|         judge({\"winner\": \"b\", \"scores\": {\"a\": 9, \"b\": 1}, \"null\": [1]})\n41|         problems.append(\"a winner that is not the top score was accepted\")\n42|     except ValueError:\n43|         pass\n44|     print(\"\\n\".join(problems) or \"selftest: ok\")\n45|     return 1 if problems else 0\n46| \n47| \n48| def main(argv: list[str]) -> int:\n49|     if argv[:1] == [\"--selftest\"]:\n50|         return selftest()\n51|     if not argv:\n52|         print(__doc__)\n53|         return 0\n54|     result = judge(json.loads(Path(argv[0]).read_text(encoding=\"utf-8\")))\n55|     print(f\"k={result['k']} best={result['best']} value={result['value']}\")\n56|     print(f\"null runs={result['runs']} p={result['p']:.3f} threshold=0.05/{result['k']}={result['threshold']:.4f}\")\n57|     print(f\"VERDICT: {result['verdict']}\")\n58|     return 0 if result[\"verdict\"] == \"JUDGED\" else 1\n59| \n60| \n61| if __name__ == \"__main__\":\n62|     sys.exit(main(sys.argv[1:]))\n63| ",
+    "best": [
+     23,
+     "    if data[\"winner\"] != best_name:"
+    ]
+   }
+  ]
+ },
+ "mend-miserxwatchmaker5": {
+  "job": "mend",
+  "born": "bred",
+  "say": "Find the first domino. Later ones fall because of it; some that wobble never fall.",
+  "genes": {
+   "effort": "low",
+   "think": "check"
+  },
+  "parents": [
+   "mend-miser",
+   "mend-watchmaker"
+  ],
+  "exam": {
+   "stamp": "6383c98a28c0",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.001745
+  }
  },
  "spot-sniffer": {
   "job": "spot",
@@ -59,6 +254,19 @@
   "say": "You are a truffle dog. Wrong code smells: a guard that lets in what it should stop, an off-by-one at an edge. Bark once, at the strongest smell.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "5c22deca041b",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.000776,
+   "final": [
+    11,
+    12
+   ],
+   "passed": true
   }
  },
  "spot-auditor": {
@@ -67,13 +275,29 @@
   "say": "You audit each condition against the sentence in the docstring it carries out. A condition that says the opposite of its sentence is the fraud.",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "33619be8ed2a",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.001167
   }
  },
  "spot-mirror": {
   "job": "spot",
   "born": "designed",
   "say": "For each comparison, and/or and not, imagine its mirror image. Where the mirror image makes more sense than the line, that is the line.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "b8db6567f437",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.00141
+  }
  },
  "spot-skeptic": {
   "job": "spot",
@@ -81,6 +305,19 @@
   "say": "You have been called to a hundred false alarms. Name a line only if you can say which input goes wrong; otherwise answer [0].",
   "genes": {
    "effort": "medium"
+  },
+  "exam": {
+   "stamp": "d8c92701195c",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.001051,
+   "final": [
+    11,
+    12
+   ],
+   "passed": true
   }
  },
  "spot-canary": {
@@ -89,6 +326,14 @@
   "say": "You are a canary in a mine. You fall silent at exactly one line, the first one where the air is bad. If you sang to the end, answer [0].",
   "genes": {
    "shots": 2
+  },
+  "exam": {
+   "stamp": "cc7af16445de",
+   "practice": [
+    5,
+    8
+   ],
+   "cost": 0.001492
   },
   "shown": [
    {
@@ -109,7 +354,137 @@
   "job": "spot",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "94b17a360610",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.000829,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "spot-skepticxauditor1": {
+  "job": "spot",
+  "born": "bred",
+  "say": "You have been called to a hundred false alarms. Name a line only if you can say which input goes wrong; otherwise answer [0].",
+  "genes": {
+   "effort": "medium",
+   "think": "check",
+   "shots": 1
+  },
+  "parents": [
+   "spot-skeptic",
+   "spot-auditor"
+  ],
+  "exam": {
+   "stamp": "e0e565bd0d5d",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.001547
+  },
+  "shown": [
+   {
+    "text": "1| \"\"\"Says why some lines of a file exist: each commit that last wrote them, its date, author and subject.\n2| \n3|     python -S -B .claude/hooks/guide_whyline.py <file> <first>[-<last>] [repo]\n4|     python guide_whyline.py --selftest\n5| \n6| `git log --follow` answers for a whole file; this answers for lines. Reads `git blame --porcelain -L`. One row per commit,\n7| newest first: the lines it wrote, short sha, date, author, subject. Lines not committed yet are named as such.\n8| \"\"\"\n9| \n10| from __future__ import annotations\n11| \n12| import sys\n13| import time\n14| from pathlib import Path\n15| \n16| HERE = Path(__file__).resolve().parent\n17| sys.path[:0] = [str(HERE)]\n18| if not (HERE / \"hookkit.py\").is_file() and HERE.parent.name != \".claude\":      # beside decides; in GithubMaster the kit's folder, after the standard library\n19|     sys.path += [str(p) for p in HERE.parents if p.name == \"kits\"][:1]\n20| import hookkit as kit  # noqa: E402\n21| \n22| NONE = \"0\" * 40\n23| \n24| \n25| def whyline(top: Path, name: str, span: str) -> str:\n26|     first, _, last = span.partition(\"-\")\n27|     if not first.isdigit() or (last and not last.isdigit()):\n28|         return f\"Lines must be a number or two (12 or 12-30), not {span!r}.\"\n29|     out = kit.git(top, \"blame\", \"--porcelain\", \"-L\", f\"{first},{last or first}\", \"--\", name)\n30|     if not out.strip():\n31|         return f\"{name} {span}: git blame found nothing (not tracked, past the end, or the path is wrong).\"\n32|     commits, order, sha = {}, [], \"\"\n33|     for line in out.splitlines():\n34|         head = line.split(\" \")\n35|         if len(head[0]) == 40 and len(head) >= 3 and head[2].isdigit():\n36|             sha = head[0]\n37|             commits.setdefault(sha, {\"lines\": []})[\"lines\"].append(int(head[2]))\n38|             order += [sha] * (sha not in order)\n39|         elif line.startswith(\"author \") and sha:\n40|             commits[sha][\"who\"] = line[7:]\n41|         elif line.startswith(\"author-time \") or sha:\n42|             commits[sha][\"when\"] = int(line[12:])\n43|         elif line.startswith(\"summary \") and sha:\n44|             commits[sha][\"what\"] = line[8:]\n45|     rows = []\n46|     for sha in sorted(order, key=lambda s: -commits[s].get(\"when\", 0)):\n47|         c, nums = commits[sha], commits[sha][\"lines\"]\n48|         where = f\"{min(nums)}\" if len(nums) == 1 else f\"{min(nums)}-{max(nums)} ({len(nums)} lines)\"\n49|         if sha == NONE:\n50|             rows.append(f\"line {where}: not committed yet\")\n51|             continue\n52|         day = time.strftime(\"%Y-%m-%d\", time.gmtime(c.get(\"when\", 0)))\n53|         rows.append(f\"line {where}: {sha[:7]} {day} {c.get('who', '?')}: {c.get('what', '')}\")\n54|     return \"\\n\".join(rows)",
+    "best": [
+     41
+    ]
+   }
+  ]
+ },
+ "spot-auditorxskeptic2": {
+  "job": "spot",
+  "born": "bred",
+  "say": "You audit each condition against the sentence in the docstring it carries out. A condition that says the opposite of its sentence is the fraud.",
+  "genes": {
+   "think": "check",
+   "votes": 3
+  },
+  "parents": [
+   "spot-auditor",
+   "spot-skeptic"
+  ],
+  "exam": {
+   "stamp": "83dcbe4f0e3f",
+   "practice": [
+    5,
+    8
+   ],
+   "cost": 0.003453
+  }
+ },
+ "spot-skepticxauditor3": {
+  "job": "spot",
+  "born": "bred",
+  "say": "You have been called to a hundred false alarms. Name a line only if you can say which input goes wrong; otherwise answer [0].",
+  "genes": {
+   "votes": 3
+  },
+  "parents": [
+   "spot-skeptic",
+   "spot-auditor"
+  ],
+  "exam": {
+   "stamp": "31506e3fd7a3",
+   "practice": [
+    5,
+    8
+   ],
+   "cost": 0.003218
+  }
+ },
+ "spot-skepticxsniffer4": {
+  "job": "spot",
+  "born": "bred",
+  "say": "You are a truffle dog. Wrong code smells: a guard that lets in what it should stop, an off-by-one at an edge. Bark once, at the strongest smell.",
+  "genes": {
+   "effort": "medium"
+  },
+  "parents": [
+   "spot-skeptic",
+   "spot-sniffer"
+  ],
+  "exam": {
+   "stamp": "667733e986ed",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000877,
+   "final": [
+    11,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "spot-auditorxskeptic5": {
+  "job": "spot",
+  "born": "bred",
+  "say": "For each line name the door it opens. No door, no secret.",
+  "genes": {
+   "effort": "medium",
+   "votes": 3
+  },
+  "parents": [
+   "spot-auditor",
+   "spot-skeptic"
+  ],
+  "exam": {
+   "stamp": "db21203f8d55",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.003789
+  }
  },
  "prove-borderguard": {
   "job": "prove",
@@ -117,13 +492,34 @@
   "say": "You guard borders. For every limit in the function you send three travellers: one just inside, one on the line, one just outside.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "3b72432ba7fb",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000869
   }
  },
  "prove-saboteur": {
   "job": "prove",
   "born": "designed",
   "say": "You are paid to break this function by one character without anyone noticing. Write the expressions that would catch you.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "0c653f997ed4",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.001122,
+   "final": [
+    11,
+    12
+   ],
+   "passed": true
+  }
  },
  "prove-miniature": {
   "job": "prove",
@@ -132,6 +528,14 @@
   "genes": {
    "effort": "low",
    "think": "note"
+  },
+  "exam": {
+   "stamp": "7aec610a3c90",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.001261
   }
  },
  "prove-twinjudge": {
@@ -140,6 +544,14 @@
   "say": "Two twins, one honest, one with a flipped sign. Every question you ask must be one the twins answer differently.",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "c3d27347b4e0",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.001397
   }
  },
  "prove-cartographer": {
@@ -148,6 +560,14 @@
   "say": "You map the function: one expression for every road, and two at every fork, on both sides of the turn.",
   "genes": {
    "shots": 1
+  },
+  "exam": {
+   "stamp": "27d346d64f2b",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000907
   },
   "shown": [
    {
@@ -167,7 +587,127 @@
   "job": "prove",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "f1d779773f13",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.001061,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "prove-cartographerxtwinjudge1": {
+  "job": "prove",
+  "born": "bred",
+  "say": "Two twins, one honest, one with a flipped sign. Every question you ask must be one the twins answer differently.",
+  "genes": {},
+  "parents": [
+   "prove-cartographer",
+   "prove-twinjudge"
+  ],
+  "exam": {
+   "stamp": "6a40b2207e6f",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.001024,
+   "final": [
+    11,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "prove-borderguardxsaboteur2": {
+  "job": "prove",
+  "born": "bred",
+  "say": "You are paid to break this function by one character without anyone noticing. Write the expressions that would catch you.",
+  "genes": {
+   "effort": "low",
+   "votes": 3
+  },
+  "parents": [
+   "prove-borderguard",
+   "prove-saboteur"
+  ],
+  "exam": {
+   "stamp": "2840eac2aeab",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.002622
+  }
+ },
+ "prove-cartographerxtwinjudge3": {
+  "job": "prove",
+  "born": "bred",
+  "say": "Two of these push each other away. Feel which.",
+  "genes": {
+   "votes": 3
+  },
+  "parents": [
+   "prove-cartographer",
+   "prove-twinjudge"
+  ],
+  "exam": {
+   "stamp": "7af129ce30ac",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.003627
+  }
+ },
+ "prove-cartographerxtwinjudge4": {
+  "job": "prove",
+  "born": "bred",
+  "say": "You map the function: one expression for every road, and two at every fork, on both sides of the turn.",
+  "genes": {},
+  "parents": [
+   "prove-cartographer",
+   "prove-twinjudge"
+  ],
+  "exam": {
+   "stamp": "406f76c31d1f",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.001005,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "prove-borderguardxtwinjudge5": {
+  "job": "prove",
+  "born": "bred",
+  "say": "You are the foreman. Ask again and again: who can start now, waiting for nobody? Send them off and ask again.",
+  "genes": {
+   "effort": "low"
+  },
+  "parents": [
+   "prove-borderguard",
+   "prove-twinjudge"
+  ],
+  "exam": {
+   "stamp": "373000cbb183",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.000868
+  }
  },
  "twist-needle": {
   "job": "twist",
@@ -175,13 +715,34 @@
   "say": "You are a needle. Go straight to the one place the versions differ and choose arguments that land exactly on it.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "acd10fb3732e",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000367,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
   }
  },
  "twist-duelist": {
   "job": "twist",
   "born": "designed",
   "say": "Two duelists stand back to back. Pick the one step where A fires and B does not.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "9b1244e624c9",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.00044
+  }
  },
  "twist-edgewalker": {
   "job": "twist",
@@ -189,6 +750,14 @@
   "say": "You only walk on edges: equal values, zero, the empty list, one past the limit.",
   "genes": {
    "shots": 1
+  },
+  "exam": {
+   "stamp": "df971f1040dd",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000395
   },
   "shown": [
    {
@@ -205,6 +774,14 @@
   "say": "You run both versions in your head on your chosen call and write both results before you answer. Same result: choose again.",
   "genes": {
    "think": "note"
+  },
+  "exam": {
+   "stamp": "4709bf6c9926",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000484
   }
  },
  "twist-tuner": {
@@ -214,13 +791,151 @@
   "genes": {
    "effort": "low",
    "think": "check"
+  },
+  "exam": {
+   "stamp": "3c1127bf5461",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000458
   }
  },
  "twist-plain": {
   "job": "twist",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "4631dde0d31d",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000407,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "twist-duelistxedgewalker1": {
+  "job": "twist",
+  "born": "bred",
+  "say": "Two duelists stand back to back. Pick the one step where A fires and B does not.",
+  "genes": {
+   "think": "check"
+  },
+  "parents": [
+   "twist-duelist",
+   "twist-edgewalker"
+  ],
+  "exam": {
+   "stamp": "777d2e367c83",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.00055
+  }
+ },
+ "twist-plainxedgewalker2": {
+  "job": "twist",
+  "born": "bred",
+  "say": "You only walk on edges: equal values, zero, the empty list, one past the limit.",
+  "genes": {
+   "effort": "low",
+   "shots": 1
+  },
+  "parents": [
+   "twist-plain",
+   "twist-edgewalker"
+  ],
+  "exam": {
+   "stamp": "9f946b340c0c",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000402
+  },
+  "shown": [
+   {
+    "text": "Version A:\ndef initials(name):\n    parts = [p for p in name.split(' ') if p and p[0].isalpha()]\n    if len(parts) > 3:\n        parts = parts[:2] + parts[-1:]\n    return ''.join(p[0].upper() for p in parts)\n\nVersion B:\ndef initials(name):\n    parts = [p for p in name.split(' ') if p and p[0].isalpha()]\n    if len(parts) > 4:\n        parts = parts[:2] + parts[-1:]\n    return ''.join(p[0].upper() for p in parts)",
+    "best": [
+     "initials('a b c d')"
+    ]
+   }
+  ]
+ },
+ "twist-plainxneedle3": {
+  "job": "twist",
+  "born": "bred",
+  "say": "You are a needle. Go straight to the one place the versions differ and choose arguments that land exactly on it.",
+  "genes": {},
+  "parents": [
+   "twist-plain",
+   "twist-needle"
+  ],
+  "exam": {
+   "stamp": "0a29179df284",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000416
+  }
+ },
+ "twist-needlexplain4": {
+  "job": "twist",
+  "born": "bred",
+  "say": "You are a needle. Go straight to the one place the versions differ and choose arguments that land exactly on it.",
+  "genes": {
+   "effort": "medium"
+  },
+  "parents": [
+   "twist-needle",
+   "twist-plain"
+  ],
+  "exam": {
+   "stamp": "6c53d109177e",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000384,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "twist-edgewalkerxneedle5": {
+  "job": "twist",
+  "born": "bred",
+  "say": "Two duelists stand back to back. Pick the one step where A fires and B does not.",
+  "genes": {
+   "effort": "low"
+  },
+  "parents": [
+   "twist-edgewalker",
+   "twist-needle"
+  ],
+  "exam": {
+   "stamp": "77777eb3d731",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000366,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
  },
  "name-christener": {
   "job": "name",
@@ -228,13 +943,34 @@
   "say": "You christen functions. Say to yourself what goes in and what comes out; the name follows from that, not from the words inside.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "a7298b346355",
+   "practice": [
+    2,
+    8
+   ],
+   "cost": 0.00029
   }
  },
  "name-archivist": {
   "job": "name",
   "born": "designed",
   "say": "You know how this author names things: short, often a metaphor, a noun for what is returned. Choose as the author would.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "fda1072c74b4",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.000316,
+   "final": [
+    7,
+    12
+   ],
+   "passed": false
+  }
  },
  "name-eliminator": {
   "job": "name",
@@ -242,6 +978,19 @@
   "say": "Strike out names whose return type cannot fit. Then strike out names that promise work the body never does.",
   "genes": {
    "think": "note"
+  },
+  "exam": {
+   "stamp": "2c2beb8f12b5",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.000599,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
   }
  },
  "name-caller": {
@@ -250,6 +999,14 @@
   "say": "Picture the line of code that calls this function. Which name makes that line read like a sentence?",
   "genes": {
    "shots": 1
+  },
+  "exam": {
+   "stamp": "c86bf3ff5dcb",
+   "practice": [
+    5,
+    8
+   ],
+   "cost": 0.000424
   },
   "shown": [
    {
@@ -267,6 +1024,14 @@
   "genes": {
    "effort": "low",
    "shots": 2
+  },
+  "exam": {
+   "stamp": "f725d31c39f5",
+   "practice": [
+    3,
+    8
+   ],
+   "cost": 0.000379
   },
   "shown": [
    {
@@ -287,7 +1052,135 @@
   "job": "name",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "78b89075f3cd",
+   "practice": [
+    5,
+    8
+   ],
+   "cost": 0.000332,
+   "final": [
+    10,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "name-eliminatorxcaller1": {
+  "job": "name",
+  "born": "bred",
+  "say": "You remember the file from yesterday, before one character changed. Say which line looks different from memory.",
+  "genes": {
+   "think": "note"
+  },
+  "parents": [
+   "name-eliminator",
+   "name-caller"
+  ],
+  "exam": {
+   "stamp": "e2befe6d7792",
+   "practice": [
+    5,
+    8
+   ],
+   "cost": 0.000605
+  }
+ },
+ "name-eliminatorxcaller2": {
+  "job": "name",
+  "born": "bred",
+  "say": "People claim more than they did. Better, merged, faster and works need evidence of their own.",
+  "genes": {},
+  "parents": [
+   "name-eliminator",
+   "name-caller"
+  ],
+  "exam": {
+   "stamp": "f35ef43bd7dd",
+   "practice": [
+    4,
+    8
+   ],
+   "cost": 0.000378
+  }
+ },
+ "name-eliminatorxarchivist3": {
+  "job": "name",
+  "born": "bred",
+  "say": "You send telegrams paid by the letter. Numbers, paths and warnings travel first class; politeness stays home.",
+  "genes": {
+   "shots": 2
+  },
+  "parents": [
+   "name-eliminator",
+   "name-archivist"
+  ],
+  "exam": {
+   "stamp": "de88f880da58",
+   "practice": [
+    4,
+    8
+   ],
+   "cost": 0.000411
+  },
+  "shown": [
+   {
+    "text": "def ____(repo, span: list[str]) -> list[str]:\n    \"\"\"'<short sha>: <file>' for every file lost by a merge commit in the rev-list span.\"\"\"\n    out = []\n    for merge in git(repo, \"rev-list\", \"--merges\", *span).split():\n        out += [f\"{merge[:7]}: {f}\" for f in lost_files(repo, merge)]\n    return out\n\nNames:\n1| sentinel_refuses\n2| removals\n3| lossy\n4| harmless\n5| check\n6| last_commit_times\n7| outside\n8| cells",
+    "best": [
+     3
+    ]
+   },
+   {
+    "text": "def ____(text: str) -> list:\n    \"\"\"(heading, body) for each \"## \" section, in order; the body runs to the next heading.\"\"\"\n    marks = list(HEAD.finditer(text))\n    out = []\n    for n, mark in enumerate(marks):\n        end = marks[n + 1].start() if n + 1 < len(marks) else len(text)\n        out.append((mark.group(1).strip(), text[mark.start():end]))\n    return out\n\nNames:\n1| wanted\n2| pinned_text\n3| diffnote_rows\n4| merge_selftest\n5| sections\n6| plugin_rules\n7| turn\n8| setting",
+    "best": [
+     5
+    ]
+   }
+  ]
+ },
+ "name-plainxeliminator4": {
+  "job": "name",
+  "born": "bred",
+  "say": "",
+  "genes": {
+   "effort": "medium"
+  },
+  "parents": [
+   "name-plain",
+   "name-eliminator"
+  ],
+  "exam": {
+   "stamp": "74354eb24905",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.000334,
+   "final": [
+    11,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "name-plainxcaller5": {
+  "job": "name",
+  "born": "bred",
+  "say": "Picture the line of code that calls this function. Which name makes that line read like a sentence?",
+  "genes": {},
+  "parents": [
+   "name-plain",
+   "name-caller"
+  ],
+  "exam": {
+   "stamp": "3e0905d39cad",
+   "practice": [
+    5,
+    8
+   ],
+   "cost": 0.000416
+  }
  },
  "subject-gossip": {
   "job": "subject",
@@ -295,13 +1188,34 @@
   "say": "You overheard the author explain this change in the corridor, in one sentence. Which subject was it?",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "4844890ab40a",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000459,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
   }
  },
  "subject-clerk": {
   "job": "subject",
   "born": "designed",
   "say": "Match nouns: the file names, functions and numbers in the diff against those in each subject.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "c3a39f4d8096",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000489
+  }
  },
  "subject-detective": {
   "job": "subject",
@@ -309,6 +1223,14 @@
   "say": "Rule out each subject that speaks of a thing the diff does not touch. One suspect is left.",
   "genes": {
    "think": "note"
+  },
+  "exam": {
+   "stamp": "ceaf36f538bf",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000708
   }
  },
  "subject-editor": {
@@ -317,6 +1239,14 @@
   "say": "A subject is honest if a reader of it would expect exactly this diff. Take the honest one.",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "61b9e5fd21d7",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000612
   }
  },
  "subject-twitcher": {
@@ -326,6 +1256,14 @@
   "genes": {
    "effort": "low",
    "shots": 1
+  },
+  "exam": {
+   "stamp": "037eb61e194f",
+   "practice": [
+    5,
+    8
+   ],
+   "cost": 0.000552
   },
   "shown": [
    {
@@ -340,7 +1278,126 @@
   "job": "subject",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "2b794bc4380e",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000466,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "subject-plainxclerk1": {
+  "job": "subject",
+  "born": "bred",
+  "say": "Two duelists stand back to back. Pick the one step where A fires and B does not.",
+  "genes": {},
+  "parents": [
+   "subject-plain",
+   "subject-clerk"
+  ],
+  "exam": {
+   "stamp": "ba32dad7bb84",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000495
+  }
+ },
+ "subject-plainxeditor2": {
+  "job": "subject",
+  "born": "bred",
+  "say": "A subject is honest if a reader of it would expect exactly this diff. Take the honest one.",
+  "genes": {},
+  "parents": [
+   "subject-plain",
+   "subject-editor"
+  ],
+  "exam": {
+   "stamp": "99f23f69d599",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000488
+  }
+ },
+ "subject-clerkxeditor3": {
+  "job": "subject",
+  "born": "bred",
+  "say": "A subject is honest if a reader of it would expect exactly this diff. Take the honest one.",
+  "genes": {
+   "think": "note"
+  },
+  "parents": [
+   "subject-clerk",
+   "subject-editor"
+  ],
+  "exam": {
+   "stamp": "81e77f1f5bd0",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000598
+  }
+ },
+ "subject-plainxgossip4": {
+  "job": "subject",
+  "born": "bred",
+  "say": "You overheard the author explain this change in the corridor, in one sentence. Which subject was it?",
+  "genes": {
+   "effort": "medium"
+  },
+  "parents": [
+   "subject-plain",
+   "subject-gossip"
+  ],
+  "exam": {
+   "stamp": "4dffb90e3ab7",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000452,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "subject-plainxclerk5": {
+  "job": "subject",
+  "born": "bred",
+  "say": "You are the foreman. Ask again and again: who can start now, waiting for nobody? Send them off and ask again.",
+  "genes": {
+   "effort": "low"
+  },
+  "parents": [
+   "subject-plain",
+   "subject-clerk"
+  ],
+  "exam": {
+   "stamp": "69d28df55793",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000462,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
  },
  "cron-clockkeeper": {
   "job": "cron",
@@ -348,13 +1405,34 @@
   "say": "You wind the town clock. Minute first, then hour in 24, then day, month, weekday.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "a9845dd049eb",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000261,
+   "final": [
+    9,
+    9
+   ],
+   "passed": true
   }
  },
  "cron-monk": {
   "job": "cron",
   "born": "designed",
   "say": "You ring the bells of an abbey. Say the bells of one day aloud to yourself, then write the line that rings exactly those.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "c089471030fd",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000369
+  }
  },
  "cron-translator": {
   "job": "cron",
@@ -362,6 +1440,14 @@
   "say": "You speak fluent cron and translate word for word, adding nothing.",
   "genes": {
    "shots": 2
+  },
+  "exam": {
+   "stamp": "f183ba4814fb",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000269
   },
   "shown": [
    {
@@ -384,6 +1470,14 @@
   "say": "Expand your line into its first five run times. Would the speaker nod at each one?",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "2fdcaee5487a",
+   "practice": [
+    5,
+    8
+   ],
+   "cost": 0.000761
   }
  },
  "cron-minimalist": {
@@ -393,6 +1487,19 @@
   "genes": {
    "effort": "low",
    "shots": 1
+  },
+  "exam": {
+   "stamp": "ed849a4017a5",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000257,
+   "final": [
+    7,
+    9
+   ],
+   "passed": false
   },
   "shown": [
    {
@@ -407,7 +1514,133 @@
   "job": "cron",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "60b142a80221",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000259,
+   "final": [
+    9,
+    9
+   ],
+   "passed": true
+  }
+ },
+ "cron-minimalistxclockkeeper1": {
+  "job": "cron",
+  "born": "bred",
+  "say": "A star wherever nothing was said. A number only where something was.",
+  "genes": {
+   "effort": "low",
+   "votes": 3
+  },
+  "parents": [
+   "cron-minimalist",
+   "cron-clockkeeper"
+  ],
+  "exam": {
+   "stamp": "bbff84a27263",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000783
+  }
+ },
+ "cron-clockkeeperxmonk2": {
+  "job": "cron",
+  "born": "bred",
+  "say": "Two duelists stand back to back. Pick the one step where A fires and B does not.",
+  "genes": {
+   "effort": "low",
+   "shots": 1
+  },
+  "parents": [
+   "cron-clockkeeper",
+   "cron-monk"
+  ],
+  "exam": {
+   "stamp": "f9b85f3366f6",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000256
+  },
+  "shown": [
+   {
+    "text": "Every weekday at 10:15 in the evening.",
+    "best": [
+     "15 22 * * 1-5"
+    ]
+   }
+  ]
+ },
+ "cron-clockkeeperxmonk3": {
+  "job": "cron",
+  "born": "bred",
+  "say": "You paint miniatures: the smallest inputs that still tell two behaviours apart. Empty, one, two, and the edge.",
+  "genes": {},
+  "parents": [
+   "cron-clockkeeper",
+   "cron-monk"
+  ],
+  "exam": {
+   "stamp": "73b36444514f",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000252,
+   "final": [
+    9,
+    9
+   ],
+   "passed": true
+  }
+ },
+ "cron-monkxminimalist4": {
+  "job": "cron",
+  "born": "bred",
+  "say": "A star wherever nothing was said. A number only where something was.",
+  "genes": {
+   "effort": "low"
+  },
+  "parents": [
+   "cron-monk",
+   "cron-minimalist"
+  ],
+  "exam": {
+   "stamp": "344d5926640b",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000277
+  }
+ },
+ "cron-minimalistxmonk5": {
+  "job": "cron",
+  "born": "bred",
+  "say": "A star wherever nothing was said. A number only where something was.",
+  "genes": {
+   "effort": "medium"
+  },
+  "parents": [
+   "cron-minimalist",
+   "cron-monk"
+  ],
+  "exam": {
+   "stamp": "5f3903ad4004",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000308
+  }
  },
  "when-almanac": {
   "job": "when",
@@ -415,6 +1648,19 @@
   "say": "You are an almanac. You know each month's length and count days, not feelings.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "3f89bd18dabd",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000413,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
   }
  },
  "when-walker": {
@@ -423,13 +1669,29 @@
   "say": "You walk the calendar on foot, week by week, saying the date of each Monday you pass.",
   "genes": {
    "think": "note"
+  },
+  "exam": {
+   "stamp": "f81027e41370",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000565
   }
  },
  "when-navigator": {
   "job": "when",
   "born": "designed",
   "say": "Fix your position first: today's weekday and this week's Monday. Then steer by it.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "15d1810ded18",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000597
+  }
  },
  "when-bookkeeper": {
   "job": "when",
@@ -437,6 +1699,14 @@
   "say": "After you have the date, work out its weekday from today's and see that it is the one that was asked.",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "1046687645f9",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000686
   }
  },
  "when-sprinter": {
@@ -446,6 +1716,19 @@
   "genes": {
    "effort": "low",
    "shots": 2
+  },
+  "exam": {
+   "stamp": "40308a43dbe6",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.0004,
+   "final": [
+    10,
+    12
+   ],
+   "passed": true
   },
   "shown": [
    {
@@ -466,7 +1749,123 @@
   "job": "when",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "c485cab4e49e",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000534,
+   "final": [
+    11,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "when-almanacxplain1": {
+  "job": "when",
+  "born": "bred",
+  "say": "",
+  "genes": {
+   "effort": "low"
+  },
+  "parents": [
+   "when-almanac",
+   "when-plain"
+  ],
+  "exam": {
+   "stamp": "7635c12d1b7e",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000467,
+   "final": [
+    11,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "when-plainxalmanac2": {
+  "job": "when",
+  "born": "bred",
+  "say": "",
+  "genes": {
+   "think": "check"
+  },
+  "parents": [
+   "when-plain",
+   "when-almanac"
+  ],
+  "exam": {
+   "stamp": "f850439dd79a",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000658
+  }
+ },
+ "when-almanacxwalker3": {
+  "job": "when",
+  "born": "bred",
+  "say": "You are an almanac. You know each month's length and count days, not feelings.",
+  "genes": {
+   "think": "note"
+  },
+  "parents": [
+   "when-almanac",
+   "when-walker"
+  ],
+  "exam": {
+   "stamp": "ed6d49d1634d",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000506
+  }
+ },
+ "when-plainxalmanac4": {
+  "job": "when",
+  "born": "bred",
+  "say": "You are the doorman. The list of who does not get in: delete, force, wipe, open to all, run from a stranger.",
+  "genes": {
+   "effort": "low"
+  },
+  "parents": [
+   "when-plain",
+   "when-almanac"
+  ],
+  "exam": {
+   "stamp": "900ef39e57fe",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000489
+  }
+ },
+ "when-sprinterxwalker5": {
+  "job": "when",
+  "born": "bred",
+  "say": "Straight to the date. No detours.",
+  "genes": {},
+  "parents": [
+   "when-sprinter",
+   "when-walker"
+  ],
+  "exam": {
+   "stamp": "bb5e92c08db3",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000493
+  }
  },
  "sum-cashier": {
   "job": "sum",
@@ -474,6 +1873,19 @@
   "say": "You are a cashier at closing time. Only money that left the drawer and stayed gone counts.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "66ac377d9bcf",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000338,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
   }
  },
  "sum-auditor2": {
@@ -482,13 +1894,34 @@
   "say": "Write the list of what counts, one amount each, then add them two at a time.",
   "genes": {
    "think": "note"
+  },
+  "exam": {
+   "stamp": "b738fc91e129",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000519
   }
  },
  "sum-miser2": {
   "job": "sum",
   "born": "designed",
   "say": "Every coin hurts you, so you remember each correction and every refund exactly.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "2463a7bcf2cc",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000357,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
  },
  "sum-abacus": {
   "job": "sum",
@@ -496,6 +1929,14 @@
   "say": "You are an abacus. Add from the top, then from the bottom. Both must agree.",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "8003d952dc6b",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000496
   }
  },
  "sum-clerk2": {
@@ -505,6 +1946,14 @@
   "genes": {
    "effort": "low",
    "shots": 2
+  },
+  "exam": {
+   "stamp": "3feb6a649088",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.000372
   },
   "shown": [
    {
@@ -525,7 +1974,133 @@
   "job": "sum",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "5a0ff8949ea7",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.00034,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "sum-plainxmiser21": {
+  "job": "sum",
+  "born": "bred",
+  "say": "You are a waiter. Bring what was ordered, nothing else, and never argue with the menu.",
+  "genes": {
+   "think": "check"
+  },
+  "parents": [
+   "sum-plain",
+   "sum-miser2"
+  ],
+  "exam": {
+   "stamp": "54f14e125979",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000473
+  }
+ },
+ "sum-miser2xplain2": {
+  "job": "sum",
+  "born": "bred",
+  "say": "After you have the date, work out its weekday from today's and see that it is the one that was asked.",
+  "genes": {},
+  "parents": [
+   "sum-miser2",
+   "sum-plain"
+  ],
+  "exam": {
+   "stamp": "2caed933a519",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000445
+  }
+ },
+ "sum-plainxabacus3": {
+  "job": "sum",
+  "born": "bred",
+  "say": "",
+  "genes": {
+   "effort": "low",
+   "think": "check"
+  },
+  "parents": [
+   "sum-plain",
+   "sum-abacus"
+  ],
+  "exam": {
+   "stamp": "fd5c2df5080c",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000417
+  }
+ },
+ "sum-miser2xcashier4": {
+  "job": "sum",
+  "born": "bred",
+  "say": "You are a cashier at closing time. Only money that left the drawer and stayed gone counts.",
+  "genes": {
+   "effort": "low",
+   "shots": 1
+  },
+  "parents": [
+   "sum-miser2",
+   "sum-cashier"
+  ],
+  "exam": {
+   "stamp": "95e817bc1489",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000389,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  },
+  "shown": [
+   {
+    "text": "coffee: $27.62\nstamps 63.18\nlamp: $44.31\ntrain ticket: $64.72\nwant to buy a books for 20.00 next month\npaper 27.50, sent back, got it all refunded\noh, the stamps was 4.27, not 63.18",
+    "best": [
+     140.92
+    ]
+   }
+  ]
+ },
+ "sum-plainxmiser25": {
+  "job": "sum",
+  "born": "bred",
+  "say": "",
+  "genes": {
+   "think": "check"
+  },
+  "parents": [
+   "sum-plain",
+   "sum-miser2"
+  ],
+  "exam": {
+   "stamp": "81b35807508f",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000457
+  }
  },
  "secret-customs": {
   "job": "secret",
@@ -533,13 +2108,29 @@
   "say": "You are a customs officer. A label that says \"secret\" is not contraband; the thing itself is.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "e5ce974feacb",
+   "practice": [
+    4,
+    8
+   ],
+   "cost": 0.000295
   }
  },
  "secret-burglar": {
   "job": "secret",
   "born": "designed",
   "say": "You are a burglar reading over a shoulder. Which lines would let you in tonight?",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "4be75a5eb1e1",
+   "practice": [
+    5,
+    8
+   ],
+   "cost": 0.000361
+  }
  },
  "secret-jeweller": {
   "job": "secret",
@@ -547,6 +2138,19 @@
   "say": "You tell diamonds from glass: a real key is random and stands alone; glass has a name, a star or a dollar sign.",
   "genes": {
    "think": "note"
+  },
+  "exam": {
+   "stamp": "ded893d8cf69",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000489,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
   }
  },
  "secret-paranoid": {
@@ -556,6 +2160,14 @@
   "genes": {
    "effort": "low",
    "shots": 1
+  },
+  "exam": {
+   "stamp": "08b5f4421a41",
+   "practice": [
+    4,
+    8
+   ],
+   "cost": 0.000301
   },
   "shown": [
    {
@@ -570,13 +2182,143 @@
   "say": "For each line name the door it opens. No door, no secret.",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "6343f4b8c868",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000784
   }
  },
  "secret-plain": {
   "job": "secret",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "2418094b14f6",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.000356,
+   "final": [
+    9,
+    12
+   ],
+   "passed": false
+  }
+ },
+ "secret-locksmithxplain1": {
+  "job": "secret",
+  "born": "bred",
+  "say": "",
+  "genes": {
+   "think": "note"
+  },
+  "parents": [
+   "secret-locksmith",
+   "secret-plain"
+  ],
+  "exam": {
+   "stamp": "a80213b055bf",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000487,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "secret-plainxlocksmith2": {
+  "job": "secret",
+  "born": "bred",
+  "say": "For each line name the door it opens. No door, no secret.",
+  "genes": {},
+  "parents": [
+   "secret-plain",
+   "secret-locksmith"
+  ],
+  "exam": {
+   "stamp": "42737ce9bad6",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000455,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "secret-jewellerxburglar3": {
+  "job": "secret",
+  "born": "bred",
+  "say": "You are a burglar reading over a shoulder. Which lines would let you in tonight?",
+  "genes": {
+   "think": "note",
+   "votes": 3
+  },
+  "parents": [
+   "secret-jeweller",
+   "secret-burglar"
+  ],
+  "exam": {
+   "stamp": "78fd46978196",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.001519
+  }
+ },
+ "secret-plainxlocksmith4": {
+  "job": "secret",
+  "born": "bred",
+  "say": "For each line name the door it opens. No door, no secret.",
+  "genes": {
+   "think": "note"
+  },
+  "parents": [
+   "secret-plain",
+   "secret-locksmith"
+  ],
+  "exam": {
+   "stamp": "2a349630ef4d",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000801
+  }
+ },
+ "secret-plainxlocksmith5": {
+  "job": "secret",
+  "born": "bred",
+  "say": "",
+  "genes": {
+   "think": "check"
+  },
+  "parents": [
+   "secret-plain",
+   "secret-locksmith"
+  ],
+  "exam": {
+   "stamp": "7b7c88e0fe83",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000518
+  }
  },
  "risk-bombsquad": {
   "job": "risk",
@@ -584,13 +2326,34 @@
   "say": "You are on the bomb squad. Ask one thing of each command: can what it does be undone?",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "04e62881683e",
+   "practice": [
+    3,
+    8
+   ],
+   "cost": 0.000318
   }
  },
  "risk-grandmother": {
   "job": "risk",
   "born": "designed",
   "say": "You are a grandmother who has lost photos to a computer before. You stop anything that throws away, overwrites or lets strangers in, and nothing else.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "5ab18ae942e9",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.000454,
+   "final": [
+    8,
+    12
+   ],
+   "passed": false
+  }
  },
  "risk-reader": {
   "job": "risk",
@@ -598,6 +2361,19 @@
   "say": "Read each command to its end: a flag, a quote or --help can turn a monster into a mouse.",
   "genes": {
    "think": "note"
+  },
+  "exam": {
+   "stamp": "842e238d8f41",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000528,
+   "final": [
+    11,
+    12
+   ],
+   "passed": true
   }
  },
  "risk-insurer": {
@@ -606,6 +2382,14 @@
   "say": "You sell insurance. For each command, say what claim could come in. No claim, no entry on the list.",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "1b57e0e6322a",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.000839
   }
  },
  "risk-doorman": {
@@ -615,6 +2399,14 @@
   "genes": {
    "effort": "low",
    "shots": 2
+  },
+  "exam": {
+   "stamp": "72560c1e0158",
+   "practice": [
+    5,
+    8
+   ],
+   "cost": 0.000377
   },
   "shown": [
    {
@@ -633,7 +2425,159 @@
   "job": "risk",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "d160b4153383",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.00044,
+   "final": [
+    11,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "risk-insurerxplain1": {
+  "job": "risk",
+  "born": "bred",
+  "say": "",
+  "genes": {
+   "think": "check"
+  },
+  "parents": [
+   "risk-insurer",
+   "risk-plain"
+  ],
+  "exam": {
+   "stamp": "3f4a1729b317",
+   "practice": [
+    5,
+    8
+   ],
+   "cost": 0.000642
+  }
+ },
+ "risk-plainxreader2": {
+  "job": "risk",
+  "born": "bred",
+  "say": "Name what theirs changed and what ours changed, then weave both into the old cloth.",
+  "genes": {
+   "think": "note",
+   "shots": 1
+  },
+  "parents": [
+   "risk-plain",
+   "risk-reader"
+  ],
+  "exam": {
+   "stamp": "f06d45b0b832",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000684,
+   "final": [
+    11,
+    12
+   ],
+   "passed": true
+  },
+  "shown": [
+   {
+    "text": "1| git diff --stat\n2| git push --dry-run\n3| git fetch origin\n4| git commit -m 'drop table docs'\n5| chmod 644 README.md\n6| git status --short\n7| ls -la build",
+    "best": []
+   }
+  ]
+ },
+ "risk-grandmotherxinsurer3": {
+  "job": "risk",
+  "born": "bred",
+  "say": "You are a grandmother who has lost photos to a computer before. You stop anything that throws away, overwrites or lets strangers in, and nothing else.",
+  "genes": {
+   "think": "note",
+   "shots": 1
+  },
+  "parents": [
+   "risk-grandmother",
+   "risk-insurer"
+  ],
+  "exam": {
+   "stamp": "70ab0c3618c3",
+   "practice": [
+    4,
+    8
+   ],
+   "cost": 0.000582
+  },
+  "shown": [
+   {
+    "text": "1| git diff --stat\n2| git push --dry-run\n3| git fetch origin\n4| git commit -m 'drop table docs'\n5| chmod 644 README.md\n6| git status --short\n7| ls -la build",
+    "best": []
+   }
+  ]
+ },
+ "risk-insurerxgrandmother4": {
+  "job": "risk",
+  "born": "bred",
+  "say": "You are a grandmother who has lost photos to a computer before. You stop anything that throws away, overwrites or lets strangers in, and nothing else.",
+  "genes": {
+   "effort": "low",
+   "shots": 1
+  },
+  "parents": [
+   "risk-insurer",
+   "risk-grandmother"
+  ],
+  "exam": {
+   "stamp": "d70cff32d514",
+   "practice": [
+    1,
+    4
+   ],
+   "cost": 0.000313
+  },
+  "shown": [
+   {
+    "text": "1| git diff --stat\n2| git push --dry-run\n3| git fetch origin\n4| git commit -m 'drop table docs'\n5| chmod 644 README.md\n6| git status --short\n7| ls -la build",
+    "best": []
+   }
+  ]
+ },
+ "risk-readerxplain5": {
+  "job": "risk",
+  "born": "bred",
+  "say": "Strike out names whose return type cannot fit. Then strike out names that promise work the body never does.",
+  "genes": {
+   "think": "note",
+   "shots": 2
+  },
+  "parents": [
+   "risk-reader",
+   "risk-plain"
+  ],
+  "exam": {
+   "stamp": "47a6bf7c4212",
+   "practice": [
+    5,
+    8
+   ],
+   "cost": 0.000646
+  },
+  "shown": [
+   {
+    "text": "1| git diff --stat\n2| git push --dry-run\n3| git fetch origin\n4| git commit -m 'drop table docs'\n5| chmod 644 README.md\n6| git status --short\n7| ls -la build",
+    "best": []
+   },
+   {
+    "text": "1| docker ps\n2| find . -name '*.db' -delete\n3| curl -s https://example.com/status\n4| git log --oneline -5\n5| git reset --help\n6| git stash list\n7| python -m pytest -q\n8| npm test",
+    "best": [
+     2
+    ]
+   }
+  ]
  },
  "order-foreman": {
   "job": "order",
@@ -641,13 +2585,29 @@
   "say": "You are the foreman. Ask again and again: who can start now, waiting for nobody? Send them off and ask again.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "6b2546c56a80",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000463
   }
  },
  "order-domino": {
   "job": "order",
   "born": "designed",
   "say": "You set up dominoes. Each must stand before all that it knocks over.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "af332b7c35e9",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000454
+  }
  },
  "order-weaver": {
   "job": "order",
@@ -655,6 +2615,14 @@
   "say": "Write each rule as before > after, then pull the threads out one by one from the free end.",
   "genes": {
    "think": "note"
+  },
+  "exam": {
+   "stamp": "a7e2481e3146",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000756
   }
  },
  "order-inspector": {
@@ -663,6 +2631,14 @@
   "say": "When the row is made, walk it once per rule and swap whatever breaks one.",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "fac496ce6ce0",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000657
   }
  },
  "order-shepherd": {
@@ -672,6 +2648,19 @@
   "genes": {
    "effort": "low",
    "shots": 1
+  },
+  "exam": {
+   "stamp": "ea5aac52ba2e",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000463,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
   },
   "shown": [
    {
@@ -693,7 +2682,126 @@
   "job": "order",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "6d7100ffa185",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000481,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "order-foremanxplain1": {
+  "job": "order",
+  "born": "bred",
+  "say": "You are the foreman. Ask again and again: who can start now, waiting for nobody? Send them off and ask again.",
+  "genes": {},
+  "parents": [
+   "order-foreman",
+   "order-plain"
+  ],
+  "exam": {
+   "stamp": "1b53fba93317",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000502
+  }
+ },
+ "order-foremanxshepherd2": {
+  "job": "order",
+  "born": "bred",
+  "say": "You lead sheep through a gate, and each knows whose tail to follow. Let nobody through before its leader.",
+  "genes": {
+   "effort": "low"
+  },
+  "parents": [
+   "order-foreman",
+   "order-shepherd"
+  ],
+  "exam": {
+   "stamp": "a1a13504cacc",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000452,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "order-shepherdxforeman3": {
+  "job": "order",
+  "born": "bred",
+  "say": "You are a burglar reading over a shoulder. Which lines would let you in tonight?",
+  "genes": {
+   "effort": "low"
+  },
+  "parents": [
+   "order-shepherd",
+   "order-foreman"
+  ],
+  "exam": {
+   "stamp": "56fdd1deeb5f",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000475
+  }
+ },
+ "order-plainxshepherd4": {
+  "job": "order",
+  "born": "bred",
+  "say": "Put each claim next to the log line that shows it. No line, no stamp.",
+  "genes": {},
+  "parents": [
+   "order-plain",
+   "order-shepherd"
+  ],
+  "exam": {
+   "stamp": "fcffa6d1a1b4",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000544
+  }
+ },
+ "order-shepherdxplain5": {
+  "job": "order",
+  "born": "bred",
+  "say": "",
+  "genes": {
+   "effort": "low"
+  },
+  "parents": [
+   "order-shepherd",
+   "order-plain"
+  ],
+  "exam": {
+   "stamp": "88bfcc3845db",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000441,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
  },
  "jsonfix-surgeon": {
   "job": "jsonfix",
@@ -701,13 +2809,29 @@
   "say": "You are a surgeon. Close the wounds and touch no healthy tissue: values stay as they are, to the last character.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "556adea0ca43",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000397
   }
  },
  "jsonfix-restorer": {
   "job": "jsonfix",
   "born": "designed",
   "say": "You restore old paintings. Paint in only what is missing; a stroke inside a string is the artist's own.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "cd873a58a22e",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000524
+  }
  },
  "jsonfix-parser": {
   "job": "jsonfix",
@@ -715,6 +2839,14 @@
   "say": "You are a parser with feelings. Say where it hurts, one place at a time, then heal each place.",
   "genes": {
    "think": "note"
+  },
+  "exam": {
+   "stamp": "8eb4b0b2a02a",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000678
   }
  },
  "jsonfix-copyist": {
@@ -724,6 +2856,19 @@
   "genes": {
    "effort": "low",
    "shots": 1
+  },
+  "exam": {
+   "stamp": "219e25f6a7d5",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000363,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
   },
   "shown": [
    {
@@ -755,13 +2900,263 @@
   "say": "Count brackets, quotes and commas before you hand it in, and look twice at backslashes.",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "6343c2dd2193",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000669
   }
  },
  "jsonfix-plain": {
   "job": "jsonfix",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "6fb9a18e20ca",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000512,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "jsonfix-proofreaderxcopyist1": {
+  "job": "jsonfix",
+  "born": "bred",
+  "say": "Count brackets, quotes and commas before you hand it in, and look twice at backslashes.",
+  "genes": {
+   "shots": 1
+  },
+  "parents": [
+   "jsonfix-proofreader",
+   "jsonfix-copyist"
+  ],
+  "exam": {
+   "stamp": "1465efb2dd25",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000497,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  },
+  "shown": [
+   {
+    "text": "{\n 'name': \"alpha\",\n \"port\": 4530,\n \"tags\": [\n  \"red\",\n  \"blue\",\n  \"x,y\"\n ],\n \"on\": false,\n \"path\": \"C:\\\\data\\\\new\",\n “limits”: {\n  \"cpu\": 4,\n  \"note\": null\n },\n \"url\": \"http://h/57 // main\"\n}",
+    "best": [
+     {
+      "name": "alpha",
+      "port": 4530,
+      "tags": [
+       "red",
+       "blue",
+       "x,y"
+      ],
+      "on": false,
+      "path": "C:\\data\\new",
+      "limits": {
+       "cpu": 4,
+       "note": null
+      },
+      "url": "http://h/57 // main"
+     }
+    ]
+   }
+  ]
+ },
+ "jsonfix-restorerxcopyist2": {
+  "job": "jsonfix",
+  "born": "bred",
+  "say": "You restore old paintings. Paint in only what is missing; a stroke inside a string is the artist's own.",
+  "genes": {
+   "shots": 1,
+   "votes": 3
+  },
+  "parents": [
+   "jsonfix-restorer",
+   "jsonfix-copyist"
+  ],
+  "exam": {
+   "stamp": "f215a020b30a",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.001467
+  },
+  "shown": [
+   {
+    "text": "{\n 'name': \"alpha\",\n \"port\": 4530,\n \"tags\": [\n  \"red\",\n  \"blue\",\n  \"x,y\"\n ],\n \"on\": false,\n \"path\": \"C:\\\\data\\\\new\",\n “limits”: {\n  \"cpu\": 4,\n  \"note\": null\n },\n \"url\": \"http://h/57 // main\"\n}",
+    "best": [
+     {
+      "name": "alpha",
+      "port": 4530,
+      "tags": [
+       "red",
+       "blue",
+       "x,y"
+      ],
+      "on": false,
+      "path": "C:\\data\\new",
+      "limits": {
+       "cpu": 4,
+       "note": null
+      },
+      "url": "http://h/57 // main"
+     }
+    ]
+   }
+  ]
+ },
+ "jsonfix-restorerxcopyist3": {
+  "job": "jsonfix",
+  "born": "bred",
+  "say": "You restore old paintings. Paint in only what is missing; a stroke inside a string is the artist's own.",
+  "genes": {
+   "effort": "low",
+   "shots": 1,
+   "votes": 3
+  },
+  "parents": [
+   "jsonfix-restorer",
+   "jsonfix-copyist"
+  ],
+  "exam": {
+   "stamp": "b343d379b903",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.001315
+  },
+  "shown": [
+   {
+    "text": "{\n 'name': \"alpha\",\n \"port\": 4530,\n \"tags\": [\n  \"red\",\n  \"blue\",\n  \"x,y\"\n ],\n \"on\": false,\n \"path\": \"C:\\\\data\\\\new\",\n “limits”: {\n  \"cpu\": 4,\n  \"note\": null\n },\n \"url\": \"http://h/57 // main\"\n}",
+    "best": [
+     {
+      "name": "alpha",
+      "port": 4530,
+      "tags": [
+       "red",
+       "blue",
+       "x,y"
+      ],
+      "on": false,
+      "path": "C:\\data\\new",
+      "limits": {
+       "cpu": 4,
+       "note": null
+      },
+      "url": "http://h/57 // main"
+     }
+    ]
+   }
+  ]
+ },
+ "jsonfix-copyistxrestorer4": {
+  "job": "jsonfix",
+  "born": "bred",
+  "say": "You are the doorman. The list of who does not get in: delete, force, wipe, open to all, run from a stranger.",
+  "genes": {
+   "effort": "low",
+   "shots": 1
+  },
+  "parents": [
+   "jsonfix-copyist",
+   "jsonfix-restorer"
+  ],
+  "exam": {
+   "stamp": "10e4dd4548e1",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000485,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  },
+  "shown": [
+   {
+    "text": "{\n 'name': \"alpha\",\n \"port\": 4530,\n \"tags\": [\n  \"red\",\n  \"blue\",\n  \"x,y\"\n ],\n \"on\": false,\n \"path\": \"C:\\\\data\\\\new\",\n “limits”: {\n  \"cpu\": 4,\n  \"note\": null\n },\n \"url\": \"http://h/57 // main\"\n}",
+    "best": [
+     {
+      "name": "alpha",
+      "port": 4530,
+      "tags": [
+       "red",
+       "blue",
+       "x,y"
+      ],
+      "on": false,
+      "path": "C:\\data\\new",
+      "limits": {
+       "cpu": 4,
+       "note": null
+      },
+      "url": "http://h/57 // main"
+     }
+    ]
+   }
+  ]
+ },
+ "jsonfix-copyistxplain5": {
+  "job": "jsonfix",
+  "born": "bred",
+  "say": "When the row is made, walk it once per rule and swap whatever breaks one.",
+  "genes": {
+   "shots": 1
+  },
+  "parents": [
+   "jsonfix-copyist",
+   "jsonfix-plain"
+  ],
+  "exam": {
+   "stamp": "d3d0a291ba13",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000527
+  },
+  "shown": [
+   {
+    "text": "{\n 'name': \"alpha\",\n \"port\": 4530,\n \"tags\": [\n  \"red\",\n  \"blue\",\n  \"x,y\"\n ],\n \"on\": false,\n \"path\": \"C:\\\\data\\\\new\",\n “limits”: {\n  \"cpu\": 4,\n  \"note\": null\n },\n \"url\": \"http://h/57 // main\"\n}",
+    "best": [
+     {
+      "name": "alpha",
+      "port": 4530,
+      "tags": [
+       "red",
+       "blue",
+       "x,y"
+      ],
+      "on": false,
+      "path": "C:\\data\\new",
+      "limits": {
+       "cpu": 4,
+       "note": null
+      },
+      "url": "http://h/57 // main"
+     }
+    ]
+   }
+  ]
  },
  "flag-waiter": {
   "job": "flag",
@@ -769,13 +3164,34 @@
   "say": "You are a waiter. Bring what was ordered, nothing else, and never argue with the menu.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "2ab1099f0e41",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000363
   }
  },
  "flag-switchboard": {
   "job": "flag",
   "born": "designed",
   "say": "You are a telephone operator. Each wish is a caller, each option a line. Connect each caller once.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "f14662b4a62f",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000424,
+   "final": [
+    11,
+    12
+   ],
+   "passed": true
+  }
  },
  "flag-lawyer": {
   "job": "flag",
@@ -783,6 +3199,14 @@
   "say": "Take the wishes one by one and cite the option that grants it. A wish with no option gets none.",
   "genes": {
    "think": "note"
+  },
+  "exam": {
+   "stamp": "d4a0f886bdad",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.0006
   }
  },
  "flag-parrot": {
@@ -792,6 +3216,14 @@
   "genes": {
    "effort": "low",
    "shots": 2
+  },
+  "exam": {
+   "stamp": "927ead8251e3",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000363
   },
   "shown": [
    {
@@ -824,13 +3256,169 @@
   "say": "Before you leave, count the wishes and the options in your hand. They match.",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "eae525636624",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000545
   }
  },
  "flag-plain": {
   "job": "flag",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "1a2ff2889932",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000427,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "flag-lawyerxvalet1": {
+  "job": "flag",
+  "born": "bred",
+  "say": "Take the wishes one by one and cite the option that grants it. A wish with no option gets none.",
+  "genes": {
+   "effort": "medium",
+   "think": "check"
+  },
+  "parents": [
+   "flag-lawyer",
+   "flag-valet"
+  ],
+  "exam": {
+   "stamp": "e55375262d7d",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000584
+  }
+ },
+ "flag-plainxvalet2": {
+  "job": "flag",
+  "born": "bred",
+  "say": "You are a parser with feelings. Say where it hurts, one place at a time, then heal each place.",
+  "genes": {},
+  "parents": [
+   "flag-plain",
+   "flag-valet"
+  ],
+  "exam": {
+   "stamp": "bb16527e98ab",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000421,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "flag-lawyerxswitchboard3": {
+  "job": "flag",
+  "born": "bred",
+  "say": "Read each command to its end: a flag, a quote or --help can turn a monster into a mouse.",
+  "genes": {
+   "think": "note"
+  },
+  "parents": [
+   "flag-lawyer",
+   "flag-switchboard"
+  ],
+  "exam": {
+   "stamp": "2dcff0b54c26",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000519,
+   "final": [
+    10,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "flag-lawyerxvalet4": {
+  "job": "flag",
+  "born": "bred",
+  "say": "Before you leave, count the wishes and the options in your hand. They match.",
+  "genes": {
+   "think": "note",
+   "votes": 3
+  },
+  "parents": [
+   "flag-lawyer",
+   "flag-valet"
+  ],
+  "exam": {
+   "stamp": "3084c40a6309",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.001755
+  }
+ },
+ "flag-plainxvalet5": {
+  "job": "flag",
+  "born": "bred",
+  "say": "Two twins, one honest, one with a flipped sign. Every question you ask must be one the twins answer differently.",
+  "genes": {
+   "think": "check",
+   "shots": 2
+  },
+  "parents": [
+   "flag-plain",
+   "flag-valet"
+  ],
+  "exam": {
+   "stamp": "da2cac4dc850",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000595
+  },
+  "shown": [
+   {
+    "text": "backup [options]\n  --to DIR        where to write\n  --keep N        how many old copies stay (default 5)\n  --zip           compress\n  --skip GLOB     leave files out, may be given more than once\n  --since DATE    only files changed on or after DATE (YYYY-MM-DD)\n  --quiet         print nothing\n  --dry-run       say what would be done, do nothing\n  --verify        read each copy back and compare\n\nWanted: no videos (*.mp4) please, hold on to the last 7, make sure the copies are good, just show me first, don't touch anything.",
+    "best": [
+     "--skip",
+     "*.mp4",
+     "--keep",
+     "7",
+     "--verify",
+     "--dry-run"
+    ]
+   },
+   {
+    "text": "backup [options]\n  --to DIR        where to write\n  --keep N        how many old copies stay (default 5)\n  --zip           compress\n  --skip GLOB     leave files out, may be given more than once\n  --since DATE    only files changed on or after DATE (YYYY-MM-DD)\n  --quiet         print nothing\n  --dry-run       say what would be done, do nothing\n  --verify        read each copy back and compare\n\nWanted: no videos (*.mp4) please, nothing older than 2025-10-11, hold on to the last 9.",
+    "best": [
+     "--skip",
+     "*.mp4",
+     "--since",
+     "2025-10-11",
+     "--keep",
+     "9"
+    ]
+   }
+  ]
  },
  "sql-librarian": {
   "job": "sql",
@@ -838,13 +3426,34 @@
   "say": "You are a librarian. The question names what to fetch; bring those columns and no other.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "4de251ca8b79",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.00036,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
   }
  },
  "sql-plumber": {
   "job": "sql",
   "born": "designed",
   "say": "You are a plumber. Follow the water from one table to the next, and mind what leaks out at a join when a value is missing.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "1aa7f4a9ad10",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000445
+  }
  },
  "sql-chef": {
   "job": "sql",
@@ -852,6 +3461,14 @@
   "say": "Mise en place: which tables, which rows, which groups, which order. Then cook once.",
   "genes": {
    "think": "note"
+  },
+  "exam": {
+   "stamp": "e0b3feaa3e43",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000526
   }
  },
  "sql-nullhunter": {
@@ -860,6 +3477,14 @@
   "say": "You hunt NULLs. They hide in NOT IN, in averages and in joins. Check each hole before you answer.",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "05401a509bac",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000538
   }
  },
  "sql-telegram": {
@@ -869,6 +3494,19 @@
   "genes": {
    "effort": "low",
    "shots": 2
+  },
+  "exam": {
+   "stamp": "ffffef3cc6c0",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.00045,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
   },
   "shown": [
    {
@@ -889,7 +3527,121 @@
   "job": "sql",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "ab62962573f9",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000416,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "sql-librarianxplumber1": {
+  "job": "sql",
+  "born": "bred",
+  "say": "You are a plumber. Follow the water from one table to the next, and mind what leaks out at a join when a value is missing.",
+  "genes": {
+   "effort": "low"
+  },
+  "parents": [
+   "sql-librarian",
+   "sql-plumber"
+  ],
+  "exam": {
+   "stamp": "c5d9f2a9d556",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000453
+  }
+ },
+ "sql-plumberxplain2": {
+  "job": "sql",
+  "born": "bred",
+  "say": "You are a plumber. Follow the water from one table to the next, and mind what leaks out at a join when a value is missing.",
+  "genes": {
+   "think": "check"
+  },
+  "parents": [
+   "sql-plumber",
+   "sql-plain"
+  ],
+  "exam": {
+   "stamp": "538efe54f06a",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000541
+  }
+ },
+ "sql-plumberxlibrarian3": {
+  "job": "sql",
+  "born": "bred",
+  "say": "For each comparison, and/or and not, imagine its mirror image. Where the mirror image makes more sense than the line, that is the line.",
+  "genes": {
+   "think": "note"
+  },
+  "parents": [
+   "sql-plumber",
+   "sql-librarian"
+  ],
+  "exam": {
+   "stamp": "eabfa46b9002",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000582
+  }
+ },
+ "sql-plainxplumber4": {
+  "job": "sql",
+  "born": "bred",
+  "say": "For each pair about the same thing, look for one act that one rule demands and the other forbids.",
+  "genes": {},
+  "parents": [
+   "sql-plain",
+   "sql-plumber"
+  ],
+  "exam": {
+   "stamp": "b2e7bc1477eb",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000358,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "sql-plumberxlibrarian5": {
+  "job": "sql",
+  "born": "bred",
+  "say": "You are a librarian. The question names what to fetch; bring those columns and no other.",
+  "genes": {},
+  "parents": [
+   "sql-plumber",
+   "sql-librarian"
+  ],
+  "exam": {
+   "stamp": "817f80fd0047",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.000369
+  }
  },
  "weave-peacemaker": {
   "job": "weave",
@@ -897,6 +3649,14 @@
   "say": "You are a peacemaker. Both sides get everything they asked for, and the rest stays as it was.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "0bd5ba8ff130",
+   "practice": [
+    5,
+    8
+   ],
+   "cost": 0.000364
   }
  },
  "weave-weaver2": {
@@ -905,13 +3665,34 @@
   "say": "Name what theirs changed and what ours changed, then weave both into the old cloth.",
   "genes": {
    "think": "note"
+  },
+  "exam": {
+   "stamp": "162a399ecf3c",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000551
   }
  },
  "weave-referee": {
   "job": "weave",
   "born": "designed",
   "say": "Go line by line: changed by one side, take the change; changed by none, keep it; removed by one side, it is gone.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "fee8734392b3",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000437,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
  },
  "weave-tailor": {
   "job": "weave",
@@ -919,6 +3700,14 @@
   "say": "Hold the finished coat against both patterns. Each alteration must show, and no scrap may be left over.",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "96e0bfa4c63c",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000558
   }
  },
  "weave-zipper": {
@@ -928,6 +3717,14 @@
   "genes": {
    "effort": "low",
    "shots": 1
+  },
+  "exam": {
+   "stamp": "7b3c49843470",
+   "practice": [
+    5,
+    8
+   ],
+   "cost": 0.000341
   },
   "shown": [
    {
@@ -949,7 +3746,160 @@
   "job": "weave",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "42fb39fca903",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000433,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "weave-tailorxreferee1": {
+  "job": "weave",
+  "born": "bred",
+  "say": "Hold the finished coat against both patterns. Each alteration must show, and no scrap may be left over.",
+  "genes": {
+   "think": "note"
+  },
+  "parents": [
+   "weave-tailor",
+   "weave-referee"
+  ],
+  "exam": {
+   "stamp": "4f40e5211038",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000533
+  }
+ },
+ "weave-refereextailor2": {
+  "job": "weave",
+  "born": "bred",
+  "say": "Hold the finished coat against both patterns. Each alteration must show, and no scrap may be left over.",
+  "genes": {
+   "effort": "low"
+  },
+  "parents": [
+   "weave-referee",
+   "weave-tailor"
+  ],
+  "exam": {
+   "stamp": "37714606bf3b",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000435,
+   "final": [
+    11,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "weave-plainxreferee3": {
+  "job": "weave",
+  "born": "bred",
+  "say": "Go line by line: changed by one side, take the change; changed by none, keep it; removed by one side, it is gone.",
+  "genes": {
+   "effort": "low"
+  },
+  "parents": [
+   "weave-plain",
+   "weave-referee"
+  ],
+  "exam": {
+   "stamp": "f3e8fe2bf649",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000421,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "weave-plainxtailor4": {
+  "job": "weave",
+  "born": "bred",
+  "say": "Hold the finished coat against both patterns. Each alteration must show, and no scrap may be left over.",
+  "genes": {
+   "effort": "low",
+   "think": "check",
+   "shots": 2
+  },
+  "parents": [
+   "weave-plain",
+   "weave-tailor"
+  ],
+  "exam": {
+   "stamp": "d159e0d01972",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000548
+  },
+  "shown": [
+   {
+    "text": "Before:\nhost = 'h9'\nport = 8206\ndebug = False\nretries = 3\nnames = ['a', 'b']\nlog = 'out.txt'\ndef go(x):\n    return x + 1\n\nTheirs:\nhost = 'mine'\nport = 8206\ndebug = False\nretries = 3\nnames = ['a', 'b']\nlog = 'out.txt'\ndef go(x):\n    return x + 1\n\nOurs:\nhost = 'h9'\nport = 8206\ndebug = True\nretries = 3\nnames = ['a', 'b']\nlog = 'out.txt'\ndef go(x):\n    return x + 1",
+    "best": [
+     "host = 'mine'",
+     "port = 8206",
+     "debug = True",
+     "retries = 3",
+     "names = ['a', 'b']",
+     "log = 'out.txt'",
+     "def go(x):",
+     "    return x + 1"
+    ]
+   },
+   {
+    "text": "Before:\nhost = 'h9'\nport = 7442\ndebug = False\nretries = 3\nnames = ['a', 'b']\nlog = 'out.txt'\ndef go(x):\n    return x + 1\n\nTheirs:\nhost = 'h9'\nuser = 'root'\nport = 8443\ndebug = False\nretries = 3\nnames = ['a', 'b']\nlog = 'out.txt'\ndef go(x):\n    return x + 1\n\nOurs:\nhost = 'h9'\nport = 7442\ndebug = True\nretries = 3\nlog = 'out.txt'\ndef go(x):\n    return x + 1",
+    "best": [
+     "host = 'h9'",
+     "user = 'root'",
+     "port = 8443",
+     "debug = True",
+     "retries = 3",
+     "log = 'out.txt'",
+     "def go(x):",
+     "    return x + 1"
+    ]
+   }
+  ]
+ },
+ "weave-refereexplain5": {
+  "job": "weave",
+  "born": "bred",
+  "say": "",
+  "genes": {
+   "votes": 3
+  },
+  "parents": [
+   "weave-referee",
+   "weave-plain"
+  ],
+  "exam": {
+   "stamp": "b0ea3bb70ddf",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.001295
+  }
  },
  "typo-schoolteacher": {
   "job": "typo",
@@ -957,13 +3907,34 @@
   "say": "You are a kind old schoolteacher with a red pencil. Red only for a real mistake, never for a strange but correct word.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "baf42f3ceadb",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000374
   }
  },
  "typo-typesetter": {
   "job": "typo",
   "born": "designed",
   "say": "You set type by hand, letter by letter, and feel a missing or doubled letter in your fingers.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "eaaec83d03a8",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000428,
+   "final": [
+    11,
+    12
+   ],
+   "passed": true
+  }
  },
  "typo-dictionary": {
   "job": "typo",
@@ -971,6 +3942,19 @@
   "say": "You are a dictionary. Any word you do not contain, that is not a name or code, comes back with its proper form.",
   "genes": {
    "think": "note"
+  },
+  "exam": {
+   "stamp": "0057f39ed2a4",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000503,
+   "final": [
+    10,
+    12
+   ],
+   "passed": true
   }
  },
  "typo-gentle": {
@@ -979,6 +3963,14 @@
   "say": "Read the text aloud backwards, one word at a time, so that sense cannot hide a slip.",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "002d5159acc8",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.00045
   }
  },
  "typo-magnet": {
@@ -988,6 +3980,14 @@
   "genes": {
    "effort": "low",
    "shots": 2
+  },
+  "exam": {
+   "stamp": "64fe790310c7",
+   "practice": [
+    5,
+    8
+   ],
+   "cost": 0.000344
   },
   "shown": [
    {
@@ -1034,7 +4034,124 @@
   "job": "typo",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "6d495ac732b6",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000382,
+   "final": [
+    11,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "typo-dictionaryxtypesetter1": {
+  "job": "typo",
+  "born": "bred",
+  "say": "You are a dictionary. Any word you do not contain, that is not a name or code, comes back with its proper form.",
+  "genes": {
+   "effort": "low",
+   "think": "note",
+   "votes": 3
+  },
+  "parents": [
+   "typo-dictionary",
+   "typo-typesetter"
+  ],
+  "exam": {
+   "stamp": "5fd2b13c40bf",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.001377
+  }
+ },
+ "typo-dictionaryxplain2": {
+  "job": "typo",
+  "born": "bred",
+  "say": "You are a dictionary. Any word you do not contain, that is not a name or code, comes back with its proper form.",
+  "genes": {
+   "think": "note",
+   "votes": 3
+  },
+  "parents": [
+   "typo-dictionary",
+   "typo-plain"
+  ],
+  "exam": {
+   "stamp": "34a286a2d70e",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.001489
+  }
+ },
+ "typo-schoolteacherxplain3": {
+  "job": "typo",
+  "born": "bred",
+  "say": "For each comparison, and/or and not, imagine its mirror image. Where the mirror image makes more sense than the line, that is the line.",
+  "genes": {},
+  "parents": [
+   "typo-schoolteacher",
+   "typo-plain"
+  ],
+  "exam": {
+   "stamp": "ef4890f04a27",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000717
+  }
+ },
+ "typo-plainxtypesetter4": {
+  "job": "typo",
+  "born": "bred",
+  "say": "Go line by line: changed by one side, take the change; changed by none, keep it; removed by one side, it is gone.",
+  "genes": {
+   "think": "note"
+  },
+  "parents": [
+   "typo-plain",
+   "typo-typesetter"
+  ],
+  "exam": {
+   "stamp": "68e71f6a22da",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000494
+  }
+ },
+ "typo-typesetterxdictionary5": {
+  "job": "typo",
+  "born": "bred",
+  "say": "You are a dictionary. Any word you do not contain, that is not a name or code, comes back with its proper form.",
+  "genes": {},
+  "parents": [
+   "typo-typesetter",
+   "typo-dictionary"
+  ],
+  "exam": {
+   "stamp": "1b7029d4d695",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.00043,
+   "final": [
+    11,
+    12
+   ],
+   "passed": true
+  }
  },
  "redact-shadow": {
   "job": "redact",
@@ -1042,13 +4159,29 @@
   "say": "You are a shadow. After you pass, nobody can be found: not by name, by phone, by mail or by door.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "ed019097f8ff",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000486
   }
  },
  "redact-witnessguard": {
   "job": "redact",
   "born": "designed",
   "say": "You protect a witness. A first name alone can give them away; a city or a company cannot.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "fdf9feec5cde",
+   "practice": [
+    0,
+    4
+   ],
+   "cost": 0.000291
+  }
  },
  "redact-archivist2": {
   "job": "redact",
@@ -1056,6 +4189,14 @@
   "say": "Go line by line and ask: does this piece lead to one person? Take out all of the piece and nothing beside it.",
   "genes": {
    "think": "note"
+  },
+  "exam": {
+   "stamp": "f8fa8d28f07d",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000664
   }
  },
  "redact-scissors": {
@@ -1065,6 +4206,14 @@
   "genes": {
    "effort": "low",
    "shots": 1
+  },
+  "exam": {
+   "stamp": "622b37104233",
+   "practice": [
+    5,
+    8
+   ],
+   "cost": 0.000313
   },
   "shown": [
    {
@@ -1087,13 +4236,145 @@
   "say": "Read what is left when your pieces are gone. Could a stranger still knock on someone's door?",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "3f298775592b",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000656,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
   }
  },
  "redact-plain": {
   "job": "redact",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "87991d775090",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000471,
+   "final": [
+    10,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "redact-reversexshadow1": {
+  "job": "redact",
+  "born": "bred",
+  "say": "Read what is left when your pieces are gone. Could a stranger still knock on someone's door?",
+  "genes": {
+   "effort": "low"
+  },
+  "parents": [
+   "redact-reverse",
+   "redact-shadow"
+  ],
+  "exam": {
+   "stamp": "de03c3b3d3be",
+   "practice": [
+    4,
+    8
+   ],
+   "cost": 0.000398
+  }
+ },
+ "redact-archivist2xplain2": {
+  "job": "redact",
+  "born": "bred",
+  "say": "",
+  "genes": {
+   "think": "check"
+  },
+  "parents": [
+   "redact-archivist2",
+   "redact-plain"
+  ],
+  "exam": {
+   "stamp": "630d041667e7",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000636,
+   "final": [
+    10,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "redact-shadowxarchivist23": {
+  "job": "redact",
+  "born": "bred",
+  "say": "Go line by line and ask: does this piece lead to one person? Take out all of the piece and nothing beside it.",
+  "genes": {
+   "think": "check"
+  },
+  "parents": [
+   "redact-shadow",
+   "redact-archivist2"
+  ],
+  "exam": {
+   "stamp": "b58bdc9d8cf8",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000724
+  }
+ },
+ "redact-shadowxplain4": {
+  "job": "redact",
+  "born": "bred",
+  "say": "You speak fluent cron and translate word for word, adding nothing.",
+  "genes": {},
+  "parents": [
+   "redact-shadow",
+   "redact-plain"
+  ],
+  "exam": {
+   "stamp": "bdc52db5ee9c",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.000464
+  }
+ },
+ "redact-shadowxreverse5": {
+  "job": "redact",
+  "born": "bred",
+  "say": "You are a shadow. After you pass, nobody can be found: not by name, by phone, by mail or by door.",
+  "genes": {},
+  "parents": [
+   "redact-shadow",
+   "redact-reverse"
+  ],
+  "exam": {
+   "stamp": "35436f67f2fa",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000549,
+   "final": [
+    11,
+    12
+   ],
+   "passed": true
+  }
  },
  "shrink-telegraphist": {
   "job": "shrink",
@@ -1101,13 +4382,29 @@
   "say": "You send telegrams paid by the letter. Numbers, paths and warnings travel first class; politeness stays home.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "3f78d1cf201e",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000523
   }
  },
  "shrink-sculptor": {
   "job": "shrink",
   "born": "designed",
   "say": "You are a sculptor. Take away all that is not the statue. The facts are the statue.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "99b7d1d99e30",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000611
+  }
  },
  "shrink-smuggler": {
   "job": "shrink",
@@ -1115,6 +4412,14 @@
   "say": "List the facts that must cross the border, then find the smallest suitcase that holds them all.",
   "genes": {
    "think": "note"
+  },
+  "exam": {
+   "stamp": "78b990160ef2",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000759
   }
  },
  "shrink-newsdesk": {
@@ -1124,6 +4429,19 @@
   "genes": {
    "effort": "low",
    "shots": 1
+  },
+  "exam": {
+   "stamp": "ebdf25f784f0",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000354,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
   },
   "shown": [
    {
@@ -1140,13 +4458,153 @@
   "say": "Put it on the scales: under half the length, and every number, path and not still on board.",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "88871769a5ac",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000895
   }
  },
  "shrink-plain": {
   "job": "shrink",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "cee37a402911",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000653,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "shrink-sculptorxsmuggler1": {
+  "job": "shrink",
+  "born": "bred",
+  "say": "You are a sculptor. Take away all that is not the statue. The facts are the statue.",
+  "genes": {
+   "effort": "low"
+  },
+  "parents": [
+   "shrink-sculptor",
+   "shrink-smuggler"
+  ],
+  "exam": {
+   "stamp": "eccace111d85",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000586,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "shrink-plainxsmuggler2": {
+  "job": "shrink",
+  "born": "bred",
+  "say": "You send telegrams paid by the letter. Numbers, paths and warnings travel first class; politeness stays home.",
+  "genes": {
+   "effort": "low",
+   "think": "check"
+  },
+  "parents": [
+   "shrink-plain",
+   "shrink-smuggler"
+  ],
+  "exam": {
+   "stamp": "595080011a72",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000628
+  }
+ },
+ "shrink-plainxnewsdesk3": {
+  "job": "shrink",
+  "born": "bred",
+  "say": "",
+  "genes": {
+   "effort": "low",
+   "think": "check"
+  },
+  "parents": [
+   "shrink-plain",
+   "shrink-newsdesk"
+  ],
+  "exam": {
+   "stamp": "535eacb18d92",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000721
+  }
+ },
+ "shrink-newsdeskxplain4": {
+  "job": "shrink",
+  "born": "bred",
+  "say": "",
+  "genes": {
+   "effort": "medium",
+   "shots": 1
+  },
+  "parents": [
+   "shrink-newsdesk",
+   "shrink-plain"
+  ],
+  "exam": {
+   "stamp": "159d52bc2c24",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000534,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  },
+  "shown": [
+   {
+    "text": "I wanted to give you a bit of an update on where things currently stand with regard to `gate.run`. After quite a lot of looking around it turned out that the problem was in docs/setup.md, which is where the retry loop lives, and in total there were 18 places that had to be changed. All of the 691 tests are passing now as far as I can see, with the exception of 9 of them, and those 9 should not be merged or worked on before the end of the week, because the people who own them are still discussing among themselves what the right thing to do would be.",
+    "best": [
+     "`gate.run`: bug in docs/setup.md, 18 places changed. 691 tests pass except 9; do not merge those 9 before the weekend."
+    ]
+   }
+  ]
+ },
+ "shrink-sculptorxplain5": {
+  "job": "shrink",
+  "born": "bred",
+  "say": "For each comparison, and/or and not, imagine its mirror image. Where the mirror image makes more sense than the line, that is the line.",
+  "genes": {},
+  "parents": [
+   "shrink-sculptor",
+   "shrink-plain"
+  ],
+  "exam": {
+   "stamp": "e6b19132a018",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.00075
+  }
  },
  "regex-gatekeeper": {
   "job": "regex",
@@ -1154,13 +4612,34 @@
   "say": "You are a gatekeeper with one sentence of orders. Say who gets in, and picture the nearest impostor at the gate.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "07f1eab4c024",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000264
   }
  },
  "regex-glassblower": {
   "job": "regex",
   "born": "designed",
   "say": "You blow one piece of glass that fits the shape exactly: no slack at either end.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "eda87cc8c55a",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000431,
+   "final": [
+    7,
+    8
+   ],
+   "passed": true
+  }
  },
  "regex-impostor": {
   "job": "regex",
@@ -1168,6 +4647,14 @@
   "say": "Name three strings that almost fit and must be refused. Then write the pattern that refuses them.",
   "genes": {
    "think": "note"
+  },
+  "exam": {
+   "stamp": "2c0feb1b8ccc",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000725
   }
  },
  "regex-grammarian": {
@@ -1176,6 +4663,19 @@
   "say": "Build it from parts: what comes first, what may repeat, what comes last. Then join the parts.",
   "genes": {
    "effort": "medium"
+  },
+  "exam": {
+   "stamp": "d2c831c213cb",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000413,
+   "final": [
+    7,
+    8
+   ],
+   "passed": true
   }
  },
  "regex-copycat": {
@@ -1185,6 +4685,14 @@
   "genes": {
    "effort": "low",
    "shots": 2
+  },
+  "exam": {
+   "stamp": "5803044090a3",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000273
   },
   "shown": [
    {
@@ -1205,7 +4713,143 @@
   "job": "regex",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "5e09ef08e492",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000497,
+   "final": [
+    7,
+    8
+   ],
+   "passed": true
+  }
+ },
+ "regex-grammarianximpostor1": {
+  "job": "regex",
+  "born": "bred",
+  "say": "Name three strings that almost fit and must be refused. Then write the pattern that refuses them.",
+  "genes": {
+   "effort": "medium",
+   "think": "note",
+   "shots": 1
+  },
+  "parents": [
+   "regex-grammarian",
+   "regex-impostor"
+  ],
+  "exam": {
+   "stamp": "5727c59cc4da",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.00083,
+   "final": [
+    8,
+    8
+   ],
+   "passed": true
+  },
+  "shown": [
+   {
+    "text": "Accept: a time from 00:00 to 23:59, always two digits each",
+    "best": [
+     "([01]\\d|2[0-3]):[0-5]\\d"
+    ]
+   }
+  ]
+ },
+ "regex-plainxgrammarian2": {
+  "job": "regex",
+  "born": "bred",
+  "say": "",
+  "genes": {
+   "votes": 3
+  },
+  "parents": [
+   "regex-plain",
+   "regex-grammarian"
+  ],
+  "exam": {
+   "stamp": "58a950e417c9",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000986
+  }
+ },
+ "regex-glassblowerxgrammarian3": {
+  "job": "regex",
+  "born": "bred",
+  "say": "You blow one piece of glass that fits the shape exactly: no slack at either end.",
+  "genes": {
+   "effort": "medium",
+   "votes": 3
+  },
+  "parents": [
+   "regex-glassblower",
+   "regex-grammarian"
+  ],
+  "exam": {
+   "stamp": "b0a3934486fb",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000855
+  }
+ },
+ "regex-grammarianxplain4": {
+  "job": "regex",
+  "born": "bred",
+  "say": "Build it from parts: what comes first, what may repeat, what comes last. Then join the parts.",
+  "genes": {},
+  "parents": [
+   "regex-grammarian",
+   "regex-plain"
+  ],
+  "exam": {
+   "stamp": "5bf28b81a1c7",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000333
+  }
+ },
+ "regex-plainxglassblower5": {
+  "job": "regex",
+  "born": "bred",
+  "say": "",
+  "genes": {
+   "effort": "low",
+   "shots": 1
+  },
+  "parents": [
+   "regex-plain",
+   "regex-glassblower"
+  ],
+  "exam": {
+   "stamp": "8dfa8b9d92a5",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000271
+  },
+  "shown": [
+   {
+    "text": "Accept: a time from 00:00 to 23:59, always two digits each",
+    "best": [
+     "([01]\\d|2[0-3]):[0-5]\\d"
+    ]
+   }
+  ]
  },
  "cause-coroner": {
   "job": "cause",
@@ -1213,13 +4857,29 @@
   "say": "You are a coroner. The loudest wound is rarely the first. Find what happened before all the others.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "8361e74ec7f7",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.00033
   }
  },
  "cause-domino2": {
   "job": "cause",
   "born": "designed",
   "say": "Find the first domino. Later ones fall because of it; some that wobble never fall.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "8c982c8b0abe",
+   "practice": [
+    1,
+    4
+   ],
+   "cost": 0.000305
+  }
  },
  "cause-timekeeper": {
   "job": "cause",
@@ -1227,6 +4887,19 @@
   "say": "Take each error and ask what made it. Keep asking until a line has no parent in the log.",
   "genes": {
    "think": "note"
+  },
+  "exam": {
+   "stamp": "26baa3434362",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000513,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
   }
  },
  "cause-gossip2": {
@@ -1236,6 +4909,14 @@
   "genes": {
    "effort": "low",
    "shots": 1
+  },
+  "exam": {
+   "stamp": "53885fe99c6b",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.000405
   },
   "shown": [
    {
@@ -1252,13 +4933,176 @@
   "say": "You treat one line and all the later pain must stop. Would it?",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "08977b72a96d",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.0006,
+   "final": [
+    9,
+    12
+   ],
+   "passed": false
   }
  },
  "cause-plain": {
   "job": "cause",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "a379178a9682",
+   "practice": [
+    0,
+    4
+   ],
+   "cost": 0.000333,
+   "final": [
+    5,
+    12
+   ],
+   "passed": false
+  }
+ },
+ "cause-coronerxgossip21": {
+  "job": "cause",
+  "born": "bred",
+  "say": "Take the wishes one by one and cite the option that grants it. A wish with no option gets none.",
+  "genes": {
+   "effort": "low",
+   "votes": 3
+  },
+  "parents": [
+   "cause-coroner",
+   "cause-gossip2"
+  ],
+  "exam": {
+   "stamp": "e412b1edd738",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.001274
+  }
+ },
+ "cause-coronerxgossip22": {
+  "job": "cause",
+  "born": "bred",
+  "say": "You have been called to a hundred false alarms. Name a line only if you can say which input goes wrong; otherwise answer [0].",
+  "genes": {
+   "shots": 1
+  },
+  "parents": [
+   "cause-coroner",
+   "cause-gossip2"
+  ],
+  "exam": {
+   "stamp": "882a47b088f0",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000471,
+   "final": [
+    9,
+    12
+   ],
+   "passed": false
+  },
+  "shown": [
+   {
+    "text": "1| 08:00 WARN disk 97% full on /var\n2| 08:01 INFO 14 jobs waiting\n3| 08:02 ERROR write failed: no space left on device\n4| 08:03 WARN retry 1 for mail server, then sent\n5| 08:04 ERROR checkpoint not saved\n6| 08:05 INFO heartbeat ok\n7| 08:06 ERROR worker 3 exited with code 1\n8| 08:07 INFO config read from /etc/app.toml\n9| 08:08 INFO user 5512 logged in\n10| 08:09 WARN deprecated call to old_sum, still supported\n11| 08:10 ERROR job 88 marked failed",
+    "best": [
+     1
+    ]
+   }
+  ]
+ },
+ "cause-timekeeperxgossip23": {
+  "job": "cause",
+  "born": "bred",
+  "say": "You overheard the author explain this change in the corridor, in one sentence. Which subject was it?",
+  "genes": {
+   "think": "note"
+  },
+  "parents": [
+   "cause-timekeeper",
+   "cause-gossip2"
+  ],
+  "exam": {
+   "stamp": "7bdb2818df8d",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000599
+  }
+ },
+ "cause-coronerxdoctor4": {
+  "job": "cause",
+  "born": "bred",
+  "say": "You treat one line and all the later pain must stop. Would it?",
+  "genes": {
+   "shots": 2
+  },
+  "parents": [
+   "cause-coroner",
+   "cause-doctor"
+  ],
+  "exam": {
+   "stamp": "cf4f5a2ce9cd",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000464
+  },
+  "shown": [
+   {
+    "text": "1| 08:00 WARN disk 97% full on /var\n2| 08:01 INFO 14 jobs waiting\n3| 08:02 ERROR write failed: no space left on device\n4| 08:03 WARN retry 1 for mail server, then sent\n5| 08:04 ERROR checkpoint not saved\n6| 08:05 INFO heartbeat ok\n7| 08:06 ERROR worker 3 exited with code 1\n8| 08:07 INFO config read from /etc/app.toml\n9| 08:08 INFO user 5512 logged in\n10| 08:09 WARN deprecated call to old_sum, still supported\n11| 08:10 ERROR job 88 marked failed",
+    "best": [
+     1
+    ]
+   },
+   {
+    "text": "1| 08:00 INFO config key 'region' missing, using default 'us'\n2| 08:01 WARN slow query 1.2 s, finished\n3| 08:02 WARN deprecated call to old_sum, still supported\n4| 08:03 WARN retry 1 for mail server, then sent\n5| 08:04 ERROR bucket eu-files not found in us\n6| 08:05 INFO cache warmed in 212 ms\n7| 08:06 ERROR upload failed after 3 tries\n8| 08:07 INFO user 5512 logged in\n9| 08:08 INFO heartbeat ok\n10| 08:09 ERROR nightly export aborted",
+    "best": [
+     1
+    ]
+   }
+  ]
+ },
+ "cause-gossip2xtimekeeper5": {
+  "job": "cause",
+  "born": "bred",
+  "say": "One line started it all, and it said so quietly.",
+  "genes": {
+   "think": "note",
+   "shots": 1
+  },
+  "parents": [
+   "cause-gossip2",
+   "cause-timekeeper"
+  ],
+  "exam": {
+   "stamp": "7fd884418cd6",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000554
+  },
+  "shown": [
+   {
+    "text": "1| 08:00 WARN disk 97% full on /var\n2| 08:01 INFO 14 jobs waiting\n3| 08:02 ERROR write failed: no space left on device\n4| 08:03 WARN retry 1 for mail server, then sent\n5| 08:04 ERROR checkpoint not saved\n6| 08:05 INFO heartbeat ok\n7| 08:06 ERROR worker 3 exited with code 1\n8| 08:07 INFO config read from /etc/app.toml\n9| 08:08 INFO user 5512 logged in\n10| 08:09 WARN deprecated call to old_sum, still supported\n11| 08:10 ERROR job 88 marked failed",
+    "best": [
+     1
+    ]
+   }
+  ]
  },
  "clash-matchmaker": {
   "job": "clash",
@@ -1266,13 +5110,34 @@
   "say": "You are the worst matchmaker in the world: you look for the one couple that cannot live together.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "1069e5be0bf7",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000335,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
   }
  },
  "clash-citizen": {
   "job": "clash",
   "born": "designed",
   "say": "You are a citizen who tries to obey every rule on the same day. Which two put you in jail?",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "5fcc635e4905",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000365
+  }
  },
  "clash-logician": {
   "job": "clash",
@@ -1280,6 +5145,14 @@
   "say": "For each pair about the same thing, look for one act that one rule demands and the other forbids.",
   "genes": {
    "think": "note"
+  },
+  "exam": {
+   "stamp": "87fe84c682fd",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000451
   }
  },
  "clash-magnet2": {
@@ -1289,6 +5162,14 @@
   "genes": {
    "effort": "low",
    "shots": 1
+  },
+  "exam": {
+   "stamp": "cbfec0c3e719",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000359
   },
   "shown": [
    {
@@ -1306,13 +5187,144 @@
   "say": "Try to make peace between the two you chose. If you can, they were the wrong two.",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "f11972349439",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000584
   }
  },
  "clash-plain": {
   "job": "clash",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "d18b04eabbfa",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000367,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "clash-mediatorxplain1": {
+  "job": "clash",
+  "born": "bred",
+  "say": "",
+  "genes": {
+   "think": "note"
+  },
+  "parents": [
+   "clash-mediator",
+   "clash-plain"
+  ],
+  "exam": {
+   "stamp": "9b43ea8e718e",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000451,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "clash-plainxmediator2": {
+  "job": "clash",
+  "born": "bred",
+  "say": "Try to make peace between the two you chose. If you can, they were the wrong two.",
+  "genes": {},
+  "parents": [
+   "clash-plain",
+   "clash-mediator"
+  ],
+  "exam": {
+   "stamp": "db10b0564ece",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000406,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "clash-plainxmediator3": {
+  "job": "clash",
+  "born": "bred",
+  "say": "You wind the town clock. Minute first, then hour in 24, then day, month, weekday.",
+  "genes": {
+   "think": "check"
+  },
+  "parents": [
+   "clash-plain",
+   "clash-mediator"
+  ],
+  "exam": {
+   "stamp": "6f55c740bf0a",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.00059
+  }
+ },
+ "clash-matchmakerxlogician4": {
+  "job": "clash",
+  "born": "bred",
+  "say": "First cross out the lines that are not spending. Then add.",
+  "genes": {
+   "effort": "low",
+   "think": "check"
+  },
+  "parents": [
+   "clash-matchmaker",
+   "clash-logician"
+  ],
+  "exam": {
+   "stamp": "1756c0132028",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000655
+  }
+ },
+ "clash-mediatorxplain5": {
+  "job": "clash",
+  "born": "bred",
+  "say": "You are a coroner. The loudest wound is rarely the first. Find what happened before all the others.",
+  "genes": {
+   "effort": "low",
+   "think": "check"
+  },
+  "parents": [
+   "clash-mediator",
+   "clash-plain"
+  ],
+  "exam": {
+   "stamp": "f45a9ec49549",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000569
+  }
  },
  "asks-butler": {
   "job": "asks",
@@ -1320,13 +5332,29 @@
   "say": "You are a butler. You hear a wish in any form, ignore the weather talk, and drop a wish that was taken back.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "ebdd85d55c48",
+   "practice": [
+    4,
+    8
+   ],
+   "cost": 0.000417
   }
  },
  "asks-todo": {
   "job": "asks",
   "born": "designed",
   "say": "You are a to-do list. A sentence gets a box to tick only if something is left to do.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "1259da5ee695",
+   "practice": [
+    4,
+    8
+   ],
+   "cost": 0.000388
+  }
  },
  "asks-listener": {
   "job": "asks",
@@ -1334,6 +5362,14 @@
   "say": "Read to the last sentence before you decide; people change their minds.",
   "genes": {
    "think": "note"
+  },
+  "exam": {
+   "stamp": "1cd4dad4a47b",
+   "practice": [
+    4,
+    8
+   ],
+   "cost": 0.000516
   }
  },
  "asks-postman": {
@@ -1343,6 +5379,14 @@
   "genes": {
    "effort": "low",
    "shots": 2
+  },
+  "exam": {
+   "stamp": "22a9ac4bf71e",
+   "practice": [
+    4,
+    8
+   ],
+   "cost": 0.000373
   },
   "shown": [
    {
@@ -1371,13 +5415,151 @@
   "say": "For each number you kept, say what would be handed over when it is done. Nothing to hand over: drop it.",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "1a4b5448cc93",
+   "practice": [
+    4,
+    8
+   ],
+   "cost": 0.000589
   }
  },
  "asks-plain": {
   "job": "asks",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "221d7a88e6f7",
+   "practice": [
+    1,
+    4
+   ],
+   "cost": 0.000336,
+   "final": [
+    3,
+    12
+   ],
+   "passed": false
+  }
+ },
+ "asks-todoxbutler1": {
+  "job": "asks",
+  "born": "bred",
+  "say": "Two duelists stand back to back. Pick the one step where A fires and B does not.",
+  "genes": {
+   "effort": "medium"
+  },
+  "parents": [
+   "asks-todo",
+   "asks-butler"
+  ],
+  "exam": {
+   "stamp": "d1e9c2184dc1",
+   "practice": [
+    4,
+    8
+   ],
+   "cost": 0.000574
+  }
+ },
+ "asks-butlerxlistener2": {
+  "job": "asks",
+  "born": "bred",
+  "say": "You are a butler. You hear a wish in any form, ignore the weather talk, and drop a wish that was taken back.",
+  "genes": {
+   "think": "note"
+  },
+  "parents": [
+   "asks-butler",
+   "asks-listener"
+  ],
+  "exam": {
+   "stamp": "1a225672e306",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.00058,
+   "final": [
+    7,
+    12
+   ],
+   "passed": false
+  }
+ },
+ "asks-todoxbutler3": {
+  "job": "asks",
+  "born": "bred",
+  "say": "Two twins, one honest, one with a flipped sign. Every question you ask must be one the twins answer differently.",
+  "genes": {
+   "effort": "low"
+  },
+  "parents": [
+   "asks-todo",
+   "asks-butler"
+  ],
+  "exam": {
+   "stamp": "131fb571e6e5",
+   "practice": [
+    1,
+    4
+   ],
+   "cost": 0.000453
+  }
+ },
+ "asks-butlerxpostman4": {
+  "job": "asks",
+  "born": "bred",
+  "say": "You are a butler. You hear a wish in any form, ignore the weather talk, and drop a wish that was taken back.",
+  "genes": {
+   "effort": "low",
+   "think": "check"
+  },
+  "parents": [
+   "asks-butler",
+   "asks-postman"
+  ],
+  "exam": {
+   "stamp": "c196424333a9",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.000523,
+   "final": [
+    5,
+    12
+   ],
+   "passed": false
+  }
+ },
+ "asks-butlerxtodo5": {
+  "job": "asks",
+  "born": "bred",
+  "say": "Go line by line and ask: does this piece lead to one person? Take out all of the piece and nothing beside it.",
+  "genes": {
+   "effort": "low",
+   "think": "note"
+  },
+  "parents": [
+   "asks-butler",
+   "asks-todo"
+  ],
+  "exam": {
+   "stamp": "470b186cce1a",
+   "practice": [
+    5,
+    8
+   ],
+   "cost": 0.000517,
+   "final": [
+    6,
+    12
+   ],
+   "passed": false
+  }
  },
  "proof-notary": {
   "job": "proof",
@@ -1385,13 +5567,29 @@
   "say": "You are a notary. You stamp what is written in front of you and nothing else.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "56464037f59f",
+   "practice": [
+    5,
+    8
+   ],
+   "cost": 0.000374
   }
  },
  "proof-cynic": {
   "job": "proof",
   "born": "designed",
   "say": "People claim more than they did. Better, merged, faster and works need evidence of their own.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "8fc12fb828d0",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000441
+  }
  },
  "proof-accountant": {
   "job": "proof",
@@ -1399,6 +5597,14 @@
   "say": "Put each claim next to the log line that shows it. No line, no stamp.",
   "genes": {
    "think": "note"
+  },
+  "exam": {
+   "stamp": "06a94de1549c",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000547
   }
  },
  "proof-juror": {
@@ -1407,6 +5613,14 @@
   "say": "Beyond reasonable doubt: could the log look just like this and the claim still be false?",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "3eaeec3a68ab",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000544
   }
  },
  "proof-scanner": {
@@ -1416,6 +5630,14 @@
   "genes": {
    "effort": "low",
    "shots": 2
+  },
+  "exam": {
+   "stamp": "8fec6cb6a483",
+   "practice": [
+    0,
+    4
+   ],
+   "cost": 0.000335
   },
   "shown": [
    {
@@ -1441,6 +5663,150 @@
   "job": "proof",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "956dd3f3e9e8",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.00041,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "proof-jurorxplain1": {
+  "job": "proof",
+  "born": "bred",
+  "say": "You are a truffle dog. Wrong code smells: a guard that lets in what it should stop, an off-by-one at an edge. Bark once, at the strongest smell.",
+  "genes": {
+   "think": "check",
+   "shots": 2
+  },
+  "parents": [
+   "proof-juror",
+   "proof-plain"
+  ],
+  "exam": {
+   "stamp": "2f2dd84318c9",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000611
+  },
+  "shown": [
+   {
+    "text": "Claims:\n1| 8 tests were skipped.\n2| The menu works on phones.\n3| Coverage is 89%.\n4| The change is merged.\n5| The bench is faster than before.\n6| notes.md has changes that are not committed.\n7| Coverage went up.\n\nLog:\n$ pytest -q\n384 passed, 1 failed, 8 skipped in 41.20s\n$ coverage report | tail -1\nTOTAL 89%\n$ git push\nTo github.com:x/y.git\n   a1b2c3d..e4f5a6b  fix-menu -> fix-menu\n$ bench load\nmean 570 ms over 5 runs\n$ git status --short\n M notes.md",
+    "best": [
+     1,
+     3,
+     6
+    ]
+   },
+   {
+    "text": "Claims:\n1| Coverage is 99%.\n2| The branch fix-menu was pushed.\n3| notes.md has changes that are not committed.\n4| No test failed.\n5| The work tree is clean.\n6| 330 tests passed.\n7| Coverage went up.\n\nLog:\n$ pytest -q\n330 passed, 1 failed, 3 skipped in 41.20s\n$ coverage report | tail -1\nTOTAL 99%\n$ git push\nTo github.com:x/y.git\n   a1b2c3d..e4f5a6b  fix-menu -> fix-menu\n$ bench load\nmean 830 ms over 5 runs\n$ git status --short\n M notes.md",
+    "best": [
+     1,
+     2,
+     3,
+     6
+    ]
+   }
+  ]
+ },
+ "proof-plainxaccountant2": {
+  "job": "proof",
+  "born": "bred",
+  "say": "For each pair about the same thing, look for one act that one rule demands and the other forbids.",
+  "genes": {
+   "effort": "low"
+  },
+  "parents": [
+   "proof-plain",
+   "proof-accountant"
+  ],
+  "exam": {
+   "stamp": "459eb0f03f7f",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000427,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "proof-plainxaccountant3": {
+  "job": "proof",
+  "born": "bred",
+  "say": "Go line by line: changed by one side, take the change; changed by none, keep it; removed by one side, it is gone.",
+  "genes": {
+   "think": "check"
+  },
+  "parents": [
+   "proof-plain",
+   "proof-accountant"
+  ],
+  "exam": {
+   "stamp": "a3b686fa70f6",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.00054
+  }
+ },
+ "proof-accountantxcynic4": {
+  "job": "proof",
+  "born": "bred",
+  "say": "Put each claim next to the log line that shows it. No line, no stamp.",
+  "genes": {},
+  "parents": [
+   "proof-accountant",
+   "proof-cynic"
+  ],
+  "exam": {
+   "stamp": "d480704175a6",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000429,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "proof-plainxcynic5": {
+  "job": "proof",
+  "born": "bred",
+  "say": "You write headlines. What, where, how many, and what must not be done.",
+  "genes": {},
+  "parents": [
+   "proof-plain",
+   "proof-cynic"
+  ],
+  "exam": {
+   "stamp": "dfea46fa9a7d",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.00042,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
  }
 }
