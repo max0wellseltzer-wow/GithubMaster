@@ -1,0 +1,52 @@
+{
+  "agent": "pr-lander",
+  "ended": "2026-12-29T12:32:04.766524",
+  "status": "FAILED",
+  "branch": "agents/pr-lander-20261229",
+  "worktree": "C:\\ghm-agents\\.claude\\worktrees\\agent-pr-lander",
+  "model": "opus",
+  "started": "2026-12-29T12:29:56.724485",
+  "cost_usd": 0,
+  "turns": 1,
+  "bench_usd": 0.0,
+  "session_id": "10763178-b91a-4281-914e-21cb6dcddce6",
+  "stop": "success",
+  "targets": {
+    "prs.undecided": [
+      "<=",
+      5
+    ],
+    "prs.conflicting": [
+      "==",
+      0
+    ]
+  },
+  "before": {
+    "prs.undecided": {
+      "value": 28,
+      "note": "open PRs in max0wellseltzer-wow/GithubMaster with no pr-lander card, of 28"
+    },
+    "prs.conflicting": {
+      "value": 2,
+      "note": "open PRs in max0wellseltzer-wow/GithubMaster that conflict with the base"
+    }
+  },
+  "after": {
+    "prs.undecided": {
+      "value": 28,
+      "note": "open PRs in max0wellseltzer-wow/GithubMaster with no pr-lander card, of 28"
+    },
+    "prs.conflicting": {
+      "value": 12,
+      "note": "open PRs in max0wellseltzer-wow/GithubMaster that conflict with the base"
+    }
+  },
+  "met": {
+    "prs.undecided": false,
+    "prs.conflicting": false
+  },
+  "again": "auth fixed",
+  "log": "C:\\Users\\Max\\.githubmaster\\agents\\runs\\pr-lander-2026-12-29T122930.jsonl",
+  "report": "workshop/agents/reports/pr-lander.md",
+  "last_words": "You've hit your weekly limit \u00b7 resets Dec 31, 9am (America/New_York)"
+}
