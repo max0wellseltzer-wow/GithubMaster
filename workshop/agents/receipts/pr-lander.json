@@ -1,0 +1,52 @@
+{
+  "agent": "pr-lander",
+  "ended": "2026-12-29T02:51:09.305089",
+  "status": "FAILED",
+  "branch": "agents/pr-lander-20261229",
+  "worktree": "C:\\ghm-agents\\.claude\\worktrees\\agent-pr-lander",
+  "model": "opus",
+  "started": "2026-12-29T02:46:12.891991",
+  "cost_usd": 0,
+  "turns": 1,
+  "bench_usd": 0.0,
+  "session_id": "0f07265c-0377-4c9f-aa4c-c696e5fba2ca",
+  "stop": "success",
+  "targets": {
+    "prs.undecided": [
+      "<=",
+      5
+    ],
+    "prs.conflicting": [
+      "==",
+      0
+    ]
+  },
+  "before": {
+    "prs.undecided": {
+      "value": 29,
+      "note": "open PRs in max0wellseltzer-wow/GithubMaster with no pr-lander card, of 29"
+    },
+    "prs.conflicting": {
+      "value": 11,
+      "note": "open PRs in max0wellseltzer-wow/GithubMaster that conflict with the base"
+    }
+  },
+  "after": {
+    "prs.undecided": {
+      "value": 29,
+      "note": "open PRs in max0wellseltzer-wow/GithubMaster with no pr-lander card, of 29"
+    },
+    "prs.conflicting": {
+      "value": 11,
+      "note": "open PRs in max0wellseltzer-wow/GithubMaster that conflict with the base"
+    }
+  },
+  "met": {
+    "prs.undecided": false,
+    "prs.conflicting": false
+  },
+  "again": "",
+  "log": "C:\\Users\\Max\\.githubmaster\\agents\\runs\\pr-lander-2026-12-29T024508.jsonl",
+  "report": "workshop/agents/reports/pr-lander.md",
+  "last_words": "API Error: 400 This API key is not scoped to a workspace, so this request must include the anthropic-workspace-id header with the ID of the workspace to use. Add the header, or use an API key that is scoped to a workspace."
+}
