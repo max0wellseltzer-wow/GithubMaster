@@ -1,6 +1,6 @@
 ---
 name: attack-my-claim-self
-description: Attack your own result yourself, in the same session, with the four fixed attacks, before you report it. Use when a fresh agent is too costly for a small claim, or as a quick first pass before attack-my-claim-fresh. Cheaper, but not independent; the report says so.
+description: Attacks your own result with four fixed attacks before reporting it. Use when a fresh agent is too costly for a small claim, or as a first pass before attack-my-claim-fresh. Not independent.
 ---
 
 # Attack my claim (self)
@@ -33,3 +33,7 @@ OWED:     <tests to write from surviving mutants>, or none
 
 - Do not write "correct" or "verified". Write "survived these attacks".
 - If an attack cannot be run (no raw data, no future data to delete), say which and why. Do not skip it silently.
+
+## When
+
+Attack your own result yourself, in the same session, with the four fixed attacks, before you report it. Use when a fresh agent is too costly for a small claim, or as a quick first pass before attack-my-claim-fresh. Cheaper, but not independent; the report says so.

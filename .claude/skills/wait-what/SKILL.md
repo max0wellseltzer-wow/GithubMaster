@@ -1,6 +1,6 @@
 ---
 name: wait-what
-description: "Stop. That last message did not land: re-pitch it."
+description: Re-pitches a message that did not land. Use when the user says 'wait what', 'I don't follow', 'huh?' or 'say that again differently'.
 disable-model-invocation: true
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: card-locate-find
-description: Find where something lives in a repo in one call, by its fractal recall cards (folders, groups, files, symbols at every scale), instead of a grep through every file. Use when asked where a function, file or topic is, when a grep would return many hits, or when the repo has cards built.
+description: Finds where something lives in one call via recall cards, not grep. Use when asked 'where is this function, file or topic', a grep would return many hits, or the repo has cards built.
 ---
 
 # Card locate (find)
@@ -48,3 +48,7 @@ next:   <file and line range to read>
 - Read the cards first. A grep is the fallback, not the first step.
 - Never claim a location that no card or line showed.
 - Cards are built from the code graph, not by a model. A gist can be stale: check the file.
+
+## When
+
+Find where something lives in a repo in one call, by its fractal recall cards (folders, groups, files, symbols at every scale), instead of a grep through every file. Use when asked where a function, file or topic is, when a grep would return many hits, or when the repo has cards built.

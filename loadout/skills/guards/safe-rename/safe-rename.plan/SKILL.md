@@ -1,6 +1,6 @@
 ---
 name: safe-rename-plan
-description: Show every place a name is used before it is renamed (its files, the code that calls it, the settings that point at it), with nothing changed. Use when the owner wants to rename a file, function, variable or word across a repo, or asks what a rename would touch. Dry run only; the apply version makes the change.
+description: Dry run showing every place a name is used before a rename. Use when the owner wants to rename a file, function, variable or word, or asks 'what would this rename touch'.
 ---
 
 # Safe rename (plan)
@@ -40,3 +40,7 @@ nothing without its `--do` flag. This is the dry run.
 - The tool shows the usual ways to build a name, not all: a file name (`f"{thing}.py"`) or a name read from a table stays
   invisible. Say so, and list where it may be built.
 - Ask the owner before the apply version runs. Show him the list in the report.
+
+## When
+
+Show every place a name is used before it is renamed (its files, the code that calls it, the settings that point at it), with nothing changed. Use when the owner wants to rename a file, function, variable or word across a repo, or asks what a rename would touch. Dry run only; the apply version makes the change.

@@ -1,6 +1,6 @@
 ---
 name: fail-prefetch-session
-description: Install a start-of-session hook that runs the repo's tests and hands any failing lines and their source files to each new session. Use when a repo often starts sessions with a red suite and every bug-fix session should start from the failing code. Asks first - runs tests at every fresh start.
+description: Installs a start hook giving each session the failing test lines and source files. Use when a repo often starts sessions with a red suite. Asks first; runs tests at every fresh start.
 ---
 
 # Fail prefetch (every session)
@@ -40,3 +40,7 @@ sessions, about zero on long multi-step sessions.
 
 - Ask before installing. Never install into a repo the user did not name.
 - Not worth it for a session that only works through a long multi-step plan: it helps when work starts from a red suite.
+
+## When
+
+Install a start-of-session hook that runs the repo's tests and hands any failing lines and their source files to each new session. Use when a repo often starts sessions with a red suite and every bug-fix session should start from the failing code. Asks first - runs tests at every fresh start.

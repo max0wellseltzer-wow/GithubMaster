@@ -1,6 +1,6 @@
 ---
 name: caveman-mode-pick-install
-description: Install one caveman terse-reply hook (core, gate, later or sub) into a repo after the owner has chosen it and said yes. Use when the owner picks a caveman mode and asks to set it up in a repo. Writes a hook and a settings entry in the repo, so it asks first and runs only after a yes.
+description: Installs one caveman reply hook (core, gate, later or sub) in a repo. Use when the owner picks a caveman mode and asks to set it up. Asks first.
 ---
 
 # Caveman mode pick (install)
@@ -32,3 +32,7 @@ one event. The caveman plugin is not needed and not touched. Running the install
 - Never install without a yes in this conversation.
 - Install one mode per repo unless the owner asks for two. Name the event of each when two are asked for.
 - A repo that also switches on the caveman plugin gets both. Say so.
+
+## When
+
+Install one caveman terse-reply hook (core, gate, later or sub) into a repo after the owner has chosen it and said yes. Use when the owner picks a caveman mode and asks to set it up in a repo. Writes a hook and a settings entry in the repo, so it asks first and runs only after a yes.

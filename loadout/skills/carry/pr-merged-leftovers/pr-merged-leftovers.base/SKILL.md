@@ -1,6 +1,6 @@
 ---
 name: pr-merged-leftovers
-description: Catch commits that missed a pull request because it merged before they were pushed, and carry them to the default branch the safe way - merge the base in, push fast-forward, open a new draft PR. Use whenever a PR you were adding to turns out merged or closed, at any PR check-in, before pushing more work to a branch whose PR already merged, or when someone asks "did my last commit make it in?".
+description: Carries commits that missed a merged PR into a new draft PR. Use when a PR you were adding to is merged or closed, before pushing more to its branch, or asked 'did my last commit make it in?'.
 ---
 
 # PR merged with leftovers
@@ -51,3 +51,7 @@ NEW PR:    #<m> (draft), diff <files>/<lines>
 
 - Never force-push, rebase or reset a branch to carry leftovers; merging the base is enough.
 - A merged PR is never edited to hold new work; the follow-up is a new PR that names the old one.
+
+## When
+
+Catch commits that missed a pull request because it merged before they were pushed, and carry them to the default branch the safe way - merge the base in, push fast-forward, open a new draft PR. Use whenever a PR you were adding to turns out merged or closed, at any PR check-in, before pushing more work to a branch whose PR already merged, or when someone asks "did my last commit make it in?".

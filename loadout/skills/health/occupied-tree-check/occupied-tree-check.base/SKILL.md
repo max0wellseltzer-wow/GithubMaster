@@ -1,6 +1,6 @@
 ---
 name: occupied-tree-check
-description: Check whether a folder already holds uncommitted work, which may be another session's, before writing to it, and list the files. Use before starting work in a folder, when files seem to change on their own, or when someone asks "is anyone else working here". Reads only and changes nothing.
+description: Lists uncommitted work already in a folder, maybe another session's, before you write. Use before starting work there, when files change on their own, or asked 'is anyone else working here'. Reads only.
 ---
 
 # Occupied tree check
@@ -30,3 +30,7 @@ by the owner. This check lists that work before anything is written.
 - Read only.
 - If it is occupied, do not write to the folder. Say that the work may be the owner's own, not another session's.
 - Starting in a separate worktree is the owner's choice. Ask before creating one.
+
+## When
+
+Check whether a folder already holds uncommitted work, which may be another session's, before writing to it, and list the files. Use before starting work in a folder, when files seem to change on their own, or when someone asks "is anyone else working here". Reads only and changes nothing.

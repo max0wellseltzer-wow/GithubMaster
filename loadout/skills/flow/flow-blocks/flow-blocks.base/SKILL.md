@@ -1,6 +1,6 @@
 ---
 name: flow-blocks
-description: The standard for flow blocks - small steps of Claude's own work (inspire, work, first-hand, save-gate, ...) stacked into flows the way stacks list pieces. Use to run a flow, to read or write a block or flow file, or when the user names a flow, a block, flow.py, an inspire loop, or a finale.
+description: "The standard for flow blocks: small steps of Claude's work stacked into flows. Use to run, read or write a block or flow file, or when the user names a flow, a block, flow.py, an inspire loop or a finale."
 ---
 
 # Flow blocks: the standard
@@ -138,3 +138,7 @@ briefs and hand-backs are `flow_split.py` (`{{GHM}}/loadout/kits/guide/flow/flow
 the flow.split kit, asks for the split on a big prompt and holds bursts and judges to their last lines.
 
 End every long session with `use finale` (or `run finale`), once every other assignment has succeeded.
+
+## When
+
+The standard for flow blocks - small steps of Claude's own work (inspire, work, first-hand, save-gate, ...) stacked into flows the way stacks list pieces. Use to run a flow, to read or write a block or flow file, or when the user names a flow, a block, flow.py, an inspire loop, or a finale.

@@ -1,6 +1,6 @@
 ---
 name: memory-exam-run
-description: Sit a repo's question sheet in fresh model sessions and grade the answers with the repo's own code, so the bench can tell how well a session knows the repo. Use when a repo's memory of itself is asked about, or to test a memory or index piece. Starts real sessions; costs money; asks first; run memory-exam-keep before it.
+description: Sits a repo's question sheet in fresh sessions and grades with the repo's own code. Use when asked how well a session knows the repo, or to test a memory or index piece. Costs money; asks first; run memory-exam-keep first.
 ---
 
 # Memory exam (run)
@@ -46,3 +46,7 @@ LINE:     exams.txt, appended
 
 - Fresh sessions only: the exam measures what a session knows without help from this chat.
 - Keep check first. A sheet that is not kept gives an answer key, not an exam.
+
+## When
+
+Sit a repo's question sheet in fresh model sessions and grade the answers with the repo's own code, so the bench can tell how well a session knows the repo. Use when a repo's memory of itself is asked about, or to test a memory or index piece. Starts real sessions; costs money; asks first; run memory-exam-keep before it.

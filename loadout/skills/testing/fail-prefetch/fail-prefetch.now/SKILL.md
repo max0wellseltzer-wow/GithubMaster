@@ -1,6 +1,6 @@
 ---
 name: fail-prefetch-now
-description: At the start of a bug-fix session, run the repo's tests once and hand over the failing lines plus the source files those tests import, so the work starts on the right files. Use when asked to fix failing tests, when a session starts with a red suite, or before exploring an unfamiliar bug. Installs nothing.
+description: Runs the tests once and hands over failing lines and the source files they import. Use when asked to 'fix the failing tests', a session starts red, or before exploring an unfamiliar bug.
 ---
 
 # Fail prefetch (now)
@@ -36,3 +36,7 @@ FIXED:    <what changed, and the test that now passes>
 - This only reads and runs tests. It writes nothing into the repo.
 - Start with the listed files. Only then open anything else.
 - For every session in this repo, use `fail-prefetch-session` instead.
+
+## When
+
+At the start of a bug-fix session, run the repo's tests once and hand over the failing lines plus the source files those tests import, so the work starts on the right files. Use when asked to fix failing tests, when a session starts with a red suite, or before exploring an unfamiliar bug. Installs nothing.

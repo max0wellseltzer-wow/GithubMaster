@@ -1,6 +1,6 @@
 ---
 name: hindsight-sim
-description: Replay this machine's past tool calls through the proposed hooks, to see what each hook would have replaced, kept out or refused, with zero tokens and no session. Use before adding or changing a hook, to show its effect on real past work, or when asked what a hook would have saved. Reads transcripts only.
+description: Replays this machine's past tool calls through proposed hooks to show what each would have stopped or saved. Use before adding or changing a hook, or asked 'what would this hook have saved'. No tokens; reads only.
 ---
 
 # Hindsight sim
@@ -39,3 +39,7 @@ NOTE:        hindsight counts what the hook would have done, not what a session 
 
 - Zero tokens is true; zero effect is not implied by a small count. Say which.
 - Do not read or copy transcript contents into the report.
+
+## When
+
+Replay this machine's past tool calls through the proposed hooks, to see what each hook would have replaced, kept out or refused, with zero tokens and no session. Use before adding or changing a hook, to show its effect on real past work, or when asked what a hook would have saved. Reads transcripts only.

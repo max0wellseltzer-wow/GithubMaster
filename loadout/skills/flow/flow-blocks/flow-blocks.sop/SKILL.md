@@ -1,6 +1,6 @@
 ---
 name: flow-blocks-sop
-description: The standard way to build a workflow out of flow blocks - name the goal and its done-test, reuse library blocks, bound every loop, end at a decide block, price it, check, dry run, run, read the log. Use when the user asks for a new workflow, a new flow, or to turn a routine into blocks.
+description: "The standard way to build a workflow from flow blocks: goal, reuse, bounded loops, decide, price, dry run. Use when asked for a new workflow or flow, or to turn a routine into blocks."
 ---
 
 # Building a flow (the SOP)
@@ -47,3 +47,7 @@ It writes `.claude/flow/flows/my-flow.flow` and checks it. `use:inspire-loop` am
 - A block does one thing. Two verbs in `does:`? Two blocks.
 - A block's note says what happened, with the command that showed it, in one line.
 - Never grade a step by its exit code alone; the evidence is in the note and the run folder.
+
+## When
+
+The standard way to build a workflow out of flow blocks - name the goal and its done-test, reuse library blocks, bound every loop, end at a decide block, price it, check, dry run, run, read the log. Use when the user asks for a new workflow, a new flow, or to turn a routine into blocks.

@@ -1,6 +1,6 @@
 ---
 name: portable-mcp-launcher-check
-description: Check whether a repo's .mcp.json starts the code graph server on any PC, or names a fixed path such as a drive letter or a home folder that works on one machine only. Use when the graph tools do not load on another PC, in a cloud session or on Linux, or when someone asks "does the MCP config work on any machine". Reads only and changes nothing; to fix the entry, use portable-mcp-launcher-write.
+description: Checks .mcp.json starts the graph server on any PC, not a fixed path. Use when graph tools fail to load on another PC, cloud or Linux, or asked 'does the MCP config work on any machine'.
 ---
 
 # Portable MCP launcher (check)
@@ -33,3 +33,7 @@ names `C:/Users/...` works on one PC only.
 - Read only. This version never edits `.mcp.json`.
 - Other servers in `.mcp.json` are not checked. Say so if the owner asks about them.
 - A "NOT PORTABLE" entry still works on the PC that wrote it. It only breaks elsewhere.
+
+## When
+
+Check whether a repo's .mcp.json starts the code graph server on any PC, or names a fixed path such as a drive letter or a home folder that works on one machine only. Use when the graph tools do not load on another PC, in a cloud session or on Linux, or when someone asks "does the MCP config work on any machine". Reads only and changes nothing; to fix the entry, use portable-mcp-launcher-write.

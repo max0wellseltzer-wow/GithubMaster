@@ -1,6 +1,6 @@
 ---
 name: dead-ends
-description: Show the searches that sessions in this repo ran and that found nothing, with their dates, so a missing file or function is not searched for again blindly. Use before a search that may have been tried before, when a file or name is not found, or when asked what was already looked for.
+description: Shows past searches in this repo that found nothing. Use before repeating a search, when a file or name is not found, or asked 'what was already looked for'.
 ---
 
 # Dead ends
@@ -35,3 +35,7 @@ next:      <the search to run, or none>
 - Reads only. Entries are cleared by the hook itself, not by hand.
 - An entry is a lead, not proof. The thing may have been added since.
 - Entries older than the tool's day limit are dropped by the tool; do not invent older ones.
+
+## When
+
+Show the searches that sessions in this repo ran and that found nothing, with their dates, so a missing file or function is not searched for again blindly. Use before a search that may have been tried before, when a file or name is not found, or when asked what was already looked for.

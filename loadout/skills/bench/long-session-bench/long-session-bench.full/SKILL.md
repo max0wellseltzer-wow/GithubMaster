@@ -1,6 +1,6 @@
 ---
 name: long-session-bench-full
-description: Run the six-step conversation under the chosen arms five times each on sonnet, so a late-turn cost change can be judged with a receipt. Use before claiming a long-session saving, after long-session-bench-cheap gave a lead. Costs real money - several dollars or more; asks first.
+description: Runs the six-step conversation five times per arm on sonnet for a receipt on a late-turn cost change. Use before claiming a long-session saving, after long-session-bench-cheap. Costs several dollars; asks first.
 ---
 
 # Long session bench (full)
@@ -39,3 +39,7 @@ ROWS:     <scratch path to the rows file>
 
 - Every step graded by its hidden check counts. A late-turn fix that passes five steps and fails step six is not a fix.
 - Keep the rows file outside the repo and out of commits.
+
+## When
+
+Run the six-step conversation under the chosen arms five times each on sonnet, so a late-turn cost change can be judged with a receipt. Use before claiming a long-session saving, after long-session-bench-cheap gave a lead. Costs real money - several dollars or more; asks first.

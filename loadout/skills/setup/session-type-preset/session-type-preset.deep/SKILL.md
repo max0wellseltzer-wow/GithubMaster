@@ -1,6 +1,6 @@
 ---
 name: session-type-preset-deep
-description: Set a repo up for a deep work session - long, context-heavy work with a person present, using the lean-long preset. Use when someone starts a long build or a hard task and says "deep session" or "set this up for long work". Changes the repo settings only after a yes.
+description: Sets a repo up for long, context-heavy work with a person present (lean-long). Use when starting a long build or hard task, or on 'deep session' or 'set this up for long work'. Asks first.
 ---
 
 # Session type preset (deep)
@@ -35,3 +35,7 @@ The preset's limits and steps are what the session follows. The owner decides; t
 
 - Never apply without a yes in this conversation.
 - A person is present, so the session may pause. Use /clear with the packet rather than a new conversation for a break. The owner may run a handoff by hand (BY HAND line).
+
+## When
+
+Set a repo up for a deep work session - long, context-heavy work with a person present, using the lean-long preset. Use when someone starts a long build or a hard task and says "deep session" or "set this up for long work". Changes the repo settings only after a yes.

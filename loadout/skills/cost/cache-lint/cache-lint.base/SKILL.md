@@ -1,6 +1,6 @@
 ---
 name: cache-lint
-description: Check that what a repo's session-start hooks print is the same from one start to the next, so the prompt cache can be reused. Use when a session start costs more than it should, when cache misses show up, or before adding or changing a session-start hook.
+description: Checks session-start hooks print the same text every start, so the prompt cache is reused. Use when a session start costs too much, on cache misses, or before changing a session-start hook.
 ---
 
 # Cache lint
@@ -36,3 +36,7 @@ fix:     <the change proposed, or none>
 - A hook that changes its output on purpose (a notice shown once) is still a cache miss for the start after it.
   Report it; do not hide it.
 - Do not edit a hook without the owner's yes.
+
+## When
+
+Check that what a repo's session-start hooks print is the same from one start to the next, so the prompt cache can be reused. Use when a session start costs more than it should, when cache misses show up, or before adding or changing a session-start hook.

@@ -1,6 +1,6 @@
 ---
 name: hook-settings-merge-plan
-description: Show what would be added to a repo's shared Claude settings file (hooks, deny rules, ask rules) before anything is written. Use before adding a hook or a permission rule to a repo, or when someone asks "what would this change add" or "is this rule already there". Writes nothing to the repo; the merge runs on a copy.
+description: Previews what would be added to shared settings, writing nothing. Use before adding a hook or permission rule, or asked 'what would this change add' or 'is this rule already there'.
 ---
 
 # Settings merge (plan)
@@ -43,3 +43,7 @@ rule and ask rule that is not there yet, and removes nothing. This plan shows th
 - A `Bash(...)` rule is written for both shells and for `git -C <folder>` as well: say so when a rule is added.
 - The merge also sets the owner's name in the file's `env` when it is not set. The plan shows that line.
 - Never add a hook or rule without the owner's yes. The next step is hook-settings-merge-merge, after that yes.
+
+## When
+
+Show what would be added to a repo's shared Claude settings file (hooks, deny rules, ask rules) before anything is written. Use before adding a hook or a permission rule to a repo, or when someone asks "what would this change add" or "is this rule already there". Writes nothing to the repo; the merge runs on a copy.

@@ -1,6 +1,6 @@
 ---
 name: cache-hit-audit-folder
-description: Show, for every session transcript in a folder, how much of its first request was read from the prompt cache that an earlier session had written, oldest first. Use when session starts feel costly, to see whether sessions reuse the cache from each other, or after changing a start hook.
+description: Shows how much of each session's first request came from a cache an earlier session wrote. Use when session starts feel costly, to check reuse across sessions, or after changing a start hook.
 ---
 
 # Cache hit audit (folder)
@@ -34,3 +34,7 @@ note:    <the pattern, e.g. helpers always miss, or none>
 
 - Count only the first request of each transcript. A later request is not a start.
 - Say what a figure is: the share of input read from cache, not a saving in dollars.
+
+## When
+
+Show, for every session transcript in a folder, how much of its first request was read from the prompt cache that an earlier session had written, oldest first. Use when session starts feel costly, to see whether sessions reuse the cache from each other, or after changing a start hook.

@@ -1,6 +1,6 @@
 ---
 name: skill-incident-replay
-description: Replay every logged misfire of a skill against its current version and mark each HELD or still OPEN - did it trigger when it should, stay quiet when it should, give the right output. Use after changing a skill or its description, before shipping a new version, or when someone asks whether past skill problems are fixed. Turns incidents.txt lines into skill-creator test cases if asked.
+description: Replays logged misfires against a skill's current version, HELD or OPEN each. Use after changing a skill or its description, before shipping it, or asked 'are the old skill problems fixed'.
 ---
 
 # Skill incident (replay)
@@ -40,3 +40,7 @@ For each line make a skill-creator case folder `evals/incident-<date>-<n>/`:
 - A trigger test needs a fresh context: never replay inside this conversation, it already knows the skill.
 - One replay per line is a hint, not proof. For a description change, run each `trigger` and `quiet` line
   3 times and count it HELD only at 3 of 3.
+
+## When
+
+Replay every logged misfire of a skill against its current version and mark each HELD or still OPEN - did it trigger when it should, stay quiet when it should, give the right output. Use after changing a skill or its description, before shipping a new version, or when someone asks whether past skill problems are fixed. Turns incidents.txt lines into skill-creator test cases if asked.

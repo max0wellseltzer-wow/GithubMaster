@@ -1,6 +1,6 @@
 ---
 name: loop-detector-install
-description: Install the hook that refuses, once, an edit that would put a file back a third time into content it already held, so a session that goes in a circle is stopped. Use when a session has looped on edits, or the owner asks for the edit-loop guard. Changes the repo's settings, so ask the owner first.
+description: Installs a hook that refuses once an edit returning a file a third time to earlier content. Use when a session has looped on edits, or the owner asks for the edit-loop guard. Asks first.
 ---
 
 # Loop detector (install)
@@ -30,3 +30,7 @@ each file has held each content. An edit that would return a file a third time t
 
 - Do not install without the owner's yes. Do not edit the settings by hand.
 - The detector keeps its counts in the system temp folder, one file per session. It writes nothing in the repo.
+
+## When
+
+Install the hook that refuses, once, an edit that would put a file back a third time into content it already held, so a session that goes in a circle is stopped. Use when a session has looped on edits, or the owner asks for the edit-loop guard. Changes the repo's settings, so ask the owner first.

@@ -1,6 +1,6 @@
 ---
 name: premise-check
-description: Before working a task from a list, a note or a handoff, check in one or two commands that its premise still holds (the bug still happens, the file still lacks the thing, the number is still that number), and skip it with the evidence if not. Use at the start of every item in a mined task list, or any task written by an earlier session.
+description: Checks in a command or two that a listed task's premise still holds, and skips it with evidence if not. Use when starting an item from a task list, note or handoff written earlier.
 ---
 
 # Premise check: is this task still true?
@@ -27,3 +27,7 @@ SKIPPED <n>: premise "<sentence>" is false: <command> -> <the line that shows it
 - The number in the task: re-measure it; a "5.2 s" or "11/12" from a note often does not reproduce.
 
 A skip with evidence is a finished task. A change made on a false premise is a new bug.
+
+## When
+
+Before working a task from a list, a note or a handoff, check in one or two commands that its premise still holds (the bug still happens, the file still lacks the thing, the number is still that number), and skip it with the evidence if not. Use at the start of every item in a mined task list, or any task written by an earlier session.

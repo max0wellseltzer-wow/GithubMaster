@@ -1,6 +1,6 @@
 ---
 name: ab-arms-full
-description: Run a frozen question sheet under bare and several presets with the model that matters, five runs each, to get a receipt that a saving is real. Use before recommending a preset, after ab-arms-quick gave a lead, or before a claim of a percent saving. Costs real money; asks first.
+description: Runs a frozen question sheet under bare and presets, five runs each, for a receipt that a saving is real. Use before recommending a preset, after ab-arms-quick, or before claiming a percent saving. Costs real money; asks first.
 ---
 
 # Ab arms (full)
@@ -44,3 +44,7 @@ NEXT:     adopt <preset> | keep bare | more runs
 
 - A receipt needs every bare run to cost more than every arm run, with at least three runs a side, on the same question and model.
 - Never compare runs from different sheet labels or machines: they are different rounds.
+
+## When
+
+Run a frozen question sheet under bare and several presets with the model that matters, five runs each, to get a receipt that a saving is real. Use before recommending a preset, after ab-arms-quick gave a lead, or before a claim of a percent saving. Costs real money; asks first.

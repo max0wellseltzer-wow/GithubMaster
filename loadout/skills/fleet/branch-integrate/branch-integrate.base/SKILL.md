@@ -1,6 +1,6 @@
 ---
 name: branch-integrate
-description: Fold many local work branches into one pull request branch - merge them in a separate integration worktree in a fixed order, resolve each conflict by kind, let the commit gate run, run the full check once at the end, fast-forward the PR branch and push. Use after a wave of helpers, or whenever several branches must land as one PR.
+description: Folds many local branches into one PR branch, resolving conflicts in a separate worktree, then checks and pushes. Use after a wave of helpers, or when several branches must land as one PR.
 ---
 
 # Branch integrate: many branches, one PR
@@ -43,3 +43,7 @@ Then run `branch-integrate-collisions`: a clean merge can still be wrong.
 The full check once on the result (here `python -B workshop/bench/verifyGHM.py` -> `VERIFY OK`), then in the main
 checkout `git merge --ff-only integ`, push, and open or update the PR. If the base moved meanwhile, merge it into
 `integ` the same way, check again, push again.
+
+## When
+
+Fold many local work branches into one pull request branch - merge them in a separate integration worktree in a fixed order, resolve each conflict by kind, let the commit gate run, run the full check once at the end, fast-forward the PR branch and push. Use after a wave of helpers, or whenever several branches must land as one PR.

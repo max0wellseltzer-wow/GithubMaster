@@ -1,6 +1,6 @@
 ---
 name: skill-size-lint-check
-description: Check that every SKILL.md body is under the size cap (8,192 bytes) and names no one program's tool, and list the skills that break either rule with their size. Use before installing skills, after editing a SKILL.md, or when someone asks "is this skill small enough". Reads only.
+description: Lists SKILL.md files over 8,192 bytes or naming one program's tool. Use before installing skills, after editing a SKILL.md, or asked 'is this skill small enough'. Reads only.
 ---
 
 # Skill size lint (check)
@@ -31,3 +31,7 @@ RESULT: all within cap | <f> to trim
 
 - Read only. The size is in bytes, not words.
 - A body under the cap can still be too big to read whole. Say so if a body is over 6 KB.
+
+## When
+
+Check that every SKILL.md body is under the size cap (8,192 bytes) and names no one program's tool, and list the skills that break either rule with their size. Use before installing skills, after editing a SKILL.md, or when someone asks "is this skill small enough". Reads only.

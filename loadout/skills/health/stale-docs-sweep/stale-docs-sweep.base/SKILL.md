@@ -1,6 +1,6 @@
 ---
 name: stale-docs-sweep
-description: List GithubMaster's pages that name a file or folder that is gone, a retired name still in backticks, a broken table, or a generator that is not there. Use after a rename or a move, before a release, or when someone asks "which docs are out of date". Reads only; the fixes are the owner's to make.
+description: Lists GithubMaster pages naming gone files, retired names, broken tables or missing generators. Use after a rename or move, before a release, or asked 'which docs are out of date'. Reads only.
 ---
 
 # Stale docs sweep
@@ -33,3 +33,7 @@ This sweep runs them and lists what they find, with nothing changed.
 - Read only. Do not edit a page in this skill.
 - A retired name in plain words, as history, is correct. The check only flags it in backticks.
 - This sweep is for GithubMaster's own pages. It says nothing about a workspace.
+
+## When
+
+List GithubMaster's pages that name a file or folder that is gone, a retired name still in backticks, a broken table, or a generator that is not there. Use after a rename or a move, before a release, or when someone asks "which docs are out of date". Reads only; the fixes are the owner's to make.

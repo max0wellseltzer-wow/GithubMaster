@@ -1,6 +1,6 @@
 ---
 name: promote-prototype-seed
-description: Promote a prototype that proved its idea into a seed, a new folder with rules, tests and a guard, by seeding a fresh folder and copying the prototype's code in. Use when a throwaway prototype answered its question and must now be kept, or when someone says "make this prototype a real repo" and it needs no upkeep. Creates a new folder; the prototype itself is never changed.
+description: Turns a proven prototype into a seed folder with rules, tests and a guard. Use when a throwaway answered its question and must be kept, or on 'make this prototype a real repo'. Original untouched.
 ---
 
 # Promote a prototype (seed)
@@ -44,3 +44,7 @@ record of the question and its answer.
 - Never change the prototype file. The promotion is a copy.
 - Never commit or push. The seed says so, and so does this skill.
 - A copy that fails the test is reported, not fixed silently. The owner decides the next change.
+
+## When
+
+Promote a prototype that proved its idea into a seed, a new folder with rules, tests and a guard, by seeding a fresh folder and copying the prototype's code in. Use when a throwaway prototype answered its question and must now be kept, or when someone says "make this prototype a real repo" and it needs no upkeep. Creates a new folder; the prototype itself is never changed.

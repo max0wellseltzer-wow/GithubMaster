@@ -1,6 +1,6 @@
 ---
 name: upkeep-runbook-before
-description: Run the checks to do before a change to GithubMaster or to a workspace, in the order the upkeep vault gives - the doctor, GithubMaster's checkup and every piece's selftest. Use before editing GithubMaster, before a release, or when someone asks "what do I run before I change this". Reads only; the after-change steps are upkeep-runbook-after.
+description: "Runs the pre-change checks: doctor, checkup and every selftest. Use before editing GithubMaster or a workspace, before a release, or asked 'what do I run before I change this'. Reads only."
 ---
 
 # Upkeep runbook (before a change)
@@ -40,3 +40,7 @@ GithubMaster's upkeep vault lists the commands to run, so nobody has to be told 
 - Read only. Nothing here changes a file.
 - Record the faults before the change. A fault found after a change may have been there already.
 - Never skip a step silently. If one cannot run, say which and why.
+
+## When
+
+Run the checks to do before a change to GithubMaster or to a workspace, in the order the upkeep vault gives - the doctor, GithubMaster's checkup and every piece's selftest. Use before editing GithubMaster, before a release, or when someone asks "what do I run before I change this". Reads only; the after-change steps are upkeep-runbook-after.

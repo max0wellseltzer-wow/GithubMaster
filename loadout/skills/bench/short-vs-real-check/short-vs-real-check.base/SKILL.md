@@ -1,6 +1,6 @@
 ---
 name: short-vs-real-check
-description: Confirm a saving found on short recall questions also holds on a real edit task, with the hidden test as grader, before the saving is trusted. Use when a cut wins on short questions, before adopting it for real work, or when someone asks whether a saving is real work. Starts real sessions; costs real money; asks first.
+description: Confirms a saving seen on short recall questions also holds on a real edit task graded by a hidden test. Use when a cut wins on short questions, or asked 'is that saving real work'. Costs real money; asks first.
 ---
 
 # Short vs real check
@@ -42,3 +42,7 @@ VERDICT:  holds | does not transfer (<why>)
 
 - A saving on recall questions is never adopted for real edit work without this check.
 - Use the hidden test as the grade. Do not grade it by reading the diff.
+
+## When
+
+Confirm a saving found on short recall questions also holds on a real edit task, with the hidden test as grader, before the saving is trusted. Use when a cut wins on short questions, before adopting it for real work, or when someone asks whether a saving is real work. Starts real sessions; costs real money; asks first.

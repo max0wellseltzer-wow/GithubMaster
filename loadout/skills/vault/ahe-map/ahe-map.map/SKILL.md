@@ -1,6 +1,6 @@
 ---
 name: ahe-map-map
-description: Map an outside harness, paper or repo idea by idea against this repo - for each idea, where it sits in the source, what this repo already has under another name, and whether it is built, here already, or open. Use when someone asks "what does this project have that we lack", or when a new outside method needs a status per idea. Shows the map first and asks before saving.
+description: "Maps an outside harness, paper or repo idea by idea against this repo: built, here already or open. Use when asked 'what do they have that we lack'. Asks before saving."
 ---
 
 # AHE map (map)
@@ -31,3 +31,7 @@ idea, with a status that the repo can prove, so nothing is claimed twice and not
 - `built` and `here` need a path that exists. A status with no path is `open`.
 - Do not build an `open` idea here. It waits for the owner.
 - One row per idea. Keep the source's own words for the idea, so it can be found again.
+
+## When
+
+Map an outside harness, paper or repo idea by idea against this repo - for each idea, where it sits in the source, what this repo already has under another name, and whether it is built, here already, or open. Use when someone asks "what does this project have that we lack", or when a new outside method needs a status per idea. Shows the map first and asks before saving.

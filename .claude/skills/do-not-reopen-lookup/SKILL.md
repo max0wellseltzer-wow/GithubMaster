@@ -1,6 +1,6 @@
 ---
 name: do-not-reopen-lookup
-description: Before reopening a question or path the owner has sealed, look up the do-not-reopen list - the sealed sections that match, their status, and the new object a reopening needs. Use when a task would revive a retired or failed approach, when someone proposes an old idea again, or when a session is about to re-explore a sealed question. Reads only.
+description: Looks up the sealed do-not-reopen list before a retired or failed question or path is reopened. Reads only. Use when a task would revive an old approach or someone proposes an old idea again.
 ---
 
 # Do not reopen (lookup)

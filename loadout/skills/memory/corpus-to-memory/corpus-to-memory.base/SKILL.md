@@ -1,6 +1,6 @@
 ---
 name: corpus-to-memory
-description: Turn a large body of material (notes, papers, chat exports, drafts; hundreds of thousands of tokens) into a tested layered memory that fits in one chat, with a core, a detail layer and a check. Use when the user points at long material and wants it carried across sessions. Asks before each save.
+description: Turns a large body of notes, papers or chats into a tested layered memory that fits one chat. Use when the user points at long material and wants it carried across sessions. Asks before each save.
 ---
 
 # Corpus to memory
@@ -40,3 +40,7 @@ saved:    <what was saved, where, and with the user's yes>
 - Ask before each save, including the core and any memory written for the user.
 - The indra gate is run on the core. A failing gate is reported, not patched around.
 - Say the token count is an estimate when the tokenizer is not the model's own.
+
+## When
+
+Turn a large body of material (notes, papers, chat exports, drafts; hundreds of thousands of tokens) into a tested layered memory that fits in one chat, with a core, a detail layer and a check. Use when the user points at long material and wants it carried across sessions. Asks before each save.

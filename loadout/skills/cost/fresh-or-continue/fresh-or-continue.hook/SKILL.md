@@ -1,6 +1,6 @@
 ---
 name: fresh-or-continue-hook
-description: Install a stop hook that tells the owner, once, when a fresh session with a handoff has become cheaper than going on in the current one, instead of checking by hand. Use when the owner wants that warning on long sessions in a repo. It edits the repo's settings file.
+description: Installs a stop hook that says once when a fresh session with a handoff has become cheaper. Use when the owner wants that warning on long sessions. Edits the repo's settings file.
 ---
 
 # Fresh or continue (hook)
@@ -36,3 +36,7 @@ selftest: ok | <fault>
 
 - Install only with the owner's yes. It edits settings.
 - The hook says a fresh start pays; it never starts one. The owner decides.
+
+## When
+
+Install a stop hook that tells the owner, once, when a fresh session with a handoff has become cheaper than going on in the current one, instead of checking by hand. Use when the owner wants that warning on long sessions in a repo. It edits the repo's settings file.

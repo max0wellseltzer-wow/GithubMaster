@@ -1,6 +1,6 @@
 ---
 name: guard-authoring-check
-description: Scaffold a new check (a command the gate runs that must exit 0, naming each fault) in GithubMaster's layout, with its script, its --selftest and its installer, ready to edit. Use when someone asks for a new check, a verdict the gate should enforce, or "make a check for X" in this repo. Writes one new folder; the check finds no fault until its faults() is written.
+description: Scaffolds a new check the gate runs, with script, selftest and installer. Use when asked for a new check or enforced verdict, or 'make a check for X'. Writes one folder; finds nothing until faults() is written.
 ---
 
 # Guard authoring (check)
@@ -41,3 +41,7 @@ repo's `config/checks.txt`. This scaffold makes a check in the same shape as the
 - Write only after the owner's yes on the name and the purpose. Never pick a name for him.
 - A check that finds nothing passes: the scaffold passes by design, so say that it proves nothing until faults() is real.
 - Do not edit the gate or the other checks from here.
+
+## When
+
+Scaffold a new check (a command the gate runs that must exit 0, naming each fault) in GithubMaster's layout, with its script, its --selftest and its installer, ready to edit. Use when someone asks for a new check, a verdict the gate should enforce, or "make a check for X" in this repo. Writes one new folder; the check finds no fault until its faults() is written.

@@ -1,6 +1,6 @@
 ---
 name: syntax-sweep-tree
-description: Check every tracked file in the repo parses (Python, JSON, TOML, shell, JavaScript), to find a broken file that no recent edit touched. Use after a merge, a rebase, a bulk rename, or when a file breaks something far from where it was edited. Slower than the changed-files sweep.
+description: Checks every tracked file parses (Python, JSON, TOML, shell, JS). Use after a merge, rebase or bulk rename, or when something breaks far from any edit. Slower than the changed sweep.
 ---
 
 # Syntax sweep (every tracked file)
@@ -35,3 +35,7 @@ NOTE:     <kinds it does not check, and files it skipped>
 
 - Do not "fix" a file you did not change without telling the user why it is broken.
 - Silence means the files parse, not that they are right.
+
+## When
+
+Check every tracked file in the repo parses (Python, JSON, TOML, shell, JavaScript), to find a broken file that no recent edit touched. Use after a merge, a rebase, a bulk rename, or when a file breaks something far from where it was edited. Slower than the changed-files sweep.

@@ -1,6 +1,6 @@
 ---
 name: skill-verdict-calibrated
-description: The careful verdict on whether a skill really helps - first runs the baseline against itself to measure how noisy the test runs are (a false-win check), then judges skill vs baseline by sign test, and only counts a skill as the winner if every one of its runs was right. Use for a skill that will be used a lot or installed widely, when two versions are close, or when a past quick verdict surprised you. Costs about twice the runs of skill-verdict-sign.
+description: "Careful verdict on whether a skill helps: measures test noise first, then sign test, winner only if every run is right. Use for a widely installed skill, close versions, or a surprising quick verdict. Twice the cost."
 ---
 
 # Skill verdict (calibrated)
@@ -49,3 +49,7 @@ This version measures your bench's noise before it trusts a verdict.
 - A WIN is only trusted when the noise run parted fewer cases than the real run won.
 - A cheaper skill that fails more often is a LOSS.
 - Never pool runs from different versions of the skill or different test sets: compare like with like.
+
+## When
+
+The careful verdict on whether a skill really helps - first runs the baseline against itself to measure how noisy the test runs are (a false-win check), then judges skill vs baseline by sign test, and only counts a skill as the winner if every one of its runs was right. Use for a skill that will be used a lot or installed widely, when two versions are close, or when a past quick verdict surprised you. Costs about twice the runs of skill-verdict-sign.

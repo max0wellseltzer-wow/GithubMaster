@@ -1,6 +1,6 @@
 ---
 name: honest-finder-build
-description: Build a "find the best X" search - a sensitivity or ablation finder that reports how many single changes it tried (k), compares the best against a matched null, and returns the winner as a hypothesis to test, never as a setting to adopt. Use when asked for a best-setting, most-useful-feature or biggest-effect finder. Use honest-finder-review to check an existing one.
+description: Builds a 'find the best X' search that counts tries, compares with a matched null and returns a hypothesis. Use when asked for a best-setting, most-useful-feature or biggest-effect finder.
 ---
 
 # Honest finder (build)
@@ -28,3 +28,7 @@ and checks the winner against shuffled data. Its winner is only a hypothesis to 
 - A finder never changes a setting by itself. It prints a candidate.
 - Use the number of tries in the threshold (0.05 divided by k). Do not use 0.05 alone.
 - If there is no null, the result has no verdict: say "no null, not judged".
+
+## When
+
+Build a "find the best X" search - a sensitivity or ablation finder that reports how many single changes it tried (k), compares the best against a matched null, and returns the winner as a hypothesis to test, never as a setting to adopt. Use when asked for a best-setting, most-useful-feature or biggest-effect finder. Use honest-finder-review to check an existing one.

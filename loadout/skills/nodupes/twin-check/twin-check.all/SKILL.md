@@ -1,6 +1,6 @@
 ---
 name: twin-check-all
-description: Check the whole repo for twins - every pair of files or names that are versions of each other (_v2, _new, old_), share their words, or hold the same function body. Use for a repo that must stay clean, before a merge, in an upkeep pass, or when Max or the owner asks for every twin. Reports all pairs, old ones included.
+description: "Finds every twin in a repo: _v2, _new, old_ copies, shared-word names, same function bodies. Use before a merge, in an upkeep pass, or when the owner asks for 'every twin'."
 ---
 
 # Twin check (all)
@@ -31,3 +31,7 @@ merging two repos, or in an upkeep pass. Old twins will show up: that is the poi
 - Read only. Never delete or merge a file here: the owner decides which copy stays.
 - Do not write to `config/twins-allowed.txt`. Sessions are denied it; the owner adds the line.
 - A same-body pair can be two real functions that happen to match. Read both before calling it a copy.
+
+## When
+
+Check the whole repo for twins - every pair of files or names that are versions of each other (_v2, _new, old_), share their words, or hold the same function body. Use for a repo that must stay clean, before a merge, in an upkeep pass, or when Max or the owner asks for every twin. Reports all pairs, old ones included.

@@ -1,6 +1,6 @@
 ---
 name: session-type-preset-batch
-description: Set a repo up for a batch session - long jobs nobody pauses, such as a bench run or scheduled tasks, using the lean-short preset with its 5-minute cache. Use when a job will run unattended, or someone says "batch this" or "set up for a long unattended job". Changes the repo settings only after a yes.
+description: Sets a repo up for unattended long jobs with the lean-short preset. Use when a bench run or scheduled job runs unattended, or on 'batch this'. Asks first.
 ---
 
 # Session type preset (batch)
@@ -35,3 +35,7 @@ The preset's limits and steps are what the session follows. The owner decides; t
 
 - Never apply without a yes in this conversation.
 - The 5-minute cache is lost after a pause over 5 minutes, so use this only when nobody is expected to reply. If a person may reply, use deep instead.
+
+## When
+
+Set a repo up for a batch session - long jobs nobody pauses, such as a bench run or scheduled tasks, using the lean-short preset with its 5-minute cache. Use when a job will run unattended, or someone says "batch this" or "set up for a long unattended job". Changes the repo settings only after a yes.

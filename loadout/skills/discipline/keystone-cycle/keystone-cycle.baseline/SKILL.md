@@ -1,6 +1,6 @@
 ---
 name: keystone-cycle-baseline
-description: Set up the progress measure for a project before any build - list the progress units a script can count, get the user's yes, and record the starting numbers so later cycles can be compared. Use at the start of a long project, or when someone asks "how do we measure progress" or "what counts as done".
+description: "Sets a project's progress measure: countable units, the user's yes, the starting numbers. Use when a long project starts, or asked 'how do we measure progress' or 'what counts as done'."
 ---
 
 # Keystone cycle (baseline)
@@ -38,3 +38,7 @@ OWNER CHOICE: <the user's yes, and any change they made, verbatim>
 - A unit must be countable by a command that someone else can run.
 - Record the baseline with its date. Later numbers are compared to this line only.
 - If the count shows no units at all, say so and ask the user one question about the goal.
+
+## When
+
+Set up the progress measure for a project before any build - list the progress units a script can count, get the user's yes, and record the starting numbers so later cycles can be compared. Use at the start of a long project, or when someone asks "how do we measure progress" or "what counts as done".

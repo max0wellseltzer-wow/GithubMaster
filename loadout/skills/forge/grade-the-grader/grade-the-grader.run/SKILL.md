@@ -1,6 +1,6 @@
 ---
 name: grade-the-grader-run
-description: Prove a skill's tests by running them - every assertion must FAIL on a run without the skill (or on the untouched input) and PASS on a known good answer. Catches tests that pass no matter what and tests nothing could pass. Use before trusting a skill-creator benchmark, after writing new evals, or when deciding whether a skill really beats no skill. Needs a baseline run and a reference answer for each case.
+description: "Proves a skill's tests by running them: each assertion must fail without the skill and pass on a good answer. Use before trusting a skill-creator benchmark, after new evals, or asked if a skill beats none."
 ---
 
 # Grade the grader (run)
@@ -46,3 +46,7 @@ TOTAL: <k> of <n> assertions keep. Benchmark trustworthy: yes | no (<why>)
 
 Say "no" to trustworthy when more than a quarter of the assertions are BLIND, or any case is USELESS.
 Grade from the outputs and evidence only, never from what the skill was meant to do.
+
+## When
+
+Prove a skill's tests by running them - every assertion must FAIL on a run without the skill (or on the untouched input) and PASS on a known good answer. Catches tests that pass no matter what and tests nothing could pass. Use before trusting a skill-creator benchmark, after writing new evals, or when deciding whether a skill really beats no skill. Needs a baseline run and a reference answer for each case.

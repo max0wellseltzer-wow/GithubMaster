@@ -1,6 +1,6 @@
 ---
 name: hook-state-placement
-description: Decide and fix where a hook or helper script keeps its state so it never turns up as a stray file in git and still works when the script runs from a plugin - the git folder, the clone's .git/info/exclude, or .gitignore, and a root taken from CLAUDE_PROJECT_DIR. Use whenever a hook writes a file (json, sqlite, log, cache), before a hook goes into a plugin, when git status shows a hook's file as untracked, or when an installer adds a .gitignore line.
+description: Decides where a hook keeps state so it never shows as a stray git file, even from a plugin. Use when a hook writes a file, before a hook joins a plugin, or git status shows a hook's file untracked.
 ---
 
 # Hook state placement
@@ -61,3 +61,7 @@ ROOT:    ok | fixed (<from what to what>)
 PLACE:   <git folder | info/exclude | .gitignore> for each, and why
 TEST:    <the checks above, pass/fail>
 ```
+
+## When
+
+Decide and fix where a hook or helper script keeps its state so it never turns up as a stray file in git and still works when the script runs from a plugin - the git folder, the clone's .git/info/exclude, or .gitignore, and a root taken from CLAUDE_PROJECT_DIR. Use whenever a hook writes a file (json, sqlite, log, cache), before a hook goes into a plugin, when git status shows a hook's file as untracked, or when an installer adds a .gitignore line.

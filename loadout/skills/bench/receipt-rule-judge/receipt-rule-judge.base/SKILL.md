@@ -1,6 +1,6 @@
 ---
 name: receipt-rule-judge
-description: Apply the bench's receipt rule to usage.txt for each arm against bare - RECEIPT only when every bare run costs more than every run of the arm, with at least three runs a side. Use before calling an arm cheaper or better, or when a verdict looks like a tie dressed as a win. Reads only; no session starts.
+description: "Applies the receipt rule to usage.txt: RECEIPT only if every bare run costs more than every arm run, 3+ a side. Use before calling an arm cheaper or better, or a win looks like a tie. Reads only."
 ---
 
 # Receipt rule judge
@@ -40,3 +40,7 @@ SOURCE:   workshop/bench/usage.txt; WAYFINDER rule-win in TESTS.md
 
 - Rows from another machine or another sheet label are another round. The judge keeps them apart: keep it that way.
 - The rule is strict on purpose. A cheaper-on-average arm with overlapping runs is NO RECEIPT, not a win.
+
+## When
+
+Apply the bench's receipt rule to usage.txt for each arm against bare - RECEIPT only when every bare run costs more than every run of the arm, with at least three runs a side. Use before calling an arm cheaper or better, or when a verdict looks like a tie dressed as a win. Reads only; no session starts.

@@ -1,6 +1,6 @@
 ---
 name: data-can-answer
-description: Use for any question answered from data on disk - a CSV, export, log or table ("how many", "what is the median", churn, totals, forecasts, "check the results") - before analysing, check the data exists, has enough rows and covers the period asked, and if it cannot answer, reply in a few lines naming the blocker and stop.
+description: Checks data can answer before analysing it, else names the blocker and stops. Use when asked 'how many', 'what is the median', churn, totals or forecasts from a CSV, export, log or table.
 ---
 
 # Can the data answer it?
@@ -31,3 +31,7 @@ records are empty, or stopped growing. This checks that first, and stops early w
 - Do not download data to fill a gap unless the user asks.
 - Replies stay short: the blocker, the unblock, and the one result.
 - If a test was already settled earlier in the session, say so and point to that result instead.
+
+## When
+
+Use for any question answered from data on disk - a CSV, export, log or table ("how many", "what is the median", churn, totals, forecasts, "check the results") - before analysing, check the data exists, has enough rows and covers the period asked, and if it cannot answer, reply in a few lines naming the blocker and stop.

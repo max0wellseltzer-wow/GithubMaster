@@ -1,6 +1,6 @@
 ---
 name: stale-checkout-rescue
-description: Move a checkout that sits on old, diverged history (installed copies "differ", ahead N behind M, its HEAD on no remote) to the current branch tip without losing anything - a backup ref first, the owner's uncommitted files kept, then a check that the warnings are gone. Use whenever a doctor or health check says installed files differ from their source, git status says ahead and behind by hundreds, hooks act like old code, or before resetting any checkout that holds commits or edits nobody pushed.
+description: Moves a checkout on old, diverged history to the current tip without losing anything. Use when installed copies 'differ', status shows ahead and behind by hundreds, hooks act like old code, or before a reset.
 ---
 
 # Stale checkout rescue
@@ -73,3 +73,7 @@ WARNINGS: before <n>, after <n> (<what remains and whose it is>)
 - Never reset without the owner's yes and a backup ref for commits that live only here; prefer a switch.
 - Never commit, stash or drop the owner's uncommitted files to make the move easier.
 - Never delete the backup branch; the owner decides when it goes.
+
+## When
+
+Move a checkout that sits on old, diverged history (installed copies "differ", ahead N behind M, its HEAD on no remote) to the current branch tip without losing anything - a backup ref first, the owner's uncommitted files kept, then a check that the warnings are gone. Use whenever a doctor or health check says installed files differ from their source, git status says ahead and behind by hundreds, hooks act like old code, or before resetting any checkout that holds commits or edits nobody pushed.

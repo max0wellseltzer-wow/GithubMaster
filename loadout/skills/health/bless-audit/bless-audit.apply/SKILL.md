@@ -1,6 +1,6 @@
 ---
 name: bless-audit-apply
-description: Apply the missing proven defaults to a repo's settings, after showing the list and getting a yes, so the repo holds what the bench measured. Use when bless-audit-report shows MISSING blessings and the owner wants them applied. Changes the repo's shared settings, so it asks first and keeps a copy of the settings beforehand.
+description: Applies missing proven default settings to a repo, after a list and a yes, keeping a backup. Use when bless-audit-report shows MISSING and the owner wants them applied.
 ---
 
 # Bless audit (apply)
@@ -34,3 +34,7 @@ an `ON` line adds a setting, a `KEPT-OFF` line removes one. Nothing is undone by
 - Never apply without a yes in this conversation, and never a blessing the owner did not see.
 - A `KEPT-OFF` blessing that the owner set on purpose is not reapplied: say so when the report shows it.
 - Do not edit a settings file by hand in this step. The tool does it.
+
+## When
+
+Apply the missing proven defaults to a repo's settings, after showing the list and getting a yes, so the repo holds what the bench measured. Use when bless-audit-report shows MISSING blessings and the owner wants them applied. Changes the repo's shared settings, so it asks first and keeps a copy of the settings beforehand.

@@ -1,6 +1,6 @@
 ---
 name: idea-card-write
-description: Write one idea card - what it asks of the user, what it runs, what it costs, what it rests on, its quality floor, and the result that would kill it - and add it to a wave file with the next id, or save it as CARD.md beside a new skill's draft. Use when a new candidate piece or skill comes up and needs a card before any build, when someone says "I have an idea for a skill", or before running skill-creator. Shows the card first and asks before saving. For checking existing cards use idea-card-lint.
+description: Writes an idea card (ask, run, cost, rests on, quality floor, kill result) before any build. Use on 'I have an idea for a skill', a new candidate piece, or before skill-creator. Asks first.
 ---
 
 # Idea card (write)
@@ -34,3 +34,7 @@ is a test that could show the idea is useless. This writes that card, in the wav
 - Costs counts the description too: it is paid on every request.
 - If `runs` repeats a piece or skill that already exists, stop, say which one, and run `skill-dupe-check-quick`.
 - Do not change an existing card here. A new target is a new card.
+
+## When
+
+Write one idea card - what it asks of the user, what it runs, what it costs, what it rests on, its quality floor, and the result that would kill it - and add it to a wave file with the next id, or save it as CARD.md beside a new skill's draft. Use when a new candidate piece or skill comes up and needs a card before any build, when someone says "I have an idea for a skill", or before running skill-creator. Shows the card first and asks before saving. For checking existing cards use idea-card-lint.

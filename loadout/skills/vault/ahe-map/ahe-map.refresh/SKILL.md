@@ -1,6 +1,6 @@
 ---
 name: ahe-map-refresh
-description: Re-check an existing outside-method map - each row's built or here path must still exist, and each open row must still be open - and list the rows whose status is now wrong. Use when a map is older than the repo's last big change, or when someone asks "is our map still true". Reads only; changes nothing.
+description: Re-checks an outside-method map and lists rows whose status is now wrong. Use when a map predates a big change, or asked 'is our map still true'. Reads only.
 ---
 
 # AHE map (refresh)
@@ -31,3 +31,7 @@ RESULT: map still true | <n> rows to update
 - Read only. Update the rows only after the user's yes.
 - A row marked `open` that a piece now does is wrong in the good direction. Say so.
 - Keep the report to the wrong rows.
+
+## When
+
+Re-check an existing outside-method map - each row's built or here path must still exist, and each open row must still be open - and list the rows whose status is now wrong. Use when a map is older than the repo's last big change, or when someone asks "is our map still true". Reads only; changes nothing.

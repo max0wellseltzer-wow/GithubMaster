@@ -1,6 +1,6 @@
 ---
 name: save-gate
-description: Decide if the work is good enough to SAVE (commit), MERGE (ready for the owner), LOOP AGAIN, or DROP, by a fixed checklist with evidence on every line; prints one verdict and the exit a flow reads (pass, fail, drop). Use at the end of a work loop, before a commit or a pull request, or when the user asks if it is ready.
+description: "Verdict on finished work: SAVE, MERGE, LOOP AGAIN or DROP, by a checklist with evidence. Use when a work loop ends, before a commit or PR, or asked 'is it ready'."
 ---
 
 # Save gate: good enough to keep?
@@ -45,3 +45,7 @@ or `drive` from the reply).
 - Never grade by exit code alone: read the output. A gate that printed a failure and exited 0 is NO.
 - Bloat is a NO even when everything passes: a new file, option or flag the goal did not need.
 - Two LOOP AGAIN verdicts for the same reason in a row: say so; the next one should be DROP or a new approach.
+
+## When
+
+Decide if the work is good enough to SAVE (commit), MERGE (ready for the owner), LOOP AGAIN, or DROP, by a fixed checklist with evidence on every line; prints one verdict and the exit a flow reads (pass, fail, drop). Use at the end of a work loop, before a commit or a pull request, or when the user asks if it is ready.

@@ -1,6 +1,6 @@
 ---
 name: rtk-rewrite-audit
-description: Check whether a command rewriter (such as the rtk hook) changes a shell command's result, by running each command both raw and rewritten in a throwaway fixture repo and flagging changed exit codes or cut output. Use before trusting a rewriting hook, after upgrading it, or when a command failed only under the hook.
+description: Runs commands raw and rewritten (rtk) and flags changed exit codes or cut output. Use before trusting a rewriting hook, after upgrading it, or when a command failed only under the hook.
 ---
 
 # Rewrite audit
@@ -44,3 +44,7 @@ CUT:      <command>: <raw chars> -> <rewritten chars>, lost: <what>, or none
 
 - The audit runs the commands for real in the copy. Never put a write command in the case list.
 - A short rewritten output is not a fault if the lost lines were noise. Say which lines were lost.
+
+## When
+
+Check whether a command rewriter (such as the rtk hook) changes a shell command's result, by running each command both raw and rewritten in a throwaway fixture repo and flagging changed exit codes or cut output. Use before trusting a rewriting hook, after upgrading it, or when a command failed only under the hook.

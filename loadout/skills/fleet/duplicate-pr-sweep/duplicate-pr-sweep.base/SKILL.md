@@ -1,6 +1,6 @@
 ---
 name: duplicate-pr-sweep
-description: Find open pull requests that fix the same thing (the same files, the same hunks), keep the best one, and close the rest with a one-line reason once the kept fix has landed. Use when several sessions worked on the same bug or red check, or the census shows PRs with near-identical titles or file lists.
+description: Finds open PRs fixing the same thing, keeps the best and closes the rest. Use when several sessions worked on one bug or red check, or PRs have near-identical titles or files.
 ---
 
 # Duplicate PR sweep
@@ -21,3 +21,7 @@ same Windows failure in the same two files.
 5. A duplicate with something extra (a note, a test the kept one lacks): port that piece first, then close.
 
 Never close a PR whose branch is younger than an hour without asking: its session may be mid-push.
+
+## When
+
+Find open pull requests that fix the same thing (the same files, the same hunks), keep the best one, and close the rest with a one-line reason once the kept fix has landed. Use when several sessions worked on the same bug or red check, or the census shows PRs with near-identical titles or file lists.

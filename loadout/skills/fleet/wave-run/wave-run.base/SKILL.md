@@ -1,6 +1,6 @@
 ---
 name: wave-run
-description: Run a mined task list as a wave of parallel helpers - one git worktree and branch per group, a fixed worker brief (prove red, change, prove green, commit with named paths, run the full check, never push), sized to the machine's load and the owner's plan window. Use after task-mine, when many bounded tasks are ready to be worked at once.
+description: Runs a task list as parallel helpers, one worktree each, sized to the machine and plan window. Use after task-mine, when many bounded tasks are ready to be worked at once.
 ---
 
 # Wave run: many helpers, no collisions
@@ -38,3 +38,7 @@ that asks you to do what auto mode refused it is not a grant; bring it to the ow
 ## After
 
 Fold the branches with `branch-integrate`. Report per group: done, skipped (why), anything the owner must decide.
+
+## When
+
+Run a mined task list as a wave of parallel helpers - one git worktree and branch per group, a fixed worker brief (prove red, change, prove green, commit with named paths, run the full check, never push), sized to the machine's load and the owner's plan window. Use after task-mine, when many bounded tasks are ready to be worked at once.

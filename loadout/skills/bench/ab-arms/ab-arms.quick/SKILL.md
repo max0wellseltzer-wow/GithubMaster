@@ -1,6 +1,6 @@
 ---
 name: ab-arms-quick
-description: Compare bare against one preset on a frozen question sheet with the cheap model, to see in minutes whether a preset is worth a full test. Use when a new preset or piece needs a first look, or before ab-arms-full. Starts real sessions; costs cents per question on haiku; asks first.
+description: Compares bare with one preset on a frozen sheet using the cheap model, to see if it deserves a full test. Use when a preset or piece needs a first look, or before ab-arms-full. Real sessions, cents a question; asks first.
 ---
 
 # Ab arms (quick)
@@ -42,3 +42,7 @@ VERDICT:  lead | not worth a full test (<why>)
 
 - Quick is a lead, not a receipt: fewer than three runs a side cannot give a receipt.
 - A cheaper arm that gets any question WRONG is a loss (armsGHM's rule).
+
+## When
+
+Compare bare against one preset on a frozen question sheet with the cheap model, to see in minutes whether a preset is worth a full test. Use when a new preset or piece needs a first look, or before ab-arms-full. Starts real sessions; costs cents per question on haiku; asks first.

@@ -1,6 +1,6 @@
 ---
 name: context-gc
-description: Name the tool outputs in a session that nothing refers to any more, so a compaction can drop them. Use before a long session is compacted, when the context is near full, or when the user asks what can be dropped from the context. Reads the transcript only.
+description: Names tool outputs nothing refers to any more, so compaction can drop them. Use before compacting a long session, when context is near full, or asked 'what can be dropped'. Reads only.
 ---
 
 # Context garbage collection
@@ -35,3 +35,7 @@ keep:       <the live outputs a summary must keep, or none>
 - Read only. This never deletes the transcript or edits the context.
 - A dead output is one nothing referred to; a later question about it would still need it. Say so when it matters.
 - If the transcript path is missing, the collector prints nothing. Report that rather than guessing.
+
+## When
+
+Name the tool outputs in a session that nothing refers to any more, so a compaction can drop them. Use before a long session is compacted, when the context is near full, or when the user asks what can be dropped from the context. Reads the transcript only.

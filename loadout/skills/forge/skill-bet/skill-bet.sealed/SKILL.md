@@ -1,6 +1,6 @@
 ---
 name: skill-bet-sealed
-description: Pre-register a falsifiable bet before building or changing a skill, hook or setting - the failure seen, its cause, the fix, the pass line, the risks and the number of variants to try - then seal it with a sha256 hash so the target cannot be moved after the results come in. Use before a skill-creator eval loop, before a benchmark or A/B test, and whenever someone will judge a change by measuring it. Settles the bet afterwards as EFFECTIVE, PARTLY, NO EFFECT or HARMFUL.
+description: Pre-registers a sealed, hashed bet (failure, cause, fix, pass line, risks) before changing a skill, hook or setting, and settles it after. Use before a skill eval loop, a benchmark or A/B test, or any change judged by measuring.
 ---
 
 # Skill bet (sealed)
@@ -56,3 +56,7 @@ seals the same fields:
 text (a line in a prompt) -> memory (a saved note) -> tool (a script it can call) -> setting -> hook (runs
 by itself) -> gate (blocks the end of a session) -> guard (refuses the action). After two misses at one
 level, the next bet should move up one level, not repeat the same level with new words.
+
+## When
+
+Pre-register a falsifiable bet before building or changing a skill, hook or setting - the failure seen, its cause, the fix, the pass line, the risks and the number of variants to try - then seal it with a sha256 hash so the target cannot be moved after the results come in. Use before a skill-creator eval loop, before a benchmark or A/B test, and whenever someone will judge a change by measuring it. Settles the bet afterwards as EFFECTIVE, PARTLY, NO EFFECT or HARMFUL.

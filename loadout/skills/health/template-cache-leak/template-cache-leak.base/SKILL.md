@@ -1,6 +1,6 @@
 ---
 name: template-cache-leak
-description: Find build and cache leftovers (__pycache__, .pyc, node_modules, .DS_Store) inside folders that are copied as templates or skeletons, which crash or bloat whatever lays them out, and make the copier skip them. Use when a project start, scaffold or template copy fails with a UnicodeDecodeError or copies junk, or as a periodic check of template folders.
+description: Finds build leftovers (__pycache__, node_modules, .DS_Store) in template folders and makes the copier skip them. Use when a project start or template copy fails with UnicodeDecodeError or copies junk.
 ---
 
 # Template cache leak
@@ -34,3 +34,7 @@ if not src.is_file() or "__pycache__" in src.parts or src.suffix == ".pyc":
 
 Prove it: plant a binary `.pyc` in the template (a throwaway worktree), run the copier's selftest (red), add the
 skip, run it again (green), remove the planted file.
+
+## When
+
+Find build and cache leftovers (__pycache__, .pyc, node_modules, .DS_Store) inside folders that are copied as templates or skeletons, which crash or bloat whatever lays them out, and make the copier skip them. Use when a project start, scaffold or template copy fails with a UnicodeDecodeError or copies junk, or as a periodic check of template folders.

@@ -1,6 +1,6 @@
 ---
 name: prove-then-fix
-description: "Fix bugs and ship improvements you can trust: show the bug happening first, make the smallest clean change, add a test that fails before and passes after, run the selftests, and write a before/change/after receipt. Also the fan-out mode: check a big idea list against the real code, then run several builders on separate folders and review, gate and commit their work as the lead. Use this whenever you fix a bug, act on a review finding or an idea list, turn audit findings into code, split fixes across helpers, or the user says fix, harden, improve, clean up or 'make these real', even if they never say 'prove'."
+description: "Fixes bugs with proof: see it fail, smallest change, a test that fails before and passes after, a receipt. Use when asked to 'fix', 'harden', 'improve', 'clean up', 'make these real', or to act on review findings."
 ---
 
 # prove-then-fix

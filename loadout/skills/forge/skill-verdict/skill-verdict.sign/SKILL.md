@@ -1,6 +1,6 @@
 ---
 name: skill-verdict-sign
-description: Decide honestly whether a skill beats no skill (or an old version) after a skill-creator benchmark - WIN, LOSS or TIE by the exact sign test on paired test cases, with token cost shown but never allowed to turn a loss into a win. Use after any with-skill vs without-skill run, when someone says "the skill works" or "it is better", or before keeping a skill. Stops ties from being reported as wins.
+description: Decides WIN, LOSS or TIE for a skill against none by exact sign test, so ties are not reported as wins. Use after a with/without benchmark, on 'the skill works' or 'it is better', or before keeping a skill.
 ---
 
 # Skill verdict (sign test)
@@ -43,3 +43,7 @@ For a version that first measures how noisy the runs are, use `skill-verdict-cal
 - Cheaper and wrong more often is a LOSS.
 - Before trusting any verdict, check the tests are not blind: `grade-the-grader-static` or
   `grade-the-grader-run`.
+
+## When
+
+Decide honestly whether a skill beats no skill (or an old version) after a skill-creator benchmark - WIN, LOSS or TIE by the exact sign test on paired test cases, with token cost shown but never allowed to turn a loss into a win. Use after any with-skill vs without-skill run, when someone says "the skill works" or "it is better", or before keeping a skill. Stops ties from being reported as wins.

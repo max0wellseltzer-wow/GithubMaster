@@ -1,6 +1,6 @@
 ---
 name: cache-hit-audit-rows
-description: Check the benchmark's recorded rows against the transcripts still on disk, and show the share of each arm's first request read from cache, to confirm a benchmark's numbers. Use after a benchmark run, when its cache figures are questioned, or to check that recorded rows match their transcripts.
+description: Checks recorded benchmark rows against transcripts on disk and shows each arm's cache-read share. Use after a benchmark run, or when its cache figures are questioned.
 ---
 
 # Cache hit audit (rows)
@@ -32,3 +32,7 @@ mismatch: <row: question, arm, read/written/fresh recorded vs on disk>, or none
 
 - A row whose transcript is gone is "not checked", not "wrong". If the tool says no row names a transcript on disk, report "nothing checked" and stop.
 - Read only. The usage file is never edited by this skill.
+
+## When
+
+Check the benchmark's recorded rows against the transcripts still on disk, and show the share of each arm's first request read from cache, to confirm a benchmark's numbers. Use after a benchmark run, when its cache figures are questioned, or to check that recorded rows match their transcripts.

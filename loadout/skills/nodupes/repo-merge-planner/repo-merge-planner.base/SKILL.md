@@ -1,6 +1,6 @@
 ---
 name: repo-merge-planner
-description: Plan a merge of two repos as a decision menu - each file that differs, each same-job pair, each twin name, what comes over and what stays, with a choice for each item. Use before merging two repos or folders, or when someone asks what a merge would take. Writes a page to a file outside both folders; moves nothing.
+description: Plans merging two repos as a decision menu of differing files, same-job and twin names. Use before merging repos or folders, or asked 'what would a merge take'. Moves nothing.
 ---
 
 # Repo merge planner
@@ -38,3 +38,7 @@ names clash. This plan lists them, one decision per item, before anything moves.
 - The planner and this plan change nothing. Moving files is a later step, after the owner has made each choice.
 - The page must not be written inside either folder.
 - A `stays` record chain cannot be joined; say so, and keep it with its own repo.
+
+## When
+
+Plan a merge of two repos as a decision menu - each file that differs, each same-job pair, each twin name, what comes over and what stays, with a choice for each item. Use before merging two repos or folders, or when someone asks what a merge would take. Writes a page to a file outside both folders; moves nothing.

@@ -1,6 +1,6 @@
 ---
 name: grill-me
-description: A relentless interview to sharpen a plan or design.
+description: A relentless interview that sharpens a plan or design. Use when asked to 'grill me', 'poke holes in this plan' or 'interview me about the design'.
 disable-model-invocation: true
 ---
 

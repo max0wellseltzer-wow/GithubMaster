@@ -1,6 +1,6 @@
 ---
 name: table-to-glyph
-description: Send a big table, register or dataset to a model as a dense image instead of text, when the table is repetitive and large. Plans the dense block, proves every cell survives the change, and gives the token estimate for the image. Use when the user pastes a long table, a register or a log, or asks to "send it as an image to save tokens".
+description: Sends a big repetitive table or log to a model as a dense image, proving every cell survives. Use when the user pastes a long table, register or log, or asks to 'send it as an image to save tokens'.
 ---
 
 # Table to glyph
@@ -30,3 +30,7 @@ legible and lose nothing. This plans that change, and proves no cell is lost bef
 - Keep the table's column names in line 1, exactly.
 - The image is a copy for reading. The table file stays the source of truth.
 - If the user needs the cells as data, send them the table text as well.
+
+## When
+
+Send a big table, register or dataset to a model as a dense image instead of text, when the table is repetitive and large. Plans the dense block, proves every cell survives the change, and gives the token estimate for the image. Use when the user pastes a long table, a register or a log, or asks to "send it as an image to save tokens".

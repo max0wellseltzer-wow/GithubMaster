@@ -1,6 +1,6 @@
 ---
 name: preset-picker
-description: Pick the workflow preset that fits a session, from the owner's situation, and show its measured results before anyone applies it. Use when someone asks "which preset should I use", "what setup for this work", or names a situation such as a long build, a talk with many questions, or code that must land clean. Reads only; applying a preset is a separate step that asks first.
+description: Picks the preset that fits the session and shows its measured results. Use when asked 'which preset should I use', 'what setup for this work', or a long build or talk is named. Reads only.
 ---
 
 # Preset picker
@@ -45,3 +45,7 @@ skill matches the owner's situation to one preset and shows the evidence. It doe
 - Read only. Never apply a preset from this skill.
 - Quote the measured line as it is written. Do not turn a measurement into a promise.
 - If no row fits, say so and name the nearest, with the gap. Do not force a fit.
+
+## When
+
+Pick the workflow preset that fits a session, from the owner's situation, and show its measured results before anyone applies it. Use when someone asks "which preset should I use", "what setup for this work", or names a situation such as a long build, a talk with many questions, or code that must land clean. Reads only; applying a preset is a separate step that asks first.

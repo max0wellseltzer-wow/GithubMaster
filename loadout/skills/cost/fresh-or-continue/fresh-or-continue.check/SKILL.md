@@ -1,6 +1,6 @@
 ---
 name: fresh-or-continue-check
-description: Decide, from one session's own transcript, whether a fresh session with a handoff now costs less than going on in this one, by the ski-rental rule. Use when a long session has got dear or slow, before a big new task, or when asked whether to start a new chat. Reads only.
+description: Says from one transcript whether a fresh session with a handoff now costs less than going on. Use when a long session got dear or slow, before a big task, or asked 'should I start a new chat'. Reads only.
 ---
 
 # Fresh or continue (check)
@@ -44,3 +44,7 @@ note:     <what the owner should do next>
 
 - The rule compares costs; it does not say the session's work is done. Say so when the work is not finished.
 - Numbers are from the transcript and the defaults. If the owner changed the defaults, use theirs.
+
+## When
+
+Decide, from one session's own transcript, whether a fresh session with a handoff now costs less than going on in this one, by the ski-rental rule. Use when a long session has got dear or slow, before a big new task, or when asked whether to start a new chat. Reads only.

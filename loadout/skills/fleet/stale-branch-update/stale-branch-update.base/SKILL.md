@@ -1,6 +1,6 @@
 ---
 name: stale-branch-update
-description: Bring a stale pull request branch up to date with its base without losing anything of value - merge the base in a separate worktree, resolve each conflict keeping both sides' worth, run the repo's gate, and push as a plain fast-forward. Use when the owner asks to update, refresh or rescue stale or conflicting PRs, or "in case we left anything of value behind".
+description: Brings a stale PR branch up to date without losing anything, and pushes a fast-forward. Use when asked to update or rescue stale or conflicting PRs, or 'in case we left anything of value behind'.
 ---
 
 # Update a stale branch, keep its value
@@ -37,3 +37,7 @@ if its own session merged the base in, abort yours and leave it.
 ## Report
 
 Per branch: pushed sha, or why not; what was kept from the branch; what was dropped and why; the check's result.
+
+## When
+
+Bring a stale pull request branch up to date with its base without losing anything of value - merge the base in a separate worktree, resolve each conflict keeping both sides' worth, run the repo's gate, and push as a plain fast-forward. Use when the owner asks to update, refresh or rescue stale or conflicting PRs, or "in case we left anything of value behind".

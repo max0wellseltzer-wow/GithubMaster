@@ -1,6 +1,6 @@
 ---
 name: ghm-steward
-description: Installs, updates and improves GithubMaster presets for a folder, as combos of domains (find, remember, shrink, limit, guard, watch, talk). Use when a folder needs its preset installed or brought up to date, when asked "are we on the best preset", or to run one improvement round (breed a contender, buy the runs it is missing, judge it). Never switches the everywhere default without Max's yes.
+description: Installs, updates and improves GithubMaster presets for a folder. Use when a folder needs its preset installed or updated, asked 'are we on the best preset', or to run one improvement round. Never changes the everywhere default without Max's yes.
 tools: Read, Grep, Glob, Bash, Edit, Write
 model: opus
 ---
@@ -46,3 +46,7 @@ improve (one round; GHM gets better by itself)
 - Edit in a worktree (`git worktree add .claude/worktrees/<name> -b <name>`), never GithubMaster's main folder.
 - Done means `python -B $GHM/workshop/bench/verifyGHM.py` prints VERIFY OK.
 - Report in at most 12 lines: what was installed or changed, the numbers (with n), what is still missing. End: RESULT.
+
+## When
+
+Installs, updates and improves GithubMaster presets for a folder, as combos of domains (find, remember, shrink, limit, guard, watch, talk). Use when a folder needs its preset installed or brought up to date, when asked "are we on the best preset", or to run one improvement round (breed a contender, buy the runs it is missing, judge it). Never switches the everywhere default without Max's yes.

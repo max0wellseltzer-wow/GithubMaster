@@ -1,6 +1,6 @@
 ---
 name: stack-composer
-description: Build a stack, a named list of pieces for a workspace, from what the owner needs, and check that every piece and included stack exists and that the programs it needs are on this PC. Use when someone wants their own stack of pieces, says "make a stack", or asks which pieces to combine. Writes a draft only; the stack is saved to GithubMaster only after a yes.
+description: Builds a custom named stack of pieces and checks they exist and their programs are installed. Use when asked to "make a stack" or 'which pieces should I combine'. Drafts only; saves after a yes.
 ---
 
 # Stack composer
@@ -45,3 +45,7 @@ saved.
 - Never save into GithubMaster without a yes in this conversation.
 - Keep the draft to what the owner asked for. Do not add pieces "because they help".
 - A `with` or `without` line is a workspace's own choice, not part of a stack. Leave it out of the draft.
+
+## When
+
+Build a stack, a named list of pieces for a workspace, from what the owner needs, and check that every piece and included stack exists and that the programs it needs are on this PC. Use when someone wants their own stack of pieces, says "make a stack", or asks which pieces to combine. Writes a draft only; the stack is saved to GithubMaster only after a yes.

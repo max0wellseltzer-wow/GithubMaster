@@ -1,6 +1,6 @@
 ---
 name: regression-diff-arm
-description: Show every question that flipped, regressed, held, or is noise between a bench arm's last two versions, regressions first. Use after a piece is edited and benchmarked, before any new bet, or when someone asks what an edit changed. Reads only; no session starts.
+description: Shows what flipped, regressed, held or is noise between an arm's last two versions, regressions first. Use after a benchmarked piece edit, before a new bet, or asked 'what did that edit change'. Reads only.
 ---
 
 # Regression diff (arm)
@@ -44,3 +44,7 @@ NEXT:      <fix the regression first | bet on a flipped question | nothing to do
 
 - A version with fewer than two runs a question cannot show a flip. Say "once" for such questions.
 - Do not call a regression a fix by reading the pieces' text. Only the rows count.
+
+## When
+
+Show every question that flipped, regressed, held, or is noise between a bench arm's last two versions, regressions first. Use after a piece is edited and benchmarked, before any new bet, or when someone asks what an edit changed. Reads only; no session starts.

@@ -1,6 +1,6 @@
 ---
 name: workspace-setup-wizard-apply
-description: Install the chosen stack or preset into a repo, after showing the plan and getting a yes, so the folder becomes a Claude workspace. Use when the owner says "go ahead and set it up" after a plan, or asks to apply a stack or preset to a repo. Changes the repo's files and settings and may install programs, so it asks first.
+description: Installs the chosen stack or preset into a repo after showing the plan. Use when the owner says 'go ahead and set it up', or asks to apply a stack or preset. Asks first.
 ---
 
 # Workspace setup wizard (apply)
@@ -43,3 +43,7 @@ installed pieces are recorded in its workspace settings, and applying again only
   repo had a preset before.
 - A new folder must be a git repo first (`git init`). Do that only with a yes.
 - Applying again later is the update. It only adds.
+
+## When
+
+Install the chosen stack or preset into a repo, after showing the plan and getting a yes, so the folder becomes a Claude workspace. Use when the owner says "go ahead and set it up" after a plan, or asks to apply a stack or preset to a repo. Changes the repo's files and settings and may install programs, so it asks first.

@@ -1,6 +1,6 @@
 ---
 name: assumption-ledger-file
-description: Use when asked to record, keep, update or re-mark premises or assumptions in a project's ASSUMPTIONS.md, or when a fact (a count, a test, a date) proves an assumption wrong - each premise one dated line marked VERIFIED, ASSUMED or ELIMINATED, old lines re-marked, never deleted. Asks before creating or adding to the file.
+description: Records premises in ASSUMPTIONS.md, one dated line each marked VERIFIED, ASSUMED or ELIMINATED. Use when asked to record or re-mark assumptions, or a fact proves one wrong. Asks first.
 ---
 
 # Assumption ledger (file)
@@ -27,3 +27,7 @@ one file of premises for the project. Nothing is written until the user says yes
 - Never delete or rewrite a premise's text. A wrong premise is ELIMINATED with a reason, so the history stays.
 - Use one line per premise. A `|` inside a field is written as `/`.
 - Premises the user stated themselves are not recorded. The file holds only what was assumed.
+
+## When
+
+Use when asked to record, keep, update or re-mark premises or assumptions in a project's ASSUMPTIONS.md, or when a fact (a count, a test, a date) proves an assumption wrong - each premise one dated line marked VERIFIED, ASSUMED or ELIMINATED, old lines re-marked, never deleted. Asks before creating or adding to the file.

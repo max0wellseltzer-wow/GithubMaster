@@ -1,6 +1,6 @@
 ---
 name: tool-diet-cut
-description: Deny the tools a repo's sessions are handed and never call, by bare-name rules in its settings, so they stop riding in every request. Use only after tool-diet-plan has shown the list and the owner has said yes. It edits the repo's settings file.
+description: Denies tools a repo's sessions never call, via bare-name rules, so they leave every request. Use when tool-diet-plan has shown the list and the owner said yes, on 'cut the unused tools'. Edits the settings file.
 ---
 
 # Tool diet (cut)

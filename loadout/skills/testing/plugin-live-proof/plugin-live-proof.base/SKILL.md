@@ -1,6 +1,6 @@
 ---
 name: plugin-live-proof
-description: Prove a Claude Code plugin works in a real session without touching the owner's own setup - a throwaway HOME, a local marketplace install, one headless run in a scratch git repo, then check which hooks fired, where their files landed and that git stays clean. Use whenever a plugin, its hooks or its marketplace entry changed and someone asks "does it really work", before telling anyone a plugin is ready, or when unit tests pass but nobody has seen the plugin run inside Claude Code.
+description: Proves a plugin works in a real headless session with a throwaway HOME. Use when a plugin or its hooks changed, asked 'does it really work', or before calling it ready.
 ---
 
 # Plugin live proof
@@ -83,3 +83,7 @@ VERDICT:  WORKS | BROKEN (<what>) | NOT RUN (<why>)
 
 - Never install into the owner's real HOME, and never edit their real `.mcp.json` or settings to test.
 - Claim only what the run's output shows. A hook that did not appear in the log did not fire.
+
+## When
+
+Prove a Claude Code plugin works in a real session without touching the owner's own setup - a throwaway HOME, a local marketplace install, one headless run in a scratch git repo, then check which hooks fired, where their files landed and that git stays clean. Use whenever a plugin, its hooks or its marketplace entry changed and someone asks "does it really work", before telling anyone a plugin is ready, or when unit tests pass but nobody has seen the plugin run inside Claude Code.

@@ -1,6 +1,6 @@
 ---
 name: start-tier-chooser-scaffold
-description: Create a new folder as the chosen start, a prototype, a seed or a project, with a one-sentence purpose, after the owner says yes. Use when the owner has chosen a start and asks to create the folder, or says "start the new project" or "make the prototype folder". Creates a new folder and files, so it asks first.
+description: Creates the chosen prototype, seed or project folder with a purpose line. Use when the owner has chosen and asks to create it, or says 'start the new project'. Asks first.
 ---
 
 # Start tier chooser (scaffold)
@@ -41,3 +41,7 @@ start refuses a folder that is not empty, and none commits or pushes.
 - Never create a folder without a yes in this conversation.
 - A folder that is not empty is refused by every start. Do not empty or delete one to make room.
 - A prototype is one file. Do not add rules to it; if the owner wants rules, that is a seed or a project.
+
+## When
+
+Create a new folder as the chosen start, a prototype, a seed or a project, with a one-sentence purpose, after the owner says yes. Use when the owner has chosen a start and asks to create the folder, or says "start the new project" or "make the prototype folder". Creates a new folder and files, so it asks first.

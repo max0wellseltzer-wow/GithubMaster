@@ -1,6 +1,6 @@
 ---
 name: subagent-briefing
-description: Show what a subagent is told at its start - the workspace's own session-start hooks, cut to a byte cap, so the subagent inherits the house rules without them being written twice. Use before starting a subagent, or when a subagent seems to lack the workspace rules. Reads only.
+description: "Shows what a subagent is told at its start: the workspace's session-start hooks, cut to a byte cap. Use before starting a subagent, or when it seems to lack the workspace rules. Reads only."
 ---
 
 # Subagent briefing
@@ -37,3 +37,7 @@ missing: <rule the subagent would not get, or none>
 - Read only. Starting the subagent is the session's call, not this skill's.
 - An empty briefing means the workspace has no session-start hook. Say so; do not write one here.
 - Do not paste the whole briefing into the subagent's prompt: it arrives on its own.
+
+## When
+
+Show what a subagent is told at its start - the workspace's own session-start hooks, cut to a byte cap, so the subagent inherits the house rules without them being written twice. Use before starting a subagent, or when a subagent seems to lack the workspace rules. Reads only.

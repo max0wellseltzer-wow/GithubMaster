@@ -1,6 +1,6 @@
 ---
 name: recipe-replay-list
-description: List the workflow recipes this clone keeps - each task a session solved here, with the files it edited and the test that passed. Use when the user asks which tasks were done before, wants the recipe history, or wants to see what a past solve did. Reads only.
+description: Lists solved-task recipes with their edited files and passing test. Use when asked which tasks were done before, for recipe history, or what a past solve did. Reads only.
 ---
 
 # Recipe replay (list)
@@ -32,3 +32,7 @@ shown:    <up to 10: date, the task as typed, the test that passed>
 - Read only. Recipes are kept in the git folder, never in the tree, and never by hand.
 - No output means no recipes yet (the hook needs a session that edits files and passes a test).
 - Quote the task as typed. Do not reword it.
+
+## When
+
+List the workflow recipes this clone keeps - each task a session solved here, with the files it edited and the test that passed. Use when the user asks which tasks were done before, wants the recipe history, or wants to see what a past solve did. Reads only.

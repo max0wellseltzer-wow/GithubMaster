@@ -1,6 +1,6 @@
 ---
 name: hook-preflight
-description: "Check a Claude Code .claude/settings.json hook BEFORE it goes live on this Windows PC - the interpreter resolves on PATH (python, never python3), the matcher is a regex in A|B form (not commas), script paths exist after $CLAUDE_PROJECT_DIR expands, and onFailure block plus a missing interpreter is called out because it would block every edit - then RUN each hook with a benign event (must exit 0) and your violating events (must exit 2, since exit 1 does not block). Ships hook_preflight.py. Use this whenever you land, install, edit or review a PreToolUse/PostToolUse hook, a hook arrives from a cloud or Linux branch, a guard seems to block nothing or everything, or Max asks to add a guard, a hook, or an automatic check on tool calls."
+description: Checks a .claude/settings.json hook before it goes live on Windows, running it with good and violating events. Use when adding or editing a hook or guard, or a guard blocks nothing or everything.
 ---
 # hook-preflight
 

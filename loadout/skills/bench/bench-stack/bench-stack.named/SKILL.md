@@ -1,6 +1,6 @@
 ---
 name: bench-stack-named
-description: Re-prove GithubMaster's named whole stacks, installing each in a throwaway repo and reporting whether it holds and what its two forever-costs are. Use when a stack's measurements are asked for, after a piece changed, or before recommending a stack. No tokens; rewrites the generated STACKS.md.
+description: Re-proves GithubMaster's named stacks in throwaway repos and reports their forever-costs. Use when a stack's numbers are asked for, after a piece changed, or before recommending a stack. No tokens; rewrites STACKS.md.
 ---
 
 # Bench stack (named)
@@ -38,3 +38,7 @@ FILE:     STACKS.md <rewritten | unchanged>
 
 - The numbers in STACKS.md are generated. Never edit them by hand.
 - A stack that fails is not a stack. Say which piece breaks it.
+
+## When
+
+Re-prove GithubMaster's named whole stacks, installing each in a throwaway repo and reporting whether it holds and what its two forever-costs are. Use when a stack's measurements are asked for, after a piece changed, or before recommending a stack. No tokens; rewrites the generated STACKS.md.

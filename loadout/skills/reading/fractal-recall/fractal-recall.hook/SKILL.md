@@ -1,6 +1,6 @@
 ---
 name: fractal-recall-hook
-description: Add the fractal recall session hook to a repo, so every new session starts with the repo's root card (under 1,300 bytes) and the cards are rebuilt in the background when the graph is newer. Use when the owner wants card recall on every session of a repo, after the cards are built.
+description: Adds a session hook giving each new session the repo's root recall card, rebuilding cards in the background. Use when the owner wants card recall every session, after the cards are built.
 ---
 
 # Fractal recall (hook)
@@ -35,3 +35,7 @@ check:  <first line of the hook output>
 
 - Install only with the owner's yes. The installer changes settings.
 - The hook needs the graph at `graphify-out/graph.json` to rebuild. Without it, the start shows the last cards.
+
+## When
+
+Add the fractal recall session hook to a repo, so every new session starts with the repo's root card (under 1,300 bytes) and the cards are rebuilt in the background when the graph is newer. Use when the owner wants card recall on every session of a repo, after the cards are built.

@@ -1,6 +1,6 @@
 ---
 name: session-end-three-lines
-description: Close a session or a turn with exactly three lines - RESULT (what was done), FILES (what changed, by path), OPEN (what is still undone or unknown). Use when a session ends, when the user says "wrap up", "where are we", or "handoff", or before a long pause. Ends the turn; it never writes a file unless the user says yes.
+description: "Closes a session or turn with three lines: RESULT, FILES, OPEN. Use when a session ends, before a long pause, or when the user says 'wrap up', 'where are we' or 'handoff'."
 ---
 
 # Session end: three lines
@@ -29,3 +29,7 @@ OPEN:   <item>; <item>   (or: none)
 - Exactly three lines, in that order, with those labels.
 - No summary paragraph after them. The three lines are the summary.
 - FILES lists paths you changed, not paths you read.
+
+## When
+
+Close a session or a turn with exactly three lines - RESULT (what was done), FILES (what changed, by path), OPEN (what is still undone or unknown). Use when a session ends, when the user says "wrap up", "where are we", or "handoff", or before a long pause. Ends the turn; it never writes a file unless the user says yes.

@@ -1,6 +1,6 @@
 ---
 name: brace-audit
-description: Audit Deck braces with deck lace uptake - which are on but never acted, which earned saves - and propose keep or turn off for each, with Max's yes before any change.
+description: "Audits Deck braces: which never acted, which earned saves, keep or turn off each, with Max's yes. Use when asked 'audit the braces', 'which braces are useless' or about deck lace uptake."
 ---
 
 # brace-audit

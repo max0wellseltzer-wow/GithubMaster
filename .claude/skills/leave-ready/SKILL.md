@@ -1,6 +1,6 @@
 ---
 name: leave-ready
-description: "Before Max leaves a session running unattended: list every approval the remaining work will need, get them all now, and set up check-ins, so the session does not stall on a prompt or a block while he is away. Use when Max says he is leaving, going away, stepping out, wants a long run without him, or asks to get the permissions out of the way. Typed: /leave-ready"
+description: Before an unattended run, lists and gets every approval the work will need and sets check-ins. Use when Max says he is leaving or wants a long run without him, asks to clear permissions first, or types /leave-ready.
 ---
 
 # leave-ready

@@ -1,6 +1,6 @@
 ---
 name: portable-mcp-launcher-write
-description: Rewrite the graph server entry in a repo's .mcp.json to the portable form that starts on any PC, leaving the other servers as they are. Use after portable-mcp-launcher-check reports NOT PORTABLE, or when someone says "make the MCP config work on every machine". Writes the config file, so it asks first and runs only after a yes.
+description: Rewrites the graph server entry in .mcp.json to the portable form. Use after portable-mcp-launcher-check says NOT PORTABLE, or on 'make the MCP config work on every machine'. Asks first.
 ---
 
 # Portable MCP launcher (write)
@@ -36,3 +36,7 @@ entry is printed, so it can be put back by hand.
 - Never write without a yes in this conversation.
 - Only the graph entry changes. Do not touch other servers.
 - The old entry is printed on purpose: keep it in the reply so the owner can restore it.
+
+## When
+
+Rewrite the graph server entry in a repo's .mcp.json to the portable form that starts on any PC, leaving the other servers as they are. Use after portable-mcp-launcher-check reports NOT PORTABLE, or when someone says "make the MCP config work on every machine". Writes the config file, so it asks first and runs only after a yes.

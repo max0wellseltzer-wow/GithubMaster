@@ -1,6 +1,6 @@
 ---
 name: hook-qa-suite-static
-description: Run GithubMaster's hook checks that need no session - hostile input to every hook, the armed-and-starved check, the self-tests, the worktree check and the hook meter for one repo. Use after editing a hook, before installing hooks in a repo, or when a hook may slow every tool call. No tokens; the worktree check takes minutes.
+description: "Runs GithubMaster's sessionless hook checks: hostile input, armed-and-starved, selftests, worktree and hook meter. Use after editing a hook, before installing hooks, or when a hook may slow tool calls. No tokens."
 ---
 
 # Hook QA suite (static)
@@ -51,3 +51,7 @@ METER:     <slowest hook and its time>
 
 - A check that passes is not a proof that a hook is safe in every session. It tests what the bench asks.
 - The armer names the savers it cannot test with a planted waste: they are not checked, and the report says so.
+
+## When
+
+Run GithubMaster's hook checks that need no session - hostile input to every hook, the armed-and-starved check, the self-tests, the worktree check and the hook meter for one repo. Use after editing a hook, before installing hooks in a repo, or when a hook may slow every tool call. No tokens; the worktree check takes minutes.

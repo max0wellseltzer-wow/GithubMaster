@@ -1,6 +1,6 @@
 ---
 name: not-in-context
-description: Answer a question from notes, docs or a memory file only by quoting a line from it, and when no line holds the answer say NOT IN CONTEXT after a fixed ladder of searches. Use when a fact may be missing from the text, when a quote is asked for, or when a half-matching line must not be stretched into an answer.
+description: Answers from notes only by quoting a line, else says NOT IN CONTEXT after fixed searches. Use when a fact may be missing, a quote is asked for, or a half-matching line must not be stretched.
 ---
 
 # Not in context
@@ -36,3 +36,7 @@ searched: <for NOT IN CONTEXT: every term and file>
 - A quote must be verbatim. Copy it; do not tidy it.
 - A range or an older value is not the answer to the question as asked: say what it is, then climb.
 - Two passages that disagree: follow `current-version-resolver`.
+
+## When
+
+Answer a question from notes, docs or a memory file only by quoting a line from it, and when no line holds the answer say NOT IN CONTEXT after a fixed ladder of searches. Use when a fact may be missing from the text, when a quote is asked for, or when a half-matching line must not be stretched into an answer.

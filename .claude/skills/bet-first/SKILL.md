@@ -1,6 +1,6 @@
 ---
 name: bet-first
-description: "Before a fix: write the bet (what failed, why, the change, what it should move, what it risks), then settle it after."
+description: Before a fix, writes the bet (what failed, why, the change, what it should move, what it risks), then settles it after. Use when about to fix or change behaviour, or asked 'did that fix pay off'.
 disable-model-invocation: true
 ---
 

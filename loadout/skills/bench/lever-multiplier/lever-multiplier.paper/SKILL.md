@@ -1,6 +1,6 @@
 ---
 name: lever-multiplier-paper
-description: Work out what several cost levers add up to on paper, by multiplying them, and the ceiling they cannot pass, from each lever's saving and the share of the bill it touches. Use when planning a combined saving target, such as 80 percent, or when a sum of savings looks too big. No session; numbers are not measured.
+description: Multiplies several cost levers on paper and shows the ceiling they cannot pass. Use when planning a combined target such as 'save 80 percent', or a sum of savings looks too big. No session; not measured.
 ---
 
 # Lever multiplier (paper)
@@ -42,3 +42,7 @@ RESULT:   CANNOT REACH | SHORT by <s>% | REACHES on paper
 
 - Never report the plain sum as the saving. The product is the paper figure.
 - If the ceiling is below the target, no set of these levers can reach it. Say so before building.
+
+## When
+
+Work out what several cost levers add up to on paper, by multiplying them, and the ceiling they cannot pass, from each lever's saving and the share of the bill it touches. Use when planning a combined saving target, such as 80 percent, or when a sum of savings looks too big. No session; numbers are not measured.

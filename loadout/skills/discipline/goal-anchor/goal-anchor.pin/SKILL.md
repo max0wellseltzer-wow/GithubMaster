@@ -1,6 +1,6 @@
 ---
 name: goal-anchor-pin
-description: Pin this session's goal as one outcome sentence before work starts, then tag the current turn OBJECT, META or MIXED. Use at session start, when a task has slid into tooling or process, or when someone asks "what is our goal". Light one-turn version; for the whole-session check use goal-anchor-watch.
+description: Pins the session goal as one outcome sentence and tags the turn OBJECT, META or MIXED. Use when a session starts, a task slid into tooling, or asked 'what is our goal'. One-turn; goal-anchor-watch for whole sessions.
 ---
 
 # Goal anchor (pin)
@@ -38,3 +38,7 @@ CHECK:  serves the anchor | does not serve it yet - <why, one line>
 - Quote the anchor word for word every time. Do not paraphrase it: paraphrase is how goals drift.
 - A META tag is not a failure. It is only a fact to see. Do not stop work for it; goal-anchor-watch does that.
 - Do not save the anchor to a file. For that, use goal-anchor-watch, and ask first.
+
+## When
+
+Pin this session's goal as one outcome sentence before work starts, then tag the current turn OBJECT, META or MIXED. Use at session start, when a task has slid into tooling or process, or when someone asks "what is our goal". Light one-turn version; for the whole-session check use goal-anchor-watch.

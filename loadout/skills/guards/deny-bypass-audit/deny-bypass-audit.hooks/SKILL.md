@@ -1,6 +1,6 @@
 ---
 name: deny-bypass-audit-hooks
-description: Send harmless probe commands that wrap a denied command (rtk, env, bash -c, git -C and more) to the repo's own Bash guard hooks, and report which ones refuse, ask or let each through. Use when a guard may miss a wrapped command, after installing rtk or herdr guards, or to prove a guard hook still works.
+description: Sends harmless wrapped forms of a denied command (rtk, env, bash -c, git -C) to the repo's Bash guards. Use when a guard may miss a wrapped command, after installing rtk, or to prove a guard works.
 ---
 
 # Deny bypass audit (hooks)
@@ -33,3 +33,7 @@ the answer. The probe is text only. No command is run, and the hooks' own comman
 - A hook that refuses a probe does not prove the real command is refused: the probe is text, not a run.
 - Adding a hook, a deny rule, or editing settings changes the repo. Propose it and ask the owner first.
 - OPEN with no hook named is a finding for the owner. Do not hide it, and do not call it fixed until a rerun is clean.
+
+## When
+
+Send harmless probe commands that wrap a denied command (rtk, env, bash -c, git -C and more) to the repo's own Bash guard hooks, and report which ones refuse, ask or let each through. Use when a guard may miss a wrapped command, after installing rtk or herdr guards, or to prove a guard hook still works.

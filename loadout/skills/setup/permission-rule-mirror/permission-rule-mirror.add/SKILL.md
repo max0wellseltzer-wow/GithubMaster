@@ -1,6 +1,6 @@
 ---
 name: permission-rule-mirror-add
-description: Add one Bash permission rule to a repo's deny or ask list in every form (Bash, PowerShell, git -C), append only, so the rule holds on Windows and with git -C too. Use when a deny or ask rule must cover a command in all shells, or when someone says "deny this in every shell". Writes the settings file, so it asks first and runs only after a yes.
+description: Adds a Bash permission rule in every form (Bash, PowerShell, git -C), append only. Use when a rule must cover all shells or git -C, or on 'deny this in every shell'. Asks first.
 ---
 
 # Permission rule mirror (add)
@@ -33,3 +33,7 @@ and never removes one. A repo's settings file is `.claude/settings.json`.
 - Never add a rule without a yes in this conversation.
 - Append only. To remove a rule, the owner edits the file by hand.
 - Use the same rule text as the owner wrote. Do not widen it (for example, do not change `git push --force*` to `git push*`) without asking.
+
+## When
+
+Add one Bash permission rule to a repo's deny or ask list in every form (Bash, PowerShell, git -C), append only, so the rule holds on Windows and with git -C too. Use when a deny or ask rule must cover a command in all shells, or when someone says "deny this in every shell". Writes the settings file, so it asks first and runs only after a yes.

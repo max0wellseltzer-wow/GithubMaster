@@ -1,6 +1,6 @@
 ---
 name: githubmaster
-description: Use when the user wants to set up a folder for Claude sessions with GithubMaster, check or repair one (hooks not running, a piece missing, a program like rtk or graphify not installed), choose or apply a stack, read what sessions spent, update GithubMaster, or take it out of a workspace. Runs the `ghm` command.
+description: Sets up, checks, repairs, updates or removes GithubMaster in a folder, and reads session spend, via `ghm`. Use when hooks don't run, a piece or program (rtk, graphify) is missing, or choosing a stack.
 ---
 
 # GithubMaster with `ghm`

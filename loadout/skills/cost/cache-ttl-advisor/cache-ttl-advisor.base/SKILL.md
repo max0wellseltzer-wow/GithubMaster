@@ -1,6 +1,6 @@
 ---
 name: cache-ttl-advisor
-description: Compare the 5-minute and the 1-hour prompt cache on this PC's recent sessions, using the gaps between their turns, and say which one would have cost less. Use when choosing the prompt cache length, when cache writes look expensive, or when asked which cache time to use.
+description: Compares the 5-minute and 1-hour prompt cache on recent sessions and says which cost less. Use when choosing cache length, cache writes look expensive, or asked 'which cache time should I use'.
 ---
 
 # Cache TTL advisor
@@ -34,3 +34,7 @@ pauses:   <the gap pattern that decided it>
 
 - The replay is of this PC's own sessions. Say so when you give the answer for another repo.
 - The setting is never changed here. The owner decides.
+
+## When
+
+Compare the 5-minute and the 1-hour prompt cache on this PC's recent sessions, using the gaps between their turns, and say which one would have cost less. Use when choosing the prompt cache length, when cache writes look expensive, or when asked which cache time to use.

@@ -1,6 +1,6 @@
 ---
 name: skill-rent-shelve
-description: Hide skills that are not earning their listing cost, so they stop costing tokens on every request but can still be typed as /name - from a rent report, after the user confirms the list. Use when the skill list is long, after skill-rent-report shows idle skills, or when someone says "hide the skills I do not use". Writes only the skill-shelf setting, and every change can be undone.
+description: Hides idle skills so they cost nothing but still work as /name, after the user confirms the list. Use when the list is long, after skill-rent-report, or on 'hide the skills I do not use'. Undoable.
 ---
 
 # Skill rent (shelve)
@@ -39,3 +39,7 @@ and it only ever undoes what it wrote).
 - The change takes effect in the next session.
 - To undo one: `python {{GHM}}/.claude/skills/skill-shelf/shelf.py show <name>`. To undo all the shelf did:
   `shelf.py show-all`. Give the user the exact line.
+
+## When
+
+Hide skills that are not earning their listing cost, so they stop costing tokens on every request but can still be typed as /name - from a rent report, after the user confirms the list. Use when the skill list is long, after skill-rent-report shows idle skills, or when someone says "hide the skills I do not use". Writes only the skill-shelf setting, and every change can be undone.

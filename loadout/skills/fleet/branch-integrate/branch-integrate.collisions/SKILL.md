@@ -1,6 +1,6 @@
 ---
 name: branch-integrate-collisions
-description: After merging several branches, find the silent breaks git did not flag - two branches that each removed a different copy of a duplicated line (now both gone), two fixes of one bug stacked, an installed copy left behind - by running the selftest of every file two or more branches touched. Use right after branch-integrate, before the full check, or when a merged tree fails a test no single branch failed.
+description: Finds silent breaks git did not flag after merging branches, via the selftests of files both touched. Use after branch-integrate, or when a merged tree fails a test no single branch failed.
 ---
 
 # Collisions: clean merges that broke
@@ -31,3 +31,7 @@ Every file listed was changed by two or more branches.
 - a counter or list both branches incremented (counts in docs, `N cases`).
 
 Report each file: which branches touched it, the check you ran, and what you kept.
+
+## When
+
+After merging several branches, find the silent breaks git did not flag - two branches that each removed a different copy of a duplicated line (now both gone), two fixes of one bug stacked, an installed copy left behind - by running the selftest of every file two or more branches touched. Use right after branch-integrate, before the full check, or when a merged tree fails a test no single branch failed.

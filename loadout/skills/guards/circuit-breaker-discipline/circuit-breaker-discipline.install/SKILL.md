@@ -1,6 +1,6 @@
 ---
 name: circuit-breaker-discipline-install
-description: Install the hook that refuses a shell command failing the same way three times running until a file is edited, so a session cannot loop on one error. Use when a session keeps retrying a failing command, or the owner asks for the failure breaker. Changes the repo's settings, so ask the owner first.
+description: Installs a hook refusing a command that failed the same way three times until a file is edited. Use when a session keeps retrying a failing command, or the owner asks for the failure breaker. Asks first.
 ---
 
 # Circuit breaker discipline (install)
@@ -31,3 +31,7 @@ file is edited or the command is sent again. It refuses by hook, so it works eve
 
 - Do not install without the owner's yes. Do not edit the settings by hand.
 - The breaker needs the PostToolUseFailure event. Say so if the Claude Code version may not have it.
+
+## When
+
+Install the hook that refuses a shell command failing the same way three times running until a file is edited, so a session cannot loop on one error. Use when a session keeps retrying a failing command, or the owner asks for the failure breaker. Changes the repo's settings, so ask the owner first.

@@ -1,6 +1,6 @@
 ---
 name: one-guard-many-profiles-find
-description: Find the copies of the layout guard in a repo (a seed guard.py, a session_guard.py, any other copy of the same guard) and say which are the same file, which are older, and which profile each one would get. Use when a repo has two layout guards, after a seed or project install, or before merging guard copies into one. Reads only.
+description: "Finds the copies of the layout guard in a repo: same, older, and which profile each gets. Use when a repo has two layout guards, after a seed install, or before merging them. Reads only."
 ---
 
 # One guard, many profiles (find)
@@ -34,3 +34,7 @@ Copies drift apart when a fix reaches only one of them. This report finds the co
 - Read only. Never delete or overwrite a copy from here; the replace version does that, after the owner's yes.
 - A copy that differs may hold a fix the master lacks. Say so, and do not call it stale until the owner has checked.
 - A repo with no `.claude/` folder has no layout guard. Say "none installed".
+
+## When
+
+Find the copies of the layout guard in a repo (a seed guard.py, a session_guard.py, any other copy of the same guard) and say which are the same file, which are older, and which profile each one would get. Use when a repo has two layout guards, after a seed or project install, or before merging guard copies into one. Reads only.

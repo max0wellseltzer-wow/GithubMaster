@@ -1,6 +1,6 @@
 ---
 name: budget-quote-quote
-description: Use at the start of any multi-step job (a rename across folders, a refactor, a change plus its tests) and when asked how big a job is - open with one line quoting its size (tool calls, files read and changed) and what gets cut first if the budget runs out. Skipped for quick questions and one-line fixes.
+description: Opens a multi-step job with one line quoting its size and what gets cut first. Use when starting a rename, refactor or change plus tests, or asked 'how big is this'. Skip for quick questions and one-line fixes.
 ---
 
 # Budget quote (quote)
@@ -29,3 +29,7 @@ For a turn that is too big for one go, use budget-quote-fork.
 - The quote is an estimate. Label it with the word "~".
 - If the user says "one gate only" or "survey, don't execute", that setting wins over your estimate.
 - Never shorten a result, a check or a saved file to fit the budget. Cut prose first.
+
+## When
+
+Use at the start of any multi-step job (a rename across folders, a refactor, a change plus its tests) and when asked how big a job is - open with one line quoting its size (tool calls, files read and changed) and what gets cut first if the budget runs out. Skipped for quick questions and one-line fixes.

@@ -1,6 +1,6 @@
 ---
 name: variant-analysis
-description: "Hunt the other places a bug you already found also lives. Use right after a bug turns up in one file: 'are there others like this?', 'where else does this happen?'. Not for a first search with no bug in hand."
+description: "Hunts other places a found bug also lives. Use when a bug turns up in one file: 'are there others like this?', 'where else does this happen?'. Not for a first search with no bug in hand."
 license: CC-BY-SA-4.0
 ---
 

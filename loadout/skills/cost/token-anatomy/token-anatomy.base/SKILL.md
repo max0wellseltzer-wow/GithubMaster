@@ -1,6 +1,6 @@
 ---
 name: token-anatomy
-description: Show where a session's context tokens went, piece by piece (hook output, tool results, prompts, the assistant's own text), with each piece's size and how many times it was re-read. Use when a session cost too much and the cut must be chosen, or when asked where the tokens went.
+description: Shows where a session's context tokens went, piece by piece, and how often each was re-read. Use when a session cost too much and you must choose the cut, or asked 'where did the tokens go'.
 ---
 
 # Token anatomy
@@ -37,3 +37,7 @@ cut first: <piece>, because <why>
 - The table counts characters, not tokens of the API. Say "about".
 - A piece that is big once and never re-read is cheap. Rank by re-reads, not by size.
 - The script is a research kit and reads files only. It changes nothing.
+
+## When
+
+Show where a session's context tokens went, piece by piece (hook output, tool results, prompts, the assistant's own text), with each piece's size and how many times it was re-read. Use when a session cost too much and the cut must be chosen, or when asked where the tokens went.

@@ -1,6 +1,6 @@
 ---
 name: budget-quote-fork
-description: Use when asked to do a big multi-file job "all in this turn" (a migration, every call site plus tests plus docs, a whole folder rewritten) or when scope is unclear - stop and offer a fork, the cheapest slice you can finish now, the whole job over several turns, or another cut, and let the user choose. Pairs with budget-quote-quote.
+description: Stops and offers a fork (cheapest slice now, whole job over turns, or another cut). Use when asked to do a big multi-file job 'all in this turn', a migration with tests and docs, or scope is unclear.
 ---
 
 # Budget quote (fork)
@@ -35,3 +35,7 @@ Which one? Or say the cut you want.
 - A dial the user already set (for example "one gate only") is the answer. Do not ask again.
 - Do not start option B while waiting. Starting it is the same gamble.
 - If the request is unclear, ask about the scope first, with your best guess in the question.
+
+## When
+
+Use when asked to do a big multi-file job "all in this turn" (a migration, every call site plus tests plus docs, a whole folder rewritten) or when scope is unclear - stop and offer a fork, the cheapest slice you can finish now, the whole job over several turns, or another cut, and let the user choose. Pairs with budget-quote-quote.

@@ -1,6 +1,6 @@
 ---
 name: workspace-setup-wizard-plan
-description: Interview the owner about a folder that should become a Claude workspace, pick the start, stack or preset that fits, and show exactly what would be installed. Use when someone says "set up this repo", "make this folder a workspace" or "what should I install here". Installs nothing - it only plans. To install after the owner agrees, use workspace-setup-wizard-apply.
+description: Interviews the owner, picks a start, stack or preset and shows what would install. Use when asked to 'set up this repo', 'make this folder a workspace' or 'what should I install here'. Plans only.
 ---
 
 # Workspace setup wizard (plan)
@@ -48,3 +48,7 @@ chooses, and shows the plan. It changes nothing.
 - This version installs nothing and runs no installer.
 - Do not choose a preset the owner did not agree to. Offer two at most, with the reason for each.
 - A `BY HAND` step from the preset is a step the owner does. Name each one in the report.
+
+## When
+
+Interview the owner about a folder that should become a Claude workspace, pick the start, stack or preset that fits, and show exactly what would be installed. Use when someone says "set up this repo", "make this folder a workspace" or "what should I install here". Installs nothing - it only plans. To install after the owner agrees, use workspace-setup-wizard-apply.

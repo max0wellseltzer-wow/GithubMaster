@@ -1,6 +1,6 @@
 ---
 name: safe-rename-apply
-description: Make a rename across a repo with the rename tool's --do flag, after a dry run has been reviewed and the owner has said yes, then check the repo's tools still run. Use when the owner asks to rename a name across a repo: it runs the dry run first, shows the places, and asks for a yes before the change. It rewrites many files, so it never runs --do without that approval.
+description: Renames across a repo with --do, after a reviewed dry run and the owner's yes, then checks tools still run. Use when the owner asks to 'rename X across the repo'. Never runs --do without approval.
 ---
 
 # Safe rename (apply)
@@ -39,3 +39,7 @@ with `git mv`. Nothing is committed. The owner commits after he has read the res
 - Never run `--do` without the owner's yes in this session, and never with a plan you did not show.
 - Names a program builds at run time are not renamed. Say so.
 - Nothing is committed or pushed here.
+
+## When
+
+Make a rename across a repo with the rename tool's --do flag, after a dry run has been reviewed and the owner has said yes, then check the repo's tools still run. Use when the owner asks to rename a name across a repo: it runs the dry run first, shows the places, and asks for a yes before the change. It rewrites many files, so it never runs --do without that approval.

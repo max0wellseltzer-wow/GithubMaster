@@ -1,6 +1,6 @@
 ---
 name: check-gate-setup-show
-description: Show what the repo's check gate runs (config/checks.txt), whether it stops a session from ending and whether every commit runs it. Use when someone asks "what checks run here", before a commit or a session end is blamed on a check, or to see if the gate is set up. Reads only; changes nothing.
+description: Shows what the check gate runs and whether it blocks session end and commits. Use when asked 'what checks run here', or before blaming a blocked commit on a check. Reads only.
 ---
 
 # Check gate setup (show)
@@ -38,3 +38,7 @@ whether each part is wired. It changes nothing.
 - Read only. Do not edit `config/checks.txt`: sessions are denied it, and only an installer adds a line.
 - A check that fails is a result to report, not a reason to remove it.
 - If a check is missing that the owner expects, say which installer adds it, then ask before running it.
+
+## When
+
+Show what the repo's check gate runs (config/checks.txt), whether it stops a session from ending and whether every commit runs it. Use when someone asks "what checks run here", before a commit or a session end is blamed on a check, or to see if the gate is set up. Reads only; changes nothing.

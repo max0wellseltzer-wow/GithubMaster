@@ -1,6 +1,6 @@
 ---
 name: memory-exam-keep
-description: Check that a question sheet's build questions are honest before any model sits it - each grade must fail on the repo as committed and pass with its reference solution. Use before running any exam or arm test, or after a sheet or its reference patches change. No session, no tokens.
+description: "Checks a question sheet is honest: each grade fails on the committed repo and passes with its reference solution. Use before running an exam or arm test, or after a sheet or patch changes. No session, no tokens."
 ---
 
 # Memory exam (keep check)
@@ -42,3 +42,7 @@ TRUST:    yes | no (<why>)
 
 - Never fix a grade by changing the reference to match the answer. The reference is the known-right answer.
 - A sheet that is not kept cannot give a receipt for any arm.
+
+## When
+
+Check that a question sheet's build questions are honest before any model sits it - each grade must fail on the repo as committed and pass with its reference solution. Use before running any exam or arm test, or after a sheet or its reference patches change. No session, no tokens.

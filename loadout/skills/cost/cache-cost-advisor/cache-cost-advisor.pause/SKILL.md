@@ -1,6 +1,6 @@
 ---
 name: cache-cost-advisor-pause
-description: Price a long pause or a model switch before it happens, the dollars to write the session's whole context into the cache again, at the 5-minute and at the 1-hour rate, from the session's last request. Use when the owner plans a break of more than a few minutes, or a switch, and asks what the return costs. Reads only.
+description: "Prices a long pause or model switch: dollars to re-cache the context, at 5-minute and 1-hour rates. Use when the owner plans a break or switch and asks 'what does coming back cost'. Reads only."
 ---
 
 # Cache cost advisor (pause)
@@ -47,3 +47,7 @@ note:     a model switch costs the same return, in the new model's price
 
 - A pause shorter than the cache life costs nothing extra. Say so.
 - Dollars come from the price file. Say which date it has.
+
+## When
+
+Price a long pause or a model switch before it happens, the dollars to write the session's whole context into the cache again, at the 5-minute and at the 1-hour rate, from the session's last request. Use when the owner plans a break of more than a few minutes, or a switch, and asks what the return costs. Reads only.

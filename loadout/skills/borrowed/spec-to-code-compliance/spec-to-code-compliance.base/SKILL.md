@@ -1,6 +1,6 @@
 ---
 name: spec-to-code-compliance
-description: "Check code against the documentation that specifies it - which requirements hold, which the code contradicts, which are absent, and what the code does that no document mentions. Use when comparing an implementation against a whitepaper, protocol spec, or design document."
+description: "Checks code against its spec: which requirements hold, are contradicted or absent, and what is undocumented. Use when comparing an implementation with a whitepaper, protocol spec or design document."
 license: CC-BY-SA-4.0
 ---
 
@@ -110,3 +110,7 @@ Read it when the target is not a contract, and when scoping a check against a la
   searches are the finding, and enforcement present on every path but the one nobody tested.
 - [DOMAIN_NOTES.md](resources/DOMAIN_NOTES.md) — per-domain mapping of specifications and enforcement.
 - [DIVERGENCE_RUBRIC.md](resources/DIVERGENCE_RUBRIC.md) — severity, and the two directions of a gap.
+
+## When (in full)
+
+Check code against the documentation that specifies it - which requirements hold, which the code contradicts, which are absent, and what the code does that no document mentions. Use when comparing an implementation against a whitepaper, protocol spec, or design document.

@@ -1,6 +1,6 @@
 ---
 name: skill-dupe-check-deep
-description: Thorough check, before building a new skill or tool, that nothing already does the job - reads the bodies of the closest skills, the workspace pieces (hooks, guards, checks) and the code graph, not just names. Use for a big or costly new skill, when the quick check found near misses, or when the job may already exist as a hook or script instead of a skill. Answers EXISTS, EXTEND, WRAP or NEW with evidence.
+description: "Thorough check that nothing already does a job: skill bodies, hooks, guards and code graph; EXISTS, EXTEND, WRAP or NEW. Use for a big new skill, when the quick check found near misses, or it may exist as a hook or script."
 ---
 
 # Skill dupe check (deep)
@@ -48,3 +48,7 @@ next:     <exact next step>
 - **NEW**: no hit has more than one yes.
 
 Do not stop at the first hit. A job can be split across two skills; then say so and name both.
+
+## When
+
+Thorough check, before building a new skill or tool, that nothing already does the job - reads the bodies of the closest skills, the workspace pieces (hooks, guards, checks) and the code graph, not just names. Use for a big or costly new skill, when the quick check found near misses, or when the job may already exist as a hook or script instead of a skill. Answers EXISTS, EXTEND, WRAP or NEW with evidence.

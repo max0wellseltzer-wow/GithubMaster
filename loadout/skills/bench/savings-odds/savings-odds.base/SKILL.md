@@ -1,6 +1,6 @@
 ---
 name: savings-odds
-description: Say how likely each measured saving in usage.txt is to be plain luck, by relabelling every question a piece was tried on together, and mark which savings the bench calls SAVES or COSTS. Use when someone quotes a percent saving, before reporting a saving, or when a result looks too good. No session starts; reads only.
+description: Says how likely each measured saving in usage.txt is plain luck and marks SAVES or COSTS. Use when someone quotes a percent saving, before reporting one, or a result looks too good. Reads only.
 ---
 
 # Savings odds
@@ -39,3 +39,7 @@ SOURCE:   workshop/bench/usage.txt, benchGHM.py --odds
 
 - Copy the numbers exactly from the output. Do not round a chance to make it look smaller.
 - A saving on one question with few runs is at best a lead. Use `rent-ledger` and `ab-arms-full` for a receipt.
+
+## When
+
+Say how likely each measured saving in usage.txt is to be plain luck, by relabelling every question a piece was tried on together, and mark which savings the bench calls SAVES or COSTS. Use when someone quotes a percent saving, before reporting a saving, or when a result looks too good. No session starts; reads only.

@@ -1,6 +1,6 @@
 ---
 name: twenty-two
-description: Use to make a card trick, a murder puzzle, a maze that spells a word, a number-grid picture puzzle, a new board game, an island map, a tune from a name, a dinner timetable, a fair split of rent or chores, a sundial, a secret cut into cards, two Claudes inventing a language, a letter locked for an hour, a snowflake of a day, a star chart of a git repo, a road network, or to find haiku hidden in a text. 22 finished programs that check themselves.
+description: "22 finished self-checking programs: card tricks, murder puzzles, mazes, board games, maps, tunes, timetables, fair splits, sundials, star charts. Use when asked to make a puzzle, game or playful artifact."
 ---
 
 # Twenty-two

@@ -1,6 +1,6 @@
 ---
 name: screenshot-cost
-description: Work out what a picture costs in tokens from its pixel size, and the largest picture of the same shape that stays under a token budget, before sending long text as an image to save tokens. Use when someone wants to send a long document, table, log or dataset as a picture, or asks what an image will cost.
+description: Works out what an image costs in tokens and the largest size under a budget. Use before sending long text, a table or log 'as a picture' to save tokens, or asked what an image will cost.
 ---
 
 # Screenshot cost
@@ -42,3 +42,7 @@ compare:  text tokens <n>, ratio <n> (or not measured)
 
 - The cost is the picture's area rule. Do not claim a saving until the text was counted.
 - Picture cost is an estimate from the rule. Say "about" for any saving.
+
+## When
+
+Work out what a picture costs in tokens from its pixel size, and the largest picture of the same shape that stays under a token budget, before sending long text as an image to save tokens. Use when someone wants to send a long document, table, log or dataset as a picture, or asks what an image will cost.

@@ -1,6 +1,6 @@
 ---
 name: output-trimmer-setup-install
-description: Set up the shell output trimmer in a repo, so long command output reaches the session as head, tail and a file path, and show how to read the full text it points to. Use when the owner asks to cut long shell output, after output-trimmer-setup-check shows it is not set up. Edits the repo's settings.
+description: Sets up the output trimmer so long output arrives as head, tail and a file path. Use when the owner asks to cut long shell output, after the check shows it is not set up. Edits settings.
 ---
 
 # Output trimmer (install)
@@ -40,3 +40,7 @@ reading:   head, tail, path; read the path by line range
 
 - Install only with the owner's yes.
 - Do not change the commands a session runs. The hook changes what is shown, not what runs.
+
+## When
+
+Set up the shell output trimmer in a repo, so long command output reaches the session as head, tail and a file path, and show how to read the full text it points to. Use when the owner asks to cut long shell output, after output-trimmer-setup-check shows it is not set up. Edits the repo's settings.

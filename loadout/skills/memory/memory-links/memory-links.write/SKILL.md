@@ -1,6 +1,6 @@
 ---
 name: memory-links-write
-description: Tie each memory note to the repo files it names and write those links as rules and graph nodes, so what was learned about a file reaches whoever touches it. Use when notes were added or changed, or when the user wants memory tied to code. Asks before it writes.
+description: Ties memory notes to the repo files they name, as rules and graph links, so lessons reach whoever touches them. Use when notes were added or changed, or 'tie memory to the code'. Asks first.
 ---
 
 # Memory links (write)
@@ -34,3 +34,7 @@ graph:  <count of graph links>
 - Ask before every write. The links go into files the repo's sessions load.
 - The notes are read, never edited. Only the rule files and graph nodes are written.
 - If the memory folder is missing, the link write does nothing: say so; do not create a folder.
+
+## When
+
+Tie each memory note to the repo files it names and write those links as rules and graph nodes, so what was learned about a file reaches whoever touches it. Use when notes were added or changed, or when the user wants memory tied to code. Asks before it writes.

@@ -1,6 +1,6 @@
 ---
 name: honest-finder-review
-description: Audit an existing "best X", "most useful Y" or "biggest effect" result - find how many tries produced it, whether a matched null was run, and whether the winner was tested on new data - then label it HYPOTHESIS, JUDGED or NOT JUDGED. Use when someone shows a top-ranked setting or feature and asks whether to adopt it. Reads and runs a check only; changes nothing.
+description: Audits an existing 'best X' or 'biggest effect' result and labels it HYPOTHESIS, JUDGED or NOT JUDGED. Use when shown a top-ranked setting or feature and asked whether to adopt it. Reads only.
 ---
 
 # Honest finder (review)
@@ -35,3 +35,7 @@ ADOPT:  no - the winner is a hypothesis to pre-register and test on new data
 - Do not adopt a winner in this review. Only report what it is.
 - A winner with k unknown is NOT JUDGED.
 - Keep your reply to the label and the one test that would settle it.
+
+## When
+
+Audit an existing "best X", "most useful Y" or "biggest effect" result - find how many tries produced it, whether a matched null was run, and whether the winner was tested on new data - then label it HYPOTHESIS, JUDGED or NOT JUDGED. Use when someone shows a top-ranked setting or feature and asks whether to adopt it. Reads and runs a check only; changes nothing.

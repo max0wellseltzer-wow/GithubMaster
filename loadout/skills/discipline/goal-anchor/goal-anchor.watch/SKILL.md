@@ -1,6 +1,6 @@
 ---
 name: goal-anchor-watch
-description: Keep a long session on its goal - pin the goal, tag every turn OBJECT or META, stop and ask the user when meta-work runs too long, and close with an honest ledger. Use for long or multi-day sessions, sessions that span a break, or when work keeps building tools about the task. Whole-session version; for one turn use goal-anchor-pin.
+description: "Keeps a long session on its goal: pins it, tags each turn, stops when meta-work runs long, ends with a ledger. Use for long or multi-day sessions, or when work keeps building tools about the task."
 ---
 
 # Goal anchor (watch)
@@ -44,3 +44,7 @@ NEXT:   <the single most valuable OBJECT action for the next session>
 - The tag is one word per turn. Do not build tracking tools for it; if you find yourself improving this
   check instead of doing object work, that is drift too.
 - Do not write the ledger without the user's yes.
+
+## When
+
+Keep a long session on its goal - pin the goal, tag every turn OBJECT or META, stop and ask the user when meta-work runs too long, and close with an honest ledger. Use for long or multi-day sessions, sessions that span a break, or when work keeps building tools about the task. Whole-session version; for one turn use goal-anchor-pin.

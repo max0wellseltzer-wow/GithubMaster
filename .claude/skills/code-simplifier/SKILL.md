@@ -1,6 +1,6 @@
 ---
 name: code-simplifier
-description: Simplifies and refines code for clarity, consistency, and maintainability while preserving all functionality. Use when asked to "simplify code", "clean up code", "refactor for clarity", "improve readability", or review recently modified code for elegance. Focuses on project-specific best practices.
+description: Refines code for clarity and consistency while keeping its behaviour. Use when asked to 'simplify code', 'clean up code', 'refactor for clarity', 'improve readability', or to polish recent changes.
 metadata:
   risk: unknown
   source: community

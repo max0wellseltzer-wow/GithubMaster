@@ -1,6 +1,6 @@
 ---
 name: grade-the-grader-static
-description: Review the test assertions of a skill (skill-creator evals, graders, case.yaml) for weak checks before any run - assertions that would pass without the skill, that only check a file exists, that a model cannot verify, or that two graders duplicate. Use after drafting evals for a skill, before running a benchmark, or when a skill scores 100 percent and that seems too easy. Reads only, runs nothing, rewrites each weak assertion.
+description: Reviews skill eval assertions for weak checks without running anything, and rewrites each. Use when evals are drafted, before a benchmark, or a skill scoring 100 percent seems too easy.
 ---
 
 # Grade the grader (static)
@@ -45,3 +45,7 @@ SUMMARY: <k> of <n> weak. Worst case: <name>. Fix first: <file>.
 ```
 
 Never mark an assertion weak without saying which question it fails and why.
+
+## When
+
+Review the test assertions of a skill (skill-creator evals, graders, case.yaml) for weak checks before any run - assertions that would pass without the skill, that only check a file exists, that a model cannot verify, or that two graders duplicate. Use after drafting evals for a skill, before running a benchmark, or when a skill scores 100 percent and that seems too easy. Reads only, runs nothing, rewrites each weak assertion.

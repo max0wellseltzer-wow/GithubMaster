@@ -1,6 +1,6 @@
 ---
 name: usage-report-sessions
-description: Show what a repo's last sessions spent, one row per session with its calls, tokens, cache share, helpers and hook output, plus the scoreboard of lead measures. Use when asked how the repo's sessions are doing, what recent sessions cost, or for a usage check before a heavy week.
+description: Shows what a repo's last sessions spent, one row each, plus the scoreboard. Use when asked 'how are our sessions doing', what recent sessions cost, or for a usage check before a heavy week.
 ---
 
 # Usage report (sessions)
@@ -34,3 +34,7 @@ read:     <one sentence on what the numbers say, no thresholds added>
 
 - Numbers are from the transcripts, not estimates. A figure the tool does not print is "not measured".
 - Never set a threshold for the owner. Report and let the owner judge.
+
+## When
+
+Show what a repo's last sessions spent, one row per session with its calls, tokens, cache share, helpers and hook output, plus the scoreboard of lead measures. Use when asked how the repo's sessions are doing, what recent sessions cost, or for a usage check before a heavy week.

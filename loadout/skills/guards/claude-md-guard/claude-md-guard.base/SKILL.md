@@ -1,6 +1,6 @@
 ---
 name: claude-md-guard
-description: Make sure a session cannot write or change a CLAUDE.md, AGENTS.md or similar rule file, since only the owner writes those. Use when a session has created or edited a rule file, when a rule file appears unexpectedly, or when setting up a repo's guards. Lists rule files and whether the guard is wired; asks before installing it.
+description: Keeps sessions from writing CLAUDE.md, AGENTS.md or other rule files; lists them and whether the guard is wired. Use when a session created or edited one, one appears unexpectedly, or setting up guards. Asks first.
 ---
 
 # CLAUDE.md guard
@@ -38,3 +38,7 @@ at the repo and asks before it installs anything.
 - A session never writes or edits a rule file, not even to fix one. Say what is wrong and let the owner change it.
 - The guard reports a rule file that appeared during a session at the session's end. It never deletes or moves one.
 - Installing changes the repo's settings and files. Ask first, every time.
+
+## When
+
+Make sure a session cannot write or change a CLAUDE.md, AGENTS.md or similar rule file, since only the owner writes those. Use when a session has created or edited a rule file, when a rule file appears unexpectedly, or when setting up a repo's guards. Lists rule files and whether the guard is wired; asks before installing it.

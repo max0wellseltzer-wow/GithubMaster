@@ -1,6 +1,6 @@
 ---
 name: ask-owner-queue-park
-description: Park a question only the owner can answer as a note in the notes vault, so the next session finds it and waits instead of deciding for him. Use when a decision needs the owner's own judgement, money, a private fact, or a ruling on a rule, and he is away or the answer can wait. Asks before writing the note.
+description: Parks a question only the owner can answer as a vault note. Use when a decision needs their judgement, money, a private fact or a ruling and they are away. Asks before writing.
 ---
 
 # Owner queue (park)
@@ -26,3 +26,7 @@ keeps it visible, and the next session reads the answer when he gives it. Nothin
 - One question per note.
 - Do not fill the `answer:` line yourself, even when his answer seems obvious from earlier words.
 - Keep the question in plain words, with no codes.
+
+## When
+
+Park a question only the owner can answer as a note in the notes vault, so the next session finds it and waits instead of deciding for him. Use when a decision needs the owner's own judgement, money, a private fact, or a ruling on a rule, and he is away or the answer can wait. Asks before writing the note.

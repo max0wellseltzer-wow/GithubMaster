@@ -1,6 +1,6 @@
 ---
 name: pre-merge-hygiene
-description: Before merging or moving repos, list the stashes, stray branches with commits the current one lacks, extra worktrees and uncommitted files that would make a merge unsafe. Use before a merge, a repo move, or when someone asks "is it safe to merge these". Reads git state only; changes nothing.
+description: Lists stashes, stray branches, extra worktrees and uncommitted files that make a merge unsafe. Use before a merge or repo move, or asked 'is it safe to merge these'. Reads only.
 ---
 
 # Pre-merge hygiene
@@ -30,3 +30,7 @@ anything is merged. It is the same list the merge planner refuses on.
 - Read only. Never run `git stash drop`, `git branch -D`, `git worktree remove` or a commit from here.
 - A repo that is not a git repo cannot be merged from its commits. Say so.
 - After the owner fixes items, run the check again before the merge.
+
+## When
+
+Before merging or moving repos, list the stashes, stray branches with commits the current one lacks, extra worktrees and uncommitted files that would make a merge unsafe. Use before a merge, a repo move, or when someone asks "is it safe to merge these". Reads git state only; changes nothing.

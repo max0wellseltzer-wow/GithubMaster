@@ -1,6 +1,6 @@
 ---
 name: shutdown-ritual-write
-description: Write the end-of-session stub - what is done, the proof, what is not done, what waits, and the next step, saved in the checkout's git folder for the next start. Use at the end of a session, before a /clear, or when the user says to stop for now. Asks before it writes.
+description: "Writes the end-of-session stub: done, proof, not done, waiting, next step. Use at the end of a session, before a /clear, or when the user says 'stop for now'. Asks before writing."
 ---
 
 # Shutdown ritual (write)
@@ -43,3 +43,7 @@ next:    <Next line>
 - Ask before the write, every time.
 - Facts only in the stub: no plan that was not agreed. Say what is not known.
 - The stub keeps the newest 10 per checkout; older ones are removed by the script. Say so if the list is full.
+
+## When
+
+Write the end-of-session stub - what is done, the proof, what is not done, what waits, and the next step, saved in the checkout's git folder for the next start. Use at the end of a session, before a /clear, or when the user says to stop for now. Asks before it writes.

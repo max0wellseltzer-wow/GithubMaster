@@ -1,6 +1,6 @@
 ---
 name: wayfinder-ticket-close
-description: Close a wayfinder ticket with its answer under Resolution, mark it closed with today's date, and produce the one-line decision for the map. Use when a ticket's question has an answer, a test result or a decision. Shows the resolution first and asks before writing; the map itself is changed only after a second yes.
+description: Closes a wayfinder ticket with its Resolution and a one-line map decision. Use when a ticket's question has an answer, test result or decision. Asks before writing.
 ---
 
 # Wayfinder ticket (close)
@@ -23,3 +23,7 @@ ask the question again. This writes the answer and the date, then records one li
 - The resolution is the answer, not the story of how it was found.
 - A ticket whose answer is "no" or "dead" is closed too. The question is still answered.
 - A ticket is never closed on a guess. If the answer is a guess, say so and keep it open.
+
+## When
+
+Close a wayfinder ticket with its answer under Resolution, mark it closed with today's date, and produce the one-line decision for the map. Use when a ticket's question has an answer, a test result or a decision. Shows the resolution first and asks before writing; the map itself is changed only after a second yes.

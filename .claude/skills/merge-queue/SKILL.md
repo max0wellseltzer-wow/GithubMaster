@@ -1,6 +1,6 @@
 ---
 name: merge-queue
-description: "Coordinate many Claude sessions so their PRs merge into master one at a time: one session holds the repo, a fixed order, and a PR merges only when queue_status.py says READY. Use when asked to merge the sessions' work, get every session on the same page, coordinate merging, or run the merge queue."
+description: Merges many sessions' PRs into master one at a time, in a fixed order, only when queue_status.py says READY. Use when asked to 'merge the sessions' work', 'run the merge queue' or get sessions on the same page.
 ---
 
 # merge-queue

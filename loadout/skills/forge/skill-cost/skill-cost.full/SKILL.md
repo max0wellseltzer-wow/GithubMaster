@@ -1,6 +1,6 @@
 ---
 name: skill-cost-full
-description: Full cost check of one skill before it ships - listing cost on every request, body size against the 8 KB read-whole cap, names of one program's tools that break it elsewhere, and the real token and dollar cost of a session that used it, from the transcript bill. Use when finishing a new skill with skill-creator, before installing a skill widely, or when a skill seems slow or expensive. Gives PASS or FIX with the exact faults.
+description: "Full cost check of one skill before it ships: listing cost, body size, portability and real token cost; PASS or FIX. Use when finishing a new skill, before installing it widely, or a skill seems slow or expensive."
 ---
 
 # Skill cost (full)
@@ -41,3 +41,7 @@ Three costs, each measured, never guessed. Listing only: `skill-cost-listing`.
 - PASS needs: listing under 1,024 bytes, body under the cap, no tool-name fault.
 - "per use" is "not measured" when no transcript exists. Never estimate it from the body size.
 - A skill that costs more per use than the baseline and does not win (`skill-verdict-sign`) should not ship.
+
+## When
+
+Full cost check of one skill before it ships - listing cost on every request, body size against the 8 KB read-whole cap, names of one program's tools that break it elsewhere, and the real token and dollar cost of a session that used it, from the transcript bill. Use when finishing a new skill with skill-creator, before installing a skill widely, or when a skill seems slow or expensive. Gives PASS or FIX with the exact faults.

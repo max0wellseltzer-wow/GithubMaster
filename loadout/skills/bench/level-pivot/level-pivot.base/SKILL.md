@@ -1,6 +1,6 @@
 ---
 name: level-pivot
-description: When two bets at the same level have both missed one question, move the next bet one level up, from words to memory, tool, setting, hook, gate or guard. Use after two failed fixes to one bench question, or when a bet keeps landing at the same level. Shows the level list and the pivot rule; writes nothing until asked.
+description: Moves a bet up a level (words, memory, tool, setting, hook, gate, guard) after two misses on one question. Use after two failed fixes to a bench question, or a bet keeps landing at one level. Writes nothing until asked.
 ---
 
 # Level pivot
@@ -44,3 +44,7 @@ BET:      written | waiting for yes
 - Pivot only after two misses at one level. One miss is noise until a second run says otherwise.
 - The new level must be higher, never the same. Words again is not a pivot.
 - Ask before writing a bet: it is a ledger entry.
+
+## When
+
+When two bets at the same level have both missed one question, move the next bet one level up, from words to memory, tool, setting, hook, gate or guard. Use after two failed fixes to one bench question, or when a bet keeps landing at the same level. Shows the level list and the pivot rule; writes nothing until asked.

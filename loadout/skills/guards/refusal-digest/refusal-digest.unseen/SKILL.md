@@ -1,6 +1,6 @@
 ---
 name: refusal-digest-unseen
-description: List the refusals the guards made since the owner's last message, so he learns what the session was stopped from doing before he sends the next one. Use when a session was refused several times, when the owner asks "what got blocked", or at the start of a session that hit guards. Reads the ledger only and marks nothing as shown.
+description: Lists guard refusals since the owner's last message. Use when a session was refused several times, the owner asks 'what got blocked', or a session starts after hitting guards. Reads only.
 ---
 
 # Refusal digest (unseen)
@@ -30,3 +30,7 @@ This digest shows the same unseen lines on request, so the session can report th
 - No ledger (the repo has no git folder, or no guard has refused) is an answer, not an error. Say "no refusals".
 - A refusal is not a mistake by the session. Say what was stopped and why the guard said so.
 - Do not change the guard, its settings or its ledger from here.
+
+## When
+
+List the refusals the guards made since the owner's last message, so he learns what the session was stopped from doing before he sends the next one. Use when a session was refused several times, when the owner asks "what got blocked", or at the start of a session that hit guards. Reads the ledger only and marks nothing as shown.

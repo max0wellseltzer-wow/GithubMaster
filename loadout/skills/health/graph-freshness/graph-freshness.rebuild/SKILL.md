@@ -1,6 +1,6 @@
 ---
 name: graph-freshness-rebuild
-description: Rebuild this repo's code graph when it is behind its code, keeping the old graph if the rebuild loses more than half its nodes. Use when the check says the graph is behind, after many commits, or when someone says "rebuild the graph" or "refresh the map". Writes the graph files, so it asks first and runs only after a yes.
+description: Rebuilds the code graph, keeping the old one if over half the nodes vanish. Use when the graph is behind, after many commits, or on 'rebuild the graph' or 'refresh the map'. Asks first.
 ---
 
 # Graph freshness (rebuild)
@@ -39,3 +39,7 @@ lost more than half the old nodes: it puts the old graph back and says so.
 - Never rebuild without a yes in this conversation.
 - A rebuild writes only the graph folder of the repo, and nothing is committed.
 - A rebuild that fails is not retried by this skill. Report it and stop.
+
+## When
+
+Rebuild this repo's code graph when it is behind its code, keeping the old graph if the rebuild loses more than half its nodes. Use when the check says the graph is behind, after many commits, or when someone says "rebuild the graph" or "refresh the map". Writes the graph files, so it asks first and runs only after a yes.

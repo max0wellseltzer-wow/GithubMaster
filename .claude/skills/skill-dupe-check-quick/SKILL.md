@@ -1,6 +1,6 @@
 ---
 name: skill-dupe-check-quick
-description: Before making a new skill, check in about a minute whether one already does the job, by name and description only. Use whenever someone says "make a skill for X", "turn this into a skill", or runs skill-creator, and before writing any new SKILL.md. Answers EXISTS, EXTEND or NEW, with the skill to use.
+description: Checks in about a minute whether a skill already does the job; answers EXISTS, EXTEND or NEW. Use before writing any new SKILL.md, or on 'make a skill for X' or 'turn this into a skill'.
 ---
 
 # Skill dupe check (quick)

@@ -1,6 +1,6 @@
 ---
 name: compact-brief-indra
-description: Print the form a compaction summary should take - one core line, live decisions each with its reason, and details as pointers (file and line, or a command) instead of copied text. Use when writing or checking a summary of a long session, or when a summary is too long. Reads only.
+description: "Prints the form a compaction summary should take: core line, decisions with reasons, pointers not copies. Use when writing or checking a long session's summary, or a summary is too long. Reads only."
 ---
 
 # Compact brief (indra)
@@ -33,3 +33,7 @@ misses:    <none, or each shape miss>
 - Read only. The form is advice; nothing in the session is changed.
 - A pointer must be one the next session can open. A pointer to a file that is gone is a miss.
 - Keep the owner's words in the summary as the keep rule says, even when the form is short.
+
+## When
+
+Print the form a compaction summary should take - one core line, live decisions each with its reason, and details as pointers (file and line, or a command) instead of copied text. Use when writing or checking a summary of a long session, or when a summary is too long. Reads only.

@@ -1,6 +1,6 @@
 ---
 name: triangulate
-description: "From one existing thing, find what to build next: its opposite, adjacent, perpendicular, parallel and triangulated pieces."
+description: "From one existing thing, finds what to build next: its opposite, adjacent, perpendicular, parallel and triangulated pieces. Use when asked 'what should we build next' or 'what else goes with this'."
 disable-model-invocation: true
 ---
 

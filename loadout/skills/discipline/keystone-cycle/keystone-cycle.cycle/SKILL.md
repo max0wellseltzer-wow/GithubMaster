@@ -1,6 +1,6 @@
 ---
 name: keystone-cycle-cycle
-description: Run one build cycle the keystone way - pick one target by progress per cost, write its failing proof first, build the smallest change, attack it, then report with numbers from a script. Use for a feature, fix or piece where you must show real progress, or when someone says "one target at a time" or "prove it first". Needs a progress measure; for setting one up use keystone-cycle-baseline.
+description: "Runs one build cycle: pick one target, failing proof first, smallest change, attack it, report numbers. Use for a feature or fix that must show progress, or on 'one target at a time' or 'prove it first'."
 ---
 
 # Keystone cycle (cycle)
@@ -43,3 +43,7 @@ NEXT:   <next target and its score>
 - The proof is written before the code, and it has to fail first.
 - Every number in the report comes from a script run this cycle.
 - Do not write the cycle report to a file unless the user asks. Ask first if they want it saved.
+
+## When
+
+Run one build cycle the keystone way - pick one target by progress per cost, write its failing proof first, build the smallest change, attack it, then report with numbers from a script. Use for a feature, fix or piece where you must show real progress, or when someone says "one target at a time" or "prove it first". Needs a progress measure; for setting one up use keystone-cycle-baseline.

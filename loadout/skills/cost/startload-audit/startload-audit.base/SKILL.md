@@ -1,6 +1,6 @@
 ---
 name: startload-audit
-description: Measure what a session carries before anyone types, skills, MCP servers, user settings, hooks, tools and per-machine parts, each in tokens. Use when sessions start expensive, before adding a start hook or a skill, or when asked what the start costs. It starts real sessions and spends tokens, so it asks first.
+description: "Measures in tokens what a session carries before anyone types: skills, MCP, settings, hooks, tools. Use when sessions start expensive, before adding a hook or skill, or asked what the start costs. Spends tokens; asks first."
 ---
 
 # Start load audit
@@ -34,3 +34,7 @@ rows:    workshop/bench/usage.txt (<n> rows added)
 
 - Ask before the run. Do not run it again to get a better number without asking.
 - Numbers are the audit's own counts. Say which part they came from.
+
+## When
+
+Measure what a session carries before anyone types, skills, MCP servers, user settings, hooks, tools and per-machine parts, each in tokens. Use when sessions start expensive, before adding a start hook or a skill, or when asked what the start costs. It starts real sessions and spends tokens, so it asks first.

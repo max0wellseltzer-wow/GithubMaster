@@ -1,6 +1,6 @@
 ---
 name: new-package-ask-check
-description: Test whether a proposed new package folder under src/ would be stopped and asked about, and which existing packages it is closest to by name. Use before creating a new top-level package or folder, when someone asks "should this be a new package", or after installing the new-package guard. Reads only; creates nothing.
+description: Tests whether a new folder under src/ would be asked about, and which packages it resembles. Use before creating a new package, or asked 'should this be a new package'. Reads only.
 ---
 
 # New package ask (check)
@@ -42,3 +42,7 @@ anything.
 - This check writes nothing and runs nothing except the hook's own answer.
 - A hook error (a traceback) is a finding: report it as "the hook failed", with its last line. Do not treat it as a pass.
 - Installing the hook changes the repo's settings: use `new-package-ask-install`, and ask first.
+
+## When
+
+Test whether a proposed new package folder under src/ would be stopped and asked about, and which existing packages it is closest to by name. Use before creating a new top-level package or folder, when someone asks "should this be a new package", or after installing the new-package guard. Reads only; creates nothing.

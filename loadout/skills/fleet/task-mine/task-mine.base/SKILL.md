@@ -1,6 +1,6 @@
 ---
 name: task-mine
-description: Turn a repo's own signals (open items in proof logs, handoff leftovers, memory and failure notes, checkup warnings, linter output, TODOs) into N concrete, bounded tasks, each with evidence, a done line and a proving command, grouped so tasks in one group share files and groups do not. Use when the owner asks for "N tasks", "deep work", "fix everything" or "at least 100 things", before fanning work out.
+description: Mines the repo's signals into N bounded tasks, each with evidence and a proving command. Use when the owner asks for 'N tasks', 'deep work', 'fix everything' or 'at least 100 things'.
 ---
 
 # Task mine: N tasks the repo itself asks for
@@ -34,3 +34,7 @@ did not open `(locate)`.
 
 In the 2026-12-15 run, 3 of 44 tasks were already done or false when a worker looked. That is fine: the worker
 checks first (`premise-check`) and reports a skip with evidence. Count skips in the total honestly.
+
+## When
+
+Turn a repo's own signals (open items in proof logs, handoff leftovers, memory and failure notes, checkup warnings, linter output, TODOs) into N concrete, bounded tasks, each with evidence, a done line and a proving command, grouped so tasks in one group share files and groups do not. Use when the owner asks for "N tasks", "deep work", "fix everything" or "at least 100 things", before fanning work out.

@@ -1,6 +1,6 @@
 ---
 name: agent-md-refactor
-description: Refactor bloated AGENTS.md, CLAUDE.md, or similar agent instruction files to follow progressive disclosure principles. Splits monolithic files into organized, linked documentation.
+description: Splits a bloated AGENTS.md or CLAUDE.md into short linked files (progressive disclosure). Use when asked to 'refactor my CLAUDE.md', 'split the instructions file' or 'my agents file is too long'.
 license: MIT
 ---
 
