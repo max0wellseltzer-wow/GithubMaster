@@ -1,0 +1,623 @@
+{
+ "SessionStart:cache_startpack.hook": {
+  "id": "SessionStart:cache_startpack.hook",
+  "code": 0,
+  "ms": 90035,
+  "made": 0,
+  "kept": 0,
+  "at": 1798754742
+ },
+ "SessionStart:sweep_hookfiles": {
+  "id": "SessionStart:sweep_hookfiles",
+  "code": 0,
+  "ms": 57661,
+  "made": 0,
+  "kept": 0,
+  "at": 1798754742
+ },
+ "SessionStart:savepoint_autosave.hook": {
+  "id": "SessionStart:savepoint_autosave.hook",
+  "code": 0,
+  "ms": 65337,
+  "made": 34,
+  "kept": 34,
+  "at": 1798740755
+ },
+ "SessionStart:": {
+  "at": 1798754742,
+  "made": 0,
+  "kept": 0
+ },
+ "UserPromptSubmit:plan_guard": {
+  "id": "UserPromptSubmit:plan_guard",
+  "code": 0,
+  "ms": 7879,
+  "made": 0,
+  "kept": 0,
+  "at": 1798753771
+ },
+ "UserPromptSubmit:skill_cue.prompt": {
+  "id": "UserPromptSubmit:skill_cue.prompt",
+  "code": 0,
+  "ms": 6048,
+  "made": 0,
+  "kept": 0,
+  "at": 1798753771
+ },
+ "UserPromptSubmit:merge_queue_nudge": {
+  "id": "UserPromptSubmit:merge_queue_nudge",
+  "code": 0,
+  "ms": 4619,
+  "made": 0,
+  "kept": 0,
+  "at": 1798753771
+ },
+ "UserPromptSubmit:defs_map.hook": {
+  "id": "UserPromptSubmit:defs_map.hook",
+  "code": 0,
+  "ms": 4946,
+  "made": 0,
+  "kept": 0,
+  "at": 1798753771
+ },
+ "UserPromptSubmit:save_ladder": {
+  "id": "UserPromptSubmit:save_ladder",
+  "code": 0,
+  "ms": 20266,
+  "made": 0,
+  "kept": 0,
+  "at": 1798753771
+ },
+ "UserPromptSubmit:goal_line.prompt": {
+  "id": "UserPromptSubmit:goal_line.prompt",
+  "code": 0,
+  "ms": 5947,
+  "made": 0,
+  "kept": 0,
+  "at": 1798753771
+ },
+ "UserPromptSubmit:guide_brace.hook": {
+  "id": "UserPromptSubmit:guide_brace.hook",
+  "code": 0,
+  "ms": 5518,
+  "made": 0,
+  "kept": 0,
+  "at": 1798753771
+ },
+ "UserPromptSubmit:": {
+  "at": 1798757078,
+  "made": 0,
+  "kept": 0
+ },
+ "PreToolUse:guard": {
+  "id": "PreToolUse:guard",
+  "code": 0,
+  "ms": 27319,
+  "made": 0,
+  "kept": 0,
+  "at": 1798757299
+ },
+ "PreToolUse:rtk_guard": {
+  "id": "PreToolUse:rtk_guard",
+  "code": 0,
+  "ms": 61256,
+  "made": 0,
+  "kept": 0,
+  "at": 1798757299
+ },
+ "PreToolUse:rtk.hook": {
+  "id": "PreToolUse:rtk.hook",
+  "code": 0,
+  "ms": 60380,
+  "made": 0,
+  "kept": 0,
+  "at": 1798757299
+ },
+ "PreToolUse:herdr_guard": {
+  "id": "PreToolUse:herdr_guard",
+  "code": 0,
+  "ms": 27323,
+  "made": 0,
+  "kept": 0,
+  "at": 1798757299
+ },
+ "PreToolUse:save_ladder": {
+  "id": "PreToolUse:save_ladder",
+  "code": 0,
+  "ms": 44989,
+  "made": 0,
+  "kept": 0,
+  "at": 1798754083
+ },
+ "PreToolUse:": {
+  "at": 1798757299,
+  "made": 0,
+  "kept": 0
+ },
+ "Stop:check_gate": {
+  "id": "Stop:check_gate",
+  "code": 0,
+  "ms": 15187,
+  "made": 0,
+  "kept": 0,
+  "at": 1798786313
+ },
+ "Stop:state_packet": {
+  "id": "Stop:state_packet",
+  "code": 0,
+  "ms": 26433,
+  "made": 0,
+  "kept": 0,
+  "at": 1798786313
+ },
+ "Stop:idle_handoff": {
+  "id": "Stop:idle_handoff",
+  "code": 0,
+  "ms": 3166,
+  "made": 0,
+  "kept": 0,
+  "at": 1798271726
+ },
+ "Stop:unsaved_push.stop": {
+  "id": "Stop:unsaved_push.stop",
+  "code": -1,
+  "ms": 2613562,
+  "made": 0,
+  "kept": 0,
+  "at": 1798271726
+ },
+ "Stop:ship.stop": {
+  "id": "Stop:ship.stop",
+  "code": 0,
+  "ms": 9033,
+  "made": 0,
+  "kept": 0,
+  "at": 1798786313
+ },
+ "Stop:memory_cloud": {
+  "id": "Stop:memory_cloud",
+  "code": 0,
+  "ms": 27928,
+  "made": 0,
+  "kept": 0,
+  "at": 1798786313
+ },
+ "Stop:save_ladder": {
+  "id": "Stop:save_ladder",
+  "code": 0,
+  "ms": 16832,
+  "made": 0,
+  "kept": 0,
+  "at": 1798271726
+ },
+ "Stop:fresh_start": {
+  "id": "Stop:fresh_start",
+  "code": 0,
+  "ms": 3675,
+  "made": 0,
+  "kept": 0,
+  "at": 1798271726
+ },
+ "Stop:rejected": {
+  "id": "Stop:rejected",
+  "code": 0,
+  "ms": 2298,
+  "made": 0,
+  "kept": 0,
+  "at": 1798271726
+ },
+ "Stop:loom_deck.hook": {
+  "id": "Stop:loom_deck.hook",
+  "code": 0,
+  "ms": 3429,
+  "made": 0,
+  "kept": 0,
+  "at": 1798271726
+ },
+ "Stop:sweep_hookfiles": {
+  "id": "Stop:sweep_hookfiles",
+  "code": 0,
+  "ms": 9526,
+  "made": 0,
+  "kept": 0,
+  "at": 1798786313
+ },
+ "Stop:savepoint_autosave.hook": {
+  "id": "Stop:savepoint_autosave.hook",
+  "code": 0,
+  "ms": 8701,
+  "made": 0,
+  "kept": 0,
+  "at": 1798786313
+ },
+ "Stop:claims_laws": {
+  "id": "Stop:claims_laws",
+  "code": 0,
+  "ms": 7695,
+  "made": 0,
+  "kept": 0,
+  "at": 1798786313
+ },
+ "Stop:bill.receipt": {
+  "id": "Stop:bill.receipt",
+  "code": 0,
+  "ms": 11820,
+  "made": 0,
+  "kept": 0,
+  "at": 1798786313
+ },
+ "Stop:": {
+  "at": 1798786313,
+  "made": 0,
+  "kept": 0
+ },
+ "PostToolUse:trim_pointer": {
+  "id": "PostToolUse:trim_pointer",
+  "code": 0,
+  "ms": 29477,
+  "made": 0,
+  "kept": 0,
+  "at": 1798756936
+ },
+ "PostToolUse:skill_cue.bash": {
+  "id": "PostToolUse:skill_cue.bash",
+  "code": 0,
+  "ms": 8052,
+  "made": 0,
+  "kept": 0,
+  "at": 1798754127
+ },
+ "PostToolUse:read_ledger": {
+  "id": "PostToolUse:read_ledger",
+  "code": 0,
+  "ms": 7109,
+  "made": 0,
+  "kept": 0,
+  "at": 1798754127
+ },
+ "PostToolUse:trim_same": {
+  "id": "PostToolUse:trim_same",
+  "code": 0,
+  "ms": 6572,
+  "made": 0,
+  "kept": 0,
+  "at": 1798754127
+ },
+ "PostToolUse:law_edge.hook": {
+  "id": "PostToolUse:law_edge.hook",
+  "code": 0,
+  "ms": 6922,
+  "made": 0,
+  "kept": 0,
+  "at": 1798754127
+ },
+ "PostToolUse:": {
+  "at": 1798757304,
+  "made": 0,
+  "kept": 0
+ },
+ "PreToolUse:dupes_guard": {
+  "id": "PreToolUse:dupes_guard",
+  "code": 0,
+  "ms": 61298,
+  "made": 0,
+  "kept": 0,
+  "at": 1798757299
+ },
+ "PreToolUse:skill_cue.edit": {
+  "id": "PreToolUse:skill_cue.edit",
+  "code": 0,
+  "ms": 3542,
+  "made": 0,
+  "kept": 0,
+  "at": 1798753431
+ },
+ "PreToolUse:memory": {
+  "id": "PreToolUse:memory",
+  "code": 0,
+  "ms": 7620,
+  "made": 0,
+  "kept": 0,
+  "at": 1798754317
+ },
+ "PostToolUse:savepoint_autosave.hook": {
+  "id": "PostToolUse:savepoint_autosave.hook",
+  "code": 0,
+  "ms": 8511,
+  "made": 0,
+  "kept": 0,
+  "at": 1798754352
+ },
+ "SessionEnd:shutdown_stub.end": {
+  "id": "SessionEnd:shutdown_stub.end",
+  "code": 0,
+  "ms": 39498,
+  "made": 0,
+  "kept": 0,
+  "at": 1798755529
+ },
+ "SessionEnd:unsaved_push.end": {
+  "id": "SessionEnd:unsaved_push.end",
+  "code": -1,
+  "ms": 5367050,
+  "made": 0,
+  "kept": 0,
+  "at": 1798755529
+ },
+ "SessionEnd:switchboard.tune": {
+  "id": "SessionEnd:switchboard.tune",
+  "code": 0,
+  "ms": 20084,
+  "made": 0,
+  "kept": 0,
+  "at": 1798755529
+ },
+ "SessionEnd:": {
+  "at": 1798755529,
+  "made": 0,
+  "kept": 0
+ },
+ "SubagentStart:subagent_start": {
+  "id": "SubagentStart:subagent_start",
+  "code": 0,
+  "ms": 162379,
+  "made": 0,
+  "kept": 0,
+  "at": 1798757015
+ },
+ "SubagentStart:": {
+  "at": 1798757015,
+  "made": 0,
+  "kept": 0
+ },
+ "PreModelSwitch:cache_keep": {
+  "id": "PreModelSwitch:cache_keep",
+  "code": 0,
+  "ms": 1139,
+  "made": 0,
+  "kept": 0,
+  "at": 1798264206
+ },
+ "PreModelSwitch:": {
+  "at": 1798264206,
+  "made": 0,
+  "kept": 0
+ },
+ "SessionStart:rtk_guard.start": {
+  "id": "SessionStart:rtk_guard.start",
+  "code": 0,
+  "ms": 51028,
+  "made": 0,
+  "kept": 0,
+  "at": 1798754742
+ },
+ "PreToolUse:rtk_guard~2": {
+  "id": "PreToolUse:rtk_guard~2",
+  "code": 0,
+  "ms": 2888,
+  "made": 0,
+  "kept": 0,
+  "at": 1798754083
+ },
+ "PreCompact:compact_keep": {
+  "id": "PreCompact:compact_keep",
+  "code": 0,
+  "ms": 85816,
+  "made": 0,
+  "kept": 0,
+  "at": 1798754495
+ },
+ "PreCompact:compact_indra": {
+  "id": "PreCompact:compact_indra",
+  "code": 0,
+  "ms": 13055,
+  "made": 0,
+  "kept": 0,
+  "at": 1798754495
+ },
+ "PreCompact:goal_line.compact": {
+  "id": "PreCompact:goal_line.compact",
+  "code": 0,
+  "ms": 15743,
+  "made": 0,
+  "kept": 0,
+  "at": 1798754495
+ },
+ "PreCompact:rejected": {
+  "id": "PreCompact:rejected",
+  "code": 0,
+  "ms": 14623,
+  "made": 0,
+  "kept": 0,
+  "at": 1798748888
+ },
+ "PreCompact:shutdown_stub.end": {
+  "id": "PreCompact:shutdown_stub.end",
+  "code": 0,
+  "ms": 22858,
+  "made": 0,
+  "kept": 0,
+  "at": 1798748888
+ },
+ "PreCompact:trim_same": {
+  "id": "PreCompact:trim_same",
+  "code": 0,
+  "ms": 15079,
+  "made": 0,
+  "kept": 0,
+  "at": 1798748888
+ },
+ "PreCompact:": {
+  "at": 1798754495,
+  "made": 0,
+  "kept": 0
+ },
+ "PreToolUse:edit_near": {
+  "id": "PreToolUse:edit_near",
+  "code": -1,
+  "ms": 24160,
+  "made": 0,
+  "kept": 0,
+  "at": 1798757299
+ },
+ "PreToolUse:capsule_cue": {
+  "id": "PreToolUse:capsule_cue",
+  "code": -1,
+  "ms": 24141,
+  "made": 0,
+  "kept": 0,
+  "at": 1798757299
+ },
+ "PreToolUse:guard_frozen": {
+  "id": "PreToolUse:guard_frozen",
+  "code": 0,
+  "ms": 29792,
+  "made": 0,
+  "kept": 0,
+  "at": 1798757299
+ },
+ "PreToolUse:secrets_write": {
+  "id": "PreToolUse:secrets_write",
+  "code": 0,
+  "ms": 61302,
+  "made": 0,
+  "kept": 0,
+  "at": 1798757299
+ },
+ "PreToolUse:guard_rmroot": {
+  "id": "PreToolUse:guard_rmroot",
+  "code": 0,
+  "ms": 67124,
+  "made": 0,
+  "kept": 0,
+  "at": 1798757299
+ },
+ "PreToolUse:guard_curlpipe": {
+  "id": "PreToolUse:guard_curlpipe",
+  "code": 0,
+  "ms": 27314,
+  "made": 0,
+  "kept": 0,
+  "at": 1798757299
+ },
+ "PostToolUse:config_seal.hook": {
+  "id": "PostToolUse:config_seal.hook",
+  "code": 0,
+  "ms": 37818,
+  "made": 0,
+  "kept": 0,
+  "at": 1798756936
+ },
+ "PostToolUse:trim_ansi.hook": {
+  "id": "PostToolUse:trim_ansi.hook",
+  "code": 0,
+  "ms": 27609,
+  "made": 0,
+  "kept": 0,
+  "at": 1798756936
+ },
+ "PostToolUse:trim_paths": {
+  "id": "PostToolUse:trim_paths",
+  "code": 0,
+  "ms": 7401,
+  "made": 0,
+  "kept": 0,
+  "at": 1798757120
+ },
+ "PostToolUse:capsule_cue": {
+  "id": "PostToolUse:capsule_cue",
+  "code": -1,
+  "ms": 32293,
+  "made": 0,
+  "kept": 0,
+  "at": 1798756936
+ },
+ "PostToolUse:trim_shell": {
+  "id": "PostToolUse:trim_shell",
+  "code": 0,
+  "ms": 27617,
+  "made": 0,
+  "kept": 0,
+  "at": 1798756936
+ },
+ "PostToolUse:goal_drift": {
+  "id": "PostToolUse:goal_drift",
+  "code": 0,
+  "ms": 26341,
+  "made": 0,
+  "kept": 0,
+  "at": 1798756936
+ },
+ "SessionStart:flow_works": {
+  "id": "SessionStart:flow_works",
+  "code": 0,
+  "ms": 13848,
+  "made": 0,
+  "kept": 0,
+  "at": 1798754742
+ },
+ "UserPromptSubmit:capsule_cue": {
+  "id": "UserPromptSubmit:capsule_cue",
+  "code": 0,
+  "ms": 7627,
+  "made": 0,
+  "kept": 0,
+  "at": 1798757078
+ },
+ "UserPromptSubmit:flow_works": {
+  "id": "UserPromptSubmit:flow_works",
+  "code": 0,
+  "ms": 7172,
+  "made": 0,
+  "kept": 0,
+  "at": 1798757078
+ },
+ "Stop:callers_sig": {
+  "id": "Stop:callers_sig",
+  "code": -1,
+  "ms": 231156,
+  "made": 0,
+  "kept": 0,
+  "at": 1798786313
+ },
+ "Stop:claims_tests": {
+  "id": "Stop:claims_tests",
+  "code": 0,
+  "ms": 5034,
+  "made": 0,
+  "kept": 0,
+  "at": 1798786313
+ },
+ "Stop:claims_files": {
+  "id": "Stop:claims_files",
+  "code": 0,
+  "ms": 7279,
+  "made": 0,
+  "kept": 0,
+  "at": 1798786313
+ },
+ "Stop:config_seal.hook": {
+  "id": "Stop:config_seal.hook",
+  "code": 0,
+  "ms": 9800,
+  "made": 0,
+  "kept": 0,
+  "at": 1798786313
+ },
+ "Stop:flow_works": {
+  "id": "Stop:flow_works",
+  "code": 0,
+  "ms": 6007,
+  "made": 0,
+  "kept": 0,
+  "at": 1798786313
+ },
+ "Stop:claims_flow": {
+  "id": "Stop:claims_flow",
+  "code": 0,
+  "ms": 6799,
+  "made": 0,
+  "kept": 0,
+  "at": 1798786313
+ }
+}
