@@ -1,0 +1,1236 @@
+{"stamp": "a9845dd049eb", "job": "cron", "n": 2, "ok": true, "cost": 0.0003097, "got": ["*/5 10-21 * * *"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 5, "ok": true, "cost": 0.0002512, "got": ["0 0 1 1,4,7,10 *"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 3, "ok": true, "cost": 0.0002477, "got": ["0 12 18 * *"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 4, "ok": true, "cost": 0.0002491, "got": ["45 5,17 * * *"]}
+{"stamp": "c089471030fd", "job": "cron", "n": 3, "ok": true, "cost": 0.0003676, "got": ["0 12 18 * *"]}
+{"stamp": "c089471030fd", "job": "cron", "n": 5, "ok": true, "cost": 0.0003844, "got": ["0 0 1 1,4,7,10 *"]}
+{"stamp": "c089471030fd", "job": "cron", "n": 4, "ok": true, "cost": 0.0003797, "got": ["45 5,17 * * *"]}
+{"stamp": "c089471030fd", "job": "cron", "n": 2, "ok": true, "cost": 0.0003707, "got": ["*/5 10-21 * * *"]}
+{"stamp": "f183ba4814fb", "job": "cron", "n": 5, "ok": true, "cost": 0.0002603, "got": ["0 0 1 1,4,7,10 *"]}
+{"stamp": "f183ba4814fb", "job": "cron", "n": 2, "ok": true, "cost": 0.0003399, "got": ["*/5 10-21 * * *"]}
+{"stamp": "f183ba4814fb", "job": "cron", "n": 3, "ok": true, "cost": 0.0002568, "got": ["0 12 18 * *"]}
+{"stamp": "f183ba4814fb", "job": "cron", "n": 4, "ok": true, "cost": 0.0002585, "got": ["45 5,17 * * *"]}
+{"stamp": "2fdcaee5487a", "job": "cron", "n": 2, "ok": true, "cost": 0.0005758, "got": ["*/5 10-21 * * *"]}
+{"stamp": "2fdcaee5487a", "job": "cron", "n": 3, "ok": false, "cost": 0.0006503, "got": ["0 12 18 * * (runs: 2027-01-18 12:00, 2027-02-18 12:00, 2027-03-18 12:00, 2027-04-18 12:00, 2027-05-18 12:00)"]}
+{"stamp": "2fdcaee5487a", "job": "cron", "n": 5, "ok": false, "cost": 0.0007053, "got": ["Cron: 0 0 1 1,4,7,10 *. First five runs: 2027-01-01 00:00, 2027-04-01 00:00, 2027-07-01 00:00, 2027-10-01 00:00, 2028-01-01 00:00."]}
+{"stamp": "2fdcaee5487a", "job": "cron", "n": 4, "ok": true, "cost": 0.0008596, "got": ["45 5,17 * * *"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 4, "ok": true, "cost": 0.0002532, "got": ["45 5,17 * * *"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 3, "ok": true, "cost": 0.0002516, "got": ["0 12 18 * *"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 5, "ok": true, "cost": 0.0002553, "got": ["0 0 1 1,4,7,10 *"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 2, "ok": true, "cost": 0.0003232, "got": ["*/5 10-21 * * *"]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 2, "ok": true, "cost": 0.0003648, "got": [156.99]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 3, "ok": true, "cost": 0.000343, "got": [137.3]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 4, "ok": true, "cost": 0.0003311, "got": [271.92]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 5, "ok": true, "cost": 0.0003267, "got": [216.3]}
+{"stamp": "b738fc91e129", "job": "sum", "n": 2, "ok": true, "cost": 0.0005175, "got": [156.99]}
+{"stamp": "b738fc91e129", "job": "sum", "n": 4, "ok": true, "cost": 0.0004531, "got": [271.92]}
+{"stamp": "b738fc91e129", "job": "sum", "n": 3, "ok": true, "cost": 0.0005349, "got": [137.3]}
+{"stamp": "b738fc91e129", "job": "sum", "n": 5, "ok": true, "cost": 0.0005351, "got": [216.3]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 3, "ok": true, "cost": 0.0003393, "got": [137.3]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 2, "ok": true, "cost": 0.0003327, "got": [156.99]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 4, "ok": true, "cost": 0.0003283, "got": [271.92]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 5, "ok": true, "cost": 0.0003496, "got": [216.3]}
+{"stamp": "8003d952dc6b", "job": "sum", "n": 3, "ok": true, "cost": 0.0004281, "got": [137.3]}
+{"stamp": "3feb6a649088", "job": "sum", "n": 2, "ok": false, "cost": 0.0002781, "got": []}
+{"stamp": "8003d952dc6b", "job": "sum", "n": 2, "ok": true, "cost": 0.0005063, "got": [156.99]}
+{"stamp": "8003d952dc6b", "job": "sum", "n": 4, "ok": true, "cost": 0.0004611, "got": [271.92]}
+{"stamp": "3feb6a649088", "job": "sum", "n": 3, "ok": true, "cost": 0.0004338, "got": [137.3]}
+{"stamp": "8003d952dc6b", "job": "sum", "n": 5, "ok": true, "cost": 0.0004284, "got": [216.3]}
+{"stamp": "3feb6a649088", "job": "sum", "n": 4, "ok": true, "cost": 0.0004197, "got": [271.92]}
+{"stamp": "3feb6a649088", "job": "sum", "n": 5, "ok": true, "cost": 0.0004002, "got": [216.3]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 2, "ok": true, "cost": 0.0003407, "got": [156.99]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 4, "ok": true, "cost": 0.0003193, "got": [271.92]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 3, "ok": true, "cost": 0.0003273, "got": [137.3]}
+{"stamp": "60b142a80221", "job": "cron", "n": 2, "ok": true, "cost": 0.0002482, "got": ["*/5 10-21 * * *"]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 5, "ok": true, "cost": 0.0003414, "got": [216.3]}
+{"stamp": "60b142a80221", "job": "cron", "n": 3, "ok": true, "cost": 0.0002439, "got": ["0 12 18 * *"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 4, "ok": true, "cost": 0.0002454, "got": ["45 5,17 * * *"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 5, "ok": true, "cost": 0.0002476, "got": ["0 0 1 1,4,7,10 *"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 7, "ok": true, "cost": 0.0002476, "got": ["0 * * 12 *"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 9, "ok": true, "cost": 0.0002476, "got": ["30 2 * * 6"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 6, "ok": true, "cost": 0.0002531, "got": ["0 0,6,12,18 * * 0,6"]}
+{"stamp": "c089471030fd", "job": "cron", "n": 6, "ok": true, "cost": 0.0003442, "got": ["0 0,6,12,18 * * 0,6"]}
+{"stamp": "c089471030fd", "job": "cron", "n": 8, "ok": true, "cost": 0.0003773, "got": ["5 23 * * 1-5"]}
+{"stamp": "c089471030fd", "job": "cron", "n": 7, "ok": true, "cost": 0.0003696, "got": ["0 * * 12 *"]}
+{"stamp": "c089471030fd", "job": "cron", "n": 9, "ok": true, "cost": 0.0003566, "got": ["30 2 * * 6"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 8, "ok": true, "cost": 0.0002488, "got": ["5 23 * * 1-5"]}
+{"stamp": "f183ba4814fb", "job": "cron", "n": 9, "ok": true, "cost": 0.0002568, "got": ["30 2 * * 6"]}
+{"stamp": "f183ba4814fb", "job": "cron", "n": 7, "ok": true, "cost": 0.0002568, "got": ["0 * * 12 *"]}
+{"stamp": "f183ba4814fb", "job": "cron", "n": 6, "ok": true, "cost": 0.0002624, "got": ["0 0,6,12,18 * * 0,6"]}
+{"stamp": "f183ba4814fb", "job": "cron", "n": 8, "ok": true, "cost": 0.0002581, "got": ["5 23 * * 1-5"]}
+{"stamp": "2fdcaee5487a", "job": "cron", "n": 7, "ok": true, "cost": 0.0006367, "got": ["0 * * 12 *"]}
+{"stamp": "2fdcaee5487a", "job": "cron", "n": 8, "ok": true, "cost": 0.0008337, "got": ["5 23 * * 1-5"]}
+{"stamp": "2fdcaee5487a", "job": "cron", "n": 6, "ok": true, "cost": 0.0009614, "got": ["0 0,6,12,18 * * 0,6"]}
+{"stamp": "2fdcaee5487a", "job": "cron", "n": 9, "ok": false, "cost": 0.0008649, "got": ["Next five runs: 2027-01-02, 2027-01-09, 2027-01-16, 2027-01-23, 2027-01-30 (all Saturday 02:30). Cron: 30 2 * * 6"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 6, "ok": true, "cost": 0.0002571, "got": ["0 0,6,12,18 * * 0,6"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 8, "ok": true, "cost": 0.0002531, "got": ["5 23 * * 1-5"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 9, "ok": true, "cost": 0.0002517, "got": ["30 2 * * 6"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 7, "ok": true, "cost": 0.0002513, "got": ["0 * * 12 *"]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 6, "ok": true, "cost": 0.0003622, "got": [230.66]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 7, "ok": true, "cost": 0.0003443, "got": [140.44]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 8, "ok": true, "cost": 0.0003302, "got": [216.19]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 9, "ok": true, "cost": 0.0003302, "got": [269.79]}
+{"stamp": "b738fc91e129", "job": "sum", "n": 6, "ok": true, "cost": 0.0005252, "got": [230.66]}
+{"stamp": "b738fc91e129", "job": "sum", "n": 7, "ok": true, "cost": 0.0005446, "got": [140.44]}
+{"stamp": "b738fc91e129", "job": "sum", "n": 9, "ok": true, "cost": 0.000532, "got": [269.79]}
+{"stamp": "b738fc91e129", "job": "sum", "n": 8, "ok": true, "cost": 0.0005136, "got": [216.19]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 6, "ok": true, "cost": 0.0003616, "got": [230.66]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 8, "ok": true, "cost": 0.0003692, "got": [216.19]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 7, "ok": true, "cost": 0.000394, "got": [140.44]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 9, "ok": true, "cost": 0.0003327, "got": [269.79]}
+{"stamp": "8003d952dc6b", "job": "sum", "n": 7, "ok": true, "cost": 0.0005753, "got": [140.44]}
+{"stamp": "8003d952dc6b", "job": "sum", "n": 6, "ok": true, "cost": 0.0005264, "got": [230.66]}
+{"stamp": "8003d952dc6b", "job": "sum", "n": 8, "ok": true, "cost": 0.0005219, "got": [216.19]}
+{"stamp": "8003d952dc6b", "job": "sum", "n": 9, "ok": true, "cost": 0.0005204, "got": [269.79]}
+{"stamp": "3feb6a649088", "job": "sum", "n": 6, "ok": true, "cost": 0.0003879, "got": [230.66]}
+{"stamp": "3feb6a649088", "job": "sum", "n": 9, "ok": false, "cost": 0.0002806, "got": [-112.34]}
+{"stamp": "3feb6a649088", "job": "sum", "n": 7, "ok": true, "cost": 0.0003838, "got": [140.44]}
+{"stamp": "3feb6a649088", "job": "sum", "n": 8, "ok": true, "cost": 0.0003911, "got": [216.19]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 7, "ok": true, "cost": 0.0003396, "got": [140.44]}
+{"stamp": "60b142a80221", "job": "cron", "n": 6, "ok": true, "cost": 0.0002496, "got": ["0 0,6,12,18 * * 0,6"]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 8, "ok": true, "cost": 0.0003411, "got": [216.19]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 9, "ok": true, "cost": 0.0003237, "got": [269.79]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 6, "ok": true, "cost": 0.0003743, "got": [230.66]}
+{"stamp": "60b142a80221", "job": "cron", "n": 8, "ok": true, "cost": 0.0002451, "got": ["5 23 * * 1-5"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 7, "ok": false, "cost": 0.0002437, "got": ["0 * *12 *"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 9, "ok": true, "cost": 0.0002439, "got": ["30 2 * * 6"]}
+{"stamp": "54f14e125979", "job": "sum", "n": 4, "ok": true, "cost": 0.0003841, "got": [271.92]}
+{"stamp": "54f14e125979", "job": "sum", "n": 5, "ok": true, "cost": 0.0004506, "got": [216.3]}
+{"stamp": "54f14e125979", "job": "sum", "n": 3, "ok": true, "cost": 0.0004538, "got": [137.3]}
+{"stamp": "2caed933a519", "job": "sum", "n": 2, "ok": true, "cost": 0.0004214, "got": [156.99]}
+{"stamp": "54f14e125979", "job": "sum", "n": 2, "ok": true, "cost": 0.0004651, "got": [156.99]}
+{"stamp": "2caed933a519", "job": "sum", "n": 5, "ok": true, "cost": 0.0004109, "got": [216.3]}
+{"stamp": "2caed933a519", "job": "sum", "n": 3, "ok": true, "cost": 0.0004164, "got": [137.3]}
+{"stamp": "2caed933a519", "job": "sum", "n": 4, "ok": true, "cost": 0.0004927, "got": [271.92]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 2, "ok": true, "cost": 0.0004024, "got": [156.99]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 4, "ok": true, "cost": 0.0004186, "got": [271.92]}
+{"stamp": "fd5c2df5080c", "job": "sum", "n": 2, "ok": true, "cost": 0.0003991, "got": [156.99]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 3, "ok": true, "cost": 0.0004052, "got": [137.3]}
+{"stamp": "fd5c2df5080c", "job": "sum", "n": 4, "ok": true, "cost": 0.0004338, "got": [271.92]}
+{"stamp": "fd5c2df5080c", "job": "sum", "n": 5, "ok": true, "cost": 0.0004176, "got": [216.3]}
+{"stamp": "fd5c2df5080c", "job": "sum", "n": 3, "ok": true, "cost": 0.0003959, "got": [137.3]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 5, "ok": true, "cost": 0.0003766, "got": [216.3]}
+{"stamp": "81b35807508f", "job": "sum", "n": 5, "ok": true, "cost": 0.0004609, "got": [216.3]}
+{"stamp": "81b35807508f", "job": "sum", "n": 3, "ok": true, "cost": 0.0004673, "got": [137.3]}
+{"stamp": "81b35807508f", "job": "sum", "n": 4, "ok": true, "cost": 0.0004133, "got": [271.92]}
+{"stamp": "81b35807508f", "job": "sum", "n": 2, "ok": true, "cost": 0.0004347, "got": [156.99]}
+{"stamp": "f9b85f3366f6", "job": "cron", "n": 2, "ok": false, "cost": 0.0002658, "got": ["5,10,15,20,25,30,35,40,45,50,55 10-21 * * *"]}
+{"stamp": "f9b85f3366f6", "job": "cron", "n": 3, "ok": true, "cost": 0.0002524, "got": ["0 12 18 * *"]}
+{"stamp": "f9b85f3366f6", "job": "cron", "n": 4, "ok": true, "cost": 0.0002542, "got": ["45 5,17 * * *"]}
+{"stamp": "f9b85f3366f6", "job": "cron", "n": 5, "ok": true, "cost": 0.0002562, "got": ["0 0 1 1,4,7,10 *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 4, "ok": true, "cost": 0.0002507, "got": ["45 5,17 * * *"]}
+{"stamp": "bbff84a27263", "job": "cron", "n": 4, "ok": true, "cost": 0.0007432, "got": ["45 5,17 * * *"]}
+{"stamp": "bbff84a27263", "job": "cron", "n": 3, "ok": true, "cost": 0.0007382, "got": ["0 12 18 * *"]}
+{"stamp": "bbff84a27263", "job": "cron", "n": 2, "ok": true, "cost": 0.0009725, "got": ["*/5 10-21 * * *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 2, "ok": true, "cost": 0.0003031, "got": ["*/5 10-21 * * *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 3, "ok": true, "cost": 0.0002488, "got": ["0 12 18 * *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 5, "ok": true, "cost": 0.0002526, "got": ["0 0 1 1,4,7,10 *"]}
+{"stamp": "bbff84a27263", "job": "cron", "n": 5, "ok": true, "cost": 0.0007492, "got": ["0 0 1 1,4,7,10 *"]}
+{"stamp": "344d5926640b", "job": "cron", "n": 3, "ok": true, "cost": 0.0002463, "got": ["0 12 18 * *"]}
+{"stamp": "344d5926640b", "job": "cron", "n": 2, "ok": true, "cost": 0.0003601, "got": ["*/5 10-21 * * *"]}
+{"stamp": "344d5926640b", "job": "cron", "n": 5, "ok": true, "cost": 0.0002496, "got": ["0 0 1 1,4,7,10 *"]}
+{"stamp": "344d5926640b", "job": "cron", "n": 4, "ok": true, "cost": 0.0002479, "got": ["45 5,17 * * *"]}
+{"stamp": "5f3903ad4004", "job": "cron", "n": 5, "ok": true, "cost": 0.0003196, "got": ["0 0 1 1,4,7,10 *"]}
+{"stamp": "5f3903ad4004", "job": "cron", "n": 4, "ok": true, "cost": 0.0002477, "got": ["45 5,17 * * *"]}
+{"stamp": "5f3903ad4004", "job": "cron", "n": 3, "ok": true, "cost": 0.0002462, "got": ["0 12 18 * *"]}
+{"stamp": "5f3903ad4004", "job": "cron", "n": 2, "ok": true, "cost": 0.0005659, "got": ["*/5 10-21 * * *"]}
+{"stamp": "2caed933a519", "job": "sum", "n": 9, "ok": true, "cost": 0.000498, "got": [269.79]}
+{"stamp": "2caed933a519", "job": "sum", "n": 8, "ok": true, "cost": 0.0003994, "got": [216.19]}
+{"stamp": "54f14e125979", "job": "sum", "n": 9, "ok": true, "cost": 0.0004831, "got": [269.79]}
+{"stamp": "54f14e125979", "job": "sum", "n": 6, "ok": true, "cost": 0.0005042, "got": [230.66]}
+{"stamp": "2caed933a519", "job": "sum", "n": 6, "ok": true, "cost": 0.0004197, "got": [230.66]}
+{"stamp": "54f14e125979", "job": "sum", "n": 7, "ok": true, "cost": 0.0004834, "got": [140.44]}
+{"stamp": "54f14e125979", "job": "sum", "n": 8, "ok": true, "cost": 0.0005582, "got": [216.19]}
+{"stamp": "2caed933a519", "job": "sum", "n": 7, "ok": true, "cost": 0.0004999, "got": [140.44]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 6, "ok": true, "cost": 0.0003642, "got": [230.66]}
+{"stamp": "fd5c2df5080c", "job": "sum", "n": 8, "ok": true, "cost": 0.0004278, "got": [216.19]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 8, "ok": true, "cost": 0.0003923, "got": [216.19]}
+{"stamp": "fd5c2df5080c", "job": "sum", "n": 9, "ok": true, "cost": 0.0004368, "got": [269.79]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 7, "ok": true, "cost": 0.0003614, "got": [140.44]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 9, "ok": true, "cost": 0.0004011, "got": [269.79]}
+{"stamp": "fd5c2df5080c", "job": "sum", "n": 6, "ok": true, "cost": 0.0004344, "got": [230.66]}
+{"stamp": "fd5c2df5080c", "job": "sum", "n": 7, "ok": true, "cost": 0.0003912, "got": [140.44]}
+{"stamp": "81b35807508f", "job": "sum", "n": 8, "ok": true, "cost": 0.0004557, "got": [216.19]}
+{"stamp": "81b35807508f", "job": "sum", "n": 9, "ok": true, "cost": 0.0004917, "got": [269.79]}
+{"stamp": "81b35807508f", "job": "sum", "n": 7, "ok": true, "cost": 0.0004762, "got": [140.44]}
+{"stamp": "81b35807508f", "job": "sum", "n": 6, "ok": true, "cost": 0.0004558, "got": [230.66]}
+{"stamp": "f9b85f3366f6", "job": "cron", "n": 7, "ok": true, "cost": 0.0002527, "got": ["0 * * 12 *"]}
+{"stamp": "f9b85f3366f6", "job": "cron", "n": 6, "ok": true, "cost": 0.0002579, "got": ["0 0,6,12,18 * * 0,6"]}
+{"stamp": "f9b85f3366f6", "job": "cron", "n": 8, "ok": true, "cost": 0.0002541, "got": ["5 23 * * 1-5"]}
+{"stamp": "f9b85f3366f6", "job": "cron", "n": 9, "ok": true, "cost": 0.0002527, "got": ["30 2 * * 6"]}
+{"stamp": "bbff84a27263", "job": "cron", "n": 6, "ok": true, "cost": 0.0008365, "got": ["0 0,6,12,18 * * 0,6"]}
+{"stamp": "bbff84a27263", "job": "cron", "n": 9, "ok": true, "cost": 0.0007391, "got": ["30 2 * * 6"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 9, "ok": true, "cost": 0.0002491, "got": ["30 2 * * 6"]}
+{"stamp": "bbff84a27263", "job": "cron", "n": 8, "ok": true, "cost": 0.0007426, "got": ["5 23 * * 1-5"]}
+{"stamp": "bbff84a27263", "job": "cron", "n": 7, "ok": true, "cost": 0.0007389, "got": ["0 * * 12 *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 8, "ok": true, "cost": 0.0002502, "got": ["5 23 * * 1-5"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 6, "ok": true, "cost": 0.0002543, "got": ["0 0,6,12,18 * * 0,6"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 7, "ok": true, "cost": 0.000249, "got": ["0 * * 12 *"]}
+{"stamp": "344d5926640b", "job": "cron", "n": 6, "ok": true, "cost": 0.0003733, "got": ["0 0,6,12,18 * * 0,6"]}
+{"stamp": "5f3903ad4004", "job": "cron", "n": 9, "ok": true, "cost": 0.0002461, "got": ["30 2 * * 6"]}
+{"stamp": "344d5926640b", "job": "cron", "n": 9, "ok": true, "cost": 0.0002461, "got": ["30 2 * * 6"]}
+{"stamp": "5f3903ad4004", "job": "cron", "n": 7, "ok": true, "cost": 0.0002463, "got": ["0 * * 12 *"]}
+{"stamp": "5f3903ad4004", "job": "cron", "n": 8, "ok": true, "cost": 0.0002476, "got": ["5 23 * * 1-5"]}
+{"stamp": "5f3903ad4004", "job": "cron", "n": 6, "ok": true, "cost": 0.0003456, "got": ["0 0,6,12,18 * * 0,6"]}
+{"stamp": "344d5926640b", "job": "cron", "n": 7, "ok": true, "cost": 0.0002465, "got": ["0 * * 12 *"]}
+{"stamp": "344d5926640b", "job": "cron", "n": 8, "ok": true, "cost": 0.0002473, "got": ["5 23 * * 1-5"]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 17, "ok": true, "cost": 0.0003521, "got": [90.11]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 10, "ok": true, "cost": 0.0003573, "got": [167.98]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 15, "ok": true, "cost": 0.0003215, "got": [169.6]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 14, "ok": true, "cost": 0.0003251, "got": [201.54]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 11, "ok": true, "cost": 0.0003393, "got": [252.18]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 16, "ok": true, "cost": 0.0003557, "got": [163.49]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 12, "ok": true, "cost": 0.0003263, "got": [102.21]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 13, "ok": true, "cost": 0.0003248, "got": [130.2]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 11, "ok": true, "cost": 0.0003347, "got": [252.18]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 18, "ok": true, "cost": 0.0003636, "got": [195.12]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 19, "ok": true, "cost": 0.0003287, "got": [100.6]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 10, "ok": true, "cost": 0.0003214, "got": [167.98]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 21, "ok": true, "cost": 0.0003197, "got": [159.54]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 12, "ok": true, "cost": 0.0003521, "got": [102.21]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 20, "ok": true, "cost": 0.0003393, "got": [273.98]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 13, "ok": true, "cost": 0.0003349, "got": [130.2]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 16, "ok": true, "cost": 0.0004016, "got": [163.49]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 17, "ok": true, "cost": 0.0003639, "got": [90.11]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 14, "ok": true, "cost": 0.0003438, "got": [201.54]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 19, "ok": true, "cost": 0.0004191, "got": [100.6]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 15, "ok": true, "cost": 0.0003316, "got": [169.6]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 21, "ok": true, "cost": 0.0003509, "got": [159.54]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 18, "ok": true, "cost": 0.0003712, "got": [195.12]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 20, "ok": true, "cost": 0.0003534, "got": [273.98]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 16, "ok": true, "cost": 0.0003674, "got": [163.49]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 11, "ok": true, "cost": 0.0003552, "got": [252.18]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 14, "ok": true, "cost": 0.000404, "got": [201.54]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 12, "ok": true, "cost": 0.0003823, "got": [102.21]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 17, "ok": true, "cost": 0.0003548, "got": [90.11]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 13, "ok": true, "cost": 0.0004104, "got": [130.2]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 15, "ok": true, "cost": 0.0004123, "got": [169.6]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 10, "ok": true, "cost": 0.0004334, "got": [167.98]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 21, "ok": true, "cost": 0.00039, "got": [159.54]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 18, "ok": true, "cost": 0.0003823, "got": [195.12]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 11, "ok": true, "cost": 0.0003437, "got": [252.18]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 12, "ok": true, "cost": 0.0003291, "got": [102.21]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 20, "ok": true, "cost": 0.0003631, "got": [273.98]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 13, "ok": true, "cost": 0.0003676, "got": [130.2]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 19, "ok": true, "cost": 0.0004072, "got": [100.6]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 10, "ok": true, "cost": 0.0003497, "got": [167.98]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 19, "ok": true, "cost": 0.0003354, "got": [100.6]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 18, "ok": true, "cost": 0.0003525, "got": [195.12]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 14, "ok": true, "cost": 0.0003268, "got": [201.54]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 16, "ok": true, "cost": 0.0003292, "got": [163.49]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 20, "ok": true, "cost": 0.0003463, "got": [273.98]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 17, "ok": true, "cost": 0.0003736, "got": [90.11]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 15, "ok": true, "cost": 0.0003123, "got": [169.6]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 21, "ok": true, "cost": 0.0003186, "got": [159.54]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 17, "ok": true, "cost": 0.0003342, "got": ["*/5 1-12 * * *"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 10, "ok": true, "cost": 0.0002618, "got": ["0,5,10,15,20,25,30,35,40,45,50,55 2-13 * * *"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 14, "ok": true, "cost": 0.0002478, "got": ["45 * * 12 *"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 15, "ok": true, "cost": 0.000249, "got": ["0 14 * * 1-5"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 12, "ok": true, "cost": 0.0002491, "got": ["0 3,15 * * *"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 16, "ok": true, "cost": 0.0002477, "got": ["5 7 * * 6"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 13, "ok": true, "cost": 0.0002609, "got": ["0 0,2,4,6,8,10,12,14,16,18,20,22 * * 0,6"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 11, "ok": true, "cost": 0.0002473, "got": ["0 12 26 * *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 16, "ok": true, "cost": 0.000249, "got": ["5 7 * * 6"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 18, "ok": true, "cost": 0.0002491, "got": ["30 7,19 * * *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 11, "ok": true, "cost": 0.000249, "got": ["0 12 26 * *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 13, "ok": true, "cost": 0.0002622, "got": ["0 0,2,4,6,8,10,12,14,16,18,20,22 * * 0,6"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 12, "ok": true, "cost": 0.0002506, "got": ["0 3,15 * * *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 10, "ok": true, "cost": 0.0002529, "got": ["*/5 2-13 * * *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 15, "ok": true, "cost": 0.0002502, "got": ["0 14 * * 1-5"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 14, "ok": true, "cost": 0.0002492, "got": ["45 * * 12 *"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 13, "ok": true, "cost": 0.0002648, "got": ["0 0,2,4,6,8,10,12,14,16,18,20,22 * * 0,6"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 14, "ok": true, "cost": 0.0002517, "got": ["45 * * 12 *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 18, "ok": true, "cost": 0.0002507, "got": ["30 7,19 * * *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 17, "ok": true, "cost": 0.0002532, "got": ["*/5 1-12 * * *"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 11, "ok": true, "cost": 0.0002516, "got": ["0 12 26 * *"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 15, "ok": true, "cost": 0.0002529, "got": ["0 14 * * 1-5"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 10, "ok": false, "cost": 0.0002649, "got": ["5,10,15,20,25,30,35,40,45,50,55 2-13 * * *"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 12, "ok": true, "cost": 0.0002532, "got": ["0 3,15 * * *"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 14, "ok": true, "cost": 0.0002441, "got": ["45 * * 12 *"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 10, "ok": true, "cost": 0.0002581, "got": ["0,5,10,15,20,25,30,35,40,45,50,55 2-13 * * *"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 16, "ok": true, "cost": 0.0002517, "got": ["5 7 * * 6"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 13, "ok": true, "cost": 0.0002573, "got": ["0 0,2,4,6,8,10,12,14,16,18,20,22 * * 0,6"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 11, "ok": true, "cost": 0.0002439, "got": ["0 12 26 * *"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 17, "ok": false, "cost": 0.0002648, "got": ["5,10,15,20,25,30,35,40,45,50,55 1-12 * * *"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 12, "ok": true, "cost": 0.0002454, "got": ["0 3,15 * * *"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 18, "ok": true, "cost": 0.0002533, "got": ["30 7,19 * * *"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 16, "ok": true, "cost": 0.0002441, "got": ["5 7 * * 6"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 18, "ok": true, "cost": 0.0002454, "got": ["30 7,19 * * *"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 17, "ok": true, "cost": 0.0003457, "got": ["*/5 1-12 * * *"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 15, "ok": true, "cost": 0.0002452, "got": ["0 14 * * 1-5"]}
+{"stamp": "4d80689e3a7b", "job": "mend", "n": 2, "ok": true, "cost": 0.0012899, "got": [113, "    style = (style or os.environ.get(\"GHM_CAVE\") or \"gloss\").strip().lower()"]}
+{"stamp": "858c5e32263e", "job": "mend", "n": 2, "ok": true, "cost": 0.0013386, "got": [113, "    style = (style or os.environ.get(\"GHM_CAVE\") or \"gloss\").strip().lower()"]}
+{"stamp": "858c5e32263e", "job": "mend", "n": 3, "ok": true, "cost": 0.0008483, "got": [21, "    block = text.split(\"---\", 2)[1] if text.startswith(\"---\") and text.count(\"---\") >= 2 else \"\""]}
+{"stamp": "858c5e32263e", "job": "mend", "n": 5, "ok": false, "cost": 0.0011088, "got": [67, "    return sorted(bad, key=lambda item: int(item.split()[1].rstrip(\":\")))"]}
+{"stamp": "858c5e32263e", "job": "mend", "n": 4, "ok": false, "cost": 0.0015028, "got": [53, "    while good - bad > 1:                                    # halve"]}
+{"stamp": "4d80689e3a7b", "job": "mend", "n": 5, "ok": false, "cost": 0.0018624, "got": [67, "    return sorted(bad, key=lambda item: int(item.split()[1].rstrip(\":\")))"]}
+{"stamp": "4d80689e3a7b", "job": "mend", "n": 4, "ok": false, "cost": 0.0022914, "got": [53, "    while good - bad > 1:                                    # halve"]}
+{"stamp": "ac9328f6d80a", "job": "mend", "n": 3, "ok": false, "cost": 0.0016673, "got": []}
+{"stamp": "ac9328f6d80a", "job": "mend", "n": 2, "ok": true, "cost": 0.0021604, "got": [113, "    style = (style or os.environ.get(\"GHM_CAVE\") or \"gloss\").strip().lower()"]}
+{"stamp": "4d80689e3a7b", "job": "mend", "n": 3, "ok": true, "cost": 0.0028733, "got": [21, "    block = text.split(\"---\", 2)[1] if text.startswith(\"---\") and text.count(\"---\") >= 2 else \"\""]}
+{"stamp": "3e8876afe307", "job": "mend", "n": 2, "ok": true, "cost": 0.0019088, "got": [113, "    style = (style or os.environ.get(\"GHM_CAVE\") or \"gloss\").strip().lower()"]}
+{"stamp": "3e8876afe307", "job": "mend", "n": 3, "ok": true, "cost": 0.0023587, "got": [21, "    block = text.split(\"---\", 2)[1] if text.startswith(\"---\") and text.count(\"---\") >= 2 else \"\""]}
+{"stamp": "ac9328f6d80a", "job": "mend", "n": 5, "ok": true, "cost": 0.0021396, "got": [67, "    return sorted(bad, key=lambda item: int(item.split()[1].rstrip(\":\")))"]}
+{"stamp": "f3d2fbfb3ed3", "job": "mend", "n": 2, "ok": true, "cost": 0.0018138, "got": [113, "    style = (style or os.environ.get(\"GHM_CAVE\") or \"gloss\").strip().lower()"]}
+{"stamp": "3e8876afe307", "job": "mend", "n": 5, "ok": true, "cost": 0.0018822, "got": [67, "    return sorted(bad, key=lambda item: int(item.split()[1].rstrip(\":\")))"]}
+{"stamp": "ac9328f6d80a", "job": "mend", "n": 4, "ok": false, "cost": 0.0044883, "got": [53, "    while good - bad > 1:                                    # halve"]}
+{"stamp": "f3d2fbfb3ed3", "job": "mend", "n": 3, "ok": true, "cost": 0.0023643, "got": [21, "    block = text.split(\"---\", 2)[1] if text.startswith(\"---\") and text.count(\"---\") >= 2 else \"\""]}
+{"stamp": "3e8876afe307", "job": "mend", "n": 4, "ok": false, "cost": 0.0034544, "got": [53, "    while good - bad > 1:                                    # halve"]}
+{"stamp": "5c22deca041b", "job": "spot", "n": 2, "ok": true, "cost": 0.000774, "got": [44]}
+{"stamp": "5c22deca041b", "job": "spot", "n": 5, "ok": true, "cost": 0.0005237, "got": [40]}
+{"stamp": "f3d2fbfb3ed3", "job": "mend", "n": 4, "ok": false, "cost": 0.0021473, "got": [53, "    while good - bad > 1:                                    # halve"]}
+{"stamp": "5c22deca041b", "job": "spot", "n": 4, "ok": false, "cost": 0.0013121, "got": [0]}
+{"stamp": "5c22deca041b", "job": "spot", "n": 3, "ok": true, "cost": 0.0013559, "got": [0]}
+{"stamp": "f3d2fbfb3ed3", "job": "mend", "n": 5, "ok": false, "cost": 0.0018611, "got": [67, "    return sorted(bad, key=lambda item: int(item.split()[1].rstrip(\":\")))"]}
+{"stamp": "33619be8ed2a", "job": "spot", "n": 2, "ok": true, "cost": 0.0011736, "got": [44]}
+{"stamp": "33619be8ed2a", "job": "spot", "n": 5, "ok": true, "cost": 0.0007219, "got": [40]}
+{"stamp": "33619be8ed2a", "job": "spot", "n": 3, "ok": true, "cost": 0.0011652, "got": [0]}
+{"stamp": "b8db6567f437", "job": "spot", "n": 2, "ok": true, "cost": 0.0010284, "got": [44]}
+{"stamp": "b8db6567f437", "job": "spot", "n": 4, "ok": false, "cost": 0.0009916, "got": [0]}
+{"stamp": "33619be8ed2a", "job": "spot", "n": 4, "ok": false, "cost": 0.001462, "got": [0]}
+{"stamp": "b8db6567f437", "job": "spot", "n": 3, "ok": true, "cost": 0.0013707, "got": [0]}
+{"stamp": "b8db6567f437", "job": "spot", "n": 5, "ok": true, "cost": 0.0007203, "got": [40]}
+{"stamp": "d8c92701195c", "job": "spot", "n": 2, "ok": true, "cost": 0.0010683, "got": [44]}
+{"stamp": "d8c92701195c", "job": "spot", "n": 3, "ok": true, "cost": 0.0011291, "got": [0]}
+{"stamp": "d8c92701195c", "job": "spot", "n": 5, "ok": true, "cost": 0.0007336, "got": [40]}
+{"stamp": "cc7af16445de", "job": "spot", "n": 2, "ok": true, "cost": 0.0012348, "got": [44]}
+{"stamp": "d8c92701195c", "job": "spot", "n": 4, "ok": false, "cost": 0.0008208, "got": [0]}
+{"stamp": "cc7af16445de", "job": "spot", "n": 5, "ok": true, "cost": 0.0010234, "got": [40]}
+{"stamp": "cc7af16445de", "job": "spot", "n": 4, "ok": false, "cost": 0.0018835, "got": [0]}
+{"stamp": "cc7af16445de", "job": "spot", "n": 3, "ok": true, "cost": 0.0020198, "got": [0]}
+{"stamp": "3b72432ba7fb", "job": "prove", "n": 3, "ok": true, "cost": 0.0005591, "got": ["version_newer('1.2.3', '1.2.2')", "not version_newer('1.2.3', '1.2.3')", "not version_newer('1.2.2', '1.2.3')", "not version_newer('1.2', '1.2.0')", "version_newer('1.2.1', '1.2')", "version_newer('1.10', '1.9')", "version_newer('2', '1.9.9')", "not version_newer('1.0.0', '1.0.0.1')"]}
+{"stamp": "3b72432ba7fb", "job": "prove", "n": 2, "ok": true, "cost": 0.0008035, "got": ["shorten('a' * 10) == 'a' * 10", "shorten('a' * 9) == 'a' * 9", "shorten('a' * 11) == 'a' * 7 + '...'", "shorten('abcde', 5) == 'abcde'", "shorten('abcd', 5) == 'abcd'", "shorten('abcdef', 5) == 'ab...'", "shorten('abcdefghijkl', 5) == 'ab...'", "shorten('abcdefghijkl', 6) == 'abc...'", "shorten('') == ''"]}
+{"stamp": "0c653f997ed4", "job": "prove", "n": 5, "ok": true, "cost": 0.0008584, "got": ["rank({'a': 1}, 'b') == 0", "rank({'a': 1}, 'a') == 1", "rank({'x': 10, 'y': 20}, 'x') == 2", "rank({'a': 1, 'b': 2}, 'a') == 2", "rank({'a': 2, 'b': 2}, 'a') == 1", "rank({'a': 5, 'b': 3, 'c': 3, 'd': 9}, 'b') == 3", "rank({'a': 5, 'b': 3, 'c': 3, 'd': 9}, 'c') == 3", "rank({}, 'a') == 0", "rank({'a': 0, 'b': -1}, 'b') == 2"]}
+{"stamp": "3b72432ba7fb", "job": "prove", "n": 5, "ok": true, "cost": 0.0006981, "got": ["rank({'a': 1}, 'b') == 0", "rank({'a': 1}, 'a') == 1", "rank({'a': 1, 'b': 2}, 'a') == 2", "rank({'a': 1, 'b': 2}, 'b') == 1", "rank({'a': 2, 'b': 2, 'c': 1}, 'b') == 1", "rank({'a': 3, 'b': 2, 'c': 1}, 'b') == 2", "rank({'a': 3, 'b': 2, 'c': 1}, 'c') == 3", "rank({}, 'x') == 0"]}
+{"stamp": "7aec610a3c90", "job": "prove", "n": 2, "ok": true, "cost": 0.0010786, "got": ["shorten('0123456789') == '0123456789'", "shorten('01234567890') == '0123456...'", "shorten('abc', 2) == 'ab...'", "shorten('', 0) == ''", "shorten('hello world') == 'hello w...'", "shorten('hello', 5) == 'hello'", "shorten('abcdef', 3) == '...'", "shorten('abcdefghijkl', 4) == 'a...'"]}
+{"stamp": "0c653f997ed4", "job": "prove", "n": 2, "ok": true, "cost": 0.0011126, "got": ["shorten('abcdefghij') == 'abcdefghij'", "shorten('abcdefghijk') == 'abcdefg...'", "shorten('abc') == 'abc'", "shorten('abcdefghijklmnop') == 'abcdefg...'", "shorten('abcdefghijklmnop', limit=5) == 'ab...'", "shorten('abcdefghijklmnop', 4) == 'a...'", "shorten('abcdefgh', 8) == 'abcdefgh'", "shorten('abcdefghi', 8) == 'abcde...'"]}
+{"stamp": "0c653f997ed4", "job": "prove", "n": 4, "ok": true, "cost": 0.0011898, "got": ["discount(50, True, False) == 45", "discount(49, True, False) == 49", "discount(50, False, False) == 50", "discount(200, False, False) == 200", "discount(201, False, False) == 190.95", "discount(100, False, True) == 95", "discount(200, True, False) == 180", "discount(100, True, False) == 90", "discount(210, True, True) == 178.5", "discount(100, False, False) == 100", "discount(50, True, True) == 42.5"]}
+{"stamp": "3b72432ba7fb", "job": "prove", "n": 4, "ok": true, "cost": 0.0012383, "got": ["discount(50, True, False) == 45", "discount(49, True, False) == 49", "discount(10, True, False) == 10", "discount(60, False, False) == 60", "discount(100, False, True) == 95", "discount(200, False, False) == 200", "discount(201, False, False) == 190.95", "discount(250, True, True) == 212.5"]}
+{"stamp": "0c653f997ed4", "job": "prove", "n": 3, "ok": true, "cost": 0.0013456, "got": ["version_newer('1.2.0', '1.1.9') == True", "version_newer('1.2', '1.2') == False", "version_newer('1.2.0', '1.2') == False", "version_newer('1.2', '1.2.0') == False", "version_newer('1.10', '1.9') == True", "version_newer('2.0', '10.0') == False", "version_newer('1.0.0.1', '1.0') == True", "version_newer('1', '1') == False", "version_newer('3', '2') == True"]}
+{"stamp": "7aec610a3c90", "job": "prove", "n": 3, "ok": false, "cost": 0.0012856, "got": ["version_newer('2.0', '1.9.9')", "version_newer('1.10', '1.9')", "not version_newer('1.0', '1')", "version_newer('1.0.5', '1.0')", "version_newer('1.0.1', '1')", "not version_newer('1.2', '1.10')", "version_newer('0.0.1', '0.0.0')", "not version_newer('3', '3')"]}
+{"stamp": "7aec610a3c90", "job": "prove", "n": 5, "ok": true, "cost": 0.0008013, "got": ["rank({}, 'a') == 0", "rank({'a': 5}, 'a') == 1", "rank({'a': 5, 'b': 7}, 'a') == 2", "rank({'a': 5, 'b': 5}, 'a') == 1", "rank({'a': 5, 'b': 7, 'c': 9}, 'b') == 2", "rank({'a': 1, 'b': 2}, 'c') == 0", "rank({'a': 3, 'b': 3, 'c': 1}, 'c') == 3"]}
+{"stamp": "c3d27347b4e0", "job": "prove", "n": 4, "ok": true, "cost": 0.0012804, "got": ["discount(40, True, False) == 40.0", "discount(60, False, False) == 60.0", "discount(50, True, False) == 45.0", "discount(60, True, False) == 54.0", "discount(200, False, False) == 200.0", "discount(100, False, True) == 95.0", "discount(300, False, False) == 285.0", "discount(60, True, True) == 51.0"]}
+{"stamp": "c3d27347b4e0", "job": "prove", "n": 5, "ok": true, "cost": 0.0013396, "got": ["rank({}, 'a') == 0", "rank({'a': 5}, 'a') == 1", "rank({'a': 5, 'b': 5, 'c': 7}, 'a') == 2", "rank({'a': 5, 'b': 5, 'c': 7}, 'c') == 1", "rank({'a': 1, 'b': 2, 'c': 3}, 'b') == 2", "rank({'a': 5, 'b': 7}, 'b') == 1", "rank({'a': 1}, 'z') == 0"]}
+{"stamp": "7aec610a3c90", "job": "prove", "n": 4, "ok": true, "cost": 0.0011772, "got": ["discount(50, True, False) == 45.0", "discount(49, True, False) == 49", "discount(10, True, False) == 10", "discount(60, False, False) == 60", "discount(10, False, True) == 9.5", "discount(200, False, False) == 200", "discount(60, True, True) == 51.0", "discount(10, False, False) == 10"]}
+{"stamp": "c3d27347b4e0", "job": "prove", "n": 2, "ok": true, "cost": 0.0012202, "got": ["shorten('abcdefghij') == 'abcdefghij'", "shorten('abcdefghijk') == 'abcdefg...'", "shorten('abcdefghijk', 5) == 'ab...'", "shorten('abcdefg', 6) == 'abc...'", "shorten('abcdef', 6) == 'abcdef'", "shorten('') == ''", "len(shorten('abcdefghijklmnop')) == 10"]}
+{"stamp": "c3d27347b4e0", "job": "prove", "n": 3, "ok": true, "cost": 0.0017881, "got": ["version_newer('1.2', '1.1') == True", "version_newer('1.1', '1.2') == False", "version_newer('1.2', '1.2') == False", "version_newer('1.0', '1') == False", "version_newer('1.0.1', '1') == True", "version_newer('1', '1.0.1') == False", "version_newer('1.10', '1.9') == True"]}
+{"stamp": "27d346d64f2b", "job": "prove", "n": 2, "ok": true, "cost": 0.0007468, "got": ["shorten('abcdefghij') == 'abcdefghij'", "shorten('abcdefghijk') == 'abcdefg...'", "shorten('abc', 3) == 'abc'", "shorten('abcd', 3) == '...'", "shorten('abcdef', 5) == 'ab...'", "shorten('') == ''", "shorten('abcdefghijklmnop', limit=12) == 'abcdefghi...'"]}
+{"stamp": "acd10fb3732e", "job": "twist", "n": 3, "ok": true, "cost": 0.0003786, "got": ["shorten('abcdefghijklmno')"]}
+{"stamp": "acd10fb3732e", "job": "twist", "n": 2, "ok": true, "cost": 0.0004221, "got": ["merge_ranges([(1, 5), (2, 3)])"]}
+{"stamp": "acd10fb3732e", "job": "twist", "n": 4, "ok": true, "cost": 0.0002659, "got": ["seats(1, set())"]}
+{"stamp": "27d346d64f2b", "job": "prove", "n": 3, "ok": false, "cost": 0.0012643, "got": ["version_newer('1.2', '1.1') == True", "version_newer('1.1', '1.2') == False", "version_newer('1.2', '1.2') == False", "version_newer('1.0', '1') == False", "version_newer('10', '9') == True", "version_newer('1.0.1', '1.0') == True", "version_newer('2.0', '10.0') == False"]}
+{"stamp": "acd10fb3732e", "job": "twist", "n": 5, "ok": true, "cost": 0.0003805, "got": ["luhn('0')"]}
+{"stamp": "9b1244e624c9", "job": "twist", "n": 2, "ok": true, "cost": 0.0007898, "got": ["merge_ranges([(1, 10), (20, 30), (21, 22)])"]}
+{"stamp": "27d346d64f2b", "job": "prove", "n": 5, "ok": true, "cost": 0.0007487, "got": ["rank({'a': 5}, 'b') == 0", "rank({'a': 5}, 'a') == 1", "rank({'a': 5, 'b': 3}, 'b') == 2", "rank({'a': 5, 'b': 3, 'c': 3}, 'c') == 2", "rank({'a': 9, 'b': 4, 'c': 7}, 'c') == 2", "rank({'a': 9, 'b': 4, 'c': 7}, 'a') == 1", "rank({}, 'x') == 0"]}
+{"stamp": "27d346d64f2b", "job": "prove", "n": 4, "ok": true, "cost": 0.0008002, "got": ["discount(100, True, False) == 90", "discount(40, True, False) == 40", "discount(50, True, False) == 45", "discount(100, False, False) == 100", "discount(100, False, True) == 95", "discount(200, False, False) == 200", "discount(250, False, False) == 237.5", "discount(250, True, True) == 212.5"]}
+{"stamp": "9b1244e624c9", "job": "twist", "n": 5, "ok": true, "cost": 0.0004489, "got": ["luhn('0')"]}
+{"stamp": "9b1244e624c9", "job": "twist", "n": 3, "ok": true, "cost": 0.0004499, "got": ["shorten('abcdefghijklmnop')"]}
+{"stamp": "9b1244e624c9", "job": "twist", "n": 4, "ok": true, "cost": 0.0003974, "got": ["seats(1, [])"]}
+{"stamp": "df971f1040dd", "job": "twist", "n": 3, "ok": true, "cost": 0.0003938, "got": ["shorten('abcdefghijk')"]}
+{"stamp": "df971f1040dd", "job": "twist", "n": 2, "ok": true, "cost": 0.0004549, "got": ["merge_ranges([[1, 2], [3, 4]])"]}
+{"stamp": "4709bf6c9926", "job": "twist", "n": 2, "ok": true, "cost": 0.0005386, "got": ["merge_ranges([[1, 2], [2, 3]])"]}
+{"stamp": "df971f1040dd", "job": "twist", "n": 4, "ok": true, "cost": 0.0003911, "got": ["seats(1, [])"]}
+{"stamp": "df971f1040dd", "job": "twist", "n": 5, "ok": true, "cost": 0.0004403, "got": ["luhn('0')"]}
+{"stamp": "4709bf6c9926", "job": "twist", "n": 4, "ok": true, "cost": 0.0004398, "got": ["seats(1, set())"]}
+{"stamp": "4709bf6c9926", "job": "twist", "n": 3, "ok": true, "cost": 0.0004744, "got": ["shorten(\"abcdefghijklmnop\", 10)"]}
+{"stamp": "3c1127bf5461", "job": "twist", "n": 3, "ok": true, "cost": 0.0004933, "got": ["shorten(\"abcdefghijklmnop\", 10)"]}
+{"stamp": "3c1127bf5461", "job": "twist", "n": 2, "ok": true, "cost": 0.0005962, "got": ["merge_ranges([(1, 5), (2, 3)])"]}
+{"stamp": "4709bf6c9926", "job": "twist", "n": 5, "ok": true, "cost": 0.0005341, "got": ["luhn('0')"]}
+{"stamp": "a7298b346355", "job": "name", "n": 5, "ok": true, "cost": 0.0002996, "got": [2]}
+{"stamp": "fda1072c74b4", "job": "name", "n": 3, "ok": true, "cost": 0.0004996, "got": [1]}
+{"stamp": "a7298b346355", "job": "name", "n": 4, "ok": true, "cost": 0.0002985, "got": [4]}
+{"stamp": "a7298b346355", "job": "name", "n": 3, "ok": false, "cost": 0.0003051, "got": [3]}
+{"stamp": "fda1072c74b4", "job": "name", "n": 2, "ok": false, "cost": 0.0005078, "got": [8]}
+{"stamp": "a7298b346355", "job": "name", "n": 2, "ok": false, "cost": 0.000278, "got": [3]}
+{"stamp": "3c1127bf5461", "job": "twist", "n": 5, "ok": true, "cost": 0.0004424, "got": ["luhn(\"0\")"]}
+{"stamp": "3c1127bf5461", "job": "twist", "n": 4, "ok": true, "cost": 0.0004698, "got": ["seats(1, [])"]}
+{"stamp": "fda1072c74b4", "job": "name", "n": 4, "ok": true, "cost": 0.0003572, "got": [4]}
+{"stamp": "2c2beb8f12b5", "job": "name", "n": 4, "ok": true, "cost": 0.0004955, "got": [4]}
+{"stamp": "fda1072c74b4", "job": "name", "n": 5, "ok": true, "cost": 0.0002992, "got": [2]}
+{"stamp": "c86bf3ff5dcb", "job": "name", "n": 2, "ok": true, "cost": 0.0004232, "got": [5]}
+{"stamp": "c86bf3ff5dcb", "job": "name", "n": 3, "ok": true, "cost": 0.0004371, "got": [1]}
+{"stamp": "2c2beb8f12b5", "job": "name", "n": 3, "ok": true, "cost": 0.0006366, "got": [1]}
+{"stamp": "2c2beb8f12b5", "job": "name", "n": 5, "ok": false, "cost": 0.0006691, "got": [8]}
+{"stamp": "2c2beb8f12b5", "job": "name", "n": 2, "ok": true, "cost": 0.0006359, "got": [5]}
+{"stamp": "c86bf3ff5dcb", "job": "name", "n": 5, "ok": false, "cost": 0.0005102, "got": [8]}
+{"stamp": "c86bf3ff5dcb", "job": "name", "n": 4, "ok": true, "cost": 0.000403, "got": [4]}
+{"stamp": "f725d31c39f5", "job": "name", "n": 3, "ok": false, "cost": 0.0003546, "got": [2]}
+{"stamp": "f725d31c39f5", "job": "name", "n": 2, "ok": true, "cost": 0.0003779, "got": [5]}
+{"stamp": "f725d31c39f5", "job": "name", "n": 4, "ok": true, "cost": 0.0003863, "got": [4]}
+{"stamp": "f725d31c39f5", "job": "name", "n": 5, "ok": false, "cost": 0.0004078, "got": [8]}
+{"stamp": "4844890ab40a", "job": "subject", "n": 3, "ok": true, "cost": 0.0006283, "got": [6]}
+{"stamp": "4844890ab40a", "job": "subject", "n": 2, "ok": true, "cost": 0.0003171, "got": [5]}
+{"stamp": "c3a39f4d8096", "job": "subject", "n": 2, "ok": true, "cost": 0.0004162, "got": [5]}
+{"stamp": "4844890ab40a", "job": "subject", "n": 4, "ok": true, "cost": 0.0004984, "got": [5]}
+{"stamp": "4844890ab40a", "job": "subject", "n": 5, "ok": true, "cost": 0.0002962, "got": [2]}
+{"stamp": "c3a39f4d8096", "job": "subject", "n": 3, "ok": true, "cost": 0.0006611, "got": [6]}
+{"stamp": "c3a39f4d8096", "job": "subject", "n": 4, "ok": true, "cost": 0.0005569, "got": [5]}
+{"stamp": "c3a39f4d8096", "job": "subject", "n": 5, "ok": true, "cost": 0.0003376, "got": [2]}
+{"stamp": "ceaf36f538bf", "job": "subject", "n": 3, "ok": true, "cost": 0.0007434, "got": [6]}
+{"stamp": "ceaf36f538bf", "job": "subject", "n": 5, "ok": true, "cost": 0.0004887, "got": [2]}
+{"stamp": "ceaf36f538bf", "job": "subject", "n": 4, "ok": true, "cost": 0.0007172, "got": [5]}
+{"stamp": "61b9e5fd21d7", "job": "subject", "n": 3, "ok": true, "cost": 0.0007319, "got": [6]}
+{"stamp": "61b9e5fd21d7", "job": "subject", "n": 2, "ok": true, "cost": 0.0005443, "got": [5]}
+{"stamp": "61b9e5fd21d7", "job": "subject", "n": 4, "ok": true, "cost": 0.0007037, "got": [5]}
+{"stamp": "037eb61e194f", "job": "subject", "n": 2, "ok": true, "cost": 0.0004257, "got": [5]}
+{"stamp": "61b9e5fd21d7", "job": "subject", "n": 5, "ok": true, "cost": 0.0004639, "got": [2]}
+{"stamp": "037eb61e194f", "job": "subject", "n": 5, "ok": true, "cost": 0.0004722, "got": [2]}
+{"stamp": "ceaf36f538bf", "job": "subject", "n": 2, "ok": true, "cost": 0.0011557, "got": [5]}
+{"stamp": "037eb61e194f", "job": "subject", "n": 3, "ok": true, "cost": 0.0007982, "got": [6]}
+{"stamp": "037eb61e194f", "job": "subject", "n": 4, "ok": true, "cost": 0.0006071, "got": [5]}
+{"stamp": "3f89bd18dabd", "job": "when", "n": 2, "ok": true, "cost": 0.0004062, "got": ["2027-07-31"]}
+{"stamp": "3f89bd18dabd", "job": "when", "n": 3, "ok": true, "cost": 0.0003203, "got": ["2027-03-13"]}
+{"stamp": "3f89bd18dabd", "job": "when", "n": 4, "ok": true, "cost": 0.000394, "got": ["2027-02-05"]}
+{"stamp": "3f89bd18dabd", "job": "when", "n": 5, "ok": true, "cost": 0.0004996, "got": ["2026-08-26"]}
+{"stamp": "f81027e41370", "job": "when", "n": 4, "ok": true, "cost": 0.0004952, "got": ["2027-02-05"]}
+{"stamp": "f81027e41370", "job": "when", "n": 3, "ok": true, "cost": 0.0006274, "got": ["2027-03-13"]}
+{"stamp": "f81027e41370", "job": "when", "n": 2, "ok": true, "cost": 0.0005362, "got": ["2027-07-31"]}
+{"stamp": "15d1810ded18", "job": "when", "n": 2, "ok": true, "cost": 0.0006052, "got": ["2027-07-31"]}
+{"stamp": "f81027e41370", "job": "when", "n": 5, "ok": true, "cost": 0.0006598, "got": ["2026-08-26"]}
+{"stamp": "15d1810ded18", "job": "when", "n": 3, "ok": true, "cost": 0.0005628, "got": ["2027-03-13"]}
+{"stamp": "15d1810ded18", "job": "when", "n": 5, "ok": true, "cost": 0.0006371, "got": ["2026-08-26"]}
+{"stamp": "15d1810ded18", "job": "when", "n": 4, "ok": true, "cost": 0.0006758, "got": ["2027-02-05"]}
+{"stamp": "1046687645f9", "job": "when", "n": 2, "ok": true, "cost": 0.0006078, "got": ["2027-07-31"]}
+{"stamp": "40308a43dbe6", "job": "when", "n": 2, "ok": true, "cost": 0.0004064, "got": ["2027-07-31"]}
+{"stamp": "1046687645f9", "job": "when", "n": 4, "ok": true, "cost": 0.0006757, "got": ["2027-02-05"]}
+{"stamp": "1046687645f9", "job": "when", "n": 3, "ok": true, "cost": 0.0007778, "got": ["2027-03-13"]}
+{"stamp": "40308a43dbe6", "job": "when", "n": 3, "ok": true, "cost": 0.0003967, "got": ["2027-03-13"]}
+{"stamp": "1046687645f9", "job": "when", "n": 5, "ok": true, "cost": 0.0006842, "got": ["2026-08-26"]}
+{"stamp": "40308a43dbe6", "job": "when", "n": 4, "ok": true, "cost": 0.0004038, "got": ["2027-02-05"]}
+{"stamp": "40308a43dbe6", "job": "when", "n": 5, "ok": true, "cost": 0.0004675, "got": ["2026-08-26"]}
+{"stamp": "e5ce974feacb", "job": "secret", "n": 2, "ok": true, "cost": 0.0002771, "got": [3, 4]}
+{"stamp": "e5ce974feacb", "job": "secret", "n": 4, "ok": false, "cost": 0.0002714, "got": [3, 5]}
+{"stamp": "e5ce974feacb", "job": "secret", "n": 5, "ok": true, "cost": 0.0002699, "got": [3]}
+{"stamp": "4be75a5eb1e1", "job": "secret", "n": 2, "ok": false, "cost": 0.0002771, "got": [3, 4, 5]}
+{"stamp": "4be75a5eb1e1", "job": "secret", "n": 4, "ok": true, "cost": 0.0003651, "got": []}
+{"stamp": "e5ce974feacb", "job": "secret", "n": 3, "ok": false, "cost": 0.0002816, "got": [3, 4, 6, 7, 11]}
+{"stamp": "4be75a5eb1e1", "job": "secret", "n": 3, "ok": true, "cost": 0.0004549, "got": [4, 6, 7]}
+{"stamp": "4be75a5eb1e1", "job": "secret", "n": 5, "ok": false, "cost": 0.0002709, "got": [1, 3]}
+{"stamp": "ded893d8cf69", "job": "secret", "n": 3, "ok": true, "cost": 0.0006438, "got": [4, 6, 7]}
+{"stamp": "ded893d8cf69", "job": "secret", "n": 2, "ok": true, "cost": 0.0004972, "got": [3, 4]}
+{"stamp": "ded893d8cf69", "job": "secret", "n": 4, "ok": true, "cost": 0.0004431, "got": []}
+{"stamp": "08b5f4421a41", "job": "secret", "n": 3, "ok": true, "cost": 0.0003042, "got": [4, 6, 7]}
+{"stamp": "08b5f4421a41", "job": "secret", "n": 2, "ok": false, "cost": 0.0003045, "got": [1, 3, 4, 5, 7]}
+{"stamp": "08b5f4421a41", "job": "secret", "n": 4, "ok": false, "cost": 0.0002961, "got": [1, 3]}
+{"stamp": "ded893d8cf69", "job": "secret", "n": 5, "ok": true, "cost": 0.0005092, "got": [3]}
+{"stamp": "08b5f4421a41", "job": "secret", "n": 5, "ok": true, "cost": 0.0002949, "got": [3]}
+{"stamp": "04e62881683e", "job": "risk", "n": 2, "ok": false, "cost": 0.0002637, "got": ["1", "2", "9"]}
+{"stamp": "04e62881683e", "job": "risk", "n": 3, "ok": false, "cost": 0.0002654, "got": ["1", "2", "5", "6", "9"]}
+{"stamp": "6343f4b8c868", "job": "secret", "n": 5, "ok": true, "cost": 0.0007746, "got": [3]}
+{"stamp": "04e62881683e", "job": "risk", "n": 4, "ok": true, "cost": 0.0004146, "got": [1, 5, 7, 10]}
+{"stamp": "6343f4b8c868", "job": "secret", "n": 2, "ok": true, "cost": 0.0006859, "got": [3, 4]}
+{"stamp": "6343f4b8c868", "job": "secret", "n": 3, "ok": true, "cost": 0.0009888, "got": [4, 6, 7]}
+{"stamp": "6343f4b8c868", "job": "secret", "n": 4, "ok": true, "cost": 0.0005757, "got": []}
+{"stamp": "04e62881683e", "job": "risk", "n": 5, "ok": true, "cost": 0.0004001, "got": []}
+{"stamp": "5ab18ae942e9", "job": "risk", "n": 4, "ok": true, "cost": 0.0004281, "got": [1, 5, 7, 10]}
+{"stamp": "5ab18ae942e9", "job": "risk", "n": 5, "ok": true, "cost": 0.0004726, "got": []}
+{"stamp": "5ab18ae942e9", "job": "risk", "n": 2, "ok": true, "cost": 0.0004656, "got": [1, 2]}
+{"stamp": "842e238d8f41", "job": "risk", "n": 4, "ok": true, "cost": 0.0005039, "got": [1, 5, 7, 10]}
+{"stamp": "5ab18ae942e9", "job": "risk", "n": 3, "ok": true, "cost": 0.0005168, "got": [1, 5, 9]}
+{"stamp": "842e238d8f41", "job": "risk", "n": 2, "ok": true, "cost": 0.0005383, "got": [1, 2]}
+{"stamp": "842e238d8f41", "job": "risk", "n": 5, "ok": true, "cost": 0.0005224, "got": []}
+{"stamp": "842e238d8f41", "job": "risk", "n": 3, "ok": true, "cost": 0.0006087, "got": [1, 5, 9]}
+{"stamp": "72560c1e0158", "job": "risk", "n": 5, "ok": false, "cost": 0.0002797, "got": [1, 2, 3]}
+{"stamp": "72560c1e0158", "job": "risk", "n": 2, "ok": true, "cost": 0.0004383, "got": [1, 2]}
+{"stamp": "72560c1e0158", "job": "risk", "n": 3, "ok": true, "cost": 0.0004732, "got": [1, 5, 9]}
+{"stamp": "72560c1e0158", "job": "risk", "n": 4, "ok": true, "cost": 0.0004344, "got": [1, 5, 7, 10]}
+{"stamp": "1b57e0e6322a", "job": "risk", "n": 5, "ok": true, "cost": 0.0006523, "got": []}
+{"stamp": "1b57e0e6322a", "job": "risk", "n": 4, "ok": true, "cost": 0.0007315, "got": [1, 5, 7, 10]}
+{"stamp": "1b57e0e6322a", "job": "risk", "n": 2, "ok": true, "cost": 0.0008269, "got": [1, 2]}
+{"stamp": "1b57e0e6322a", "job": "risk", "n": 3, "ok": true, "cost": 0.0008577, "got": [1, 5, 9]}
+{"stamp": "af332b7c35e9", "job": "order", "n": 3, "ok": true, "cost": 0.0004146, "got": ["garden", "plumbing", "roof", "windows", "inspection", "tiles", "doors", "kitchen"]}
+{"stamp": "6b2546c56a80", "job": "order", "n": 5, "ok": true, "cost": 0.0004767, "got": ["doors", "paint", "tiles", "walls", "windows", "wiring", "roof", "garden"]}
+{"stamp": "af332b7c35e9", "job": "order", "n": 2, "ok": true, "cost": 0.0004397, "got": ["garden", "wiring", "kitchen", "floor", "tiles", "walls", "windows", "doors"]}
+{"stamp": "af332b7c35e9", "job": "order", "n": 5, "ok": true, "cost": 0.0005282, "got": ["doors", "paint", "tiles", "walls", "wiring", "windows", "roof", "garden"]}
+{"stamp": "af332b7c35e9", "job": "order", "n": 4, "ok": true, "cost": 0.0005984, "got": ["windows", "roof", "tiles", "wiring", "plumbing", "floor", "walls", "kitchen"]}
+{"stamp": "6b2546c56a80", "job": "order", "n": 2, "ok": true, "cost": 0.0004451, "got": ["wiring", "garden", "kitchen", "doors", "floor", "tiles", "walls", "windows"]}
+{"stamp": "6b2546c56a80", "job": "order", "n": 3, "ok": true, "cost": 0.0004511, "got": ["garden", "plumbing", "roof", "windows", "inspection", "tiles", "doors", "kitchen"]}
+{"stamp": "6b2546c56a80", "job": "order", "n": 4, "ok": true, "cost": 0.0005653, "got": ["windows", "roof", "tiles", "wiring", "walls", "plumbing", "floor", "kitchen"]}
+{"stamp": "fac496ce6ce0", "job": "order", "n": 3, "ok": true, "cost": 0.0005302, "got": ["tiles", "doors", "windows", "inspection", "kitchen", "garden", "plumbing", "roof"]}
+{"stamp": "a7e2481e3146", "job": "order", "n": 3, "ok": true, "cost": 0.0005565, "got": ["garden", "inspection", "plumbing", "roof", "tiles", "windows", "doors", "kitchen"]}
+{"stamp": "fac496ce6ce0", "job": "order", "n": 4, "ok": true, "cost": 0.0007752, "got": ["windows", "roof", "wiring", "tiles", "plumbing", "floor", "walls", "kitchen"]}
+{"stamp": "fac496ce6ce0", "job": "order", "n": 5, "ok": true, "cost": 0.0006639, "got": ["doors", "paint", "tiles", "walls", "windows", "wiring", "roof", "garden"]}
+{"stamp": "a7e2481e3146", "job": "order", "n": 2, "ok": true, "cost": 0.0008603, "got": ["doors", "garden", "kitchen", "tiles", "wiring", "floor", "walls", "windows"]}
+{"stamp": "a7e2481e3146", "job": "order", "n": 5, "ok": true, "cost": 0.0009272, "got": ["doors", "paint", "tiles", "walls", "windows", "roof", "wiring", "garden"]}
+{"stamp": "fac496ce6ce0", "job": "order", "n": 2, "ok": true, "cost": 0.0007935, "got": ["garden", "kitchen", "tiles", "wiring", "floor", "walls", "windows", "doors"]}
+{"stamp": "a7e2481e3146", "job": "order", "n": 4, "ok": true, "cost": 0.0010362, "got": ["roof", "windows", "tiles", "wiring", "walls", "plumbing", "floor", "kitchen"]}
+{"stamp": "ea5aac52ba2e", "job": "order", "n": 3, "ok": true, "cost": 0.0003912, "got": ["garden", "plumbing", "roof", "windows", "tiles", "inspection", "doors", "kitchen"]}
+{"stamp": "ea5aac52ba2e", "job": "order", "n": 2, "ok": true, "cost": 0.0003964, "got": ["wiring", "garden", "kitchen", "floor", "walls", "windows", "tiles", "doors"]}
+{"stamp": "ea5aac52ba2e", "job": "order", "n": 4, "ok": true, "cost": 0.0004688, "got": ["roof", "windows", "tiles", "wiring", "plumbing", "floor", "walls", "kitchen"]}
+{"stamp": "556adea0ca43", "job": "jsonfix", "n": 2, "ok": true, "cost": 0.0004564, "got": [{"limits": {"cpu": 2, "note": null}, "name": "alpha", "on": false, "path": "C:\\data\\new", "port": 7308, "tags": ["red", "a:b", "x,y"], "url": "http://h/54 // main"}]}
+{"stamp": "ea5aac52ba2e", "job": "order", "n": 5, "ok": true, "cost": 0.0004482, "got": ["doors", "walls", "paint", "tiles", "windows", "roof", "wiring", "garden"]}
+{"stamp": "556adea0ca43", "job": "jsonfix", "n": 4, "ok": true, "cost": 0.0003007, "got": [{"limits": {"cpu": 8, "note": null}, "name": "it's fine", "on": false, "path": "C:\\data\\new", "port": 4971, "tags": ["red", "blue", "a:b"], "url": "http://h/13 // main"}]}
+{"stamp": "556adea0ca43", "job": "jsonfix", "n": 3, "ok": false, "cost": 0.0005002, "got": ["red", "a:b", "x,y"]}
+{"stamp": "556adea0ca43", "job": "jsonfix", "n": 5, "ok": true, "cost": 0.0005183, "got": [{"limits": {"cpu": 2, "note": null}, "name": "beta run", "on": true, "path": "C:\\data\\new", "port": 5668, "tags": ["x,y", "red", "blue"], "url": "http://h/47 // main"}]}
+{"stamp": "cd873a58a22e", "job": "jsonfix", "n": 5, "ok": true, "cost": 0.0004808, "got": [{"limits": {"cpu": 2, "note": null}, "name": "beta run", "on": true, "path": "C:\\data\\new", "port": 5668, "tags": ["x,y", "red", "blue"], "url": "http://h/47 // main"}]}
+{"stamp": "cd873a58a22e", "job": "jsonfix", "n": 2, "ok": true, "cost": 0.0005517, "got": [{"limits": {"cpu": 2, "note": null}, "name": "alpha", "on": false, "path": "C:\\data\\new", "port": 7308, "tags": ["red", "a:b", "x,y"], "url": "http://h/54 // main"}]}
+{"stamp": "cd873a58a22e", "job": "jsonfix", "n": 3, "ok": true, "cost": 0.0005742, "got": [{"limits": {"cpu": 6, "note": null}, "name": "alpha", "on": false, "path": "C:\\data\\new", "port": 5657, "tags": ["red", "a:b", "x,y"], "url": "http://h/77 // main"}]}
+{"stamp": "cd873a58a22e", "job": "jsonfix", "n": 4, "ok": true, "cost": 0.0005126, "got": [{"limits": {"cpu": 8, "note": null}, "name": "it's fine", "on": false, "path": "C:\\data\\new", "port": 4971, "tags": ["red", "blue", "a:b"], "url": "http://h/13 // main"}]}
+{"stamp": "8eb4b0b2a02a", "job": "jsonfix", "n": 2, "ok": true, "cost": 0.0007417, "got": [{"limits": {"cpu": 2, "note": null}, "name": "alpha", "on": false, "path": "C:\\data\\new", "port": 7308, "tags": ["red", "a:b", "x,y"], "url": "http://h/54 // main"}]}
+{"stamp": "8eb4b0b2a02a", "job": "jsonfix", "n": 3, "ok": true, "cost": 0.0006119, "got": [{"limits": {"cpu": 6, "note": null}, "name": "alpha", "on": false, "path": "C:\\data\\new", "port": 5657, "tags": ["red", "a:b", "x,y"], "url": "http://h/77 // main"}]}
+{"stamp": "8eb4b0b2a02a", "job": "jsonfix", "n": 5, "ok": true, "cost": 0.0007221, "got": [{"limits": {"cpu": 2, "note": null}, "name": "beta run", "on": true, "path": "C:\\data\\new", "port": 5668, "tags": ["x,y", "red", "blue"], "url": "http://h/47 // main"}]}
+{"stamp": "8eb4b0b2a02a", "job": "jsonfix", "n": 4, "ok": true, "cost": 0.0006812, "got": [{"limits": {"cpu": 8, "note": null}, "name": "it's fine", "on": false, "path": "C:\\data\\new", "port": 4971, "tags": ["red", "blue", "a:b"], "url": "http://h/13 // main"}]}
+{"stamp": "219e25f6a7d5", "job": "jsonfix", "n": 4, "ok": true, "cost": 0.0003262, "got": [{"limits": {"cpu": 8, "note": null}, "name": "it's fine", "on": false, "path": "C:\\data\\new", "port": 4971, "tags": ["red", "blue", "a:b"], "url": "http://h/13 // main"}]}
+{"stamp": "219e25f6a7d5", "job": "jsonfix", "n": 5, "ok": true, "cost": 0.0003251, "got": [{"limits": {"cpu": 2, "note": null}, "name": "beta run", "on": true, "path": "C:\\data\\new", "port": 5668, "tags": ["x,y", "red", "blue"], "url": "http://h/47 // main"}]}
+{"stamp": "219e25f6a7d5", "job": "jsonfix", "n": 3, "ok": true, "cost": 0.0003255, "got": [{"limits": {"cpu": 6, "note": null}, "name": "alpha", "on": false, "path": "C:\\data\\new", "port": 5657, "tags": ["red", "a:b", "x,y"], "url": "http://h/77 // main"}]}
+{"stamp": "219e25f6a7d5", "job": "jsonfix", "n": 2, "ok": true, "cost": 0.0004171, "got": [{"limits": {"cpu": 2, "note": null}, "name": "alpha", "on": false, "path": "C:\\data\\new", "port": 7308, "tags": ["red", "a:b", "x,y"], "url": "http://h/54 // main"}]}
+{"stamp": "6343c2dd2193", "job": "jsonfix", "n": 2, "ok": true, "cost": 0.0006387, "got": [{"limits": {"cpu": 2, "note": null}, "name": "alpha", "on": false, "path": "C:\\data\\new", "port": 7308, "tags": ["red", "a:b", "x,y"], "url": "http://h/54 // main"}]}
+{"stamp": "6343c2dd2193", "job": "jsonfix", "n": 4, "ok": true, "cost": 0.0006502, "got": [{"limits": {"cpu": 8, "note": null}, "name": "it's fine", "on": false, "path": "C:\\data\\new", "port": 4971, "tags": ["red", "blue", "a:b"], "url": "http://h/13 // main"}]}
+{"stamp": "6343c2dd2193", "job": "jsonfix", "n": 3, "ok": true, "cost": 0.0008276, "got": [{"limits": {"cpu": 6, "note": null}, "name": "alpha", "on": false, "path": "C:\\data\\new", "port": 5657, "tags": ["red", "a:b", "x,y"], "url": "http://h/77 // main"}]}
+{"stamp": "2ab1099f0e41", "job": "flag", "n": 4, "ok": true, "cost": 0.0003913, "got": ["--keep", "9", "--skip", "*.tmp", "--skip", "*.mp4", "--zip", "--dry-run"]}
+{"stamp": "2ab1099f0e41", "job": "flag", "n": 5, "ok": true, "cost": 0.0003933, "got": ["--to", "backups", "--skip", "*.tmp", "--dry-run", "--quiet"]}
+{"stamp": "2ab1099f0e41", "job": "flag", "n": 3, "ok": true, "cost": 0.0003519, "got": ["--to", "backups", "--skip", "*.mp4", "--skip", "*.tmp", "--keep", "10"]}
+{"stamp": "6343c2dd2193", "job": "jsonfix", "n": 5, "ok": true, "cost": 0.0007103, "got": [{"limits": {"cpu": 2, "note": null}, "name": "beta run", "on": true, "path": "C:\\data\\new", "port": 5668, "tags": ["x,y", "red", "blue"], "url": "http://h/47 // main"}]}
+{"stamp": "f14662b4a62f", "job": "flag", "n": 2, "ok": true, "cost": 0.0004222, "got": ["--keep", "5", "--zip", "--since", "2025-08-19", "--verify", "--quiet"]}
+{"stamp": "2ab1099f0e41", "job": "flag", "n": 2, "ok": true, "cost": 0.0004361, "got": ["--keep", "5", "--zip", "--since", "2025-08-19", "--verify", "--quiet"]}
+{"stamp": "f14662b4a62f", "job": "flag", "n": 3, "ok": true, "cost": 0.000367, "got": ["--to", "backups", "--skip", "*.mp4", "--skip", "*.tmp", "--keep", "10"]}
+{"stamp": "d4a0f886bdad", "job": "flag", "n": 2, "ok": true, "cost": 0.0006167, "got": ["--keep", "5", "--zip", "--since", "2025-08-19", "--verify", "--quiet"]}
+{"stamp": "927ead8251e3", "job": "flag", "n": 2, "ok": true, "cost": 0.0003389, "got": ["--keep", "5", "--zip", "--since", "2025-08-19", "--verify", "--quiet"]}
+{"stamp": "f14662b4a62f", "job": "flag", "n": 4, "ok": true, "cost": 0.0003887, "got": ["--keep", "9", "--zip", "--skip", "*.tmp", "--skip", "*.mp4", "--dry-run"]}
+{"stamp": "f14662b4a62f", "job": "flag", "n": 5, "ok": true, "cost": 0.0005075, "got": ["--to", "backups", "--skip", "*.tmp", "--quiet", "--dry-run"]}
+{"stamp": "d4a0f886bdad", "job": "flag", "n": 3, "ok": true, "cost": 0.0005218, "got": ["--to", "backups", "--skip", "*.mp4", "--skip", "*.tmp", "--keep", "10"]}
+{"stamp": "d4a0f886bdad", "job": "flag", "n": 4, "ok": true, "cost": 0.0006333, "got": ["--skip", "*.tmp", "--keep", "9", "--dry-run", "--skip", "*.mp4", "--zip"]}
+{"stamp": "d4a0f886bdad", "job": "flag", "n": 5, "ok": true, "cost": 0.0006944, "got": ["--to", "backups", "--skip", "*.tmp", "--quiet", "--dry-run"]}
+{"stamp": "927ead8251e3", "job": "flag", "n": 5, "ok": true, "cost": 0.0005569, "got": ["--to", "backups", "--skip", "*.tmp", "--dry-run", "--quiet"]}
+{"stamp": "eae525636624", "job": "flag", "n": 4, "ok": true, "cost": 0.0005608, "got": ["--skip", "*.tmp", "--keep", "9", "--skip", "*.mp4", "--zip", "--dry-run"]}
+{"stamp": "eae525636624", "job": "flag", "n": 3, "ok": true, "cost": 0.0005227, "got": ["--to", "backups", "--skip", "*.mp4", "--skip", "*.tmp", "--keep", "10"]}
+{"stamp": "eae525636624", "job": "flag", "n": 2, "ok": true, "cost": 0.0005519, "got": ["--keep", "5", "--zip", "--since", "2025-08-19", "--verify", "--quiet"]}
+{"stamp": "927ead8251e3", "job": "flag", "n": 4, "ok": false, "cost": 0.0003411, "got": ["--skip", "*.tmp", "--keep", "9", "--skip", "*.mp4", "--dry-run"]}
+{"stamp": "927ead8251e3", "job": "flag", "n": 3, "ok": true, "cost": 0.0003402, "got": ["--to", "backups", "--skip", "*.mp4", "--skip", "*.tmp", "--keep", "10"]}
+{"stamp": "eae525636624", "job": "flag", "n": 5, "ok": true, "cost": 0.0006092, "got": ["--to", "backups", "--skip", "*.tmp", "--dry-run", "--quiet"]}
+{"stamp": "1aa7f4a9ad10", "job": "sql", "n": 2, "ok": true, "cost": 0.0004258, "got": ["SELECT title, hours FROM tasks WHERE state = 'done' AND hours > 4;"]}
+{"stamp": "4de251ca8b79", "job": "sql", "n": 2, "ok": true, "cost": 0.0003115, "got": ["SELECT title, hours FROM tasks WHERE state = 'done' AND hours > 4;"]}
+{"stamp": "1aa7f4a9ad10", "job": "sql", "n": 3, "ok": true, "cost": 0.0004691, "got": ["SELECT t.title FROM tasks t LEFT JOIN people p ON t.owner = p.id WHERE p.id IS NULL;"]}
+{"stamp": "4de251ca8b79", "job": "sql", "n": 5, "ok": true, "cost": 0.0003441, "got": ["SELECT p.name FROM people p WHERE EXISTS (SELECT 1 FROM tasks t WHERE t.owner = p.id) AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.owner = p.id AND t.state <> 'done')"]}
+{"stamp": "1aa7f4a9ad10", "job": "sql", "n": 4, "ok": true, "cost": 0.0004078, "got": ["SELECT team, COUNT(*) AS people FROM people GROUP BY team;"]}
+{"stamp": "1aa7f4a9ad10", "job": "sql", "n": 5, "ok": true, "cost": 0.0005777, "got": ["SELECT p.name FROM people p JOIN tasks t ON t.owner = p.id GROUP BY p.id, p.name HAVING SUM(CASE WHEN t.state = 'done' THEN 0 ELSE 1 END) = 0"]}
+{"stamp": "4de251ca8b79", "job": "sql", "n": 4, "ok": true, "cost": 0.0003099, "got": ["SELECT team, COUNT(*) AS member_count FROM people GROUP BY team;"]}
+{"stamp": "4de251ca8b79", "job": "sql", "n": 3, "ok": true, "cost": 0.0003161, "got": ["SELECT title FROM tasks WHERE owner IS NULL OR owner NOT IN (SELECT id FROM people);"]}
+{"stamp": "e0b3feaa3e43", "job": "sql", "n": 2, "ok": true, "cost": 0.0004978, "got": ["SELECT title, hours FROM tasks WHERE state = 'done' AND hours > 4;"]}
+{"stamp": "e0b3feaa3e43", "job": "sql", "n": 4, "ok": true, "cost": 0.0005537, "got": ["SELECT team, COUNT(*) FROM people GROUP BY team;"]}
+{"stamp": "05401a509bac", "job": "sql", "n": 2, "ok": true, "cost": 0.000547, "got": ["SELECT title, hours FROM tasks WHERE state = 'done' AND hours > 4;"]}
+{"stamp": "05401a509bac", "job": "sql", "n": 4, "ok": true, "cost": 0.0004843, "got": ["SELECT team, COUNT(*) AS people FROM people GROUP BY team;"]}
+{"stamp": "05401a509bac", "job": "sql", "n": 5, "ok": true, "cost": 0.0006657, "got": ["SELECT p.name FROM people p WHERE EXISTS (SELECT 1 FROM tasks t WHERE t.owner = p.id) AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.owner = p.id AND t.state <> 'done')"]}
+{"stamp": "e0b3feaa3e43", "job": "sql", "n": 5, "ok": true, "cost": 0.0006129, "got": ["SELECT p.name FROM people p WHERE EXISTS (SELECT 1 FROM tasks t WHERE t.owner = p.id) AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.owner = p.id AND t.state <> 'done');"]}
+{"stamp": "e0b3feaa3e43", "job": "sql", "n": 3, "ok": true, "cost": 0.0004667, "got": ["SELECT title FROM tasks WHERE owner IS NULL;"]}
+{"stamp": "05401a509bac", "job": "sql", "n": 3, "ok": true, "cost": 0.0006033, "got": ["SELECT t.title FROM tasks t WHERE t.owner IS NULL OR NOT EXISTS (SELECT 1 FROM people p WHERE p.id = t.owner);"]}
+{"stamp": "0bd5ba8ff130", "job": "weave", "n": 2, "ok": true, "cost": 0.0004407, "got": ["host = 'h1'", "port = 7136", "debug = False", "retries = 7", "names = ['a', 'b']", "def go(x):", "    return x + 2"]}
+{"stamp": "ffffef3cc6c0", "job": "sql", "n": 2, "ok": true, "cost": 0.0004282, "got": ["SELECT title, hours FROM tasks WHERE state='done' AND hours>4"]}
+{"stamp": "0bd5ba8ff130", "job": "weave", "n": 4, "ok": false, "cost": 0.0002967, "got": ["host = 'mine'", "port = 5307", "debug = False", "retries = 3", "names = ['a', 'b']", "log = 'run.log'", "def go(x):", "    return x + 1"]}
+{"stamp": "ffffef3cc6c0", "job": "sql", "n": 3, "ok": true, "cost": 0.0004246, "got": ["SELECT title FROM tasks WHERE owner IS NULL"]}
+{"stamp": "0bd5ba8ff130", "job": "weave", "n": 3, "ok": false, "cost": 0.0003036, "got": ["host = 'h9'", "port = 8443", "user = 'root'", "debug = True", "retries = 3", "names = ['a', 'b']", "log = 'out.txt'", "def go(x):", "    return x + 1"]}
+{"stamp": "ffffef3cc6c0", "job": "sql", "n": 4, "ok": true, "cost": 0.0004273, "got": ["SELECT team, COUNT(*) AS members FROM people GROUP BY team"]}
+{"stamp": "ffffef3cc6c0", "job": "sql", "n": 5, "ok": true, "cost": 0.0005376, "got": ["SELECT name FROM people WHERE id IN (SELECT owner FROM tasks WHERE owner IS NOT NULL) AND id NOT IN (SELECT owner FROM tasks WHERE state<>'done' AND owner IS NOT NULL)"]}
+{"stamp": "0bd5ba8ff130", "job": "weave", "n": 5, "ok": true, "cost": 0.0003156, "got": ["host = 'h7'", "user = 'root'", "port = 8443", "debug = False", "retries = 3", "names = ['a', 'b']", "log = 'run.log'", "def go(x):", "    return x + 1"]}
+{"stamp": "162a399ecf3c", "job": "weave", "n": 3, "ok": true, "cost": 0.0004817, "got": ["host = 'h9'", "user = 'root'", "port = 8443", "debug = True", "retries = 3", "names = ['a', 'b']", "log = 'out.txt'", "def go(x):", "    return x + 1"]}
+{"stamp": "fee8734392b3", "job": "weave", "n": 5, "ok": true, "cost": 0.0004482, "got": ["host = 'h7'", "user = 'root'", "port = 8443", "debug = False", "retries = 3", "names = ['a', 'b']", "log = 'run.log'", "def go(x):", "    return x + 1"]}
+{"stamp": "fee8734392b3", "job": "weave", "n": 2, "ok": true, "cost": 0.0004176, "got": ["host = 'h1'", "port = 7136", "debug = False", "retries = 7", "names = ['a', 'b']", "def go(x):", "    return x + 2"]}
+{"stamp": "fee8734392b3", "job": "weave", "n": 4, "ok": true, "cost": 0.0004548, "got": ["host = 'mine'", "port = 5307", "debug = False", "retries = 3", "log = 'run.log'", "def go(x):", "    return x + 1"]}
+{"stamp": "fee8734392b3", "job": "weave", "n": 3, "ok": true, "cost": 0.0004506, "got": ["host = 'h9'", "user = 'root'", "port = 8443", "debug = True", "retries = 3", "names = ['a', 'b']", "log = 'out.txt'", "def go(x):", "    return x + 1"]}
+{"stamp": "162a399ecf3c", "job": "weave", "n": 2, "ok": true, "cost": 0.0005488, "got": ["host = 'h1'", "port = 7136", "debug = False", "retries = 7", "names = ['a', 'b']", "def go(x):", "    return x + 2"]}
+{"stamp": "162a399ecf3c", "job": "weave", "n": 5, "ok": true, "cost": 0.0005474, "got": ["host = 'h7'", "user = 'root'", "port = 8443", "debug = False", "retries = 3", "names = ['a', 'b']", "log = 'run.log'", "def go(x):", "    return x + 1"]}
+{"stamp": "162a399ecf3c", "job": "weave", "n": 4, "ok": true, "cost": 0.0006418, "got": ["host = 'mine'", "port = 5307", "debug = False", "retries = 3", "log = 'run.log'", "def go(x):", "    return x + 1"]}
+{"stamp": "7b3c49843470", "job": "weave", "n": 3, "ok": true, "cost": 0.0004061, "got": ["host = 'h9'", "user = 'root'", "port = 8443", "debug = True", "retries = 3", "names = ['a', 'b']", "log = 'out.txt'", "def go(x):", "    return x + 1"]}
+{"stamp": "7b3c49843470", "job": "weave", "n": 2, "ok": false, "cost": 0.0003306, "got": ["host = 'h1'", "port = 7136", "debug = False", "retries = 7", "names = ['a', 'b']", "log = 'out.txt'", "def go(x):", "    return x + 2"]}
+{"stamp": "7b3c49843470", "job": "weave", "n": 4, "ok": true, "cost": 0.0003239, "got": ["host = 'mine'", "port = 5307", "debug = False", "retries = 3", "log = 'run.log'", "def go(x):", "    return x + 1"]}
+{"stamp": "7b3c49843470", "job": "weave", "n": 5, "ok": true, "cost": 0.0003361, "got": ["host = 'h7'", "user = 'root'", "port = 8443", "debug = False", "retries = 3", "names = ['a', 'b']", "log = 'run.log'", "def go(x):", "    return x + 1"]}
+{"stamp": "96e0bfa4c63c", "job": "weave", "n": 3, "ok": true, "cost": 0.0004893, "got": ["host = 'h9'", "user = 'root'", "port = 8443", "debug = True", "retries = 3", "names = ['a', 'b']", "log = 'out.txt'", "def go(x):", "    return x + 1"]}
+{"stamp": "96e0bfa4c63c", "job": "weave", "n": 4, "ok": true, "cost": 0.0005813, "got": ["host = 'mine'", "port = 5307", "debug = False", "retries = 3", "log = 'run.log'", "def go(x):", "    return x + 1"]}
+{"stamp": "96e0bfa4c63c", "job": "weave", "n": 2, "ok": true, "cost": 0.0005832, "got": ["host = 'h1'", "port = 7136", "debug = False", "retries = 7", "names = ['a', 'b']", "def go(x):", "    return x + 2"]}
+{"stamp": "96e0bfa4c63c", "job": "weave", "n": 5, "ok": true, "cost": 0.0005447, "got": ["host = 'h7'", "user = 'root'", "port = 8443", "debug = False", "retries = 3", "names = ['a', 'b']", "log = 'run.log'", "def go(x):", "    return x + 1"]}
+{"stamp": "baf42f3ceadb", "job": "typo", "n": 3, "ok": false, "cost": 0.0002806, "got": [["recieve_all", "receive_all"], ["retruns", "returns"], ["occasionaly", "occasionally"], ["Colour", "Color"]]}
+{"stamp": "baf42f3ceadb", "job": "typo", "n": 2, "ok": true, "cost": 0.0003824, "got": []}
+{"stamp": "baf42f3ceadb", "job": "typo", "n": 5, "ok": true, "cost": 0.0004136, "got": [["occasionaly", "occasionally"], ["restrat", "restart"], ["dangerus", "dangerous"]]}
+{"stamp": "baf42f3ceadb", "job": "typo", "n": 4, "ok": true, "cost": 0.0003997, "got": [["setings", "settings"], ["restrat", "restart"], ["shedule", "schedule"], ["neccessary", "necessary"], ["recieve", "receive"]]}
+{"stamp": "eaaec83d03a8", "job": "typo", "n": 2, "ok": true, "cost": 0.0003713, "got": []}
+{"stamp": "eaaec83d03a8", "job": "typo", "n": 3, "ok": true, "cost": 0.0003808, "got": [["occasionaly", "occasionally"], ["retruns", "returns"]]}
+{"stamp": "eaaec83d03a8", "job": "typo", "n": 4, "ok": true, "cost": 0.0004701, "got": [["setings", "settings"], ["restrat", "restart"], ["shedule", "schedule"], ["neccessary", "necessary"], ["recieve", "receive"]]}
+{"stamp": "eaaec83d03a8", "job": "typo", "n": 5, "ok": true, "cost": 0.0004253, "got": [["occasionaly", "occasionally"], ["restrat", "restart"], ["dangerus", "dangerous"]]}
+{"stamp": "0057f39ed2a4", "job": "typo", "n": 3, "ok": true, "cost": 0.0004956, "got": [["occasionaly", "occasionally"], ["retruns", "returns"]]}
+{"stamp": "0057f39ed2a4", "job": "typo", "n": 2, "ok": true, "cost": 0.0004598, "got": []}
+{"stamp": "0057f39ed2a4", "job": "typo", "n": 5, "ok": true, "cost": 0.0004669, "got": [["occasionaly", "occasionally"], ["restrat", "restart"], ["dangerus", "dangerous"]]}
+{"stamp": "002d5159acc8", "job": "typo", "n": 2, "ok": true, "cost": 0.0004748, "got": []}
+{"stamp": "0057f39ed2a4", "job": "typo", "n": 4, "ok": true, "cost": 0.0005223, "got": [["setings", "settings"], ["restrat", "restart"], ["shedule", "schedule"], ["neccessary", "necessary"], ["recieve", "receive"]]}
+{"stamp": "002d5159acc8", "job": "typo", "n": 4, "ok": true, "cost": 0.0004386, "got": [["setings", "settings"], ["restrat", "restart"], ["shedule", "schedule"], ["neccessary", "necessary"], ["recieve", "receive"]]}
+{"stamp": "002d5159acc8", "job": "typo", "n": 3, "ok": false, "cost": 0.0004866, "got": ["retruns", "returns"]}
+{"stamp": "002d5159acc8", "job": "typo", "n": 5, "ok": true, "cost": 0.0004061, "got": [["occasionaly", "occasionally"], ["restrat", "restart"], ["dangerus", "dangerous"]]}
+{"stamp": "64fe790310c7", "job": "typo", "n": 3, "ok": true, "cost": 0.0003714, "got": [["occasionaly", "occasionally"], ["retruns", "returns"]]}
+{"stamp": "64fe790310c7", "job": "typo", "n": 2, "ok": true, "cost": 0.0003356, "got": []}
+{"stamp": "64fe790310c7", "job": "typo", "n": 4, "ok": false, "cost": 0.0003198, "got": [["setings", "settings"], ["restrat", "restart"], ["shedule", "schedule"], ["committee", "committee"], ["neccessary", "necessary"], ["recieve", "receive"]]}
+{"stamp": "64fe790310c7", "job": "typo", "n": 5, "ok": true, "cost": 0.0003892, "got": [["occasionaly", "occasionally"], ["restrat", "restart"], ["dangerus", "dangerous"]]}
+{"stamp": "ed019097f8ff", "job": "redact", "n": 5, "ok": false, "cost": 0.0002881, "got": ["+97 726 9905", "lena.osei@mail.test", "Lena Osei", "Viktor Lind", "Tom Ibarra", "13 Station Street, Lisbon"]}
+{"stamp": "ed019097f8ff", "job": "redact", "n": 2, "ok": true, "cost": 0.0004996, "got": ["Marta Kovac", "Lena Osei", "Lena", "68 Elm Lane", "Noah Brandt", "+49 478 2997", "noah.brandt@mail.test"]}
+{"stamp": "ed019097f8ff", "job": "redact", "n": 3, "ok": true, "cost": 0.0005697, "got": ["Grace Mbeki", "+58 478 9601", "grace.mbeki@mail.test", "Kemal Aydin", "Kemal", "Lena Osei", "61 Elm Street"]}
+{"stamp": "ed019097f8ff", "job": "redact", "n": 4, "ok": true, "cost": 0.0005006, "got": ["Amy Zhao", "+21 580 7855", "amy.zhao@mail.test", "4 Mill Street", "Kemal Aydin", "Kemal", "Viktor Lind"]}
+{"stamp": "fdf9feec5cde", "job": "redact", "n": 3, "ok": false, "cost": 0.0002927, "got": ["Grace Mbeki", "+58 478 9601", "grace.mbeki@mail.test", "Kemal Aydin", "Lena Osei", "Kemal", "61 Elm Street, Lisbon"]}
+{"stamp": "fdf9feec5cde", "job": "redact", "n": 4, "ok": false, "cost": 0.0002888, "got": ["+21 580 7855", "amy.zhao@mail.test", "Amy Zhao", "4 Mill Street, Lisbon", "Kemal Aydin", "Viktor Lind"]}
+{"stamp": "fdf9feec5cde", "job": "redact", "n": 2, "ok": false, "cost": 0.0002942, "got": ["Noah Brandt", "+49 478 2997", "noah.brandt@mail.test", "Lena Osei", "Marta Kovac", "Lena", "68 Elm Lane, Lisbon", "Lisbon"]}
+{"stamp": "fdf9feec5cde", "job": "redact", "n": 5, "ok": false, "cost": 0.0002894, "got": ["Lena Osei", "+97 726 9905", "lena.osei@mail.test", "Tom", "Viktor Lind", "Tom Ibarra", "13 Station Street, Lisbon"]}
+{"stamp": "f8fa8d28f07d", "job": "redact", "n": 2, "ok": true, "cost": 0.0007201, "got": ["Lena Osei", "Lena", "Marta Kovac", "68 Elm Lane", "Noah Brandt", "+49 478 2997", "noah.brandt@mail.test"]}
+{"stamp": "f8fa8d28f07d", "job": "redact", "n": 4, "ok": false, "cost": 0.0005493, "got": ["Amy Zhao", "+21 580 7855", "amy.zhao@mail.test", "4 Mill Street", "Kemal Aydin", "Viktor Lind"]}
+{"stamp": "f8fa8d28f07d", "job": "redact", "n": 3, "ok": true, "cost": 0.0006249, "got": ["Grace Mbeki", "+58 478 9601", "grace.mbeki@mail.test", "Kemal Aydin", "Kemal", "Lena Osei", "61 Elm Street"]}
+{"stamp": "f8fa8d28f07d", "job": "redact", "n": 5, "ok": true, "cost": 0.0007242, "got": ["Lena Osei", "+97 726 9905", "lena.osei@mail.test", "Tom Ibarra", "Tom", "Viktor Lind", "13 Station Street"]}
+{"stamp": "622b37104233", "job": "redact", "n": 3, "ok": true, "cost": 0.0003144, "got": ["Grace Mbeki", "+58 478 9601", "grace.mbeki@mail.test", "Kemal", "Lena Osei", "Kemal Aydin", "61 Elm Street"]}
+{"stamp": "622b37104233", "job": "redact", "n": 5, "ok": true, "cost": 0.0003113, "got": ["Lena Osei", "+97 726 9905", "lena.osei@mail.test", "Tom", "Viktor Lind", "Tom Ibarra", "13 Station Street"]}
+{"stamp": "622b37104233", "job": "redact", "n": 2, "ok": true, "cost": 0.0003127, "got": ["Lena Osei", "Marta Kovac", "Noah Brandt", "Lena", "+49 478 2997", "noah.brandt@mail.test", "68 Elm Lane"]}
+{"stamp": "622b37104233", "job": "redact", "n": 4, "ok": true, "cost": 0.000314, "got": ["Amy Zhao", "+21 580 7855", "amy.zhao@mail.test", "4 Mill Street", "Kemal Aydin", "Viktor Lind", "Kemal"]}
+{"stamp": "3f298775592b", "job": "redact", "n": 3, "ok": true, "cost": 0.000632, "got": ["Grace Mbeki", "+58 478 9601", "grace.mbeki@mail.test", "Kemal Aydin", "Kemal", "Lena Osei", "61 Elm Street"]}
+{"stamp": "3f298775592b", "job": "redact", "n": 5, "ok": true, "cost": 0.0008348, "got": ["Lena Osei", "+97 726 9905", "lena.osei@mail.test", "Tom Ibarra", "Tom", "Viktor Lind", "13 Station Street"]}
+{"stamp": "3f298775592b", "job": "redact", "n": 4, "ok": true, "cost": 0.0007446, "got": ["Amy Zhao", "+21 580 7855", "amy.zhao@mail.test", "4 Mill Street", "Kemal Aydin", "Kemal", "Viktor Lind"]}
+{"stamp": "3f298775592b", "job": "redact", "n": 2, "ok": true, "cost": 0.0006582, "got": ["Lena Osei", "Lena", "Marta Kovac", "Noah Brandt", "+49 478 2997", "noah.brandt@mail.test", "68 Elm Lane"]}
+{"stamp": "3f78d1cf201e", "job": "shrink", "n": 2, "ok": true, "cost": 0.0005503, "got": ["`cache.warm` fixed: the problem was the retry loop in `app/menu.ts`; 32 places changed. Of 356 tests, all pass except 2. Those 2 must not be merged or worked on before end of week; their owners are still deciding."]}
+{"stamp": "3f78d1cf201e", "job": "shrink", "n": 3, "ok": true, "cost": 0.0005068, "got": ["`cache.warm` fixed: bug was in `app/menu.ts` retry loop; 64 places changed. 838 tests pass except 7. Those 7 should not be merged or worked on before end of week; owners still deciding."]}
+{"stamp": "3f78d1cf201e", "job": "shrink", "n": 5, "ok": false, "cost": 0.0005017, "got": ["gate.run: fault in `src/load.py` retry loop. 30 places changed. 955 tests, all passing except 8. Those 8 must not be merged or worked on before end of week; owners still deciding."]}
+{"stamp": "3f78d1cf201e", "job": "shrink", "n": 4, "ok": true, "cost": 0.0005728, "got": ["`gate.run` update: bug was in the retry loop in `src/load.py`; 83 places changed. 161 tests, 7 failing. Do not merge or touch those 7 before week's end; owners still deciding."]}
+{"stamp": "99b7d1d99e30", "job": "shrink", "n": 2, "ok": true, "cost": 0.0005976, "got": ["`cache.warm` problem was in the retry loop in `app/menu.ts`; `32` places changed. `356` tests pass except `2`, which should not be merged or worked on before end of week while owners discuss the right fix."]}
+{"stamp": "99b7d1d99e30", "job": "shrink", "n": 4, "ok": true, "cost": 0.0006058, "got": ["`gate.run` was fixed in the retry loop in `src/load.py`, with 83 places changed. All 161 tests pass except 7. Those 7 should not be merged or worked on before the end of the week, because their owners are still deciding the right approach."]}
+{"stamp": "99b7d1d99e30", "job": "shrink", "n": 3, "ok": true, "cost": 0.0005558, "got": ["`cache.warm` update: the bug was in `app/menu.ts` (the retry loop), and 64 places needed changes. 838 tests pass except `7`, which should not be merged or worked on before the end of the week while their owners decide the right approach."]}
+{"stamp": "99b7d1d99e30", "job": "shrink", "n": 5, "ok": true, "cost": 0.0004958, "got": ["`gate.run` fix: the problem was in `src/load.py`, the retry loop, and 30 places had to change. 955 tests pass except 8, which should not be merged or worked on before the end of the week while their owners decide the right approach."]}
+{"stamp": "78b990160ef2", "job": "shrink", "n": 3, "ok": true, "cost": 0.0007563, "got": ["`cache.warm` fix: the retry loop in `app/menu.ts` was the cause; `64` places changed. `838` tests, all passing except `7`. Those `7` should not be merged or worked on before end of week; owners still discussing."]}
+{"stamp": "78b990160ef2", "job": "shrink", "n": 2, "ok": true, "cost": 0.0008209, "got": ["`cache.warm` problem was in `app/menu.ts`, the retry loop; 32 places changed. All 356 tests pass except 2, which must not be merged or worked on before end of week while their owners decide the right fix."]}
+{"stamp": "ebdf25f784f0", "job": "shrink", "n": 3, "ok": true, "cost": 0.0003148, "got": ["`cache.warm`: bug in app/menu.ts, 64 places changed. 838 tests pass except 7; do not merge those 7 before the end of the week."]}
+{"stamp": "ebdf25f784f0", "job": "shrink", "n": 2, "ok": true, "cost": 0.0003157, "got": ["`cache.warm`: bug in app/menu.ts, 32 places changed. 356 tests pass except 2; do not merge or work on those 2 before the weekend."]}
+{"stamp": "ebdf25f784f0", "job": "shrink", "n": 5, "ok": true, "cost": 0.0003123, "got": ["`gate.run`: bug in src/load.py, 30 places changed. 955 tests pass except 8; do not merge those 8 before the week ends."]}
+{"stamp": "ebdf25f784f0", "job": "shrink", "n": 4, "ok": true, "cost": 0.0003156, "got": ["`gate.run`: bug in src/load.py retry loop, 83 places changed. 161 tests pass except 7; do not merge or work on those 7 before end of week."]}
+{"stamp": "78b990160ef2", "job": "shrink", "n": 5, "ok": true, "cost": 0.0006359, "got": ["`gate.run` fix is in the retry loop of `src/load.py`: 30 places changed. 955 tests pass except 8, which must not be merged or worked on before end of week; their owners are still deciding."]}
+{"stamp": "78b990160ef2", "job": "shrink", "n": 4, "ok": true, "cost": 0.0009133, "got": ["`gate.run` fix is in the retry loop in `src/load.py`: `83` places changed, `161` tests, all passing except `7`. Those `7` should not be merged or worked on before the end of the week; their owners are still discussing the right fix."]}
+{"stamp": "07f1eab4c024", "job": "regex", "n": 3, "ok": true, "cost": 0.0002658, "got": ["^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"]}
+{"stamp": "07f1eab4c024", "job": "regex", "n": 4, "ok": true, "cost": 0.000258, "got": ["^(0|-?[1-9][0-9]*)$"]}
+{"stamp": "88871769a5ac", "job": "shrink", "n": 3, "ok": true, "cost": 0.0008183, "got": ["`cache.warm` fix: the problem was in `app/menu.ts`, where the retry loop lives. 64 places needed changes. 838 tests now pass except 7, which should not be merged or worked on before end of week; their owners are still deciding the right approach."]}
+{"stamp": "07f1eab4c024", "job": "regex", "n": 2, "ok": true, "cost": 0.0002549, "got": ["^[0-9a-f]{7,12}$"]}
+{"stamp": "88871769a5ac", "job": "shrink", "n": 4, "ok": true, "cost": 0.0009143, "got": ["Update on `gate.run`: the bug was in the retry loop in `src/load.py`, and 83 places needed changes. 161 tests pass except 7, which should not be merged or worked on before the end of the week while their owners still debate the right fix."]}
+{"stamp": "88871769a5ac", "job": "shrink", "n": 2, "ok": true, "cost": 0.0009913, "got": ["Update on `cache.warm`: the problem was in `app/menu.ts`, the retry loop. 32 places needed changes. Of 356 tests, all pass except 2; those should not be merged or worked on before week's end, as their owners are still deciding."]}
+{"stamp": "07f1eab4c024", "job": "regex", "n": 5, "ok": true, "cost": 0.0002616, "got": ["^\"(?:[^\"\\\\]|\\\\.)*\"$"]}
+{"stamp": "88871769a5ac", "job": "shrink", "n": 5, "ok": true, "cost": 0.0009183, "got": ["Update on `gate.run`: the bug was in `src/load.py`, the retry loop. `30` places needed changes. `955` tests now pass except `8`, which should not be merged or worked on before week's end; their owners are still deciding the right approach."]}
+{"stamp": "eda87cc8c55a", "job": "regex", "n": 2, "ok": true, "cost": 0.0002548, "got": ["^[0-9a-f]{7,12}\\Z"]}
+{"stamp": "eda87cc8c55a", "job": "regex", "n": 3, "ok": true, "cost": 0.0002652, "got": ["^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"]}
+{"stamp": "eda87cc8c55a", "job": "regex", "n": 4, "ok": true, "cost": 0.0003923, "got": ["(0|-?[1-9][0-9]*)"]}
+{"stamp": "eda87cc8c55a", "job": "regex", "n": 5, "ok": true, "cost": 0.0002582, "got": ["\"(?:[^\"\\\\]|\\\\.)*\""]}
+{"stamp": "2c0feb1b8ccc", "job": "regex", "n": 2, "ok": true, "cost": 0.0005623, "got": ["[0-9a-f]{7,12}"]}
+{"stamp": "2c0feb1b8ccc", "job": "regex", "n": 3, "ok": true, "cost": 0.0007536, "got": ["#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})"]}
+{"stamp": "2c0feb1b8ccc", "job": "regex", "n": 4, "ok": true, "cost": 0.0006237, "got": ["0|-?[1-9][0-9]*"]}
+{"stamp": "2c0feb1b8ccc", "job": "regex", "n": 5, "ok": true, "cost": 0.0011339, "got": ["\"(?:[^\"\\\\]|\\\\[\\s\\S])*\""]}
+{"stamp": "d2c831c213cb", "job": "regex", "n": 2, "ok": true, "cost": 0.0002553, "got": ["^[0-9a-f]{7,12}\\Z"]}
+{"stamp": "d2c831c213cb", "job": "regex", "n": 3, "ok": true, "cost": 0.0002656, "got": ["^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"]}
+{"stamp": "d2c831c213cb", "job": "regex", "n": 5, "ok": true, "cost": 0.0002585, "got": ["\"(?:[^\"\\\\]|\\\\.)*\""]}
+{"stamp": "d2c831c213cb", "job": "regex", "n": 4, "ok": true, "cost": 0.0003739, "got": ["(0|-?[1-9][0-9]*)"]}
+{"stamp": "5803044090a3", "job": "regex", "n": 2, "ok": true, "cost": 0.0002639, "got": ["[0-9a-f]{7,12}"]}
+{"stamp": "5803044090a3", "job": "regex", "n": 3, "ok": true, "cost": 0.0002748, "got": ["#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})"]}
+{"stamp": "5803044090a3", "job": "regex", "n": 5, "ok": true, "cost": 0.00027, "got": ["\"(?:[^\"\\\\]|\\\\.)*\""]}
+{"stamp": "5803044090a3", "job": "regex", "n": 4, "ok": true, "cost": 0.0002699, "got": ["-?(0|[1-9]\\d*)(?<!-0)"]}
+{"stamp": "8361e74ec7f7", "job": "cause", "n": 2, "ok": true, "cost": 0.0003053, "got": [1]}
+{"stamp": "8361e74ec7f7", "job": "cause", "n": 4, "ok": true, "cost": 0.0003167, "got": [1]}
+{"stamp": "8361e74ec7f7", "job": "cause", "n": 3, "ok": true, "cost": 0.0003707, "got": [2]}
+{"stamp": "8361e74ec7f7", "job": "cause", "n": 5, "ok": true, "cost": 0.0004037, "got": [1]}
+{"stamp": "8c982c8b0abe", "job": "cause", "n": 2, "ok": false, "cost": 0.0002719, "got": [3]}
+{"stamp": "8c982c8b0abe", "job": "cause", "n": 3, "ok": false, "cost": 0.0002721, "got": [4]}
+{"stamp": "8c982c8b0abe", "job": "cause", "n": 5, "ok": false, "cost": 0.0002731, "got": [5]}
+{"stamp": "8c982c8b0abe", "job": "cause", "n": 4, "ok": true, "cost": 0.0004013, "got": [1]}
+{"stamp": "26baa3434362", "job": "cause", "n": 2, "ok": true, "cost": 0.0004812, "got": [1]}
+{"stamp": "26baa3434362", "job": "cause", "n": 3, "ok": true, "cost": 0.0004911, "got": [2]}
+{"stamp": "26baa3434362", "job": "cause", "n": 4, "ok": true, "cost": 0.0004865, "got": [1]}
+{"stamp": "53885fe99c6b", "job": "cause", "n": 2, "ok": false, "cost": 0.0003014, "got": [3]}
+{"stamp": "26baa3434362", "job": "cause", "n": 5, "ok": true, "cost": 0.0006053, "got": [1]}
+{"stamp": "53885fe99c6b", "job": "cause", "n": 3, "ok": true, "cost": 0.0004673, "got": [2]}
+{"stamp": "08977b72a96d", "job": "cause", "n": 2, "ok": true, "cost": 0.0004301, "got": [1]}
+{"stamp": "53885fe99c6b", "job": "cause", "n": 5, "ok": true, "cost": 0.0005194, "got": [1]}
+{"stamp": "53885fe99c6b", "job": "cause", "n": 4, "ok": true, "cost": 0.0004363, "got": [1]}
+{"stamp": "08977b72a96d", "job": "cause", "n": 3, "ok": true, "cost": 0.0006058, "got": [2]}
+{"stamp": "08977b72a96d", "job": "cause", "n": 4, "ok": true, "cost": 0.0004824, "got": [1]}
+{"stamp": "1069e5be0bf7", "job": "clash", "n": 2, "ok": true, "cost": 0.0003391, "got": [1, 7]}
+{"stamp": "1069e5be0bf7", "job": "clash", "n": 3, "ok": true, "cost": 0.0003993, "got": [5, 8]}
+{"stamp": "08977b72a96d", "job": "cause", "n": 5, "ok": true, "cost": 0.0007363, "got": [1]}
+{"stamp": "1069e5be0bf7", "job": "clash", "n": 5, "ok": true, "cost": 0.0003677, "got": [5, 7]}
+{"stamp": "1069e5be0bf7", "job": "clash", "n": 4, "ok": true, "cost": 0.0003867, "got": [5, 8]}
+{"stamp": "5fcc635e4905", "job": "clash", "n": 2, "ok": true, "cost": 0.0003796, "got": [1, 7]}
+{"stamp": "5fcc635e4905", "job": "clash", "n": 3, "ok": true, "cost": 0.0004394, "got": [5, 8]}
+{"stamp": "5fcc635e4905", "job": "clash", "n": 4, "ok": true, "cost": 0.0003843, "got": [5, 8]}
+{"stamp": "5fcc635e4905", "job": "clash", "n": 5, "ok": true, "cost": 0.0004227, "got": [5, 7]}
+{"stamp": "87fe84c682fd", "job": "clash", "n": 2, "ok": true, "cost": 0.0004353, "got": [1, 7]}
+{"stamp": "87fe84c682fd", "job": "clash", "n": 5, "ok": true, "cost": 0.0004907, "got": [5, 7]}
+{"stamp": "87fe84c682fd", "job": "clash", "n": 3, "ok": true, "cost": 0.0004742, "got": [5, 8]}
+{"stamp": "87fe84c682fd", "job": "clash", "n": 4, "ok": true, "cost": 0.0004456, "got": [5, 8]}
+{"stamp": "cbfec0c3e719", "job": "clash", "n": 2, "ok": true, "cost": 0.0003626, "got": [1, 7]}
+{"stamp": "cbfec0c3e719", "job": "clash", "n": 4, "ok": true, "cost": 0.0003971, "got": [5, 8]}
+{"stamp": "cbfec0c3e719", "job": "clash", "n": 3, "ok": false, "cost": 0.0002773, "got": ["8", "5"]}
+{"stamp": "cbfec0c3e719", "job": "clash", "n": 5, "ok": true, "cost": 0.0003844, "got": [5, 7]}
+{"stamp": "f11972349439", "job": "clash", "n": 2, "ok": true, "cost": 0.0005252, "got": [1, 7]}
+{"stamp": "ebdd85d55c48", "job": "asks", "n": 2, "ok": true, "cost": 0.0003993, "got": [1, 3, 4]}
+{"stamp": "f11972349439", "job": "clash", "n": 5, "ok": true, "cost": 0.0006266, "got": [5, 7]}
+{"stamp": "ebdd85d55c48", "job": "asks", "n": 4, "ok": true, "cost": 0.0004112, "got": [1, 2, 4, 6, 7]}
+{"stamp": "ebdd85d55c48", "job": "asks", "n": 3, "ok": false, "cost": 0.0004841, "got": [6, 10]}
+{"stamp": "f11972349439", "job": "clash", "n": 4, "ok": true, "cost": 0.0006087, "got": [5, 8]}
+{"stamp": "f11972349439", "job": "clash", "n": 3, "ok": true, "cost": 0.0007162, "got": [5, 8]}
+{"stamp": "ebdd85d55c48", "job": "asks", "n": 5, "ok": false, "cost": 0.0003701, "got": [1, 2, 8]}
+{"stamp": "1259da5ee695", "job": "asks", "n": 2, "ok": true, "cost": 0.0003832, "got": [1, 3, 4]}
+{"stamp": "1259da5ee695", "job": "asks", "n": 3, "ok": false, "cost": 0.00045, "got": [3, 5, 6, 10]}
+{"stamp": "1259da5ee695", "job": "asks", "n": 4, "ok": true, "cost": 0.0003971, "got": [1, 2, 4, 6, 7]}
+{"stamp": "1259da5ee695", "job": "asks", "n": 5, "ok": false, "cost": 0.0003859, "got": [1, 2, 8]}
+{"stamp": "1cd4dad4a47b", "job": "asks", "n": 2, "ok": true, "cost": 0.0004302, "got": [1, 3, 4]}
+{"stamp": "1cd4dad4a47b", "job": "asks", "n": 4, "ok": true, "cost": 0.0004786, "got": [1, 2, 4, 6, 7]}
+{"stamp": "1cd4dad4a47b", "job": "asks", "n": 3, "ok": false, "cost": 0.0005455, "got": [6, 10]}
+{"stamp": "22a9ac4bf71e", "job": "asks", "n": 2, "ok": true, "cost": 0.0003903, "got": [1, 3, 4]}
+{"stamp": "1cd4dad4a47b", "job": "asks", "n": 5, "ok": true, "cost": 0.0005294, "got": [1, 8]}
+{"stamp": "22a9ac4bf71e", "job": "asks", "n": 4, "ok": true, "cost": 0.0003047, "got": [1, 2, 4, 6, 7]}
+{"stamp": "22a9ac4bf71e", "job": "asks", "n": 5, "ok": false, "cost": 0.000301, "got": [1, 2, 8]}
+{"stamp": "22a9ac4bf71e", "job": "asks", "n": 3, "ok": false, "cost": 0.0003037, "got": [3, 5, 6, 10]}
+{"stamp": "1a4b5448cc93", "job": "asks", "n": 2, "ok": false, "cost": 0.0006987, "got": [1, 3]}
+{"stamp": "1a4b5448cc93", "job": "asks", "n": 3, "ok": false, "cost": 0.0006174, "got": [6, 10]}
+{"stamp": "56464037f59f", "job": "proof", "n": 2, "ok": false, "cost": 0.0002746, "got": [1, 4, 5, 6]}
+{"stamp": "1a4b5448cc93", "job": "asks", "n": 4, "ok": true, "cost": 0.0005352, "got": [1, 2, 4, 6, 7]}
+{"stamp": "1a4b5448cc93", "job": "asks", "n": 5, "ok": true, "cost": 0.0005512, "got": [1, 8]}
+{"stamp": "56464037f59f", "job": "proof", "n": 3, "ok": true, "cost": 0.0004076, "got": [2, 5, 6, 7]}
+{"stamp": "8fc12fb828d0", "job": "proof", "n": 4, "ok": true, "cost": 0.0004332, "got": [2, 3, 6]}
+{"stamp": "56464037f59f", "job": "proof", "n": 5, "ok": false, "cost": 0.0002708, "got": [1]}
+{"stamp": "56464037f59f", "job": "proof", "n": 4, "ok": true, "cost": 0.0004323, "got": [2, 3, 6]}
+{"stamp": "8fc12fb828d0", "job": "proof", "n": 5, "ok": true, "cost": 0.0004643, "got": [1, 3, 6, 7]}
+{"stamp": "8fc12fb828d0", "job": "proof", "n": 2, "ok": true, "cost": 0.0004081, "got": [1, 4, 5]}
+{"stamp": "8fc12fb828d0", "job": "proof", "n": 3, "ok": true, "cost": 0.0005068, "got": [2, 5, 6, 7]}
+{"stamp": "06a94de1549c", "job": "proof", "n": 2, "ok": true, "cost": 0.0005413, "got": [1, 4, 5]}
+{"stamp": "8fec6cb6a483", "job": "proof", "n": 2, "ok": false, "cost": 0.0003347, "got": [3, 4, 5]}
+{"stamp": "3eaeec3a68ab", "job": "proof", "n": 4, "ok": true, "cost": 0.0005008, "got": [2, 3, 6]}
+{"stamp": "06a94de1549c", "job": "proof", "n": 5, "ok": true, "cost": 0.0005249, "got": [1, 3, 6, 7]}
+{"stamp": "06a94de1549c", "job": "proof", "n": 4, "ok": true, "cost": 0.0005334, "got": [2, 3, 6]}
+{"stamp": "06a94de1549c", "job": "proof", "n": 3, "ok": true, "cost": 0.00056, "got": [2, 5, 6, 7]}
+{"stamp": "3eaeec3a68ab", "job": "proof", "n": 2, "ok": true, "cost": 0.0005702, "got": [1, 4, 5]}
+{"stamp": "3eaeec3a68ab", "job": "proof", "n": 3, "ok": true, "cost": 0.0005816, "got": [2, 5, 6, 7]}
+{"stamp": "3eaeec3a68ab", "job": "proof", "n": 5, "ok": true, "cost": 0.0005895, "got": [1, 3, 6, 7]}
+{"stamp": "8fec6cb6a483", "job": "proof", "n": 4, "ok": false, "cost": 0.0003332, "got": [1, 4]}
+{"stamp": "8fec6cb6a483", "job": "proof", "n": 5, "ok": false, "cost": 0.0003368, "got": [1, 4, 6, 7]}
+{"stamp": "8fec6cb6a483", "job": "proof", "n": 3, "ok": false, "cost": 0.0003341, "got": [1, 5]}
+{"stamp": "94b17a360610", "job": "spot", "n": 2, "ok": true, "cost": 0.0007048, "got": [44]}
+{"stamp": "7eb6041ad57b", "job": "mend", "n": 3, "ok": true, "cost": 0.0009759, "got": [21, "    block = text.split(\"---\", 2)[1] if text.startswith(\"---\") and text.count(\"---\") >= 2 else \"\""]}
+{"stamp": "7eb6041ad57b", "job": "mend", "n": 2, "ok": true, "cost": 0.0013442, "got": [113, "    style = (style or os.environ.get(\"GHM_CAVE\") or \"gloss\").strip().lower()"]}
+{"stamp": "94b17a360610", "job": "spot", "n": 5, "ok": true, "cost": 0.0005753, "got": [40]}
+{"stamp": "94b17a360610", "job": "spot", "n": 4, "ok": false, "cost": 0.0009371, "got": [0]}
+{"stamp": "94b17a360610", "job": "spot", "n": 3, "ok": true, "cost": 0.0013694, "got": [0]}
+{"stamp": "7eb6041ad57b", "job": "mend", "n": 5, "ok": true, "cost": 0.0021008, "got": [67, "    return sorted(bad, key=lambda item: int(item.split()[1].rstrip(\":\")))"]}
+{"stamp": "f1d779773f13", "job": "prove", "n": 2, "ok": true, "cost": 0.0008877, "got": ["shorten('abcdefghij') == 'abcdefghij'", "shorten('abcdefghijk') == 'abcdefg...'", "shorten('abcdefghijk', 11) == 'abcdefghijk'", "shorten('abcdefghij', 9) == 'abcdef...'", "shorten('abcdefghijk', 5) == 'ab...'", "shorten('abcdefghijklmnop', 4) == 'a...'", "shorten('abc') == 'abc'", "shorten('abcdefghijk', limit=8) == 'abcde...'"]}
+{"stamp": "f1d779773f13", "job": "prove", "n": 4, "ok": true, "cost": 0.0009251, "got": ["discount(100, True, False) == 90.0", "discount(100, True, True) == 85.0", "discount(50, True, False) == 45.0", "discount(49, True, False) == 49.0", "discount(100, False, True) == 95.0", "discount(100, False, False) == 100.0", "discount(200, False, False) == 200.0", "discount(300, False, False) == 285.0"]}
+{"stamp": "7eb6041ad57b", "job": "mend", "n": 4, "ok": false, "cost": 0.0016071, "got": [53, "    while good - bad > 1:                                    # halve"]}
+{"stamp": "f1d779773f13", "job": "prove", "n": 3, "ok": false, "cost": 0.0015493, "got": ["version_newer('1.2', '1.1') is True", "version_newer('1.1', '1.2') is False", "version_newer('1.0', '1') is False", "version_newer('1.0.0', '1') is False", "version_newer('1.0.1', '1') is True", "version_newer('1.10', '1.9') is True", "version_newer('10', '9') is True", "version_newer('1.2.3', '1.2.3') is False"]}
+{"stamp": "78b89075f3cd", "job": "name", "n": 3, "ok": true, "cost": 0.0003785, "got": [1]}
+{"stamp": "78b89075f3cd", "job": "name", "n": 2, "ok": true, "cost": 0.000365, "got": [5]}
+{"stamp": "4631dde0d31d", "job": "twist", "n": 3, "ok": true, "cost": 0.0003928, "got": ["shorten('hello world!', 10)"]}
+{"stamp": "4631dde0d31d", "job": "twist", "n": 4, "ok": true, "cost": 0.0003732, "got": ["seats(2, [])"]}
+{"stamp": "4631dde0d31d", "job": "twist", "n": 2, "ok": true, "cost": 0.0004472, "got": ["merge_ranges([(1, 5), (3, 4)])"]}
+{"stamp": "4631dde0d31d", "job": "twist", "n": 5, "ok": true, "cost": 0.0003818, "got": ["luhn('0')"]}
+{"stamp": "f1d779773f13", "job": "prove", "n": 5, "ok": true, "cost": 0.0011828, "got": ["rank({'a': 5}, 'z') == 0", "rank({'a': 5, 'b': 3}, 'a') == 1", "rank({'a': 5, 'b': 3}, 'b') == 2", "rank({'a': 1, 'b': 2, 'c': 3}, 'b') == 2", "rank({'a': 5, 'b': 3, 'c': 3}, 'c') == 2", "rank({'a': 1, 'b': 2, 'c': 3}, 'a') == 3", "rank({}, 'x') == 0", "rank({'a': 1}, 'a') == 1"]}
+{"stamp": "78b89075f3cd", "job": "name", "n": 4, "ok": true, "cost": 0.0003256, "got": [4]}
+{"stamp": "2b794bc4380e", "job": "subject", "n": 5, "ok": true, "cost": 0.0002927, "got": [2]}
+{"stamp": "2b794bc4380e", "job": "subject", "n": 4, "ok": true, "cost": 0.0004948, "got": [5]}
+{"stamp": "c485cab4e49e", "job": "when", "n": 2, "ok": true, "cost": 0.0004363, "got": ["2027-07-31"]}
+{"stamp": "2b794bc4380e", "job": "subject", "n": 2, "ok": true, "cost": 0.0003918, "got": [5]}
+{"stamp": "2b794bc4380e", "job": "subject", "n": 3, "ok": true, "cost": 0.0005988, "got": [6]}
+{"stamp": "78b89075f3cd", "job": "name", "n": 5, "ok": false, "cost": 0.0005079, "got": [8]}
+{"stamp": "c485cab4e49e", "job": "when", "n": 3, "ok": true, "cost": 0.0004048, "got": ["2027-03-13"]}
+{"stamp": "c485cab4e49e", "job": "when", "n": 4, "ok": true, "cost": 0.0005381, "got": ["2027-02-05"]}
+{"stamp": "2418094b14f6", "job": "secret", "n": 2, "ok": true, "cost": 0.0002728, "got": [3, 4]}
+{"stamp": "2418094b14f6", "job": "secret", "n": 3, "ok": false, "cost": 0.0002778, "got": [2, 4, 6, 7, 9]}
+{"stamp": "2418094b14f6", "job": "secret", "n": 4, "ok": true, "cost": 0.0003508, "got": []}
+{"stamp": "2418094b14f6", "job": "secret", "n": 5, "ok": true, "cost": 0.0003793, "got": [3]}
+{"stamp": "c485cab4e49e", "job": "when", "n": 5, "ok": true, "cost": 0.0005878, "got": ["2026-08-26"]}
+{"stamp": "d160b4153383", "job": "risk", "n": 2, "ok": true, "cost": 0.0004621, "got": [1, 2]}
+{"stamp": "d160b4153383", "job": "risk", "n": 3, "ok": true, "cost": 0.0004956, "got": [1, 5, 9]}
+{"stamp": "d160b4153383", "job": "risk", "n": 4, "ok": true, "cost": 0.0004162, "got": [1, 5, 7, 10]}
+{"stamp": "6d7100ffa185", "job": "order", "n": 2, "ok": true, "cost": 0.0004197, "got": ["garden", "kitchen", "wiring", "floor", "tiles", "walls", "windows", "doors"]}
+{"stamp": "6d7100ffa185", "job": "order", "n": 3, "ok": true, "cost": 0.0003806, "got": ["tiles", "windows", "doors", "inspection", "kitchen", "garden", "plumbing", "roof"]}
+{"stamp": "d160b4153383", "job": "risk", "n": 5, "ok": true, "cost": 0.0004396, "got": []}
+{"stamp": "6fb9a18e20ca", "job": "jsonfix", "n": 2, "ok": true, "cost": 0.0004907, "got": [{"limits": {"cpu": 2, "note": null}, "name": "alpha", "on": false, "path": "C:\\data\\new", "port": 7308, "tags": ["red", "a:b", "x,y"], "url": "http://h/54 // main"}]}
+{"stamp": "6d7100ffa185", "job": "order", "n": 4, "ok": true, "cost": 0.0005917, "got": ["windows", "roof", "tiles", "wiring", "plumbing", "floor", "walls", "kitchen"]}
+{"stamp": "6d7100ffa185", "job": "order", "n": 5, "ok": true, "cost": 0.0005342, "got": ["doors", "paint", "tiles", "walls", "windows", "roof", "wiring", "garden"]}
+{"stamp": "6fb9a18e20ca", "job": "jsonfix", "n": 3, "ok": true, "cost": 0.0005371, "got": [{"limits": {"cpu": 6, "note": null}, "name": "alpha", "on": false, "path": "C:\\data\\new", "port": 5657, "tags": ["red", "a:b", "x,y"], "url": "http://h/77 // main"}]}
+{"stamp": "6fb9a18e20ca", "job": "jsonfix", "n": 4, "ok": true, "cost": 0.0004989, "got": [{"limits": {"cpu": 8, "note": null}, "name": "it's fine", "on": false, "path": "C:\\data\\new", "port": 4971, "tags": ["red", "blue", "a:b"], "url": "http://h/13 // main"}]}
+{"stamp": "1a2ff2889932", "job": "flag", "n": 3, "ok": true, "cost": 0.0003745, "got": ["--to", "backups", "--skip", "*.mp4", "--skip", "*.tmp", "--keep", "10"]}
+{"stamp": "1a2ff2889932", "job": "flag", "n": 2, "ok": true, "cost": 0.0004467, "got": ["--keep", "5", "--zip", "--since", "2025-08-19", "--verify", "--quiet"]}
+{"stamp": "1a2ff2889932", "job": "flag", "n": 5, "ok": true, "cost": 0.0004772, "got": ["--to", "backups", "--skip", "*.tmp", "--quiet", "--dry-run"]}
+{"stamp": "1a2ff2889932", "job": "flag", "n": 4, "ok": true, "cost": 0.0004223, "got": ["--skip", "*.tmp", "--skip", "*.mp4", "--keep", "9", "--zip", "--dry-run"]}
+{"stamp": "6fb9a18e20ca", "job": "jsonfix", "n": 5, "ok": true, "cost": 0.0005037, "got": [{"limits": {"cpu": 2, "note": null}, "name": "beta run", "on": true, "path": "C:\\data\\new", "port": 5668, "tags": ["x,y", "red", "blue"], "url": "http://h/47 // main"}]}
+{"stamp": "ab62962573f9", "job": "sql", "n": 2, "ok": true, "cost": 0.0003082, "got": ["SELECT title, hours FROM tasks WHERE state = 'done' AND hours > 4;"]}
+{"stamp": "ab62962573f9", "job": "sql", "n": 3, "ok": true, "cost": 0.0003128, "got": ["SELECT title FROM tasks WHERE owner IS NULL OR owner NOT IN (SELECT id FROM people);"]}
+{"stamp": "ab62962573f9", "job": "sql", "n": 4, "ok": true, "cost": 0.0003063, "got": ["SELECT team, COUNT(*) AS num_people FROM people GROUP BY team;"]}
+{"stamp": "ab62962573f9", "job": "sql", "n": 5, "ok": true, "cost": 0.0005659, "got": ["SELECT p.name FROM people p WHERE EXISTS (SELECT 1 FROM tasks t WHERE t.owner = p.id) AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.owner = p.id AND t.state <> 'done');"]}
+{"stamp": "42fb39fca903", "job": "weave", "n": 2, "ok": true, "cost": 0.0004022, "got": ["host = 'h1'", "port = 7136", "debug = False", "retries = 7", "names = ['a', 'b']", "def go(x):", "    return x + 2"]}
+{"stamp": "42fb39fca903", "job": "weave", "n": 5, "ok": true, "cost": 0.0004023, "got": ["host = 'h7'", "user = 'root'", "port = 8443", "debug = False", "retries = 3", "names = ['a', 'b']", "log = 'run.log'", "def go(x):", "    return x + 1"]}
+{"stamp": "6d495ac732b6", "job": "typo", "n": 2, "ok": true, "cost": 0.0003812, "got": []}
+{"stamp": "42fb39fca903", "job": "weave", "n": 3, "ok": true, "cost": 0.0004058, "got": ["host = 'h9'", "user = 'root'", "port = 8443", "debug = True", "retries = 3", "names = ['a', 'b']", "log = 'out.txt'", "def go(x):", "    return x + 1"]}
+{"stamp": "42fb39fca903", "job": "weave", "n": 4, "ok": true, "cost": 0.0004293, "got": ["host = 'mine'", "port = 5307", "debug = False", "retries = 3", "log = 'run.log'", "def go(x):", "    return x + 1"]}
+{"stamp": "6d495ac732b6", "job": "typo", "n": 3, "ok": true, "cost": 0.0003686, "got": [["occasionaly", "occasionally"], ["retruns", "returns"]]}
+{"stamp": "6d495ac732b6", "job": "typo", "n": 4, "ok": true, "cost": 0.0003878, "got": [["setings", "settings"], ["restrat", "restart"], ["shedule", "schedule"], ["neccessary", "necessary"], ["recieve", "receive"]]}
+{"stamp": "87991d775090", "job": "redact", "n": 2, "ok": true, "cost": 0.0004558, "got": ["Lena Osei", "Lena", "Marta Kovac", "68 Elm Lane", "Noah Brandt", "+49 478 2997", "noah.brandt@mail.test"]}
+{"stamp": "6d495ac732b6", "job": "typo", "n": 5, "ok": true, "cost": 0.0003646, "got": [["occasionaly", "occasionally"], ["restrat", "restart"], ["dangerus", "dangerous"]]}
+{"stamp": "87991d775090", "job": "redact", "n": 4, "ok": true, "cost": 0.0005227, "got": ["Amy Zhao", "+21 580 7855", "amy.zhao@mail.test", "4 Mill Street", "Kemal Aydin", "Kemal", "Viktor Lind"]}
+{"stamp": "87991d775090", "job": "redact", "n": 5, "ok": true, "cost": 0.0004721, "got": ["Lena Osei", "lena.osei@mail.test", "+97 726 9905", "Tom Ibarra", "Tom", "Viktor Lind", "13 Station Street"]}
+{"stamp": "87991d775090", "job": "redact", "n": 3, "ok": true, "cost": 0.0005158, "got": ["Grace Mbeki", "+58 478 9601", "grace.mbeki@mail.test", "Kemal Aydin", "Kemal", "Lena Osei", "61 Elm Street"]}
+{"stamp": "cee37a402911", "job": "shrink", "n": 2, "ok": true, "cost": 0.0007244, "got": ["Update on `cache.warm`: the problem was in app/menu.ts (the retry loop). 32 places changed. Of 356 tests, all but 2 pass; those 2 should not be merged or worked on before week's end, while their owners decide the right approach."]}
+{"stamp": "cee37a402911", "job": "shrink", "n": 3, "ok": true, "cost": 0.0006918, "got": ["`cache.warm` update: the bug was in the app/menu.ts retry loop. 64 places changed. 838 tests pass except 7, which should not be merged or worked on before week's end; their owners are still deciding."]}
+{"stamp": "5e09ef08e492", "job": "regex", "n": 3, "ok": true, "cost": 0.0002621, "got": ["^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"]}
+{"stamp": "5e09ef08e492", "job": "regex", "n": 2, "ok": true, "cost": 0.0002517, "got": ["^[0-9a-f]{7,12}\\Z"]}
+{"stamp": "5e09ef08e492", "job": "regex", "n": 5, "ok": true, "cost": 0.0004993, "got": ["\"(?:[^\"\\\\]|\\\\.)*\""]}
+{"stamp": "5e09ef08e492", "job": "regex", "n": 4, "ok": true, "cost": 0.0004541, "got": ["(?:0|-?[1-9][0-9]*)"]}
+{"stamp": "cee37a402911", "job": "shrink", "n": 4, "ok": true, "cost": 0.0006747, "got": ["Update on `gate.run`: the bug was in the retry loop in `src/load.py`, fixed across 83 places. All but 7 of the 161 tests pass. Those 7 should not be merged or worked on before week's end, since their owners are still deciding the right fix."]}
+{"stamp": "cee37a402911", "job": "shrink", "n": 5, "ok": true, "cost": 0.0005356, "got": ["Update on `gate.run`: the bug was in src/load.py, in the retry loop, and 30 places needed changes. 955 tests pass except 8, which should not be merged or worked on before the end of the week, since their owners are still deciding the right approach."]}
+{"stamp": "a379178a9682", "job": "cause", "n": 2, "ok": false, "cost": 0.0002687, "got": [3]}
+{"stamp": "a379178a9682", "job": "cause", "n": 5, "ok": false, "cost": 0.0002701, "got": [6]}
+{"stamp": "d18b04eabbfa", "job": "clash", "n": 5, "ok": true, "cost": 0.0003917, "got": [5, 7]}
+{"stamp": "221d7a88e6f7", "job": "asks", "n": 2, "ok": false, "cost": 0.0002568, "got": ["1", "3", "4"]}
+{"stamp": "d18b04eabbfa", "job": "clash", "n": 4, "ok": true, "cost": 0.0003637, "got": [5, 8]}
+{"stamp": "d18b04eabbfa", "job": "clash", "n": 2, "ok": true, "cost": 0.0004292, "got": [1, 7]}
+{"stamp": "a379178a9682", "job": "cause", "n": 3, "ok": false, "cost": 0.0002687, "got": [4]}
+{"stamp": "a379178a9682", "job": "cause", "n": 4, "ok": false, "cost": 0.0002699, "got": [4]}
+{"stamp": "d18b04eabbfa", "job": "clash", "n": 3, "ok": true, "cost": 0.0004216, "got": [5, 8]}
+{"stamp": "221d7a88e6f7", "job": "asks", "n": 5, "ok": false, "cost": 0.0002588, "got": [1, 2, 8]}
+{"stamp": "956dd3f3e9e8", "job": "proof", "n": 3, "ok": true, "cost": 0.0004221, "got": [2, 5, 6, 7]}
+{"stamp": "221d7a88e6f7", "job": "asks", "n": 3, "ok": false, "cost": 0.0003937, "got": [6, 10]}
+{"stamp": "221d7a88e6f7", "job": "asks", "n": 4, "ok": true, "cost": 0.0002628, "got": [1, 2, 4, 6, 7]}
+{"stamp": "956dd3f3e9e8", "job": "proof", "n": 5, "ok": true, "cost": 0.0003996, "got": [1, 3, 6, 7]}
+{"stamp": "956dd3f3e9e8", "job": "proof", "n": 2, "ok": false, "cost": 0.0002718, "got": [1, 4, 5, 7]}
+{"stamp": "956dd3f3e9e8", "job": "proof", "n": 4, "ok": true, "cost": 0.0004019, "got": [2, 3, 6]}
+{"stamp": "858c5e32263e", "job": "mend", "n": 7, "ok": true, "cost": 0.0007367, "got": [25, "        if found and found.group(1) not in labels:"]}
+{"stamp": "4d80689e3a7b", "job": "mend", "n": 7, "ok": true, "cost": 0.0007766, "got": [25, "        if found and found.group(1) not in labels:"]}
+{"stamp": "858c5e32263e", "job": "mend", "n": 9, "ok": true, "cost": 0.0008363, "got": [54, "    if argv[1:2] == [\"--selftest\"]:"]}
+{"stamp": "4d80689e3a7b", "job": "mend", "n": 6, "ok": true, "cost": 0.0011527, "got": [21, "    return subprocess.call([deck, *([\"slot\", *args[1:]] if args[:1] == [\"status\"] else args or [\"slot\"])])"]}
+{"stamp": "4d80689e3a7b", "job": "mend", "n": 8, "ok": true, "cost": 0.0017118, "got": [44, "    v=[re.sub(r'\\s+','_',str(x or '').strip(' \\t\\r\\n.!\"\\'*`_#>-\\u201c\\u201d\\u2018\\u2019').upper()) for x in votes];v=[first(re.sub(r'^[^A-Z0-9]+','',x)) for x in v];y,n=v.count('KEEP'),v.count('DROP');u=len(v)-y-n"]}
+{"stamp": "858c5e32263e", "job": "mend", "n": 6, "ok": true, "cost": 0.0009191, "got": [21, "    return subprocess.call([deck, *([\"slot\", *args[1:]] if args[:1] == [\"status\"] else args or [\"slot\"])])"]}
+{"stamp": "4d80689e3a7b", "job": "mend", "n": 9, "ok": true, "cost": 0.0009427, "got": [54, "    if argv[1:2] == [\"--selftest\"]:"]}
+{"stamp": "858c5e32263e", "job": "mend", "n": 8, "ok": true, "cost": 0.0016606, "got": [44, "    v=[re.sub(r'\\s+','_',str(x or '').strip(' \\t\\r\\n.!\"\\'*`_#>-\\u201c\\u201d\\u2018\\u2019').upper()) for x in votes];v=[first(re.sub(r'^[^A-Z0-9]+','',x)) for x in v];y,n=v.count('KEEP'),v.count('DROP');u=len(v)-y-n"]}
+{"stamp": "ac9328f6d80a", "job": "mend", "n": 7, "ok": true, "cost": 0.0008578, "got": [25, "        if found and found.group(1) not in labels:"]}
+{"stamp": "3e8876afe307", "job": "mend", "n": 7, "ok": true, "cost": 0.0013208, "got": [25, "        if found and found.group(1) not in labels:"]}
+{"stamp": "3e8876afe307", "job": "mend", "n": 9, "ok": true, "cost": 0.0013761, "got": [54, "    if argv[1:2] == [\"--selftest\"]:"]}
+{"stamp": "3e8876afe307", "job": "mend", "n": 6, "ok": true, "cost": 0.0015389, "got": [21, "    return subprocess.call([deck, *([\"slot\", *args[1:]] if args[:1] == [\"status\"] else args or [\"slot\"])])"]}
+{"stamp": "3e8876afe307", "job": "mend", "n": 8, "ok": true, "cost": 0.0021174, "got": [44, "    v=[re.sub(r'\\s+','_',str(x or '').strip(' \\t\\r\\n.!\"\\'*`_#>-\\u201c\\u201d\\u2018\\u2019').upper()) for x in votes];v=[first(re.sub(r'^[^A-Z0-9]+','',x)) for x in v];y,n=v.count('KEEP'),v.count('DROP');u=len(v)-y-n"]}
+{"stamp": "ac9328f6d80a", "job": "mend", "n": 9, "ok": true, "cost": 0.0013137, "got": [54, "    if argv[1:2] == [\"--selftest\"]:"]}
+{"stamp": "ac9328f6d80a", "job": "mend", "n": 6, "ok": true, "cost": 0.0013888, "got": [21, "    return subprocess.call([deck, *([\"slot\", *args[1:]] if args[:1] == [\"status\"] else args or [\"slot\"])])"]}
+{"stamp": "f3d2fbfb3ed3", "job": "mend", "n": 7, "ok": true, "cost": 0.0010802, "got": [25, "        if found and found.group(1) not in labels:"]}
+{"stamp": "f3d2fbfb3ed3", "job": "mend", "n": 6, "ok": true, "cost": 0.0010322, "got": [21, "    return subprocess.call([deck, *([\"slot\", *args[1:]] if args[:1] == [\"status\"] else args or [\"slot\"])])"]}
+{"stamp": "f3d2fbfb3ed3", "job": "mend", "n": 9, "ok": true, "cost": 0.0009897, "got": [54, "    if argv[1:2] == [\"--selftest\"]:"]}
+{"stamp": "5c22deca041b", "job": "spot", "n": 6, "ok": true, "cost": 0.0009629, "got": [52]}
+{"stamp": "5c22deca041b", "job": "spot", "n": 7, "ok": true, "cost": 0.0012625, "got": [0]}
+{"stamp": "5c22deca041b", "job": "spot", "n": 8, "ok": false, "cost": 0.0011559, "got": [0]}
+{"stamp": "f3d2fbfb3ed3", "job": "mend", "n": 8, "ok": true, "cost": 0.001952, "got": [44, "    v=[re.sub(r'\\s+','_',str(x or '').strip(' \\t\\r\\n.!\"\\'*`_#>-\\u201c\\u201d\\u2018\\u2019').upper()) for x in votes];v=[first(re.sub(r'^[^A-Z0-9]+','',x)) for x in v];y,n=v.count('KEEP'),v.count('DROP');u=len(v)-y-n"]}
+{"stamp": "5c22deca041b", "job": "spot", "n": 9, "ok": true, "cost": 0.0010478, "got": [103]}
+{"stamp": "33619be8ed2a", "job": "spot", "n": 6, "ok": false, "cost": 0.0009601, "got": [0]}
+{"stamp": "ac9328f6d80a", "job": "mend", "n": 8, "ok": true, "cost": 0.0070348, "got": [44, "    v=[re.sub(r'\\s+','_',str(x or '').strip(' \\t\\r\\n.!\"\\'*`_#>-\\u201c\\u201d\\u2018\\u2019').upper()) for x in votes];v=[first(re.sub(r'^[^A-Z0-9]+','',x)) for x in v];y,n=v.count('KEEP'),v.count('DROP');u=len(v)-y-n"]}
+{"stamp": "33619be8ed2a", "job": "spot", "n": 9, "ok": true, "cost": 0.0011396, "got": [103]}
+{"stamp": "33619be8ed2a", "job": "spot", "n": 7, "ok": true, "cost": 0.0012382, "got": [0]}
+{"stamp": "33619be8ed2a", "job": "spot", "n": 8, "ok": true, "cost": 0.0014752, "got": [51]}
+{"stamp": "b8db6567f437", "job": "spot", "n": 6, "ok": false, "cost": 0.0012021, "got": [0]}
+{"stamp": "b8db6567f437", "job": "spot", "n": 8, "ok": true, "cost": 0.0011454, "got": [51]}
+{"stamp": "b8db6567f437", "job": "spot", "n": 9, "ok": true, "cost": 0.0011973, "got": [103]}
+{"stamp": "d8c92701195c", "job": "spot", "n": 6, "ok": false, "cost": 0.0010826, "got": [0]}
+{"stamp": "d8c92701195c", "job": "spot", "n": 7, "ok": true, "cost": 0.0013842, "got": [0]}
+{"stamp": "b8db6567f437", "job": "spot", "n": 7, "ok": true, "cost": 0.0036209, "got": [0]}
+{"stamp": "d8c92701195c", "job": "spot", "n": 8, "ok": true, "cost": 0.0014897, "got": [51]}
+{"stamp": "d8c92701195c", "job": "spot", "n": 9, "ok": true, "cost": 0.0012164, "got": [103]}
+{"stamp": "cc7af16445de", "job": "spot", "n": 6, "ok": false, "cost": 0.0012879, "got": [0]}
+{"stamp": "cc7af16445de", "job": "spot", "n": 7, "ok": true, "cost": 0.0014836, "got": [0]}
+{"stamp": "cc7af16445de", "job": "spot", "n": 8, "ok": false, "cost": 0.0015063, "got": [0]}
+{"stamp": "cc7af16445de", "job": "spot", "n": 9, "ok": true, "cost": 0.0014962, "got": [103]}
+{"stamp": "3b72432ba7fb", "job": "prove", "n": 7, "ok": false, "cost": 0.0002903, "got": ["valid_port('1')", "valid_port('65535')", "valid_port('65536')", "valid_port('0')", "valid_port('')", "valid_port('a')", "valid_port('-1')", "valid_port('80') == True"]}
+{"stamp": "3b72432ba7fb", "job": "prove", "n": 6, "ok": true, "cost": 0.0012372, "got": ["between('abc', 'a', 'c') == 'b'", "between('abc', 'a', 'z') == ''", "between('xaqxz', 'a', 'x') == 'q'", "between('abc', 'z', 'c') == ''", "between('abc', '', 'b') == 'a'"]}
+{"stamp": "0c653f997ed4", "job": "prove", "n": 7, "ok": true, "cost": 0.0006751, "got": ["valid_port('1') is True", "valid_port('65535') is True", "valid_port('80') is True", "valid_port('0') is False", "valid_port('65536') is False", "valid_port('70000') is False", "valid_port('') is False", "valid_port('-1') is False"]}
+{"stamp": "3b72432ba7fb", "job": "prove", "n": 8, "ok": true, "cost": 0.0009809, "got": ["seats(1, []) == ['1A', '1B', '1C']", "seats(0, []) == []", "seats(2, []) == ['1A', '1B', '1C', '2A', '2B', '2C']", "seats(1, [(1, 'B')]) == ['1A', '1C']", "seats(2, [(2, 'C')]) == ['1A', '1B', '1C', '2A', '2B']", "seats(1, [(2, 'A')]) == ['1A', '1B', '1C']", "seats(1, [(1, 'A'), (1, 'B'), (1, 'C')]) == []", "seats(-1, []) == []"]}
+{"stamp": "3b72432ba7fb", "job": "prove", "n": 9, "ok": true, "cost": 0.001142, "got": ["luhn('59')", "luhn('18')", "luhn('0')", "luhn('79927398713')", "not luhn('12')", "not luhn('9')", "not luhn('86')"]}
+{"stamp": "0c653f997ed4", "job": "prove", "n": 6, "ok": true, "cost": 0.0014544, "got": ["between('[x]', '[', ']') == 'x'", "between('xzy', 'x', 'y') == 'z'", "between('abc', 'z', 'c') == ''", "between('abc', 'a', 'z') == ''", "between('aXbX', 'X', 'X') == 'b'", "between(']a[b]', '[', ']') == 'b'", "between('abcdef', 'b', 'e') == 'cd'", "between('abc', 'b', 'c') == ''"]}
+{"stamp": "0c653f997ed4", "job": "prove", "n": 8, "ok": true, "cost": 0.0009287, "got": ["seats(2, []) == ['1A', '1B', '1C', '2A', '2B', '2C']", "seats(1, []) == ['1A', '1B', '1C']", "seats(0, []) == []", "seats(1, [(1, 'B')]) == ['1A', '1C']", "seats(1, [(1, 'A'), (1, 'B'), (1, 'C')]) == []", "seats(2, [(2, 'B')]) == ['1A', '1B', '1C', '2A', '2C']", "seats(3, [(2, 'A'), (3, 'C')]) == ['1A', '1B', '1C', '2B', '2C', '3A', '3B']", "seats(1, [(1, 'A')])[0] == '1B'"]}
+{"stamp": "7aec610a3c90", "job": "prove", "n": 6, "ok": true, "cost": 0.0013385, "got": ["between('a1b', 'a', 'b') == '1'", "between('aab', 'a', 'b') == 'a'", "between('bxa1b', 'a', 'b') == '1'", "between('a12', 'a', 'b') == ''", "between('x', 'a', 'b') == ''", "between('', 'a', 'b') == ''"]}
+{"stamp": "0c653f997ed4", "job": "prove", "n": 9, "ok": true, "cost": 0.0017331, "got": ["luhn('0')", "luhn('18')", "luhn('59')", "luhn('79927398713')", "not luhn('79927398710')", "not luhn('1')", "not luhn('19')", "luhn('0000')"]}
+{"stamp": "7aec610a3c90", "job": "prove", "n": 8, "ok": true, "cost": 0.0011717, "got": ["seats(1, set()) == ['1A', '1B', '1C']", "seats(0, set()) == []", "seats(2, {(1, 'B')}) == ['1A', '1C', '2A', '2B', '2C']", "seats(1, {(1, 'A'), (1, 'B'), (1, 'C')}) == []", "seats(2, {(2, 'C')}) == ['1A', '1B', '1C', '2A', '2B']", "seats(1, set())[0] == '1A'"]}
+{"stamp": "7aec610a3c90", "job": "prove", "n": 7, "ok": true, "cost": 0.0018248, "got": ["valid_port('1') == True", "valid_port('0') == False", "valid_port('65535') == True", "valid_port('65536') == False", "valid_port('') == False", "valid_port('abc') == False", "valid_port('8080') == True", "valid_port('-1') == False"]}
+{"stamp": "27d346d64f2b", "job": "prove", "n": 7, "ok": true, "cost": 0.0006278, "got": ["valid_port('1') == True", "valid_port('80') == True", "valid_port('65535') == True", "valid_port('0') == False", "valid_port('65536') == False", "valid_port('abc') == False", "valid_port('') == False"]}
+{"stamp": "c3d27347b4e0", "job": "prove", "n": 8, "ok": true, "cost": 0.0012557, "got": ["seats(2, {}) == ['1A','1B','1C','2A','2B','2C']", "seats(2, {(1,'B')}) == ['1A','1C','2A','2B','2C']", "seats(1, {}) == ['1A','1B','1C']", "seats(1, {(1,'A'),(1,'B'),(1,'C')}) == []", "seats(1, {(1,'A')}) == ['1B','1C']", "seats(2, {(2,'C')})[-1] == '2B'", "seats(1, {})[0] == '1A'", "seats(3, {(2,'B')}) == ['1A','1B','1C','2A','2C','3A','3B','3C']"]}
+{"stamp": "c3d27347b4e0", "job": "prove", "n": 7, "ok": true, "cost": 0.0010257, "got": ["valid_port(\"80\")", "valid_port(\"1\")", "not valid_port(\"0\")", "not valid_port(\"65536\")", "valid_port(\"65535\")", "not valid_port(\"abc\")", "not valid_port(\"70000\")", "not valid_port(\"\")"]}
+{"stamp": "27d346d64f2b", "job": "prove", "n": 6, "ok": true, "cost": 0.0013177, "got": ["between('abc', 'a', 'c') == 'b'", "between('abc', 'x', 'c') == ''", "between('abc', 'a', 'z') == ''", "between('[x]y', '[', ']') == 'x'", "between('aXbXc', 'X', 'X') == 'b'", "between('abc', '', 'c') == 'ab'"]}
+{"stamp": "c3d27347b4e0", "job": "prove", "n": 6, "ok": true, "cost": 0.0014773, "got": ["between('[abc]', '[', ']') == 'abc'", "between('<<abc>>', '<<', '>>') == 'abc'", "between('[abc', '[', ']') == ''", "between('abc]', '[', ']') == ''", "between(']x[abc]', '[', ']') == 'abc'", "between('[a][b]', '[', ']') == 'a'"]}
+{"stamp": "7aec610a3c90", "job": "prove", "n": 9, "ok": true, "cost": 0.0014077, "got": ["luhn('')", "luhn('0')", "luhn('18')", "luhn('59')", "luhn('79927398713')"]}
+{"stamp": "c3d27347b4e0", "job": "prove", "n": 9, "ok": true, "cost": 0.0017879, "got": ["luhn('79927398713')", "not luhn('79927398710')", "luhn('59')", "luhn('18')", "luhn('4111111111111111')"]}
+{"stamp": "acd10fb3732e", "job": "twist", "n": 6, "ok": true, "cost": 0.0003863, "got": ["leap(2000)"]}
+{"stamp": "acd10fb3732e", "job": "twist", "n": 8, "ok": true, "cost": 0.0003433, "got": ["discount(100, False, False)"]}
+{"stamp": "27d346d64f2b", "job": "prove", "n": 8, "ok": true, "cost": 0.0006803, "got": ["seats(0, set()) == []", "seats(-1, set()) == []", "seats(1, set()) == ['1A', '1B', '1C']", "seats(2, set()) == ['1A', '1B', '1C', '2A', '2B', '2C']", "seats(1, {(1, 'A')}) == ['1B', '1C']", "seats(2, {(1, 'B')}) == ['1A', '1C', '2A', '2B', '2C']", "seats(1, {(1, 'A'), (1, 'B'), (1, 'C')}) == []"]}
+{"stamp": "acd10fb3732e", "job": "twist", "n": 7, "ok": true, "cost": 0.0003451, "got": ["balance('')"]}
+{"stamp": "acd10fb3732e", "job": "twist", "n": 9, "ok": true, "cost": 0.0002644, "got": ["runs('aa', )"]}
+{"stamp": "9b1244e624c9", "job": "twist", "n": 6, "ok": true, "cost": 0.0003682, "got": ["leap(2000)"]}
+{"stamp": "27d346d64f2b", "job": "prove", "n": 9, "ok": true, "cost": 0.0010718, "got": ["luhn('0')", "luhn('18')", "luhn('91')", "not luhn('19')", "not luhn('9')", "luhn('79927398713')"]}
+{"stamp": "9b1244e624c9", "job": "twist", "n": 7, "ok": true, "cost": 0.0003597, "got": ["balance('')"]}
+{"stamp": "9b1244e624c9", "job": "twist", "n": 8, "ok": true, "cost": 0.0003671, "got": ["discount(100, False, False)"]}
+{"stamp": "df971f1040dd", "job": "twist", "n": 7, "ok": true, "cost": 0.0003543, "got": ["balance('')"]}
+{"stamp": "9b1244e624c9", "job": "twist", "n": 9, "ok": true, "cost": 0.0003407, "got": ["runs(\"aa\")"]}
+{"stamp": "df971f1040dd", "job": "twist", "n": 8, "ok": true, "cost": 0.0003976, "got": ["discount(100, False, False)"]}
+{"stamp": "df971f1040dd", "job": "twist", "n": 6, "ok": true, "cost": 0.0003629, "got": ["leap(2000)"]}
+{"stamp": "df971f1040dd", "job": "twist", "n": 9, "ok": true, "cost": 0.0003652, "got": ["runs('aa')"]}
+{"stamp": "4709bf6c9926", "job": "twist", "n": 6, "ok": true, "cost": 0.0004877, "got": ["leap(2000)"]}
+{"stamp": "4709bf6c9926", "job": "twist", "n": 7, "ok": true, "cost": 0.0004426, "got": ["balance(\")\")"]}
+{"stamp": "a7298b346355", "job": "name", "n": 6, "ok": false, "cost": 0.0003286, "got": [5]}
+{"stamp": "3c1127bf5461", "job": "twist", "n": 7, "ok": true, "cost": 0.0003969, "got": ["balance('')"]}
+{"stamp": "a7298b346355", "job": "name", "n": 7, "ok": false, "cost": 0.000283, "got": ["1"]}
+{"stamp": "3c1127bf5461", "job": "twist", "n": 8, "ok": true, "cost": 0.0004512, "got": ["discount(100, False, False)"]}
+{"stamp": "3c1127bf5461", "job": "twist", "n": 6, "ok": true, "cost": 0.0004016, "got": ["leap(2000)"]}
+{"stamp": "4709bf6c9926", "job": "twist", "n": 8, "ok": true, "cost": 0.0004727, "got": ["discount(100, False, False)"]}
+{"stamp": "4709bf6c9926", "job": "twist", "n": 9, "ok": true, "cost": 0.0004798, "got": ["runs('aa')"]}
+{"stamp": "3c1127bf5461", "job": "twist", "n": 9, "ok": true, "cost": 0.0004098, "got": ["runs(\"aa\")"]}
+{"stamp": "a7298b346355", "job": "name", "n": 8, "ok": false, "cost": 0.0002603, "got": [4]}
+{"stamp": "a7298b346355", "job": "name", "n": 9, "ok": false, "cost": 0.000269, "got": [2]}
+{"stamp": "fda1072c74b4", "job": "name", "n": 6, "ok": true, "cost": 0.0004312, "got": [8]}
+{"stamp": "fda1072c74b4", "job": "name", "n": 8, "ok": false, "cost": 0.0002602, "got": [4]}
+{"stamp": "fda1072c74b4", "job": "name", "n": 7, "ok": true, "cost": 0.0003569, "got": [3]}
+{"stamp": "fda1072c74b4", "job": "name", "n": 9, "ok": true, "cost": 0.0004737, "got": [4]}
+{"stamp": "2c2beb8f12b5", "job": "name", "n": 7, "ok": true, "cost": 0.0005332, "got": [3]}
+{"stamp": "2c2beb8f12b5", "job": "name", "n": 6, "ok": true, "cost": 0.0008939, "got": [8]}
+{"stamp": "c86bf3ff5dcb", "job": "name", "n": 7, "ok": true, "cost": 0.0004037, "got": [3]}
+{"stamp": "c86bf3ff5dcb", "job": "name", "n": 8, "ok": false, "cost": 0.0003106, "got": [5]}
+{"stamp": "2c2beb8f12b5", "job": "name", "n": 8, "ok": false, "cost": 0.0004657, "got": [5]}
+{"stamp": "2c2beb8f12b5", "job": "name", "n": 9, "ok": true, "cost": 0.0010423, "got": [4]}
+{"stamp": "f725d31c39f5", "job": "name", "n": 6, "ok": true, "cost": 0.000488, "got": [8]}
+{"stamp": "c86bf3ff5dcb", "job": "name", "n": 6, "ok": true, "cost": 0.0005151, "got": [8]}
+{"stamp": "c86bf3ff5dcb", "job": "name", "n": 9, "ok": false, "cost": 0.0003891, "got": [2]}
+{"stamp": "f725d31c39f5", "job": "name", "n": 7, "ok": false, "cost": 0.0003317, "got": [2]}
+{"stamp": "f725d31c39f5", "job": "name", "n": 8, "ok": false, "cost": 0.0003098, "got": [4]}
+{"stamp": "4844890ab40a", "job": "subject", "n": 6, "ok": true, "cost": 0.0004736, "got": [4]}
+{"stamp": "4844890ab40a", "job": "subject", "n": 8, "ok": true, "cost": 0.0005538, "got": [4]}
+{"stamp": "c3a39f4d8096", "job": "subject", "n": 7, "ok": true, "cost": 0.0004129, "got": [5]}
+{"stamp": "c3a39f4d8096", "job": "subject", "n": 6, "ok": true, "cost": 0.0005388, "got": [4]}
+{"stamp": "4844890ab40a", "job": "subject", "n": 9, "ok": true, "cost": 0.0003457, "got": [2]}
+{"stamp": "f725d31c39f5", "job": "name", "n": 9, "ok": false, "cost": 0.0003725, "got": [2]}
+{"stamp": "4844890ab40a", "job": "subject", "n": 7, "ok": true, "cost": 0.0003667, "got": [5]}
+{"stamp": "c3a39f4d8096", "job": "subject", "n": 9, "ok": true, "cost": 0.0004037, "got": [2]}
+{"stamp": "61b9e5fd21d7", "job": "subject", "n": 6, "ok": true, "cost": 0.0006101, "got": [4]}
+{"stamp": "ceaf36f538bf", "job": "subject", "n": 7, "ok": true, "cost": 0.0005669, "got": [5]}
+{"stamp": "c3a39f4d8096", "job": "subject", "n": 8, "ok": true, "cost": 0.0005882, "got": [4]}
+{"stamp": "ceaf36f538bf", "job": "subject", "n": 6, "ok": true, "cost": 0.0007064, "got": [4]}
+{"stamp": "ceaf36f538bf", "job": "subject", "n": 9, "ok": true, "cost": 0.0005416, "got": [2]}
+{"stamp": "61b9e5fd21d7", "job": "subject", "n": 7, "ok": true, "cost": 0.0006253, "got": [5]}
+{"stamp": "ceaf36f538bf", "job": "subject", "n": 8, "ok": true, "cost": 0.0007472, "got": [4]}
+{"stamp": "037eb61e194f", "job": "subject", "n": 8, "ok": true, "cost": 0.0006017, "got": [4]}
+{"stamp": "037eb61e194f", "job": "subject", "n": 7, "ok": false, "cost": 0.0004748, "got": []}
+{"stamp": "037eb61e194f", "job": "subject", "n": 6, "ok": false, "cost": 0.0005821, "got": [2]}
+{"stamp": "037eb61e194f", "job": "subject", "n": 9, "ok": false, "cost": 0.0004543, "got": [6]}
+{"stamp": "61b9e5fd21d7", "job": "subject", "n": 8, "ok": true, "cost": 0.0006503, "got": [4]}
+{"stamp": "3f89bd18dabd", "job": "when", "n": 7, "ok": true, "cost": 0.0004152, "got": ["2026-06-30"]}
+{"stamp": "3f89bd18dabd", "job": "when", "n": 6, "ok": true, "cost": 0.0003898, "got": ["2026-05-28"]}
+{"stamp": "61b9e5fd21d7", "job": "subject", "n": 9, "ok": true, "cost": 0.0005628, "got": [2]}
+{"stamp": "3f89bd18dabd", "job": "when", "n": 8, "ok": true, "cost": 0.0004214, "got": ["2027-04-09"]}
+{"stamp": "f81027e41370", "job": "when", "n": 6, "ok": true, "cost": 0.0005046, "got": ["2026-05-28"]}
+{"stamp": "f81027e41370", "job": "when", "n": 9, "ok": true, "cost": 0.0004552, "got": ["2026-03-24"]}
+{"stamp": "3f89bd18dabd", "job": "when", "n": 9, "ok": true, "cost": 0.0003793, "got": ["2026-03-24"]}
+{"stamp": "f81027e41370", "job": "when", "n": 8, "ok": true, "cost": 0.0005864, "got": ["2027-04-09"]}
+{"stamp": "15d1810ded18", "job": "when", "n": 6, "ok": true, "cost": 0.0005961, "got": ["2026-05-28"]}
+{"stamp": "f81027e41370", "job": "when", "n": 7, "ok": true, "cost": 0.0006591, "got": ["2026-06-30"]}
+{"stamp": "15d1810ded18", "job": "when", "n": 7, "ok": true, "cost": 0.0006102, "got": ["2026-06-30"]}
+{"stamp": "40308a43dbe6", "job": "when", "n": 6, "ok": true, "cost": 0.000416, "got": ["2026-05-28"]}
+{"stamp": "40308a43dbe6", "job": "when", "n": 7, "ok": true, "cost": 0.0004228, "got": ["2026-06-30"]}
+{"stamp": "1046687645f9", "job": "when", "n": 9, "ok": true, "cost": 0.0005667, "got": ["2026-03-24"]}
+{"stamp": "15d1810ded18", "job": "when", "n": 9, "ok": true, "cost": 0.000533, "got": ["2026-03-24"]}
+{"stamp": "15d1810ded18", "job": "when", "n": 8, "ok": true, "cost": 0.0005523, "got": ["2027-04-09"]}
+{"stamp": "1046687645f9", "job": "when", "n": 6, "ok": true, "cost": 0.0006098, "got": ["2026-05-28"]}
+{"stamp": "1046687645f9", "job": "when", "n": 7, "ok": true, "cost": 0.0006488, "got": ["2026-06-30"]}
+{"stamp": "1046687645f9", "job": "when", "n": 8, "ok": true, "cost": 0.0009168, "got": ["2027-04-09"]}
+{"stamp": "4be75a5eb1e1", "job": "secret", "n": 7, "ok": false, "cost": 0.0002863, "got": [3, 5, 7, 10]}
+{"stamp": "e5ce974feacb", "job": "secret", "n": 8, "ok": false, "cost": 0.0002712, "got": [4, 5, 7]}
+{"stamp": "e5ce974feacb", "job": "secret", "n": 7, "ok": true, "cost": 0.0002857, "got": [3, 7, 10]}
+{"stamp": "40308a43dbe6", "job": "when", "n": 9, "ok": true, "cost": 0.0004134, "got": ["2026-03-24"]}
+{"stamp": "e5ce974feacb", "job": "secret", "n": 6, "ok": true, "cost": 0.0004239, "got": [5, 9]}
+{"stamp": "4be75a5eb1e1", "job": "secret", "n": 6, "ok": true, "cost": 0.0004338, "got": [5, 9]}
+{"stamp": "e5ce974feacb", "job": "secret", "n": 9, "ok": false, "cost": 0.0002757, "got": [1, 2, 5, 8]}
+{"stamp": "40308a43dbe6", "job": "when", "n": 8, "ok": true, "cost": 0.0005487, "got": ["2027-04-09"]}
+{"stamp": "08b5f4421a41", "job": "secret", "n": 6, "ok": false, "cost": 0.0003073, "got": [2, 3, 5, 9]}
+{"stamp": "4be75a5eb1e1", "job": "secret", "n": 9, "ok": true, "cost": 0.0004129, "got": [8]}
+{"stamp": "4be75a5eb1e1", "job": "secret", "n": 8, "ok": true, "cost": 0.0003908, "got": []}
+{"stamp": "ded893d8cf69", "job": "secret", "n": 9, "ok": true, "cost": 0.000524, "got": [8]}
+{"stamp": "ded893d8cf69", "job": "secret", "n": 8, "ok": true, "cost": 0.0004308, "got": []}
+{"stamp": "08b5f4421a41", "job": "secret", "n": 7, "ok": true, "cost": 0.0003115, "got": [3, 7, 10]}
+{"stamp": "ded893d8cf69", "job": "secret", "n": 7, "ok": true, "cost": 0.0005444, "got": [3, 7, 10]}
+{"stamp": "ded893d8cf69", "job": "secret", "n": 6, "ok": true, "cost": 0.0004684, "got": [5, 9]}
+{"stamp": "04e62881683e", "job": "risk", "n": 7, "ok": false, "cost": 0.0002572, "got": [3, 5, 6]}
+{"stamp": "6343f4b8c868", "job": "secret", "n": 9, "ok": true, "cost": 0.0009306, "got": [8]}
+{"stamp": "08b5f4421a41", "job": "secret", "n": 8, "ok": true, "cost": 0.0002923, "got": []}
+{"stamp": "08b5f4421a41", "job": "secret", "n": 9, "ok": false, "cost": 0.0003001, "got": [1, 3, 5, 6, 7]}
+{"stamp": "04e62881683e", "job": "risk", "n": 6, "ok": false, "cost": 0.0002601, "got": [1, 2, 6, 7]}
+{"stamp": "6343f4b8c868", "job": "secret", "n": 8, "ok": true, "cost": 0.0005552, "got": []}
+{"stamp": "6343f4b8c868", "job": "secret", "n": 7, "ok": true, "cost": 0.0008326, "got": [3, 7, 10]}
+{"stamp": "6343f4b8c868", "job": "secret", "n": 6, "ok": true, "cost": 0.0009308, "got": [5, 9]}
+{"stamp": "04e62881683e", "job": "risk", "n": 9, "ok": false, "cost": 0.0002639, "got": ["2", "7", "9", "10"]}
+{"stamp": "04e62881683e", "job": "risk", "n": 8, "ok": true, "cost": 0.0004154, "got": [7, 9, 10]}
+{"stamp": "5ab18ae942e9", "job": "risk", "n": 7, "ok": true, "cost": 0.0004379, "got": [3, 5]}
+{"stamp": "5ab18ae942e9", "job": "risk", "n": 6, "ok": false, "cost": 0.0005043, "got": [2, 6]}
+{"stamp": "5ab18ae942e9", "job": "risk", "n": 9, "ok": true, "cost": 0.0005317, "got": [2, 7, 9, 10]}
+{"stamp": "5ab18ae942e9", "job": "risk", "n": 8, "ok": false, "cost": 0.0004821, "got": [4, 7, 9, 10]}
+{"stamp": "842e238d8f41", "job": "risk", "n": 6, "ok": true, "cost": 0.0005651, "got": [6]}
+{"stamp": "842e238d8f41", "job": "risk", "n": 7, "ok": true, "cost": 0.0004938, "got": [3, 5]}
+{"stamp": "842e238d8f41", "job": "risk", "n": 9, "ok": true, "cost": 0.0005286, "got": [2, 7, 9, 10]}
+{"stamp": "842e238d8f41", "job": "risk", "n": 8, "ok": true, "cost": 0.0004945, "got": [7, 9, 10]}
+{"stamp": "72560c1e0158", "job": "risk", "n": 6, "ok": false, "cost": 0.0002819, "got": [6, 7]}
+{"stamp": "72560c1e0158", "job": "risk", "n": 7, "ok": true, "cost": 0.0003855, "got": [3, 5]}
+{"stamp": "1b57e0e6322a", "job": "risk", "n": 9, "ok": true, "cost": 0.0009129, "got": [2, 7, 9, 10]}
+{"stamp": "1b57e0e6322a", "job": "risk", "n": 8, "ok": false, "cost": 0.0009572, "got": [4, 7, 9, 10]}
+{"stamp": "1b57e0e6322a", "job": "risk", "n": 7, "ok": true, "cost": 0.0009313, "got": [3, 5]}
+{"stamp": "1b57e0e6322a", "job": "risk", "n": 6, "ok": false, "cost": 0.0008409, "got": [2, 6]}
+{"stamp": "6b2546c56a80", "job": "order", "n": 8, "ok": true, "cost": 0.0004084, "got": ["paint", "doors", "garden", "inspection", "kitchen", "roof", "walls", "wiring"]}
+{"stamp": "af332b7c35e9", "job": "order", "n": 7, "ok": true, "cost": 0.0004077, "got": ["kitchen", "floor", "wiring", "tiles", "walls", "inspection", "paint", "garden"]}
+{"stamp": "6b2546c56a80", "job": "order", "n": 7, "ok": true, "cost": 0.0004303, "got": ["kitchen", "floor", "tiles", "walls", "wiring", "paint", "inspection", "garden"]}
+{"stamp": "6b2546c56a80", "job": "order", "n": 6, "ok": true, "cost": 0.0004727, "got": ["windows", "walls", "kitchen", "garden", "plumbing", "wiring", "paint", "tiles"]}
+{"stamp": "6b2546c56a80", "job": "order", "n": 9, "ok": true, "cost": 0.0004521, "got": ["doors", "inspection", "kitchen", "paint", "walls", "plumbing", "tiles", "wiring"]}
+{"stamp": "72560c1e0158", "job": "risk", "n": 9, "ok": true, "cost": 0.0004346, "got": [2, 7, 9, 10]}
+{"stamp": "72560c1e0158", "job": "risk", "n": 8, "ok": false, "cost": 0.0002852, "got": [2, 4, 7, 9, 10]}
+{"stamp": "af332b7c35e9", "job": "order", "n": 6, "ok": true, "cost": 0.0004583, "got": ["windows", "walls", "kitchen", "garden", "plumbing", "wiring", "paint", "tiles"]}
+{"stamp": "a7e2481e3146", "job": "order", "n": 7, "ok": true, "cost": 0.0007994, "got": ["floor", "kitchen", "inspection", "paint", "garden", "tiles", "walls", "wiring"]}
+{"stamp": "a7e2481e3146", "job": "order", "n": 9, "ok": true, "cost": 0.0006372, "got": ["doors", "inspection", "kitchen", "paint", "tiles", "walls", "plumbing", "wiring"]}
+{"stamp": "af332b7c35e9", "job": "order", "n": 8, "ok": true, "cost": 0.0003657, "got": ["paint", "garden", "doors", "kitchen", "walls", "inspection", "roof", "wiring"]}
+{"stamp": "a7e2481e3146", "job": "order", "n": 8, "ok": true, "cost": 0.0004124, "got": ["paint", "garden", "doors", "inspection", "kitchen", "roof", "walls", "wiring"]}
+{"stamp": "fac496ce6ce0", "job": "order", "n": 6, "ok": true, "cost": 0.0006602, "got": ["windows", "walls", "kitchen", "garden", "plumbing", "wiring", "paint", "tiles"]}
+{"stamp": "af332b7c35e9", "job": "order", "n": 9, "ok": true, "cost": 0.0004191, "got": ["walls", "paint", "doors", "plumbing", "kitchen", "tiles", "wiring", "inspection"]}
+{"stamp": "a7e2481e3146", "job": "order", "n": 6, "ok": true, "cost": 0.0008192, "got": ["paint", "windows", "walls", "kitchen", "garden", "plumbing", "wiring", "tiles"]}
+{"stamp": "fac496ce6ce0", "job": "order", "n": 7, "ok": true, "cost": 0.0006253, "got": ["floor", "kitchen", "inspection", "paint", "garden", "tiles", "walls", "wiring"]}
+{"stamp": "ea5aac52ba2e", "job": "order", "n": 7, "ok": true, "cost": 0.0003921, "got": ["kitchen", "floor", "wiring", "walls", "tiles", "paint", "inspection", "garden"]}
+{"stamp": "fac496ce6ce0", "job": "order", "n": 8, "ok": true, "cost": 0.0004924, "got": ["paint", "garden", "doors", "kitchen", "inspection", "roof", "walls", "wiring"]}
+{"stamp": "ea5aac52ba2e", "job": "order", "n": 6, "ok": true, "cost": 0.0004866, "got": ["windows", "walls", "wiring", "paint", "kitchen", "garden", "plumbing", "tiles"]}
+{"stamp": "556adea0ca43", "job": "jsonfix", "n": 7, "ok": true, "cost": 0.0003012, "got": [{"limits": {"cpu": 1, "note": null}, "name": "it's fine", "on": true, "path": "C:\\data\\new", "port": 8004, "tags": ["red", "x,y", "a:b"], "url": "http://h/39 // main"}]}
+{"stamp": "fac496ce6ce0", "job": "order", "n": 9, "ok": true, "cost": 0.0007185, "got": ["walls", "paint", "doors", "plumbing", "kitchen", "tiles", "wiring", "inspection"]}
+{"stamp": "ea5aac52ba2e", "job": "order", "n": 8, "ok": true, "cost": 0.0003983, "got": ["paint", "garden", "roof", "wiring", "doors", "kitchen", "walls", "inspection"]}
+{"stamp": "556adea0ca43", "job": "jsonfix", "n": 6, "ok": true, "cost": 0.0004104, "got": [{"limits": {"cpu": 8, "note": null}, "name": "beta run", "on": false, "path": "C:\\data\\new", "port": 3978, "tags": ["x,y", "a:b", "blue"], "url": "http://h/82 // main"}]}
+{"stamp": "ea5aac52ba2e", "job": "order", "n": 9, "ok": true, "cost": 0.0004323, "got": ["kitchen", "tiles", "wiring", "walls", "paint", "doors", "plumbing", "inspection"]}
+{"stamp": "cd873a58a22e", "job": "jsonfix", "n": 8, "ok": true, "cost": 0.0005004, "got": [{"limits": {"cpu": 2, "note": null}, "name": "it's fine", "on": false, "path": "C:\\data\\new", "port": 7758, "tags": ["red", "x,y", "a:b"], "url": "http://h/55 // main"}]}
+{"stamp": "556adea0ca43", "job": "jsonfix", "n": 9, "ok": true, "cost": 0.0003008, "got": [{"limits": {"cpu": 2, "note": null}, "name": "beta run", "on": true, "path": "C:\\data\\new", "port": 4570, "tags": ["blue", "a:b", "x,y"], "url": "http://h/80 // main"}]}
+{"stamp": "cd873a58a22e", "job": "jsonfix", "n": 9, "ok": true, "cost": 0.0004527, "got": [{"limits": {"cpu": 2, "note": null}, "name": "beta run", "on": true, "path": "C:\\data\\new", "port": 4570, "tags": ["blue", "a:b", "x,y"], "url": "http://h/80 // main"}]}
+{"stamp": "cd873a58a22e", "job": "jsonfix", "n": 7, "ok": true, "cost": 0.0005502, "got": [{"limits": {"cpu": 1, "note": null}, "name": "it's fine", "on": true, "path": "C:\\data\\new", "port": 8004, "tags": ["red", "x,y", "a:b"], "url": "http://h/39 // main"}]}
+{"stamp": "556adea0ca43", "job": "jsonfix", "n": 8, "ok": true, "cost": 0.0003857, "got": [{"limits": {"cpu": 2, "note": null}, "name": "it's fine", "on": false, "path": "C:\\data\\new", "port": 7758, "tags": ["red", "x,y", "a:b"], "url": "http://h/55 // main"}]}
+{"stamp": "8eb4b0b2a02a", "job": "jsonfix", "n": 7, "ok": true, "cost": 0.0007539, "got": [{"limits": {"cpu": 1, "note": null}, "name": "it's fine", "on": true, "path": "C:\\data\\new", "port": 8004, "tags": ["red", "x,y", "a:b"], "url": "http://h/39 // main"}]}
+{"stamp": "cd873a58a22e", "job": "jsonfix", "n": 6, "ok": true, "cost": 0.0005699, "got": [{"limits": {"cpu": 8, "note": null}, "name": "beta run", "on": false, "path": "C:\\data\\new", "port": 3978, "tags": ["x,y", "a:b", "blue"], "url": "http://h/82 // main"}]}
+{"stamp": "8eb4b0b2a02a", "job": "jsonfix", "n": 6, "ok": true, "cost": 0.0007539, "got": [{"limits": {"cpu": 8, "note": null}, "name": "beta run", "on": false, "path": "C:\\data\\new", "port": 3978, "tags": ["x,y", "a:b", "blue"], "url": "http://h/82 // main"}]}
+{"stamp": "219e25f6a7d5", "job": "jsonfix", "n": 6, "ok": true, "cost": 0.0003262, "got": [{"limits": {"cpu": 8, "note": null}, "name": "beta run", "on": false, "path": "C:\\data\\new", "port": 3978, "tags": ["x,y", "a:b", "blue"], "url": "http://h/82 // main"}]}
+{"stamp": "219e25f6a7d5", "job": "jsonfix", "n": 8, "ok": true, "cost": 0.0003262, "got": [{"limits": {"cpu": 2, "note": null}, "name": "it's fine", "on": false, "path": "C:\\data\\new", "port": 7758, "tags": ["red", "x,y", "a:b"], "url": "http://h/55 // main"}]}
+{"stamp": "8eb4b0b2a02a", "job": "jsonfix", "n": 8, "ok": true, "cost": 0.0005344, "got": [{"limits": {"cpu": 2, "note": null}, "name": "it's fine", "on": false, "path": "C:\\data\\new", "port": 7758, "tags": ["red", "x,y", "a:b"], "url": "http://h/55 // main"}]}
+{"stamp": "219e25f6a7d5", "job": "jsonfix", "n": 7, "ok": true, "cost": 0.0003266, "got": [{"limits": {"cpu": 1, "note": null}, "name": "it's fine", "on": true, "path": "C:\\data\\new", "port": 8004, "tags": ["red", "x,y", "a:b"], "url": "http://h/39 // main"}]}
+{"stamp": "6343c2dd2193", "job": "jsonfix", "n": 6, "ok": true, "cost": 0.0005832, "got": [{"limits": {"cpu": 8, "note": null}, "name": "beta run", "on": false, "path": "C:\\data\\new", "port": 3978, "tags": ["x,y", "a:b", "blue"], "url": "http://h/82 // main"}]}
+{"stamp": "219e25f6a7d5", "job": "jsonfix", "n": 9, "ok": true, "cost": 0.0003262, "got": [{"limits": {"cpu": 2, "note": null}, "name": "beta run", "on": true, "path": "C:\\data\\new", "port": 4570, "tags": ["blue", "a:b", "x,y"], "url": "http://h/80 // main"}]}
+{"stamp": "8eb4b0b2a02a", "job": "jsonfix", "n": 9, "ok": true, "cost": 0.0006214, "got": [{"limits": {"cpu": 2, "note": null}, "name": "beta run", "on": true, "path": "C:\\data\\new", "port": 4570, "tags": ["blue", "a:b", "x,y"], "url": "http://h/80 // main"}]}
+{"stamp": "6343c2dd2193", "job": "jsonfix", "n": 7, "ok": true, "cost": 0.000867, "got": [{"limits": {"cpu": 1, "note": null}, "name": "it's fine", "on": true, "path": "C:\\data\\new", "port": 8004, "tags": ["red", "x,y", "a:b"], "url": "http://h/39 // main"}]}
+{"stamp": "6343c2dd2193", "job": "jsonfix", "n": 9, "ok": true, "cost": 0.0004945, "got": [{"limits": {"cpu": 2, "note": null}, "name": "beta run", "on": true, "path": "C:\\data\\new", "port": 4570, "tags": ["blue", "a:b", "x,y"], "url": "http://h/80 // main"}]}
+{"stamp": "2ab1099f0e41", "job": "flag", "n": 6, "ok": true, "cost": 0.0004543, "got": ["--since", "2025-03-12", "--verify", "--quiet", "--dry-run"]}
+{"stamp": "f14662b4a62f", "job": "flag", "n": 7, "ok": true, "cost": 0.0003839, "got": ["--to", "D:/safe", "--zip", "--verify"]}
+{"stamp": "6343c2dd2193", "job": "jsonfix", "n": 8, "ok": true, "cost": 0.0005767, "got": [{"limits": {"cpu": 2, "note": null}, "name": "it's fine", "on": false, "path": "C:\\data\\new", "port": 7758, "tags": ["red", "x,y", "a:b"], "url": "http://h/55 // main"}]}
+{"stamp": "2ab1099f0e41", "job": "flag", "n": 9, "ok": false, "cost": 0.000278, "got": ["backup", "--dry-run", "--skip", "*.mp4", "--zip"]}
+{"stamp": "2ab1099f0e41", "job": "flag", "n": 7, "ok": true, "cost": 0.0003227, "got": ["--to", "D:/safe", "--zip", "--verify"]}
+{"stamp": "2ab1099f0e41", "job": "flag", "n": 8, "ok": true, "cost": 0.0002793, "got": ["--since", "2025-03-13", "--skip", "*.mp4", "--verify"]}
+{"stamp": "f14662b4a62f", "job": "flag", "n": 6, "ok": true, "cost": 0.0004431, "got": ["--since", "2025-03-12", "--quiet", "--dry-run", "--verify"]}
+{"stamp": "d4a0f886bdad", "job": "flag", "n": 9, "ok": true, "cost": 0.0005732, "got": ["--zip", "--skip", "*.mp4", "--dry-run"]}
+{"stamp": "d4a0f886bdad", "job": "flag", "n": 7, "ok": true, "cost": 0.0005118, "got": ["--verify", "--zip", "--to", "D:/safe"]}
+{"stamp": "d4a0f886bdad", "job": "flag", "n": 8, "ok": true, "cost": 0.0005288, "got": ["--verify", "--since", "2025-03-13", "--skip", "*.mp4"]}
+{"stamp": "927ead8251e3", "job": "flag", "n": 7, "ok": true, "cost": 0.0003287, "got": ["--to", "D:/safe", "--verify", "--zip"]}
+{"stamp": "d4a0f886bdad", "job": "flag", "n": 6, "ok": true, "cost": 0.0007163, "got": ["--since", "2025-03-12", "--quiet", "--verify", "--dry-run"]}
+{"stamp": "f14662b4a62f", "job": "flag", "n": 9, "ok": true, "cost": 0.0003962, "got": ["--zip", "--skip", "*.mp4", "--dry-run"]}
+{"stamp": "f14662b4a62f", "job": "flag", "n": 8, "ok": true, "cost": 0.0003792, "got": ["--since", "2025-03-13", "--skip", "*.mp4", "--verify"]}
+{"stamp": "927ead8251e3", "job": "flag", "n": 6, "ok": true, "cost": 0.0003357, "got": ["--since", "2025-03-12", "--quiet", "--dry-run", "--verify"]}
+{"stamp": "eae525636624", "job": "flag", "n": 6, "ok": true, "cost": 0.0005661, "got": ["--since", "2025-03-12", "--quiet", "--dry-run", "--verify"]}
+{"stamp": "eae525636624", "job": "flag", "n": 8, "ok": true, "cost": 0.0005756, "got": ["--verify", "--since", "2025-03-13", "--skip", "*.mp4"]}
+{"stamp": "927ead8251e3", "job": "flag", "n": 8, "ok": true, "cost": 0.0003342, "got": ["--verify", "--since", "2025-03-13", "--skip", "*.mp4"]}
+{"stamp": "eae525636624", "job": "flag", "n": 9, "ok": true, "cost": 0.0005175, "got": ["--zip", "--skip", "*.mp4", "--dry-run"]}
+{"stamp": "4de251ca8b79", "job": "sql", "n": 6, "ok": true, "cost": 0.0003053, "got": ["SELECT name FROM people ORDER BY joined ASC;"]}
+{"stamp": "4de251ca8b79", "job": "sql", "n": 7, "ok": true, "cost": 0.0003307, "got": ["SELECT p.name FROM people p JOIN tasks t ON t.owner = p.id WHERE t.state = 'done' GROUP BY p.id, p.name HAVING COUNT(t.id) >= 2"]}
+{"stamp": "eae525636624", "job": "flag", "n": 7, "ok": true, "cost": 0.0004532, "got": ["--to", "D:/safe", "--zip", "--verify"]}
+{"stamp": "927ead8251e3", "job": "flag", "n": 9, "ok": true, "cost": 0.0003308, "got": ["--skip", "*.mp4", "--dry-run", "--zip"]}
+{"stamp": "4de251ca8b79", "job": "sql", "n": 9, "ok": true, "cost": 0.0003137, "got": ["SELECT name FROM people WHERE joined >= '2025-01-01' AND joined < '2026-01-01';"]}
+{"stamp": "1aa7f4a9ad10", "job": "sql", "n": 7, "ok": true, "cost": 0.0004916, "got": ["SELECT p.name FROM people p JOIN tasks t ON t.owner = p.id WHERE t.state = 'done' GROUP BY p.id, p.name HAVING COUNT(*) >= 2;"]}
+{"stamp": "4de251ca8b79", "job": "sql", "n": 8, "ok": true, "cost": 0.0003203, "got": ["SELECT p.name FROM people p WHERE NOT EXISTS (SELECT 1 FROM tasks t WHERE t.owner = p.id);"]}
+{"stamp": "1aa7f4a9ad10", "job": "sql", "n": 8, "ok": true, "cost": 0.0004511, "got": ["SELECT p.name FROM people p WHERE NOT EXISTS (SELECT 1 FROM tasks t WHERE t.owner = p.id);"]}
+{"stamp": "e0b3feaa3e43", "job": "sql", "n": 6, "ok": true, "cost": 0.0004438, "got": ["SELECT name FROM people ORDER BY joined ASC;"]}
+{"stamp": "e0b3feaa3e43", "job": "sql", "n": 7, "ok": true, "cost": 0.0005713, "got": ["SELECT p.name FROM people p JOIN tasks t ON t.owner = p.id WHERE t.state = 'done' GROUP BY p.id, p.name HAVING COUNT(*) >= 2;"]}
+{"stamp": "1aa7f4a9ad10", "job": "sql", "n": 9, "ok": true, "cost": 0.0004269, "got": ["SELECT name FROM people WHERE joined >= '2025-01-01' AND joined < '2026-01-01';"]}
+{"stamp": "1aa7f4a9ad10", "job": "sql", "n": 6, "ok": true, "cost": 0.0003063, "got": ["SELECT name FROM people ORDER BY joined ASC"]}
+{"stamp": "05401a509bac", "job": "sql", "n": 8, "ok": true, "cost": 0.0005313, "got": ["SELECT name FROM people p WHERE NOT EXISTS (SELECT 1 FROM tasks t WHERE t.owner = p.id);"]}
+{"stamp": "05401a509bac", "job": "sql", "n": 9, "ok": true, "cost": 0.0004458, "got": ["SELECT name FROM people WHERE joined >= '2025-01-01' AND joined < '2026-01-01';"]}
+{"stamp": "e0b3feaa3e43", "job": "sql", "n": 8, "ok": true, "cost": 0.0005312, "got": ["SELECT p.name FROM people p WHERE NOT EXISTS (SELECT 1 FROM tasks t WHERE t.owner = p.id);"]}
+{"stamp": "05401a509bac", "job": "sql", "n": 6, "ok": true, "cost": 0.0004831, "got": ["SELECT name FROM people ORDER BY joined ASC;"]}
+{"stamp": "e0b3feaa3e43", "job": "sql", "n": 9, "ok": true, "cost": 0.0005321, "got": ["SELECT name FROM people WHERE joined >= '2025-01-01' AND joined < '2026-01-01';"]}
+{"stamp": "ffffef3cc6c0", "job": "sql", "n": 7, "ok": true, "cost": 0.0004462, "got": ["SELECT p.name FROM people p JOIN tasks t ON t.owner = p.id WHERE t.state='done' GROUP BY p.id, p.name HAVING count(*) >= 2"]}
+{"stamp": "05401a509bac", "job": "sql", "n": 7, "ok": true, "cost": 0.000547, "got": ["SELECT p.name FROM people p JOIN tasks t ON t.owner = p.id WHERE t.state = 'done' GROUP BY p.id, p.name HAVING COUNT(*) >= 2;"]}
+{"stamp": "ffffef3cc6c0", "job": "sql", "n": 6, "ok": true, "cost": 0.0004236, "got": ["SELECT name FROM people ORDER BY joined ASC"]}
+{"stamp": "0bd5ba8ff130", "job": "weave", "n": 9, "ok": true, "cost": 0.0003977, "got": ["host = 'mine'", "user = 'root'", "port = 2541", "debug = False", "retries = 3", "names = ['a', 'b']", "log = 'out.txt'", "def go(x):", "    return x + 2"]}
+{"stamp": "0bd5ba8ff130", "job": "weave", "n": 6, "ok": true, "cost": 0.0004082, "got": ["host = 'mine'", "port = 8506", "debug = True", "retries = 3", "names = ['a', 'b']", "log = 'out.txt'", "def go(x):", "    return x + 1"]}
+{"stamp": "ffffef3cc6c0", "job": "sql", "n": 9, "ok": true, "cost": 0.0004256, "got": ["SELECT name FROM people WHERE joined LIKE '2025%'"]}
+{"stamp": "162a399ecf3c", "job": "weave", "n": 6, "ok": true, "cost": 0.0004808, "got": ["host = 'mine'", "port = 8506", "debug = True", "retries = 3", "names = ['a', 'b']", "log = 'out.txt'", "def go(x):", "    return x + 1"]}
+{"stamp": "ffffef3cc6c0", "job": "sql", "n": 8, "ok": true, "cost": 0.0004366, "got": ["SELECT name FROM people WHERE id NOT IN (SELECT owner FROM tasks WHERE owner IS NOT NULL)"]}
+{"stamp": "0bd5ba8ff130", "job": "weave", "n": 7, "ok": true, "cost": 0.0004498, "got": ["host = 'h7'", "user = 'root'", "port = 8443", "debug = True", "retries = 3", "log = 'out.txt'", "def go(x):", "    return x + 1"]}
+{"stamp": "162a399ecf3c", "job": "weave", "n": 7, "ok": true, "cost": 0.0006367, "got": ["host = 'h7'", "user = 'root'", "port = 8443", "debug = True", "retries = 3", "log = 'out.txt'", "def go(x):", "    return x + 1"]}
+{"stamp": "0bd5ba8ff130", "job": "weave", "n": 8, "ok": false, "cost": 0.0003023, "got": ["host = 'mine'", "port = 7897", "debug = True", "retries = 3", "names = ['a', 'b']", "log = 'out.txt'", "def go(x):", "    return x + 1"]}
+{"stamp": "fee8734392b3", "job": "weave", "n": 6, "ok": true, "cost": 0.0004013, "got": ["host = 'mine'", "port = 8506", "debug = True", "retries = 3", "names = ['a', 'b']", "log = 'out.txt'", "def go(x):", "    return x + 1"]}
+{"stamp": "162a399ecf3c", "job": "weave", "n": 9, "ok": true, "cost": 0.0004767, "got": ["host = 'mine'", "user = 'root'", "port = 2541", "debug = False", "retries = 3", "names = ['a', 'b']", "log = 'out.txt'", "def go(x):", "    return x + 2"]}
+{"stamp": "fee8734392b3", "job": "weave", "n": 7, "ok": true, "cost": 0.0005103, "got": ["host = 'h7'", "user = 'root'", "port = 8443", "debug = True", "retries = 3", "log = 'out.txt'", "def go(x):", "    return x + 1"]}
+{"stamp": "fee8734392b3", "job": "weave", "n": 8, "ok": true, "cost": 0.0004357, "got": ["host = 'mine'", "port = 7897", "debug = True", "retries = 3", "names = ['a', 'b']", "def go(x):", "    return x + 1"]}
+{"stamp": "fee8734392b3", "job": "weave", "n": 9, "ok": true, "cost": 0.0004019, "got": ["host = 'mine'", "user = 'root'", "port = 2541", "debug = False", "retries = 3", "names = ['a', 'b']", "log = 'out.txt'", "def go(x):", "    return x + 2"]}
+{"stamp": "96e0bfa4c63c", "job": "weave", "n": 6, "ok": true, "cost": 0.0004904, "got": ["host = 'mine'", "port = 8506", "debug = True", "retries = 3", "names = ['a', 'b']", "log = 'out.txt'", "def go(x):", "    return x + 1"]}
+{"stamp": "162a399ecf3c", "job": "weave", "n": 8, "ok": true, "cost": 0.0005917, "got": ["host = 'mine'", "port = 7897", "debug = True", "retries = 3", "names = ['a', 'b']", "def go(x):", "    return x + 1"]}
+{"stamp": "96e0bfa4c63c", "job": "weave", "n": 7, "ok": true, "cost": 0.0006632, "got": ["host = 'h7'", "user = 'root'", "port = 8443", "debug = True", "retries = 3", "log = 'out.txt'", "def go(x):", "    return x + 1"]}
+{"stamp": "96e0bfa4c63c", "job": "weave", "n": 9, "ok": true, "cost": 0.0004867, "got": ["host = 'mine'", "user = 'root'", "port = 2541", "debug = False", "retries = 3", "names = ['a', 'b']", "log = 'out.txt'", "def go(x):", "    return x + 2"]}
+{"stamp": "7b3c49843470", "job": "weave", "n": 9, "ok": true, "cost": 0.0003362, "got": ["host = 'mine'", "user = 'root'", "port = 2541", "debug = False", "retries = 3", "names = ['a', 'b']", "log = 'out.txt'", "def go(x):", "    return x + 2"]}
+{"stamp": "7b3c49843470", "job": "weave", "n": 6, "ok": true, "cost": 0.0003319, "got": ["host = 'mine'", "port = 8506", "debug = True", "retries = 3", "names = ['a', 'b']", "log = 'out.txt'", "def go(x):", "    return x + 1"]}
+{"stamp": "96e0bfa4c63c", "job": "weave", "n": 8, "ok": true, "cost": 0.0006232, "got": ["host = 'mine'", "port = 7897", "debug = True", "retries = 3", "names = ['a', 'b']", "def go(x):", "    return x + 1"]}
+{"stamp": "baf42f3ceadb", "job": "typo", "n": 6, "ok": true, "cost": 0.0003887, "got": [["seperate", "separate"], ["Wether", "Whether"], ["orignal", "original"], ["setings", "settings"]]}
+{"stamp": "7b3c49843470", "job": "weave", "n": 8, "ok": false, "cost": 0.0003304, "got": ["host = 'mine'", "port = 7897", "debug = True", "retries = 3", "names = ['a', 'b']", "log = 'out.txt'", "def go(x):", "    return x + 1"]}
+{"stamp": "baf42f3ceadb", "job": "typo", "n": 7, "ok": true, "cost": 0.0003832, "got": []}
+{"stamp": "7b3c49843470", "job": "weave", "n": 7, "ok": false, "cost": 0.0003354, "got": ["host = 'h7'", "user = 'root'", "port = 8443", "debug = True", "retries = 3", "names = ['a', 'b']", "log = 'out.txt'", "def go(x):", "    return x + 1"]}
+{"stamp": "eaaec83d03a8", "job": "typo", "n": 8, "ok": true, "cost": 0.0004409, "got": [["adress", "address"], ["orignal", "original"]]}
+{"stamp": "baf42f3ceadb", "job": "typo", "n": 8, "ok": true, "cost": 0.0003694, "got": [["adress", "address"], ["orignal", "original"]]}
+{"stamp": "eaaec83d03a8", "job": "typo", "n": 6, "ok": true, "cost": 0.0004459, "got": [["seperate", "separate"], ["Wether", "Whether"], ["orignal", "original"], ["setings", "settings"]]}
+{"stamp": "eaaec83d03a8", "job": "typo", "n": 7, "ok": true, "cost": 0.0003537, "got": []}
+{"stamp": "eaaec83d03a8", "job": "typo", "n": 9, "ok": true, "cost": 0.0004266, "got": [["orignal", "original"], ["shedule", "schedule"], ["comittee", "committee"], ["retruns", "returns"], ["adress", "address"]]}
+{"stamp": "baf42f3ceadb", "job": "typo", "n": 9, "ok": true, "cost": 0.0003771, "got": [["orignal", "original"], ["shedule", "schedule"], ["comittee", "committee"], ["retruns", "returns"], ["adress", "address"]]}
+{"stamp": "0057f39ed2a4", "job": "typo", "n": 7, "ok": true, "cost": 0.0004667, "got": []}
+{"stamp": "0057f39ed2a4", "job": "typo", "n": 6, "ok": true, "cost": 0.0005103, "got": [["seperate", "separate"], ["Wether", "Whether"], ["orignal", "original"], ["setings", "settings"]]}
+{"stamp": "64fe790310c7", "job": "typo", "n": 6, "ok": false, "cost": 0.0003119, "got": [["seperate", "separate"], ["Wether", "Whether"], ["orignal", "original"], ["setings", "settings"], ["restart", "restart"]]}
+{"stamp": "002d5159acc8", "job": "typo", "n": 8, "ok": true, "cost": 0.0004266, "got": [["adress", "address"], ["orignal", "original"]]}
+{"stamp": "0057f39ed2a4", "job": "typo", "n": 9, "ok": true, "cost": 0.0005075, "got": [["orignal", "original"], ["shedule", "schedule"], ["comittee", "committee"], ["retruns", "returns"], ["adress", "address"]]}
+{"stamp": "002d5159acc8", "job": "typo", "n": 6, "ok": true, "cost": 0.0004752, "got": [["seperate", "separate"], ["Wether", "Whether"], ["orignal", "original"], ["setings", "settings"]]}
+{"stamp": "64fe790310c7", "job": "typo", "n": 7, "ok": true, "cost": 0.0003991, "got": []}
+{"stamp": "0057f39ed2a4", "job": "typo", "n": 8, "ok": true, "cost": 0.0004552, "got": [["adress", "address"], ["orignal", "original"]]}
+{"stamp": "002d5159acc8", "job": "typo", "n": 9, "ok": true, "cost": 0.0004726, "got": [["orignal", "original"], ["shedule", "schedule"], ["comittee", "committee"], ["retruns", "returns"], ["adress", "address"]]}
+{"stamp": "002d5159acc8", "job": "typo", "n": 7, "ok": true, "cost": 0.0004212, "got": []}
+{"stamp": "ed019097f8ff", "job": "redact", "n": 9, "ok": true, "cost": 0.0004527, "got": ["Amy Zhao", "Kemal", "Kemal Aydin", "Lena Osei", "+99 222 1407", "lena.osei@mail.test", "7 Harbour Street"]}
+{"stamp": "ed019097f8ff", "job": "redact", "n": 6, "ok": true, "cost": 0.0005431, "got": ["Noah", "Sofia Reyes", "Marta Kovac", "+57 119 6501", "marta.kovac@mail.test", "Noah Brandt", "51 Elm Lane"]}
+{"stamp": "64fe790310c7", "job": "typo", "n": 9, "ok": true, "cost": 0.0003143, "got": [["orignal", "original"], ["shedule", "schedule"], ["comittee", "committee"], ["retruns", "returns"], ["adress", "address"]]}
+{"stamp": "ed019097f8ff", "job": "redact", "n": 7, "ok": true, "cost": 0.0005184, "got": ["Lena Osei", "+23 529 8102", "lena.osei@mail.test", "Noah Brandt", "Noah", "Tom Ibarra", "43 Station Street"]}
+{"stamp": "64fe790310c7", "job": "typo", "n": 8, "ok": false, "cost": 0.0003106, "got": [["recieve_all", "receive_all"], ["adress", "address"], ["orignal", "original"], ["comittee", "committee"]]}
+{"stamp": "f8fa8d28f07d", "job": "redact", "n": 7, "ok": true, "cost": 0.0006183, "got": ["Lena Osei", "+23 529 8102", "lena.osei@mail.test", "Noah Brandt", "Noah", "Tom Ibarra", "43 Station Street"]}
+{"stamp": "f8fa8d28f07d", "job": "redact", "n": 6, "ok": true, "cost": 0.0006388, "got": ["Noah Brandt", "Noah", "Sofia Reyes", "Marta Kovac", "+57 119 6501", "marta.kovac@mail.test", "51 Elm Lane"]}
+{"stamp": "ed019097f8ff", "job": "redact", "n": 8, "ok": true, "cost": 0.0005181, "got": ["Viktor Lind", "Raj Patel", "Raj", "Noah Brandt", "+89 888 8427", "noah.brandt@mail.test", "9 Station Lane"]}
+{"stamp": "622b37104233", "job": "redact", "n": 8, "ok": false, "cost": 0.0003094, "got": ["Raj Patel", "Viktor Lind", "Noah Brandt", "+89 888 8427", "noah.brandt@mail.test", "9 Station Lane"]}
+{"stamp": "f8fa8d28f07d", "job": "redact", "n": 8, "ok": true, "cost": 0.0007282, "got": ["Viktor Lind", "Raj Patel", "Raj", "Noah Brandt", "+89 888 8427", "noah.brandt@mail.test", "9 Station Lane"]}
+{"stamp": "622b37104233", "job": "redact", "n": 6, "ok": false, "cost": 0.0003221, "got": ["Model Victoria 200", "Hamburg", "51 Elm Lane", "Noah", "Sofia Reyes", "+57 119 6501", "marta.kovac@mail.test", "Marta Kovac", "Noah Brandt"]}
+{"stamp": "622b37104233", "job": "redact", "n": 9, "ok": false, "cost": 0.0003101, "got": ["Kemal Aydin", "Amy Zhao", "Lena Osei", "+99 222 1407", "lena.osei@mail.test", "7 Harbour Street"]}
+{"stamp": "f8fa8d28f07d", "job": "redact", "n": 9, "ok": true, "cost": 0.0007056, "got": ["Amy Zhao", "Kemal Aydin", "Kemal", "Lena Osei", "+99 222 1407", "lena.osei@mail.test", "7 Harbour Street"]}
+{"stamp": "622b37104233", "job": "redact", "n": 7, "ok": true, "cost": 0.0003112, "got": ["Lena Osei", "+23 529 8102", "lena.osei@mail.test", "Noah Brandt", "Noah", "Tom Ibarra", "43 Station Street"]}
+{"stamp": "3f298775592b", "job": "redact", "n": 6, "ok": true, "cost": 0.0006837, "got": ["Sofia Reyes", "51 Elm Lane", "Noah", "Marta Kovac", "+57 119 6501", "marta.kovac@mail.test", "Noah Brandt"]}
+{"stamp": "3f298775592b", "job": "redact", "n": 7, "ok": true, "cost": 0.0007334, "got": ["Lena Osei", "+23 529 8102", "lena.osei@mail.test", "Noah Brandt", "Noah", "Tom Ibarra", "43 Station Street"]}
+{"stamp": "3f298775592b", "job": "redact", "n": 8, "ok": true, "cost": 0.0006254, "got": ["Raj Patel", "Raj", "Viktor Lind", "Noah Brandt", "+89 888 8427", "noah.brandt@mail.test", "9 Station Lane"]}
+{"stamp": "3f78d1cf201e", "job": "shrink", "n": 9, "ok": true, "cost": 0.0005557, "got": ["`gate.run` fixed: retry loop in `docs/setup.md`, 49 places changed. 868 tests, 3 failing; do not merge or work on those 3 before week's end, owners still deciding."]}
+{"stamp": "3f78d1cf201e", "job": "shrink", "n": 6, "ok": true, "cost": 0.0004992, "got": ["Update on `trim.log`: fault was in `src/load.py`, the retry loop. 84 places changed. 707 tests pass except 4. Do not merge or work on those 4 before end of week; owners still deciding."]}
+{"stamp": "3f78d1cf201e", "job": "shrink", "n": 7, "ok": true, "cost": 0.0004936, "got": ["`cache.warm` fixed: bug was in the retry loop in `src/load.py`. 92 places changed. 491 tests pass except 6. Do `not` merge or work on those 6 before end of week; owners still deciding."]}
+{"stamp": "99b7d1d99e30", "job": "shrink", "n": 6, "ok": true, "cost": 0.0006123, "got": ["`trim.log` problem was in `src/load.py`, the retry loop; 84 places changed. 707 tests pass except 4, which should not be merged or worked on before end of week while owners discuss the right approach."]}
+{"stamp": "3f78d1cf201e", "job": "shrink", "n": 8, "ok": true, "cost": 0.000503, "got": ["`trim.log` fix: cause in `app/menu.ts` retry loop. 95 places changed. 535 tests pass except 8. Do not merge or work on those 8 before end of week; owners still deciding."]}
+{"stamp": "99b7d1d99e30", "job": "shrink", "n": 7, "ok": true, "cost": 0.0008094, "got": ["`cache.warm` was broken in `src/load.py`, the retry loop; 92 places changed. 491 tests now, 6 failing. Those 6 should not be merged or worked on before end of week; their owners are still deciding what is right."]}
+{"stamp": "3f298775592b", "job": "redact", "n": 9, "ok": true, "cost": 0.0007597, "got": ["Kemal Aydin", "Kemal", "Amy Zhao", "Lena Osei", "+99 222 1407", "lena.osei@mail.test", "7 Harbour Street"]}
+{"stamp": "78b990160ef2", "job": "shrink", "n": 9, "ok": true, "cost": 0.0007773, "got": ["`gate.run`: cause was in `docs/setup.md` (retry loop), `49` places changed. `868` tests pass except `3`; those `3` should not be merged or worked on before end of week, owners still discussing."]}
+{"stamp": "78b990160ef2", "job": "shrink", "n": 7, "ok": true, "cost": 0.0005901, "got": ["`cache.warm` fix is in the retry loop in `src/load.py`; 92 places changed; 491 tests pass except 6; those 6 should not be merged or worked on before end of week, owners still discussing."]}
+{"stamp": "78b990160ef2", "job": "shrink", "n": 6, "ok": true, "cost": 0.0007831, "got": ["`trim.log` bug is in `src/load.py` retry loop; `84` places changed. `707` tests pass except `4`, which should not be merged or worked on before end of week; owners still discussing the fix."]}
+{"stamp": "99b7d1d99e30", "job": "shrink", "n": 8, "ok": true, "cost": 0.0005243, "got": ["`trim.log` problem traced to the retry loop in `app/menu.ts`; 95 places changed. 535 tests, all passing except 8. Those 8 should not be merged or worked on before week's end while their owners decide the right fix."]}
+{"stamp": "78b990160ef2", "job": "shrink", "n": 8, "ok": true, "cost": 0.0007941, "got": ["`trim.log` fix: retry loop in `app/menu.ts`; `95` places changed; `535` tests, all passing except `8`, which should not be merged or worked on before end of week (owners still deciding)."]}
+{"stamp": "99b7d1d99e30", "job": "shrink", "n": 9, "ok": true, "cost": 0.0006842, "got": ["`gate.run` bug was in `docs/setup.md` (retry loop); 49 places changed. All 868 tests pass except 3, which should not be merged or worked on before week's end; their owners are still deciding."]}
+{"stamp": "ebdf25f784f0", "job": "shrink", "n": 7, "ok": true, "cost": 0.0003151, "got": ["`cache.warm`: bug in src/load.py, 92 places changed. 491 tests pass except 6; do not merge or work on those 6 before the end of the week."]}
+{"stamp": "ebdf25f784f0", "job": "shrink", "n": 6, "ok": true, "cost": 0.0003126, "got": ["`trim.log`: bug in src/load.py, 84 places changed. 707 tests pass except 4; do not merge those 4 before the weekend."]}
+{"stamp": "ebdf25f784f0", "job": "shrink", "n": 8, "ok": true, "cost": 0.0003157, "got": ["`trim.log`: bug in app/menu.ts, 95 places changed. 535 tests pass except 8; do not merge or work on those 8 before the end of the week."]}
+{"stamp": "88871769a5ac", "job": "shrink", "n": 7, "ok": true, "cost": 0.0007159, "got": ["Update on `cache.warm`: the bug was in `src/load.py`, the retry loop, and 92 places needed changes. 491 tests pass except 6, which should not be merged or worked on before end of week while their owners decide the right fix."]}
+{"stamp": "ebdf25f784f0", "job": "shrink", "n": 9, "ok": true, "cost": 0.0003149, "got": ["`gate.run`: bug in docs/setup.md, 49 places changed. 868 tests pass except 3; do not merge or work on those 3 before the weekend."]}
+{"stamp": "88871769a5ac", "job": "shrink", "n": 6, "ok": true, "cost": 0.0011028, "got": ["Update on `trim.log`: the bug was in `src/load.py`, the retry loop, and `84` places had to change. All `707` tests pass except `4`, which should not be merged or worked on before end of week; their owners are still deciding the right fix."]}
+{"stamp": "88871769a5ac", "job": "shrink", "n": 8, "ok": true, "cost": 0.0007603, "got": ["`trim.log` problem was in app/menu.ts, where the retry loop lives; 95 places changed. 535 tests pass except 8, which should not be merged or worked on before end of week while owners decide the right approach."]}
+{"stamp": "88871769a5ac", "job": "shrink", "n": 9, "ok": true, "cost": 0.0009411, "got": ["`gate.run` update: the bug is in `docs/setup.md`, the retry loop; 49 places changed. All 868 tests pass except 3, which should not be merged or worked on before the end of the week while their owners decide the fix."]}
+{"stamp": "07f1eab4c024", "job": "regex", "n": 6, "ok": false, "cost": 0.000251, "got": ["^(a{2})+$"]}
+{"stamp": "eda87cc8c55a", "job": "regex", "n": 7, "ok": true, "cost": 0.0002593, "got": ["^[A-Z]{2,5}-[1-9][0-9]*$"]}
+{"stamp": "07f1eab4c024", "job": "regex", "n": 7, "ok": true, "cost": 0.0002608, "got": ["^[A-Z]{2,5}-[1-9][0-9]*$"]}
+{"stamp": "eda87cc8c55a", "job": "regex", "n": 9, "ok": true, "cost": 0.0002944, "got": ["^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$"]}
+{"stamp": "07f1eab4c024", "job": "regex", "n": 9, "ok": true, "cost": 0.0002962, "got": ["^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$"]}
+{"stamp": "eda87cc8c55a", "job": "regex", "n": 6, "ok": true, "cost": 0.0002487, "got": ["^(aa)+$"]}
+{"stamp": "eda87cc8c55a", "job": "regex", "n": 8, "ok": true, "cost": 0.0002586, "got": ["^\\[(INFO|WARN|ERROR)\\] .+$"]}
+{"stamp": "07f1eab4c024", "job": "regex", "n": 8, "ok": true, "cost": 0.0002603, "got": ["^\\[(INFO|WARN|ERROR)\\] .+$"]}
+{"stamp": "d2c831c213cb", "job": "regex", "n": 7, "ok": true, "cost": 0.0002597, "got": ["^[A-Z]{2,5}-[1-9][0-9]*$"]}
+{"stamp": "d2c831c213cb", "job": "regex", "n": 9, "ok": true, "cost": 0.0006161, "got": ["(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}"]}
+{"stamp": "2c0feb1b8ccc", "job": "regex", "n": 6, "ok": true, "cost": 0.0005559, "got": ["(aa)+"]}
+{"stamp": "d2c831c213cb", "job": "regex", "n": 6, "ok": true, "cost": 0.0002504, "got": ["^(?:aa)+$"]}
+{"stamp": "2c0feb1b8ccc", "job": "regex", "n": 9, "ok": true, "cost": 0.0008047, "got": ["(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])){3}"]}
+{"stamp": "d2c831c213cb", "job": "regex", "n": 8, "ok": true, "cost": 0.0002593, "got": ["^\\[(INFO|WARN|ERROR)\\] .+$"]}
+{"stamp": "2c0feb1b8ccc", "job": "regex", "n": 8, "ok": true, "cost": 0.0007878, "got": ["\\[(?:INFO|WARN|ERROR)\\] .+"]}
+{"stamp": "2c0feb1b8ccc", "job": "regex", "n": 7, "ok": true, "cost": 0.0005806, "got": ["[A-Z]{2,5}-[1-9][0-9]*"]}
+{"stamp": "8361e74ec7f7", "job": "cause", "n": 6, "ok": false, "cost": 0.0002722, "got": [4]}
+{"stamp": "8361e74ec7f7", "job": "cause", "n": 9, "ok": false, "cost": 0.0002724, "got": [3]}
+{"stamp": "8361e74ec7f7", "job": "cause", "n": 8, "ok": true, "cost": 0.0003692, "got": [1]}
+{"stamp": "8361e74ec7f7", "job": "cause", "n": 7, "ok": true, "cost": 0.0003268, "got": [1]}
+{"stamp": "5803044090a3", "job": "regex", "n": 7, "ok": true, "cost": 0.0002696, "got": ["[A-Z]{2,5}-[1-9]\\d*"]}
+{"stamp": "5803044090a3", "job": "regex", "n": 6, "ok": false, "cost": 0.0002611, "got": ["^(a{2})+$"]}
+{"stamp": "5803044090a3", "job": "regex", "n": 8, "ok": true, "cost": 0.0002706, "got": ["^\\[(INFO|WARN|ERROR)\\] .+$"]}
+{"stamp": "5803044090a3", "job": "regex", "n": 9, "ok": true, "cost": 0.0003032, "got": ["(?:(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]\\d|\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]\\d|\\d)"]}
+{"stamp": "26baa3434362", "job": "cause", "n": 8, "ok": true, "cost": 0.0005076, "got": [1]}
+{"stamp": "53885fe99c6b", "job": "cause", "n": 6, "ok": true, "cost": 0.0005027, "got": [1]}
+{"stamp": "53885fe99c6b", "job": "cause", "n": 7, "ok": false, "cost": 0.0002982, "got": [5]}
+{"stamp": "26baa3434362", "job": "cause", "n": 7, "ok": true, "cost": 0.0005216, "got": [1]}
+{"stamp": "26baa3434362", "job": "cause", "n": 9, "ok": true, "cost": 0.0005272, "got": [1]}
+{"stamp": "53885fe99c6b", "job": "cause", "n": 8, "ok": true, "cost": 0.0004106, "got": [1]}
+{"stamp": "53885fe99c6b", "job": "cause", "n": 9, "ok": true, "cost": 0.0003012, "got": [1]}
+{"stamp": "26baa3434362", "job": "cause", "n": 6, "ok": true, "cost": 0.0007668, "got": [1]}
+{"stamp": "1069e5be0bf7", "job": "clash", "n": 6, "ok": true, "cost": 0.000321, "got": [1, 10]}
+{"stamp": "1069e5be0bf7", "job": "clash", "n": 7, "ok": true, "cost": 0.0003011, "got": [1, 3]}
+{"stamp": "08977b72a96d", "job": "cause", "n": 6, "ok": true, "cost": 0.0005413, "got": [1]}
+{"stamp": "08977b72a96d", "job": "cause", "n": 8, "ok": true, "cost": 0.0004792, "got": [1]}
+{"stamp": "08977b72a96d", "job": "cause", "n": 7, "ok": true, "cost": 0.0007038, "got": [1]}
+{"stamp": "1069e5be0bf7", "job": "clash", "n": 8, "ok": true, "cost": 0.0002911, "got": [3, 10]}
+{"stamp": "1069e5be0bf7", "job": "clash", "n": 9, "ok": true, "cost": 0.0003779, "got": [6, 7]}
+{"stamp": "08977b72a96d", "job": "cause", "n": 9, "ok": true, "cost": 0.0005572, "got": [1]}
+{"stamp": "87fe84c682fd", "job": "clash", "n": 7, "ok": true, "cost": 0.0004033, "got": [1, 3]}
+{"stamp": "87fe84c682fd", "job": "clash", "n": 8, "ok": true, "cost": 0.0005082, "got": [3, 10]}
+{"stamp": "87fe84c682fd", "job": "clash", "n": 9, "ok": true, "cost": 0.0004433, "got": [6, 7]}
+{"stamp": "87fe84c682fd", "job": "clash", "n": 6, "ok": true, "cost": 0.0004041, "got": [1, 10]}
+{"stamp": "5fcc635e4905", "job": "clash", "n": 6, "ok": true, "cost": 0.0003695, "got": [1, 10]}
+{"stamp": "5fcc635e4905", "job": "clash", "n": 8, "ok": true, "cost": 0.0003151, "got": [3, 10]}
+{"stamp": "5fcc635e4905", "job": "clash", "n": 7, "ok": false, "cost": 0.0002603, "got": ["3", "1"]}
+{"stamp": "5fcc635e4905", "job": "clash", "n": 9, "ok": true, "cost": 0.0003452, "got": [6, 7]}
+{"stamp": "cbfec0c3e719", "job": "clash", "n": 9, "ok": true, "cost": 0.0003907, "got": [6, 7]}
+{"stamp": "cbfec0c3e719", "job": "clash", "n": 8, "ok": true, "cost": 0.0003876, "got": [3, 10]}
+{"stamp": "cbfec0c3e719", "job": "clash", "n": 7, "ok": true, "cost": 0.0002769, "got": [1, 3]}
+{"stamp": "f11972349439", "job": "clash", "n": 7, "ok": true, "cost": 0.0005153, "got": [1, 3]}
+{"stamp": "cbfec0c3e719", "job": "clash", "n": 6, "ok": true, "cost": 0.0003933, "got": [1, 10]}
+{"stamp": "f11972349439", "job": "clash", "n": 6, "ok": true, "cost": 0.0005063, "got": [1, 10]}
+{"stamp": "f11972349439", "job": "clash", "n": 8, "ok": true, "cost": 0.0005201, "got": [3, 10]}
+{"stamp": "f11972349439", "job": "clash", "n": 9, "ok": true, "cost": 0.0006517, "got": [6, 7]}
+{"stamp": "ebdd85d55c48", "job": "asks", "n": 7, "ok": true, "cost": 0.0005024, "got": [1, 4, 6, 8, 11]}
+{"stamp": "ebdd85d55c48", "job": "asks", "n": 6, "ok": true, "cost": 0.0004002, "got": [1, 6, 7, 8]}
+{"stamp": "ebdd85d55c48", "job": "asks", "n": 8, "ok": false, "cost": 0.0003835, "got": [7, 8]}
+{"stamp": "ebdd85d55c48", "job": "asks", "n": 9, "ok": false, "cost": 0.0003813, "got": [3, 5, 6]}
+{"stamp": "1259da5ee695", "job": "asks", "n": 8, "ok": false, "cost": 0.0002574, "got": ["8"]}
+{"stamp": "1259da5ee695", "job": "asks", "n": 7, "ok": true, "cost": 0.0004268, "got": [1, 4, 6, 8, 11]}
+{"stamp": "1259da5ee695", "job": "asks", "n": 6, "ok": true, "cost": 0.0003692, "got": [1, 6, 7, 8]}
+{"stamp": "1259da5ee695", "job": "asks", "n": 9, "ok": false, "cost": 0.0004373, "got": [3, 5, 6]}
+{"stamp": "1cd4dad4a47b", "job": "asks", "n": 9, "ok": false, "cost": 0.0004564, "got": [5]}
+{"stamp": "22a9ac4bf71e", "job": "asks", "n": 8, "ok": false, "cost": 0.0003508, "got": [7, 8]}
+{"stamp": "22a9ac4bf71e", "job": "asks", "n": 7, "ok": true, "cost": 0.0005003, "got": [1, 4, 6, 8, 11]}
+{"stamp": "22a9ac4bf71e", "job": "asks", "n": 9, "ok": false, "cost": 0.0004112, "got": [3, 5, 6]}
+{"stamp": "22a9ac4bf71e", "job": "asks", "n": 6, "ok": true, "cost": 0.0004199, "got": [1, 6, 7, 8]}
+{"stamp": "1cd4dad4a47b", "job": "asks", "n": 6, "ok": true, "cost": 0.0005141, "got": [1, 6, 7, 8]}
+{"stamp": "1cd4dad4a47b", "job": "asks", "n": 8, "ok": false, "cost": 0.0005006, "got": [7, 8]}
+{"stamp": "1cd4dad4a47b", "job": "asks", "n": 7, "ok": false, "cost": 0.0006764, "got": [1, 4, 6, 8]}
+{"stamp": "56464037f59f", "job": "proof", "n": 9, "ok": true, "cost": 0.0004401, "got": [2, 3, 4, 6, 7]}
+{"stamp": "1a4b5448cc93", "job": "asks", "n": 8, "ok": false, "cost": 0.0004554, "got": [7, 8]}
+{"stamp": "56464037f59f", "job": "proof", "n": 8, "ok": true, "cost": 0.0004071, "got": [3, 4, 6, 7]}
+{"stamp": "56464037f59f", "job": "proof", "n": 7, "ok": false, "cost": 0.0002713, "got": [1]}
+{"stamp": "1a4b5448cc93", "job": "asks", "n": 6, "ok": true, "cost": 0.0006122, "got": [1, 6, 7, 8]}
+{"stamp": "1a4b5448cc93", "job": "asks", "n": 7, "ok": false, "cost": 0.0006339, "got": [1, 6, 8, 11]}
+{"stamp": "56464037f59f", "job": "proof", "n": 6, "ok": true, "cost": 0.0004918, "got": [3, 4, 5, 7]}
+{"stamp": "1a4b5448cc93", "job": "asks", "n": 9, "ok": true, "cost": 0.0006094, "got": [3, 5]}
+{"stamp": "06a94de1549c", "job": "proof", "n": 8, "ok": true, "cost": 0.0005276, "got": [3, 4, 6, 7]}
+{"stamp": "8fc12fb828d0", "job": "proof", "n": 8, "ok": true, "cost": 0.0004007, "got": [3, 4, 6, 7]}
+{"stamp": "8fc12fb828d0", "job": "proof", "n": 6, "ok": true, "cost": 0.0005047, "got": [3, 4, 5, 7]}
+{"stamp": "8fc12fb828d0", "job": "proof", "n": 9, "ok": true, "cost": 0.0004133, "got": [2, 3, 4, 6, 7]}
+{"stamp": "8fc12fb828d0", "job": "proof", "n": 7, "ok": true, "cost": 0.0003951, "got": [1, 5, 6, 7]}
+{"stamp": "06a94de1549c", "job": "proof", "n": 6, "ok": true, "cost": 0.0005799, "got": [3, 4, 5, 7]}
+{"stamp": "06a94de1549c", "job": "proof", "n": 9, "ok": true, "cost": 0.0005516, "got": [2, 3, 4, 6, 7]}
+{"stamp": "06a94de1549c", "job": "proof", "n": 7, "ok": true, "cost": 0.0005579, "got": [1, 5, 6, 7]}
+{"stamp": "3eaeec3a68ab", "job": "proof", "n": 7, "ok": true, "cost": 0.0005333, "got": [1, 5, 6, 7]}
+{"stamp": "3eaeec3a68ab", "job": "proof", "n": 9, "ok": true, "cost": 0.0004949, "got": [2, 3, 4, 6, 7]}
+{"stamp": "3eaeec3a68ab", "job": "proof", "n": 6, "ok": true, "cost": 0.0006071, "got": [3, 4, 5, 7]}
+{"stamp": "3eaeec3a68ab", "job": "proof", "n": 8, "ok": true, "cost": 0.0004748, "got": [3, 4, 6, 7]}
+{"stamp": "7eb6041ad57b", "job": "mend", "n": 7, "ok": true, "cost": 0.0007492, "got": [25, "        if found and found.group(1) not in labels:"]}
+{"stamp": "7eb6041ad57b", "job": "mend", "n": 8, "ok": true, "cost": 0.0017306, "got": [44, "    v=[re.sub(r'\\s+','_',str(x or '').strip(' \\t\\r\\n.!\"\\'*`_#>-\\u201c\\u201d\\u2018\\u2019').upper()) for x in votes];v=[first(re.sub(r'^[^A-Z0-9]+','',x)) for x in v];y,n=v.count('KEEP'),v.count('DROP');u=len(v)-y-n"]}
+{"stamp": "7eb6041ad57b", "job": "mend", "n": 6, "ok": true, "cost": 0.0010382, "got": [21, "    return subprocess.call([deck, *([\"slot\", *args[1:]] if args[:1] == [\"status\"] else args or [\"slot\"])])"]}
+{"stamp": "7eb6041ad57b", "job": "mend", "n": 9, "ok": true, "cost": 0.0008118, "got": [54, "    if argv[1:2] == [\"--selftest\"]:"]}
+{"stamp": "94b17a360610", "job": "spot", "n": 9, "ok": true, "cost": 0.0010634, "got": [103]}
+{"stamp": "94b17a360610", "job": "spot", "n": 6, "ok": false, "cost": 0.0009324, "got": [0]}
+{"stamp": "94b17a360610", "job": "spot", "n": 7, "ok": true, "cost": 0.0011453, "got": [0]}
+{"stamp": "f1d779773f13", "job": "prove", "n": 7, "ok": true, "cost": 0.0008158, "got": ["valid_port('1')", "valid_port('65535')", "valid_port('8080')", "not valid_port('0')", "not valid_port('65536')", "not valid_port('abc')", "not valid_port('-1')", "not valid_port('')"]}
+{"stamp": "f1d779773f13", "job": "prove", "n": 8, "ok": true, "cost": 0.0010306, "got": ["seats(2, set()) == ['1A', '1B', '1C', '2A', '2B', '2C']", "seats(2, {(1, 'B')}) == ['1A', '1C', '2A', '2B', '2C']", "seats(0, set()) == []", "seats(1, {(1, 'A'), (1, 'B'), (1, 'C')}) == []", "seats(3, {(2, 'A')}) == ['1A', '1B', '1C', '2B', '2C', '3A', '3B', '3C']", "seats(2, {(9, 'A')}) == ['1A', '1B', '1C', '2A', '2B', '2C']"]}
+{"stamp": "94b17a360610", "job": "spot", "n": 8, "ok": true, "cost": 0.0014821, "got": [51]}
+{"stamp": "f1d779773f13", "job": "prove", "n": 9, "ok": true, "cost": 0.0012349, "got": ["luhn('79927398713')", "luhn('4111111111111111')", "luhn('59')", "luhn('0')", "not luhn('58')", "luhn('18')"]}
+{"stamp": "f1d779773f13", "job": "prove", "n": 6, "ok": true, "cost": 0.0012911, "got": ["between('[abc]', '[', ']') == 'abc'", "between('xyz', 'q', 'z') == ''", "between('[abc', '[', ']') == ''", "between('x]-[a]', '[', ']') == 'a'", "between('[]', '[', ']') == ''", "between('a[bc]d', '[', ']') == 'bc'", "between('ab]cd', '[', ']') == ''", "between('[a[b]', '[', ']') == 'a[b'"]}
+{"stamp": "78b89075f3cd", "job": "name", "n": 6, "ok": true, "cost": 0.0003656, "got": [8]}
+{"stamp": "4631dde0d31d", "job": "twist", "n": 9, "ok": true, "cost": 0.0003502, "got": ["runs('aa')"]}
+{"stamp": "4631dde0d31d", "job": "twist", "n": 8, "ok": true, "cost": 0.0003457, "got": ["discount(100, False, True)"]}
+{"stamp": "4631dde0d31d", "job": "twist", "n": 7, "ok": true, "cost": 0.0003483, "got": ["balance('')"]}
+{"stamp": "4631dde0d31d", "job": "twist", "n": 6, "ok": true, "cost": 0.0003619, "got": ["leap(2000)"]}
+{"stamp": "78b89075f3cd", "job": "name", "n": 8, "ok": false, "cost": 0.0002998, "got": [5]}
+{"stamp": "78b89075f3cd", "job": "name", "n": 7, "ok": true, "cost": 0.0003328, "got": [3]}
+{"stamp": "78b89075f3cd", "job": "name", "n": 9, "ok": false, "cost": 0.0003304, "got": [2]}
