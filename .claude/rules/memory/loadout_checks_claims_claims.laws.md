@@ -1,0 +1,8 @@
+---
+paths:
+  - "loadout/checks/claims/claims.laws/**"
+---
+
+Memory about `loadout/checks/claims/claims.laws/`: read a note before changing what it covers. A note is never edited; correct one with `python .claude/hooks/memory.py add <type> "<title>" --replaces <note>`.
+
+- 2026-12-18 working: Deck x GHM graft: 3 hubs built, next sham.py (memory/working/2026/2026-12-18_0953_deck-x-ghm-graft-3-hubs-built-next-sham-py.md)
