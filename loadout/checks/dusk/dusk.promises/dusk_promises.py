@@ -169,6 +169,11 @@ def selftest() -> int:
     bad += ["more than three were shown"] * (fire("SessionStart").count("\n- ") != SHOW)
     (kit.home(top) / STORE).write_text('[5, {"said": 1}, {"said": "x"}]', encoding="utf-8")
     bad += ["a spoiled store was read as promises"] * bool(fire("SessionStart"))
+    turn("I will run the migration. I will update the parser docs.")
+    turn("Finished running the migration.")
+    bad += [f"'running' did not report the promise to run: {held()}"] * (held() != ["I will update the parser docs."])
+    turn("Updated the parser.")
+    bad += [f"two of three telling words did not report it done: {held()}"] * bool(held())
     return kit.report("DUSK PROMISES", bad)
 
 

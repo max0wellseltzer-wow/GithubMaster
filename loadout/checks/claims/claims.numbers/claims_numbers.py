@@ -292,6 +292,14 @@ def selftest() -> int:
         got = str(reply({"transcript_path": str(path)}))
         bad += ["a made-up figure was not sent back"] * ("55" not in got)
         bad += ["sent back twice"] * (reply({"transcript_path": str(path), "stop_hook_active": True}) is not None)
+        # what the session wrote: its line count is a figure it can read off, with or without a newline at the end
+        for written in ("x\n" * 37, "x\n" * 36 + "x"):
+            wrote = json.dumps({"type": "assistant", "message": {"role": "assistant", "content": [
+                {"type": "tool_use", "name": "Write", "input": {"content": written}}]}})
+            # two runs: the run count is a figure too, and with one, a count off by one could be had by taking it away
+            path.write_text("\n".join([tool("ok"), tool("ok"), wrote, say("I wrote 37 lines.")]), encoding="utf-8")
+            got = reply({"transcript_path": str(path)})
+            bad += [f"the line count of what it wrote was called made up: {got}"] * (got is not None)
     bad += ["no transcript spoke"] * (reply({}) is not None)
     return kit.report("CLAIMS.NUMBERS", bad)
 

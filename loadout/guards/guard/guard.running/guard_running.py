@@ -265,6 +265,59 @@ def reply(ev: dict, session: int = 0) -> dict | None:
     return kit.deny(why) if why and not answered(ev) else None
 
 
+def selftest_session() -> list:
+    """The hook finds its own session: what runs under the Claude above it is this session's to stop."""
+    global proc_table
+    real, claude, server = proc_table, 99_000_001, 99_000_002              # pids past any system's: nothing is read about them
+    proc_table = lambda: {claude: (7, "claude", "claude"), os.getppid(): (claude, "sh", "sh -c hook"),  # noqa: E731
+                          server: (claude, "node", "node server.js")}
+    try:
+        answer = reply({"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": str(kit.sandbox()),
+                        "tool_input": {"command": f"kill {server}"}})
+    finally:
+        proc_table = real
+    return ["what the session started could not be stopped through its own hook"] * (answer is not None)
+
+
+def selftest_tables() -> list:
+    """The process tables of the two other systems, asked here with stand-ins for what only those systems have."""
+    global ps_table
+    if os.name == "nt":
+        return []
+    import ctypes
+
+    rows = [(0, 1, 0, "idle"), (11, 3, 1, "live.exe"), (12, 0, 1, "ended.exe")]     # (pid, threads, parent, file)
+
+    def walk(_snap, ref):
+        if not rows_left:
+            return 0
+        entry = ref._obj
+        entry.th32ProcessID, entry.cntThreads, entry.th32ParentProcessID, entry.szExeFile = rows_left.pop(0)
+        return 1
+
+    class Kernel:
+        CreateToolhelp32Snapshot = staticmethod(lambda flags, pid: 5)
+        Process32FirstW = staticmethod(lambda snap, ref: walk(snap, ref))
+        Process32NextW = staticmethod(lambda snap, ref: walk(snap, ref))
+        CloseHandle = staticmethod(lambda snap: 1)
+
+    rows_left, had, is_dir, real_ps = list(rows), getattr(ctypes, "WinDLL", None), Path.is_dir, ps_table
+    try:
+        ctypes.WinDLL = lambda *a, **k: Kernel
+        windows = win_table()
+        Path.is_dir = lambda self: False if self.as_posix() == "/proc" else is_dir(self)        # macOS has no /proc
+        ps_table = lambda: {11: (1, "from-ps", "from-ps")}  # noqa: E731
+        no_proc = proc_table()
+    finally:
+        Path.is_dir, ps_table = is_dir, real_ps
+        if had is None:
+            del ctypes.WinDLL
+        else:
+            ctypes.WinDLL = had
+    return (["on Windows, the idle process or an ended one was listed as running"] * (windows != {11: (1, "live.exe", "live.exe")})
+            + ["where there is no /proc, the processes were not read from ps"] * (no_proc != {11: (1, "from-ps", "from-ps")}))
+
+
 def selftest() -> int:
     if not proc_table():
         print("guard.running: SKIPPED, no /proc, no ps and no process snapshot on this system")
@@ -320,6 +373,10 @@ def selftest() -> int:
         bad += ["one answer let every later stop through"] * (reply({**ev, "tool_input": {"command": f"kill {marked.pid}"}}, theirs) is None)
         said("run the tests", "yes, go ahead", "now stop my dev server and start the new one")
         bad += ["refused what the owner asked for"] * (reply({**ev, "session_id": "s10"}, theirs) is not None)
+        said([{"type": "text", "text": "stop my dev server"}])        # a message with a picture or a file is a list of parts
+        bad += ["refused what the owner asked for in a message of parts"] * (reply({**ev, "session_id": "s11"}, theirs) is not None)
+        bad += selftest_session()
+        bad += selftest_tables()
     finally:
         for proc in (child, other, marked):
             proc.kill()

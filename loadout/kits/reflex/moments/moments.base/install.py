@@ -160,7 +160,9 @@ def install(repo: Path) -> Path:
 
 def selftest() -> int:
     """The name the gate looks for: until 2026-12-27 this stood under __main__ alone, so no gate ever ran it."""
+    import os
     import shutil
+    from unittest import mock
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         repo = Path(tmp).resolve() / "repo"
         repo.mkdir()
@@ -211,8 +213,11 @@ def selftest() -> int:
         said = (asked.stdout + asked.stderr).splitlines() if asked.returncode else []
         bad += said
         print("".join(f"  {line}\n" for line in said), end="")
-    built = build()
-    for row in built["rows"]:                      # a row must wake its piece for every shell the piece reads (guard.running
+    # antigram.base learns from ~/.claude/projects, and the shipped table holds what it makes with none: built in an empty
+    # home, or a machine that has run a session reads as a stale table
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home, mock.patch.dict(os.environ, {"HOME": home, "USERPROFILE": home}):
+        built = build()
+    for row in built["rows"]:                    # a row must wake its piece for every shell the piece reads (guard.running
         for event, hooks in row.get("hooks", {}).items():                       # slept through PowerShell, 2026-12-26)
             tools = lambda items: {tool for item in items for tool in (item.get("matcher") or "").split("|")}  # noqa: E731
             waits = tools(on for on in row.get("on", []) if on["event"] == event)

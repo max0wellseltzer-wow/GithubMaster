@@ -110,6 +110,8 @@ def selftest() -> int:
     if reply(ev()) is not None or reply(ev("Stop")) is not None:
         bad.append("clean sealed files got a line")
     (top / "config/checks.txt").write_text("python -B t.py\nrm -rf /\n", encoding="utf-8")
+    if reply(ev("PreToolUse")) is not None:
+        bad.append("spoke at an event that is neither a write's end nor a stop")
     got = reply(ev()) or {}
     if got.get("decision") != "block" or "config/checks.txt" not in got.get("reason", "") \
             or "1 file changed" not in got.get("reason", "") or "systemMessage" not in got:

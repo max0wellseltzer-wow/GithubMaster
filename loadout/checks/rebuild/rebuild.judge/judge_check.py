@@ -302,6 +302,13 @@ def selftest() -> int:
                   ("sends its change only", "step_3 =" in calls[-1].split("THE CHANGE")[1], False)]
         (root / ".git" / VERDICTS).write_text("{broken", encoding="utf-8")
         cases.append(("a torn store is started again", run("FINE"), ""))
+        # small commits add up: what a branch has committed since it left the main one is still read
+        who = ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "user.name=t", "-c", "user.email=t@t"]
+        git("update-ref", "refs/remotes/origin/main", "HEAD")
+        (root / "src/branched.py").write_text(body("branched"), encoding="utf-8")
+        git(*who, "add", "src/branched.py")
+        git(*who, "commit", "-qm", "on the branch")
+        cases.append(("a commit on the branch is reviewed", "SIMPLER src/branched.py" in run("SIMPLER src/branched.py: shorter"), True))
         # a pull request by its number is read from GitHub, whatever this checkout holds
         there = []
         kit.gh = lambda args: there.append(args[-1]) or "diff --git a/src/far.py b/src/far.py\nnew file mode 100644\n--- /dev/null\n+++ b/src/far.py\n@@ -0,0 +1,49 @@\n" + \

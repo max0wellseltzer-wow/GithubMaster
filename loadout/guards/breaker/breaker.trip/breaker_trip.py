@@ -205,6 +205,14 @@ def selftest() -> int:
     bad += ["a success in the transcript did not reset"] * (ask(base + [use("9", "make x"), res("9", "ok", False)], "t5") is not None)
     bad += ["the transcript was read for a subagent"] * (ask(base, "t6", agent_id="sub") is not None)
     bad += ["a tool that is not a shell was answered"] * (say("PreToolUse", tool="Read") is not None)
+    for _ in range(3):
+        fail(tool="Monitor", session="m")
+    bad += ["a tool that is not a shell, but takes a command, was counted and refused"] * (
+        say("PreToolUse", tool="Monitor", session="m") is not None)
+    spoke = {"type": "user", "message": {"content": [{"type": "text", "text": "again"}]}}
+    bad += ["the person speaking in a message of parts did not reset"] * (ask(base + [spoke], "t7") is not None)
+    mixed = [base[0]] + [r for i, word in zip("123", ("boom", "boom", "bang")) for r in (use(i, "make x"), res(i, f"E {word}"))]
+    bad += ["different errors in the transcript were counted as one"] * (ask(mixed, "t8") is not None)
     for item in bad:
         print("  " + item)
     print("BREAKER TRIP FAILED" if bad else "BREAKER TRIP OK")

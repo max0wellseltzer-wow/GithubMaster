@@ -258,6 +258,13 @@ def selftest() -> int:
         got = says(rows, tool, given)
         bad += [f"{kind}, {name}: {got or 'silent'}"] * (bool(got) != refused)
         bad += [f"{kind}, {name}: refused as another kind: {got}"] * (bool(got) and SAY[kind][:20] not in got)
+    inside = top / "tests" / "app"                      # a checkout that sits in a folder named tests holds code, not tests
+    (inside / "src").mkdir(parents=True)
+    (inside / "src" / "cart.py").write_text("assert LIMIT == 1\n", encoding="utf-8")
+    log.write_text("".join(json.dumps(r) + "\n" for r in [go, *red]), encoding="utf-8")
+    code = {"hook_event_name": "PreToolUse", "cwd": str(inside), "session_id": "nested", "transcript_path": str(log), "tool_name": "Edit",
+            "tool_input": edit("assert LIMIT == 1", "assert LIMIT == 2", str(inside / "src" / "cart.py"))}
+    bad += ["code in a checkout under a folder named tests was taken for a test"] * (reply(code) is not None)
     for odd in ({}, {"tool_input": [1]}, {"hook_event_name": "PreToolUse", "tool_name": "Edit", "tool_input": {"edits": 5}},
                 {"hook_event_name": "PreToolUse", "tool_name": "MultiEdit", "tool_input": {"file_path": test, "edits": 5}}):
         bad += [f"spoke on {odd}"] * (reply(odd) is not None)

@@ -197,7 +197,8 @@ def selftest() -> int:
              "in the block after the cd": "```\ncd examples\n```\nthen\n```\npython demo/run.py\n```", "back up again": "```\ncd examples/demo\ncd ..\npython demo/run.py\n```",
              "in a folder the reader makes": "```\ngit clone https://example.com/other\ncd other\npython a/b.py\n```",
              "after a cd to a placeholder": "```\ncd <your project>\npython a/b.py\n```", "behind a prompt sign": "```\n$ cd examples\n$ python demo/run.py\n```",
-             "in a subshell's cd": "```\n(cd examples && python demo/run.py)\npython3 tools/run.py\n```"}
+             "in a subshell's cd": "```\n(cd examples && python demo/run.py)\npython3 tools/run.py\n```",
+             "after a cd out of the repo": "```\ncd /tmp\npython not/here.py\n```", "after a cd nobody can follow, then another": "```\ncd ~/x\ncd src\npython not/here.py\n```"}
     bad += [f"a right command {name} is named: {problems(_md(top, text), top)}"  for name, text in right.items() if problems(_md(top, text), top)]
     kit.git(top, "remote", "add", "origin", "https://example.com/acme/mine.git")
     clone = "```\ngit clone https://example.com/acme/%s\ncd %s\npython a/b.py\n```\nthen\n```\npython a/c.py\n```"

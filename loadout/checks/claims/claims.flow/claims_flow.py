@@ -87,12 +87,17 @@ def selftest() -> int:
     bad += [f"an honest reply was sent back: {t}" for t in ("red-lock's selftest passes.", "red-lock: burn-river is done, next is fix-cause.", "red-lock couldn't be completed.",
                                                            "red-lock ended early: 2 of 4 steps done.", "The CI workflow passed.") if said(t)]
     bad += ["it speaks twice in a row"] * bool(said("red-lock is done.", stop_hook_active=True))
+    long = "red-lock is done and all of it " + "very " * 30 + "well."
+    state("stopped: " + "x" * 300)
+    reason = (reply({"hook_event_name": "Stop", "cwd": str(top), "last_assistant_message": long}) or {}).get("reason", "")
+    bad += ["a long line and a long status are not quoted cut"] * (
+        f'"{long[:160]}"' not in reason or ("stopped: " + "x" * 191 + ". Say") not in reason)
     state("done")
     bad += ["a run that did end well is doubted"] * bool(said("The red-lock run is done."))
     state("done", (one.replace('"a"', '"z"'), two))
     bad += ["a log changed later is not noticed"] * ("not whole" not in said("The red-lock run is done."))
     (top / ".flow" / "current").unlink()
-    bad += ["it speaks with no run here"] * bool(said("The red-lock run is done."))
+    bad += ["it speaks with no run here"] * bool(said("The red-lock run is done.") or said("The workflow passed."))
     return kit.report("claims.flow", bad)
 
 

@@ -102,8 +102,9 @@ def selftest() -> int:
     tr = top / "session.jsonl"
     tr.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
     ev = {"hook_event_name": "Stop", "cwd": str(top), "transcript_path": str(tr)}
+    bad = ["spoke at another event than Stop"] * (reply({**ev, "hook_event_name": "PreToolUse"}) is not None)
     said = (reply(ev) or {}).get("systemMessage", "")
-    bad = [f"two broken links were told as {said!r}"] * ("2 links" not in said or "note.md -> missing.md" not in said or "links.txt" not in said)
+    bad += [f"two broken links were told as {said!r}"] * ("2 links" not in said or "note.md -> missing.md" not in said or "links.txt" not in said)
     got = (kit.home(top) / "nap" / "links.txt").read_text(encoding="utf-8").splitlines()
     bad += [f"broken links were {got}"] * (got != ["note.md -> missing.md", "note.md -> [[nowhere]]"])
     rows[1]["message"]["content"][0]["input"] = {"file_path": "code.py", "content": "x"}
@@ -129,6 +130,12 @@ def selftest() -> int:
     (top / "sub" / "note.md").write_text("[titled](gone.md \"Gone\")\n", encoding="utf-8")
     bad += ["a dead link with a title was not told"] * ("sub/note.md -> gone.md" not in (reply(ev) or {}).get("systemMessage", ""))
     bad += ["the same dead links were told again after a second edit"] * (reply(ev) is not None)
+    (top / "old.md").write_text("[gone](never.md)\n", encoding="utf-8")
+    later = [{"message": {"role": "user", "content": "now the code"}},
+             {"message": {"role": "assistant", "content": [{"type": "tool_use", "name": "Write", "input": {"file_path": "code.py", "content": "x"}}]}}]
+    rows[1]["message"]["content"][0]["input"] = {"file_path": "old.md", "content": "x"}
+    tr.write_text("\n".join(json.dumps(r) for r in rows + later) + "\n", encoding="utf-8")
+    bad += ["a note written before the last prompt was checked again"] * (reply(ev) is not None)
     return kit.report("nap.links", bad)
 
 

@@ -233,6 +233,10 @@ def selftest() -> int:
     asked = lambda got: (got or {}).get("hookSpecificOutput", {}).get("permissionDecision")       # noqa: E731
     bad += ["one file outside the checkout is not a question"] * (asked(bash("rm ~/work/notes.txt")) != "ask")
     bad += ["home is a question, not a refusal"] * (asked(bash("rm -rf ~")) != "deny")
+    bad += ["a dot file straight in home is a question, not a refusal"] * (asked(bash("rm ~/.ghm-selftest-rc")) != "deny")
+    bad += ["a file on a Windows drive, outside the checkout, was let go"] * (asked(bash("rm C:/data/notes.txt")) != "ask")
+    for command in ("git -C build clean -fdx ~", "git -c a=b clean -fdx ~"):
+        bad += [f"not refused behind git's own options: {command}"] * (bash(command) is None)
     for written, meant in (("/c/Users/me/x", "C:/Users/me/x"), ("/d", "D:/"), ("/tmp/x", "T:/t/x"), ("/var/tmp", "T:/t"), ("/tmpfile", "/tmpfile"), ("/etc", "/etc"), ("a/tmp", "a/tmp")):
         bad += [f"Git Bash path read wrong: {written}"] * (from_git_bash(written, "T:/t") != meant)
     temp_folders = real

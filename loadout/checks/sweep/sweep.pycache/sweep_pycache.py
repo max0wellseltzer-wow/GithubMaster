@@ -77,6 +77,16 @@ def selftest() -> int:
     for cmd, hit in (("py -3 x.py", True), ("C:/Python312/python.exe a.py", True), ("echo pyproject", False),
                      ("grep python README.md", True), ("npm test", False)):
         bad += [f"{cmd!r}: matched={not hit}"] * (bool(PYTHON.search(cmd)) != hit)
+    outside = kit.sandbox() / "__pycache__"                    # another checkout's, reached from this one by a link
+    outside.mkdir()
+    (outside / "o.pyc").write_text("x", encoding="utf-8")
+    try:
+        (top / "linked").symlink_to(outside.parent, target_is_directory=True)
+    except OSError:
+        pass                                                   # Windows without the right to make links: none to follow
+    else:
+        sweep(top)
+        bad += ["a linked folder was followed out of the checkout"] * (not outside.is_dir())
     return kit.report("SWEEP.PYCACHE", bad)
 
 

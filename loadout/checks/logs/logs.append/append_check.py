@@ -113,7 +113,8 @@ def hook_selftest() -> list:
     top, bad = kit.sandbox(), []
     rows = "\n- one\n- two\n- three\n"
     texts = {"decisions.md": "# Decisions (append-only)\n" + rows, "notes.md": "# Notes\n\nAppend-only: add below, never edit." + rows,
-             "design.md": "# Append-only logs\n\nWhy our append-only log is fast." + rows, "plain.txt": "a\nb\nc\n", "log.py": "# append-only\nx = 1\ny = 2\n"}
+             "design.md": "# Append-only logs\n\nWhy our append-only log is fast." + rows, "plain.txt": "a\nb\nc\n", "log.py": "# append-only\nx = 1\ny = 2\n",
+             "state.py": "# State (append-only)\nx = 1\ny = 2\n"}     # says it, but code is no log
     for name, text in texts.items():
         (top / name).write_text(text, encoding="utf-8")
     kit.git(top, "add", "-A")
@@ -129,8 +130,10 @@ def hook_selftest() -> list:
     bad += ["spoke on an added line"] * bool(said())
     write("design.md", "# Append-only logs\n")
     write("log.py", "# append-only\n")
+    write("state.py", "# State (append-only)\n")
     write("plain.txt", "a\n")
-    bad += [f"spoke of a file that is no log: {said()}"] * bool(said())
+    got = said()                                        # asked once: what was told is not told again
+    bad += [f"spoke of a file that is no log: {got}"] * bool(got)
     bad += ["a listed file's lost line was not sent back"] * ("plain.txt" not in said(["plain.txt"]))
     write("decisions.md", "# Decisions (append-only)\n- three\n")
     bad += ["spoke on a turn already sent back"] * bool(said(stop_hook_active=True))

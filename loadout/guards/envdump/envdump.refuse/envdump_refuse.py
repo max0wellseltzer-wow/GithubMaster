@@ -373,7 +373,7 @@ def selftest() -> int:
                 "typeset -x", "declare -px", "ruby -e 'p ENV'", "ruby -e 'puts ENV.to_h'",
                 "perl -e 'print \"$_\\n\" for keys %ENV'", "php -r 'print_r(getenv());'",
                 "python -c 'import os;print(os.environ.items())'", "python -c 'import os;print(dict(os.environ))'",
-                "python3 -c 'import os\nfor k, v in os.environ.items(): print(k, v)'",
+                "python3 -c 'import os\nfor k, v in os.environ.items(): print(k, v)'", "python3 -c 'import os\ne = os.environ.copy()\nprint(e)'",
                 "python3 - <<'E'\nfrom os import environ\nprint(environ)\nE", "node -pe 'process.env'", "php -r 'print_r($_SERVER);'",
                 "env A=1 B=2", "env c=env; $c", "echo env | xargs nice", "echo printenv | xargs sh -c",
                 "node -e 'const e = process.env; console.log(e)'", "deno eval 'console.log(Deno.env.toObject())'",

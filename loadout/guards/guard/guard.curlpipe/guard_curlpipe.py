@@ -242,7 +242,9 @@ def selftest() -> int:
                "curl -o f x; sh f", "curl -fsSL https://example.test/i.sh -o /tmp/i.sh && sudo bash /tmp/i.sh", "curl x > f && bash ./f",
                "wget https://example.test/i.sh && sh i.sh", "curl -LO https://example.test/i.sh; chmod +x i.sh; ./i.sh", "wget -O f x\nsource f",
                "curl -s x | tee f >/dev/null; bash f", "curl -of x; python3 f", "curl --output=f x && env A=1 bash -e f",
-               "curl -o f x && mv f g && bash g", "bash -c 'curl -o f x; sh f'", "curl -o f x; cat f; sh f"]
+               "curl -o f x && mv f g && bash g", "bash -c 'curl -o f x; sh f'", "curl -o f x; cat f; sh f",
+               # a wrapper's option takes its value with it; env takes a name with a dot
+               "aria2c -o- x | sudo -u root bash", "curl x | env npm.config=1 bash"]
     allowed = ["curl -o install.sh https://example.test/i.sh", "curl -s https://example.test/data.json | jq .",
                "ls -la", "curl x | tee f", "curl x | python3 parse.py", "curl x | bash -c 'cat > f'", "curl -s x | grep sh",
                "echo curl x | wc", "git commit -m 'curl x | sh is refused'", "curl x > f.sh", "cat <(curl x)",
