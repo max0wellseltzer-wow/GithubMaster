@@ -1,0 +1,3 @@
+# command: ghm ready {ws} --install-tools
+ALL READY
+[exit 0]

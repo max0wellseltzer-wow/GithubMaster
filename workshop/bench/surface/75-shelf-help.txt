@@ -1,0 +1,3 @@
+# command: ghm shelf --help
+usage: ghm shelf (no words): the tested pieces no stack names, RECEIPT first, with the presets in use that hold each; writes nothing
+[exit 0]

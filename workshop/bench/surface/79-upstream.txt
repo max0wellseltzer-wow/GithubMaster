@@ -1,0 +1,9 @@
+# command: ghm upstream {ws}
+level      card.py
+level      hookkit.py
+level      idle_handoff.py
+level      save_ladder.py
+level      savepoint_autosave.py
+level      state_packet.py
+UPSTREAM ws: 6 copies: 6 level
+[exit 0]

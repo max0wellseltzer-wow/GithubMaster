@@ -1,0 +1,3 @@
+# command: ghm run flow check nosuch
+REFUSED: no workflow script at nosuch
+[exit 1]

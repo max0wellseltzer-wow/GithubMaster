@@ -86,3 +86,27 @@
 61-heard-typo | doctr
 62-sentence | update the docs
 63-haiku | haiku
+64-ready-install | ready {ws} --install-tools
+65-run-flow | run flow check nosuch
+66-run-report | run touch
+67-away-refused | away "a surface test" --max-usd lots
+68-away-price | away "a surface test" --max-usd auto --price
+69-cpu-halt | cpu halt "a surface test"
+70-cpu-go | cpu go
+71-fit-nowhere | fit {ws}/nosuch
+72-prune | prune --days 7
+73-law | law
+74-sync-compare | sync --compare {ws}/nosuch.json
+75-shelf-help | shelf --help
+76-compare-pr | compare {ws} --pr 1
+77-bisect-alive | bisect {ws}
+78-rhythm | rhythm {ws}
+79-upstream | upstream {ws}
+80-gauntlet-list | gauntlet --list
+81-workbench | workbench forget {ws}
+82-mcp-initialize | mcp <<< {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}}
+83-surface-add | surface {ws} add one -- python -c "print(1)"
+84-surface-update | surface {ws} update one
+85-quarantine | quarantine {ws} -- python -c pass
+86-baseline | compare --set-baseline {ws}
+87-spell-word | spell aa-bb=zorp --meaning "a test word"

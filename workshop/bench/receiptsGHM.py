@@ -27,6 +27,8 @@ Cost every session: none. Reads two files and runs no model.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import re
 import runpy
@@ -328,7 +330,14 @@ def table(result: dict) -> list[str]:
     return lines
 
 
+SHELF_USAGE = ("usage: ghm shelf (no words): the tested pieces no stack names, RECEIPT first, with the presets in use that hold "
+               "each; writes nothing")
+
+
 def main(argv: list[str]) -> int:
+    if "--shelf" in argv and {"-h", "--help"} & set(argv):
+        print(SHELF_USAGE)
+        return 0
     bench = load_bench()
     if "--selftest" in argv:
         return selftest(bench)
@@ -407,6 +416,9 @@ def selftest(bench) -> int:
           said[0].startswith("3 tested pieces are in no stack; 2 of them") and [x.split()[0] for x in said if x.startswith("  ")] == ["paid", "open", "dear"]
           and "in presets: p1" in "\n".join(said) and "new" not in " ".join(said).split() and "stacked" not in " ".join(said).split())
     check("stack files are read", len(stack_names()) > 20)
+    with contextlib.redirect_stdout(io.StringIO()) as helped:
+        code = main(["--shelf", "--help"])
+    check("ghm shelf --help prints the usage, not the shelf", code == 0 and helped.getvalue() == SHELF_USAGE + "\n")
     print("receipts selftest: " + ("ALL OK" if not failed else f"{len(failed)} FAILED: " + "; ".join(failed)))
     return 0 if not failed else 1
 

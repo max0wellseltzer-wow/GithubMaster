@@ -1,0 +1,3 @@
+# command: ghm surface {ws} add one -- python -c "print(1)"
+stored tests/golden/one.txt
+[exit 0]

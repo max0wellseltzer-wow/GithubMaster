@@ -14,7 +14,7 @@ time into a copy of the code and checks that the tests fail. A plant the tests m
    first (`mutation-plants-grow`).
 2. Run the plants, in an isolated mode, with no file in the repo changed:
    ```bash
-   python3 -I -B tests/plants.py
+   python3 -I -B <repo>/tests/plants.py
    ```
 3. Read each line:
    - `caught <name>`: the tests went red. Good.

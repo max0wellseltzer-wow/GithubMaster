@@ -1,0 +1,3 @@
+# command: ghm cpu go
+going again
+[exit 0]

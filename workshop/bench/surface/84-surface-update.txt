@@ -1,0 +1,3 @@
+# command: ghm surface {ws} update one
+updated tests/golden/one.txt
+[exit 0]

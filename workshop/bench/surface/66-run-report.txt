@@ -1,0 +1,13 @@
+# command: ghm run touch
+touchGHM.py: which pieces touch a file or a function (idea #19, PIECES <-> graphify), and the stacks that hold them.
+
+    python -B workshop/bench/touchGHM.py <file path | function name> [--depth 2] [--graph graphify-out/graph.json]
+    python -B workshop/bench/touchGHM.py --selftest
+
+It reads graphify's graph.json: the nodes defined in X (a file path, or a function's label with or without "()"),
+then, as `graphify affected` does, every node with an edge into those, `--depth` hops back. Each node's source file is
+mapped to its piece: the nearest folder above it under loadout/ that holds an install.py. Then the stacks in
+loadout/stacks/*.txt that name each piece. A graph built at another commit than HEAD is said first (the graph can be
+stale: IDEAS.md #8). Reads only. Cost every session: 0 (on demand). Measured: not measured.
+
+[exit 2]
