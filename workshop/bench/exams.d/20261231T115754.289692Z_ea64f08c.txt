@@ -1,0 +1,1 @@
+2026-12-31T11:57 | /home/runner/work/GithubMaster/GithubMaster/.claude/worktrees/agent-bench-buyer | haiku | 1/2 right | 0 no key | 0 no answer | 280,882 tokens | 47 s | $0.01 | helper-exam.toml d9bd78f0706e | arm bare

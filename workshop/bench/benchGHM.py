@@ -351,7 +351,9 @@ def arm_sha(arm: str) -> str | None:
     base, add = plus
     digest = hashlib.sha256(("" if base == "x" else pieces_sha(base) or "").encode())
     for name in add:
-        tree_digest(digest, APPLY.settings_merge.find_piece(name, G))
+        piece, *args = name.split()
+        digest.update(" ".join(args).encode())
+        tree_digest(digest, APPLY.settings_merge.find_piece(piece, G))
     return digest.hexdigest()[:12]
 
 
@@ -365,7 +367,7 @@ def arm_unknown(arm: str, known: dict) -> bool:
         if plus[0] != "x" and plus[0] not in known:
             return True
         try:
-            return not all(APPLY.settings_merge.find_piece(name, G) for name in plus[1])
+            return not all(APPLY.settings_merge.find_piece(name.split()[0], G) for name in plus[1])
         except LookupError:
             return True
     if "@" in arm or "+" in arm:
@@ -428,11 +430,12 @@ def apply_arm_now(arm: str, copy: Path) -> None:
 def install_piece(name: str, copy: Path, seen: tuple = ()) -> None:
     """Install one piece in a copy by its own install.py, as applyGHM.py does, after the pieces it refuses to go without
     (applyGHM.needed reads them from its installer). Installers only add, so a need installed twice changes nothing."""
-    folder = APPLY.settings_merge.find_piece(name, G)
+    piece, *args = name.split()      # `x+skills.lang --skill sutra`: a piece's arguments, written as a preset writes them
+    folder = APPLY.settings_merge.find_piece(piece, G)
     for need in APPLY.needed(folder.relative_to(G).as_posix()):
         if need not in seen and need != folder.name:
             install_piece(need, copy, seen + (folder.name,))
-    done = subprocess.run([sys.executable, "-B", str(folder / "install.py"), str(copy)], capture_output=True, text=True,
+    done = subprocess.run([sys.executable, "-B", str(folder / "install.py"), str(copy), *args], capture_output=True, text=True,
                           timeout=1800)
     if done.returncode:
         raise SystemExit(f"STOPPED at {folder.relative_to(G).as_posix()}: {(done.stderr or done.stdout).strip()[-400:]}")
@@ -458,6 +461,10 @@ def arm_selftest() -> bool:
         copy.mkdir()
         apply_arm("x+trim.diff", copy)
         if "trim" not in (copy / ".claude" / "settings.json").read_text(encoding="utf-8"):
+            return False
+        apply_arm("x+skills.lang --skill sutra", copy)      # a piece with an argument reaches its installer with it
+        if not (copy / ".claude" / "skills" / "sutra").is_dir() or arm_unknown("x+skills.lang --skill sutra", known) \
+                or arm_sha("x+skills.lang --skill sutra") == arm_sha("x+skills.lang --skill indra"):
             return False
     if arm_unknown("deep@GHM_SEAL_AT=1", known) or not arm_unknown("nope@GHM_SEAL_AT=1", known) \
             or not arm_unknown("deep@NOPE=1", known) or arm_unknown("deep~a", known) or not arm_unknown("deep@1.2", known) \
