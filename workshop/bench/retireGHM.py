@@ -180,7 +180,8 @@ def retire_unheard_inputs(projects: Path) -> tuple:
     import re
     data = Path(os.environ.get("GHM_DATA", Path.home() / ".githubmaster"))
     listed = data / "workspaces.txt"
-    spaces = [Path(x) for x in listed.read_text(encoding="utf-8").split("\n") if x.strip()] if listed.is_file() else [GM]
+    lines = listed.read_text(encoding="utf-8").splitlines() if listed.is_file() else [str(GM)]
+    spaces = [Path(x) for x in dict.fromkeys(x.strip() for x in lines) if x and not x.startswith("#")]     # as ghm reads it
     names = {p.parent.name for p in GM.glob("loadout/**/install.py") if "archive" not in p.parts}
     installed, transcripts = {}, []
     for ws in spaces:
@@ -648,6 +649,12 @@ def retire_selftest() -> int:
     two = retire_ears(["a.used", "a.dull", "a.mute", "a.named"], {"a.used": said(changed=1, nothing=9), "a.dull": said(nothing=2, unclear=1), "a.mute": said(silent=3)})
     bad += [f"ears found {two}"] * (two != ([("a.dull", 2)], ["a.mute", "a.named"]))
     bad += [f"unheard found {got}"] * (got != {"w": ["memory.base", "gate.base"]})
+    with tempfile.TemporaryDirectory() as tmp:      # ghm's list has a `#` line at its head, which is no workspace
+        kept, os.environ["GHM_DATA"] = os.environ.get("GHM_DATA"), tmp
+        (Path(tmp) / "workspaces.txt").write_text(f"# The workspaces\n{tmp}\n{tmp}\n", encoding="utf-8")
+        listed = list(retire_unheard_inputs(Path(tmp))[0])
+        os.environ.pop("GHM_DATA") if kept is None else os.environ.update(GHM_DATA=kept)
+    bad += [f"unheard read the workspaces as {listed}"] * (listed != [str(Path(tmp))])
     print("RETIREGHM selftest:", "OK" if not bad else "FAILED: " + "; ".join(bad))
     return 1 if bad else 0
 

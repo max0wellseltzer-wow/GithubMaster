@@ -1,0 +1,3 @@
+# command: ghm workbench forget {ws}
+REFUSED: {ws} has no commits yet. Make one, then open it here.
+[exit 1]

@@ -1,0 +1,6 @@
+# command: ghm quarantine {ws} -- python -c pass
+$ python -c pass   (exit 0)
+sessions: nothing a session is handed would change
+you: nothing a session is handed would change
+QUARANTINED: nothing real changed; nothing was copied back
+[exit 0]

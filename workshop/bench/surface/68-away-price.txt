@@ -1,0 +1,3 @@
+# command: ghm away "a surface test" --max-usd auto --price
+cap $5.58 = the 95% top of cost~turns[sonnet] at 40 turns (mid $0.367)
+[exit 0]

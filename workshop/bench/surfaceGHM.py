@@ -1,6 +1,6 @@
 """surfaceGHM: the cutbox test. GithubMaster is judged by what `ghm` prints, not by what is inside it.
 
-Each case in surface/cases.txt is one `ghm` command. All cases run in order in one throwaway sandbox (its own HOME,
+Each case in surface/cases.txt is one `ghm` command (ending `<<< <line>` to feed it that line as stdin). All cases run in order in one throwaway sandbox (its own HOME,
 GHM_DATA, a PATH with only python and git, and a git workspace), and each must print exactly what its saved snapshot surface/<name>.txt says, exit code
 included. Paths and times are written as {ghm}, {sandbox}, {ws}, {new}, {python}, {time}, so a snapshot is the same on every PC.
 The inside of GithubMaster may be rewritten freely: while every snapshot still matches, the surface holds.
@@ -105,11 +105,12 @@ def snapshot(folder: Path, name: str, system: str = os.name) -> Path:
 
 
 def run(args: str, box: dict, door: Path = DOOR) -> str:
-    words = [w.format(ws=box["ws"], new=box["new"]) for w in shlex.split(args)]   # split first: Windows backslashes
+    command, fed, typed = args.partition(" <<< ")                    # `<<< one line`: that line is the command's stdin
+    words = [w.format(ws=box["ws"], new=box["new"]) for w in shlex.split(command)]   # split first: Windows backslashes
     try:
         # forked from one warm interpreter (loadout/warmrun.py): ~60 ms of start less a case, same output and exit code
         done = box["run"].run([sys.executable, "-B", str(door)] + words, cwd=str(box["ws"]), env=box["env"],
-                              capture=True, timeout=300, stdin_null=True)
+                              capture=True, timeout=300, stdin_null=not fed, input=typed + "\n" if fed else None)
         said, code = done.stdout + done.stderr, done.returncode
     except (subprocess.SubprocessError, OSError) as why:
         said, code = f"[could not run: {why}]\n", "none"
@@ -146,14 +147,16 @@ def selftest() -> int:
     """A fake door whose output depends on a file: unchanged passes, changed is caught, update accepts, paths hidden."""
     tmp = Path(tempfile.mkdtemp(prefix="surface-test-"))
     door, said = tmp / "door.py", tmp / "said.txt"
-    door.write_text("import sys, os\nprint(open(%r).read().strip(), os.getcwd())\nsys.exit(len(sys.argv) - 1)\n"
+    door.write_text("import sys, os\nprint(open(%r).read().strip(), os.getcwd())\nsys.stdout.write(sys.stdin.read())\nsys.exit(len(sys.argv) - 1)\n"
                     % str(said), encoding="utf-8")
-    (tmp / "cases.txt").write_text("# a comment\none | where\ntwo | at {ws} x\n", encoding="utf-8")
+    (tmp / "cases.txt").write_text('# a comment\none | where\ntwo | at {ws} x\nthree | read <<< {"x": 1}\n', encoding="utf-8")
     said.write_text("a", encoding="utf-8")
     missing = "\n".join(sweep(tmp, door=door))
     bad = ["missing snapshot not reported"] * ("one has no snapshot" not in missing)
     first = [s for s in sweep(tmp, keep=("*",), door=door) if not s.startswith("saved ")]
-    bad += ["update did not save both"] * (sorted(p.name for p in tmp.glob("[ot]*.txt")) != ["one.txt", "two.txt"])
+    bad += ["update did not save all"] * (sorted(p.name for p in tmp.glob("[ot]*.txt")) != ["one.txt", "three.txt", "two.txt"])
+    fed = (tmp / "three.txt").read_text(encoding="utf-8") if (tmp / "three.txt").exists() else ""
+    bad += [f"a case's `<<<` line did not reach stdin: {fed!r}"] * ('\n{"x": 1}\n[exit 1]\n' not in fed)
     snap = (tmp / "two.txt").read_text(encoding="utf-8") if (tmp / "two.txt").exists() else ""
     bad += [f"snapshot not plain: {snap!r}"] * (snap != f"{HEAD}ghm at {{ws}} x\na {{ws}}\n[exit 3]\n")
     bad += [f"first run said {first}"] * bool(first)

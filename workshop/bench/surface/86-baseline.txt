@@ -1,0 +1,3 @@
+# command: ghm compare --set-baseline {ws}
+baseline {ws}
+[exit 0]

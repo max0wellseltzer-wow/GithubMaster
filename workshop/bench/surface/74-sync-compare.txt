@@ -1,0 +1,3 @@
+# command: ghm sync --compare {ws}/nosuch.json
+REFUSED: --compare takes the file the other PC wrote with `ghm sync --json > <file>`
+[exit 2]

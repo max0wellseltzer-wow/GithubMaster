@@ -1,0 +1,3 @@
+# command: ghm spell aa-bb=zorp --meaning "a test word"
+SAVED zorp = aa-bb: a test word
+[exit 0]

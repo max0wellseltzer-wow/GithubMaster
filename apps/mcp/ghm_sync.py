@@ -108,10 +108,14 @@ def roots(args: list[str]) -> list[Path]:
 
 
 def main(argv: list) -> int:
-    if "--compare" in argv[:-1]:
-        other = json.loads(Path(argv[argv.index("--compare") + 1]).read_text(encoding="utf-8"))
+    if "--compare" in argv:
+        try:
+            theirs = list(json.loads(Path(argv[argv.index("--compare") + 1]).read_text(encoding="utf-8"))["clones"])
+        except (IndexError, OSError, ValueError, TypeError, KeyError):
+            print("REFUSED: --compare takes the file the other PC wrote with `ghm sync --json > <file>`")
+            return 2
         rows = [state(k, p) for k, p in clones(roots([]))]
-        diff = compare(rows, other.get("clones", []))
+        diff = compare(rows, theirs)
         print("\n".join(diff) or "SYNC: this machine and that one share a commit for ghm and deck")
         return 1 if diff else 0
     rows = [state(k, p) for k, p in clones(roots([a for a in argv if not a.startswith("--")]))]
@@ -123,6 +127,8 @@ def main(argv: list) -> int:
 
 
 def selftest() -> int:
+    import contextlib
+    import io
     import tempfile
     bad = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -150,6 +156,11 @@ def selftest() -> int:
         diff = compare(rows, other)
         bad += [f"compare: {diff}"] * (len(diff) != 1 or not diff[0].startswith("deck: no common commit"))
         bad += ["a missing kind there not told"] * ("ghm: no clone there" not in compare(rows, [r for r in rows if r["kind"] == "deck"]))
+        (top / "empty.json").write_text("{}", encoding="utf-8")
+        for given in ([], [str(top / "not-there.json")], [str(top / "empty.json")]):
+            with contextlib.redirect_stdout(io.StringIO()) as refused:
+                code = main(["--compare", *given])
+            bad += [f"--compare {given} not refused: {code}"] * (code != 2 or not refused.getvalue().startswith("REFUSED"))
     for item in bad:
         print("  " + item)
     print("GHM_SYNC FAILED" if bad else "GHM_SYNC OK")

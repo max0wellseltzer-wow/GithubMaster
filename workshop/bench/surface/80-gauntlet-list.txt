@@ -1,0 +1,9 @@
+# command: ghm gauntlet --list
+cp1252     the PC's console code page: stdin and stdout are cp1252, and the event holds text it cannot carry (Deck gauntlet: what one session saves the next reads back, even on a cp1252 console)
+backslash  the event's file path, command and prompt hold a path as Windows writes it, drive letter, backslashes and a space (deck PR 126: Windows paths kept intact; GithubMaster 2026-12-04: a quoted path with a space)
+spaces     the workspace in a folder whose name has a space and an accent: $CLAUDE_PROJECT_DIR unquoted splits in two (GithubMaster 2026-12-23: a hook command that is one quoted path)
+crlf       Windows line ends inside the event's text and after it (GithubMaster CI: the selftests again with Windows newlines)
+parallel   6 calls at once, as two sessions and their helpers make on one PC (Deck and dechch gauntlets: many writers at once lose nothing)
+killed     the hook is stopped part way, then called again: what it left must not break the next call (Deck and dechch gauntlets: a writer killed at any moment; deck-lab 2026-12-09: the app restart)
+python3    the command starts `python3`, a program Windows does not have (read, not run) (Ember docs/05-league: test lines that call python3)
+[exit 0]
