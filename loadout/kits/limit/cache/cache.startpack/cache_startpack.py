@@ -29,7 +29,9 @@ Demotion (ideas #47 and #3, the skill-rent rule): `demote` proposes hooks that t
 (1500) over 5+ starts, or that a rent file (cache.unused --acted --tsv: `hook<TAB>sessions seen<TAB>sessions acted`) shows were seen
 in 20+ sessions and never acted on. It changes nothing without --apply; --apply writes <git-dir>/ghm-startpack-off.txt,
 and the hooks named there are skipped at start, listed on one line with the command that runs them by hand.
-Silent: no list file, or every hook printed nothing.
+A hook that could not start, crashed or timed out is named, with its last error line, in the systemMessage and on the
+packet's last line: this entry still exits 0, because any other exit would throw away what the working hooks said.
+Silent: no list file, or every hook ran and printed nothing.
 Why: this repo fired 16 SessionStart hooks (IDEAS.md 2026-12-18), each a separate Python start and a separate block
 of start text that every later turn re-reads; nothing deduped them, ordered them for the cache, or counted them.
 Cost every session: one Python start plus the hooks it runs (in parallel, so wall time is the slowest hook, not the
@@ -44,6 +46,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import statistics
 import subprocess
 import sys
@@ -131,11 +134,34 @@ def parse(stdout: str) -> tuple:
     return text, ""
 
 
+def startpack_shell(command: str, top: Path) -> tuple:
+    """(what to start, shell=) for one listed command. The list is written for a POSIX shell, as Claude Code runs hooks;
+    on Windows shell=True means cmd.exe, which leaves $CLAUDE_PROJECT_DIR as it stands, so Git's sh is used there."""
+    if os.name != "nt":
+        return command, True
+    found = shutil.which("sh")
+    if found:         # the leading space: without one, Windows hands Git's sh a lone quoted path with its quotes broken
+        return [found, "-c", " " + command], False
+    return re.sub(r"\$(?:CLAUDE_PROJECT_DIR\b|\{CLAUDE_PROJECT_DIR\})", lambda _: str(top), command), True
+
+
+def startpack_failure(code: int, err: str) -> str:
+    """Why a hook did not do its work, or ''. Exit 2 is a hook speaking to the person, except when Python (which also
+    exits 2) could not open the script."""
+    last = (err.strip().splitlines() or ["no error text"])[-1][:200]
+    if code == -1:
+        return "timed out"
+    if code == 0 or (code == 2 and "can't open file" not in err):
+        return ""
+    return f"exit {code}: {last}"
+
+
 def run_pack_entry(entry: dict, given: str, top: Path, timeout: float) -> dict:
     began = time.perf_counter()
     env = dict(os.environ, CLAUDE_PROJECT_DIR=str(top))
+    command, shell = startpack_shell(entry["command"], top)
     try:
-        proc = subprocess.Popen(entry["command"], shell=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        proc = subprocess.Popen(command, shell=shell, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", cwd=str(top),
                                 env=env, start_new_session=os.name != "nt")
         try:
@@ -152,9 +178,11 @@ def run_pack_entry(entry: dict, given: str, top: Path, timeout: float) -> dict:
     except OSError as fail:
         code, out, err = 127, "", str(fail)
     text, system = parse(out) if code in (0, -1) else ("", "")
-    if code == 2 and err.strip():                     # SessionStart exit 2: stderr is shown to the person
+    failed = startpack_failure(code, err)
+    if code == 2 and err.strip() and not failed:      # SessionStart exit 2: stderr is shown to the person
         system = err.strip()
-    return {**entry, "text": text, "system": system, "ms": round((time.perf_counter() - began) * 1000), "exit": code}
+    return {**entry, "text": text, "system": system, "ms": round((time.perf_counter() - began) * 1000), "exit": code,
+            "failed": failed}
 
 
 def run_pack(todo: list, given: str, top: Path, timeout: float) -> list:
@@ -240,6 +268,9 @@ def reply(ev: dict) -> dict | None:
     skipped = [e["name"] for e in listed if e["name"] in off]
     if skipped:
         text += f"\n[startpack: off the start (demoted): {', '.join(skipped)}; run one: python -S -B {me.as_posix()} run NAME]"
+    broken = [f"{r['name']} ({r['failed']})" for r in results if r["failed"]]
+    failed = f"[startpack: {len(broken)} of {len(results)} start hooks FAILED: {'; '.join(broken)}]" if broken else ""
+    text = "\n".join(part for part in (text, failed) if part)
     rows, day = [], time.strftime("%Y-%m-%d")
     for got in results:
         size, digest = len(got["text"].encode("utf-8")), sha(got["text"])
@@ -262,7 +293,7 @@ def reply(ev: dict) -> dict | None:
                 out.writelines(rows)
     except OSError:
         pass
-    system = " | ".join(r["system"] for r in results if r["system"])
+    system = " | ".join([r["system"] for r in results if r["system"]] + ([failed] if failed else []))
     answer = kit.context(str(ev.get("hook_event_name") or "SessionStart"), text) if text.strip() else {}
     if system:
         answer["systemMessage"] = system
@@ -437,7 +468,7 @@ def selftest() -> int:
         return 1
     top = kit.sandbox()
     os.environ["GHM_STARTBYTES"] = str(top / "ledger.tsv")
-    py = Path(sys.executable).as_posix()
+    py = f'"{Path(sys.executable).as_posix()}"'            # quoted: C:/Program Files has a space
     hooks = top / "h"
     hooks.mkdir()
     (hooks / "rules.py").write_text("print('Batch independent calls in one message.')\nprint('rule two is long enough')\nprint('hello Max, the start')\n")
@@ -460,7 +491,9 @@ def selftest() -> int:
     text = (first.get("hookSpecificOutput") or {}).get("additionalContext", "")
     bad += ["the twin line was not deduped"] * (text.lower().count("independent calls") != 1)
     bad += ["the twin's own line was lost"] * ("own line here" not in text)
-    bad += ["systemMessage not passed on"] * (first.get("systemMessage") != "hello Max, the start")
+    bad += ["systemMessage not passed on"] * (not first.get("systemMessage", "").startswith("hello Max, the start"))
+    bad += ["the timed-out hook was not reported"] * any("1 of 5 start hooks FAILED: slow.py (timed out)" not in said
+                                                       for said in (text, first.get("systemMessage", "")))
     bad += ["a systemMessage line was given twice"] * ("hello max, the start" in text.lower())
     bad += ["a compact-only hook ran at startup"] * ("only after a compaction" in text)
     bad += ["the cap did not cut big.py with a pointer"] * ("x" * 400 in text or "big.py cut past 300 B" not in text)
@@ -526,6 +559,25 @@ def selftest() -> int:
     configure(".claude/compactpack.txt")
     bad += ["PreCompact rows not under their own tag"] * (len(startpack_rows(top).get("rules.py", [])) != 1)
     configure(".claude/startpack.txt")
+    (hooks / "crash.py").write_text("print('half done')\nraise SystemExit('it broke')\n")
+    (hooks / "tell.py").write_text("import sys\nprint('a word to Max', file=sys.stderr)\nsys.exit(2)\n")
+    (top / LIST).write_text(f'{py} "$CLAUDE_PROJECT_DIR/h/big.py"\n{py} "$CLAUDE_PROJECT_DIR/h/gone.py"\n'
+                            f'{py} "${{CLAUDE_PROJECT_DIR}}/h/crash.py"\n{py} h/tell.py\n', encoding="utf-8")
+    os.environ["GHM_STARTPACK_CAP"], os.environ["GHM_STARTPACK_TIMEOUT"] = "6000", "30"
+    which = shutil.which
+    for find in (which, lambda name: None):              # with a shell, and (Windows) with no Git sh to be found
+        shutil.which = find
+        try:
+            got = reply(ev) or {}
+        finally:
+            shutil.which = which
+        said, told = (got.get("hookSpecificOutput") or {}).get("additionalContext", ""), got.get("systemMessage", "")
+        bad += [f"$CLAUDE_PROJECT_DIR was not filled in: {said!r}"] * ("x" * 400 not in said)
+        bad += [f"failed hooks not named: {told!r}"] * any(
+            part not in where for where in (said, told)
+            for part in ("2 of 4 start hooks FAILED", "gone.py (exit 2: ", "crash.py (exit 1: it broke)"))
+        bad += [f"an exit 2 message was lost or called a failure: {told!r}"] * ("a word to Max" not in told or "tell.py (" in told)
+    (top / LIST).unlink()
     bad += ["spoke with no list file"] * (reply(ev) is not None)
     return kit.report("cache.startpack", bad)
 
