@@ -1,0 +1,3 @@
+# command: ghm surface {ws} add hello -- python -c "print('hello')"
+stored tests/golden/hello.txt
+[exit 0]

@@ -1,0 +1,3 @@
+# command: ghm sync --compare {new}/nowhere.json
+REFUSED: {new}/nowhere.json is not a file that holds `ghm sync --json` output
+[exit 2]

@@ -1,0 +1,6 @@
+# command: ghm upstream {new}
+level      hookkit.py
+level      rule_guard.py
+level      save_ladder.py
+UPSTREAM new: 3 copies: 3 level
+[exit 0]

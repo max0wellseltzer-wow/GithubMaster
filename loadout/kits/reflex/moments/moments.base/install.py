@@ -19,6 +19,7 @@ Measured: workshop/research/2026-12-24_pieces-at-their-moment/README.md.
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -58,7 +59,8 @@ def installed(piece: str) -> dict:
         for rel, text in PLANT.get(piece, {}).items():
             (repo / rel).parent.mkdir(parents=True, exist_ok=True)
             (repo / rel).write_text(text, encoding="utf-8")
-        run = lambda name: subprocess.run([sys.executable, "-B", str(settings_merge.find_piece(name) / "install.py"), str(repo)],  # noqa: E731
+        bare = {**os.environ, "HOME": tmp, "USERPROFILE": tmp}     # an installer may learn from ~/.claude/projects (antigram)
+        run = lambda name: subprocess.run([sys.executable, "-B", str(settings_merge.find_piece(name) / "install.py"), str(repo)], env=bare,  # noqa: E731
                                           capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=120)
         done = run(piece)
         for _ in range(3):
@@ -211,6 +213,21 @@ def selftest() -> int:
         said = (asked.stdout + asked.stderr).splitlines() if asked.returncode else []
         bad += said
         print("".join(f"  {line}\n" for line in said), end="")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:     # the table is the same on every PC: a transcript
+        said = Path(tmp) / ".claude" / "projects" / "p" / "s.jsonl"          # on this one is not read into it
+        said.parent.mkdir(parents=True)
+        said.write_text(json.dumps({"message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": "git commit -m x"}}]}}) + "\n",
+                        encoding="utf-8")
+        had = {key: os.environ.get(key) for key in ("HOME", "USERPROFILE")}
+        os.environ.update(HOME=tmp, USERPROFILE=tmp)
+        try:
+            table = installed("antigram.base")["files"][".claude/hooks/antigram.json"]
+        finally:
+            for key, value in had.items():
+                os.environ.pop(key) if value is None else os.environ.__setitem__(key, value)
+        if b'"corpus_commands": 0' not in table:
+            bad.append("the build read this PC's transcripts into antigram.json, a file git tracks")
+            print("MOMENTS FAILED: " + bad[-1])
     built = build()
     for row in built["rows"]:                      # a row must wake its piece for every shell the piece reads (guard.running
         for event, hooks in row.get("hooks", {}).items():                       # slept through PowerShell, 2026-12-26)

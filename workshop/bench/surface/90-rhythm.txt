@@ -1,0 +1,13 @@
+# command: ghm rhythm {ws}
+rhythm  ws, last 30 days, local time
+  hours   commits  sessions   tokens  a commit
+  00-03         0         0        0         -  
+  03-06         0         0        0         -  
+  06-09         0         0        0         -  
+  09-12         0         0        0         -  
+  12-15         0         0        0         -  
+  15-18         0         0        0         -  
+  18-21         0         0        0         -  
+  21-24         0         0        0         -  
+NOT ENOUGH: fewer than two bands have both sessions and commits
+[exit 0]

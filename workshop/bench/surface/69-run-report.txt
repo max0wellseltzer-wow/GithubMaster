@@ -1,0 +1,12 @@
+# command: ghm run claims --help
+usage: claimGHM.py [-h] [--selftest] {claim,release,list} ...
+
+which session builds which thing now (see the module docstring)
+
+positional arguments:
+  {claim,release,list}
+
+options:
+  -h, --help            show this help message and exit
+  --selftest
+[exit 0]

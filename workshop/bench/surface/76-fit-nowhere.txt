@@ -1,0 +1,13 @@
+# command: ghm fit {new}/nowhere
+fitGHM.py: reads a repo (languages, size, tests, CI, history) and names the stacks that fit it, each with its reason.
+
+    python -B workshop/bench/fitGHM.py <repo> [--json]     the pick, one reason a line, then the `ghm apply` line
+    python -B workshop/bench/fitGHM.py --selftest
+
+Idea #55 of workshop/research/2026-12-18_full-use/IDEAS.md (`ghm fit`); `ghm plan` may call it (a WIRING line, not
+done here). Reads only; installs nothing. The base is `frugal` (the conservative default, Max 2026-12-10) unless the
+repo is empty (`knowing`, made for seeds) or laid out as a project (`full`); a layer is added only for a fact read
+from the repo, and each reason carries that fact. Where workshop/bench/STACKS.md has the stack's measured start
+bytes, the reason says them. Cost every session: 0 (on demand). Measured: not measured.
+
+[exit 2]

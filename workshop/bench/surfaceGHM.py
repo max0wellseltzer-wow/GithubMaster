@@ -2,7 +2,7 @@
 
 Each case in surface/cases.txt is one `ghm` command. All cases run in order in one throwaway sandbox (its own HOME,
 GHM_DATA, a PATH with only python and git, and a git workspace), and each must print exactly what its saved snapshot surface/<name>.txt says, exit code
-included. Paths and times are written as {ghm}, {sandbox}, {ws}, {new}, {python}, {time}, so a snapshot is the same on every PC.
+included. ` <<< <line>` after the arguments gives the command that line on stdin. Paths and times are written as {ghm}, {sandbox}, {ws}, {new}, {python}, {time}, so a snapshot is the same on every PC.
 The inside of GithubMaster may be rewritten freely: while every snapshot still matches, the surface holds.
 The promises the snapshots pin down are written for people in CONTRACT.md at the repo root.
 
@@ -106,11 +106,12 @@ def snapshot(folder: Path, name: str, system: str = os.name) -> Path:
 
 
 def run(args: str, box: dict, door: Path = DOOR) -> str:
-    words = [w.format(ws=box["ws"], new=box["new"]) for w in shlex.split(args)]   # split first: Windows backslashes
+    line, fed, given = args.partition(" <<< ")           # after <<<: the one line the command reads on stdin (`mcp`)
+    words = [w.format(ws=box["ws"], new=box["new"]) for w in shlex.split(line)]   # split first: Windows backslashes
     try:
         # forked from one warm interpreter (loadout/warmrun.py): ~60 ms of start less a case, same output and exit code
         done = box["run"].run([sys.executable, "-B", str(door)] + words, cwd=str(box["ws"]), env=box["env"],
-                              capture=True, timeout=300, stdin_null=True)
+                              capture=True, timeout=300, stdin_null=not fed, input=given + "\n" if fed else None)
         said, code = done.stdout + done.stderr, done.returncode
     except (subprocess.SubprocessError, OSError) as why:
         said, code = f"[could not run: {why}]\n", "none"
@@ -147,7 +148,7 @@ def selftest() -> int:
     """A fake door whose output depends on a file: unchanged passes, changed is caught, update accepts, paths hidden."""
     tmp = Path(tempfile.mkdtemp(prefix="surface-test-"))
     door, said = tmp / "door.py", tmp / "said.txt"
-    door.write_text("import sys, os\nprint(open(%r).read().strip(), os.getcwd())\nsys.exit(len(sys.argv) - 1)\n"
+    door.write_text("import sys, os\nprint(open(%r).read().strip(), os.getcwd())\nsys.stdout.write(sys.stdin.read())\nsys.exit(len(sys.argv) - 1)\n"
                     % str(said), encoding="utf-8")
     (tmp / "cases.txt").write_text("# a comment\none | where\ntwo | at {ws} x\n", encoding="utf-8")
     said.write_text("a", encoding="utf-8")
@@ -165,6 +166,11 @@ def selftest() -> int:
     sweep(tmp, keep=("one",), door=door)
     seen = "\n".join(sweep(tmp, door=door))
     bad += ["update did not accept"] * ("one changed" in seen or "two changed" not in seen)
+    (tmp / "cases.txt").write_text("fed | in <<< {a line}\n", encoding="utf-8")
+    sweep(tmp, keep=("*",), door=door)
+    snap = (tmp / "fed.txt").read_text(encoding="utf-8") if (tmp / "fed.txt").exists() else ""
+    bad += [f"stdin not given: {snap!r}"] * (not snap.endswith("\n{a line}\n[exit 1]\n"))
+    (tmp / "cases.txt").write_text("# a comment\none | where\ntwo | at {ws} x\n", encoding="utf-8")
     box = {"ws": tmp / "ws", "new": tmp / "new", "top": tmp}
     said = plain(f'saved in {tmp}\\data\\x.zip and "{tmp}\\\\b" ok\\no', box)
     bad += [f"windows path not written with /: {said!r}"] * (said != 'saved in {sandbox}/data/x.zip and "{sandbox}/b" ok\\no')
