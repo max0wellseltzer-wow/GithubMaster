@@ -40,6 +40,13 @@ answers 403 for any ref but the session's own branch), the last resort: in each 
 claude/*, the snapshot commit (secrets left out) is pushed to that same branch as a fast-forward. The local branch
 and index are not moved; no other branch is ever pushed.
 
+Time. The session's own repo is looked at and pushed at every Stop. The repos beside it share NEAR seconds
+(GHM_UNSAVED_NEAR_SECONDS; 20): the one not looked at for longest goes first, and when the time is up the rest wait
+for the next Stop, with what was last known about them still said. SessionEnd looks at every one. Until 2027-01-01
+every Stop did, with no limit: in C:/GithubMaster that is the 24 repos of C:/, and the Stops of one PC took 13 minutes
+each on average (19 timed), with copies an hour old still running beside new ones. The limit is read between repos:
+one slow push is still waited for.
+
 Exit 0 on every path. Standard library only (it runs as `python -S`). No model call, no tokens: a few git commands
 per repo and worktree at each Stop, a push only when the set changed. Not measured on a large tree.
 """
@@ -61,6 +68,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
+NEAR = 20.0                  # seconds one Stop gives the repos beside the session's own
 STATES, SHOWN, MAX_REPOS, READ = {False: "ghm-unsaved.json", True: "ghm-unsaved-ask.json"}, 3, 40, 256 * 1024
 WHO = {"GIT_AUTHOR_NAME": "unsaved", "GIT_AUTHOR_EMAIL": "unsaved@localhost",
        "GIT_COMMITTER_NAME": "unsaved", "GIT_COMMITTER_EMAIL": "unsaved@localhost",
@@ -77,6 +85,13 @@ PERSONAL = {"gmail", "googlemail", "yahoo", "ymail", "hotmail", "outlook", "live
             "proton", "protonmail", "fastmail", "zoho", "yandex", "me.com", "mac.com", "pm.me"}
 SECRET_TEXT = re.compile(rb"(ghp|gho|ghs|ghu)_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|sk-[A-Za-z0-9_-]{32,}"
                          rb"|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{20,}|-----BEGIN [A-Z ]{0,20}PRIVATE KEY-----")
+
+
+def near_seconds() -> float:
+    try:
+        return max(0.0, float(os.environ.get("GHM_UNSAVED_NEAR_SECONDS") or NEAR))
+    except ValueError:
+        return NEAR
 
 
 def git(top, *args: str, index: Path | None = None) -> tuple[int, str]:
@@ -456,6 +471,9 @@ def few(names: list[str]) -> str:
     return ", ".join(names[:SHOWN]) + (f" and {len(names) - SHOWN} more" if len(names) > SHOWN else "")
 
 
+SAID = ("repo", "outcome", "what", "personal", "secrets", "behind")      # what line() reads of a repo
+
+
 def line(found: list[dict], loose: list[str]) -> str:
     parts = []
     for f in found:
@@ -501,12 +519,24 @@ def reply(ev: dict, push: bool = True) -> dict | None:
     mine = state.get(session, {}) if isinstance(state.get(session), dict) else {}
     done = mine.setdefault("pushed", {})
     found = []
-    for repo in checkouts:
+    seen_at, known = mine.setdefault("seen_at", {}), mine.setdefault("known", {})
+    first = checkouts[:1] if out(start, "rev-parse", "--show-toplevel") else []     # repos() puts the session's own first
+    near = checkouts[len(first):]
+    if push and name == "Stop":
+        near.sort(key=lambda r: seen_at.get(str(r), 0))      # never looked at: 0, so first
+    until = time.monotonic() + near_seconds()
+    for repo in first + near:
+        if push and name == "Stop" and repo not in first and time.monotonic() >= until:
+            if str(repo) in known:
+                found.append(known[str(repo)])
+            continue
         f = survey(repo, session, push)
         if push:
             backup(repo, f, done, session)
             if name == "SessionEnd":
                 last_resort(repo, f)
+            seen_at[str(repo)] = time.time()
+            known[str(repo)] = {key: f[key] for key in SAID}
         found.append(f)
     if not push:
         for f in found:
@@ -723,6 +753,26 @@ def selftest() -> int:
     bad += ["a kept change to a tracked file was not backed up"] * (
         "changed, kept" not in out(origin, "show", "refs/backup/s11/files/work:README.md"))
     bad += ["a kept secret was uploaded"] * ("kept dir/.env" in tree)
+
+    # the repos beside this one share NEAR seconds at a Stop; none is forgotten, and SessionEnd looks at them all
+    looked, real = [], survey
+    globals()["survey"] = lambda repo, *a: (looked.append(Path(repo).name), real(repo, *a))[1]
+    try:
+        os.environ["GHM_UNSAVED_NEAR_SECONDS"] = "0"
+        reply(ev(sid="t1"))
+        bad += [f"no time for neighbours, yet it looked at {looked}"] * (looked != [top.name])
+        looked.clear()
+        reply(ev("SessionEnd", sid="t1"))
+        bad += [f"SessionEnd left a neighbour out: {looked}"] * (len(looked) != len(repos(top)[0]) or len(looked) < 2)
+        os.environ["GHM_UNSAVED_NEAR_SECONDS"] = "600"
+        looked.clear()
+        reply(ev(sid="t1"))
+        bad += [f"with time left, a Stop left a neighbour out: {looked}"] * (len(looked) != len(repos(top)[0]))
+        os.environ["GHM_UNSAVED_NEAR_SECONDS"] = "words"
+        bad += ["words in the limit's place broke it"] * (near_seconds() != NEAR)
+    finally:
+        globals()["survey"] = real
+        os.environ.pop("GHM_UNSAVED_NEAR_SECONDS", None)
 
     plain = Path(tempfile.mkdtemp(prefix="unsaved-plain-"))
     bad += ["spoke outside git"] * (reply({"hook_event_name": "Stop", "cwd": str(plain), "session_id": "p"}) is not None)
