@@ -1,2 +1,0 @@
-def core(x):
-    return x * 2

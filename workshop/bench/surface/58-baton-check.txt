@@ -1,3 +1,0 @@
-# command: ghm baton check
-BATON OK (5 lines, 43 stations)
-[exit 0]

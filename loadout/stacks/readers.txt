@@ -1,4 +1,0 @@
-# An unchanged file read twice refused before the read (reads.hash), to stack on any other stack. Kept apart from savers:
-# reads.once, reads.outline, reads.fence and reads.budget saved nothing and were retired 2026-12-24, so this waits on a receipt.
-# From the 2026-12-18 idle triage (workshop/research/2026-12-18_idle-triage.md). No saving measured.
-kits/find/reads/reads.hash

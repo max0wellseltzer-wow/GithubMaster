@@ -1,3 +1,0 @@
-# command: ghm workbench forget {new}/nowhere
-REFUSED: There is no folder {new}/nowhere.
-[exit 1]

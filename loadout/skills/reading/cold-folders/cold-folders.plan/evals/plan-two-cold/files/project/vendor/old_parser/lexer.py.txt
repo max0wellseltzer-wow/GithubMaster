@@ -1,5 +1,0 @@
-"""Vendored lexer, frozen in 2023."""
-
-
-def lex(text):
-    return text.split()

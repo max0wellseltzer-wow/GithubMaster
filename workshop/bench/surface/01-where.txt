@@ -1,3 +1,0 @@
-# command: ghm where
-{ghm}
-[exit 0]

@@ -1,5 +1,0 @@
-from pricing import legacy_rate
-
-
-def run(units):
-    return legacy_rate(units)

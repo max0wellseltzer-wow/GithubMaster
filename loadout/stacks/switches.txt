@@ -1,5 +1,0 @@
-# Every hook of a workspace behind one switch: `ghm context` turns any of them on, quiet or off, and switchboard.trial
-# leaves one out of half the sessions to say whether it earns its place. Apply it last, on top of any stack. A stack of
-# its own because it moves the hooks it finds into .claude/switchboard.json, which the stack proof reads as dropped.
-kits/limit/switchboard/switchboard.base
-kits/limit/switchboard/switchboard.trial

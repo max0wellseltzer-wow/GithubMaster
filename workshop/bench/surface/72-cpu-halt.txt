@@ -1,3 +1,0 @@
-# command: ghm cpu halt "a surface test"
-halted: every session's edits and commands are refused until: ghm cpu go
-[exit 0]

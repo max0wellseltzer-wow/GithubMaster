@@ -1,2 +1,0 @@
-# <question id> = <the id whose patch it uses>: the same work, so no patch is kept twice
-mid = deep

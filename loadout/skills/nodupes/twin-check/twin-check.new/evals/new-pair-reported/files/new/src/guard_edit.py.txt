@@ -1,2 +1,0 @@
-def guard_edit(path):
-    return path.endswith('.py')

@@ -1,5 +1,0 @@
-from src.config import TIMEOUT
-
-
-def test_timeout():
-    assert TIMEOUT == 30

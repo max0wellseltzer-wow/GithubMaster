@@ -1,3 +1,0 @@
-# command: ghm moments
-REFUSED: no sleeping pieces here: `ghm apply . moments` brings them (0 bytes at session start)
-[exit 1]

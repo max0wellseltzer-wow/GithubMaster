@@ -1,3 +1,0 @@
-# command: ghm run flow {new}/nowhere.js
-REFUSED: flowGHM.py check <file.js|name> [--args '<json>'] | list | args <ramble|well:n> | record <result.json> | --selftest
-[exit 1]

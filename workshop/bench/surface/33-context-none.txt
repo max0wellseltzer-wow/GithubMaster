@@ -1,3 +1,0 @@
-# command: ghm context show {ws}
-no switchboard here: `ghm context adopt` moves this workspace's hooks onto one
-[exit 1]

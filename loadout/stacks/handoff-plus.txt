@@ -1,4 +1,0 @@
-# The handoff stack plus the tool that checks a handoff: handoff.census says which paths and shas a handoff names are missing.
-kits/remember/packet/packet.state
-kits/limit/cache/cache.handoff
-kits/remember/handoff/handoff.census

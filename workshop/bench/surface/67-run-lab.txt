@@ -1,3 +1,0 @@
-# command: ghm run lab nosuch
-nosuch: no such trial file
-[exit 2]

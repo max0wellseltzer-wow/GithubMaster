@@ -1,8 +1,0 @@
-# command: ghm shelf --help
-ghm shelf
-  you give: nothing
-  you get: the tested pieces no stack names, RECEIPT first, with the presets that hold each; writes nothing
-  exit: 0
-  case: 80-shelf-help (`--help` only: the list changes with the bench's rows; clone only)
-  changes files: no
-[exit 0]

@@ -1,3 +1,0 @@
-# command: ghm api plan
-{"error": "missing: repo, stack", "usage": "ghm api plan <repo> <stack> [--with X] [--without Y]"}
-[exit 1]

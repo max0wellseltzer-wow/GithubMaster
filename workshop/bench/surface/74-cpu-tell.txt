@@ -1,3 +1,0 @@
-# command: ghm cpu tell all "a surface test"
-REFUSED: 0 sessions here answer to 'all'; ghm cpu lists them
-[exit 1]

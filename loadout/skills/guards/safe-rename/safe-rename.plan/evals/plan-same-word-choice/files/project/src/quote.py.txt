@@ -1,5 +1,0 @@
-from catalog import rate_card
-
-
-def total(n):
-    return rate_card() * n

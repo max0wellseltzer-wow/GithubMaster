@@ -1,3 +1,0 @@
-# command: ghm fleet leaks {ws}
-leaks: none in template folders
-[exit 0]

@@ -1,3 +1,0 @@
-# command: ghm chain show friday
-REFUSED: no button named 'friday'. They are: morning, fix-missing, update-all, spark, day-start, day-end, rent-day, triage, rebuild, memory-check, token-check, drift, why-broke
-[exit 1]

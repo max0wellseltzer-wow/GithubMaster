@@ -1,2 +1,0 @@
-def invoice_total(lines):
-    return sum(line.price for line in lines)

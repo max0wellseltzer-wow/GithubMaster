@@ -1,1 +1,0 @@
-2026-12-31T21:46 | /home/user/GithubMaster/.claude/worktrees/b5 | haiku | 1/1 right | 0 no key | 0 no answer | 7,386,376 tokens | 2284 s | $0.27 | headroom-exam.toml d0d6ea331103 | arm bare

@@ -1,3 +1,0 @@
-# command: ghm haiku
-haiku is on: a question word search is unsure of makes one small Claude call. Off: ghm haiku off
-[exit 0]

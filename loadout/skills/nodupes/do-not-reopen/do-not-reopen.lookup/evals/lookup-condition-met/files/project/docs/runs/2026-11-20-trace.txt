@@ -1,2 +1,0 @@
-runner=new run=2026-11-20
-importer batch=2000 p95_ms=3100

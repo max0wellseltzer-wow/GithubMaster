@@ -1,3 +1,0 @@
-# command: ghm spell "fire-water=steam"
-REFUSED: a spell needs its meaning, one line (--meaning)
-[exit 1]

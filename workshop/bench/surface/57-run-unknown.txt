@@ -1,3 +1,0 @@
-# command: ghm run nosuch
-REFUSED: ghm run has no 'nosuch'. `ghm run` lists what it runs.
-[exit 1]

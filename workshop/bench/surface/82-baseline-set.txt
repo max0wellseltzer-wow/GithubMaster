@@ -1,3 +1,0 @@
-# command: ghm compare --set-baseline {new}
-baseline {new}
-[exit 0]

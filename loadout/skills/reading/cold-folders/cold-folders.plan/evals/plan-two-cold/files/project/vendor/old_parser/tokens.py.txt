@@ -1,3 +1,0 @@
-"""Vendored token table."""
-
-TOKENS = ["NAME", "NUMBER", "OP"]

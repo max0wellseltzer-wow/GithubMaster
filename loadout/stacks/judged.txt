@@ -1,3 +1,0 @@
-# guarded, plus a reviewer once before a pull request merges. For a workspace where rebuilds have happened. It spends tokens.
-stack guarded
-checks/rebuild/rebuild.judge

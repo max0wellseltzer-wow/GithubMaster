@@ -1,5 +1,0 @@
-# What a new project gets. starts/project/project.base lays out the folders, then applies this.
-stack guarded
-kits/limit/deny/deny.base
-kits/remember/templates/templates.base --dest docs/00-templates
-kits/remember/obsidian/obsidian.base --templates docs/00-templates --new-notes docs/70-research/ideas --hide data

@@ -1,3 +1,0 @@
-# command: ghm fleet drift {ws} {ws}
-REFUSED: a fleet is three folders or more; found 2: name them (ghm fleet drift <a> <b> <c>)
-[exit 2]

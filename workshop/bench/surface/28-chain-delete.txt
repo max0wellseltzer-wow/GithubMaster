@@ -1,3 +1,0 @@
-# command: ghm chain delete friday
-deleted friday
-[exit 0]

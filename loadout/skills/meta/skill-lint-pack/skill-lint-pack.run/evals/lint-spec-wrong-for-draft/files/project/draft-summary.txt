@@ -1,3 +1,0 @@
-SUMMARY: Retry fix merged; tests pass.
-CHANGES: src/app.py
-NEXT: none

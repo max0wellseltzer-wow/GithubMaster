@@ -1,3 +1,0 @@
-# command: ghm bisect {ws}
-ALIVE: the doctor finds no fault here, so there is nothing to bisect (--check runs any command)
-[exit 0]

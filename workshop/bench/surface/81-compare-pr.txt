@@ -1,3 +1,0 @@
-# command: ghm compare {ws} --pr 1
-REFUSED: no GitHub origin in {ws} (no origin)
-[exit 1]

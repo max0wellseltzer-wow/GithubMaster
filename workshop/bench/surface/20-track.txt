@@ -1,3 +1,0 @@
-# command: ghm track {ws}
-tracked {ws}
-[exit 0]

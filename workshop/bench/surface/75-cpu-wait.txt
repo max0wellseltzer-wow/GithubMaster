@@ -1,3 +1,0 @@
-# command: ghm cpu wait port --max 1
-REFUSED: only a session this machine knows can wait
-[exit 1]

@@ -1,2 +1,0 @@
-def load_cfg(path):
-    return open(path).read().split()

@@ -1,3 +1,0 @@
-# command: ghm surface {ws} propose
-0 programs answer the same twice
-[exit 0]

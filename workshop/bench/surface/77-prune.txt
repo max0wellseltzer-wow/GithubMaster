@@ -1,6 +1,0 @@
-# command: ghm prune --days 1
-no ears have run on this computer: a name anywhere in a transcript counts as heard, a mention too
-{new}: 0 of 0 installed pieces unheard in 0 transcripts, 1 days (no transcript: nothing can be said)
-{ws}: 1 of 1 installed pieces unheard in 0 transcripts, 1 days (no transcript: nothing can be said)
-PROPOSAL only: a silent hook is unheard too; keep each with a reason or retire it on Max's word
-[exit 0]

@@ -1,3 +1,0 @@
-# command: ghm ready {new}/nowhere --install-tools
-REFUSED: {new}/nowhere is not a folder
-[exit 2]

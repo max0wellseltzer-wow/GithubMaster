@@ -1,3 +1,0 @@
-# command: ghm surface {ws} update hello
-updated tests/golden/hello.txt
-[exit 0]
