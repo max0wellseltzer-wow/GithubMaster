@@ -7,6 +7,8 @@ event in an append-only ledger kept on the issue itself; one pure function reads
     python .claude/hooks/factory.py tick [--issue N]          plan, then do the due runs here (needs factory.work + .land)
     python .claude/hooks/factory.py board [--md]              every job on one screen: stage, tries, spend, what is next
     python .claude/hooks/factory.py add "<title>" [--body T]  file a ticket (the issue is opened with the label on it)
+    python .claude/hooks/factory.py offer [--top N] [--yes]   in a clone of GithubMaster: its own open findings a session could
+                                                             do, as `add` lines to paste (5; --yes files those itself)
     python .claude/hooks/factory.py say N "<text>"            answer or steer job N from a terminal (a comment as you)
     python .claude/hooks/factory.py events N                  job N's ledger, one JSON line an event
     python factory.py --selftest
@@ -39,9 +41,11 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import time
@@ -473,6 +477,59 @@ def tick(place, top: Path, only: int = 0, now=time.time) -> int:
     return 0
 
 
+# ---------------------------------------------------------------- GithubMaster's own findings, offered as tickets
+
+BUS = "workshop/agents/agentsGHM.py"         # GithubMaster's: every open finding, and who acts on it. No other repo has it
+SHOWN = re.compile(r"^- (?P<text>.+) \(\[.*\]\((?P<card>cards/[^)]+)\), [\d-]{10}\)$")       # an item of UNDONE.md, as collect.py writes it
+
+
+def findings(top: Path) -> list:
+    """[(title, body)] for each finding GithubMaster's bus hands to the factory. UNDONE's is a count of a page's group
+    ("199 items: session"): the page is opened, and each of its items is a ticket."""
+    ran = subprocess.run([sys.executable, "-B", str(top / BUS), "signals", "--json"], cwd=top, capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+    try:
+        mine = [it for it in json.loads(ran.stdout) if it["consumer"] == "factory"]
+    except (ValueError, KeyError, TypeError):
+        raise SystemExit(f"factory: `{BUS} signals --json` gave no list of findings: {(ran.stderr or ran.stdout).strip()[-200:]}")
+    out = []
+    for it in mine:
+        if it["source"] != "UNDONE":
+            out.append((it["item"], f"Found by {it['source']}: {it['evidence']}"))
+            continue
+        page = top / it["evidence"]
+        group = page.read_text(encoding="utf-8").partition("\n## A session could do it")[2].partition("\n## ")[0]
+        items = [m for m in map(SHOWN.match, group.splitlines()) if m]
+        if len(items) != int(it["item"].split()[0]):
+            raise SystemExit(f"factory: the bus counts {it['item']} in {it['evidence']}, and {len(items)} could be read there")
+        for m in items:
+            title = " ".join(re.sub(r"\[now: [^\]]*\]", "", m["text"]).split())
+            title = title if len(title) <= 100 else title[:100].rsplit(" ", 1)[0] + " ..."
+            out.append((title, f"Left undone by an earlier session. The whole item: {(page.parent / m['card']).relative_to(top).as_posix()}"))
+    return out
+
+
+def offer(top: Path, rest: list, place) -> int:
+    """Print the first findings as `add` commands, which Max pastes or not. Only --yes files them, through place()."""
+    if not (top / BUS).is_file():
+        print(f"factory: `offer` reads GithubMaster's own findings, and {top} is not a clone of GithubMaster")
+        return 1
+    many = int(rest[rest.index("--top") + 1]) if "--top" in rest else 5
+    every = findings(top)
+    if "--yes" in rest:
+        to = place()
+        filed = {t["title"] for t in to.tickets()}
+        for title, body in every[:many]:
+            print(f"factory: already open: {title}" if title in filed else f"factory: filed #{to.file(title, body)}: {title}")
+        return 0
+    me = os.environ.get("FACTORY_ME") or "python .claude/hooks/factory.py"
+    for words in every[:many]:                                 # single quotes, none inside: bash and PowerShell read them the same
+        title, body = (re.sub("['\u2018-\u201b]", "", text) for text in words)
+        print(f"{me} add '{title}' --body '{body}'")
+    print(f"factory: {min(many, len(every))} of {len(every)} findings a session could do; nothing was filed. Paste a line to file it")
+    return 0
+
+
 def main(argv: list) -> int:
     if argv[:1] == ["--selftest"]:
         return selftest()
@@ -481,13 +538,15 @@ def main(argv: list) -> int:
         at = argv.index("--hub")
         folder, argv = argv[at + 1], argv[:at] + argv[at + 2:]
     verb, rest = (argv[0] if argv else ""), argv[1:]
-    if verb not in ("plan", "tick", "board", "add", "say", "events") or (verb in ("add", "say", "events") and not rest):
+    if verb not in ("plan", "tick", "board", "add", "say", "events", "offer") or (verb in ("add", "say", "events") and not rest):
         me = os.environ.get("FACTORY_ME") or "python .claude/hooks/factory.py"       # `ghm factory` names itself in its usage
         long, cut = "python .claude/hooks/factory.py", len("python .claude/hooks/factory.py") - len(me)
         print("\n".join(line.replace(long, me) if long in line else line[cut:] if not line[:cut + 8].strip() else line
                         for line in __doc__.split("\n\n")[1].splitlines() if "--selftest" not in line or me == long))
         return 0 if verb in ("", "-h", "--help") else 2
     top = Path(hookkit.git(Path.cwd(), "rev-parse", "--show-toplevel").strip() or Path.cwd())
+    if verb == "offer":                                        # printing them asks GitHub nothing
+        return offer(top, rest, lambda: hub(top, folder))
     place = hub(top, folder)
     number = int(rest[rest.index("--issue") + 1]) if "--issue" in rest else 0
     if verb == "add":
@@ -586,6 +645,33 @@ def selftest() -> int:
         bad += ["the owner's word did not accept the edited ticket"] * (row[1] != "work" or plan(place, top, now, three)[0][1] != "work")
         asked = fold([{"ev": "picked"}, {"ev": "asked", "question": "?"}, {"ev": "answered", "text": "a"}])
         bad += ["a run that ended in a question was counted as a failed run"] * (asked["tries"] != 0)
+        # offer: GithubMaster's findings for the factory (a stand-in bus and page) as commands; filed on --yes alone, once
+        def offered(*words):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                code = offer(top, list(words), lambda: Folder(Path(tmp) / "offers", None))
+            return code, out.getvalue(), len(list((Path(tmp) / "offers").glob("*.json")))
+        bad += ["offer spoke in a repo that is not GithubMaster"] * (offered()[0] != 1)
+        said = [{"source": "UNDONE", "item": "2 items: session", "consumer": "factory", "evidence": "notes/UNDONE.md"},
+                {"source": "UNDONE", "item": "9 items: waits", "consumer": "weekly", "evidence": "notes/UNDONE.md"},
+                {"source": "lint", "item": "a.py is stale", "consumer": "factory", "evidence": "a.py:3"}]
+        page = "# U\n\n## Waits on Max (1)\n\n- his ([T](cards/a.md), 2026-12-01)\n\n## A session could do it (2)\n\n" \
+               "- Mend the owner's [now: #3 open] page ([T (x)](cards/b.md), 2026-12-01)\n- Test it ([T](cards/c.md), 2026-12-01)\n\n## Not sorted (0)\n"
+        for name, text in ((BUS, f"print({json.dumps(said)!r})"), ("notes/UNDONE.md", page)):
+            (top / name).parent.mkdir(parents=True, exist_ok=True)
+            (top / name).write_text(text, encoding="utf-8")
+        code, text, files = offered()
+        lines = text.splitlines()
+        bad += [f"offer did not print the bus's three as commands, and file none: {text!r}, {files} filed"] * (
+            code != 0 or files or len(lines) != 4 or "3 of 3 findings" not in lines[-1] or "add 'a.py is stale' --body 'Found by lint: a.py:3'" not in lines[2]
+            or "add 'Mend the owners page' --body 'Left undone by an earlier session. The whole item: notes/cards/b.md'" not in lines[0])
+        bad += ["offer --top 1 --yes did not file one ticket"] * (offered("--top", "1", "--yes")[2] != 1)
+        bad += ["offer --yes filed an open ticket again"] * (offered("--yes")[2] != 3)
+        (top / "notes/UNDONE.md").write_text(page.replace("- Test it (", "- Test it ["), encoding="utf-8")
+        try:
+            offered()
+            bad += ["offer dropped an item it could not read without a word"]
+        except SystemExit as stop:
+            bad += [f"offer stopped on something else: {stop}"] * ("1 could be read" not in str(stop))
     return hookkit.report("factory", bad)
 
 

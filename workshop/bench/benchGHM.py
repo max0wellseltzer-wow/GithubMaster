@@ -1031,7 +1031,7 @@ SKIPPED = re.compile(r"\bnot installed\b|\bskipped (the|this|that)\b|\bnot check
 
 
 # Not run by the gate: sheetsGHM builds whole exam sheets (50 s); the others are started by the gate or verify already.
-GATED = {"sheetsGHM", "benchGHM", "makeGHM", "lookGHM", "verifyGHM", "noargsGHM", "checkupGHM"}
+GATED = {"sheetsGHM", "benchGHM", "makeGHM", "lookGHM", "noargsGHM", "checkupGHM"}
 
 
 def ungated(workshop: Path, named: set) -> list[Path]:

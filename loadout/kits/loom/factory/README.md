@@ -30,6 +30,7 @@ on the issue and the label `factory:working` is added.
 | `/factory take` | hands the branch to you; `/factory back` returns it |
 | `ghm factory board` | every job on one screen: stage, runs, dollars, what is next |
 | `ghm factory add "<title>"` | files a ticket from a terminal; `ghm factory say N "<text>"` answers job N |
+| `ghm factory offer` | in a clone of GithubMaster: its open findings as `add` lines to paste; `--yes` files those shown |
 
 It merges on its own only after you set `"merge": {"auto": "low"}` in the recipe, and then only a change that is
 proved at the PR's exact commit, green, small, and outside every high-risk path. Everything else waits for you.

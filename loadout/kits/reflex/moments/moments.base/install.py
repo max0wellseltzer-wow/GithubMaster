@@ -19,6 +19,7 @@ Measured: workshop/research/2026-12-24_pieces-at-their-moment/README.md.
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -58,8 +59,11 @@ def installed(piece: str) -> dict:
         for rel, text in PLANT.get(piece, {}).items():
             (repo / rel).parent.mkdir(parents=True, exist_ok=True)
             (repo / rel).write_text(text, encoding="utf-8")
+        home = Path(tmp) / "home"      # a made-up one: antigram.base counts the commands in ~/.claude/projects, so on a PC with
+        home.mkdir()                   # transcripts the table differed from the one kept here, and `build` would have kept them
+        env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home)}
         run = lambda name: subprocess.run([sys.executable, "-B", str(settings_merge.find_piece(name) / "install.py"), str(repo)],  # noqa: E731
-                                          capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=120)
+                                          capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=120, env=env)
         done = run(piece)
         for _ in range(3):
             needs = re.search(r"needs (\S+) installed first", done.stdout + done.stderr) if done.returncode else None

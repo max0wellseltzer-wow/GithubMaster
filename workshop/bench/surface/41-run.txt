@@ -16,6 +16,7 @@ oneline       pieces that cannot be explained in one line
 panel         what each preset has for twelve needs, and which it leaves empty
 persona       a character sheet for each preset, from its exam runs
 sheets        a new exam sheet from a repo's own code: <repo> --out <file>
+signals       every open finding of GithubMaster's own meters, and who acts on it (--json)
 split         where a preset's dollars went, turn by turn: --sheet --model
 touch         the pieces that touch a file or a function: <file or function>
 tri           each preset against bare, measured three ways (needs Deck)

@@ -58,7 +58,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm mcp                          the GHM MCP server over stdio: 7 tools and a ghm_tool door (a clone only)
     ghm away "<task>" [--repo <folder>] [--max-usd 500] ...   a capped headless claude -p run on its own branch, ending in a stub (awayGHM.py)
     ghm nightshift setup|run|loop N|watch|status|schedule on|off   a cloud agent that opens one proven fix a run as a draft PR (cloud-environment/nightshift)
-    ghm factory [board|add "<title>"|say N "<text>"|plan|tick|events N]   the ticket line of the repo you are in: issues labelled
+    ghm factory [board|add "<title>"|offer|say N "<text>"|plan|tick|events N]   the ticket line of the repo you are in: issues labelled
                                      factory worked by capped runs, proved by code, landed as PRs (kits/loom/factory)
     ghm preset <list|apply ...>      the presets (presetGHM.py)
     ghm owner <name>                 what this PC's owner is called in messages and notes
@@ -1501,6 +1501,7 @@ REPORTS = {
     "panel": ("bench/panelGHM.py", "what each preset has for twelve needs, and which it leaves empty"),
     "persona": ("bench/personaGHM.py", "a character sheet for each preset, from its exam runs"),
     "sheets": ("bench/sheetsGHM.py", "a new exam sheet from a repo's own code: <repo> --out <file>"),
+    "signals": ("agents/agentsGHM.py", "every open finding of GithubMaster's own meters, and who acts on it (--json)"),
     "split": ("bench/splitGHM.py", "where a preset's dollars went, turn by turn: --sheet --model"),
     "touch": ("bench/touchGHM.py", "the pieces that touch a file or a function: <file or function>"),
     "tri": ("bench/triGHM.py", "each preset against bare, measured three ways (needs Deck)"),
@@ -1657,7 +1658,7 @@ def main(argv: list | None = None) -> int:
         program = home() / "workshop" / workshop[rest[0]]
         if not program.is_file():
             raise SystemExit(f"REFUSED: the {rest[0]} comes with a clone of GithubMaster, not with the package.")
-        verb = ["idle"] if rest == ["idle"] else []
+        verb = ["idle"] if rest == ["idle"] else ["signals"] if rest[0] == "signals" else []    # agentsGHM's other words spend money
         return subprocess.run([sys.executable, "-B", str(program), *verb, *rest[1:]]).returncode
     doors = {"init": init, "update": update, "uninstall": uninstall, "fix": fix, "go": go, "tune": tune, "serve": serve, "shell-integration": shell_integration}
     if word in doors:
@@ -1792,6 +1793,16 @@ def selftest() -> int:
             except SystemExit as refused:
                 if "ghm run has no 'nosuch'" not in str(refused):
                     problems.append(f"ghm run refused an unknown tool without naming it: {refused}")
+            # `ghm run signals` reads the agents' bus and nothing else of agentsGHM (its `launch` starts a paid session): in an
+            # empty folder every wanted link is open; a word of agentsGHM after it is refused
+            bare = Path(tmp) / "bare"
+            bare.mkdir()
+            for more, code, says in ((["--root", str(bare)], 0, "open work items"), (["launch", "loom", "--dry-run"], 2, "unrecognized")) \
+                    if (SOURCE / "workshop/agents").is_dir() else ():
+                ran = subprocess.run([sys.executable, "-B", str(SOURCE / "loadout/ghmGHM.py"), "run", "signals", *more], capture_output=True,
+                                     text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT)
+                if ran.returncode != code or says not in ran.stdout + ran.stderr or (not code and "\nloom " not in "\n" + ran.stdout):
+                    problems.append(f"ghm run signals {' '.join(more)}: exit {ran.returncode}, {(ran.stdout + ran.stderr)[-200:]!r}")
             if not any(row["name"] == "git" for row in api("programs", [])):
                 problems.append("api programs did not list git")
             # the api is for machines: a call given wrong prints one JSON that says what is wrong, no argparse text
