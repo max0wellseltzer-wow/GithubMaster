@@ -1,4 +1,4 @@
-"""Install the diff review check (review_diff.py): 20 or more lines written since the last independent review, and
+"""Install the diff review check (review_diff.py): 80 or more lines written since the last independent review, and
 the session is sent back once to have a fresh helper review the diff.
 
     python <GithubMaster>/loadout/checks/review/review.diff/install.py <repo>

@@ -30,7 +30,7 @@
 ["rebuild.island", "checks", "24", "New code that uses nothing the repo had is reported as a rebuild.", "live", "Lonely code", [], "", [], [[2, 4], [], 0, 0, 1]],
 ["rebuild.judge", "checks", "24", "A small model says whether a new code file redoes an existing one.", "live", "Seen it before", [], "", [], [[2, 4], [], 0, 0, 1]],
 ["rerun.ci", "checks", "", "Reads a CI failure log, reruns each failed test once here, and labels it REAL or FLAKY before anyone fixes it.", "prog", "", [], "", []],
-["review.diff", "checks", "4", "20 or more lines written since the last independent review, and the session is sent back once to have a fresh helper review the diff.", "live", "Time for a review", [], "", [], [[4], [], 0, 0, 0]],
+["review.diff", "checks", "4", "80 or more lines written since the last independent review, and the session is sent back once to have a fresh helper review the diff.", "live", "Time for a review", [], "", [], [[4], [], 0, 0, 0]],
 ["somnologist.base", "checks", "0", "A workspace says for itself what fell asleep in it.", "live", "Sleepy parts", [], "", [], [[], [], 0, 0, 0]],
 ["sweep.hookfiles", "checks", "04", "Files hooks write under .claude/ stop showing in `git status`.", "live", "Behind the scenes", [], "", [], [[4], [0, 4], 0, 0, 0]],
 ["sweep.project", "checks", "24", "No new file outside the layout when a session ends.", "live", "Right folder", [], "", [], [[2, 4], [], 0, 0, 1]],

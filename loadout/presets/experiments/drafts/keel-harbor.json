@@ -1,0 +1,44 @@
+{
+ "name": "keel-harbor",
+ "start_bytes": 3000,
+ "for": "keel plus three things Max asked for on 2027-01-01: web search stays on, 22 skills sit on a shelf on disk that one line names (the Skill tool stays off: its listing costs about 8.3k tokens a turn), and pull requests are merged by a background script, so no session waits on CI. A draft to measure against keel; not the default.",
+ "pieces": [
+  "moments.base",
+  "deny.base",
+  "tools.core --no-agents --keep WebSearch WebFetch",
+  "tools.ultra",
+  "trim.pointer",
+  "compact.window",
+  "keel.os",
+  "secrets.githook",
+  "start.layers --with steps,shelf"
+ ],
+ "dropped": [
+  "budget.tide+hold"
+ ],
+ "env": {
+  "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+  "MAX_MCP_OUTPUT_TOKENS": "8000",
+  "ENABLE_TOOL_SEARCH": "true",
+  "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+  "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
+  "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false"
+ },
+ "settings": {
+  "promptCacheTtl": "1h",
+  "awaySummaryEnabled": false,
+  "skillListingBudgetFraction": 0.03,
+  "skillListingMaxDescChars": 250
+ },
+ "workflow": [
+  "PRESET keel-harbor (data on disk, a register in context, obligations enforced)",
+  "Find with tools, never guess. Fewest calls: chain grep -rn, find and wc in one command; batch independent calls. Read line ranges, never whole big files.",
+  "Stop as soon as the answer is known. Smallest edit that does the job; run the repo's own tests once.",
+  "Reply: only what is new to the owner; their own point said back only if unsure of it. No preamble or recap. Code, commands and errors stay exact and whole.",
+  "Pull requests: never wait on CI or poll it. With the merge-queue skill (repo or shelf), run its queue_status.py --merge in the background and go on; come back only for a red check or a conflict.",
+  "Owner's words from earlier sessions are in the KEEL register: the later one wins.",
+  "Work left for later: keel.py todo --later; finished: keel.py done N \"evidence\"."
+ ],
+ "leaves_out": "compact.seal and an earlier compaction mark: compact.window's replay of Max's sessions found 160,000 up to 10.9 points worse than 300,000. Helpers: tools.core measured about +20% on a six-step session. Everything keel leaves out stays out. start.layers' atlas, ledger and proof: keel keeps the owner's words itself.",
+ "measured": "not measured yet"
+}

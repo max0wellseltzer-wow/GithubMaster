@@ -29,7 +29,7 @@ if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      #
     sys.path += [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
 import hookkit as kit  # noqa: E402
 
-MIN_LINES = 20
+MIN_LINES = 80       # was 20 until 2027-01-01: 28 of 65 real asks were for less than 80 lines
 STATE = "ghm-review-diff.json"
 REVIEW = re.compile(r"\breview", re.I)
 SKIP = (".json", ".jsonl", ".canvas", ".lock", ".csv")   # data and generated files: not counted
@@ -101,18 +101,20 @@ def selftest() -> int:
     write = lambda k: row({"type": "tool_use", "name": "Write", "input": {"file_path": "b.py", "content": "y\n" * k}})  # noqa: E731
     agent = lambda p: row({"type": "tool_use", "name": "Agent", "input": {"prompt": p}})  # noqa: E731
     say = row({"type": "text", "text": "Done."})
-    cases = {"small edit": ([edit(3), say], False),
-             "big edit": ([edit(30), say], True),
-             "two files add up": ([edit(10), write(12), say], True),
-             "reviewed after": ([edit(30), agent("Review this diff: git diff"), say], False),
-             "edited after review": ([edit(30), agent("review git diff"), write(25), say], True),
-             "helper not a review": ([edit(30), agent("count the files in src"), say], True),
-             "helper about a diff, no review": ([edit(30), agent("explain the diff format"), say], True),
+    cases = {"small edit": ([edit(70), say], False),
+             "big edit": ([edit(80), say], True),
+             "just under the mark": ([write(78), say], False),
+             "just at the mark": ([write(79), say], True),
+             "two files add up": ([edit(40), write(40), say], True),
+             "reviewed after": ([edit(90), agent("Review this diff: git diff"), say], False),
+             "edited after review": ([edit(90), agent("review git diff"), write(85), say], True),
+             "helper not a review": ([edit(90), agent("count the files in src"), say], True),
+             "helper about a diff, no review": ([edit(90), agent("explain the diff format"), say], True),
              "data file only": ([row({"type": "tool_use", "name": "Write",
-                                      "input": {"file_path": "m.json", "content": "{}\n" * 40}}), say], False),
+                                      "input": {"file_path": "m.json", "content": "{}\n" * 140}}), say], False),
              "no edits": ([say], False),
              "heredoc write": ([row({"type": "tool_use", "name": "Bash", "input": {"command":
-                                "cat >> shop/cart.py <<'EOF'\n" + "x = 1\n" * 25 + "EOF"}}), say], True),
+                                "cat >> shop/cart.py <<'EOF'\n" + "x = 1\n" * 85 + "EOF"}}), say], True),
              "reading shell only": ([row({"type": "tool_use", "name": "Bash", "input": {"command":
                                      "cat a.py 2>&1 | head -50 > /dev/null; pytest -q"}}), say], False)}
     for i, (name, (lines, blocked)) in enumerate(cases.items()):
