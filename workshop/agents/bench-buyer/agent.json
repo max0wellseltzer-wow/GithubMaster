@@ -18,7 +18,7 @@
   ],
   "max_turns": 200,
   "max_usd": 15,
-  "max_minutes": 480,
+  "max_minutes": 320,
   "bench_usd": 40,
   "needs": [
     "git",
