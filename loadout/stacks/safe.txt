@@ -30,3 +30,6 @@ guards/guard/guard.forcepush
 guards/guard/guard.rmroot
 guards/guard/guard.worktree
 guards/guard/guard.emptybody
+# the finish rule CLAUDE.md states ("Done when `X` prints `Y`") held at Stop; config/checks.txt changed by any route sent back
+checks/claims/claims.laws
+checks/guard/guard.seal

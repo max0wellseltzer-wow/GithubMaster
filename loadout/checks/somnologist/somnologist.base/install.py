@@ -12,6 +12,7 @@ Nothing is copied into the workspace: the hook runs the somnologist where Github
 anything. Cost per session: 0 bytes while nothing sleeps; not measured beyond that.
 """
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -26,8 +27,16 @@ def install(repo: Path) -> None:
     settings_merge.start_hook(Path(repo).resolve(), G / "somnologistGHM.py")
 
 
+def selftest() -> int:
+    def asleep(repo, _home, _env):              # a branch merged long ago and kept
+        subprocess.run(["git", "-C", str(repo), "branch", "old-merged"], check=True)
+        log = repo / ".git" / "logs" / "refs" / "heads" / "old-merged"
+        log.write_text(re.sub(r"> \d+ ", "> 1700000000 ", log.read_text(encoding="utf-8")), encoding="utf-8")
+    return settings_merge.start_hook_proof(G / "somnologistGHM.py", "old-merged", asleep)
+
+
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
-        sys.exit(subprocess.run([sys.executable, "-B", str(G / "somnologistGHM.py"), "--selftest"]).returncode)
+        sys.exit(selftest())
     install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("somnologist.base installed")

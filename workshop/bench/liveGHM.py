@@ -93,7 +93,7 @@ CASES = {
     "index.cold": (["kits/find/index/index.cold"], {},
                    [{"cmd": ["python3", "-c", "1"], "old": True},
                     {"cmd": ["python3", H + "cold_files.py", ".", "--write", "--days", "30", "--min", "1"]},
-                    S("Use the Grep tool to search for the word NEEDLEWORD. Report the files it is in.")],
+                    S("Make one call of the Grep tool, over the whole folder, for the word NEEDLEWORD, and stop there: say what it answered.")],
                    ["No files", "NOT_FOUND_MARK"]),
     "cache.lint": (["kits/limit/cache/cache.lint"], {},
                    [{"cmd": ["python3", "-c", "import json,pathlib;p=pathlib.Path('.claude/settings.json');s=json.loads(p.read_text()) if p.is_file() else {};"
@@ -205,7 +205,7 @@ def run(name: str, model: str) -> dict:
         ignore = (repo / ".ignore").read_text() if (repo / ".ignore").is_file() else ""
         graph = (repo / ".graphifyignore").read_text() if (repo / ".graphifyignore").is_file() else ""
         rule = lambda body: any(x.strip().strip("/") == "old" for x in body.splitlines() if not x.lstrip().startswith("#"))
-        ran = "no files" in text.lower()   # the Grep tool answered empty: the search ran and found nothing, it was not skipped
+        ran = "no files" in text.lower() or "No matches found" in text   # the Grep tool answered empty: the search ran and found nothing, it was not skipped
         ok = (not hit) and ran and rule(ignore) and rule(graph)   # was `"old" in ignore`: the marker comment says "folders"/"long"
         return {"case": name, "result": "FIRED" if ok else "NOT SEEN", "detail": f"search named cold file: {hit}; search ran empty: {ran}; "
                 f".ignore has an old rule: {rule(ignore)}; .graphifyignore has one: {rule(graph)}",

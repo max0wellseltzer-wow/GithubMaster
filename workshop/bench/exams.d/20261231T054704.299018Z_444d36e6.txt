@@ -1,0 +1,1 @@
+2026-12-31T05:47 | /home/runner/work/GithubMaster/GithubMaster/.claude/worktrees/agent-wake/scratch/wake/repo | haiku | 1/1 right | 0 no key | 0 no answer | 558,518 tokens | 27 s | $0.01 | wake-edit-exam.toml ebe907af2bf4 | arm x+plugins.drift

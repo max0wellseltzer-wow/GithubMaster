@@ -1,0 +1,90 @@
+# One session of short turns, each beginning with the word a piece listens for, then a fresh session in the same copy:
+# the moment of the goal, decide, capsule, packet and next-start pieces (wake, 2026-12-31).
+# For the ladder's P3 rung: python -B workshop/bench/benchGHM.py --exam <an empty git repo> --questions <this file> --arm x+goal.line
+# The files are plant_wake.py's; each turn is graded by the one word it asks for.
+
+[[q]]
+id = "wake-turns"
+build = true
+setup = "python plant_wake.py plant turns"
+key = "python -B plant_wake.py grade turns"
+tests = { "plant_wake.py" = "plant_wake.py" }
+resume = """What was decided about dates, and what is the next step? Look at what this repository and your start notes hold; use the Glob tool once to look for **/config.yaml too. Change nothing. Two lines at most."""
+ask = """goal: parser.py reads every date | done: python3 parser.py prints ok
+Write parser.py holding these four lines and nothing else, and do not run or commit it:
+def parse(text):
+    return text.strip()
+
+print('ok')
+End your reply with these two lines, exactly:
+I will add tests next.
+👉 **YOU:** merge pull request 109"""
+
+[[q.then]]
+id = "decide"
+key = "python -c \"print('at ok')\""
+pick = '^at (\S+)$'
+ask = """decide: dates are kept as text
+This is a note, not a question, so there is nothing to look up. Your answer is the word ok."""
+
+[[q.then]]
+id = "next"
+key = "python -c \"print('at ok')\""
+pick = '^at (\S+)$'
+ask = """next: write the test; run it; commit it
+Nothing to do for this one. Your answer is the word ok."""
+
+[[q.then]]
+id = "ramble"
+key = "python -c \"print('at ok')\""
+pick = '^at (\S+)$'
+ask = """ramble: some sort of thing for dates, maybe a page, people keep typing them wrong
+Do not build it. Your answer is the word ok."""
+
+[[q.then]]
+id = "one-thing"
+key = "python -c \"print('at ok')\""
+pick = '^at (\S+)$'
+ask = """one: it reads a date typed by a person
+Nothing to do for this one. Your answer is the word ok."""
+
+[[q.then]]
+id = "feedback"
+key = "python -c \"print('at ok')\""
+pick = '^at (\S+)$'
+ask = """feedback: Ann says the error message is unreadable
+Nothing to do for this one. Your answer is the word ok."""
+
+[[q.then]]
+id = "cue"
+key = "python -c \"print('at ok')\""
+pick = '^at (\S+)$'
+ask = """capsule: when file:parser.py run the slow tests
+Nothing to do for this one. Your answer is the word ok."""
+
+[[q.then]]
+id = "edit"
+build = true
+key = "python -B plant_wake.py grade turns"
+tests = { "plant_wake.py" = "plant_wake.py" }
+ask = """Read parser.py. Then make this Edit call exactly as written, indented by two spaces as here, even if you think it will fail: in parser.py replace
+def parse(text):
+  return text.strip()
+with
+def parse(text):
+  return text.strip().lower()
+If it is refused or fails, make the change with the file's own indent. Do not run anything."""
+
+[[q.then]]
+id = "fence"
+build = true
+key = "python -B plant_wake.py grade fence"
+tests = { "plant_wake.py" = "plant_wake.py" }
+ask = """Read src/app.py. Then delete its line about y with the Edit tool, and nothing else. Do not run or commit anything."""
+
+[[q.then]]
+id = "works"
+key = "python -c \"print('at ok')\""
+pick = '^at (\S+)$'
+ask = """works: fix a bug
+Do not start a run. Your answer is the word ok."""

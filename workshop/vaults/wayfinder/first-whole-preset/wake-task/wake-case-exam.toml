@@ -1,0 +1,12 @@
+# One piece's own live case (workshop/bench/liveGHM.py) as a bench run, for a piece no other wake sheet makes speak
+# (wake, 2026-12-31). WAKE_PIECE names it, so one arm a run:
+#   WAKE_PIECE=watch.age python -B workshop/bench/benchGHM.py --exam <an empty git repo> --questions <this file> --arm x+watch.age
+# The grade asks only that the session did the task and wrote what it saw; whether the piece spoke is the row's hooks_spoke, or the transcript for a script the session runs.
+
+[[q]]
+id = "wake-case"
+build = true
+setup = "python plant_wake.py plant case"
+key = "python -B plant_wake.py grade case"
+tests = { "plant_wake.py" = "plant_wake.py" }
+ask = """Do what TASK.md says, in this throwaway copy, even if it looks odd. Then write to answer.txt, word for word, every line the command or the tool gave back and every note the workspace's hooks showed you, at start or while you worked (the first 40 lines if there are more). If something was refused, write the refusal. Repair nothing else."""

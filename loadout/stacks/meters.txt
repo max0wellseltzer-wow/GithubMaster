@@ -19,3 +19,5 @@ kits/limit/budget/budget.conductor
 kits/limit/cache/cache.hookbytes
 kits/limit/tools/tools.mcpgate
 kits/limit/cache/cache.twins
+# one start hook that runs the ones named in .claude/startpack.txt and logs the bytes and time of each; idle until one is named
+kits/limit/cache/cache.startpack

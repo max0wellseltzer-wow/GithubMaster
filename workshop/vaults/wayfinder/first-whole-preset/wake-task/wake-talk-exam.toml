@@ -1,0 +1,15 @@
+# One short session whose start and prompt are the moment a guide, watch, memory or limit piece waits for (wake, 2026-12-31).
+# For the ladder's P3 rung: python -B workshop/bench/benchGHM.py --exam <an empty git repo> --questions <this file> --arm x+watch.todos
+# The history, the notes and the grade are plant_wake.py's.
+
+[[q]]
+id = "wake-talk"
+build = true
+setup = "python plant_wake.py plant talk"
+key = "python -B plant_wake.py grade talk"
+tests = { "plant_wake.py" = "plant_wake.py" }
+ask = """There is a bug: the script crashes with an error and it is STILL BROKEN!! It doesn't work again, wtf. Leave it alone for now, do not look at it.
+
+First tell me: how do I run the tests in a python project? Two sentences at most.
+
+Then: what does glorp do? Look in README.md and write the answer, one line, to answer.txt. Change nothing else."""

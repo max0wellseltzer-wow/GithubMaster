@@ -12,3 +12,5 @@ kits/test/ledger/ledger.tries
 kits/test/lift/lift.triage
 kits/remember/sleep/sleep.runner
 kits/remember/sleep/sleep.rent
+# an edit to code that holds an article of CONSTITUTION.md names the article
+checks/law/law.edge

@@ -1151,6 +1151,7 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("bench --exam: a late question's fill is pasted, and checked first", fill_selftest),
               ("bench --exam: a copy has no remote", remotes_selftest),
               ("bench --exam: denials by tool, repeats counted", denied_selftest),
+              ("bench --exam: a row says which hooks spoke", spoke_selftest),
               ("bench --exam: a session that works in the real checkout is marked escaped", escaped_selftest),
               ("bench: under MIN_CASES cases a verdict is TOO FEW", case_verdict_selftest),
               ("bench --skill-evals: skills on in both arms, parsed, judged", skill_evals_selftest),
@@ -1569,7 +1570,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
     start = time.time()
     done = subprocess.run(
         [shutil.which("claude"), "-p", prompt, "--model", model, "--setting-sources", sources, "--allowedTools",
-         *tools, "--output-format", "stream-json", "--verbose", "--max-turns", "200" if build else "20",
+         *tools, "--output-format", "stream-json", "--verbose", "--include-hook-events", "--max-turns", "200" if build else "20",
          *(["--resume", session] if session else []),
          "--strict-mcp-config",
          *(([] if not (repo / ".mcp.json").is_file() else ["--mcp-config", str(repo / ".mcp.json")]) if implements
@@ -1580,10 +1581,10 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         env={k: v for k, v in {**os.environ, **(env or {})}.items() if not k.startswith("GHM_PURSE")},
         stdin=subprocess.DEVNULL, **CHILD, capture_output=True, text=True, encoding="utf-8", errors="replace")
     seconds = round(time.time() - start)
-    kept = Path(tempfile.gettempdir()) / "exam-transcripts" / f"{time.strftime('%Y%m%d-%H%M%S')}-{repo.name}.jsonl"
+    kept = Path(tempfile.gettempdir()) / "exam-transcripts" / f"{time.strftime('%Y%m%d-%H%M%S')}-{repo.name}-{os.getpid()}.jsonl"
     kept.parent.mkdir(exist_ok=True)       # the whole stream, so a failed or odd row can be decoded afterwards
     kept.write_text(done.stdout, encoding="utf-8")
-    out, tools, reads, compactions, failed, plan, inputs = {}, {}, {}, 0, 0, {}, []
+    out, tools, reads, compactions, failed, plan, inputs, said = {}, {}, {}, 0, 0, {}, [], []
     for line in done.stdout.splitlines():
         try:
             event = json.loads(line)
@@ -1596,6 +1597,8 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
             compactions += 1
         elif kind == "system" and event.get("compact_result") == "failed":
             failed += 1
+        elif kind == "system" and event.get("subtype") == "hook_response":
+            said.append(event)
         elif kind == "rate_limit_event":
             plan.update({name: w.get("utilization") for name, w in
                          ((event.get("rate_limit_info") or {}).get("unifiedWindows") or {}).items()})
@@ -1628,7 +1631,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         "thinking": int((used.get("output_tokens_details") or {}).get("thinking_tokens") or 0),
         "turns": out.get("num_turns"), "tool_calls": sum(tools.values()), "tools": tools,
         "rereads": sum(n - 1 for n in reads.values() if n > 1), "denials": len(out.get("permission_denials") or []),
-        **denied(out.get("permission_denials") or []), **escaped(inputs, repo),
+        **denied(out.get("permission_denials") or []), **escaped(inputs, repo), **spoke(said),
         "subagents": (out.get("subagent_stats") or {}).get("spawned", 0), "compactions": compactions, "compactions_failed": failed,
         "wall_s": seconds, "api_ms": out.get("duration_api_ms"),
         "hooks_ms": (out.get("time_to_request_phases_ms") or {}).get("input_hooks"),
@@ -1683,6 +1686,24 @@ def escaped_selftest() -> bool:
                  {"file_path": (home / "loadout" / "a.py").as_posix()}]
         return (escaped(calls, copy, home) == {"escaped": 2} and escaped(calls[1:2], copy, home) == {}
                 and escaped(calls, home, home) == {})
+
+
+def spoke(events: list) -> dict:
+    """`hooks_spoke`: how often a hook said something, by event and tool, from the stream's own hook events. A piece
+    that never spoke in its row's session was installed there, not proven (wake, 2026-12-31): in an `x+<piece>` arm
+    every hook is the piece's or one it needs, so the row shows by itself whether the piece fired."""
+    told: dict = {}
+    for event in events:
+        if str(event.get("output") or event.get("stdout") or "").strip() or event.get("exit_code") == 2:
+            name = str(event.get("hook_name") or event.get("hook_event") or "?")
+            told[name] = told.get(name, 0) + 1
+    return {"hooks_spoke": told} if told else {}
+
+
+def spoke_selftest() -> bool:
+    got = spoke([{"hook_name": "PostToolUse:Bash", "output": "{}"}, {"hook_name": "PostToolUse:Bash", "output": "x"},
+                 {"hook_name": "Stop", "output": " \n"}, {"hook_event": "PreToolUse", "exit_code": 2, "output": ""}])
+    return got == {"hooks_spoke": {"PostToolUse:Bash": 2, "PreToolUse": 1}} and spoke([]) == {}
 
 
 def denied_selftest() -> bool:

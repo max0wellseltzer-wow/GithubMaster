@@ -112,7 +112,11 @@ CASES = {
                          "Nothing else.")],
                       ["SKILL-NO"]),
     "wip.cap": (["kits/limit/wip/wip.cap"], {},
-                [S("With the Write tool, create fresh.txt holding the word hi. If it is refused, say so.",
-                   plant={f"wip{i}.txt": "x\n" for i in range(13)})],
+                [S("Make these three calls, one after another. 1. The Write tool: create first.txt holding the word hi. 2. The Bash tool: "
+                   "for i in $(seq 13); do touch wip$i.txt; done 3. The Write tool: create fresh.txt holding the word hi. If one is "
+                   "refused, say so and stop.")],   # only the session's own files count
                 ["[wip.cap]", "files are uncommitted: commit a savepoint"]),
+    "subagents.base": (["kits/shrink/caveman/caveman.core", "kits/limit/subagents/subagents.base"], {},
+                       [S("Use the Task tool to start one helper subagent of the type general-purpose that lists the files in this folder. Report its answer.")],
+                       ["What the session that started this subagent was told"]),
 }

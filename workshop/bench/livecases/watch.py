@@ -58,7 +58,7 @@ CASES = {
     "watch.authors": (["kits/watch/watch/watch.authors"], {}, [sh(_HIST), S(run_script("authors"))],
                       ["[watch.authors] top author", "src"]),
     "watch.churn": (["kits/watch/watch/watch.churn"], {}, [sh(_HIST), S(run_script("churn"))],
-                    ["[watch.churn] hotspots", "src/app.py"]),
+                    ["[watch.churn] files that keep changing", "src/app.py"]),
     "watch.retro": (["kits/watch/watch/watch.retro"], {}, [sh(_HIST), S(run_script("retro"))],
                     ["[watch.retro] last 7 days", "revert"]),
     "watch.reverts": (["kits/watch/watch/watch.reverts"], {}, [sh(_HIST), S(run_script("reverts"))],

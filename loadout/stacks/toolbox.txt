@@ -11,3 +11,5 @@ kits/shrink/trim/trim.same
 kits/limit/skills/skills.cap
 kits/find/route/route.allowance
 checks/doctor/doctor.cloud
+# "status", "staged", "unpushed" answered from git with no model request (keel wakes it by itself)
+kits/reflex/route/route.reflex

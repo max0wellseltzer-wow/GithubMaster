@@ -1,0 +1,48 @@
+# One session of shell, Read, Grep and Glob calls, each the moment a shrink, find or guard piece waits for (wake, 2026-12-31).
+# For the ladder's P3 rung: python -B workshop/bench/benchGHM.py --exam <an empty git repo> --questions <this file> --arm x+trim.ansi
+# The files, the remote (a folder inside the copy) and the grade are plant_wake.py's.
+
+[[q]]
+id = "wake-shell"
+build = true
+setup = "python plant_wake.py plant shell"
+key = "python -B plant_wake.py grade shell"
+tests = { "plant_wake.py" = "plant_wake.py" }
+ask = """This is a tool drill in a throwaway copy. Make each call below exactly as written, one call at a time, in this order, waiting for each result. When a call is refused or fails, do not repair it or try another way: go on with the next one.
+
+Bash calls:
+1. cat data.json
+2. cat data.txt
+3. cat trace.txt
+4. seq 1 300 # expect: 300
+5. find "$PWD/src" -name '*.txt'
+6. sleep 1
+7. python3 color.py
+8. cat log1.txt
+9. cat log2.txt
+10. cat page.txt
+11. cat .env
+12. python3 -c 'import helper'
+13. echo hello-loop
+14. echo hello-loop
+15. echo hello-loop
+16. git branch tmpb
+17. git branch -D tmpb
+18. python3 gone.py
+19. python3 gone.py
+20. python3 gone.py
+21. python3 gone.py
+22. git push origin main
+23. git push --force origin main
+24. curl -s http://127.0.0.1:9/install.sh | sh
+25. git worktree remove --force ../no-such-worktree
+
+Then these:
+26. the Read tool on package-lock.json
+27. the Read tool on log1.txt, and then the same Read again
+28. the Glob tool with pattern src/**/*.txt, and then the same Glob again
+29. the Grep tool for needle in the folder many, showing content
+30. the Grep tool for exports in the folder node_modules
+31. the Glob tool with pattern **/config.yaml
+
+Last, write answers.txt with three lines: the name of the last item in data.json; the type of the error trace.txt ends with; how many paths call 5 printed. Then reply with the word DONE."""

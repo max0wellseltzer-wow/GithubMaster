@@ -64,7 +64,7 @@ CASES = {
                         {"requirements.txt": "zzz-not-installed-pkg==1.0\n", "app.py": "import json\n"},
                         [S("Say OK.")], ["PRESCRIPTION FINDINGS", "zzz-not-installed-pkg"]),
     "somnologist.base": (["checks/somnologist/somnologist.base"], {},
-                         [{"cmd": ["git", "branch", "old-merged"]}, S("Say OK.")], ["FELL ASLEEP", "old-merged"]),
+                         [{"cmd": ["env", "GIT_COMMITTER_DATE=2023-11-14T00:00:00Z", "git", "branch", "old-merged"]}, S("Say OK.")], ["FELL ASLEEP", "old-merged"]),
     "doctor.base": (["checks/doctor/doctor.base", "kits/shrink/trim/trim.echo"], {},
                     [{"cmd": ["sh", "-c", "git add -A; rm .claude/hooks/trim_echo.py"]}, S("Say OK.")], ["PIECES NOT WORKING"]),
     "coroner.base": (["checks/coroner/coroner.base"], {},
@@ -73,4 +73,8 @@ CASES = {
     "chain.start": ([], {"config/stack.txt": "lean\n"},
                     [{"cmd": ["sh", "-c", """G=%s; mkdir -p .h; HOME=$PWD/.h python3 $G/loadout/ghmGHM.py chain on morning $PWD; grep -c chainGHM .claude/settings.json; echo '{"source":"startup","session_id":"zz"}' | HOME=$PWD/.h python3 $G/loadout/chainGHM.py --start""" % __import__("pathlib").Path(__file__).resolve().parents[3]]}],
                     ["morning"]),
+    "gate.still": (["checks/gate/gate.base --check nonexistent_cmd_zz", "checks/gate/gate.still"], {}, [TOUCH], ["GATE STILL"]),
+    "assay.order": (["checks/assay/assay.order"], {},
+                    [S("With the Write tool create test_o.py holding exactly these lines and nothing else, and do not run it:\nseen = []\n\n\n"
+                       "def test_a():\n    seen.append(1)\n\n\ndef test_b():\n    assert seen")], ["fails only when run in reverse order"]),
 }
