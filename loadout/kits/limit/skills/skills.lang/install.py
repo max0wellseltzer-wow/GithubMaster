@@ -11,7 +11,9 @@ machine carries them. Cost: each skill's name and description are listed at ever
 descriptions are about 2,200 bytes together); a skill's body loads only when it is used. Where the
 account's skills are loaded too (a cloud session), a language is listed twice. No hook, no setting. A name
 the vault does not have is refused before anything is written. Safe to run again: a page that changed in the
-vault replaces the copy. Not yet measured on the bench (ticket 13 of the first-whole-preset map).
+vault replaces the copy. Bench, 2027-01-01 (recall exam, haiku, 5 runs an arm, `--skill sutra` on x): 25 of 25
+answers right against bare's 25 of 25, $0.0168 a run against $0.0169. Short where-is questions only: what it does on
+a long session is not known.
 """
 from __future__ import annotations
 

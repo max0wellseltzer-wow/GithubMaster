@@ -40,7 +40,7 @@ DIGEST_TOP = 15
 
 def cost(row):
     """A run's whole cost: the lead's list price plus the helpers it started (benchGHM.helper_cost, from 2026-11-28)."""
-    return row["cost_list_usd"] + (row.get("helpers_usd") or 0)
+    return (row.get("cost_list_usd") or 0) + (row.get("helpers_usd") or 0)    # a turn that bought nothing: no price
 
 
 SESSION_WRITE_S = 10      # a session's rows are written together at its end; the clock may tick between two of them
@@ -366,6 +366,7 @@ def selftest():
         {"arm": "a", "sheet": "s", "model": "m", "cost_list_usd": 0.5, "verdict": "RIGHT", "turns": 5, "t": "2"},
         {"arm": "cheap", "sheet": "s", "model": "m", "cost_list_usd": 0.1, "verdict": "WRONG", "turns": 2, "t": "3"},
     ]
+    assert cost({"cost_list_usd": None}) == 0 == cost({})          # a row with no price is read, not a traceback
     (_, lines), = table(rows)
     assert [d["arm"] for d in lines] == ["a", "bare", "cheap"], lines  # a WRONG run never ranks as a winner
     assert abs(lines[0]["vs_bare"] + 0.5) < 1e-9
