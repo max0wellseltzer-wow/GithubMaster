@@ -1,7 +1,7 @@
 """Start a new coding project: lay out the folders and starter files from skeleton/, then give it the standard
-tool setup with the sibling preset (../repo-kit/setup_repo.py). Nothing is committed or pushed.
+tool setup with the sibling preset (C:/GithubMaster/kits/repokit/repokit.base/setup_repo.py). Nothing is committed or pushed.
 
-    python C:/GithubMaster/presets/in-use/project-kit/new_project.py <folder> --purpose "<one sentence>" [--name <pkg>] [--no-graph]
+    python C:/GithubMaster/starts/project/project.base/new_project.py <folder> --purpose "<one sentence>" [--name <pkg>] [--no-graph]
 
 <folder> must not exist yet, or be empty. --name is the Python package name (default: the folder's name).
 Placeholders in skeleton/ (file text and file names): PROJNAME, PROJUPPER, PROJPURPOSE, PROJDATE, PROJTIME, PROJSTAMP.
@@ -18,7 +18,7 @@ from pathlib import Path
 
 KIT = Path(__file__).resolve().parent
 SKELETON = KIT / "skeleton"
-SETUP = KIT.parent / "repo-kit" / "setup_repo.py"
+SETUP = KIT.parents[2] / "kits" / "repokit" / "repokit.base" / "setup_repo.py"
 
 
 def fill(text: str, values: dict[str, str]) -> str:

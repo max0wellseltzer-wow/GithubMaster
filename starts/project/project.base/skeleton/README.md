@@ -2,7 +2,7 @@
 
 PROJPURPOSE
 
-Set up on PROJDATE from the project-kit preset (`C:\GithubMaster\presets\in-use\project-kit`).
+Set up on PROJDATE from the project-kit preset (`C:/GithubMaster/starts/project/project.base`).
 
 ## Start here (every new session, human or AI)
 1. This README: what it is and where things are.

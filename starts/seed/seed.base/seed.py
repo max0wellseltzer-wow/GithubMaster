@@ -1,8 +1,8 @@
 """seed - start a repo that needs nothing afterwards.
 
-    python C:/GithubMaster/presets/in-use/seed/seed.py C:/<folder> --purpose "<one sentence>"
-    python C:/GithubMaster/presets/in-use/seed/seed.py C:/<folder> --update      # refresh the guard only
-    python C:/GithubMaster/presets/in-use/seed/seed.py --selftest                # prove it, in a temp folder
+    python C:/GithubMaster/starts/seed/seed.base/seed.py C:/<folder> --purpose "<one sentence>"
+    python C:/GithubMaster/starts/seed/seed.base/seed.py C:/<folder> --update      # refresh the guard only
+    python C:/GithubMaster/starts/seed/seed.base/seed.py --selftest                # prove it, in a temp folder
 
 One file, by design. Every byte a new repo gets is in this file, so there is no
 skeleton directory to drift out of step with the script that copies it, and no way to
@@ -1110,13 +1110,13 @@ def install_guard(repo: Path) -> None:
 
 
 def rule_guard():
-    """rule_guard.py from the repo-kit preset beside this one. Copied into the repo, so the
+    """rule_guard.py from C:/GithubMaster/guards/rules/rules.base/rule_guard.py. Copied into the repo, so the
     seeded repo still needs no preset afterwards."""
     import importlib.util
 
-    source = Path(__file__).resolve().parent.parent / "repo-kit" / "rule_guard.py"
+    source = Path(__file__).resolve().parents[3] / "guards" / "rules" / "rules.base" / "rule_guard.py"
     if not source.is_file():
-        raise SystemExit("REFUSED: " + str(source) + " is missing; seed needs repo-kit beside it.")
+        raise SystemExit("REFUSED: " + str(source) + " is missing; seed installs it from there.")
     spec = importlib.util.spec_from_file_location("rule_guard", source)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
