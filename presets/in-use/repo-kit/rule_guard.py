@@ -2,22 +2,24 @@
 output at all when clean, so they add no tokens to a session. Installed into .claude/hooks/ by setup_repo.py,
 or on its own by `python rule_guard.py --install <repo>`.
 
-1. Rule files (Max, 2026-11-14). Claude Code reads CLAUDE.md-type files into sessions, and they cannot enforce
-   anything. So none may be added to the repo:
-   - PreToolUse (Edit|Write|MultiEdit|NotebookEdit): refuses to create or edit one.
-   - SessionStart and Stop: a rule file that was not on disk when the guard was installed is moved to
-     .git/rule-quarantine/<time>/, whatever route made it, committed or not. Recoverable from there; .git is
-     never read as instructions. Rule files already on disk at install (listed in .git/rule-guard/) stay.
+1. Rule files (CLAUDE.md and the like). Max, 2026-11-14: a CLAUDE.md is allowed only if Max writes it, holding
+   his styles and preferences and saying what work it applies to. So a session may not write one:
+   - PreToolUse (Edit|Write|MultiEdit|NotebookEdit): refuses to create or edit any rule file.
+   - Stop: a rule file that was not on disk when the session started is moved to .git/rule-quarantine/<time>/,
+     whatever route made it, committed or not. Recoverable from there; .git is never read as instructions.
+   - Rule files on disk at session start (Max's) are left alone, and are protected like the files below:
+     a session that changes or deletes one may not finish.
 
 2. Protected files (config/do-not-edit.txt). At SessionStart the guard notes the content (git blob hash) of every
-   file the list names, plus the list itself, this hook and .claude/settings.json. At Stop it hashes them again.
-   Any file changed, deleted or added during the session, by any route (an edit, cp, mv, sed, rm, a script, a
-   commit), and the session may not finish (exit 2). The list used is the one as it stood at session start, so
-   editing it mid-session changes nothing. Changes made outside sessions (by Max) are never blocked.
+   file the list names, plus the list itself, this hook, .claude/settings.json and the rule files present. At Stop
+   it hashes them again. Any file changed, deleted or added during the session, by any route (an edit, cp, mv,
+   sed, rm, a script, a commit), and the session may not finish (exit 2). The list used is the one as it stood at
+   session start, so editing it mid-session changes nothing. Changes made outside sessions are never blocked.
 
 Limits, said plainly: the snapshot is kept in .git/rule-guard/; a session that rewrites it, or edits this hook
 before its Stop runs, can get past the check. Only a file Windows refuses to write (the admin folder) cannot be
 got past. Claude Code stops re-running a Stop hook after several blocks in a row; the session then ends unfixed.
+A Stop that runs with no SessionStart before it cannot tell who made a rule file, so it leaves them alone.
 """
 
 from __future__ import annotations
@@ -32,7 +34,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 NOTE_DIR = ".git/rule-guard"
-EXISTING = NOTE_DIR + "/existing.txt"
 QUARANTINE = ".git/rule-quarantine"
 DO_NOT_EDIT = "config/do-not-edit.txt"
 SELF = ".claude/hooks/rule_guard.py"
@@ -76,17 +77,9 @@ def note_path(root: Path, session: str) -> Path:
 # ------------------------------------------------------------------------------------------- rule files
 
 
-def new_rule_files(root: Path, base: str | None = None) -> list[str]:
-    """Rule files on disk that were not on disk when the guard was installed. A committed one is not spared:
-    a deleted CLAUDE.md stays in the last commit until Max commits the deletion."""
-    present = [p for p in files(root, "--cached", "--others") if is_rule_file(p) and (root / p).is_file()]
-    if not present:
-        return []
-    had: set[str] = set()
-    existing = root / EXISTING
-    if existing.is_file():
-        had |= set(existing.read_text(encoding="utf-8").splitlines())
-    return [p for p in present if p not in had]
+def rule_files(root: Path) -> list[str]:
+    """Rule files on disk now (a deleted one still in git's index does not count)."""
+    return [p for p in files(root, "--cached", "--others") if is_rule_file(p) and (root / p).is_file()]
 
 
 def quarantine(root: Path, paths: list[str]) -> None:
@@ -141,7 +134,9 @@ def protected_paths(root: Path, globs: list[str]) -> list[str]:
 
 def snapshot(root: Path) -> dict:
     globs = read_globs(root)
-    return {"globs": globs, "files": hashes(root, protected_paths(root, globs))}
+    rules = rule_files(root)
+    return {"head": head(root), "globs": globs, "rules": rules,
+            "files": hashes(root, sorted(set(protected_paths(root, globs)) | set(rules)))}
 
 
 def protected_changes(root: Path, snap: dict) -> list[str]:
@@ -153,14 +148,17 @@ def protected_changes(root: Path, snap: dict) -> list[str]:
 # ---------------------------------------------------------------------------------------------- events
 
 
+def take_snapshot(note: Path) -> None:
+    note.parent.mkdir(parents=True, exist_ok=True)
+    note.write_text(json.dumps(snapshot(ROOT)), encoding="utf-8")
+
+
 def on_start(event: dict) -> int:
     if not (ROOT / ".git").is_dir():
         return 0
     note = note_path(ROOT, event.get("session_id", ""))
     if not note.is_file():                         # a resumed session keeps the snapshot it first took
-        note.parent.mkdir(parents=True, exist_ok=True)
-        note.write_text(json.dumps({"head": head(ROOT), **snapshot(ROOT)}), encoding="utf-8")
-    quarantine(ROOT, new_rule_files(ROOT, json.loads(note.read_text(encoding="utf-8")).get("head")))
+        take_snapshot(note)
     return 0
 
 
@@ -171,21 +169,19 @@ def on_stop(event: dict) -> int:
     try:
         snap = json.loads(note.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        snap = None                                # no SessionStart seen: start counting from here
-        note.parent.mkdir(parents=True, exist_ok=True)
-        note.write_text(json.dumps({"head": head(ROOT), **snapshot(ROOT)}), encoding="utf-8")
-    quarantine(ROOT, new_rule_files(ROOT, snap.get("head") if snap else head(ROOT)))
-    if snap is None:
+        take_snapshot(note)                        # no SessionStart seen: start counting from here
         return 0
+    spared = set(snap.get("rules", []))
+    quarantine(ROOT, [p for p in rule_files(ROOT) if p not in spared])
     hits = protected_changes(ROOT, snap)
     if not hits:
         return 0
     listed = "\n".join("  " + p for p in hits[:20])
     base = (snap.get("head") or "")[:12]
     how = (f"git restore --source={base} --staged --worktree -- <path>" if base else "undo the change")
-    print(f"Protected (config/do-not-edit.txt) and changed during this session:\n{listed}\n"
-          f"Put each back as it was at session start ({how}; a file that did not exist then: delete it). "
-          "Only Max changes these.", file=sys.stderr)
+    print(f"Protected (config/do-not-edit.txt, or Max's own CLAUDE.md-type file) and changed during this "
+          f"session:\n{listed}\nPut each back as it was at session start ({how}; a file that did not exist "
+          "then: delete it). Only Max changes these.", file=sys.stderr)
     return 2
 
 
@@ -199,8 +195,8 @@ def on_edit(event: dict) -> int:
         return 0
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse", "permissionDecision": "deny",
-        "permissionDecisionReason": f"{rel} is a rule file (CLAUDE.md type). This repo has none, by Max's choice; "
-                                    "put the fact in the folder's README.md instead."}}))
+        "permissionDecisionReason": f"{rel} is a CLAUDE.md-type file. Only Max writes those; put a fact in the "
+                                    "folder's README.md instead."}}))
     return 0
 
 
@@ -235,11 +231,7 @@ def install(repo: Path) -> None:
     target = repo / ".claude/settings.json"
     settings = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
     target.write_text(json.dumps(wire(settings), indent=2) + "\n", encoding="utf-8")
-    if (repo / ".git").is_dir():                   # rule files already here at install time are left alone
-        note = repo / EXISTING
-        note.parent.mkdir(parents=True, exist_ok=True)
-        have = {p for p in files(repo, "--cached", "--others") if is_rule_file(p) and (repo / p).is_file()}
-        note.write_text("".join(p + "\n" for p in sorted(have)), encoding="utf-8")
+    (repo / NOTE_DIR / "existing.txt").unlink(missing_ok=True)   # from an earlier version; no longer used
 
 
 def main() -> int:
