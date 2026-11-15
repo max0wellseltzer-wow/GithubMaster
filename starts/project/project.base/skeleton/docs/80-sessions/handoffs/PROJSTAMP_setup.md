@@ -6,7 +6,7 @@ date: PROJDATE
 
 **Done (verified):**
 - Layout made by `C:/GithubMaster/starts/project/project.base/new_project.py`; tools (Obsidian, graphify, `.claude/` hooks) by
-  `C:/GithubMaster/kits/repokit/repokit.base/setup_repo.py`.
+  the pieces in `PIECES` in that script.
 
 **Proof (each command run and its actual output, or a link to it):**
 - `python -I -B tests/test_PROJNAME.py` printed `PROJUPPER TESTS PASS` at setup.
