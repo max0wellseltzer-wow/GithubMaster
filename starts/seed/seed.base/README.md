@@ -20,7 +20,7 @@ creates a GitHub repo, installs anything or touches the network.
 | `CLAUDE.md` in a new repo | none; only Max writes one (`rule_guard.py`) | none; same `rule_guard.py` |
 | what a seeded repo needs later | the preset, to re-apply or update hooks | nothing |
 | absolute paths outside the repo | graphify's interpreter in `.mcp.json` | none |
-| Obsidian / graphify / MCP | wired in | not wired; add it with `repo-kit` if wanted |
+| Obsidian / graphify / MCP | wired in | not wired; stack `kits/obsidian`, `kits/graphify` if wanted |
 | proof it works | run it and look | `--selftest`: 18 behaviours, in a temp folder |
 
 The point of one file: there is no skeleton directory to drift out of step with the script

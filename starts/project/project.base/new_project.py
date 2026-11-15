@@ -1,5 +1,5 @@
-"""Start a new coding project: lay out the folders and starter files from skeleton/, then give it the standard
-tool setup with the sibling preset (C:/GithubMaster/kits/repokit/repokit.base/setup_repo.py). Nothing is committed or pushed.
+"""Start a new coding project: lay out the folders and starter files from skeleton/, then install the guards
+and kits listed in PIECES below, each from C:/GithubMaster/<piece>/install.py. Nothing is committed or pushed.
 
     python C:/GithubMaster/starts/project/project.base/new_project.py <folder> --purpose "<one sentence>" [--name <pkg>] [--no-graph]
 
@@ -18,7 +18,18 @@ from pathlib import Path
 
 KIT = Path(__file__).resolve().parent
 SKELETON = KIT / "skeleton"
-SETUP = KIT.parents[2] / "kits" / "repokit" / "repokit.base" / "setup_repo.py"
+G = KIT.parents[2]
+# The pieces this start stacks, in order. Each is C:/GithubMaster/<piece>/install.py <repo> <args>.
+PIECES = [
+    ("guards/layout/layout.repokit", []),
+    ("guards/sweep/sweep.repokit", ["--check", "TEST"]),
+    ("guards/rules/rules.base", []),
+    ("kits/deny/deny.base", []),
+    ("kits/templates/templates.base", ["--dest", "docs/00-templates"]),
+    ("kits/obsidian/obsidian.base", ["--templates", "docs/00-templates", "--new-notes", "docs/70-research/ideas",
+                                     "--hide", "data"]),
+    ("kits/graphify/graphify.base", []),
+]
 
 
 def fill(text: str, values: dict[str, str]) -> str:
@@ -56,8 +67,9 @@ def main() -> int:
     if not re.fullmatch(r"[a-z_][a-z0-9_]*", name):
         print(f"REFUSED: {name!r} is not a Python package name; pass --name.", file=sys.stderr)
         return 1
-    if not SETUP.is_file():
-        print(f"REFUSED: the tool preset is not at {SETUP}.", file=sys.stderr)
+    missing = [p for p, _ in PIECES if not (G / p / "install.py").is_file()]
+    if missing:
+        print(f"REFUSED: pieces missing from {G}: {missing}", file=sys.stderr)
         return 1
 
     now = dt.datetime.now()
@@ -70,11 +82,11 @@ def main() -> int:
 
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)   # local only: no commit, no remote
     test = f"python -I -B tests/test_{name}.py"
-    cmd = [sys.executable, "-B", str(SETUP), str(repo), "--templates", "docs/00-templates",
-           "--new-notes", "docs/70-research/ideas", "--hide", "data", "--check", test]
-    if a.no_graph:
-        cmd.append("--no-graph")
-    subprocess.run(cmd, check=True)
+    for piece, args in PIECES:
+        args = [test if x == "TEST" else x for x in args]
+        if piece.endswith("graphify.base") and a.no_graph:
+            args = args + ["--no-graph"]
+        subprocess.run([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *args], check=True)
 
     res = subprocess.run(test.split(), cwd=repo, capture_output=True, text=True)
     print(res.stdout.strip().splitlines()[-1] if res.stdout.strip() else res.stderr.strip())
