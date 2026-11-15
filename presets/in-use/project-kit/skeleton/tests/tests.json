@@ -1,0 +1,21 @@
+{
+  "note": "PROJNAME's registered tests (first entry PROJDATE). Each runs from the repo root with the command in `run` and must print `expect`.",
+  "checks": [
+    {
+      "id": "test_PROJNAME",
+      "run": "python -I -B tests/test_PROJNAME.py",
+      "expect": "PROJUPPER TESTS PASS",
+      "status": "passing",
+      "added": "PROJDATE",
+      "why": "the check the session-end hook runs"
+    },
+    {
+      "id": "plants",
+      "run": "python -I -B tests/plants.py",
+      "expect": "PLANTS PASS",
+      "status": "passing",
+      "added": "PROJDATE",
+      "why": "a test that stays green over a planted bug tests nothing"
+    }
+  ]
+}
