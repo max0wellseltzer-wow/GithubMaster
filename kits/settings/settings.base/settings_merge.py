@@ -1,11 +1,14 @@
-"""Add hooks and deny rules to a repo's .claude/settings.json without removing anything.
+"""Add to a repo's shared files without removing anything, so pieces stack in any order.
 
-Every guard and kit writes settings through this, so pieces can be stacked in any order:
-a piece only ever adds its own entries, and an entry already there is not added twice.
-Keys it is not given are left exactly as they were.
+Every guard and kit writes the files other pieces also write through these four functions.
+Each only appends what is missing, so a second install adds nothing and no piece can drop
+another's entries.
 
-    import settings_merge
-    settings_merge.merge(repo, hooks={"Stop": [group, ...]}, deny=["Bash(rm -rf*)"])
+    merge(repo, hooks, deny)       .claude/settings.json: hook groups and deny rules
+    allow_new(repo, patterns)      config/allowed-new.txt: where a kit's files may go, which
+                                   every layout guard reads, so a kit's files are never strays
+    ignore(repo, lines)            .gitignore
+    mcp_server(repo, name, spec)   .mcp.json: one server, others kept
 
     python settings_merge.py --selftest
 """
@@ -35,6 +38,34 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None) -> di
     return settings
 
 
+def append_lines(path: Path, lines: list, header: str = "") -> list:
+    """Append each line not already in the file. Returns the lines added."""
+    have = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    missing = [line for line in lines if line not in have]
+    if missing:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        block = ([header] if header and header not in have else []) + missing
+        lead = "\n" if have and have[-1] else ""
+        with path.open("a", encoding="utf-8", newline="\n") as handle:
+            handle.write(lead + "\n".join(block) + "\n")
+    return missing
+
+
+def allow_new(repo: Path, patterns: list, by: str = "") -> list:
+    return append_lines(Path(repo) / "config" / "allowed-new.txt", patterns, "# added by " + by if by else "")
+
+
+def ignore(repo: Path, lines: list, by: str = "") -> list:
+    return append_lines(Path(repo) / ".gitignore", lines, "# added by " + by if by else "")
+
+
+def mcp_server(repo: Path, name: str, spec: dict) -> None:
+    target = Path(repo) / ".mcp.json"
+    config = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
+    config.setdefault("mcpServers", {})[name] = spec
+    target.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+
+
 def selftest() -> int:
     import tempfile
 
@@ -58,6 +89,20 @@ def selftest() -> int:
             problems.append("an existing Stop hook was dropped, or a group was added twice")
         if out["hooks"]["SessionStart"] != [b]:
             problems.append("a new event was not added")
+        (repo / ".gitignore").write_text("x/\n", encoding="utf-8")
+        ignore(repo, ["y/", "x/"], "kit")
+        ignore(repo, ["y/"], "kit")
+        if (repo / ".gitignore").read_text(encoding="utf-8").splitlines() != ["x/", "", "# added by kit", "y/"]:
+            problems.append("ignore did not append once: " + repr((repo / ".gitignore").read_text()))
+        allow_new(repo, [".obsidian/*"])
+        allow_new(repo, [".obsidian/*"])
+        if (repo / "config/allowed-new.txt").read_text(encoding="utf-8") != ".obsidian/*\n":
+            problems.append("allow_new did not add exactly once")
+        (repo / ".mcp.json").write_text(json.dumps({"mcpServers": {"other": {"command": "o"}}}), encoding="utf-8")
+        mcp_server(repo, "graphify", {"command": "g"})
+        servers = json.loads((repo / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]
+        if set(servers) != {"other", "graphify"}:
+            problems.append("mcp_server dropped another server")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
