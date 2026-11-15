@@ -23,6 +23,8 @@ GUARD = "session_guard.py"
 RULE_GUARD = "rule_guard.py"
 sys.path.insert(0, str(GUARDS / "rules" / "rules.base"))
 import rule_guard  # noqa: E402  (guards/rules/rules.base)
+sys.path.insert(0, str(KIT.parents[1] / "settings" / "settings.base"))
+import settings_merge  # noqa: E402  (kits/settings/settings.base)
 GRAPHIFY_PY = Path.home() / "AppData/Roaming/uv/tools/graphifyy/Scripts/python.exe"
 CORE_PLUGINS = ["file-explorer", "global-search", "switcher", "graph", "backlink", "outgoing-link", "tag-pane",
                 "properties", "templates", "page-preview", "outline", "file-recovery", "canvas"]
@@ -88,50 +90,27 @@ DENY = [
 
 
 def claude_settings(repo: Path, checks: list[str]) -> None:
-    settings: dict = {"$schema": "https://json.schemastore.org/claude-code-settings.json",
-                      "permissions": {"deny": DENY}}
-    hook = repo / ".claude/hooks/stop_check.py"
+    """Install the three guards and merge their wiring in. Nothing already in settings.json is removed."""
+    hooks_dir = repo / ".claude/hooks"
+    hooks_dir.mkdir(parents=True, exist_ok=True)
+    guard = f'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{GUARD}"'
+    (hooks_dir / GUARD).write_text((GUARDS / "layout" / "layout.repokit" / GUARD).read_text(encoding="utf-8"),
+                                   encoding="utf-8")
+    hooks = {"SessionStart": [{"hooks": [{"type": "command", "command": guard + " --start"}]}],
+             "PreToolUse": [{"matcher": "Edit|Write|MultiEdit|NotebookEdit",
+                             "hooks": [{"type": "command", "command": guard}]},
+                            {"matcher": "Bash", "hooks": [{"type": "command", "command": guard}]},
+                            {"matcher": "Read", "hooks": [{"type": "command", "command": guard}]}]}
     if checks:
         src = (GUARDS / "sweep" / "sweep.repokit" / "stop_check.py").read_text(encoding="utf-8")
-        src = src.replace("CHECKS: list[str] = []  # filled in by setup_repo.py",
-                          f"CHECKS: list[str] = {json.dumps(checks)}  # set by repo-kit/setup_repo.py --check")
-        hook.parent.mkdir(parents=True, exist_ok=True)
-        hook.write_text(src, encoding="utf-8")
-        settings["hooks"] = {"Stop": [{"hooks": [{"type": "command",
-                                                  "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/stop_check.py"'}]}]}
-    elif hook.exists():
-        hook.unlink()
-    target = repo / ".claude/settings.json"
-    old = json.loads(target.read_text(encoding="utf-8")) if target.exists() else {}
-    if "model" in old:  # a repo's chosen model survives a re-run
-        settings["model"] = old["model"]
-    # A repo's own hooks survive a re-run: every event but Stop, and not the kit's own session_guard wiring.
-    # rule_guard.py's own entries are dropped here and re-added by rule_guard.install below, so they never count as
-    # the repo's own hook (which would stop session_guard from being wired for that event).
-    own = {}
-    for event, groups in old.get("hooks", {}).items():
-        groups = [g for g in groups if RULE_GUARD not in json.dumps(g)]
-        if event != "Stop" and groups and GUARD not in json.dumps(groups):
-            own[event] = groups
-    # Token savers (session_guard.py): forced reading at session start, and no whole read of a big file.
-    # A repo with its own hook for one of these events keeps its own.
-    guard = f'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{GUARD}"'
-    kit = {"SessionStart": [{"hooks": [{"type": "command", "command": guard + " --start"}]}],
-           "PreToolUse": [{"matcher": "Edit|Write|MultiEdit|NotebookEdit",
-                           "hooks": [{"type": "command", "command": guard}]},
-                          {"matcher": "Bash", "hooks": [{"type": "command", "command": guard}]},
-                          {"matcher": "Read", "hooks": [{"type": "command", "command": guard}]}]}
-    wired = {k: v for k, v in kit.items() if k not in own}
-    installed = repo / ".claude/hooks" / GUARD
-    if wired:
-        installed.parent.mkdir(parents=True, exist_ok=True)
-        installed.write_text((GUARDS / "layout" / "layout.repokit" / GUARD).read_text(encoding="utf-8"), encoding="utf-8")
-    elif installed.exists():
-        installed.unlink()
-    hooks = {**settings.get("hooks", {}), **wired, **own}
-    if hooks:
-        settings["hooks"] = hooks
-    write_json(target, settings)
+        marker = "CHECKS: list[str] = []  # filled in by setup_repo.py"
+        if marker not in src:
+            raise SystemExit("REFUSED: stop_check.py no longer has the CHECKS line to fill in.")
+        src = src.replace(marker, f"CHECKS: list[str] = {json.dumps(checks)}  # set by repokit --check")
+        (hooks_dir / "stop_check.py").write_text(src, encoding="utf-8")
+        hooks["Stop"] = [{"hooks": [{"type": "command",
+                                     "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/stop_check.py"'}]}]
+    settings_merge.merge(repo, hooks, DENY)
     rule_guard.install(repo)   # no rule files, and protected files checked by git at every Stop (Max, 2026-11-14)
 
 
