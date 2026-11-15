@@ -4,9 +4,9 @@
 repo refers to no preset again.
 
 ```
-python C:/GithubMaster/presets/in-use/seed/seed.py C:/<folder> --purpose "<one sentence: what it is>"
-python C:/GithubMaster/presets/in-use/seed/seed.py C:/<folder> --update      # refresh the guard only
-python C:/GithubMaster/presets/in-use/seed/seed.py --selftest                # prove it, in a temp folder
+python C:/GithubMaster/starts/seed/seed.base/seed.py C:/<folder> --purpose "<one sentence: what it is>"
+python C:/GithubMaster/starts/seed/seed.base/seed.py C:/<folder> --update      # refresh the guard only
+python C:/GithubMaster/starts/seed/seed.base/seed.py --selftest                # prove it, in a temp folder
 ```
 Options: `--name <pkg>` (package name; default the folder's), `--remote <url>` (sets origin,
 never pushes). It refuses a folder that is not empty, runs `git init`, then runs the repo's
@@ -16,7 +16,7 @@ creates a GitHub repo, installs anything or touches the network.
 ## How it differs from the other two
 | | `project-kit` + `repo-kit` | `seed` |
 |---|---|---|
-| files in the preset | a script, a skeleton, plus `repo-kit` | one file, plus `../repo-kit/rule_guard.py` copied in |
+| files in the preset | a script, a skeleton, plus `repo-kit` | one file, plus `guards/rules/rules.base/rule_guard.py` copied in |
 | `CLAUDE.md` in a new repo | none; only Max writes one (`rule_guard.py`) | none; same `rule_guard.py` |
 | what a seeded repo needs later | the preset, to re-apply or update hooks | nothing |
 | absolute paths outside the repo | graphify's interpreter in `.mcp.json` | none |

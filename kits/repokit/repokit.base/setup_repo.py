@@ -2,7 +2,7 @@
 MCP server for Claude sessions), and Claude Code project settings (deny rules for what cannot be taken back, plus a
 Stop hook that runs the repo's checks). Safe to re-run: it rewrites its own files and appends only missing lines.
 
-    python repo-kit/setup_repo.py <repo> --templates <dir> --new-notes <dir> [--hide <dir> ...]
+    python C:/GithubMaster/kits/repokit/repokit.base/setup_repo.py <repo> --templates <dir> --new-notes <dir> [--hide <dir> ...]
                                   [--check "<command>" ...] [--no-graph]
 
 Every repo made from the original Autotrade gets this (Max, 2026-11-13). Paths are relative to <repo>.
@@ -18,10 +18,11 @@ import sys
 from pathlib import Path
 
 KIT = Path(__file__).resolve().parent
+GUARDS = KIT.parents[2] / "guards"
 GUARD = "session_guard.py"
 RULE_GUARD = "rule_guard.py"
-sys.path.insert(0, str(KIT))
-import rule_guard  # noqa: E402  (beside this file)
+sys.path.insert(0, str(GUARDS / "rules" / "rules.base"))
+import rule_guard  # noqa: E402  (guards/rules/rules.base)
 GRAPHIFY_PY = Path.home() / "AppData/Roaming/uv/tools/graphifyy/Scripts/python.exe"
 CORE_PLUGINS = ["file-explorer", "global-search", "switcher", "graph", "backlink", "outgoing-link", "tag-pane",
                 "properties", "templates", "page-preview", "outline", "file-recovery", "canvas"]
@@ -91,7 +92,7 @@ def claude_settings(repo: Path, checks: list[str]) -> None:
                       "permissions": {"deny": DENY}}
     hook = repo / ".claude/hooks/stop_check.py"
     if checks:
-        src = (KIT / "stop_check.py").read_text(encoding="utf-8")
+        src = (GUARDS / "sweep" / "sweep.repokit" / "stop_check.py").read_text(encoding="utf-8")
         src = src.replace("CHECKS: list[str] = []  # filled in by setup_repo.py",
                           f"CHECKS: list[str] = {json.dumps(checks)}  # set by repo-kit/setup_repo.py --check")
         hook.parent.mkdir(parents=True, exist_ok=True)
@@ -124,7 +125,7 @@ def claude_settings(repo: Path, checks: list[str]) -> None:
     installed = repo / ".claude/hooks" / GUARD
     if wired:
         installed.parent.mkdir(parents=True, exist_ok=True)
-        installed.write_text((KIT / GUARD).read_text(encoding="utf-8"), encoding="utf-8")
+        installed.write_text((GUARDS / "layout" / "layout.repokit" / GUARD).read_text(encoding="utf-8"), encoding="utf-8")
     elif installed.exists():
         installed.unlink()
     hooks = {**settings.get("hooks", {}), **wired, **own}
@@ -145,7 +146,7 @@ def readme(repo: Path, templates: str) -> None:
              "- **graphify**: `graphify update .` rebuilds the code graph (free, no LLM); a git hook does it after every\n"
              "  commit. Claude sessions get the graph as MCP tools (`query_graph`, `get_neighbors`, ...) from `.mcp.json`.\n"
              "  Ask the graph before opening many files. `graphify-out/` is never committed.\n"
-             "- Set up by `C:/GithubMaster/presets/in-use/repo-kit/setup_repo.py`; re-run it rather than editing these by hand.\n")
+             "- Set up by `C:/GithubMaster/kits/repokit/repokit.base/setup_repo.py`; re-run it rather than editing these by hand.\n")
     rd.write_text(text, encoding="utf-8")
 
 
