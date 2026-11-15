@@ -48,7 +48,8 @@ allows the tool call or refuses it, because a printed warning is not a protectio
   SessionStart   print the house rules, README.md and the newest handoff, so a session
                  has read them without a tool call and without any file existing for
                  the rules alone.
-  PreToolUse Read          refuse reading a file over BIG bytes whole.
+  PreToolUse Read          refuse reading a file over BIG bytes whole, and this file
+                           whole at any size.
   PreToolUse Edit/Write    refuse a protected path, a new file outside the layout, and
                            any edit that grows what the next session reads at startup.
   PreToolUse Bash          refuse the shell routes to a new file outside the layout -
@@ -145,6 +146,14 @@ INSIDE = ("src/pkg/core.py", "tests/test_pkg.py", "tools/check.py", "config/x.to
           "docs/30-reference/terms.md", "scratch/anything", "data/raw/f.csv",
           "README.md", "CLAUDE.md", ".gitattributes")
 OUTSIDE = ("NOTES.md", "junk/x.py", "docs/loose.md", "src", "x/y/z.txt")
+READS = (  # (path, size, ranged, must refuse)
+    (".claude/guard.py", 21_000, False, True),
+    (".claude/guard.py", 21_000, True, False),
+    ("src/pkg/big.py", 50_000, False, True),
+    ("src/pkg/big.py", 50_000, True, False),
+    ("README.md", 3_000, False, False),
+    ("docs/scan.pdf", 90_000, False, False),
+)
 
 
 def self_check() -> list:
@@ -171,6 +180,10 @@ def self_check() -> list:
             problems.append("layout now allows " + relative)
     if startup_allowance("CLAUDE.md") is None or startup_allowance("src/pkg/x.py") is not None:
         problems.append("the startup budget no longer applies to the right files")
+    for relative, size, ranged, refuse in READS:
+        if (read_refusal(relative, size, ranged) is not None) != refuse:
+            problems.append(("read no longer refused: " if refuse else "read now refused: ")
+                            + relative + (" ranged" if ranged else " whole"))
     return problems
 
 
@@ -516,6 +529,21 @@ def stop() -> int:
     return 0
 
 
+def read_refusal(relative: str, size: int, ranged: bool):
+    """Why a Read is refused, or None. The guard is refused whole at any size: it is the
+    largest file in the repo, a session never needs it, and its refusals explain themselves."""
+    if ranged:
+        return None
+    if relative.lower() == ".claude/guard.py":
+        return ("this is the hook, about " + str(size // 4000 + 1) + "k tokens, and no task "
+                "needs it whole: its refusals say what it wants. Search it, or read it with "
+                "offset and limit.")
+    if size > BIG and not relative.lower().endswith(WHOLE_OK):
+        return (relative + " is " + str(size // 1000) + " KB, about " + str(size // 4000)
+                + "k tokens. Search it, or read it with offset and limit.")
+    return None
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     if "--start" in sys.argv:
@@ -538,10 +566,8 @@ def main() -> int:
     if tool in EDITING:
         return guard_edit(tool, tool_input, path, relative)
     size = path.stat().st_size if path.is_file() else 0
-    if size > BIG and not tool_input.get("limit") and not relative.lower().endswith(WHOLE_OK):
-        return deny(relative + " is " + str(size // 1000) + " KB, about " + str(size // 4000)
-                    + "k tokens. Search it, or read it with offset and limit.")
-    return 0
+    reason = read_refusal(relative, size, bool(tool_input.get("limit")))
+    return deny(reason) if reason else 0
 
 
 if __name__ == "__main__":
