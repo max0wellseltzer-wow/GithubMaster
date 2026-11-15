@@ -1104,7 +1104,9 @@ def install_guard(repo: Path) -> None:
     write(guard, GUARD)
     write(repo / ".claude" / "guard.sha256",
           hashlib.sha256(guard.read_bytes()).hexdigest() + "\n")
-    write(repo / ".claude" / "settings.json", json.dumps(settings(), indent=2) + "\n")
+    wanted = settings()
+    sibling("settings_merge", "kits/settings/settings.base").merge(
+        repo, wanted["hooks"], wanted["permissions"]["deny"])   # adds; never drops a stacked piece's hooks
     write(repo / "tools" / "check.py", CHECK)
     rule_guard().install(repo)   # no rule files; protected files checked by git each Stop (Max, 2026-11-14)
 
@@ -1112,12 +1114,17 @@ def install_guard(repo: Path) -> None:
 def rule_guard():
     """rule_guard.py from C:/GithubMaster/guards/rules/rules.base/rule_guard.py. Copied into the repo, so the
     seeded repo still needs no preset afterwards."""
+    return sibling("rule_guard", "guards/rules/rules.base")
+
+
+def sibling(name: str, folder: str):
+    """A piece from elsewhere in GithubMaster, used while seeding. The seeded repo never imports it."""
     import importlib.util
 
-    source = Path(__file__).resolve().parents[3] / "guards" / "rules" / "rules.base" / "rule_guard.py"
+    source = Path(__file__).resolve().parents[3] / folder / (name + ".py")
     if not source.is_file():
-        raise SystemExit("REFUSED: " + str(source) + " is missing; seed installs it from there.")
-    spec = importlib.util.spec_from_file_location("rule_guard", source)
+        raise SystemExit("REFUSED: " + str(source) + " is missing; seed installs from there.")
+    spec = importlib.util.spec_from_file_location(name, source)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
