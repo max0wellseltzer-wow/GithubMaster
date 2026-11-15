@@ -17,7 +17,7 @@ creates a GitHub repo, installs anything or touches the network.
 | | `project-kit` + `repo-kit` | `seed` |
 |---|---|---|
 | files in the preset | a script, a skeleton, plus `repo-kit` | one file, plus `../repo-kit/rule_guard.py` copied in |
-| `CLAUDE.md` in a new repo | none; `rule_guard.py` refuses and moves out rule files | none; same `rule_guard.py` |
+| `CLAUDE.md` in a new repo | none; only Max writes one (`rule_guard.py`) | none; same `rule_guard.py` |
 | what a seeded repo needs later | the preset, to re-apply or update hooks | nothing |
 | absolute paths outside the repo | graphify's interpreter in `.mcp.json` | none |
 | Obsidian / graphify / MCP | wired in | not wired; add it with `repo-kit` if wanted |

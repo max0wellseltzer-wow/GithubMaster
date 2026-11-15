@@ -12,10 +12,12 @@ Paths after the repo are relative to it. `--check` is a command that must pass b
 (repeatable). Safe to re-run. It does not commit or push.
 
 **`rule_guard.py`** (Max, 2026-11-14) is installed in every repo this sets up. It costs no tokens while nothing is
-wrong: no model, no output. It refuses the editing tools a `CLAUDE.md`-type file, and moves any new one made by
-another route to `.git/rule-quarantine/` at session start and end. At every session end it compares each path in
-`config/do-not-edit.txt` (read from the commit the session began at), plus the list, `.claude/settings.json` and
-the hook itself, with that commit; any change, by any route, and the session may not finish. Its limits are in
+wrong: no model, no output. A `CLAUDE.md`-type file is Max's to write, never a session's: the editing tools are
+refused one, a new one a session makes by another route is moved to `.git/rule-quarantine/` at session end, and
+one already there when the session starts (Max's) is left alone and protected. At every session end it compares
+each path in `config/do-not-edit.txt` (as the list stood at session start), plus the list,
+`.claude/settings.json` and the hook itself, with the session-start snapshot; any change, by any route, and the
+session may not finish. Its limits are in
 its docstring. To add it alone to a repo: `python C:/GithubMaster/presets/in-use/repo-kit/rule_guard.py --install C:/<repo>`.
 
 ## From `C:/brain/repo-kit/README.md` (2026-11-14)

@@ -743,8 +743,8 @@ PROJPURPOSE
 
 ## Start here
 1. Before finishing, `python tools/check.py` must print ALL CHECKS PASS (the Stop hook runs it). A plan
-   item is done only when marked `[x]` with the test that proves it. There is no CLAUDE.md: rule files are
-   refused and moved out by `.claude/rule_guard.py`.
+   item is done only when marked `[x]` with the test that proves it. A CLAUDE.md, if any, is Max's own;
+   `.claude/hooks/rule_guard.py` keeps sessions from writing one.
 2. `docs/60-plans/ACTIVE.md` - the one plan.
 3. The newest file in `docs/80-sessions/handoffs/` - what the last session did.
 4. A folder's own `README.md` names what is in it. Read that before opening files.
