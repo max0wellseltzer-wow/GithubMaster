@@ -1307,12 +1307,16 @@ def selftest() -> int:
         rule_run(["--start"], session)
         (repo / "src" / "widget" / "AGENTS.md").write_text("rules\n", encoding="utf-8")
         done = rule_run(["--stop"], session)
-        if (repo / "src" / "widget" / "AGENTS.md").exists() or done.stdout or done.stderr:
-            problems.append("the rule guard did not silently move out a shell-made AGENTS.md")
+        if done.returncode != 2 or "AGENTS.md" not in done.stderr:
+            problems.append("the rule guard did not report a shell-made AGENTS.md")
+        if not (repo / "src" / "widget" / "AGENTS.md").exists():
+            problems.append("the rule guard moved or deleted a rule file it cannot attribute")
+        if rule_run(["--stop"], session).returncode != 0:
+            problems.append("the rule guard blocked twice on one change")
 
         print("\nseeded " + str(len(made)) + " files")
         print("refusals checked: " + str(len(must_refuse)) + "   allowances checked: "
-              + str(len(must_allow)) + "   sweep checked: 3   rule guard checked: 4")
+              + str(len(must_allow)) + "   sweep checked: 3   rule guard checked: 6")
     finally:
         shutil.rmtree(base, ignore_errors=True)
     for line in problems:

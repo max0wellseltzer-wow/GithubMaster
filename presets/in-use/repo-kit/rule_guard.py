@@ -5,21 +5,24 @@ or on its own by `python rule_guard.py --install <repo>`.
 1. Rule files (CLAUDE.md and the like). Max, 2026-11-14: a CLAUDE.md is allowed only if Max writes it, holding
    his styles and preferences and saying what work it applies to. So a session may not write one:
    - PreToolUse (Edit|Write|MultiEdit|NotebookEdit): refuses to create or edit any rule file.
-   - Stop: a rule file that was not on disk when the session started is moved to .git/rule-quarantine/<time>/,
-     whatever route made it, committed or not. Recoverable from there; .git is never read as instructions.
-   - Rule files on disk at session start (Max's) are left alone, and are protected like the files below:
-     a session that changes or deletes one may not finish.
+   - Stop: a rule file that was not on disk when the session started is reported, like a protected change
+     below, whatever route made it. It is never moved or deleted: Max may have made it himself while the
+     session was open, and the hook cannot tell his file from a session's.
+   - Rule files on disk at session start are protected like the files below.
 
 2. Protected files (config/do-not-edit.txt). At SessionStart the guard notes the content (git blob hash) of every
    file the list names, plus the list itself, this hook, .claude/settings.json and the rule files present. At Stop
-   it hashes them again. Any file changed, deleted or added during the session, by any route (an edit, cp, mv,
-   sed, rm, a script, a commit), and the session may not finish (exit 2). The list used is the one as it stood at
-   session start, so editing it mid-session changes nothing. Changes made outside sessions are never blocked.
+   it hashes them again. A file changed, deleted or added while the session was open, by any route (an edit,
+   cp, mv, sed, rm, a script, a commit), blocks the Stop once (exit 2) with an order to report it to Max, never
+   to undo it. The list used is the one as it stood at session start, so editing it mid-session changes nothing.
+   Stop runs after every reply, so each change is reported once (recorded in the snapshot), and a Stop that
+   Claude Code marks stop_hook_active is never blocked again.
 
-Limits, said plainly: the snapshot is kept in .git/rule-guard/; a session that rewrites it, or edits this hook
-before its Stop runs, can get past the check. Only a file Windows refuses to write (the admin folder) cannot be
-got past. Claude Code stops re-running a Stop hook after several blocks in a row; the session then ends unfixed.
-A Stop that runs with no SessionStart before it cannot tell who made a rule file, so it leaves them alone.
+Limits, said plainly: the hook sees the disk, not who wrote to it, so a change by Max or by another session open
+at the same time is reported too; that is why it orders a report and not an undo. The snapshot is kept in
+.git/rule-guard/; a session that rewrites it, or edits this hook before its Stop runs, can get past the check.
+Only a file Windows refuses to write (the admin folder) cannot be got past. A Stop that runs with no
+SessionStart before it cannot tell who made a rule file, so it leaves them alone.
 """
 
 from __future__ import annotations
@@ -29,12 +32,10 @@ import json
 import shutil
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 NOTE_DIR = ".git/rule-guard"
-QUARANTINE = ".git/rule-quarantine"
 DO_NOT_EDIT = "config/do-not-edit.txt"
 SELF = ".claude/hooks/rule_guard.py"
 ALWAYS_PROTECTED = (DO_NOT_EDIT, SELF, ".claude/settings.json")
@@ -80,21 +81,6 @@ def note_path(root: Path, session: str) -> Path:
 def rule_files(root: Path) -> list[str]:
     """Rule files on disk now (a deleted one still in git's index does not count)."""
     return [p for p in files(root, "--cached", "--others") if is_rule_file(p) and (root / p).is_file()]
-
-
-def quarantine(root: Path, paths: list[str]) -> None:
-    if not paths:
-        return
-    dest = root / QUARANTINE / time.strftime("%Y-%m-%d_%H%M%S")
-    for rel in paths:
-        target = dest / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if git(root, "ls-files", "--error-unmatch", "--", rel)[0] == 0:
-            git(root, "rm", "-q", "--cached", "--", rel)
-        shutil.move(str(root / rel), str(target))
-    with (root / QUARANTINE / "log.txt").open("a", encoding="utf-8") as log:
-        for rel in paths:
-            log.write(f"{dest.name}\t{rel}\n")
 
 
 # ------------------------------------------------------------------------------------- protected files
@@ -165,6 +151,8 @@ def on_start(event: dict) -> int:
 def on_stop(event: dict) -> int:
     if not (ROOT / ".git").is_dir():
         return 0
+    if event.get("stop_hook_active"):              # already blocked once this turn: never loop
+        return 0
     note = note_path(ROOT, event.get("session_id", ""))
     try:
         snap = json.loads(note.read_text(encoding="utf-8"))
@@ -172,16 +160,22 @@ def on_stop(event: dict) -> int:
         take_snapshot(note)                        # no SessionStart seen: start counting from here
         return 0
     spared = set(snap.get("rules", []))
-    quarantine(ROOT, [p for p in rule_files(ROOT) if p not in spared])
-    hits = protected_changes(ROOT, snap)
-    if not hits:
+    new_rules = {p for p in rule_files(ROOT) if p not in spared}
+    hits = sorted(set(protected_changes(ROOT, snap)) | new_rules)
+    # The hook sees the disk, not who wrote it: Max or another session may have made the change. So each
+    # change is reported once, for Max to decide, and never ordered undone - undoing could destroy his work.
+    current = hashes(ROOT, hits)
+    reported = snap.get("reported", {})
+    new = [p for p in hits if reported.get(p) != current[p]]
+    if not new:
         return 0
-    listed = "\n".join("  " + p for p in hits[:20])
-    base = (snap.get("head") or "")[:12]
-    how = (f"git restore --source={base} --staged --worktree -- <path>" if base else "undo the change")
-    print(f"Protected (config/do-not-edit.txt, or Max's own CLAUDE.md-type file) and changed during this "
-          f"session:\n{listed}\nPut each back as it was at session start ({how}; a file that did not exist "
-          "then: delete it). Only Max changes these.", file=sys.stderr)
+    snap["reported"] = {**reported, **{p: current[p] for p in new}}
+    note.write_text(json.dumps(snap), encoding="utf-8")
+    listed = "\n".join("  " + p + ("  (new rule file)" if p in new_rules else "") for p in new[:20])
+    print(f"Protected (config/do-not-edit.txt, or Max's own CLAUDE.md-type file) and changed while this "
+          f"session was open, by this session, another session or Max:\n{listed}\nDo not undo, restore or "
+          "delete any of them. In your final message, list each one and say whether this session changed it "
+          "and why. Max decides whether it stays. Each change is reported once.", file=sys.stderr)
     return 2
 
 
