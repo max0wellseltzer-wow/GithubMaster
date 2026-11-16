@@ -1,0 +1,9 @@
+# For a workspace laid out by the preset: its layout held, its checks gated, nothing built twice.
+guards/layout/layout.repokit
+checks/gate/gate.base
+checks/sweep/sweep.repokit
+guards/rules/rules.base
+kits/graphify/graphify.base
+guards/dupes/dupes.graph
+checks/dupes/dupes.clones
+checks/rebuild/rebuild.island
