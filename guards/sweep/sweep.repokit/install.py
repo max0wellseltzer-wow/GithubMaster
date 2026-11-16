@@ -8,6 +8,7 @@ and without it would silently sweep nothing. Safe to run again; it only adds.
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -27,8 +28,13 @@ def install(repo: Path, checks: list) -> None:
     src = (HERE / "stop_check.py").read_text(encoding="utf-8")
     if MARKER not in src:
         raise SystemExit("REFUSED: stop_check.py no longer has the CHECKS line to fill in.")
+    dest = repo / ".claude" / "hooks" / "stop_check.py"
+    have = re.search(r"^CHECKS: list\[str\] = (\[.*\])  # set by", dest.read_text(encoding="utf-8"), re.M) \
+        if dest.is_file() else None
+    kept = json.loads(have.group(1)) if have else []      # a check another install added is kept, not replaced
+    checks = kept + [c for c in checks if c not in kept]
     src = src.replace(MARKER, "CHECKS: list[str] = " + json.dumps(checks) + "  # set by sweep.repokit --check")
-    (repo / ".claude" / "hooks" / "stop_check.py").write_text(src, encoding="utf-8")
+    dest.write_text(src, encoding="utf-8")
     settings_merge.merge(repo, {"Stop": [{"hooks": [{"type": "command", "command": HOOK}]}]})
 
 

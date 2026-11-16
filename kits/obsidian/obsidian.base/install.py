@@ -23,8 +23,16 @@ GITIGNORE = [".obsidian/workspace*.json", ".obsidian/plugins/", ".obsidian/cache
 
 
 def write_json(path: Path, data: dict) -> None:
+    """Add only: a setting already in the file is kept (Obsidian and Max both edit these files), a list
+    gains what it lacks, a missing setting is added."""
+    have = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    for key, value in data.items():
+        if key not in have:
+            have[key] = value
+        elif isinstance(value, list) and isinstance(have[key], list):
+            have[key] += [item for item in value if item not in have[key]]
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(have, indent=2) + "\n", encoding="utf-8")
 
 
 def install(repo: Path, templates: str, new_notes: str, hide: list) -> None:
