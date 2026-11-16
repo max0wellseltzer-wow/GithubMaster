@@ -1,0 +1,10 @@
+# One command per line, run from the repo root. Each must exit 0 before a session ends and before a commit.
+# Only Max changes this file. Sessions cannot edit it.
+# Nothing here exists twice: no shared name, no version of a name, no copied function body.
+python -S -B loadout/checks/dupes/dupes.clones/dupes_check.py --all
+# No block of new code that uses nothing GithubMaster already had.
+python -S -B loadout/checks/rebuild/rebuild.island/island_check.py --strict
+# Every piece still passes its own selftest.
+python -B workshop/bench/bench.py --selftests
+# The pre-commit hook is switched on in this clone (git config core.hooksPath .githooks).
+git config --get core.hooksPath
