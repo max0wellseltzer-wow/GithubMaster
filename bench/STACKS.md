@@ -8,11 +8,11 @@ Read at start = bytes every session in that workspace is made to read before any
 
 | stack | pieces | holds | files | read at start | per shell command | per edit | per reply end | fresh Stop |
 |---|---|---|---|---|---|---|---|---|
-| **seed alone** | seed.base | ✓ | 26 | 2,964 bytes (~741 tokens) | 1 hooks, 186 ms | 2 hooks, 338 ms | 2 hooks, 1143 ms | ✓ ends |
-| **lean** | seed.base + deny.base + rtk.base + plugins.lean | ✓ | 27 | 2,964 bytes (~741 tokens) | 3 hooks, 337 ms | 2 hooks, 354 ms | 2 hooks, 1704 ms | ✓ ends |
-| **knowing** | seed.base + deny.base + templates.base + graphify.base+map + dupes.graph + memory.base + obsidian.base+dash + rtk.base + plugins.lean | ✓ | 46 | 5,529 bytes (~1,382 tokens) | 3 hooks, 535 ms | 4 hooks, 606 ms | 3 hooks, 1522 ms | ✓ ends |
-| **project alone** | project.base | ✓ | 47 | 2,531 bytes (~632 tokens) | 1 hooks, 142 ms | 2 hooks, 321 ms | 2 hooks, 1066 ms | ✓ ends |
-| **full** | project.base + graphify.base+map + dupes.graph + memory.base + obsidian.base+dash + rtk.base + plugins.lean | ✓ | 56 | 5,273 bytes (~1,318 tokens) | 3 hooks, 324 ms | 4 hooks, 577 ms | 3 hooks, 1267 ms | ✓ ends |
+| **seed alone** | seed.base | ✓ | 26 | 2,964 bytes (~741 tokens) | 1 hooks, 211 ms | 2 hooks, 397 ms | 2 hooks, 1303 ms | ✓ ends |
+| **lean** | seed.base + deny.base + rtk.base + plugins.lean | ✓ | 27 | 2,964 bytes (~741 tokens) | 3 hooks, 414 ms | 2 hooks, 478 ms | 2 hooks, 1333 ms | ✓ ends |
+| **knowing** | seed.base + deny.base + templates.base + graphify.base+map + dupes.graph + memory.base + obsidian.base+dash + rtk.base + plugins.lean | ✓ | 46 | 5,529 bytes (~1,382 tokens) | 3 hooks, 392 ms | 4 hooks, 614 ms | 3 hooks, 1358 ms | ✓ ends |
+| **project alone** | project.base | ✓ | 47 | 2,531 bytes (~632 tokens) | 1 hooks, 230 ms | 2 hooks, 392 ms | 2 hooks, 1212 ms | ✓ ends |
+| **full** | project.base + graphify.base+map + dupes.graph + memory.base + obsidian.base+dash + rtk.base + plugins.lean | ✓ | 56 | 5,273 bytes (~1,318 tokens) | 3 hooks, 380 ms | 4 hooks, 679 ms | 3 hooks, 1556 ms | ✓ ends |
 
 Selftests: `guards/dupes/dupes.graph/dupes_guard.py` ✓, `kits/settings/settings.base/settings_merge.py` ✓, `starts/seed/seed.base/seed.py` ✓.
 

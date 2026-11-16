@@ -3,6 +3,9 @@ Installed by memory.base as .claude/hooks/memory.py. Standard library only. It i
 
   a command     python .claude/hooks/memory.py add <type> "<title>" [--body TEXT] [--source S ...]
                                                    [--stale-after YYYY-MM-DD] [--replaces PATH] [--by WHO]
+                                                   [--ask "QUESTION"]   a question for Max, in a FREE type: it
+                                                   shows in his Waiting on Max dashboard; he fills in `answer:`
+                                                   and the next session is shown it at start
                 python .claude/hooks/memory.py list [type] [--all]
                 python .claude/hooks/memory.py sweep        exit 1: a stale note, a broken link, an edited note
   SessionStart  (--start) prints the short-term notes and the newest titles, at most CAP bytes.
@@ -58,7 +61,8 @@ def notes(only: str = "") -> list[dict]:
                           if line.startswith("# ")), path.stem)
             out.append({"type": name, "path": path.relative_to(ROOT).as_posix(), "title": title,
                         "date": head.get("date", path.stem[:15]), "stale_after": head.get("stale_after", ""),
-                        "replaces": head.get("replaces", "")})
+                        "replaces": head.get("replaces", ""), "question": head.get("question", ""),
+                        "answer": head.get("answer", ""), "asked": head.get("waiting_on", "") == "max"})
     replaced = {note["replaces"] for note in out if note["replaces"]}
     today = dt.date.today().isoformat()
     for note in out:
@@ -91,6 +95,11 @@ def add(a: argparse.Namespace) -> int:
             "sources:" + "".join(f"\n  - {source}" for source in a.source), f"stale_after: {a.stale_after}"]
     if a.replaces:
         head.append("replaces: " + Path(a.replaces).as_posix())
+    if a.ask:                                   # a question for Max: he fills in `answer:` (the Waiting on Max dashboard)
+        if a.type not in FREE:
+            print(f"REFUSED: a question goes in a type Max may edit: {', '.join(sorted(FREE))}.", file=sys.stderr)
+            return 1
+        head += ["waiting_on: max", "question: " + a.ask.replace("\n", " "), "answer:"]
     folder.mkdir(parents=True, exist_ok=True)
     path.write_text("---\n" + "\n".join(head) + f"\n---\n# {a.title}\n\n{body.strip()}\n", encoding="utf-8", newline="\n")
     print(path.relative_to(ROOT).as_posix())
@@ -121,7 +130,10 @@ def start() -> int:
            "that outlives this session (types: " + ", ".join(types()) + "). Never edit a note: add one with "
            "--replaces. `list` shows all; read a note before redoing what it covers."]
     for note in found:
-        if note["type"] == "working":
+        if note["asked"]:
+            out.append(f"[Max answered] {note['question']} -> {note['answer']}  ({note['path']})" if note["answer"]
+                       else f"[waiting on Max, do not decide this yourself] {note['question']}  ({note['path']})")
+        elif note["type"] == "working":
             body = HEAD.sub("", (ROOT / note["path"]).read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"))
             out.append(f"[working] {note['title']}: " + re.sub(r"\A# .*\n", "", body.lstrip())[:400].strip())
     seen: dict[str, int] = {}
@@ -172,6 +184,7 @@ def main() -> int:
     one.add_argument("--stale-after", default="")
     one.add_argument("--replaces", default="")
     one.add_argument("--by", default="claude-code")
+    one.add_argument("--ask", default="", help="a question only Max can answer; he fills in the note's answer field")
     two = sub.add_parser("list")
     two.add_argument("type", nargs="?", default="")
     two.add_argument("--all", action="store_true", help="include replaced notes")
