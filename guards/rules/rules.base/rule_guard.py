@@ -200,18 +200,27 @@ HOOK = 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/rule_guard.py"'
 
 
 def wire(settings: dict) -> dict:
-    """Add this guard's three hooks to a settings dict, after removing any earlier copy of them."""
+    """Add this guard's three hooks to a settings dict. An earlier copy is replaced where it stands, so a
+    second install changes nothing and no other piece's hook moves (bench: rules.base then layout.repokit)."""
+    mine = {"SessionStart": {"hooks": [{"type": "command", "command": HOOK + " --start"}]},
+            "PreToolUse": {"matcher": "Edit|Write|MultiEdit|NotebookEdit",
+                           "hooks": [{"type": "command", "command": HOOK}]},
+            "Stop": {"hooks": [{"type": "command", "command": HOOK + " --stop"}]}}
     hooks = settings.get("hooks", {})
     for event in list(hooks):
-        groups = [g for g in hooks[event] if "rule_guard.py" not in json.dumps(g)]
+        groups = []
+        for group in hooks[event]:
+            if "rule_guard.py" not in json.dumps(group):
+                groups.append(group)
+            elif event in mine and mine[event] not in groups:
+                groups.append(mine[event])
         if groups:
             hooks[event] = groups
         else:
             del hooks[event]
-    hooks.setdefault("SessionStart", []).append({"hooks": [{"type": "command", "command": HOOK + " --start"}]})
-    hooks.setdefault("PreToolUse", []).append({"matcher": "Edit|Write|MultiEdit|NotebookEdit",
-                                               "hooks": [{"type": "command", "command": HOOK}]})
-    hooks.setdefault("Stop", []).append({"hooks": [{"type": "command", "command": HOOK + " --stop"}]})
+    for event, group in mine.items():
+        if group not in hooks.setdefault(event, []):
+            hooks[event].append(group)
     settings["hooks"] = hooks
     return settings
 
