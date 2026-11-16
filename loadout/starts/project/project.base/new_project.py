@@ -1,5 +1,5 @@
-"""Start a new coding project: lay out the folders and starter files from skeleton/, then install the guards
-and kits listed in PIECES below, each from C:/GithubMaster/loadout/<piece>/install.py. Nothing is committed or pushed.
+"""Start a new coding project: lay out the folders and starter files from skeleton/, then apply the stack named
+in STACK below (C:/GithubMaster/loadout/stacks/<STACK>.txt lists its pieces). Nothing is committed or pushed.
 
     python C:/GithubMaster/loadout/starts/project/project.base/new_project.py <folder> --purpose "<one sentence>" [--name <pkg>] [--no-graph]
 
@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -19,21 +20,7 @@ from pathlib import Path
 KIT = Path(__file__).resolve().parent
 SKELETON = KIT / "skeleton"
 G = KIT.parents[2]
-# The pieces this start stacks, in order. Each is C:/GithubMaster/loadout/<piece>/install.py <repo> <args>.
-PIECES = [
-    ("guards/layout/layout.repokit", []),
-    ("checks/gate/gate.base", ["--check", "TEST"]),
-    ("checks/sweep/sweep.repokit", []),
-    ("guards/rules/rules.base", []),
-    ("kits/deny/deny.base", []),
-    ("kits/templates/templates.base", ["--dest", "docs/00-templates"]),
-    ("kits/obsidian/obsidian.base", ["--templates", "docs/00-templates", "--new-notes", "docs/70-research/ideas",
-                                     "--hide", "data"]),
-    ("kits/graphify/graphify.base", []),
-    ("guards/dupes/dupes.graph", []),          # no second copy of what the repo has
-    ("checks/dupes/dupes.clones", []),
-    ("checks/rebuild/rebuild.island", []),     # new code that uses nothing the repo had is reported as a rebuild
-]
+STACK = "project"      # the pieces this start installs: loadout/stacks/project.txt
 
 
 def fill(text: str, values: dict[str, str]) -> str:
@@ -78,10 +65,6 @@ def main() -> int:
     if not re.fullmatch(r"[a-z_][a-z0-9_]*", name):
         print(f"REFUSED: {name!r} is not a Python package name; pass --name.", file=sys.stderr)
         return 1
-    missing = [p for p, _ in PIECES if not (G / p / "install.py").is_file()]
-    if missing:
-        print(f"REFUSED: pieces missing from {G}: {missing}", file=sys.stderr)
-        return 1
 
     now = dt.datetime.now()
     values = {"PROJUPPER": name.upper(), "PROJNAME": name, "PROJPURPOSE": a.purpose.strip(),
@@ -93,11 +76,10 @@ def main() -> int:
 
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)   # local only: no commit, no remote
     test = f"python -I -B tests/test_{name}.py"
-    for piece, args in PIECES:
-        args = [test if x == "TEST" else x for x in args]
-        if piece.endswith("graphify.base") and a.no_graph:
-            args = args + ["--no-graph"]
-        subprocess.run([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *args], check=True)
+    extra = ["--with", shlex.join(["checks/gate/gate.base", "--check", test])]   # this project's own test command
+    if a.no_graph:
+        extra += ["--with", "kits/graphify/graphify.base --no-graph"]
+    subprocess.run([sys.executable, "-B", str(G / "stacks" / "apply.py"), str(repo), STACK, *extra], check=True)
 
     res = subprocess.run(test.split(), cwd=repo, capture_output=True, text=True)
     print(res.stdout.strip().splitlines()[-1] if res.stdout.strip() else res.stderr.strip())

@@ -94,7 +94,20 @@ EXPECT = {
     ("kits/graphify/graphify.base", "guards/dupes/dupes.graph"): "ok",
     ("kits/graphify/graphify.base+map", "guards/dupes/dupes.graph"): "ok",
 }
-# Whole stacks that put every tool to work. Proven and measured on every run; not presets, only proofs.
+
+
+def stack_file(name: str) -> list[str]:
+    """The pieces loadout/stacks/<name>.txt names, so every stack that can be applied is also proven here."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("stacks_apply", G / "stacks" / "apply.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return [piece for piece, _ in module.read_stack(name)]
+
+
+# Whole stacks that put every tool to work. Proven and measured on every run; the first two are bench-only
+# proofs, the stack files are what loadout/stacks/apply.py installs. "project alone" goes through apply.py itself.
 EVERYTHING = ["kits/graphify/graphify.base+map", "guards/dupes/dupes.graph", "checks/dupes/dupes.clones",
               "checks/rebuild/rebuild.island", "kits/memory/memory.base",
               "kits/obsidian/obsidian.base+dash", "kits/rtk/rtk.base", "kits/plugins/plugins.lean"]
@@ -104,6 +117,8 @@ STACKS = {
     "knowing": ["starts/seed/seed.base", "kits/deny/deny.base", "kits/templates/templates.base", *EVERYTHING],
     "project alone": ["starts/project/project.base"],
     "full": ["starts/project/project.base", *EVERYTHING],
+    "stack guarded": stack_file("guarded"),
+    "stack judged": stack_file("judged"),
 }
 
 

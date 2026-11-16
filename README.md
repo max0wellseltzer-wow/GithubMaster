@@ -20,17 +20,18 @@ Each file's docstring is its documentation; there is no second page per piece.
 | `guards/` | refuses an action before it happens | `layout` (one guard, two layouts: seed's, and `layout.repokit`), `rules.base`, `dupes.graph` |
 | `checks/` | gives a verdict before a session ends | `gate.base` (runs the list), `sweep.repokit`, `dupes.clones`, `rebuild.island`, `rebuild.judge` |
 | `kits/` | adds a tool | `settings.base` (shared by every installer), `deny`, `templates`, `obsidian`, `graphify`, `memory`, `rtk`, `plugins` |
-| `practices/` | agreed ways of working no hook can enforce | `README.md` |
+| `stacks/` | names a list of pieces and applies it | `guarded`, `judged`, `project`; `apply.py <repo> <stack>` installs one and records it in the workspace |
+| `practices/` | Max's own words on ways of working no hook can enforce | `README.md` |
 
 Checks are one protected list per workspace, `config/checks.txt`: one command per line, each must exit 0.
 Only an installer adds a line. `gate.base --commits` makes git run the same list before every commit.
 A check that fails as a session ends sends it back, up to 8 times in one turn. If it still fails, the
 response is shut down there and Max is shown why.
 
-An older workspace is brought up to date by running the installer of each piece it has again: a hook
-is replaced where it stands, never doubled (`settings_merge.merge`). The installer also adds any hook
-of that piece the workspace lacked, so a workspace wired with only some of them on purpose gets the
-new file copied in by hand instead.
+A workspace is brought up to date with `python loadout/stacks/apply.py <repo>`: the stacks it recorded
+are applied again. A hook is replaced where it stands, never doubled (`settings_merge.merge`). An
+installer also adds any hook of its piece the workspace lacked, so a workspace wired by hand with only
+some of them has no stack and gets the new file copied in instead.
 
 ## No second copy, no rebuild
 

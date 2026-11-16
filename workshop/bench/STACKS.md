@@ -8,11 +8,13 @@ Read at start = bytes every session in that workspace is made to read before any
 
 | stack | pieces | holds | files | read at start | per shell command | per edit | per reply end | fresh Stop |
 |---|---|---|---|---|---|---|---|---|
-| **seed alone** | seed.base | ✓ | 26 | 3,099 bytes (~774 tokens) | 1 hooks, 123 ms | 2 hooks, 278 ms | 2 hooks, 1025 ms | ✓ ends |
-| **lean** | seed.base + deny.base + rtk.base + plugins.lean | ✓ | 27 | 3,099 bytes (~774 tokens) | 3 hooks, 356 ms | 2 hooks, 241 ms | 2 hooks, 1235 ms | ✓ ends |
-| **knowing** | seed.base + deny.base + templates.base + graphify.base+map + dupes.graph + dupes.clones + rebuild.island + memory.base + obsidian.base+dash + rtk.base + plugins.lean | ✓ | 51 | 7,449 bytes (~1,862 tokens) | 3 hooks, 275 ms | 4 hooks, 419 ms | 3 hooks, 1228 ms | ✓ ends |
-| **project alone** | project.base | ✓ | 54 | 3,430 bytes (~857 tokens) | 1 hooks, 107 ms | 3 hooks, 452 ms | 2 hooks, 997 ms | ✓ ends |
-| **full** | project.base + graphify.base+map + dupes.graph + dupes.clones + rebuild.island + memory.base + obsidian.base+dash + rtk.base + plugins.lean | ✓ | 61 | 7,125 bytes (~1,781 tokens) | 3 hooks, 285 ms | 4 hooks, 423 ms | 2 hooks, 876 ms | ✓ ends |
+| **seed alone** | seed.base | ✓ | 26 | 2,964 bytes (~741 tokens) | 1 hooks, 101 ms | 2 hooks, 212 ms | 2 hooks, 904 ms | ✓ ends |
+| **lean** | seed.base + deny.base + rtk.base + plugins.lean | ✓ | 27 | 2,964 bytes (~741 tokens) | 3 hooks, 267 ms | 2 hooks, 216 ms | 2 hooks, 912 ms | ✓ ends |
+| **knowing** | seed.base + deny.base + templates.base + graphify.base+map + dupes.graph + dupes.clones + rebuild.island + memory.base + obsidian.base+dash + rtk.base + plugins.lean | ✓ | 51 | 7,332 bytes (~1,833 tokens) | 3 hooks, 265 ms | 4 hooks, 426 ms | 3 hooks, 2115 ms | ✓ ends |
+| **project alone** | project.base | ✓ | 55 | 3,324 bytes (~831 tokens) | 1 hooks, 152 ms | 3 hooks, 386 ms | 2 hooks, 1409 ms | ✓ ends |
+| **full** | project.base + graphify.base+map + dupes.graph + dupes.clones + rebuild.island + memory.base + obsidian.base+dash + rtk.base + plugins.lean | ✓ | 62 | 7,037 bytes (~1,759 tokens) | 3 hooks, 317 ms | 4 hooks, 483 ms | 2 hooks, 903 ms | ✓ ends |
+| **stack guarded** | layout.repokit + gate.base + sweep.repokit + rules.base + graphify.base + dupes.graph + dupes.clones + rebuild.island | ✓ | 14 | 569 bytes (~142 tokens) | 1 hooks, 109 ms | 3 hooks, 378 ms | 2 hooks, 887 ms | ✓ ends |
+| **stack judged** | layout.repokit + gate.base + sweep.repokit + rules.base + graphify.base + dupes.graph + dupes.clones + rebuild.island + rebuild.judge | ✓ | 15 | 569 bytes (~142 tokens) | 1 hooks, 120 ms | 3 hooks, 380 ms | 2 hooks, 802 ms | ✓ ends |
 
 Selftests: `checks/dupes/dupes.clones/dupes_check.py` ✓, `checks/rebuild/rebuild.island/island_check.py` ✓, `checks/rebuild/rebuild.judge/judge_check.py` ✓, `guards/dupes/dupes.graph/dupes_guard.py` ✓, `kits/settings/settings.base/settings_merge.py` ✓, `starts/seed/seed.base/seed.py` ✓.
 

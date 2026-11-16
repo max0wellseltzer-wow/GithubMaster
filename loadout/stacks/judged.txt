@@ -1,0 +1,3 @@
+# guarded, plus the small-model judge. For a workspace where rebuilds have happened. It spends tokens.
+stack guarded
+checks/rebuild/rebuild.judge
