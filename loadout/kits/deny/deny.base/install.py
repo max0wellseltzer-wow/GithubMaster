@@ -1,10 +1,11 @@
 """Deny rules for what cannot be taken back: secrets read into the transcript, rewritten or deleted
 GitHub history, thrown-away uncommitted work. Deny rules run before auto mode and cannot be
-overridden by it.
+overridden by it. Two ask rules: every `git commit` and `git push` waits for Max's yes, in every
+permission mode.
 
     python C:/GithubMaster/loadout/kits/deny/deny.base/install.py <repo>
 
-Stacks on anything; merged with any deny rules already there.
+Stacks on anything; merged with any deny and ask rules already there.
 """
 
 import sys
@@ -26,10 +27,11 @@ DENY = [
     "Bash(git add -A*)", "Bash(git add --all*)",
     "Edit(data/records/**)", "Write(data/records/**)",
 ]
+ASK = ["Bash(git commit*)", "Bash(git push*)"]     # settings_merge writes every rule here in every form
 
 
 def install(repo: Path) -> None:
-    settings_merge.merge(Path(repo).resolve(), deny=DENY)
+    settings_merge.merge(Path(repo).resolve(), deny=DENY, ask=ASK)
 
 
 if __name__ == "__main__":
