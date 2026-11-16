@@ -35,7 +35,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-NOTE_DIR = ".git/rule-guard"
+NOTE_DIR = "rule-guard"                 # inside git_dir(): .git/rule-guard, or a worktree's own folder
 DO_NOT_EDIT = "config/do-not-edit.txt"
 SELF = ".claude/hooks/rule_guard.py"
 ALWAYS_PROTECTED = (DO_NOT_EDIT, SELF, ".claude/settings.json")
@@ -70,9 +70,19 @@ def files(root: Path, *which: str) -> list[str]:
     return sorted({p for p in out.split("\0") if p}) if code == 0 else []
 
 
+def git_dir(root: Path) -> Path | None:
+    """The folder git keeps this checkout's state in, or None outside a repo. In a git worktree `.git` is
+    a file that points at it, and each worktree has its own, so two sessions never share a snapshot."""
+    dot = root / ".git"
+    if dot.is_file():
+        text = dot.read_text(encoding="utf-8", errors="replace").strip()
+        return Path(text[len("gitdir:"):].strip()) if text.startswith("gitdir:") else None
+    return dot if dot.is_dir() else None
+
+
 def note_path(root: Path, session: str) -> Path:
     safe = "".join(c for c in session if c.isalnum() or c in "-_") or "unknown"
-    return root / NOTE_DIR / f"start-{safe}.json"
+    return git_dir(root) / NOTE_DIR / f"start-{safe}.json"
 
 
 # ------------------------------------------------------------------------------------------- rule files
@@ -140,7 +150,7 @@ def take_snapshot(note: Path) -> None:
 
 
 def on_start(event: dict) -> int:
-    if not (ROOT / ".git").is_dir():
+    if git_dir(ROOT) is None:
         return 0
     note = note_path(ROOT, event.get("session_id", ""))
     if not note.is_file():                         # a resumed session keeps the snapshot it first took
@@ -149,7 +159,7 @@ def on_start(event: dict) -> int:
 
 
 def on_stop(event: dict) -> int:
-    if not (ROOT / ".git").is_dir():
+    if git_dir(ROOT) is None:
         return 0
     if event.get("stop_hook_active"):              # already blocked once this turn: never loop
         return 0
@@ -234,7 +244,7 @@ def install(repo: Path) -> None:
     target = repo / ".claude/settings.json"
     settings = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
     target.write_text(json.dumps(wire(settings), indent=2) + "\n", encoding="utf-8")
-    (repo / NOTE_DIR / "existing.txt").unlink(missing_ok=True)   # from an earlier version; no longer used
+    (repo / ".git" / NOTE_DIR / "existing.txt").unlink(missing_ok=True)   # from an earlier version; no longer used
 
 
 def main() -> int:
