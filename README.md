@@ -60,8 +60,10 @@ the work is done.
 
     python workshop/bench/bench.py              # every pair of pieces, the named stacks, every selftest
     python workshop/bench/bench.py --stacks     # the named stacks and what they cost (fast)
+    python workshop/bench/bench.py --incidents  # every real mistake in `incidents.txt`, typed into a real session
 
-Results: `workshop/bench/STACKS.md`, generated, never edited.
+Results: `workshop/bench/STACKS.md` and `INCIDENTS.md`, generated, never edited. A new mistake is one new
+line in `workshop/bench/incidents.txt`; it stays OPEN there until a guard answers it the way Max wants.
 
 ## GithubMaster guards itself
 
