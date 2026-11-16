@@ -104,14 +104,14 @@ def prompt(pending: list[str], old: list[str]) -> str:
     return "EXISTING FILES\n" + "\n".join(listed) + "\n\nNEW FILES\n" + "\n\n".join(outlines) + "\n"
 
 
-def ask(text: str) -> str | None:
-    """One call to the small model with nothing loaded but SYSTEM. None if it could not be made."""
+def ask(text: str, system: str = SYSTEM) -> str | None:
+    """One call to the small model with nothing loaded but `system`. None if it could not be made."""
     exe = shutil.which("claude")
     if not exe:
         return None
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as empty:   # an empty folder: no project comes along
         try:
-            done = subprocess.run([exe, "-p", "--model", MODEL, "--system-prompt", SYSTEM, "--tools", "",
+            done = subprocess.run([exe, "-p", "--model", MODEL, "--system-prompt", system, "--tools", "",
                                    "--disable-slash-commands", "--strict-mcp-config", "--setting-sources", "",
                                    "--no-session-persistence"], input=text, cwd=empty, capture_output=True, text=True,
                                   encoding="utf-8", errors="replace", timeout=90)
