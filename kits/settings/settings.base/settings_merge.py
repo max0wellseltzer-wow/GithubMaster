@@ -9,6 +9,7 @@ another's entries.
                                    every layout guard reads, so a kit's files are never strays
     ignore(repo, lines)            .gitignore
     mcp_server(repo, name, spec)   .mcp.json: one server, others kept
+    plugins(repo, switches)        .claude/settings.json: enabledPlugins, a switch already set is kept
 
     python settings_merge.py --selftest
 """
@@ -66,10 +67,29 @@ def mcp_server(repo: Path, name: str, spec: dict) -> None:
     target.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
 
 
+def plugins(repo: Path, switches: dict) -> dict:
+    """Set enabledPlugins entries the repo's settings do not have yet. One already there is kept."""
+    target = Path(repo) / ".claude" / "settings.json"
+    settings = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
+    settings.setdefault("$schema", SCHEMA)
+    have = settings.setdefault("enabledPlugins", {})
+    for name, on in switches.items():
+        have.setdefault(name, on)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    return have
+
+
 def selftest() -> int:
     import tempfile
 
     problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp)
+        plugins(repo, {"a@m": False, "b@m": False})
+        merge(repo, deny=["Read(.env)"])
+        if plugins(repo, {"a@m": True, "c@m": False}) != {"a@m": False, "b@m": False, "c@m": False}:
+            problems.append("plugins changed a switch already set, or dropped one")
     with tempfile.TemporaryDirectory() as tmp:
         repo = Path(tmp)
         (repo / ".claude").mkdir()
