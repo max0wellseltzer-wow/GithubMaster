@@ -1,7 +1,8 @@
-"""bench - which pieces stack on which. Installs every ordered pair of pieces in a temp folder and
-writes the result as a grid to bench/STACKS.md. The grid is generated; never edit it by hand.
+"""bench - which pieces stack on which, and what a stack costs. Writes bench/STACKS.md, which is generated;
+never edit it by hand.
 
-    python C:/GithubMaster/bench/bench.py              # run every pair, rewrite STACKS.md
+    python C:/GithubMaster/bench/bench.py              # every pair, the named stacks, the selftests
+    python C:/GithubMaster/bench/bench.py --stacks     # only the named stacks and their measurements (fast)
     python C:/GithubMaster/bench/bench.py --stack starts/seed/seed.base kits/deny/deny.base ...
                                                        # install these in order, say whether the stack holds
 
@@ -19,7 +20,11 @@ wrong, and the word says what:
     breaks-check       the start's own check no longer passes
     error              anything else (the message is printed on stderr)
 
-Exit code 1 if a cell in EXPECT comes out differently: those are the facts already proven by hand.
+STACKS are whole stacks proven the same way and then measured: what a session in that workspace is made
+to read before anyone types, and how long its hooks take on every tool call. Those are the two costs a
+piece adds to every session forever, so they are the numbers to drive down.
+
+Exit code 1 if a cell in EXPECT comes out differently, a named stack fails, or a selftest fails.
 """
 
 from __future__ import annotations
@@ -29,16 +34,20 @@ import hashlib
 import json
 import os
 import re
+import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 G = Path(__file__).resolve().parents[1]
 OUT = Path(__file__).resolve().parent / "STACKS.md"
 # Files more than one install adds to. Their entries are compared one by one (entries()), not as a whole.
 SHARED = {".claude/settings.json", "config/allowed-new.txt", ".gitignore", ".mcp.json",
-          ".claude/hooks/stop_check.py"}
+          ".claude/hooks/stop_check.py", "config/do-not-edit.txt", "config/memory-types.txt",
+          ".obsidian/core-plugins.json"}
 SKIP_DIRS = {".git", "graphify-out", "__pycache__"}
 
 # How to start a workspace, and the command that proves it still works afterwards.
@@ -48,20 +57,23 @@ STARTS = {
     "starts/project/project.base": (["new_project.py", "{repo}", "--purpose", "bench", "--name", "benchpkg",
                                      "--no-graph"], ["-I", "tests/test_benchpkg.py"]),
 }
-# Arguments an install.py needs. graphify is installed without building a graph: the bench tests
-# stacking, not graphify, and a real build is slow.
+# Arguments an install.py needs. graphify is installed without building a graph: the grid tests
+# stacking, not graphify, and a real build is slow. The measured stacks do build it.
+VAULT = ["--templates", "docs/00-templates", "--new-notes", "docs/70-research/ideas"]
 ARGS = {
     "guards/sweep/sweep.repokit": ["--check", "python -c pass"],
     "kits/templates/templates.base": ["--dest", "docs/00-templates"],
-    "kits/obsidian/obsidian.base": ["--templates", "docs/00-templates", "--new-notes", "docs/70-research/ideas"],
+    "kits/obsidian/obsidian.base": VAULT,
+    "kits/obsidian/obsidian.base+dash": VAULT,
     "kits/graphify/graphify.base": ["--no-graph"],
+    "kits/graphify/graphify.base+map": ["--no-graph"],
 }
 REASONS = [
     (r"already has a layout guard", "duplicate-guard"),
     (r"needs (\S+) installed first", r"needs-\1"),
     (r"is not empty", "needs-empty"),
 ]
-# Proven by hand before the bench existed (handoff 2026-11-15). (first, then) -> cell.
+# Proven by hand before the bench existed (handoff 2026-11-15), plus the needs of the newer pieces.
 EXPECT = {
     ("starts/seed/seed.base", "guards/layout/layout.repokit"): "duplicate-guard",
     ("starts/seed/seed.base", "guards/rules/rules.base"): "ok",
@@ -71,6 +83,19 @@ EXPECT = {
     ("starts/seed/seed.base", "kits/graphify/graphify.base"): "ok",
     ("guards/layout/layout.repokit", "guards/sweep/sweep.repokit"): "ok",
     ("kits/deny/deny.base", "guards/sweep/sweep.repokit"): "needs-layout.repokit",
+    ("kits/deny/deny.base", "guards/dupes/dupes.graph"): "needs-graphify.base",
+    ("kits/graphify/graphify.base", "guards/dupes/dupes.graph"): "ok",
+    ("kits/graphify/graphify.base+map", "guards/dupes/dupes.graph"): "ok",
+}
+# Whole stacks that put every tool to work. Proven and measured on every run; not presets, only proofs.
+EVERYTHING = ["kits/graphify/graphify.base+map", "guards/dupes/dupes.graph", "kits/memory/memory.base",
+              "kits/obsidian/obsidian.base+dash", "kits/rtk/rtk.base", "kits/plugins/plugins.lean"]
+STACKS = {
+    "seed alone": ["starts/seed/seed.base"],
+    "lean": ["starts/seed/seed.base", "kits/deny/deny.base", "kits/rtk/rtk.base", "kits/plugins/plugins.lean"],
+    "knowing": ["starts/seed/seed.base", "kits/deny/deny.base", "kits/templates/templates.base", *EVERYTHING],
+    "project alone": ["starts/project/project.base"],
+    "full": ["starts/project/project.base", *EVERYTHING],
 }
 
 
@@ -122,16 +147,20 @@ def entries(repo: Path) -> set[str]:
     if settings.is_file():
         data = json.loads(settings.read_text(encoding="utf-8"))
         out |= {"deny:" + rule for rule in data.get("permissions", {}).get("deny", [])}
+        out |= {"plugin:" + name + "=" + str(on) for name, on in data.get("enabledPlugins", {}).items()}
         for event, groups in data.get("hooks", {}).items():
             out |= {"hook:" + event + ":" + json.dumps(group, sort_keys=True) for group in groups}
     mcp = repo / ".mcp.json"
     if mcp.is_file():
         out |= {"mcp:" + name for name in json.loads(mcp.read_text(encoding="utf-8")).get("mcpServers", {})}
+    plugins = repo / ".obsidian/core-plugins.json"
+    if plugins.is_file():
+        out |= {"vault:" + name + "=" + str(on) for name, on in json.loads(plugins.read_text(encoding="utf-8")).items()}
     sweep = repo / ".claude/hooks/stop_check.py"
     if sweep.is_file():
         line = re.search(r"^CHECKS: list\[str\] = (\[.*\])  # set by", sweep.read_text(encoding="utf-8"), re.M)
         out |= {"check:" + cmd for cmd in (json.loads(line.group(1)) if line else [])}
-    for name in ("config/allowed-new.txt", ".gitignore"):
+    for name in ("config/allowed-new.txt", ".gitignore", "config/do-not-edit.txt", "config/memory-types.txt"):
         path = repo / name
         if path.is_file():
             out |= {name + ":" + line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()}
@@ -144,52 +173,102 @@ def check(start: str, repo: Path) -> bool:
     return done.returncode == 0
 
 
-def stack(order: list[str]) -> tuple[str, str]:
-    """Install the pieces in order in one temp folder. Returns (verdict, the piece it stopped at)."""
+def stack(order: list[str], prepared: Path | None = None, probe=None):
+    """Install the pieces in order in one temp folder. Returns (verdict, the piece it stopped at, probe result).
+    `prepared` is a folder where order[0] is already installed: it is copied instead of installed again."""
     with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
         repo = Path(tmp) / "repo"
-        repo.mkdir()
-        for piece in order:
+        if prepared:
+            shutil.copytree(prepared, repo)
+        else:
+            repo.mkdir()
+        for piece in order[1:] if prepared else order:
             before_files, before_entries = files(repo), entries(repo)
             verdict = install(piece, repo)
             if verdict != "ok":
-                return verdict, piece
+                return verdict, piece, None
             if before_entries - entries(repo):
-                return "drops", piece
+                return "drops", piece, None
             after = files(repo)
             if any(after.get(name) != digest for name, digest in before_files.items() if name not in SHARED):
-                return "overwrites", piece
+                return "overwrites", piece, None
         settled = files(repo)
         for piece in order:
             if piece not in STARTS and install(piece, repo) != "ok":
-                return "not-idempotent", piece
+                return "not-idempotent", piece, None
         if files(repo) != settled:
-            return "not-idempotent", order[-1]
+            return "not-idempotent", order[-1], None
         for piece in order:
             if piece in STARTS and not check(piece, repo):
-                return "breaks-check", piece
-    return "ok", ""
+                return "breaks-check", piece, None
+        return "ok", "", probe(repo) if probe else None
 
 
 def grid(names: list[str]) -> dict[tuple[str, str], str]:
     cells = {}
     for first in names:
-        alone = stack([first])[0]
-        for then in names:
-            if alone != "ok":
-                cells[first, then] = "first:" + alone
-            elif first == then and first not in STARTS:
-                cells[first, then] = "ok"      # stack([first]) already installed it twice
-            else:
-                cells[first, then] = stack([first, then])[0]
-        print(f"{short(first):16} " + " ".join("." if cells[first, t] == "ok" else "x" for t in names), flush=True)
+        with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
+            base = Path(tmp) / "repo"
+            base.mkdir()
+            alone = install(first, base)
+            for then in names:
+                if alone != "ok":
+                    cells[first, then] = "first:" + alone
+                else:       # a start is slow and holds no absolute path, so its folder is copied; a kit is installed fresh
+                    cells[first, then] = stack([first, then], prepared=base if first in STARTS else None)[0]
+        print(f"{short(first):18} " + " ".join("." if cells[first, t] == "ok" else "x" for t in names), flush=True)
     return cells
 
 
-def render(names: list[str], cells: dict[tuple[str, str], str]) -> str:
-    lines = ["# What stacks on what", "",
-             "Generated by `bench/bench.py`. Never edited by hand: run it again instead.", "",
-             "Row = installed first. Column = installed on top of it. ✓ = both installed, nothing of the "
+def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, int]:
+    """Run the workspace's hooks for one event the way Claude Code would.
+    Returns (hooks run, bytes printed, milliseconds, how many refused)."""
+    settings = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))
+    payload = {"hook_event_name": event, "session_id": "bench", "cwd": repo.as_posix(), "source": "startup",
+               "stop_hook_active": False, "tool_name": tool,
+               "tool_input": {"command": "git status"} if tool == "Bash" else
+               {"file_path": str(repo / "README.md"), "old_string": "a", "new_string": "b"}}
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=repo.as_posix())
+    best = None
+    for _ in range(3):                       # the fastest of three: one run mostly measures what else the PC is doing
+        count = size = refused = 0
+        began = time.perf_counter()
+        for group in settings.get("hooks", {}).get(event, []):
+            if tool and group.get("matcher") and not re.fullmatch(group["matcher"], tool):
+                continue
+            for hook in group.get("hooks", []):
+                command = shlex.split(hook["command"].replace("$CLAUDE_PROJECT_DIR", repo.as_posix()))
+                done = subprocess.run(command, input=json.dumps(payload), capture_output=True, text=True, cwd=repo,
+                                      env=env, encoding="utf-8", errors="replace")
+                count, size, refused = count + 1, size + len(done.stdout.encode()), refused + (done.returncode == 2)
+        took = (time.perf_counter() - began) * 1000
+        best = best if best and best[2] <= took else (count, size, took, refused)
+    return best
+
+
+def measure(repo: Path) -> dict:
+    if (repo / ".claude/hooks/graph_map.py").is_file() and shutil.which("graphify"):
+        subprocess.run(["graphify", "update", "."], cwd=repo, capture_output=True)   # so the map has a graph to print
+    subprocess.run(["git", "add", "."], cwd=repo, capture_output=True)   # a fresh workspace, as Max would commit it
+    subprocess.run(["git", "-c", "user.name=bench", "-c", "user.email=bench@bench", "commit", "-qm", "bench"],
+                   cwd=repo, capture_output=True)
+    start, bash, edit, stop = (run_hooks(repo, "SessionStart"), run_hooks(repo, "PreToolUse", "Bash"),
+                               run_hooks(repo, "PreToolUse", "Edit"), run_hooks(repo, "Stop"))
+    return {"files": len(files(repo)), "start": start, "bash": bash, "edit": edit, "stop": stop}
+
+
+def selftests() -> list[tuple[str, bool]]:
+    out = []
+    for path in sorted(p for kind in ("starts", "guards", "kits") for p in (G / kind).rglob("*.py")):
+        if "def selftest(" in path.read_text(encoding="utf-8", errors="replace"):
+            done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace")
+            out.append((path.relative_to(G).as_posix(), done.returncode == 0))
+    return out
+
+
+def render_grid(names: list[str], cells: dict[tuple[str, str], str]) -> list[str]:
+    lines = ["Row = installed first. Column = installed on top of it. ✓ = both installed, nothing of the "
              "first was dropped or overwritten, a second install changed nothing, and the start's own check "
              "still passes.", "",
              "| first \\ then | " + " | ".join(short(n) for n in names) + " |",
@@ -203,32 +282,67 @@ def render(names: list[str], cells: dict[tuple[str, str], str]) -> str:
             "✓" if cells[first, t] == "ok" else "✗ " + cells[first, t] for t in names) + " |")
     no_installer = sorted(p.relative_to(G).as_posix() for kind in ("guards", "kits")
                           for p in (G / kind).glob("*/*") if p.is_dir() and not (p / "install.py").is_file())
-    lines += ["", "No `install.py`, so not in the grid: " + (", ".join(f"`{p}`" for p in no_installer) or "none") + "."]
-    return "\n".join(lines) + "\n"
+    return lines + ["", "No `install.py`, so not in the grid: " + (", ".join(f"`{p}`" for p in no_installer) or "none") + "."]
+
+
+def render_stacks(results: dict) -> list[str]:
+    lines = ["## Stacks proven and measured", "",
+             "Read at start = bytes every session in that workspace is made to read before anyone types "
+             "(about 4 bytes to a token). Hooks = how many run, and the milliseconds they take together, on "
+             "every shell command, every edit, and every time a reply ends. Fresh Stop = whether a brand-new "
+             "workspace lets a session end.", "",
+             "| stack | pieces | holds | files | read at start | per shell command | per edit | per reply end | fresh Stop |",
+             "|---|---|---|---|---|---|---|---|---|"]
+    for name, (order, verdict, at, m) in results.items():
+        if verdict != "ok":
+            lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | ✗ {verdict} at {short(at)} | | | | | | |")
+            continue
+        cell = lambda r: f"{r[0]} hooks, {r[2]:.0f} ms"
+        lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | ✓ | {m['files']} | "
+                     f"{m['start'][1]:,} bytes (~{m['start'][1] // 4:,} tokens) | {cell(m['bash'])} | {cell(m['edit'])} | "
+                     f"{cell(m['stop'])} | {'✗ blocked' if m['stop'][3] else '✓ ends'} |")
+    return lines
 
 
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--stack", nargs="+", metavar="PIECE", help="install these pieces in order and report")
+    ap.add_argument("--stacks", action="store_true", help="only the named stacks; keep the grid already in STACKS.md")
     a = ap.parse_args()
     if a.stack:
         unknown = [p for p in a.stack if p not in pieces()]
         if unknown:
             print("REFUSED: not a piece: " + ", ".join(unknown), file=sys.stderr)
             return 1
-        verdict, at = stack(a.stack)
+        verdict, at, _ = stack(a.stack)
         print("STACK OK  " + " + ".join(short(p) for p in a.stack) if verdict == "ok"
               else f"STACK FAILS at {short(at)}: {verdict}")
         return 0 if verdict == "ok" else 1
-    names = pieces()
-    cells = grid(names)
-    OUT.write_text(render(names, cells), encoding="utf-8", newline="\n")
-    wrong = [(k, v, cells.get(k)) for k, v in EXPECT.items() if cells.get(k) != v]
+    results = {}
+    for name, order in STACKS.items():
+        verdict, at, m = stack(order, probe=measure)
+        results[name] = (order, verdict, at, m)
+        print(f"stack {name:14} {verdict}" + (f" at {short(at)}" if at else ""), flush=True)
+    tests = selftests()
+    old = OUT.read_text(encoding="utf-8") if OUT.is_file() else ""
+    wrong = []
+    if a.stacks and "## Every pair" in old:
+        pairs = old[old.index("## Every pair"):].rstrip().splitlines()
+    else:
+        names = pieces()
+        cells = grid(names)
+        pairs = ["## Every pair", ""] + render_grid(names, cells)
+        wrong = [(k, v, cells.get(k)) for k, v in EXPECT.items() if cells.get(k) != v]
+    text = ["# What stacks on what", "", "Generated by `bench/bench.py`. Never edited by hand: run it again instead.", "",
+            *render_stacks(results), "",
+            "Selftests: " + ", ".join(f"`{path}` {'✓' if ok else '✗'}" for path, ok in tests) + ".", "", *pairs]
+    OUT.write_text("\n".join(text) + "\n", encoding="utf-8", newline="\n")
     for (first, then), want, got in wrong:
         print(f"UNEXPECTED {short(first)} then {short(then)}: wanted {want}, got {got}", file=sys.stderr)
-    print(f"wrote {OUT}  ({len(names)} pieces, {sum(v != 'ok' for v in cells.values())} crosses)")
-    return 1 if wrong else 0
+    failed = wrong or any(r[1] != "ok" for r in results.values()) or not all(ok for _, ok in tests)
+    print(f"wrote {OUT}")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
