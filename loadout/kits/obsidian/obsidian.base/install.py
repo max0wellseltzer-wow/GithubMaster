@@ -63,6 +63,9 @@ def install(repo: Path, templates: str, new_notes: str, hide: list, purpose: str
             "- Every note starts with a header block (type, date, status), so Obsidian can list and filter it.",
             "- Link notes with relative markdown links, `[text](../folder/note.md)`: links are what Max's graph view shows.",
             "- `.obsidian/` is Obsidian's and Max's. A session does not edit it."])
+    if (repo / templates / "decision.md").is_file():      # templates.base came first: its line goes in now
+        settings_merge.append_lines(repo / "VAULT.md", [
+            settings_merge.piece(G / "kits" / "templates" / "templates.base" / "install.py").VAULT_LINE])
     dest = repo / ".claude" / "hooks" / "vault_about.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "vault_about.py", dest)

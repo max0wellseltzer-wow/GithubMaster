@@ -3,10 +3,11 @@ never edit it by hand.
 
     python C:/GithubMaster/workshop/bench/bench.py              # every pair, the named stacks, the selftests
     python C:/GithubMaster/workshop/bench/bench.py --stacks     # only the named stacks and their measurements (fast)
+    python C:/GithubMaster/workshop/bench/bench.py --selftests  # only every piece's own --selftest (seconds)
     python C:/GithubMaster/workshop/bench/bench.py --stack starts/seed/seed.base kits/deny/deny.base ...
                                                        # install these in order, say whether the stack holds
 
-A piece is any folder under guards/ or kits/ with an install.py, plus each start. A new piece shows up
+A piece is any folder under guards/, checks/ or kits/ with an install.py, plus each start. A new piece shows up
 in the grid on the next run; give it a line in ARGS only if its install.py needs arguments.
 
 A cell is "row installed first, then column on top". It is a cross only when something observable went
@@ -46,9 +47,10 @@ G = Path(__file__).resolve().parents[2] / "loadout"
 OUT = Path(__file__).resolve().parent / "STACKS.md"
 # Files more than one install adds to. Their entries are compared one by one (entries()), not as a whole.
 SHARED = {".claude/settings.json", "config/allowed-new.txt", ".gitignore", ".mcp.json",
-          ".claude/hooks/stop_check.py", "config/do-not-edit.txt", "config/memory-types.txt",
+          "config/checks.txt", "config/do-not-edit.txt", "config/memory-types.txt",
           ".obsidian/core-plugins.json", "VAULT.md"}
 SKIP_DIRS = {".git", "graphify-out", "__pycache__"}
+KINDS = ("guards", "checks", "kits")      # every kind of piece that has an install.py
 
 # How to start a workspace, and the command that proves it still works afterwards.
 STARTS = {
@@ -61,7 +63,7 @@ STARTS = {
 # stacking, not graphify, and a real build is slow. The measured stacks do build it.
 VAULT = ["--templates", "docs/00-templates", "--new-notes", "docs/70-research/ideas"]
 ARGS = {
-    "guards/sweep/sweep.repokit": ["--check", "python -c pass"],
+    "checks/gate/gate.base": ["--check", "python -c pass"],
     "kits/templates/templates.base": ["--dest", "docs/00-templates"],
     "kits/obsidian/obsidian.base": VAULT,
     "kits/obsidian/obsidian.base+dash": VAULT,
@@ -81,14 +83,19 @@ EXPECT = {
     ("starts/seed/seed.base", "kits/templates/templates.base"): "ok",
     ("starts/seed/seed.base", "kits/obsidian/obsidian.base"): "ok",
     ("starts/seed/seed.base", "kits/graphify/graphify.base"): "ok",
-    ("guards/layout/layout.repokit", "guards/sweep/sweep.repokit"): "ok",
-    ("kits/deny/deny.base", "guards/sweep/sweep.repokit"): "needs-layout.repokit",
+    ("guards/layout/layout.repokit", "checks/sweep/sweep.repokit"): "ok",
+    ("kits/deny/deny.base", "checks/sweep/sweep.repokit"): "needs-layout.repokit",
+    ("kits/deny/deny.base", "checks/gate/gate.base"): "ok",
+    ("kits/deny/deny.base", "checks/dupes/dupes.clones"): "needs-dupes.graph",
+    ("kits/deny/deny.base", "checks/rebuild/rebuild.island"): "needs-dupes.graph",
+    ("guards/dupes/dupes.graph", "checks/dupes/dupes.clones"): "first:needs-graphify.base",
     ("kits/deny/deny.base", "guards/dupes/dupes.graph"): "needs-graphify.base",
     ("kits/graphify/graphify.base", "guards/dupes/dupes.graph"): "ok",
     ("kits/graphify/graphify.base+map", "guards/dupes/dupes.graph"): "ok",
 }
 # Whole stacks that put every tool to work. Proven and measured on every run; not presets, only proofs.
-EVERYTHING = ["kits/graphify/graphify.base+map", "guards/dupes/dupes.graph", "kits/memory/memory.base",
+EVERYTHING = ["kits/graphify/graphify.base+map", "guards/dupes/dupes.graph", "checks/dupes/dupes.clones",
+              "checks/rebuild/rebuild.island", "kits/memory/memory.base",
               "kits/obsidian/obsidian.base+dash", "kits/rtk/rtk.base", "kits/plugins/plugins.lean"]
 STACKS = {
     "seed alone": ["starts/seed/seed.base"],
@@ -100,7 +107,7 @@ STACKS = {
 
 
 def pieces() -> list[str]:
-    found = sorted(p.parent.relative_to(G).as_posix() for kind in ("guards", "kits")
+    found = sorted(p.parent.relative_to(G).as_posix() for kind in KINDS
                    for p in (G / kind).glob("*/*/install.py"))
     return list(STARTS) + found
 
@@ -156,11 +163,8 @@ def entries(repo: Path) -> set[str]:
     plugins = repo / ".obsidian/core-plugins.json"
     if plugins.is_file():
         out |= {"vault:" + name + "=" + str(on) for name, on in json.loads(plugins.read_text(encoding="utf-8")).items()}
-    sweep = repo / ".claude/hooks/stop_check.py"
-    if sweep.is_file():
-        line = re.search(r"^CHECKS: list\[str\] = (\[.*\])  # set by", sweep.read_text(encoding="utf-8"), re.M)
-        out |= {"check:" + cmd for cmd in (json.loads(line.group(1)) if line else [])}
-    for name in ("config/allowed-new.txt", ".gitignore", "config/do-not-edit.txt", "config/memory-types.txt", "VAULT.md"):
+    for name in ("config/allowed-new.txt", ".gitignore", "config/do-not-edit.txt", "config/memory-types.txt", "VAULT.md",
+                 "config/checks.txt"):
         path = repo / name
         if path.is_file():
             out |= {name + ":" + line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()}
@@ -259,7 +263,7 @@ def measure(repo: Path) -> dict:
 
 def selftests() -> list[tuple[str, bool]]:
     out = []
-    for path in sorted(p for kind in ("starts", "guards", "kits") for p in (G / kind).rglob("*.py")):
+    for path in sorted(p for kind in ("starts", *KINDS) for p in (G / kind).rglob("*.py")):
         if "def selftest(" in path.read_text(encoding="utf-8", errors="replace"):
             done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
                                   encoding="utf-8", errors="replace")
@@ -280,7 +284,7 @@ def render_grid(names: list[str], cells: dict[tuple[str, str], str]) -> list[str
             continue
         lines.append(f"| **{short(first)}** | " + " | ".join(
             "✓" if cells[first, t] == "ok" else "✗ " + cells[first, t] for t in names) + " |")
-    no_installer = sorted(p.relative_to(G).as_posix() for kind in ("guards", "kits")
+    no_installer = sorted(p.relative_to(G).as_posix() for kind in KINDS
                           for p in (G / kind).glob("*/*") if p.is_dir() and not (p / "install.py").is_file())
     return lines + ["", "No `install.py`, so not in the grid: " + (", ".join(f"`{p}`" for p in no_installer) or "none") + "."]
 
@@ -309,7 +313,12 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--stack", nargs="+", metavar="PIECE", help="install these pieces in order and report")
     ap.add_argument("--stacks", action="store_true", help="only the named stacks; keep the grid already in STACKS.md")
+    ap.add_argument("--selftests", action="store_true", help="only run every piece's --selftest (GithubMaster's own gate)")
     a = ap.parse_args()
+    if a.selftests:
+        tests = selftests()
+        print("\n".join(f"{'ok      ' if ok else 'FAILED  '}{path}" for path, ok in tests))
+        return 0 if all(ok for _, ok in tests) else 1
     if a.stack:
         unknown = [p for p in a.stack if p not in pieces()]
         if unknown:

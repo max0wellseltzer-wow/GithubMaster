@@ -40,9 +40,9 @@ SEED_VERSION = "seed/1"
 # The whole protection, in one file, in the repo it protects. Stdlib only. No import
 # from this preset, so it keeps working if the preset is deleted.
 
-# The guard itself lives in C:/GithubMaster/loadout/guards/layout/layout.seed/guard.py, so it can be
-# compared with other layout guards. Seed copies it into the repo, which then needs nothing here.
-GUARD = (Path(__file__).resolve().parents[3] / "guards" / "layout" / "layout.seed" / "guard.py").read_text(encoding="utf-8")
+# The guard is C:/GithubMaster/loadout/guards/layout/guard.py, the one layout guard every workspace
+# gets. Seed copies it into the repo, which then needs nothing here.
+GUARD = (Path(__file__).resolve().parents[3] / "guards" / "layout" / "guard.py").read_text(encoding="utf-8")
 
 # --------------------------------------------------------------------------- check
 
@@ -525,7 +525,7 @@ DENY = [
 
 
 def settings() -> dict:
-    hook = 'python -B "$CLAUDE_PROJECT_DIR/.claude/guard.py"'
+    hook = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/guard.py"'
     return {
         "$schema": "https://json.schemastore.org/claude-code-settings.json",
         "permissions": {"deny": DENY},
@@ -848,6 +848,11 @@ def main() -> int:
 
     if folder.exists() and any(folder.iterdir()):
         parser.error(str(folder) + " is not empty. --update refreshes an existing repo.")
+    dupes = sibling("dupes_guard", "guards/dupes/dupes.graph")
+    twin = dupes.twin_workspace(folder)
+    if twin:
+        parser.error(folder.name + " is a version of " + twin + ", which is already beside it. Work in " + twin
+                     + ". A rebuild is Max's decision: he adds `" + folder.name + "` to " + str(dupes.MACHINE_ALLOWED) + ".")
     if not args.purpose.strip():
         parser.error("--purpose is required: one sentence saying what this is")
     package = (args.name or folder.name).lower().replace("-", "_").replace(".", "_")

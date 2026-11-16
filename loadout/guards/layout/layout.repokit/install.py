@@ -1,9 +1,11 @@
-"""Install the repokit layout guard (session_guard.py) into a repo and wire it.
+"""Install the layout guard with the repokit layout, and wire it.
 
     python C:/GithubMaster/loadout/guards/layout/layout.repokit/install.py <repo>
 
-One layout guard per workspace: refuses a repo that already has another one
-(.claude/guard.py, from layout.seed). Safe to run again; it only adds.
+There is one layout guard, ../guard.py. This piece holds no guard code: it copies that file to
+.claude/hooks/session_guard.py, and the guard picks the repokit layout because of where it sits.
+One layout guard per workspace: refuses a repo that already has one (.claude/guard.py, from seed).
+Safe to run again; it only adds. Run again on an older workspace, it replaces the old guard file.
 """
 
 import shutil
@@ -15,16 +17,16 @@ G = HERE.parents[2]
 sys.path.insert(0, str(G / "kits" / "settings" / "settings.base"))
 import settings_merge  # noqa: E402
 
-HOOK = 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/session_guard.py"'
+HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/session_guard.py"'
 
 
 def install(repo: Path) -> None:
     repo = Path(repo).resolve()
     if (repo / ".claude" / "guard.py").is_file():
-        raise SystemExit("REFUSED: " + str(repo) + " already has a layout guard (.claude/guard.py, layout.seed).")
+        raise SystemExit("REFUSED: " + str(repo) + " already has a layout guard (.claude/guard.py, from seed).")
     dest = repo / ".claude" / "hooks" / "session_guard.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(HERE / "session_guard.py", dest)
+    shutil.copyfile(HERE.parent / "guard.py", dest)
     settings_merge.merge(repo, {
         "SessionStart": [{"hooks": [{"type": "command", "command": HOOK + " --start"}]}],
         "PreToolUse": [{"matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{"type": "command", "command": HOOK}]},

@@ -1,4 +1,10 @@
-"""The repo's one hook. Installed by seed (seed/1).
+"""The layout guard. One file for every workspace, because two copies of a guard drift apart: the fixes one
+gets, the other never does. Which layout applies is decided by where the file was installed:
+
+    .claude/guard.py                 profile "seed"      installed by starts/seed/seed.base
+    .claude/hooks/session_guard.py   profile "repokit"   installed by guards/layout/layout.repokit
+
+A third layout is a third entry in LAYOUTS and HANDOFF_DIRS below, never a third guard.
 
 Claude Code runs this on four events. Nothing here is advice; each branch either
 allows the tool call or refuses it, because a printed warning is not a protection.
@@ -33,24 +39,39 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]   # .claude/guard.py -> the repo root
+HERE = Path(__file__).resolve()
+ROOT = next((p.parent for p in HERE.parents if p.name == ".claude"), HERE.parent)   # the repo root
+SELF = HERE.relative_to(ROOT).as_posix()
+PROFILE = "repokit" if HERE.parent.name == "hooks" else "seed"
 BIG = 40_000              # a Read over this must be searched or ranged instead
 CAP = 3_000               # how much of README / the handoff is printed at startup
 CLAUDE_MD_BUDGET = 2_400
 STARTUP_BUDGET = 9_000    # everything a session reads before anyone types
-HANDOFFS = "docs/80-sessions/handoffs"
+HANDOFF_DIRS = {"seed": ("docs/80-sessions/handoffs",),
+                "repokit": ("docs/80-sessions/handoffs", "brain/handoffs", "handoffs")}
+HANDOFFS = HANDOFF_DIRS[PROFILE]     # the first folder that has a note wins
 WHOLE_OK = (".png", ".jpg", ".jpeg", ".gif", ".pdf", ".ipynb")
 EDITING = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 
 # Where a file may be. A closed list on purpose: the root names exactly the files other
 # programs look for there, so a session cannot leave anything else lying at the top.
-LAYOUT = (
-    "README.md", "CLAUDE.md", "AGENTS.md", "LICENSE", "pyproject.toml",
-    ".gitignore", ".gitattributes", ".mcp.json",
-    "src/**", "tests/**", "tools/*", "config/*", "config/*/*",
-    "docs/README.md", "docs/*/**", "docs/*/*/**",
-    "scratch/**", "data/**", ".claude/*", ".git/**",
-)
+# "seed" says where any file may be (its Stop also audits tracked files against it);
+# "repokit" says where a NEW file may go, so it names no root file at all.
+LAYOUTS = {
+    "seed": (
+        "README.md", "CLAUDE.md", "AGENTS.md", "LICENSE", "pyproject.toml",
+        ".gitignore", ".gitattributes", ".mcp.json",
+        "src/**", "tests/**", "tools/*", "config/*", "config/*/*",
+        "docs/README.md", "docs/*/**", "docs/*/*/**",
+        "scratch/**", "data/**", ".claude/*", ".git/**",
+    ),
+    "repokit": (
+        "scratch/**", "data/derived/**", "data/raw/**", "data/records/**", "data/witness/**",
+        "docs/*/**", "src/**", "tests/**", "tools/*", "config/*", "config/*/*",
+        "brain/**", ".claude/hooks/*", ".obsidian/*", "graphify-out/**", ".git/**",
+    ),
+}
+LAYOUT = LAYOUTS[PROFILE]
 PROTECTED_LIST = "config/do-not-edit.txt"
 EXTRA_LAYOUT = "config/allowed-new.txt"
 STAMP = ".claude/guard.sha256"     # this file's own hash, written when the repo was seeded
@@ -101,12 +122,12 @@ ALLOW_SHELL = (
 )
 OPAQUE_SHELL = (("patch", "patch -p1 < x.patch"), ("git apply", "git apply x.patch"))
 INSIDE = ("src/pkg/core.py", "tests/test_pkg.py", "tools/check.py", "config/x.toml",
-          "docs/30-reference/terms.md", "scratch/anything", "data/raw/f.csv",
-          "README.md", "CLAUDE.md", ".gitattributes")
+          "docs/30-reference/terms.md", "scratch/anything", "data/raw/f.csv") + (
+          ("README.md", "CLAUDE.md", ".gitattributes") if PROFILE == "seed" else ())
 OUTSIDE = ("NOTES.md", "junk/x.py", "docs/loose.md", "src", "x/y/z.txt")
 READS = (  # (path, size, ranged, must refuse)
-    (".claude/guard.py", 21_000, False, True),
-    (".claude/guard.py", 21_000, True, False),
+    (SELF, 21_000, False, True),
+    (SELF, 21_000, True, False),
     ("src/pkg/big.py", 50_000, False, True),
     ("src/pkg/big.py", 50_000, True, False),
     ("README.md", 3_000, False, False),
@@ -189,9 +210,11 @@ def deny(reason: str) -> int:
 
 
 def newest_handoff():
-    folder = ROOT / HANDOFFS
-    notes = sorted(folder.glob("*.md")) if folder.is_dir() else []
-    return notes[-1] if notes else None
+    for folder in HANDOFFS:
+        notes = sorted((ROOT / folder).glob("*.md")) if (ROOT / folder).is_dir() else []
+        if notes:
+            return notes[-1]
+    return None
 
 
 def clip(path) -> str:
@@ -396,7 +419,7 @@ def startup_allowance(relative: str):
     if relative == "README.md":
         return CAP
     note = newest_handoff()
-    if relative.startswith(HANDOFFS + "/") and relative.endswith(".md"):
+    if relative.startswith(HANDOFFS[0] + "/") and relative.endswith(".md"):
         if note is None or relative >= note.relative_to(ROOT).as_posix():
             return CAP
     return None
@@ -492,7 +515,7 @@ def read_refusal(relative: str, size: int, ranged: bool):
     largest file in the repo, a session never needs it, and its refusals explain themselves."""
     if ranged:
         return None
-    if relative.lower() == ".claude/guard.py":
+    if relative.lower() == SELF.lower():
         return ("this is the hook, about " + str(size // 4000 + 1) + "k tokens, and no task "
                 "needs it whole: its refusals say what it wants. Search it, or read it with "
                 "offset and limit.")
