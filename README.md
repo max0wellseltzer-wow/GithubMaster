@@ -24,8 +24,8 @@ Each file's docstring is its documentation; there is no second page per piece.
 
 Checks are one protected list per workspace, `config/checks.txt`: one command per line, each must exit 0.
 Only an installer adds a line. `gate.base --commits` makes git run the same list before every commit.
-A check that fails as a session ends sends it back once. If it still fails, the response is shut down
-there and Max is shown why: one attempt, not Claude Code's eight.
+A check that fails as a session ends sends it back, up to 8 times in one turn. If it still fails, the
+response is shut down there and Max is shown why.
 
 An older workspace is brought up to date by running the installer of each piece it has again: a hook
 is replaced where it stands, never doubled (`settings_merge.merge`). The installer also adds any hook

@@ -2,10 +2,10 @@
 .claude/hooks/check_gate.py. Standard library only.
 
     Stop hook     runs the list when there is work to check (uncommitted changes, or commits not yet
-                  pushed). A failure sends the session back once, with the last lines of the check's
-                  output (exit 2). If the check still fails when the session stops again, the response
-                  is shut down there and Max is shown why (`continue: false`). One attempt, not Claude
-                  Code's eight: seven more rounds of the same failure fix nothing and cost a turn each.
+                  pushed). A failure sends the session back with the last lines of the check's output
+                  (exit 2), up to LIMIT times in one turn. If a check still fails after that, the
+                  response is shut down there and Max is shown why (`continue: false`). Every message
+                  says how many times the session has been sent back and what happens at the limit.
     --run         runs the whole list now, whatever the state, and reports each line. Exit 1 on a
                   failure. This is what a git pre-commit hook calls, so a commit made by any route
                   meets the same list.
@@ -28,6 +28,7 @@ HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
 CHECKS = "config/checks.txt"
 TAIL = 30
+LIMIT = 8        # Max, 2026-11-16: keep 8. It is also Claude Code's own cap on a Stop hook sending a session back.
 
 
 def commands() -> list[str]:
@@ -59,6 +60,22 @@ def run_all() -> int:
     return 1 if failed else 0
 
 
+def sent_back(event: dict) -> int:
+    """How many times in a row this turn has been sent back, counting this one. Kept per session in the
+    checkout's git folder; a stop that is not a continuation starts the count again."""
+    store = Path(git("rev-parse", "--absolute-git-dir") or ROOT) / "gate-sent-back.json"
+    session = str(event.get("session_id") or "?")
+    try:
+        before = json.loads(store.read_text(encoding="utf-8")).get(session, 0) if event.get("stop_hook_active") else 0
+    except (OSError, ValueError):
+        before = 0
+    try:
+        store.write_text(json.dumps({session: before + 1}), encoding="utf-8")
+    except OSError:
+        pass
+    return before + 1
+
+
 def stop(event: dict) -> int:
     if not (git("status", "--porcelain") or git("rev-list", "@{u}..HEAD")):
         return 0
@@ -66,14 +83,16 @@ def stop(event: dict) -> int:
         ok, tail = run(command)
         if ok:
             continue
-        if event.get("stop_hook_active"):        # already sent back this turn, and a check fails: end it here
+        count = sent_back(event)
+        if count > LIMIT:
             print(json.dumps({"continue": False, "stopReason":
-                  f"GATE FAILED: `{command}` fails after the session was sent back to fix it. "
+                  f"GATE FAILED: `{command}` still fails after the session was sent back {LIMIT} times. "
                   f"This work is not finished.\n{tail}"}))
             return 0
-        print(f"CHECK FAILED: `{command}`. You get one attempt: fix what it names, then finish. If a check "
-              f"still fails when you stop again, the response is shut down there and Max is shown the failure. "
-              f"If only Max can fix it, say so now; do not work around it.\n{tail}", file=sys.stderr)
+        print(f"CHECK FAILED: `{command}` (sent back {count} of {LIMIT}). Fix what it names before finishing. "
+              f"After {LIMIT} the response is shut down and Max is shown the failure. If it needs a decision "
+              f"that is Max's, ask him and say so in your final message; do not work around it.\n{tail}",
+              file=sys.stderr)
         return 2
     return 0
 
