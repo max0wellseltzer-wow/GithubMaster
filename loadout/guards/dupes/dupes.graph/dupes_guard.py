@@ -47,7 +47,8 @@ LEAD = re.compile(r"^(?:(?:" + VERSION + r"|my)[_\-])+", re.I)
 REDO = VERSION + r"|rebuild|rewrite|redo|remake|reborn"       # a folder is also a version when it says so
 FOLDER_TAIL = re.compile(r"(?:[_\-. ]?(?:" + REDO + r"))+$", re.I)
 FOLDER_LEAD = re.compile(r"^(?:(?:" + REDO + r"|my)[_\-. ])+", re.I)
-NOISE = {"get", "set", "the", "and", "for", "run", "main", "init", "test", "tests", "new", "make", "util", "utils"}
+NOISE = {"get", "set", "the", "and", "for", "run", "main", "init", "test", "tests", "new", "make", "util", "utils",
+         "check", "git", "selftest", "install"}
 
 
 def sequence(name: str) -> tuple:
