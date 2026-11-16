@@ -83,7 +83,9 @@ RULES = (
     "A new file goes where the layout already allows one - src/, tests/, tools/, config/, "
     "docs/<numbered>/, scratch/, data/ - and nowhere else; a new top-level folder is the "
     "owner's call. Nothing you write may grow what the next session reads at startup. "
-    "One commit per concern. The session cannot end with a stray file, so do not make one."
+    "One commit per concern. The session cannot end with a stray file, so do not make one. "
+    "A check that fails when you finish sends you back once; if it still fails, the response "
+    "is shut down there and the owner is shown why."
 )
 
 
@@ -488,26 +490,38 @@ def sweep() -> list:
     return stray
 
 
-def stop() -> int:
+def unfinished() -> str:
+    """What stands in the way of ending the session, or ""."""
     stray = sweep() + audit()
     if stray:
         listed = "\n".join("  " + path for path in stray[:20])
-        print(str(len(stray)) + " new file(s) outside the layout this repo allows:\n" + listed
-              + "\nMove each one where it belongs, put it in scratch/, or delete it. A new "
-              "top-level folder is the owner's call. The session cannot end while they are "
-              "there.", file=sys.stderr)
-        return 2
+        return (str(len(stray)) + " new file(s) outside the layout this repo allows:\n" + listed
+                + "\nMove each one where it belongs, put it in scratch/, or delete it. A new "
+                "top-level folder is the owner's call.")
     if not (git("status", "--porcelain") or git("rev-list", "@{u}..HEAD")):
-        return 0
+        return ""
     done = subprocess.run([sys.executable, "-B", "tools/check.py"], cwd=ROOT,
                           capture_output=True, text=True)
     if done.returncode != 0:
         tail = "\n".join((done.stdout + done.stderr).strip().splitlines()[-30:])
-        print("tools/check.py failed (exit " + str(done.returncode) + "). Fix it before "
-              "finishing, or say plainly in your final message that it still fails and why.\n"
-              + tail, file=sys.stderr)
-        return 2
-    return 0
+        return "tools/check.py failed (exit " + str(done.returncode) + ").\n" + tail
+    return ""
+
+
+def stop(event: dict) -> int:
+    """One attempt, not Claude Code's eight: the same failure seven more times fixes nothing."""
+    problem = unfinished()
+    if not problem:
+        return 0
+    if event.get("stop_hook_active"):       # already sent back this turn: end the response here
+        print(json.dumps({"continue": False, "stopReason":
+              "GUARD: the session was sent back once and this still stands. The work is not "
+              "finished.\n" + problem}))
+        return 0
+    print(problem + "\nYou get one attempt: fix it, then finish. If it still stands when you "
+          "stop again, the response is shut down there and the owner is shown why. If only the "
+          "owner can fix it, say so now; do not work around it.", file=sys.stderr)
+    return 2
 
 
 def read_refusal(relative: str, size: int, ranged: bool):
@@ -534,7 +548,7 @@ def main() -> int:
     except (json.JSONDecodeError, ValueError):
         event = {}
     if "--stop" in sys.argv:
-        return stop()
+        return stop(event)
     tool = event.get("tool_name", "")
     tool_input = event.get("tool_input") or {}
     if tool == "Bash":

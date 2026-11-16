@@ -2,9 +2,10 @@
 .claude/hooks/check_gate.py. Standard library only.
 
     Stop hook     runs the list when there is work to check (uncommitted changes, or commits not yet
-                  pushed). The first failure refuses to let the session end (exit 2) and prints the
-                  last lines of its output. Claude Code caps a Stop hook's refusals, so a check that
-                  cannot pass does not loop forever; the session must then say so in its last message.
+                  pushed). A failure sends the session back once, with the last lines of the check's
+                  output (exit 2). If the check still fails when the session stops again, the response
+                  is shut down there and Max is shown why (`continue: false`). One attempt, not Claude
+                  Code's eight: seven more rounds of the same failure fix nothing and cost a turn each.
     --run         runs the whole list now, whatever the state, and reports each line. Exit 1 on a
                   failure. This is what a git pre-commit hook calls, so a commit made by any route
                   meets the same list.
@@ -58,16 +59,22 @@ def run_all() -> int:
     return 1 if failed else 0
 
 
-def stop() -> int:
+def stop(event: dict) -> int:
     if not (git("status", "--porcelain") or git("rev-list", "@{u}..HEAD")):
         return 0
     for command in commands():
         ok, tail = run(command)
-        if not ok:
-            print(f"CHECK FAILED: `{command}`. Fix what it names before finishing. If it needs a decision "
-                  f"that is Max's, ask him and say so in your final message; do not work around it.\n{tail}",
-                  file=sys.stderr)
-            return 2
+        if ok:
+            continue
+        if event.get("stop_hook_active"):        # already sent back this turn, and a check fails: end it here
+            print(json.dumps({"continue": False, "stopReason":
+                  f"GATE FAILED: `{command}` fails after the session was sent back to fix it. "
+                  f"This work is not finished.\n{tail}"}))
+            return 0
+        print(f"CHECK FAILED: `{command}`. You get one attempt: fix what it names, then finish. If a check "
+              f"still fails when you stop again, the response is shut down there and Max is shown the failure. "
+              f"If only Max can fix it, say so now; do not work around it.\n{tail}", file=sys.stderr)
+        return 2
     return 0
 
 
@@ -79,10 +86,10 @@ def main() -> int:
     if "--run" in sys.argv:
         return run_all()
     try:
-        json.load(sys.stdin)
+        event = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
-        pass
-    return stop()
+        event = {}
+    return stop(event)
 
 
 if __name__ == "__main__":
