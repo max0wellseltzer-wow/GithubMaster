@@ -4,7 +4,15 @@ Every guard and kit writes the files other pieces also write through these four 
 Each only appends what is missing, so a second install adds nothing and no piece can drop
 another's entries.
 
-    merge(repo, hooks, deny)       .claude/settings.json: hook groups and deny rules
+    merge(repo, hooks, deny)       .claude/settings.json: hook groups and deny rules. A group that runs the
+                                   same script with other python flags is replaced where it stands, so
+                                   a newer installer run on an old workspace updates the hook and never
+                                   doubles it. That re-run is the whole migrate step.
+    check(repo, commands)          config/checks.txt: commands that must pass before a session ends
+                                   (checks/gate/gate.base runs them). The list is protected here: only
+                                   an installer adds a line, and no session edits or removes one.
+    unhook(repo, needle)           .claude/settings.json: a piece removes its own retired hook
+    piece(path)                    another piece's install.py, imported by path
     allow_new(repo, patterns)      config/allowed-new.txt: where a kit's files may go, which
                                    every layout guard reads, so a kit's files are never strays
     ignore(repo, lines)            .gitignore
@@ -17,10 +25,21 @@ another's entries.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
 SCHEMA = "https://json.schemastore.org/claude-code-settings.json"
+CHECKS = "config/checks.txt"
+PROTECTED = "config/do-not-edit.txt"
+PYTHON_FLAGS = re.compile(r"^python(\s+-[A-Za-z]+)*\s+")
+
+
+def script(group: dict) -> tuple:
+    """What a hook group runs, without python's own flags: `python -B x.py --stop` and
+    `python -S -B x.py --stop` are the same hook."""
+    return (group.get("matcher"),
+            tuple(PYTHON_FLAGS.sub("python ", hook.get("command", "")) for hook in group.get("hooks", [])))
 
 
 def merge(repo: Path, hooks: dict | None = None, deny: list | None = None) -> dict:
@@ -33,10 +52,43 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None) -> di
         have.extend(rule for rule in deny if rule not in have)
     for event, groups in (hooks or {}).items():
         have = settings.setdefault("hooks", {}).setdefault(event, [])
-        have.extend(group for group in groups if group not in have)
+        for group in groups:
+            same = [i for i, old in enumerate(have) if script(old) == script(group)]
+            if same:
+                have[same[0]] = group
+            else:
+                have.append(group)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
     return settings
+
+
+def piece(path: Path):
+    """Import another piece's file by its path, so one installer can call another's install()."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(re.sub(r"\W", "_", path.parent.name + "_" + path.stem), path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def unhook(repo: Path, needle: str) -> int:
+    """Remove every hook group whose command mentions `needle`. For a piece retiring its OWN old hook
+    when it is run on an older workspace; never for another piece's. Returns how many were removed."""
+    target = Path(repo) / ".claude" / "settings.json"
+    settings = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
+    removed = 0
+    for event, groups in list(settings.get("hooks", {}).items()):
+        kept = [group for group in groups if not any(needle in hook.get("command", "") for hook in group.get("hooks", []))]
+        removed += len(groups) - len(kept)
+        if kept:
+            settings["hooks"][event] = kept
+        else:
+            del settings["hooks"][event]
+    if removed:
+        target.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    return removed
 
 
 def append_lines(path: Path, lines: list, header: str = "") -> list:
@@ -54,6 +106,16 @@ def append_lines(path: Path, lines: list, header: str = "") -> list:
 
 def allow_new(repo: Path, patterns: list, by: str = "") -> list:
     return append_lines(Path(repo) / "config" / "allowed-new.txt", patterns, "# added by " + by if by else "")
+
+
+def check(repo: Path, commands: list, by: str = "") -> list:
+    """Add commands to the check list, creating and protecting it. Returns the commands added."""
+    repo = Path(repo)
+    append_lines(repo / CHECKS, ["# One command per line, run from the repo root. Each must exit 0 before a session ends.",
+                                 "# Only an installer adds a line. Sessions cannot edit this file."])
+    append_lines(repo / PROTECTED, [CHECKS])
+    merge(repo, deny=[f"Edit({CHECKS})", f"Write({CHECKS})"])
+    return append_lines(repo / CHECKS, commands, "# added by " + by if by else "")
 
 
 def ignore(repo: Path, lines: list, by: str = "") -> list:
@@ -109,6 +171,16 @@ def selftest() -> int:
             problems.append("an existing Stop hook was dropped, or a group was added twice")
         if out["hooks"]["SessionStart"] != [b]:
             problems.append("a new event was not added")
+        old, new = ({"matcher": "Bash", "hooks": [{"type": "command", "command": f"python {flags}x.py --stop"}]}
+                    for flags in ("-B ", "-S -B "))
+        merge(repo, {"PreToolUse": [old, b]})
+        if merge(repo, {"PreToolUse": [new]})["hooks"]["PreToolUse"] != [new, b]:
+            problems.append("a hook given new python flags was doubled or moved")
+        check(repo, ["python t.py"], "kit")
+        check(repo, ["python t.py", "python u.py"], "kit")
+        listed = [line for line in (repo / CHECKS).read_text(encoding="utf-8").splitlines() if line[:1] not in "#"]
+        if listed != ["python t.py", "python u.py"] or CHECKS not in (repo / PROTECTED).read_text(encoding="utf-8"):
+            problems.append("check did not add each command once, or left the list unprotected: " + str(listed))
         (repo / ".gitignore").write_text("x/\n", encoding="utf-8")
         ignore(repo, ["y/", "x/"], "kit")
         ignore(repo, ["y/"], "kit")
