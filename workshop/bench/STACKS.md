@@ -8,13 +8,13 @@ Read at start = bytes every session in that workspace is made to read before any
 
 | stack | pieces | holds | files | read at start | per shell command | per edit | per reply end | fresh Stop |
 |---|---|---|---|---|---|---|---|---|
-| **seed alone** | seed.base | ✓ | 26 | 2,964 bytes (~741 tokens) | 1 hooks, 107 ms | 2 hooks, 212 ms | 2 hooks, 896 ms | ✓ ends |
-| **lean** | seed.base + deny.base + rtk.base + plugins.lean | ✓ | 27 | 2,964 bytes (~741 tokens) | 3 hooks, 270 ms | 2 hooks, 217 ms | 2 hooks, 947 ms | ✓ ends |
-| **knowing** | seed.base + deny.base + templates.base + graphify.base+map + dupes.graph + dupes.clones + rebuild.island + memory.base + obsidian.base+dash + rtk.base + plugins.lean | ✓ | 51 | 7,332 bytes (~1,833 tokens) | 3 hooks, 403 ms | 4 hooks, 696 ms | 3 hooks, 1991 ms | ✓ ends |
-| **project alone** | project.base | ✓ | 55 | 3,324 bytes (~831 tokens) | 1 hooks, 112 ms | 3 hooks, 366 ms | 2 hooks, 800 ms | ✓ ends |
-| **full** | project.base + graphify.base+map + dupes.graph + dupes.clones + rebuild.island + memory.base + obsidian.base+dash + rtk.base + plugins.lean | ✓ | 62 | 7,037 bytes (~1,759 tokens) | 3 hooks, 255 ms | 4 hooks, 409 ms | 2 hooks, 693 ms | ✓ ends |
-| **stack guarded** | layout.repokit + gate.base + sweep.repokit + rules.base + graphify.base + dupes.graph + dupes.clones + rebuild.island | ✓ | 14 | 569 bytes (~142 tokens) | 1 hooks, 102 ms | 3 hooks, 304 ms | 2 hooks, 678 ms | ✓ ends |
-| **stack judged** | layout.repokit + gate.base + sweep.repokit + rules.base + graphify.base + dupes.graph + dupes.clones + rebuild.island + rebuild.judge | ✓ | 15 | 569 bytes (~142 tokens) | 1 hooks, 99 ms | 3 hooks, 301 ms | 2 hooks, 685 ms | ✓ ends |
+| **seed alone** | seed.base | ✓ | 26 | 2,964 bytes (~741 tokens) | 1 hooks, 96 ms | 2 hooks, 193 ms | 2 hooks, 852 ms | ✓ ends |
+| **lean** | seed.base + deny.base + rtk.base + plugins.lean | ✓ | 27 | 2,964 bytes (~741 tokens) | 3 hooks, 245 ms | 2 hooks, 215 ms | 2 hooks, 873 ms | ✓ ends |
+| **knowing** | seed.base + deny.base + templates.base + graphify.base+map + dupes.graph + dupes.clones + rebuild.island + memory.base + obsidian.base+dash + rtk.base + plugins.lean | ✓ | 51 | 7,337 bytes (~1,834 tokens) | 3 hooks, 246 ms | 4 hooks, 384 ms | 3 hooks, 1129 ms | ✓ ends |
+| **project alone** | project.base | ✓ | 55 | 3,324 bytes (~831 tokens) | 1 hooks, 95 ms | 3 hooks, 289 ms | 2 hooks, 671 ms | ✓ ends |
+| **full** | project.base + graphify.base+map + dupes.graph + dupes.clones + rebuild.island + memory.base + obsidian.base+dash + rtk.base + plugins.lean | ✓ | 62 | 7,042 bytes (~1,760 tokens) | 3 hooks, 243 ms | 4 hooks, 381 ms | 2 hooks, 682 ms | ✓ ends |
+| **stack guarded** | layout.repokit + gate.base + sweep.repokit + rules.base + graphify.base + dupes.graph + dupes.clones + rebuild.island | ✓ | 14 | 569 bytes (~142 tokens) | 1 hooks, 94 ms | 3 hooks, 282 ms | 2 hooks, 666 ms | ✓ ends |
+| **stack judged** | layout.repokit + gate.base + sweep.repokit + rules.base + graphify.base + dupes.graph + dupes.clones + rebuild.island + rebuild.judge | ✓ | 15 | 569 bytes (~142 tokens) | 1 hooks, 95 ms | 3 hooks, 291 ms | 2 hooks, 663 ms | ✓ ends |
 
 Selftests: `checks/dupes/dupes.clones/dupes_check.py` ✓, `checks/rebuild/rebuild.island/island_check.py` ✓, `checks/rebuild/rebuild.judge/judge_check.py` ✓, `guards/dupes/dupes.graph/dupes_guard.py` ✓, `kits/settings/settings.base/settings_merge.py` ✓, `starts/seed/seed.base/seed.py` ✓.
 

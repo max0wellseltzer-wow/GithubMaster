@@ -4,7 +4,8 @@ Every guard and kit writes the files other pieces also write through these four 
 Each only appends what is missing, so a second install adds nothing and no piece can drop
 another's entries.
 
-    merge(repo, hooks, deny)       .claude/settings.json: hook groups and deny rules. A group that runs the
+    merge(repo, hooks, deny, ask)  .claude/settings.json: hook groups, deny and ask rules. A `Bash(...)` rule is
+                                   written for PowerShell and for `git -C <folder>` too. A group that runs the
                                    same script with other python flags is replaced where it stands, so
                                    a newer installer run on an old workspace updates the hook and never
                                    doubles it. That re-run is the whole migrate step.
@@ -42,14 +43,27 @@ def script(group: dict) -> tuple:
             tuple(PYTHON_FLAGS.sub("python ", hook.get("command", "")) for hook in group.get("hooks", [])))
 
 
-def merge(repo: Path, hooks: dict | None = None, deny: list | None = None) -> dict:
-    """Append each hook group and deny rule that is not already present. Returns the new settings."""
+def forms(rules: list) -> list:
+    """Claude Code matches a rule against the command as typed. So each `Bash(...)` rule is written for both
+    shells, and each git rule also as `git -C <folder> ...`. Any other rule is returned as it is."""
+    out = []
+    for rule in rules:
+        typed = rule[5:-1] if rule.startswith("Bash(") else ""
+        spelled = [typed] + ([typed.replace("git ", "git -C * ", 1)] if typed.startswith("git ") else [])
+        out += [f"{shell}({form})" for form in spelled for shell in ("Bash", "PowerShell")] if typed else [rule]
+    return out
+
+
+def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: list | None = None) -> dict:
+    """Append each hook group, deny rule and ask rule that is not already present, a shell rule in every
+    form (forms). Returns the new settings."""
     target = Path(repo) / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
     settings.setdefault("$schema", SCHEMA)
-    if deny:
-        have = settings.setdefault("permissions", {}).setdefault("deny", [])
-        have.extend(rule for rule in deny if rule not in have)
+    for kind, rules in (("deny", deny), ("ask", ask)):
+        if rules:
+            have = settings.setdefault("permissions", {}).setdefault(kind, [])
+            have.extend(rule for rule in forms(rules) if rule not in have)
     for event, groups in (hooks or {}).items():
         have = settings.setdefault("hooks", {}).setdefault(event, [])
         for group in groups:
@@ -160,12 +174,16 @@ def selftest() -> int:
             "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "a"}]}]}}), encoding="utf-8")
         b = {"hooks": [{"type": "command", "command": "b"}]}
         merge(repo, {"Stop": [b], "SessionStart": [b]}, ["Read(.env)", "Bash(rm -rf*)"])
-        out = merge(repo, {"Stop": [b]}, ["Bash(rm -rf*)"])
+        merge(repo, ask=["Bash(git commit*)"])
+        out = merge(repo, {"Stop": [b]}, ["Bash(rm -rf*)"], ["Bash(git commit*)", "Bash(git push*)"])
+        commit = ["Bash(git commit*)", "PowerShell(git commit*)", "Bash(git -C * commit*)", "PowerShell(git -C * commit*)"]
+        if out["permissions"]["ask"] != commit + [rule.replace("commit", "push") for rule in commit]:
+            problems.append("ask is not the union in order, in every form: " + str(out["permissions"]["ask"]))
         if out.get("model") != "opus" or out.get("env") != {"X": "1"}:
             problems.append("a key it was not given changed")
         if out["permissions"]["allow"] != ["Bash(ls)"]:
             problems.append("permissions.allow changed")
-        if out["permissions"]["deny"] != ["Read(.env)", "Bash(rm -rf*)"]:
+        if out["permissions"]["deny"] != ["Read(.env)", "Bash(rm -rf*)", "PowerShell(rm -rf*)"]:
             problems.append("deny is not the union in order: " + str(out["permissions"]["deny"]))
         if [g["hooks"][0]["command"] for g in out["hooks"]["Stop"]] != ["a", "b"]:
             problems.append("an existing Stop hook was dropped, or a group was added twice")
