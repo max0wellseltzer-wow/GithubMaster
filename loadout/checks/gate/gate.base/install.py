@@ -45,7 +45,8 @@ def install(repo: Path, checks: list = (), commits: bool = False, by: str = "gat
         hook.parent.mkdir(exist_ok=True)
         hook.write_text(PRE_COMMIT, encoding="utf-8", newline="\n")
         subprocess.run(["git", "config", "core.hooksPath", ".githooks"], cwd=repo, check=True)
-        settings_merge.allow_new(repo, [".githooks/*"], "gate.base")
+        settings_merge.append_lines(repo / ".gitattributes", [".githooks/* text eol=lf"])   # CRLF breaks a sh hook
+        settings_merge.allow_new(repo, [".githooks/*", ".gitattributes"], "gate.base")
         settings_merge.merge(repo, deny=["Bash(git commit*--no-verify*)", "Bash(git commit -n*)",
                                          "Bash(git config*core.hooksPath*)"])
 
