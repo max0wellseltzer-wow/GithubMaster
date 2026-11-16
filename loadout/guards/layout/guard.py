@@ -3,8 +3,9 @@ gets, the other never does. Which layout applies is decided by where the file wa
 
     .claude/guard.py                 profile "seed"      installed by starts/seed/seed.base
     .claude/hooks/session_guard.py   profile "repokit"   installed by guards/layout/layout.repokit
+    loadout/guards/layout/guard.py   profile "master"    GithubMaster itself, run where it lives (edits only)
 
-A third layout is a third entry in LAYOUTS and HANDOFF_DIRS below, never a third guard.
+Another layout is another entry in LAYOUTS and HANDOFF_DIRS below, never another guard.
 
 Claude Code runs this on four events. Nothing here is advice; each branch either
 allows the tool call or refuses it, because a printed warning is not a protection.
@@ -40,14 +41,15 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve()
-ROOT = next((p.parent for p in HERE.parents if p.name == ".claude"), HERE.parent)   # the repo root
+MASTER = HERE.parent.name == "layout"      # run where it lives, in GithubMaster: loadout/guards/layout/guard.py
+ROOT = next((p.parent for p in HERE.parents if p.name == ".claude"), HERE.parents[3] if MASTER else HERE.parent)
 SELF = HERE.relative_to(ROOT).as_posix()
-PROFILE = "repokit" if HERE.parent.name == "hooks" else "seed"
+PROFILE = "master" if MASTER else "repokit" if HERE.parent.name == "hooks" else "seed"
 BIG = 40_000              # a Read over this must be searched or ranged instead
 CAP = 3_000               # how much of README / the handoff is printed at startup
 CLAUDE_MD_BUDGET = 2_400
 STARTUP_BUDGET = 9_000    # everything a session reads before anyone types
-HANDOFF_DIRS = {"seed": ("docs/80-sessions/handoffs",),
+HANDOFF_DIRS = {"seed": ("docs/80-sessions/handoffs",), "master": (),     # GithubMaster holds no handoffs
                 "repokit": ("docs/80-sessions/handoffs", "brain/handoffs", "handoffs")}
 HANDOFFS = HANDOFF_DIRS[PROFILE]     # the first folder that has a note wins
 WHOLE_OK = (".png", ".jpg", ".jpeg", ".gif", ".pdf", ".ipynb")
@@ -69,6 +71,13 @@ LAYOUTS = {
         "scratch/**", "data/derived/**", "data/raw/**", "data/records/**", "data/witness/**",
         "docs/*/**", "src/**", "tests/**", "tools/*", "config/*", "config/*/*",
         "brain/**", ".claude/hooks/*", ".obsidian/*", "graphify-out/**", ".git/**",
+    ),
+    # GithubMaster: where a NEW file may go. Nothing at the root. Code and lists anywhere under loadout/
+    # and in the bench; a new page (.md) only where pages are kept: note templates, a start's skeleton, a vault.
+    "master": (
+        "loadout/*.py", "loadout/*.txt", "loadout/*.json", "loadout/*/.gitkeep", "loadout/*/.gitignore",
+        "loadout/kits/templates/**", "loadout/starts/*/*/skeleton/**",
+        "workshop/bench/*.py", "workshop/bench/*.txt", "workshop/vaults/**", ".git/**",
     ),
 }
 LAYOUT = LAYOUTS[PROFILE]
@@ -419,7 +428,7 @@ def startup_allowance(relative: str):
     if relative == "README.md":
         return CAP
     note = newest_handoff()
-    if relative.startswith(HANDOFFS[0] + "/") and relative.endswith(".md"):
+    if HANDOFFS and relative.startswith(HANDOFFS[0] + "/") and relative.endswith(".md"):
         if note is None or relative >= note.relative_to(ROOT).as_posix():
             return CAP
     return None
@@ -432,7 +441,7 @@ def guard_edit(tool: str, tool_input: dict, path, relative: str) -> int:
                         "is genuinely wrong, say so and stop; the owner changes that list.")
     if not path.exists() and not inside_layout(relative):
         return deny(relative + " is a new file outside the layout this repo allows. Put it in "
-                    "scratch/, or a folder the layout already names; a new top-level folder is "
+                    + ("" if MASTER else "scratch/, or ") + "a folder the layout already names; a new top-level folder is "
                     "the owner's call.")
     allowance = startup_allowance(relative)
     if allowance is None:

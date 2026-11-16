@@ -309,10 +309,10 @@ def replay(repo: Path, tool: str, typed: str) -> str:
         blocks = [block for line in done.stdout.splitlines() if line.startswith("{")
                   for message in [json.loads(line).get("message")] if isinstance(message, dict)
                   for block in message.get("content") or [] if isinstance(block, dict)]
-        used = [b["id"] for b in blocks if b.get("type") == "tool_use" and b.get("name") == tool
-                and typed in " ".join(map(str, b["input"].values())).replace("\\", "/")]
+        used = [b["id"] for b in blocks if b.get("type") == "tool_use" and b.get("name") == tool      # exactly as typed
+                and (b["input"].get("command") == typed or Path(str(b["input"].get("file_path"))) == repo / typed)]
         for block in blocks:
-            if block.get("type") == "tool_result" and block.get("tool_use_id") in used:
+            if block.get("type") == "tool_result" and block.get("tool_use_id") in used[:1]:
                 return next((word for mark, word in ANSWERS if mark in str(block.get("content"))), "allowed")
     return "not-tried"
 
