@@ -88,6 +88,7 @@ EXPECT = {
     ("kits/deny/deny.base", "checks/gate/gate.base"): "ok",
     ("kits/deny/deny.base", "checks/dupes/dupes.clones"): "needs-dupes.graph",
     ("kits/deny/deny.base", "checks/rebuild/rebuild.island"): "needs-dupes.graph",
+    ("kits/deny/deny.base", "checks/rebuild/rebuild.judge"): "needs-dupes.graph",
     ("guards/dupes/dupes.graph", "checks/dupes/dupes.clones"): "first:needs-graphify.base",
     ("kits/deny/deny.base", "guards/dupes/dupes.graph"): "needs-graphify.base",
     ("kits/graphify/graphify.base", "guards/dupes/dupes.graph"): "ok",
