@@ -151,7 +151,7 @@ def index() -> dict[str, set]:
 
 def nearest(stem: str, names: list, known: dict, skip: str = "") -> list[tuple]:
     """Up to three existing files that share two or more words with a new file's name and the names it
-    defines: (file, the shared words, some of its names). Words, not meaning: a pointer to read, no verdict."""
+    defines: (file, the shared words, its names that hold them). Words, not meaning: a pointer, no verdict."""
     want = {w for name in [stem, *names] for w in sequence(name) if len(w) > 2 and w not in NOISE}
     theirs = defaultdict(set)
     for name, files in known.items():
@@ -161,7 +161,8 @@ def nearest(stem: str, names: list, known: dict, skip: str = "") -> list[tuple]:
     for file, have in theirs.items():
         shared = want & ({w for name in have for w in sequence(name)} | set(sequence(Path(file).stem)))
         if file != skip and len(shared) >= 2:
-            scored.append((-len(shared), file, sorted(shared), sorted(have)[:4]))
+            scored.append((-len(shared), file, sorted(shared),
+                           sorted(name for name in have if shared & set(sequence(name)))[:4] or [Path(file).name]))
     return [(file, shared, some) for _, file, shared, some in sorted(scored)[:3]]
 
 
