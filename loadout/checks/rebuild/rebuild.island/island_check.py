@@ -11,11 +11,10 @@ MIN_REPO lines of code, fails this check.
                existing code defines, or a changed existing file does the same to it. New files that name
                each other are one block, and one joined file joins its whole block.
 
-    (no flag)   reports each island once, then lets the session end: whether new work is a rebuild is
-                Max's decision, and a session must not sit in a loop it cannot leave
-    --strict    fails every time. For a repo's pre-commit hook: the island is not committed until it is
-                joined, deleted, or allowed.
     --selftest
+
+It fails every time the island is there. Looping is the gate's business, not this check's: the gate sends
+a session back once and then shuts the response, so Max always sees an island that was left standing.
 
 Three ways out, said in the message: use the existing code and delete the island; join the new code to
 what will call it; or Max adds its folder to config/twins-allowed.txt (a deliberate second build).
@@ -25,8 +24,6 @@ What it cannot see, stated: a rebuild that imports one helper from the old code 
 
 from __future__ import annotations
 
-import hashlib
-import json
 import re
 import subprocess
 import sys
@@ -40,7 +37,6 @@ MIN_ISLAND = 150      # lines of new code that stand alone
 MIN_REPO = 300        # with less code than this there is nothing to rebuild
 IMPORT = re.compile(r"^\s*(?:from\b|import\b|use\b|#include\b|using\b)|\b(?:require|import)\s*\(|\bimportlib\b|\bfrom\s+['\"]")
 WORD = re.compile(r"[A-Za-z_]\w*")
-STATE = ".git/island-reported.json"
 
 
 def git(*args: str) -> str:
@@ -116,16 +112,10 @@ def islands() -> list[tuple[int, list]]:
     return sorted((item for item in sized if item[0] >= MIN_ISLAND), reverse=True)
 
 
-def check(strict: bool) -> int:
+def check() -> int:
     found = islands()
     if not found:
         return 0
-    state = guard.ROOT / STATE
-    mark = hashlib.sha1(json.dumps(found).encode()).hexdigest()
-    if not strict and state.parent.is_dir():
-        if mark in json.loads(guard.read(state) or "[]"):
-            return 0
-        state.write_text(json.dumps([mark]), encoding="utf-8")
     known = guard.index()
     for size, files in found:
         print(f"ISLAND: {size} lines of new code in {len(files)} file(s) use nothing this repo already had, and "
@@ -137,8 +127,7 @@ def check(strict: bool) -> int:
     print("That is what a rebuild looks like. Three ways out. If existing code already does this job, use it and "
           "delete the new files. If this is new work, join it to the code that will call it. If it is a deliberate "
           f"second build, that is Max's decision, not yours: he adds its folder to {guard.ALLOWED}. Ask him, say "
-          "so in your final message, and do not build further on it until he answers."
-          + ("" if strict else " Reported once; it will not block again unless the island changes."))
+          "so in your final message, and do not build further on it until he answers.")
     return 1
 
 
@@ -155,26 +144,25 @@ def selftest() -> int:
         for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
             subprocess.run(["git", *args], cwd=root, capture_output=True)
 
-        def run(strict=False):
+        def run():
             with contextlib.redirect_stdout(io.StringIO()):
-                return check(strict)
+                return check()
 
         (root / "src/fast").mkdir()
         (root / "src/fast/engine.py").write_text("def fetch(value):\n" + filler + "    return value\n", encoding="utf-8")
         (root / "src/fast/runner.py").write_text("from fast import engine\n\ndef go(value):\n    return engine.fetch(value)\n", encoding="utf-8")
         cases = [("a block of new code that uses nothing", run(), 1),
-                 ("the same island again, already reported", run(), 0),
-                 ("the same island, --strict", run(True), 1)]
+                 ("the same island again: it fails every time", run(), 1)]
         (root / guard.ALLOWED).write_text("src/fast\n", encoding="utf-8")
-        cases.append(("an island Max allowed", run(True), 0))
+        cases.append(("an island Max allowed", run(), 0))
         (root / guard.ALLOWED).unlink()
         (root / "src/fast/runner.py").write_text(
             "from fast import engine\nfrom app import price_store\n\ndef go(value):\n    return engine.fetch(price_store.load_prices(value))\n",
             encoding="utf-8")
-        cases.append(("one file imports existing code, so its block is joined", run(True), 0))
+        cases.append(("one file imports existing code, so its block is joined", run(), 0))
         (root / "src/fast/runner.py").unlink()
         (root / "src/fast/engine.py").write_text("def fetch(value):\n    return value\n", encoding="utf-8")
-        cases.append(("a small new file that uses nothing", run(True), 0))
+        cases.append(("a small new file that uses nothing", run(), 0))
         problems = [f"{label}: wanted {want}, got {got}" for label, got, want in cases if got != want]
     for line in problems:
         print("  " + line, file=sys.stderr)
@@ -184,4 +172,4 @@ def selftest() -> int:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    sys.exit(selftest() if "--selftest" in sys.argv else check("--strict" in sys.argv))
+    sys.exit(selftest() if "--selftest" in sys.argv else check())
