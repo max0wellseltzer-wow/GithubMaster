@@ -8,13 +8,13 @@ Read at start = bytes every session in that workspace is made to read before any
 
 | stack | pieces | holds | files | read at start | per shell command | per edit | per reply end | fresh Stop |
 |---|---|---|---|---|---|---|---|---|
-| **seed alone** | seed.base | ✓ | 26 | 2,964 bytes (~741 tokens) | 1 hooks, 101 ms | 2 hooks, 212 ms | 2 hooks, 904 ms | ✓ ends |
-| **lean** | seed.base + deny.base + rtk.base + plugins.lean | ✓ | 27 | 2,964 bytes (~741 tokens) | 3 hooks, 267 ms | 2 hooks, 216 ms | 2 hooks, 912 ms | ✓ ends |
-| **knowing** | seed.base + deny.base + templates.base + graphify.base+map + dupes.graph + dupes.clones + rebuild.island + memory.base + obsidian.base+dash + rtk.base + plugins.lean | ✓ | 51 | 7,332 bytes (~1,833 tokens) | 3 hooks, 265 ms | 4 hooks, 426 ms | 3 hooks, 2115 ms | ✓ ends |
-| **project alone** | project.base | ✓ | 55 | 3,324 bytes (~831 tokens) | 1 hooks, 152 ms | 3 hooks, 386 ms | 2 hooks, 1409 ms | ✓ ends |
-| **full** | project.base + graphify.base+map + dupes.graph + dupes.clones + rebuild.island + memory.base + obsidian.base+dash + rtk.base + plugins.lean | ✓ | 62 | 7,037 bytes (~1,759 tokens) | 3 hooks, 317 ms | 4 hooks, 483 ms | 2 hooks, 903 ms | ✓ ends |
-| **stack guarded** | layout.repokit + gate.base + sweep.repokit + rules.base + graphify.base + dupes.graph + dupes.clones + rebuild.island | ✓ | 14 | 569 bytes (~142 tokens) | 1 hooks, 109 ms | 3 hooks, 378 ms | 2 hooks, 887 ms | ✓ ends |
-| **stack judged** | layout.repokit + gate.base + sweep.repokit + rules.base + graphify.base + dupes.graph + dupes.clones + rebuild.island + rebuild.judge | ✓ | 15 | 569 bytes (~142 tokens) | 1 hooks, 120 ms | 3 hooks, 380 ms | 2 hooks, 802 ms | ✓ ends |
+| **seed alone** | seed.base | ✓ | 26 | 2,964 bytes (~741 tokens) | 1 hooks, 107 ms | 2 hooks, 212 ms | 2 hooks, 896 ms | ✓ ends |
+| **lean** | seed.base + deny.base + rtk.base + plugins.lean | ✓ | 27 | 2,964 bytes (~741 tokens) | 3 hooks, 270 ms | 2 hooks, 217 ms | 2 hooks, 947 ms | ✓ ends |
+| **knowing** | seed.base + deny.base + templates.base + graphify.base+map + dupes.graph + dupes.clones + rebuild.island + memory.base + obsidian.base+dash + rtk.base + plugins.lean | ✓ | 51 | 7,332 bytes (~1,833 tokens) | 3 hooks, 403 ms | 4 hooks, 696 ms | 3 hooks, 1991 ms | ✓ ends |
+| **project alone** | project.base | ✓ | 55 | 3,324 bytes (~831 tokens) | 1 hooks, 112 ms | 3 hooks, 366 ms | 2 hooks, 800 ms | ✓ ends |
+| **full** | project.base + graphify.base+map + dupes.graph + dupes.clones + rebuild.island + memory.base + obsidian.base+dash + rtk.base + plugins.lean | ✓ | 62 | 7,037 bytes (~1,759 tokens) | 3 hooks, 255 ms | 4 hooks, 409 ms | 2 hooks, 693 ms | ✓ ends |
+| **stack guarded** | layout.repokit + gate.base + sweep.repokit + rules.base + graphify.base + dupes.graph + dupes.clones + rebuild.island | ✓ | 14 | 569 bytes (~142 tokens) | 1 hooks, 102 ms | 3 hooks, 304 ms | 2 hooks, 678 ms | ✓ ends |
+| **stack judged** | layout.repokit + gate.base + sweep.repokit + rules.base + graphify.base + dupes.graph + dupes.clones + rebuild.island + rebuild.judge | ✓ | 15 | 569 bytes (~142 tokens) | 1 hooks, 99 ms | 3 hooks, 301 ms | 2 hooks, 685 ms | ✓ ends |
 
 Selftests: `checks/dupes/dupes.clones/dupes_check.py` ✓, `checks/rebuild/rebuild.island/island_check.py` ✓, `checks/rebuild/rebuild.judge/judge_check.py` ✓, `guards/dupes/dupes.graph/dupes_guard.py` ✓, `kits/settings/settings.base/settings_merge.py` ✓, `starts/seed/seed.base/seed.py` ✓.
 
@@ -22,26 +22,27 @@ Selftests: `checks/dupes/dupes.clones/dupes_check.py` ✓, `checks/rebuild/rebui
 
 Row = installed first. Column = installed on top of it. ✓ = both installed, nothing of the first was dropped or overwritten, a second install changed nothing, and the start's own check still passes.
 
-| first \ then | seed.base | project.base | dupes.clones | gate.base | rebuild.island | rebuild.judge | sweep.repokit | dupes.graph | layout.repokit | rules.base | deny.base | graphify.base | graphify.base+map | memory.base | obsidian.base | obsidian.base+dash | plugins.lean | rtk.base | templates.base |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **seed.base** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✗ needs-graphify.base | ✗ duplicate-guard | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **project.base** | ✗ needs-empty | ✗ needs-empty | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **dupes.clones** | cannot go first: needs-dupes.graph | | | | | | | | | | | | | | | | | | |
-| **gate.base** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✗ needs-graphify.base | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **rebuild.island** | cannot go first: needs-dupes.graph | | | | | | | | | | | | | | | | | | |
-| **rebuild.judge** | cannot go first: needs-dupes.graph | | | | | | | | | | | | | | | | | | |
-| **sweep.repokit** | cannot go first: needs-layout.repokit | | | | | | | | | | | | | | | | | | |
-| **dupes.graph** | cannot go first: needs-graphify.base | | | | | | | | | | | | | | | | | | |
-| **layout.repokit** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✓ | ✗ needs-graphify.base | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **rules.base** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✗ needs-graphify.base | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **deny.base** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✗ needs-graphify.base | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **graphify.base** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **graphify.base+map** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **memory.base** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✗ needs-graphify.base | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **obsidian.base** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✗ needs-graphify.base | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **obsidian.base+dash** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✗ needs-graphify.base | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **plugins.lean** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✗ needs-graphify.base | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **rtk.base** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✗ needs-graphify.base | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **templates.base** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✗ needs-graphify.base | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| first \ then | seed.base | project.base | dupes.clones | gate.base | rebuild.island | rebuild.judge | sweep.repokit | dupes.graph | layout.repokit | rules.base | deny.base | graphify.base | graphify.base+map | memory.base | obsidian.base | obsidian.base+canvas | obsidian.base+dash | plugins.lean | rtk.base | templates.base |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **seed.base** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✗ needs-graphify.base | ✗ duplicate-guard | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ needs-graphify.base+map | ✓ | ✓ | ✓ | ✓ |
+| **project.base** | ✗ needs-empty | ✗ needs-empty | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ needs-graphify.base+map | ✓ | ✓ | ✓ | ✓ |
+| **dupes.clones** | cannot go first: needs-dupes.graph | | | | | | | | | | | | | | | | | | | |
+| **gate.base** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✗ needs-graphify.base | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ needs-graphify.base+map | ✓ | ✓ | ✓ | ✓ |
+| **rebuild.island** | cannot go first: needs-dupes.graph | | | | | | | | | | | | | | | | | | | |
+| **rebuild.judge** | cannot go first: needs-dupes.graph | | | | | | | | | | | | | | | | | | | |
+| **sweep.repokit** | cannot go first: needs-layout.repokit | | | | | | | | | | | | | | | | | | | |
+| **dupes.graph** | cannot go first: needs-graphify.base | | | | | | | | | | | | | | | | | | | |
+| **layout.repokit** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✓ | ✗ needs-graphify.base | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ needs-graphify.base+map | ✓ | ✓ | ✓ | ✓ |
+| **rules.base** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✗ needs-graphify.base | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ needs-graphify.base+map | ✓ | ✓ | ✓ | ✓ |
+| **deny.base** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✗ needs-graphify.base | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ needs-graphify.base+map | ✓ | ✓ | ✓ | ✓ |
+| **graphify.base** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ needs-graphify.base+map | ✓ | ✓ | ✓ | ✓ |
+| **graphify.base+map** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ needs-obsidian.base | ✓ | ✓ | ✓ | ✓ |
+| **memory.base** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✗ needs-graphify.base | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ needs-graphify.base+map | ✓ | ✓ | ✓ | ✓ |
+| **obsidian.base** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✗ needs-graphify.base | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ needs-graphify.base+map | ✓ | ✓ | ✓ | ✓ |
+| **obsidian.base+canvas** | cannot go first: needs-graphify.base+map | | | | | | | | | | | | | | | | | | | |
+| **obsidian.base+dash** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✗ needs-graphify.base | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ needs-graphify.base+map | ✓ | ✓ | ✓ | ✓ |
+| **plugins.lean** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✗ needs-graphify.base | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ needs-graphify.base+map | ✓ | ✓ | ✓ | ✓ |
+| **rtk.base** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✗ needs-graphify.base | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ needs-graphify.base+map | ✓ | ✓ | ✓ | ✓ |
+| **templates.base** | ✗ needs-empty | ✗ needs-empty | ✗ needs-dupes.graph | ✓ | ✗ needs-dupes.graph | ✗ needs-dupes.graph | ✗ needs-layout.repokit | ✗ needs-graphify.base | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ needs-graphify.base+map | ✓ | ✓ | ✓ | ✓ |
 
 No `install.py`, so not in the grid: `kits/settings/settings.base`.

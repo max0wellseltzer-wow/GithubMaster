@@ -5,7 +5,7 @@ Pieces that set up a workspace for Claude sessions, and the bench that proves th
 | Folder | Holds |
 |---|---|
 | `loadout/` | everything applied to a project, by kind (below) |
-| `workshop/` | what serves GithubMaster itself: `bench/` (proof and cost of every stack), `archived/` |
+| `workshop/` | what serves GithubMaster itself: `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page), `vaults/` (the pieces as a picture; what was kept from sources), `archived/` |
 | `config/` | GithubMaster's own check list and allowed twins. Max's; sessions cannot edit them |
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
 
@@ -13,15 +13,16 @@ Pieces that set up a workspace for Claude sessions, and the bench that proves th
 
 A piece is `loadout/<kind>/<thing>/<thing>.<variant>/`, installed with `python <piece>/install.py <repo>`.
 Each file's docstring is its documentation; there is no second page per piece.
+Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, written by the bench.
 
-| Kind | What it does | Pieces |
-|---|---|---|
-| `starts/` | makes a new workspace | `seed.base` (one file, needs nothing after), `project.base` (skeleton plus the pieces it lists) |
-| `guards/` | refuses an action before it happens | `layout` (one guard, two layouts: seed's, and `layout.repokit`), `rules.base`, `dupes.graph` |
-| `checks/` | gives a verdict before a session ends | `gate.base` (runs the list), `sweep.repokit`, `dupes.clones`, `rebuild.island`, `rebuild.judge` |
-| `kits/` | adds a tool | `settings.base` (shared by every installer), `deny`, `templates`, `obsidian`, `graphify`, `memory`, `rtk`, `plugins` |
-| `stacks/` | names a list of pieces and applies it | `guarded`, `judged`, `project`; `apply.py <repo> <stack>` installs one and records it in the workspace |
-| `practices/` | Max's own words on ways of working no hook can enforce | `README.md` |
+| Kind | What it does |
+|---|---|
+| `starts/` | makes a new workspace |
+| `guards/` | refuses an action before it happens |
+| `checks/` | gives a verdict before a session ends |
+| `kits/` | adds a tool |
+| `stacks/` | names a list of pieces; `apply.py <repo> <stack>` installs one and records it in the workspace |
+| `practices/` | Max's own words on ways of working no hook can enforce |
 
 Checks are one protected list per workspace, `config/checks.txt`: one command per line, each must exit 0.
 Only an installer adds a line. `gate.base --commits` makes git run the same list before every commit.
