@@ -109,9 +109,21 @@ def base():
     return module
 
 
-def install(repo: Path, templates: str, new_notes: str, hide: list, dest: str = "dash") -> None:
+ABOUT = [
+    "",
+    "Dashboards in `{dest}/` (live tables Max reads in Obsidian; a session never edits them):",
+    "- `Waiting on Max`: every note with `waiting_on: max`. A question only Max can answer goes there: "
+    "`python .claude/hooks/memory.py add working \"<title>\" --ask \"<question>\"`. He fills in `answer:`; "
+    "the next session is shown it at start. Until then, do not decide it yourself.",
+    "- `Memory`: the memory notes by type, the ones past their `stale_after` date, the ones nobody verified.",
+    "- `Recent`: every note changed in the last week.",
+]
+
+
+def install(repo: Path, templates: str, new_notes: str, hide: list, dest: str = "dash", purpose: str = "") -> None:
     repo = Path(repo).resolve()
-    base().install(repo, templates, new_notes, hide)
+    base().install(repo, templates, new_notes, hide, purpose)
+    settings_merge.append_lines(repo / "VAULT.md", [line.replace("{dest}", dest.rstrip("/")) for line in ABOUT[1:]])
     plugins = repo / ".obsidian" / "core-plugins.json"
     switches = json.loads(plugins.read_text(encoding="utf-8"))
     if "bases" not in switches:                      # add only: a switch Max set is kept
@@ -132,6 +144,7 @@ if __name__ == "__main__":
     ap.add_argument("--new-notes", required=True)
     ap.add_argument("--hide", action="append", default=[])
     ap.add_argument("--dest", default="dash")
+    ap.add_argument("--purpose", default="", help="one sentence: what this vault is for")
     a = ap.parse_args()
-    install(a.repo, a.templates, a.new_notes, a.hide, a.dest)
+    install(a.repo, a.templates, a.new_notes, a.hide, a.dest, a.purpose)
     print("obsidian.base+dash installed")

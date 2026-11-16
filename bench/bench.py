@@ -47,7 +47,7 @@ OUT = Path(__file__).resolve().parent / "STACKS.md"
 # Files more than one install adds to. Their entries are compared one by one (entries()), not as a whole.
 SHARED = {".claude/settings.json", "config/allowed-new.txt", ".gitignore", ".mcp.json",
           ".claude/hooks/stop_check.py", "config/do-not-edit.txt", "config/memory-types.txt",
-          ".obsidian/core-plugins.json"}
+          ".obsidian/core-plugins.json", "VAULT.md"}
 SKIP_DIRS = {".git", "graphify-out", "__pycache__"}
 
 # How to start a workspace, and the command that proves it still works afterwards.
@@ -160,7 +160,7 @@ def entries(repo: Path) -> set[str]:
     if sweep.is_file():
         line = re.search(r"^CHECKS: list\[str\] = (\[.*\])  # set by", sweep.read_text(encoding="utf-8"), re.M)
         out |= {"check:" + cmd for cmd in (json.loads(line.group(1)) if line else [])}
-    for name in ("config/allowed-new.txt", ".gitignore", "config/do-not-edit.txt", "config/memory-types.txt"):
+    for name in ("config/allowed-new.txt", ".gitignore", "config/do-not-edit.txt", "config/memory-types.txt", "VAULT.md"):
         path = repo / name
         if path.is_file():
             out |= {name + ":" + line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()}
