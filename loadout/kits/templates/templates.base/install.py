@@ -4,6 +4,10 @@
 
 <dir> is relative to <repo>. A template already there is left alone, so edits survive.
 Registers <dir>/* in config/allowed-new.txt.
+
+templates/README.md here explains the header fields. It is this kit's own page and is never copied into a
+workspace: a vault has one documentation file, VAULT.md (Max, 2026-11-16), so what a session must know
+about the fields is VAULT_LINE, added to VAULT.md by this kit or by obsidian.base, whichever comes second.
 """
 
 import argparse
@@ -16,14 +20,19 @@ G = HERE.parents[2]
 sys.path.insert(0, str(G / "kits" / "settings" / "settings.base"))
 import settings_merge  # noqa: E402
 
+VAULT_LINE = ("- Findings, decisions and preregistrations carry `generated`, `verified`, `sources` and `stale_after`. "
+              "Leave a field empty rather than guess. Your own report of your work is not a `verified` entry.")
+
 
 def install(repo: Path, dest: str) -> None:
     repo = Path(repo).resolve()
     folder = repo / dest
     folder.mkdir(parents=True, exist_ok=True)
     for template in sorted((HERE / "templates").glob("*.md")):
-        if not (folder / template.name).exists():
+        if template.name != "README.md" and not (folder / template.name).exists():
             shutil.copyfile(template, folder / template.name)
+    if (repo / "VAULT.md").is_file():
+        settings_merge.append_lines(repo / "VAULT.md", [VAULT_LINE])
     settings_merge.allow_new(repo, [dest.rstrip("/") + "/*"], "templates.base")
 
 

@@ -22,13 +22,17 @@ G = KIT.parents[2]
 # The pieces this start stacks, in order. Each is C:/GithubMaster/loadout/<piece>/install.py <repo> <args>.
 PIECES = [
     ("guards/layout/layout.repokit", []),
-    ("guards/sweep/sweep.repokit", ["--check", "TEST"]),
+    ("checks/gate/gate.base", ["--check", "TEST"]),
+    ("checks/sweep/sweep.repokit", []),
     ("guards/rules/rules.base", []),
     ("kits/deny/deny.base", []),
     ("kits/templates/templates.base", ["--dest", "docs/00-templates"]),
     ("kits/obsidian/obsidian.base", ["--templates", "docs/00-templates", "--new-notes", "docs/70-research/ideas",
                                      "--hide", "data"]),
     ("kits/graphify/graphify.base", []),
+    ("guards/dupes/dupes.graph", []),          # no second copy of what the repo has
+    ("checks/dupes/dupes.clones", []),
+    ("checks/rebuild/rebuild.island", []),     # new code that uses nothing the repo had is reported as a rebuild
 ]
 
 
@@ -56,12 +60,19 @@ def main() -> int:
     ap.add_argument("repo", type=Path)
     ap.add_argument("--purpose", required=True, help="one sentence: what the project is")
     ap.add_argument("--name", help="Python package name (default: the folder's name)")
-    ap.add_argument("--no-graph", action="store_true", help="skip graphify (passed to setup_repo.py)")
+    ap.add_argument("--no-graph", action="store_true", help="register graphify without building a graph")
     a = ap.parse_args()
 
     repo = a.repo.resolve()
     if repo.exists() and any(repo.iterdir()):
         print(f"REFUSED: {repo} is not empty. A new project starts in a new or empty folder.", file=sys.stderr)
+        return 1
+    sys.path.insert(0, str(G / "guards" / "dupes" / "dupes.graph"))
+    import dupes_guard
+    twin = dupes_guard.twin_workspace(repo)
+    if twin:
+        print(f"REFUSED: {repo.name} is a version of {twin}, which is already beside it. Work in {twin}. A rebuild "
+              f"is Max's decision: he adds `{repo.name}` to {dupes_guard.MACHINE_ALLOWED}.", file=sys.stderr)
         return 1
     name = a.name or re.sub(r"\W", "_", repo.name.lower())
     if not re.fullmatch(r"[a-z_][a-z0-9_]*", name):

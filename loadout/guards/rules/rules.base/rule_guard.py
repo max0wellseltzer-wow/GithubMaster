@@ -1,5 +1,5 @@
 """Two guards that cost nothing while nothing is wrong: no model, no network, standard library only, and no
-output at all when clean, so they add no tokens to a session. Installed into .claude/hooks/ by setup_repo.py,
+output at all when clean, so they add no tokens to a session. Installed into .claude/hooks/ by rules.base/install.py,
 or on its own by `python rule_guard.py --install <repo>`.
 
 1. Rule files (CLAUDE.md and the like). Max, 2026-11-14: a CLAUDE.md is allowed only if Max writes it, holding
@@ -196,7 +196,7 @@ def on_edit(event: dict) -> int:
 
 # --------------------------------------------------------------------------------------------- install
 
-HOOK = 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/rule_guard.py"'
+HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/rule_guard.py"'
 
 
 def wire(settings: dict) -> dict:

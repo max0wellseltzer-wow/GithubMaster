@@ -1,47 +1,53 @@
-"""Refuse a second copy of something the repo already has. Installed by dupes.graph as
-.claude/hooks/dupes_guard.py. Standard library only. There is no retry: the only way past a refusal is a
-line in config/twins-allowed.txt, which sessions cannot write.
+"""Refuse a second copy of something the repo already has, before it is written. Installed by dupes.graph
+as .claude/hooks/dupes_guard.py. Standard library only. There is no retry: the only way past a refusal is
+a line in config/twins-allowed.txt, which sessions cannot write.
 
-  PreToolUse Write/Edit/MultiEdit   refuses, before the write:
+  PreToolUse Write/Edit/MultiEdit   refuses:
       a new file that is a version of an existing one      settings_merge_v2.py, guard_new.py, old_seed.py
       a new file with an existing file's words reordered   merge_settings.py beside settings_merge.py
+      a new folder that is a version of the one beside it  engine_v2/, core-rebuild/, new_engine/
       a new function or class that is a version of one     guard_edit2, guard_edit_fixed, new_guard_edit
       a new function or class whose name exists elsewhere  only names of two words or more: `guard_edit`
                                                            is specific, `load` or `main` is not
-  Stop   refuses to end while a function added since the last commit has the same body as another
-         function under a different name (Python). After MAX_BLOCKS refusals in one session it lets go,
-         because the copy may be another session's uncommitted work and a hook must not loop forever.
-  --audit   every clone pair and twin name in the repo, for Max.     --added   names new since the last commit.
+    and, when a new code file is allowed, tells the session which existing files share its words, so it
+    reads them before it writes the same thing under new names. A hint, not a refusal.
+  twin_workspace(folder)   for a start: a new workspace that is a version of the folder beside it
+                           (autotrade.2 beside Autotrade). Only Max's line in MACHINE_ALLOWED lets one through.
   --selftest
 
+The verdicts (a copied body, a twin that arrived by another route, new code that uses nothing the repo had)
+are checks: checks/dupes/dupes.clones and checks/rebuild/rebuild.island. They import this file.
+
 What exists is read from graphify's graph (every language it parses) and checked against the file itself,
-plus a fresh scan of files changed since the graph was built. What it cannot catch, stated: the same idea
-written again with new names and new code. The session-start map (graphify.base+map) is what covers that.
+plus a fresh scan of every code file the graph does not know or that changed since it was built. What no
+piece here can prove, stated: that new code with new names does a job existing code already does. The
+hint, the island check and the session-start map (graphify.base+map) are what stand against that.
 """
 
 from __future__ import annotations
 
-import ast
 import fnmatch
-import hashlib
 import json
 import os
 import re
-import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]   # .claude/hooks/dupes_guard.py -> the repo root
+HERE = Path(__file__).resolve()
+ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
 ALLOWED = "config/twins-allowed.txt"
+MACHINE_ALLOWED = Path("C:/Program Files/ClaudeCode/sacred/rebuilds-allowed.txt")   # Max's; sessions cannot write it
 SKIP = {"archived", "archive", "90-archive", "node_modules", "graphify-out", "scratch", "__pycache__", "venv", "dist", "build", "vendor"}
 CODE = {".py", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".java", ".kt", ".rb", ".cs", ".swift", ".php"}
 TOP = re.compile(r"^(?:export\s+)?(?:async\s+)?(?:def|class|function|func|fn)\s+([A-Za-z_]\w*)", re.M)
 VERSION = r"v?\d+|new|old|copy|final|fixed|backup|bak|tmp|temp|alt|draft"
 TAIL = re.compile(r"(?:[_\-. ]?(?:" + VERSION + r"))+$", re.I)
 LEAD = re.compile(r"^(?:(?:" + VERSION + r"|my)[_\-])+", re.I)
-MIN_NODES = 40        # a function body smaller than this is too short to call a copy
-MAX_BLOCKS = 3
+REDO = VERSION + r"|rebuild|rewrite|redo|remake|reborn"       # a folder is also a version when it says so
+FOLDER_TAIL = re.compile(r"(?:[_\-. ]?(?:" + REDO + r"))+$", re.I)
+FOLDER_LEAD = re.compile(r"^(?:(?:" + REDO + r"|my)[_\-. ])+", re.I)
+NOISE = {"get", "set", "the", "and", "for", "run", "main", "init", "test", "tests", "new", "make", "util", "utils"}
 
 
 def sequence(name: str) -> tuple:
@@ -72,11 +78,33 @@ def version_of(name: str, known) -> str:
     return base if len(words(base)) > 1 or re.sub(r"[_\-]?v?\d+$", "", name, flags=re.I) == base else ""
 
 
+def twin_folder(folder: Path) -> str:
+    """The existing folder beside `folder` that it is a version of, or ''. The original must be there under
+    its plain name: `step2` beside `step1` is a series, `engine2` beside `engine` is a second engine."""
+    if not folder.parent.is_dir():
+        return ""
+    name = folder.name.lower()
+    base = (FOLDER_LEAD.sub("", FOLDER_TAIL.sub("", folder.name)) or folder.name).lower()
+    for other in sorted(p.name for p in folder.parent.iterdir() if p.is_dir() and p.name.lower() != name):
+        shuffled = len(words(name)) > 1 and words(other) == words(name) and sequence(other) != sequence(name)
+        if (base != name and other.lower() == base) or shuffled:
+            return other
+    return ""
+
+
+def patterns(path: Path) -> list:
+    return [line.strip() for line in read(path).splitlines() if line.strip() and not line.startswith("#")]
+
+
 def allowed(*names: str) -> bool:
-    path = ROOT / ALLOWED
-    patterns = [line.strip() for line in path.read_text(encoding="utf-8").splitlines()
-                if line.strip() and not line.startswith("#")] if path.is_file() else []
-    return any(fnmatch.fnmatch(name, pattern) for name in names for pattern in patterns)
+    return any(fnmatch.fnmatch(name, pattern) for name in names for pattern in patterns(ROOT / ALLOWED))
+
+
+def twin_workspace(folder: Path) -> str:
+    """For a start, before it makes a workspace: the folder beside it that the new one is a version of,
+    unless Max listed the new folder's name in MACHINE_ALLOWED. A rebuild is his decision, never a session's."""
+    listed = any(fnmatch.fnmatch(folder.name.lower(), pattern.lower()) for pattern in patterns(MACHINE_ALLOWED))
+    return "" if listed else twin_folder(folder)
 
 
 def live() -> list[Path]:
@@ -99,9 +127,10 @@ def defined(name: str, text: str) -> bool:
 
 
 def index() -> dict[str, set]:
-    """name -> the live files that define it. The graph first, then every code file newer than the graph."""
+    """name -> the live files that define it. The graph first, then every code file the graph does not
+    hold or that is newer than it (a moved file keeps its date, so the date alone is not enough)."""
     found: dict[str, set] = defaultdict(set)
-    graph, built = ROOT / "graphify-out" / "graph.json", 0.0
+    graph, built, held = ROOT / "graphify-out" / "graph.json", 0.0, set()
     if graph.is_file():
         built = graph.stat().st_mtime
         for node in json.loads(read(graph) or "{}").get("nodes", []):
@@ -111,11 +140,29 @@ def index() -> dict[str, set]:
                     and not set(source.split("/")) & SKIP and not any(p.startswith(".") for p in source.split("/")) \
                     and defined(name, read(ROOT / source)):
                 found[name].add(source)
+                held.add(source)
     for path in live():
-        if path.suffix in CODE and path.stat().st_mtime > built:
+        rel = path.relative_to(ROOT).as_posix()
+        if path.suffix in CODE and (rel not in held or path.stat().st_mtime > built):
             for name in TOP.findall(read(path)):
-                found[name].add(path.relative_to(ROOT).as_posix())
+                found[name].add(rel)
     return found
+
+
+def nearest(stem: str, names: list, known: dict, skip: str = "") -> list[tuple]:
+    """Up to three existing files that share two or more words with a new file's name and the names it
+    defines: (file, the shared words, some of its names). Words, not meaning: a pointer to read, no verdict."""
+    want = {w for name in [stem, *names] for w in sequence(name) if len(w) > 2 and w not in NOISE}
+    theirs = defaultdict(set)
+    for name, files in known.items():
+        for file in files:
+            theirs[file].add(name)
+    scored = []
+    for file, have in theirs.items():
+        shared = want & ({w for name in have for w in sequence(name)} | set(sequence(Path(file).stem)))
+        if file != skip and len(shared) >= 2:
+            scored.append((-len(shared), file, sorted(shared), sorted(have)[:4]))
+    return [(file, shared, some) for _, file, shared, some in sorted(scored)[:3]]
 
 
 def refuse(what: str, existing: str, key: str) -> int:
@@ -136,8 +183,14 @@ def before_write(event: dict) -> int:
         return 0
     if set(rel.parts) & SKIP or any(part.startswith(".") for part in rel.parts):
         return 0
-    stem = target.stem
-    if not target.exists() and not allowed(stem, target.name, rel.as_posix()):
+    stem, creating = target.stem, not target.exists()
+    if creating and not allowed(stem, target.name, rel.as_posix()):
+        for folder in reversed(rel.parents[:-1]):        # the outermost folder this write would make
+            if not (ROOT / folder).exists():
+                twin = twin_folder(ROOT / folder)
+                if twin and not allowed(folder.name, folder.as_posix()):
+                    return refuse(f"`{folder.as_posix()}/`: this folder", f"`{twin}/` beside it", folder.name)
+                break
         for other in live():
             if other.suffix != target.suffix or other.stem == stem:
                 continue
@@ -149,10 +202,10 @@ def before_write(event: dict) -> int:
         return 0
     text = given == "Write" and tool.get("content") or "\n".join(
         [tool.get("new_string") or ""] + [edit.get("new_string") or "" for edit in tool.get("edits") or []])
-    here = read(target) if target.exists() else ""
+    here = "" if creating else read(target)
     new = [name for name in dict.fromkeys(TOP.findall(text or ""))
            if not defined(name, here) and not name.startswith("__") and not name.startswith("test_") and not allowed(name)]
-    if not new:
+    if not new and not creating:
         return 0
     known = index()
     by_words = defaultdict(set)
@@ -170,147 +223,65 @@ def before_write(event: dict) -> int:
         twin = reordered(name, by_words[words(name)])
         if twin:
             return refuse(f"`{name}`: the same words as `{twin[0]}`, which", f"`{sorted(known[twin[0]])[0]}`", name)
-    return 0
-
-
-def bodies(text: str) -> dict[str, str]:
-    """function name -> a fingerprint of its body that ignores the names of variables and arguments."""
-    out = {}
-    try:
-        tree = ast.parse(text)
-    except (SyntaxError, ValueError):
-        return out
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            body = node.body[1:] if ast.get_docstring(node) is not None else node.body
-            module = ast.Module(body=body, type_ignores=[])
-            parts = list(ast.walk(module))
-            if len(parts) < MIN_NODES:
-                continue
-            for part in parts:
-                if isinstance(part, ast.Name):
-                    part.id = "_"
-                elif isinstance(part, ast.arg):
-                    part.arg = "_"
-            out[node.name] = hashlib.sha1(ast.dump(module).encode()).hexdigest()
-    return out
-
-
-def git(*args: str) -> str:
-    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
-                          errors="replace").stdout
-
-
-def added() -> dict[tuple, str]:
-    """(file, function) -> fingerprint, for every Python function that is not in the last commit."""
-    out = {}
-    for line in git("status", "--porcelain", "--untracked-files=all").splitlines():
-        rel = line[3:].strip().strip('"').split(" -> ")[-1]
-        if not rel.endswith(".py") or set(rel.split("/")) & SKIP or any(p.startswith(".") for p in rel.split("/")):
-            continue
-        before = bodies(git("show", "HEAD:" + rel)) if line[:2] != "??" else {}
-        out.update({(rel, name): mark for name, mark in bodies(read(ROOT / rel)).items() if name not in before})
-    return out
-
-
-def clones(only_new: bool = True) -> list[tuple]:
-    new = added() if only_new else None
-    if only_new and not new:
-        return []
-    marks = defaultdict(list)
-    for path in live():
-        if path.suffix == ".py":
-            rel = path.relative_to(ROOT).as_posix()
-            for name, mark in bodies(read(path)).items():
-                marks[mark].append((rel, name))
-    out = []
-    for mark, places in marks.items():
-        names = {name for _, name in places}
-        if len(places) > 1 and len(names) > 1 or len({rel for rel, _ in places}) > 1:
-            fresh = [place for place in places if new is None or place in new]
-            for place in fresh[:1]:
-                other = next(p for p in places if p != place)
-                if not allowed(place[1], other[1]):
-                    out.append((place, other))
-    return out
-
-
-def stop(event: dict) -> int:
-    found = clones()
-    if not found:
-        return 0
-    state = ROOT / ".git" / "dupes-blocks.json"
-    counts = json.loads(read(state) or "{}") if state.is_file() else {}
-    session = str(event.get("session_id") or "?")
-    counts[session] = counts.get(session, 0) + 1
-    if state.parent.is_dir():
-        state.write_text(json.dumps({session: counts[session]}), encoding="utf-8")
-    if counts[session] > MAX_BLOCKS:
-        return 0
-    for (rel, name), (other_rel, other_name) in found:
-        print(f"REFUSED TO END (dupes.graph): `{name}` in {rel} has the same body as `{other_name}` in {other_rel}. "
-              f"Call the existing one and delete the copy. If you did not write it, leave it and tell Max.",
-              file=sys.stderr)
-    return 2
-
-
-def audit() -> int:
-    known, by_words = index(), defaultdict(set)
-    for name in known:
-        by_words[words(name)].add(name)
-    for name, files in sorted(known.items()):
-        if len(files) > 1 and len(words(name)) > 1:
-            print(f"same name   {name}: {', '.join(sorted(files))}")
-        if version_of(name, known):
-            print(f"version of  {name} ({sorted(files)[0]}) -> {version_of(name, known)} ({sorted(known[version_of(name, known)])[0]})")
-    for key, names in sorted(by_words.items()):
-        if len(key) > 1 and any(reordered(name, names) for name in names):
-            print(f"same words  {', '.join(sorted(names))}")
-    for (rel, name), (other_rel, other_name) in clones(only_new=False):
-        print(f"same body   {name} ({rel}) = {other_name} ({other_rel})")
+    close = nearest(stem, new, known, rel.as_posix()) if creating else []
+    if close:
+        listed = "; ".join(f"{file} ({', '.join(some)})" for file, _, some in close)
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext":
+              f"dupes.graph: {rel.as_posix()} is a new file, and these existing files share its words: {listed}. "
+              "If one of them already does this job, use or extend it instead of writing it again."}}))
     return 0
 
 
 def selftest() -> int:
+    import contextlib
+    import io
     import tempfile
     global ROOT
-    problems = []
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         ROOT = Path(tmp).resolve()
-        body = "    out = []\n    for item in items:\n        if item.ok and item.size > 3:\n            out.append((item.name, item.size * 2))\n    total = sum(size for _, size in out)\n    return sorted(out), total\n"
         (ROOT / "a").mkdir()
         (ROOT / "config").mkdir()
-        (ROOT / "a/settings_merge.py").write_text("def guard_edit(items):\n" + body + "\ndef load(x):\n    return x\n", encoding="utf-8")
-        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
-            subprocess.run(["git", *args], cwd=ROOT, capture_output=True)
+        (ROOT / "a/settings_merge.py").write_text(
+            "def guard_edit(items):\n    return items\n\ndef load(x):\n    return x\n", encoding="utf-8")
 
         def write(rel, content, tool="Write"):
             key = "content" if tool == "Write" else "new_string"
-            return before_write({"tool_name": tool, "tool_input": {"file_path": str(ROOT / rel), key: content}})
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                code = before_write({"tool_name": tool, "tool_input": {"file_path": str(ROOT / rel), key: content}})
+            return code, said.getvalue()
 
-        cases = [("the same specific name in another file", write("b/other.py", "def guard_edit():\n    pass\n"), 2),
-                 ("a versioned file", write("a/settings_merge_v2.py", "x = 1\n"), 2),
-                 ("a file with the words reordered", write("b/merge_settings.py", "x = 1\n"), 2),
-                 ("a versioned function", write("b/other.py", "def guard_edit_new():\n    pass\n"), 2),
-                 ("a versioned function, prefix form", write("b/other.py", "def new_guard_edit():\n    pass\n"), 2),
-                 ("the words reordered in a function", write("b/other.py", "def edit_guard():\n    pass\n"), 2),
-                 ("a one-word name with a word on the end", write("b/other.py", "def load_new(y):\n    return y\n"), 0),
-                 ("a one-word name with a number on the end", write("b/other.py", "def load2(y):\n    return y\n"), 2),
-                 ("a class named like a function, same word order", write("b/other.py", "class GuardEdit:\n    pass\n"), 0),
-                 ("a one-word name that exists", write("b/other.py", "def load(y):\n    return y\n"), 0),
+        def code(*args):
+            return write(*args)[0]
+
+        cases = [("the same specific name in another file", code("b/other.py", "def guard_edit():\n    pass\n"), 2),
+                 ("a versioned file", code("a/settings_merge_v2.py", "x = 1\n"), 2),
+                 ("a file with the words reordered", code("b/merge_settings.py", "x = 1\n"), 2),
+                 ("a versioned folder", code("a_v2/thing.py", "x = 1\n"), 2),
+                 ("a folder that says it is a rebuild", code("a-rebuild/deep/thing.py", "x = 1\n"), 2),
+                 ("a versioned function", code("b/other.py", "def guard_edit_new():\n    pass\n"), 2),
+                 ("a versioned function, prefix form", code("b/other.py", "def new_guard_edit():\n    pass\n"), 2),
+                 ("the words reordered in a function", code("b/other.py", "def edit_guard():\n    pass\n"), 2),
+                 ("a one-word name with a word on the end", code("b/other.py", "def load_new(y):\n    return y\n"), 0),
+                 ("a one-word name with a number on the end", code("b/other.py", "def load2(y):\n    return y\n"), 2),
+                 ("a class named like a function, same word order", code("b/other.py", "class GuardEdit:\n    pass\n"), 0),
+                 ("a one-word name that exists", code("b/other.py", "def load(y):\n    return y\n"), 0),
                  ("an edit of the function where it lives",
-                  write("a/settings_merge.py", "def guard_edit(items):\n    return 1\n", "Edit"), 0),
-                 ("something new", write("b/report.py", "def write_report(rows):\n    return rows\n"), 0),
-                 ("the same file name in another folder", write("b/settings_merge.py", "y = 2\n"), 0)]
+                  code("a/settings_merge.py", "def guard_edit(items):\n    return 1\n", "Edit"), 0),
+                 ("something new", code("b/report.py", "def write_report(rows):\n    return rows\n"), 0),
+                 ("the same file name in another folder", code("b/settings_merge.py", "y = 2\n"), 0),
+                 ("a hint naming the file that shares a new file's words",
+                  "a/settings_merge.py" in write("b/helper.py", "def merge_all_settings(x):\n    return x\n")[1], True),
+                 ("no hint for a new file that shares nothing",
+                  write("b/report.py", "def write_report(rows):\n    return rows\n")[1], "")]
         (ROOT / ALLOWED).write_text("guard_edit\n", encoding="utf-8")
-        cases.append(("a twin Max allowed", write("b/other.py", "def guard_edit():\n    pass\n"), 0))
-        (ROOT / ALLOWED).unlink()
-        (ROOT / "b").mkdir()
-        (ROOT / "b/other.py").write_text("def pick_rows(things):\n" + body.replace("item", "thing"), encoding="utf-8")
-        cases.append(("a copied body under another name, at Stop", stop({"session_id": "s"}), 2))
-        (ROOT / "b/other.py").write_text("def pick_rows(things):\n    return things\n", encoding="utf-8")
-        cases.append(("the copy removed, at Stop", stop({"session_id": "s"}), 0))
-        problems = [f"{label}: wanted {want}, got {got}" for label, got, want in cases if got != want]
+        cases.append(("a twin Max allowed", code("b/other.py", "def guard_edit():\n    pass\n"), 0))
+        (ROOT / "proj").mkdir()
+        (ROOT / "step1").mkdir()
+        cases += [("a workspace that is a version of the one beside it", twin_workspace(ROOT / "Proj.2"), "proj"),
+                  ("a workspace named as a rebuild", twin_workspace(ROOT / "proj-rebuild"), "proj"),
+                  ("the next folder in a series", twin_workspace(ROOT / "step2"), ""),
+                  ("a workspace with its own name", twin_workspace(ROOT / "other"), "")]
+        problems = [f"{label}: wanted {want!r}, got {got!r}" for label, got, want in cases if got != want]
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("DUPES GUARD " + ("FAILED" if problems else f"OK ({len(cases)} cases)"))
@@ -321,16 +292,11 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     if "--selftest" in sys.argv:
         return selftest()
-    if "--audit" in sys.argv:
-        return audit()
-    if "--added" in sys.argv:
-        print("\n".join(f"{rel}: {name}" for rel, name in sorted(added())) or "(no new Python function since the last commit)")
-        return 0
     try:
         event = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
         return 0
-    return stop(event) if "--stop" in sys.argv else before_write(event)
+    return before_write(event)
 
 
 if __name__ == "__main__":
