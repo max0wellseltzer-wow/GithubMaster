@@ -1,0 +1,11 @@
+# Every tool put to work on a project that already has its folders (starts/project/project.base makes them):
+# the graph and its map, nothing built twice, memory, the vault with dashboards, short output, fewer plugins.
+# The same pieces the bench measures as "full".
+kits/graphify/graphify.base+map
+guards/dupes/dupes.graph
+checks/dupes/dupes.clones
+checks/rebuild/rebuild.island
+kits/memory/memory.base
+kits/obsidian/obsidian.base+dash --templates docs/00-templates --new-notes docs/70-research/ideas
+kits/rtk/rtk.base
+kits/plugins/plugins.lean

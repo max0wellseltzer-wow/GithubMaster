@@ -79,7 +79,7 @@ def main() -> int:
     extra = ["--with", shlex.join(["checks/gate/gate.base", "--check", test])]   # this project's own test command
     if a.no_graph:
         extra += ["--with", "kits/graphify/graphify.base --no-graph"]
-    subprocess.run([sys.executable, "-B", str(G / "stacks" / "apply.py"), str(repo), STACK, *extra], check=True)
+    subprocess.run([sys.executable, "-B", str(G / "stacks" / "applyGHM.py"), str(repo), STACK, *extra], check=True)
 
     res = subprocess.run(test.split(), cwd=repo, capture_output=True, text=True)
     print(res.stdout.strip().splitlines()[-1] if res.stdout.strip() else res.stderr.strip())
