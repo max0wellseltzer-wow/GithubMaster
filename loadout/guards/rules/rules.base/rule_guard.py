@@ -34,7 +34,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+HERE = Path(__file__).resolve()      # the root, whether this was copied into .claude/hooks/ or runs where it lives
+ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
 NOTE_DIR = "rule-guard"                 # inside git_dir(): .git/rule-guard, or a worktree's own folder
 DO_NOT_EDIT = "config/do-not-edit.txt"
 SELF = ".claude/hooks/rule_guard.py"
@@ -212,10 +213,10 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/rule_guard.py"'
 def wire(settings: dict) -> dict:
     """Add this guard's three hooks to a settings dict. An earlier copy is replaced where it stands, so a
     second install changes nothing and no other piece's hook moves (bench: rules.base then layout.repokit)."""
-    mine = {"SessionStart": {"hooks": [{"type": "command", "command": HOOK + " --start"}]},
-            "PreToolUse": {"matcher": "Edit|Write|MultiEdit|NotebookEdit",
-                           "hooks": [{"type": "command", "command": HOOK}]},
-            "Stop": {"hooks": [{"type": "command", "command": HOOK + " --stop"}]}}
+    limit = {"type": "command", "timeout": 1800}     # three times Claude Code's 600 seconds, as settings_merge.LIMIT
+    mine = {"SessionStart": {"hooks": [{**limit, "command": HOOK + " --start"}]},
+            "PreToolUse": {"matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{**limit, "command": HOOK}]},
+            "Stop": {"hooks": [{**limit, "command": HOOK + " --stop"}]}}
     hooks = settings.get("hooks", {})
     for event in list(hooks):
         groups = []

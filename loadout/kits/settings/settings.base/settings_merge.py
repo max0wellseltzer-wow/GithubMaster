@@ -8,7 +8,8 @@ another's entries.
                                    written for PowerShell and for `git -C <folder>` too. A group that runs the
                                    same script with other python flags is replaced where it stands, so
                                    a newer installer run on an old workspace updates the hook and never
-                                   doubles it. That re-run is the whole migrate step.
+                                   doubles it. That re-run is the whole migrate step. Each hook it
+                                   writes is given three times Claude Code's time limit (LIMIT).
     check(repo, commands)          config/checks.txt: commands that must pass before a session ends
                                    (checks/gate/gate.base runs them). The list is protected here: only
                                    an installer adds a line, and no session edits or removes one.
@@ -19,13 +20,16 @@ another's entries.
     ignore(repo, lines)            .gitignore
     mcp_server(repo, name, spec)   .mcp.json: one server, others kept
     plugins(repo, switches)        .claude/settings.json: enabledPlugins, a switch already set is kept
+    env(repo, values)              .claude/settings.json: env, a variable already set is kept
 
     python settings_merge.py --selftest
+    python settings_merge.py --limits <repo>    every hook already in a hand-wired workspace gets the limit
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -34,6 +38,20 @@ SCHEMA = "https://json.schemastore.org/claude-code-settings.json"
 CHECKS = "config/checks.txt"
 PROTECTED = "config/do-not-edit.txt"
 PYTHON_FLAGS = re.compile(r"^python(\s+-[A-Za-z]+)*\s+")
+# A hook's `timeout`, in seconds. Claude Code gives a command hook 600, and 30 on UserPromptSubmit
+# (code.claude.com/docs/en/hooks, read 2026-11-17). Every hook an installer writes gets three times that;
+# a timeout already written on a hook is kept. Running an installer again stamps a workspace made before this.
+LIMIT, LIMITS = 1800, {"UserPromptSubmit": 90}
+
+
+def save(target: Path, settings: dict) -> None:
+    """Write the settings whole beside the file, then swap it in: a session starting meanwhile never reads
+    half a file. A settings file is read as utf-8-sig, so one PowerShell saved with a mark still parses;
+    one that does not parse raises here in the installer, and is never written over."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    whole = target.with_name(target.name + ".tmp")
+    whole.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    os.replace(whole, target)
 
 
 def script(group: dict) -> tuple:
@@ -58,7 +76,7 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: 
     """Append each hook group, deny rule and ask rule that is not already present, a shell rule in every
     form (forms). Returns the new settings."""
     target = Path(repo) / ".claude" / "settings.json"
-    settings = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
+    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     settings.setdefault("$schema", SCHEMA)
     for kind, rules in (("deny", deny), ("ask", ask)):
         if rules:
@@ -67,14 +85,33 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: 
     for event, groups in (hooks or {}).items():
         have = settings.setdefault("hooks", {}).setdefault(event, [])
         for group in groups:
+            for hook in group.get("hooks", []):          # Max, 2026-11-17: three times the time a hook is allowed
+                hook.setdefault("timeout", LIMITS.get(event, LIMIT))
             same = [i for i, old in enumerate(have) if script(old) == script(group)]
             if same:
+                for new, old in zip(group.get("hooks", []), have[same[0]].get("hooks", [])):
+                    if "timeout" in old:
+                        new["timeout"] = old["timeout"]       # a limit already written on the hook is kept
                 have[same[0]] = group
             else:
                 have.append(group)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    save(target, settings)
     return settings
+
+
+def limits(repo: Path) -> int:
+    """Give every hook already in the settings the time limit. For a workspace wired by hand, whose hooks
+    no installer writes (`python settings_merge.py --limits <repo>`). Returns how many hooks got one."""
+    target = Path(repo) / ".claude" / "settings.json"
+    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    bare = [(event, hook) for event, groups in settings.get("hooks", {}).items() for group in groups
+            for hook in group.get("hooks", []) if "timeout" not in hook]
+    for event, hook in bare:
+        hook["timeout"] = LIMITS.get(event, LIMIT)
+    if bare:
+        save(target, settings)
+    return len(bare)
 
 
 def piece(path: Path):
@@ -91,7 +128,7 @@ def unhook(repo: Path, needle: str) -> int:
     """Remove every hook group whose command mentions `needle`. For a piece retiring its OWN old hook
     when it is run on an older workspace; never for another piece's. Returns how many were removed."""
     target = Path(repo) / ".claude" / "settings.json"
-    settings = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
+    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     removed = 0
     for event, groups in list(settings.get("hooks", {}).items()):
         kept = [group for group in groups if not any(needle in hook.get("command", "") for hook in group.get("hooks", []))]
@@ -101,7 +138,7 @@ def unhook(repo: Path, needle: str) -> int:
         else:
             del settings["hooks"][event]
     if removed:
-        target.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+        save(target, settings)
     return removed
 
 
@@ -138,7 +175,7 @@ def ignore(repo: Path, lines: list, by: str = "") -> list:
 
 def mcp_server(repo: Path, name: str, spec: dict) -> None:
     target = Path(repo) / ".mcp.json"
-    config = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
+    config = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     config.setdefault("mcpServers", {})[name] = spec
     target.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
 
@@ -146,13 +183,27 @@ def mcp_server(repo: Path, name: str, spec: dict) -> None:
 def plugins(repo: Path, switches: dict) -> dict:
     """Set enabledPlugins entries the repo's settings do not have yet. One already there is kept."""
     target = Path(repo) / ".claude" / "settings.json"
-    settings = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
+    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     settings.setdefault("$schema", SCHEMA)
     have = settings.setdefault("enabledPlugins", {})
     for name, on in switches.items():
         have.setdefault(name, on)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    save(target, settings)
+    return have
+
+
+def env(repo: Path, values: dict, replace: bool = False) -> dict:
+    """Set environment variables for the workspace's sessions that its settings do not set yet.
+    replace=True is for a variable the installer owns and must keep true (where GithubMaster is)."""
+    target = Path(repo) / ".claude" / "settings.json"
+    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    settings.setdefault("$schema", SCHEMA)
+    have = settings.setdefault("env", {})
+    for name, value in values.items():
+        have[name] = value if replace else have.get(name, value)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    save(target, settings)
     return have
 
 
@@ -181,6 +232,8 @@ def selftest() -> int:
             problems.append("ask is not the union in order, in every form: " + str(out["permissions"]["ask"]))
         if out.get("model") != "opus" or out.get("env") != {"X": "1"}:
             problems.append("a key it was not given changed")
+        if env(repo, {"X": "2", "Y": "3"}) != {"X": "1", "Y": "3"}:
+            problems.append("env changed a variable already set, or did not add a new one")
         if out["permissions"]["allow"] != ["Bash(ls)"]:
             problems.append("permissions.allow changed")
         if out["permissions"]["deny"] != ["Read(.env)", "Bash(rm -rf*)", "PowerShell(rm -rf*)"]:
@@ -189,6 +242,8 @@ def selftest() -> int:
             problems.append("an existing Stop hook was dropped, or a group was added twice")
         if out["hooks"]["SessionStart"] != [b]:
             problems.append("a new event was not added")
+        if b["hooks"][0].get("timeout") != LIMIT or "timeout" in out["hooks"]["Stop"][0]["hooks"][0]:
+            problems.append("a hook it wrote has no time limit, or one it did not write was given one")
         old, new = ({"matcher": "Bash", "hooks": [{"type": "command", "command": f"python {flags}x.py --stop"}]}
                     for flags in ("-B ", "-S -B "))
         merge(repo, {"PreToolUse": [old, b]})
@@ -220,4 +275,6 @@ def selftest() -> int:
 
 
 if __name__ == "__main__":
+    if "--limits" in sys.argv:
+        print(f"time limit given to {limits(Path(sys.argv[sys.argv.index('--limits') + 1]))} hooks")
     sys.exit(selftest() if "--selftest" in sys.argv else 0)

@@ -114,7 +114,7 @@ def ask(text: str, system: str = SYSTEM) -> str | None:
             done = subprocess.run([exe, "-p", "--model", MODEL, "--system-prompt", system, "--tools", "",
                                    "--disable-slash-commands", "--strict-mcp-config", "--setting-sources", "",
                                    "--no-session-persistence"], input=text, cwd=empty, capture_output=True, text=True,
-                                  encoding="utf-8", errors="replace", timeout=90)
+                                  encoding="utf-8", errors="replace", timeout=270)   # Max, 2026-11-17: three times 90
         except (OSError, subprocess.TimeoutExpired):
             return None
     return done.stdout if done.returncode == 0 else None
