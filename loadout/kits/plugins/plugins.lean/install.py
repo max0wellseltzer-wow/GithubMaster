@@ -6,6 +6,10 @@ Every installed plugin's skills are listed to every session, used or not. A repo
 .claude/settings.json can switch a plugin off for that repo only; the user's settings are not touched.
 Without --off it switches off WEB, the web and mobile plugins a Python or data repo never needs.
 A switch the repo already has is kept, so a plugin Max switched back on stays on.
+
+The rule everywhere else (Max, 2026-11-17): a plugin stays on unless it gets in the way of a GithubMaster
+piece, and what it costs in tokens is never by itself a reason to switch it off. This piece is the one
+exception, and only where a stack chose it on purpose: no start and no other piece installs it.
 """
 
 import argparse
