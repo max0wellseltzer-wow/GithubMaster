@@ -1,7 +1,7 @@
 """Deny rules for what cannot be taken back: secrets read into the transcript, rewritten or deleted
 GitHub history, thrown-away uncommitted work. Deny rules run before auto mode and cannot be
-overridden by it. Two ask rules: every `git commit` and `git push` waits for Max's yes, in every
-permission mode.
+overridden by it. Three ask rules: every `git commit`, `git push` and `claude plugin ...` waits for
+Max's yes, in every permission mode.
 
     python C:/GithubMaster/loadout/kits/deny/deny.base/install.py <repo>
 
@@ -27,7 +27,9 @@ DENY = [
     "Bash(git add -A*)", "Bash(git add --all*)",
     "Edit(data/records/**)", "Write(data/records/**)",
 ]
-ASK = ["Bash(git commit*)", "Bash(git push*)"]     # settings_merge writes every rule here in every form
+# settings_merge writes every rule here in every form. `claude plugin` installs, removes and switches plugins
+# for the whole PC. Max, 2026-11-17, asked whether a session can do that without him. It could. Now it asks.
+ASK = ["Bash(git commit*)", "Bash(git push*)", "Bash(claude plugin*)"]
 
 
 def install(repo: Path) -> None:
