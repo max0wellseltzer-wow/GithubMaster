@@ -28,7 +28,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]   # .claude/hooks/memory.py -> the repo root
+HERE = Path(__file__).resolve()      # the root, whether this was copied into .claude/hooks/ or runs where it lives
+ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
 TYPES = "config/memory-types.txt"
 FREE = {"working", "drafts"}
 CAP = 2_000
