@@ -10,6 +10,8 @@ Needs rtk on PATH. Adds two PreToolUse Bash hooks:
                       `git reset --hard`. It applies the deny and ask rules to the command with `rtk` taken
                       off, at run time, so install order does not matter. See its docstring.
 `rtk run` and `rtk bypass` execute any command string, so they are denied outright.
+And one SessionStart hook, `rtk_guard.py --start`: every session is told RTK is on and what it saved, or
+that it is off and why, and a hook that went missing is put back. Nobody has to keep RTK on by hand.
 """
 
 import shutil
@@ -34,7 +36,12 @@ def install(repo: Path) -> None:
     settings_merge.merge(repo, {"PreToolUse": [
         {"matcher": "Bash", "hooks": [{"type": "command", "command": GUARD}]},
         {"matcher": "Bash", "hooks": [{"type": "command", "command": "rtk hook claude"}]},
-    ]}, ["Bash(rtk run*)", "Bash(rtk bypass*)"])
+    ], "SessionStart": [{"hooks": [{"type": "command", "command": GUARD + " --start"}]}],
+    }, ["Bash(rtk run*)", "Bash(rtk bypass*)"])
+    # rtk looks for its hook in the user's settings only, finds none, and says so on the commands it shortens.
+    settings_merge.env(repo, {"RTK_SUPPRESS_HOOK_WARNING": "1"})
+    # where this GithubMaster is, for the hook that puts a missing hook back; written again on every install
+    settings_merge.env(repo, {"GHM_HOME": G.parent.as_posix()}, replace=True)
 
 
 if __name__ == "__main__":
