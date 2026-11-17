@@ -20,10 +20,12 @@ because a session that can delete a failing check will.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
 
+GIT_LENDS = ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX")
 HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
 CHECKS = "config/checks.txt"
@@ -43,8 +45,11 @@ def git(*args: str) -> str:
 
 
 def run(command: str) -> tuple[bool, str]:
+    """Run one check without the variables git lends a commit's hook. With them, a check that runs git in
+    another folder (a selftest's throwaway repo) writes into this commit's index and the commit fails."""
+    env = {name: value for name, value in os.environ.items() if name not in GIT_LENDS}
     done = subprocess.run(command, cwd=ROOT, shell=True, capture_output=True, text=True, encoding="utf-8",
-                          errors="replace")
+                          errors="replace", env=env)
     return done.returncode == 0, "\n".join((done.stdout + done.stderr).strip().splitlines()[-TAIL:])
 
 
