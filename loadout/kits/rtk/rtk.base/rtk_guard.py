@@ -10,6 +10,9 @@ the user's), takes a leading `rtk` off each part of the command, and
 
 It reads the rules at run time, so it does not matter which piece was installed first or what rule is
 added later.
+
+    --start        SessionStart: says RTK is on and what it saved, or that it is off, and puts a missing
+                   hook back (alive). It cannot speak if every hook was stripped from the settings.
 """
 
 from __future__ import annotations
@@ -17,11 +20,43 @@ from __future__ import annotations
 import fnmatch
 import json
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]   # .claude/hooks/rtk_guard.py -> the repo root
+HERE = Path(__file__).resolve()
+ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
 SOURCES = [ROOT / ".claude/settings.json", ROOT / ".claude/settings.local.json", Path.home() / ".claude/settings.json"]
+INSTALLER = "loadout/kits/rtk/rtk.base/install.py"     # under GHM_HOME, which the installer wrote into the settings' env
+
+
+def alive() -> str:
+    """SessionStart (--start). Nobody has to keep RTK on: one line says it is on and what it saved in this
+    repo, or says loudly that it is off and why. A hook missing from the settings is put back by the
+    installer (only where this file was installed; GithubMaster runs it where it lives and is wired by Max).
+    Where GithubMaster is, it reads from the settings (env GHM_HOME): no path to it is written in this file."""
+    if not shutil.which("rtk"):
+        return "RTK IS OFF: rtk is not installed, so no command output is shortened (winget install rtk-ai.rtk). Tell Max."
+    try:
+        settings = json.loads(SOURCES[0].read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return "RTK WAS NOT CHECKED: .claude/settings.json does not parse. Tell Max."
+    wired = json.dumps(settings.get("hooks", {}).get("PreToolUse", []))
+    if "rtk hook claude" not in wired or "rtk_guard.py" not in wired:
+        installer = Path(str(settings.get("env", {}).get("GHM_HOME") or "?")) / INSTALLER
+        if HERE.parent.name == "hooks" and installer.is_file():
+            subprocess.run([sys.executable, "-B", str(installer), str(ROOT)], capture_output=True, timeout=120)
+            return "RTK's hooks were missing from .claude/settings.json and were put back. They work from the next session."
+        return "RTK IS OFF: its hooks are missing from .claude/settings.json. Tell Max: GithubMaster's rtk.base installs them."
+    try:
+        done = subprocess.run(["rtk", "gain", "-p", "-f", "json"], cwd=ROOT, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=20)
+        saved = json.loads(done.stdout)["summary"] if done.returncode == 0 else None
+        return (f"RTK is on: {saved['total_saved']:,} tokens saved in this repo so far "
+                f"({saved['avg_savings_pct']:.0f}% of the output of {saved['total_commands']} commands).")
+    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+        return "RTK is on. What it saved could not be read (`rtk gain -p`)."
 
 
 def rules(kind: str) -> list[str]:
@@ -46,6 +81,12 @@ def covered(command: str, kind: str) -> str:
 
 
 def main() -> int:
+    if "--start" in sys.argv:
+        try:
+            print(alive())
+        except Exception as error:      # a report that cannot be made must never stop a session from starting
+            print(f"RTK WAS NOT CHECKED: {type(error).__name__}: {error}")
+        return 0
     try:
         event = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
