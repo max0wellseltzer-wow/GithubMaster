@@ -64,6 +64,8 @@ STARTS = {
                               ["tools/check.py"]),
     "starts/project/project.base": (["new_project.py", "{repo}", "--purpose", "bench", "--name", "benchpkg",
                                      "--no-graph"], ["-I", "tests/test_benchpkg.py"]),
+    "starts/prototype/prototype.base": (["prototype.py", "{repo}", "--purpose", "bench", "--name", "benchpkg"],
+                                        ["-I", "benchpkg.py"]),
 }
 # Arguments an install.py needs. graphify is installed without building a graph: the grid tests
 # stacking, not graphify, and a real build is slow. The measured stacks do build it.
@@ -118,7 +120,8 @@ def stack_file(name: str) -> list[str]:
 # proofs, the stack files are what loadout/stacks/applyGHM.py installs. "project alone" goes through applyGHM.py itself.
 EVERYTHING = ["kits/graphify/graphify.base+map", "guards/dupes/dupes.graph", "checks/dupes/dupes.clones",
               "checks/rebuild/rebuild.island", "kits/memory/memory.base",
-              "kits/obsidian/obsidian.base+dash", "kits/rtk/rtk.base", "kits/plugins/plugins.lean"]
+              "kits/obsidian/obsidian.base+dash", "kits/rtk/rtk.base", "kits/plugins/plugins.lean",
+              "kits/subagents/subagents.base", "kits/compact/compact.base"]
 STACKS = {
     "seed alone": ["starts/seed/seed.base"],
     "lean": ["starts/seed/seed.base", "kits/deny/deny.base", "kits/rtk/rtk.base", "kits/plugins/plugins.lean"],
