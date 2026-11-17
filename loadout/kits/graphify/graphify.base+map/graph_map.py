@@ -3,8 +3,8 @@ before it builds. Installed by graphify.base+map as .claude/hooks/graph_map.py. 
 
 One line per code file, most connected first: the folder, the file, what its first docstring says it is
 for, and the functions and classes in it. At most CAP bytes; what does not fit is counted, and the session
-is told how to ask the graph for it. The graph is rebuilt by graphify's own post-commit hook, so the map
-is as fresh as the last commit and costs no model call.
+is told how to ask the graph for it. Before printing it waits for graph_fresh.py (graphify.base) to bring
+the graph up to date, so the map is as fresh as the files and costs no model call.
 """
 
 from __future__ import annotations
@@ -14,7 +14,8 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]   # .claude/hooks/graph_map.py -> the repo root
+HERE = Path(__file__).resolve()
+ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
 GRAPH = ROOT / "graphify-out" / "graph.json"
 CAP = 8_000
 NAMES = 14        # functions and classes named per file
@@ -67,6 +68,12 @@ def build() -> str:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        sys.path[:0] = [str(HERE.parent), str(HERE.parents[1] / "graphify.base")]   # installed, or where it lives
+        import graph_fresh
+        graph_fresh.keep()             # its own hook prints what happened; here it only has to be finished
+    except Exception:
+        pass
     try:
         print(build())
     except Exception as error:                      # a broken map must never stop a session from starting

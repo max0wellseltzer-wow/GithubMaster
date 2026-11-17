@@ -1,21 +1,29 @@
-"""Give a repo graphify: the code graph, a git hook that rebuilds it after each commit, and the
+"""Give a repo graphify: the code graph, kept true by hooks so nobody runs graphify by hand, and the
 graph as MCP tools for Claude sessions (.mcp.json; other servers there are kept).
 
     python C:/GithubMaster/loadout/kits/graphify/graphify.base/install.py <repo> [--no-graph]
 
 Needs graphify installed (uv tool) and git initialised. --no-graph writes the config only.
+Two things keep the graph true: graphify's own git hooks rebuild it after a commit, checkout or merge, and
+graph_fresh.py (a SessionStart hook) rebuilds it when it is behind and puts those git hooks back if git
+stopped running them. Archive folders are left out of the graph (.graphifyignore): what is archived is not
+what exists, and a session asking the graph must not be answered with it.
 """
 
 import argparse
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-G = Path(__file__).resolve().parents[3]
+HERE = Path(__file__).resolve().parent
+G = HERE.parents[2]
 sys.path.insert(0, str(G / "kits" / "settings" / "settings.base"))
 import settings_merge  # noqa: E402
 
 GRAPHIFY_PY = Path.home() / "AppData/Roaming/uv/tools/graphifyy/Scripts/python.exe"
+HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/graph_fresh.py"'
+ARCHIVES = ["archived/", "archive/", "90-archive/"]
 
 
 def install(repo: Path, build: bool = True) -> None:
@@ -24,9 +32,15 @@ def install(repo: Path, build: bool = True) -> None:
     settings_merge.mcp_server(repo, "graphify", {"command": GRAPHIFY_PY.as_posix(),
                                                  "args": ["-m", "graphify.serve", graph]})
     settings_merge.ignore(repo, ["graphify-out/"], "graphify.base: the graph is rebuilt, never committed")
-    settings_merge.allow_new(repo, [".mcp.json"], "graphify.base")
+    # .gitattributes: graphify's hook install writes it (its merge driver), at install or at a later session start
+    settings_merge.allow_new(repo, [".mcp.json", ".graphifyignore", ".gitattributes"], "graphify.base")
+    settings_merge.append_lines(repo / ".graphifyignore", ARCHIVES, "# added by graphify.base: not in the graph")
+    dest = repo / ".claude" / "hooks" / "graph_fresh.py"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(HERE / "graph_fresh.py", dest)
+    settings_merge.merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": HOOK}]}]})
     if build:
-        subprocess.run(["graphify", "update", "."], cwd=repo, check=True)
+        subprocess.run(["graphify", "update", ".", "--force"], cwd=repo, check=True)   # --force: archived code leaves now
         subprocess.run(["graphify", "hook", "install"], cwd=repo, check=True)
 
 
