@@ -34,14 +34,23 @@
    "x": 380,
    "y": -60,
    "width": 340,
-   "height": 510
+   "height": 600
+  },
+  {
+   "id": "checks/doctor/doctor.base",
+   "type": "text",
+   "text": "**doctor.base**\nInstall the doctor at session start: a workspace says for itself when one of its",
+   "x": 400,
+   "y": 0,
+   "width": 300,
+   "height": 70
   },
   {
    "id": "checks/dupes/dupes.clones",
    "type": "text",
    "text": "**dupes.clones**\nInstall the duplicate check (dupes_check.py): a session cannot end with somethin",
    "x": 400,
-   "y": 0,
+   "y": 90,
    "width": 300,
    "height": 70
   },
@@ -50,7 +59,7 @@
    "type": "text",
    "text": "**gate.base**\nInstall the gate (check_gate.py): the commands in config/checks.txt must pass be",
    "x": 400,
-   "y": 90,
+   "y": 180,
    "width": 300,
    "height": 70
   },
@@ -59,7 +68,7 @@
    "type": "text",
    "text": "**rebuild.island**\nInstall the island check (island_check.py): new code that uses nothing the repo ",
    "x": 400,
-   "y": 180,
+   "y": 270,
    "width": 300,
    "height": 70
   },
@@ -68,7 +77,7 @@
    "type": "text",
    "text": "**rebuild.judge**\nInstall the judge (judge_check.py): a small model says whether a new code file r",
    "x": 400,
-   "y": 270,
+   "y": 360,
    "width": 300,
    "height": 70
   },
@@ -77,7 +86,7 @@
    "type": "text",
    "text": "**sweep.repokit**\nInstall the stray-file check (stray_check.py): no new file outside the layout wh",
    "x": 400,
-   "y": 360,
+   "y": 450,
    "width": 300,
    "height": 70
   },
@@ -124,23 +133,32 @@
    "x": 1180,
    "y": -60,
    "width": 340,
-   "height": 960
+   "height": 1320
   },
   {
-   "id": "kits/deny/deny.base",
+   "id": "kits/compact/compact.base",
    "type": "text",
-   "text": "**deny.base**\nDeny rules for what cannot be taken back: secrets read into the transcript, rewr",
+   "text": "**compact.base**\nMake a long session's summary keep what matters: Max's rulings in his words, ope",
    "x": 1200,
    "y": 0,
    "width": 300,
    "height": 70
   },
   {
-   "id": "kits/graphify/graphify.base",
+   "id": "kits/deny/deny.base",
    "type": "text",
-   "text": "**graphify.base**\nGive a repo graphify: the code graph, a git hook that rebuilds it after each com",
+   "text": "**deny.base**\nDeny rules for what cannot be taken back: secrets read into the transcript, rewr",
    "x": 1200,
    "y": 90,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/graphify/graphify.base",
+   "type": "text",
+   "text": "**graphify.base**\nGive a repo graphify: the code graph, kept true by hooks so nobody runs graphify",
+   "x": 1200,
+   "y": 180,
    "width": 300,
    "height": 70
   },
@@ -149,7 +167,16 @@
    "type": "text",
    "text": "**graphify.base+map**\ngraphify.base, plus a map of what already exists printed at every session start.",
    "x": 1200,
-   "y": 180,
+   "y": 270,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/graphify/graphify.base+repos",
+   "type": "text",
+   "text": "**graphify.base+repos**\ngraphify.base, plus one graph across repos: a session is told when another repo ",
+   "x": 1200,
+   "y": 360,
    "width": 300,
    "height": 70
   },
@@ -158,7 +185,7 @@
    "type": "text",
    "text": "**memory.base**\nGive a repo a long-term memory: dated notes sorted by type, added and replaced, ",
    "x": 1200,
-   "y": 270,
+   "y": 450,
    "width": 300,
    "height": 70
   },
@@ -167,7 +194,7 @@
    "type": "text",
    "text": "**obsidian.base**\nMake a repo an Obsidian vault: vault settings, where new notes go, which templat",
    "x": 1200,
-   "y": 360,
+   "y": 540,
    "width": 300,
    "height": 70
   },
@@ -176,7 +203,7 @@
    "type": "text",
    "text": "**obsidian.base+canvas**\nInstall the architecture canvas (canvas_map.py): the repo drawn for Obsidian, re",
    "x": 1200,
-   "y": 450,
+   "y": 630,
    "width": 300,
    "height": 70
   },
@@ -185,7 +212,7 @@
    "type": "text",
    "text": "**obsidian.base+dash**\nobsidian.base, plus dashboards: live tables over the header block of the repo's ",
    "x": 1200,
-   "y": 540,
+   "y": 720,
    "width": 300,
    "height": 70
   },
@@ -194,7 +221,7 @@
    "type": "text",
    "text": "**plugins.lean**\nSwitch off, for one repo, the plugins it has no use for, so its sessions stop lo",
    "x": 1200,
-   "y": 630,
+   "y": 810,
    "width": 300,
    "height": 70
   },
@@ -203,7 +230,25 @@
    "type": "text",
    "text": "**rtk.base**\nGive a repo RTK: shell commands are rewritten to their `rtk` form, so their outp",
    "x": 1200,
-   "y": 720,
+   "y": 900,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/skills/skills.base",
+   "type": "text",
+   "text": "**skills.base**\nConnect a repo to the skill library GithubMaster holds: the skills its work need",
+   "x": 1200,
+   "y": 990,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/subagents/subagents.base",
+   "type": "text",
+   "text": "**subagents.base**\nTell every subagent what the session was told at its start: the rules, what exis",
+   "x": 1200,
+   "y": 1080,
    "width": 300,
    "height": 70
   },
@@ -212,7 +257,7 @@
    "type": "text",
    "text": "**templates.base**\nCopy the note templates (decision, finding, handoff, how-to, idea, prereg) into ",
    "x": 1200,
-   "y": 810,
+   "y": 1170,
    "width": 300,
    "height": 70
   }
@@ -255,13 +300,20 @@
   },
   {
    "id": "arrow5",
+   "fromNode": "kits/graphify/graphify.base",
+   "fromSide": "right",
+   "toNode": "kits/graphify/graphify.base+repos",
+   "toSide": "left"
+  },
+  {
+   "id": "arrow6",
    "fromNode": "kits/graphify/graphify.base+map",
    "fromSide": "right",
    "toNode": "kits/obsidian/obsidian.base+canvas",
    "toSide": "left"
   },
   {
-   "id": "arrow6",
+   "id": "arrow7",
    "fromNode": "kits/obsidian/obsidian.base",
    "fromSide": "right",
    "toNode": "kits/obsidian/obsidian.base+canvas",

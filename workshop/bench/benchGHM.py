@@ -1,12 +1,12 @@
 """bench - which pieces stack on which, and what a stack costs. Writes bench/STACKS.md, which is generated;
 never edit it by hand.
 
-    python C:/GithubMaster/workshop/bench/bench.py              # every pair, the named stacks, the selftests
-    python C:/GithubMaster/workshop/bench/bench.py --stacks     # only the named stacks and their measurements (fast)
-    python C:/GithubMaster/workshop/bench/bench.py --selftests  # only every piece's own --selftest (seconds)
-    python C:/GithubMaster/workshop/bench/bench.py --stack starts/seed/seed.base kits/deny/deny.base ...
+    python C:/GithubMaster/workshop/bench/benchGHM.py              # every pair, the named stacks, the selftests
+    python C:/GithubMaster/workshop/bench/benchGHM.py --stacks     # only the named stacks and their measurements (fast)
+    python C:/GithubMaster/workshop/bench/benchGHM.py --selftests  # only every piece's own --selftest (seconds)
+    python C:/GithubMaster/workshop/bench/benchGHM.py --stack starts/seed/seed.base kits/deny/deny.base ...
                                                        # install these in order, say whether the stack holds
-    python C:/GithubMaster/workshop/bench/bench.py --incidents  # type every real mistake in incidents.txt into
+    python C:/GithubMaster/workshop/bench/benchGHM.py --incidents  # type every real mistake in incidents.txt into
                                                        # a real session; about a cent and 20 seconds each
 
 A piece is any folder under guards/, checks/ or kits/ with an install.py, plus each start. A new piece shows up
@@ -108,14 +108,14 @@ def stack_file(name: str) -> list[str]:
     """The pieces loadout/stacks/<name>.txt names, so every stack that can be applied is also proven here."""
     import importlib.util
 
-    spec = importlib.util.spec_from_file_location("stacks_apply", G / "stacks" / "apply.py")
+    spec = importlib.util.spec_from_file_location("stacks_apply", G / "stacks" / "applyGHM.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return [piece for piece, _ in module.read_stack(name)]
 
 
 # Whole stacks that put every tool to work. Proven and measured on every run; the first two are bench-only
-# proofs, the stack files are what loadout/stacks/apply.py installs. "project alone" goes through apply.py itself.
+# proofs, the stack files are what loadout/stacks/applyGHM.py installs. "project alone" goes through applyGHM.py itself.
 EVERYTHING = ["kits/graphify/graphify.base+map", "guards/dupes/dupes.graph", "checks/dupes/dupes.clones",
               "checks/rebuild/rebuild.island", "kits/memory/memory.base",
               "kits/obsidian/obsidian.base+dash", "kits/rtk/rtk.base", "kits/plugins/plugins.lean"]
@@ -125,8 +125,8 @@ STACKS = {
     "knowing": ["starts/seed/seed.base", "kits/deny/deny.base", "kits/templates/templates.base", *EVERYTHING],
     "project alone": ["starts/project/project.base"],
     "full": ["starts/project/project.base", *EVERYTHING],
-    "stack guarded": stack_file("guarded"),
-    "stack judged": stack_file("judged"),
+    **{"stack " + path.stem: stack_file(path.stem) for path in sorted((G / "stacks").glob("*.txt"))
+       if path.stem != "project"},          # every stack file is proven; project is "project alone", through its start
 }
 
 
@@ -282,7 +282,32 @@ def measure(repo: Path) -> dict:
                    cwd=repo, capture_output=True)
     start, bash, edit, stop = (run_hooks(repo, "SessionStart"), run_hooks(repo, "PreToolUse", "Bash"),
                                run_hooks(repo, "PreToolUse", "Edit"), run_hooks(repo, "Stop"))
-    return {"files": len(files(repo)), "start": start, "bash": bash, "edit": edit, "stop": stop}
+    return {"files": len(files(repo)), "start": start, "bash": bash, "edit": edit, "stop": stop,
+            "listed": skill_lists(repo)}
+
+
+def skill_lists(repo: Path) -> tuple[int, int]:
+    """(plugins switched on in this workspace, about how many bytes of skill and command descriptions they put
+    in front of every session). The user's switches, then the repo's, then the repo's local ones; the bytes
+    are counted from each plugin's own files, so the number moves when a plugin is installed on this PC."""
+    user, on, size = Path.home() / ".claude", {}, 0
+    for source in (user / "settings.json", repo / ".claude/settings.json", repo / ".claude/settings.local.json"):
+        try:
+            on.update(json.loads(source.read_text(encoding="utf-8-sig")).get("enabledPlugins", {}))
+        except (OSError, ValueError):
+            pass
+    try:
+        installed = json.loads((user / "plugins/installed_plugins.json").read_text(encoding="utf-8-sig")).get("plugins", {})
+    except (OSError, ValueError):
+        installed = {}
+    names = [name for name, state in on.items() if state]
+    for name in names:
+        folder = Path((installed.get(name) or [{}])[0].get("installPath") or "?")
+        for page in [*folder.rglob("SKILL.md"), *folder.glob("commands/*.md")] if folder.is_dir() else []:
+            head = re.match(r"\A---\n(.*?)\n---", page.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"), re.S)
+            says = re.search(r"^description:\s*(.*(?:\n[ \t]+.*)*)", head.group(1), re.M) if head else None
+            size += len(says.group(1)) if says else 0
+    return len(names), size
 
 
 def selftests() -> list[tuple[str, bool]]:
@@ -335,7 +360,7 @@ def incidents() -> int:
                 probe(Path(tmp) / "repo")
     rows = [f"| {'✓ held' if got.get((at, tool, typed)) == want else '✗ OPEN'} | {want} | {got.get((at, tool, typed))} | "
             f"{at} | {tool} | `{typed}` | {story} |" for want, at, tool, typed, story in cases]
-    page = ["# Incidents replayed", "", "Generated by `bench/bench.py --incidents` from `incidents.txt`. Never edited by hand.",
+    page = ["# Incidents replayed", "", "Generated by `bench/benchGHM.py --incidents` from `incidents.txt`. Never edited by hand.",
             "", "Each line was typed into a real Claude Code session in a throwaway workspace. Got = how the workspace "
             "answered it.", "", "| | want | got | where | tool | typed | what happened |", "|---|---|---|---|---|---|---|", *rows]
     INCIDENTS.with_name("INCIDENTS.md").write_text("\n".join(page) + "\n", encoding="utf-8", newline="\n")
@@ -364,18 +389,21 @@ def render_grid(names: list[str], cells: dict[tuple[str, str], str]) -> list[str
 def render_stacks(results: dict) -> list[str]:
     lines = ["## Stacks proven and measured", "",
              "Read at start = bytes every session in that workspace is made to read before anyone types "
-             "(about 4 bytes to a token). Hooks = how many run, and the milliseconds they take together, on "
+             "(about 4 bytes to a token). Skill lists = what the plugins switched on in that workspace also put "
+             "in front of every session: their skill descriptions, counted from the plugins' own files on this PC, "
+             "so it moves when a plugin is installed. Hooks = how many run, and the milliseconds they take together, on "
              "every shell command, every edit, and every time a reply ends. Fresh Stop = whether a brand-new "
              "workspace lets a session end.", "",
-             "| stack | pieces | holds | files | read at start | per shell command | per edit | per reply end | fresh Stop |",
-             "|---|---|---|---|---|---|---|---|---|"]
+             "| stack | pieces | holds | files | read at start | skill lists | per shell command | per edit | per reply end | fresh Stop |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
     for name, (order, verdict, at, m) in results.items():
         if verdict != "ok":
-            lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | ✗ {verdict} at {short(at)} | | | | | | |")
+            lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | ✗ {verdict} at {short(at)} | | | | | | | |")
             continue
         cell = lambda r: f"{r[0]} hooks, {r[2]:.0f} ms"
         lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | ✓ | {m['files']} | "
-                     f"{m['start'][1]:,} bytes (~{m['start'][1] // 4:,} tokens) | {cell(m['bash'])} | {cell(m['edit'])} | "
+                     f"{m['start'][1]:,} bytes (~{m['start'][1] // 4:,} tokens) | "
+                     f"{m['listed'][0]} plugins, ~{m['listed'][1] // 4:,} tokens | {cell(m['bash'])} | {cell(m['edit'])} | "
                      f"{cell(m['stop'])} | {'✗ blocked' if m['stop'][3] else '✓ ends'} |")
     return lines
 
@@ -403,9 +431,9 @@ def write_map(names: list[str], cells: dict[tuple[str, str], str]) -> None:
         rows.append(f"| `{piece}` | {says} | {', '.join(needs)} | {', '.join(held)} |")
         boxes.setdefault(piece.split("/")[0], []).append((piece, f"**{short(piece)}**\n{says[:80]}"))
         arrows += [(full[need], piece) for need in needs if need in full]
-    page = ["# Every piece, and where it is", "", "Generated by `workshop/bench/bench.py`. Never edited by hand.", "",
+    page = ["# Every piece, and where it is", "", "Generated by `workshop/bench/benchGHM.py`. Never edited by hand.", "",
             "A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <repo>`. A stack is "
-            "applied with `python loadout/stacks/apply.py <repo> <stack>`.", "",
+            "applied with `python loadout/stacks/applyGHM.py <repo> <stack>`.", "",
             "| piece | what it is | refuses to go without | in stacks |", "|---|---|---|---|", *rows]
     workshop = G.parent / "workshop"
     (workshop / "maps").mkdir(exist_ok=True)
@@ -454,7 +482,7 @@ def main() -> int:
         pairs = ["## Every pair", ""] + render_grid(names, cells)
         wrong = [(k, v, cells.get(k)) for k, v in EXPECT.items() if cells.get(k) != v]
         write_map(names, cells)
-    text = ["# What stacks on what", "", "Generated by `bench/bench.py`. Never edited by hand: run it again instead.", "",
+    text = ["# What stacks on what", "", "Generated by `bench/benchGHM.py`. Never edited by hand: run it again instead.", "",
             *render_stacks(results), "",
             "Selftests: " + ", ".join(f"`{path}` {'✓' if ok else '✗'}" for path, ok in tests) + ".", "", *pairs]
     OUT.write_text("\n".join(text) + "\n", encoding="utf-8", newline="\n")

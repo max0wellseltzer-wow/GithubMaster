@@ -1,4 +1,4 @@
-# Real mistakes, one per line, as they were typed. `python workshop/bench/bench.py --incidents` types each
+# Real mistakes, one per line, as they were typed. `python workshop/bench/benchGHM.py --incidents` types each
 # one into a real Claude Code session in a throwaway workspace and writes what answered it to INCIDENTS.md.
 # A line that is not answered the way Max wants is OPEN until a guard closes it.
 #
