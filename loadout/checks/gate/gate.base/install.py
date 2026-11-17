@@ -5,7 +5,9 @@
 --check adds a command to the list, for example the repo's own tests.
 --commits also makes git run the list before every commit (.githooks/pre-commit, core.hooksPath), so a
 commit made by any route, by a session or by hand, meets the same checks. It refuses a repo that
-already uses another hooks folder.
+already uses another hooks folder, and one that already has a pre-commit hook of its own. Hooks another
+piece put in git's own folder (graphify's rebuild) are copied into .githooks, because git runs one hooks
+folder and would silently stop running them.
 Stacks on anything. Safe to run again; it only adds.
 
 Every other check piece is installed through add() below, so each one is: a script copied into
@@ -42,8 +44,17 @@ def install(repo: Path, checks: list = (), commits: bool = False, by: str = "gat
         if have not in ("", ".githooks"):
             raise SystemExit(f"REFUSED: {repo} already runs its git hooks from {have}.")
         hook = repo / ".githooks" / "pre-commit"
+        was = repo / subprocess.run(["git", "rev-parse", "--git-path", "hooks"], cwd=repo, capture_output=True,
+                                    text=True).stdout.strip()
+        theirs = [old for old in (was / "pre-commit", hook) if old.is_file()
+                  and old.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n") != PRE_COMMIT]
+        if theirs:                 # the one hook the gate cannot carry: git runs one pre-commit, and this would be it
+            raise SystemExit(f"REFUSED: {repo} already has a pre-commit hook ({theirs[0]}). --commits would replace it.")
         hook.parent.mkdir(exist_ok=True)
         hook.write_text(PRE_COMMIT, encoding="utf-8", newline="\n")
+        for other in was.glob("*") if was != hook.parent else []:   # git is about to stop running these: carry them
+            if other.is_file() and other.suffix != ".sample" and not (hook.parent / other.name).exists():
+                shutil.copyfile(other, hook.parent / other.name)
         subprocess.run(["git", "config", "core.hooksPath", ".githooks"], cwd=repo, check=True)
         settings_merge.append_lines(repo / ".gitattributes", [".githooks/* text eol=lf"])   # CRLF breaks a sh hook
         settings_merge.allow_new(repo, [".githooks/*", ".gitattributes"], "gate.base")
@@ -63,7 +74,37 @@ def add(repo: Path, script: Path, by: str, flags: str = "", needs: tuple = ()) -
     settings_merge.merge(repo, deny=[f"Edit({HOOKS}{script.name})", f"Write({HOOKS}{script.name})"])
 
 
+def selftest() -> int:
+    """--commits must not stop a hook another piece gave git: the fault found 2026-11-16, when installing
+    the gate after graphify silently ended the graph's rebuild."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp)
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        (repo / ".git" / "hooks" / "post-commit").write_text("#!/bin/sh\necho ran > ran.txt\n", encoding="utf-8", newline="\n")
+        install(repo, commits=True)
+        (repo / "a.txt").write_text("a", encoding="utf-8")
+        subprocess.run(["git", "add", "a.txt"], cwd=repo, check=True)
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "t"], cwd=repo, capture_output=True)
+        ok = (repo / "ran.txt").is_file()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:      # and it refuses to replace a pre-commit
+        repo = Path(tmp)
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        (repo / ".git" / "hooks" / "pre-commit").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
+        try:
+            install(repo, commits=True)
+            refused = False
+        except SystemExit:
+            refused = not (repo / ".githooks" / "pre-commit").exists()
+    print("GATE INSTALL " + ("OK" if ok and refused else "FAILED: " + ("a pre-commit hook of another piece was replaced"
+                                                                         if ok else "a hook git ran before --commits no longer runs")))
+    return 0 if ok and refused else 1
+
+
 if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
     ap = argparse.ArgumentParser()
     ap.add_argument("repo", type=Path)
     ap.add_argument("--check", action="append", default=[], help="a command that must pass before a session ends")
