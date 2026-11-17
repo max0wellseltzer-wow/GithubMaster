@@ -5,6 +5,6 @@ python -S -B loadout/checks/dupes/dupes.clones/dupes_check.py --all
 # No block of new code that uses nothing GithubMaster already had.
 python -S -B loadout/checks/rebuild/rebuild.island/island_check.py --strict
 # Every piece still passes its own selftest.
-python -B workshop/bench/bench.py --selftests
+python -B workshop/bench/benchGHM.py --selftests
 # The pre-commit hook is switched on in this clone (git config core.hooksPath .githooks).
 git config --get core.hooksPath
