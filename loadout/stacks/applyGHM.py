@@ -1,7 +1,7 @@
 """Apply a stack: a named list of pieces, installed in order and recorded in the workspace.
 
-    python C:/GithubMaster/loadout/stacks/apply.py <repo> <stack> [--with "<piece> <arguments>" ...]
-    python C:/GithubMaster/loadout/stacks/apply.py <repo>      # the stacks it recorded, again: the update
+    python C:/GithubMaster/loadout/stacks/applyGHM.py <repo> <stack> [--with "<piece> <arguments>" ...]
+    python C:/GithubMaster/loadout/stacks/applyGHM.py <repo>      # the stacks it recorded, again: the update
 
 A stack is <name>.txt beside this file. One piece per line, `<kind>/<thing>/<variant> [arguments]`; `#`
 starts a comment; `stack <name>` puts another stack's pieces first. Each piece is installed by its own
@@ -26,7 +26,8 @@ sys.path.insert(0, str(G / "kits" / "settings" / "settings.base"))
 import settings_merge  # noqa: E402
 
 RECORD = "config/stack.txt"
-NOTE = "# The stacks applied here. To apply them again: python C:/GithubMaster/loadout/stacks/apply.py <this folder>"
+NOTED = "# The stacks applied here."       # the note names where this tool is now, wherever GithubMaster is kept
+NOTE = f'{NOTED} To apply them again: python "{(HERE / "applyGHM.py").as_posix()}" <this folder>'
 
 
 def read_stack(name: str, inside: tuple = ()) -> list[tuple[str, list]]:
@@ -53,6 +54,9 @@ def main() -> int:
                                         if line.strip() and not line.startswith("#")] if record.is_file() else []
     if not stacks:
         raise SystemExit(f"REFUSED: {repo} has no {RECORD}, so name the stack.")
+    if record.is_file():         # one note, and a true one: an older note names this tool's old file or old folder
+        kept = [line for line in record.read_text(encoding="utf-8").splitlines() if not line.startswith(NOTED)]
+        record.write_text("\n".join([NOTE, *kept]) + "\n", encoding="utf-8", newline="\n")
     for name in stacks:
         for piece, arguments in read_stack(name):
             done = subprocess.run([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *arguments,
