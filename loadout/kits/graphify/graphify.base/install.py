@@ -8,6 +8,10 @@ Two things keep the graph true: graphify's own git hooks rebuild it after a comm
 graph_fresh.py (a SessionStart hook) rebuilds it when it is behind and puts those git hooks back if git
 stopped running them. Archive folders are left out of the graph (.graphifyignore): what is archived is not
 what exists, and a session asking the graph must not be answered with it.
+
+.mcp.json stays at the repo root under that name: it is the one place Claude Code reads a project's MCP
+servers from. It names a program that is started with every session, so sessions are denied Edit and Write
+on it; only this installer (settings_merge.mcp_server) changes it.
 """
 
 import argparse
@@ -38,7 +42,9 @@ def install(repo: Path, build: bool = True) -> None:
     dest = repo / ".claude" / "hooks" / "graph_fresh.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "graph_fresh.py", dest)
-    settings_merge.merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": HOOK}]}]})
+    # .mcp.json names a program Claude Code starts with every session, so a session may not rewrite it
+    settings_merge.merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": HOOK}]}]},
+                         ["Edit(.mcp.json)", "Write(.mcp.json)"])
     if build:
         subprocess.run(["graphify", "update", ".", "--force"], cwd=repo, check=True)   # --force: archived code leaves now
         subprocess.run(["graphify", "hook", "install"], cwd=repo, check=True)
