@@ -1,6 +1,6 @@
 """Distill a transcript or article into a short insight note, so the source never rides in a prompt again.
 
-    python workshop/vaults/sources/distill.py <file> [<file> ...]
+    python workshop/vaults/sources/distillGHM.py <file> [<file> ...]
 
 The small model reads the whole source once (the same lean call the judge makes: no tools, hooks, plugins or
 project settings) and writes insights/<date>_<name>.md: at most 12 things worth keeping, each with the
