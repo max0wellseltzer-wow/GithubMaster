@@ -12,7 +12,15 @@
       "Write(.claude/settings.json)",
       "Bash(git commit*--no-verify*)",
       "Bash(git commit -n*)",
-      "Bash(git config*core.hooksPath*)"
+      "Bash(git config*core.hooksPath*)",
+      "Bash(rtk run*)",
+      "PowerShell(rtk run*)",
+      "Bash(rtk bypass*)",
+      "PowerShell(rtk bypass*)"
+    ],
+    "ask": [
+      "Bash(claude plugin*)",
+      "PowerShell(claude plugin*)"
     ]
   },
   "hooks": {
@@ -22,11 +30,33 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/dupes/dupes.graph/dupes_guard.py\""
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/dupes/dupes.graph/dupes_guard.py\"",
+            "timeout": 1800
           },
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/layout/guard.py\""
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/layout/guard.py\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/rtk/rtk.base/rtk_guard.py\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "rtk hook claude",
+            "timeout": 1800
           }
         ]
       }
@@ -36,10 +66,57 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/checks/gate/gate.base/check_gate.py\""
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/checks/gate/gate.base/check_gate.py\"",
+            "timeout": 1800
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/graphify/graphify.base/graph_fresh.py\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/graphify/graphify.base+map/graph_map.py\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/rtk/rtk.base/rtk_guard.py\" --start",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"C:/GithubMaster/loadout/stacks/doctorGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 1800
           }
         ]
       }
     ]
+  },
+  "enabledPlugins": {
+    "vercel@claude-plugins-official": false,
+    "expo@claude-plugins-official": false,
+    "frontend-design@claude-plugins-official": false
+  },
+  "env": {
+    "RTK_SUPPRESS_HOOK_WARNING": "1"
   }
 }

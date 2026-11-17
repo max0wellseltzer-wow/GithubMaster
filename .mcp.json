@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "graphify": {
+      "command": "C:/Users/Max/AppData/Roaming/uv/tools/graphifyy/Scripts/python.exe",
+      "args": [
+        "-m",
+        "graphify.serve",
+        "C:/GithubMaster/graphify-out/graph.json"
+      ]
+    }
+  }
+}
