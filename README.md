@@ -121,6 +121,9 @@ session in a new one; the desktop app does the same when a session is started in
 piece here works in a worktree, and each worktree keeps its own guard state. Merge the branch when
 the work is done.
 
+GithubMaster holds itself to this without a lock, because a lock goes stale: its layout guard refuses a
+session's edit to any file git tracks in the main folder, and answers with the commands for a worktree.
+
 ## Proof
 
     python workshop/bench/benchGHM.py              # every pair of pieces, the named stacks, every selftest
