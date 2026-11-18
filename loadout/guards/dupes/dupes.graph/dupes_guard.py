@@ -173,15 +173,23 @@ def nearest(stem: str, names: list, known: dict, skip: str = "") -> list[tuple]:
     return [(file, shared, some) for _, file, shared, some in sorted(scored)[:3]]
 
 
+def home() -> Path | None:
+    """The checkout's git folder, where what must never be tracked is kept: .git, or in a git worktree the
+    folder its .git file points at, so each worktree has its own. None when there is neither."""
+    dot = ROOT / ".git"
+    try:
+        return dot if dot.is_dir() else Path(dot.read_text(encoding="utf-8").split("gitdir:", 1)[1].strip())
+    except (OSError, IndexError):
+        return None
+
+
 def tell_max(text: str) -> None:
     """A refusal is told to the session. This also writes it where rebuild.notice shows it to Max before his
     next message, so he is never the one who does not know. No git folder: no line, and no error."""
-    dot = ROOT / ".git"
     try:
-        home = dot if dot.is_dir() else Path(dot.read_text(encoding="utf-8").split("gitdir:", 1)[1].strip())
-        with open(home / "notice-ledger.jsonl", "a", encoding="utf-8") as handle:
+        with open((home() or Path(os.devnull)) / "notice-ledger.jsonl", "a", encoding="utf-8") as handle:
             handle.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M"), "by": "dupes.graph", "what": text}) + "\n")
-    except (OSError, IndexError):
+    except OSError:
         pass
 
 
@@ -310,6 +318,7 @@ def selftest() -> int:
 
 
 def main() -> int:
+    global ROOT
     sys.stdout.reconfigure(encoding="utf-8")
     if "--selftest" in sys.argv:
         return selftest()
@@ -317,6 +326,14 @@ def main() -> int:
         event = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
         return 0
+    if not isinstance(event, dict):
+        return 0
+    # In a git worktree Claude Code runs the main checkout's hooks and names the worktree only in the event,
+    # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
+    asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
+    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
     return before_write(event)
 
 
