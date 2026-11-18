@@ -547,7 +547,7 @@ def main() -> int:
     tool = event.get("tool_name", "")
     tool_input = event.get("tool_input") or {}
     if tool == "Bash":
-        return guard_bash(tool_input.get("command") or "")
+        return guard_bash(str(tool_input.get("command") or ""))     # a command that is not text crashed the guard: exit 1, guard off
     try:
         path = Path(tool_input.get("file_path") or "").resolve()
         relative = path.relative_to(ROOT).as_posix()
