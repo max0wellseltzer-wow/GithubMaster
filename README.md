@@ -53,6 +53,12 @@ adds one or gives one arguments; a piece is named by its path or its last part (
 in the workspace's own `config/stack.txt`, so the update repeats them and no stack file here changes for one
 workspace. Under a piece, the plan names what that piece refuses to go without when nothing above it installs it.
 
+    python loadout/stacks/applyGHM.py --owner <name>           # once per PC: what its owner is called
+
+Hooks say that name to a session ("Tell <name>"), and the notes, templates and dashboards a piece writes carry
+it; with none set they say "the owner". The name is one line in the home folder, never committed here, and each
+workspace takes it the next time a stack is applied to it (`settings_merge.owner`).
+
 A workspace is brought up to date with `python loadout/stacks/applyGHM.py <repo>`: the stacks it recorded
 are applied again, with its own choices. A hook is replaced where it stands, never doubled (`settings_merge.merge`). An
 installer also adds any hook of its piece the workspace lacked, so a workspace wired by hand with only

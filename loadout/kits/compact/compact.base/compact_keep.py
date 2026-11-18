@@ -19,6 +19,7 @@ come back on their own; this hook does not repeat them.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -26,9 +27,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)   # copied, or where it lives
 FILES = 40          # uncommitted files named; past this they are counted
-KEEP = """Keep in the summary, word for word where quoted:
-- Every decision or ruling Max made, in his own words, with what it was about. Never paraphrase one.
-- Every question still waiting on Max. Do not answer it in the summary.
+OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
+KEEP = f"""Keep in the summary, word for word where quoted:
+- Every decision or ruling {OWNER} made, in their own words, with what it was about. Never paraphrase one.
+- Every question still waiting on {OWNER}. Do not answer it in the summary.
 - What was tried and failed, and why, so it is not tried again.
 - What is done and proven (the command and its result), apart from what is only claimed.
 - The exact next step, and the files it touches.

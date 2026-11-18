@@ -118,7 +118,7 @@ def selftest() -> int:
             (home() / "notice-ledger.jsonl").write_text((line + "\n") * 8 + json.dumps(
                 {"at": "t", "by": "dupes.graph", "what": "a second copy was refused: `guard_edit`"}) + "\n", encoding="utf-8")
             if hold() != 2:
-                problems.append("a message was not held with refusals Max has not seen")
+                problems.append("a message was not held with refusals the owner has not seen")
             if "(x8)" not in quiet.getvalue() or "guard_edit" not in quiet.getvalue():
                 problems.append("the list did not count the repeat or name the refusal")
             if hold() != 0:
@@ -128,12 +128,12 @@ def selftest() -> int:
             ask(write("src/order_feed/core.py"))
             asked = quiet.getvalue()[len(before):]
             if '"ask"' not in asked or "order_book" not in asked:
-                problems.append("a new package did not ask Max, or did not name the closest one")
+                problems.append("a new package did not ask the owner, or did not name the closest one")
             before = quiet.getvalue()
             ask(write("src/order_book/more.py"))
             ask(write("docs/notes/x.md"))
             if quiet.getvalue() != before:
-                problems.append("a file in an existing package, or outside src, asked Max")
+                problems.append("a file in an existing package, or outside src, asked the owner")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("REBUILD NOTICE " + ("FAILED" if problems else "OK"))

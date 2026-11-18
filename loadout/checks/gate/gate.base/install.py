@@ -1,6 +1,6 @@
 """Install the gate (check_gate.py): the commands in config/checks.txt must pass before a session ends.
 
-    python C:/GithubMaster/loadout/checks/gate/gate.base/install.py <repo> [--check "<command>" ...] [--commits]
+    python <GithubMaster>/loadout/checks/gate/gate.base/install.py <repo> [--check "<command>" ...] [--commits]
 
 --check adds a command to the list, for example the repo's own tests.
 --commits also makes git run the list before every commit (.githooks/pre-commit, core.hooksPath), so a

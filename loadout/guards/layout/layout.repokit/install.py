@@ -1,6 +1,6 @@
 """Install the layout guard with the repokit layout, and wire it.
 
-    python C:/GithubMaster/loadout/guards/layout/layout.repokit/install.py <repo>
+    python <GithubMaster>/loadout/guards/layout/layout.repokit/install.py <repo>
 
 There is one layout guard, ../guard.py. This piece holds no guard code: it copies that file to
 .claude/hooks/session_guard.py, and the guard picks the repokit layout because of where it sits.

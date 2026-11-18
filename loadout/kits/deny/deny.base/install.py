@@ -3,7 +3,7 @@ GitHub history, thrown-away uncommitted work. Deny rules run before auto mode an
 overridden by it. Three ask rules: every `git commit`, `git push` and `claude plugin ...` waits for
 Max's yes, in every permission mode.
 
-    python C:/GithubMaster/loadout/kits/deny/deny.base/install.py <repo>
+    python <GithubMaster>/loadout/kits/deny/deny.base/install.py <repo>
 
 Stacks on anything; merged with any deny and ask rules already there.
 """

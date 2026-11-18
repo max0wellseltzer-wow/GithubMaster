@@ -145,10 +145,11 @@ if __name__ == "__main__":
     if "--start" in sys.argv:
         try:
             found = faults(Path(args[0]).resolve()) if args else []
-        except Exception as error:      # a doctor that cannot examine says so; it never stops a session from starting
+        except (Exception, SystemExit) as error:   # a doctor that cannot examine (a record it cannot read) says so;
+                                                    # it never stops a session from starting
             found = [f"doctor      could not examine this workspace: {type(error).__name__}: {error}"]
         if found:
-            print(f"doctorGHM: PIECES NOT WORKING IN THIS WORKSPACE ({len(found)}). Tell Max before other work; a recorded stack is "
+            print(f"doctorGHM: PIECES NOT WORKING IN THIS WORKSPACE ({len(found)}). Tell {apply.settings_merge.owner()} before other work; a recorded stack is "
                   f"re-applied with `python {(HERE / 'applyGHM.py').as_posix()} <this folder>`.\n" + "\n".join("  " + line for line in found))
         sys.exit(0)
     bad = 0

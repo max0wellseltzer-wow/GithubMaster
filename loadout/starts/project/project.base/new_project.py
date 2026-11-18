@@ -1,10 +1,11 @@
 """Start a new coding project: lay out the folders and starter files from skeleton/, then apply the stack named
-in STACK below (C:/GithubMaster/loadout/stacks/<STACK>.txt lists its pieces). Nothing is committed or pushed.
+in STACK below (<GithubMaster>/loadout/stacks/<STACK>.txt lists its pieces). Nothing is committed or pushed.
 
-    python C:/GithubMaster/loadout/starts/project/project.base/new_project.py <folder> --purpose "<one sentence>" [--name <pkg>] [--no-graph]
+    python <GithubMaster>/loadout/starts/project/project.base/new_project.py <folder> --purpose "<one sentence>" [--name <pkg>] [--no-graph]
 
 <folder> must not exist yet, or be empty. --name is the Python package name (default: the folder's name).
-Placeholders in skeleton/ (file text and file names): PROJNAME, PROJUPPER, PROJPURPOSE, PROJDATE, PROJTIME, PROJSTAMP.
+Placeholders in skeleton/ (file text and file names): PROJNAME, PROJUPPER, PROJPURPOSE, PROJDATE, PROJTIME, PROJSTAMP,
+PROJOWNER (what this PC's owner is called), PROJGHM (the folder GithubMaster is kept in on this PC).
 """
 
 from __future__ import annotations
@@ -56,10 +57,13 @@ def main() -> int:
         return 1
     sys.path.insert(0, str(G / "guards" / "dupes" / "dupes.graph"))
     import dupes_guard
+    sys.path.insert(0, str(G / "kits" / "settings" / "settings.base"))
+    import settings_merge
+    owner = settings_merge.owner()      # what this PC's owner is called: the skeleton's notes are written with it
     twin = dupes_guard.twin_workspace(repo)
     if twin:
         print(f"REFUSED: {repo.name} is a version of {twin}, which is already beside it. Work in {twin}. A rebuild "
-              f"is Max's decision: he adds `{repo.name}` to {dupes_guard.MACHINE_ALLOWED}.", file=sys.stderr)
+              f"is {owner}'s decision: they add `{repo.name}` to {dupes_guard.MACHINE_ALLOWED}.", file=sys.stderr)
         return 1
     name = a.name or re.sub(r"\W", "_", repo.name.lower())
     if not re.fullmatch(r"[a-z_][a-z0-9_]*", name):
@@ -69,7 +73,8 @@ def main() -> int:
     now = dt.datetime.now()
     values = {"PROJUPPER": name.upper(), "PROJNAME": name, "PROJPURPOSE": a.purpose.strip(),
               "PROJDATE": now.strftime("%Y-%m-%d"), "PROJTIME": now.strftime("%H:%M"),
-              "PROJSTAMP": now.strftime("%Y-%m-%d_%H%M")}
+              "PROJSTAMP": now.strftime("%Y-%m-%d_%H%M"), "PROJOWNER": owner,
+              "PROJGHM": G.parent.as_posix()}
     repo.mkdir(parents=True, exist_ok=True)
     made = lay_out(repo, values)
     print(f"laid out {len(made)} files")

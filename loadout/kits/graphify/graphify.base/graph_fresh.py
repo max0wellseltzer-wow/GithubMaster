@@ -22,6 +22,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 OUT = ROOT / "graphify-out"
 GRAPH, LOCK, KEPT, REFUSED = OUT / "graph.json", OUT / ".fresh.lock", OUT / ".fresh.kept.json", OUT / ".fresh.refused"
 # Seconds: a session start waits WAIT for a rebuild; graphify is stopped after LONGEST; a lock older than STUCK
@@ -107,7 +108,7 @@ def git_hooks() -> None:
 def keep(wait: int = WAIT) -> str:
     """Rebuild the graph if it is behind and say what happened in one line ('' when there is nothing to say)."""
     if not shutil.which("graphify"):
-        return "THE CODE GRAPH IS OFF: graphify is not installed (uv tool install graphifyy). Tell Max."
+        return "THE CODE GRAPH IS OFF: graphify is not installed (uv tool install graphifyy). Tell " + OWNER + "."
     git_hooks()
     why = stale()
     if LOCK.is_file() and time.time() - LOCK.stat().st_mtime > STUCK:
@@ -128,7 +129,7 @@ def keep(wait: int = WAIT) -> str:
     if LOCK.is_file():
         return f"The code graph is rebuilding in the background ({why or 'started by another hook'}); it may miss the newest files."
     if REFUSED.is_file():
-        return "THE CODE GRAPH WAS NOT REBUILT: " + REFUSED.read_text(encoding="utf-8") + ". Tell Max."
+        return "THE CODE GRAPH WAS NOT REBUILT: " + REFUSED.read_text(encoding="utf-8") + ". Tell " + OWNER + "."
     return f"The code graph was rebuilt ({why})." if why else ""
 
 

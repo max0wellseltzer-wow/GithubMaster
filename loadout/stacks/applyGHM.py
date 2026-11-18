@@ -1,9 +1,10 @@
 """Apply a stack: a named list of pieces, installed in order and recorded in the workspace.
 
-    python C:/GithubMaster/loadout/stacks/applyGHM.py                         # the guide: every start and stack, what to type
-    python C:/GithubMaster/loadout/stacks/applyGHM.py <repo> <stack> --plan   # what would be installed; installs nothing
-    python C:/GithubMaster/loadout/stacks/applyGHM.py <repo> <stack> [--with "<piece> <arguments>" ...] [--without <piece> ...]
-    python C:/GithubMaster/loadout/stacks/applyGHM.py <repo>                  # what it recorded, again: the update
+    python <GithubMaster>/loadout/stacks/applyGHM.py                         # the guide: every start and stack, what to type
+    python <GithubMaster>/loadout/stacks/applyGHM.py <repo> <stack> --plan   # what would be installed; installs nothing
+    python <GithubMaster>/loadout/stacks/applyGHM.py <repo> <stack> [--with "<piece> <arguments>" ...] [--without <piece> ...]
+    python <GithubMaster>/loadout/stacks/applyGHM.py <repo>                  # what it recorded, again: the update
+    python <GithubMaster>/loadout/stacks/applyGHM.py --owner <name>          # what this PC's owner is called
 
 A stack is <name>.txt beside this file. One piece per line, `<kind>/<thing>/<variant> [arguments]`; `#`
 starts a comment, and the comment at the top says what the stack is for; `stack <name>` puts another stack's
@@ -24,6 +25,11 @@ piece refuses to go without when nothing above it in the plan installs it. At a 
 nothing recorded and no stack named, it asks which stack, what to leave out, and for a yes. A session or a
 script gets the guide and a refusal instead: nobody is there to answer.
 A workspace wired by hand with only some of a piece's hooks is not a stack: applying one would add the rest.
+
+--owner sets, once for this PC, what its owner is called (settings_merge.owner). Hooks say that name to a
+session, and the notes, templates and dashboards a piece writes carry it; with none set they say "the owner".
+A workspace takes the name the next time a stack is applied to it. What was already written under an earlier
+name (a dashboard's file name, a note's `waiting_on:` line) is not renamed.
 """
 
 from __future__ import annotations
@@ -31,6 +37,7 @@ from __future__ import annotations
 import argparse
 import ast
 import difflib
+import os
 import re
 import shlex
 import subprocess
@@ -115,8 +122,11 @@ def piece_named(word: str) -> str:
 def chosen(repo: Path) -> tuple[list, dict, list]:
     """What a workspace recorded: its stacks, the pieces given arguments or added, the pieces left out."""
     record, stacks, extra, without = Path(repo) / RECORD, [], {}, []
-    for words in map(lambda line: shlex.split(line, comments=True),
-                     record.read_text(encoding="utf-8").splitlines() if record.is_file() else []):
+    for at, line in enumerate(record.read_text(encoding="utf-8").splitlines() if record.is_file() else [], 1):
+        try:
+            words = shlex.split(line, comments=True)
+        except ValueError as error:           # a quote opened and never closed, in a record edited by hand
+            raise SystemExit(f"REFUSED: {record} line {at} cannot be read ({error}): {line.strip()[:80]}")
         if words[:1] == ["with"] and words[1:]:
             extra[words[1]] = words[2:]
         elif words[:1] == ["without"]:
@@ -169,7 +179,10 @@ def guide() -> list[str]:
     """Every start and every stack with what each says it is for, then what to type: enough to choose one
     without opening a file."""
     wrap = lambda text: textwrap.fill(text, 116, initial_indent=" " * 6, subsequent_indent=" " * 6)   # noqa: E731
-    out = ["GithubMaster sets up a folder for Claude sessions out of pieces. A stack is a named list of pieces.", "",
+    name = settings_merge.owner()
+    out = ["GithubMaster sets up a folder for Claude sessions out of pieces. A stack is a named list of pieces.",
+           f'Sessions and notes call the person this PC belongs to "{name}". '
+           + ("To be called by name" if name == settings_merge.NOBODY else "To change that") + f": {ME} --owner <name>", "",
            "A NEW OR EMPTY FOLDER is made by a start:"]
     for script in sorted((G / "starts").glob("*/*/*.py")):
         out += [f'  python "{script.as_posix()}" <folder> --purpose "<one sentence>"', wrap(says(script))]
@@ -210,9 +223,14 @@ def main(argv: list | None = None, ask=None) -> int:
     ap.add_argument("--with", dest="extra", action="append", default=[], metavar='"<piece> <arguments>"')
     ap.add_argument("--without", action="append", default=[], metavar="<piece>")
     ap.add_argument("--plan", action="store_true", help="print what would be installed, and install nothing")
+    ap.add_argument("--owner", metavar="<name>", help="what this PC's owner is called in messages and notes")
     a = ap.parse_args(argv)
+    if a.owner:
+        print(f'On this PC the owner is now called "{settings_merge.name_owner(a.owner)}". A workspace takes the name '
+              "the next time a stack is applied to it.")
     if a.repo is None:
-        print("\n".join(guide()))
+        if not a.owner:
+            print("\n".join(guide()))
         return 0
     repo = a.repo.resolve()
     recorded, had_extra, had_without = chosen(repo)
@@ -264,6 +282,12 @@ def selftest() -> int:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, contextlib.redirect_stdout(said):
         repo = Path(tmp) / "repo"
         repo.mkdir()
+        settings_merge.OWNER_FILE = Path(tmp) / "home" / "owner.txt"      # this PC's own name stays out of the test
+        os.environ.pop("GHM_OWNER", None)
+        main(["--owner", "Zed"])
+        if settings_merge.owner() != "Zed" or "Zed" not in "\n".join(guide()):
+            problems.append("--owner did not set the name, or the guide does not say it")
+        os.environ["GHM_OWNER"] = "Zed"       # an installer is its own program and reads this PC's file: hand it the name
         main([str(repo), "lean", "--plan"])
         if any(repo.iterdir()) or "kits/deny/deny.base" not in said.getvalue():
             problems.append("--plan wrote into the workspace, or did not name the pieces")
@@ -279,6 +303,8 @@ def selftest() -> int:
             problems.append("the answers `lean`, leave out 2 and 3, yes did not install deny.base alone")
         if chosen(repo) != (["lean"], {}, left):
             problems.append(f"the choice was not recorded: {chosen(repo)}")
+        if '"GHM_OWNER": "Zed"' not in (repo / ".claude" / "settings.json").read_text(encoding="utf-8"):
+            problems.append("the workspace's settings were not given the owner's name, where its hooks read it")
         main([str(repo), "--with", "templates.base --dest notes/kept"])      # an update, and a piece lean does not name
         main([str(repo)])
         if not any((repo / "notes" / "kept").glob("*.md")) or rtk.exists():
@@ -294,6 +320,13 @@ def selftest() -> int:
         main([str(repo), "--with", "rtk.base", "--plan"])
         if "kits/rtk/rtk.base" not in said.getvalue().split("left out")[0] or chosen(repo)[2] != left:
             problems.append("--with did not bring back a piece left out, or --plan changed the record")
+        (repo / RECORD).write_text('lean\nwith "kits/rtk/rtk.base\n', encoding="utf-8")
+        try:
+            main([str(repo), "--plan"])
+            problems.append("a record line with an unclosed quote was read")
+        except SystemExit as refusal:
+            if "line 2" not in str(refusal):
+                problems.append("a record line that cannot be read was refused without saying which line")
         try:
             piece_named("rtk.bse")
             problems.append("a misspelt piece was taken")

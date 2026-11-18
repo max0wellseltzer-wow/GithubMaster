@@ -1,6 +1,6 @@
 """Install the stray-file check (stray_check.py): no new file outside the layout when a session ends.
 
-    python C:/GithubMaster/loadout/checks/sweep/sweep.repokit/install.py <repo>
+    python <GithubMaster>/loadout/checks/sweep/sweep.repokit/install.py <repo>
 
 Needs layout.repokit installed first: the sweep is its guard's, and without it would sweep nothing.
 Adds one line to config/checks.txt (and the gate, if it is not there). Safe to run again.

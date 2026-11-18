@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import fnmatch
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -27,6 +28,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 SOURCES = [ROOT / ".claude/settings.json", ROOT / ".claude/settings.local.json", Path.home() / ".claude/settings.json"]
 INSTALLER = "loadout/kits/rtk/rtk.base/install.py"     # under GHM_HOME, which the installer wrote into the settings' env
 
@@ -37,18 +39,18 @@ def alive() -> str:
     installer (only where this file was installed; GithubMaster runs it where it lives and is wired by Max).
     Where GithubMaster is, it reads from the settings (env GHM_HOME): no path to it is written in this file."""
     if not shutil.which("rtk"):
-        return "RTK IS OFF: rtk is not installed, so no command output is shortened (winget install rtk-ai.rtk). Tell Max."
+        return "RTK IS OFF: rtk is not installed, so no command output is shortened (winget install rtk-ai.rtk). Tell " + OWNER + "."
     try:
         settings = json.loads(SOURCES[0].read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
-        return "RTK WAS NOT CHECKED: .claude/settings.json does not parse. Tell Max."
+        return "RTK WAS NOT CHECKED: .claude/settings.json does not parse. Tell " + OWNER + "."
     wired = json.dumps(settings.get("hooks", {}).get("PreToolUse", []))
     if "rtk hook claude" not in wired or "rtk_guard.py" not in wired:
         installer = Path(str(settings.get("env", {}).get("GHM_HOME") or "?")) / INSTALLER
         if HERE.parent.name == "hooks" and installer.is_file():
             subprocess.run([sys.executable, "-B", str(installer), str(ROOT)], capture_output=True, timeout=120)
             return "RTK's hooks were missing from .claude/settings.json and were put back. They work from the next session."
-        return "RTK IS OFF: its hooks are missing from .claude/settings.json. Tell Max: GithubMaster's rtk.base installs them."
+        return f"RTK IS OFF: its hooks are missing from .claude/settings.json. Tell {OWNER}: GithubMaster's rtk.base installs them."
     try:
         done = subprocess.run(["rtk", "gain", "-p", "-f", "json"], cwd=ROOT, capture_output=True, text=True,
                               encoding="utf-8", errors="replace", timeout=20)
@@ -103,7 +105,7 @@ def main() -> int:
     if asked:
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse", "permissionDecision": "ask",
-            "permissionDecisionReason": f"`{asked}` needs Max's yes (an ask rule covers it)."}}))
+            "permissionDecisionReason": f"`{asked}` needs {OWNER}'s yes (an ask rule covers it)."}}))
     return 0
 
 
