@@ -106,14 +106,23 @@ EXPECT = {
 }
 
 
-def stack_file(name: str) -> list[str]:
-    """The pieces loadout/stacks/<name>.txt names, so every stack that can be applied is also proven here."""
+def stack_tool():
+    """loadout/stacks/applyGHM.py, loaded by its path. The bench reads stack files, pieces and what a piece says
+    it is through it, so what is proven and mapped here is what it installs and shows."""
     import importlib.util
 
     spec = importlib.util.spec_from_file_location("stacks_apply", G / "stacks" / "applyGHM.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return [piece for piece, _ in module.read_stack(name)]
+    return module
+
+
+APPLY = stack_tool()
+
+
+def stack_file(name: str) -> list[str]:
+    """The pieces loadout/stacks/<name>.txt names, so every stack that can be applied is also proven here."""
+    return [piece for piece, _ in APPLY.read_stack(name)]
 
 
 # Whole stacks that put every tool to work. Proven and measured on every run; the first two are bench-only
@@ -134,9 +143,7 @@ STACKS = {
 
 
 def pieces() -> list[str]:
-    found = sorted(p.parent.relative_to(G).as_posix() for kind in KINDS
-                   for p in (G / kind).glob("*/*/install.py"))
-    return list(STARTS) + found
+    return list(STARTS) + APPLY.installable()
 
 
 def short(piece: str) -> str:
@@ -315,7 +322,7 @@ def skill_lists(repo: Path) -> tuple[int, int]:
 
 def selftests() -> list[tuple[str, bool]]:
     out = []
-    for path in sorted(p for kind in ("starts", *KINDS) for p in (G / kind).rglob("*.py")):
+    for path in sorted(p for kind in ("starts", *KINDS, "stacks") for p in (G / kind).rglob("*.py")):
         if "def selftest(" in path.read_text(encoding="utf-8", errors="replace"):
             done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
                                   encoding="utf-8", errors="replace")
@@ -415,8 +422,6 @@ def write_map(names: list[str], cells: dict[tuple[str, str], str]) -> None:
     """The wayfinder map (workshop/maps/PIECES.md) and the same thing as a picture for Obsidian
     (workshop/vaults/pieces/pieces.canvas): every piece, what its own docstring says it is, what it refuses
     to go without, and the stacks that hold it. Both are written from this run's grid, never by hand."""
-    import ast
-
     sys.path.insert(0, str(G / "kits" / "obsidian" / "obsidian.base+canvas"))
     import canvas_map
 
@@ -424,8 +429,7 @@ def write_map(names: list[str], cells: dict[tuple[str, str], str]) -> None:
     full, rows, boxes, arrows = {short(name): name for name in names}, [], {}, []
     for piece in sorted(names, key=lambda name: (name not in STARTS, name)):
         script = G / piece / (STARTS[piece][0][0] if piece in STARTS else "install.py")
-        says = " ".join((ast.get_docstring(ast.parse(script.read_text(encoding="utf-8"))) or "").split("\n\n")[0].split())
-        says = says.split(". ")[0].rstrip(".") + "."          # its first sentence
+        says = APPLY.says(script)                             # its first sentence, as the plan and the guide show it
         needs = sorted({cell.split("needs-")[1] for first in names      # refused on top of `first`, or refused first
                         for cell in ("" if cells[first, piece].startswith("first:") else cells[first, piece],
                                      cells[piece, first] if cells[piece, first].startswith("first:") else "")

@@ -23,6 +23,8 @@ from pathlib import Path
 sys.dont_write_bytecode = True     # it loads the bench to compare stacks, and must leave no cache among the code
 GM = Path(__file__).resolve().parents[2]
 G = GM / "loadout"
+sys.path.insert(0, str(G / "stacks"))
+import applyGHM  # noqa: E402
 KINDS = ("starts", "guards", "checks", "kits")
 CODE = [p for root in (G, GM / "workshop" / "bench", GM / "workshop" / "vaults") for p in sorted(root.rglob("*.py"))
         if "skeleton" not in p.parts]
@@ -159,8 +161,7 @@ def order() -> list:
     out = []
     for name, pieces in STACKS.items():
         for at, piece in enumerate(pieces):
-            text = TEXT.get(G / piece / "install.py", "")
-            for need in re.findall(r"needs ([\w.+]+) installed first", text) + re.findall(r'needs=\("[^"]+",\s*"([\w.+]+)"\)', text):
+            for need in applyGHM.needed(piece):          # read the way the plan reads it, so the two cannot disagree
                 inside = "stack " in (G / "stacks" / f"{name}.txt").read_text(encoding="utf-8")
                 if need in SHORT and not inside and not any(short.rsplit("/", 1)[-1].startswith(need) for short in pieces[:at]):
                     out.append(f"stack {name}: {piece} comes before {need}, which it needs")

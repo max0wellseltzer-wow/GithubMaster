@@ -1,40 +1,61 @@
 """Apply a stack: a named list of pieces, installed in order and recorded in the workspace.
 
-    python C:/GithubMaster/loadout/stacks/applyGHM.py <repo> <stack> [--with "<piece> <arguments>" ...]
-    python C:/GithubMaster/loadout/stacks/applyGHM.py <repo>      # the stacks it recorded, again: the update
+    python C:/GithubMaster/loadout/stacks/applyGHM.py                         # the guide: every start and stack, what to type
+    python C:/GithubMaster/loadout/stacks/applyGHM.py <repo> <stack> --plan   # what would be installed; installs nothing
+    python C:/GithubMaster/loadout/stacks/applyGHM.py <repo> <stack> [--with "<piece> <arguments>" ...] [--without <piece> ...]
+    python C:/GithubMaster/loadout/stacks/applyGHM.py <repo>                  # what it recorded, again: the update
 
 A stack is <name>.txt beside this file. One piece per line, `<kind>/<thing>/<variant> [arguments]`; `#`
-starts a comment; `stack <name>` puts another stack's pieces first. Each piece is installed by its own
-install.py, so a stack holds no logic. Installers only add, so applying a stack twice changes nothing, and
-applying it again from a newer GithubMaster is how a workspace is updated.
---with gives one piece more arguments for this run: a project's own test command, or --no-graph.
-The stacks applied are listed in the workspace's config/stack.txt. A workspace wired by hand with only some
-of a piece's hooks is not a stack: applying one would add the rest.
+starts a comment, and the comment at the top says what the stack is for; `stack <name>` puts another stack's
+pieces first. Each piece is installed by its own install.py, so a stack holds no logic. Installers only add,
+so applying a stack twice changes nothing, and applying it again from a newer GithubMaster is how a workspace
+is updated.
+
+A workspace's own choices need no new stack file:
+    --with "<piece> <arguments>"   gives a piece more arguments (a project's own test command, --no-graph), or
+                                   adds a piece no stack there names; that one is installed after the others
+    --without <piece>              leaves a piece out. It removes nothing that is already installed
+A piece is named by its path or by its last part (`rtk.base`). Both choices are written under the stacks in
+the workspace's config/stack.txt, as `with ...` and `without ...` lines, so the update repeats them; a later
+--with brings back a piece left out. That file is the workspace's own and may be edited by hand.
+
+The plan is printed before anything is installed, and --plan stops there. Under a piece it names what that
+piece refuses to go without when nothing above it in the plan installs it. At a terminal, on a workspace with
+nothing recorded and no stack named, it asks which stack, what to leave out, and for a yes. A session or a
+script gets the guide and a refusal instead: nobody is there to answer.
+A workspace wired by hand with only some of a piece's hooks is not a stack: applying one would add the rest.
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
+import difflib
+import re
 import shlex
 import subprocess
 import sys
+import textwrap
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 G = HERE.parent
-sys.path.insert(0, str(G / "kits" / "settings" / "settings.base"))
-import settings_merge  # noqa: E402
-
 RECORD = "config/stack.txt"
-NOTED = "# The stacks applied here."       # the note names where this tool is now, wherever GithubMaster is kept
-NOTE = f'{NOTED} To apply them again: python "{(HERE / "applyGHM.py").as_posix()}" <this folder>'
+ME = f'python "{(HERE / "applyGHM.py").as_posix()}"'    # this tool where it is now, wherever GithubMaster is kept
+NOTED = "# The stacks applied here."
+NOTE = f"{NOTED} To apply them again: {ME} <this folder>"
+MAP = G.parent / "workshop" / "maps" / "PIECES.md"
+
+
+def stacks_here() -> list[str]:
+    return sorted(path.stem for path in HERE.glob("*.txt"))
 
 
 def read_stack(name: str, inside: tuple = ()) -> list[tuple[str, list]]:
     """The pieces of a stack in order, each with its arguments. An included stack's pieces come first."""
     path = HERE / (name + ".txt")
     if not path.is_file() or name in inside:
-        raise SystemExit(f"REFUSED: there is no stack named {name!r} in {HERE}.")
+        raise SystemExit(f"REFUSED: there is no stack named {name!r} in {HERE}. The stacks: {', '.join(stacks_here())}.")
     out = []
     for words in (shlex.split(line, comments=True) for line in path.read_text(encoding="utf-8").splitlines()):
         if words:
@@ -42,32 +63,238 @@ def read_stack(name: str, inside: tuple = ()) -> list[tuple[str, list]]:
     return out
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("repo", type=Path)
+def meant_for(name: str) -> str:
+    """What a stack is for: the comment at the top of its file."""
+    top = []
+    for line in (HERE / (name + ".txt")).read_text(encoding="utf-8").splitlines():
+        if not line.startswith("#"):
+            break
+        top.append(line.lstrip("#").strip())
+    return " ".join(top)
+
+
+def says(script: Path) -> str:
+    """What a piece is: the first sentence of its script's docstring, the only documentation a piece has."""
+    first = " ".join((ast.get_docstring(ast.parse(script.read_text(encoding="utf-8"))) or "").split("\n\n")[0].split())
+    return first.split(". ")[0].rstrip(".") + "."
+
+
+def needed(piece: str) -> list[str]:
+    """The pieces `piece` refuses to go without, by their last parts, read from its installer's own refusal."""
+    script = G / piece / "install.py"
+    text = script.read_text(encoding="utf-8") if script.is_file() else ""
+    return re.findall(r"needs ([\w.+]+) installed first", text) + re.findall(r'needs=\("[^"]+",\s*"([\w.+]+)"\)', text)
+
+
+def installable() -> list[str]:
+    """Every piece an install.py installs, as `<kind>/<thing>/<variant>`."""
+    return sorted(path.parent.relative_to(G).as_posix() for path in G.glob("*/*/*/install.py"))
+
+
+def piece_named(word: str) -> str:
+    """The piece someone typed: its path, or its last part when only one piece ends in it."""
+    have = installable()
+    hits = [piece for piece in have if word.replace("\\", "/").strip("/") in (piece, piece.rsplit("/", 1)[-1])]
+    if len(hits) != 1:
+        near = difflib.get_close_matches(word, have + [piece.rsplit("/", 1)[-1] for piece in have], 3, 0.5)
+        raise SystemExit(f"REFUSED: {word!r} is not a piece." + (f" Did you mean {' or '.join(near)}?" if near else "")
+                         + f" Every piece is listed in {MAP.as_posix()}.")
+    return hits[0]
+
+
+def chosen(repo: Path) -> tuple[list, dict, list]:
+    """What a workspace recorded: its stacks, the pieces given arguments or added, the pieces left out."""
+    record, stacks, extra, without = Path(repo) / RECORD, [], {}, []
+    for words in map(lambda line: shlex.split(line, comments=True),
+                     record.read_text(encoding="utf-8").splitlines() if record.is_file() else []):
+        if words[:1] == ["with"] and words[1:]:
+            extra[words[1]] = words[2:]
+        elif words[:1] == ["without"]:
+            without += words[1:]
+        elif words:
+            stacks.append(words[0])
+    return stacks, extra, without
+
+
+def remember(repo: Path, stacks: list, extra: dict, without: list) -> None:
+    """Write the record: the note, the stacks, then the workspace's own choices. A comment written in it stays."""
+    record = Path(repo) / RECORD
+    own = [line for line in (record.read_text(encoding="utf-8").splitlines() if record.is_file() else [])
+           if line.startswith("#") and not line.startswith(NOTED)]    # an older note names this tool's old folder
+    in_stacks = {piece for name in stacks for piece, _ in read_stack(name)}
+    lines = [NOTE, *own, *stacks,
+             *("with " + shlex.join([piece, *arguments]) for piece, arguments in extra.items()
+               if arguments or piece not in in_stacks),               # a bare `with` of a stack's own piece says nothing
+             *("without " + piece for piece in without)]
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
+def lineup(stacks: list, extra: dict, without: list) -> list[tuple[str, list, str]]:
+    """The pieces to install, in order: (piece, its arguments, where it comes from). A piece left out is
+    skipped, `with` arguments follow the stack's own, and a piece only `with` names comes last."""
+    rows = [(piece, arguments + extra.get(piece, []), "stack " + name) for name in stacks for piece, arguments in read_stack(name)]
+    rows += [(piece, arguments, "added by --with") for piece, arguments in extra.items() if piece not in {row[0] for row in rows}]
+    out = []
+    for row in rows:
+        if row[0] not in without and row[:2] not in [had[:2] for had in out]:      # in two stacks: installed once
+            out.append(row)
+    return out
+
+
+def plan(rows: list, where: str) -> list[str]:
+    """What would be installed, as lines: each piece in order with its arguments, what its own docstring says
+    it is, and the piece it refuses to go without when nothing above it installs that."""
+    out = []
+    for at, (piece, arguments, source) in enumerate(rows):
+        out += [f"{at + 1:3}  {piece}{' ' + shlex.join(arguments) if arguments else ''}"
+                + ("" if source.startswith("stack ") else f"   ({source})"),
+                textwrap.fill(says(G / piece / "install.py"), 116, initial_indent=" " * 7, subsequent_indent=" " * 7)]
+        out += [f"       NEEDS {need} first, and nothing above installs it: it must already be in {where}"
+                for need in needed(piece) if not any(row[0].rsplit("/", 1)[-1].startswith(need) for row in rows[:at])]
+    return out
+
+
+def guide() -> list[str]:
+    """Every start and every stack with what each says it is for, then what to type: enough to choose one
+    without opening a file."""
+    wrap = lambda text: textwrap.fill(text, 116, initial_indent=" " * 6, subsequent_indent=" " * 6)   # noqa: E731
+    out = ["GithubMaster sets up a folder for Claude sessions out of pieces. A stack is a named list of pieces.", "",
+           "A NEW OR EMPTY FOLDER is made by a start:"]
+    for script in sorted((G / "starts").glob("*/*/*.py")):
+        out += [f'  python "{script.as_posix()}" <folder> --purpose "<one sentence>"', wrap(says(script))]
+    out += ["", "A FOLDER THAT EXISTS gets a stack:"]
+    for name in stacks_here():
+        out += [f"  {name}   ({len(lineup([name], {}, []))} pieces)", wrap(meant_for(name))]
+    return out + ["", f"  see what a stack would install, installing nothing:  {ME} <folder> <stack> --plan",
+                  f"  install it:                                          {ME} <folder> <stack>",
+                  '  leave a piece out; add one, or give it arguments:    --without <piece>   --with "<piece> <arguments>"',
+                  f"  bring the folder up to date, with the same choices:  {ME} <folder>",
+                  f"Every piece, and what it refuses to go without: {MAP.as_posix()}"]
+
+
+def choose(repo: Path, extra: dict, without: list, ask) -> tuple[str, list] | None:
+    """The questions for a person at a terminal: which stack, which of its pieces to leave out, and a yes
+    before anything is installed. Returns the stack and everything left out, or None when they stop."""
+    name = ask("Which stack? Its name, or Enter to stop: ").strip()
+    while name and name not in stacks_here():
+        name = ask(f"{name!r} is not one of them. Which stack? Its name, or Enter to stop: ").strip()
+    if not name:
+        return None
+    rows = lineup([name], extra, without)
+    print("\n".join(plan(rows, repo.name)))
+    numbers = re.findall(r"\d+", ask("Leave any out? Their numbers, or Enter for none: "))
+    left = [rows[int(number) - 1][0] for number in numbers if 0 < int(number) <= len(rows)]
+    if left:                       # shown again: a piece that now lacks what it needs says so before the yes
+        rows = lineup([name], extra, without + left)
+        print("\n".join(plan(rows, repo.name)))
+    yes = ask(f"Install these {len(rows)} pieces in {repo}? y, or Enter to stop: ").strip().lower() in ("y", "yes")
+    return (name, without + left) if yes else None
+
+
+def main(argv: list | None = None, ask=None) -> int:
+    """`ask` is how a person is asked (input, at a terminal). False: nobody is there to answer."""
+    ap = argparse.ArgumentParser(description="Apply a stack to a workspace. With no folder: the guide.")
+    ap.add_argument("repo", type=Path, nargs="?")
     ap.add_argument("stack", nargs="?")
     ap.add_argument("--with", dest="extra", action="append", default=[], metavar='"<piece> <arguments>"')
-    a = ap.parse_args()
-    repo, extra = a.repo.resolve(), {words[0]: words[1:] for words in map(shlex.split, a.extra)}
-    record = repo / RECORD
-    stacks = [a.stack] if a.stack else [line.strip() for line in record.read_text(encoding="utf-8").splitlines()
-                                        if line.strip() and not line.startswith("#")] if record.is_file() else []
+    ap.add_argument("--without", action="append", default=[], metavar="<piece>")
+    ap.add_argument("--plan", action="store_true", help="print what would be installed, and install nothing")
+    a = ap.parse_args(argv)
+    if a.repo is None:
+        print("\n".join(guide()))
+        return 0
+    repo = a.repo.resolve()
+    recorded, had_extra, had_without = chosen(repo)
+    given = {piece_named(words[0]): words[1:] for words in map(shlex.split, a.extra) if words}
+    extra = {**had_extra, **{piece: arguments for piece, arguments in given.items() if arguments or piece not in had_extra}}
+    # a bare --with brings a piece back with the arguments it had; to drop those, edit the record
+    without = list(dict.fromkeys([piece for piece in had_without if piece not in given] + [piece_named(word) for word in a.without]))
+    stacks, shown = [a.stack] if a.stack else recorded, False
     if not stacks:
-        raise SystemExit(f"REFUSED: {repo} has no {RECORD}, so name the stack.")
-    if record.is_file():         # one note, and a true one: an older note names this tool's old file or old folder
-        kept = [line for line in record.read_text(encoding="utf-8").splitlines() if not line.startswith(NOTED)]
-        record.write_text("\n".join([NOTE, *kept]) + "\n", encoding="utf-8", newline="\n")
-    for name in stacks:
-        for piece, arguments in read_stack(name):
-            done = subprocess.run([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *arguments,
-                                   *extra.get(piece, [])])
-            if done.returncode:
-                raise SystemExit(f"STOPPED at {piece}: stack {name} is partly applied. Fix what it says and run "
-                                 "this again; nothing is installed twice.")
-        settings_merge.append_lines(record, [name], NOTE)
+        print("\n".join(guide()) + "\n")
+        ask = input if ask is None and sys.stdin and sys.stdin.isatty() else ask
+        try:
+            picked = choose(repo, extra, without, ask) if ask else None
+        except EOFError:               # input is closed: Windows calls NUL a terminal, and nobody is at it
+            picked = None
+        if not picked:
+            raise SystemExit(f"REFUSED: {repo} has no stack in {RECORD}, so name one of the stacks above. Nothing was installed.")
+        stacks, without, shown = [picked[0]], picked[1], True
+    rows = lineup(stacks, extra, without)
+    if not shown:
+        print(f"{repo}: stack {', '.join(stacks)}, {len(rows)} pieces, in this order\n" + "\n".join(plan(rows, repo.name)))
+    if without:
+        print("     left out: " + ", ".join(without))
+    if a.plan:
+        print("PLAN ONLY: nothing was installed. The same command without --plan installs these.")
+        return 0
+    if (repo / RECORD).is_file():
+        remember(repo, recorded, had_extra, had_without)    # one note, and a true one, even if a piece stops below
+    for at, (piece, arguments, _) in enumerate(rows):
+        done = subprocess.run([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *arguments])
+        if done.returncode:
+            raise SystemExit(f"STOPPED at {piece}: {at} of {len(rows)} pieces are installed. Fix what it says and run "
+                             "this again; nothing is installed twice.")
+    remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)
     print("STACK OK " + ", ".join(stacks))
     return 0
 
 
+def selftest() -> int:
+    """A plan writes nothing. A person's answers install what they chose and no more. The choices are recorded
+    and the update repeats them. A later --with brings back a piece left out. A misspelt piece is refused
+    with the name it is near. With nobody to answer and no stack named, nothing is applied."""
+    import contextlib
+    import io
+    import tempfile
+
+    problems, said = [], io.StringIO()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, contextlib.redirect_stdout(said):
+        repo = Path(tmp) / "repo"
+        repo.mkdir()
+        main([str(repo), "lean", "--plan"])
+        if any(repo.iterdir()) or "kits/deny/deny.base" not in said.getvalue():
+            problems.append("--plan wrote into the workspace, or did not name the pieces")
+        try:
+            main([str(repo)], ask=False)
+            problems.append("with nobody to answer and no stack named, something was applied")
+        except SystemExit:
+            pass
+        answers = iter(["laen", "lean", "2, 3", "y"])      # a misspelt stack is asked again, not taken as a stop
+        main([str(repo)], ask=lambda _: next(answers))
+        left, rtk = ["kits/rtk/rtk.base", "kits/plugins/plugins.lean"], repo / ".claude" / "hooks" / "rtk_guard.py"
+        if not (repo / ".claude" / "settings.json").is_file() or rtk.exists():
+            problems.append("the answers `lean`, leave out 2 and 3, yes did not install deny.base alone")
+        if chosen(repo) != (["lean"], {}, left):
+            problems.append(f"the choice was not recorded: {chosen(repo)}")
+        main([str(repo), "--with", "templates.base --dest notes/kept"])      # an update, and a piece lean does not name
+        main([str(repo)])
+        if not any((repo / "notes" / "kept").glob("*.md")) or rtk.exists():
+            problems.append("the update did not repeat the choices: a piece added is missing, or one left out arrived")
+        if chosen(repo) != (["lean"], {"kits/templates/templates.base": ["--dest", "notes/kept"]}, left):
+            problems.append(f"an added piece and its arguments were not recorded: {chosen(repo)}")
+        main([str(repo), "--without", "kits\\templates\\templates.base"])     # a path typed the Windows way
+        main([str(repo), "--with", "templates.base"])
+        if chosen(repo) != (["lean"], {"kits/templates/templates.base": ["--dest", "notes/kept"]}, left):
+            problems.append(f"a piece left out and brought back lost its arguments, or stayed out: {chosen(repo)}")
+        said.seek(0)
+        said.truncate()
+        main([str(repo), "--with", "rtk.base", "--plan"])
+        if "kits/rtk/rtk.base" not in said.getvalue().split("left out")[0] or chosen(repo)[2] != left:
+            problems.append("--with did not bring back a piece left out, or --plan changed the record")
+        try:
+            piece_named("rtk.bse")
+            problems.append("a misspelt piece was taken")
+        except SystemExit as refusal:
+            if "rtk.base" not in str(refusal):
+                problems.append("a misspelt piece was refused without the name it is near")
+    for line in problems:
+        print("  " + line, file=sys.stderr)
+    print("APPLY " + ("FAILED" if problems else "OK"))
+    return 1 if problems else 0
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.exit(selftest() if "--selftest" in sys.argv else main())

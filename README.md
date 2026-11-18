@@ -14,7 +14,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 
 | Tool | What it does |
 |---|---|
-| `loadout/stacks/applyGHM.py` | installs a stack in a workspace, or brings a workspace up to date |
+| `loadout/stacks/applyGHM.py` | the way in: run alone it is the guide. Installs a stack in a workspace, or brings one up to date |
 | `loadout/stacks/doctorGHM.py` | says whether a workspace's pieces are present, current and running |
 | `loadout/stacks/renameGHM.py` | changes a name in every place that knows it; shows every place first |
 | `workshop/bench/benchGHM.py` | proves every pair of pieces and every stack, and measures what a stack costs |
@@ -41,8 +41,20 @@ Only an installer adds a line. `gate.base --commits` makes git run the same list
 A check that fails as a session ends sends it back, up to 8 times in one turn. If it still fails, the
 response is shut down there and Max is shown why.
 
+## Installing
+
+    python loadout/stacks/applyGHM.py                          # the guide: every start and stack, and what to type
+    python loadout/stacks/applyGHM.py <repo> <stack> --plan    # each piece it would install and what it is; installs nothing
+    python loadout/stacks/applyGHM.py <repo> <stack>           # prints the same plan, then installs it
+    python loadout/stacks/applyGHM.py <repo>                   # the update. Nothing recorded yet: the guide, and at a terminal its questions
+
+A stack is a starting point, not a limit. `--without <piece>` leaves a piece out and `--with "<piece> <arguments>"`
+adds one or gives one arguments; a piece is named by its path or its last part (`rtk.base`). Both are written
+in the workspace's own `config/stack.txt`, so the update repeats them and no stack file here changes for one
+workspace. Under a piece, the plan names what that piece refuses to go without when nothing above it installs it.
+
 A workspace is brought up to date with `python loadout/stacks/applyGHM.py <repo>`: the stacks it recorded
-are applied again. A hook is replaced where it stands, never doubled (`settings_merge.merge`). An
+are applied again, with its own choices. A hook is replaced where it stands, never doubled (`settings_merge.merge`). An
 installer also adds any hook of its piece the workspace lacked, so a workspace wired by hand with only
 some of them has no stack and gets the new file copied in instead.
 
