@@ -5,6 +5,12 @@ One line per code file, most connected first: the folder, the file, what its fir
 for, and the functions and classes in it. At most CAP bytes; what does not fit is counted, and the session
 is told how to ask the graph for it. Before printing it waits for graph_fresh.py (graphify.base) to bring
 the graph up to date, so the map is as fresh as the files and costs no model call.
+
+Printed when a session starts, and again after a clear or a compaction, which take it out of what the
+session holds. Not when a session is resumed or forked: it still holds the map it was given, and the whole
+map again is CAP bytes paid twice (said). Those get one line that says how to ask the graph.
+
+    --selftest
 """
 
 from __future__ import annotations
@@ -24,6 +30,9 @@ SKIP = ("archived/", "graphify-out/", "scratch/", "node_modules/")
 INTRO = ("WHAT ALREADY EXISTS HERE (code graph, {files} code files, {notes} notes). Before you create a file, "
          "a function or a class, find it below or ask: `graphify query \"<words>\"`, `graphify explain <name>`, "
          "`graphify affected <name>` (what a change would touch). Extend what exists. Do not build a second one.")
+AGAIN = ("The map of what already exists is printed when a session starts, and after a clear or a compaction: not "
+         "again when a session is resumed. Before you create a file, a function or a class, ask the graph: "
+         "`graphify query \"<words>\"`, `graphify explain <name>`. Extend what exists. Do not build a second one.")
 
 
 def build() -> str:
@@ -69,20 +78,51 @@ def build() -> str:
     return "\n".join([INTRO.format(files=len(files), notes=notes)] + out + tail)
 
 
+def said(event: dict) -> str:
+    """What one SessionStart is told. A session that is resumed or forked still holds the map it was given
+    when it started, so it is not given the whole map again: measured on 2026-11-17, 23 sessions were resumed
+    24 times, about 8,000 characters each time. A start, a clear and a compaction get the map."""
+    return AGAIN if event.get("source") in ("resume", "fork") else build()
+
+
+def selftest() -> int:
+    import tempfile
+    global GRAPH, HOME
+    problems = []
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        GRAPH = HOME = Path(tmp) / "graph.json"
+        GRAPH.write_text(json.dumps({"links": [], "nodes": [{"id": "n", "label": "load_prices()", "file_type": "code",
+                                                             "source_file": "src/app/price_store.py"}]}), encoding="utf-8")
+        for source in ("startup", "clear", "compact", None):
+            if "price_store.py: load_prices()" not in said({"source": source} if source else {}):
+                problems.append(f"a session was not given the map (source: {source})")
+        for source in ("resume", "fork"):
+            if "load_prices" in said({"source": source}) or "graphify query" not in said({"source": source}):
+                problems.append(f"a {source} was given the whole map again, or was not told how to ask the graph")
+    for line in problems:
+        print("  " + line, file=sys.stderr)
+    print("GRAPH MAP " + ("FAILED" if problems else "OK"))
+    return 1 if problems else 0
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
     try:
         event = {} if sys.stdin.isatty() else json.load(sys.stdin)
     except ValueError:
         event = {}
+    event = event if isinstance(event, dict) else {}
     try:
-        sys.path[:0] = [str(HERE.parent), str(HERE.parents[1] / "graphify.base")]   # installed, or where it lives
-        import graph_fresh
-        GRAPH = graph_fresh.aim(event) / "graphify-out" / "graph.json"    # the session's checkout: a git worktree has its own
-        graph_fresh.keep()             # its own hook prints what happened; here it only has to be finished
+        if event.get("source") not in ("resume", "fork"):      # those print no map, so they have no graph to wait for
+            sys.path[:0] = [str(HERE.parent), str(HERE.parents[1] / "graphify.base")]   # installed, or where it lives
+            import graph_fresh
+            GRAPH = graph_fresh.aim(event) / "graphify-out" / "graph.json"    # the session's checkout: a git worktree has its own
+            graph_fresh.keep()         # its own hook prints what happened; here it only has to be finished
     except Exception:
         pass
     try:
-        print(build())
+        print(said(event))
     except Exception as error:                      # a broken map must never stop a session from starting
         print(f"(code map unavailable: {type(error).__name__}: {error})")
