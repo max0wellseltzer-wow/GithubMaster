@@ -1,7 +1,8 @@
 """SessionStart hook: print what already exists in this repo, from graphify's graph, so a session knows
 before it builds. Installed by graphify.base+map as .claude/hooks/graph_map.py. Standard library only.
 
-One line per code file, most connected first: the folder, the file, what its first docstring says it is
+First, what the repo is, from the first words of its README. Then one line per code file, most connected
+first: the folder, the file, what its first docstring says it is
 for, and the functions and classes in it. At most CAP bytes; what does not fit is counted, and the session
 is told how to ask the graph for it. Before printing it waits for graph_fresh.py (graphify.base) to bring
 the graph up to date, so the map is as fresh as the files and costs no model call.
@@ -18,11 +19,23 @@ HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
 GRAPH = ROOT / "graphify-out" / "graph.json"
 CAP = 8_000
-NAMES = 14        # functions and classes named per file
+NAMES = 8         # functions and classes named per file: what a file is for is said first, so fewer names are needed
 SKIP = ("archived/", "graphify-out/", "scratch/", "node_modules/")
 INTRO = ("WHAT ALREADY EXISTS HERE (code graph, {files} code files, {notes} notes). Before you create a file, "
          "a function or a class, find it below or ask: `graphify query \"<words>\"`, `graphify explain <name>`, "
          "`graphify affected <name>` (what a change would touch). Extend what exists. Do not build a second one.")
+
+
+def about() -> list:
+    """What this repo is, in the first words of its own README, so a session is told what it is in before
+    it is shown the names in it. Nothing if there is no README."""
+    readme = ROOT / "README.md"
+    blocks = readme.read_text(encoding="utf-8", errors="replace").split("\n\n") if readme.is_file() else []
+    for block in blocks:
+        said = " ".join(line.strip() for line in block.splitlines() if line.strip())
+        if said and said[0] not in "#|`<!-":
+            return ["THIS REPO: " + said[:300] + "  README.md says what to do first here: read it before other work."]
+    return []
 
 
 def build() -> str:
@@ -57,13 +70,13 @@ def build() -> str:
                 + (": " + ", ".join(listed) + (f" (+{more})" if more > 0 else "") if listed else ""))
         head = [] if folder == last else [(folder or ".") + "/"]
         cost = sum(len(text.encode()) + 1 for text in head + [line])
-        if used + cost > CAP - 400:
+        if used + cost > CAP - 900:        # the two opening lines are the rest
             left += 1
             continue
         out += head + [line]
         used, last = used + cost, folder
     tail = [f"(+{left} more files not shown: ask the graph)"] if left else []
-    return "\n".join([INTRO.format(files=len(files), notes=notes)] + out + tail)
+    return "\n".join(about() + [INTRO.format(files=len(files), notes=notes)] + out + tail)
 
 
 if __name__ == "__main__":
