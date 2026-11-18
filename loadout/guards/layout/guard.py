@@ -439,6 +439,13 @@ def guard_edit(tool: str, tool_input: dict, path, relative: str) -> int:
         if matches(relative, pattern):
             return deny(relative + " is in " + PROTECTED_LIST + " and may not be edited. If it "
                         "is genuinely wrong, say so and stop; the owner changes that list.")
+    if MASTER and not relative.startswith(".claude/worktrees/") and subprocess.run(
+            ["git", "-C", str(ROOT), "check-ignore", "-q", relative], capture_output=True).returncode != 0:
+        # No lock and no "is another session live": those go stale. The main folder is simply never a session's to edit.
+        return deny(relative + " is in GithubMaster's main folder, which no session edits (Max, 2026-11-17: sessions "
+                    "writing in one folder overwrote each other). Work in your own copy. In C:/GithubMaster run "
+                    "`git worktree add .claude/worktrees/<name> -b <name>`, edit .claude/worktrees/<name>/" + relative
+                    + " instead, commit there, then in C:/GithubMaster run `git merge <name>`.")
     if not path.exists() and not inside_layout(relative):
         return deny(relative + " is a new file outside the layout this repo allows. Put it in "
                     + ("" if MASTER else "scratch/, or ") + "a folder the layout already names; a new top-level folder is "
