@@ -45,7 +45,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/stacks/doctorGHM.py` | says whether a workspace's pieces are present, current and running |
 | `loadout/stacks/renameGHM.py` | changes a name in every place that knows it; shows every place first |
 | `workshop/bench/benchGHM.py` | proves every pair of pieces and every stack, and measures what a stack costs |
-| `workshop/bench/checkupGHM.py` | 22 checks on GithubMaster's own parts and whole; the doctor runs them here |
+| `workshop/bench/checkupGHM.py` | 26 checks on GithubMaster's own parts and whole; the doctor runs them here |
 | `workshop/vaults/sources/distillGHM.py` | distills a transcript or article into a short note |
 
 ## The kinds in `loadout/`
