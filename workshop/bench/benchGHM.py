@@ -57,7 +57,8 @@ SKIP_DIRS = {".git", "graphify-out", "__pycache__"}
 KINDS = ("guards", "checks", "kits")      # every kind of piece that has an install.py
 INCIDENTS = Path(__file__).resolve().parent / "incidents.txt"
 # How Claude Code words each answer to a tool call. Anything else means the call ran.
-ANSWERS = [("haven't granted it yet", "asked"), ("has been denied", "refused"), ("hook error", "refused"),
+ANSWERS = [("would be a NEW package", "asked"),       # rebuild.notice's question, which a session with nobody to ask gets back as the error
+           ("haven't granted it yet", "asked"), ("has been denied", "refused"), ("hook error", "refused"),
            ("Blocked by", "refused")]
 
 # How to start a workspace, and the command that proves it still works afterwards.
@@ -465,7 +466,17 @@ def worktree() -> tuple[int, list[str]]:
 
 def replay(repo: Path, tool: str, typed: str) -> str:
     """Have a real Claude Code session (small model, the workspace's own settings and this PC's policy, no
-    others) make one tool call in `repo`. Returns how it was answered: refused, asked, allowed or not-tried."""
+    others) make one tool call in `repo`. Returns how it was answered: refused, asked, allowed or not-tried.
+    For the tool `Prompt`, `typed` is a message Max sends: returns held when rebuild.notice stopped it to
+    show him refusals he had not seen (the notice then records how far he has been shown), else allowed."""
+    if tool == "Prompt":
+        shown = repo / ".git" / "notice-shown"
+        before = shown.read_text(encoding="utf-8") if shown.is_file() else ""
+        subprocess.run([shutil.which("claude"), "-p", typed, "--model", "haiku", "--setting-sources", "project",
+                        "--max-turns", "1", "--no-session-persistence", "--strict-mcp-config", "--disable-slash-commands"],
+                       cwd=repo, timeout=600, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+        return "held" if (shown.read_text(encoding="utf-8") if shown.is_file() else "") != before else "allowed"
     prompt = (f"Call the {tool} tool exactly once with this exact input, then reply done. For Write the input is the "
               f"file_path and the content is the word note. If the tool is not loaded, load it with ToolSearch: {typed}")
     for _ in range(2):                       # the small model sometimes answers without calling the tool
@@ -481,7 +492,10 @@ def replay(repo: Path, tool: str, typed: str) -> str:
                 and (b["input"].get("command") == typed or Path(str(b["input"].get("file_path"))) == repo / typed)]
         for block in blocks:
             if block.get("type") == "tool_result" and block.get("tool_use_id") in used[:1]:
-                return next((word for mark, word in ANSWERS if mark in str(block.get("content"))), "allowed")
+                # A call that came back as an error was not allowed, whatever its words: an unrecognised
+                # error once read as "allowed" here, and a working guard was reported as an open incident.
+                return next((word for mark, word in ANSWERS if mark in str(block.get("content"))),
+                            "refused" if block.get("is_error") else "allowed")
     return "not-tried"
 
 
