@@ -23,6 +23,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 GIT_LENDS = ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX")
@@ -65,17 +66,32 @@ def run_all() -> int:
     return 1 if failed else 0
 
 
+def git_folder() -> Path | None:
+    """The checkout's git folder: where the gate keeps what must never be tracked or lie about as a stray.
+    Asked of git first, read off .git when git does not answer, and None when there is neither. Never the
+    repo root: on 2026-11-17 git answered nothing inside a Stop hook and both files landed there."""
+    named = git("rev-parse", "--absolute-git-dir")
+    dot = ROOT / ".git"
+    try:
+        return Path(named) if named else dot if dot.is_dir() else Path(
+            dot.read_text(encoding="utf-8").split("gitdir:", 1)[1].strip())
+    except (OSError, IndexError):
+        return None
+
+
 def sent_back(event: dict) -> int:
     """How many times in a row this turn has been sent back, counting this one. Kept per session in the
     checkout's git folder; a stop that is not a continuation starts the count again."""
-    store = Path(git("rev-parse", "--absolute-git-dir") or ROOT) / "gate-sent-back.json"
+    folder = git_folder()
     session = str(event.get("session_id") or "?")
     try:
-        before = json.loads(store.read_text(encoding="utf-8")).get(session, 0) if event.get("stop_hook_active") else 0
+        before = json.loads((folder / "gate-sent-back.json").read_text(encoding="utf-8")).get(session, 0) \
+            if folder and event.get("stop_hook_active") else 0
     except (OSError, ValueError):
         before = 0
     try:
-        store.write_text(json.dumps({session: before + 1}), encoding="utf-8")
+        if folder:
+            (folder / "gate-sent-back.json").write_text(json.dumps({session: before + 1}), encoding="utf-8")
     except OSError:
         pass
     return before + 1
@@ -89,6 +105,12 @@ def stop(event: dict) -> int:
         if ok:
             continue
         count = sent_back(event)
+        try:            # the session is told below; Max is not, so rebuild.notice shows him this line before his next message
+            with open((git_folder() or Path(os.devnull)) / "notice-ledger.jsonl", "a", encoding="utf-8") as handle:
+                handle.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M"), "by": "gate.base", "what":
+                                         f"a check failed: `{command}`: " + (tail.splitlines() or [""])[-1][:200]}) + "\n")
+        except OSError:
+            pass
         if count > LIMIT:
             print(json.dumps({"continue": False, "stopReason":
                   f"GATE FAILED: `{command}` still fails after the session was sent back {LIMIT} times. "

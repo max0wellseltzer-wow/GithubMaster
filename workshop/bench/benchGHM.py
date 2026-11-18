@@ -128,7 +128,7 @@ def stack_file(name: str) -> list[str]:
 # Whole stacks that put every tool to work. Proven and measured on every run; the first two are bench-only
 # proofs, the stack files are what loadout/stacks/applyGHM.py installs. "project alone" goes through applyGHM.py itself.
 EVERYTHING = ["kits/graphify/graphify.base+map", "guards/dupes/dupes.graph", "checks/dupes/dupes.clones",
-              "checks/rebuild/rebuild.island", "kits/memory/memory.base",
+              "checks/rebuild/rebuild.island", "guards/rebuild/rebuild.notice", "kits/memory/memory.base",
               "kits/obsidian/obsidian.base+dash", "kits/rtk/rtk.base", "kits/plugins/plugins.lean",
               "kits/subagents/subagents.base", "kits/compact/compact.base"]
 STACKS = {
@@ -228,7 +228,9 @@ def stack(order: list[str], prepared: Path | None = None, probe=None):
             if before_entries - entries(repo):
                 return "drops", piece, None
             after = files(repo)
-            if any(after.get(name) != digest for name, digest in before_files.items() if name not in SHARED):
+            # A README is shared too: a piece adds a line naming what it put in that folder (name_in_readme).
+            if any(after.get(name) != digest for name, digest in before_files.items()
+                   if name not in SHARED and not name.endswith("README.md")):
                 return "overwrites", piece, None
         settled = files(repo)
         for piece in order:

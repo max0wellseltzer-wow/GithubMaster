@@ -31,6 +31,7 @@ import json
 import os
 import re
 import sys
+import time
 from collections import defaultdict
 from pathlib import Path
 
@@ -133,8 +134,13 @@ def index() -> dict[str, set]:
     found: dict[str, set] = defaultdict(set)
     graph, built, held = ROOT / "graphify-out" / "graph.json", 0.0, set()
     if graph.is_file():
-        built = graph.stat().st_mtime
-        for node in json.loads(read(graph) or "{}").get("nodes", []):
+        try:
+            nodes = json.loads(read(graph) or "{}").get("nodes", [])
+            built = graph.stat().st_mtime
+        except (ValueError, AttributeError):
+            nodes = []          # half-written by a rebuild, or broken: the files are read instead. A graph
+            #                     that cannot be parsed must not take the guard down with it (it did: exit 1).
+        for node in nodes:
             label, source = str(node.get("label") or ""), str(node.get("source_file") or "").replace("\\", "/")
             name = label[:-2] if label.endswith("()") else label
             if node.get("file_type") == "code" and re.fullmatch(r"[A-Za-z_]\w*", name) \
@@ -167,7 +173,20 @@ def nearest(stem: str, names: list, known: dict, skip: str = "") -> list[tuple]:
     return [(file, shared, some) for _, file, shared, some in sorted(scored)[:3]]
 
 
+def tell_max(text: str) -> None:
+    """A refusal is told to the session. This also writes it where rebuild.notice shows it to Max before his
+    next message, so he is never the one who does not know. No git folder: no line, and no error."""
+    dot = ROOT / ".git"
+    try:
+        home = dot if dot.is_dir() else Path(dot.read_text(encoding="utf-8").split("gitdir:", 1)[1].strip())
+        with open(home / "notice-ledger.jsonl", "a", encoding="utf-8") as handle:
+            handle.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M"), "by": "dupes.graph", "what": text}) + "\n")
+    except (OSError, IndexError):
+        pass
+
+
 def refuse(what: str, existing: str, key: str) -> int:
+    tell_max(f"a second copy was refused: {what} already exists as {existing}")
     print(f"REFUSED (dupes.graph): {what} already exists as {existing}. Use it, extend it, or move it to where "
           f"both callers can reach it. Do not rename your way around this. A deliberate twin is Max's decision: "
           f"he adds `{key}` to {ALLOWED}.", file=sys.stderr)

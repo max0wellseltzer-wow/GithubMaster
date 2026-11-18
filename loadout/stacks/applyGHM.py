@@ -40,6 +40,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 G = HERE.parent
+sys.path.insert(0, str(G / "kits" / "settings" / "settings.base"))
+import settings_merge  # noqa: E402
+
 RECORD = "config/stack.txt"
 ME = f'python "{(HERE / "applyGHM.py").as_posix()}"'    # this tool where it is now, wherever GithubMaster is kept
 NOTED = "# The stacks applied here."
@@ -237,6 +240,7 @@ def main(argv: list | None = None, ask=None) -> int:
             raise SystemExit(f"STOPPED at {piece}: {at} of {len(rows)} pieces are installed. Fix what it says and run "
                              "this again; nothing is installed twice.")
     remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)
+    settings_merge.name_in_readme(repo, RECORD, "stacks/applyGHM.py")
     print("STACK OK " + ", ".join(stacks))
     return 0
 

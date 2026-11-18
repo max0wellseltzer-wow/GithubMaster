@@ -155,7 +155,26 @@ def append_lines(path: Path, lines: list, header: str = "") -> list:
     return missing
 
 
+def name_in_readme(repo: Path, path: str, by: str = "") -> bool:
+    """A folder's README lists what is in it: the house rule a session is told to rely on. So a piece that
+    puts a file or folder somewhere says so in that folder's README, in one added line. Nothing is written
+    when the folder has no README, the name is already in it, or the name starts with a dot."""
+    folder = path.endswith(("/", "/*"))
+    rel = Path(path[:-1] if path.endswith("*") else path)
+    name = rel.name
+    readme = Path(repo) / rel.parent / "README.md"
+    if not name or name.startswith(".") or "*" in name or not readme.is_file():
+        return False
+    if name in readme.read_text(encoding="utf-8", errors="replace"):
+        return False
+    append_lines(readme, [f"- `{name}{'/' if folder else ''}`: added by {by or 'a piece'}; "
+                          "that piece's docstring in GithubMaster says what it is."])
+    return True
+
+
 def allow_new(repo: Path, patterns: list, by: str = "") -> list:
+    for pattern in patterns:              # what a piece registers as its own, the folder's README names
+        name_in_readme(repo, pattern, by)
     return append_lines(Path(repo) / "config" / "allowed-new.txt", patterns, "# added by " + by if by else "")
 
 
@@ -166,6 +185,7 @@ def check(repo: Path, commands: list, by: str = "") -> list:
                                  "# Only an installer adds a line. Sessions cannot edit this file."])
     append_lines(repo / PROTECTED, [CHECKS])
     merge(repo, deny=[f"Edit({CHECKS})", f"Write({CHECKS})"])
+    name_in_readme(repo, CHECKS, by or "checks/gate/gate.base")
     return append_lines(repo / CHECKS, commands, "# added by " + by if by else "")
 
 
