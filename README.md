@@ -100,6 +100,9 @@ Installed is not the same as working. `loadout/stacks/doctorGHM.py` says which i
     python loadout/stacks/doctorGHM.py --ties                # what GithubMaster needs outside its own folder, and whether it is there
 
 `checks/doctor/doctor.base` runs it at every session start of a workspace, silent unless there is a fault.
+A fault is told once: to the first session that starts or resumes after it appears, with the order to tell
+the owner. The next sessions get one line that says faults are known and how to list them, a resumed
+session nothing, and a fault still there a day later is told again, once.
 GithubMaster is not independent of the PC it is on: `--ties` reads the code and lists every program it runs
 and every outside path it names. A workspace it set up keeps working without it; only updating one, and
 the doctor itself, need GithubMaster.

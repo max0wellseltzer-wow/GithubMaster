@@ -24,6 +24,12 @@ runs the main checkout's hooks and names the worktree only in the event, and a f
 is another session's to hear about. It also leaves a graph that is behind to graph_fresh.py when that hook
 is installed: it rebuilds the graph at the same session start and says so itself, and a rebuild that fails
 is still reported here.
+
+A session start is told a fault once (report): the first session to start or resume after it appears is told
+it, with the order to tell the owner. The next sessions get one line that says faults are known and how to list
+them, and a resumed session nothing. A fault still there a day later is told again, once.
+
+    --selftest
 """
 
 from __future__ import annotations
@@ -35,6 +41,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.dont_write_bytecode = True     # it loads other tools to examine them, and must leave no cache among the code
@@ -47,6 +54,8 @@ RENAMED = {"session_guard.py": "guards/layout/guard.py"}      # the one file an 
 SHIPPED = {path.name: path for path in G.glob("*/*/*/*.py")          # only files a piece's installer copies: a
            if path.name != "install.py" and (path.parent / "install.py").is_file()}  # workspace's own alive.py is not ours
 TOOLS = ("git", "python", "graphify", "rtk", "claude")
+TOLD = "doctor-told.json"     # in the repository's own git folder, which its worktrees share: each fault told, and when
+REMIND = 24 * 3600            # seconds: a fault still there this long after it was told is told again, once
 
 
 def git(repo: Path, *asks: tuple) -> list[str]:
@@ -146,8 +155,98 @@ def ties() -> list[tuple]:
                    True, set().union(*inside.values()) if inside else set())]
 
 
+def shared(repo: Path) -> Path | None:
+    """The repository's own git folder, the one every worktree of it shares: .git, or for a worktree the
+    folder its .git file leads to. None when the folder is not a git checkout."""
+    dot = repo / ".git"
+    try:
+        if dot.is_dir():
+            return dot
+        mine = Path(dot.read_text(encoding="utf-8").split("gitdir:", 1)[1].strip())
+        mine = mine if mine.is_absolute() else repo / mine
+        whole = mine / "commondir"
+        return (mine / whole.read_text(encoding="utf-8").strip()).resolve() if whole.is_file() else mine
+    except (OSError, IndexError):
+        return None
+
+
+def report(repo: Path | None, found: list[str], event: dict, now: float | None = None) -> str:
+    """What one session start is told. A fault is told once: to the first session that starts or resumes
+    after it appears, with the order to tell the owner. Before this every session was told every fault at every
+    start and every resume: in the 38 hours to 2026-11-18, 76 fault lines for 18 faults, and 22 of 34
+    reports held nothing new. A later session gets one line that says faults are known and how to list
+    them; a resumed one, nothing. A fault still there REMIND seconds after it was told is told again, once,
+    so that one a session never passed on to the owner is not lost. What was told is kept in the repository's git
+    folder (TOLD), which its worktrees share; where there is none, every fault is told every time, as before."""
+    now = time.time() if now is None else now
+    folder = shared(repo) if repo else None
+    try:
+        told = json.loads((folder / TOLD).read_text(encoding="utf-8")) if folder else {}
+    except (OSError, ValueError):
+        told = {}
+    told = {fault: at for fault, at in told.items() if isinstance(at, (int, float)) and now - at < REMIND} if isinstance(told, dict) else {}
+    new, known = [fault for fault in found if fault not in told], [fault for fault in found if fault in told]
+    if new and folder:
+        try:
+            (folder / (TOLD + ".tmp")).write_text(json.dumps({**told, **dict.fromkeys(new, now)}, indent=1), encoding="utf-8")
+            os.replace(folder / (TOLD + ".tmp"), folder / TOLD)
+        except OSError:
+            pass                       # what cannot be remembered is told again next time: the safe way round
+    lines, owner = [], apply.settings_merge.owner()      # what this PC's owner is called
+    if new:
+        lines += [f"doctorGHM: PIECES NOT WORKING IN THIS WORKSPACE ({len(new)}). Tell {owner} before other work; a recorded stack is "
+                  f"re-applied with `python {(HERE / 'applyGHM.py').as_posix()} <this folder>`."] + ["  " + line for line in new]
+    if known and (new or event.get("source") != "resume"):
+        since = time.strftime("%Y-%m-%d %H:%M", time.localtime(min(told[fault] for fault in known)))
+        lines.append(f"doctorGHM: {len(known)}{' more' if new else ''} known fault{'s' if len(known) > 1 else ''} here, told to a "
+                     f"session at {since}: not repeated, and {owner} need not be told again. "
+                     f"`python {(HERE / 'doctorGHM.py').as_posix()} .` lists {'them' if len(known) > 1 else 'it'}.")
+    return "\n".join(lines)
+
+
+def selftest() -> int:
+    """What a session start is told about the same faults, start after start. The faults are made up: this
+    tests the telling, not the examining."""
+    import tempfile
+    problems = []
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        repo, plain = Path(tmp) / "repo", Path(tmp) / "plain"
+        repo.mkdir()
+        plain.mkdir()
+        for args in (["init", "-q"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"],
+                     ["worktree", "add", "-q", str(repo / "tree"), "-b", "tree"]):
+            subprocess.run(["git", *args], cwd=repo, capture_output=True)
+        a, b, c = "map         x is on disk and not in PIECES.md", "tool        RTK is off", "broken      a hook runs y.py, which is not there"
+        alarm = "before other work"          # the order to tell the owner, whatever this PC calls them
+
+        def told(where: Path, found: list, session: str, source: str, at: float) -> str:
+            return report(where, found, {"session_id": session, "source": source}, now=at)
+
+        first = told(repo, [a, b], "one", "startup", 1000)
+        again = told(repo, [a, b], "two", "startup", 1060)
+        cases = [("the first session to start is told both faults, and to tell the owner", alarm in first and a in first and b in first),
+                 ("the next session is not told to tell the owner again", alarm not in again),
+                 ("it is told in one line that faults are known, and how to list them", again.count("\n") == 0 and "2" in again and "doctorGHM.py" in again),
+                 ("a resumed session is told nothing about faults already told", told(repo, [a, b], "two", "resume", 1120) == "")]
+        new = told(repo, [a, b, c], "two", "resume", 1180)
+        cases += [("a new fault is told at once, even on a resume", alarm in new and c in new),
+                  ("and the known ones are not listed again with it", a not in new and b not in new and "2" in new),
+                  ("a worktree shares what its repository was told", alarm not in told(repo / "tree", [a], "three", "startup", 1240)),
+                  ("no fault, nothing said", told(repo, [], "four", "startup", 1300) == ""),
+                  ("a fault still there a day later is told again", alarm in told(repo, [a], "five", "startup", 1000 + REMIND + 1)),
+                  ("a folder that is not a git repository is told every time", alarm in told(plain, [a], "six", "startup", 1000)
+                   and alarm in told(plain, [a], "seven", "startup", 1060))]
+        problems = [label for label, held in cases if not held]
+    for line in problems:
+        print("  " + line, file=sys.stderr)
+    print("DOCTOR " + ("FAILED" if problems else f"OK ({len(cases)} cases)"))
+    return 1 if problems else 0
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
     args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
     if "--ties" in sys.argv:
         rows = ties()
@@ -159,6 +258,7 @@ if __name__ == "__main__":
             event = {} if sys.stdin.isatty() else json.load(sys.stdin)
         except ValueError:
             event = {}
+        event, repo = event if isinstance(event, dict) else {}, None
         try:
             repo = Path(args[0]).resolve() if args else None
             # In a git worktree Claude Code runs the main checkout's hooks and names the worktree only in the event,
@@ -170,9 +270,9 @@ if __name__ == "__main__":
         except (Exception, SystemExit) as error:   # a doctor that cannot examine (a record it cannot read) says so;
                                                     # it never stops a session from starting
             found = [f"doctor      could not examine this workspace: {type(error).__name__}: {error}"]
-        if found:
-            print(f"doctorGHM: PIECES NOT WORKING IN THIS WORKSPACE ({len(found)}). Tell {apply.settings_merge.owner()} before other work; a recorded stack is "
-                  f"re-applied with `python {(HERE / 'applyGHM.py').as_posix()} <this folder>`.\n" + "\n".join("  " + line for line in found))
+        said = report(repo, found, event)
+        if said:
+            print(said)
         sys.exit(0)
     bad = 0
     for repo in map(Path, args):
