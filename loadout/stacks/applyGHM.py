@@ -54,6 +54,10 @@ def stacks_here() -> list[str]:
     return sorted(path.stem for path in HERE.glob("*.txt"))
 
 
+def how_many(count: int) -> str:
+    return f"{count} piece{'' if count == 1 else 's'}"
+
+
 def read_stack(name: str, inside: tuple = ()) -> list[tuple[str, list]]:
     """The pieces of a stack in order, each with its arguments. An included stack's pieces come first."""
     path = HERE / (name + ".txt")
@@ -83,10 +87,13 @@ def says(script: Path) -> str:
 
 
 def needed(piece: str) -> list[str]:
-    """The pieces `piece` refuses to go without, by their last parts, read from its installer's own refusal."""
+    """The pieces `piece` refuses to go without, by their last parts, read from its installer's own refusal.
+    A program an installer needs (rtk, graphify) is not a piece: the installer says that itself when it runs."""
     script = G / piece / "install.py"
     text = script.read_text(encoding="utf-8") if script.is_file() else ""
-    return re.findall(r"needs ([\w.+]+) installed first", text) + re.findall(r'needs=\("[^"]+",\s*"([\w.+]+)"\)', text)
+    last = {name.rsplit("/", 1)[-1] for name in installable()}
+    found = re.findall(r"needs ([\w.+]+) installed first", text) + re.findall(r'needs=\("[^"]+",\s*"([\w.+]+)"\)', text)
+    return [need for need in found if need in last]
 
 
 def installable() -> list[str]:
@@ -168,7 +175,7 @@ def guide() -> list[str]:
         out += [f'  python "{script.as_posix()}" <folder> --purpose "<one sentence>"', wrap(says(script))]
     out += ["", "A FOLDER THAT EXISTS gets a stack:"]
     for name in stacks_here():
-        out += [f"  {name}   ({len(lineup([name], {}, []))} pieces)", wrap(meant_for(name))]
+        out += [f"  {name}   ({how_many(len(lineup([name], {}, [])))})", wrap(meant_for(name))]
     return out + ["", f"  see what a stack would install, installing nothing:  {ME} <folder> <stack> --plan",
                   f"  install it:                                          {ME} <folder> <stack>",
                   '  leave a piece out; add one, or give it arguments:    --without <piece>   --with "<piece> <arguments>"',
@@ -191,7 +198,7 @@ def choose(repo: Path, extra: dict, without: list, ask) -> tuple[str, list] | No
     if left:                       # shown again: a piece that now lacks what it needs says so before the yes
         rows = lineup([name], extra, without + left)
         print("\n".join(plan(rows, repo.name)))
-    yes = ask(f"Install these {len(rows)} pieces in {repo}? y, or Enter to stop: ").strip().lower() in ("y", "yes")
+    yes = ask(f"Install {how_many(len(rows))} in {repo}? y, or Enter to stop: ").strip().lower() in ("y", "yes")
     return (name, without + left) if yes else None
 
 
@@ -226,7 +233,7 @@ def main(argv: list | None = None, ask=None) -> int:
         stacks, without, shown = [picked[0]], picked[1], True
     rows = lineup(stacks, extra, without)
     if not shown:
-        print(f"{repo}: stack {', '.join(stacks)}, {len(rows)} pieces, in this order\n" + "\n".join(plan(rows, repo.name)))
+        print(f"{repo}: stack {', '.join(stacks)}, {how_many(len(rows))}, in this order\n" + "\n".join(plan(rows, repo.name)))
     if without:
         print("     left out: " + ", ".join(without))
     if a.plan:
@@ -237,7 +244,7 @@ def main(argv: list | None = None, ask=None) -> int:
     for at, (piece, arguments, _) in enumerate(rows):
         done = subprocess.run([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *arguments])
         if done.returncode:
-            raise SystemExit(f"STOPPED at {piece}: {at} of {len(rows)} pieces are installed. Fix what it says and run "
+            raise SystemExit(f"STOPPED at {piece}: {at} of {how_many(len(rows))} installed. Fix what it says and run "
                              "this again; nothing is installed twice.")
     remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)
     settings_merge.name_in_readme(repo, RECORD, "stacks/applyGHM.py")
