@@ -286,6 +286,8 @@ def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, 
                 count, size, refused = count + 1, size + len(done.stdout.encode()), refused + (done.returncode == 2)
         took = (time.perf_counter() - began) * 1000
         best = best if best and best[2] <= took else (count, size, took, refused)
+        if took > 2000:                      # a slow event (a Stop gate running every check) is measured once:
+            break                            # three times over, the bench outlasted the session running it
     return best
 
 
@@ -473,7 +475,8 @@ def hostile() -> tuple[int, list[str]]:
         repo = Path(tmp) / "hostile"
         for args in ([str(G / "starts/project/project.base/new_project.py"), str(repo), "--purpose", "bench",
                       "--name", "benchpkg", "--no-graph"], [str(G / "stacks" / "applyGHM.py"), str(repo), "full"]):
-            subprocess.run([sys.executable, "-B", *args], capture_output=True)
+            if subprocess.run([sys.executable, "-B", *args], capture_output=True).returncode:
+                return 0, ["the hostile workspace could not be made: " + Path(args[0]).name + " failed, so no hook was tested"]
         subprocess.run(["git", "add", "."], cwd=repo, capture_output=True)
         subprocess.run(["git", "-c", "user.name=bench", "-c", "user.email=bench@bench", "commit", "-qm", "bench"],
                        cwd=repo, capture_output=True)
