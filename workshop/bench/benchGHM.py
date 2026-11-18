@@ -121,10 +121,11 @@ def stack_file(name: str) -> list[str]:
 EVERYTHING = ["kits/graphify/graphify.base+map", "guards/dupes/dupes.graph", "checks/dupes/dupes.clones",
               "checks/rebuild/rebuild.island", "guards/rebuild/rebuild.notice", "kits/memory/memory.base",
               "kits/obsidian/obsidian.base+dash", "kits/rtk/rtk.base", "kits/plugins/plugins.lean",
-              "kits/subagents/subagents.base", "kits/compact/compact.base"]
+              "kits/subagents/subagents.base", "kits/compact/compact.base", "guards/herdr/herdr.verbs"]
 STACKS = {
     "seed alone": ["starts/seed/seed.base"],
-    "lean": ["starts/seed/seed.base", "kits/deny/deny.base", "kits/rtk/rtk.base", "kits/plugins/plugins.lean"],
+    "lean": ["starts/seed/seed.base", "kits/deny/deny.base", "kits/rtk/rtk.base", "kits/plugins/plugins.lean",
+             "guards/herdr/herdr.verbs"],
     "knowing": ["starts/seed/seed.base", "kits/deny/deny.base", "kits/templates/templates.base", *EVERYTHING],
     "project alone": ["starts/project/project.base"],
     "full": ["starts/project/project.base", *EVERYTHING],

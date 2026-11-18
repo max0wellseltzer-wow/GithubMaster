@@ -16,6 +16,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/rebuild/rebuild.judge` | Install the judge (judge_check.py): a small model says whether a new code file redoes an existing one. | dupes.graph | judged |
 | `checks/sweep/sweep.repokit` | Install the stray-file check (stray_check.py): no new file outside the layout when a session ends. | layout.repokit | guarded, judged, project |
 | `guards/dupes/dupes.graph` | Install the duplicate guard (dupes_guard.py): no second copy of a file, folder, function or class the repo has. | graphify.base | full, guarded, judged, knowing, project |
+| `guards/herdr/herdr.verbs` | Install the herdr guard (herdr_guard.py): through hc a session may run guarded Claude helpers and nothing else. |  | full, guarded, judged, knowing, lean, project |
 | `guards/layout/layout.repokit` | Install the layout guard with the repokit layout, and wire it. |  | guarded, judged, project |
 | `guards/rebuild/rebuild.notice` | Make sure Max knows: he is shown every refusal before his next message, and asked before a new package. |  | full, guarded, judged, knowing, project |
 | `guards/rules/rules.base` | Install rule_guard.py: sessions cannot write a CLAUDE.md-type file; protected files reported at Stop. |  | guarded, judged, project |
