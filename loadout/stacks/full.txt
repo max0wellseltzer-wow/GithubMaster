@@ -6,6 +6,7 @@ kits/graphify/graphify.base+map
 guards/dupes/dupes.graph
 checks/dupes/dupes.clones
 checks/rebuild/rebuild.island
+guards/rebuild/rebuild.notice
 kits/memory/memory.base
 kits/obsidian/obsidian.base+dash --templates docs/00-templates --new-notes docs/70-research/ideas
 kits/rtk/rtk.base

@@ -23,6 +23,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 GIT_LENDS = ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX")
@@ -89,6 +90,13 @@ def stop(event: dict) -> int:
         if ok:
             continue
         count = sent_back(event)
+        try:            # the session is told below; Max is not, so rebuild.notice shows him this line before his next message
+            with open(Path(git("rev-parse", "--absolute-git-dir") or ROOT) / "notice-ledger.jsonl", "a",
+                      encoding="utf-8") as handle:
+                handle.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M"), "by": "gate.base", "what":
+                                         f"a check failed: `{command}`: " + (tail.splitlines() or [""])[-1][:200]}) + "\n")
+        except OSError:
+            pass
         if count > LIMIT:
             print(json.dumps({"continue": False, "stopReason":
                   f"GATE FAILED: `{command}` still fails after the session was sent back {LIMIT} times. "
