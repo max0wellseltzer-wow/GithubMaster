@@ -19,6 +19,7 @@ come back on their own; this hook does not repeat them.
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -88,4 +89,16 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     if "--selftest" in sys.argv:
         sys.exit(selftest())
+    try:
+        event = {} if sys.stdin.isatty() else json.load(sys.stdin)
+    except ValueError:
+        event = {}
+    event = event if isinstance(event, dict) else {}
+    # In a git worktree Claude Code runs the main checkout's hooks and names the worktree only in the event,
+    # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
+    # Without this the summary is handed the files another session left unfinished in the main checkout.
+    asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
+    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
     print(KEEP + ("\n\n" + facts() if facts() else ""))
