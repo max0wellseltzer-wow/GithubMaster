@@ -16,7 +16,9 @@
       "Bash(rtk run*)",
       "PowerShell(rtk run*)",
       "Bash(rtk bypass*)",
-      "PowerShell(rtk bypass*)"
+      "PowerShell(rtk bypass*)",
+      "Edit(.mcp.json)",
+      "Write(.mcp.json)"
     ],
     "ask": [
       "Bash(claude plugin*)",
