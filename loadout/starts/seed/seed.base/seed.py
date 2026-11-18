@@ -2,6 +2,8 @@
 
     python C:/GithubMaster/loadout/starts/seed/seed.base/seed.py C:/<folder> --purpose "<one sentence>"
     python C:/GithubMaster/loadout/starts/seed/seed.base/seed.py C:/<folder> --update      # refresh the guard only
+    python C:/GithubMaster/loadout/starts/seed/seed.base/seed.py C:/<folder> --add <package> --purpose "<one sentence>"
+                                                                                           # a second package, with its own tests
     python C:/GithubMaster/loadout/starts/seed/seed.base/seed.py --selftest                # prove it, in a temp folder
 
 One file, by design. Every byte a new repo gets is in this file, so there is no
@@ -168,13 +170,16 @@ def check_startup(hook) -> tuple:
 
 
 def check_tests() -> tuple:
-    script = sorted((ROOT / "tests").glob("test_*.py"))
-    if not script:
+    scripts = sorted((ROOT / "tests").glob("test_*.py"))
+    if not scripts:
         return False, "no tests/test_*.py to run"
-    done = subprocess.run([sys.executable, "-B", str(script[0])], cwd=ROOT,
-                          capture_output=True, text=True)
-    tail = (done.stdout + done.stderr).strip().splitlines()
-    return done.returncode == 0, (tail[-1] if tail else "no output")
+    for script in scripts:            # every package's script (seed.py --add makes a second): one failing stops the gate
+        done = subprocess.run([sys.executable, "-B", str(script)], cwd=ROOT,
+                              capture_output=True, text=True)
+        tail = (done.stdout + done.stderr).strip().splitlines()
+        if done.returncode != 0:
+            return False, script.name + ": " + (tail[-1] if tail else "no output")
+    return True, (tail[-1] if tail else "no output") if len(scripts) == 1 else str(len(scripts)) + " test scripts pass"
 
 
 def main() -> int:
@@ -621,6 +626,59 @@ def seed(folder: Path, purpose: str, package: str, run_git: bool = True) -> list
     return sorted(made)
 
 
+ADDED_TEST = '''"""The tests of PROJNAME, one stdlib script. Prints PROJUPPER TESTS PASS and exits 0, or fails loudly.
+
+    python tests/test_PROJNAME.py
+
+`tools/check.py` runs every tests/test_*.py, so this one is in the gate. Add a function, add it to CASES.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from PROJNAME import core                                            # noqa: E402
+
+
+def the_package_imports_and_runs():
+    assert core.ready() is True
+
+
+CASES = [the_package_imports_and_runs]
+
+
+def main() -> int:
+    failed = 0
+    for case in CASES:
+        try:
+            case()
+        except Exception as error:                # a failing case is reported, and the rest still run
+            failed += 1
+            print("FAIL " + case.__name__ + ": " + repr(error))
+    print("PROJUPPER TESTS PASS" if not failed else str(failed) + " FAILED")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+'''
+
+
+def add_package(folder: Path, package: str, purpose: str) -> list:
+    """Put a second package into a seeded repo: src/<package>/ and its own test script. Nothing else is
+    touched, so the first package, the guard and the settings stay exactly as they were."""
+    values = values_for(package, purpose)
+    made = []
+    for relative in ("src/PROJNAME/__init__.py", "src/PROJNAME/core.py", "src/PROJNAME/README.md"):
+        write(folder / fill(relative, values), fill(FILES[relative], values))
+        made.append(fill(relative, values))
+    write(folder / "tests" / ("test_" + package + ".py"), fill(ADDED_TEST, values))
+    return made + ["tests/test_" + package + ".py"]
+
+
 def check(folder: Path) -> int:
     done = subprocess.run([sys.executable, "-B", "tools/check.py"], cwd=folder,
                           capture_output=True, text=True)
@@ -791,6 +849,15 @@ def selftest() -> int:
         if rule_run(["--stop"], session).returncode != 0:
             problems.append("the rule guard blocked twice on one change")
 
+        pair = base / "pair"                       # --add: a second package, and the gate runs both test scripts
+        seed(pair, "two packages", "first_one")
+        add_package(pair, "second_one", "the second package")
+        if check(pair) != 0:
+            problems.append("tools/check.py did not pass after a second package was added")
+        (pair / "tests" / "test_second_one.py").write_text("import sys\nsys.exit(1)\n", encoding="utf-8")
+        if check(pair) == 0:
+            problems.append("the second package's failing tests did not fail the gate")
+
         print("\nseeded " + str(len(made)) + " files")
         print("refusals checked: " + str(len(must_refuse)) + "   allowances checked: "
               + str(len(must_allow)) + "   sweep checked: 3   rule guard checked: 6")
@@ -818,6 +885,8 @@ def main() -> int:
                         help="read-only: report on any repo, seeded or not")
     parser.add_argument("--force", action="store_true",
                         help="with --update, overwrite a guard that has been edited")
+    parser.add_argument("--add", default="", metavar="PACKAGE",
+                        help="put a second package into a repo that is already seeded (with --purpose)")
     parser.add_argument("--selftest", action="store_true")
     args = parser.parse_args()
 
@@ -846,8 +915,30 @@ def main() -> int:
         print("UPDATED " + str(folder) + "  (guard, settings, tools/check.py)")
         return check(folder)
 
+    if args.add:
+        package = args.add.lower().replace("-", "_").replace(".", "_")
+        gate = folder / "tools" / "check.py"
+        if not (folder / ".claude" / "guard.py").is_file() or not gate.is_file():
+            parser.error(str(folder) + " is not a seeded repo. --add puts a second package into one.")
+        if not NAME_OK.match(package):
+            parser.error("package name " + package + " must match [a-z][a-z0-9_]*")
+        if not args.purpose.strip():
+            parser.error("--purpose is required: one sentence saying what " + package + " is")
+        have = sorted(p.name for p in (folder / "src").iterdir() if p.is_dir()) if (folder / "src").is_dir() else []
+        dupes = sibling("dupes_guard", "guards/dupes/dupes.graph")
+        twin = package if package in have else (dupes.version_of(package, set(have))
+                                                or next(iter(dupes.reordered(package, [h for h in have if dupes.words(h) == dupes.words(package)])), ""))
+        if twin:
+            parser.error("src/" + package + " would be a second " + twin + ", which this repo already has. Extend src/"
+                         + twin + ". A deliberate twin is Max's decision.")
+        if "for script in scripts" not in gate.read_text(encoding="utf-8"):
+            parser.error("this repo's tools/check.py runs one test script only. Run --update first, then --add.")
+        made = add_package(folder, package, args.purpose.strip())
+        print("added " + ", ".join(made) + "\nname it in README.md's layout table, so the next session finds it")
+        return check(folder)
+
     if folder.exists() and any(folder.iterdir()):
-        parser.error(str(folder) + " is not empty. --update refreshes an existing repo.")
+        parser.error(str(folder) + " is not empty. --update refreshes an existing repo. --add puts a second package in.")
     dupes = sibling("dupes_guard", "guards/dupes/dupes.graph")
     twin = dupes.twin_workspace(folder)
     if twin:
