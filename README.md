@@ -18,7 +18,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/stacks/doctorGHM.py` | says whether a workspace's pieces are present, current and running |
 | `loadout/stacks/renameGHM.py` | changes a name in every place that knows it; shows every place first |
 | `workshop/bench/benchGHM.py` | proves every pair of pieces and every stack, and measures what a stack costs |
-| `workshop/bench/checkupGHM.py` | 22 checks on GithubMaster's own parts and whole; the doctor runs them here |
+| `workshop/bench/checkupGHM.py` | 23 checks on GithubMaster's own parts and whole; the doctor runs them here |
 | `workshop/vaults/sources/distillGHM.py` | distills a transcript or article into a short note |
 
 ## The kinds in `loadout/`
@@ -90,15 +90,24 @@ the doctor itself, need GithubMaster.
 
 Two sessions writing in one folder overwrite each other. Give each its own git worktree: a second
 folder on its own branch that shares the repo's history. `claude -w <name>` in the repo starts a
-session in a new one; the desktop app does the same when a session is started in a worktree. Every
-piece here works in a worktree, and each worktree keeps its own guard state. Merge the branch when
-the work is done.
+session in a new one; the desktop app does the same when a session is started in a worktree. Merge
+the branch when the work is done.
+
+Claude Code runs a worktree's session with the main checkout's hooks and names the worktree only in
+what it hands a hook (`cwd`). So every hook that judges or reads the workspace turns to the checkout
+that holds the file, or the session's folder: the worktree's own files are what is guarded, checked,
+mapped and summed up, each worktree keeps its own guard state, and no session is sent back for what
+another left in the main checkout. `benchGHM.py --worktree` asks every hook the same things in a
+checkout and in a worktree of it and fails when one answers differently; the checkup names a hook file
+that never turns. A hook that serves the repository and not one checkout is listed with its reason in
+`workshop/bench/checkupGHM.py` (`PROJECT`).
 
 ## Proof
 
     python workshop/bench/benchGHM.py              # every pair of pieces, the named stacks, every selftest
     python workshop/bench/benchGHM.py --stacks     # the named stacks and what they cost (fast)
     python workshop/bench/benchGHM.py --incidents  # every real mistake in `incidents.txt`, typed into a real session
+    python workshop/bench/benchGHM.py --worktree   # every hook asked the same things in a checkout and in a worktree of it
 
 Results: `workshop/bench/STACKS.md` and `INCIDENTS.md`, generated, never edited. A new mistake is one new
 line in `workshop/bench/incidents.txt`; it stays OPEN there until a guard answers it the way Max wants.

@@ -1,11 +1,11 @@
-"""checkupGHM, GithubMaster's own checkup: 22 ways the doctor examines its parts and its whole. It changes nothing.
+"""checkupGHM, GithubMaster's own checkup: 23 ways the doctor examines its parts and its whole. It changes nothing.
 
     python loadout/stacks/doctorGHM.py <GithubMaster>      runs these after the workspace checks
     python workshop/bench/checkupGHM.py                    only these; exit 1 if any fault
 
 The bench proves pieces stack by installing them (minutes). This reads the repo as it stands (under a
 second), so it can run at every session start. Each check is one function that returns its fault lines.
-  Parts   compiles, docstring, shape, stdlib, in place, wired, one name, protects, no cache, one limit
+  Parts   compiles, docstring, shape, stdlib, in place, worktree, wired, one name, protects, no cache, one limit
   Whole   stacks, order, copies, map, proof, incidents, kinds, readme, guards, checklist, root, text
 What each one means is the docstring of its function.
 """
@@ -103,6 +103,25 @@ def in_place() -> list:
     """A hook finds the repo root whether it was copied into .claude/hooks/ or runs where it lives, as GithubMaster runs it."""
     return [f"{rel(path)} takes the root from parents[2], so it only works once copied" for path in HOOKS
             if re.search(r"Path\(__file__\)\.resolve\(\)\.parents\[2\]", TEXT[path])]
+
+
+PROJECT = {     # hook files that serve the repository and not one checkout of it, and why: these do not turn to a worktree
+    "rtk_guard.py": "reads the permission rules in force, which are the main checkout's",
+    "subagent_start.py": "runs the main checkout's SessionStart hooks and hands each the event, so each turns for itself",
+    "skills_start.py": "prints the repo's list of skills, which is Max's and the same in every checkout",
+    "graph_repos.py": "keeps one graph across repos, named for the main checkout",
+}
+
+
+def worktree() -> list:
+    """A hook that judges or reads the workspace turns to the git worktree a session works in. There Claude Code runs
+    the main checkout's hooks and names the worktree only in the event (`cwd`), so a hook that goes by where its own
+    file is judges the main checkout: on 2026-11-17 new files were refused, twins and a protected file let through,
+    and sessions sent back for another's work. The bench proves each hook by asking it (benchGHM.py --worktree);
+    this reads the files, so a new hook is caught at the next session start."""
+    return [f"{rel(path)} goes by where its own file is and never turns to a session's git worktree (or it belongs in PROJECT, with why)"
+            for path in HOOKS if re.search(r"^ROOT = ", TEXT[path], re.M) and path.name not in PROJECT
+            and '/ "worktrees").glob("*/gitdir")' not in TEXT[path] and ".aim(" not in TEXT[path]]
 
 
 def wired() -> list:
@@ -257,7 +276,7 @@ def text() -> list:
     return out
 
 
-CHECKS = [compiles, docstring, shape, stdlib, in_place, wired, one_name, protects, no_cache, one_limit,
+CHECKS = [compiles, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
           stacks, order, copies, map_, proof, incidents, kinds, readme, guards, checklist, root, text]
 
 

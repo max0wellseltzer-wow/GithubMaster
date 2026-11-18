@@ -17,6 +17,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
 GRAPH = ROOT / "graphify-out" / "graph.json"
+HOME = GRAPH      # the graph of the checkout this file is in: a new git worktree is mapped from it until its own is built
 CAP = 8_000
 NAMES = 14        # functions and classes named per file
 SKIP = ("archived/", "graphify-out/", "scratch/", "node_modules/")
@@ -26,9 +27,10 @@ INTRO = ("WHAT ALREADY EXISTS HERE (code graph, {files} code files, {notes} note
 
 
 def build() -> str:
-    if not GRAPH.is_file():
+    held = next((path for path in (GRAPH, HOME) if path.is_file()), None)
+    if not held:
         return "No code graph yet: run `graphify update .` (the map of what already exists is printed from it)."
-    graph = json.loads(GRAPH.read_text(encoding="utf-8"))
+    graph = json.loads(held.read_text(encoding="utf-8"))
     degree: Counter = Counter()
     for link in graph.get("links", []):
         degree[link.get("source")] += 1
@@ -63,14 +65,20 @@ def build() -> str:
         out += head + [line]
         used, last = used + cost, folder
     tail = [f"(+{left} more files not shown: ask the graph)"] if left else []
+    tail += [] if held == GRAPH else ["(This is the main checkout's map: this worktree's own graph is still being built.)"]
     return "\n".join([INTRO.format(files=len(files), notes=notes)] + out + tail)
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     try:
+        event = {} if sys.stdin.isatty() else json.load(sys.stdin)
+    except ValueError:
+        event = {}
+    try:
         sys.path[:0] = [str(HERE.parent), str(HERE.parents[1] / "graphify.base")]   # installed, or where it lives
         import graph_fresh
+        GRAPH = graph_fresh.aim(event) / "graphify-out" / "graph.json"    # the session's checkout: a git worktree has its own
         graph_fresh.keep()             # its own hook prints what happened; here it only has to be finished
     except Exception:
         pass
