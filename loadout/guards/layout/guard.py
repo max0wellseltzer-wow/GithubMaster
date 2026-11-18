@@ -434,12 +434,12 @@ def startup_allowance(relative: str):
     return None
 
 
-def guard_edit(tool: str, tool_input: dict, path, relative: str) -> int:
+def guard_edit(tool: str, tool_input: dict, path, relative: str, copy: bool = False) -> int:
     for pattern in globs(PROTECTED_LIST):
         if matches(relative, pattern):
             return deny(relative + " is in " + PROTECTED_LIST + " and may not be edited. If it "
                         "is genuinely wrong, say so and stop; the owner changes that list.")
-    if MASTER and not relative.startswith(".claude/worktrees/") and subprocess.run(
+    if MASTER and not copy and subprocess.run(
             ["git", "-C", str(ROOT), "check-ignore", "-q", relative], capture_output=True).returncode != 0:
         # No lock and no "is another session live": those go stale. The main folder is simply never a session's to edit.
         return deny(relative + " is in GithubMaster's main folder, which no session edits (Max, 2026-11-17: sessions "
@@ -560,8 +560,11 @@ def main() -> int:
         relative = path.relative_to(ROOT).as_posix()
     except (ValueError, OSError):
         return 0                      # not a file in this repo
+    copy = re.match(r"\.claude/worktrees/[^/]+/(.+)", relative)
+    if copy:                          # a worktree is a second copy of this repo: judge the file by its place in the copy
+        relative = copy.group(1)
     if tool in EDITING:
-        return guard_edit(tool, tool_input, path, relative)
+        return guard_edit(tool, tool_input, path, relative, bool(copy))
     size = path.stat().st_size if path.is_file() else 0
     reason = read_refusal(relative, size, bool(tool_input.get("limit")))
     return deny(reason) if reason else 0
