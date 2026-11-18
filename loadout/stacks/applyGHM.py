@@ -65,6 +65,7 @@ def main() -> int:
                 raise SystemExit(f"STOPPED at {piece}: stack {name} is partly applied. Fix what it says and run "
                                  "this again; nothing is installed twice.")
         settings_merge.append_lines(record, [name], NOTE)
+        settings_merge.name_in_readme(repo, RECORD, "stacks/applyGHM.py")
     print("STACK OK " + ", ".join(stacks))
     return 0
 

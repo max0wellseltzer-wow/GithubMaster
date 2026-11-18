@@ -1,6 +1,6 @@
 # One glob per line: places a new file may go beyond the hook's built-in layout.
 data/results/**
-# The files project-kit itself lays out, so an uncommitted new project is not full of strays. Exact names only.
+# The files project.base itself lays out, so an uncommitted new project is not full of strays. Exact names only.
 README.md
 .gitignore
 .gitattributes
