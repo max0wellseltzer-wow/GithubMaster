@@ -134,8 +134,13 @@ def index() -> dict[str, set]:
     found: dict[str, set] = defaultdict(set)
     graph, built, held = ROOT / "graphify-out" / "graph.json", 0.0, set()
     if graph.is_file():
-        built = graph.stat().st_mtime
-        for node in json.loads(read(graph) or "{}").get("nodes", []):
+        try:
+            nodes = json.loads(read(graph) or "{}").get("nodes", [])
+            built = graph.stat().st_mtime
+        except (ValueError, AttributeError):
+            nodes = []          # half-written by a rebuild, or broken: the files are read instead. A graph
+            #                     that cannot be parsed must not take the guard down with it (it did: exit 1).
+        for node in nodes:
             label, source = str(node.get("label") or ""), str(node.get("source_file") or "").replace("\\", "/")
             name = label[:-2] if label.endswith("()") else label
             if node.get("file_type") == "code" and re.fullmatch(r"[A-Za-z_]\w*", name) \
