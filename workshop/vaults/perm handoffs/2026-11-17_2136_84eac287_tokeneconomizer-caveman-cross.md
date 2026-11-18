@@ -78,14 +78,17 @@ on your own in githubmaster"
 - Earlier in the session, seven proposed design goals for "storing meaning" and a first round of seven
   grill questions were put to him. He moved on to the optimizers without answering them. Nothing was
   written down for them outside the chat.
-- A worktree whose branch is behind `6431e5c` cannot create a file anywhere in GithubMaster: the app
-  refuses a write into the base checkout, and the older layout guard refuses every new file inside the
-  worktree. This session's branch was 9 commits behind; it was fast-forwarded to master (`4c9faad`)
-  before this folder could be created and committed on it.
+- A worktree session cannot create a file anywhere in GithubMaster. The app refuses a write into the base
+  checkout, and the layout guard refuses every new file inside the worktree: the copy that runs is the
+  base checkout's, which names the file from `C:\GithubMaster`. Having `6431e5c` on the branch did not
+  change that (tried after a fast-forward to `4c9faad`). So this folder was staged in the session
+  scratchpad, and Max copied it in and committed it himself on master (`74441a7`).
 - The `general-purpose` agent type is denied in his user settings; `lean-worker` was used for all 47 agent
   runs (13 haiku, 20 sonnet, 14 opus).
 - GithubMaster's doctor reported at session start, not this session's doing and untouched:
   `guards/rebuild/rebuild.notice` and `starts/prototype/prototype.base` on disk and not in `PIECES.md`;
   `gate-sent-back.json` and `notice-ledger.jsonl` untracked at the root.
-- This folder is committed on the branch `claude/graphify-meaning-storage-design-df8efc`. It is in master
-  only once that branch is merged. The note in `C:\brain\brain\handoffs` is not committed.
+- This folder is on master (`74441a7`). The note in `C:\brain\brain\handoffs` is committed there
+  (`f886353`). The same files, with the agents' scripts and newer work by other sessions, are in
+  `C:\SLOPprotocols\FromGithubMaster\mission2\`, in pull request 1 of `SLOPprotocols`, open; that checkout
+  is on the branch `claude/cross-bench-missions-and-hooklab` until it is merged.
