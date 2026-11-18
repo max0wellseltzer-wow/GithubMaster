@@ -159,7 +159,7 @@ def check_guard() -> tuple:
             wrong.append(("allowed " if should else "refused ") + label)
     if wrong:
         return False, "the guard is not working: " + "; ".join(wrong)
-    return True, ("stamp matches, corpus of " + str(len(live.REFUSE_SHELL) + len(live.ALLOW_SHELL))
+    return True, ("stamp matches, corpus of " + str(len(live.REFUSE_SHELL) + len(live.ALLOW_SHELL) + len(live.FOLDER_SHELL))
                   + " holds, and it refuses " + str(len(BATTERY)) + " live payloads")
 
 
@@ -717,7 +717,7 @@ def doctor(folder: Path) -> int:
     print("  stamp        " + ("matches" if stamp == now else
                                ("MISSING" if not stamp else "DOES NOT MATCH - the guard changed")))
     problems = live.self_check()
-    print("  corpus       " + ("holds (" + str(len(live.REFUSE_SHELL) + len(live.ALLOW_SHELL))
+    print("  corpus       " + ("holds (" + str(len(live.REFUSE_SHELL) + len(live.ALLOW_SHELL) + len(live.FOLDER_SHELL))
                                + " cases)" if not problems else
                                str(len(problems)) + " FAILING: " + "; ".join(problems[:3])))
     stray, misplaced = live.sweep(), live.audit()
