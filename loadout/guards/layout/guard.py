@@ -20,9 +20,11 @@ allows the tool call or refuses it, because a printed warning is not a protectio
   PreToolUse Bash          refuse the shell routes to a new file outside the layout -
                            redirects (quoted or not), tee, touch, cp, mv, mkdir, dd,
                            downloads - and refuse outright the writers whose target
-                           cannot be read from the command (patch, git apply). Still a
-                           speed bump: `python script.py` can write anything, and is
-                           allowed because forbidding it would forbid the work.
+                           cannot be read from the command (patch, git apply). A relative
+                           path is judged where it will land: under the folder the shell
+                           is in, which a `cd` moves. Still a speed bump: `python
+                           script.py` can write anything, and is allowed because
+                           forbidding it would forbid the work.
   Stop           sweep for new files outside the layout AND audit every tracked file
                  against it, then refuse to let the session end while either exists.
                  This is the half that holds: it looks at the filesystem afterwards, so
@@ -132,6 +134,24 @@ ALLOW_SHELL = (
     ("sed on a file", "sed -i 's|a|b|' README.md"),
 )
 OPAQUE_SHELL = (("patch", "patch -p1 < x.patch"), ("git apply", "git apply x.patch"))
+# A relative path lands under the folder the shell is in, and a `cd` in the command moves it. Judged from the
+# repo root instead, `touch a.txt` in scratch/ was refused and `touch ../NOTES.md` from there was let through.
+FOLDER_SHELL = (   # (what, the shell's folder, the command, where it lands: None = not in this repo, or not known)
+    ("a new file in the folder the shell is in", "src/pkg", "touch part.py", "src/pkg/part.py"),
+    ("a redirect in the folder the shell is in", "scratch", "echo hi > a.txt", "scratch/a.txt"),
+    ("a new folder in the folder the shell is in", "src", "mkdir -p pkg2", "src/pkg2"),
+    ("up and out of scratch to the root", "scratch", "touch ../NOTES.md", "NOTES.md"),
+    ("two levels up to the root", "src/pkg", "echo hi > ../../NOTES.md", "NOTES.md"),
+    ("cd, then a new file there", "", "cd src/pkg && touch part.py", "src/pkg/part.py"),
+    ("cd into scratch, then up to the root", "", "cd scratch && touch ../NOTES.md", "NOTES.md"),
+    ("cd twice", "", "cd src; cd pkg; mkdir deep", "src/pkg/deep"),
+    ("a cd in brackets ends with them", "", "(cd scratch && touch a.txt); touch NOTES.md", "NOTES.md"),
+    ("cd -, back where the shell was", "", "cd scratch && cd - && touch NOTES.md", "NOTES.md"),
+    ("pushd, then popd back", "", "pushd scratch && touch a.txt && popd && touch NOTES.md", "NOTES.md"),
+    ("cd to somewhere the text does not say", "", 'cd "$ELSEWHERE" && touch NOTES.md', None),
+    ("a full path, whatever folder the shell is in", "scratch", "touch " + ROOT.as_posix() + "/NOTES.md", "NOTES.md"),
+) + ((("a drive written the Git Bash way", "scratch",
+       "touch /" + ROOT.drive[:1].lower() + ROOT.as_posix()[2:] + "/NOTES.md", "NOTES.md"),) if ROOT.drive[1:] == ":" else ())
 INSIDE = ("src/pkg/core.py", "tests/test_pkg.py", "tools/check.py", "config/x.toml",
           "docs/30-reference/terms.md", "scratch/anything", "data/raw/f.csv") + (
           ("README.md", "CLAUDE.md", ".gitattributes") if PROFILE == "seed" else ())
@@ -162,6 +182,9 @@ def self_check() -> list:
     for label, command in OPAQUE_SHELL:
         if not opaque_writer(command):
             problems.append("no longer refuses the opaque writer " + label)
+    for label, folder, command, lands in FOLDER_SHELL:
+        if lands not in [target_relative(target) for target in shell_targets(command, ROOT / folder)]:
+            problems.append("shell no longer follows the folder a command runs in: " + label)
     for relative in INSIDE:
         if not inside_layout(relative):
             problems.append("layout now rejects " + relative)
@@ -326,34 +349,54 @@ def redirect_targets(words: list) -> list:
     return [target for target in found if target not in NOWHERE]
 
 
-def shell_targets(command: str) -> list:
-    """Paths this command would create, as far as the text can say."""
-    found = []
+def place(target: str, base):
+    """Where a path written in a command is. Git Bash writes a drive as /c/..., and `~` is the home folder.
+    A relative path lands under the folder the shell is in (`base`); when that folder is not known, nowhere
+    that can be named: None."""
+    target = os.path.expanduser(target) if target.startswith("~") else target
+    drive = re.match(r"^/([A-Za-z])(?=/|$)", target) if os.name == "nt" else None
+    path = Path(drive.group(1).upper() + ":" + (target[2:] or "/")) if drive else Path(target)
+    return path if path.is_absolute() else None if base is None else base / path
+
+
+def shell_targets(command: str, cwd=None) -> list:
+    """Paths this command would create, as far as the text can say, each as the full path it lands at. A
+    relative one lands under the folder the shell is in (`cwd`; the repo root when none is given), and a
+    `cd` in the command moves that folder for what follows, until the bracket it sits in closes. After a
+    `cd` the text does not spell out (a variable, `cd -`) the folder is not known, and a relative path comes
+    back as None: it cannot be judged, so guard_bash refuses it and says to write the path in full."""
+    found, base, held = [], Path(cwd) if cwd else ROOT, []
+    before, trail = None, []              # where `cd -` goes back to, and what `popd` goes back through
     # `>|` is a redirect, not a pipe. Normalise it first or the splitter below cuts the
     # command in half and the target is lost.
     text = strip_heredocs(command or "").replace(">|", ">")
     for segment in SPLIT.split(text):
-        words = tokens(segment.strip())
-        if not words:
-            continue
-        found.extend(redirect_targets(words))
-        name = words[0].rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
-        if name not in MAKERS:
-            continue
+        segment = segment.strip()
+        opened = len(segment) - len(segment.lstrip("( "))
+        held += [base] * segment[:opened].count("(")          # a ( ... ) keeps its cd to itself
+        words = tokens(segment.lstrip("({ ").rstrip(")} "))
+        name = words[0].rsplit("/", 1)[-1].rsplit("\\", 1)[-1] if words else ""
         plain = [word for word in words[1:] if not word.startswith("-")]
-        if name == "dd":
-            found.extend(word[3:] for word in words if word.startswith("of="))
+        made = redirect_targets(words)
+        if name in ("cd", "pushd", "popd"):
+            spelled = name != "popd" and len(plain) == 1 and not re.search(r"[$`*?]", plain[0])
+            there = (place(plain[0], base) if spelled else Path.home() if name == "cd" and not words[1:] else
+                     before if words[1:] == ["-"] else trail.pop() if name == "popd" and trail else None)
+            trail += [base] if name == "pushd" else []
+            before, base = base, there
+        elif name == "dd":
+            made.extend(word[3:] for word in words if word.startswith("of="))
         elif name in TAKES_LAST:
-            if len(plain) >= 2:
-                found.append(plain[-1])
+            made.extend(plain[-1:] if len(plain) >= 2 else [])
         elif name in ("curl", "wget"):
-            for flag, value in zip(words[1:], words[2:]):
-                if flag in DOWNLOAD_FLAGS:
-                    found.append(value)
+            made.extend(value for flag, value in zip(words[1:], words[2:]) if flag in DOWNLOAD_FLAGS)
         elif name in ("touch", "mkdir"):
-            found.extend(plain)
-        elif plain:
-            found.append(plain[0])
+            made.extend(plain)
+        elif name in MAKERS:
+            made.extend(plain[:1])
+        found.extend(place(target, base) for target in made)
+        for _ in range(min(len(held), segment[len(segment.rstrip(") ")):].count(")"))):
+            base = held.pop()
     return found
 
 
@@ -371,28 +414,37 @@ def opaque_writer(command: str) -> str:
     return ""
 
 
-def target_relative(target: str):
-    """A shell target as a repo-relative path, or None if it is not in this repo.
+def target_relative(target):
+    """A shell target as a repo-relative path, or None if it is not in this repo, or where
+    it lands is not known.
 
     guard_bash and self_check both go through here, so the corpus tests the path the
     guard actually takes rather than the raw text.
     """
+    if target is None:
+        return None
     candidate = Path(target)
     if not candidate.is_absolute():
-        candidate = ROOT / target
+        candidate = ROOT / candidate
     try:
         return candidate.resolve().relative_to(ROOT).as_posix()
     except (ValueError, OSError):
         return None
 
 
-def guard_bash(command: str) -> int:
+def guard_bash(command: str, cwd=None) -> int:
+    """`cwd` is the folder the shell is in, which Claude Code hands over and a `cd` moves: a relative path
+    is judged where it will really land, not as if every command ran at the repo root."""
     opaque = opaque_writer(command)
     if opaque:
         return deny("`" + opaque + "` can write anywhere without saying where, so the guard "
                     "cannot check it. Use the editing tools, which it can see, or put the "
                     "output in scratch/ with an explicit path.")
-    for target in shell_targets(command or ""):
+    for target in shell_targets(command or "", cwd):
+        if target is None:                # like the opaque writers: what cannot be read is not waved through
+            return deny("this command makes a file by a relative path after a `cd` whose folder the "
+                        "guard cannot read from the text (a variable, `cd -`), so it cannot tell where "
+                        "the file lands. Write that path in full, or `cd` to a folder that is spelled out.")
         relative = target_relative(target)
         if relative is None:
             continue                      # outside this repo: not ours to police
@@ -557,7 +609,8 @@ def main() -> int:
     tool = event.get("tool_name", "")
     tool_input = event.get("tool_input") or {}
     if tool == "Bash":
-        return guard_bash(str(tool_input.get("command") or ""))     # a command that is not text crashed the guard: exit 1, guard off
+        return guard_bash(str(tool_input.get("command") or ""),     # a command that is not text crashed the guard: exit 1, guard off
+                          event.get("cwd") if isinstance(event.get("cwd"), str) else None)
     try:
         path = Path(tool_input.get("file_path") or "").resolve()
         relative = path.relative_to(ROOT).as_posix()
