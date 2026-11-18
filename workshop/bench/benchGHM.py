@@ -424,7 +424,7 @@ def worktree() -> tuple[int, list[str]]:
                  ("a shell command that makes a stray file", "PreToolUse", "Bash", lambda base: {"command": "touch NOTES_PROBE.md"}, ()),
                  ("the end of a reply with nothing changed", "Stop", "", None, ()),
                  ("the end of a reply with a second version of a function left behind", "Stop", "", None,
-                  ((beside + "/left_probe.py", twin),)), *more, ("Max's next message", "UserPromptSubmit", "", None, ())]
+                  ((beside + "/left_probe.py", twin),)), *more, ("the owner's next message", "UserPromptSubmit", "", None, ())]
         for label, event, tool, make, plant in cases:
             here, there = (said(base, event, tool, make, mine=plant) for base in (repo, work))
             found.extend(f"{where}: {label}: `{script}` {a} in the checkout, {b} in a worktree"
