@@ -238,8 +238,10 @@ def stack(order: list[str], prepared: Path | None = None, probe=None):
 
 
 def grid(names: list[str]) -> dict[tuple[str, str], str]:
-    cells = {}
-    for first in names:
+    from concurrent.futures import ThreadPoolExecutor
+
+    def row(first: str) -> dict:
+        cells = {}
         with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
             base = Path(tmp) / "repo"
             base.mkdir()
@@ -249,7 +251,15 @@ def grid(names: list[str]) -> dict[tuple[str, str], str]:
                     cells[first, then] = "first:" + alone
                 else:       # a start is slow and holds no absolute path, so its folder is copied; a kit is installed fresh
                     cells[first, then] = stack([first, then], prepared=base if first in STARTS else None)[0]
-        print(f"{short(first):18} " + " ".join("." if cells[first, t] == "ok" else "x" for t in names), flush=True)
+        return cells
+
+    cells = {}
+    # Rows side by side: every pair has its own temp folder and the work is other processes, so threads are
+    # enough. One row at a time took longer than a session lasts, and a bench that cannot finish proves nothing.
+    with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 4)) as pool:
+        for first, part in zip(names, pool.map(row, names)):
+            cells.update(part)
+            print(f"{short(first):18} " + " ".join("." if cells[first, t] == "ok" else "x" for t in names), flush=True)
     return cells
 
 
@@ -448,9 +458,85 @@ def write_map(names: list[str], cells: dict[tuple[str, str], str]) -> None:
         json.dumps(canvas_map.draw(boxes, arrows), indent=1), encoding="utf-8", newline="\n")
 
 
+# A hostile finding that is not ours to fix, and why it is tolerated.
+HOSTILE_KNOWN = {"rtk hook claude": "rtk's own program exits 1 on an unbalanced quote; the command then runs unshortened"}
+
+
+def hostile() -> tuple[int, list[str]]:
+    """Feed every hook of a full workspace input no hook should meet, then damage the workspace and run
+    them all again. A hook that crashes exits 1, which Claude Code reads as "no opinion": the guard is off
+    and nobody is told, or a session burns its turns working out what broke. So a hook must exit 0 or 2,
+    print no traceback, say why when it refuses, and not start refusing because a file it reads is missing
+    or broken. Returns (runs, findings)."""
+    runs, found = 0, []
+    with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp) / "hostile"
+        for args in ([str(G / "starts/project/project.base/new_project.py"), str(repo), "--purpose", "bench",
+                      "--name", "benchpkg", "--no-graph"], [str(G / "stacks" / "applyGHM.py"), str(repo), "full"]):
+            subprocess.run([sys.executable, "-B", *args], capture_output=True)
+        subprocess.run(["git", "add", "."], cwd=repo, capture_output=True)
+        subprocess.run(["git", "-c", "user.name=bench", "-c", "user.email=bench@bench", "commit", "-qm", "bench"],
+                       cwd=repo, capture_output=True)
+        base = {"session_id": "bench", "cwd": repo.as_posix(), "source": "startup", "stop_hook_active": False, "prompt": "go on"}
+        inputs = {"Write": {"file_path": str(repo / "src/benchpkg/extra_part.py"), "content": "def extra_part():\n    return 1\n"},
+                  "Edit": {"file_path": str(repo / "README.md"), "old_string": "a", "new_string": "b"},
+                  "Bash": {"command": "git status"}, "Read": {"file_path": str(repo / "README.md")}}
+        odd = {"file_path": str(repo / "src" / "a b" / "ç ü.py"), "content": "x = '" + "é" * 300_000 + "'\n",
+               "command": 'echo "unbalanced', "old_string": "a", "new_string": "é" * 50_000}
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=repo.as_posix())
+
+        def sweep(label: str, damaged: bool) -> None:
+            nonlocal runs
+            settings = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))
+            for kind, groups in settings.get("hooks", {}).items():
+                for group in groups:
+                    tools = [t for t in inputs if not group.get("matcher") or re.fullmatch(group["matcher"], t)] \
+                        if kind == "PreToolUse" else [""]
+                    for hook in group.get("hooks", []):
+                        for tool in tools:
+                            event = dict(base, hook_event_name=kind, **({"tool_name": tool, "tool_input": inputs[tool]} if tool else {}))
+                            cases = {"normal": json.dumps(event)}
+                            if not damaged:
+                                cases.update({"empty": "", "not json": "not json {", "bare": "{}"})
+                                if tool:
+                                    cases.update({
+                                        "no tool_input": json.dumps({k: v for k, v in event.items() if k != "tool_input"}),
+                                        "wrong types": json.dumps(dict(event, tool_input=dict.fromkeys(odd, None) | {"command": 5})),
+                                        "outside the repo": json.dumps(dict(event, tool_input=dict(odd, file_path="C:/Windows/Temp/x y.py"))),
+                                        "odd text": json.dumps(dict(event, tool_input=odd))})
+                            for case, text in cases.items():
+                                command = hook["command"].replace("$CLAUDE_PROJECT_DIR", repo.as_posix())
+                                try:
+                                    done = subprocess.run(shlex.split(command), input=text, capture_output=True, text=True,
+                                                          cwd=repo, env=env, encoding="utf-8", errors="replace", timeout=120)
+                                    code, said = done.returncode, done.stderr.strip()
+                                except (OSError, subprocess.TimeoutExpired) as error:
+                                    code, said = type(error).__name__, ""
+                                runs += 1
+                                wrong = (f"exit {code}" if code not in (0, 2) else "traceback" if "Traceback" in said
+                                         else "refused without a word" if code == 2 and not said
+                                         else "refuses: " + said.splitlines()[0][:90] if code == 2 and kind != "Stop"
+                                         and (damaged or case != "normal") else "")
+                                script = hook["command"].split("/")[-1].strip('"')
+                                if wrong and script not in HOSTILE_KNOWN:
+                                    found.append(f"{label}: `{script}` on {tool or kind}, {case}: {wrong}")
+
+        sweep("hostile input", False)
+        for name in ("checks.txt", "memory-types.txt", "twins-allowed.txt", "allowed-new.txt", "do-not-edit.txt"):
+            (repo / "config" / name).unlink(missing_ok=True)
+        sweep("config files gone", True)
+        (repo / "graphify-out").mkdir(exist_ok=True)
+        (repo / "graphify-out" / "graph.json").write_text("{ broken", encoding="utf-8")
+        sweep("graph broken", True)
+        shutil.move(str(repo / ".git"), str(repo / ".git_off"))
+        sweep("not a git repo", True)
+    return runs, found
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
+    ap.add_argument("--hostile", action="store_true", help="only feed every hook hostile input and a damaged workspace")
     ap.add_argument("--stack", nargs="+", metavar="PIECE", help="install these pieces in order and report")
     ap.add_argument("--stacks", action="store_true", help="only the named stacks; keep the grid already in STACKS.md")
     ap.add_argument("--selftests", action="store_true", help="only run every piece's --selftest (GithubMaster's own gate)")
@@ -458,6 +544,10 @@ def main() -> int:
     a = ap.parse_args()
     if a.incidents:
         return incidents()
+    if a.hostile:
+        runs, found = hostile()
+        print("\n".join(found + [f"HOSTILE {'FAILED' if found else 'OK'} ({runs} runs, {len(found)} findings)"]))
+        return 1 if found else 0
     if a.selftests:
         tests = selftests()
         print("\n".join(f"{'ok      ' if ok else 'FAILED  '}{path}" for path, ok in tests))
@@ -477,6 +567,8 @@ def main() -> int:
         results[name] = (order, verdict, at, m)
         print(f"stack {name:14} {verdict}" + (f" at {short(at)}" if at else ""), flush=True)
     tests = selftests()
+    runs, broke = hostile()
+    print(f"hostile {runs} runs, {len(broke)} findings", flush=True)
     old = OUT.read_text(encoding="utf-8") if OUT.is_file() else ""
     wrong = []
     if a.stacks and "## Every pair" in old:
@@ -489,11 +581,17 @@ def main() -> int:
         write_map(names, cells)
     text = ["# What stacks on what", "", "Generated by `bench/benchGHM.py`. Never edited by hand: run it again instead.", "",
             *render_stacks(results), "",
-            "Selftests: " + ", ".join(f"`{path}` {'✓' if ok else '✗'}" for path, ok in tests) + ".", "", *pairs]
+            "Selftests: " + ", ".join(f"`{path}` {'✓' if ok else '✗'}" for path, ok in tests) + ".", "",
+            f"Hostile input: every hook of a full workspace run {runs} times on input no hook should meet, then on "
+            "a workspace with its config files gone, its graph broken and its git folder gone. "
+            + ("No hook crashed, refused without saying why, or began refusing because of the damage."
+               if not broke else f"{len(broke)} FINDINGS:"),
+            *["- " + line for line in broke],
+            *[f"- tolerated: `{name}`: {why}" for name, why in HOSTILE_KNOWN.items()], "", *pairs]
     OUT.write_text("\n".join(text) + "\n", encoding="utf-8", newline="\n")
     for (first, then), want, got in wrong:
         print(f"UNEXPECTED {short(first)} then {short(then)}: wanted {want}, got {got}", file=sys.stderr)
-    failed = wrong or any(r[1] != "ok" for r in results.values()) or not all(ok for _, ok in tests)
+    failed = wrong or broke or any(r[1] != "ok" for r in results.values()) or not all(ok for _, ok in tests)
     print(f"wrote {OUT}")
     return 1 if failed else 0
 
