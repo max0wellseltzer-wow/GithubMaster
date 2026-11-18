@@ -16,12 +16,13 @@ future version of a preset - do not depend on the present one either.
 What it refuses to do: commit, push, create a GitHub repo, install anything, or reach
 the network. It writes files and runs `git init`.
 
-Studied first: C:/GithubMaster/repo-kit (the tool setup) and C:/GithubMaster/project-kit
-(the layout). What is kept from them: the layout numbering, the one-plan rule, the
-handoff note, the proof-of-done rule, the protected-path list, the startup-cost budget
-and the stray-file sweep. What is dropped: the second hook file, the skeleton directory,
-the Obsidian and graphify wiring (ask for it with --tools, and the seed works without
-it), and every absolute path that pointed outside the repo.
+Studied first: the two presets this one followed, repo-kit (the tool setup; now
+workshop/archived) and project-kit (the layout; now starts/project/project.base). What
+is kept from them: the layout numbering, the one-plan rule, the handoff note, the
+proof-of-done rule, the protected-path list, the startup-cost budget and the stray-file
+sweep. What is dropped: the second hook file, the skeleton directory, the Obsidian and
+graphify wiring (apply the `knowing` stack for it; the seed works without it), and every
+absolute path that pointed outside the repo.
 """
 
 from __future__ import annotations

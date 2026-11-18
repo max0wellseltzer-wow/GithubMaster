@@ -2,6 +2,33 @@
 
 Pieces that set up a workspace for Claude sessions, and the bench that proves they stack.
 
+## Do this first
+
+Every command is run from this folder.
+
+| You want | Run |
+|---|---|
+| a throwaway try: a folder and one file, no rules | `python loadout/starts/prototype/prototype.base/prototype.py C:/<folder> --purpose "<one sentence>"` |
+| a small workspace that needs nothing afterwards | `python loadout/starts/seed/seed.base/seed.py C:/<folder> --purpose "<one sentence>"` |
+| a project with its docs, tests and data folders laid out | `python loadout/starts/project/project.base/new_project.py C:/<folder> --purpose "<one sentence>"` |
+| more pieces on a workspace that exists | `python loadout/stacks/applyGHM.py <repo> <stack>` |
+| to know whether a workspace's pieces work | `python loadout/stacks/doctorGHM.py <repo>` |
+
+A start needs a folder that is new or empty. No start commits or pushes.
+
+| Stack | Pick it when |
+|---|---|
+| `lean` | the workspace should waste nothing and risk nothing: what cannot be taken back is denied, command output is shortened, the web plugins are off |
+| `full` | a workspace that has its folders should get every tool: the graph and its map, nothing built twice, memory, the vault with dashboards, short output, fewer plugins |
+| `knowing` | `seed.base` made the workspace: `full`, plus the deny rules and note templates a seed does not bring |
+| `guarded` | a laid-out project needs its layout held, its checks gated and nothing built twice, without the other tools |
+| `judged` | rebuilds have happened there: `guarded` plus the small-model judge. It spends tokens |
+| `project` | never by hand: `project.base` applies it |
+
+Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
+
+## What is where
+
 | Folder | Holds |
 |---|---|
 | `loadout/` | everything applied to a project, by kind (below) |
@@ -24,6 +51,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 ## The kinds in `loadout/`
 
 A piece is `loadout/<kind>/<thing>/<thing>.<variant>/`, installed with `python <piece>/install.py <repo>`.
+A start is the one exception: it has no `install.py`, and is run by its own script on a new folder (first table).
 Each file's docstring is its documentation; there is no second page per piece.
 Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, written by the bench.
 
@@ -55,7 +83,6 @@ some of them has no stack and gets the new file copied in instead.
 | `checks/dupes/dupes.clones` | session end, commit | a twin that arrived by any other route; a copied function body |
 | `checks/rebuild/rebuild.island` | session end, commit | a block of new code that uses nothing the repo had and that nothing uses |
 | `checks/rebuild/rebuild.judge` | session end, commit | a new file that does an existing file's job under new names. One small-model call, only when there is new code. In no start: install it where rebuilds hurt |
-
 | `kits/graphify/graphify.base+repos` | session start, before a new file | building what another repo already has: the repos in `config/repos.txt` are kept as one graph, and a name another repo defines is pointed at |
 
 A deliberate twin or second build is Max's decision: one line in the workspace's `config/twins-allowed.txt`,
