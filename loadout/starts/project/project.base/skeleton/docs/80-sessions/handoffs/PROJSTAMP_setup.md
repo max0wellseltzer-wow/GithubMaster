@@ -2,7 +2,7 @@
 type: handoff
 date: PROJDATE
 ---
-# PROJDATE PROJTIME — PROJNAME set up from project-kit
+# PROJDATE PROJTIME — PROJNAME set up by project.base
 
 **Done (verified):**
 - Layout made by `C:/GithubMaster/loadout/starts/project/project.base/new_project.py`; tools (Obsidian, graphify, `.claude/` hooks) by
