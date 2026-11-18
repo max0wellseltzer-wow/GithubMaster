@@ -129,7 +129,7 @@
   {
    "id": "guards/rebuild/rebuild.notice",
    "type": "text",
-   "text": "**rebuild.notice**\nMake sure Max knows: he is shown every refusal before his next message, and aske",
+   "text": "**rebuild.notice**\nMake sure the owner knows: they are shown every refusal before their next messag",
    "x": 800,
    "y": 180,
    "width": 300,
@@ -156,7 +156,7 @@
   {
    "id": "kits/compact/compact.base",
    "type": "text",
-   "text": "**compact.base**\nMake a long session's summary keep what matters: Max's rulings in his words, ope",
+   "text": "**compact.base**\nMake a long session's summary keep what matters: the owner's rulings in their ow",
    "x": 1200,
    "y": 0,
    "width": 300,
