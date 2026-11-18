@@ -1,12 +1,12 @@
 """bench - which pieces stack on which, and what a stack costs. Writes bench/STACKS.md, which is generated;
 never edit it by hand.
 
-    python C:/GithubMaster/workshop/bench/benchGHM.py              # every pair, the named stacks, the selftests
-    python C:/GithubMaster/workshop/bench/benchGHM.py --stacks     # only the named stacks and their measurements (fast)
-    python C:/GithubMaster/workshop/bench/benchGHM.py --selftests  # only every piece's own --selftest (seconds)
-    python C:/GithubMaster/workshop/bench/benchGHM.py --stack starts/seed/seed.base kits/deny/deny.base ...
+    python <GithubMaster>/workshop/bench/benchGHM.py              # every pair, the named stacks, the selftests
+    python <GithubMaster>/workshop/bench/benchGHM.py --stacks     # only the named stacks and their measurements (fast)
+    python <GithubMaster>/workshop/bench/benchGHM.py --selftests  # only every piece's own --selftest (seconds)
+    python <GithubMaster>/workshop/bench/benchGHM.py --stack starts/seed/seed.base kits/deny/deny.base ...
                                                        # install these in order, say whether the stack holds
-    python C:/GithubMaster/workshop/bench/benchGHM.py --incidents  # type every real mistake in incidents.txt into
+    python <GithubMaster>/workshop/bench/benchGHM.py --incidents  # type every real mistake in incidents.txt into
                                                        # a real session; about a cent and 20 seconds each
 
 A piece is any folder under guards/, checks/ or kits/ with an install.py, plus each start. A new piece shows up

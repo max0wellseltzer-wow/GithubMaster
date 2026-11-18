@@ -1,6 +1,6 @@
 """Install the duplicate guard (dupes_guard.py): no second copy of a file, folder, function or class the repo has.
 
-    python C:/GithubMaster/loadout/guards/dupes/dupes.graph/install.py <repo>
+    python <GithubMaster>/loadout/guards/dupes/dupes.graph/install.py <repo>
 
 Needs graphify.base (or graphify.base+map) installed first: what exists is read from its graph. Creates
 config/twins-allowed.txt, empty, which sessions cannot edit: a deliberate twin is one line Max adds there.
@@ -36,7 +36,7 @@ def install(repo: Path) -> None:
     shutil.copyfile(HERE / "dupes_guard.py", dest)
     settings_merge.unhook(repo, 'dupes_guard.py" --stop')
     settings_merge.append_lines(repo / LIST, [
-        "# One name, file or folder pattern per line: a twin Max decided to allow. Sessions cannot edit this file."])
+        f"# One name, file or folder pattern per line: a twin {settings_merge.owner()} decided to allow. Sessions cannot edit this file."])
     settings_merge.append_lines(repo / "config" / "do-not-edit.txt", [LIST])
     settings_merge.allow_new(repo, [LIST], "dupes.graph")
     settings_merge.merge(repo, {

@@ -29,6 +29,7 @@ from pathlib import Path
 GIT_LENDS = ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX")
 HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 CHECKS = "config/checks.txt"
 TAIL = 30
 LIMIT = 8        # Max, 2026-11-16: keep 8. It is also Claude Code's own cap on a Stop hook sending a session back.
@@ -117,8 +118,8 @@ def stop(event: dict) -> int:
                   f"This work is not finished.\n{tail}"}))
             return 0
         print(f"CHECK FAILED: `{command}` (sent back {count} of {LIMIT}). Fix what it names before finishing. "
-              f"After {LIMIT} the response is shut down and Max is shown the failure. If it needs a decision "
-              f"that is Max's, ask him and say so in your final message; do not work around it.\n{tail}",
+              f"After {LIMIT} the response is shut down and {OWNER} is shown the failure. If it needs a decision "
+              f"that is {OWNER}'s, ask them and say so in your final message; do not work around it.\n{tail}",
               file=sys.stderr)
         return 2
     return 0

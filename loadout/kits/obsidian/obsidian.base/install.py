@@ -1,6 +1,6 @@
 """Make a repo an Obsidian vault: vault settings, where new notes go, which template folder to use.
 
-    python C:/GithubMaster/loadout/kits/obsidian/obsidian.base/install.py <repo> --templates <dir> --new-notes <dir>
+    python <GithubMaster>/loadout/kits/obsidian/obsidian.base/install.py <repo> --templates <dir> --new-notes <dir>
                                                                 [--hide <dir> ...] [--purpose "<what this vault is for>"]
 
 Paths are relative to <repo>. The template files themselves come from kits/templates. Registers
@@ -29,7 +29,7 @@ CORE_PLUGINS = ["file-explorer", "global-search", "switcher", "graph", "backlink
                 "properties", "templates", "page-preview", "outline", "file-recovery", "canvas"]
 GITIGNORE = [".obsidian/workspace*.json", ".obsidian/plugins/", ".obsidian/cache", ".trash/"]
 HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/vault_about.py"'
-PURPOSE = "This repo is also an Obsidian vault: Max opens it in Obsidian to read, search and steer the work without a chat."
+PURPOSE = f"This repo is also an Obsidian vault: {settings_merge.owner()} opens it in Obsidian to read, search and steer the work without a chat."
 
 
 def write_json(path: Path, data: dict) -> None:
@@ -61,8 +61,8 @@ def install(repo: Path, templates: str, new_notes: str, hide: list, purpose: str
             "How a session uses it:",
             f"- A new note goes in `{new_notes}/`, started from a template in `{templates}/`.",
             "- Every note starts with a header block (type, date, status), so Obsidian can list and filter it.",
-            "- Link notes with relative markdown links, `[text](../folder/note.md)`: links are what Max's graph view shows.",
-            "- `.obsidian/` is Obsidian's and Max's. A session does not edit it."])
+            f"- Link notes with relative markdown links, `[text](../folder/note.md)`: links are what {settings_merge.owner()}'s graph view shows.",
+            f"- `.obsidian/` is Obsidian's and {settings_merge.owner()}'s. A session does not edit it."])
     if (repo / templates / "decision.md").is_file():      # templates.base came first: its line goes in now
         settings_merge.append_lines(repo / "VAULT.md", [
             settings_merge.piece(G / "kits" / "templates" / "templates.base" / "install.py").VAULT_LINE])

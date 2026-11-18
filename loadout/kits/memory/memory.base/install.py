@@ -1,6 +1,6 @@
 """Give a repo a long-term memory: dated notes sorted by type, added and replaced, never edited.
 
-    python C:/GithubMaster/loadout/kits/memory/memory.base/install.py <repo>
+    python <GithubMaster>/loadout/kits/memory/memory.base/install.py <repo>
 
 Copies memory.py to .claude/hooks/ (the command, the SessionStart print and the edit guard: see its
 docstring) and writes config/memory-types.txt, which sessions cannot edit.
@@ -36,7 +36,7 @@ def install(repo: Path) -> None:
                                                     if target.is_file() else []) if "=" in line}
     lines = [f"{name} = {EXISTING[name] if (repo / EXISTING.get(name, '?')).is_dir() else 'memory/' + name}"
              for name in TYPES if name not in have]
-    settings_merge.append_lines(target, lines, "# type = folder. Max adds a type; sessions cannot edit this file.")
+    settings_merge.append_lines(target, lines, f"# type = folder. {settings_merge.owner()} adds a type; sessions cannot edit this file.")
     settings_merge.append_lines(repo / "config" / "do-not-edit.txt", [FILE])
     settings_merge.allow_new(repo, ["memory/*", FILE], "memory.base")
     settings_merge.merge(repo, {

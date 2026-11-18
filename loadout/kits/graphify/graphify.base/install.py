@@ -1,7 +1,7 @@
 """Give a repo graphify: the code graph, kept true by hooks so nobody runs graphify by hand, and the
 graph as MCP tools for Claude sessions (.mcp.json; other servers there are kept).
 
-    python C:/GithubMaster/loadout/kits/graphify/graphify.base/install.py <repo> [--no-graph]
+    python <GithubMaster>/loadout/kits/graphify/graphify.base/install.py <repo> [--no-graph]
 
 Needs graphify installed (uv tool) and git initialised. --no-graph writes the config only.
 Two things keep the graph true: graphify's own git hooks rebuild it after a commit, checkout or merge, and

@@ -123,8 +123,8 @@ def check(everything: bool) -> int:
         return 0
     print("\n".join(found))
     print(f"{len(found)} thing(s) exist twice. Keep one: call it from both places, or move it to where both can "
-          f"reach it, and delete the other. If you did not write the copy, leave it and tell Max. A deliberate "
-          f"twin is his decision: one line in {guard.ALLOWED}.")
+          f"reach it, and delete the other. If you did not write the copy, leave it and tell {guard.OWNER}. A deliberate "
+          f"twin is their decision: one line in {guard.ALLOWED}.")
     return 1
 
 
@@ -157,7 +157,7 @@ def selftest() -> int:
         cases.append(("a twin name that arrived by another route", quiet(False), 1))
         (root / "config").mkdir()
         (root / guard.ALLOWED).write_text("edit_guard\nguard_edit\n", encoding="utf-8")
-        cases.append(("twins Max allowed", quiet(True), 0))
+        cases.append(("twins the owner allowed", quiet(True), 0))
         problems = [f"{label}: wanted {want}, got {got}" for label, got, want in cases if got != want]
     for line in problems:
         print("  " + line, file=sys.stderr)

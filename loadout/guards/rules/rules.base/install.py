@@ -1,6 +1,6 @@
 """Install rule_guard.py: sessions cannot write a CLAUDE.md-type file; protected files reported at Stop.
 
-    python C:/GithubMaster/loadout/guards/rules/rules.base/install.py <repo>
+    python <GithubMaster>/loadout/guards/rules/rules.base/install.py <repo>
 
 Stacks on anything. Safe to run again.
 """

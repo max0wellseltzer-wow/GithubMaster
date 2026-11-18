@@ -1,4 +1,4 @@
-"""Make a long session's summary keep what matters: Max's rulings in his words, open questions, unfinished files.
+"""Make a long session's summary keep what matters: the owner's rulings in their own words, open questions, unfinished files.
 
     python <GithubMaster>/loadout/kits/compact/compact.base/install.py <repo>
 

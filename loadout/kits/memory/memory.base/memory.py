@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import re
 import subprocess
 import sys
@@ -30,6 +31,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve()      # the root, whether this was copied into .claude/hooks/ or runs where it lives
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 TYPES = "config/memory-types.txt"
 FREE = {"working", "drafts"}
 CAP = 2_000
@@ -63,7 +65,7 @@ def notes(only: str = "") -> list[dict]:
             out.append({"type": name, "path": path.relative_to(ROOT).as_posix(), "title": title,
                         "date": head.get("date", path.stem[:15]), "stale_after": head.get("stale_after", ""),
                         "replaces": head.get("replaces", ""), "question": head.get("question", ""),
-                        "answer": head.get("answer", ""), "asked": head.get("waiting_on", "") == "max"})
+                        "answer": head.get("answer", ""), "asked": head.get("waiting_on", "") == OWNER.lower()})
     replaced = {note["replaces"] for note in out if note["replaces"]}
     today = dt.date.today().isoformat()
     for note in out:
@@ -75,7 +77,7 @@ def notes(only: str = "") -> list[dict]:
 def add(a: argparse.Namespace) -> int:
     known = types()
     if a.type not in known:
-        print(f"REFUSED: {a.type!r} is not a memory type. Types: {', '.join(known)}. Max adds one in {TYPES}.",
+        print(f"REFUSED: {a.type!r} is not a memory type. Types: {', '.join(known)}. A new one is a line {OWNER} adds in {TYPES}.",
               file=sys.stderr)
         return 1
     if a.replaces and not (ROOT / a.replaces).is_file():
@@ -98,9 +100,9 @@ def add(a: argparse.Namespace) -> int:
         head.append("replaces: " + Path(a.replaces).as_posix())
     if a.ask:                                   # a question for Max: he fills in `answer:` (the Waiting on Max dashboard)
         if a.type not in FREE:
-            print(f"REFUSED: a question goes in a type Max may edit: {', '.join(sorted(FREE))}.", file=sys.stderr)
+            print(f"REFUSED: a question goes in a type {OWNER} may edit: {', '.join(sorted(FREE))}.", file=sys.stderr)
             return 1
-        head += ["waiting_on: max", "question: " + a.ask.replace("\n", " "), "answer:"]
+        head += ["waiting_on: " + OWNER.lower(), "question: " + a.ask.replace("\n", " "), "answer:"]
     folder.mkdir(parents=True, exist_ok=True)
     path.write_text("---\n" + "\n".join(head) + f"\n---\n# {a.title}\n\n{body.strip()}\n", encoding="utf-8", newline="\n")
     print(path.relative_to(ROOT).as_posix())
@@ -132,8 +134,8 @@ def start() -> int:
            "--replaces. `list` shows all; read a note before redoing what it covers."]
     for note in found:
         if note["asked"]:
-            out.append(f"[Max answered] {note['question']} -> {note['answer']}  ({note['path']})" if note["answer"]
-                       else f"[waiting on Max, do not decide this yourself] {note['question']}  ({note['path']})")
+            out.append(f"[{OWNER} answered] {note['question']} -> {note['answer']}  ({note['path']})" if note["answer"]
+                       else f"[waiting on {OWNER}, do not decide this yourself] {note['question']}  ({note['path']})")
         elif note["type"] == "working":
             body = HEAD.sub("", (ROOT / note["path"]).read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"))
             out.append(f"[working] {note['title']}: " + re.sub(r"\A# .*\n", "", body.lstrip())[:400].strip())
@@ -156,7 +158,7 @@ def guard(event: dict) -> int:
     except ValueError:
         return 0
     if rel == TYPES:
-        print(f"REFUSED: {TYPES} is Max's. Ask him to add the type.", file=sys.stderr)
+        print(f"REFUSED: {TYPES} is {OWNER}'s. Ask them to add the type.", file=sys.stderr)
         return 2
     for name, folder in types().items():
         if name not in FREE and folder.split("/")[0] == "memory" and rel.startswith(folder + "/") and (ROOT / rel).exists():
@@ -185,7 +187,7 @@ def main() -> int:
     one.add_argument("--stale-after", default="")
     one.add_argument("--replaces", default="")
     one.add_argument("--by", default="claude-code")
-    one.add_argument("--ask", default="", help="a question only Max can answer; he fills in the note's answer field")
+    one.add_argument("--ask", default="", help=f"a question only {OWNER} can answer; they fill in the note's answer field")
     two = sub.add_parser("list")
     two.add_argument("type", nargs="?", default="")
     two.add_argument("--all", action="store_true", help="include replaced notes")

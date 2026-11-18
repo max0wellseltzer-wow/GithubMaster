@@ -37,6 +37,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 ALLOWED = "config/twins-allowed.txt"
 MACHINE_ALLOWED = Path("C:/Program Files/ClaudeCode/sacred/rebuilds-allowed.txt")   # Max's; sessions cannot write it
 SKIP = {"archived", "archive", "90-archive", "node_modules", "graphify-out", "scratch", "__pycache__", "venv", "dist", "build", "vendor"}
@@ -188,8 +189,8 @@ def tell_max(text: str) -> None:
 def refuse(what: str, existing: str, key: str) -> int:
     tell_max(f"a second copy was refused: {what} already exists as {existing}")
     print(f"REFUSED (dupes.graph): {what} already exists as {existing}. Use it, extend it, or move it to where "
-          f"both callers can reach it. Do not rename your way around this. A deliberate twin is Max's decision: "
-          f"he adds `{key}` to {ALLOWED}.", file=sys.stderr)
+          f"both callers can reach it. Do not rename your way around this. A deliberate twin is {OWNER}'s decision: "
+          f"they add `{key}` to {ALLOWED}.", file=sys.stderr)
     return 2
 
 
@@ -295,7 +296,7 @@ def selftest() -> int:
                  ("no hint for a new file that shares nothing",
                   write("b/report.py", "def write_report(rows):\n    return rows\n")[1], "")]
         (ROOT / ALLOWED).write_text("guard_edit\n", encoding="utf-8")
-        cases.append(("a twin Max allowed", code("b/other.py", "def guard_edit():\n    pass\n"), 0))
+        cases.append(("a twin the owner allowed", code("b/other.py", "def guard_edit():\n    pass\n"), 0))
         (ROOT / "proj").mkdir()
         (ROOT / "step1").mkdir()
         cases += [("a workspace that is a version of the one beside it", twin_workspace(ROOT / "Proj.2"), "proj"),

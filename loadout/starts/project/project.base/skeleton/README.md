@@ -2,7 +2,7 @@
 
 PROJPURPOSE
 
-Set up on PROJDATE by the project.base start (`C:/GithubMaster/loadout/starts/project/project.base`).
+Set up on PROJDATE by the project.base start (`PROJGHM/loadout/starts/project/project.base`).
 
 ## Start here (every new session, human or AI)
 1. This README: what it is and where things are.

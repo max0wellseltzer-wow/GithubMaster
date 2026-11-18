@@ -11,7 +11,7 @@ stale_after:
 ---
 # {{title}}
 
-**Max's ruling, in his words:**
+**PROJOWNER's ruling, in their words:**
 
 **Why:**
 
