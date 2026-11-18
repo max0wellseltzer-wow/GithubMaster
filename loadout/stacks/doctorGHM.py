@@ -12,7 +12,8 @@ applyGHM.py brings a workspace up to date; this says whether it is. Installed is
                   install, or an edit made in the workspace that never came back here
     not run       a hook file is there, and no hook and no check in the workspace runs it
     broken        a hook in the settings runs a file that is not there
-    missing       a piece of a stack the workspace recorded ships a hook file that is not there
+    missing       a piece of a stack the workspace recorded ships a hook file that is not there. A piece the
+                  workspace left out (`without` in its config/stack.txt) is not looked for; one it added is
     no limit      hooks without the time limit installers now write
     tool          rtk or graphify is not installed; the graph is older than the last commit; git no
                   longer runs graphify's hooks
@@ -76,12 +77,9 @@ def faults(repo: Path) -> list[str]:
             out.append(f"not run     {path.name} is installed and nothing runs it")
     out += [f"broken      a hook runs {name}, which is not there"
             for name in sorted(set(re.findall(r"\$CLAUDE_PROJECT_DIR/([^\"\\\s]+)", wired))) if not (repo / name).is_file()]
-    record = repo / apply.RECORD
-    for name in [line.strip() for line in record.read_text(encoding="utf-8").splitlines()
-                 if line.strip() and not line.startswith("#")] if record.is_file() else []:
-        for piece, _ in apply.read_stack(name):
-            out += [f"missing     {path.name} ({piece}, stack {name})" for path in sorted((G / piece).glob("*.py"))
-                    if path.name != "install.py" and not (hooks / path.name).is_file()]
+    for piece, _, source in apply.lineup(*apply.chosen(repo)):      # its stacks, less what it left out, plus what it added
+        out += [f"missing     {path.name} ({piece}, {source})" for path in sorted((G / piece).glob("*.py"))
+                if path.name != "install.py" and not (hooks / path.name).is_file()]
     entries = [hook for groups in parsed.get("hooks", {}).values() if isinstance(groups, list) for group in groups
                if isinstance(group, dict) and isinstance(group.get("hooks"), list) for hook in group["hooks"]]
     out += [f"broken      a hook in the settings is not a command: {str(hook)[:60]}" for hook in entries
