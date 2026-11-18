@@ -42,7 +42,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve()
 MASTER = HERE.parent.name == "layout"      # run where it lives, in GithubMaster: loadout/guards/layout/guard.py
-ROOT = next((p.parent for p in HERE.parents if p.name == ".claude"), HERE.parents[3] if MASTER else HERE.parent)
+ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()),   # a worktree's .git is a file
+            HERE.parents[3] if MASTER else HERE.parent)
 SELF = HERE.relative_to(ROOT).as_posix()
 PROFILE = "master" if MASTER else "repokit" if HERE.parent.name == "hooks" else "seed"
 BIG = 40_000              # a Read over this must be searched or ranged instead
