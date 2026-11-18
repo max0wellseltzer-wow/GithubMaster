@@ -8,6 +8,8 @@ old graph is kept and every session is told until a rebuild holds. It also puts 
 back when git was pointed at another hooks folder after they were installed (gate.base --commits does that).
 What it cannot see until the next commit: a file deleted or moved into an archive folder and not committed.
 graphify's own rebuild after a commit has no such guard; this one only guards the rebuilds it starts.
+A git worktree has its own graph (aim): its first one is built in the background without making the session
+wait, and until it is there the map (graph_map.py) is drawn from the main checkout's.
 """
 
 from __future__ import annotations
@@ -25,11 +27,26 @@ ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude")
 OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 OUT = ROOT / "graphify-out"
 GRAPH, LOCK, KEPT, REFUSED = OUT / "graph.json", OUT / ".fresh.lock", OUT / ".fresh.kept.json", OUT / ".fresh.refused"
+HOME = GRAPH      # the graph of the checkout this file is in: what a new worktree is mapped from until its own is built
 # Seconds: a session start waits WAIT for a rebuild; graphify is stopped after LONGEST; a lock older than STUCK
 # is a dead one. STUCK is longer than LONGEST, so a lock is never taken from a rebuild that is still running.
 WAIT, LONGEST, STUCK = 20, 1500, 1800
 SOURCE = {".py", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".java", ".kt", ".c", ".h", ".cpp", ".cs", ".rb",
           ".php", ".swift", ".sh", ".ps1", ".sql"}
+
+
+def aim(event: dict) -> Path:
+    """Turn to the checkout the session works in, and return it. In a git worktree Claude Code runs the main
+    checkout's hooks and names the worktree only in the event, so the graph kept is the one of the checkout
+    that holds the session's folder: never this file's own. graph_map.py turns with it."""
+    global ROOT, OUT, GRAPH, LOCK, KEPT, REFUSED
+    asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
+    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
+    OUT = ROOT / "graphify-out"
+    GRAPH, LOCK, KEPT, REFUSED = OUT / "graph.json", OUT / ".fresh.lock", OUT / ".fresh.kept.json", OUT / ".fresh.refused"
+    return ROOT
 
 
 def git(*args: str) -> str:
@@ -111,6 +128,7 @@ def keep(wait: int = WAIT) -> str:
         return "THE CODE GRAPH IS OFF: graphify is not installed (uv tool install graphifyy). Tell " + OWNER + "."
     git_hooks()
     why = stale()
+    first = GRAPH != HOME and HOME.is_file() and not GRAPH.is_file() and not REFUSED.is_file()   # a worktree with no graph yet
     if LOCK.is_file() and time.time() - LOCK.stat().st_mtime > STUCK:
         LOCK.unlink(missing_ok=True)
     if why:
@@ -119,13 +137,15 @@ def keep(wait: int = WAIT) -> str:
             os.close(os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
         except FileExistsError:
             pass                       # another hook of this same session start is already rebuilding it
-        else:
+        else:                          # the rebuild is told its checkout: started alone it would take this file's
             quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
             flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-            subprocess.Popen([sys.executable, "-S", "-B", str(HERE), "--rebuild"], cwd=ROOT, creationflags=flags, **quiet)
-    end = time.time() + wait
+            subprocess.Popen([sys.executable, "-S", "-B", str(HERE), "--rebuild", str(ROOT)], cwd=ROOT, creationflags=flags, **quiet)
+    end = time.time() + (0 if first else wait)
     while LOCK.is_file() and time.time() < end:
         time.sleep(0.5)
+    if LOCK.is_file() and first:
+        return "This worktree's code graph is being built in the background; until it is there, the map is the main checkout's."
     if LOCK.is_file():
         return f"The code graph is rebuilding in the background ({why or 'started by another hook'}); it may miss the newest files."
     if REFUSED.is_file():
@@ -135,6 +155,11 @@ def keep(wait: int = WAIT) -> str:
 
 if __name__ == "__main__":
     try:
+        event = {"cwd": sys.argv[-1]} if "--rebuild" in sys.argv else {} if sys.stdin.isatty() else json.load(sys.stdin)
+    except ValueError:
+        event = {}
+    try:
+        aim(event)
         said = rebuild() if "--rebuild" in sys.argv else keep()
     except Exception as error:         # a graph that cannot be kept fresh must never stop a session from starting
         said = f"(the code graph was not checked: {type(error).__name__}: {error})"

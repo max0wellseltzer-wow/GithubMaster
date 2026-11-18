@@ -18,12 +18,19 @@ applyGHM.py brings a workspace up to date; this says whether it is. Installed is
     tool          rtk or graphify is not installed; the graph is older than the last commit; git no
                   longer runs graphify's hooks
 A piece that ships no hook file (deny rules, templates, vault settings) cannot be judged from outside.
+
+At a session start (--start) it examines the checkout the session works in: in a git worktree Claude Code
+runs the main checkout's hooks and names the worktree only in the event, and a fault in the main checkout
+is another session's to hear about. It also leaves a graph that is behind to graph_fresh.py when that hook
+is installed: it rebuilds the graph at the same session start and says so itself, and a rebuild that fails
+is still reported here.
 """
 
 from __future__ import annotations
 
 import ast
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -49,7 +56,7 @@ def git(repo: Path, *asks: tuple) -> list[str]:
     return [run.communicate()[0].strip() for run in runs]
 
 
-def faults(repo: Path) -> list[str]:
+def faults(repo: Path, starting: bool = False) -> list[str]:
     out, hooks = [], repo / ".claude" / "hooks"
     settings = repo / ".claude" / "settings.json"
     if not (repo / ".claude").is_dir():
@@ -61,8 +68,11 @@ def faults(repo: Path) -> list[str]:
         parsed = None
     if not isinstance(parsed, dict) or not isinstance(parsed.get("hooks", {}), dict):
         return ["broken      .claude/settings.json does not parse as settings, so no hook in it runs"]
-    if repo == G.parent:                       # GithubMaster itself also gets its own checkup: 22 more ways
-        sys.path.insert(0, str(G.parent / "workshop" / "bench"))
+    # GithubMaster itself, or a git worktree of it, also gets its own checkup: 23 more ways. The checkup run
+    # is the examined checkout's own, because a checkup examines the files beside it.
+    itself = repo == G.parent or all((repo / name).is_file() for name in ("workshop/bench/checkupGHM.py", "loadout/stacks/doctorGHM.py"))
+    if itself:
+        sys.path.insert(0, str(repo / "workshop" / "bench"))
         import checkupGHM
         checkupGHM.ask()                       # its git questions are answered while the hooks below are read
     checks = repo / "config" / "checks.txt"
@@ -95,6 +105,8 @@ def faults(repo: Path) -> list[str]:
         last, hooks_at = git(repo, ("log", "-1", "--format=%ct"), ("rev-parse", "--git-path", "hooks"))
         if not shutil.which("graphify"):
             out.append("tool        graphify is not installed")
+        elif starting and "graph_fresh.py" in wired:
+            pass                       # that hook is rebuilding it at this same session start, and says so itself
         elif not graph.is_file() or int(last or 0) > graph.stat().st_mtime:
             out.append("tool        the code graph is missing or older than the last commit")
         hook = repo / (hooks_at or ".git/hooks") / "post-commit"
@@ -103,7 +115,7 @@ def faults(repo: Path) -> list[str]:
         refused = repo / "graphify-out" / ".fresh.refused"
         if refused.is_file():
             out.append("tool        the code graph's last rebuild failed: " + refused.read_text(encoding="utf-8", errors="replace")[:120])
-    if repo == G.parent:
+    if itself:
         out += checkupGHM.faults()
     return out
 
@@ -144,7 +156,17 @@ if __name__ == "__main__":
         sys.exit(0 if all(ok for kind, _, ok, _ in rows if kind == "tool") else 1)   # a path may be optional
     if "--start" in sys.argv:
         try:
-            found = faults(Path(args[0]).resolve()) if args else []
+            event = {} if sys.stdin.isatty() else json.load(sys.stdin)
+        except ValueError:
+            event = {}
+        try:
+            repo = Path(args[0]).resolve() if args else None
+            # In a git worktree Claude Code runs the main checkout's hooks and names the worktree only in the event,
+            # so the checkout examined is the one that holds the session's folder: never the one this hook was given.
+            at = Path(os.path.abspath(str(event.get("cwd") or repo)))
+            repo = repo and next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+                                                    for note in (repo / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), repo)
+            found = faults(repo, starting=True) if repo else []
         except (Exception, SystemExit) as error:   # a doctor that cannot examine (a record it cannot read) says so;
                                                     # it never stops a session from starting
             found = [f"doctor      could not examine this workspace: {type(error).__name__}: {error}"]

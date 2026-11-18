@@ -8,6 +8,8 @@ never edit it by hand.
                                                        # install these in order, say whether the stack holds
     python <GithubMaster>/workshop/bench/benchGHM.py --incidents  # type every real mistake in incidents.txt into
                                                        # a real session; about a cent and 20 seconds each
+    python C:/GithubMaster/workshop/bench/benchGHM.py --worktree   # only ask every hook the same things in a checkout
+                                                       # and in a git worktree of it (minutes)
 
 A piece is any folder under guards/, checks/ or kits/ with an install.py, plus each start. A new piece shows up
 in the grid on the next run; give it a line in ARGS only if its install.py needs arguments.
@@ -344,6 +346,123 @@ def selftests() -> list[tuple[str, bool]]:
     return out
 
 
+WORK = ".claude/worktrees/bench"      # where the desktop app puts a session's worktree: under the main checkout
+
+
+def fire(repo: Path, work: Path, event: str, tool: str = "", asked: dict | None = None) -> list[tuple[str, str, str]]:
+    """Run a workspace's hooks for one event as Claude Code runs them for a session whose folder is `work`. The
+    settings and the hook files are the main checkout's (`repo`): `work` reaches a hook only as `cwd` in its
+    input (code.claude.com/docs/en/worktrees, read 2026-11-17). Returns (script, answer, what it said) for each
+    hook; an answer is refused, asked, error or allowed."""
+    settings = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))
+    payload = json.dumps({"hook_event_name": event, "session_id": "bench", "cwd": str(work), "source": "startup",
+                          "stop_hook_active": False, "prompt": "go on", "tool_name": tool, "tool_input": asked or {}})
+    doctor, out = repo / "loadout" / "stacks" / "doctorGHM.py", []       # GithubMaster's own hook names its doctor by path
+    for group in settings.get("hooks", {}).get(event, []):
+        if tool and group.get("matcher") and not re.fullmatch(group["matcher"], tool):
+            continue
+        for hook in group.get("hooks", []):
+            text = hook["command"].replace("$CLAUDE_PROJECT_DIR", repo.as_posix())
+            command = shlex.split(re.sub(r'"[^"]*/doctorGHM\.py"', f'"{doctor.as_posix()}"', text) if doctor.is_file() else text)
+            try:
+                done = subprocess.run(command, input=payload, capture_output=True, text=True, cwd=repo, timeout=900,
+                                      env=dict(os.environ, CLAUDE_PROJECT_DIR=repo.as_posix()), encoding="utf-8", errors="replace")
+                code, said = done.returncode, (done.stdout + done.stderr).strip()
+            except (OSError, subprocess.TimeoutExpired) as error:
+                code, said = 1, type(error).__name__
+            answer = ("refused" if code == 2 or '"permissionDecision": "deny"' in said else
+                      "asked" if '"permissionDecision": "ask"' in said else "error" if code else "allowed")
+            out.append((next((Path(word).name for word in command if word.endswith(".py")), command[0]), answer, said))
+    return out
+
+
+def worktree() -> tuple[int, list[str]]:
+    """Ask every hook the same thing twice: in a checkout, and in a git worktree of it started the way the
+    desktop app starts one. A hook that takes its workspace from where its own file is then judges the main
+    checkout: the worktree's new files are refused or never checked, a protected file can be edited, and the
+    session is sent back for work another session left in the main checkout. So each hook must answer the
+    same in both, read the worktree's own files at session start and before a summary, and never refuse a
+    session for the main checkout's state. Two workspaces: a new project with the full stack, and
+    GithubMaster itself as this checkout's files stand. Returns (things asked, findings)."""
+    count, found = 0, []
+
+    def prove(where: str, repo: Path, code: str, name: str, more: list) -> None:
+        """`code` is a code file the workspace has, `name` a function in it, `more` cases only this one can answer."""
+        nonlocal count
+        with open(repo / ".git" / "info" / "exclude", "a", encoding="utf-8") as handle:
+            handle.write(".claude/worktrees/\ngraphify-out/\n")       # as in a checkout the desktop app made worktrees in
+        for args in (["add", "."], ["-c", "user.name=bench", "-c", "user.email=bench@bench", "commit", "-qm", "bench"],
+                     ["worktree", "add", "-q", WORK, "-b", "bench-worktree"]):
+            subprocess.run(["git", *args], cwd=repo, capture_output=True)
+        work, beside, stem = repo / WORK, Path(code).parent.as_posix(), Path(code).stem
+        twin = f"def {name}2(value):\n    return value\n"
+        write = lambda rel, text="note\n": lambda base: {"file_path": str(base / rel), "content": text}      # noqa: E731
+
+        def said(base: Path, event: str, tool: str = "", make=None, main: tuple = (), mine: tuple = ()) -> list:
+            """What each hook answers a session whose folder is `base`, with files planted in the main checkout
+            (`main`) and in `base` (`mine`), each put back as it was afterwards."""
+            nonlocal count
+            kept = {}
+            for path, text in [(repo / rel, text) for rel, text in main] + [(base / rel, text) for rel, text in mine]:
+                kept[path] = path.read_bytes() if path.is_file() else None
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text, encoding="utf-8")
+            got = fire(repo, base, event, tool, make(base) if make else None)
+            for path, was in kept.items():
+                path.write_bytes(was) if was is not None else path.unlink()
+            count += 1
+            return got
+
+        cases = [("a new file where the layout allows one", "PreToolUse", "Write",
+                  write(beside + "/probe_report.py", "def write_probe_report(rows):\n    return rows\n"), ()),
+                 ("a stray file at the root", "PreToolUse", "Write", write("NOTES_PROBE.md"), ()),
+                 ("a versioned copy of a code file", "PreToolUse", "Write", write(f"{beside}/{stem}_v2.py", "x = 1\n"), ()),
+                 ("a second version of a function", "PreToolUse", "Write", write(beside + "/probe_report.py", twin), ()),
+                 ("an edit of the protected check list", "PreToolUse", "Edit",
+                  lambda base: {"file_path": str(base / "config/checks.txt"), "old_string": "a", "new_string": "b"}, ()),
+                 ("a CLAUDE.md", "PreToolUse", "Write", write("CLAUDE.md"), ()),
+                 ("a shell command that makes a stray file", "PreToolUse", "Bash", lambda base: {"command": "touch NOTES_PROBE.md"}, ()),
+                 ("the end of a reply with nothing changed", "Stop", "", None, ()),
+                 ("the end of a reply with a second version of a function left behind", "Stop", "", None,
+                  ((beside + "/left_probe.py", twin),)), *more, ("Max's next message", "UserPromptSubmit", "", None, ())]
+        for label, event, tool, make, plant in cases:
+            here, there = (said(base, event, tool, make, mine=plant) for base in (repo, work))
+            found.extend(f"{where}: {label}: `{script}` {a} in the checkout, {b} in a worktree"
+                         for (script, a, _), (_, b, _) in zip(here, there) if a != b)
+        found.extend(f"{where}: a session in a worktree was sent back for a file in the MAIN checkout it never touched: `{script}`"
+                     for script, answer, _ in said(work, "Stop", main=((beside + "/left_probe.py", twin),)) if answer == "refused")
+        graph = lambda mark: json.dumps({"nodes": [{"id": "n", "label": mark + "()", "file_type": "code",       # noqa: E731
+                                                    "source_file": code}], "links": []})
+        readme = (repo / "README.md").read_text(encoding="utf-8") if (repo / "README.md").is_file() else ""
+        told = "\n".join(text for _, _, text in said(
+            work, "SessionStart", main=(("graphify-out/graph.json", graph("main_tree_only")), ("README.md", "main_tree_only\n" + readme),
+                                        ("NOTES_main_tree_only.md", "note\n")),
+            mine=(("graphify-out/graph.json", graph("work_tree_only")), ("README.md", "work_tree_only\n" + readme))))
+        if "main_tree_only" in told or "work_tree_only" not in told:
+            found.append(f"{where}: a session that starts in a worktree is told about the main checkout, not about the worktree")
+        told = "\n".join(text for _, _, text in said(work, "PreCompact", main=((beside + "/left_main_probe.py", "x = 1\n"),),
+                                                     mine=((beside + "/left_work_probe.py", "x = 1\n"),)))
+        if "left_main_probe" in told or told and "left_work_probe" not in told:
+            found.append(f"{where}: the summary of a long session in a worktree is given the main checkout's unfinished files")
+
+    verdict, at, _ = stack(STACKS["full"], probe=lambda repo: prove(
+        "a new project, full stack", repo, "src/benchpkg/benchpkg.py", "status",
+        [("the end of a reply with a stray file left at the root", "Stop", "", None, (("NOTES_PROBE.md", "note\n"),))]))
+    if verdict != "ok":
+        found.append(f"the full stack did not install ({verdict} at {short(at)}), so nothing was asked of it")
+    with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp) / "repo"
+        listed = subprocess.run(["git", "ls-files"], cwd=G.parent, capture_output=True, text=True, encoding="utf-8").stdout
+        for rel in listed.splitlines():                       # this checkout's files as they stand, not its last commit
+            if (G.parent / rel).is_file():
+                (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(G.parent / rel, repo / rel)
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        subprocess.run(["git", "config", "core.hooksPath", ".githooks"], cwd=repo, check=True)
+        prove("GithubMaster itself", repo, "loadout/stacks/applyGHM.py", "read_stack", [])
+    return count, found
+
+
 def replay(repo: Path, tool: str, typed: str) -> str:
     """Have a real Claude Code session (small model, the workspace's own settings and this PC's policy, no
     others) make one tool call in `repo`. Returns how it was answered: refused, asked, allowed or not-tried."""
@@ -548,6 +667,7 @@ def main() -> int:
     ap.add_argument("--stacks", action="store_true", help="only the named stacks; keep the grid already in STACKS.md")
     ap.add_argument("--selftests", action="store_true", help="only run every piece's --selftest (GithubMaster's own gate)")
     ap.add_argument("--incidents", action="store_true", help="only replay incidents.txt; writes INCIDENTS.md")
+    ap.add_argument("--worktree", action="store_true", help="only ask every hook the same things in a checkout and in a worktree of it")
     a = ap.parse_args()
     if a.incidents:
         return incidents()
@@ -555,6 +675,10 @@ def main() -> int:
         runs, found = hostile()
         print("\n".join(found + [f"HOSTILE {'FAILED' if found else 'OK'} ({runs} runs, {len(found)} findings)"]))
         return 1 if found else 0
+    if a.worktree:
+        asked, apart = worktree()
+        print("\n".join(apart + [f"WORKTREE {'FAILED' if apart else 'OK'} ({asked} things asked, {len(apart)} findings)"]))
+        return 1 if apart else 0
     if a.selftests:
         tests = selftests()
         print("\n".join(f"{'ok      ' if ok else 'FAILED  '}{path}" for path, ok in tests))
@@ -576,6 +700,8 @@ def main() -> int:
     tests = selftests()
     runs, broke = hostile()
     print(f"hostile {runs} runs, {len(broke)} findings", flush=True)
+    asked, apart = worktree()
+    print(f"worktree {asked} things asked, {len(apart)} findings", flush=True)
     old = OUT.read_text(encoding="utf-8") if OUT.is_file() else ""
     wrong = []
     if a.stacks and "## Every pair" in old:
@@ -594,11 +720,17 @@ def main() -> int:
             + ("No hook crashed, refused without saying why, or began refusing because of the damage."
                if not broke else f"{len(broke)} FINDINGS:"),
             *["- " + line for line in broke],
-            *[f"- tolerated: `{name}`: {why}" for name, why in HOSTILE_KNOWN.items()], "", *pairs]
+            *[f"- tolerated: `{name}`: {why}" for name, why in HOSTILE_KNOWN.items()], "",
+            f"Worktrees: every hook of a new project with the full stack, and of GithubMaster itself, was asked {asked} "
+            "things in a checkout and again in a git worktree of it, started as the desktop app starts one (the main "
+            "checkout's hooks, the worktree only as `cwd` in their input). "
+            + ("Every hook answered the same in both, told a session about its own worktree, and sent none back for the "
+               "main checkout's files." if not apart else f"{len(apart)} FINDINGS:"),
+            *["- " + line for line in apart], "", *pairs]
     OUT.write_text("\n".join(text) + "\n", encoding="utf-8", newline="\n")
     for (first, then), want, got in wrong:
         print(f"UNEXPECTED {short(first)} then {short(then)}: wanted {want}, got {got}", file=sys.stderr)
-    failed = wrong or broke or any(r[1] != "ok" for r in results.values()) or not all(ok for _, ok in tests)
+    failed = wrong or broke or apart or any(r[1] != "ok" for r in results.values()) or not all(ok for _, ok in tests)
     print(f"wrote {OUT}")
     return 1 if failed else 0
 

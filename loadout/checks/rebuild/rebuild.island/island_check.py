@@ -40,7 +40,7 @@ MIN_ISLAND = 150      # lines of new code that stand alone
 MIN_REPO = 300        # with less code than this there is nothing to rebuild
 IMPORT = re.compile(r"^\s*(?:from\b|import\b|use\b|#include\b|using\b)|\b(?:require|import)\s*\(|\bimportlib\b|\bfrom\s+['\"]")
 WORD = re.compile(r"[A-Za-z_]\w*")
-STATE = ".git/island-reported.json"
+STATE = "island-reported.json"      # in the checkout's git folder (guard.home): in a git worktree .git is a file
 
 
 def git(*args: str) -> str:
@@ -120,7 +120,7 @@ def check(strict: bool) -> int:
     found = islands()
     if not found:
         return 0
-    state = guard.ROOT / STATE
+    state = (guard.home() or guard.ROOT / ".git") / STATE
     mark = hashlib.sha1(json.dumps(found).encode()).hexdigest()
     if not strict and state.parent.is_dir():
         if mark in json.loads(guard.read(state) or "[]"):
@@ -175,6 +175,12 @@ def selftest() -> int:
         (root / "src/fast/runner.py").unlink()
         (root / "src/fast/engine.py").write_text("def fetch(value):\n    return value\n", encoding="utf-8")
         cases.append(("a small new file that uses nothing", run(True), 0))
+        # in a git worktree .git is a file: an island there must still be reported once, not at every reply's end
+        subprocess.run(["git", "worktree", "add", "-q", str(root / "tree"), "-b", "tree"], cwd=root, capture_output=True)
+        guard.ROOT = root / "tree"
+        (guard.ROOT / "src/fast").mkdir(parents=True)
+        (guard.ROOT / "src/fast/engine.py").write_text("def fetch(value):\n" + filler + "    return value\n", encoding="utf-8")
+        cases += [("an island in a git worktree", run(), 1), ("the same island there, already reported", run(), 0)]
         problems = [f"{label}: wanted {want}, got {got}" for label, got, want in cases if got != want]
     for line in problems:
         print("  " + line, file=sys.stderr)

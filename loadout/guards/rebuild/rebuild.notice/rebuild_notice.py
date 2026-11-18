@@ -21,6 +21,7 @@ far Max has been shown. It refuses nothing itself: the guards refuse, this makes
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -141,15 +142,23 @@ def selftest() -> int:
 
 
 def main() -> int:
+    global ROOT
     sys.stdout.reconfigure(encoding="utf-8")
     if "--selftest" in sys.argv:
         return selftest()
-    if "--prompt" in sys.argv:
-        return hold()
     try:
-        return ask(json.load(sys.stdin))
+        event = {} if sys.stdin.isatty() else json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
-        return 0
+        event = {}
+    event = event if isinstance(event, dict) else {}
+    # In a git worktree Claude Code runs the main checkout's hooks and names the worktree only in the event,
+    # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
+    # Each worktree has its own ledger, so Max is shown what was refused in the session he is typing to.
+    asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
+    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
+    return hold() if "--prompt" in sys.argv else ask(event)
 
 
 if __name__ == "__main__":
