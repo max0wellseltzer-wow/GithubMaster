@@ -1,0 +1,7 @@
+files 1479 bad lines 0 assistant messages 58551 text-only with >=200 chars and >=50 tokens 1263
+0%      n= 1260 tokens/char q1=0.344 med=0.363 q3=0.387 | tokens/utf8-byte med=0.362 | models {'claude-fable-5-1': 54, 'claude-sonnet-5-5': 125, 'claude-fable-5-2': 86, 'claude-opus-5-5': 789, 'claude-fable-5': 20, 'claude-haiku-5-5': 9, 'claude-opus-5': 158, 'claude-opus-4-8': 18, 'claude-sonnet-4-6': 1}
+0-20%   n=    2 tokens/char q1=0.537 med=0.620 q3=0.620 | tokens/utf8-byte med=0.467 | models {'claude-fable-5-2': 2}
+20-50%  n=    1 tokens/char q1=0.671 med=0.671 q3=0.671 | tokens/utf8-byte med=0.475 | models {'claude-fable-5-2': 1}
+>50% n=0
+FIT all models: n=1263 (with CJK 3) tokens = 1.527*CJKchars + 0.416*otherchars + -52.7  R2=0.981
+FIT model claude-fable-5-2: n=89 (with CJK 3) tokens = 1.641*CJKchars + 0.384*otherchars + -17.6  R2=0.992
