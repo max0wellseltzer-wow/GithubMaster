@@ -31,6 +31,7 @@ import json
 import os
 import re
 import sys
+import time
 from collections import defaultdict
 from pathlib import Path
 
@@ -167,7 +168,20 @@ def nearest(stem: str, names: list, known: dict, skip: str = "") -> list[tuple]:
     return [(file, shared, some) for _, file, shared, some in sorted(scored)[:3]]
 
 
+def tell_max(text: str) -> None:
+    """A refusal is told to the session. This also writes it where rebuild.notice shows it to Max before his
+    next message, so he is never the one who does not know. No git folder: no line, and no error."""
+    dot = ROOT / ".git"
+    try:
+        home = dot if dot.is_dir() else Path(dot.read_text(encoding="utf-8").split("gitdir:", 1)[1].strip())
+        with open(home / "notice-ledger.jsonl", "a", encoding="utf-8") as handle:
+            handle.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M"), "by": "dupes.graph", "what": text}) + "\n")
+    except (OSError, IndexError):
+        pass
+
+
 def refuse(what: str, existing: str, key: str) -> int:
+    tell_max(f"a second copy was refused: {what} already exists as {existing}")
     print(f"REFUSED (dupes.graph): {what} already exists as {existing}. Use it, extend it, or move it to where "
           f"both callers can reach it. Do not rename your way around this. A deliberate twin is Max's decision: "
           f"he adds `{key}` to {ALLOWED}.", file=sys.stderr)

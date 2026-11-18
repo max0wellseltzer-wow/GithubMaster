@@ -7,3 +7,4 @@ kits/graphify/graphify.base
 guards/dupes/dupes.graph
 checks/dupes/dupes.clones
 checks/rebuild/rebuild.island
+guards/rebuild/rebuild.notice

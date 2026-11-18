@@ -119,7 +119,7 @@ def stack_file(name: str) -> list[str]:
 # Whole stacks that put every tool to work. Proven and measured on every run; the first two are bench-only
 # proofs, the stack files are what loadout/stacks/applyGHM.py installs. "project alone" goes through applyGHM.py itself.
 EVERYTHING = ["kits/graphify/graphify.base+map", "guards/dupes/dupes.graph", "checks/dupes/dupes.clones",
-              "checks/rebuild/rebuild.island", "kits/memory/memory.base",
+              "checks/rebuild/rebuild.island", "guards/rebuild/rebuild.notice", "kits/memory/memory.base",
               "kits/obsidian/obsidian.base+dash", "kits/rtk/rtk.base", "kits/plugins/plugins.lean",
               "kits/subagents/subagents.base", "kits/compact/compact.base"]
 STACKS = {
