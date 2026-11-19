@@ -1,4 +1,4 @@
-# project-kit — start a new coding project
+# project.base — start a new coding project
 
 **Use this** when the folder is empty and the project does not exist yet. It lays out the whole repo (what it is,
 where things go, how tests run, how a session hands off), then applies the `project` stack (`loadout/stacks/project.txt`).
@@ -16,7 +16,7 @@ It refuses a folder that is not empty. It runs `git init`; it does not commit, p
 | the `project` stack (`loadout/stacks/project.txt` lists the pieces) | the layout guard; the check gate, which runs `tests/test_<pkg>.py` before a session ends; the stray-file, duplicate and island checks; the rule guard; graphify; deny rules; note templates in `docs/00-templates/`; the Obsidian vault settings |
 
 ## Where it comes from
-- Layout and docs folders: `C:/autotrade.2` (made with repo-kit), and the managed `C:/Program Files/ClaudeCode/CLAUDE.md` table "How a repo set up from the preset is organised".
+- Layout and docs folders: `C:/autotrade.2` (made with repo-kit, the preset before this one, now in `workshop/archived`), and the managed `C:/Program Files/ClaudeCode/CLAUDE.md` table "How a repo set up from the preset is organised".
 - Tests as one standard-library script printing PASS, mutation `plants.py`, a `tests.json` register, predictions
   written before the first run, and kept results per target: `C:/assay` and `C:/collate`.
 

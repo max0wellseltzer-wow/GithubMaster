@@ -2,7 +2,7 @@
 gets, the other never does. Which layout applies is decided by where the file was installed:
 
     .claude/guard.py                 profile "seed"      installed by starts/seed/seed.base
-    .claude/hooks/session_guard.py   profile "repokit"   installed by guards/layout/layout.repokit
+    .claude/hooks/session_guard.py   profile "project"   installed by guards/layout/layout.project
     loadout/guards/layout/guard.py   profile "master"    GithubMaster itself, run where it lives (edits only)
 
 Another layout is another entry in LAYOUTS and HANDOFF_DIRS below, never another guard.
@@ -44,13 +44,13 @@ HERE = Path(__file__).resolve()
 MASTER = HERE.parent.name == "layout"      # run where it lives, in GithubMaster: loadout/guards/layout/guard.py
 ROOT = next((p.parent for p in HERE.parents if p.name == ".claude"), HERE.parents[3] if MASTER else HERE.parent)
 SELF = HERE.relative_to(ROOT).as_posix()
-PROFILE = "master" if MASTER else "repokit" if HERE.parent.name == "hooks" else "seed"
+PROFILE = "master" if MASTER else "project" if HERE.parent.name == "hooks" else "seed"
 BIG = 40_000              # a Read over this must be searched or ranged instead
 CAP = 3_000               # how much of README / the handoff is printed at startup
 CLAUDE_MD_BUDGET = 2_400
 STARTUP_BUDGET = 9_000    # everything a session reads before anyone types
 HANDOFF_DIRS = {"seed": ("docs/80-sessions/handoffs",), "master": (),     # GithubMaster holds no handoffs
-                "repokit": ("docs/80-sessions/handoffs", "brain/handoffs", "handoffs")}
+                "project": ("docs/80-sessions/handoffs", "brain/handoffs", "handoffs")}
 HANDOFFS = HANDOFF_DIRS[PROFILE]     # the first folder that has a note wins
 WHOLE_OK = (".png", ".jpg", ".jpeg", ".gif", ".pdf", ".ipynb")
 EDITING = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
@@ -58,7 +58,7 @@ EDITING = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 # Where a file may be. A closed list on purpose: the root names exactly the files other
 # programs look for there, so a session cannot leave anything else lying at the top.
 # "seed" says where any file may be (its Stop also audits tracked files against it);
-# "repokit" says where a NEW file may go, so it names no root file at all.
+# "project" says where a NEW file may go, so it names no root file at all.
 LAYOUTS = {
     "seed": (
         "README.md", "CLAUDE.md", "AGENTS.md", "LICENSE", "pyproject.toml",
@@ -67,7 +67,7 @@ LAYOUTS = {
         "docs/README.md", "docs/*/**", "docs/*/*/**",
         "scratch/**", "data/**", ".claude/*", ".git/**",
     ),
-    "repokit": (
+    "project": (
         "scratch/**", "data/derived/**", "data/raw/**", "data/records/**", "data/witness/**",
         "docs/*/**", "src/**", "tests/**", "tools/*", "config/*", "config/*/*",
         "brain/**", ".claude/hooks/*", ".obsidian/*", "graphify-out/**", ".git/**",

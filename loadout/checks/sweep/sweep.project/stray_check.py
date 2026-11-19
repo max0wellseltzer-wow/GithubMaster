@@ -1,4 +1,4 @@
-"""Check: no new file sits outside the layout this repo allows. Installed by sweep.repokit as
+"""Check: no new file sits outside the layout this repo allows. Installed by sweep.project as
 .claude/hooks/stray_check.py and run by the gate (config/checks.txt). Exit 1 names the strays.
 
 The layout guard refuses to CREATE a file outside the layout, but a script can write one some other way
@@ -28,7 +28,7 @@ except ImportError:
 def main() -> int:
     if sweep is None:
         print("stray_check.py found no .claude/hooks/session_guard.py, so nothing was swept. Install "
-              "layout.repokit again, or tell Max.")
+              "layout.project again, or tell Max.")
         return 1
     stray = [path for path in sweep() if not (rule_file and rule_file(path))]
     if not stray:

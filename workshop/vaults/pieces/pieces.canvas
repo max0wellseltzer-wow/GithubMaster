@@ -7,7 +7,7 @@
    "x": -20,
    "y": -60,
    "width": 340,
-   "height": 240
+   "height": 330
   },
   {
    "id": "starts/project/project.base",
@@ -19,11 +19,20 @@
    "height": 70
   },
   {
+   "id": "starts/prototype/prototype.base",
+   "type": "text",
+   "text": "**prototype.base**\nprototype - a folder and one file, for an idea that may not outlive the afternoo",
+   "x": 0,
+   "y": 90,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "starts/seed/seed.base",
    "type": "text",
    "text": "**seed.base**\nseed - start a repo that needs nothing afterwards.",
    "x": 0,
-   "y": 90,
+   "y": 180,
    "width": 300,
    "height": 70
   },
@@ -82,9 +91,9 @@
    "height": 70
   },
   {
-   "id": "checks/sweep/sweep.repokit",
+   "id": "checks/sweep/sweep.project",
    "type": "text",
-   "text": "**sweep.repokit**\nInstall the stray-file check (stray_check.py): no new file outside the layout wh",
+   "text": "**sweep.project**\nInstall the stray-file check (stray_check.py): no new file outside the layout wh",
    "x": 400,
    "y": 450,
    "width": 300,
@@ -97,7 +106,7 @@
    "x": 780,
    "y": -60,
    "width": 340,
-   "height": 330
+   "height": 420
   },
   {
    "id": "guards/dupes/dupes.graph",
@@ -109,11 +118,20 @@
    "height": 70
   },
   {
-   "id": "guards/layout/layout.repokit",
+   "id": "guards/layout/layout.project",
    "type": "text",
-   "text": "**layout.repokit**\nInstall the layout guard with the repokit layout, and wire it.",
+   "text": "**layout.project**\nInstall the layout guard with the project layout (the folders starts/project/pro",
    "x": 800,
    "y": 90,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "guards/rebuild/rebuild.notice",
+   "type": "text",
+   "text": "**rebuild.notice**\nMake sure Max knows: he is shown every refusal before his next message, and aske",
+   "x": 800,
+   "y": 180,
    "width": 300,
    "height": 70
   },
@@ -122,7 +140,7 @@
    "type": "text",
    "text": "**rules.base**\nInstall rule_guard.py: sessions cannot write a CLAUDE.md-type file; protected fi",
    "x": 800,
-   "y": 180,
+   "y": 270,
    "width": 300,
    "height": 70
   },
@@ -286,9 +304,9 @@
   },
   {
    "id": "arrow3",
-   "fromNode": "guards/layout/layout.repokit",
+   "fromNode": "guards/layout/layout.project",
    "fromSide": "right",
-   "toNode": "checks/sweep/sweep.repokit",
+   "toNode": "checks/sweep/sweep.project",
    "toSide": "left"
   },
   {

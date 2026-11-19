@@ -1,29 +1,61 @@
 # GithubMaster
 
 Pieces that set up a workspace for Claude sessions, and the bench that proves they stack.
+A workspace is a folder Claude sessions work in. A piece adds one thing to it: a guard, a check or a tool.
+
+## Do this first
+
+Every command is run from this folder.
+
+| You want | Run |
+|---|---|
+| a throwaway try: a folder and one file, no rules | `python loadout/starts/prototype/prototype.base/prototype.py C:/<folder> --purpose "<one sentence>"` |
+| a small workspace that needs nothing afterwards | `python loadout/starts/seed/seed.base/seed.py C:/<folder> --purpose "<one sentence>"` |
+| a project with its docs, tests and data folders laid out | `python loadout/starts/project/project.base/new_project.py C:/<folder> --purpose "<one sentence>"` |
+| more pieces on a workspace that exists | `python loadout/applyGHM.py <repo> <stack>` |
+| to know whether a workspace's pieces work | `python loadout/doctorGHM.py <repo>` |
+
+A start needs a folder that is new or empty. No start commits or pushes.
+
+| Stack | Pick it when |
+|---|---|
+| `lean` | the workspace should waste nothing and risk nothing: what cannot be taken back is denied, command output is shortened, the web plugins are off |
+| `full` | a workspace that has its folders should get every tool: the graph and its map, nothing built twice, memory, the vault with dashboards, short output, fewer plugins |
+| `knowing` | `seed.base` made the workspace: `full`, plus the deny rules and note templates a seed does not bring |
+| `guarded` | a laid-out project needs its layout held, its checks gated and nothing built twice, without the other tools |
+| `judged` | rebuilds have happened there: `guarded` plus the small-model judge. It spends tokens |
+| `project` | never by hand: `project.base` applies it |
+
+Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
+
+## What is where
 
 | Folder | Holds |
 |---|---|
-| `loadout/` | everything applied to a project, by kind (below) |
+| `loadout/` | everything applied to a workspace, by kind (below). At its root: the three tools that apply it, and `settings_merge.py`, the one library every installer imports |
 | `workshop/` | what serves GithubMaster itself: `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page), `vaults/` (the pieces as a picture; what was kept from sources), `archived/` |
 | `config/` | GithubMaster's own check list and allowed twins. Max's; sessions cannot edit them |
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
+
+No handoff or session note is kept here. One goes in `C:/brain/brain/handoffs/`; a file left in Windows Temp can
+be deleted by disk cleanup. Max's rulings on how to work here are in `loadout/practices/README.md`.
 
 A file whose name ends in `GHM` is a tool of GithubMaster itself, so it is never mistaken for a tool of the
 same name from somewhere else (Claude Code has its own `doctor`):
 
 | Tool | What it does |
 |---|---|
-| `loadout/stacks/applyGHM.py` | installs a stack in a workspace, or brings a workspace up to date |
-| `loadout/stacks/doctorGHM.py` | says whether a workspace's pieces are present, current and running |
-| `loadout/stacks/renameGHM.py` | changes a name in every place that knows it; shows every place first |
+| `loadout/applyGHM.py` | installs a stack in a workspace, or brings a workspace up to date |
+| `loadout/doctorGHM.py` | says whether a workspace's pieces are present, current and running |
+| `loadout/renameGHM.py` | changes a name in every place that knows it; shows every place first |
 | `workshop/bench/benchGHM.py` | proves every pair of pieces and every stack, and measures what a stack costs |
-| `workshop/bench/checkupGHM.py` | 22 checks on GithubMaster's own parts and whole; the doctor runs them here |
+| `workshop/bench/checkupGHM.py` | 24 checks on GithubMaster's own parts and whole; the doctor runs them here |
 | `workshop/vaults/sources/distillGHM.py` | distills a transcript or article into a short note |
 
 ## The kinds in `loadout/`
 
 A piece is `loadout/<kind>/<thing>/<thing>.<variant>/`, installed with `python <piece>/install.py <repo>`.
+A start is the one exception: it has no `install.py`, and is run by its own script on a new folder (first table).
 Each file's docstring is its documentation; there is no second page per piece.
 Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, written by the bench.
 
@@ -41,10 +73,32 @@ Only an installer adds a line. `gate.base --commits` makes git run the same list
 A check that fails as a session ends sends it back, up to 8 times in one turn. If it still fails, the
 response is shut down there and Max is shown why.
 
-A workspace is brought up to date with `python loadout/stacks/applyGHM.py <repo>`: the stacks it recorded
+A workspace is brought up to date with `python loadout/applyGHM.py <repo>`: the stacks it recorded
 are applied again. A hook is replaced where it stands, never doubled (`settings_merge.merge`). An
 installer also adds any hook of its piece the workspace lacked, so a workspace wired by hand with only
 some of them has no stack and gets the new file copied in instead.
+
+## Words
+
+Every word this repo coined, in one place. The six kinds are in the table above.
+
+| Word | Means |
+|---|---|
+| workspace | a folder Claude sessions work in, usually a git repo |
+| piece | one thing that can be put on a workspace: the folder `loadout/<kind>/<thing>/<thing>.<variant>/` |
+| variant | the word after the dot: one way of doing the thing. `base` is the plain one, `base+map` is base plus a map |
+| loadout | everything that can be put on a workspace |
+| workshop | what serves GithubMaster itself and goes on no workspace |
+| bench | installs every pair of pieces and every stack in throwaway folders, to prove they stack and measure the cost |
+| gate | the hook that runs a workspace's check list, `config/checks.txt` |
+| twin | a second copy of a file, folder, function or class, under the same name or a versioned one (`thing.2`) |
+| rebuild | new code that does again a job existing code does |
+| island | a block of new code that uses nothing the repo had and that nothing uses: the mark of a rebuild |
+| judge | the one model call in the loadout: a small model says whether a new file redoes an existing file's job |
+| doctor | says whether a workspace's pieces are present, current and running |
+| checkup | the doctor's extra checks on GithubMaster itself |
+| ties | what GithubMaster needs outside its own folder: programs and paths |
+| GHM | ends the name of a tool that belongs to GithubMaster itself |
 
 ## No second copy, no rebuild
 
@@ -55,11 +109,11 @@ some of them has no stack and gets the new file copied in instead.
 | `checks/dupes/dupes.clones` | session end, commit | a twin that arrived by any other route; a copied function body |
 | `checks/rebuild/rebuild.island` | session end, commit | a block of new code that uses nothing the repo had and that nothing uses |
 | `checks/rebuild/rebuild.judge` | session end, commit | a new file that does an existing file's job under new names. One small-model call, only when there is new code. In no start: install it where rebuilds hurt |
-
 | `kits/graphify/graphify.base+repos` | session start, before a new file | building what another repo already has: the repos in `config/repos.txt` are kept as one graph, and a name another repo defines is pointed at |
 
 A deliberate twin or second build is Max's decision: one line in the workspace's `config/twins-allowed.txt`,
-or for a whole workspace in `C:/Program Files/ClaudeCode/sacred/rebuilds-allowed.txt`.
+or for a whole workspace in `C:/Program Files/ClaudeCode/sacred/rebuilds-allowed.txt`. That second file is not
+there until Max creates it for a first rebuild; while it is missing, every start refuses one.
 Not caught without the judge: a rewrite under new names that imports even one thing from the old code.
 
 ## Kept on by hooks, not by anyone's memory
@@ -76,10 +130,10 @@ Every hook an installer writes is allowed 1800 seconds, three times Claude Code'
 
 ## The doctor
 
-Installed is not the same as working. `loadout/stacks/doctorGHM.py` says which it is, and changes nothing:
+Installed is not the same as working. `loadout/doctorGHM.py` says which it is, and changes nothing:
 
-    python loadout/stacks/doctorGHM.py <repo> [<repo> ...]   # each piece: present, current, running? One line per fault
-    python loadout/stacks/doctorGHM.py --ties                # what GithubMaster needs outside its own folder, and whether it is there
+    python loadout/doctorGHM.py <repo> [<repo> ...]   # each piece: present, current, running? One line per fault
+    python loadout/doctorGHM.py --ties                # what GithubMaster needs outside its own folder, and whether it is there
 
 `checks/doctor/doctor.base` runs it at every session start of a workspace, silent unless there is a fault.
 GithubMaster is not independent of the PC it is on: `--ties` reads the code and lists every program it runs
@@ -93,6 +147,9 @@ folder on its own branch that shares the repo's history. `claude -w <name>` in t
 session in a new one; the desktop app does the same when a session is started in a worktree. Every
 piece here works in a worktree, and each worktree keeps its own guard state. Merge the branch when
 the work is done.
+
+The doctor says so at session start: a new session in a folder that already holds uncommitted work is told
+the work may be another session's, and to start in a worktree instead. It is told, not stopped.
 
 ## Proof
 
@@ -110,6 +167,7 @@ Two layout guards here were once copies of each other, because nothing here ran 
 - the dupes guard runs on every edit made in this repo (`.claude/settings.json`);
 - `config/checks.txt` runs when a session ends and before every commit: nothing exists twice (`--all`),
   no island of new code, every selftest passes;
-- a variant holds only what differs. Shared code lives once, in the kind's folder or in `settings.base`.
+- a variant holds only what differs. Shared code lives once, in the kind's folder or in `loadout/settings_merge.py`;
+- the checkup reports a fault while the repo has no remote: until then every commit exists only on this disk.
 
 Once per clone, by Max: `git config core.hooksPath .githooks`

@@ -1,6 +1,6 @@
 """renameGHM: change a name everywhere it is known. A file, a function, a variable, a word in a list.
 
-    python <GithubMaster>/loadout/stacks/renameGHM.py <old> <new> [--repo <path>] [--do] [--all] [--also <repo> ...]
+    python <GithubMaster>/loadout/renameGHM.py <old> <new> [--repo <path>] [--do] [--all] [--also <repo> ...]
 
 A name is not one place. It is every file that has to know it: the code that calls it, the page that
 documents it, the list that runs it, the settings that point at it. Without --do nothing is changed: every

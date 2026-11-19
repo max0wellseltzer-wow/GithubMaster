@@ -1,9 +1,9 @@
-"""Install the layout guard with the repokit layout, and wire it.
+"""Install the layout guard with the project layout (the folders starts/project/project.base lays out), and wire it.
 
-    python C:/GithubMaster/loadout/guards/layout/layout.repokit/install.py <repo>
+    python C:/GithubMaster/loadout/guards/layout/layout.project/install.py <repo>
 
 There is one layout guard, ../guard.py. This piece holds no guard code: it copies that file to
-.claude/hooks/session_guard.py, and the guard picks the repokit layout because of where it sits.
+.claude/hooks/session_guard.py, and the guard picks the project layout because of where it sits.
 One layout guard per workspace: refuses a repo that already has one (.claude/guard.py, from seed).
 Safe to run again; it only adds. Run again on an older workspace, it replaces the old guard file.
 """
@@ -14,7 +14,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 G = HERE.parents[2]
-sys.path.insert(0, str(G / "kits" / "settings" / "settings.base"))
+sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
 HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/session_guard.py"'
@@ -38,4 +38,4 @@ def install(repo: Path) -> None:
 
 if __name__ == "__main__":
     install(Path(sys.argv[1]))
-    print("layout.repokit installed")
+    print("layout.project installed")
