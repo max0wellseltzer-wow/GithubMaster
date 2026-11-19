@@ -348,6 +348,7 @@ def selftests() -> list[tuple[str, bool]]:
 
 
 WORK = ".claude/worktrees/bench"      # where the desktop app puts a session's worktree: under the main checkout
+MAIN_ONLY = "main folder, which no session edits"     # GithubMaster's layout guard: the one answer that differs by rule
 
 
 def fire(repo: Path, work: Path, event: str, tool: str = "", asked: dict | None = None) -> list[tuple[str, str, str]]:
@@ -429,7 +430,7 @@ def worktree() -> tuple[int, list[str]]:
         for label, event, tool, make, plant in cases:
             here, there = (said(base, event, tool, make, mine=plant) for base in (repo, work))
             found.extend(f"{where}: {label}: `{script}` {a} in the checkout, {b} in a worktree"
-                         for (script, a, _), (_, b, _) in zip(here, there) if a != b)
+                         for (script, a, why), (_, b, _) in zip(here, there) if a != b and MAIN_ONLY not in why)
         found.extend(f"{where}: a session in a worktree was sent back for a file in the MAIN checkout it never touched: `{script}`"
                      for script, answer, _ in said(work, "Stop", main=((beside + "/left_probe.py", twin),)) if answer == "refused")
         graph = lambda mark: json.dumps({"nodes": [{"id": "n", "label": mark + "()", "file_type": "code",       # noqa: E731
@@ -565,24 +566,47 @@ def render_stacks(results: dict) -> list[str]:
     return lines
 
 
-def write_map(names: list[str], cells: dict[tuple[str, str], str]) -> None:
+def saved_grid() -> dict[tuple[str, str], str]:
+    """The grid of the last full run, read back from STACKS.md. The full run takes many minutes; with this the
+    map is rewritten in under a second (--map), so it never waits for a full run to be true again."""
+    text = OUT.read_text(encoding="utf-8") if OUT.is_file() else ""
+    table = [line for line in text[max(text.find("## Every pair"), 0):].splitlines() if line.startswith("| ")]
+    if len(table) < 2:
+        return {}
+    full, cells = {short(piece): piece for piece in pieces()}, {}
+    then = [cell.strip() for cell in table[0].strip().strip("|").split("|")][1:]
+    for line in table[1:]:
+        parts = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        first, row = parts[0].strip("*"), parts[1:] + [""] * len(then)
+        for name, cell in zip(then, row):
+            if first in full and name in full:
+                cells[full[first], full[name]] = ("first:" + row[0][17:] if row[0].startswith("cannot go first: ")
+                                                  else "ok" if cell == "✓" else cell[2:])
+    return cells
+
+
+def write_map(names: list[str], cells: dict[tuple[str, str], str], check: bool = False) -> list[str]:
     """The wayfinder map (workshop/maps/PIECES.md) and the same thing as a picture for Obsidian
     (workshop/vaults/pieces/pieces.canvas): every piece, what its own docstring says it is, what it refuses
-    to go without, and the stacks that hold it. Both are written from this run's grid, never by hand."""
+    to go without, and the stacks that hold it. Both are written from a grid, never by hand. With check=True
+    nothing is written: it returns the pages that would change, which is how a stale map fails a commit."""
     sys.path.insert(0, str(G / "kits" / "obsidian" / "obsidian.base+canvas"))
     import canvas_map
 
     stacks = {path.stem: stack_file(path.stem) for path in sorted((G / "stacks").glob("*.txt"))}
     full, rows, boxes, arrows = {short(name): name for name in names}, [], {}, []
+    benched, cell_of = {first for first, _ in cells}, lambda first, then: cells.get((first, then), "")
     for piece in sorted(names, key=lambda name: (name not in STARTS, name)):
         script = G / piece / (STARTS[piece][0][0] if piece in STARTS else "install.py")
         says = APPLY.says(script)                             # its first sentence, as the plan and the guide show it
         needs = sorted({cell.split("needs-")[1] for first in names      # refused on top of `first`, or refused first
-                        for cell in ("" if cells[first, piece].startswith("first:") else cells[first, piece],
-                                     cells[piece, first] if cells[piece, first].startswith("first:") else "")
+                        for cell in ("" if cell_of(first, piece).startswith("first:") else cell_of(first, piece),
+                                     cell_of(piece, first) if cell_of(piece, first).startswith("first:") else "")
                         if "needs-" in cell})
         held = [name for name, pieces_in in stacks.items() if piece in pieces_in]
         asks = ", ".join("an empty folder" if need == "empty" else need for need in needs)   # "empty" alone reads as a piece
+        if piece not in benched:
+            asks = "not benched yet: run the full bench"
         rows.append(f"| `{piece}` | {says} | {asks} | {', '.join(held)} |")
         boxes.setdefault(piece.split("/")[0], []).append((piece, f"**{short(piece)}**\n{says[:80]}"))
         arrows += [(full[need], piece) for need in needs if need in full]
@@ -592,11 +616,15 @@ def write_map(names: list[str], cells: dict[tuple[str, str], str]) -> None:
             "applied with `python loadout/applyGHM.py <repo> <stack>`.", "",
             "| piece | what it is | refuses to go without | in stacks |", "|---|---|---|---|", *rows]
     workshop = G.parent / "workshop"
-    (workshop / "maps").mkdir(exist_ok=True)
-    (workshop / "maps" / "PIECES.md").write_text("\n".join(page) + "\n", encoding="utf-8", newline="\n")
-    (workshop / "vaults" / "pieces").mkdir(parents=True, exist_ok=True)
-    (workshop / "vaults" / "pieces" / "pieces.canvas").write_text(
-        json.dumps(canvas_map.draw(boxes, arrows), indent=1), encoding="utf-8", newline="\n")
+    pages = {workshop / "maps" / "PIECES.md": "\n".join(page) + "\n",
+             workshop / "vaults" / "pieces" / "pieces.canvas": json.dumps(canvas_map.draw(boxes, arrows), indent=1)}
+    behind = [path.relative_to(G.parent).as_posix() for path, text in pages.items()
+              if not path.is_file() or path.read_text(encoding="utf-8").replace("\r\n", "\n") != text]
+    if not check:
+        for path, text in pages.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8", newline="\n")
+    return behind
 
 
 # A hostile finding that is not ours to fix, and why it is tolerated.
@@ -684,7 +712,17 @@ def main() -> int:
     ap.add_argument("--selftests", action="store_true", help="only run every piece's --selftest (GithubMaster's own gate)")
     ap.add_argument("--incidents", action="store_true", help="only replay incidents.txt; writes INCIDENTS.md")
     ap.add_argument("--worktree", action="store_true", help="only ask every hook the same things in a checkout and in a worktree of it")
+    ap.add_argument("--map", action="store_true", help="only rewrite PIECES.md and pieces.canvas, from the docstrings "
+                    "and the grid of the last full run (under a second)")
+    ap.add_argument("--map-check", action="store_true", help="write nothing; exit 1 if --map would change a page")
     a = ap.parse_args()
+    if a.map or a.map_check:
+        behind = write_map(pieces(), saved_grid(), check=a.map_check)
+        if a.map_check and behind:
+            print("BEHIND the pieces: " + ", ".join(behind) + ". Run: python workshop/bench/benchGHM.py --map", file=sys.stderr)
+            return 1
+        print("map is true to the pieces" if a.map_check else "wrote the map" + (": " + ", ".join(behind) if behind else " (no change)"))
+        return 0
     if a.incidents:
         return incidents()
     if a.hostile:

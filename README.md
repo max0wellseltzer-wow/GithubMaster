@@ -33,12 +33,13 @@ Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 | Folder | Holds |
 |---|---|
 | `loadout/` | everything applied to a workspace, by kind (below). At its root: the four tools that work on a workspace, and `settings_merge.py`, the one library every installer imports |
-| `workshop/` | what serves GithubMaster itself: `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page), `vaults/` (the pieces as a picture; what was kept from sources), `archived/` |
+| `workshop/` | what serves GithubMaster itself: `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page), `vaults/` (the pieces as a picture; what was kept from sources; handoffs that must outlive a session), `archived/` |
 | `config/` | GithubMaster's own check list and allowed twins. Max's; sessions cannot edit them |
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
 
-No handoff or session note is kept here. One goes in `C:/brain/brain/handoffs/`; a file left in Windows Temp can
-be deleted by disk cleanup. Max's rulings on how to work here are in `loadout/practices/README.md`.
+A handoff note that must outlive its session goes in the `perm handoffs` vault under `workshop/vaults/`, named as its `VAULT.md`
+says; a file left in Windows Temp can be deleted by disk cleanup. Nothing there is read at session start.
+Max's rulings on how to work here are in `loadout/practices/README.md`.
 
 A file whose name ends in `GHM` is a tool of GithubMaster itself, so it is never mistaken for a tool of the
 same name from somewhere else (Claude Code has its own `doctor`):
@@ -50,7 +51,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/renameGHM.py` | changes a name in every place that knows it; shows every place first |
 | `loadout/mergeGHM.py` | says what merging two repos would take, before anything is moved; changes nothing |
 | `workshop/bench/benchGHM.py` | proves every pair of pieces and every stack, and measures what a stack costs |
-| `workshop/bench/checkupGHM.py` | 25 checks on GithubMaster's own parts and whole; the doctor runs them here |
+| `workshop/bench/checkupGHM.py` | 29 checks on GithubMaster's own parts and whole; the doctor runs them here |
 | `workshop/vaults/sources/distillGHM.py` | distills a transcript or article into a short note |
 
 ## The kinds in `loadout/`
@@ -180,6 +181,9 @@ that never turns. A hook that serves the repository and not one checkout is list
 
 The doctor says so at session start: a new session in a folder that already holds uncommitted work is told
 the work may be another session's, and to start in a worktree instead. It is told, not stopped.
+
+GithubMaster holds itself to this without a lock, because a lock goes stale: its layout guard refuses a
+session's edit to any file git tracks in the main folder, and answers with the commands for a worktree.
 
 ## Proof
 

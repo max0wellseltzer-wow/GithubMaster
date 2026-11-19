@@ -9,6 +9,7 @@ wired to it.
 
 | Note | Its folder holds |
 |---|---|
+| `2026-11-16_1358_4be5ac58_githubmaster-stacks-and-rebuild-checks.md` | no folder. Copied on 2026-11-18 from Windows Temp, where it was written; six of the rows in `loadout/practices/README.md` quote Max from it |
 | `2026-11-17_2136_84eac287_tokeneconomizer-caveman-cross.md` | 51 files: the mission file `CROSS_BENCH_MISSION_2_DRAFT.md`, the running log `MISSION_STATE.md`, the fact sheet, and every agent's report |
 
 It sits under `workshop/vaults/` because GithubMaster's layout allows a new page only there. A folder at the

@@ -1,12 +1,13 @@
-"""checkupGHM, GithubMaster's own checkup: 25 ways the doctor examines its parts and its whole. It changes nothing.
+"""checkupGHM, GithubMaster's own checkup: 29 ways the doctor examines its parts and its whole. It changes nothing.
 
     python loadout/doctorGHM.py <GithubMaster>      runs these after the workspace checks
     python workshop/bench/checkupGHM.py                    only these; exit 1 if any fault
 
-The bench proves pieces stack by installing them (minutes). This reads the repo as it stands (under a
-second), so it can run at every session start. Each check is one function that returns its fault lines.
+The bench proves pieces stack by installing them (minutes). This reads the repo as it stands (about two
+seconds), so it can run at every session start. Each check is one function that returns its fault lines.
   Parts   compiles, loads, docstring, shape, stdlib, in place, worktree, wired, one name, protects, no cache, one limit
   Whole   stacks, order, copies, map, proof, incidents, kinds, readme, guards, checklist, root, text, backup
+  Words   paths, retired, tables, generated: what is written about the pieces is still true
 What each one means is the docstring of its function.
 """
 
@@ -15,6 +16,7 @@ from __future__ import annotations
 import ast
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import sys
@@ -37,7 +39,8 @@ STACKS = {p.stem: [line.split()[0] for line in p.read_text(encoding="utf-8").spl
                    if line.strip() and not line.startswith(("#", "stack "))] for p in sorted((G / "stacks").glob("*.txt"))}
 rel = lambda path: path.relative_to(GM).as_posix()        # noqa: E731
 TREES: dict = {}                   # each code file is parsed once, however many checks read it
-ASKED = (("rev-parse", "--git-path", "hooks"), ("status", "--porcelain"), ("remote",))
+ASKED = (("rev-parse", "--git-path", "hooks"), ("status", "--porcelain"), ("remote",),
+         ("log", "--diff-filter=RD", "--name-status", "--format=", "-M"))      # every name git saw renamed or deleted
 RUNNING: dict = {}                 # git asked at the start, so its wait overlaps the reading (a git start costs up to 1 s here)
 
 
@@ -225,8 +228,8 @@ def map_() -> list:
     """workshop/maps/PIECES.md lists exactly the pieces on disk: a new piece, and the bench was not run since."""
     listed = set(re.findall(r"^\| `([^`]+)` \|", read("workshop/maps/PIECES.md"), re.M))
     have = {p.relative_to(G).as_posix() for p in PIECES if (p / "install.py").is_file() or p.parts[-3] == "starts"}
-    return [f"{piece} is on disk and not in PIECES.md: run the bench" for piece in sorted(have - listed)] + \
-           [f"{piece} is in PIECES.md and not on disk: run the bench" for piece in sorted(listed - have)]
+    return [f"{piece} is on disk and not in PIECES.md: run python workshop/bench/benchGHM.py --map" for piece in sorted(have - listed)] + \
+           [f"{piece} is in PIECES.md and not on disk: run python workshop/bench/benchGHM.py --map" for piece in sorted(listed - have)]
 
 
 def proof() -> list:
@@ -307,8 +310,107 @@ def backup() -> list:
     return [] if git(*ASKED[2]).strip() else ["there is no remote, so every commit exists only on this disk"]
 
 
+# ---- The words. The checks above prove the pieces work; these prove what is written about them is still true.
+# What they read: every page a newcomer is sent to, and every docstring. Not the archive (history), not
+# practices (Max's words, quoted as said), not insight notes (other people's words), not the handoff vault
+# (what a session saw then).
+HERE = ("loadout", "workshop", ".githooks", "bench", "maps", "vaults", "presets", *KINDS, "stacks", "practices")
+ELSEWHERE = ("docs/", "src/", "tests/", "tools/", "config/", "memory/", "dash/", "data/", "scratch/", "graphify-out/",
+             ".claude/", ".obsidian/", ".git/", "~", "http")       # a path in a workspace, or outside this PC's GithubMaster
+WORDS: dict = {}
+
+
+def pages() -> dict:
+    """Every text a reader is sent to, by its repo path: the markdown and stack files, and each code file's docstrings."""
+    if not WORDS:
+        roots = (G, GM / "workshop" / "bench", GM / "workshop" / "maps", GM / "workshop" / "vaults")
+        skip = {"archived", "insights", "demo", "practices", "perm handoffs"}
+        docs = [GM / "README.md"] + sorted(p for root in roots for kind in ("*.md", "*.txt") for p in root.rglob(kind)
+                                           if not skip & set(p.parts))
+        WORDS.update({rel(p): p.read_text(encoding="utf-8", errors="replace") for p in docs if p.is_file()})
+        for path in CODE:
+            said = [ast.get_docstring(node, clean=False) or "" for node in ast.walk(tree(path))
+                    if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))]
+            WORDS[rel(path)] = "\n".join(said)
+    return WORDS
+
+
+def named(text: str) -> set:
+    """The words of a text that are written as a path in GithubMaster: in backticks or after C:/GithubMaster/."""
+    quoted = [word for span in re.findall(r"`([^`\n]+)`", text) if not re.search(r"C:/(?!GithubMaster/)", span)
+              for word in span.split()]                # a span holding another folder's path is that folder's business
+    found = {word.rstrip(".,;:)") for word in quoted + re.findall(r"C:/GithubMaster/[\w.+/-]+", text)
+             if "/" in word and not re.search(r"[<>*{}$|=\\]|PROJ|^C:/(?!GithubMaster/)", word)}
+    return {(word.removeprefix("C:/GithubMaster/"), word.startswith("C:/GithubMaster/")) for word in found}
+
+
+def paths() -> list:
+    """A page or docstring names a file or folder of GithubMaster that is not there: a rename or a move nobody followed."""
+    out = []
+    for page, text in pages().items():
+        for word, rooted in sorted(named(text)):
+            if not rooted and (word.startswith(ELSEWHERE) or word.split("/")[0] not in HERE):   # only a path written as here
+                continue
+            if not any((base / word).exists() for base in (GM, G, GM / "workshop", (GM / page).parent)):
+                out.append(f"{page} names {word}, which is not there")
+    return out
+
+
+def retired() -> list:
+    """A name git has seen renamed or deleted, that nothing in the tree or the code still carries, is written in
+    backticks on a page. Backticks say "this exists, use it"; history is told in plain words."""
+    gone = {part for line in git(*ASKED[3]).splitlines() if "\t" in line for part in line.split("\t")[1].split("/")}
+    live = set()
+    for _, folders, names in os.walk(GM):
+        folders[:] = [name for name in folders if name not in (".git", "graphify-out", "worktrees", "__pycache__")]
+        live.update(folders, names)
+    code = []                               # what the code itself still writes (a hook's installed name), docstrings aside
+    for path in CODE:
+        lines = TEXT[path].splitlines()
+        for node in ast.walk(tree(path)):
+            if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) \
+                    and ast.get_docstring(node, clean=False) is not None:
+                lines[node.body[0].lineno - 1:node.body[0].end_lineno] = [""] * (node.body[0].end_lineno - node.body[0].lineno + 1)
+        code += lines
+    code = "\n".join(code)
+    dead = {name for name in gone - live if len(name) > 4 and re.search(r"[._-]", name) and name not in code}
+    return [f"{page} writes `{span}`: {name} was renamed or removed"
+            for page, text in pages().items() for span in sorted(set(re.findall(r"`([^`\n]+)`", text)))
+            for name in sorted(dead & set(re.split(r"[/\s]", span)))]
+
+
+def tables() -> list:
+    """Every markdown table has its header rule on its second line and the same number of cells in every row,
+    so no row is left outside its table and none is cut short."""
+    out = []
+    for page, text in pages().items():
+        if not page.endswith(".md"):
+            continue
+        block: list = []
+        for number, line in enumerate(text.splitlines() + [""], 1):
+            if line.startswith("|"):
+                block.append((number, line))
+                continue
+            if block:
+                cells = [len(re.findall(r"(?<!\\)\|", re.sub(r"`[^`]*`", "", row))) for _, row in block]
+                if len(block) < 2 or not re.fullmatch(r"\|[\s:|-]+\|", block[1][1].strip()):
+                    out.append(f"{page}:{block[0][0]} a table row stands outside a table")
+                elif len(set(cells)) > 1:
+                    out.append(f"{page}:{block[cells.index(min(cells))][0]} a table row has fewer cells than its header")
+            block = []
+    return out
+
+
+def generated() -> list:
+    """A page that says "Generated by `X`" names a generator that is there."""
+    return [f"{page} says it is generated by {tool.split()[0]}, which is not there"
+            for page, text in pages().items() for tool in re.findall(r"Generated by `([^`]+)`", text)
+            if tool.split()[0].endswith(".py") and not (GM / tool.split()[0]).is_file()]
+
+
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
-          stacks, order, copies, map_, proof, incidents, kinds, readme, guards, checklist, root, text, backup]
+          stacks, order, copies, map_, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
+          paths, retired, tables, generated]
 
 
 def faults() -> list[str]:
