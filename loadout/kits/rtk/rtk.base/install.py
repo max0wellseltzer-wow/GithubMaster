@@ -1,7 +1,7 @@
 """Give a repo RTK: shell commands are rewritten to their `rtk` form, so their output reaches the session
 filtered and shorter (`rtk gain` shows what was saved).
 
-    python C:/GithubMaster/loadout/kits/rtk/rtk.base/install.py <repo>
+    python <GithubMaster>/loadout/kits/rtk/rtk.base/install.py <repo>
 
 Needs rtk on PATH. Adds two PreToolUse Bash hooks:
   `rtk hook claude`   rtk's own processor. It leaves a command alone when a deny rule covers it and never

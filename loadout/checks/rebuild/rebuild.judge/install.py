@@ -1,6 +1,6 @@
 """Install the judge (judge_check.py): a small model says whether a new code file redoes an existing one.
 
-    python C:/GithubMaster/loadout/checks/rebuild/rebuild.judge/install.py <repo>
+    python <GithubMaster>/loadout/checks/rebuild/rebuild.judge/install.py <repo>
 
 Needs dupes.graph installed first: the check uses its file walk, its names and its allowed list. Adds one
 line to config/checks.txt (and the gate, if it is not there). Safe to run again.

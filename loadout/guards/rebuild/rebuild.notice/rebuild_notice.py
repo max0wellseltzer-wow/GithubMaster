@@ -21,6 +21,7 @@ far Max has been shown. It refuses nothing itself: the guards refuse, this makes
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -118,7 +119,7 @@ def selftest() -> int:
             (home() / "notice-ledger.jsonl").write_text((line + "\n") * 8 + json.dumps(
                 {"at": "t", "by": "dupes.graph", "what": "a second copy was refused: `guard_edit`"}) + "\n", encoding="utf-8")
             if hold() != 2:
-                problems.append("a message was not held with refusals Max has not seen")
+                problems.append("a message was not held with refusals the owner has not seen")
             if "(x8)" not in quiet.getvalue() or "guard_edit" not in quiet.getvalue():
                 problems.append("the list did not count the repeat or name the refusal")
             if hold() != 0:
@@ -128,12 +129,12 @@ def selftest() -> int:
             ask(write("src/order_feed/core.py"))
             asked = quiet.getvalue()[len(before):]
             if '"ask"' not in asked or "order_book" not in asked:
-                problems.append("a new package did not ask Max, or did not name the closest one")
+                problems.append("a new package did not ask the owner, or did not name the closest one")
             before = quiet.getvalue()
             ask(write("src/order_book/more.py"))
             ask(write("docs/notes/x.md"))
             if quiet.getvalue() != before:
-                problems.append("a file in an existing package, or outside src, asked Max")
+                problems.append("a file in an existing package, or outside src, asked the owner")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("REBUILD NOTICE " + ("FAILED" if problems else "OK"))
@@ -141,15 +142,23 @@ def selftest() -> int:
 
 
 def main() -> int:
+    global ROOT
     sys.stdout.reconfigure(encoding="utf-8")
     if "--selftest" in sys.argv:
         return selftest()
-    if "--prompt" in sys.argv:
-        return hold()
     try:
-        return ask(json.load(sys.stdin))
+        event = {} if sys.stdin.isatty() else json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
-        return 0
+        event = {}
+    event = event if isinstance(event, dict) else {}
+    # In a git worktree Claude Code runs the main checkout's hooks and names the worktree only in the event,
+    # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
+    # Each worktree has its own ledger, so Max is shown what was refused in the session he is typing to.
+    asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
+    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
+    return hold() if "--prompt" in sys.argv else ask(event)
 
 
 if __name__ == "__main__":

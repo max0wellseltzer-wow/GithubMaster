@@ -1,0 +1,15 @@
+# What this folder is for
+
+Handoff notes that must outlive a session, each with the working files it points to. Made on Max's word,
+2026-11-18: "make one called perm handoffs on your own in githubmaster".
+
+One note per session at the top, named `YYYY-MM-DD_HHMM_<session>_<slug>.md`, and beside it a folder of
+the same name holding that session's working files. Nothing here is read at session start and nothing is
+wired to it.
+
+| Note | Its folder holds |
+|---|---|
+| `2026-11-17_2136_84eac287_tokeneconomizer-caveman-cross.md` | 51 files: the mission file `CROSS_BENCH_MISSION_2_DRAFT.md`, the running log `MISSION_STATE.md`, the fact sheet, and every agent's report |
+
+It sits under `workshop/vaults/` because GithubMaster's layout allows a new page only there. A folder at the
+root needs a line in `config/allowed-new.txt`, which is Max's to add.

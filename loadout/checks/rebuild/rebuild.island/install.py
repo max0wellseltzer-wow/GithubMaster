@@ -1,6 +1,6 @@
 """Install the island check (island_check.py): new code that uses nothing the repo had is reported as a rebuild.
 
-    python C:/GithubMaster/loadout/checks/rebuild/rebuild.island/install.py <repo> [--strict]
+    python <GithubMaster>/loadout/checks/rebuild/rebuild.island/install.py <repo> [--strict]
 
 Needs dupes.graph installed first: the check uses its file walk, its names and its allowed list. Adds one
 line to config/checks.txt (and the gate, if it is not there). Without --strict an island is reported once

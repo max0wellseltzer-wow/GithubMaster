@@ -91,9 +91,9 @@
    "height": 70
   },
   {
-   "id": "checks/sweep/sweep.project",
+   "id": "checks/sweep/sweep.repokit",
    "type": "text",
-   "text": "**sweep.project**\nInstall the stray-file check (stray_check.py): no new file outside the layout wh",
+   "text": "**sweep.repokit**\nInstall the stray-file check (stray_check.py): no new file outside the layout wh",
    "x": 400,
    "y": 450,
    "width": 300,
@@ -118,9 +118,9 @@
    "height": 70
   },
   {
-   "id": "guards/layout/layout.project",
+   "id": "guards/layout/layout.repokit",
    "type": "text",
-   "text": "**layout.project**\nInstall the layout guard with the project layout (the folders starts/project/pro",
+   "text": "**layout.repokit**\nInstall the layout guard with the repokit layout, and wire it.",
    "x": 800,
    "y": 90,
    "width": 300,
@@ -129,7 +129,7 @@
   {
    "id": "guards/rebuild/rebuild.notice",
    "type": "text",
-   "text": "**rebuild.notice**\nMake sure Max knows: he is shown every refusal before his next message, and aske",
+   "text": "**rebuild.notice**\nMake sure the owner knows: they are shown every refusal before their next messag",
    "x": 800,
    "y": 180,
    "width": 300,
@@ -156,7 +156,7 @@
   {
    "id": "kits/compact/compact.base",
    "type": "text",
-   "text": "**compact.base**\nMake a long session's summary keep what matters: Max's rulings in his words, ope",
+   "text": "**compact.base**\nMake a long session's summary keep what matters: the owner's rulings in their ow",
    "x": 1200,
    "y": 0,
    "width": 300,
@@ -304,9 +304,9 @@
   },
   {
    "id": "arrow3",
-   "fromNode": "guards/layout/layout.project",
+   "fromNode": "guards/layout/layout.repokit",
    "fromSide": "right",
-   "toNode": "checks/sweep/sweep.project",
+   "toNode": "checks/sweep/sweep.repokit",
    "toSide": "left"
   },
   {

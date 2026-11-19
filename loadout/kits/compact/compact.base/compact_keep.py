@@ -19,6 +19,8 @@ come back on their own; this hook does not repeat them.
 
 from __future__ import annotations
 
+import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -26,9 +28,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)   # copied, or where it lives
 FILES = 40          # uncommitted files named; past this they are counted
-KEEP = """Keep in the summary, word for word where quoted:
-- Every decision or ruling Max made, in his own words, with what it was about. Never paraphrase one.
-- Every question still waiting on Max. Do not answer it in the summary.
+OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
+KEEP = f"""Keep in the summary, word for word where quoted:
+- Every decision or ruling {OWNER} made, in their own words, with what it was about. Never paraphrase one.
+- Every question still waiting on {OWNER}. Do not answer it in the summary.
 - What was tried and failed, and why, so it is not tried again.
 - What is done and proven (the command and its result), apart from what is only claimed.
 - The exact next step, and the files it touches.
@@ -86,4 +89,16 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     if "--selftest" in sys.argv:
         sys.exit(selftest())
+    try:
+        event = {} if sys.stdin.isatty() else json.load(sys.stdin)
+    except ValueError:
+        event = {}
+    event = event if isinstance(event, dict) else {}
+    # In a git worktree Claude Code runs the main checkout's hooks and names the worktree only in the event,
+    # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
+    # Without this the summary is handed the files another session left unfinished in the main checkout.
+    asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
+    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
     print(KEEP + ("\n\n" + facts() if facts() else ""))

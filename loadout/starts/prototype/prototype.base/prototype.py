@@ -1,7 +1,7 @@
 """prototype - a folder and one file, for an idea that may not outlive the afternoon.
 
-    python C:/GithubMaster/loadout/starts/prototype/prototype.base/prototype.py C:/<folder> --purpose "<one sentence>"
-    python C:/GithubMaster/loadout/starts/prototype/prototype.base/prototype.py --selftest
+    python <GithubMaster>/loadout/starts/prototype/prototype.base/prototype.py C:/<folder> --purpose "<one sentence>"
+    python <GithubMaster>/loadout/starts/prototype/prototype.base/prototype.py --selftest
 
 Nothing else lands: no git, no guard, no hook, no settings, no layout. A prototype exists to answer one
 question, and rules cost more than a throwaway is worth; a guard that fires on a throwaway also teaches a
@@ -53,10 +53,12 @@ def start(folder: Path, purpose: str, name: str = "") -> str:
         return f"{folder} is not empty. A prototype starts in a new or empty folder."
     sys.path.insert(0, str(G / "guards" / "dupes" / "dupes.graph"))
     import dupes_guard
+    sys.path.insert(0, str(G))
+    import settings_merge
     twin = dupes_guard.twin_workspace(folder)
     if twin:
         return (f"{folder.name} is a version of {twin}, which is already beside it. Work in {twin}. A rebuild is "
-                f"Max's decision: he adds `{folder.name}` to {dupes_guard.MACHINE_ALLOWED}.")
+                f"{settings_merge.owner()}'s decision: they add `{folder.name}` to {dupes_guard.MACHINE_ALLOWED}.")
     name = name or re.sub(r"\W", "_", folder.name.lower())
     if not re.fullmatch(r"[a-z_][a-z0-9_]*", name):
         return f"{name!r} is not a Python module name; pass --name."

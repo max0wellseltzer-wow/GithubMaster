@@ -20,7 +20,7 @@ copy) to the row below that fits, give it a plain name, and add its line to that
 | why something is the way it is | `docs/40-explanation/` | |
 | steps for one task | `docs/20-how-to/` | template `how-to.md` |
 | what a session did | `docs/80-sessions/handoffs/` | template `handoff.md`, name `YYYY-MM-DD_HHMM_title.md` |
-| a ruling | `docs/50-decisions/` | Max's words; its line in that README's index |
+| a ruling | `docs/50-decisions/` | PROJOWNER's words; its line in that README's index |
 | a code module | `src/PROJNAME/` | its line in `src/PROJNAME/README.md`; its tests in `tests/` |
 | a planted bug the tests must catch | the `PLANTS` list in `tests/plants.py` | |
 | a script | `tools/` | its line in `tools/README.md` |
@@ -31,4 +31,4 @@ copy) to the row below that fits, give it a plain name, and add its line to that
 | a replaced document | `docs/90-archive/YYYY-MM/` | |
 
 `.claude/hooks/session_guard.py` refuses a new file outside these places (and `config/allowed-new.txt`); the
-session-end hook refuses to finish while one is there. A new top-level folder is Max's call.
+session-end hook refuses to finish while one is there. A new top-level folder is PROJOWNER's call.

@@ -11,9 +11,11 @@ It holds no layout of its own: the sweep is session_guard.py's, so the two can n
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
+OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
     from session_guard import sweep
@@ -28,7 +30,7 @@ except ImportError:
 def main() -> int:
     if sweep is None:
         print("stray_check.py found no .claude/hooks/session_guard.py, so nothing was swept. Install "
-              "layout.project again, or tell Max.")
+              f"layout.project again, or tell {OWNER}.")
         return 1
     stray = [path for path in sweep() if not (rule_file and rule_file(path))]
     if not stray:

@@ -1,6 +1,6 @@
 """Install the architecture canvas (canvas_map.py): the repo drawn for Obsidian, redrawn when a session starts.
 
-    python C:/GithubMaster/loadout/kits/obsidian/obsidian.base+canvas/install.py <repo>
+    python <GithubMaster>/loadout/kits/obsidian/obsidian.base+canvas/install.py <repo>
 
 Needs graphify.base+map (its graph and its list of skipped folders) and obsidian.base (a vault to show it in).
 The picture is architecture.canvas at the repo root. It is redrawn, never edited, so it is gitignored and

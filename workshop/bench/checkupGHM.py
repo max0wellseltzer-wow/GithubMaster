@@ -1,11 +1,11 @@
-"""checkupGHM, GithubMaster's own checkup: 24 ways the doctor examines its parts and its whole. It changes nothing.
+"""checkupGHM, GithubMaster's own checkup: 25 ways the doctor examines its parts and its whole. It changes nothing.
 
     python loadout/doctorGHM.py <GithubMaster>      runs these after the workspace checks
     python workshop/bench/checkupGHM.py                    only these; exit 1 if any fault
 
 The bench proves pieces stack by installing them (minutes). This reads the repo as it stands (under a
 second), so it can run at every session start. Each check is one function that returns its fault lines.
-  Parts   compiles, loads, docstring, shape, stdlib, in place, wired, one name, protects, no cache, one limit
+  Parts   compiles, loads, docstring, shape, stdlib, in place, worktree, wired, one name, protects, no cache, one limit
   Whole   stacks, order, copies, map, proof, incidents, kinds, readme, guards, checklist, root, text, backup
 What each one means is the docstring of its function.
 """
@@ -23,6 +23,8 @@ from pathlib import Path
 sys.dont_write_bytecode = True     # it loads the bench to compare stacks, and must leave no cache among the code
 GM = Path(__file__).resolve().parents[2]
 G = GM / "loadout"
+sys.path.insert(0, str(G))
+import applyGHM  # noqa: E402
 KINDS = ("starts", "guards", "checks", "kits")
 CODE = [p for root in (G, GM / "workshop" / "bench", GM / "workshop" / "vaults") for p in sorted(root.rglob("*.py"))
         if "skeleton" not in p.parts]
@@ -132,6 +134,25 @@ def in_place() -> list:
             if re.search(r"Path\(__file__\)\.resolve\(\)\.parents\[2\]", TEXT[path])]
 
 
+PROJECT = {     # hook files that serve the repository and not one checkout of it, and why: these do not turn to a worktree
+    "rtk_guard.py": "reads the permission rules in force, which are the main checkout's",
+    "subagent_start.py": "runs the main checkout's SessionStart hooks and hands each the event, so each turns for itself",
+    "skills_start.py": "prints the repo's list of skills, which is the owner's and the same in every checkout",
+    "graph_repos.py": "keeps one graph across repos, named for the main checkout",
+}
+
+
+def worktree() -> list:
+    """A hook that judges or reads the workspace turns to the git worktree a session works in. There Claude Code runs
+    the main checkout's hooks and names the worktree only in the event (`cwd`), so a hook that goes by where its own
+    file is judges the main checkout: on 2026-11-17 new files were refused, twins and a protected file let through,
+    and sessions sent back for another's work. The bench proves each hook by asking it (benchGHM.py --worktree);
+    this reads the files, so a new hook is caught at the next session start."""
+    return [f"{rel(path)} goes by where its own file is and never turns to a session's git worktree (or it belongs in PROJECT, with why)"
+            for path in HOOKS if re.search(r"^ROOT = ", TEXT[path], re.M) and path.name not in PROJECT
+            and '/ "worktrees").glob("*/gitdir")' not in TEXT[path] and ".aim(" not in TEXT[path]]
+
+
 def wired() -> list:
     """Every hook file a piece ships is named by an installer of its own thing: a file nothing installs is dead weight."""
     out = []
@@ -186,8 +207,7 @@ def order() -> list:
     out = []
     for name, pieces in STACKS.items():
         for at, piece in enumerate(pieces):
-            text = TEXT.get(G / piece / "install.py", "")
-            for need in re.findall(r"needs ([\w.+]+) installed first", text) + re.findall(r'needs=\("[^"]+",\s*"([\w.+]+)"\)', text):
+            for need in applyGHM.needed(piece):          # read the way the plan reads it, so the two cannot disagree
                 inside = "stack " in (G / "stacks" / f"{name}.txt").read_text(encoding="utf-8")
                 if need in SHORT and not inside and not any(short.rsplit("/", 1)[-1].startswith(need) for short in pieces[:at]):
                     out.append(f"stack {name}: {piece} comes before {need}, which it needs")
@@ -287,7 +307,7 @@ def backup() -> list:
     return [] if git(*ASKED[2]).strip() else ["there is no remote, so every commit exists only on this disk"]
 
 
-CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, wired, one_name, protects, no_cache, one_limit,
+CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
           stacks, order, copies, map_, proof, incidents, kinds, readme, guards, checklist, root, text, backup]
 
 

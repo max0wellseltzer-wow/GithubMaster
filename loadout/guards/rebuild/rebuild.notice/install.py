@@ -1,4 +1,4 @@
-"""Make sure Max knows: he is shown every refusal before his next message, and asked before a new package.
+"""Make sure the owner knows: they are shown every refusal before their next message, and asked before a new package.
 
     python <GithubMaster>/loadout/guards/rebuild/rebuild.notice/install.py <repo>
 

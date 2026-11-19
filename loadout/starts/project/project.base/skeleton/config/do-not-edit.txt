@@ -1,2 +1,2 @@
 # One glob per line, relative to the repo root, e.g. docs/50-decisions/**
-# .claude/hooks/session_guard.py refuses any edit to a path listed here. Max fills this list.
+# .claude/hooks/session_guard.py refuses any edit to a path listed here. This list is PROJOWNER's to fill.

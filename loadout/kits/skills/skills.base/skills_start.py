@@ -10,12 +10,14 @@ sessions cannot edit the file. A name with no skill behind it is said so, never 
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 PINNED = "config/skills.txt"
 CAP, EACH = 1_500, 120
 
@@ -23,7 +25,7 @@ CAP, EACH = 1_500, 120
 def purpose(library: Path, name: str) -> str:
     page = library / name / "SKILL.md"
     if not page.is_file():
-        return "NOT IN THE LIBRARY: tell Max"
+        return "NOT IN THE LIBRARY: tell " + OWNER
     said = re.search(r"^description:\s*(.+?)(?=^\w[\w-]*:|^---)", page.read_text(encoding="utf-8", errors="replace")[:4000],
                      re.M | re.S)
     return " ".join(said.group(1).split()).strip("\"'")[:EACH] if said else "(no description)"

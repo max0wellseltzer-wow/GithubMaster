@@ -1,6 +1,6 @@
 """Switch off, for one repo, the plugins it has no use for, so its sessions stop loading their skill lists.
 
-    python C:/GithubMaster/loadout/kits/plugins/plugins.lean/install.py <repo> [--off <plugin@marketplace> ...]
+    python <GithubMaster>/loadout/kits/plugins/plugins.lean/install.py <repo> [--off <plugin@marketplace> ...]
 
 Every installed plugin's skills are listed to every session, used or not. A repo's own
 .claude/settings.json can switch a plugin off for that repo only; the user's settings are not touched.

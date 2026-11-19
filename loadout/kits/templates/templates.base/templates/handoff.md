@@ -10,6 +10,6 @@ date: {{date}}
 
 **Not done / failed:**
 
-**Waiting on Max:**
+**Waiting on PROJOWNER:**
 
 **Next:**
