@@ -106,7 +106,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -B \"C:/GithubMaster/loadout/stacks/doctorGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
+            "command": "python -B \"C:/GithubMaster/loadout/doctorGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
             "timeout": 1800
           }
         ]
@@ -114,6 +114,7 @@
     ]
   },
   "env": {
-    "RTK_SUPPRESS_HOOK_WARNING": "1"
+    "RTK_SUPPRESS_HOOK_WARNING": "1",
+    "GHM_OWNER": "Max"
   }
 }
