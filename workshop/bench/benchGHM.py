@@ -133,7 +133,9 @@ def stack_file(name: str) -> list[str]:
 EVERYTHING = ["kits/graphify/graphify.base+map", "guards/dupes/dupes.graph", "checks/dupes/dupes.clones",
               "checks/rebuild/rebuild.island", "guards/rebuild/rebuild.notice", "kits/memory/memory.base",
               "kits/obsidian/obsidian.base+dash", "kits/rtk/rtk.base", "kits/plugins/plugins.lean",
-              "kits/subagents/subagents.base", "kits/compact/compact.base"]
+              "kits/subagents/subagents.base", "kits/compact/compact.base", "kits/fractal/fractal.base",
+              "kits/fractal/fractal.rules", "kits/fractal/fractal.herdr", "kits/fractal/fractal.obsidian",
+              "kits/trim/trim.pointer", "kits/cache/cache.keep"]
 STACKS = {
     "seed alone": ["starts/seed/seed.base"],
     "lean": ["starts/seed/seed.base", "kits/deny/deny.base", "kits/rtk/rtk.base", "kits/plugins/plugins.lean"],
@@ -339,7 +341,7 @@ def skill_lists(repo: Path) -> tuple[int, int]:
 
 def selftests() -> list[tuple[str, bool]]:
     out = []
-    for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", *KINDS) for p in (G / kind).rglob("*.py"))]):
+    for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]):
         if "def selftest(" in path.read_text(encoding="utf-8", errors="replace"):
             done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
                                   encoding="utf-8", errors="replace")
