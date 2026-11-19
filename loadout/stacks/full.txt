@@ -13,3 +13,5 @@ kits/rtk/rtk.base
 kits/plugins/plugins.lean
 kits/subagents/subagents.base
 kits/compact/compact.base
+# hc (herdr-core) may run guarded Claude helpers and nothing else: it is no way round the guards above.
+guards/herdr/herdr.verbs

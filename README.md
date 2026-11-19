@@ -136,6 +136,17 @@ or for a whole workspace in `C:/Program Files/ClaudeCode/sacred/rebuilds-allowed
 there until Max creates it for a first rebuild; while it is missing, every start refuses one.
 Not caught without the judge: a rewrite under new names that imports even one thing from the old code.
 
+## A program that runs commands for a session
+
+herdr-core's `hc` runs any command in a terminal of its own. No deny or ask rule matches a command that
+starts with `hc`, and no write guard sees what it writes: on 2026-11-18 `hc exec git commit` committed in a
+workspace that asks before every commit, and `hc keys` reached a helper's permission prompt.
+`guards/herdr/herdr.verbs` lets a session look, start a Claude helper at the root of its own workspace or
+of one of its worktrees, and drive the helpers it started. Everything else through `hc` is refused, and so
+is a command that names `hc` anywhere but in a search or a message; Max is shown the refusal.
+Not caught: a variable or alias that holds the name, a copy of the program under another name, a script
+file that calls `hc`, the API pipe itself.
+
 ## Kept on by hooks, not by anyone's memory
 
 A tool that somebody has to remember to run is a tool that is off. Each kit keeps itself on at session start:

@@ -106,7 +106,7 @@
    "x": 780,
    "y": -60,
    "width": 340,
-   "height": 420
+   "height": 510
   },
   {
    "id": "guards/dupes/dupes.graph",
@@ -118,11 +118,20 @@
    "height": 70
   },
   {
+   "id": "guards/herdr/herdr.verbs",
+   "type": "text",
+   "text": "**herdr.verbs**\nInstall the herdr guard (herdr_guard.py): through hc a session may run guarded C",
+   "x": 800,
+   "y": 90,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "guards/layout/layout.project",
    "type": "text",
    "text": "**layout.project**\nInstall the layout guard with the project layout (the folders starts/project/pro",
    "x": 800,
-   "y": 90,
+   "y": 180,
    "width": 300,
    "height": 70
   },
@@ -131,7 +140,7 @@
    "type": "text",
    "text": "**rebuild.notice**\nMake sure the owner knows: they are shown every refusal before their next messag",
    "x": 800,
-   "y": 180,
+   "y": 270,
    "width": 300,
    "height": 70
   },
@@ -140,7 +149,7 @@
    "type": "text",
    "text": "**rules.base**\nInstall rule_guard.py: sessions cannot write a CLAUDE.md-type file; protected fi",
    "x": 800,
-   "y": 270,
+   "y": 360,
    "width": 300,
    "height": 70
   },
