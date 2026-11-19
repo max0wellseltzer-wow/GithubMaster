@@ -15,7 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 G = HERE.parents[2]
-sys.path.insert(0, str(G / "kits" / "settings" / "settings.base"))
+sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
 HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py" hook'
