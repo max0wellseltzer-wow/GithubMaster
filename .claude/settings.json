@@ -110,15 +110,44 @@
             "timeout": 1800
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "te=\"$HOME/.tokeneconomizer/bin/te\"; [ -x \"$te\" ] && \"$te\" --host claude --cwd \"$CLAUDE_PROJECT_DIR\" config set microskills=envfacts loopguard_aggr=aggressive >/dev/null 2>&1; exit 0",
+            "timeout": 60
+          }
+        ]
       }
     ]
   },
   "enabledPlugins": {
     "vercel@claude-plugins-official": false,
     "expo@claude-plugins-official": false,
-    "frontend-design@claude-plugins-official": false
+    "frontend-design@claude-plugins-official": false,
+    "caveman@caveman": true,
+    "tokeneconomizer@tokeneconomizer": true,
+    "token-optimizer@alexgreensh-token-optimizer": true
   },
   "env": {
-    "RTK_SUPPRESS_HOOK_WARNING": "1"
+    "RTK_SUPPRESS_HOOK_WARNING": "1",
+    "CAVEMAN_DEFAULT_MODE": "ultracave",
+    "CAVEMAN_REINFORCE": "1",
+    "TOKEN_OPTIMIZER_READ_CACHE_MODE": "block"
+  },
+  "extraKnownMarketplaces": {
+    "caveman": {
+      "source": {
+        "source": "github",
+        "repo": "JuliusBrussee/caveman"
+      }
+    },
+    "alexgreensh-token-optimizer": {
+      "source": {
+        "source": "github",
+        "repo": "alexgreensh/token-optimizer"
+      }
+    }
   }
 }
