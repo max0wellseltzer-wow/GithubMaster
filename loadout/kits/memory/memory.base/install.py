@@ -17,7 +17,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 G = HERE.parents[2]
-sys.path.insert(0, str(G / "kits" / "settings" / "settings.base"))
+sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
 TYPES = ["working", "events", "facts", "procedures", "decisions", "failures", "glossary", "drafts"]

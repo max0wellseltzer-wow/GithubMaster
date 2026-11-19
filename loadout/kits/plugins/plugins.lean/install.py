@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 G = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(G / "kits" / "settings" / "settings.base"))
+sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
 WEB = ["vercel@claude-plugins-official", "expo@claude-plugins-official", "frontend-design@claude-plugins-official"]

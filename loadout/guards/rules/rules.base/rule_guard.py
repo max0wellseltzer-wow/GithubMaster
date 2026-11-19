@@ -212,7 +212,7 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/rule_guard.py"'
 
 def wire(settings: dict) -> dict:
     """Add this guard's three hooks to a settings dict. An earlier copy is replaced where it stands, so a
-    second install changes nothing and no other piece's hook moves (bench: rules.base then layout.repokit)."""
+    second install changes nothing and no other piece's hook moves (bench: rules.base then layout.project)."""
     limit = {"type": "command", "timeout": 1800}     # three times Claude Code's 600 seconds, as settings_merge.LIMIT
     mine = {"SessionStart": {"hooks": [{**limit, "command": HOOK + " --start"}]},
             "PreToolUse": {"matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{**limit, "command": HOOK}]},

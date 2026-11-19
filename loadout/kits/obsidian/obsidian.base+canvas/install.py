@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[2] / "kits" / "settings" / "settings.base"))
+sys.path.insert(0, str(HERE.parents[2]))
 import settings_merge  # noqa: E402
 
 FILE, PICTURE = ".claude/hooks/canvas_map.py", "architecture.canvas"

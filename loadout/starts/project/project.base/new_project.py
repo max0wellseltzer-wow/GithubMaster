@@ -1,5 +1,5 @@
-"""Start a new coding project: lay out the folders and starter files from skeleton/, then apply the stack named
-in STACK below (C:/GithubMaster/loadout/stacks/<STACK>.txt lists its pieces). Nothing is committed or pushed.
+"""Start a new coding project: lay out the folders and starter files from skeleton/, then apply the `project` stack.
+The stack is named in STACK below; loadout/stacks/project.txt lists its pieces. Nothing is committed or pushed.
 
     python C:/GithubMaster/loadout/starts/project/project.base/new_project.py <folder> --purpose "<one sentence>" [--name <pkg>] [--no-graph]
 
@@ -79,7 +79,7 @@ def main() -> int:
     extra = ["--with", shlex.join(["checks/gate/gate.base", "--check", test])]   # this project's own test command
     if a.no_graph:
         extra += ["--with", "kits/graphify/graphify.base --no-graph"]
-    subprocess.run([sys.executable, "-B", str(G / "stacks" / "applyGHM.py"), str(repo), STACK, *extra], check=True)
+    subprocess.run([sys.executable, "-B", str(G / "applyGHM.py"), str(repo), STACK, *extra], check=True)
 
     res = subprocess.run(test.split(), cwd=repo, capture_output=True, text=True)
     print(res.stdout.strip().splitlines()[-1] if res.stdout.strip() else res.stderr.strip())

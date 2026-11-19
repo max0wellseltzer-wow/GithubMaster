@@ -1,12 +1,12 @@
-"""checkupGHM, GithubMaster's own checkup: 22 ways the doctor examines its parts and its whole. It changes nothing.
+"""checkupGHM, GithubMaster's own checkup: 24 ways the doctor examines its parts and its whole. It changes nothing.
 
-    python loadout/stacks/doctorGHM.py <GithubMaster>      runs these after the workspace checks
+    python loadout/doctorGHM.py <GithubMaster>      runs these after the workspace checks
     python workshop/bench/checkupGHM.py                    only these; exit 1 if any fault
 
 The bench proves pieces stack by installing them (minutes). This reads the repo as it stands (under a
 second), so it can run at every session start. Each check is one function that returns its fault lines.
-  Parts   compiles, docstring, shape, stdlib, in place, wired, one name, protects, no cache, one limit
-  Whole   stacks, order, copies, map, proof, incidents, kinds, readme, guards, checklist, root, text
+  Parts   compiles, loads, docstring, shape, stdlib, in place, wired, one name, protects, no cache, one limit
+  Whole   stacks, order, copies, map, proof, incidents, kinds, readme, guards, checklist, root, text, backup
 What each one means is the docstring of its function.
 """
 
@@ -35,7 +35,7 @@ STACKS = {p.stem: [line.split()[0] for line in p.read_text(encoding="utf-8").spl
                    if line.strip() and not line.startswith(("#", "stack "))] for p in sorted((G / "stacks").glob("*.txt"))}
 rel = lambda path: path.relative_to(GM).as_posix()        # noqa: E731
 TREES: dict = {}                   # each code file is parsed once, however many checks read it
-ASKED = (("rev-parse", "--git-path", "hooks"), ("status", "--porcelain"))
+ASKED = (("rev-parse", "--git-path", "hooks"), ("status", "--porcelain"), ("remote",))
 RUNNING: dict = {}                 # git asked at the start, so its wait overlaps the reading (a git start costs up to 1 s here)
 
 
@@ -76,6 +76,33 @@ def compiles() -> list:
             tree(path)
         except SyntaxError as error:
             out.append(f"{rel(path)} line {error.lineno}: {error.msg}")
+    return out
+
+
+def load(path: Path):
+    """A code file run as a module, by its path."""
+    spec = importlib.util.spec_from_file_location("checkup_" + re.sub(r"\W", "_", path.parent.name + "_" + path.stem), path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def loads() -> list:
+    """Every installer loads, and the folder it puts on the path is the one that holds the library it imports. One
+    that still looks where a file used to be is found here, before a workspace finds it."""
+    sys.path.insert(0, str(G))
+    import settings_merge  # noqa: F401    loaded once here; each installer must still point at it by its own path
+    kept, out = list(sys.path), []
+    for path in [p for p in TEXT if p.name == "install.py"]:
+        sys.path[:] = [entry for entry in kept if Path(entry or ".").resolve() != G]
+        try:
+            module = load(path)
+        except Exception as error:
+            out.append(f"{rel(path)} cannot be loaded: {type(error).__name__}: {error}")
+            continue
+        if hasattr(module, "settings_merge") and not any((Path(entry) / "settings_merge.py").is_file() for entry in sys.path):
+            out.append(f"{rel(path)} imports settings_merge from a folder that does not hold it")
+    sys.path[:] = kept
     return out
 
 
@@ -141,7 +168,7 @@ def no_cache() -> list:
 
 def one_limit() -> list:
     """Every time limit written into a hook is the one number, settings_merge.LIMIT."""
-    merge = G / "kits/settings/settings.base/settings_merge.py"     # the one file that holds the number, and its table
+    merge = G / "settings_merge.py"     # the one file that holds the number, and its table
     limit = int(re.search(r"^LIMIT, LIMITS = (\d+)", TEXT[merge], re.M).group(1))
     return [f"{rel(path)} writes a hook time limit of {found}, not {limit}" for path, text in TEXT.items()
             for found in re.findall(r'"timeout":\s*(\d+)', text) if int(found) != limit and path != merge]
@@ -169,9 +196,7 @@ def order() -> list:
 
 def copies() -> list:
     """A stack file copied out of the bench (Max, 2026-11-17: copy, not move) still holds the pieces the bench measures."""
-    spec = importlib.util.spec_from_file_location("bench_for_checkup", GM / "workshop/bench/benchGHM.py")
-    bench = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(bench)
+    bench = load(GM / "workshop/bench/benchGHM.py")
     return [f"stack {name}.txt and the bench's \"{name}\" no longer hold the same pieces" for name in STACKS
             if name in bench.STACKS and [p for p in bench.STACKS[name] if p not in bench.STARTS] != bench.STACKS.get("stack " + name)]
 
@@ -257,8 +282,13 @@ def text() -> list:
     return out
 
 
-CHECKS = [compiles, docstring, shape, stdlib, in_place, wired, one_name, protects, no_cache, one_limit,
-          stacks, order, copies, map_, proof, incidents, kinds, readme, guards, checklist, root, text]
+def backup() -> list:
+    """GithubMaster has a remote. Without one every commit exists only on this disk. Adding one is Max's to do."""
+    return [] if git(*ASKED[2]).strip() else ["there is no remote, so every commit exists only on this disk"]
+
+
+CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, wired, one_name, protects, no_cache, one_limit,
+          stacks, order, copies, map_, proof, incidents, kinds, readme, guards, checklist, root, text, backup]
 
 
 def faults() -> list[str]:

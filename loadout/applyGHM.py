@@ -1,9 +1,9 @@
 """Apply a stack: a named list of pieces, installed in order and recorded in the workspace.
 
-    python C:/GithubMaster/loadout/stacks/applyGHM.py <repo> <stack> [--with "<piece> <arguments>" ...]
-    python C:/GithubMaster/loadout/stacks/applyGHM.py <repo>      # the stacks it recorded, again: the update
+    python C:/GithubMaster/loadout/applyGHM.py <repo> <stack> [--with "<piece> <arguments>" ...]
+    python C:/GithubMaster/loadout/applyGHM.py <repo>      # the stacks it recorded, again: the update
 
-A stack is <name>.txt beside this file. One piece per line, `<kind>/<thing>/<variant> [arguments]`; `#`
+A stack is stacks/<name>.txt. One piece per line, `<kind>/<thing>/<variant> [arguments]`; `#`
 starts a comment; `stack <name>` puts another stack's pieces first. Each piece is installed by its own
 install.py, so a stack holds no logic. Installers only add, so applying a stack twice changes nothing, and
 applying it again from a newer GithubMaster is how a workspace is updated.
@@ -20,21 +20,20 @@ import subprocess
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-G = HERE.parent
-sys.path.insert(0, str(G / "kits" / "settings" / "settings.base"))
+G = Path(__file__).resolve().parent        # loadout/
+sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
 RECORD = "config/stack.txt"
 NOTED = "# The stacks applied here."       # the note names where this tool is now, wherever GithubMaster is kept
-NOTE = f'{NOTED} To apply them again: python "{(HERE / "applyGHM.py").as_posix()}" <this folder>'
+NOTE = f'{NOTED} To apply them again: python "{(G / "applyGHM.py").as_posix()}" <this folder>'
 
 
 def read_stack(name: str, inside: tuple = ()) -> list[tuple[str, list]]:
     """The pieces of a stack in order, each with its arguments. An included stack's pieces come first."""
-    path = HERE / (name + ".txt")
+    path = G / "stacks" / (name + ".txt")
     if not path.is_file() or name in inside:
-        raise SystemExit(f"REFUSED: there is no stack named {name!r} in {HERE}.")
+        raise SystemExit(f"REFUSED: there is no stack named {name!r} in {path.parent}.")
     out = []
     for words in (shlex.split(line, comments=True) for line in path.read_text(encoding="utf-8").splitlines()):
         if words:
@@ -65,7 +64,7 @@ def main() -> int:
                 raise SystemExit(f"STOPPED at {piece}: stack {name} is partly applied. Fix what it says and run "
                                  "this again; nothing is installed twice.")
         settings_merge.append_lines(record, [name], NOTE)
-        settings_merge.name_in_readme(repo, RECORD, "stacks/applyGHM.py")
+        settings_merge.name_in_readme(repo, RECORD, "applyGHM.py")
     print("STACK OK " + ", ".join(stacks))
     return 0
 

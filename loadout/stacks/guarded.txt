@@ -1,7 +1,8 @@
-# For a workspace laid out by the preset: its layout held, its checks gated, nothing built twice.
-guards/layout/layout.repokit
+# For a workspace laid out as a project (starts/project/project.base makes one): its layout held, its checks
+# gated, nothing built twice.
+guards/layout/layout.project
 checks/gate/gate.base
-checks/sweep/sweep.repokit
+checks/sweep/sweep.project
 guards/rules/rules.base
 kits/graphify/graphify.base
 guards/dupes/dupes.graph

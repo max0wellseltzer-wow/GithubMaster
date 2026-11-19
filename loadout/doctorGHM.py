@@ -1,10 +1,12 @@
 """doctorGHM, GithubMaster's doctor (GHM marks a tool that lives in GithubMaster). Says whether a workspace's pieces are present, current and running. It changes nothing.
 
-    python <GithubMaster>/loadout/stacks/doctorGHM.py <repo> [<repo> ...]   one line per fault, exit 1 if any
-    python <GithubMaster>/loadout/stacks/doctorGHM.py --start <repo>        the same for a SessionStart hook:
-                                                                        silent when nothing is wrong, never exit 1
-    python <GithubMaster>/loadout/stacks/doctorGHM.py --ties                what GithubMaster itself needs outside
-                                                                        its own folder, and whether it is there
+    python <GithubMaster>/loadout/doctorGHM.py <repo> [<repo> ...]   one line per fault, exit 1 if any
+    python <GithubMaster>/loadout/doctorGHM.py --start <repo>        the same for a SessionStart hook: silent when
+                                                                 nothing is wrong, never exit 1. It also tells a new
+                                                                 session when the folder already holds uncommitted
+                                                                 work, which may be another session's (shared())
+    python <GithubMaster>/loadout/doctorGHM.py --ties                what GithubMaster itself needs outside
+                                                                 its own folder, and whether it is there
 
 applyGHM.py brings a workspace up to date; this says whether it is. Installed is not the same as working: on
 2026-11-16 RTK was installed in no workspace and nobody knew, and a graph was seven commits behind.
@@ -30,9 +32,8 @@ import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True     # it loads other tools to examine them, and must leave no cache among the code
-HERE = Path(__file__).resolve().parent
-G = HERE.parent
-sys.path.insert(0, str(HERE))
+G = Path(__file__).resolve().parent        # loadout/
+sys.path.insert(0, str(G))
 import applyGHM as apply  # noqa: E402
 
 RENAMED = {"session_guard.py": "guards/layout/guard.py"}      # the one file an installer copies under another name
@@ -60,7 +61,7 @@ def faults(repo: Path) -> list[str]:
         parsed = None
     if not isinstance(parsed, dict) or not isinstance(parsed.get("hooks", {}), dict):
         return ["broken      .claude/settings.json does not parse as settings, so no hook in it runs"]
-    if repo == G.parent:                       # GithubMaster itself also gets its own checkup: 22 more ways
+    if repo == G.parent:                       # GithubMaster itself also gets its own checkup (checkupGHM.CHECKS)
         sys.path.insert(0, str(G.parent / "workshop" / "bench"))
         import checkupGHM
         checkupGHM.ask()                       # its git questions are answered while the hooks below are read
@@ -136,6 +137,22 @@ def ties() -> list[tuple]:
                    True, set().union(*inside.values()) if inside else set())]
 
 
+def shared(repo: Path) -> str:
+    """What a session is told when it starts in a checkout that already holds uncommitted work: the work may be
+    another session's, and two sessions in one folder overwrite each other. Says nothing to a session in a
+    worktree of its own, or to one that was resumed or compacted: there the work is its own."""
+    try:
+        event = json.load(sys.stdin) if not sys.stdin.isatty() else {}
+    except (ValueError, OSError, AttributeError):
+        event = {}
+    here = Path(event.get("cwd") or repo).resolve()
+    top = next((p for p in (here, *here.parents) if (p / ".git").exists()), here)
+    changed = git(repo, ("status", "--porcelain"))[0].splitlines() if event.get("source") == "startup" and top == repo else []
+    return (f"doctorGHM: THIS FOLDER ALREADY HOLDS UNCOMMITTED WORK ({len(changed)} files, first: {changed[0].split(maxsplit=1)[-1]}). "
+            "If another session is working here, do not write here: two sessions in one folder overwrite each other. "
+            "Start this one in its own worktree (`claude -w <name>`).") if changed else ""
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
@@ -145,13 +162,16 @@ if __name__ == "__main__":
                       for kind, what, ok, files in rows), end="")
         sys.exit(0 if all(ok for kind, _, ok, _ in rows if kind == "tool") else 1)   # a path may be optional
     if "--start" in sys.argv:
+        found, said = [], []
         try:
-            found = faults(Path(args[0]).resolve()) if args else []
+            if args:
+                found, said = faults(Path(args[0]).resolve()), [shared(Path(args[0]).resolve())]
         except Exception as error:      # a doctor that cannot examine says so; it never stops a session from starting
             found = [f"doctor      could not examine this workspace: {type(error).__name__}: {error}"]
         if found:
-            print(f"doctorGHM: PIECES NOT WORKING IN THIS WORKSPACE ({len(found)}). Tell Max before other work; a recorded stack is "
-                  f"re-applied with `python {(HERE / 'applyGHM.py').as_posix()} <this folder>`.\n" + "\n".join("  " + line for line in found))
+            said.append(f"doctorGHM: PIECES NOT WORKING IN THIS WORKSPACE ({len(found)}). Tell Max before other work; a recorded stack is "
+                        f"re-applied with `python {(G / 'applyGHM.py').as_posix()} <this folder>`.\n" + "\n".join("  " + line for line in found))
+        print("".join(line + "\n" for line in said if line), end="")
         sys.exit(0)
     bad = 0
     for repo in map(Path, args):
