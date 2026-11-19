@@ -27,7 +27,7 @@ def install(repo: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "fractal.py", dest)
     settings_merge.merge(repo, {
-        "SessionStart": [{"hooks": [{"type": "command", "command": HOOK, "timeout": 10}]}],
+        "SessionStart": [{"hooks": [{"type": "command", "command": HOOK}]}],
     })
     ignore = repo / ".gitignore"
     lines = ignore.read_text(encoding="utf-8").splitlines() if ignore.is_file() else []

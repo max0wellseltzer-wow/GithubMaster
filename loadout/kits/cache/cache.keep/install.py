@@ -26,7 +26,7 @@ def install(repo: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "cache_keep.py", dest)
     settings_merge.merge(repo, {
-        "PreModelSwitch": [{"hooks": [{"type": "command", "command": HOOK, "timeout": 10}]}],
+        "PreModelSwitch": [{"hooks": [{"type": "command", "command": HOOK}]}],
     })
 
 
