@@ -4,9 +4,9 @@
 repo refers to no preset again.
 
 ```
-python C:/GithubMaster/loadout/starts/seed/seed.base/seed.py C:/<folder> --purpose "<one sentence: what it is>"
-python C:/GithubMaster/loadout/starts/seed/seed.base/seed.py C:/<folder> --update      # refresh the guard only
-python C:/GithubMaster/loadout/starts/seed/seed.base/seed.py --selftest                # prove it, in a temp folder
+python <GithubMaster>/loadout/starts/seed/seed.base/seed.py C:/<folder> --purpose "<one sentence: what it is>"
+python <GithubMaster>/loadout/starts/seed/seed.base/seed.py C:/<folder> --update      # refresh the guard only
+python <GithubMaster>/loadout/starts/seed/seed.base/seed.py --selftest                # prove it, in a temp folder
 ```
 Options: `--name <pkg>` (package name; default the folder's), `--remote <url>` (sets origin,
 never pushes). It refuses a folder that is not empty, runs `git init`, then runs the repo's

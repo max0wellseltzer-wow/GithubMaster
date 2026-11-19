@@ -4,7 +4,7 @@
 where things go, how tests run, how a session hands off), then applies the `project` stack (`loadout/stacks/project.txt`).
 
 ```
-python C:/GithubMaster/loadout/starts/project/project.base/new_project.py C:/<folder> --purpose "<one sentence: what it is>"
+python <GithubMaster>/loadout/starts/project/project.base/new_project.py C:/<folder> --purpose "<one sentence: what it is>"
 ```
 Options: `--name <pkg>` (Python package name; default the folder's name), `--no-graph` (skip graphify).
 It refuses a folder that is not empty. It runs `git init`; it does not commit, push or make a GitHub repo.

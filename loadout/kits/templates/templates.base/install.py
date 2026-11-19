@@ -1,8 +1,9 @@
 """Copy the note templates (decision, finding, handoff, how-to, idea, prereg) into a repo.
 
-    python C:/GithubMaster/loadout/kits/templates/templates.base/install.py <repo> --dest <dir>
+    python <GithubMaster>/loadout/kits/templates/templates.base/install.py <repo> --dest <dir>
 
 <dir> is relative to <repo>. A template already there is left alone, so edits survive.
+PROJOWNER in a template is written as what this PC's owner is called (settings_merge.owner).
 Registers <dir>/* in config/allowed-new.txt.
 
 templates/README.md here explains the header fields. It is this kit's own page and is never copied into a
@@ -11,7 +12,6 @@ about the fields is VAULT_LINE, added to VAULT.md by this kit or by obsidian.bas
 """
 
 import argparse
-import shutil
 import sys
 from pathlib import Path
 
@@ -30,7 +30,8 @@ def install(repo: Path, dest: str) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     for template in sorted((HERE / "templates").glob("*.md")):
         if template.name != "README.md" and not (folder / template.name).exists():
-            shutil.copyfile(template, folder / template.name)
+            text = template.read_text(encoding="utf-8").replace("PROJOWNER", settings_merge.owner())
+            (folder / template.name).write_text(text, encoding="utf-8", newline="\n")
     if (repo / "VAULT.md").is_file():
         settings_merge.append_lines(repo / "VAULT.md", [VAULT_LINE])
     settings_merge.allow_new(repo, [dest.rstrip("/") + "/*"], "templates.base")

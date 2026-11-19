@@ -1,6 +1,6 @@
 """Install the layout guard with the project layout (the folders starts/project/project.base lays out), and wire it.
 
-    python C:/GithubMaster/loadout/guards/layout/layout.project/install.py <repo>
+    python <GithubMaster>/loadout/guards/layout/layout.project/install.py <repo>
 
 There is one layout guard, ../guard.py. This piece holds no guard code: it copies that file to
 .claude/hooks/session_guard.py, and the guard picks the project layout because of where it sits.

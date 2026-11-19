@@ -21,6 +21,10 @@ another's entries.
     mcp_server(repo, name, spec)   .mcp.json: one server, others kept
     plugins(repo, switches)        .claude/settings.json: enabledPlugins, a switch already set is kept
     env(repo, values)              .claude/settings.json: env, a variable already set is kept
+    owner()                        what this PC's owner is called, for every message and note a piece writes.
+                                   merge() also writes it into the workspace's settings as GHM_OWNER, where
+                                   the hooks read it: a hook is copied byte for byte and holds no name
+    name_owner(name)               sets that name for this PC (applyGHM.py --owner)
 
     python settings_merge.py --selftest
     python settings_merge.py --limits <repo>    every hook already in a hand-wired workspace gets the limit
@@ -42,6 +46,32 @@ PYTHON_FLAGS = re.compile(r"^python(\s+-[A-Za-z]+)*\s+")
 # (code.claude.com/docs/en/hooks, read 2026-11-17). Every hook an installer writes gets three times that;
 # a timeout already written on a hook is kept. Running an installer again stamps a workspace made before this.
 LIMIT, LIMITS = 1800, {"UserPromptSubmit": 90}
+# What this PC's owner is called. One line in a file in the home folder, so it is the same for every clone and
+# worktree of GithubMaster on the PC and is never committed with it. NOBODY is said where no name was given.
+OWNER_FILE = Path.home() / ".claude" / "ghm-owner.txt"
+NOBODY = "the owner"
+NAME = re.compile(r"[^\W_][\w .-]{0,39}")      # it becomes a file name and a note header's value: no quote, no colon
+
+
+def owner() -> str:
+    """What this PC's owner is called: GHM_OWNER when the shell or the session sets it, else the line
+    name_owner() wrote, else NOBODY. A name NAME does not allow is not used."""
+    try:
+        name = (os.environ.get("GHM_OWNER") or OWNER_FILE.read_text(encoding="utf-8")).strip()
+    except OSError:
+        name = ""
+    return name if NAME.fullmatch(name) else NOBODY
+
+
+def name_owner(name: str) -> str:
+    """Set what this PC's owner is called. A workspace takes the name the next time a piece is installed in it."""
+    name = name.strip()
+    if not NAME.fullmatch(name):
+        raise SystemExit(f"REFUSED: {name!r} cannot be the owner's name. It starts with a letter or a digit and holds "
+                         "letters, digits, spaces, dots and hyphens, 40 at most: it becomes a file name and a note header.")
+    OWNER_FILE.parent.mkdir(parents=True, exist_ok=True)
+    OWNER_FILE.write_text(name + "\n", encoding="utf-8", newline="\n")
+    return name
 
 
 def save(target: Path, settings: dict) -> None:
@@ -95,6 +125,8 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: 
                 have[same[0]] = group
             else:
                 have.append(group)
+    if owner() != NOBODY:           # a hook says the owner's name, and reads it from the session's environment
+        settings.setdefault("env", {})["GHM_OWNER"] = owner()
     target.parent.mkdir(parents=True, exist_ok=True)
     save(target, settings)
     return settings
@@ -230,7 +262,28 @@ def env(repo: Path, values: dict, replace: bool = False) -> dict:
 def selftest() -> int:
     import tempfile
 
+    global OWNER_FILE
     problems = []
+    os.environ.pop("GHM_OWNER", None)                  # this PC's own name stays out of the test
+    with tempfile.TemporaryDirectory() as tmp:
+        OWNER_FILE, repo = Path(tmp) / "home" / "owner.txt", Path(tmp) / "repo"
+        nameless = merge(repo, deny=["Read(.env)"]).get("env")
+        name_owner("Ada Lovelace")
+        named = merge(repo, deny=["Read(.env)"]).get("env")
+        if owner() != "Ada Lovelace" or nameless is not None or named != {"GHM_OWNER": "Ada Lovelace"}:
+            problems.append(f"the owner's name was not kept, or not written where hooks read it: {nameless}, {named}")
+        os.environ["GHM_OWNER"] = "Zed"
+        if owner() != "Zed":
+            problems.append("GHM_OWNER did not win over the name on file")
+        os.environ["GHM_OWNER"] = 'a "quoted": name'
+        try:
+            name_owner('a "quoted": name')
+            problems.append("a name a note header cannot hold was taken")
+        except SystemExit:
+            if owner() != NOBODY:
+                problems.append("a name a note header cannot hold was used")
+        os.environ.pop("GHM_OWNER")
+        OWNER_FILE = Path(tmp) / "home" / "nobody.txt"      # no name for the cases below: they count every key
     with tempfile.TemporaryDirectory() as tmp:
         repo = Path(tmp)
         plugins(repo, {"a@m": False, "b@m": False})

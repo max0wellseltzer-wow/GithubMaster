@@ -32,7 +32,7 @@ Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 
 | Folder | Holds |
 |---|---|
-| `loadout/` | everything applied to a workspace, by kind (below). At its root: the three tools that apply it, and `settings_merge.py`, the one library every installer imports |
+| `loadout/` | everything applied to a workspace, by kind (below). At its root: the four tools that work on a workspace, and `settings_merge.py`, the one library every installer imports |
 | `workshop/` | what serves GithubMaster itself: `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page), `vaults/` (the pieces as a picture; what was kept from sources), `archived/` |
 | `config/` | GithubMaster's own check list and allowed twins. Max's; sessions cannot edit them |
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
@@ -45,11 +45,12 @@ same name from somewhere else (Claude Code has its own `doctor`):
 
 | Tool | What it does |
 |---|---|
-| `loadout/applyGHM.py` | installs a stack in a workspace, or brings a workspace up to date |
+| `loadout/applyGHM.py` | the way in: run alone it is the guide. Installs a stack in a workspace, or brings one up to date |
 | `loadout/doctorGHM.py` | says whether a workspace's pieces are present, current and running |
 | `loadout/renameGHM.py` | changes a name in every place that knows it; shows every place first |
+| `loadout/mergeGHM.py` | says what merging two repos would take, before anything is moved; changes nothing |
 | `workshop/bench/benchGHM.py` | proves every pair of pieces and every stack, and measures what a stack costs |
-| `workshop/bench/checkupGHM.py` | 24 checks on GithubMaster's own parts and whole; the doctor runs them here |
+| `workshop/bench/checkupGHM.py` | 25 checks on GithubMaster's own parts and whole; the doctor runs them here |
 | `workshop/vaults/sources/distillGHM.py` | distills a transcript or article into a short note |
 
 ## The kinds in `loadout/`
@@ -73,8 +74,26 @@ Only an installer adds a line. `gate.base --commits` makes git run the same list
 A check that fails as a session ends sends it back, up to 8 times in one turn. If it still fails, the
 response is shut down there and Max is shown why.
 
+## Installing
+
+    python loadout/applyGHM.py                          # the guide: every start and stack, and what to type
+    python loadout/applyGHM.py <repo> <stack> --plan    # each piece it would install and what it is; installs nothing
+    python loadout/applyGHM.py <repo> <stack>           # prints the same plan, then installs it
+    python loadout/applyGHM.py <repo>                   # the update. Nothing recorded yet: the guide, and at a terminal its questions
+
+A stack is a starting point, not a limit. `--without <piece>` leaves a piece out and `--with "<piece> <arguments>"`
+adds one or gives one arguments; a piece is named by its path or its last part (`rtk.base`). Both are written
+in the workspace's own `config/stack.txt`, so the update repeats them and no stack file here changes for one
+workspace. Under a piece, the plan names what that piece refuses to go without when nothing above it installs it.
+
+    python loadout/applyGHM.py --owner <name>           # once per PC: what its owner is called
+
+Hooks say that name to a session ("Tell <name>"), and the notes, templates and dashboards a piece writes carry
+it; with none set they say "the owner". The name is one line in the home folder, never committed here, and each
+workspace takes it the next time a stack is applied to it (`settings_merge.owner`).
+
 A workspace is brought up to date with `python loadout/applyGHM.py <repo>`: the stacks it recorded
-are applied again. A hook is replaced where it stands, never doubled (`settings_merge.merge`). An
+are applied again, with its own choices. A hook is replaced where it stands, never doubled (`settings_merge.merge`). An
 installer also adds any hook of its piece the workspace lacked, so a workspace wired by hand with only
 some of them has no stack and gets the new file copied in instead.
 
@@ -136,6 +155,9 @@ Installed is not the same as working. `loadout/doctorGHM.py` says which it is, a
     python loadout/doctorGHM.py --ties                # what GithubMaster needs outside its own folder, and whether it is there
 
 `checks/doctor/doctor.base` runs it at every session start of a workspace, silent unless there is a fault.
+A fault is told once: to the first session that starts or resumes after it appears, with the order to tell
+the owner. The next sessions get one line that says faults are known and how to list them, a resumed
+session nothing, and a fault still there a day later is told again, once.
 GithubMaster is not independent of the PC it is on: `--ties` reads the code and lists every program it runs
 and every outside path it names. A workspace it set up keeps working without it; only updating one, and
 the doctor itself, need GithubMaster.
@@ -144,9 +166,17 @@ the doctor itself, need GithubMaster.
 
 Two sessions writing in one folder overwrite each other. Give each its own git worktree: a second
 folder on its own branch that shares the repo's history. `claude -w <name>` in the repo starts a
-session in a new one; the desktop app does the same when a session is started in a worktree. Every
-piece here works in a worktree, and each worktree keeps its own guard state. Merge the branch when
-the work is done.
+session in a new one; the desktop app does the same when a session is started in a worktree. Merge
+the branch when the work is done.
+
+Claude Code runs a worktree's session with the main checkout's hooks and names the worktree only in
+what it hands a hook (`cwd`). So every hook that judges or reads the workspace turns to the checkout
+that holds the file, or the session's folder: the worktree's own files are what is guarded, checked,
+mapped and summed up, each worktree keeps its own guard state, and no session is sent back for what
+another left in the main checkout. `benchGHM.py --worktree` asks every hook the same things in a
+checkout and in a worktree of it and fails when one answers differently; the checkup names a hook file
+that never turns. A hook that serves the repository and not one checkout is listed with its reason in
+`workshop/bench/checkupGHM.py` (`PROJECT`).
 
 The doctor says so at session start: a new session in a folder that already holds uncommitted work is told
 the work may be another session's, and to start in a worktree instead. It is told, not stopped.
@@ -156,6 +186,7 @@ the work may be another session's, and to start in a worktree instead. It is tol
     python workshop/bench/benchGHM.py              # every pair of pieces, the named stacks, every selftest
     python workshop/bench/benchGHM.py --stacks     # the named stacks and what they cost (fast)
     python workshop/bench/benchGHM.py --incidents  # every real mistake in `incidents.txt`, typed into a real session
+    python workshop/bench/benchGHM.py --worktree   # every hook asked the same things in a checkout and in a worktree of it
 
 Results: `workshop/bench/STACKS.md` and `INCIDENTS.md`, generated, never edited. A new mistake is one new
 line in `workshop/bench/incidents.txt`; it stays OPEN there until a guard answers it the way Max wants.

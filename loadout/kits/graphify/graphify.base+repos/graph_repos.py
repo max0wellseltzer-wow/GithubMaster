@@ -16,6 +16,7 @@ out and named, so a missing repo is never mistaken for one that was searched.
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -23,6 +24,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 LISTED = "config/repos.txt"
 MERGED = Path.home() / ".graphify" / "merged" / (ROOT.name + ".json")
 BIG = 50_000_000
@@ -86,6 +88,6 @@ if __name__ == "__main__":
             if there:
                 print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext":
                       f"graph.repos: another repo already defines what this new file defines: {there}. Read it first. "
-                      "If it does the same job, use it or tell Max why a second one is needed."}}))
+                      f"If it does the same job, use it or tell {OWNER} why a second one is needed."}}))
     except Exception as error:          # a hint that cannot be given must never stop a session or a write
         print(f"(other repos were not searched: {type(error).__name__}: {error})", file=sys.stderr)

@@ -1,4 +1,4 @@
-"""Tell every subagent what the session was told at its start: the rules, what exists, what waits on Max.
+"""Tell every subagent what the session was told at its start: the rules, what exists, what waits on the owner.
 
     python <GithubMaster>/loadout/kits/subagents/subagents.base/install.py <repo>
 

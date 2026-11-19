@@ -2,4 +2,4 @@
 
 Goal: PROJPURPOSE
 
-No steps yet. Max sets the plan.
+No steps yet. The plan is PROJOWNER's to set.

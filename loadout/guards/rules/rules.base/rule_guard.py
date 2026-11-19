@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import fnmatch
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -36,6 +37,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve()      # the root, whether this was copied into .claude/hooks/ or runs where it lives
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 NOTE_DIR = "rule-guard"                 # inside git_dir(): .git/rule-guard, or a worktree's own folder
 DO_NOT_EDIT = "config/do-not-edit.txt"
 SELF = ".claude/hooks/rule_guard.py"
@@ -183,10 +185,10 @@ def on_stop(event: dict) -> int:
     snap["reported"] = {**reported, **{p: current[p] for p in new}}
     note.write_text(json.dumps(snap), encoding="utf-8")
     listed = "\n".join("  " + p + ("  (new rule file)" if p in new_rules else "") for p in new[:20])
-    print(f"Protected (config/do-not-edit.txt, or Max's own CLAUDE.md-type file) and changed while this "
-          f"session was open, by this session, another session or Max:\n{listed}\nDo not undo, restore or "
+    print(f"Protected (config/do-not-edit.txt, or {OWNER}'s own CLAUDE.md-type file) and changed while this "
+          f"session was open, by this session, another session or {OWNER}:\n{listed}\nDo not undo, restore or "
           "delete any of them. In your final message, list each one and say whether this session changed it "
-          "and why. Max decides whether it stays. Each change is reported once.", file=sys.stderr)
+          f"and why. Whether it stays is for {OWNER} to decide. Each change is reported once.", file=sys.stderr)
     return 2
 
 
@@ -200,7 +202,7 @@ def on_edit(event: dict) -> int:
         return 0
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse", "permissionDecision": "deny",
-        "permissionDecisionReason": f"{rel} is a CLAUDE.md-type file. Only Max writes those; put a fact in the "
+        "permissionDecisionReason": f"{rel} is a CLAUDE.md-type file. Only {OWNER} writes those; put a fact in the "
                                     "folder's README.md instead."}}))
     return 0
 
@@ -249,6 +251,7 @@ def install(repo: Path) -> None:
 
 
 def main() -> int:
+    global ROOT
     sys.stdout.reconfigure(encoding="utf-8")
     if "--install" in sys.argv:
         install(Path(sys.argv[sys.argv.index("--install") + 1]))
@@ -257,6 +260,13 @@ def main() -> int:
         event = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
         event = {}
+    event = event if isinstance(event, dict) else {}
+    # In a git worktree Claude Code runs the main checkout's hooks and names the worktree only in the event,
+    # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
+    asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
+    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
     if "--start" in sys.argv:
         return on_start(event)
     if "--stop" in sys.argv:

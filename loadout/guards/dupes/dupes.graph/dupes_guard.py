@@ -37,6 +37,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 ALLOWED = "config/twins-allowed.txt"
 MACHINE_ALLOWED = Path("C:/Program Files/ClaudeCode/sacred/rebuilds-allowed.txt")   # Max's; sessions cannot write it
 SKIP = {"archived", "archive", "90-archive", "node_modules", "graphify-out", "scratch", "__pycache__", "venv", "dist", "build", "vendor"}
@@ -173,23 +174,31 @@ def nearest(stem: str, names: list, known: dict, skip: str = "") -> list[tuple]:
     return [(file, shared, some) for _, file, shared, some in sorted(scored)[:3]]
 
 
+def home() -> Path | None:
+    """The checkout's git folder, where what must never be tracked is kept: .git, or in a git worktree the
+    folder its .git file points at, so each worktree has its own. None when there is neither."""
+    dot = ROOT / ".git"
+    try:
+        return dot if dot.is_dir() else Path(dot.read_text(encoding="utf-8").split("gitdir:", 1)[1].strip())
+    except (OSError, IndexError):
+        return None
+
+
 def tell_max(text: str) -> None:
     """A refusal is told to the session. This also writes it where rebuild.notice shows it to Max before his
     next message, so he is never the one who does not know. No git folder: no line, and no error."""
-    dot = ROOT / ".git"
     try:
-        home = dot if dot.is_dir() else Path(dot.read_text(encoding="utf-8").split("gitdir:", 1)[1].strip())
-        with open(home / "notice-ledger.jsonl", "a", encoding="utf-8") as handle:
+        with open((home() or Path(os.devnull)) / "notice-ledger.jsonl", "a", encoding="utf-8") as handle:
             handle.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M"), "by": "dupes.graph", "what": text}) + "\n")
-    except (OSError, IndexError):
+    except OSError:
         pass
 
 
 def refuse(what: str, existing: str, key: str) -> int:
     tell_max(f"a second copy was refused: {what} already exists as {existing}")
     print(f"REFUSED (dupes.graph): {what} already exists as {existing}. Use it, extend it, or move it to where "
-          f"both callers can reach it. Do not rename your way around this. A deliberate twin is Max's decision: "
-          f"he adds `{key}` to {ALLOWED}.", file=sys.stderr)
+          f"both callers can reach it. Do not rename your way around this. A deliberate twin is {OWNER}'s decision: "
+          f"they add `{key}` to {ALLOWED}.", file=sys.stderr)
     return 2
 
 
@@ -295,7 +304,7 @@ def selftest() -> int:
                  ("no hint for a new file that shares nothing",
                   write("b/report.py", "def write_report(rows):\n    return rows\n")[1], "")]
         (ROOT / ALLOWED).write_text("guard_edit\n", encoding="utf-8")
-        cases.append(("a twin Max allowed", code("b/other.py", "def guard_edit():\n    pass\n"), 0))
+        cases.append(("a twin the owner allowed", code("b/other.py", "def guard_edit():\n    pass\n"), 0))
         (ROOT / "proj").mkdir()
         (ROOT / "step1").mkdir()
         cases += [("a workspace that is a version of the one beside it", twin_workspace(ROOT / "Proj.2"), "proj"),
@@ -310,6 +319,7 @@ def selftest() -> int:
 
 
 def main() -> int:
+    global ROOT
     sys.stdout.reconfigure(encoding="utf-8")
     if "--selftest" in sys.argv:
         return selftest()
@@ -317,6 +327,14 @@ def main() -> int:
         event = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
         return 0
+    if not isinstance(event, dict):
+        return 0
+    # In a git worktree Claude Code runs the main checkout's hooks and names the worktree only in the event,
+    # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
+    asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
+    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
     return before_write(event)
 
 

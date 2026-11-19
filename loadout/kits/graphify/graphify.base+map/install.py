@@ -1,6 +1,6 @@
 """graphify.base, plus a map of what already exists printed at every session start.
 
-    python "C:/GithubMaster/loadout/kits/graphify/graphify.base+map/install.py" <repo> [--no-graph]
+    python "<GithubMaster>/loadout/kits/graphify/graphify.base+map/install.py" <repo> [--no-graph]
 
 Installs graphify.base first (the graph, the post-commit rebuild, the MCP server), then graph_map.py as a
 SessionStart hook. The map is the cheap half of stopping duplicates: a session that has been shown what

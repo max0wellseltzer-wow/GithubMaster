@@ -1,14 +1,15 @@
 """obsidian.base, plus dashboards: live tables over the header block of the repo's notes.
 
-    python "C:/GithubMaster/loadout/kits/obsidian/obsidian.base+dash/install.py" <repo> --templates <dir> --new-notes <dir>
+    python "<GithubMaster>/loadout/kits/obsidian/obsidian.base+dash/install.py" <repo> --templates <dir> --new-notes <dir>
                                                                        [--hide <dir> ...] [--dest <dir>]
 
 Installs obsidian.base first, then writes three Bases files into <dest> (default `dash`). Bases is an
 Obsidian core plugin, so nothing has to be installed by hand; the kit switches it on. A dashboard already
 there is left alone, so Max's edits survive.
 
-  Waiting on Max.base   every note whose header says `waiting_on: max`. A session that needs a decision
-                        writes that line in its handoff; Max sees every open question in one table,
+  Waiting on <owner>.base   every note whose header says `waiting_on: <owner>`: what this PC's owner is called
+                        (settings_merge.owner), in small letters in the header. A session that needs a decision
+                        writes that line in its handoff; the owner sees every open question in one table,
                         answers in the note's `answer:` field, and the next session reads it.
   Memory.base           notes by type; a view of the ones past their `stale_after` date; a view of the
                         ones nobody has verified.
@@ -18,6 +19,7 @@ there is left alone, so Max's edits survive.
 import argparse
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -26,10 +28,11 @@ G = HERE.parents[2]
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
+OWNER = settings_merge.owner()
 DASHBOARDS = {
-    "Waiting on Max.base": """filters:
+    f"Waiting on {OWNER}.base": f"""filters:
   and:
-    - 'waiting_on == "max"'
+    - 'waiting_on == "{OWNER.lower()}"'
 views:
   - type: table
     name: "Open questions"
@@ -111,9 +114,9 @@ def base():
 
 ABOUT = [
     "",
-    "Dashboards in `{dest}/` (live tables Max reads in Obsidian; a session never edits them):",
-    "- `Waiting on Max`: every note with `waiting_on: max`. A question only Max can answer goes there: "
-    "`python .claude/hooks/memory.py add working \"<title>\" --ask \"<question>\"`. He fills in `answer:`; "
+    "Dashboards in `{dest}/` (live tables {owner} reads in Obsidian; a session never edits them):",
+    "- `Waiting on {owner}`: every note with `waiting_on: {key}`. A question only {owner} can answer goes there: "
+    "`python .claude/hooks/memory.py add working \"<title>\" --ask \"<question>\"`. They fill in `answer:`; "
     "the next session is shown it at start. Until then, do not decide it yourself.",
     "- `Memory`: the memory notes by type, the ones past their `stale_after` date, the ones nobody verified.",
     "- `Recent`: every note changed in the last week.",
@@ -123,7 +126,10 @@ ABOUT = [
 def install(repo: Path, templates: str, new_notes: str, hide: list, dest: str = "dash", purpose: str = "") -> None:
     repo = Path(repo).resolve()
     base().install(repo, templates, new_notes, hide, purpose)
-    settings_merge.append_lines(repo / "VAULT.md", [line.replace("{dest}", dest.rstrip("/")) for line in ABOUT[1:]])
+    vault = repo / "VAULT.md"            # said once: a vault that has these lines keeps them as they were written
+    if "Dashboards in `" not in (vault.read_text(encoding="utf-8") if vault.is_file() else ""):
+        said = {"{dest}": dest.rstrip("/"), "{owner}": OWNER, "{key}": OWNER.lower()}
+        settings_merge.append_lines(vault, [re.sub(r"\{\w+\}", lambda found: said[found.group()], line) for line in ABOUT[1:]])
     plugins = repo / ".obsidian" / "core-plugins.json"
     switches = json.loads(plugins.read_text(encoding="utf-8"))
     if "bases" not in switches:                      # add only: a switch Max set is kept

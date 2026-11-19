@@ -1,15 +1,15 @@
 """seed - start a repo that needs nothing afterwards.
 
-    python C:/GithubMaster/loadout/starts/seed/seed.base/seed.py C:/<folder> --purpose "<one sentence>"
-    python C:/GithubMaster/loadout/starts/seed/seed.base/seed.py C:/<folder> --update      # refresh the guard only
-    python C:/GithubMaster/loadout/starts/seed/seed.base/seed.py C:/<folder> --add <package> --purpose "<one sentence>"
+    python <GithubMaster>/loadout/starts/seed/seed.base/seed.py C:/<folder> --purpose "<one sentence>"
+    python <GithubMaster>/loadout/starts/seed/seed.base/seed.py C:/<folder> --update      # refresh the guard only
+    python <GithubMaster>/loadout/starts/seed/seed.base/seed.py C:/<folder> --add <package> --purpose "<one sentence>"
                                                                                            # a second package, with its own tests
-    python C:/GithubMaster/loadout/starts/seed/seed.base/seed.py --selftest                # prove it, in a temp folder
+    python <GithubMaster>/loadout/starts/seed/seed.base/seed.py --selftest                # prove it, in a temp folder
 
 One file, by design. Every byte a new repo gets is in this file, so there is no
 skeleton directory to drift out of step with the script that copies it, and no way to
 half-install. Seventeen files land, all of them stdlib-only, and none of them refers
-to this preset again: once a repo is seeded it does not care whether C:/GithubMaster
+to this preset again: once a repo is seeded it does not care whether <GithubMaster>
 still exists, moved, or changed. That is the only honest way to stop depending on a
 future version of a preset - do not depend on the present one either.
 
@@ -43,7 +43,7 @@ SEED_VERSION = "seed/1"
 # The whole protection, in one file, in the repo it protects. Stdlib only. No import
 # from this preset, so it keeps working if the preset is deleted.
 
-# The guard is C:/GithubMaster/loadout/guards/layout/guard.py, the one layout guard every workspace
+# The guard is <GithubMaster>/loadout/guards/layout/guard.py, the one layout guard every workspace
 # gets. Seed copies it into the repo, which then needs nothing here.
 GUARD = (Path(__file__).resolve().parents[3] / "guards" / "layout" / "guard.py").read_text(encoding="utf-8")
 
@@ -160,7 +160,7 @@ def check_guard() -> tuple:
             wrong.append(("allowed " if should else "refused ") + label)
     if wrong:
         return False, "the guard is not working: " + "; ".join(wrong)
-    return True, ("stamp matches, corpus of " + str(len(live.REFUSE_SHELL) + len(live.ALLOW_SHELL))
+    return True, ("stamp matches, corpus of " + str(len(live.REFUSE_SHELL) + len(live.ALLOW_SHELL) + len(live.FOLDER_SHELL))
                   + " holds, and it refuses " + str(len(BATTERY)) + " live payloads")
 
 
@@ -219,7 +219,7 @@ PROJPURPOSE
 
 ## Start here
 1. Before finishing, `python tools/check.py` must print ALL CHECKS PASS (the Stop hook runs it). A plan
-   item is done only when marked `[x]` with the test that proves it. A CLAUDE.md, if any, is Max's own;
+   item is done only when marked `[x]` with the test that proves it. A CLAUDE.md, if any, is PROJOWNER's own;
    `.claude/hooks/rule_guard.py` keeps sessions from writing one.
 2. `docs/60-plans/ACTIVE.md` - the one plan.
 3. The newest file in `docs/80-sessions/handoffs/` - what the last session did.
@@ -555,7 +555,7 @@ NAME_OK = re.compile(r"^[a-z][a-z0-9_]*$")
 
 def fill(text: str, values: dict) -> str:
     for key in ("PROJUPPER", "PROJNAME", "PROJPURPOSE", "PROJDATE", "PROJTIME",
-                "PROJSTAMP", "SEEDVERSION"):
+                "PROJSTAMP", "SEEDVERSION", "PROJOWNER"):
         text = text.replace(key, values[key])
     return text
 
@@ -564,7 +564,8 @@ def values_for(package: str, purpose: str) -> dict:
     now = dt.datetime.now()
     return {"PROJNAME": package, "PROJUPPER": package.upper(), "PROJPURPOSE": purpose,
             "PROJDATE": now.strftime("%Y-%m-%d"), "PROJTIME": now.strftime("%H:%M"),
-            "PROJSTAMP": now.strftime("%Y-%m-%d_%H%M"), "SEEDVERSION": SEED_VERSION}
+            "PROJSTAMP": now.strftime("%Y-%m-%d_%H%M"), "SEEDVERSION": SEED_VERSION,
+            "PROJOWNER": sibling("settings_merge", ".").owner()}   # what this PC's owner is called
 
 
 def write(path: Path, text: str) -> None:
@@ -588,7 +589,7 @@ def install_guard(repo: Path) -> None:
 
 
 def rule_guard():
-    """rule_guard.py from C:/GithubMaster/loadout/guards/rules/rules.base/rule_guard.py. Copied into the repo, so the
+    """rule_guard.py from <GithubMaster>/loadout/guards/rules/rules.base/rule_guard.py. Copied into the repo, so the
     seeded repo still needs no preset afterwards."""
     return sibling("rule_guard", "guards/rules/rules.base")
 
@@ -718,7 +719,7 @@ def doctor(folder: Path) -> int:
     print("  stamp        " + ("matches" if stamp == now else
                                ("MISSING" if not stamp else "DOES NOT MATCH - the guard changed")))
     problems = live.self_check()
-    print("  corpus       " + ("holds (" + str(len(live.REFUSE_SHELL) + len(live.ALLOW_SHELL))
+    print("  corpus       " + ("holds (" + str(len(live.REFUSE_SHELL) + len(live.ALLOW_SHELL) + len(live.FOLDER_SHELL))
                                + " cases)" if not problems else
                                str(len(problems)) + " FAILING: " + "; ".join(problems[:3])))
     stray, misplaced = live.sweep(), live.audit()
@@ -931,7 +932,8 @@ def main() -> int:
                                                 or next(iter(dupes.reordered(package, [h for h in have if dupes.words(h) == dupes.words(package)])), ""))
         if twin:
             parser.error("src/" + package + " would be a second " + twin + ", which this repo already has. Extend src/"
-                         + twin + ". A deliberate twin is Max's decision.")
+                         + twin + ". A deliberate twin is "
+                         + sibling("settings_merge", ".").owner() + "'s decision.")
         if "for script in scripts" not in gate.read_text(encoding="utf-8"):
             parser.error("this repo's tools/check.py runs one test script only. Run --update first, then --add.")
         made = add_package(folder, package, args.purpose.strip())
@@ -944,7 +946,8 @@ def main() -> int:
     twin = dupes.twin_workspace(folder)
     if twin:
         parser.error(folder.name + " is a version of " + twin + ", which is already beside it. Work in " + twin
-                     + ". A rebuild is Max's decision: he adds `" + folder.name + "` to " + str(dupes.MACHINE_ALLOWED) + ".")
+                     + ". A rebuild is " + sibling("settings_merge", ".").owner()
+                     + "'s decision: they add `" + folder.name + "` to " + str(dupes.MACHINE_ALLOWED) + ".")
     if not args.purpose.strip():
         parser.error("--purpose is required: one sentence saying what this is")
     package = (args.name or folder.name).lower().replace("-", "_").replace(".", "_")

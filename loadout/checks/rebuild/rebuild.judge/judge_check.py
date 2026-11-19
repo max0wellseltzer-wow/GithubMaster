@@ -153,7 +153,7 @@ def check() -> int:
         print(f"REDOES: {rel} does the job {existing} already does:{why}")
     print("A small model read the outlines and can be wrong, so read the existing file yourself. If it does the job, "
           "use or extend it and delete the new one. If the new file really does something else, say what in its "
-          f"docstring and it will be read again. A deliberate second build is Max's decision: one line in {guard.ALLOWED}.")
+          f"docstring and it will be read again. A deliberate second build is {guard.OWNER}'s decision: one line in {guard.ALLOWED}.")
     return 1
 
 
@@ -188,7 +188,7 @@ def selftest() -> int:
         cases += [("the same file again fails", run("NEW src/quote_cache.py"), 1),
                   ("and is not sent to the model twice", len(calls), asked)]
         (root / guard.ALLOWED).write_text("quote_cache\n", encoding="utf-8")
-        cases.append(("a second build Max allowed", run("REDOES src/quote_cache.py = src/price_store.py: same"), 0))
+        cases.append(("a second build the owner allowed", run("REDOES src/quote_cache.py = src/price_store.py: same"), 0))
         (root / guard.ALLOWED).unlink()
         (root / "src/quote_cache.py").write_text("def tiny(value):\n    return value\n", encoding="utf-8")
         asked = len(calls)

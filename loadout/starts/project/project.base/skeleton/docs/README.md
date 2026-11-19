@@ -8,7 +8,7 @@ Numbered by kind (Diátaxis types + decisions/plans/research/sessions). Lower nu
 | `20-how-to/` | doing | "how do I do X?" |
 | `30-reference/` | looking up | "what is the exact fact?" |
 | `40-explanation/` | understanding | "why is it this way?" |
-| `50-decisions/` | Max's rulings | "what did Max decide?" |
+| `50-decisions/` | PROJOWNER's rulings | "what did PROJOWNER decide?" |
 | `60-plans/` | the plan | "what are we building next?" |
 | `70-research/` | ideas, preregs, findings | "what have we tested?" |
 | `80-sessions/` | handoffs, logs | "what happened last?" |

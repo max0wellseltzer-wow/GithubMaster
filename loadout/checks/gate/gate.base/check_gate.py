@@ -29,6 +29,7 @@ from pathlib import Path
 GIT_LENDS = ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX")
 HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 CHECKS = "config/checks.txt"
 TAIL = 30
 LIMIT = 8        # Max, 2026-11-16: keep 8. It is also Claude Code's own cap on a Stop hook sending a session back.
@@ -117,14 +118,15 @@ def stop(event: dict) -> int:
                   f"This work is not finished.\n{tail}"}))
             return 0
         print(f"CHECK FAILED: `{command}` (sent back {count} of {LIMIT}). Fix what it names before finishing. "
-              f"After {LIMIT} the response is shut down and Max is shown the failure. If it needs a decision "
-              f"that is Max's, ask him and say so in your final message; do not work around it.\n{tail}",
+              f"After {LIMIT} the response is shut down and {OWNER} is shown the failure. If it needs a decision "
+              f"that is {OWNER}'s, ask them and say so in your final message; do not work around it.\n{tail}",
               file=sys.stderr)
         return 2
     return 0
 
 
 def main() -> int:
+    global ROOT
     sys.stdout.reconfigure(encoding="utf-8")
     if "--list" in sys.argv:
         print("\n".join(commands()) or "(no checks)")
@@ -135,6 +137,14 @@ def main() -> int:
         event = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
         event = {}
+    event = event if isinstance(event, dict) else {}
+    # In a git worktree Claude Code runs the main checkout's hooks and names the worktree only in the event,
+    # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
+    # Without this a session in a worktree is never checked, and is sent back for what another left in the main one.
+    asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
+    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
     return stop(event)
 
 

@@ -40,7 +40,7 @@ MIN_ISLAND = 150      # lines of new code that stand alone
 MIN_REPO = 300        # with less code than this there is nothing to rebuild
 IMPORT = re.compile(r"^\s*(?:from\b|import\b|use\b|#include\b|using\b)|\b(?:require|import)\s*\(|\bimportlib\b|\bfrom\s+['\"]")
 WORD = re.compile(r"[A-Za-z_]\w*")
-STATE = ".git/island-reported.json"
+STATE = "island-reported.json"      # in the checkout's git folder (guard.home): in a git worktree .git is a file
 
 
 def git(*args: str) -> str:
@@ -120,7 +120,7 @@ def check(strict: bool) -> int:
     found = islands()
     if not found:
         return 0
-    state = guard.ROOT / STATE
+    state = (guard.home() or guard.ROOT / ".git") / STATE
     mark = hashlib.sha1(json.dumps(found).encode()).hexdigest()
     if not strict and state.parent.is_dir():
         if mark in json.loads(guard.read(state) or "[]"):
@@ -136,8 +136,8 @@ def check(strict: bool) -> int:
             print(f"  existing code with the same words ({', '.join(shared)}): {file}")
     print("That is what a rebuild looks like. Three ways out. If existing code already does this job, use it and "
           "delete the new files. If this is new work, join it to the code that will call it. If it is a deliberate "
-          f"second build, that is Max's decision, not yours: he adds its folder to {guard.ALLOWED}. Ask him, say "
-          "so in your final message, and do not build further on it until he answers."
+          f"second build, that is {guard.OWNER}'s decision, not yours: they add its folder to {guard.ALLOWED}. Ask them, say "
+          "so in your final message, and do not build further on it until they answer."
           + ("" if strict else " Reported once; it will not block again unless the island changes."))
     return 1
 
@@ -166,7 +166,7 @@ def selftest() -> int:
                  ("the same island again, already reported", run(), 0),
                  ("the same island, --strict", run(True), 1)]
         (root / guard.ALLOWED).write_text("src/fast\n", encoding="utf-8")
-        cases.append(("an island Max allowed", run(True), 0))
+        cases.append(("an island the owner allowed", run(True), 0))
         (root / guard.ALLOWED).unlink()
         (root / "src/fast/runner.py").write_text(
             "from fast import engine\nfrom app import price_store\n\ndef go(value):\n    return engine.fetch(price_store.load_prices(value))\n",
@@ -175,6 +175,12 @@ def selftest() -> int:
         (root / "src/fast/runner.py").unlink()
         (root / "src/fast/engine.py").write_text("def fetch(value):\n    return value\n", encoding="utf-8")
         cases.append(("a small new file that uses nothing", run(True), 0))
+        # in a git worktree .git is a file: an island there must still be reported once, not at every reply's end
+        subprocess.run(["git", "worktree", "add", "-q", str(root / "tree"), "-b", "tree"], cwd=root, capture_output=True)
+        guard.ROOT = root / "tree"
+        (guard.ROOT / "src/fast").mkdir(parents=True)
+        (guard.ROOT / "src/fast/engine.py").write_text("def fetch(value):\n" + filler + "    return value\n", encoding="utf-8")
+        cases += [("an island in a git worktree", run(), 1), ("the same island there, already reported", run(), 0)]
         problems = [f"{label}: wanted {want}, got {got}" for label, got, want in cases if got != want]
     for line in problems:
         print("  " + line, file=sys.stderr)

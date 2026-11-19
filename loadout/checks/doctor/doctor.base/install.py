@@ -4,7 +4,8 @@
 
 One SessionStart hook that runs loadout/doctorGHM.py --start on the workspace. It prints nothing while every
 piece is present, current and running, so it costs a session no context then; a fault is one line each
-(what the lines mean: the docstring of loadout/doctorGHM.py). It never blocks a session from starting.
+(what the lines mean: the docstring of loadout/doctorGHM.py), told to one session and not again to the next
+ones until a day has passed. It never blocks a session from starting.
 Nothing is copied into the workspace: the hook runs the doctor where GithubMaster keeps it, at the path this
 installer was run from, because the doctor compares the workspace with GithubMaster and is nothing without it.
 Stacks on anything. On GithubMaster itself it is installed the same way.

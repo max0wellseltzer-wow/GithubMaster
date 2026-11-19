@@ -1,6 +1,6 @@
 """graphify.base, plus one graph across repos: a session is told when another repo already has what it is about to build.
 
-    python "C:/GithubMaster/loadout/kits/graphify/graphify.base+repos/install.py" <repo> [--repo <path> ...]
+    python "<GithubMaster>/loadout/kits/graphify/graphify.base+repos/install.py" <repo> [--repo <path> ...]
 
 Needs graphify.base installed first (this repo's own graph, kept fresh). --repo adds another repo to
 config/repos.txt; each must have its own graph (graphify.base there too). graph_repos.py merges them into
@@ -30,7 +30,7 @@ def install(repo: Path, others: list) -> None:
         raise SystemExit("REFUSED: graphify.base+repos needs graphify.base installed first.")
     shutil.copyfile(HERE / "graph_repos.py", repo / ".claude" / "hooks" / "graph_repos.py")
     settings_merge.append_lines(repo / FILE, ["# One repo path per line. Their graphs and this repo's are kept as one.",
-                                              "# Max adds a line; a stack adds one with --repo. Sessions cannot edit this file."])
+                                              f"# {settings_merge.owner()} adds a line; a stack adds one with --repo. Sessions cannot edit this file."])
     settings_merge.append_lines(repo / FILE, [Path(other).resolve().as_posix() for other in others])
     settings_merge.append_lines(repo / "config" / "do-not-edit.txt", [FILE])
     settings_merge.allow_new(repo, [FILE], "graphify.base+repos")

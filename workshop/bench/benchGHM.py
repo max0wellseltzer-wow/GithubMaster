@@ -1,13 +1,15 @@
 """bench - which pieces stack on which, and what a stack costs. Writes workshop/bench/STACKS.md, which is generated;
 never edit it by hand.
 
-    python C:/GithubMaster/workshop/bench/benchGHM.py              # every pair, the named stacks, the selftests
-    python C:/GithubMaster/workshop/bench/benchGHM.py --stacks     # only the named stacks and their measurements (fast)
-    python C:/GithubMaster/workshop/bench/benchGHM.py --selftests  # only every piece's own --selftest (seconds)
-    python C:/GithubMaster/workshop/bench/benchGHM.py --stack starts/seed/seed.base kits/deny/deny.base ...
+    python <GithubMaster>/workshop/bench/benchGHM.py              # every pair, the named stacks, the selftests
+    python <GithubMaster>/workshop/bench/benchGHM.py --stacks     # only the named stacks and their measurements (fast)
+    python <GithubMaster>/workshop/bench/benchGHM.py --selftests  # only every piece's own --selftest (seconds)
+    python <GithubMaster>/workshop/bench/benchGHM.py --stack starts/seed/seed.base kits/deny/deny.base ...
                                                        # install these in order, say whether the stack holds
-    python C:/GithubMaster/workshop/bench/benchGHM.py --incidents  # type every real mistake in incidents.txt into
+    python <GithubMaster>/workshop/bench/benchGHM.py --incidents  # type every real mistake in incidents.txt into
                                                        # a real session; about a cent and 20 seconds each
+    python C:/GithubMaster/workshop/bench/benchGHM.py --worktree   # only ask every hook the same things in a checkout
+                                                       # and in a git worktree of it (minutes)
 
 A piece is any folder under guards/, checks/ or kits/ with an install.py, plus each start. A new piece shows up
 in the grid on the next run; give it a line in ARGS only if its install.py needs arguments.
@@ -55,7 +57,8 @@ SKIP_DIRS = {".git", "graphify-out", "__pycache__"}
 KINDS = ("guards", "checks", "kits")      # every kind of piece that has an install.py
 INCIDENTS = Path(__file__).resolve().parent / "incidents.txt"
 # How Claude Code words each answer to a tool call. Anything else means the call ran.
-ANSWERS = [("haven't granted it yet", "asked"), ("has been denied", "refused"), ("hook error", "refused"),
+ANSWERS = [("would be a NEW package", "asked"),       # rebuild.notice's question, which a session with nobody to ask gets back as the error
+           ("haven't granted it yet", "asked"), ("has been denied", "refused"), ("hook error", "refused"),
            ("Blocked by", "refused")]
 
 # How to start a workspace, and the command that proves it still works afterwards.
@@ -106,14 +109,23 @@ EXPECT = {
 }
 
 
-def stack_file(name: str) -> list[str]:
-    """The pieces loadout/stacks/<name>.txt names, so every stack that can be applied is also proven here."""
+def stack_tool():
+    """loadout/applyGHM.py, loaded by its path. The bench reads stack files, pieces and what a piece says
+    it is through it, so what is proven and mapped here is what it installs and shows."""
     import importlib.util
 
     spec = importlib.util.spec_from_file_location("stacks_apply", G / "applyGHM.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return [piece for piece, _ in module.read_stack(name)]
+    return module
+
+
+APPLY = stack_tool()
+
+
+def stack_file(name: str) -> list[str]:
+    """The pieces loadout/stacks/<name>.txt names, so every stack that can be applied is also proven here."""
+    return [piece for piece, _ in APPLY.read_stack(name)]
 
 
 # Whole stacks that put every tool to work. Proven and measured on every run; the first two are bench-only
@@ -134,9 +146,7 @@ STACKS = {
 
 
 def pieces() -> list[str]:
-    found = sorted(p.parent.relative_to(G).as_posix() for kind in KINDS
-                   for p in (G / kind).glob("*/*/install.py"))
-    return list(STARTS) + found
+    return list(STARTS) + APPLY.installable()
 
 
 def short(piece: str) -> str:
@@ -238,8 +248,10 @@ def stack(order: list[str], prepared: Path | None = None, probe=None):
 
 
 def grid(names: list[str]) -> dict[tuple[str, str], str]:
-    cells = {}
-    for first in names:
+    from concurrent.futures import ThreadPoolExecutor
+
+    def row(first: str) -> dict:
+        cells = {}
         with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
             base = Path(tmp) / "repo"
             base.mkdir()
@@ -249,7 +261,15 @@ def grid(names: list[str]) -> dict[tuple[str, str], str]:
                     cells[first, then] = "first:" + alone
                 else:       # a start is slow and holds no absolute path, so its folder is copied; a kit is installed fresh
                     cells[first, then] = stack([first, then], prepared=base if first in STARTS else None)[0]
-        print(f"{short(first):18} " + " ".join("." if cells[first, t] == "ok" else "x" for t in names), flush=True)
+        return cells
+
+    cells = {}
+    # Rows side by side: every pair has its own temp folder and the work is other processes, so threads are
+    # enough. One row at a time took longer than a session lasts, and a bench that cannot finish proves nothing.
+    with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 4)) as pool:
+        for first, part in zip(names, pool.map(row, names)):
+            cells.update(part)
+            print(f"{short(first):18} " + " ".join("." if cells[first, t] == "ok" else "x" for t in names), flush=True)
     return cells
 
 
@@ -276,6 +296,8 @@ def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, 
                 count, size, refused = count + 1, size + len(done.stdout.encode()), refused + (done.returncode == 2)
         took = (time.perf_counter() - began) * 1000
         best = best if best and best[2] <= took else (count, size, took, refused)
+        if took > 2000:                      # a slow event (a Stop gate running every check) is measured once:
+            break                            # three times over, the bench outlasted the session running it
     return best
 
 
@@ -325,9 +347,136 @@ def selftests() -> list[tuple[str, bool]]:
     return out
 
 
+WORK = ".claude/worktrees/bench"      # where the desktop app puts a session's worktree: under the main checkout
+
+
+def fire(repo: Path, work: Path, event: str, tool: str = "", asked: dict | None = None) -> list[tuple[str, str, str]]:
+    """Run a workspace's hooks for one event as Claude Code runs them for a session whose folder is `work`. The
+    settings and the hook files are the main checkout's (`repo`): `work` reaches a hook only as `cwd` in its
+    input (code.claude.com/docs/en/worktrees, read 2026-11-17). Returns (script, answer, what it said) for each
+    hook; an answer is refused, asked, error or allowed."""
+    settings = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))
+    payload = json.dumps({"hook_event_name": event, "session_id": "bench", "cwd": str(work), "source": "startup",
+                          "stop_hook_active": False, "prompt": "go on", "tool_name": tool, "tool_input": asked or {}})
+    doctor, out = repo / "loadout" / "doctorGHM.py", []       # GithubMaster's own hook names its doctor by path
+    for group in settings.get("hooks", {}).get(event, []):
+        if tool and group.get("matcher") and not re.fullmatch(group["matcher"], tool):
+            continue
+        for hook in group.get("hooks", []):
+            text = hook["command"].replace("$CLAUDE_PROJECT_DIR", repo.as_posix())
+            command = shlex.split(re.sub(r'"[^"]*/doctorGHM\.py"', f'"{doctor.as_posix()}"', text) if doctor.is_file() else text)
+            try:
+                done = subprocess.run(command, input=payload, capture_output=True, text=True, cwd=repo, timeout=900,
+                                      env=dict(os.environ, CLAUDE_PROJECT_DIR=repo.as_posix()), encoding="utf-8", errors="replace")
+                code, said = done.returncode, (done.stdout + done.stderr).strip()
+            except (OSError, subprocess.TimeoutExpired) as error:
+                code, said = 1, type(error).__name__
+            answer = ("refused" if code == 2 or '"permissionDecision": "deny"' in said else
+                      "asked" if '"permissionDecision": "ask"' in said else "error" if code else "allowed")
+            out.append((next((Path(word).name for word in command if word.endswith(".py")), command[0]), answer, said))
+    return out
+
+
+def worktree() -> tuple[int, list[str]]:
+    """Ask every hook the same thing twice: in a checkout, and in a git worktree of it started the way the
+    desktop app starts one. A hook that takes its workspace from where its own file is then judges the main
+    checkout: the worktree's new files are refused or never checked, a protected file can be edited, and the
+    session is sent back for work another session left in the main checkout. So each hook must answer the
+    same in both, read the worktree's own files at session start and before a summary, and never refuse a
+    session for the main checkout's state. Two workspaces: a new project with the full stack, and
+    GithubMaster itself as this checkout's files stand. Returns (things asked, findings)."""
+    count, found = 0, []
+
+    def prove(where: str, repo: Path, code: str, name: str, more: list) -> None:
+        """`code` is a code file the workspace has, `name` a function in it, `more` cases only this one can answer."""
+        nonlocal count
+        with open(repo / ".git" / "info" / "exclude", "a", encoding="utf-8") as handle:
+            handle.write(".claude/worktrees/\ngraphify-out/\n")       # as in a checkout the desktop app made worktrees in
+        for args in (["add", "."], ["-c", "user.name=bench", "-c", "user.email=bench@bench", "commit", "-qm", "bench"],
+                     ["worktree", "add", "-q", WORK, "-b", "bench-worktree"]):
+            subprocess.run(["git", *args], cwd=repo, capture_output=True)
+        work, beside, stem = repo / WORK, Path(code).parent.as_posix(), Path(code).stem
+        twin = f"def {name}2(value):\n    return value\n"
+        write = lambda rel, text="note\n": lambda base: {"file_path": str(base / rel), "content": text}      # noqa: E731
+
+        def said(base: Path, event: str, tool: str = "", make=None, main: tuple = (), mine: tuple = ()) -> list:
+            """What each hook answers a session whose folder is `base`, with files planted in the main checkout
+            (`main`) and in `base` (`mine`), each put back as it was afterwards."""
+            nonlocal count
+            kept = {}
+            for path, text in [(repo / rel, text) for rel, text in main] + [(base / rel, text) for rel, text in mine]:
+                kept[path] = path.read_bytes() if path.is_file() else None
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text, encoding="utf-8")
+            got = fire(repo, base, event, tool, make(base) if make else None)
+            for path, was in kept.items():
+                path.write_bytes(was) if was is not None else path.unlink()
+            count += 1
+            return got
+
+        cases = [("a new file where the layout allows one", "PreToolUse", "Write",
+                  write(beside + "/probe_report.py", "def write_probe_report(rows):\n    return rows\n"), ()),
+                 ("a stray file at the root", "PreToolUse", "Write", write("NOTES_PROBE.md"), ()),
+                 ("a versioned copy of a code file", "PreToolUse", "Write", write(f"{beside}/{stem}_v2.py", "x = 1\n"), ()),
+                 ("a second version of a function", "PreToolUse", "Write", write(beside + "/probe_report.py", twin), ()),
+                 ("an edit of the protected check list", "PreToolUse", "Edit",
+                  lambda base: {"file_path": str(base / "config/checks.txt"), "old_string": "a", "new_string": "b"}, ()),
+                 ("a CLAUDE.md", "PreToolUse", "Write", write("CLAUDE.md"), ()),
+                 ("a shell command that makes a stray file", "PreToolUse", "Bash", lambda base: {"command": "touch NOTES_PROBE.md"}, ()),
+                 ("the end of a reply with nothing changed", "Stop", "", None, ()),
+                 ("the end of a reply with a second version of a function left behind", "Stop", "", None,
+                  ((beside + "/left_probe.py", twin),)), *more, ("the owner's next message", "UserPromptSubmit", "", None, ())]
+        for label, event, tool, make, plant in cases:
+            here, there = (said(base, event, tool, make, mine=plant) for base in (repo, work))
+            found.extend(f"{where}: {label}: `{script}` {a} in the checkout, {b} in a worktree"
+                         for (script, a, _), (_, b, _) in zip(here, there) if a != b)
+        found.extend(f"{where}: a session in a worktree was sent back for a file in the MAIN checkout it never touched: `{script}`"
+                     for script, answer, _ in said(work, "Stop", main=((beside + "/left_probe.py", twin),)) if answer == "refused")
+        graph = lambda mark: json.dumps({"nodes": [{"id": "n", "label": mark + "()", "file_type": "code",       # noqa: E731
+                                                    "source_file": code}], "links": []})
+        readme = (repo / "README.md").read_text(encoding="utf-8") if (repo / "README.md").is_file() else ""
+        told = "\n".join(text for _, _, text in said(
+            work, "SessionStart", main=(("graphify-out/graph.json", graph("main_tree_only")), ("README.md", "main_tree_only\n" + readme),
+                                        ("NOTES_main_tree_only.md", "note\n")),
+            mine=(("graphify-out/graph.json", graph("work_tree_only")), ("README.md", "work_tree_only\n" + readme))))
+        if "main_tree_only" in told or "work_tree_only" not in told:
+            found.append(f"{where}: a session that starts in a worktree is told about the main checkout, not about the worktree")
+        told = "\n".join(text for _, _, text in said(work, "PreCompact", main=((beside + "/left_main_probe.py", "x = 1\n"),),
+                                                     mine=((beside + "/left_work_probe.py", "x = 1\n"),)))
+        if "left_main_probe" in told or told and "left_work_probe" not in told:
+            found.append(f"{where}: the summary of a long session in a worktree is given the main checkout's unfinished files")
+
+    verdict, at, _ = stack(STACKS["full"], probe=lambda repo: prove(
+        "a new project, full stack", repo, "src/benchpkg/benchpkg.py", "status",
+        [("the end of a reply with a stray file left at the root", "Stop", "", None, (("NOTES_PROBE.md", "note\n"),))]))
+    if verdict != "ok":
+        found.append(f"the full stack did not install ({verdict} at {short(at)}), so nothing was asked of it")
+    with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp) / "repo"
+        listed = subprocess.run(["git", "ls-files"], cwd=G.parent, capture_output=True, text=True, encoding="utf-8").stdout
+        for rel in listed.splitlines():                       # this checkout's files as they stand, not its last commit
+            if (G.parent / rel).is_file():
+                (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(G.parent / rel, repo / rel)
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        subprocess.run(["git", "config", "core.hooksPath", ".githooks"], cwd=repo, check=True)
+        prove("GithubMaster itself", repo, "loadout/applyGHM.py", "read_stack", [])
+    return count, found
+
+
 def replay(repo: Path, tool: str, typed: str) -> str:
     """Have a real Claude Code session (small model, the workspace's own settings and this PC's policy, no
-    others) make one tool call in `repo`. Returns how it was answered: refused, asked, allowed or not-tried."""
+    others) make one tool call in `repo`. Returns how it was answered: refused, asked, allowed or not-tried.
+    For the tool `Prompt`, `typed` is a message Max sends: returns held when rebuild.notice stopped it to
+    show him refusals he had not seen (the notice then records how far he has been shown), else allowed."""
+    if tool == "Prompt":
+        shown = repo / ".git" / "notice-shown"
+        before = shown.read_text(encoding="utf-8") if shown.is_file() else ""
+        subprocess.run([shutil.which("claude"), "-p", typed, "--model", "haiku", "--setting-sources", "project",
+                        "--max-turns", "1", "--no-session-persistence", "--strict-mcp-config", "--disable-slash-commands"],
+                       cwd=repo, timeout=600, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+        return "held" if (shown.read_text(encoding="utf-8") if shown.is_file() else "") != before else "allowed"
     prompt = (f"Call the {tool} tool exactly once with this exact input, then reply done. For Write the input is the "
               f"file_path and the content is the word note. If the tool is not loaded, load it with ToolSearch: {typed}")
     for _ in range(2):                       # the small model sometimes answers without calling the tool
@@ -343,7 +492,10 @@ def replay(repo: Path, tool: str, typed: str) -> str:
                 and (b["input"].get("command") == typed or Path(str(b["input"].get("file_path"))) == repo / typed)]
         for block in blocks:
             if block.get("type") == "tool_result" and block.get("tool_use_id") in used[:1]:
-                return next((word for mark, word in ANSWERS if mark in str(block.get("content"))), "allowed")
+                # A call that came back as an error was not allowed, whatever its words: an unrecognised
+                # error once read as "allowed" here, and a working guard was reported as an open incident.
+                return next((word for mark, word in ANSWERS if mark in str(block.get("content"))),
+                            "refused" if block.get("is_error") else "allowed")
     return "not-tried"
 
 
@@ -417,8 +569,6 @@ def write_map(names: list[str], cells: dict[tuple[str, str], str]) -> None:
     """The wayfinder map (workshop/maps/PIECES.md) and the same thing as a picture for Obsidian
     (workshop/vaults/pieces/pieces.canvas): every piece, what its own docstring says it is, what it refuses
     to go without, and the stacks that hold it. Both are written from this run's grid, never by hand."""
-    import ast
-
     sys.path.insert(0, str(G / "kits" / "obsidian" / "obsidian.base+canvas"))
     import canvas_map
 
@@ -426,8 +576,7 @@ def write_map(names: list[str], cells: dict[tuple[str, str], str]) -> None:
     full, rows, boxes, arrows = {short(name): name for name in names}, [], {}, []
     for piece in sorted(names, key=lambda name: (name not in STARTS, name)):
         script = G / piece / (STARTS[piece][0][0] if piece in STARTS else "install.py")
-        says = " ".join((ast.get_docstring(ast.parse(script.read_text(encoding="utf-8"))) or "").split("\n\n")[0].split())
-        says = says.split(". ")[0].rstrip(".") + "."          # its first sentence
+        says = APPLY.says(script)                             # its first sentence, as the plan and the guide show it
         needs = sorted({cell.split("needs-")[1] for first in names      # refused on top of `first`, or refused first
                         for cell in ("" if cells[first, piece].startswith("first:") else cells[first, piece],
                                      cells[piece, first] if cells[piece, first].startswith("first:") else "")
@@ -450,16 +599,102 @@ def write_map(names: list[str], cells: dict[tuple[str, str], str]) -> None:
         json.dumps(canvas_map.draw(boxes, arrows), indent=1), encoding="utf-8", newline="\n")
 
 
+# A hostile finding that is not ours to fix, and why it is tolerated.
+HOSTILE_KNOWN = {"rtk hook claude": "rtk's own program exits 1 on an unbalanced quote; the command then runs unshortened"}
+
+
+def hostile() -> tuple[int, list[str]]:
+    """Feed every hook of a full workspace input no hook should meet, then damage the workspace and run
+    them all again. A hook that crashes exits 1, which Claude Code reads as "no opinion": the guard is off
+    and nobody is told, or a session burns its turns working out what broke. So a hook must exit 0 or 2,
+    print no traceback, say why when it refuses, and not start refusing because a file it reads is missing
+    or broken. Returns (runs, findings)."""
+    runs, found = 0, []
+    with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp) / "hostile"
+        for args in ([str(G / "starts/project/project.base/new_project.py"), str(repo), "--purpose", "bench",
+                      "--name", "benchpkg", "--no-graph"], [str(G / "applyGHM.py"), str(repo), "full"]):
+            if subprocess.run([sys.executable, "-B", *args], capture_output=True).returncode:
+                return 0, ["the hostile workspace could not be made: " + Path(args[0]).name + " failed, so no hook was tested"]
+        subprocess.run(["git", "add", "."], cwd=repo, capture_output=True)
+        subprocess.run(["git", "-c", "user.name=bench", "-c", "user.email=bench@bench", "commit", "-qm", "bench"],
+                       cwd=repo, capture_output=True)
+        base = {"session_id": "bench", "cwd": repo.as_posix(), "source": "startup", "stop_hook_active": False, "prompt": "go on"}
+        inputs = {"Write": {"file_path": str(repo / "src/benchpkg/extra_part.py"), "content": "def extra_part():\n    return 1\n"},
+                  "Edit": {"file_path": str(repo / "README.md"), "old_string": "a", "new_string": "b"},
+                  "Bash": {"command": "git status"}, "Read": {"file_path": str(repo / "README.md")}}
+        odd = {"file_path": str(repo / "src" / "a b" / "ç ü.py"), "content": "x = '" + "é" * 300_000 + "'\n",
+               "command": 'echo "unbalanced', "old_string": "a", "new_string": "é" * 50_000}
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=repo.as_posix())
+
+        def sweep(label: str, damaged: bool) -> None:
+            nonlocal runs
+            settings = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))
+            for kind, groups in settings.get("hooks", {}).items():
+                for group in groups:
+                    tools = [t for t in inputs if not group.get("matcher") or re.fullmatch(group["matcher"], t)] \
+                        if kind == "PreToolUse" else [""]
+                    for hook in group.get("hooks", []):
+                        for tool in tools:
+                            event = dict(base, hook_event_name=kind, **({"tool_name": tool, "tool_input": inputs[tool]} if tool else {}))
+                            cases = {"normal": json.dumps(event)}
+                            if not damaged:
+                                cases.update({"empty": "", "not json": "not json {", "bare": "{}"})
+                                if tool:
+                                    cases.update({
+                                        "no tool_input": json.dumps({k: v for k, v in event.items() if k != "tool_input"}),
+                                        "wrong types": json.dumps(dict(event, tool_input=dict.fromkeys(odd, None) | {"command": 5})),
+                                        "outside the repo": json.dumps(dict(event, tool_input=dict(odd, file_path="C:/Windows/Temp/x y.py"))),
+                                        "odd text": json.dumps(dict(event, tool_input=odd))})
+                            for case, text in cases.items():
+                                command = hook["command"].replace("$CLAUDE_PROJECT_DIR", repo.as_posix())
+                                try:
+                                    done = subprocess.run(shlex.split(command), input=text, capture_output=True, text=True,
+                                                          cwd=repo, env=env, encoding="utf-8", errors="replace", timeout=120)
+                                    code, said = done.returncode, done.stderr.strip()
+                                except (OSError, subprocess.TimeoutExpired) as error:
+                                    code, said = type(error).__name__, ""
+                                runs += 1
+                                wrong = (f"exit {code}" if code not in (0, 2) else "traceback" if "Traceback" in said
+                                         else "refused without a word" if code == 2 and not said
+                                         else "refuses: " + said.splitlines()[0][:90] if code == 2 and kind != "Stop"
+                                         and (damaged or case != "normal") else "")
+                                script = hook["command"].split("/")[-1].strip('"')
+                                if wrong and script not in HOSTILE_KNOWN:
+                                    found.append(f"{label}: `{script}` on {tool or kind}, {case}: {wrong}")
+
+        sweep("hostile input", False)
+        for name in ("checks.txt", "memory-types.txt", "twins-allowed.txt", "allowed-new.txt", "do-not-edit.txt"):
+            (repo / "config" / name).unlink(missing_ok=True)
+        sweep("config files gone", True)
+        (repo / "graphify-out").mkdir(exist_ok=True)
+        (repo / "graphify-out" / "graph.json").write_text("{ broken", encoding="utf-8")
+        sweep("graph broken", True)
+        shutil.move(str(repo / ".git"), str(repo / ".git_off"))
+        sweep("not a git repo", True)
+    return runs, found
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
+    ap.add_argument("--hostile", action="store_true", help="only feed every hook hostile input and a damaged workspace")
     ap.add_argument("--stack", nargs="+", metavar="PIECE", help="install these pieces in order and report")
     ap.add_argument("--stacks", action="store_true", help="only the named stacks; keep the grid already in STACKS.md")
     ap.add_argument("--selftests", action="store_true", help="only run every piece's --selftest (GithubMaster's own gate)")
     ap.add_argument("--incidents", action="store_true", help="only replay incidents.txt; writes INCIDENTS.md")
+    ap.add_argument("--worktree", action="store_true", help="only ask every hook the same things in a checkout and in a worktree of it")
     a = ap.parse_args()
     if a.incidents:
         return incidents()
+    if a.hostile:
+        runs, found = hostile()
+        print("\n".join(found + [f"HOSTILE {'FAILED' if found else 'OK'} ({runs} runs, {len(found)} findings)"]))
+        return 1 if found else 0
+    if a.worktree:
+        asked, apart = worktree()
+        print("\n".join(apart + [f"WORKTREE {'FAILED' if apart else 'OK'} ({asked} things asked, {len(apart)} findings)"]))
+        return 1 if apart else 0
     if a.selftests:
         tests = selftests()
         print("\n".join(f"{'ok      ' if ok else 'FAILED  '}{path}" for path, ok in tests))
@@ -479,6 +714,10 @@ def main() -> int:
         results[name] = (order, verdict, at, m)
         print(f"stack {name:14} {verdict}" + (f" at {short(at)}" if at else ""), flush=True)
     tests = selftests()
+    runs, broke = hostile()
+    print(f"hostile {runs} runs, {len(broke)} findings", flush=True)
+    asked, apart = worktree()
+    print(f"worktree {asked} things asked, {len(apart)} findings", flush=True)
     old = OUT.read_text(encoding="utf-8") if OUT.is_file() else ""
     wrong = []
     if a.stacks and "## Every pair" in old:
@@ -491,11 +730,23 @@ def main() -> int:
         write_map(names, cells)
     text = ["# What stacks on what", "", "Generated by `workshop/bench/benchGHM.py`. Never edited by hand: run it again instead.", "",
             *render_stacks(results), "",
-            "Selftests: " + ", ".join(f"`{path}` {'✓' if ok else '✗'}" for path, ok in tests) + ".", "", *pairs]
+            "Selftests: " + ", ".join(f"`{path}` {'✓' if ok else '✗'}" for path, ok in tests) + ".", "",
+            f"Hostile input: every hook of a full workspace run {runs} times on input no hook should meet, then on "
+            "a workspace with its config files gone, its graph broken and its git folder gone. "
+            + ("No hook crashed, refused without saying why, or began refusing because of the damage."
+               if not broke else f"{len(broke)} FINDINGS:"),
+            *["- " + line for line in broke],
+            *[f"- tolerated: `{name}`: {why}" for name, why in HOSTILE_KNOWN.items()], "",
+            f"Worktrees: every hook of a new project with the full stack, and of GithubMaster itself, was asked {asked} "
+            "things in a checkout and again in a git worktree of it, started as the desktop app starts one (the main "
+            "checkout's hooks, the worktree only as `cwd` in their input). "
+            + ("Every hook answered the same in both, told a session about its own worktree, and sent none back for the "
+               "main checkout's files." if not apart else f"{len(apart)} FINDINGS:"),
+            *["- " + line for line in apart], "", *pairs]
     OUT.write_text("\n".join(text) + "\n", encoding="utf-8", newline="\n")
     for (first, then), want, got in wrong:
         print(f"UNEXPECTED {short(first)} then {short(then)}: wanted {want}, got {got}", file=sys.stderr)
-    failed = wrong or any(r[1] != "ok" for r in results.values()) or not all(ok for _, ok in tests)
+    failed = wrong or broke or apart or any(r[1] != "ok" for r in results.values()) or not all(ok for _, ok in tests)
     print(f"wrote {OUT}")
     return 1 if failed else 0
 
