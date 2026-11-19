@@ -1,5 +1,10 @@
 # CROSS-BENCH mission 2 (2026-11-17): tokeneconomizer x caveman, with megacave and Max's protocols
 
+**Closed 2026-11-18.** Section 9 says what was done about every finding and how each of the ten questions
+was closed. Where it differs from sections 1 to 8, section 9 is the later word. This file and its working
+files now live in `C:/SLOPprotocols/FromGithubMaster/mission2/`. Max sent the report to Microsoft the
+same day, submission VULN-269242 (9.3, question 4). Nothing here waits on anyone.
+
 Draft for discussion, run under `C:/SLOPprotocols/CROSS_BENCH_PROTOCOL.md`. Nothing is installed, wired
 or committed and no repo or settings file was changed. One thing was changed on Max's word: 23 leftover
 files holding his environment variables were deleted (section 5). This file and its working files are in
@@ -234,3 +239,92 @@ caveman-compress (0 invocations; sends file text to a model provider); a learned
    Recommended: yes.
 10. **Where this lives.** Shall this file and its working files stay in the scratchpad until you name a
     place? Recommended: yes; a reboot can clear the scratchpad, so name one if you want them kept.
+
+## 9. Closed, 2026-11-18
+
+Session `a8846eb3`, the day after the mission. Everything here was done on Max's word and checked by the
+session itself [me] unless a line says otherwise. The scripts and logs behind each number are in `closing/`.
+
+Max's words: "Yes, protect them". "Yes, give them back". "yes give everything back". "Yes, set it up".
+"close out all that is open, close out ALL gaps, and close the remaining loopholes tightly shut."
+"Address literally all of this completely so all of it is utterly, constitutionally and fundementally done
+and not mentioned almost ever again in the future."
+
+### 9.1 What changed on the PC
+
+| What | State now |
+|---|---|
+| The deny lists TE wrote | Given back with `te toolprune restore`: 738 entries (GithubMaster 101, `C:/Autotrade` 295, `C:/Users/Max` 199, `C:/Autotrade.3` 115, two worktrees 14 each). TE marks them kept. Section 5's table is history. |
+| Connector sign-in stubs | Denied again with `te toolprune apply`: 86 in `C:/Autotrade`, 90 in `C:/Users/Max`. Only servers whose whole catalog is `authenticate` and `complete_authentication`. |
+| Protection | One global `toolprune_protect` in `C:/Users/Max/.tokeneconomizer/config.json`, 11 patterns: `[A-Z]*` (every built-in tool, present or future) and the app's servers plus graphify. No repo-level copy, so the two cannot drift. The prune stays on `auto`. |
+| Worktree copies of the 101 | This session's is cleaned. A guard forbids a session writing in another worktree, so five remain. They are not read: a deny placed in a worktree's file did not remove the tool, and emptying the main checkout's list gave all 101 back at once. They go when their worktrees go. |
+| Queued lists | Empty in every store, no waiter running. A list queued before the protection existed would have been written without it (`fold.apply_pending` does not consult the protect list); the next fold rebuilt it without the protected names. |
+| The environment-file leak | Closed in the local copy. `winspawn.py` seals the environment for the Windows user (DPAPI) before writing it, never writes it unsealed, and removes spec files older than ten minutes. `leak/winspawn.patch`; four tests, three of them watched failing first. A real WMI spawn was run end to end. |
+
+### 9.2 Measured, where sections 1 to 8 had an estimate or nothing
+
+- **One request** (this session's `api-request-shape` records): system text 33,479 B; tools 38 definitions,
+  56,744 B at the start and 45, 66,191 B at the end. The largest family is the built-in browser, 22,388 B.
+  Section 5's "tool list was never sized" is closed.
+- **The give-back in GithubMaster**: one `deferred_tools_delta` of 101 names, 3,429 B, about 3.5% of a
+  request's system and tools. Names only; no definition came with them.
+- **Tokens, 27 GithubMaster transcripts**: cache read 987.8 M, cache write 32.8 M, output 5.0 M, fresh input
+  5,378. Output is 0.49% of tokens and, at price ratios 1 : 1.25 : 0.1 : 5, 15.2% of cost.
+- **What output is made of**, by bytes stored: tool calls 87.4%, reply prose 12.2%, thinking stored empty.
+  Reply prose is therefore at most 12.2% of output and 1.9% of cost. A terse mode that cut it by 40% would
+  save at most 0.7% of cost.
+- **TE's hook floor** (`TE_DISABLE=1`: the hook starts, runs nothing, writes nothing; other sessions were
+  running): as installed, 0.6 to 0.9 s at best and 1.6 to 2.3 s median per event. The bootstrap without the
+  shell launcher: 0.6 s median. A bare interpreter: 0.2 s. It runs after every tool call.
+
+### 9.3 The ten questions
+
+| # | Closed how |
+|---|---|
+| 1 | Done, wider than asked: the protection is global and the lists were given back at once. |
+| 2 | Done. Max: "yes give everything back". The lists were read first: app tools, graphify, connectors. |
+| 3 | No change. The judge stays as it is. |
+| 4 | Answered: the source is a zip of `microsoft/TokenEconomizer`, and `main` had the same code on 2026-11-18. Fixed locally. Reported: Max submitted it to Microsoft's Security Response Center on 2026-11-18, submission VULN-269242, case status "Submitted". The text sent is `leak/REPORT_FOR_MSRC.md`. |
+| 5 | Nothing is built: protocol invariant 12. The part it named first, sizing the tool list, is done as a measurement (9.2). |
+| 6 | Closed by its ceiling, 0.7% of cost at most (9.2). No run was made and no style was changed. |
+| 7 | No change. The listing budget stays at 0.03. |
+| 8 | Measured (9.2). Nothing was changed. |
+| 9 | No change. Megacave stays a mode called by hand. |
+| 10 | Done: this folder. |
+
+Max gave no separate answer to 3, 5, 6, 7, 8 and 9. Each is closed with the answer it was recommended with,
+and none of those changes anything on the PC.
+
+### 9.4 Limits
+
+- Bytes and token totals are measured. Turning a byte count into tokens is still an estimate.
+- The hook timing was taken on a busy PC. `closing/hook_floor.py` reruns it.
+- Both patches sit in a zip download with no version control. A fresh download of TokenEconomizer undoes
+  them; `git apply` of `leak/winspawn.patch` and `closing/harness-tests-on-windows.patch` from the source
+  root puts them back.
+
+### 9.5 TokenEconomizer's own test suite
+
+Max, quoting the session's line about ten failures and one test that flipped each way: "Address the
+following as soon as you are completely, constitutionally, fundamentally and utterly done with everything
+imaginable".
+
+| Run | Passed | Failed | Skipped |
+|---|---|---|---|
+| as downloaded | 1,219 | 10 | 34 |
+| with the leak patch | 1,223 | 10 | 34 |
+| after the fixes below | 1,228 | 0 | 39 |
+
+Every failure was in `experiments/tests`, the research harness. The plugin's own `tests/` never failed.
+
+| Tests | Root cause | Now |
+|---|---|---|
+| 5 in `test_fleet_budget` | `os.getuid`: cgroups are Linux's | skipped where there is no `getuid`, saying so |
+| `test_agent_credentials` | opened `/dev/null` | opens `os.devnull` |
+| `test_baselines`, `test_codex_webbench` | expected forward slashes in host paths the harness writes correctly for Windows | the expectation holds on both systems |
+| `test_runner_registry` | `webbench.py` named `signal.SIGHUP` unguarded | one line of harness code skips a signal the system lacks |
+| `test_codex_routing`, `test_tooling` | start the installed `codex` with a throwaway home and a 90-second limit; with a valid config it goes on to the network, so on a busy PC they flip | skip when the validator could not run; still fail when the CLI rejects a field |
+
+The last row is the pair that flipped. `closing/harness-tests-on-windows.patch`: 7 files, 21 lines added,
+5 removed. Running the suite leaves temp folders in `experiments/tests` and a PowerShell cache folder in
+the source root on Windows; those of this session's runs were removed.
