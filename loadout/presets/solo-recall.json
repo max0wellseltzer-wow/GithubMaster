@@ -1,0 +1,28 @@
+{
+  "name": "solo-recall",
+  "for": "One session, one repo, everyday work. The cheapest whole setup: cards before files, filtered shell output, capped reads.",
+  "pieces": [
+    "deny.base",
+    "rtk.base",
+    "plugins.lean",
+    "graphify.base",
+    "fractal.base",
+    "fractal.rules",
+    "trim.pointer",
+    "cache.keep"
+  ],
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "12000",
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+    "MAX_MCP_OUTPUT_TOKENS": "8000"
+  },
+  "workflow": [
+    "PRESET solo-recall (whole; do not mix with another preset's steps)",
+    "1. Locate with cards: `fractal.py find \"<names>\"`, then `open` one card down at a time. No grep -r, no folder listings, until find says nothing.",
+    "2. Read by symbol: use the card's `src path:line` with offset and limit; for a heading in a note, `graphify section`. A whole file only when you will edit most of it.",
+    "3. One task, one session: when the task changes, say so and ask Max to /clear. No model or effort switch mid-session (it empties the prompt cache).",
+    "4. Shell through rtk. A long output is cut to head and tail with a path: grep that file, do not print it.",
+    "5. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "leaves_out": "helpers, memory notes, the vault, the commit gate"
+}

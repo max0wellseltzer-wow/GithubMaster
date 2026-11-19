@@ -1,0 +1,4 @@
+# The two pieces that need no graph and no herdr, to stack on any other stack: long output cut to a
+# pointer, and a warning before a warm prompt cache is thrown away.
+kits/trim/trim.pointer
+kits/cache/cache.keep
