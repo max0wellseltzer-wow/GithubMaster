@@ -185,3 +185,6 @@ the docstring of `loadout/kits/graphify/graphify.base+map/graph_map.py`. Changed
   `layout.project`). `rules.base/install.py C:\autotrade.2` fixes it (tried on a clone). Max runs it.
 - Not changed: graphify's MCP tools (never called, but Max protected them on 2026-11-18); the graphify line
   in his global CLAUDE.md (about 0.02% of cost); the installed skill file (graphify rewrites it on upgrade).
+Still Max's, and not decided for him: the seven design goals for "storing meaning" and their seven
+questions from the start of the session; adding the three files in `leak\attach\` to the Microsoft report,
+whose attachments tab was empty when checked.
