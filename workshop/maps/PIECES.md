@@ -14,9 +14,9 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/gate/gate.base` | Install the gate (check_gate.py): the commands in config/checks.txt must pass before a session ends. |  | guarded, judged, project |
 | `checks/rebuild/rebuild.island` | Install the island check (island_check.py): new code that uses nothing the repo had is reported as a rebuild. | dupes.graph | full, guarded, judged, knowing, project |
 | `checks/rebuild/rebuild.judge` | Install the judge (judge_check.py): a small model says whether a new code file redoes an existing one. | dupes.graph | judged |
-| `checks/sweep/sweep.project` | Install the stray-file check (stray_check.py): no new file outside the layout when a session ends. | not benched yet: run the full bench | guarded, judged, project |
+| `checks/sweep/sweep.project` | Install the stray-file check (stray_check.py): no new file outside the layout when a session ends. | layout.project | guarded, judged, project |
 | `guards/dupes/dupes.graph` | Install the duplicate guard (dupes_guard.py): no second copy of a file, folder, function or class the repo has. | graphify.base | full, guarded, judged, knowing, project |
-| `guards/layout/layout.project` | Install the layout guard with the project layout (the folders starts/project/project.base lays out), and wire it. | not benched yet: run the full bench | guarded, judged, project |
+| `guards/layout/layout.project` | Install the layout guard with the project layout (the folders starts/project/project.base lays out), and wire it. |  | guarded, judged, project |
 | `guards/rebuild/rebuild.notice` | Make sure the owner knows: they are shown every refusal before their next message, and asked before a new package. |  | full, guarded, judged, knowing, project |
 | `guards/rules/rules.base` | Install rule_guard.py: sessions cannot write a CLAUDE.md-type file; protected files reported at Stop. |  | guarded, judged, project |
 | `kits/compact/compact.base` | Make a long session's summary keep what matters: the owner's rulings in their own words, open questions, unfinished files. |  | full, knowing |

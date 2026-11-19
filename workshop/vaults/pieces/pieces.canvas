@@ -304,27 +304,34 @@
   },
   {
    "id": "arrow3",
-   "fromNode": "kits/graphify/graphify.base",
+   "fromNode": "guards/layout/layout.project",
    "fromSide": "right",
-   "toNode": "guards/dupes/dupes.graph",
+   "toNode": "checks/sweep/sweep.project",
    "toSide": "left"
   },
   {
    "id": "arrow4",
    "fromNode": "kits/graphify/graphify.base",
    "fromSide": "right",
-   "toNode": "kits/graphify/graphify.base+repos",
+   "toNode": "guards/dupes/dupes.graph",
    "toSide": "left"
   },
   {
    "id": "arrow5",
+   "fromNode": "kits/graphify/graphify.base",
+   "fromSide": "right",
+   "toNode": "kits/graphify/graphify.base+repos",
+   "toSide": "left"
+  },
+  {
+   "id": "arrow6",
    "fromNode": "kits/graphify/graphify.base+map",
    "fromSide": "right",
    "toNode": "kits/obsidian/obsidian.base+canvas",
    "toSide": "left"
   },
   {
-   "id": "arrow6",
+   "id": "arrow7",
    "fromNode": "kits/obsidian/obsidian.base",
    "fromSide": "right",
    "toNode": "kits/obsidian/obsidian.base+canvas",

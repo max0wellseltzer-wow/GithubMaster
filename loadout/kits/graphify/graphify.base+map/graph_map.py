@@ -38,20 +38,9 @@ AGAIN = ("The map of what already exists is printed when a session starts, and a
 
 def about() -> list:
     """What this repo is, in the first words of its own README, so a session is told what it is in before
-    it is shown the names in it. Nothing if there is no README."""
-    readme = ROOT / "README.md"
-    blocks = readme.read_text(encoding="utf-8", errors="replace").split("\n\n") if readme.is_file() else []
-    for block in blocks:
-        said = " ".join(line.strip() for line in block.splitlines() if line.strip())
-        if said and said[0] not in "#|`<!-":
-            return ["THIS REPO: " + said[:300] + "  README.md says what to do first here: read it before other work."]
-    return []
-
-
-def about() -> list:
-    """What this repo is, in the first words of its own README, so a session is told what it is in before
-    it is shown the names in it. Nothing if there is no README."""
-    readme = ROOT / "README.md"
+    it is shown the names in it. The README is the one beside the graph that is mapped: in a git worktree,
+    the worktree's own. Nothing if there is no README."""
+    readme = GRAPH.parents[1] / "README.md"
     blocks = readme.read_text(encoding="utf-8", errors="replace").split("\n\n") if readme.is_file() else []
     for block in blocks:
         said = " ".join(line.strip() for line in block.splitlines() if line.strip())
