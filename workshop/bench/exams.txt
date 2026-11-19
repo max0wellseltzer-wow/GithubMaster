@@ -1,0 +1,2 @@
+# Every memory exam, one line a run, appended by benchGHM.py --exam. Never edited by hand.
+2026-11-19T03:20 | C:/Autotrade.3 | haiku | 10/10 right | 0 no key | 0 no answer | 3,037,201 tokens | 330 s | $0.09 | exam.toml caf67e411652
