@@ -27,7 +27,7 @@ def install(repo: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "trim_pointer.py", dest)
     settings_merge.merge(repo, {
-        "PostToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": HOOK, "timeout": 10}]}],
+        "PostToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": HOOK}]}],
     })
 
 
