@@ -106,7 +106,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -B \"C:/GithubMaster/loadout/stacks/doctorGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
+            "command": "python -B \"C:/GithubMaster/loadout/doctorGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
             "timeout": 1800
           }
         ]
@@ -122,19 +122,17 @@
       }
     ]
   },
-  "enabledPlugins": {
-    "vercel@claude-plugins-official": false,
-    "expo@claude-plugins-official": false,
-    "frontend-design@claude-plugins-official": false,
-    "caveman@caveman": true,
-    "tokeneconomizer@tokeneconomizer": true,
-    "token-optimizer@alexgreensh-token-optimizer": true
-  },
   "env": {
     "RTK_SUPPRESS_HOOK_WARNING": "1",
+    "GHM_OWNER": "Max",
     "CAVEMAN_DEFAULT_MODE": "ultracave",
     "CAVEMAN_REINFORCE": "1",
     "TOKEN_OPTIMIZER_READ_CACHE_MODE": "block"
+  },
+  "enabledPlugins": {
+    "caveman@caveman": true,
+    "tokeneconomizer@tokeneconomizer": true,
+    "token-optimizer@alexgreensh-token-optimizer": true
   },
   "extraKnownMarketplaces": {
     "caveman": {

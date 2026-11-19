@@ -11,6 +11,20 @@ Printed when a session starts, and again after a clear or a compaction, which ta
 session holds. Not when a session is resumed or forked: it still holds the map it was given, and the whole
 map again is CAP bytes paid twice (said). Those get one line that says how to ask the graph.
 
+Measured on 2026-11-18 over every GithubMaster transcript (3,560 requests). Bytes are counted; tokens are
+bytes / 3.6, an estimate.
+- The map rode in 2,282 requests: 18.4 MB, about 5.1M tokens read from cache, about 0.23% of the cost. It
+  stays whole.
+- The graphify skill (52,603 B) was loaded by the model itself twice, to learn how to ask the graph, and was
+  then carried by 542 requests: 28.5 MB, about 7.9M tokens, more than the map ever cost. So the map says the
+  commands are all it takes.
+- `graphify query` answers at its default budget (2,000 tokens) ran to 6.6 to 12.7 KB. At 600 the nodes listed
+  first were the same in five questions out of five (two of them neither budget answered), at about 2.5 KB.
+  So the map's query carries `--budget 600`.
+- A name defined in COMMON files or more (install 22, main 17, selftest 15, git 11) says nothing about any one
+  of them; it is left out, as graph_repos.py leaves out one-word names, and more files fit under CAP. The
+  room for files is CAP less the two opening lines as printed, so the map never runs past CAP.
+
     --selftest
 """
 
@@ -27,13 +41,16 @@ GRAPH = ROOT / "graphify-out" / "graph.json"
 HOME = GRAPH      # the graph of the checkout this file is in: a new git worktree is mapped from it until its own is built
 CAP = 8_000
 NAMES = 8         # functions and classes named per file: what a file is for is said first, so fewer names are needed
+COMMON = 3        # a name defined in this many files is in none of their lines
 SKIP = ("archived/", "graphify-out/", "scratch/", "node_modules/")
+ASK = ("`graphify query \"<words>\" --budget 600`, `graphify explain <name>`, `graphify affected <name>` (what a "
+       "change would touch). These commands are all it takes: do not load the graphify skill to ask the graph (52 KB, "
+       "then carried in every request; it is for building a graph from new material).")
 INTRO = ("WHAT ALREADY EXISTS HERE (code graph, {files} code files, {notes} notes). Before you create a file, "
-         "a function or a class, find it below or ask: `graphify query \"<words>\"`, `graphify explain <name>`, "
-         "`graphify affected <name>` (what a change would touch). Extend what exists. Do not build a second one.")
+         "a function or a class, find it below or ask: " + ASK + " Extend what exists. Do not build a second one.")
 AGAIN = ("The map of what already exists is printed when a session starts, and after a clear or a compaction: not "
          "again when a session is resumed. Before you create a file, a function or a class, ask the graph: "
-         "`graphify query \"<words>\"`, `graphify explain <name>`. Extend what exists. Do not build a second one.")
+         + ASK + " Extend what exists. Do not build a second one.")
 
 
 def about() -> list:
@@ -58,7 +75,7 @@ def build() -> str:
     for link in graph.get("links", []):
         degree[link.get("source")] += 1
         degree[link.get("target")] += 1
-    names, purpose, weight, notes = defaultdict(list), {}, Counter(), 0
+    names, purpose, weight, notes, homes = defaultdict(list), {}, Counter(), 0, defaultdict(set)
     for node in graph.get("nodes", []):
         source, label = str(node.get("source_file") or "").replace("\\", "/"), str(node.get("label") or "")
         if not source or source.startswith(SKIP):
@@ -72,24 +89,28 @@ def build() -> str:
             weight[source] += degree[node.get("id")]
             if not label.endswith(source.rsplit("/", 1)[-1]):      # the file's own node is not a name in it
                 names[source].append((degree[node.get("id")], label))
+                homes[label].add(source)
     out, used, left, last = [], 0, 0, None
     files = sorted(weight, key=lambda source: (-weight[source], source))
+    opening = about() + [INTRO.format(files=len(files), notes=notes)]
+    room = CAP - sum(len(text.encode()) + 1 for text in opening) - 160    # 160: the two closing lines at their longest
     for source in files:
         folder, _, name = source.rpartition("/")
-        listed = [label for _, label in sorted(names[source], reverse=True)[:NAMES]]
-        more = len(names[source]) - len(listed)
+        telling = [item for item in names[source] if len(homes[item[1]]) < COMMON]
+        listed = [label for _, label in sorted(telling, reverse=True)[:NAMES]]
+        more = len(telling) - len(listed)
         line = (f"  {name}" + (f" - {purpose[source]}" if source in purpose else "")
                 + (": " + ", ".join(listed) + (f" (+{more})" if more > 0 else "") if listed else ""))
         head = [] if folder == last else [(folder or ".") + "/"]
         cost = sum(len(text.encode()) + 1 for text in head + [line])
-        if used + cost > CAP - 900:        # the two opening lines are the rest
+        if used + cost > room:
             left += 1
             continue
         out += head + [line]
         used, last = used + cost, folder
     tail = [f"(+{left} more files not shown: ask the graph)"] if left else []
     tail += [] if held == GRAPH else ["(This is the main checkout's map: this worktree's own graph is still being built.)"]
-    return "\n".join(about() + [INTRO.format(files=len(files), notes=notes)] + out + tail)
+    return "\n".join(opening + out + tail)
 
 
 def said(event: dict) -> str:
@@ -105,14 +126,29 @@ def selftest() -> int:
     problems = []
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         GRAPH = HOME = Path(tmp) / "graph.json"
-        GRAPH.write_text(json.dumps({"links": [], "nodes": [{"id": "n", "label": "load_prices()", "file_type": "code",
-                                                             "source_file": "src/app/price_store.py"}]}), encoding="utf-8")
+        code = lambda nid, label, source: {"id": nid, "label": label, "file_type": "code", "source_file": source}
+        GRAPH.write_text(json.dumps({"links": [], "nodes": [
+            code("n", "load_prices()", "src/app/price_store.py"), code("m1", "main()", "src/app/price_store.py"),
+            code("m2", "main()", "src/app/a.py"), code("m3", "main()", "src/app/b.py"),
+            code("s", "save_prices()", "src/app/a.py"), code("s2", "save_prices()", "src/app/b.py")]}), encoding="utf-8")
         for source in ("startup", "clear", "compact", None):
             if "price_store.py: load_prices()" not in said({"source": source} if source else {}):
                 problems.append(f"a session was not given the map (source: {source})")
+        text = said({"source": "startup"})
+        many = {"links": [], "nodes": [code(f"f{i}", f"step_{i}()", f"src/app/part_{i:03d}.py") for i in range(400)]}
+        GRAPH.write_text(json.dumps(many), encoding="utf-8")
+        if len(said({"source": "startup"}).encode()) > CAP:
+            problems.append(f"the map ran past CAP ({CAP} bytes)")
+        if "main()" in text:
+            problems.append(f"a name defined in {COMMON} files was listed")
+        if "save_prices()" not in text:
+            problems.append(f"a name defined in fewer than {COMMON} files was left out")
         for source in ("resume", "fork"):
             if "load_prices" in said({"source": source}) or "graphify query" not in said({"source": source}):
                 problems.append(f"a {source} was given the whole map again, or was not told how to ask the graph")
+        for source in ("startup", "resume"):
+            if "--budget 600" not in said({"source": source}) or "graphify skill" not in said({"source": source}):
+                problems.append(f"a {source} was not given the budgeted query, or was not told the skill is not needed")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("GRAPH MAP " + ("FAILED" if problems else "OK"))

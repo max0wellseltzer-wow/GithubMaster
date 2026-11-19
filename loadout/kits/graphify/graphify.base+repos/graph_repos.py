@@ -58,8 +58,8 @@ def start() -> str:
         subprocess.Popen(["graphify", "merge-graphs", str(own), *map(str, graphs), "--out", str(MERGED)],
                          creationflags=flags, **quiet)
     return (f"ALSO EXISTS IN OTHER REPOS: {', '.join(graph.parents[1].name for graph in graphs)} are in one graph "
-            f"with this repo. Before you build something they may already have: `graphify query \"<words>\" --graph "
-            f"{MERGED.as_posix()}`." + (" Not in it: " + ", ".join(left) + "." if left else ""))
+            f"with this repo. Before you build something they may already have: `graphify query \"<words>\" --budget 600 "
+            f"--graph {MERGED.as_posix()}`." + (" Not in it: " + ", ".join(left) + "." if left else ""))
 
 
 def elsewhere(event: dict) -> str:
