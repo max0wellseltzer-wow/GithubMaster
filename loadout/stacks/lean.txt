@@ -3,3 +3,5 @@
 kits/deny/deny.base
 kits/rtk/rtk.base
 kits/plugins/plugins.lean
+# hc (herdr-core) may run guarded Claude helpers and nothing else: it is no way round the deny rules.
+guards/herdr/herdr.verbs

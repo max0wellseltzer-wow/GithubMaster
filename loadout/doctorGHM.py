@@ -18,7 +18,7 @@ applyGHM.py brings a workspace up to date; this says whether it is. Installed is
                   workspace left out (`without` in its config/stack.txt) is not looked for; one it added is
     no limit      hooks without the time limit installers now write
     tool          rtk or graphify is not installed; the graph is older than the last commit; git no
-                  longer runs graphify's hooks
+                  longer runs graphify's hooks; hc (herdr-core) is installed and nothing guards it
 A piece that ships no hook file (deny rules, templates, vault settings) cannot be judged from outside.
 
 At a session start (--start) it examines the checkout the session works in: in a git worktree Claude Code
@@ -110,6 +110,9 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
         out.append(f"no limit    {len(bare)} hooks have no time limit, first: ...{bare[0]}")
     if "rtk_guard.py" in wired and not (shutil.which("rtk") and "rtk hook claude" in wired):
         out.append("tool        RTK is off: rtk is not installed, or `rtk hook claude` is not among the hooks")
+    if shutil.which("hc") and "herdr_guard.py" not in wired:
+        out.append("tool        herdr-core (hc) is on this PC and nothing here guards it: `hc exec` runs any command "
+                   "unasked (guards/herdr/herdr.verbs)")
     graph = repo / "graphify-out" / "graph.json"
     if "graph_fresh.py" in wired or graph.is_file():
         last, hooks_at = git(repo, ("log", "-1", "--format=%ct"), ("rev-parse", "--git-path", "hooks"))
