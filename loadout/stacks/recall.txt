@@ -1,0 +1,11 @@
+# stack recall: lean, plus the code graph and the fractal cards over it. For one session in one repo.
+# PIECE NAMES ONLY: written off the PC, without lean.txt to copy the line form from. Rewrite each line in
+# the form the other stack files use before applyGHM reads this file.
+deny.base
+rtk.base
+plugins.lean
+graphify.base
+fractal.base
+fractal.rules
+trim.pointer
+cache.keep
