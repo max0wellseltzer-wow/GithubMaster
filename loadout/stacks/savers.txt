@@ -1,4 +1,4 @@
-# stack savers: the two pieces that need no graph and no herdr. Stacks on any other stack.
-# PIECE NAMES ONLY (see recall.txt): rewrite each line in the form the other stack files use.
-trim.pointer
-cache.keep
+# The two pieces that need no graph and no herdr, to stack on any other stack: long output cut to a
+# pointer, and a warning before a warm prompt cache is thrown away.
+kits/trim/trim.pointer
+kits/cache/cache.keep
