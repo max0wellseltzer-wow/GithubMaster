@@ -104,6 +104,12 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
                if isinstance(group, dict) and isinstance(group.get("hooks"), list) for hook in group["hooks"]]
     out += [f"broken      a hook in the settings is not a command: {str(hook)[:60]}" for hook in entries
             if not isinstance(hook, dict) or not isinstance(hook.get("command"), str)]
+    # A hook may name its file by the whole path (doctor.base does, to run the doctor where GithubMaster keeps it).
+    # When that file moves, the hook breaks, and it is the doctor's own hook that no longer runs to say so.
+    named = re.compile(r"(?<![\w$/])[A-Za-z]:/[^\"'\s]+\.py\b" if os.name == "nt" else r"(?<![\w$/])/[^\"'\s]+\.py\b")
+    out += [f"broken      a hook runs {name}, which is not there"
+            for name in sorted({name for hook in entries if isinstance(hook, dict) and isinstance(hook.get("command"), str)
+                                for name in named.findall(hook["command"])}) if not Path(name).is_file()]
     bare = [hook["command"][-40:] for hook in entries
             if isinstance(hook, dict) and isinstance(hook.get("command"), str) and "timeout" not in hook]
     if bare:
@@ -250,6 +256,12 @@ def selftest() -> int:
                   ("a fault still there a day later is told again", alarm in told(repo, [a], "five", "startup", 1000 + REMIND + 1)),
                   ("a folder that is not a git repository is told every time", alarm in told(plain, [a], "six", "startup", 1000)
                    and alarm in told(plain, [a], "seven", "startup", 1060))]
+        gone = (Path(tmp) / "moved" / "doctorGHM.py").as_posix()     # a whole path, as doctor.base writes one
+        (plain / ".claude").mkdir()
+        (plain / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
+            {"type": "command", "command": f'python -B "{gone}" --start "$CLAUDE_PROJECT_DIR"', "timeout": 1800}]}]}}), encoding="utf-8")
+        cases += [("a hook that names a file by its whole path, and the file is gone, is broken",
+                   any(gone in fault and fault.startswith("broken") for fault in faults(plain)))]
         problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)
