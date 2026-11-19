@@ -1,0 +1,80 @@
+[
+ {
+  "arm": "fractal",
+  "task": "layout",
+  "rep": 0,
+  "ok": true,
+  "turns": 5,
+  "cost": 0.00701404,
+  "in_all": 224994,
+  "out": 3169,
+  "secs": 21,
+  "tools": "card Bash Bash Bash",
+  "answer": "Here is what each top-level folder holds. The repo root also has four files: `README.md`, `.gitignore`, `.gitattributes` and `.mcp.json`.  - **`.claude/`**: Claude Code config: hooks, rules, presets and settings. - **`.obsidian/`**: Obsidian vault settings (core plugins, templates). - **`brain/`**: Max's main session memory: tools, handoffs, ideas, library, assay and archive. - **`brain_1/` to `brain_9/`**: the nine child brains (witness, forgetting, doubting, reflex, parasite, liar, bookmaker, quorum, hollow). - **`claude_components/`**: a `memory` folder and a `settings_snapshot.json`. - **`fractal-out/`**: the `cards.db` card index behind `fractal.py`. - **`graphify-out/`**: generated code-graph output (graph, report, cache); not committed. - **`mindpack/`**: an auxiliary project for saving and reviving LLM instances, with a `packets/` folder. - **`protocols/`**: protocol and design documents (failure modes, crucible, market fire, TradingView MCP notes). - **`repo-kit/`**: scripts that set up the repo (`setup_repo.py`, session guard, stop check) and their templates. - **`saved_prompts/`**: prompts kept outside chat transcripts, in `originals/` and `templates/`. - **`scratch/`**: a scratch area with an `out/` folder. - **`skill-incubator/`**: built and tested skills not yet ready to offer; kept out of the library so they aren't picked up by accident. - **`skill-library/`**: the live library of about 2,500 skill folders, each with a `SKILL.md`. - **`skills-archive/`**: skills moved out of the live library on 2026-10-26; nothing was deleted. - **`skills-extras/`**: a pack builder (`pack_build.py`), a tier config and a `skill-maestro-history` folder. - **`templates/`**: note templates (decision, finding, handoff, how-to, idea, prereg).  I read only the top-level listings and the first lines of four READMEs, so the descriptions for `claude_components`, `scratch`, `skills-extras` and `graphify-out` come from file names rather than their docs."
+ },
+ {
+  "arm": "fractal",
+  "task": "handoff",
+  "rep": 0,
+  "ok": true,
+  "turns": 4,
+  "cost": 0.00603768,
+  "in_all": 180421,
+  "out": 1958,
+  "secs": 16,
+  "tools": "card Bash Bash",
+  "answer": "Handoff tooling in this repo (`brain/` is the main brain; paths are relative to the repo root):  - `brain/handoff.py`: the handoff organ. Subcommands `brief`, `max`, `check`, `lint`, `lessons`, plus `new`, `resume` and `close`, which write or change a note's Status line. Standard library only. - `brain/test_handoff.py`: tests for `handoff.py`, run with `python -I -B brain/test_handoff.py`. Fixtures go in a temp folder, and the real brain is only read in a smoke test at the end. - `brain/copy_handoff.ps1`: Windows \"Copy handoff\" button. It clears the Claude Code session, then sends the newest `/handoff` note (recorded in `~\\.claude\\last_handoff.txt`) into the new session. - `brain/handoff_on_stop.ps1`: Stop hook. If `~\\.claude\\handoff_pending` exists, it launches `copy_handoff.ps1 -Delay 2` once the turn ends. - `brain/structures/handoff_open.py`: read-only structure that lists open items across `brain/handoffs/` and writes `brain/structures/HANDOFF_OPEN.md`. - `templates/handoff.md` and `repo-kit/templates/handoff.md`: the note template (`{{date}} {{time}} \u2014 {{title}}`) used for new handoffs.  I only read the headers and docstrings. I did not run the tests. The `plans/handoff.py` named in the newest handoff note is not in this repo; it lives in the archived Autotrade repo."
+ },
+ {
+  "arm": "fractal",
+  "task": "blast",
+  "rep": 0,
+  "ok": true,
+  "turns": 8,
+  "cost": 0.01138627,
+  "in_all": 343523,
+  "out": 4362,
+  "secs": 30,
+  "tools": "Bash card card card Grep Grep Grep",
+  "answer": "Nine call sites in four files. Each one needs checking, because `load()` is called with no argument, with a positional `True`, and with the keyword `rebuild=`.  **Callers of `brain/ask.py` `load()`**  1. `brain/ask.py:169` in `main()`: `load(rebuild)`, positional. This is the only call inside `ask.py` itself. 2. `brain/recall.py:103` in `main()`: `ask.load()`, no argument. It imports `ask` at line 14. 3. `brain/test_brain_uses.py:147` in `test_ask_reads_a_ruling_in_windows()`: `A.load(True)`, positional. 4. `brain/test_brain_uses.py:158` in `test_on_the_real_brain()`: `A.load()`, no argument. 5. `brain/library/brain-ask-exam/eval_ask.py:9` at module level: `A.load(True)`, positional. 6. `brain/ideas/2026-11-05_poking-the-brain/lookup_replay.py:28`: `ask.load(rebuild=True)`, keyword. It loads `ask.py` by file path at line 18.  Any signature change has to keep `rebuild` accepted both positionally (items 1, 3, 5) and by keyword (item 6), and keep the no-argument form working (items 2, 4). Making the new parameter required would break all of them.  **Not callers:** `brain/doubt.py` mentions `ask.py` only in comments and in its own `ASK_SKIP`/`ASK_KEEP` lists, so it does not call `load()`. `brain/CLAUDE.md` and `protocols/harnesses/projects/brain.md` document the command line, not the function.  **Method:** the fractal card index found `load()` and its ties, and grep confirmed each call site and function name. The graphify MCP server failed to connect, so I did not use it. I have not run the tests."
+ },
+ {
+  "arm": "fractal",
+  "task": "layout",
+  "rep": 1,
+  "ok": true,
+  "turns": 2,
+  "cost": 0.00436971,
+  "in_all": 86351,
+  "out": 2001,
+  "secs": 16,
+  "tools": "Bash",
+  "answer": "The working directory is a repo with 23 top-level entries. Descriptions come from the README and the session-start index; I didn't open any folder's contents.  - **`brain/`**: Max's main brain: the tools (`*.py`), `_me/`, `handoffs/`, `ideas/`, `library/`, `assay/`, and `_archive/`. - **`brain_1/` \u2026 `brain_9/`**: the nine child brains (witness, forgetting, doubting, reflex, parasite, liar, bookmaker, quorum, hollow). - **`claude_components/`**: not described in what I read; the index only lists it by name. - **`fractal-out/`**: not described in what I read; the name suggests generated output from the fractal card-index tool, but I haven't confirmed that. - **`graphify-out/`**: generated code-graph output from `graphify`; the README says it is never committed. - **`mindpack/`**: not described in what I read; the index pairs it with `protocols/`. - **`protocols/`**: protocol and harness definitions; the soup's harnesses are read from `protocols/harnesses/`. - **`repo-kit/`**: the `setup_repo.py` tooling that sets up this repo's Obsidian, graphify and hook files. - **`saved_prompts/`**: saved prompts; the index lists it with `repo-kit/`, but I haven't opened it. - **`scratch/`**: not described in what I read; the name suggests scratch work. - **`skill-incubator/`**: not described in what I read; the index pairs it with `skill-library/`. - **`skill-library/`**: the skill library, including the librarian finder at `skill-library/librarian/`. - **`skills-archive/`**: not described in what I read; the name suggests archived skills. - **`skills-extras/`**: not described in what I read; the index pairs it with `skills-archive/`. - **`templates/`**: Obsidian note templates for new notes. - **`.claude/`**: Claude Code config and hooks, including the fractal card-index hook; it's hidden, so it's not in the `ls` output. - **`.mcp.json`**: MCP server config, which includes the graphify server; it's a file, not a folder, and is hidden. - **`README.md`**: the repo overview and layout guide (a file, not a folder).  To fill in the unknown ones, I'd open each folder's README or top-level file, which is about 7 reads."
+ },
+ {
+  "arm": "fractal",
+  "task": "handoff",
+  "rep": 1,
+  "ok": true,
+  "turns": 5,
+  "cost": 0.00664617,
+  "in_all": 223976,
+  "out": 2112,
+  "secs": 17,
+  "tools": "card card card Bash",
+  "answer": "The handoff tooling is in the brain (`brain/`) and its template copies:  - `brain/handoff.py`: the handoff tool. Subcommands read the notes in `brain/handoffs/` (`brief`, `max`, `check`, `lint`, `lessons`, `chain`, `measure`, `pulse`), create one (`new`), or flip a note's Status line (`resume`, `close`). It is standard library only. - `brain/test_handoff.py`: the tests for `handoff.py`, run with `python -I -B brain/test_handoff.py`. They build fixtures in a temp folder and only read the real brain in one smoke test. `python brain/handoff.py --selftest` runs them. - `brain/copy_handoff.ps1`: the Windows \"Copy handoff\" button. It clears the Claude Code session, then sends the newest `/handoff` note into the new one, using the path in `~\\.claude\\last_handoff.txt`. - `brain/handoff_on_stop.ps1`: a Stop hook. If `/handoff` left a `handoff_pending` flag, it runs `copy_handoff.ps1` once the turn ends. - `templates/handoff.md`: the note template, with `{{date}}`, `{{time}}` and `{{title}}` placeholders. - `repo-kit/templates/handoff.md`: a copy of the same template, in the repo-kit that sets up repos.  Also related: `brain/pulse_brief.py` and `brain/pulse.ps1` print the session-start lines by calling `handoff.py pulse`, so the two cannot drift. I did not open the templates or the `.ps1` files beyond their headers."
+ },
+ {
+  "arm": "fractal",
+  "task": "blast",
+  "rep": 1,
+  "ok": true,
+  "turns": 7,
+  "cost": 0.0081491,
+  "in_all": 279439,
+  "out": 3173,
+  "secs": 22,
+  "tools": "card card card Grep Bash Bash",
+  "answer": "Every call to `load()` is in these four places:  1. `brain/ask.py:main` (line 169): `search(\" \".join(a), load(rebuild), top)`. This is the only call inside ask.py itself. 2. `brain/recall.py:main` (line 103): `recall(\" \".join(a), ask.load(), edges, pair, top)`. 3. `brain/test_brain_uses.py:test_ask_reads_a_ruling_in_windows` (line 147): `A.load(True)`, passed `rebuild` positionally. Also line 158, `A.load()`, in `test_ask_and_the_antibody_read_the_same_notes`. The enclosing function for line 158 is my reading of the card list, not something I opened. 4. `brain/ideas/2026-11-05_poking-the-brain/lookup_replay.py:replay` (line 28): `ask.load(rebuild=True)`, called through `load_ask()`, which loads ask.py by file path.  The card index's caller ties missed item 4. I found it with a grep for `ask.load` and `import ask`.  Keep `rebuild` as the first positional parameter, or update `test_brain_uses.py` line 147 too. The other callers use the keyword `rebuild=True` or no argument, so they are unaffected by a rename only if the keyword is kept.  `brain_4/reflex.py` and `brain_9/why.py` mention ask.py but run it as a subprocess, so they depend on its command line, not on `load()`. `brain/library/ablation/run2/*.py` and `brain/library/brain-ask-exam/eval_ask.py` also use ask.py only through the command line.  I have not run the tests."
+ }
+]

@@ -1,0 +1,4 @@
+# stack savers: the two pieces that need no graph and no herdr. Stacks on any other stack.
+# PIECE NAMES ONLY (see recall.txt): rewrite each line in the form the other stack files use.
+trim.pointer
+cache.keep

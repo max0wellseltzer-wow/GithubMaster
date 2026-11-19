@@ -1,0 +1,141 @@
+"""Whole workflow presets: one command gives a workspace a complete way of working, or changes nothing.
+
+    python <GithubMaster>/loadout/presets/presetGHM.py list
+    python <GithubMaster>/loadout/presets/presetGHM.py show  <preset>
+    python <GithubMaster>/loadout/presets/presetGHM.py apply <preset> <repo>
+    python <GithubMaster>/loadout/presets/presetGHM.py --selftest
+
+A stack is a list of pieces you may add to. A preset is not: it is one file (<preset>.json beside this
+one) that fixes the pieces, the limits (environment variables for Claude Code) and the steps a session
+follows, chosen together and measured together. `apply` first finds every piece the preset names; if
+one is missing or two folders carry the name, it stops and nothing is changed. Then it runs each piece's
+installer in order, writes the steps to .claude/preset.md (fractal.base shows them at session start,
+at most 900 bytes), and sets the limits under `env` in .claude/settings.local.json, removing the limits
+the previous preset set. A workspace has one preset at a time: .claude/preset.txt names it.
+
+Applying a second preset replaces the steps and the limits. It does not remove the first one's pieces
+(no piece has an uninstaller); the doctor still sees them.
+"""
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+G = HERE.parent                                             # loadout/
+
+
+def presets() -> dict:
+    return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in sorted(HERE.glob("*.json"))}
+
+
+def find_piece(name: str, root: Path = G) -> Path:
+    """`rtk.base` -> loadout/kits/rtk/rtk.base. A name with a `+option` falls back to the piece without it."""
+    for want in dict.fromkeys([name, name.split("+")[0]]):
+        hits = [path.parent for path in root.glob(f"*/*/{want}/install.py")]
+        if len(hits) == 1:
+            return hits[0]
+        if len(hits) > 1:
+            raise LookupError(f"{name}: {len(hits)} pieces carry that name: " + ", ".join(h.relative_to(root).as_posix() for h in hits))
+    raise LookupError(f"{name}: no piece of that name under {root}")
+
+
+def apply(name: str, repo: Path, root: Path = G) -> list[str]:
+    preset, repo = presets()[name], Path(repo).resolve()
+    if not repo.is_dir():
+        raise SystemExit(f"{repo} is not a folder")
+    found, missing = [], []
+    for piece in preset["pieces"]:
+        try:
+            found.append(find_piece(piece, root))
+        except LookupError as why:
+            missing.append(str(why))
+    if missing:
+        raise SystemExit("nothing was changed:\n  " + "\n  ".join(missing))
+    said = []
+    for folder in found:
+        spec = importlib.util.spec_from_file_location("install_" + folder.name.replace(".", "_").replace("+", "_"), folder / "install.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.install(repo)
+        said.append(f"installed  {folder.relative_to(root).as_posix()}")
+    claude = repo / ".claude"
+    claude.mkdir(exist_ok=True)
+    record, local = claude / "preset.txt", claude / "settings.local.json"
+    before = record.read_text(encoding="utf-8").splitlines() if record.is_file() else []
+    ours = json.loads(before[1]) if len(before) > 1 else []
+    settings = json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}
+    env = {key: value for key, value in settings.get("env", {}).items() if key not in ours}
+    kept = [key for key in preset["env"] if key in env]      # a limit Max set by hand is his: it is not overwritten
+    env.update({key: value for key, value in preset["env"].items() if key not in kept})
+    settings["env"] = env
+    local.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    (claude / "preset.md").write_text("\n".join(preset["workflow"]) + "\n", encoding="utf-8")
+    record.write_text(name + "\n" + json.dumps([key for key in preset["env"] if key not in kept]) + "\n", encoding="utf-8")
+    said += [f"limit      {key}={value}" for key, value in preset["env"].items() if key not in kept]
+    said += [f"kept yours {key}={env[key]} (the preset wanted {preset['env'][key]})" for key in kept]
+    said.append(f"preset     {name}" + (f" (was {before[0]})" if before and before[0] != name else ""))
+    return said
+
+
+def selftest() -> int:
+    import tempfile
+    bad, tmp = [], Path(tempfile.mkdtemp())
+    root, repo = tmp / "loadout", tmp / "repo"
+    repo.mkdir()
+    for kind, family, piece in [("kits", "a", "a.base"), ("guards", "b", "b.base"), ("kits", "twin", "c.base"), ("guards", "twin", "c.base")]:
+        folder = root / kind / family / piece
+        folder.mkdir(parents=True)
+        (folder / "install.py").write_text(
+            f"from pathlib import Path\ndef install(repo):\n    (Path(repo) / 'got-{kind}-{piece}').write_text('x')\n", encoding="utf-8")
+    real = presets()
+    globals()["presets"] = lambda: {"one": {"pieces": ["a.base", "b.base+opt"], "env": {"X": "1", "Y": "2"}, "workflow": ["ONE"]},
+                                    "two": {"pieces": ["a.base"], "env": {"Y": "9", "Z": "3"}, "workflow": ["TWO"]},
+                                    "gap": {"pieces": ["a.base", "nope.base"], "env": {"Q": "1"}, "workflow": ["GAP"]},
+                                    "dup": {"pieces": ["c.base"], "env": {}, "workflow": ["DUP"]}}
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "settings.local.json").write_text('{"permissions": {"deny": ["x"]}, "env": {"X": "mine"}}', encoding="utf-8")
+    apply("one", repo, root)
+    local = lambda: json.loads((repo / ".claude" / "settings.local.json").read_text(encoding="utf-8"))  # noqa: E731
+    bad += ["a piece's installer did not run"] * (not (repo / "got-kits-a.base").is_file() or not (repo / "got-guards-b.base").is_file())
+    bad += ["a limit Max set by hand was overwritten"] * (local()["env"].get("X") != "mine")
+    bad += ["the preset's limit was not set"] * (local()["env"].get("Y") != "2")
+    bad += ["another key of the local settings was lost"] * (local().get("permissions") != {"deny": ["x"]})
+    apply("two", repo, root)
+    bad += ["the second preset did not replace the first one's limit"] * (local()["env"] != {"X": "mine", "Y": "9", "Z": "3"})
+    bad += ["the steps are not the second preset's"] * ((repo / ".claude" / "preset.md").read_text(encoding="utf-8").strip() != "TWO")
+    for broken in ("gap", "dup"):
+        try:
+            apply(broken, repo, root)
+            bad.append(f"preset `{broken}` was applied with a piece it cannot place")
+        except SystemExit:
+            pass
+    bad += ["a refused preset still changed the workspace"] * ((repo / ".claude" / "preset.txt").read_text(encoding="utf-8").split()[0] != "two"
+                                                             or "Q" in local()["env"])
+    for name, preset in real.items():
+        size = len("\n".join(preset["workflow"]).encode())
+        bad += [f"{name}: its steps are {size} bytes, over the 900 shown at start"] * (size > 900)
+        bad += [f"{name}: the file's name and its `name` differ"] * (preset.get("name") != name)
+        bad += [f"{name}: `{key}` is missing" for key in ("for", "pieces", "env", "workflow", "leaves_out") if key not in preset]
+    for item in bad:
+        print("  " + item)
+    print("PRESETS FAILED" if bad else f"PRESETS OK ({len(real)} presets)")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if args[:1] == ["--selftest"]:
+        sys.exit(selftest())
+    if args[:1] == ["list"]:
+        for name, preset in presets().items():
+            print(f"{name:14} {len(preset['pieces']):2} pieces  {preset['for']}")
+    elif args[:1] == ["show"] and len(args) == 2:
+        preset = presets()[args[1]]
+        print(f"{args[1]}: {preset['for']}\npieces: " + " + ".join(preset["pieces"]) + "\nlimits: "
+              + ", ".join(f"{k}={v}" for k, v in preset["env"].items()) + f"\nleaves out: {preset['leaves_out']}\n\n" + "\n".join(preset["workflow"]))
+    elif args[:1] == ["apply"] and len(args) == 3:
+        print("\n".join(apply(args[1], Path(args[2]))))
+    else:
+        print(__doc__)

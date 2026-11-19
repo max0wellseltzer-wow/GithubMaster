@@ -1,0 +1,12 @@
+# stack swarm: recall, plus guarded herdr helpers that each get one subtree and return one card.
+# PIECE NAMES ONLY (see recall.txt): rewrite each line in the form the other stack files use.
+deny.base
+rtk.base
+plugins.lean
+graphify.base
+herdr.verbs
+fractal.base
+fractal.herdr
+fractal.rules
+trim.pointer
+cache.keep
