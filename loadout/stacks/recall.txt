@@ -1,0 +1,9 @@
+# One session in one repo that should find its way by cards, not by reading: lean, plus the code graph,
+# the fractal cards over it, a folder's card when a file there is first touched, long output cut to a
+# pointer, and a warning before a warm prompt cache is thrown away.
+stack lean
+kits/graphify/graphify.base
+kits/fractal/fractal.base
+kits/fractal/fractal.rules
+kits/trim/trim.pointer
+kits/cache/cache.keep
