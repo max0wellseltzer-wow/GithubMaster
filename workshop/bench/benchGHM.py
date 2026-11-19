@@ -10,6 +10,9 @@ never edit it by hand.
                                                        # a real session; about a cent and 20 seconds each
     python C:/GithubMaster/workshop/bench/benchGHM.py --worktree   # only ask every hook the same things in a checkout
                                                        # and in a git worktree of it (minutes)
+    python <GithubMaster>/workshop/bench/benchGHM.py --exam <repo> [--questions FILE] [--model haiku]
+                                                       # the memory exam: fresh sessions answer the repo's questions,
+                                                       # its own code grades them; one line appended to exams.txt
 
 A piece is any folder under guards/, checks/ or kits/ with an install.py, plus each start. A new piece shows up
 in the grid on the next run; give it a line in ARGS only if its install.py needs arguments.
@@ -45,6 +48,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 from pathlib import Path
 
 G = Path(__file__).resolve().parents[2] / "loadout"
@@ -56,6 +60,8 @@ SHARED = {".claude/settings.json", "config/allowed-new.txt", ".gitignore", ".mcp
 SKIP_DIRS = {".git", "graphify-out", "__pycache__"}
 KINDS = ("guards", "checks", "kits")      # every kind of piece that has an install.py
 INCIDENTS = Path(__file__).resolve().parent / "incidents.txt"
+EXAMS = Path(__file__).resolve().parent / "exams.txt"       # one line per exam run, appended, never edited
+COPY_SKIP = ("graphify-out", "__pycache__", ".pytest_cache", "worktrees")   # left out of an exam's copy of a repo
 # How Claude Code words each answer to a tool call. Anything else means the call ran.
 ANSWERS = [("would be a NEW package", "asked"),       # rebuild.notice's question, which a session with nobody to ask gets back as the error
            ("haven't granted it yet", "asked"), ("has been denied", "refused"), ("hook error", "refused"),
@@ -344,6 +350,7 @@ def selftests() -> list[tuple[str, bool]]:
             done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
                                   encoding="utf-8", errors="replace")
             out.append((path.relative_to(G).as_posix(), done.returncode == 0))
+    out.append(("bench --exam", exam_selftest()))
     return out
 
 
@@ -524,6 +531,118 @@ def incidents() -> int:
     INCIDENTS.with_name("INCIDENTS.md").write_text("\n".join(page) + "\n", encoding="utf-8", newline="\n")
     print("\n".join(rows))
     return 1 if any("OPEN" in row for row in rows) else 0
+
+
+def exam_ask(repo: Path, question: str, model: str) -> dict:
+    """One fresh headless session in `repo`, with the repo's own settings only. Its last line is its answer."""
+    prompt = (question + "\n\nFind the answer in this repository: its files, its records and its own commands. "
+              "Do not guess. End with one line that holds only the answer.")
+    start = time.time()
+    done = subprocess.run(
+        [shutil.which("claude"), "-p", prompt, "--model", model, "--setting-sources", "project", "--allowedTools",
+         "Bash", "PowerShell", "Read", "Grep", "Glob", "--output-format", "json", "--max-turns", "20",
+         "--no-session-persistence", "--strict-mcp-config", "--disable-slash-commands"], cwd=repo, timeout=900,
+        stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    seconds = round(time.time() - start)
+    try:
+        out = json.loads(done.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return {"answer": "", "tokens": 0, "seconds": seconds, "cost": 0.0}
+    usage = out.get("usage") or {}
+    lines = [line.strip() for line in str(out.get("result") or "").splitlines() if line.strip()]
+    return {"answer": lines[-1] if lines else "", "seconds": seconds, "cost": float(out.get("total_cost_usd") or 0),
+            "tokens": sum(int(usage.get(k) or 0) for k in ("input_tokens", "output_tokens", "cache_read_input_tokens",
+                                                            "cache_creation_input_tokens"))}
+
+
+def exam_truth(repo: Path, q: dict, env: dict) -> str | None:
+    """What the repo's own code says the answer is, now. None when the key fails or prints nothing `pick` matches."""
+    words = shlex.split(q["key"])
+    words[0] = sys.executable if words[0] == "python" else words[0]
+    try:
+        done = subprocess.run(words, cwd=repo, env={**os.environ, **env}, timeout=600, capture_output=True,
+                              text=True, encoding="utf-8", errors="replace")
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    found = re.search(q["pick"], done.stdout, re.M) if done.returncode == 0 else None
+    if not found:
+        return None
+    got = found.group(1).strip()
+    return str(q["map"].get(got, q.get("default", got))) if "map" in q else got
+
+
+def exam_grade(answer: str, truth: str, tolerance: float = 0.0) -> bool:
+    """Right only when the answer is the truth: the same words, or for a number the same within `tolerance`."""
+    def plain(text: str) -> str:
+        text = re.sub(r"^(final )?answer\s*[:=-]\s*", "", re.sub(r"^[`*\"'\s]+", "", text), flags=re.I)
+        return re.sub(r"\s+", " ", re.sub(r"^[`*\"'\s]+|[`*\"'\s.]+$", "", text)).lower()
+    said, true = plain(answer), plain(truth)
+    if re.fullmatch(r"-?\d+(\.\d+)?", true):
+        number = re.search(r"-?\d+(\.\d+)?", said)
+        return number is not None and abs(float(number.group()) - float(true)) <= tolerance
+    return said == true
+
+
+def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask, label: str = "",
+         quiet: bool = False) -> int:
+    """The memory exam. Each question is put to a fresh session in its own copy of `repo`, hooks off (the stacks
+    measure hooks; this measures memory). The truth comes first, from the key run in that untouched copy.
+    RIGHT / WRONG / NO KEY (the repo's code could not prove an answer: no score) / NO ANSWER. Appends one line
+    to `record`. Exit code 1 only when no question could be proven."""
+    env = {name: str(value) for name, value in (sheet.get("env") or {}).items()}
+    rows, verdicts, spent = [], [], {"tokens": 0, "seconds": 0, "cost": 0.0}
+    with tempfile.TemporaryDirectory(prefix="exam-", ignore_cleanup_errors=True) as tmp:
+        for q in sheet.get("q") or []:
+            copy = Path(tmp) / q["id"]
+            shutil.copytree(repo, copy, ignore=shutil.ignore_patterns(*COPY_SKIP))
+            settings = copy / ".claude" / "settings.json"
+            if settings.is_file():
+                settings.write_text(json.dumps({**json.loads(settings.read_text(encoding="utf-8")),
+                                                "disableAllHooks": True}), encoding="utf-8")
+            truth = exam_truth(copy, q, env)
+            got = ask(copy, q["ask"], model)
+            for name in spent:
+                spent[name] += got[name]
+            verdict = ("NO KEY" if truth is None else "NO ANSWER" if not got["answer"]
+                       else "RIGHT" if exam_grade(got["answer"], truth, float(q.get("tolerance", 0))) else "WRONG")
+            verdicts.append(verdict)
+            rows.append(f"{verdict:9} {q['id']:18} truth {truth!r}  said {got['answer'][:80]!r}  "
+                        f"{got['tokens']:,} tokens  {got['seconds']} s")
+    proven = len(verdicts) - verdicts.count("NO KEY")
+    score = f"{verdicts.count('RIGHT')}/{proven} right" if proven else "no score: the repo's code proved no answer"
+    line = (f"{time.strftime('%Y-%m-%dT%H:%M')} | {repo.as_posix()} | {model} | {score} | {verdicts.count('NO KEY')} "
+            f"no key | {verdicts.count('NO ANSWER')} no answer | {spent['tokens']:,} tokens | {spent['seconds']} s | "
+            f"${spent['cost']:.2f} | {label}")
+    if not quiet:
+        print("\n".join(rows + [line]))
+    if record is not None:
+        old = record.read_text(encoding="utf-8") if record.is_file() else (
+            "# Every memory exam, one line a run, appended by benchGHM.py --exam. Never edited by hand.\n")
+        record.write_text(old + line + "\n", encoding="utf-8", newline="\n")
+    return 0 if proven else 1
+
+
+def exam_selftest() -> bool:
+    """The exam's own check: no session, no tokens. A fake sitter, keys that print, fail and need the sheet's env."""
+    say = {"n": "7", "rule": "`close > a`.", "broken": "x", "wrong": "8", "yes": "Yes.", "near": "Answer: -0.032"}
+    def sit(repo: Path, question: str, model: str) -> dict:
+        off = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8")).get("disableAllHooks")
+        return {"answer": say[question] if off else "", "tokens": 1, "seconds": 0, "cost": 0.0}
+    sheet = {"env": {"EXAM_N": 7}, "q": [
+        {"id": "n", "ask": "n", "key": "python -c \"import os; print('n ' + os.environ['EXAM_N'])\"", "pick": r"^n (\d+)"},
+        {"id": "rule", "ask": "rule", "key": "python -c \"print('rule close >  a')\"", "pick": r"^rule (.+)$"},
+        {"id": "broken", "ask": "broken", "key": "python -c \"raise SystemExit(1)\"", "pick": r"(.+)"},
+        {"id": "wrong", "ask": "wrong", "key": "python -c \"print('n 7')\"", "pick": r"^n (\d+)"},
+        {"id": "yes", "ask": "yes", "key": "python -c \"print('record verifies')\"", "pick": r"^record (\S+)",
+         "map": {"verifies": "yes"}, "default": "no"},
+        {"id": "near", "ask": "near", "key": "python -c \"print('d -0.0317')\"", "pick": r"^d (\S+)", "tolerance": 0.0005}]}
+    with tempfile.TemporaryDirectory(prefix="exam-test-", ignore_cleanup_errors=True) as tmp:
+        repo, record = Path(tmp) / "repo", Path(tmp) / "exams.txt"
+        (repo / ".claude").mkdir(parents=True)
+        (repo / ".claude" / "settings.json").write_text('{"hooks": {}}', encoding="utf-8")
+        code = exam(repo, sheet, "none", record, ask=sit, label="selftest", quiet=True)
+        lines = record.read_text(encoding="utf-8").splitlines()
+    return code == 0 and len(lines) == 2 and "| 4/5 right | 1 no key | 0 no answer |" in lines[1]
 
 
 def render_grid(names: list[str], cells: dict[tuple[str, str], str]) -> list[str]:
@@ -715,7 +834,20 @@ def main() -> int:
     ap.add_argument("--map", action="store_true", help="only rewrite PIECES.md and pieces.canvas, from the docstrings "
                     "and the grid of the last full run (under a second)")
     ap.add_argument("--map-check", action="store_true", help="write nothing; exit 1 if --map would change a page")
+    ap.add_argument("--exam", metavar="REPO", help="the memory exam: fresh sessions answer REPO's config/exam.toml "
+                    "(or --questions); its own code grades them; one line appended to exams.txt. Costs tokens")
+    ap.add_argument("--questions", metavar="FILE", help="with --exam: the question sheet")
+    ap.add_argument("--model", default="haiku", help="with --exam: the model that sits it")
     a = ap.parse_args()
+    if a.exam:
+        repo = Path(a.exam).resolve()
+        sheet = Path(a.questions).resolve() if a.questions else repo / "config" / "exam.toml"
+        if not sheet.is_file():
+            print(f"REFUSED: no question sheet at {sheet}", file=sys.stderr)
+            return 1
+        text = sheet.read_text(encoding="utf-8")
+        return exam(repo, tomllib.loads(text), a.model, EXAMS,
+                    label=f"{sheet.name} {hashlib.sha256(text.encode()).hexdigest()[:12]}")
     if a.map or a.map_check:
         behind = write_map(pieces(), saved_grid(), check=a.map_check)
         if a.map_check and behind:

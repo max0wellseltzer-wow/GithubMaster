@@ -191,6 +191,8 @@ session's edit to any file git tracks in the main folder, and answers with the c
     python workshop/bench/benchGHM.py --stacks     # the named stacks and what they cost (fast)
     python workshop/bench/benchGHM.py --incidents  # every real mistake in `incidents.txt`, typed into a real session
     python workshop/bench/benchGHM.py --worktree   # every hook asked the same things in a checkout and in a worktree of it
+    python workshop/bench/benchGHM.py --exam <repo> --questions <file>   # fresh sessions answer questions about the
+                                                   # repo's memory; its own code grades them; a line in exams.txt
 
 Results: `workshop/bench/STACKS.md` and `INCIDENTS.md`, generated, never edited. A new mistake is one new
 line in `workshop/bench/incidents.txt`; it stays OPEN there until a guard answers it the way Max wants.
