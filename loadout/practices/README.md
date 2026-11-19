@@ -17,5 +17,6 @@ A practice is words, so it costs tokens wherever it is shown: one goes in a work
 | A number or a rule he did not give | "who told you gates only get one attempt?" | 2026-11-16 † |
 | A draft he has not approved | "do not make a mess of what you make, we will discuss what you make and it will not get in the way or  be implemented into anything until I say so after extensive discussion" | 2026-11-16 † |
 
-† Copied here on 2026-11-17 from the two handoff notes of 2026-11-16, which quote him. The notes are in
-`C:/brain/brain/handoffs/` (`2026-11-16_1358_...` and `2026-11-16_2044_...`). Max has not re-read these rows here.
+† Copied here on 2026-11-17 from the two handoff notes of 2026-11-16, which quote him: the first five rows from
+`2026-11-16_1358_...` in `workshop/vaults/perm handoffs/`, the last from `2026-11-16_2044_...` in
+`C:/brain/brain/handoffs/`. Max has not re-read these rows here.

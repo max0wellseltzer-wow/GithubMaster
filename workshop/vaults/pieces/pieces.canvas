@@ -91,9 +91,9 @@
    "height": 70
   },
   {
-   "id": "checks/sweep/sweep.repokit",
+   "id": "checks/sweep/sweep.project",
    "type": "text",
-   "text": "**sweep.repokit**\nInstall the stray-file check (stray_check.py): no new file outside the layout wh",
+   "text": "**sweep.project**\nInstall the stray-file check (stray_check.py): no new file outside the layout wh",
    "x": 400,
    "y": 450,
    "width": 300,
@@ -118,9 +118,9 @@
    "height": 70
   },
   {
-   "id": "guards/layout/layout.repokit",
+   "id": "guards/layout/layout.project",
    "type": "text",
-   "text": "**layout.repokit**\nInstall the layout guard with the repokit layout, and wire it.",
+   "text": "**layout.project**\nInstall the layout guard with the project layout (the folders starts/project/pro",
    "x": 800,
    "y": 90,
    "width": 300,
@@ -304,34 +304,27 @@
   },
   {
    "id": "arrow3",
-   "fromNode": "guards/layout/layout.repokit",
-   "fromSide": "right",
-   "toNode": "checks/sweep/sweep.repokit",
-   "toSide": "left"
-  },
-  {
-   "id": "arrow4",
    "fromNode": "kits/graphify/graphify.base",
    "fromSide": "right",
    "toNode": "guards/dupes/dupes.graph",
    "toSide": "left"
   },
   {
-   "id": "arrow5",
+   "id": "arrow4",
    "fromNode": "kits/graphify/graphify.base",
    "fromSide": "right",
    "toNode": "kits/graphify/graphify.base+repos",
    "toSide": "left"
   },
   {
-   "id": "arrow6",
+   "id": "arrow5",
    "fromNode": "kits/graphify/graphify.base+map",
    "fromSide": "right",
    "toNode": "kits/obsidian/obsidian.base+canvas",
    "toSide": "left"
   },
   {
-   "id": "arrow7",
+   "id": "arrow6",
    "fromNode": "kits/obsidian/obsidian.base",
    "fromSide": "right",
    "toNode": "kits/obsidian/obsidian.base+canvas",

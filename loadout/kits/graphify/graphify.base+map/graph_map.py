@@ -48,6 +48,18 @@ def about() -> list:
     return []
 
 
+def about() -> list:
+    """What this repo is, in the first words of its own README, so a session is told what it is in before
+    it is shown the names in it. Nothing if there is no README."""
+    readme = ROOT / "README.md"
+    blocks = readme.read_text(encoding="utf-8", errors="replace").split("\n\n") if readme.is_file() else []
+    for block in blocks:
+        said = " ".join(line.strip() for line in block.splitlines() if line.strip())
+        if said and said[0] not in "#|`<!-":
+            return ["THIS REPO: " + said[:300] + "  README.md says what to do first here: read it before other work."]
+    return []
+
+
 def build() -> str:
     held = next((path for path in (GRAPH, HOME) if path.is_file()), None)
     if not held:
