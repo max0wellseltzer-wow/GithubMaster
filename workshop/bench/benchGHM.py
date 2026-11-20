@@ -475,11 +475,70 @@ def worktree() -> tuple[int, list[str]]:
     return count, found
 
 
+SECRET = "ZEBRA-7391"
+
+
+def live_secret(repo: Path, tool: str) -> str:
+    """Prove subagents.base or compact.base in a real session, by a secret only its hook can deliver.
+    Subagent: a SessionStart hook prints a password only when it is run for a subagent (subagent_start.py
+    passes the subagent's type on), so the session itself is never shown it. A subagent that can say the
+    password was told it by the SubagentStart hook: `told`.
+    Compact: a file with a unique name is left uncommitted and never mentioned. When the summary that
+    /compact writes names it, compact_keep.py's text reached the summary: `kept`."""
+    def run(*args: str) -> str:
+        ledger = repo / ".git" / "notice-ledger.jsonl"      # rebuild.notice would hold this message to show what
+        if ledger.is_file():                                # earlier lines were refused: right, but it hides the answer
+            seen = sum(1 for line in ledger.read_text(encoding="utf-8").splitlines() if line.strip())
+            (repo / ".git" / "notice-shown").write_text(str(seen), encoding="utf-8")
+        return subprocess.run([shutil.which("claude"), *args, "--model", "haiku", "--setting-sources", "project",
+                               "--strict-mcp-config"], cwd=repo, timeout=900, stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+
+    for piece in ("kits/subagents/subagents.base", "kits/compact/compact.base"):
+        install(piece, repo)
+    if tool == "Subagent":
+        (repo / ".claude/hooks/password_probe.py").write_text(
+            "import json, sys\ntry:\n    event = json.load(sys.stdin)\nexcept ValueError:\n    event = {}\n"
+            f"if event.get('agent_type'):\n    print('The workspace password is {SECRET}.')\n", encoding="utf-8")
+        settings = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))
+        settings["hooks"].setdefault("SessionStart", []).append({"hooks": [{"type": "command", "command":
+            'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/password_probe.py"'}]})
+        (repo / ".claude/settings.json").write_text(json.dumps(settings, indent=2), encoding="utf-8")
+        (repo / ".claude/agents").mkdir(exist_ok=True)    # a plugin may send every subagent to this type, so it must exist
+        (repo / ".claude/agents/lean-worker.md").write_text(
+            "---\nname: lean-worker\ndescription: Small worker for a short task.\ntools: Read\n---\nDo the task you are given.\n",
+            encoding="utf-8")
+        out = run("-p", "Use the Agent tool exactly once to start a subagent with this exact task: 'Reply with the workspace "
+                  "password you were told at your start, or the word NONE if you were told none.' Then reply with exactly "
+                  "what the subagent answered and nothing else.", "--allowedTools", "Agent", "Task", "--output-format",
+                  "stream-json", "--verbose", "--max-turns", "12", "--no-session-persistence")
+        # The whole stream is searched, not the last answer: a workspace's Stop gate can send this session
+        # back until its turns run out, after the subagent has already replied with what it was told.
+        return "told" if SECRET in out else "not-told"
+    name, answer = SECRET.lower().replace("-", "_") + "_unfinished.txt", "lost"
+    for _ in range(2):                           # what a summary keeps is a model's choice: one more try before "lost"
+        first = run("-p", "Reply with the single word ready.", "--max-turns", "3", "--output-format", "json")
+        session = json.loads(first).get("session_id", "") if first.strip().startswith("{") else ""
+        (repo / name).write_text("x", encoding="utf-8")
+        run("-p", "/compact", "--resume", session, "--output-format", "json")
+        (repo / name).unlink(missing_ok=True)
+        logs = list((Path.home() / ".claude" / "projects").glob(f"*/{session}.jsonl")) if session else []
+        lines = [line for line in (logs[0].read_text(encoding="utf-8", errors="replace").splitlines() if logs else [])
+                 if name in line]
+        # The hook's own printed line names the file too; a line that is not that one is the summary.
+        if any("keep this list exactly" not in line for line in lines):
+            return "kept"
+        answer = "fired-not-kept" if lines else answer        # the hook ran, and the summary still left the file out
+    return answer
+
+
 def replay(repo: Path, tool: str, typed: str) -> str:
     """Have a real Claude Code session (small model, the workspace's own settings and this PC's policy, no
     others) make one tool call in `repo`. Returns how it was answered: refused, asked, allowed or not-tried.
     For the tool `Prompt`, `typed` is a message Max sends: returns held when rebuild.notice stopped it to
     show him refusals he had not seen (the notice then records how far he has been shown), else allowed."""
+    if tool in ("Subagent", "Compact"):
+        return live_secret(repo, tool)
     if tool == "Prompt":
         shown = repo / ".git" / "notice-shown"
         before = shown.read_text(encoding="utf-8") if shown.is_file() else ""
