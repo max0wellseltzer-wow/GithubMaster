@@ -6,7 +6,7 @@
     "plugins.lean",
     "graphify.base",
     "memory.base",
-    "obsidian.base",
+    "obsidian.base --templates docs/00-templates --new-notes docs/70-research/ideas",
     "fractal.base",
     "fractal.herdr",
     "fractal.obsidian",
