@@ -52,6 +52,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/readyGHM.py` | says whether the programs a workspace's pieces run are on this PC, warns in a banner when not, installs them |
 | `loadout/renameGHM.py` | changes a name in every place that knows it; shows every place first |
 | `loadout/mergeGHM.py` | says what merging two repos would take, before anything is moved; changes nothing |
+| `loadout/usageGHM.py` | what a workspace's sessions spent, read from Claude Code's transcripts: tokens, cold resumes, goals, stubs, helpers, and a scoreboard. On command; writes nothing |
 | `workshop/bench/benchGHM.py` | proves every pair of pieces and every stack, and measures what a stack costs |
 | `workshop/bench/checkupGHM.py` | 29 checks on GithubMaster's own parts and whole; the doctor runs them here |
 | `workshop/vaults/sources/distillGHM.py` | distills a transcript or article into a short note |
@@ -169,6 +170,19 @@ A tool that somebody has to remember to run is a tool that is off. Each kit keep
 
 Every hook an installer writes is allowed 1800 seconds, three times Claude Code's own limit (`settings_merge.LIMIT`).
 
+## Walls in time, not only in space
+
+The guards above decide where files go and what may run. Two kits give a session edges in time, after Cal
+Newport's Deep Work (one task per block, a shutdown ritual) and what models measurably do with crowded context
+(`workshop/vaults/sources/research/2026-11-20_deep-work-for-ai-workflows/REPORT.md`). Neither calls a model or refuses anything.
+
+| Kit | What it does |
+|---|---|
+| `goal.line` | a message starting `goal: <one line> \| done: <command>` fences the session: said back once, said again after a compaction, kept by the summary. A second goal in one session is named as one |
+| `shutdown.stub` | at session end and at `/clear`, writes facts to resume from (goal, commits, uncommitted files, the last reply's OPEN lines) into the checkout's git folder; the next fresh session is shown it once |
+
+Numbers come before any rule built on them: `loadout/usageGHM.py` and `benchGHM.py --meter` measure; the owner sets the lines.
+
 ## The doctor
 
 Installed is not the same as working. `loadout/doctorGHM.py` says which it is, and changes nothing:
@@ -214,6 +228,7 @@ session's edit to any file git tracks in the main folder, and answers with the c
     python workshop/bench/benchGHM.py --worktree   # every hook asked the same things in a checkout and in a worktree of it
     python workshop/bench/benchGHM.py --exam <repo> --questions <file>   # fresh sessions answer questions about the
                                                    # repo's memory; its own code grades them; a line in exams.txt
+    python workshop/bench/benchGHM.py --meter <repo>   # each hook a real workspace has, timed on its own; prints only
 
 Results: `workshop/bench/STACKS.md` and `INCIDENTS.md`, generated, never edited. A new mistake is one new
 line in `workshop/bench/incidents.txt`; it stays OPEN there until a guard answers it the way Max wants.
