@@ -2,7 +2,7 @@
 
     python <GithubMaster>/loadout/presets/presetGHM.py list
     python <GithubMaster>/loadout/presets/presetGHM.py show  <preset>
-    python <GithubMaster>/loadout/presets/presetGHM.py apply <preset> <repo>
+    python <GithubMaster>/loadout/presets/presetGHM.py apply <preset> <repo> [--install-tools]
     python <GithubMaster>/loadout/presets/presetGHM.py --selftest
 
 A stack is a list of pieces you may add to. A preset is not: it is one file (<preset>.json beside this
@@ -12,6 +12,9 @@ one is missing or two folders carry the name, it stops and nothing is changed. T
 installer in order, writes the steps to .claude/preset.md (fractal.base shows them at session start,
 at most 900 bytes), and sets the limits under `env` in .claude/settings.local.json, removing the limits
 the previous preset set. A workspace has one preset at a time: .claude/preset.txt names it.
+Before the first piece, the programs the pieces run are looked for (loadout/readyGHM.py): one that is missing
+is shown in a banner, and --install-tools installs it first. The workspace gets readyGHM's SessionStart hook,
+which shows that banner at every session start until all is ready.
 
 Applying a second preset replaces the steps and the limits. It does not remove the first one's pieces
 (no piece has an uninstaller); the doctor still sees them.
@@ -60,6 +63,9 @@ def apply(name: str, repo: Path, root: Path = G) -> list[str]:
         spec.loader.exec_module(module)
         module.install(repo)
         said.append(f"installed  {folder.relative_to(root).as_posix()}")
+    sys.path.insert(0, str(G))
+    import readyGHM as ready
+    ready.apply.settings_merge.merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": ready.HOOK}]}]})
     claude = repo / ".claude"
     claude.mkdir(exist_ok=True)
     record, local = claude / "preset.txt", claude / "settings.local.json"
@@ -135,7 +141,15 @@ if __name__ == "__main__":
         preset = presets()[args[1]]
         print(f"{args[1]}: {preset['for']}\npieces: " + " + ".join(preset["pieces"]) + "\nlimits: "
               + ", ".join(f"{k}={v}" for k, v in preset["env"].items()) + f"\nleaves out: {preset['leaves_out']}\n\n" + "\n".join(preset["workflow"]))
-    elif args[:1] == ["apply"] and len(args) == 3:
+    elif args[:1] == ["apply"] and len(args) in (3, 4) and args[3:] in ([], ["--install-tools"]):
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.path.insert(0, str(G))
+        import readyGHM as ready
+        gaps = ready.missing(presets()[args[1]]["pieces"])
+        if gaps and args[3:]:
+            print("\n".join(ready.install(gaps)))
+            gaps = ready.missing(presets()[args[1]]["pieces"])
+        ready.shout(gaps, Path(args[2]).resolve().as_posix())
         print("\n".join(apply(args[1], Path(args[2]))))
     else:
         print(__doc__)
