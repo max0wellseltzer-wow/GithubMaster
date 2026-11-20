@@ -54,7 +54,7 @@ def install(repo: Path, checks: list = (), commits: bool = False, by: str = "gat
         hook.write_text(PRE_COMMIT, encoding="utf-8", newline="\n")
         for other in was.glob("*") if was != hook.parent else []:   # git is about to stop running these: carry them
             if other.is_file() and other.suffix != ".sample" and not (hook.parent / other.name).exists():
-                shutil.copyfile(other, hook.parent / other.name)
+                shutil.copy(other, hook.parent / other.name)      # copy, not copyfile: a hook that loses its x bit never runs
         subprocess.run(["git", "config", "core.hooksPath", ".githooks"], cwd=repo, check=True)
         settings_merge.append_lines(repo / ".gitattributes", [".githooks/* text eol=lf"])   # CRLF breaks a sh hook
         settings_merge.allow_new(repo, [".githooks/*", ".gitattributes"], "gate.base")
@@ -83,6 +83,7 @@ def selftest() -> int:
         repo = Path(tmp)
         subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
         (repo / ".git" / "hooks" / "post-commit").write_text("#!/bin/sh\necho ran > ran.txt\n", encoding="utf-8", newline="\n")
+        (repo / ".git" / "hooks" / "post-commit").chmod(0o755)       # as a hook git runs is, on Linux and macOS
         install(repo, commits=True)
         (repo / "a.txt").write_text("a", encoding="utf-8")
         subprocess.run(["git", "add", "a.txt"], cwd=repo, check=True)
