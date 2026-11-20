@@ -20,7 +20,7 @@ Applying a second preset replaces the steps and the limits. It does not remove t
 (no piece has an uninstaller); the doctor still sees them.
 """
 
-import importlib.util
+import subprocess
 import json
 import sys
 from pathlib import Path
@@ -58,10 +58,9 @@ def apply(name: str, repo: Path, root: Path = G) -> list[str]:
         raise SystemExit("nothing was changed:\n  " + "\n  ".join(missing))
     said = []
     for folder in found:
-        spec = importlib.util.spec_from_file_location("install_" + folder.name.replace(".", "_").replace("+", "_"), folder / "install.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        module.install(repo)
+        # each installer is run as its own program, as applyGHM.py runs it: some have no install() to call
+        if subprocess.run([sys.executable, "-B", str(folder / "install.py"), str(repo)]).returncode:
+            raise SystemExit(f"STOPPED at {folder.relative_to(root).as_posix()}: fix what it says and apply again; nothing is installed twice.")
         said.append(f"installed  {folder.relative_to(root).as_posix()}")
     sys.path.insert(0, str(G))
     import readyGHM as ready
@@ -94,7 +93,7 @@ def selftest() -> int:
         folder = root / kind / family / piece
         folder.mkdir(parents=True)
         (folder / "install.py").write_text(
-            f"from pathlib import Path\ndef install(repo):\n    (Path(repo) / 'got-{kind}-{piece}').write_text('x')\n", encoding="utf-8")
+            f"import sys\nfrom pathlib import Path\n(Path(sys.argv[1]) / 'got-{kind}-{piece}').write_text('x')\n", encoding="utf-8")
     real = presets()
     globals()["presets"] = lambda: {"one": {"pieces": ["a.base", "b.base+opt"], "env": {"X": "1", "Y": "2"}, "workflow": ["ONE"]},
                                     "two": {"pieces": ["a.base"], "env": {"Y": "9", "Z": "3"}, "workflow": ["TWO"]},
