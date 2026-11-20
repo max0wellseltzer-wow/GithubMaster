@@ -1,0 +1,254 @@
+"""readyGHM: says whether the programs a workspace's pieces run are on this PC, warns big when one is not, and installs them.
+
+    python <GithubMaster>/loadout/readyGHM.py <repo>                    what its pieces need, and what is missing; exit 1 if any
+    python <GithubMaster>/loadout/readyGHM.py <repo> --install-tools    installs what is missing, then says what still is
+    python <GithubMaster>/loadout/readyGHM.py --start <repo>            the SessionStart hook: silent while all is ready
+
+A piece is files and hooks; the program it runs is not GithubMaster's to ship (rtk, graphify, Obsidian...).
+Until 2026-11-20 a missing one was told only by the piece itself: rtk.base refused, graphify.base crashed,
+obsidian.base said nothing. Now every stack and preset is checked against PROGRAMS before its first piece
+is installed, and the owner is shown one banner: what is missing, which pieces it stops, the command that
+fixes it. At a terminal the banner moves for about two seconds, so it is not scrolled past.
+
+applyGHM.py and presetGHM.py wire --start into the workspace as a SessionStart hook, so every session after
+that shows the same banner to the owner (systemMessage) and tells the session to say so (additionalContext),
+until the program is there. It prints nothing while all is ready, so it costs nothing then. It runs where
+GithubMaster keeps it, as the doctor does: what a workspace needs is read from its stack record and preset.
+
+--install-tools runs each missing program's command in PROGRAMS, its launcher first when that is missing too
+(uv before graphify). A program with no command (hc) is told, never guessed. A program winget installs
+reaches PATH in a new terminal, not this one: it is then said to be installed, and to run again from a new one.
+
+    --selftest
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+G = Path(__file__).resolve().parent        # loadout/
+sys.path.insert(0, str(G))
+import applyGHM as apply  # noqa: E402
+
+WINGET = ["winget", "install", "-e", "--accept-source-agreements", "--accept-package-agreements", "--id"]
+# name: (the command that installs it, or None when there is none to give; what it is)
+PROGRAMS = {
+    "git": (WINGET + ["Git.Git"], "every guard, check and hook asks git"),
+    "uv": (WINGET + ["astral-sh.uv"], "installs graphify, and runs its MCP server"),
+    "graphify": (["uv", "tool", "install", "graphifyy"], "the code graph: dupes, cards, map and the graph MCP tools"),
+    "rtk": (WINGET + ["rtk-ai.rtk"], "shortens command output"),
+    "claude": (["powershell", "-NoProfile", "-Command", "irm https://claude.ai/install.ps1 | iex"],
+               "the Claude Code command line: the judge's model call, herdr helpers"),
+    "hc": (None, "herdr-core: starts helper sessions. Install it by hand"),
+    "obsidian": (WINGET + ["Obsidian.Obsidian"], "the app that opens the vault"),
+}
+# a piece's last part, or a family when it ends in "." -> the programs it runs besides git, which every piece runs
+NEEDS = {
+    "graphify.": ("uv", "graphify"),
+    "fractal.base": ("uv", "graphify"),           # its cards are built from the graph
+    "fractal.herdr": ("hc", "claude"),
+    "fractal.obsidian": ("obsidian",),
+    "obsidian.": ("obsidian",),
+    "rtk.base": ("rtk",),
+    "rebuild.judge": ("claude",),
+}
+LOCAL = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local")
+OBSIDIAN = [LOCAL / "Programs/Obsidian/Obsidian.exe", LOCAL / "Obsidian/Obsidian.exe",
+            Path("C:/Program Files/Obsidian/Obsidian.exe"), Path("/Applications/Obsidian.app")]
+ME = f'python "{(G / "readyGHM.py").as_posix()}"'
+HOOK = f'python -B "{(G / "readyGHM.py").as_posix()}" --start "$CLAUDE_PROJECT_DIR"'
+WIDTH = 78
+
+
+def there(name: str) -> bool:
+    """Whether a program is ready to be run here. graphify on Windows also needs the python its MCP server
+    is started with (graphify.base writes that path into .mcp.json)."""
+    if name == "obsidian":
+        return bool(shutil.which("obsidian")) or any(path.exists() for path in OBSIDIAN)
+    if name == "graphify" and os.name == "nt":
+        server = apply.settings_merge.piece(G / "kits/graphify/graphify.base/install.py").GRAPHIFY_PY
+        return bool(shutil.which("graphify")) and server.exists()
+    return bool(shutil.which(name))
+
+
+def needs(pieces: list[str]) -> dict[str, list[str]]:
+    """program -> the pieces (by last part) that run it, in PROGRAMS' order."""
+    found: dict = {}
+    for piece in pieces:
+        last = piece.rsplit("/", 1)[-1]
+        for key, programs in NEEDS.items():
+            if last == key or (key.endswith(".") and last.startswith(key)):
+                for program in programs:
+                    found.setdefault(program, []).append(last)
+    found["git"] = ["every piece"] if pieces else []
+    return {name: found[name] for name in PROGRAMS if found.get(name)}
+
+
+def workspace(repo: Path) -> list[str]:
+    """Every piece a workspace recorded: its stacks less what it left out, plus what it added, plus its preset's."""
+    pieces = [piece for piece, _, _ in apply.lineup(*apply.chosen(repo))]
+    record = Path(repo) / ".claude" / "preset.txt"
+    if record.is_file():
+        sys.path.insert(0, str(G / "presets"))
+        import presetGHM
+        name = (record.read_text(encoding="utf-8").split() or [""])[0]
+        pieces += presetGHM.presets().get(name, {}).get("pieces", [])
+    return pieces
+
+
+def missing(pieces: list[str]) -> dict[str, list[str]]:
+    return {name: users for name, users in needs(pieces).items() if not there(name)}
+
+
+def banner(gaps: dict, where: str, shift: int = 0, colour: bool = False) -> str:
+    """The warning: a band that moves with shift, what is missing, what it stops, how to fix it."""
+    if not gaps:
+        return ""
+    band = ("▓▒░ " * (WIDTH // 4 + 2))[shift % 4:][:WIDTH]
+    red, yellow, off = ("\033[1;97;41m", "\033[1;93m", "\033[0m") if colour else ("", "", "")
+    title = f"⚠  GITHUBMASTER: {len(gaps)} PROGRAM{'S' if len(gaps) > 1 else ''} NOT READY. THE PIECES BELOW WILL NOT WORK  ⚠"
+    lines = [yellow + band + off, red + title.center(WIDTH) + off, yellow + band + off]
+    for name, users in gaps.items():
+        command, what = PROGRAMS[name]
+        lines += [f"  ✗ {name:9} {what}", f"      stops:  {', '.join(dict.fromkeys(users))}",
+                  "      fix:    " + (" ".join(command) if command else "by hand: there is no command to give")]
+    lines += ["", f"  fix all:  {ME} {where} --install-tools", yellow + band + off]
+    return "\n".join(lines)
+
+
+def shout(gaps: dict, where: str) -> None:
+    """The banner at a terminal: it moves for about two seconds, then stays. Anywhere else, printed once."""
+    if not gaps:
+        return
+    if not sys.stdout.isatty():
+        print(banner(gaps, where))
+        return
+    if os.name == "nt":
+        os.system("")                     # switches on colour codes in an old Windows console
+    height = banner(gaps, where).count("\n") + 1
+    for frame in range(12):
+        print(("\033[F" * height if frame else "") + banner(gaps, where, frame, colour=frame % 2 == 0), flush=True)
+        time.sleep(0.18)
+
+
+def order(gaps: dict) -> list[str]:
+    """The missing programs in the order to install them: a missing launcher (uv for graphify) before what it installs."""
+    out = []
+    for name in gaps:
+        launcher = (PROGRAMS[name][0] or [""])[0]
+        if launcher in PROGRAMS and launcher not in out and (launcher in gaps or not there(launcher)):
+            out.append(launcher)
+        if name not in out:
+            out.append(name)
+    return out
+
+
+def install(gaps: dict, run=subprocess.run) -> list[str]:
+    """Run each missing program's command, in order(). Returns a line per program to show."""
+    said, names = [], order(gaps)
+    for name in names:
+        command, what = PROGRAMS[name]
+        found = shutil.which(command[0]) if command else None
+        if not command:
+            said.append(f"  {name}: no command to give. {what}")
+        elif not found and command[0] not in names:
+            said.append(f"  {name}: not installed, {command[0]} is not on this PC. By hand: {' '.join(command)}")
+        else:
+            print(f"installing {name}: {' '.join(command)}", flush=True)
+            done = run([found or command[0], *command[1:]])
+            said.append(f"  {name}: " + ("ready" if there(name) else
+                                         "installed. Open a new terminal: this one's PATH is older" if done.returncode == 0 else
+                                         f"the command failed (exit {done.returncode})"))
+    return said
+
+
+def start(repo: Path) -> str:
+    """What the SessionStart hook prints: nothing while all is ready, else JSON with the banner for the owner
+    and the order for the session."""
+    gaps = missing(workspace(repo))
+    if not gaps:
+        return ""
+    stopped = ", ".join(dict.fromkeys(user for users in gaps.values() for user in users))
+    return json.dumps({"systemMessage": "\n" + banner(gaps, repo.as_posix()),
+                       "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext":
+                           f"readyGHM: {', '.join(gaps)} not ready on this PC, so these pieces do not work: {stopped}. "
+                           f"Tell {apply.settings_merge.owner()} first; `{ME} . --install-tools` installs them."}})
+
+
+def selftest() -> int:
+    """What each stack needs, what the banner says, the order installs run in, and what the hook prints."""
+    import tempfile
+    global there
+    real = there
+    lineup = lambda stack, left=(): [piece for piece, _, _ in apply.lineup([stack], {}, list(left))]   # noqa: E731
+    short = [piece.rsplit("/", 1)[-1] for piece in apply.installable()]
+    try:
+        cases = [("lean needs git and rtk only", list(needs(lineup("lean"))) == ["git", "rtk"]),
+                 ("lean without rtk.base needs git only", list(needs(lineup("lean", ["kits/rtk/rtk.base"]))) == ["git"]),
+                 ("swarm needs graphify through uv, and hc and claude for helpers",
+                  {"uv", "graphify", "hc", "claude"} <= set(needs(lineup("swarm")))),
+                 ("no pieces, no programs", needs([]) == {}),
+                 ("every program a piece needs has a row", all(p in PROGRAMS for ps in NEEDS.values() for p in ps)),
+                 ("every row of NEEDS names a piece that is there",
+                  all(any(s == k or (k.endswith(".") and s.startswith(k)) for s in short) for k in NEEDS))]
+        there = lambda name: name in ("git", "uv")      # noqa: E731
+        gaps = missing(["kits/rtk/rtk.base", "kits/graphify/graphify.base+map", "kits/fractal/fractal.herdr"])
+        text = banner(gaps, "C:/w")
+        cases += [("the banner names what is missing, what it stops and its fix", all(s in text for s in
+                   ("rtk", "rtk-ai.rtk", "graphify.base+map", "graphifyy", "hc", "by hand", "C:/w --install-tools"))),
+                  ("a program that is there is not in the banner", "astral-sh.uv" not in text and "Git.Git" not in text),
+                  ("the band moves", banner(gaps, "x", 0) != banner(gaps, "x", 1)),
+                  ("nothing missing, no banner", banner({}, "x") == "")]
+        there = lambda name: name == "git"              # noqa: E731
+        cases += [("a missing uv is installed before graphify", order({"graphify": ["graphify.base"]}) == ["uv", "graphify"]),
+                  ("a program with no command is told, not run",
+                   install({"hc": ["fractal.herdr"]}, run=lambda cmd: 1 / 0) == [f"  hc: no command to give. {PROGRAMS['hc'][1]}"])]
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            repo = Path(tmp)
+            (repo / "config").mkdir()
+            (repo / "config" / "stack.txt").write_text("lean\n", encoding="utf-8")
+            said = json.loads(start(repo) or "{}")
+            cases.append(("the hook shows the owner a banner and tells the session to say so",
+                          "rtk-ai.rtk" in said.get("systemMessage", "")
+                          and "Tell" in said.get("hookSpecificOutput", {}).get("additionalContext", "")))
+            there = lambda name: True                    # noqa: E731
+            cases.append(("the hook says nothing when all is ready", start(repo) == ""))
+    finally:
+        there = real
+    problems = [label for label, held in cases if not held]
+    for line in problems:
+        print("  " + line, file=sys.stderr)
+    print("READY " + ("FAILED" if problems else f"OK ({len(cases)} cases)"))
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
+    args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
+    if "--start" in sys.argv:
+        try:
+            said = start(Path(args[0]).resolve()) if args else ""
+        except (Exception, SystemExit) as error:       # never stops a session from starting
+            said = f"readyGHM could not read this workspace: {type(error).__name__}: {error}"
+        if said:
+            print(said)
+        sys.exit(0)
+    if not args:
+        print(__doc__)
+        sys.exit(0)
+    repo = Path(args[0]).resolve()
+    gaps = missing(workspace(repo))
+    if gaps and "--install-tools" in sys.argv:
+        print("\n".join(install(gaps)))
+        gaps = missing(workspace(repo))
+    shout(gaps, repo.as_posix())
+    print("ALL READY" if not gaps else f"NOT READY: {', '.join(gaps)}")
+    sys.exit(1 if gaps else 0)
