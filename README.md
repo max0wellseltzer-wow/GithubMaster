@@ -21,7 +21,7 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | Stack | Pick it when |
 |---|---|
 | `lean` | the workspace should waste nothing and risk nothing: what cannot be taken back is denied, command output is shortened, the web plugins are off |
-| `full` | a workspace that has its folders should get every tool: the graph and its map, nothing built twice, memory, the vault with dashboards, short output, fewer plugins |
+| `full` | a workspace that has its folders should get every tool: the graph and its map, nothing built twice, memory, the vault with dashboards, short output, fewer plugins, one goal per session, a shutdown stub |
 | `knowing` | `seed.base` made the workspace: `full`, plus the deny rules and note templates a seed does not bring |
 | `guarded` | a laid-out project needs its layout held, its checks gated and nothing built twice, without the other tools |
 | `judged` | rebuilds have happened there: `guarded` plus the small-model judge. It spends tokens |
@@ -181,7 +181,7 @@ Newport's Deep Work (one task per block, a shutdown ritual) and what models meas
 | `goal.line` | a message starting `goal: <one line> \| done: <command>` fences the session: said back once, said again after a compaction, kept by the summary. A second goal in one session is named as one |
 | `shutdown.stub` | at session end and at `/clear`, writes facts to resume from (goal, commits, uncommitted files, the last reply's OPEN lines) into the checkout's git folder; the next fresh session is shown it once |
 
-Numbers come before any rule built on them: `loadout/usageGHM.py` and `benchGHM.py --meter` measure; the owner sets the lines.
+Both are in `full`, and so in `knowing`. Numbers come before any rule built on them: `loadout/usageGHM.py` and `benchGHM.py --meter` measure; the owner sets the lines.
 
 ## The doctor
 
