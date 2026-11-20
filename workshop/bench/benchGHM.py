@@ -13,6 +13,8 @@ never edit it by hand.
     python <GithubMaster>/workshop/bench/benchGHM.py --exam <repo> [--questions FILE] [--model haiku]
                                                        # the memory exam: fresh sessions answer the repo's questions,
                                                        # its own code grades them; one line appended to exams.txt
+    python <GithubMaster>/workshop/bench/benchGHM.py --meter <repo>   # the hook meter: each hook a real workspace has,
+                                                       # timed on its own in a throwaway worktree; prints, writes nothing
 
 A piece is any folder under guards/, checks/ or kits/ with an install.py, plus each start. A new piece shows up
 in the grid on the next run; give it a line in ARGS only if its install.py needs arguments.
@@ -282,14 +284,20 @@ def grid(names: list[str]) -> dict[tuple[str, str], str]:
     return cells
 
 
+def event_payload(repo: Path, event: str, tool: str = "") -> dict:
+    """What Claude Code hands a hook for one event: a fresh start, a plain message, git status, an edit of README.md."""
+    return {"hook_event_name": event, "session_id": "bench", "cwd": repo.as_posix(), "source": "startup",
+            "stop_hook_active": False, "tool_name": tool, "prompt": "go on", "reason": "other", "trigger": "manual",
+            "tool_input": {"command": "git status"} if tool == "Bash" else
+            {"file_path": str(repo / "meter_probe.py"), "content": "x = 1\n"} if tool == "Write" else
+            {"file_path": str(repo / "README.md"), "old_string": "a", "new_string": "b"}}
+
+
 def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, int]:
     """Run the workspace's hooks for one event the way Claude Code would.
     Returns (hooks run, bytes printed, milliseconds, how many refused)."""
     settings = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))
-    payload = {"hook_event_name": event, "session_id": "bench", "cwd": repo.as_posix(), "source": "startup",
-               "stop_hook_active": False, "tool_name": tool,
-               "tool_input": {"command": "git status"} if tool == "Bash" else
-               {"file_path": str(repo / "README.md"), "old_string": "a", "new_string": "b"}}
+    payload = event_payload(repo, event, tool)
     env = dict(os.environ, CLAUDE_PROJECT_DIR=repo.as_posix())
     best = None
     for _ in range(3):                       # the fastest of three: one run mostly measures what else the PC is doing
@@ -308,6 +316,69 @@ def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, 
         if took > 2000:                      # a slow event (a Stop gate running every check) is measured once:
             break                            # three times over, the bench outlasted the session running it
     return best
+
+
+METERED = (("SessionStart", ""), ("UserPromptSubmit", ""), ("PreToolUse", "Bash"), ("PreToolUse", "Edit"),
+           ("PreToolUse", "Write"), ("PreToolUse", "Read"), ("PostToolUse", "Bash"), ("Stop", ""), ("PreCompact", ""),
+           ("SessionEnd", ""))
+
+
+def meter(repo: Path, runs: int = 5) -> list[str]:
+    """The hook meter: every hook a real workspace has, timed on its own. STACKS.md times whole events in throwaway
+    folders, and a transcript's durationMs is not a hook's own run time (perm handoff 2026-11-17). So each hook is run
+    `runs` times per event it answers, in a throwaway git worktree of the workspace (a hook that rebuilds or writes
+    does it there), and its median milliseconds and the bytes it prints are reported. A hook slower than two seconds
+    is run once. Nothing is written: the table is printed. Returns its lines."""
+    import statistics
+
+    repo = Path(repo).resolve()
+    out = [f"Hook meter for {repo.as_posix()}: each hook's own median of {runs} runs, in a throwaway worktree.", "",
+           "| event | hook | median ms | bytes printed | exit |", "|---|---|---|---|---|"]
+    with tempfile.TemporaryDirectory(prefix="meter-", ignore_cleanup_errors=True) as tmp:
+        work = Path(tmp) / "meter"
+        added = subprocess.run(["git", "-C", str(repo), "worktree", "add", "--detach", str(work)], capture_output=True, text=True)
+        if added.returncode:
+            return [f"REFUSED: no worktree could be made of {repo.as_posix()} (is it a git repo with a commit?): {added.stderr.strip()[:200]}"]
+        try:
+            for name in (".claude/settings.json", ".claude/settings.local.json"):   # a workspace that does not commit them
+                if (repo / name).is_file() and not (work / name).is_file():
+                    (work / name).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(repo / name, work / name)
+            if (repo / ".claude/hooks").is_dir():
+                shutil.copytree(repo / ".claude/hooks", work / ".claude/hooks", dirs_exist_ok=True)
+            settings = json.loads((work / ".claude/settings.json").read_text(encoding="utf-8-sig"))
+            env = dict(os.environ, CLAUDE_PROJECT_DIR=work.as_posix())
+            total = 0.0
+            for event, tool in METERED:
+                payload = json.dumps(event_payload(work, event, tool))
+                for group in settings.get("hooks", {}).get(event, []):
+                    if tool and group.get("matcher") and not re.fullmatch(group["matcher"], tool):
+                        continue
+                    for hook in group.get("hooks", []):
+                        command = hook.get("command", "").replace("$CLAUDE_PROJECT_DIR", work.as_posix())
+                        times, size, code = [], 0, ""
+                        for _ in range(runs):
+                            began = time.perf_counter()
+                            try:
+                                done = subprocess.run(shlex.split(command), input=payload, capture_output=True, text=True,
+                                                      cwd=work, env=env, encoding="utf-8", errors="replace", timeout=300)
+                                size, code = len((done.stdout + done.stderr).encode()), str(done.returncode)
+                            except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+                                code = type(error).__name__
+                            times.append((time.perf_counter() - began) * 1000)
+                            if times[-1] > 2000:
+                                break
+                        median = statistics.median(times)
+                        total += median
+                        words = shlex.split(command) if command.count('"') % 2 == 0 else command.split()
+                        at = next((i for i, word in enumerate(words) if word.endswith(".py")), None)
+                        name = command if at is None else " ".join(   # the script, and its flags without a path
+                            [Path(words[at]).name] + [word for word in words[at + 1:] if "/" not in word])
+                        out.append(f"| {event}{' ' + tool if tool else ''} | `{name[:60]}` | {median:.0f} | {size} | {code} |")
+            out += ["", f"Sum of the medians: {total:.0f} ms. A tool call pays only its own event's rows."]
+        finally:
+            subprocess.run(["git", "-C", str(repo), "worktree", "remove", "--force", str(work)], capture_output=True)
+    return out
 
 
 def measure(repo: Path) -> dict:
@@ -841,7 +912,13 @@ def main() -> int:
                     "(or --questions); its own code grades them; one line appended to exams.txt. Costs tokens")
     ap.add_argument("--questions", metavar="FILE", help="with --exam: the question sheet")
     ap.add_argument("--model", default="haiku", help="with --exam: the model that sits it")
+    ap.add_argument("--meter", metavar="REPO", help="the hook meter: every hook REPO has, timed on its own in a "
+                    "throwaway worktree of it; prints a table, writes nothing")
     a = ap.parse_args()
+    if a.meter:
+        lines = meter(Path(a.meter))
+        print("\n".join(lines))
+        return 1 if lines[0].startswith("REFUSED") else 0
     if a.exam:
         repo = Path(a.exam).resolve()
         sheet = Path(a.questions).resolve() if a.questions else repo / "config" / "exam.toml"
