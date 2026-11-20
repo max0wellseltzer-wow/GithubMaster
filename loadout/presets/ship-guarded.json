@@ -2,9 +2,9 @@
   "name": "ship-guarded",
   "for": "Changing code that must land clean: every guard and the gate, with cards used to find the place and the duplicates.",
   "pieces": [
-    "layout.repokit",
+    "layout.project",
     "gate.base",
-    "sweep.repokit",
+    "sweep.project",
     "rules.base",
     "graphify.base",
     "dupes.graph",
