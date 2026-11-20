@@ -24,5 +24,5 @@ Facts are tagged `[V]` read on the primary page, `[S]` secondary or snippet, UNV
 
 Left, and why: ranks 5-7 (cold-cache hold, lanes, briefs) wait for the numbers ranks 3-4 now give, as the
 report says. The `rhythm` stack and the session-type presets, and every scoreboard line's threshold, are the
-owner's call. Neither new kit is in a stack yet: adding one changes `STACKS.md`, which only a full bench run on the
-owner's PC writes.
+owner's call. Both new kits are in the `full` stack, and so in `knowing` (the owner's ruling, 2026-11-20).
+`STACKS.md` measures them only after the next full bench run on the owner's PC.

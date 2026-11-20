@@ -141,7 +141,8 @@ def stack_file(name: str) -> list[str]:
 EVERYTHING = ["kits/graphify/graphify.base+map", "guards/dupes/dupes.graph", "checks/dupes/dupes.clones",
               "checks/rebuild/rebuild.island", "guards/rebuild/rebuild.notice", "kits/memory/memory.base",
               "kits/obsidian/obsidian.base+dash", "kits/rtk/rtk.base", "kits/plugins/plugins.lean",
-              "kits/subagents/subagents.base", "kits/compact/compact.base", "guards/herdr/herdr.verbs",
+              "kits/subagents/subagents.base", "kits/compact/compact.base", "kits/goal/goal.line",
+              "kits/shutdown/shutdown.stub", "guards/herdr/herdr.verbs",
               "kits/fractal/fractal.base", "kits/fractal/fractal.rules", "kits/fractal/fractal.herdr",
               "kits/fractal/fractal.obsidian", "kits/trim/trim.pointer", "kits/cache/cache.keep"]
 STACKS = {

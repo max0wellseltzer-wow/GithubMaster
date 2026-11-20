@@ -1,7 +1,7 @@
 # Every tool put to work on a project that already has its folders (starts/project/project.base makes them):
 # the graph and its map, nothing built twice, memory, the vault with dashboards, short output, fewer plugins,
-# subagents told what the session was told, and a summary that keeps the owner's rulings when a session is compacted.
-# The same pieces the bench measures as "full".
+# subagents told what the session was told, a summary that keeps the owner's rulings when a session is compacted,
+# one goal per session, and a ready-to-resume stub when a session ends. The same pieces the bench measures as "full".
 kits/graphify/graphify.base+map
 guards/dupes/dupes.graph
 checks/dupes/dupes.clones
@@ -13,5 +13,8 @@ kits/rtk/rtk.base
 kits/plugins/plugins.lean
 kits/subagents/subagents.base
 kits/compact/compact.base
+# Walls in time (README): one goal per session, and the shutdown ritual run by a hook.
+kits/goal/goal.line
+kits/shutdown/shutdown.stub
 # hc (herdr-core) may run guarded Claude helpers and nothing else: it is no way round the guards above.
 guards/herdr/herdr.verbs
