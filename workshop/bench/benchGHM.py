@@ -112,6 +112,8 @@ EXPECT = {
     ("kits/deny/deny.base", "guards/dupes/dupes.graph"): "needs-graphify.base",
     ("kits/graphify/graphify.base", "guards/dupes/dupes.graph"): "ok",
     ("kits/graphify/graphify.base+map", "guards/dupes/dupes.graph"): "ok",
+    ("kits/deny/deny.base", "kits/memory/memory.graph"): "needs-memory.base",
+    ("kits/memory/memory.base", "kits/memory/memory.graph"): "ok",
 }
 
 
@@ -134,21 +136,17 @@ def stack_file(name: str) -> list[str]:
     return [piece for piece, _ in APPLY.read_stack(name)]
 
 
-# Whole stacks that put every tool to work. Proven and measured on every run; the first two are bench-only
-# proofs, the stack files are what loadout/applyGHM.py installs. "project alone" goes through applyGHM.py itself.
-EVERYTHING = ["kits/graphify/graphify.base+map", "guards/dupes/dupes.graph", "checks/dupes/dupes.clones",
-              "checks/rebuild/rebuild.island", "guards/rebuild/rebuild.notice", "kits/memory/memory.base",
-              "kits/obsidian/obsidian.base+dash", "kits/rtk/rtk.base", "kits/plugins/plugins.lean",
-              "kits/subagents/subagents.base", "kits/compact/compact.base", "guards/herdr/herdr.verbs",
-              "kits/fractal/fractal.base", "kits/fractal/fractal.rules", "kits/fractal/fractal.herdr",
-              "kits/fractal/fractal.obsidian", "kits/trim/trim.pointer", "kits/cache/cache.keep"]
+# Whole stacks, each proven on the start it is for and then measured. The first ones are copies of a stack
+# file put on its start (Max, 2026-11-17: copy, not move; checkupGHM.copies() holds them equal); "max" is every
+# tool at once. The stack files themselves are proven below them. "project alone" goes through applyGHM.py itself.
 STACKS = {
     "seed alone": ["starts/seed/seed.base"],
     "lean": ["starts/seed/seed.base", "kits/deny/deny.base", "kits/rtk/rtk.base", "kits/plugins/plugins.lean",
              "guards/herdr/herdr.verbs"],
-    "knowing": ["starts/seed/seed.base", "kits/deny/deny.base", "kits/templates/templates.base", *EVERYTHING],
+    "knowing": ["starts/seed/seed.base", *stack_file("knowing")],
     "project alone": ["starts/project/project.base"],
-    "full": ["starts/project/project.base", *EVERYTHING],
+    "full": ["starts/project/project.base", *stack_file("full")],
+    "max": ["starts/project/project.base", *stack_file("max")],
     **{"stack " + path.stem: stack_file(path.stem) for path in sorted((G / "stacks").glob("*.txt"))
        if path.stem != "project"},          # every stack file is proven; project is "project alone", through its start
 }
@@ -394,7 +392,7 @@ def worktree() -> tuple[int, list[str]]:
     checkout: the worktree's new files are refused or never checked, a protected file can be edited, and the
     session is sent back for work another session left in the main checkout. So each hook must answer the
     same in both, read the worktree's own files at session start and before a summary, and never refuse a
-    session for the main checkout's state. Two workspaces: a new project with the full stack, and
+    session for the main checkout's state. Two workspaces: a new project with the max stack, and
     GithubMaster itself as this checkout's files stand. Returns (things asked, findings)."""
     count, found = 0, []
 
@@ -457,11 +455,11 @@ def worktree() -> tuple[int, list[str]]:
         if "left_main_probe" in told or told and "left_work_probe" not in told:
             found.append(f"{where}: the summary of a long session in a worktree is given the main checkout's unfinished files")
 
-    verdict, at, _ = stack(STACKS["full"], probe=lambda repo: prove(
-        "a new project, full stack", repo, "src/benchpkg/benchpkg.py", "status",
+    verdict, at, _ = stack(STACKS["max"], probe=lambda repo: prove(
+        "a new project, max stack", repo, "src/benchpkg/benchpkg.py", "status",
         [("the end of a reply with a stray file left at the root", "Stop", "", None, (("NOTES_PROBE.md", "note\n"),))]))
     if verdict != "ok":
-        found.append(f"the full stack did not install ({verdict} at {short(at)}), so nothing was asked of it")
+        found.append(f"the max stack did not install ({verdict} at {short(at)}), so nothing was asked of it")
     with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
         repo = Path(tmp) / "repo"
         listed = subprocess.run(["git", "ls-files"], cwd=G.parent, capture_output=True, text=True, encoding="utf-8").stdout
@@ -754,7 +752,7 @@ HOSTILE_KNOWN = {"rtk hook claude": "rtk's own program exits 1 on an unbalanced 
 
 
 def hostile() -> tuple[int, list[str]]:
-    """Feed every hook of a full workspace input no hook should meet, then damage the workspace and run
+    """Feed every hook of a max workspace input no hook should meet, then damage the workspace and run
     them all again. A hook that crashes exits 1, which Claude Code reads as "no opinion": the guard is off
     and nobody is told, or a session burns its turns working out what broke. So a hook must exit 0 or 2,
     print no traceback, say why when it refuses, and not start refusing because a file it reads is missing
@@ -763,7 +761,7 @@ def hostile() -> tuple[int, list[str]]:
     with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
         repo = Path(tmp) / "hostile"
         for args in ([str(G / "starts/project/project.base/new_project.py"), str(repo), "--purpose", "bench",
-                      "--name", "benchpkg", "--no-graph"], [str(G / "applyGHM.py"), str(repo), "full"]):
+                      "--name", "benchpkg", "--no-graph"], [str(G / "applyGHM.py"), str(repo), "max"]):
             if subprocess.run([sys.executable, "-B", *args], capture_output=True).returncode:
                 return 0, ["the hostile workspace could not be made: " + Path(args[0]).name + " failed, so no hook was tested"]
         subprocess.run(["git", "add", "."], cwd=repo, capture_output=True)
@@ -904,13 +902,13 @@ def main() -> int:
     text = ["# What stacks on what", "", "Generated by `workshop/bench/benchGHM.py`. Never edited by hand: run it again instead.", "",
             *render_stacks(results), "",
             "Selftests: " + ", ".join(f"`{path}` {'✓' if ok else '✗'}" for path, ok in tests) + ".", "",
-            f"Hostile input: every hook of a full workspace run {runs} times on input no hook should meet, then on "
+            f"Hostile input: every hook of a max workspace run {runs} times on input no hook should meet, then on "
             "a workspace with its config files gone, its graph broken and its git folder gone. "
             + ("No hook crashed, refused without saying why, or began refusing because of the damage."
                if not broke else f"{len(broke)} FINDINGS:"),
             *["- " + line for line in broke],
             *[f"- tolerated: `{name}`: {why}" for name, why in HOSTILE_KNOWN.items()], "",
-            f"Worktrees: every hook of a new project with the full stack, and of GithubMaster itself, was asked {asked} "
+            f"Worktrees: every hook of a new project with the max stack, and of GithubMaster itself, was asked {asked} "
             "things in a checkout and again in a git worktree of it, started as the desktop app starts one (the main "
             "checkout's hooks, the worktree only as `cwd` in their input). "
             + ("Every hook answered the same in both, told a session about its own worktree, and sent none back for the "
