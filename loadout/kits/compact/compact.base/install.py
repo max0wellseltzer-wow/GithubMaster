@@ -2,7 +2,8 @@
 
     python <GithubMaster>/loadout/kits/compact/compact.base/install.py <repo>
 
-Adds one PreCompact hook, compact_keep.py. Claude Code runs it just before it replaces a full conversation
+Adds compact_keep.py as a PreCompact hook, and again with --after as the SessionStart hook for source
+"compact", which gives back the owner's last messages word for word under the summary. Claude Code runs it just before it replaces a full conversation
 with a summary, and uses what it prints as instructions for that summary. It costs nothing until a
 session is long enough to be compacted, and then it is the difference between a session that continues
 and one that starts guessing. What it tells the summary to keep, and the facts it adds itself:
@@ -27,7 +28,9 @@ def install(repo: Path) -> None:
     dest = repo / ".claude" / "hooks" / "compact_keep.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "compact_keep.py", dest)
-    settings_merge.merge(repo, {"PreCompact": [{"hooks": [{"type": "command", "command": HOOK}]}]})
+    settings_merge.merge(repo, {"PreCompact": [{"hooks": [{"type": "command", "command": HOOK}]}],
+                                "SessionStart": [{"matcher": "compact",
+                                                  "hooks": [{"type": "command", "command": HOOK + " --after"}]}]})
 
 
 if __name__ == "__main__":

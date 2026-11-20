@@ -282,12 +282,16 @@ def grid(names: list[str]) -> dict[tuple[str, str], str]:
     return cells
 
 
+LONG_OUTPUT = "".join(f"{n:>5} a line of build or test output, as a shell command prints it\n" for n in range(500))
+
+
 def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, int]:
     """Run the workspace's hooks for one event the way Claude Code would.
     Returns (hooks run, bytes printed, milliseconds, how many refused)."""
     settings = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))
     payload = {"hook_event_name": event, "session_id": "bench", "cwd": repo.as_posix(), "source": "startup",
-               "stop_hook_active": False, "tool_name": tool,
+               "stop_hook_active": False, "tool_name": tool, "tool_use_id": "bench",
+               "tool_response": {"stdout": LONG_OUTPUT, "stderr": "", "interrupted": False, "isImage": False},
                "tool_input": {"command": "git status"} if tool == "Bash" else
                {"file_path": str(repo / "README.md"), "old_string": "a", "new_string": "b"}}
     env = dict(os.environ, CLAUDE_PROJECT_DIR=repo.as_posix())
@@ -318,8 +322,9 @@ def measure(repo: Path) -> dict:
                    cwd=repo, capture_output=True)
     start, bash, edit, stop = (run_hooks(repo, "SessionStart"), run_hooks(repo, "PreToolUse", "Bash"),
                                run_hooks(repo, "PreToolUse", "Edit"), run_hooks(repo, "Stop"))
+    post, sub = run_hooks(repo, "PostToolUse", "Bash"), run_hooks(repo, "SubagentStart")
     return {"files": len(files(repo)), "start": start, "bash": bash, "edit": edit, "stop": stop,
-            "listed": skill_lists(repo)}
+            "listed": skill_lists(repo), "long": post[1] or len(LONG_OUTPUT.encode()), "sub": sub[1]}
 
 
 def skill_lists(repo: Path) -> tuple[int, int]:
@@ -673,18 +678,21 @@ def render_stacks(results: dict) -> list[str]:
              "in front of every session: their skill descriptions, counted from the plugins' own files on this PC, "
              "so it moves when a plugin is installed. Hooks = how many run, and the milliseconds they take together, on "
              "every shell command, every edit, and every time a reply ends. Fresh Stop = whether a brand-new "
-             "workspace lets a session end.", "",
-             "| stack | pieces | holds | files | read at start | skill lists | per shell command | per edit | per reply end | fresh Stop |",
-             "|---|---|---|---|---|---|---|---|---|---|"]
+             "workspace lets a session end. Long output = what a session reads of one shell command that printed "
+             f"{len(LONG_OUTPUT.encode()):,} bytes. Per subagent = bytes every subagent is handed when it starts.", "",
+             "| stack | pieces | holds | files | read at start | skill lists | per shell command | per edit | per reply end "
+             "| fresh Stop | long output | per subagent |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for name, (order, verdict, at, m) in results.items():
         if verdict != "ok":
-            lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | ✗ {verdict} at {short(at)} | | | | | | | |")
+            lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | ✗ {verdict} at {short(at)} | | | | | | | | | |")
             continue
         cell = lambda r: f"{r[0]} hooks, {r[2]:.0f} ms"
         lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | ✓ | {m['files']} | "
                      f"{m['start'][1]:,} bytes (~{m['start'][1] // 4:,} tokens) | "
                      f"{m['listed'][0]} plugins, ~{m['listed'][1] // 4:,} tokens | {cell(m['bash'])} | {cell(m['edit'])} | "
-                     f"{cell(m['stop'])} | {'✗ blocked' if m['stop'][3] else '✓ ends'} |")
+                     f"{cell(m['stop'])} | {'✗ blocked' if m['stop'][3] else '✓ ends'} | "
+                     f"{m.get('long', 0):,} bytes | {m.get('sub', 0):,} bytes |")
     return lines
 
 

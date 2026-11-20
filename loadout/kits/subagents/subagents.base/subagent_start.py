@@ -28,9 +28,15 @@ HEAD = ("What the session that started this subagent was told about the workspac
         "(a subagent is not shown it otherwise):\n")
 
 
-def clip(text: str, limit: int) -> str:
+def clip(text: str, limit: int, more: str = "") -> str:
+    """At most `limit` bytes, cut after a whole line, the note saying where the rest is counted inside the limit
+    (as OpenAI Codex budgets its "Full hook output saved to" footer first: hooks/src/output_spill.rs)."""
     raw = text.encode()
-    return text if len(raw) <= limit else raw[:limit].decode(errors="ignore") + " (cut)"
+    if len(raw) <= limit:
+        return text
+    tail = f"\n(cut; the whole of it: {more})" if more else "\n(cut)"
+    kept = raw[:max(0, limit - len(tail.encode()))].decode(errors="ignore")
+    return (kept.rsplit("\n", 1)[0] if "\n" in kept else kept) + tail
 
 
 def told(event: dict) -> str:
@@ -59,7 +65,7 @@ def told(event: dict) -> str:
                 except ValueError:
                     pass
             if text:
-                parts.append(clip(text, EACH))
+                parts.append(clip(text, EACH, "echo '{}' | " + command.replace("$CLAUDE_PROJECT_DIR", ROOT.as_posix())))
     return clip("\n\n".join(parts), CAP)
 
 
@@ -78,8 +84,15 @@ def selftest() -> int:
         text = told({"agent_type": "lean-worker"})
         if "RULE ONE" not in text:
             problems.append("a SessionStart hook's output did not reach the subagent")
-        if len(text.encode()) > CAP + 10 or "x" * (EACH + 50) in text:
-            problems.append("the output was not cut")
+        if len(text.encode()) > CAP or "x" * (EACH + 50) in text:
+            problems.append("the output was not cut, or went over CAP")
+        lines = "\n".join(f"line {i} " + "y" * 40 for i in range(200))
+        cut = clip(lines, EACH, "python hook.py")
+        if len(cut.encode()) > EACH or "(cut; the whole of it: python hook.py)" not in cut:
+            problems.append("a cut part went over its limit or does not say where the rest is")
+        if any(not row.startswith("line ") or len(row) != len(f"line {i} ") + 40
+               for i, row in enumerate(cut.splitlines()[:-1])):
+            problems.append("a part was cut in the middle of a line")
         (ROOT / ".claude/settings.json").unlink()
         if told({}) != "":
             problems.append("a workspace with no settings must tell the subagent nothing, not fail")
