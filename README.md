@@ -14,6 +14,7 @@ Every command is run from this folder.
 | a project with its docs, tests and data folders laid out | `python loadout/starts/project/project.base/new_project.py C:/<folder> --purpose "<one sentence>"` |
 | more pieces on a workspace that exists | `python loadout/applyGHM.py <repo> <stack>` |
 | to know whether a workspace's pieces work | `python loadout/doctorGHM.py <repo>` |
+| the programs a workspace's pieces run (rtk, graphify, Obsidian...) installed | `python loadout/readyGHM.py <repo> --install-tools` |
 
 A start needs a folder that is new or empty. No start commits or pushes.
 
@@ -32,7 +33,7 @@ Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 
 | Folder | Holds |
 |---|---|
-| `loadout/` | everything applied to a workspace, by kind (below). At its root: the four tools that work on a workspace, and `settings_merge.py`, the one library every installer imports |
+| `loadout/` | everything applied to a workspace, by kind (below). At its root: the tools that work on a workspace, `settings_merge.py`, the one library every installer imports, and `README.md`, the programs the pieces run and how each is installed |
 | `workshop/` | what serves GithubMaster itself: `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page), `vaults/` (the pieces as a picture; what was kept from sources; handoffs that must outlive a session), `archived/` |
 | `config/` | GithubMaster's own check list and allowed twins. Max's; sessions cannot edit them |
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
@@ -48,6 +49,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 |---|---|
 | `loadout/applyGHM.py` | the way in: run alone it is the guide. Installs a stack in a workspace, or brings one up to date |
 | `loadout/doctorGHM.py` | says whether a workspace's pieces are present, current and running |
+| `loadout/readyGHM.py` | says whether the programs a workspace's pieces run are on this PC, warns in a banner when not, installs them |
 | `loadout/renameGHM.py` | changes a name in every place that knows it; shows every place first |
 | `loadout/mergeGHM.py` | says what merging two repos would take, before anything is moved; changes nothing |
 | `workshop/bench/benchGHM.py` | proves every pair of pieces and every stack, and measures what a stack costs |
@@ -81,6 +83,13 @@ response is shut down there and Max is shown why.
     python loadout/applyGHM.py <repo> <stack> --plan    # each piece it would install and what it is; installs nothing
     python loadout/applyGHM.py <repo> <stack>           # prints the same plan, then installs it
     python loadout/applyGHM.py <repo>                   # the update. Nothing recorded yet: the guide, and at a terminal its questions
+    python loadout/applyGHM.py <repo> <stack> --install-tools   # first installs the programs its pieces run
+
+A piece is files and hooks; the programs it runs (rtk, graphify, uv, Obsidian, claude, hc) are not shipped here.
+`loadout/README.md` is the one table of them: which pieces need each, and the command that installs it.
+Before the first piece of a stack or preset, `loadout/readyGHM.py` looks for each. One that is missing is shown in a
+banner that moves at the terminal: what it stops and the command that installs it. The workspace gets readyGHM's
+SessionStart hook: every session start shows the same banner until all is ready, and nothing once it is.
 
 A stack is a starting point, not a limit. `--without <piece>` leaves a piece out and `--with "<piece> <arguments>"`
 adds one or gives one arguments; a piece is named by its path or its last part (`rtk.base`). Both are written
@@ -156,6 +165,7 @@ A tool that somebody has to remember to run is a tool that is off. Each kit keep
 | `graphify.base` | rebuilds the graph when a commit or a changed code file is newer than it; lets deleted and archived code leave it; puts graphify's git hooks back if git stopped running them |
 | `rtk.base` | says RTK is on and what it saved, or that it is off and why; puts its own missing hook back |
 | `skills.base` | names the library skills listed in `config/skills.txt` |
+| every stack and preset | `readyGHM.py --start`: a banner to the owner while a program a piece runs is missing |
 
 Every hook an installer writes is allowed 1800 seconds, three times Claude Code's own limit (`settings_merge.LIMIT`).
 

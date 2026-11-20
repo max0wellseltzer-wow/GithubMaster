@@ -50,11 +50,12 @@ sys.dont_write_bytecode = True     # it loads other tools to examine them, and m
 G = Path(__file__).resolve().parent        # loadout/
 sys.path.insert(0, str(G))
 import applyGHM as apply  # noqa: E402
+import readyGHM as ready  # noqa: E402
 
 RENAMED = {"session_guard.py": "guards/layout/guard.py"}      # the one file an installer copies under another name
 SHIPPED = {path.name: path for path in G.glob("*/*/*/*.py")          # only files a piece's installer copies: a
            if path.name != "install.py" and (path.parent / "install.py").is_file()}  # workspace's own alive.py is not ours
-TOOLS = ("git", "python", "graphify", "rtk", "claude")
+TOOLS = ("python", *ready.PROGRAMS)       # every program a piece runs: readyGHM.PROGRAMS is the one list
 TOLD = "doctor-told.json"     # in the repository's own git folder, which its worktrees share: each fault told, and when
 REMIND = 24 * 3600            # seconds: a fault still there this long after it was told is told again, once
 
@@ -152,7 +153,7 @@ def ties() -> list[tuple]:
         homes = ["~/" + home for home in re.findall(r"Path\.home\(\)\s*/\s*\"([^\"]+)\"", text)]
         for found in [*whole, *inside_text, *homes]:
             named.setdefault(found.rstrip(".,)"), set()).add(path.name)
-    own, out = G.parent.as_posix().lower(), [("tool", tool, bool(shutil.which(tool)), set()) for tool in TOOLS]
+    own, out = G.parent.as_posix().lower(), [("tool", tool, tool == "python" or ready.there(tool), set()) for tool in TOOLS]
     inside = {name: files for name, files in named.items() if name.lower().startswith(own)}
     out += [("path", name, Path(name).expanduser().exists(), files) for name, files in sorted(named.items()) if name not in inside]
     return out + [("itself", f"{G.parent.as_posix()} is written in {len(inside)} strings: moving this folder breaks them",
