@@ -15,3 +15,12 @@ kits/subagents/subagents.base
 kits/compact/compact.base
 # hc (herdr-core) may run guarded Claude helpers and nothing else: it is no way round the guards above.
 guards/herdr/herdr.verbs
+# The fractal recall (one small card per scale, shown when a session reaches that scale), a long shell
+# output kept out of the session, and a question before a model switch empties a warm prompt cache. The
+# bench has measured these six as part of "full" since they were added; this file had not been given them.
+kits/fractal/fractal.base
+kits/fractal/fractal.rules
+kits/fractal/fractal.herdr
+kits/fractal/fractal.obsidian
+kits/trim/trim.pointer
+kits/cache/cache.keep
