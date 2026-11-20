@@ -33,7 +33,7 @@ Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 
 | Folder | Holds |
 |---|---|
-| `loadout/` | everything applied to a workspace, by kind (below). At its root: the four tools that work on a workspace, and `settings_merge.py`, the one library every installer imports |
+| `loadout/` | everything applied to a workspace, by kind (below). At its root: the tools that work on a workspace, `settings_merge.py`, the one library every installer imports, and `README.md`, the programs the pieces run and how each is installed |
 | `workshop/` | what serves GithubMaster itself: `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page), `vaults/` (the pieces as a picture; what was kept from sources; handoffs that must outlive a session), `archived/` |
 | `config/` | GithubMaster's own check list and allowed twins. Max's; sessions cannot edit them |
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
@@ -86,6 +86,7 @@ response is shut down there and Max is shown why.
     python loadout/applyGHM.py <repo> <stack> --install-tools   # first installs the programs its pieces run
 
 A piece is files and hooks; the programs it runs (rtk, graphify, uv, Obsidian, claude, hc) are not shipped here.
+`loadout/README.md` is the one table of them: which pieces need each, and the command that installs it.
 Before the first piece of a stack or preset, `loadout/readyGHM.py` looks for each. One that is missing is shown in a
 banner that moves at the terminal: what it stops and the command that installs it. The workspace gets readyGHM's
 SessionStart hook: every session start shows the same banner until all is ready, and nothing once it is.
