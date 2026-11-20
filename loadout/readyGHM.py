@@ -5,6 +5,7 @@
     python <GithubMaster>/loadout/readyGHM.py --start <repo>            the SessionStart hook: silent while all is ready
 
 A piece is files and hooks; the program it runs is not GithubMaster's to ship (rtk, graphify, Obsidian...).
+The programs, the pieces that need each and the commands that install them are one table, loadout/README.md.
 Until 2026-11-20 a missing one was told only by the piece itself: rtk.base refused, graphify.base crashed,
 obsidian.base said nothing. Now every stack and preset is checked against PROGRAMS before its first piece
 is installed, and the owner is shown one banner: what is missing, which pieces it stops, the command that
@@ -15,7 +16,7 @@ that shows the same banner to the owner (systemMessage) and tells the session to
 until the program is there. It prints nothing while all is ready, so it costs nothing then. It runs where
 GithubMaster keeps it, as the doctor does: what a workspace needs is read from its stack record and preset.
 
---install-tools runs each missing program's command in PROGRAMS, its launcher first when that is missing too
+--install-tools runs each missing program's command from that table, its launcher first when that is missing too
 (uv before graphify). A program with no command (hc) is told, never guessed. A program winget installs
 reaches PATH in a new terminal, not this one: it is then said to be installed, and to run again from a new one.
 
@@ -25,6 +26,8 @@ reaches PATH in a new terminal, not this one: it is then said to be installed, a
 from __future__ import annotations
 
 import json
+import re
+import shlex
 import os
 import shutil
 import subprocess
@@ -36,31 +39,27 @@ G = Path(__file__).resolve().parent        # loadout/
 sys.path.insert(0, str(G))
 import applyGHM as apply  # noqa: E402
 
-WINGET = ["winget", "install", "-e", "--accept-source-agreements", "--accept-package-agreements", "--id"]
-# name: (the command that installs it, or None when there is none to give; what it is)
-PROGRAMS = {
-    "git": (WINGET + ["Git.Git"], "every guard, check and hook asks git"),
-    "uv": (WINGET + ["astral-sh.uv"], "installs graphify, and runs its MCP server"),
-    "graphify": (["uv", "tool", "install", "graphifyy"], "the code graph: dupes, cards, map and the graph MCP tools"),
-    "rtk": (WINGET + ["rtk-ai.rtk"], "shortens command output"),
-    "claude": (["powershell", "-NoProfile", "-Command", "irm https://claude.ai/install.ps1 | iex"],
-               "the Claude Code command line: the judge's model call, herdr helpers"),
-    "hc": (None, "herdr-core: starts helper sessions. Install it by hand"),
-    "obsidian": (WINGET + ["Obsidian.Obsidian"], "the app that opens the vault"),
-}
-# a piece's last part, or a family when it ends in "." -> the programs it runs besides git, which every piece runs
-NEEDS = {
-    "graphify.": ("uv", "graphify"),
-    "fractal.base": ("uv", "graphify"),           # its cards are built from the graph
-    "fractal.herdr": ("hc", "claude"),
-    "fractal.obsidian": ("obsidian",),
-    "obsidian.": ("obsidian",),
-    "rtk.base": ("rtk",),
-    "rebuild.judge": ("claude",),
-}
-LOCAL = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local")
-OBSIDIAN = [LOCAL / "Programs/Obsidian/Obsidian.exe", LOCAL / "Obsidian/Obsidian.exe",
-            Path("C:/Program Files/Obsidian/Obsidian.exe"), Path("/Applications/Obsidian.app")]
+TABLE = G / "README.md"           # the one list: program, needed by, install command, what it is, also found at
+ACCEPT = ["--accept-source-agreements", "--accept-package-agreements"]     # winget asks nothing when given these
+
+
+def read_table(text: str) -> tuple[dict, dict]:
+    """PROGRAMS (name -> (install command or None, what it is, paths that count too)) and NEEDS (a piece's
+    last part, or a family ending in "." -> its programs), from the table in loadout/README.md."""
+    programs, needs = {}, {}
+    for line in text.splitlines():
+        cells = [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip())[1:-1]]
+        if len(cells) != 5 or cells[0] in ("program", "") or set(cells[0]) <= set("-"):
+            continue
+        name, users, how, what, places = cells
+        command = re.fullmatch(r"`(.+)`", how)
+        programs[name] = (command.group(1).replace("\\|", "|") if command else None, what, re.findall(r"`([^`]+)`", places))
+        for user in re.findall(r"`([^`]+)`", users):
+            needs.setdefault(user[:-1] if user.endswith("*") else user, []).append(name)
+    return programs, needs
+
+
+PROGRAMS, NEEDS = read_table(TABLE.read_text(encoding="utf-8"))
 ME = f'python "{(G / "readyGHM.py").as_posix()}"'
 HOOK = f'python -B "{(G / "readyGHM.py").as_posix()}" --start "$CLAUDE_PROJECT_DIR"'
 WIDTH = 78
@@ -70,7 +69,7 @@ def there(name: str) -> bool:
     """Whether a program is ready to be run here. graphify on Windows also needs the python its MCP server
     is started with (graphify.base writes that path into .mcp.json)."""
     if name == "obsidian":
-        return bool(shutil.which("obsidian")) or any(path.exists() for path in OBSIDIAN)
+        return bool(shutil.which("obsidian")) or any(Path(place).expanduser().exists() for place in PROGRAMS[name][2])
     if name == "graphify" and os.name == "nt":
         server = apply.settings_merge.piece(G / "kits/graphify/graphify.base/install.py").GRAPHIFY_PY
         return bool(shutil.which("graphify")) and server.exists()
@@ -86,7 +85,7 @@ def needs(pieces: list[str]) -> dict[str, list[str]]:
             if last == key or (key.endswith(".") and last.startswith(key)):
                 for program in programs:
                     found.setdefault(program, []).append(last)
-    found["git"] = ["every piece"] if pieces else []
+    found["git"] = ["every piece"] if pieces else []      # the table says git is needed by every piece
     return {name: found[name] for name in PROGRAMS if found.get(name)}
 
 
@@ -115,9 +114,8 @@ def banner(gaps: dict, where: str, shift: int = 0, colour: bool = False) -> str:
     title = f"⚠  GITHUBMASTER: {len(gaps)} PROGRAM{'S' if len(gaps) > 1 else ''} NOT READY. THE PIECES BELOW WILL NOT WORK  ⚠"
     lines = [yellow + band + off, red + title.center(WIDTH) + off, yellow + band + off]
     for name, users in gaps.items():
-        command, what = PROGRAMS[name]
-        lines += [f"  ✗ {name:9} {what}", f"      stops:  {', '.join(dict.fromkeys(users))}",
-                  "      fix:    " + (" ".join(command) if command else "by hand: there is no command to give")]
+        lines += [f"  ✗ {name:9} {PROGRAMS[name][1]}", f"      stops:  {', '.join(dict.fromkeys(users))}",
+                  "      fix:    " + (PROGRAMS[name][0] or "by hand: there is no command to give")]
     lines += ["", f"  fix all:  {ME} {where} --install-tools", yellow + band + off]
     return "\n".join(lines)
 
@@ -137,11 +135,17 @@ def shout(gaps: dict, where: str) -> None:
         time.sleep(0.18)
 
 
+def command(name: str) -> list[str]:
+    """A program's install command as words, winget's questions answered in advance. [] when there is none."""
+    words = shlex.split(PROGRAMS[name][0] or "")
+    return words + ACCEPT if words[:1] == ["winget"] else words
+
+
 def order(gaps: dict) -> list[str]:
     """The missing programs in the order to install them: a missing launcher (uv for graphify) before what it installs."""
     out = []
     for name in gaps:
-        launcher = (PROGRAMS[name][0] or [""])[0]
+        launcher = (command(name) or [""])[0]
         if launcher in PROGRAMS and launcher not in out and (launcher in gaps or not there(launcher)):
             out.append(launcher)
         if name not in out:
@@ -153,15 +157,15 @@ def install(gaps: dict, run=subprocess.run) -> list[str]:
     """Run each missing program's command, in order(). Returns a line per program to show."""
     said, names = [], order(gaps)
     for name in names:
-        command, what = PROGRAMS[name]
-        found = shutil.which(command[0]) if command else None
-        if not command:
+        words, what = command(name), PROGRAMS[name][1]
+        found = shutil.which(words[0]) if words else None
+        if not words:
             said.append(f"  {name}: no command to give. {what}")
-        elif not found and command[0] not in names:
-            said.append(f"  {name}: not installed, {command[0]} is not on this PC. By hand: {' '.join(command)}")
+        elif not found and words[0] not in names:
+            said.append(f"  {name}: not installed, {words[0]} is not on this PC. By hand: {PROGRAMS[name][0]}")
         else:
-            print(f"installing {name}: {' '.join(command)}", flush=True)
-            done = run([found or command[0], *command[1:]])
+            print(f"installing {name}: {PROGRAMS[name][0]}", flush=True)
+            done = run([found or words[0], *words[1:]])
             said.append(f"  {name}: " + ("ready" if there(name) else
                                          "installed. Open a new terminal: this one's PATH is older" if done.returncode == 0 else
                                          f"the command failed (exit {done.returncode})"))
@@ -194,7 +198,11 @@ def selftest() -> int:
                  ("swarm needs graphify through uv, and hc and claude for helpers",
                   {"uv", "graphify", "hc", "claude"} <= set(needs(lineup("swarm")))),
                  ("no pieces, no programs", needs([]) == {}),
-                 ("every program a piece needs has a row", all(p in PROGRAMS for ps in NEEDS.values() for p in ps)),
+                 ("the table has every program, git first", list(PROGRAMS)[:1] == ["git"] and {"uv", "graphify", "rtk", "claude", "hc", "obsidian"} <= set(PROGRAMS)),
+                 ("a | inside a command is kept", PROGRAMS["claude"][0].endswith("install.ps1 | iex\"")),
+                 ("winget is asked nothing; another command is run as written",
+                  command("rtk")[-2:] == ACCEPT and command("graphify") == ["uv", "tool", "install", "graphifyy"]),
+                 ("hc has no command", PROGRAMS["hc"][0] is None),
                  ("every row of NEEDS names a piece that is there",
                   all(any(s == k or (k.endswith(".") and s.startswith(k)) for s in short) for k in NEEDS))]
         there = lambda name: name in ("git", "uv")      # noqa: E731
