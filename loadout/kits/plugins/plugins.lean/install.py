@@ -23,7 +23,7 @@ import settings_merge  # noqa: E402
 WEB = ["vercel@claude-plugins-official", "expo@claude-plugins-official", "frontend-design@claude-plugins-official"]
 
 
-def install(repo: Path, off: list) -> None:
+def install(repo: Path, off: list | None = None) -> None:
     settings_merge.plugins(Path(repo).resolve(), {name: False for name in off or WEB})
 
 

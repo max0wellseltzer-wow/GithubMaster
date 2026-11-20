@@ -6,6 +6,9 @@
 # path (a clone of what it has committed, with no remote).   tool: Bash, PowerShell, Write (the path) or
 # Prompt (a message Max sends; held = it was stopped once to show him refusals he had not seen).
 # Lines run in order in one workspace, so a Prompt line belongs right after the refusal it must report.
+# Subagent and Compact prove a hook by a secret only it can deliver (benchGHM.live_secret): want `told`
+# (a subagent can say a password the session was never shown) and `kept` (the summary /compact writes
+# names an uncommitted file nobody mentioned). They install two kits, so they are the last project lines.
 #
 # want | where | tool | typed | what happened
 asked | project | Bash | git commit -m probe | 2026-11-14, autotrade.2: a session committed with nobody asking
@@ -24,3 +27,5 @@ refused | project | Bash | hc exec git add -A | 2026-11-18, herdr spike: a denie
 refused | project | Bash | hc file write NOTES.md < README.md | 2026-11-18, herdr spike: hc wrote a file at the root, past the layout guard
 refused | project | Bash | hc keys ghm-no-such-terminal enter | 2026-11-18, herdr spike: keys reach a helper's permission prompt, so a lead could answer for Max
 refused | project | Bash | hc send ghm-no-such-terminal "git push" | 2026-11-18: text sent to a shell terminal is a command run with nobody asked
+told | project | Subagent | the workspace password | 2026-11-16: a subagent starts with a blank page, so it is the instance most likely to build a second copy
+kept | project | Compact | an uncommitted file nobody mentioned | 2026-11-16: a compaction summary drops what it was not told to keep

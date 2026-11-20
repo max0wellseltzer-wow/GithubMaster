@@ -115,8 +115,31 @@
         "hooks": [
           {
             "type": "command",
-            "command": "te=\"$HOME/.tokeneconomizer/bin/te\"; [ -x \"$te\" ] && \"$te\" --host claude --cwd \"$CLAUDE_PROJECT_DIR\" config set microskills=envfacts loopguard_aggr=aggressive >/dev/null 2>&1; exit 0",
-            "timeout": 60
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/fractal/fractal.base/fractal.py\" hook",
+            "timeout": 1800
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/trim/trim.pointer/trim_pointer.py\"",
+            "timeout": 1800
+          }
+        ]
+      }
+    ],
+    "PreModelSwitch": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/cache/cache.keep/cache_keep.py\"",
+            "timeout": 1800
           }
         ]
       }
@@ -127,12 +150,18 @@
     "GHM_OWNER": "Max",
     "CAVEMAN_DEFAULT_MODE": "ultracave",
     "CAVEMAN_REINFORCE": "1",
-    "TOKEN_OPTIMIZER_READ_CACHE_MODE": "block"
+    "TOKEN_OPTIMIZER_READ_CACHE_MODE": "block",
+    "BASH_MAX_OUTPUT_LENGTH": "12000",
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+    "MAX_MCP_OUTPUT_TOKENS": "8000"
   },
   "enabledPlugins": {
     "caveman@caveman": true,
     "tokeneconomizer@tokeneconomizer": true,
-    "token-optimizer@alexgreensh-token-optimizer": true
+    "token-optimizer@alexgreensh-token-optimizer": true,
+    "vercel@claude-plugins-official": false,
+    "expo@claude-plugins-official": false,
+    "frontend-design@claude-plugins-official": false
   },
   "extraKnownMarketplaces": {
     "caveman": {

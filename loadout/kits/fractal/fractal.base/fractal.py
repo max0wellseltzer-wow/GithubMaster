@@ -338,8 +338,8 @@ def find(db, query: str, budget: int = 1500) -> str:
 
 
 HELP = "This repo has a card index. BEFORE any grep, ls, find or Glob, run:\n" \
-       "  python .claude/hooks/fractal.py find \"<names or words>\"   (folders, files and symbols in one call)\n" \
-       "  python .claude/hooks/fractal.py open \"<id from a line above>\"   (one card: children `>`, ties to other files `~`)\n" \
+       "  python {me} find \"<names or words>\"   (folders, files and symbols in one call)\n" \
+       "  python {me} open \"<id from a line above>\"   (one card: children `>`, ties to other files `~`)\n" \
        "The `~` ties are who imports or calls a file: use them instead of grepping for callers. Read a file only after its card."
 
 
@@ -359,10 +359,12 @@ def hook() -> int:
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
         subprocess.Popen([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "build", str(repo)], creationflags=flags,
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+    here = Path(__file__).resolve()                          # the copy that runs: .claude/hooks/ or GithubMaster's own
+    me = here.relative_to(repo).as_posix() if here.is_relative_to(repo) else here.as_posix()
     if db:
-        print(card(db, ".") + ("\n(cards are being rebuilt from a newer graph)" if stale else "") + "\n" + HELP)
+        print(card(db, ".") + ("\n(cards are being rebuilt from a newer graph)" if stale else "") + "\n" + HELP.format(me=me))
     else:
-        print("fractal: first build started; `python .claude/hooks/fractal.py root` in a minute.")
+        print(f"fractal: first build started; `python {me} root` in a minute.")
     preset = repo / ".claude" / "preset.md"
     if preset.is_file():
         print(preset.read_text(encoding="utf-8", errors="replace").strip()[:900])
