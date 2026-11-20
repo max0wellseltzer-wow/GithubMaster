@@ -33,7 +33,7 @@ Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 | Folder | Holds |
 |---|---|
 | `loadout/` | everything applied to a workspace, by kind (below). At its root: the four tools that work on a workspace, and `settings_merge.py`, the one library every installer imports |
-| `workshop/` | what serves GithubMaster itself: `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page), `vaults/` (the pieces as a picture; what was kept from sources; handoffs that must outlive a session), `archived/` |
+| `workshop/` | what serves GithubMaster itself: `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page), `vaults/` (the pieces as a picture; what was kept from sources; handoffs that must outlive a session; `upkeep/`, the commands to remember when updating GithubMaster), `archived/` |
 | `config/` | GithubMaster's own check list and allowed twins. Max's; sessions cannot edit them |
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
 
