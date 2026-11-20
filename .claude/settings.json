@@ -110,15 +110,6 @@
             "timeout": 1800
           }
         ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "te=\"$HOME/.tokeneconomizer/bin/te\"; [ -x \"$te\" ] && \"$te\" --host claude --cwd \"$CLAUDE_PROJECT_DIR\" config set microskills=envfacts loopguard_aggr=aggressive >/dev/null 2>&1; exit 0",
-            "timeout": 60
-          }
-        ]
       }
     ]
   },
