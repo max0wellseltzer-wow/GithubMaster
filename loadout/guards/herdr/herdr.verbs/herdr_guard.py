@@ -793,6 +793,10 @@ def reply(raw: bytes) -> int:
     if not isinstance(command, str) or event.get("tool_name") not in ("Bash", "PowerShell"):
         return 0
     cwd = event.get("cwd") if isinstance(event.get("cwd"), str) and event.get("cwd") else os.getcwd()
+    global ROOT     # in a git worktree the main checkout's hooks run: the ledger is the worktree's, where rebuild.notice reads it
+    at = Path(os.path.abspath(cwd))
+    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
     try:
         shown, why = judge(command, event["tool_name"], os.environ.get("HC_TERMINAL_ID", ""), cwd)
     except Exception as error:      # a guard that falls over exits 1, which Claude Code reads as no opinion: the door open
@@ -873,6 +877,15 @@ def selftest() -> int:
                 problems.append(f"a refused call: exit {code}, said {said[:60]!r}")
             if len(lines) != 1 or json.loads(lines[0]).get("by") != "herdr.verbs":
                 problems.append(f"a refused call left {len(lines)} lines in the ledger, not one by herdr.verbs")
+            tree, own = home / "wt", home / ".git" / "worktrees" / "wt"      # a session in a git worktree of the workspace
+            own.mkdir(parents=True, exist_ok=True)
+            tree.mkdir(exist_ok=True)
+            (own / "gitdir").write_text(str(tree / ".git"), encoding="utf-8")
+            (tree / ".git").write_text(f"gitdir: {own}", encoding="utf-8")
+            fed(json.dumps({"tool_name": "Bash", "cwd": str(tree), "tool_input": {"command": "hc exec git status"}}).encode())
+            ROOT = home
+            if not (own / "notice-ledger.jsonl").is_file() or len(book.read_text(encoding="utf-8").splitlines()) != 1:
+                problems.append("a refusal in a git worktree went to the main checkout's ledger, where rebuild.notice never reads it")
             real, read = read, lambda *_: 1 / 0         # the guard's own fault must not open the door
             try:
                 other = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git status"}}).encode()
