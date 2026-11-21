@@ -61,6 +61,16 @@
             "timeout": 1800
           }
         ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/herdr/herdr.verbs/herdr_guard.py\"",
+            "timeout": 1800
+          }
+        ]
       }
     ],
     "Stop": [
