@@ -404,6 +404,13 @@
   },
   {
    "id": "arrow7",
+   "fromNode": "kits/memory/memory.base",
+   "fromSide": "right",
+   "toNode": "kits/memory/memory.graph",
+   "toSide": "left"
+  },
+  {
+   "id": "arrow8",
    "fromNode": "kits/obsidian/obsidian.base",
    "fromSide": "right",
    "toNode": "kits/obsidian/obsidian.base+canvas",
