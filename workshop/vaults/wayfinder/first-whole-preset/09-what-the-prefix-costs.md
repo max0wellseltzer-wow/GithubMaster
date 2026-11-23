@@ -37,3 +37,22 @@ Measured here, haiku, one turn, 2026-11-23 (`benchGHM.py --startload` does this 
 Built from this: tools.lean (the prefix), reads.once (repeat reads), trim.pointer's pytest cut (failures kept
 whole, passing noise dropped), packet.state (resume by code), the `lean-long` preset, and the bench's
 `--startload`, `--rent` and `<preset>~<piece>` arms. What each buys is measured by the arms, not claimed here.
+
+## Five runs an arm, long task, sonnet, 2026-11-23 (all right; list $ from the billed total)
+
+| arm | runs | median $ | range $ | median cache write | median turns | median wall s |
+|---|---|---|---|---|---|---|
+| bare | 5 | 0.399 | 0.36-0.63 | 55,620 | 15 | 539 |
+| lean-long | 5 | 0.213 | 0.16-0.54 | 32,405 | 10 | 326 |
+| lean-long without tools.lean | 5 | 0.365 | 0.21-0.54 | 45,130 | 16 | 494 |
+| lean-long without reads.once | 5 | 0.182 | 0.18-0.23 | 28,769 | 2 | 324 |
+| lean-long without trim.pointer | 5 | 0.208 | 0.18-0.32 | 30,866 | 11 | 346 |
+
+- After the fractal.base fix (ef7b34b) every lean-long run ($0.16-0.26, 4 runs) cost less than every bare run
+  ($0.36-0.47, 4 runs): about half, and faster. The one dear lean-long run ($0.54) came before the fix.
+- tools.lean carries most of it: without it the median rises to $0.365, near bare. Ranges still overlap.
+- reads.once and trim.pointer show nothing on this task, and it gives them nothing to do: lean-long sessions read
+  about two files and re-read one file in five runs. They are kept for a task that reads a lot; this one cannot
+  judge them. A heavy-reading task is the next sheet to write.
+- From now on each row carries `pieces_sha` (the code of the preset's pieces) and --rent compares only rows of the
+  same code; these rows are "before pieces_sha".
