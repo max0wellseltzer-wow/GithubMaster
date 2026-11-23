@@ -1,2 +1,4 @@
 # Every memory exam, one line a run, appended by benchGHM.py --exam. Never edited by hand.
 2026-11-19T03:20 | C:/Autotrade.3 | haiku | 10/10 right | 0 no key | 0 no answer | 3,037,201 tokens | 330 s | $0.09 | exam.toml caf67e411652
+2026-11-22T21:00 | C:/GithubMaster/.claude/worktrees/gifted-lamarr-1781ec | haiku | 5/5 right | 0 no key | 0 no answer | 700,888 tokens | 102 s | $0.02 | recall-exam.toml a26603da0168 | arm bare
+2026-11-22T21:07 | C:/GithubMaster/.claude/worktrees/gifted-lamarr-1781ec | haiku | 5/5 right | 0 no key | 0 no answer | 909,400 tokens | 249 s | $0.02 | recall-exam.toml a26603da0168 | arm solo-recall
