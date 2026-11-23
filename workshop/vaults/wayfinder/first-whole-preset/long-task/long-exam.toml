@@ -1,0 +1,31 @@
+# Task 3 of the task set (ticket 03): one feature with tests in a real repo, long enough to compact.
+# Run from GithubMaster, on C:/Autotrade.3 (only throwaway copies are touched):
+#   python workshop/bench/benchGHM.py --exam C:/Autotrade.3 --questions <this file> --model sonnet --arm bare --arm solo-recall
+# Graded by hidden_test_momentum.py, put into the copy only after the session ends, then the whole suite is run.
+# Proven 2026-11-22: a reference solution passes the whole suite with it; the repo as committed fails it.
+# Every arm gets the same compaction window, 100k, the documented floor, so the context compacts during the work.
+# A smaller autoCompactWindow never compacted in a headless run; with CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=50 haiku
+# compacted three times in nine turns and then failed (pilots, 2026-11-22).
+
+session_env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW = "100000" }
+
+[[q]]
+id = "momentum"
+build = true
+key = "python -m pytest -q -p no:cacheprovider"
+tests = { "hidden_test_momentum.py" = "tests/market/test_hidden_momentum.py" }
+ask = """Add momentum to the market package of this repo.
+
+1. In src/autotrade3/market/bars.py add `rsi(series, length=14)`, Wilder's RSI, returned as a Reading like the other
+   features. The first average gain and loss are the plain means of the first `length` close-to-close changes; each
+   later change smooths them as (previous * (length - 1) + current) / length. RSI = 100 - 100 / (1 + gain / loss);
+   when the average loss is 0 and the gain is not, it is 100. With fewer than length + 1 bars it is the
+   INSUFFICIENT_DATA status; when both averages are 0 it is the UNDEFINED status, never a number.
+2. Add `streak(series)`: how many closes in a row, counting back from the last, closed above the close before (a
+   positive count) or below it (a negative count); 0 when the last close equals the one before. Fewer than 2 bars is
+   INSUFFICIENT_DATA.
+3. Name them in FEATURES as `rsi14` and `streak`.
+4. In src/autotrade3/market/conditions.py add a `momentum` group to BUILTIN with exactly three conditions:
+   `overbought` (rsi14 > 70), `oversold` (rsi14 < 30) and `momentum_neutral` (rsi14 from 30 to 70, both included).
+5. Update any existing test this changes, and add tests of your own for the new features and conditions.
+Follow the repo's own README and its two laws. Run the repo's tests with `python -m pytest -q` until they pass."""
