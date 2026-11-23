@@ -10,6 +10,7 @@ settings, by more than one measure.
 
 - Skills every session on this map consults: grilling and domain-modeling for a grilling ticket, research for
   a research ticket, prototype for a prototype ticket.
+- How to repeat this way of working in another repo or session, and what a handoff does not carry: REPEAT.md.
 - Master already has whole presets: `loadout/presets/*.json`, applied by `presetGHM.py`. This map builds on
   them, it does not make a second kind.
 - Settled with Max while charting, 2026-11-22:

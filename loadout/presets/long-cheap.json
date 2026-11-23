@@ -33,5 +33,11 @@
     "6. One task per session, no model or effort switch; /clear between tasks: the packet carries the state.",
     "7. Stop when the task's own tests pass. End: RESULT / FILES / OPEN."
   ],
+  "outside": [
+    {"needs": "program:git", "how": "install Git for Windows, then `git init` in the repo"},
+    {"needs": "program:rtk", "how": "winget install rtk-ai.rtk (rtk.base does nothing without it)"},
+    {"needs": "program:graphify", "how": "uv tool install graphifyy, then apply again: graphify.base builds the graph and fractal.base its cards"},
+    {"needs": "plugin:context7@claude-plugins-official", "how": "claude plugin install context7@claude-plugins-official (step 5 of the workflow)"}
+  ],
   "leaves_out": "helpers, memory notes, the vault, the commit gate; every arm of ticket 08 until measured"
 }

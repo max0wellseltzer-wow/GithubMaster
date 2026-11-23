@@ -13,12 +13,17 @@ installer in order, writes the steps to .claude/preset.md (fractal.base shows th
 at most 900 bytes), and sets the limits under `env` in .claude/settings.local.json, removing the limits
 the previous preset set. A workspace has one preset at a time: .claude/preset.txt names it.
 
+Some of what a preset needs cannot be put into a repo: a program on this PC (rtk, graphify) or a plugin
+switched on in Max's own settings. The preset names each under `outside` with how to get it; `show` and
+`apply` check each on this PC and print `ok`, or `MISSING` with the how.
+
 Applying a second preset replaces the steps and the limits. It does not remove the first one's pieces
 (no piece has an uninstaller); the doctor still sees them.
 """
 
 import importlib.util
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -39,6 +44,22 @@ def find_piece(name: str, root: Path = G) -> Path:
         if len(hits) > 1:
             raise LookupError(f"{name}: {len(hits)} pieces carry that name: " + ", ".join(h.relative_to(root).as_posix() for h in hits))
     raise LookupError(f"{name}: no piece of that name under {root}")
+
+
+def outside(preset: dict, repo: Path | None = None, home: Path | None = None) -> list[str]:
+    """Check on this PC what the preset needs from outside the repo: `program:<name>` on PATH, or
+    `plugin:<name@marketplace>` switched on (the repo's own switch wins over Max's settings)."""
+    switches = {}
+    for settings in [(home or Path.home()) / ".claude" / "settings.json"] + (
+            [repo / ".claude" / "settings.json", repo / ".claude" / "settings.local.json"] if repo else []):
+        if settings.is_file():
+            switches.update(json.loads(settings.read_text(encoding="utf-8-sig")).get("enabledPlugins", {}))
+    said = []
+    for need in preset.get("outside", []):
+        kind, what = need["needs"].split(":", 1)
+        here = shutil.which(what) if kind == "program" else switches.get(what) is True
+        said.append(f"outside    {'ok' if here else 'MISSING'}  {need['needs']}" + ("" if here else f": {need['how']}"))
+    return said
 
 
 def apply(name: str, repo: Path, root: Path = G) -> list[str]:
@@ -84,7 +105,7 @@ def apply(name: str, repo: Path, root: Path = G) -> list[str]:
     said += [f"kept yours {key} (the preset wanted {json.dumps(wanted[key])})" for key in held]
     said += [f"kept yours {key}={env[key]} (the preset wanted {preset['env'][key]})" for key in kept]
     said.append(f"preset     {name}" + (f" (was {before[0]})" if before and before[0] != name else ""))
-    return said
+    return said + outside(preset, repo)
 
 
 def selftest() -> int:
@@ -126,11 +147,21 @@ def selftest() -> int:
             pass
     bad += ["a refused preset still changed the workspace"] * ((repo / ".claude" / "preset.txt").read_text(encoding="utf-8").split()[0] != "two"
                                                              or "Q" in local()["env"])
+    home = tmp / "home"
+    (home / ".claude").mkdir(parents=True)
+    (home / ".claude" / "settings.json").write_text('{"enabledPlugins": {"on@m": true, "off@m": true}}', encoding="utf-8")
+    (repo / ".claude" / "settings.json").write_text('{"enabledPlugins": {"off@m": false}}', encoding="utf-8")
+    checked = outside({"outside": [{"needs": "program:python", "how": "-"}, {"needs": "program:no-such-program-ghm", "how": "get it"},
+                                   {"needs": "plugin:on@m", "how": "-"}, {"needs": "plugin:off@m", "how": "turn it on"}]}, repo, home)
+    bad += ["`outside` judged a program or a plugin wrongly: " + "; ".join(checked)] * (
+        [line.split()[1] for line in checked] != ["ok", "MISSING", "ok", "MISSING"] or not checked[1].endswith("get it"))
     for name, preset in real.items():
         size = len("\n".join(preset["workflow"]).encode())
         bad += [f"{name}: its steps are {size} bytes, over the 900 shown at start"] * (size > 900)
         bad += [f"{name}: the file's name and its `name` differ"] * (preset.get("name") != name)
         bad += [f"{name}: `{key}` is missing" for key in ("for", "pieces", "env", "workflow", "leaves_out") if key not in preset]
+        bad += [f"{name}: an `outside` entry is not program:/plugin: with a how" for need in preset.get("outside", [])
+                if need.get("needs", "").split(":")[0] not in ("program", "plugin") or not need.get("how")]
     for item in bad:
         print("  " + item)
     print("PRESETS FAILED" if bad else f"PRESETS OK ({len(real)} presets)")
@@ -147,7 +178,8 @@ if __name__ == "__main__":
     elif args[:1] == ["show"] and len(args) == 2:
         preset = presets()[args[1]]
         print(f"{args[1]}: {preset['for']}\npieces: " + " + ".join(preset["pieces"]) + "\nlimits: "
-              + ", ".join(f"{k}={v}" for k, v in preset["env"].items()) + f"\nleaves out: {preset['leaves_out']}\n\n" + "\n".join(preset["workflow"]))
+              + ", ".join(f"{k}={v}" for k, v in preset["env"].items()) + f"\nleaves out: {preset['leaves_out']}\n\n" + "\n".join(preset["workflow"])
+              + "".join("\n" + line for line in outside(preset)))
     elif args[:1] == ["apply"] and len(args) == 3:
         print("\n".join(apply(args[1], Path(args[2]))))
     else:
