@@ -1,6 +1,6 @@
 """A shell command's long output goes to a file; the session gets its head, its tail and the path.
 
-    PostToolUse hook for the Bash tool:  python -S -B .claude/hooks/trim_pointer.py
+    PostToolUse hook for the Bash and PowerShell tools:  python -S -B .claude/hooks/trim_pointer.py
     python trim_pointer.py --selftest
 
 RTK shortens the commands it knows. This is the floor under it for every other command: when stdout is
@@ -13,6 +13,10 @@ commands and anything this hook does not understand are left exactly alone. A py
 tally goes to scratch/out/last-test.txt (the state packet names it), and a failing run over TEST_LIMIT bytes is cut
 to its evidence (each failure's header, the line it failed at, its E lines, the FAILED lines and the tally), never
 to head and tail, which can cut a failure in half. Standard library only.
+
+PowerShell since 2026-11-23: in every transcript on Max's PC (2026-10-04 to 2026-11-23) reply() would have cut 2,903
+Bash outputs by 18,308,510 bytes and, had it covered PowerShell, 264 more by 1,646,807. The hooks page says
+updatedToolOutput "also works for built-in tools"; it has not been seen acting on PowerShell in a live session.
 """
 
 import json
@@ -58,7 +62,7 @@ def squeeze_tests(text: str, where: str) -> str:
 
 def reply(told: dict) -> dict | None:
     out = told.get("tool_response")
-    if told.get("tool_name") != "Bash" or not isinstance(out, dict) or not isinstance(out.get("stdout"), str):
+    if told.get("tool_name") not in ("Bash", "PowerShell") or not isinstance(out, dict) or not isinstance(out.get("stdout"), str):
         return None
     text = out["stdout"]
     if out.get("isImage") or out.get("interrupted"):
@@ -89,6 +93,8 @@ def selftest() -> int:
     long = "\n".join(f"line {i} " + "x" * 60 for i in range(3000))
     got = ask(long)
     new = got["hookSpecificOutput"]["updatedToolOutput"] if got else {}
+    shell = reply({"tool_name": "PowerShell", "cwd": tmp, "tool_use_id": "toolu_01PS", "tool_response": {"stdout": long, "stderr": ""}})
+    bad += ["a long PowerShell output was left whole"] * (shell is None)
     kept = Path(tmp) / "scratch" / "out" / "toolu_01ABC.txt"
     bad += ["long output was left alone"] * (not got)
     bad += ["the whole output is not in the file"] * (not kept.is_file() or kept.read_text(encoding="utf-8") != long)
