@@ -24,6 +24,7 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `full` | a workspace that has its folders should get every tool: the graph and its map, nothing built twice, memory, the vault with dashboards, short output, fewer plugins |
 | `knowing` | `seed.base` made the workspace: `full`, plus the deny rules and note templates a seed does not bring |
 | `guarded` | a laid-out project needs its layout held, its checks gated and nothing built twice, without the other tools |
+| `max` | a laid-out project should get every tool at its fullest: `full`, plus the fractal cards, the vault as a canvas, one graph across repos, memory notes tied to the files they name, the library skills, the doctor, short output and a kept prompt cache |
 | `judged` | rebuilds have happened there: `guarded` plus the small-model judge. It spends tokens |
 | `project` | never by hand: `project.base` applies it |
 
@@ -70,6 +71,7 @@ Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, writ
 | `checks/` | gives a verdict before a session ends |
 | `kits/` | adds a tool |
 | `stacks/` | names a list of pieces; `applyGHM.py <repo> <stack>` installs one and records it in the workspace |
+| `presets/` | a whole way of working in one `<preset>.json`: its pieces, limits and steps, fixed together. `presets/presetGHM.py list` shows them; `apply <preset> <repo>` installs one or changes nothing |
 | `practices/` | Max's own words on ways of working no hook can enforce |
 | `presets/` | a whole way of working in one command: `presetGHM.py apply <preset> <repo>` gives a workspace all of it, or changes nothing |
 
@@ -169,6 +171,7 @@ A tool that somebody has to remember to run is a tool that is off. Each kit keep
 | `graphify.base` | rebuilds the graph when a commit or a changed code file is newer than it; lets deleted and archived code leave it; puts graphify's git hooks back if git stopped running them |
 | `rtk.base` | says RTK is on and what it saved, or that it is off and why; puts its own missing hook back |
 | `skills.base` | names the library skills listed in `config/skills.txt` |
+| `memory.graph` | ties every live memory note to the files it names: a path-scoped rule per file, loaded only when a session touches it, and the notes as nodes in the code graph (`graphify explain <file>` lists them) |
 | every stack and preset | `readyGHM.py --start`: a banner to the owner while a program a piece runs is missing |
 
 Every hook an installer writes is allowed 1800 seconds, three times Claude Code's own limit (`settings_merge.LIMIT`).
