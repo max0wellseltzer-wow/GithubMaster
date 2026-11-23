@@ -1,6 +1,6 @@
 {
   "name": "lean-long",
-  "for": "Long, context-heavy work where time is cheap and usage is not (Max, 2026-11-23: \"longer and cheaper\"). solo-recall plus code doing what a model would: repeat reads cost a line, failing tests come cut to their evidence, a /clear resumes from a packet written by code.",
+  "for": "Long, context-heavy work where time is cheap and usage is not (Max, 2026-11-23: \"longer and cheaper\"). solo-recall plus code doing what a model would: failing tests come cut to their evidence, a /clear resumes from a packet written by code.",
   "pieces": [
     "deny.base",
     "tools.lean",
@@ -10,7 +10,6 @@
     "fractal.base",
     "fractal.rules",
     "trim.pointer",
-    "reads.once",
     "packet.state",
     "cache.keep"
   ],
@@ -28,9 +27,8 @@
     "2. Fewer turns: batch independent reads and commands into one message. Every turn re-reads the whole prefix.",
     "3. Wide reading goes to a subagent (haiku) that returns a card, not the files.",
     "4. Tests: `pytest -q`; a failing run comes cut to its evidence with a path to the rest. Do not rerun to see more: grep the file.",
-    "5. A [read.once] line means the file is already above: use it.",
-    "6. Task changes: /clear. The state packet brings the work back. No model or effort switch mid-task.",
-    "7. End: three lines (RESULT / FILES / OPEN)."
+    "5. Task changes: /clear. The state packet brings the work back. No model or effort switch mid-task.",
+    "6. End: three lines (RESULT / FILES / OPEN)."
   ],
   "leaves_out": "helpers, memory notes, the vault, the commit gate; graphify's map at start (cards do it)"
 }
