@@ -4,7 +4,7 @@ Source: code.claude.com/docs/en/ (settings, settings-reference, env-vars, model-
 skills, memory, sub-agents, hooks, prompt-caching, context-window, output-styles), read by an agent; its words
 are a lead until a row is measured. "repo" = a project's .claude/settings.json (env applies after folder trust).
 
-| lever | where | effect | repo | in long-cheap |
+| lever | where | effect | repo | in lean-long |
 |---|---|---|---|---|
 | deny a tool by bare name | permissions.deny | its schema leaves requests (docs: only for tools not deferred by tool search; measured here: 32,136 to 15,153 tokens for built-in tools) | yes | deny.tools |
 | tool search | ENABLE_TOOL_SEARCH | MCP schemas load on demand; `auto:N` loads up front under N% | yes (env) | deny.tools |

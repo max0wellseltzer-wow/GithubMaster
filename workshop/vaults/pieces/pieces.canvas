@@ -160,7 +160,7 @@
    "x": 1180,
    "y": -60,
    "width": 340,
-   "height": 2130
+   "height": 2220
   },
   {
    "id": "kits/cache/cache.keep",
@@ -181,20 +181,11 @@
    "height": 70
   },
   {
-   "id": "kits/compact/compact.base+packet",
-   "type": "text",
-   "text": "**compact.base+packet**\ncompact.base, plus a state packet written by code at every Stop and shown at the",
-   "x": 1200,
-   "y": 180,
-   "width": 300,
-   "height": 70
-  },
-  {
    "id": "kits/deny/deny.base",
    "type": "text",
    "text": "**deny.base**\nDeny rules for what cannot be taken back: secrets read into the transcript, rewr",
    "x": 1200,
-   "y": 270,
+   "y": 180,
    "width": 300,
    "height": 70
   },
@@ -203,7 +194,7 @@
    "type": "text",
    "text": "**deny.tools**\nDeny the tools a coding repo never calls, so their schemas leave every request o",
    "x": 1200,
-   "y": 360,
+   "y": 270,
    "width": 300,
    "height": 70
   },
@@ -212,7 +203,7 @@
    "type": "text",
    "text": "**fractal.base**\nGive a workspace the fractal recall: one small card per scale, the root card sho",
    "x": 1200,
-   "y": 450,
+   "y": 360,
    "width": 300,
    "height": 70
   },
@@ -221,7 +212,7 @@
    "type": "text",
    "text": "**fractal.herdr**\nLet a lead hand one subtree of the fractal to a herdr helper and read one card b",
    "x": 1200,
-   "y": 540,
+   "y": 450,
    "width": 300,
    "height": 70
   },
@@ -230,7 +221,7 @@
    "type": "text",
    "text": "**fractal.obsidian**\nShow the fractal in the workspace's Obsidian vault: notes for its folders and gr",
    "x": 1200,
-   "y": 630,
+   "y": 540,
    "width": 300,
    "height": 70
   },
@@ -239,7 +230,7 @@
    "type": "text",
    "text": "**fractal.rules**\nPut each top folder's card in front of a session when it first touches a file th",
    "x": 1200,
-   "y": 720,
+   "y": 630,
    "width": 300,
    "height": 70
   },
@@ -248,7 +239,7 @@
    "type": "text",
    "text": "**graphify.base**\nGive a repo graphify: the code graph, kept true by hooks so nobody runs graphify",
    "x": 1200,
-   "y": 810,
+   "y": 720,
    "width": 300,
    "height": 70
   },
@@ -257,7 +248,7 @@
    "type": "text",
    "text": "**graphify.base+map**\ngraphify.base, plus a map of what already exists printed at every session start.",
    "x": 1200,
-   "y": 900,
+   "y": 810,
    "width": 300,
    "height": 70
   },
@@ -266,7 +257,7 @@
    "type": "text",
    "text": "**graphify.base+repos**\ngraphify.base, plus one graph across repos: a session is told when another repo ",
    "x": 1200,
-   "y": 990,
+   "y": 900,
    "width": 300,
    "height": 70
   },
@@ -275,7 +266,7 @@
    "type": "text",
    "text": "**memory.base**\nGive a repo a long-term memory: dated notes sorted by type, added and replaced, ",
    "x": 1200,
-   "y": 1080,
+   "y": 990,
    "width": 300,
    "height": 70
   },
@@ -284,7 +275,7 @@
    "type": "text",
    "text": "**memory.graph**\nmemory.base, plus each note tied to the files it names: a session meets a file's",
    "x": 1200,
-   "y": 1170,
+   "y": 1080,
    "width": 300,
    "height": 70
   },
@@ -293,7 +284,7 @@
    "type": "text",
    "text": "**obsidian.base**\nMake a repo an Obsidian vault: vault settings, where new notes go, which templat",
    "x": 1200,
-   "y": 1260,
+   "y": 1170,
    "width": 300,
    "height": 70
   },
@@ -302,7 +293,7 @@
    "type": "text",
    "text": "**obsidian.base+canvas**\nInstall the architecture canvas (canvas_map.py): the repo drawn for Obsidian, re",
    "x": 1200,
-   "y": 1350,
+   "y": 1260,
    "width": 300,
    "height": 70
   },
@@ -310,6 +301,15 @@
    "id": "kits/obsidian/obsidian.base+dash",
    "type": "text",
    "text": "**obsidian.base+dash**\nobsidian.base, plus dashboards: live tables over the header block of the repo's ",
+   "x": 1200,
+   "y": 1350,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/packet/packet.state",
+   "type": "text",
+   "text": "**packet.state**\nThe state packet: where the work stands, written by code at every reply's end, g",
    "x": 1200,
    "y": 1440,
    "width": 300,
@@ -361,11 +361,20 @@
    "height": 70
   },
   {
+   "id": "kits/tools/tools.lean",
+   "type": "text",
+   "text": "**tools.lean**\nTake out of a repo's sessions the built-in tools long coding work never calls, s",
+   "x": 1200,
+   "y": 1980,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/trim/trim.pointer",
    "type": "text",
    "text": "**trim.pointer**\nKeep a long shell output out of the session: head, tail and a path instead of th",
    "x": 1200,
-   "y": 1980,
+   "y": 2070,
    "width": 300,
    "height": 70
   }
