@@ -135,6 +135,20 @@ def stack_tool():
 APPLY = stack_tool()
 
 
+def pieces_sha(name: str) -> str | None:
+    """One hash over the code of every piece a preset names (its whole set, so its leave-one-out arms share it) and the
+    preset file. --rent compares only rows with the same hash: a piece changed between runs is a different piece
+    (a fix to fractal.base on 2026-11-23 changed what every lean-long run spent). None for `bare`."""
+    if name == "bare":
+        return None
+    tool = preset_tool()
+    digest = hashlib.sha256((G / "presets" / f"{name}.json").read_bytes())
+    for piece in tool.presets()[name]["pieces"]:
+        for path in sorted(p for p in tool.find_piece(piece, G).rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+            digest.update(path.name.encode() + path.read_bytes())
+    return digest.hexdigest()[:12]
+
+
 def preset_tool():
     """loadout/presets/presetGHM.py, loaded by its path, so the usage harness applies a preset the way a user does."""
     import importlib.util
@@ -784,6 +798,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             for number, phase in enumerate(phases if arm else [], 1):
                 row = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(), "arm": arm, "model": model,
                        "sheet": label, "q": q["id"], "verdict": verdict, "implements": True,
+                       "pieces_sha": pieces_sha(arm.split("~")[0]),
                        **({"phase": number} if len(phases) > 1 else {}), **phase.get("usage", {})}
                 with USAGE.open("a", encoding="utf-8", newline="\n") as rows_file:
                     rows_file.write(json.dumps(row) + "\n")
@@ -813,20 +828,38 @@ def rent(rows: list[dict] | None = None) -> list[str]:
     groups: dict = {}
     for row in rows:
         key = (row.get("sheet"), row.get("q"), row.get("phase"), row.get("model"), bool(row.get("implements")))
-        groups.setdefault(key, {}).setdefault(row.get("arm"), []).append(row)
+        version = row.get("pieces_sha") or "before pieces_sha"
+        arm = row.get("arm") if not row.get("arm") or row.get("arm") == "bare" else f"{row['arm']}@{version}"
+        groups.setdefault(key, {}).setdefault(arm, []).append(row)
     mean = lambda runs, k: sum(float(r.get(k) or 0) for r in runs) / len(runs)  # noqa: E731
     right = lambda runs: f"{sum(r.get('verdict') == 'RIGHT' for r in runs)}/{len(runs)}"  # noqa: E731
-    lines = ["| piece | preset | question | runs (with/without) | its absence costs $ | cache write | turns | right with / without |",
-             "|---|---|---|---|---|---|---|---|"]
+    span = lambda runs: [float(r.get("cost_list_usd") or 0) for r in runs]  # noqa: E731
+    def verdict(whole: list, without: list) -> str:
+        """RECEIPT only when every run without the piece cost more than every run with it; COSTS the other way round;
+        else the ranges overlap and a mean difference is noise until more runs part them (one arm ran 2.0x and
+        2.6x apart on the same task, 2026-11-23)."""
+        a, b = span(whole), span(without)
+        if len(a) < 3 or len(b) < 3:
+            return "too few runs"
+        return "RECEIPT" if min(b) > max(a) else "COSTS" if max(b) < min(a) else "no receipt yet"
+    lines = ["| piece | preset | question | runs (with/without) | its absence costs $ | $ with | $ without | cache write | turns | "
+             "right with / without | verdict |", "|---|---|---|---|---|---|---|---|---|---|---|"]
     for (sheet, q, phase, model, _), arms in sorted(groups.items(), key=str):
-        for arm, without in sorted(arms.items(), key=str):
-            if not arm or "~" not in arm or arm.split("~")[0] not in arms:
-                continue
-            whole = arms[arm.split("~")[0]]
-            lines.append(f"| {' + '.join(arm.split('~')[1:])} | {arm.split('~')[0]} | {q}{f' phase {phase}' if phase else ''} ({model}) | "
+        def whole_of(arm: str) -> str:                          # "p~a@v" -> "p@v"
+            name, _, version = arm.partition("@")
+            return f"{name.split('~')[0]}@{version}"
+        pairs = [(arm, arms[whole_of(arm)], without) for arm, without in arms.items()
+                 if arm and "~" in arm.partition("@")[0] and whole_of(arm) in arms]
+        pairs += [(arm.replace("@", "~(whole preset, against bare)@", 1), runs, arms["bare"]) for arm, runs in arms.items()
+                  if "bare" in arms and arm and arm != "bare" and "~" not in arm.partition("@")[0]]
+        for arm, whole, without in sorted(pairs, key=lambda p: str(p[0])):
+            name, _, version = arm.partition("@")
+            lines.append(f"| {' + '.join(name.split('~')[1:])} | {name.split('~')[0]} {version} | {q}{f' phase {phase}' if phase else ''} ({model}) | "
                          f"{len(whole)}/{len(without)} | {mean(without, 'cost_list_usd') - mean(whole, 'cost_list_usd'):+.3f} | "
+                         f"{min(span(whole)):.2f}-{max(span(whole)):.2f} | {min(span(without)):.2f}-{max(span(without)):.2f} | "
                          f"{mean(without, 'cache_write') - mean(whole, 'cache_write'):+,.0f} | "
-                         f"{mean(without, 'turns') - mean(whole, 'turns'):+.1f} | {right(whole)} / {right(without)} |")
+                         f"{mean(without, 'turns') - mean(whole, 'turns'):+.1f} | {right(whole)} / {right(without)} | "
+                         f"{verdict(whole, without)} |")
     return lines if len(lines) > 2 else ["no leave-one-out rows yet: run --exam with --arm <preset> --arm <preset>~<piece>"]
 
 
@@ -880,9 +913,11 @@ def rent_selftest() -> bool:
     lines = rent([row("p", 0.5, 100), row("p~a", 0.7, 300), row("p~b", 0.4, 90, "WRONG"), row("bare", 0.9, 9)])
     faked = startload(Path("."), "none", record=None, run=lambda extra: {"start_tokens": 1000 - 100 * len(extra),
                       "cost_list_usd": 0, "tools": 1, "mcp_servers": 0, "skills": 0, "slash_commands": 0, "plugins": 0, "agents": 0})
-    return (any(l.startswith("| a | p |") and "+0.200" in l and "+200" in l for l in lines)
-            and any(l.startswith("| b | p |") and "-0.100" in l and "1/1 / 0/1" in l for l in lines)
-            and len(lines) == 4 and len(faked) == len(START_PARTS) and "(-100)" in faked[1])
+    return (any(l.startswith("| a | p ") and "+0.200" in l and "+200" in l for l in lines)
+            and any(l.startswith("| b | p ") and "-0.100" in l and "1/1 / 0/1" in l and "too few runs" in l for l in lines)
+            and "RECEIPT" in rent([row("p", c, 1) for c in (0.3, 0.35, 0.4)] + [row("p~a", c, 1) for c in (0.5, 0.6, 0.7)])[2]
+            and "no receipt yet" in rent([row("p", c, 1) for c in (0.3, 0.5, 0.6)] + [row("p~a", c, 1) for c in (0.4, 0.6, 0.7)])[2]
+            and len(lines) == 5 and len(faked) == len(START_PARTS) and "(-100)" in faked[1])
 
 
 def exam_selftest() -> bool:
