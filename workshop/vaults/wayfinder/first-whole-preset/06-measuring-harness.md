@@ -29,3 +29,18 @@ took 2.4 times as long. Its sessions spent about 28 s more per question outside 
 at 28% throughout, too coarse to see one exam. Found on the way: an exam of a worktree copied its `.git` pointer, so
 Graphify's installer wrote four hook files into `C:/GithubMaster/.git/hooks/`. They are inert there because
 `core.hooksPath` is `.githooks`; they were left for Max. The copy now gets its own `git init`.
+
+Task 3, the long task, sonnet, one run per arm, 2026-11-22: `long-task/long-exam.toml` on throwaway copies of
+C:/Autotrade.3, graded by hidden tests put in after the session ends. Every arm has the same 100k compaction window.
+
+| arm | right | compactions | cache read | cache write | out | turns | tool calls | wall s | model s | list $ |
+|---|---|---|---|---|---|---|---|---|---|---|
+| bare | yes | 3 | 543,760 | 113,337 | 6,849 | 17 | 13 | 310 | 121 | 0.75 |
+| solo-recall | yes | 3 | 636,466 | 79,972 | 6,098 | 18 | 14 | 561 | 102 | 0.58 |
+
+On the long task solo-recall wrote 29% less to the cache, read 17% more, wrote 11% less output, cost 23% less at
+list price and spent 16% less time in the model, but took 1.8 times as long: about 270 s more outside the model,
+cause not measured. Both used only Bash and Read. The preset's own cost showed up: solo-recall's session reported
+that Autotrade.3's `tools/check.py` fails its filing check on the `fractal-out/` folder that fractal.base makes.
+Checked: the repo's `tools/filing_check.py` allows `graphify-out` at the root and not `fractal-out`. One run each,
+so a lead and not a result.
