@@ -32,7 +32,8 @@ settings, by more than one measure.
 - [The task set](03-the-task-set.md): recall, build, a long task that compacts, and resuming it after /clear; each checked by code.
 - [Usage measures](01-usage-measures.md): one `-p` JSON run and the transcripts give tokens, cost, time and compactions; plan use comes from the status line's limit log, which already exists.
 - [Tools not used yet](05-tools-not-used-yet.md): measure Token Optimizer first, then Codex, pyright-lsp and ast-grep; none has a measured saving.
-- [Measuring harness](06-measuring-harness.md): `benchGHM.py --exam --arm`; on short recall, solo-recall cost more than no preset (35% more cache read, 2.4x the time), one run each.
+- [Measuring harness](06-measuring-harness.md): `benchGHM.py --exam --arm`; on short recall, solo-recall cost more than no preset (35% more cache read, 2.4x the time), one run each. On the long task, which compacted three times in both arms, both passed and solo-recall cost 23% less
+  at list price but took 1.8x as long, and its fractal-out/ folder fails Autotrade.3's filing check.
 
 ## Not yet specified
 
