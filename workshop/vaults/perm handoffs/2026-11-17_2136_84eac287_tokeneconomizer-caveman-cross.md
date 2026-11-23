@@ -125,6 +125,63 @@ me completely and utterly".
    `C:\SLOPprotocols\FromGithubMaster\mission2\k1\` and `h03\` (`36dee7b`, pushed). So the line above,
    "Not kept: 28 small scripts", is overtaken: the scripts are all in `mission2\`.
 
-Still Max's, and not decided for him: the seven design goals for "storing meaning" and their seven
-questions from the start of the session; adding the three files in `leak\attach\` to the Microsoft report,
-whose attachments tab was empty when checked.
+Still Max's, and not decided for him: adding the three files in `leak\attach\` to the Microsoft report,
+whose attachments tab was empty when checked. (The seven design goals were closed the next day, below.)
+
+## Storing meaning: the seven goals and grill round 1, closed 2026-11-19
+
+Max: "do everything that is still open to full completion and even further if productive and I am doubling
+the start maps budget". He gave no separate answer to the seven questions; each is closed with the answer it
+was put with, and Q4 and Q5 with what was measured and what he decided since.
+
+The goals, as proposed at the start of the session (in chat, in Classical Chinese; here in English):
+
+| Goal | What it asks | Where it stands |
+|---|---|---|
+| G1 price on every word | everything put before a session is measured in bytes and in use; what does not pay its way is fetched on demand | Bytes: the bench, every stack ("read at start" in `workshop/bench/STACKS.md`). Use: measured by hand for the one big start text, the graph map (its docstring). A "used" column in the bench is the on-command report of mission 2, question 5, closed as "nothing is built": not built |
+| G2 meaning arrives at the decision | before a write, not at session start; what is printed at start has a cap | Holds: `dupes.graph` refuses a second copy at the write; the map has a cap |
+| G3 stored once, at the thing | one meaning in one place, the docstring's first line; graph, map, `PIECES.md`, canvas are generated | Holds: `benchGHM.py --map` writes `PIECES.md` and `pieces.canvas` from docstrings; the checkup refuses a code file without one |
+| G4 enforced or quoted | what must hold is a guard or a check; what cannot be enforced is Max's words with the date | Holds: `loadout/practices/README.md`, guards, checks, `config/checks.txt` |
+| G5 the name carries the difference | `kind/thing/thing.variant`, one name per thing, renamed everywhere at once | Holds: the checkup refuses a piece not named `thing.variant`; `loadout/renameGHM.py` |
+| G6 source, date, expiry | every fact has a source, a date and `stale_after`; corrected with `--replaces`, never edited; stale fails | Holds in `memory.base`: `--stale-after`, `--replaces` (the old note stays), `sweep` exits 1 on a stale note |
+| G7 stacks without loss | two stores together lose nothing, a second install changes nothing, the cost is measured; across repos too | Holds: the bench proves every pair and refuses `not-idempotent`; `graphify.base+repos` |
+
+Grill round 1:
+
+| # | Question | Closed |
+|---|---|---|
+| Q1 | read "variables" as variants plus `config/*.txt` lines, "protocols" as practices plus guards and checks, no new kind | Yes |
+| Q2 | the reader is a fresh session with no memory; Max reads the generated views | Yes |
+| Q3 | judged by whether they improve autotrade.2's memory, GithubMaster's pieces delivering | Yes. autotrade.2 records no stack and carries six hand-wired hooks: G2 (dupes) and G4 (rules, stop check) reach it; G3's map and G6's memory kit do not. Applying a stack there is Max's call |
+| Q4 | the map must earn its bytes by a measured count before anything changes | Measured over every GithubMaster transcript: the map rode in 2,282 of 3,560 requests, about 0.23% of cost; the graph was asked 8 times; the duplicate guard refused 26 times, most of them deliberate probes of the guard. Kept, and made cheaper to ask (`--budget 600`, the skill not loaded to ask) |
+| Q5 | before a write is the main place, session start the fallback under a cap | Yes. The cap: Max, 2026-11-19, doubled it to 16,000 bytes; every code file and every telling name now fit in 10.8 KB |
+| Q6 | only Max's quoted words are rules; what a session writes is description | Yes |
+| Q7 | stays in chat until Max names a place | This note: the place he named for this session's record. No new file |
+
+Which stack carries which goal (from `loadout/stacks/*.txt`): G2 and G3 in guarded, judged, full and knowing
+(`dupes.graph`, `graphify.base`, the map in full and knowing); G4 in guarded and judged (gate, rules, layout)
+and in lean, knowing and project (deny); G6 in full and knowing (`memory.base`); G1, G5 and G7 are the bench
+and GithubMaster's own checkup, not pieces. No stack carries G2, G3, G4 and G6 together except knowing,
+which has the deny rules but not the gate.
+
+## Graphify and the workspaces, 2026-11-18 and 19
+
+Max: "perfect the token savings from Graphify and our whole workflows and systems". What was measured is in
+the docstring of `loadout/kits/graphify/graphify.base+map/graph_map.py`. Changed:
+- The map asks for `graphify query ... --budget 600` and says the 52 KB skill is not needed to ask the graph;
+  names defined in 3 or more files are left out; the cap reserves its opening lines' real size. On master as
+  `cd6e44b`.
+- The map's cap is 16,000 bytes (Max), with up to 40 names a file: every file and every telling name, 10.8 KB.
+  Sent as an image (sutra-glyph) it would cost more than text at a legible size; it stays text.
+- The doctor sees a hook that names a moved file by its whole path. It had missed exactly that: GithubMaster's
+  own `.claude/settings.json` started the doctor from `loadout/stacks/doctorGHM.py`, gone since the move to
+  `loadout/`. Fixed on master in `fcf5958` (2026-11-19).
+- Autotrade.3: its filing check did not allow `.graphifyignore` at the root, so its gate failed at every
+  session end; allowed there in `5e896ce`, and all its checks pass. Nine of its hook copies are older
+  than GithubMaster's and one is missing; `applyGHM.py C:\Autotrade.3 judged --with rtk.base` brings it to
+  0 faults (tried on a clone). Its hooks are denied to sessions, so Max runs it.
+- autotrade.2: its graph was older than its last commit; rebuilt. Its hooks were brought up in `5fdda4f`;
+  its `rule_guard.py` still differs from GithubMaster's by one docstring word (`layout.repokit`, now
+  `layout.project`). `rules.base/install.py C:\autotrade.2` fixes it (tried on a clone). Max runs it.
+- Not changed: graphify's MCP tools (never called, but Max protected them on 2026-11-18); the graphify line
+  in his global CLAUDE.md (about 0.02% of cost); the installed skill file (graphify rewrites it on upgrade).
