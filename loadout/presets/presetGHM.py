@@ -2,7 +2,7 @@
 
     python <GithubMaster>/loadout/presets/presetGHM.py list
     python <GithubMaster>/loadout/presets/presetGHM.py show  <preset>
-    python <GithubMaster>/loadout/presets/presetGHM.py apply <preset> <repo>
+    python <GithubMaster>/loadout/presets/presetGHM.py apply <preset> <repo> [--install-tools]
     python <GithubMaster>/loadout/presets/presetGHM.py --selftest
 
 A stack is a list of pieces you may add to. A preset is not: it is one file (<preset>.json beside this
@@ -12,19 +12,21 @@ one is missing or two folders carry the name, it stops and nothing is changed. T
 installer in order, writes the steps to .claude/preset.md (fractal.base shows them at session start,
 at most 900 bytes), and sets the limits under `env` in .claude/settings.local.json, removing the limits
 the previous preset set. A workspace has one preset at a time: .claude/preset.txt names it.
+Before the first piece, the programs the pieces run are looked for (loadout/readyGHM.py): one that is missing
+is shown in a banner, and --install-tools installs it first. The workspace gets readyGHM's SessionStart hook,
+which shows that banner at every session start until all is ready.
 
-Some of what a preset needs cannot be put into a repo: a program on this PC (rtk, graphify) or a plugin
-switched on in Max's own settings, or a step no file can hold (`hand:`, such as typing a user-only skill).
-The preset names each under `outside` with how to do it; `show` and `apply` check each on this PC and print
-`ok`, or `MISSING` with the how, and print every `hand:` step as BY HAND.
+What else a preset needs from outside the repo, beyond readyGHM's programs, is named under `outside` with
+how to do it: a plugin switched on in Max's own settings (`plugin:`), or a step no file can hold (`hand:`,
+such as typing a user-only skill). `show` and `apply` check each plugin on this PC and print `ok`, or
+`MISSING` with the how, and print every `hand:` step as BY HAND.
 
 Applying a second preset replaces the steps and the limits. It does not remove the first one's pieces
 (no piece has an uninstaller); the doctor still sees them.
 """
 
-import importlib.util
+import subprocess
 import json
-import shutil
 import sys
 from pathlib import Path
 
@@ -48,8 +50,8 @@ def find_piece(name: str, root: Path = G) -> Path:
 
 
 def outside(preset: dict, repo: Path | None = None, home: Path | None = None) -> list[str]:
-    """Check on this PC what the preset needs from outside the repo: `program:<name>` on PATH, or
-    `plugin:<name@marketplace>` switched on (the repo's own switch wins over Max's settings)."""
+    """Check on this PC what the preset needs from outside the repo, programs aside (readyGHM checks those):
+    `plugin:<name@marketplace>` switched on (the repo's own switch wins over Max's settings), `hand:` told."""
     switches = {}
     for settings in [(home or Path.home()) / ".claude" / "settings.json"] + (
             [repo / ".claude" / "settings.json", repo / ".claude" / "settings.local.json"] if repo else []):
@@ -61,7 +63,7 @@ def outside(preset: dict, repo: Path | None = None, home: Path | None = None) ->
         if kind == "hand":                                  # no file can hold it: Max does it each time
             said.append(f"outside    BY HAND  {what}: {need['how']}")
             continue
-        here = shutil.which(what) if kind == "program" else switches.get(what) is True
+        here = switches.get(what) is True
         said.append(f"outside    {'ok' if here else 'MISSING'}  {need['needs']}" + ("" if here else f": {need['how']}"))
     return said
 
@@ -80,11 +82,13 @@ def apply(name: str, repo: Path, root: Path = G) -> list[str]:
         raise SystemExit("nothing was changed:\n  " + "\n  ".join(missing))
     said = []
     for folder in found:
-        spec = importlib.util.spec_from_file_location("install_" + folder.name.replace(".", "_").replace("+", "_"), folder / "install.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        module.install(repo)
+        # each installer is run as its own program, as applyGHM.py runs it: some have no install() to call
+        if subprocess.run([sys.executable, "-B", str(folder / "install.py"), str(repo)]).returncode:
+            raise SystemExit(f"STOPPED at {folder.relative_to(root).as_posix()}: fix what it says and apply again; nothing is installed twice.")
         said.append(f"installed  {folder.relative_to(root).as_posix()}")
+    sys.path.insert(0, str(G))
+    import readyGHM as ready
+    ready.apply.settings_merge.merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": ready.HOOK}]}]})
     claude = repo / ".claude"
     claude.mkdir(exist_ok=True)
     record, local = claude / "preset.txt", claude / "settings.local.json"
@@ -121,7 +125,7 @@ def selftest() -> int:
         folder = root / kind / family / piece
         folder.mkdir(parents=True)
         (folder / "install.py").write_text(
-            f"from pathlib import Path\ndef install(repo):\n    (Path(repo) / 'got-{kind}-{piece}').write_text('x')\n", encoding="utf-8")
+            f"import sys\nfrom pathlib import Path\n(Path(sys.argv[1]) / 'got-{kind}-{piece}').write_text('x')\n", encoding="utf-8")
     real = presets()
     globals()["presets"] = lambda: {"one": {"pieces": ["a.base", "b.base+opt"], "env": {"X": "1", "Y": "2"}, "workflow": ["ONE"],
                                             "settings": {"promptCacheTtl": "1h", "model": "theirs"}},
@@ -155,18 +159,17 @@ def selftest() -> int:
     (home / ".claude").mkdir(parents=True)
     (home / ".claude" / "settings.json").write_text('{"enabledPlugins": {"on@m": true, "off@m": true}}', encoding="utf-8")
     (repo / ".claude" / "settings.json").write_text('{"enabledPlugins": {"off@m": false}}', encoding="utf-8")
-    checked = outside({"outside": [{"needs": "program:python", "how": "-"}, {"needs": "program:no-such-program-ghm", "how": "get it"},
-                                   {"needs": "plugin:on@m", "how": "-"}, {"needs": "plugin:off@m", "how": "turn it on"},
+    checked = outside({"outside": [{"needs": "plugin:on@m", "how": "-"}, {"needs": "plugin:off@m", "how": "turn it on"},
                                    {"needs": "hand:type a skill", "how": "/x"}]}, repo, home)
-    bad += ["`outside` judged a program, a plugin or a step by hand wrongly: " + "; ".join(checked)] * (
-        [line.split()[1] for line in checked] != ["ok", "MISSING", "ok", "MISSING", "BY"] or not checked[1].endswith("get it"))
+    bad += ["`outside` judged a plugin or a step by hand wrongly: " + "; ".join(checked)] * (
+        [line.split()[1] for line in checked] != ["ok", "MISSING", "BY"] or not checked[1].endswith("turn it on"))
     for name, preset in real.items():
         size = len("\n".join(preset["workflow"]).encode())
         bad += [f"{name}: its steps are {size} bytes, over the 900 shown at start"] * (size > 900)
         bad += [f"{name}: the file's name and its `name` differ"] * (preset.get("name") != name)
         bad += [f"{name}: `{key}` is missing" for key in ("for", "pieces", "env", "workflow", "leaves_out") if key not in preset]
-        bad += [f"{name}: an `outside` entry is not program:/plugin: with a how" for need in preset.get("outside", [])
-                if need.get("needs", "").split(":")[0] not in ("program", "plugin", "hand") or not need.get("how")]
+        bad += [f"{name}: an `outside` entry is not plugin:/hand: with a how" for need in preset.get("outside", [])
+                if need.get("needs", "").split(":")[0] not in ("plugin", "hand") or not need.get("how")]
     for item in bad:
         print("  " + item)
     print("PRESETS FAILED" if bad else f"PRESETS OK ({len(real)} presets)")
@@ -186,7 +189,15 @@ if __name__ == "__main__":
               + ", ".join(f"{k}={v}" for k, v in preset["env"].items()) + f"\nleaves out: {preset['leaves_out']}\n\n" + "\n".join(preset["workflow"])
               + "".join(f"\njudged     {key}: {why}" for key, why in preset.get("judged", {}).items())
               + "".join("\n" + line for line in outside(preset)))
-    elif args[:1] == ["apply"] and len(args) == 3:
+    elif args[:1] == ["apply"] and len(args) in (3, 4) and args[3:] in ([], ["--install-tools"]):
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.path.insert(0, str(G))
+        import readyGHM as ready
+        gaps = ready.missing(presets()[args[1]]["pieces"])
+        if gaps and args[3:]:
+            print("\n".join(ready.install(gaps)))
+            gaps = ready.missing(presets()[args[1]]["pieces"])
+        ready.shout(gaps, Path(args[2]).resolve().as_posix())
         print("\n".join(apply(args[1], Path(args[2]))))
     else:
         print(__doc__)
