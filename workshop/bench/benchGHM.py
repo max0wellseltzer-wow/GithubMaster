@@ -550,22 +550,30 @@ def incidents() -> int:
     return 1 if any("OPEN" in row for row in rows) else 0
 
 
-def exam_ask(repo: Path, question: str, model: str, sources: str = "project") -> dict:
+def exam_ask(repo: Path, question: str, model: str, sources: str = "project", build: bool = False,
+             settings: dict | None = None, env: dict | None = None) -> dict:
     """One fresh headless session in `repo`, with the repo's own settings only (`sources`: which of them). Its last
     line is its answer. `usage` holds every measure the run reports that code can read: the four kinds of token,
     turns, each tool called, files read more than once, refusals, subagents, compactions, wall and model time, hook
     time before the first request, and the plan's share used when the run ended (whole percent; shared with every
-    other session on the account, so it means something only when nothing else runs)."""
-    prompt = (question + "\n\nFind the answer in this repository: its files, its records and its own commands. "
-              "Do not guess. End with one line that holds only the answer.")
+    other session on the account, so it means something only when nothing else runs). With `build` the question is
+    work to do: the session may edit and gets 200 turns, and its answer is not read; the exam's tests grade it.
+    `settings` (`--settings`) and `env` go to every arm alike, such as CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000 (the
+    documented floor; a smaller autoCompactWindow never compacted) so a long task compacts."""
+    prompt = (question + ("\n\nDo the work in this repository. Stop when it is done and its own tests pass." if build else
+              "\n\nFind the answer in this repository: its files, its records and its own commands. "
+              "Do not guess. End with one line that holds only the answer."))
+    tools = ["Bash", "PowerShell", "Read", "Grep", "Glob"] + (["Edit", "Write"] if build else [])
     start = time.time()
     done = subprocess.run(
         [shutil.which("claude"), "-p", prompt, "--model", model, "--setting-sources", sources, "--allowedTools",
-         "Bash", "PowerShell", "Read", "Grep", "Glob", "--output-format", "stream-json", "--verbose", "--max-turns", "20",
-         "--no-session-persistence", "--strict-mcp-config", "--disable-slash-commands"], cwd=repo, timeout=1800,
+         *tools, "--output-format", "stream-json", "--verbose", "--max-turns", "200" if build else "20",
+         "--no-session-persistence", "--strict-mcp-config", "--disable-slash-commands",
+         *(["--settings", json.dumps(settings)] if settings else [])], cwd=repo,
+        timeout=7200 if build else 1800, env={**os.environ, **(env or {})},
         stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace")
     seconds = round(time.time() - start)
-    out, tools, reads, compactions, plan = {}, {}, {}, 0, {}
+    out, tools, reads, compactions, failed, plan = {}, {}, {}, 0, 0, {}
     for line in done.stdout.splitlines():
         try:
             event = json.loads(line)
@@ -576,6 +584,8 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project") ->
             out = event
         elif kind == "system" and event.get("subtype") == "compact_boundary":
             compactions += 1
+        elif kind == "system" and event.get("compact_result") == "failed":
+            failed += 1
         elif kind == "rate_limit_event":
             plan.update({name: w.get("utilization") for name, w in
                          ((event.get("rate_limit_info") or {}).get("unifiedWindows") or {}).items()})
@@ -596,7 +606,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project") ->
         "thinking": int((used.get("output_tokens_details") or {}).get("thinking_tokens") or 0),
         "turns": out.get("num_turns"), "tool_calls": sum(tools.values()), "tools": tools,
         "rereads": sum(n - 1 for n in reads.values() if n > 1), "denials": len(out.get("permission_denials") or []),
-        "subagents": (out.get("subagent_stats") or {}).get("spawned", 0), "compactions": compactions,
+        "subagents": (out.get("subagent_stats") or {}).get("spawned", 0), "compactions": compactions, "compactions_failed": failed,
         "wall_s": seconds, "api_ms": out.get("duration_api_ms"),
         "hooks_ms": (out.get("time_to_request_phases_ms") or {}).get("input_hooks"),
         "cost_list_usd": out.get("total_cost_usd"), "plan_used": plan, "stop": out.get("terminal_reason")})
@@ -642,7 +652,11 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
 
     With an `arm` it is the usage harness: the copy loses its own .claude/ folder, then gets the preset the arm
     names (`bare`: none), and the hooks stay on, because what a preset's hooks cost is part of what it costs.
-    Each question's measures are appended to usage.txt as one JSON row."""
+    Each question's measures are appended to usage.txt as one JSON row.
+
+    A question with `build = true` is work, not a question: the session may edit, then the files named in `tests`
+    (beside the sheet, mapped to where they go in the copy) are put in and `key` is run. RIGHT when it exits 0.
+    The sheet's `settings` and `session_env` tables are given to every build session in every arm."""
     env = {name: str(value) for name, value in (sheet.get("env") or {}).items()}
     rows, verdicts, spent = [], [], {"tokens": 0, "seconds": 0, "cost": 0.0}
     with tempfile.TemporaryDirectory(prefix="exam-", ignore_cleanup_errors=True) as tmp:
@@ -660,12 +674,25 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             elif settings.is_file():
                 settings.write_text(json.dumps({**json.loads(settings.read_text(encoding="utf-8")),
                                                 "disableAllHooks": True}), encoding="utf-8")
-            truth = exam_truth(copy, q, env)
-            got = ask(copy, q["ask"], model, "project,local") if arm else ask(copy, q["ask"], model)
+            if q.get("build"):        # work to do: graded after, by tests the session never saw
+                got = ask(copy, q["ask"], model, "project,local" if arm else "project", build=True,
+                          settings=sheet.get("settings"), env=sheet.get("session_env"))
+                for source, target in (q.get("tests") or {}).items():
+                    (copy / target).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(Path(sheet["_dir"]) / source, copy / target)
+                words = shlex.split(q["key"])
+                words[0] = sys.executable if words[0] == "python" else words[0]
+                passed = subprocess.run(words, cwd=copy, env={**os.environ, **env}, timeout=1800, capture_output=True,
+                                        stdin=subprocess.DEVNULL).returncode == 0
+                truth, verdict = "tests pass", "RIGHT" if passed else "WRONG"
+                got["answer"] = got["answer"] or "(work)"
+            else:
+                truth = exam_truth(copy, q, env)
+                got = ask(copy, q["ask"], model, "project,local") if arm else ask(copy, q["ask"], model)
+                verdict = ("NO KEY" if truth is None else "NO ANSWER" if not got["answer"]
+                           else "RIGHT" if exam_grade(got["answer"], truth, float(q.get("tolerance", 0))) else "WRONG")
             for name in spent:
                 spent[name] += got[name]
-            verdict = ("NO KEY" if truth is None else "NO ANSWER" if not got["answer"]
-                       else "RIGHT" if exam_grade(got["answer"], truth, float(q.get("tolerance", 0))) else "WRONG")
             verdicts.append(verdict)
             if arm:
                 row = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(), "arm": arm, "model": model,
@@ -919,7 +946,8 @@ def main() -> int:
         if unknown:
             print("REFUSED: no preset named " + ", ".join(unknown), file=sys.stderr)
             return 1
-        return max(exam(repo, tomllib.loads(text), a.model, EXAMS, label=label, arm=arm) for arm in a.arm or [None])
+        loaded = {**tomllib.loads(text), "_dir": str(sheet.parent)}
+        return max(exam(repo, loaded, a.model, EXAMS, label=label, arm=arm) for arm in a.arm or [None])
     if a.map or a.map_check:
         behind = write_map(pieces(), saved_grid(), check=a.map_check)
         if a.map_check and behind:

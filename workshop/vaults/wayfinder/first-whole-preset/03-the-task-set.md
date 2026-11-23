@@ -15,3 +15,8 @@ each finished right only when code says so, with Max judging a sample:
 2. Build: add one small piece to a throwaway copy of GithubMaster with its installer and selftest. Right = the bench passes.
 3. Long: one feature with tests in a pinned open-source repo, run until the context compacts at least once. Right = its tests pass.
 4. Resume: finish task 3 from a handoff after /clear. Right = its tests pass; counts what re-orienting costs.
+
+2026-11-22, task 3 built: not an open-source repo but throwaway copies of C:/Autotrade.3, which has a real test
+suite and its own laws (`long-task/long-exam.toml`). The session adds Wilder RSI, a streak count and a momentum
+condition group; nine hidden tests go in after it ends, then the whole suite must pass. A reference solution passes
+and the repo as committed fails. Task 4 (resume after /clear) is not built.
