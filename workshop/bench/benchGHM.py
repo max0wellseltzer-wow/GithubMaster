@@ -750,8 +750,17 @@ def rent(rows: list[dict] | None = None) -> list[str]:
         groups.setdefault(key, {}).setdefault(row.get("arm"), []).append(row)
     mean = lambda runs, k: sum(float(r.get(k) or 0) for r in runs) / len(runs)  # noqa: E731
     right = lambda runs: f"{sum(r.get('verdict') == 'RIGHT' for r in runs)}/{len(runs)}"  # noqa: E731
-    lines = ["| piece | preset | question | runs (with/without) | its absence costs $ | cache write | turns | right with / without |",
-             "|---|---|---|---|---|---|---|---|"]
+    span = lambda runs: [float(r.get("cost_list_usd") or 0) for r in runs]  # noqa: E731
+    def verdict(whole: list, without: list) -> str:
+        """RECEIPT only when every run without the piece cost more than every run with it; COSTS the other way round;
+        else the ranges overlap and a mean difference is noise until more runs part them (one arm ran 2.0x and
+        2.6x apart on the same task, 2026-11-23)."""
+        a, b = span(whole), span(without)
+        if len(a) < 3 or len(b) < 3:
+            return "too few runs"
+        return "RECEIPT" if min(b) > max(a) else "COSTS" if max(b) < min(a) else "no receipt yet"
+    lines = ["| piece | preset | question | runs (with/without) | its absence costs $ | $ with | $ without | cache write | turns | "
+             "right with / without | verdict |", "|---|---|---|---|---|---|---|---|---|---|---|"]
     for (sheet, q, phase, model, _), arms in sorted(groups.items(), key=str):
         for arm, without in sorted(arms.items(), key=str):
             if not arm or "~" not in arm or arm.split("~")[0] not in arms:
@@ -759,8 +768,10 @@ def rent(rows: list[dict] | None = None) -> list[str]:
             whole = arms[arm.split("~")[0]]
             lines.append(f"| {' + '.join(arm.split('~')[1:])} | {arm.split('~')[0]} | {q}{f' phase {phase}' if phase else ''} ({model}) | "
                          f"{len(whole)}/{len(without)} | {mean(without, 'cost_list_usd') - mean(whole, 'cost_list_usd'):+.3f} | "
+                         f"{min(span(whole)):.2f}-{max(span(whole)):.2f} | {min(span(without)):.2f}-{max(span(without)):.2f} | "
                          f"{mean(without, 'cache_write') - mean(whole, 'cache_write'):+,.0f} | "
-                         f"{mean(without, 'turns') - mean(whole, 'turns'):+.1f} | {right(whole)} / {right(without)} |")
+                         f"{mean(without, 'turns') - mean(whole, 'turns'):+.1f} | {right(whole)} / {right(without)} | "
+                         f"{verdict(whole, without)} |")
     return lines if len(lines) > 2 else ["no leave-one-out rows yet: run --exam with --arm <preset> --arm <preset>~<piece>"]
 
 
@@ -815,7 +826,9 @@ def rent_selftest() -> bool:
     faked = startload(Path("."), "none", record=None, run=lambda extra: {"start_tokens": 1000 - 100 * len(extra),
                       "cost_list_usd": 0, "tools": 1, "mcp_servers": 0, "skills": 0, "slash_commands": 0, "plugins": 0, "agents": 0})
     return (any(l.startswith("| a | p |") and "+0.200" in l and "+200" in l for l in lines)
-            and any(l.startswith("| b | p |") and "-0.100" in l and "1/1 / 0/1" in l for l in lines)
+            and any(l.startswith("| b | p |") and "-0.100" in l and "1/1 / 0/1" in l and "too few runs" in l for l in lines)
+            and "RECEIPT" in rent([row("p", c, 1) for c in (0.3, 0.35, 0.4)] + [row("p~a", c, 1) for c in (0.5, 0.6, 0.7)])[2]
+            and "no receipt yet" in rent([row("p", c, 1) for c in (0.3, 0.5, 0.6)] + [row("p~a", c, 1) for c in (0.4, 0.6, 0.7)])[2]
             and len(lines) == 4 and len(faked) == len(START_PARTS) and "(-100)" in faked[1])
 
 
