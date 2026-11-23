@@ -1,6 +1,6 @@
 type: prototype
 status: open
-blocked-by: 03, 04, 05, 06
+blocked-by: 03, 04, 05, 06, 08
 
 ## Question
 
