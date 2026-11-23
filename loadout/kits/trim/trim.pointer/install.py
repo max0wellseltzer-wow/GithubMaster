@@ -2,9 +2,9 @@
 
     python <GithubMaster>/loadout/kits/trim/trim.pointer/install.py <repo>
 
-Copies trim_pointer.py to .claude/hooks/ and adds one PostToolUse hook on the Bash tool (its docstring
-says exactly what it replaces and what it leaves alone). It changes what the session reads, never what
-runs. One more hook process after every Bash call; no tokens unless it acts, and then fewer. The whole
+Copies trim_pointer.py to .claude/hooks/ and adds one PostToolUse hook on the Bash and PowerShell tools (its
+docstring says exactly what it replaces and what it leaves alone). It changes what the session reads, never what
+runs. One more hook process after every shell call; no tokens unless it acts, and then fewer. The whole
 outputs pile up in scratch/out/: the sweep, or Max, clears them. Stacks on anything, rtk.base included
 (RTK's shortened output is usually under the limit, so this stays silent). Safe to run again.
 """
@@ -26,8 +26,9 @@ def install(repo: Path) -> None:
     dest = repo / ".claude" / "hooks" / "trim_pointer.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "trim_pointer.py", dest)
+    settings_merge.unhook(repo, "trim_pointer.py")       # its own Bash-only hook from before 2026-11-23, or the tool runs it twice
     settings_merge.merge(repo, {
-        "PostToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": HOOK}]}],
+        "PostToolUse": [{"matcher": "Bash|PowerShell", "hooks": [{"type": "command", "command": HOOK}]}],
     })
 
 
