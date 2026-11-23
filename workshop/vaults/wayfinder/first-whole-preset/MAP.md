@@ -1,0 +1,52 @@
+# Map: the first whole preset
+
+## Destination
+
+The spec of one whole workflow preset for long, context-heavy projects. It uses Graphify, Obsidian, RTK and
+the other tools together. The usage it saves, net of its own cost, is measured on the same tasks under other
+settings, by more than one measure.
+
+## Notes
+
+- Skills every session on this map consults: grilling and domain-modeling for a grilling ticket, research for
+  a research ticket, prototype for a prototype ticket.
+- Master already has whole presets: `loadout/presets/*.json`, applied by `presetGHM.py`. This map builds on
+  them, it does not make a second kind.
+- Settled with Max while charting, 2026-11-22:
+  - GithubMaster is (a) a library of pieces that set up a workspace, (b) a lab where a real mistake becomes a
+    guard proven in a live session, and (c) the one source of guards, files, folders, protocols and user
+    rules from which anyone builds and keeps a custom or semi-custom workflow, and the console for every
+    project as far as Claude sessions go.
+  - No finish line. Each map has one; when it is finished it goes into the downloadable GithubMaster.
+  - What is measured is Claude usage in general, not tokens alone, by many measures; token counts from the
+    console and agents are one of them.
+  - Proof: measured numbers, Max's judgment, and code output together. A session's report of its own work is
+    a lead to check.
+  - No cap on what finding the best combination may spend. What fails is a measure that costs more usage
+    than it saves over a long project, and that cost is always counted.
+
+## Decisions so far
+
+- [What is measured already](02-what-is-measured-already.md): no preset has a measured number; one haiku task shows fractal cards cutting input tokens by 43% (mean of two runs each).
+- [What a stackable is](04-what-a-stackable-is.md): anything a stack can name; a preset always wins; stackables go on top unless they change what it fixes.
+- [The task set](03-the-task-set.md): recall, build, a long task that compacts, and resuming it after /clear; each checked by code.
+- [Usage measures](01-usage-measures.md): one `-p` JSON run and the transcripts give tokens, cost, time and compactions; plan use comes from the status line's limit log, which already exists.
+- [Tools not used yet](05-tools-not-used-yet.md): measure Token Optimizer first, then Codex, pyright-lsp and ast-grep; none has a measured saving.
+- [Measuring harness](06-measuring-harness.md): `benchGHM.py --exam --arm`; on short recall, solo-recall cost more than no preset (35% more cache read, 2.4x the time), one run each.
+
+## Not yet specified
+
+- Cycles of creation and destruction: sessions in parallel worktrees that build, attack, cut and cultivate a
+  preset, and how a cycle decides what survives.
+- Cutting GithubMaster's own fat: which pieces, hooks and pages cost more than they save.
+- User rules as stackables that keep a project on track, standalone or paired with a preset.
+- Harvesting Max's complaints from session transcripts into proposed incidents he approves.
+- Memory that lasts a very long project: Graphify, Obsidian, fractal cards and other recall structures,
+  added to and reorganised without loss.
+- Many agents, models, users and languages on one project.
+- GithubMaster as the console for many projects at once.
+- How a finished map and its preset are packaged in the downloadable GithubMaster.
+
+## Out of scope
+
+(none yet)
