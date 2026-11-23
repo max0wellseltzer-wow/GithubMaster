@@ -14,7 +14,10 @@ map again is CAP bytes paid twice (said). Those get one line that says how to as
 Measured on 2026-11-18 over every GithubMaster transcript (3,560 requests). Bytes are counted; tokens are
 bytes / 3.6, an estimate.
 - The map rode in 2,282 requests: 18.4 MB, about 5.1M tokens read from cache, about 0.23% of the cost. It
-  stays whole.
+  stays whole. Max doubled its cap to 16,000 bytes on 2026-11-19, so every code file fits.
+- Sent as an image (sutra-glyph, ceil(w/28)*ceil(h/28) tokens) the map costs more than as text at 13 px
+  (about 3,159 against 2,957 tokens) and only saves at 8 to 10 px, where exact names are misread silently;
+  and a SessionStart hook can give a session text only. So it stays text.
 - The graphify skill (52,603 B) was loaded by the model itself twice, to learn how to ask the graph, and was
   then carried by 542 requests: 28.5 MB, about 7.9M tokens, more than the map ever cost. So the map says the
   commands are all it takes.
@@ -39,8 +42,8 @@ HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
 GRAPH = ROOT / "graphify-out" / "graph.json"
 HOME = GRAPH      # the graph of the checkout this file is in: a new git worktree is mapped from it until its own is built
-CAP = 8_000
-NAMES = 8         # functions and classes named per file: what a file is for is said first, so fewer names are needed
+CAP = 16_000      # Max, 2026-11-19: "I am doubling the start maps budget"
+NAMES = 40        # functions and classes named per file. With the doubled CAP every telling name fits (10,645 B, 2026-11-19)
 COMMON = 3        # a name defined in this many files is in none of their lines
 SKIP = ("archived/", "graphify-out/", "scratch/", "node_modules/")
 ASK = ("`graphify query \"<words>\" --budget 600`, `graphify explain <name>`, `graphify affected <name>` (what a "
