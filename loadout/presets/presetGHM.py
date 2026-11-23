@@ -70,10 +70,18 @@ def apply(name: str, repo: Path, root: Path = G) -> list[str]:
     kept = [key for key in preset["env"] if key in env]      # a limit Max set by hand is his: it is not overwritten
     env.update({key: value for key, value in preset["env"].items() if key not in kept})
     settings["env"] = env
+    wanted, owned = preset.get("settings", {}), json.loads(before[2]) if len(before) > 2 else []
+    for key in owned:                                       # the previous preset's settings go with it
+        settings.pop(key, None)
+    held = [key for key in wanted if key in settings]       # a setting Max set by hand is his
+    settings.update({key: value for key, value in wanted.items() if key not in held})
     local.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
     (claude / "preset.md").write_text("\n".join(preset["workflow"]) + "\n", encoding="utf-8")
-    record.write_text(name + "\n" + json.dumps([key for key in preset["env"] if key not in kept]) + "\n", encoding="utf-8")
+    record.write_text(name + "\n" + json.dumps([key for key in preset["env"] if key not in kept]) + "\n"
+                      + json.dumps([key for key in wanted if key not in held]) + "\n", encoding="utf-8")
     said += [f"limit      {key}={value}" for key, value in preset["env"].items() if key not in kept]
+    said += [f"setting    {key}={json.dumps(value)}" for key, value in wanted.items() if key not in held]
+    said += [f"kept yours {key} (the preset wanted {json.dumps(wanted[key])})" for key in held]
     said += [f"kept yours {key}={env[key]} (the preset wanted {preset['env'][key]})" for key in kept]
     said.append(f"preset     {name}" + (f" (was {before[0]})" if before and before[0] != name else ""))
     return said
@@ -90,20 +98,25 @@ def selftest() -> int:
         (folder / "install.py").write_text(
             f"from pathlib import Path\ndef install(repo):\n    (Path(repo) / 'got-{kind}-{piece}').write_text('x')\n", encoding="utf-8")
     real = presets()
-    globals()["presets"] = lambda: {"one": {"pieces": ["a.base", "b.base+opt"], "env": {"X": "1", "Y": "2"}, "workflow": ["ONE"]},
+    globals()["presets"] = lambda: {"one": {"pieces": ["a.base", "b.base+opt"], "env": {"X": "1", "Y": "2"}, "workflow": ["ONE"],
+                                            "settings": {"promptCacheTtl": "1h", "model": "theirs"}},
                                     "two": {"pieces": ["a.base"], "env": {"Y": "9", "Z": "3"}, "workflow": ["TWO"]},
                                     "gap": {"pieces": ["a.base", "nope.base"], "env": {"Q": "1"}, "workflow": ["GAP"]},
                                     "dup": {"pieces": ["c.base"], "env": {}, "workflow": ["DUP"]}}
     (repo / ".claude").mkdir()
-    (repo / ".claude" / "settings.local.json").write_text('{"permissions": {"deny": ["x"]}, "env": {"X": "mine"}}', encoding="utf-8")
+    (repo / ".claude" / "settings.local.json").write_text('{"permissions": {"deny": ["x"]}, "env": {"X": "mine"}, "model": "mine"}', encoding="utf-8")
     apply("one", repo, root)
     local = lambda: json.loads((repo / ".claude" / "settings.local.json").read_text(encoding="utf-8"))  # noqa: E731
+    bad += ["a preset's setting was not set, or one Max set was overwritten"] * (
+        local().get("promptCacheTtl") != "1h" or local().get("model") != "mine")
     bad += ["a piece's installer did not run"] * (not (repo / "got-kits-a.base").is_file() or not (repo / "got-guards-b.base").is_file())
     bad += ["a limit Max set by hand was overwritten"] * (local()["env"].get("X") != "mine")
     bad += ["the preset's limit was not set"] * (local()["env"].get("Y") != "2")
     bad += ["another key of the local settings was lost"] * (local().get("permissions") != {"deny": ["x"]})
     apply("two", repo, root)
     bad += ["the second preset did not replace the first one's limit"] * (local()["env"] != {"X": "mine", "Y": "9", "Z": "3"})
+    bad += ["the first preset's setting outlived it, or Max's went with it"] * (
+        "promptCacheTtl" in local() or local().get("model") != "mine")
     bad += ["the steps are not the second preset's"] * ((repo / ".claude" / "preset.md").read_text(encoding="utf-8").strip() != "TWO")
     for broken in ("gap", "dup"):
         try:
