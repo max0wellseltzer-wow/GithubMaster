@@ -4,3 +4,5 @@
 2026-11-22T21:07 | C:/GithubMaster/.claude/worktrees/gifted-lamarr-1781ec | haiku | 5/5 right | 0 no key | 0 no answer | 909,400 tokens | 249 s | $0.02 | recall-exam.toml a26603da0168 | arm solo-recall
 2026-11-22T23:12 | C:/Autotrade.3 | sonnet | 1/1 right | 0 no key | 0 no answer | 663,972 tokens | 310 s | $0.75 | long-exam.toml 65a30be80a6f | arm bare
 2026-11-22T23:23 | C:/Autotrade.3 | sonnet | 1/1 right | 0 no key | 0 no answer | 722,564 tokens | 561 s | $0.58 | long-exam.toml 65a30be80a6f | arm solo-recall
+2026-11-23T00:50 | C:/Autotrade.3 | sonnet | 1/1 right | 0 no key | 0 no answer | 988,471 tokens | 2062 s | $1.10 | resume-exam.toml 3669f37629dd | arm bare
+2026-11-23T01:28 | C:/Autotrade.3 | sonnet | 0/1 right | 0 no key | 0 no answer | 417,459 tokens | 2122 s | $0.96 | resume-exam.toml 3669f37629dd | arm solo-recall
