@@ -13,6 +13,9 @@ never edit it by hand.
     python <GithubMaster>/workshop/bench/benchGHM.py --exam <repo> [--questions FILE] [--model haiku]
                                                        # the memory exam: fresh sessions answer the repo's questions,
                                                        # its own code grades them; one line appended to exams.txt
+    python <GithubMaster>/workshop/bench/benchGHM.py --exam <repo> --questions FILE --arm bare --arm <preset>
+                                                       # the usage harness: the same questions under each arm, hooks
+                                                       # on; one JSON row per question per arm appended to usage.txt
 
 A piece is any folder under guards/, checks/ or kits/ with an install.py, plus each start. A new piece shows up
 in the grid on the next run; give it a line in ARGS only if its install.py needs arguments.
@@ -62,6 +65,7 @@ KINDS = ("guards", "checks", "kits")      # every kind of piece that has an inst
 INCIDENTS = Path(__file__).resolve().parent / "incidents.txt"
 EXAMS = Path(__file__).resolve().parent / "exams.txt"       # one line per exam run, appended, never edited
 COPY_SKIP = ("graphify-out", "__pycache__", ".pytest_cache", "worktrees")   # left out of an exam's copy of a repo
+USAGE = Path(__file__).resolve().parent / "usage.txt"       # one JSON row per question per arm, appended, never edited
 # How Claude Code words each answer to a tool call. Anything else means the call ran.
 ANSWERS = [("would be a NEW package", "asked"),       # rebuild.notice's question, which a session with nobody to ask gets back as the error
            ("haven't granted it yet", "asked"), ("has been denied", "refused"), ("hook error", "refused"),
@@ -127,6 +131,16 @@ def stack_tool():
 
 
 APPLY = stack_tool()
+
+
+def preset_tool():
+    """loadout/presets/presetGHM.py, loaded by its path, so the usage harness applies a preset the way a user does."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("preset_apply", G / "presets" / "presetGHM.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def stack_file(name: str) -> list[str]:
@@ -595,26 +609,59 @@ def incidents() -> int:
     return 1 if any("OPEN" in row for row in rows) else 0
 
 
-def exam_ask(repo: Path, question: str, model: str) -> dict:
-    """One fresh headless session in `repo`, with the repo's own settings only. Its last line is its answer."""
+def exam_ask(repo: Path, question: str, model: str, sources: str = "project") -> dict:
+    """One fresh headless session in `repo`, with the repo's own settings only (`sources`: which of them). Its last
+    line is its answer. `usage` holds every measure the run reports that code can read: the four kinds of token,
+    turns, each tool called, files read more than once, refusals, subagents, compactions, wall and model time, hook
+    time before the first request, and the plan's share used when the run ended (whole percent; shared with every
+    other session on the account, so it means something only when nothing else runs)."""
     prompt = (question + "\n\nFind the answer in this repository: its files, its records and its own commands. "
               "Do not guess. End with one line that holds only the answer.")
     start = time.time()
     done = subprocess.run(
-        [shutil.which("claude"), "-p", prompt, "--model", model, "--setting-sources", "project", "--allowedTools",
-         "Bash", "PowerShell", "Read", "Grep", "Glob", "--output-format", "json", "--max-turns", "20",
-         "--no-session-persistence", "--strict-mcp-config", "--disable-slash-commands"], cwd=repo, timeout=900,
+        [shutil.which("claude"), "-p", prompt, "--model", model, "--setting-sources", sources, "--allowedTools",
+         "Bash", "PowerShell", "Read", "Grep", "Glob", "--output-format", "stream-json", "--verbose", "--max-turns", "20",
+         "--no-session-persistence", "--strict-mcp-config", "--disable-slash-commands"], cwd=repo, timeout=1800,
         stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace")
     seconds = round(time.time() - start)
-    try:
-        out = json.loads(done.stdout.strip().splitlines()[-1])
-    except (ValueError, IndexError):
-        return {"answer": "", "tokens": 0, "seconds": seconds, "cost": 0.0}
-    usage = out.get("usage") or {}
+    out, tools, reads, compactions, plan = {}, {}, {}, 0, {}
+    for line in done.stdout.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        kind = event.get("type")
+        if kind == "result":
+            out = event
+        elif kind == "system" and event.get("subtype") == "compact_boundary":
+            compactions += 1
+        elif kind == "rate_limit_event":
+            plan.update({name: w.get("utilization") for name, w in
+                         ((event.get("rate_limit_info") or {}).get("unifiedWindows") or {}).items()})
+        elif kind == "assistant":
+            for block in (event.get("message") or {}).get("content") or []:
+                if isinstance(block, dict) and block.get("type") == "tool_use":
+                    tools[block.get("name")] = tools.get(block.get("name"), 0) + 1
+                    if block.get("name") == "Read":
+                        path = str((block.get("input") or {}).get("file_path"))
+                        reads[path] = reads.get(path, 0) + 1
+    if not out:
+        return {"answer": "", "tokens": 0, "seconds": seconds, "cost": 0.0, "usage": {"wall_s": seconds, "error": True}}
+    used = out.get("usage") or {}
+    kinds = {"in": "input_tokens", "out": "output_tokens", "cache_read": "cache_read_input_tokens",
+             "cache_write": "cache_creation_input_tokens"}
+    measures = {name: int(used.get(key) or 0) for name, key in kinds.items()}
+    measures.update({
+        "thinking": int((used.get("output_tokens_details") or {}).get("thinking_tokens") or 0),
+        "turns": out.get("num_turns"), "tool_calls": sum(tools.values()), "tools": tools,
+        "rereads": sum(n - 1 for n in reads.values() if n > 1), "denials": len(out.get("permission_denials") or []),
+        "subagents": (out.get("subagent_stats") or {}).get("spawned", 0), "compactions": compactions,
+        "wall_s": seconds, "api_ms": out.get("duration_api_ms"),
+        "hooks_ms": (out.get("time_to_request_phases_ms") or {}).get("input_hooks"),
+        "cost_list_usd": out.get("total_cost_usd"), "plan_used": plan, "stop": out.get("terminal_reason")})
     lines = [line.strip() for line in str(out.get("result") or "").splitlines() if line.strip()]
     return {"answer": lines[-1] if lines else "", "seconds": seconds, "cost": float(out.get("total_cost_usd") or 0),
-            "tokens": sum(int(usage.get(k) or 0) for k in ("input_tokens", "output_tokens", "cache_read_input_tokens",
-                                                            "cache_creation_input_tokens"))}
+            "tokens": sum(measures[name] for name in kinds), "usage": measures}
 
 
 def exam_truth(repo: Path, q: dict, env: dict) -> str | None:
@@ -646,35 +693,51 @@ def exam_grade(answer: str, truth: str, tolerance: float = 0.0) -> bool:
 
 
 def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask, label: str = "",
-         quiet: bool = False) -> int:
+         quiet: bool = False, arm: str | None = None) -> int:
     """The memory exam. Each question is put to a fresh session in its own copy of `repo`, hooks off (the stacks
     measure hooks; this measures memory). The truth comes first, from the key run in that untouched copy.
     RIGHT / WRONG / NO KEY (the repo's code could not prove an answer: no score) / NO ANSWER. Appends one line
-    to `record`. Exit code 1 only when no question could be proven."""
+    to `record`. Exit code 1 only when no question could be proven.
+
+    With an `arm` it is the usage harness: the copy loses its own .claude/ folder, then gets the preset the arm
+    names (`bare`: none), and the hooks stay on, because what a preset's hooks cost is part of what it costs.
+    Each question's measures are appended to usage.txt as one JSON row."""
     env = {name: str(value) for name, value in (sheet.get("env") or {}).items()}
     rows, verdicts, spent = [], [], {"tokens": 0, "seconds": 0, "cost": 0.0}
     with tempfile.TemporaryDirectory(prefix="exam-", ignore_cleanup_errors=True) as tmp:
         for q in sheet.get("q") or []:
             copy = Path(tmp) / q["id"]
             shutil.copytree(repo, copy, ignore=shutil.ignore_patterns(*COPY_SKIP))
+            if (copy / ".git").is_file():      # a worktree's pointer: left in, an installer wrote into the real repo's .git
+                (copy / ".git").unlink()
+                subprocess.run(["git", "init", "-q"], cwd=copy, check=True)
             settings = copy / ".claude" / "settings.json"
-            if settings.is_file():
+            if arm:
+                shutil.rmtree(copy / ".claude", ignore_errors=True)
+                if arm != "bare":
+                    preset_tool().apply(arm, copy)
+            elif settings.is_file():
                 settings.write_text(json.dumps({**json.loads(settings.read_text(encoding="utf-8")),
                                                 "disableAllHooks": True}), encoding="utf-8")
             truth = exam_truth(copy, q, env)
-            got = ask(copy, q["ask"], model)
+            got = ask(copy, q["ask"], model, "project,local") if arm else ask(copy, q["ask"], model)
             for name in spent:
                 spent[name] += got[name]
             verdict = ("NO KEY" if truth is None else "NO ANSWER" if not got["answer"]
                        else "RIGHT" if exam_grade(got["answer"], truth, float(q.get("tolerance", 0))) else "WRONG")
             verdicts.append(verdict)
+            if arm:
+                row = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(), "arm": arm, "model": model,
+                       "sheet": label, "q": q["id"], "verdict": verdict, **got.get("usage", {})}
+                with USAGE.open("a", encoding="utf-8", newline="\n") as rows_file:
+                    rows_file.write(json.dumps(row) + "\n")
             rows.append(f"{verdict:9} {q['id']:18} truth {truth!r}  said {got['answer'][:80]!r}  "
                         f"{got['tokens']:,} tokens  {got['seconds']} s")
     proven = len(verdicts) - verdicts.count("NO KEY")
     score = f"{verdicts.count('RIGHT')}/{proven} right" if proven else "no score: the repo's code proved no answer"
     line = (f"{time.strftime('%Y-%m-%dT%H:%M')} | {repo.as_posix()} | {model} | {score} | {verdicts.count('NO KEY')} "
             f"no key | {verdicts.count('NO ANSWER')} no answer | {spent['tokens']:,} tokens | {spent['seconds']} s | "
-            f"${spent['cost']:.2f} | {label}")
+            f"${spent['cost']:.2f} | {label}" + (f" | arm {arm}" if arm else ""))
     if not quiet:
         print("\n".join(rows + [line]))
     if record is not None:
@@ -900,6 +963,8 @@ def main() -> int:
                     "(or --questions); its own code grades them; one line appended to exams.txt. Costs tokens")
     ap.add_argument("--questions", metavar="FILE", help="with --exam: the question sheet")
     ap.add_argument("--model", default="haiku", help="with --exam: the model that sits it")
+    ap.add_argument("--arm", action="append", metavar="PRESET", help="with --exam: sit it once per arm, `bare` (no "
+                    "preset) or a preset's name, hooks on; each question's measures go to usage.txt. Costs tokens")
     a = ap.parse_args()
     if a.exam:
         repo = Path(a.exam).resolve()
@@ -908,8 +973,12 @@ def main() -> int:
             print(f"REFUSED: no question sheet at {sheet}", file=sys.stderr)
             return 1
         text = sheet.read_text(encoding="utf-8")
-        return exam(repo, tomllib.loads(text), a.model, EXAMS,
-                    label=f"{sheet.name} {hashlib.sha256(text.encode()).hexdigest()[:12]}")
+        label = f"{sheet.name} {hashlib.sha256(text.encode()).hexdigest()[:12]}"
+        unknown = [arm for arm in a.arm or [] if arm != "bare" and arm not in preset_tool().presets()]
+        if unknown:
+            print("REFUSED: no preset named " + ", ".join(unknown), file=sys.stderr)
+            return 1
+        return max(exam(repo, tomllib.loads(text), a.model, EXAMS, label=label, arm=arm) for arm in a.arm or [None])
     if a.map or a.map_check:
         behind = write_map(pieces(), saved_grid(), check=a.map_check)
         if a.map_check and behind:
