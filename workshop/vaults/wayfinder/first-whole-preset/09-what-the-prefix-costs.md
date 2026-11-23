@@ -56,3 +56,27 @@ whole, passing noise dropped), packet.state (resume by code), the `lean-long` pr
   judge them. A heavy-reading task is the next sheet to write.
 - From now on each row carries `pieces_sha` (the code of the preset's pieces) and --rent compares only rows of the
   same code; these rows are "before pieces_sha".
+
+## Loaded and never called (`benchGHM.py --unused C:/GithubMaster`, 1,680 transcripts, 2026-11-23)
+
+- MCP servers: 8 of 8 never called: graphify and context7 (their 12 tools load in every session; graphify is used
+  through its command line instead), and the six claude.ai connectors (Asana, Atlassian, Carta, HubSpot, Notion,
+  Vercel). The MCP part of the start was 894 tokens (haiku), so this is a small cut, but a free one.
+- Skills: 61 of 98 listed never called through the Skill tool, among them 17 of caveman's and 17 of mattpocock's.
+- Agents: 3 of 12 never started.
+These are candidates for Max, not cuts: a skill called once a year may still earn its listing.
+
+## The read task, and what real sessions read (2026-11-23)
+
+Read task (`read-task/`), sonnet, one run each, all right: bare $0.357, lean-long $0.354, lean-deep $0.314. The
+sessions read through Bash (grep, sed -n) and called Read 1 to 5 times, so the read savers again had little to do.
+
+The last 300 transcripts on this PC (Max's own sessions), counted by script:
+- Read is the reading tool: 3,581 Read calls against 280 shell file reads (cat, sed -n, head, tail).
+- Read results: 2,236, 16.1 MB. Unchanged repeats (same file, range and bytes, no compaction between): 197, 7.0%
+  of the bytes, what reads.once removes. Whole reads over 400 lines: 76, 17.7% of the bytes, what reads.outline
+  turns into an outline and a ranged read.
+- Shell results: 5,623, 11.0 MB. The same command with the same output again in a session: 2.7% of the bytes. Too
+  little to build for; no piece made.
+So the bench's tasks under-read compared with real work: they cannot judge the read savers, and real sessions say
+those are about a quarter of what Read brings in. A task that reads like Max's sessions is still to be written.
