@@ -804,32 +804,38 @@ START_PARTS = {      # one switch each; the "full" row is the session as this PC
     "per-machine sections moved": ["--exclude-dynamic-system-prompt-sections"]}
 
 
+def start_session(repo: Path, model: str, extra: list[str]) -> dict:
+    """One one-turn headless session in `repo`: its input tokens, its cost, and what it loaded (`loaded`: names)."""
+    done = subprocess.run([shutil.which("claude"), "-p", "Reply with the single word OK.", "--model", model,
+                           "--output-format", "stream-json", "--verbose", "--max-turns", "1", "--no-session-persistence",
+                           *extra], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          stdin=subprocess.DEVNULL, timeout=600)
+    init, out = {}, {}
+    for line in done.stdout.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        init = event if event.get("subtype") == "init" else init
+        out = event if event.get("type") == "result" else out
+    used = out.get("usage") or {}
+    kinds = ("tools", "mcp_servers", "skills", "slash_commands", "plugins", "agents")
+    named = lambda item: item.get("name") if isinstance(item, dict) else str(item)  # noqa: E731
+    return {"start_tokens": sum(int(used.get(k) or 0) for k in ("input_tokens", "cache_creation_input_tokens",
+                                                                  "cache_read_input_tokens")),
+            "cost_list_usd": out.get("total_cost_usd"), **{name: len(init.get(name) or []) for name in kinds},
+            "loaded": {name: sorted(named(item) for item in init.get(name) or []) for name in kinds}}
+
+
 def startload(repo: Path, model: str, record: Path | None = USAGE, run=None) -> list[str]:
     """What a session in `repo` carries before anyone types, part by part: one one-turn headless session per switch
     in START_PARTS, its input tokens (input + cache written + cache read). The parts are what every later turn reads
     again (arXiv 2607.12161: the harness's own prefix was 74.7% of billed cost), so this is the number a lean start
     has to lower. One JSON row per part to usage.txt (q `startload`)."""
-    def ask(extra: list[str]) -> dict:
-        done = subprocess.run([shutil.which("claude"), "-p", "Reply with the single word OK.", "--model", model,
-                               "--output-format", "stream-json", "--verbose", "--max-turns", "1", "--no-session-persistence",
-                               *extra], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                              stdin=subprocess.DEVNULL, timeout=600)
-        init, out = {}, {}
-        for line in done.stdout.splitlines():
-            try:
-                event = json.loads(line)
-            except ValueError:
-                continue
-            init = event if event.get("subtype") == "init" else init
-            out = event if event.get("type") == "result" else out
-        used = out.get("usage") or {}
-        return {"start_tokens": sum(int(used.get(k) or 0) for k in ("input_tokens", "cache_creation_input_tokens",
-                                                                      "cache_read_input_tokens")),
-                "cost_list_usd": out.get("total_cost_usd"), **{name: len(init.get(name) or []) for name in
-                ("tools", "mcp_servers", "skills", "slash_commands", "plugins", "agents")}}
     lines, full = [], None
     for part, extra in START_PARTS.items():
-        got = (run or ask)(extra)
+        got = dict((run or (lambda more: start_session(repo, model, more)))(extra))
+        got.pop("loaded", None)
         full = got["start_tokens"] if full is None else full
         lines.append(f"{part:28} {got['start_tokens']:>7,} tokens  ({got['start_tokens'] - full:+,})  "
                      f"{got['skills']} skills, {got['mcp_servers']} MCP, {got['tools']} tools, {got['plugins']} plugins")
@@ -837,6 +843,66 @@ def startload(repo: Path, model: str, record: Path | None = USAGE, run=None) -> 
             with record.open("a", encoding="utf-8", newline="\n") as rows_file:
                 rows_file.write(json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(), "model": model,
                                             "q": "startload", "part": part, **got}) + "\n")
+    return lines
+
+
+def unused_selftest() -> bool:
+    import tempfile
+    folder = Path(tempfile.mkdtemp())
+    use = lambda name, **i: json.dumps({"message": {"content": [{"type": "tool_use", "name": name, "input": i}]}})  # noqa: E731
+    (folder / "a.jsonl").write_text("\n".join([use("Read"), use("Skill", skill="caveman:caveman"),
+                                               use("mcp__graphify__query_graph"), use("Agent", subagent_type="Explore")]),
+                                    encoding="utf-8")
+    lines = unused(Path("."), "none", folder, {"tools": ["Read", "Cron"], "skills": ["caveman", "slides"],
+                                               "mcp_servers": ["graphify", "claude.ai Notion"], "agents": ["Explore", "Plan"]})
+    return ("tools: 1 of 2: Cron" in lines[1] and "skills: 1 of 2: slides" in lines[2]
+            and "mcp_servers: 1 of 2: claude.ai Notion" in lines[3] and "agents: 1 of 2: Plan" in lines[4])
+
+
+def calls_made(paths: list[Path]) -> dict[str, dict[str, int]]:
+    """How often transcripts called each tool, skill, MCP server and agent type (a skill by its name after any
+    `plugin:`; an MCP tool by its server)."""
+    made = {"tools": {}, "skills": {}, "mcp_servers": {}, "agents": {}}
+    def count(kind: str, name: str) -> None:
+        made[kind][name] = made[kind].get(name, 0) + 1
+    for path in paths:
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            if '"tool_use"' not in line:
+                continue
+            try:
+                content = (json.loads(line).get("message") or {}).get("content")
+            except ValueError:
+                continue
+            for block in content if isinstance(content, list) else []:
+                if not isinstance(block, dict) or block.get("type") != "tool_use":
+                    continue
+                name, given = str(block.get("name") or ""), block.get("input") or {}
+                if name.startswith("mcp__"):
+                    count("mcp_servers", name.split("__")[1])
+                    continue
+                count("tools", name)
+                if name == "Skill":
+                    count("skills", str(given.get("skill") or "").split(":")[-1])
+                elif name in ("Agent", "Task"):
+                    count("agents", str(given.get("subagent_type") or "general-purpose"))
+    return made
+
+
+def unused(repo: Path, model: str, transcripts: Path = Path.home() / ".claude" / "projects",
+           loaded: dict | None = None) -> list[str]:
+    """What a session in `repo` loads at start and no transcript on this PC ever called: candidates to cut from the
+    start prefix (saver 48 in the wayfinder's catalog). Loaded = one real start (`start_session`); called = every
+    transcript under `transcripts`. A candidate is a lead: a thing used once a year may still earn its tokens. The
+    names are matched loosely (case, spaces, a `plugin:` prefix), so a miss errs toward "called". Reads only."""
+    loaded = loaded or start_session(repo, model, [])["loaded"]
+    paths = sorted(transcripts.rglob("*.jsonl"))
+    made = calls_made(paths)
+    norm = lambda name: str(name).split(":")[-1].replace(" ", "_").replace(".", "_").lower()  # noqa: E731
+    lines = [f"{len(paths)} transcripts read; loaded at start in {repo.as_posix()} and never called:"]
+    for kind in ("tools", "skills", "mcp_servers", "agents"):
+        called = {norm(name) for name in made[kind]}
+        never = [name for name in loaded.get(kind, []) if not any(norm(name) == c or norm(name) in c for c in called)]
+        lines.append(f"  {kind}: {len(never)} of {len(loaded.get(kind, []))}: {', '.join(never) or 'none'}")
     return lines
 
 
@@ -851,7 +917,7 @@ def rent_selftest() -> bool:
             and any(l.startswith("| b | p ") and "-0.100" in l and "1/1 / 0/1" in l and "too few runs" in l for l in lines)
             and "RECEIPT" in rent([row("p", c, 1) for c in (0.3, 0.35, 0.4)] + [row("p~a", c, 1) for c in (0.5, 0.6, 0.7)])[2]
             and "no receipt yet" in rent([row("p", c, 1) for c in (0.3, 0.5, 0.6)] + [row("p~a", c, 1) for c in (0.4, 0.6, 0.7)])[2]
-            and len(lines) == 5 and len(faked) == len(START_PARTS) and "(-100)" in faked[1])
+            and unused_selftest() and len(lines) == 5 and len(faked) == len(START_PARTS) and "(-100)" in faked[1])
 
 
 def exam_selftest() -> bool:
@@ -1083,11 +1149,16 @@ def main() -> int:
                     "question's measures go to usage.txt. Costs tokens")
     ap.add_argument("--rent", action="store_true", help="what each piece of a preset bought: its leave-one-out arms "
                     "in usage.txt against the whole preset, per question. Reads only")
+    ap.add_argument("--unused", metavar="REPO", help="what a session in REPO loads at start that no transcript on "
+                    "this PC ever called: candidates to cut. One one-turn session, then reads only")
     ap.add_argument("--startload", metavar="REPO", help="what a session in REPO carries before anyone types, by "
                     "part (skills, MCP, user settings, hooks, tools, per-machine sections); rows to usage.txt. Costs tokens")
     a = ap.parse_args()
     if a.rent:
         print("\n".join(rent()))
+        return 0
+    if a.unused:
+        print("\n".join(unused(Path(a.unused).resolve(), a.model)))
         return 0
     if a.startload:
         print("\n".join(startload(Path(a.startload).resolve(), a.model)))
