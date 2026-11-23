@@ -55,7 +55,6 @@
     {"needs": "plugin:context7@claude-plugins-official", "how": "claude plugin install context7@claude-plugins-official (step 5 of the workflow)"},
     {"needs": "plugin:caveman@caveman", "how": "claude plugin marketplace add JuliusBrussee/caveman, then claude plugin install caveman@caveman"},
     {"needs": "hand:the graphify server", "how": "the first session in the repo may ask whether to use the servers in .mcp.json: say yes"},
-    {"needs": "hand:model and permission mode", "how": "picked in the app when a session starts; one model for the whole session (step 6)"},
     {"needs": "hand:a conversation that must carry over", "how": "type /mattpocock-skills:handoff yourself before /clear or a new session: Claude may not start that skill"}
   ],
   "leaves_out": "helpers, memory notes, the vault, the commit gate; ticket 08's arms not named in `judged`"
