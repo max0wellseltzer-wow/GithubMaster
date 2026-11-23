@@ -1,0 +1,19 @@
+# What this folder is for
+
+Maps being charted with the wayfinder skill: one folder per map. Made on Max's word, 2026-11-22: "you need to
+start putting maps where they belong in a folder of your choosing in githubmaster". It sits under
+`workshop/vaults/` because GithubMaster's layout allows a new page only there. Nothing here is read at session
+start and nothing is wired to it.
+
+A map folder holds `MAP.md`, the index, and one file per ticket, `NN-<slug>.md`. A ticket file starts with
+three lines, `type:` (research, prototype, grilling or task), `status:` (open, claimed by <who>, closed) and
+`blocked-by:` (ticket numbers, or none), then `## Question`. When it closes, the answer goes under
+`## Resolution` in the ticket and one line goes in the map's Decisions so far. The frontier is every open,
+unclaimed ticket whose blockers are all closed.
+
+A finished map leaves this folder for the downloadable GithubMaster, beside the preset it led to (Max,
+2026-11-22). `workshop/maps/` is a different thing: the generated page of every piece.
+
+| Map | Ends at |
+|---|---|
+| `first-whole-preset/` | the spec of one whole workflow preset, with the usage it saves measured |
