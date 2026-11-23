@@ -220,6 +220,9 @@ session's edit to any file git tracks in the main folder, and answers with the c
     python workshop/bench/benchGHM.py --exam <repo> --questions <file> --arm bare --arm <preset>
                                                    # the usage harness: the same questions with no preset and with
                                                    # each preset, hooks on; every measure per question in usage.txt
+                                                   # `--arm <preset>~<piece>`: the preset without that piece
+    python workshop/bench/benchGHM.py --rent       # what each piece bought: its leave-one-out arms against the preset
+    python workshop/bench/benchGHM.py --startload <repo>   # what a session there carries before anyone types, by part
 
 Results: `workshop/bench/STACKS.md` and `INCIDENTS.md`, generated, never edited. A new mistake is one new
 line in `workshop/bench/incidents.txt`; it stays OPEN there until a guard answers it the way Max wants.
