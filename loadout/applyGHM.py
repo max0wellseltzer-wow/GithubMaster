@@ -4,6 +4,7 @@
     python <GithubMaster>/loadout/applyGHM.py <repo> <stack> --plan   # what would be installed; installs nothing
     python <GithubMaster>/loadout/applyGHM.py <repo> <stack> [--with "<piece> <arguments>" ...] [--without <piece> ...]
     python <GithubMaster>/loadout/applyGHM.py <repo>                  # what it recorded, again: the update
+    python <GithubMaster>/loadout/applyGHM.py <repo> [<stack>] --install-tools   # first installs the programs its pieces run
     python <GithubMaster>/loadout/applyGHM.py --owner <name>          # what this PC's owner is called
 
 A stack is stacks/<name>.txt. One piece per line, `<kind>/<thing>/<variant> [arguments]`; `#`
@@ -25,6 +26,11 @@ piece refuses to go without when nothing above it in the plan installs it. At a 
 nothing recorded and no stack named, it asks which stack, what to leave out, and for a yes. A session or a
 script gets the guide and a refusal instead: nobody is there to answer.
 A workspace wired by hand with only some of a piece's hooks is not a stack: applying one would add the rest.
+
+Before the first piece is installed, the programs the pieces run (rtk, graphify, Obsidian...) are looked for
+(readyGHM.py). One that is missing is shown in a banner that moves for a moment at a terminal: what it stops
+and the command that installs it. --install-tools runs those commands first. The workspace also gets
+readyGHM's SessionStart hook, which shows the same banner at every session start until all is ready.
 
 --owner sets, once for this PC, what its owner is called (settings_merge.owner). Hooks say that name to a
 session, and the notes, templates and dashboards a piece writes carry it; with none set they say "the owner".
@@ -223,6 +229,7 @@ def main(argv: list | None = None, ask=None) -> int:
     ap.add_argument("--with", dest="extra", action="append", default=[], metavar='"<piece> <arguments>"')
     ap.add_argument("--without", action="append", default=[], metavar="<piece>")
     ap.add_argument("--plan", action="store_true", help="print what would be installed, and install nothing")
+    ap.add_argument("--install-tools", action="store_true", help="first install the programs the pieces run (readyGHM.py)")
     ap.add_argument("--owner", metavar="<name>", help="what this PC's owner is called in messages and notes")
     a = ap.parse_args(argv)
     if a.owner:
@@ -254,9 +261,16 @@ def main(argv: list | None = None, ask=None) -> int:
         print(f"{repo}: stack {', '.join(stacks)}, {how_many(len(rows))}, in this order\n" + "\n".join(plan(rows, repo.name)))
     if without:
         print("     left out: " + ", ".join(without))
+    import readyGHM as ready         # here, not at the top: it imports this file
+    gaps = ready.missing([row[0] for row in rows])
+    if gaps and a.install_tools and not a.plan:
+        print("\n".join(ready.install(gaps)))
+        gaps = ready.missing([row[0] for row in rows])
+    ready.shout(gaps, repo.as_posix())
     if a.plan:
         print("PLAN ONLY: nothing was installed. The same command without --plan installs these.")
         return 0
+    settings_merge.merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": ready.HOOK}]}]})
     if (repo / RECORD).is_file():
         remember(repo, recorded, had_extra, had_without)    # one note, and a true one, even if a piece stops below
     for at, (piece, arguments, _) in enumerate(rows):
