@@ -22,7 +22,7 @@ ends with the same check. Each line it prints is one of:
 - `ok`: in place.
 - `MISSING`: a program or plugin this PC lacks, with the command that gets it.
 - `BY HAND`: a step no file can hold, done each time: say yes to the graphify server the first time a
-  session asks; pick the model and permission mode in the app; type `/mattpocock-skills:handoff` yourself
+  session asks; type `/mattpocock-skills:handoff` yourself
   before a conversation has to carry over (Claude may not start that skill).
 
 Apply again after a fresh clone: the limits and settings go into `.claude/settings.local.json`, which git
