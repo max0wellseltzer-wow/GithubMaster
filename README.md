@@ -34,7 +34,7 @@ Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 | Folder | Holds |
 |---|---|
 | `loadout/` | everything applied to a workspace, by kind (below). At its root: the tools that work on a workspace, `settings_merge.py`, the one library every installer imports, and `README.md`, the programs the pieces run and how each is installed |
-| `workshop/` | what serves GithubMaster itself: `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page), `vaults/` (the pieces as a picture; what was kept from sources; handoffs that must outlive a session), `archived/` |
+| `workshop/` | what serves GithubMaster itself: `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page), `vaults/` (the pieces as a picture; what was kept from sources; handoffs that must outlive a session; `wayfinder/`, maps being charted toward a preset), `archived/` |
 | `config/` | GithubMaster's own check list and allowed twins. Max's; sessions cannot edit them |
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
 
@@ -115,6 +115,9 @@ Every word this repo coined, in one place. The six kinds are in the table above.
 |---|---|
 | workspace | a folder Claude sessions work in, usually a git repo |
 | piece | one thing that can be put on a workspace: the folder `loadout/<kind>/<thing>/<thing>.<variant>/` |
+| stackable | anything a stack can name: a piece with an installer, or text that installs nothing, such as a user rule, a practice or a prompt |
+| stack | a workflow pieced together from stackables the user picks by need; a stack file in `loadout/stacks/` is one named list |
+| preset | a whole way of working: its pieces, limits and steps fixed and measured together. A stackable may be added on top unless it changes what the preset fixes; where a user or a session goes against the preset, the preset wins |
 | variant | the word after the dot: one way of doing the thing. `base` is the plain one, `base+map` is base plus a map |
 | loadout | everything that can be put on a workspace |
 | workshop | what serves GithubMaster itself and goes on no workspace |
