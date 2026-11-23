@@ -610,7 +610,7 @@ def incidents() -> int:
 
 
 def exam_ask(repo: Path, question: str, model: str, sources: str = "project", build: bool = False,
-             settings: dict | None = None, env: dict | None = None) -> dict:
+             settings: dict | None = None, env: dict | None = None, implements: bool = False) -> dict:
     """One fresh headless session in `repo`, with the repo's own settings only (`sources`: which of them). Its last
     line is its answer. `usage` holds every measure the run reports that code can read: the four kinds of token,
     turns, each tool called, files read more than once, refusals, subagents, compactions, wall and model time, hook
@@ -618,7 +618,9 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
     other session on the account, so it means something only when nothing else runs). With `build` the question is
     work to do: the session may edit and gets 200 turns, and its answer is not read; the exam's tests grade it.
     `settings` (`--settings`) and `env` go to every arm alike, such as CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000 (the
-    documented floor; a smaller autoCompactWindow never compacted) so a long task compacts."""
+    documented floor; a smaller autoCompactWindow never compacted) so a long task compacts. With `implements` the
+    session keeps its skills and commands and the MCP servers in the repo's own .mcp.json, which a preset may add;
+    without it (every row before 2026-11-23) it had none of them, so a preset was measured without its own tools."""
     prompt = (question + ("\n\nDo the work in this repository. Stop when it is done and its own tests pass." if build else
               "\n\nFind the answer in this repository: its files, its records and its own commands. "
               "Do not guess. End with one line that holds only the answer."))
@@ -627,7 +629,9 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
     done = subprocess.run(
         [shutil.which("claude"), "-p", prompt, "--model", model, "--setting-sources", sources, "--allowedTools",
          *tools, "--output-format", "stream-json", "--verbose", "--max-turns", "200" if build else "20",
-         "--no-session-persistence", "--strict-mcp-config", "--disable-slash-commands",
+         "--no-session-persistence", "--strict-mcp-config",
+         *(([] if not (repo / ".mcp.json").is_file() else ["--mcp-config", str(repo / ".mcp.json")]) if implements
+           else ["--disable-slash-commands"]),
          *(["--settings", json.dumps(settings)] if settings else [])], cwd=repo,
         timeout=7200 if build else 1800, env={**os.environ, **(env or {})},
         stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -715,7 +719,9 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
 
     A question with `build = true` is work, not a question: the session may edit, then the files named in `tests`
     (beside the sheet, mapped to where they go in the copy) are put in and `key` is run. RIGHT when it exits 0.
-    The sheet's `settings` and `session_env` tables are given to every build session in every arm."""
+    The sheet's `settings` and `session_env` tables are given to every build session in every arm. With `resume`,
+    a second fresh session is put to the same copy after the first ends, as after /clear: the first is told to stop
+    partway and leave a handoff, the second is given only `resume`. One usage row per session, `phase` 1 and 2."""
     env = {name: str(value) for name, value in (sheet.get("env") or {}).items()}
     rows, verdicts, spent = [], [], {"tokens": 0, "seconds": 0, "cost": 0.0}
     with tempfile.TemporaryDirectory(prefix="exam-", ignore_cleanup_errors=True) as tmp:
@@ -734,8 +740,11 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 settings.write_text(json.dumps({**json.loads(settings.read_text(encoding="utf-8")),
                                                 "disableAllHooks": True}), encoding="utf-8")
             if q.get("build"):        # work to do: graded after, by tests the session never saw
-                got = ask(copy, q["ask"], model, "project,local" if arm else "project", build=True,
-                          settings=sheet.get("settings"), env=sheet.get("session_env"))
+                phases = [ask(copy, text, model, "project,local" if arm else "project", build=True,
+                              settings=sheet.get("settings"), env=sheet.get("session_env"),
+                              **({"implements": True} if arm else {}))
+                          for text in [q["ask"]] + ([q["resume"]] if q.get("resume") else [])]
+                got = {**phases[-1], **{name: sum(p[name] for p in phases) for name in spent}}
                 for source, target in (q.get("tests") or {}).items():
                     (copy / target).parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(Path(sheet["_dir"]) / source, copy / target)
@@ -747,15 +756,17 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 got["answer"] = got["answer"] or "(work)"
             else:
                 truth = exam_truth(copy, q, env)
-                got = ask(copy, q["ask"], model, "project,local") if arm else ask(copy, q["ask"], model)
+                got = ask(copy, q["ask"], model, "project,local", implements=True) if arm else ask(copy, q["ask"], model)
+                phases = [got]
                 verdict = ("NO KEY" if truth is None else "NO ANSWER" if not got["answer"]
                            else "RIGHT" if exam_grade(got["answer"], truth, float(q.get("tolerance", 0))) else "WRONG")
             for name in spent:
                 spent[name] += got[name]
             verdicts.append(verdict)
-            if arm:
+            for number, phase in enumerate(phases if arm else [], 1):
                 row = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(), "arm": arm, "model": model,
-                       "sheet": label, "q": q["id"], "verdict": verdict, **got.get("usage", {})}
+                       "sheet": label, "q": q["id"], "verdict": verdict, "implements": True,
+                       **({"phase": number} if len(phases) > 1 else {}), **phase.get("usage", {})}
                 with USAGE.open("a", encoding="utf-8", newline="\n") as rows_file:
                     rows_file.write(json.dumps(row) + "\n")
             rows.append(f"{verdict:9} {q['id']:18} truth {truth!r}  said {got['answer'][:80]!r}  "
@@ -794,7 +805,15 @@ def exam_selftest() -> bool:
         (repo / ".claude" / "settings.json").write_text('{"hooks": {}}', encoding="utf-8")
         code = exam(repo, sheet, "none", record, ask=sit, label="selftest", quiet=True)
         lines = record.read_text(encoding="utf-8").splitlines()
-    return code == 0 and len(lines) == 2 and "| 4/5 right | 1 no key | 0 no answer |" in lines[1]
+        def work(copy: Path, text: str, model: str, sources: str, **how) -> dict:   # each phase leaves its own file
+            (copy / text).write_text("done", encoding="utf-8")
+            return {"answer": "", "tokens": 1, "seconds": 0, "cost": 0.0}
+        both = "python -c \"import os; raise SystemExit(not (os.path.isfile('one') and os.path.isfile('two')))\""
+        exam(repo, {"q": [{"id": "r", "build": True, "ask": "one", "resume": "two", "key": both}]}, "none", record,
+             ask=work, quiet=True)
+        resumed = record.read_text(encoding="utf-8").splitlines()[-1]
+    return (code == 0 and len(lines) == 2 and "| 4/5 right | 1 no key | 0 no answer |" in lines[1]
+            and "| 1/1 right |" in resumed and "| 2 tokens |" in resumed)
 
 
 def render_grid(names: list[str], cells: dict[tuple[str, str], str]) -> list[str]:
