@@ -4,3 +4,14 @@
 2026-11-22T21:07 | C:/GithubMaster/.claude/worktrees/gifted-lamarr-1781ec | haiku | 5/5 right | 0 no key | 0 no answer | 909,400 tokens | 249 s | $0.02 | recall-exam.toml a26603da0168 | arm solo-recall
 2026-11-22T23:12 | C:/Autotrade.3 | sonnet | 1/1 right | 0 no key | 0 no answer | 663,972 tokens | 310 s | $0.75 | long-exam.toml 65a30be80a6f | arm bare
 2026-11-22T23:23 | C:/Autotrade.3 | sonnet | 1/1 right | 0 no key | 0 no answer | 722,564 tokens | 561 s | $0.58 | long-exam.toml 65a30be80a6f | arm solo-recall
+2026-11-23T01:51 | C:/Autotrade.3 | sonnet | 1/1 right | 0 no key | 0 no answer | 91,695 tokens | 508 s | $0.31 | long-exam.toml 65a30be80a6f | arm bare
+2026-11-23T02:05 | C:/Autotrade.3 | sonnet | 1/1 right | 0 no key | 0 no answer | 545,431 tokens | 752 s | $0.22 | long-exam.toml 65a30be80a6f | arm solo-recall
+2026-11-23T02:13 | C:/Autotrade.3 | sonnet | 1/1 right | 0 no key | 0 no answer | 74,805 tokens | 379 s | $0.21 | long-exam.toml 65a30be80a6f | arm lean-long
+2026-11-23T08:53 | C:/Autotrade.3 | sonnet | 1/1 right | 0 no key | 0 no answer | 1,656,694 tokens | 1471 s | $0.63 | long-exam.toml 65a30be80a6f | arm bare
+2026-11-23T09:07 | C:/Autotrade.3 | sonnet | 1/1 right | 0 no key | 0 no answer | 667,217 tokens | 721 s | $0.54 | long-exam.toml 65a30be80a6f | arm lean-long
+2026-11-23T09:18 | C:/Autotrade.3 | sonnet | 1/1 right | 0 no key | 0 no answer | 670,371 tokens | 544 s | $0.39 | long-exam.toml 65a30be80a6f | arm lean-long~tools.lean
+2026-11-23T09:25 | C:/Autotrade.3 | sonnet | 1/1 right | 0 no key | 0 no answer | 233,424 tokens | 359 s | $0.18 | long-exam.toml 65a30be80a6f | arm lean-long~reads.once
+2026-11-23T09:38 | C:/Autotrade.3 | sonnet | 1/1 right | 0 no key | 0 no answer | 744,001 tokens | 684 s | $0.32 | long-exam.toml 65a30be80a6f | arm lean-long~trim.pointer
+2026-11-23T09:50 | C:/Autotrade.3 | sonnet | 1/1 right | 0 no key | 0 no answer | 904,642 tokens | 653 s | $0.49 | resume-exam.toml 3669f37629dd | arm bare
+2026-11-23T10:02 | C:/Autotrade.3 | sonnet | 1/1 right | 0 no key | 0 no answer | 632,317 tokens | 616 s | $0.37 | resume-exam.toml 3669f37629dd | arm lean-long
+2026-11-23T10:24 | C:/Autotrade.3 | sonnet | 1/1 right | 0 no key | 0 no answer | 750,980 tokens | 1262 s | $0.38 | resume-exam.toml 3669f37629dd | arm lean-long~packet.state
