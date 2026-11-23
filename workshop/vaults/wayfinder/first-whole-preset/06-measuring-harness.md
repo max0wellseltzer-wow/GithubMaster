@@ -60,3 +60,48 @@ bare passed; the break cost $1.10 against $0.75 in one session, 47% more. solo-r
 four times in eight turns, and session 2 asked "Tell me how you want to continue" instead of working. Not decoded:
 the harness kept no transcripts then, and bare's one-turn session 2 taking 1,480 s is unexplained too. Every run now
 keeps its whole stream and the row names the file (`transcript`). Both arms are to be run again with tools on.
+Leave-one-out on the long task and the resume task, sonnet, one run per arm, 2026-11-23. Token counts and cost
+are from `modelUsage` (whole run). `lean-long~X` is lean-long with piece X removed.
+
+| arm | task | right | compactions | cache write | cache read | out | turns | cost $ |
+|---|---|---|---|---|---|---|---|---|
+| bare | long | yes | 1 | 80,183 | 1,557,161 | 14,327 | 2* | 0.630 |
+| lean-long | long | yes | 0 | 106,129 | 554,582 | 6,468 | 19 | 0.545 |
+| lean-long~tools.lean | long | yes | 1 | 55,110 | 600,866 | 10,480 | 16 | 0.393 |
+| lean-long~reads.once | long | yes | 0 | 28,103 | 200,324 | 4,979 | 12 | 0.182 |
+| lean-long~trim.pointer | long | yes | 0 | 47,744 | 690,344 | 5,877 | 19 | 0.319 |
+| bare | resume 1 + 2 | yes | 1 | 66,764 | 821,627 | 13,337 | 22 | 0.489 |
+| lean-long | resume 1 + 2 | yes | 0 | 53,664 | 569,209 | 9,400 | 22 | 0.366 |
+| lean-long~packet.state | resume 1 + 2 | yes | 0 | 52,935 | 687,759 | 10,234 | 26 | 0.383 |
+
+*turns of the bare long row after compaction only.
+
+`--rent` reads: removing reads.once or trim.pointer made the long run cheaper (-0.196, -0.059), removing
+tools.lean cost +0.015, removing packet.state -0.001 and +0.018 over its two phases. Nothing shows a receipt for
+any piece on this task; the long-task lean-long row ($0.545) was dearer than the $0.211 of the earlier run of the
+same arm, so one-run differences of this size are variance, not evidence. All arms right. Bare vs lean-long on
+resume: lean-long 25% cheaper, one run each. Not cut yet: needs more runs per arm.
+
+## Receipts from real sessions, 2026-11-23 (no session started, no token spent)
+
+Every transcript in `~/.claude/projects` (1,675 files, 2026-10-04 to 2026-11-23), walked once. A transcript stores
+each tool result as the model saw it, so a piece's own `reply()` can be given the stored result and asked what it
+would have done. Bytes are exact. Byte-turns = bytes x the requests that came after in the same context. The walk
+gave the 8 hand-worked answers of a made-up transcript; a second pass written apart from it and using no piece
+agrees on requests (62,611 against 62,624) and cache reads (0.014% apart). Scripts and both result files:
+`scratch/replay/` in the worktree of this commit (not committed).
+
+| piece | on real sessions | reading |
+|---|---|---|
+| trim.pointer | would have cut 2,903 of 32,811 Bash results by 18,308,510 bytes: 24.7% of all Bash result bytes, 10.4% of all tool-result byte-turns | a receipt in bytes; how often a session then reads back what was cut is not measured |
+| trim.pointer, PowerShell | 264 of 5,930 results, 1,646,807 bytes (19.9% of PowerShell result bytes) it did not cover | covered since this commit; not seen live |
+| reads.once | 7 of 8,862 reads were the same file, range and bytes at 400 bytes or more: 9,459 bytes. 1,801 reads were of a file already read in that context, almost all by another range | no receipt, as in the bench (-0.196). Cut 2026-11-23 on Max's word ("Cut reads.once"): out of lean-long and out of `loadout/`; its last copy is in commit `3a45b46` |
+| tools.lean, deny.tools | the 16 tools were called 64 times in 86,764 calls, in the project folders `C--Users-Max` (37), `C--Autotrade` (22) and `C--Autotrade-tv-screener` (5); never in a GithubMaster or autotrade.2 folder | safe there; a repo that schedules or publishes artifacts wants its lines back |
+| cache.keep, packet.state | 196 requests after a session's first found no cache and rewrote 47,703,623 tokens, 13.4% of all cache writes; 116 of them came after 60 minutes or more idle (35,324,330 tokens, 304,520 each on average) | what a /clear with a state packet avoids; not measured as an arm |
+
+Where the tokens went: 62,611 requests; cache reads 97.3% of all tokens, cache writes 2.3%, output 0.4%. The mean
+prompt of a main-session request was 334,175 tokens; a session's first prompt, repeated on each of its requests, is
+17.0% of main-session prompt tokens (31.0% for subagents), so most of what is read back is what a session gathered,
+not what it started with. Subagents made 43.7% of the requests and 43.9% of the cache writes; 67.3% of their
+requests ran on claude-opus-5-5 and 2.2% on claude-haiku-5-5. Tool results by byte-turns: Bash 53.4%, Read 29.0%,
+PowerShell 6.1%. Not measured: what the rest of a prompt is made of, and bytes per token.
