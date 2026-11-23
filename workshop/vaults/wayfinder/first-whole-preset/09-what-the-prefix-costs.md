@@ -34,6 +34,6 @@ Measured here, haiku, one turn, 2026-11-23 (`benchGHM.py --startload` does this 
 - The result event's `usage` can hold only what followed the last compaction; `modelUsage` is the whole run. The
   bench reads `modelUsage` from 2026-11-23; earlier rows' token counts may be short, their cost is whole.
 
-Built from this: tools.lean (the prefix), reads.once (repeat reads), trim.pointer's pytest cut (failures kept
+Built from this: tools.lean (the prefix), reads.once (repeat reads; cut 2026-11-23, no receipt, ticket 06), trim.pointer's pytest cut (failures kept
 whole, passing noise dropped), packet.state (resume by code), the `lean-long` preset, and the bench's
 `--startload`, `--rent` and `<preset>~<piece>` arms. What each buys is measured by the arms, not claimed here.
