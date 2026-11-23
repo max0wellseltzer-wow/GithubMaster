@@ -33,3 +33,41 @@ longer-and-cheaper preset cheaper on the long task, each measured as an arm of t
 
 Left out, with the reason: output compression (16% ceiling, measure only if 1-4 fail); a second code map beside
 fractal and graphify (ticket 05); the Batch API's half price (API billing, not a Claude Code plan).
+
+## Start context, measured 2026-11-23 (sonnet, one "Reply OK" turn per variant, input tokens of that turn)
+
+| variant | tokens |
+|---|---|
+| this PC as Max runs it, in GithubMaster | 20,992 |
+| without skills and commands (98 skills, 144 commands) | 16,033 |
+| without hooks | 19,687 |
+| without MCP servers (tool search already defers their schemas) | 20,402 |
+| project and local settings only, as the bench runs | 42,991 |
+| the same plus Max's user `permissions` only | 21,895 |
+| throwaway repo, project settings only | 32,136 |
+| the same repo with `deny.tools` | 15,153 |
+
+The biggest cut on this PC was already Max's user deny list: each denied tool's schema leaves every request.
+A downloaded GithubMaster has none of it, so `loadout/kits/deny/deny.tools` now carries the list (without the
+Autotrade reads and the subagent types), tool search and a 3% skill listing; solo-recall installs it.
+
+Done the same day, Max's "Yes to all" to round 4 of the grilling:
+- 16 plugins never called in 1,660 transcripts switched off in the user settings (trailofbits x8, ruflo x5,
+  expo, vercel, frontend-design); their 97 skills copied into `C:/brain/skill-library`, where the librarian
+  finds them. Backup of the old user settings in the session scratchpad.
+- The skill listing core is skill-maestro and librarian; the old core named seven skills no longer on disk.
+  listing.py dropped the overrides of Claude Code's own skills (init, loop, schedule...) as "not on disk", which put
+  their descriptions back; fixed so a strict entry is kept, and the 17 entries restored.
+- Calls in those transcripts: graphify's and context7's MCP servers 0 each; claude-in-chrome 201, the built-in
+  browser 174. Skills: 285 calls in all, mattpocock 29, superpowers 21, caveman 15.
+Conflicts with plugins.lean's docstring ("what it costs in tokens is never by itself a reason to switch it off",
+Max 2026-11-17); Max's yes of 2026-11-23 is the newer ruling, for his own user settings.
+
+## Max's saving languages and methods (located 2026-11-23; numbers are their authors' own unless said)
+
+Shipped by loadout: fractal cards, trim.pointer (-44% of a start, measured), rtk, cache.keep. Not shipped:
+longrun's focus.py (a ~1.1k-token context per question, 33/36 like the 88.6k full memory), ops-lean
+(handbrief <= 600 tokens, startup ~3.5k to ~1.5k), indra and indra-corpus (layered memory), sutra-glyph (tables as
+images, 8.8x on a 25-fact quiz), sutra (~38%, no data), caveman ultracave (38.7% fewer characters, recomputed in
+Max's mission2 audit), lean-worker as main agent (-20.7% dollars, 10 of 10). BRAID marks proof; it saves nothing.
+Each becomes an arm before it ships.
