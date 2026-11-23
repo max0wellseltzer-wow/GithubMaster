@@ -44,3 +44,19 @@ cause not measured. Both used only Bash and Read. The preset's own cost showed u
 that Autotrade.3's `tools/check.py` fails its filing check on the `fractal-out/` folder that fractal.base makes.
 Checked: the repo's `tools/filing_check.py` allows `graphify-out` at the root and not `fractal-out`. One run each,
 so a lead and not a result.
+
+Task 4, resume after /clear, sonnet, one run per arm, 2026-11-23 (`long-task/resume-exam.toml`, tools off as in
+task 3). Session 1 gets the whole task and is told to stop after step 3 with a handoff; session 2 is told only that
+work was left.
+
+| arm | session | right | compactions | cache write | cache read | out | turns | wall s | list $ |
+|---|---|---|---|---|---|---|---|---|---|
+| bare | 1 | yes | 4 | 99,298 | 828,392 | 8,092 | 28 | 582 | 0.77 |
+| bare | 2 | yes | 1 | 1,228 | 51,336 | 83 | 1 | 1,480 | 0.33 |
+| solo-recall | 1 | no | 4 | 17,507 | 352,502 | 1,538 | 8 | 1,850 | 0.89 |
+| solo-recall | 2 | no | 0 | 861 | 44,749 | 280 | 1 | 272 | 0.07 |
+
+bare passed; the break cost $1.10 against $0.75 in one session, 47% more. solo-recall failed: session 1 compacted
+four times in eight turns, and session 2 asked "Tell me how you want to continue" instead of working. Not decoded:
+the harness kept no transcripts then, and bare's one-turn session 2 taking 1,480 s is unexplained too. Every run now
+keeps its whole stream and the row names the file (`transcript`). Both arms are to be run again with tools on.

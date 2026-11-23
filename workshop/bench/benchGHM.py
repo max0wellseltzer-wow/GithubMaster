@@ -636,6 +636,9 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         timeout=7200 if build else 1800, env={**os.environ, **(env or {})},
         stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace")
     seconds = round(time.time() - start)
+    kept = Path(tempfile.gettempdir()) / "exam-transcripts" / f"{time.strftime('%Y%m%d-%H%M%S')}-{repo.name}.jsonl"
+    kept.parent.mkdir(exist_ok=True)       # the whole stream, so a failed or odd row can be decoded afterwards
+    kept.write_text(done.stdout, encoding="utf-8")
     out, tools, reads, compactions, failed, plan = {}, {}, {}, 0, 0, {}
     for line in done.stdout.splitlines():
         try:
@@ -660,7 +663,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
                         path = str((block.get("input") or {}).get("file_path"))
                         reads[path] = reads.get(path, 0) + 1
     if not out:
-        return {"answer": "", "tokens": 0, "seconds": seconds, "cost": 0.0, "usage": {"wall_s": seconds, "error": True}}
+        return {"answer": "", "tokens": 0, "seconds": seconds, "cost": 0.0, "usage": {"wall_s": seconds, "error": True, "transcript": kept.as_posix()}}
     used = out.get("usage") or {}
     kinds = {"in": "input_tokens", "out": "output_tokens", "cache_read": "cache_read_input_tokens",
              "cache_write": "cache_creation_input_tokens"}
@@ -672,7 +675,8 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         "subagents": (out.get("subagent_stats") or {}).get("spawned", 0), "compactions": compactions, "compactions_failed": failed,
         "wall_s": seconds, "api_ms": out.get("duration_api_ms"),
         "hooks_ms": (out.get("time_to_request_phases_ms") or {}).get("input_hooks"),
-        "cost_list_usd": out.get("total_cost_usd"), "plan_used": plan, "stop": out.get("terminal_reason")})
+        "cost_list_usd": out.get("total_cost_usd"), "plan_used": plan, "stop": out.get("terminal_reason"),
+        "transcript": kept.as_posix()})
     lines = [line.strip() for line in str(out.get("result") or "").splitlines() if line.strip()]
     return {"answer": lines[-1] if lines else "", "seconds": seconds, "cost": float(out.get("total_cost_usd") or 0),
             "tokens": sum(measures[name] for name in kinds), "usage": measures}
