@@ -27,6 +27,12 @@ settings, by more than one measure.
     top is "allowed unless it changes what the preset fixes", so one that buys speed with usage is refused.
   - No cap on what finding the best combination may spend. What fails is a measure that costs more usage
     than it saves over a long project, and that cost is always counted.
+  - Max, 2026-11-23, answering the grilling: "factor you opinion and judgment as a factor whether it can be
+    proven or not" (what counts toward 99%); a plugin is switched off only after making "sure there truly is not"
+    a saving; connectors and anything else that "does the work of claude" are to be "Automatically or semi
+    Automatically installed for instant use" by a stack; the preset records "every possible claude setting AND
+    claude implement AND more"; Max's languages become stackables used by presets; build order: "what ever
+    order will allow you to get the most work done. BUILD EVERYTHING".
 
 ## Decisions so far
 
