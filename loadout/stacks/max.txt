@@ -1,0 +1,17 @@
+# Every tool at its fullest on a project that has its folders (starts/project/project.base makes them): full,
+# plus the fractal cards and their rules, the vault drawn as a canvas, one graph across the repos in
+# config/repos.txt, memory notes tied to the files they name, the library skills the work needs, the doctor at
+# every start, long output cut to a pointer and a warning before a warm prompt cache is thrown away.
+stack full
+kits/deny/deny.base
+kits/fractal/fractal.base
+kits/fractal/fractal.rules
+kits/fractal/fractal.herdr
+kits/fractal/fractal.obsidian
+kits/obsidian/obsidian.base+canvas
+kits/graphify/graphify.base+repos
+kits/memory/memory.graph
+kits/skills/skills.base
+kits/trim/trim.pointer
+kits/cache/cache.keep
+checks/doctor/doctor.base
