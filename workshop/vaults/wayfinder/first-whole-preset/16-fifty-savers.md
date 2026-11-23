@@ -9,7 +9,7 @@ session can switch on again, and each one costed before it is kept.
 
 ## The catalog (2026-11-23)
 
-Status: BUILT = in loadout with a selftest; HAS = exists on this PC, not in loadout; IDEA = not built.
+Status: BUILT = in loadout with a selftest (`lean-deep` = lean-long plus the read and memory savers under test); HAS = exists on this PC, not in loadout; IDEA = not built.
 No row is MEASURED yet: a saving counts only when `benchGHM.py --rent` says RECEIPT (every run without it dearer
 than every run with it). Lever = which part of the bill it moves (prefix, reads, tool output, turns, cache,
 memory, output). Sources by number at the end; their numbers are their own.
@@ -31,11 +31,11 @@ memory, output). Sources by number at the end; their numbers are their own.
 | 13 | Compaction window sized for quality (context rot) as well as cost: 100k vs default | memory | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` arm | IDEA | 2, 6 |
 | 14 | A file read again unchanged costs one line | reads | `reads.once` | BUILT | 7 |
 | 15 | A file read again changed returns only the diff against the copy already in context | reads | extend `reads.once` | IDEA | 7, 8 |
-| 16 | Outline first: a whole read of a big file is answered with its outline and line ranges | reads | PreToolUse on Read (fractal cards hold the outline) | IDEA | 7, 2 |
+| 16 | Outline first: a whole read of a big file is answered with its outline and line ranges | reads | `reads.outline` (in lean-deep) | BUILT | 7, 2 |
 | 17 | Locate by card, read by line range | reads | `fractal.base` | BUILT | 2 |
 | 18 | Code graph asked with a token budget before any file is opened | reads | `graphify query --budget` | BUILT | 9 |
 | 19 | Read cap per call | reads | `CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS` in the preset | BUILT | - |
-| 20 | Reads of generated and vendored folders denied (.venv, node_modules, graphify-out, caches) | reads | Read deny rules in `deny.base` | IDEA (Max has it for Autotrade only) | 7 |
+| 20 | Reads of generated and vendored folders denied (.venv, node_modules, graphify-out, caches) | reads | `reads.fence` (in lean-deep) | BUILT | 7 |
 | 21 | Search results already returned in this context collapse to a line | reads | `reads.once` for Grep/Glob | IDEA | 7 |
 | 22 | Old tool results masked, not summarised (52% cheaper than raw at equal solve rate) | reads | Claude Code compaction; API `clear_tool_uses` where reachable | RESEARCH | 6, 10 |
 | 23 | Shell output filtered per command | tool output | `rtk.base` | BUILT | - |
@@ -53,7 +53,7 @@ memory, output). Sources by number at the end; their numbers are their own.
 | 35 | Whole subtasks to Codex | routing | codex plugin arm | IDEA (ticket 08) | - |
 | 36 | No mid-task hand-off between models (the hand-off itself costs quality) | routing | `cache.keep` | BUILT | 14 |
 | 37 | Every memory line carries a grade and its proof; S0 lines are trusted without re-reading | memory | memory.base fields | IDEA | Max (S0-S3) |
-| 38 | Workflow memory: a solved task's steps distilled to a recipe, offered on a like task | memory, turns | Stop hook writes, SessionStart offers | IDEA | 15, 16 |
+| 38 | Workflow memory: a solved task's steps distilled to a recipe, offered on a like task | memory, turns | `memory.recipes` (in lean-deep): Stop writes, UserPromptSubmit offers | BUILT | 15, 16 |
 | 39 | Failure lessons become guards (GithubMaster's lab) | quality | incidents.txt -> guard | BUILT | 16, 17 |
 | 40 | Memory notes scored by use; unused ones demoted from start to on-demand | memory, prefix | rent ledger over memory notes | IDEA | 18 |
 | 41 | Layered memory: a small hot core always, details on demand | memory | indra / indra-corpus skills | HAS | Max |
@@ -63,7 +63,7 @@ memory, output). Sources by number at the end; their numbers are their own.
 | 45 | Rent ledger with ranges: RECEIPT only when the ranges part | measure | `--rent` | BUILT | Max, 1 |
 | 46 | What a session carries before anyone types, by part | measure | `--startload` | BUILT | 1 |
 | 47 | Whole-run usage read (`modelUsage`), not the post-compaction slice | measure | bench | BUILT | probe |
-| 48 | Transcript miner: tools, skills and servers never called become candidates to cut | measure, prefix | the counting script, shipped as a bench command | IDEA | probe |
+| 48 | Transcript miner: tools, skills and servers never called become candidates to cut | measure, prefix | `benchGHM.py --unused <repo>` | BUILT | probe |
 | 49 | Terse answers | output | caveman (ceiling: output is ~15% of cost) | HAS | - |
 | 50 | Tables and logs sent as images where digits survive | prefix, reads | sutra-glyph | HAS | Max |
 

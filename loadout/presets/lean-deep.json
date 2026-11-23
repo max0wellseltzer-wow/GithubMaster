@@ -1,0 +1,40 @@
+{
+  "name": "lean-deep",
+  "for": "lean-long plus the read and memory savers under test (2026-11-23): big whole reads answered with an outline, generated folders fenced, a solved task's recipe offered on a like prompt. Kept only if its arms beat lean-long.",
+  "pieces": [
+    "deny.base",
+    "tools.lean",
+    "rtk.base",
+    "plugins.lean",
+    "graphify.base",
+    "fractal.base",
+    "fractal.rules",
+    "trim.pointer",
+    "reads.once",
+    "reads.outline",
+    "reads.fence",
+    "packet.state",
+    "memory.recipes",
+    "cache.keep"
+  ],
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "12000",
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+    "MAX_MCP_OUTPUT_TOKENS": "8000",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "haiku",
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1"
+  },
+  "workflow": [
+    "PRESET lean-deep (whole; slower is allowed, more usage is not)",
+    "1. Locate with cards: `fractal.py find`, then `open` one card down. Read by line range, never a whole big file.",
+    "2. Fewer turns: batch independent reads and commands into one message. Every turn re-reads the whole prefix.",
+    "3. Wide reading goes to a subagent (haiku) that returns a card, not the files.",
+    "4. Tests: `pytest -q`; a failing run comes cut to its evidence with a path to the rest. Do not rerun to see more: grep the file.",
+    "5. A [read.once] line means the file is already above: use it.",
+    "6b. A [read.outline] refusal is the file's map: read the line ranges you need. A [memory.recipes] note is a past route: check it, then use it.",
+    "6. Task changes: /clear. The state packet brings the work back. No model or effort switch mid-task.",
+    "7. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "leaves_out": "helpers, memory notes, the vault, the commit gate; graphify's map at start (cards do it)"
+}
