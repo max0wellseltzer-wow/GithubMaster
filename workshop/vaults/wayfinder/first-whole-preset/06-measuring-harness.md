@@ -44,3 +44,25 @@ cause not measured. Both used only Bash and Read. The preset's own cost showed u
 that Autotrade.3's `tools/check.py` fails its filing check on the `fractal-out/` folder that fractal.base makes.
 Checked: the repo's `tools/filing_check.py` allows `graphify-out` at the root and not `fractal-out`. One run each,
 so a lead and not a result.
+
+Leave-one-out on the long task and the resume task, sonnet, one run per arm, 2026-11-23. Token counts and cost
+are from `modelUsage` (whole run). `lean-long~X` is lean-long with piece X removed.
+
+| arm | task | right | compactions | cache write | cache read | out | turns | cost $ |
+|---|---|---|---|---|---|---|---|---|
+| bare | long | yes | 1 | 80,183 | 1,557,161 | 14,327 | 2* | 0.630 |
+| lean-long | long | yes | 0 | 106,129 | 554,582 | 6,468 | 19 | 0.545 |
+| lean-long~tools.lean | long | yes | 1 | 55,110 | 600,866 | 10,480 | 16 | 0.393 |
+| lean-long~reads.once | long | yes | 0 | 28,103 | 200,324 | 4,979 | 12 | 0.182 |
+| lean-long~trim.pointer | long | yes | 0 | 47,744 | 690,344 | 5,877 | 19 | 0.319 |
+| bare | resume 1 + 2 | yes | 1 | 66,764 | 821,627 | 13,337 | 22 | 0.489 |
+| lean-long | resume 1 + 2 | yes | 0 | 53,664 | 569,209 | 9,400 | 22 | 0.366 |
+| lean-long~packet.state | resume 1 + 2 | yes | 0 | 52,935 | 687,759 | 10,234 | 26 | 0.383 |
+
+*turns of the bare long row after compaction only.
+
+`--rent` reads: removing reads.once or trim.pointer made the long run cheaper (-0.196, -0.059), removing
+tools.lean cost +0.015, removing packet.state -0.001 and +0.018 over its two phases. Nothing shows a receipt for
+any piece on this task; the long-task lean-long row ($0.545) was dearer than the $0.211 of the earlier run of the
+same arm, so one-run differences of this size are variance, not evidence. All arms right. Bare vs lean-long on
+resume: lean-long 25% cheaper, one run each. Not cut yet: needs more runs per arm.
