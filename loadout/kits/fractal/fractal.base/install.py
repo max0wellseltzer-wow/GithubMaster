@@ -5,7 +5,8 @@
 Copies fractal.py to .claude/hooks/ and adds one SessionStart hook that prints the repo's card (under
 1,300 bytes with its two help lines) and rebuilds the cards in the background when graph.json is newer.
 It needs graphify.base: with no graphify-out/graph.json the hook prints nothing and costs nothing.
-fractal-out/ is rebuilt from the graph and is never committed (the line is added to .gitignore).
+The cards are rebuilt from the graph into graphify-out/fractal-cards.db, beside it, and never committed
+(graphify-out/ is ignored, as graphify.base ignores it).
 Stacks on anything. Safe to run again.
 """
 
@@ -29,11 +30,7 @@ def install(repo: Path) -> None:
     settings_merge.merge(repo, {
         "SessionStart": [{"hooks": [{"type": "command", "command": HOOK}]}],
     })
-    ignore = repo / ".gitignore"
-    lines = ignore.read_text(encoding="utf-8").splitlines() if ignore.is_file() else []
-    if "fractal-out/" not in lines:
-        ignore.write_text("\n".join([*lines, "# fractal: the cards are rebuilt from the code graph, never committed",
-                                     "fractal-out/"]) + "\n", encoding="utf-8")
+    settings_merge.ignore(repo, ["graphify-out/"], "fractal.base: the cards are rebuilt from the graph, never committed")
 
 
 if __name__ == "__main__":

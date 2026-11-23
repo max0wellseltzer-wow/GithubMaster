@@ -371,6 +371,7 @@ def selftests() -> list[tuple[str, bool]]:
                                   encoding="utf-8", errors="replace")
             out.append((path.relative_to(G).as_posix(), done.returncode == 0))
     out.append(("bench --exam", exam_selftest()))
+    out.append(("bench --rent, --startload", rent_selftest()))
     return out
 
 
@@ -670,7 +671,16 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
     used = out.get("usage") or {}
     kinds = {"in": "input_tokens", "out": "output_tokens", "cache_read": "cache_read_input_tokens",
              "cache_write": "cache_creation_input_tokens"}
-    measures = {name: int(used.get(key) or 0) for name, key in kinds.items()}
+    # `modelUsage` is the whole run, every model, subagents included; `usage` can hold only what came after the last
+    # compaction (a bare row of 2026-11-23: 644 output tokens for a whole feature). Rows before then used `usage`.
+    by_model = out.get("modelUsage") or {}
+    camel = {"in": "inputTokens", "out": "outputTokens", "cache_read": "cacheReadInputTokens",
+             "cache_write": "cacheCreationInputTokens"}
+    measures = ({name: sum(int(m.get(key) or 0) for m in by_model.values()) for name, key in camel.items()} if by_model
+                else {name: int(used.get(key) or 0) for name, key in kinds.items()})
+    measures.update({"cache_write_1h": sum(int(m.get("cacheCreationEphemeral1hInputTokens") or 0) for m in by_model.values()),
+                     "models": {name: round(float(m.get("costUSD") or 0), 4) for name, m in by_model.items()},
+                     "usage_from": "modelUsage" if by_model else "usage"})
     measures.update({
         "thinking": int((used.get("output_tokens_details") or {}).get("thinking_tokens") or 0),
         "turns": out.get("num_turns"), "tool_calls": sum(tools.values()), "tools": tools,
@@ -741,8 +751,9 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             settings = copy / ".claude" / "settings.json"
             if arm:
                 shutil.rmtree(copy / ".claude", ignore_errors=True)
-                if arm != "bare":
-                    preset_tool().apply(arm, copy)
+                if arm != "bare":       # `<preset>~<piece>~...` is the preset without those pieces (leave-one-out)
+                    name, *drop = arm.split("~")
+                    preset_tool().apply(name, copy, without=tuple(drop))
             elif settings.is_file():
                 settings.write_text(json.dumps({**json.loads(settings.read_text(encoding="utf-8")),
                                                 "disableAllHooks": True}), encoding="utf-8")
@@ -790,6 +801,88 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             "# Every memory exam, one line a run, appended by benchGHM.py --exam. Never edited by hand.\n")
         record.write_text(old + line + "\n", encoding="utf-8", newline="\n")
     return 0 if proven else 1
+
+
+def rent(rows: list[dict] | None = None) -> list[str]:
+    """Max's rent ledger (PROTOCOL_RENT_LEDGER: "every order billed against evidence"), for pieces: each
+    `<preset>~<piece>` arm against `<preset>` on the same sheet, question, phase, model and implements. A piece's
+    receipt is what its absence cost: more list cost, cache written and turns, or fewer right. A piece with no
+    receipt is a candidate to merge or cut. One run each side is a lead, and the line says how many runs it rests on."""
+    if rows is None:
+        rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()] if USAGE.is_file() else []
+    groups: dict = {}
+    for row in rows:
+        key = (row.get("sheet"), row.get("q"), row.get("phase"), row.get("model"), bool(row.get("implements")))
+        groups.setdefault(key, {}).setdefault(row.get("arm"), []).append(row)
+    mean = lambda runs, k: sum(float(r.get(k) or 0) for r in runs) / len(runs)  # noqa: E731
+    right = lambda runs: f"{sum(r.get('verdict') == 'RIGHT' for r in runs)}/{len(runs)}"  # noqa: E731
+    lines = ["| piece | preset | question | runs (with/without) | its absence costs $ | cache write | turns | right with / without |",
+             "|---|---|---|---|---|---|---|---|"]
+    for (sheet, q, phase, model, _), arms in sorted(groups.items(), key=str):
+        for arm, without in sorted(arms.items(), key=str):
+            if not arm or "~" not in arm or arm.split("~")[0] not in arms:
+                continue
+            whole = arms[arm.split("~")[0]]
+            lines.append(f"| {' + '.join(arm.split('~')[1:])} | {arm.split('~')[0]} | {q}{f' phase {phase}' if phase else ''} ({model}) | "
+                         f"{len(whole)}/{len(without)} | {mean(without, 'cost_list_usd') - mean(whole, 'cost_list_usd'):+.3f} | "
+                         f"{mean(without, 'cache_write') - mean(whole, 'cache_write'):+,.0f} | "
+                         f"{mean(without, 'turns') - mean(whole, 'turns'):+.1f} | {right(whole)} / {right(without)} |")
+    return lines if len(lines) > 2 else ["no leave-one-out rows yet: run --exam with --arm <preset> --arm <preset>~<piece>"]
+
+
+START_PARTS = {      # one switch each; the "full" row is the session as this PC starts it
+    "full": [], "no skills or commands": ["--disable-slash-commands"], "no MCP servers": ["--strict-mcp-config"],
+    "no user settings": ["--setting-sources", "project,local"], "no hooks": ["--settings", '{"disableAllHooks": true}'],
+    "six core tools": ["--tools", "Bash,Read,Edit,Write,Grep,Glob"],
+    "per-machine sections moved": ["--exclude-dynamic-system-prompt-sections"]}
+
+
+def startload(repo: Path, model: str, record: Path | None = USAGE, run=None) -> list[str]:
+    """What a session in `repo` carries before anyone types, part by part: one one-turn headless session per switch
+    in START_PARTS, its input tokens (input + cache written + cache read). The parts are what every later turn reads
+    again (arXiv 2607.12161: the harness's own prefix was 74.7% of billed cost), so this is the number a lean start
+    has to lower. One JSON row per part to usage.txt (q `startload`)."""
+    def ask(extra: list[str]) -> dict:
+        done = subprocess.run([shutil.which("claude"), "-p", "Reply with the single word OK.", "--model", model,
+                               "--output-format", "stream-json", "--verbose", "--max-turns", "1", "--no-session-persistence",
+                               *extra], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              stdin=subprocess.DEVNULL, timeout=600)
+        init, out = {}, {}
+        for line in done.stdout.splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            init = event if event.get("subtype") == "init" else init
+            out = event if event.get("type") == "result" else out
+        used = out.get("usage") or {}
+        return {"start_tokens": sum(int(used.get(k) or 0) for k in ("input_tokens", "cache_creation_input_tokens",
+                                                                      "cache_read_input_tokens")),
+                "cost_list_usd": out.get("total_cost_usd"), **{name: len(init.get(name) or []) for name in
+                ("tools", "mcp_servers", "skills", "slash_commands", "plugins", "agents")}}
+    lines, full = [], None
+    for part, extra in START_PARTS.items():
+        got = (run or ask)(extra)
+        full = got["start_tokens"] if full is None else full
+        lines.append(f"{part:28} {got['start_tokens']:>7,} tokens  ({got['start_tokens'] - full:+,})  "
+                     f"{got['skills']} skills, {got['mcp_servers']} MCP, {got['tools']} tools, {got['plugins']} plugins")
+        if record is not None:
+            with record.open("a", encoding="utf-8", newline="\n") as rows_file:
+                rows_file.write(json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(), "model": model,
+                                            "q": "startload", "part": part, **got}) + "\n")
+    return lines
+
+
+def rent_selftest() -> bool:
+    """The rent ledger and the start-load table on made-up rows: no session, no tokens."""
+    row = lambda arm, cost, cw, right="RIGHT": {"sheet": "s", "q": "x", "model": "m", "arm": arm,  # noqa: E731
+                                                  "cost_list_usd": cost, "cache_write": cw, "turns": 3, "verdict": right}
+    lines = rent([row("p", 0.5, 100), row("p~a", 0.7, 300), row("p~b", 0.4, 90, "WRONG"), row("bare", 0.9, 9)])
+    faked = startload(Path("."), "none", record=None, run=lambda extra: {"start_tokens": 1000 - 100 * len(extra),
+                      "cost_list_usd": 0, "tools": 1, "mcp_servers": 0, "skills": 0, "slash_commands": 0, "plugins": 0, "agents": 0})
+    return (any(l.startswith("| a | p |") and "+0.200" in l and "+200" in l for l in lines)
+            and any(l.startswith("| b | p |") and "-0.100" in l and "1/1 / 0/1" in l for l in lines)
+            and len(lines) == 4 and len(faked) == len(START_PARTS) and "(-100)" in faked[1])
 
 
 def exam_selftest() -> bool:
@@ -1020,8 +1113,19 @@ def main() -> int:
     ap.add_argument("--questions", metavar="FILE", help="with --exam: the question sheet")
     ap.add_argument("--model", default="haiku", help="with --exam: the model that sits it")
     ap.add_argument("--arm", action="append", metavar="PRESET", help="with --exam: sit it once per arm, `bare` (no "
-                    "preset) or a preset's name, hooks on; each question's measures go to usage.txt. Costs tokens")
+                    "preset), a preset's name, or `<preset>~<piece>` (the preset without that piece), hooks on; each "
+                    "question's measures go to usage.txt. Costs tokens")
+    ap.add_argument("--rent", action="store_true", help="what each piece of a preset bought: its leave-one-out arms "
+                    "in usage.txt against the whole preset, per question. Reads only")
+    ap.add_argument("--startload", metavar="REPO", help="what a session in REPO carries before anyone types, by "
+                    "part (skills, MCP, user settings, hooks, tools, per-machine sections); rows to usage.txt. Costs tokens")
     a = ap.parse_args()
+    if a.rent:
+        print("\n".join(rent()))
+        return 0
+    if a.startload:
+        print("\n".join(startload(Path(a.startload).resolve(), a.model)))
+        return 0
     if a.exam:
         repo = Path(a.exam).resolve()
         sheet = Path(a.questions).resolve() if a.questions else repo / "config" / "exam.toml"
@@ -1030,7 +1134,9 @@ def main() -> int:
             return 1
         text = sheet.read_text(encoding="utf-8")
         label = f"{sheet.name} {hashlib.sha256(text.encode()).hexdigest()[:12]}"
-        unknown = [arm for arm in a.arm or [] if arm != "bare" and arm not in preset_tool().presets()]
+        known = preset_tool().presets()
+        unknown = [arm for arm in a.arm or [] if arm != "bare" and (arm.split("~")[0] not in known or
+                   set(arm.split("~")[1:]) - set(known[arm.split("~")[0]]["pieces"]))]
         if unknown:
             print("REFUSED: no preset named " + ", ".join(unknown), file=sys.stderr)
             return 1
