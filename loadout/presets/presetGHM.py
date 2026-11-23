@@ -44,8 +44,13 @@ def find_piece(name: str, root: Path = G) -> Path:
     raise LookupError(f"{name}: no piece of that name under {root}")
 
 
-def apply(name: str, repo: Path, root: Path = G) -> list[str]:
-    preset, repo = presets()[name], Path(repo).resolve()
+def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) -> list[str]:
+    """`without` leaves named pieces out: the bench's leave-one-out arms (`<preset>~<piece>`) measure what each
+    piece of a preset buys, so a piece that buys nothing can be cut. A name it does not hold is refused."""
+    preset, repo = dict(presets()[name]), Path(repo).resolve()
+    if set(without) - set(preset["pieces"]):
+        raise SystemExit(f"{name} has no piece {', '.join(sorted(set(without) - set(preset['pieces'])))}")
+    preset["pieces"] = [piece for piece in preset["pieces"] if piece not in without]
     if not repo.is_dir():
         raise SystemExit(f"{repo} is not a folder")
     found, missing = [], []

@@ -9,7 +9,10 @@ first HEAD and last TAIL lines with one line between them saying how much was le
 (Claude Code's `updatedToolOutput`, which replaces what the model sees after the command has run). The
 command itself is never changed, so no permission rule, ask rule or guard sees anything different, and
 its exit status and stderr are passed through as they were. Output under the limit, images, interrupted
-commands and anything this hook does not understand are left exactly alone. Standard library only.
+commands and anything this hook does not understand are left exactly alone. A pytest run is told apart: its
+tally goes to scratch/out/last-test.txt (the state packet names it), and a failing run over TEST_LIMIT bytes is cut
+to its evidence (each failure's header, the line it failed at, its E lines, the FAILED lines and the tally), never
+to head and tail, which can cut a failure in half. Standard library only.
 """
 
 import json
@@ -33,18 +36,46 @@ def shorten(text: str, where: str) -> str:
     return "\n".join([*map(cut, lines[:HEAD]), note, *map(cut, lines[-TAIL:])])
 
 
+TALLY = re.compile(r"\b\d+ (passed|failed|errors?|skipped|xfailed|xpassed)\b")
+EVIDENCE = re.compile(r"^(E |FAILED |ERROR |_{3,} .+ _{3,}$|={3,} .+ ={3,}$|\S+\.py:\d+:|>\s)")
+TEST_LIMIT = 1500
+
+
+def test_run(text: str) -> str | None:
+    """pytest's last tally line ("2 failed, 40 passed in 3.1s"), or None when this is not a pytest run."""
+    tallies = [line.strip(" =") for line in text.splitlines() if TALLY.search(line)]
+    return tallies[-1] if tallies and ("FAILED" in text or "passed" in tallies[-1] or "failed" in tallies[-1]) else None
+
+
+def squeeze_tests(text: str, where: str) -> str:
+    """A pytest run cut to its evidence: every failure's header, the line it failed at, its E lines and the tally.
+    Tracebacks and test output are the evidence a fix is made from (arXiv 2607.12161: cut redundant retrieval,
+    keep dense evidence), so nothing of a failure's own lines is dropped; only passing noise and frame bodies are."""
+    kept = [line if len(line) <= WIDE else line[:WIDE] + " …" for line in text.splitlines() if EVIDENCE.match(line)]
+    kept.append(f"[trim.pointer: pytest cut to its failures; the whole {len(text.encode())} bytes are in {where}]")
+    return "\n".join(kept)
+
+
 def reply(told: dict) -> dict | None:
     out = told.get("tool_response")
     if told.get("tool_name") != "Bash" or not isinstance(out, dict) or not isinstance(out.get("stdout"), str):
         return None
     text = out["stdout"]
-    if len(text.encode("utf-8", "replace")) <= LIMIT or out.get("isImage") or out.get("interrupted"):
+    if out.get("isImage") or out.get("interrupted"):
+        return None
+    folder = Path(told.get("cwd") or ".") / "scratch" / "out"
+    tally, size = test_run(text), len(text.encode("utf-8", "replace"))
+    if tally:                                                 # the state packet names the last test run
+        folder.mkdir(parents=True, exist_ok=True)
+        command = str((told.get("tool_input") or {}).get("command") or "")[:120]
+        (folder / "last-test.txt").write_text(f"{tally}  ({command})", encoding="utf-8", errors="replace")
+    if size <= (TEST_LIMIT if tally and "FAILED" in text else LIMIT):
         return None
     name = re.sub(r"[^A-Za-z0-9_-]", "", str(told.get("tool_use_id") or "out"))[-24:] or "out"
-    folder = Path(told.get("cwd") or ".") / "scratch" / "out"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{name}.txt").write_text(text, encoding="utf-8", errors="replace")
-    short = shorten(text, f"scratch/out/{name}.txt")
+    where = f"scratch/out/{name}.txt"
+    short = squeeze_tests(text, where) if tally and "FAILED" in text else shorten(text, where)
     if len(short.encode()) >= len(text.encode()):
         return None
     return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "updatedToolOutput": {**out, "stdout": short}}}
@@ -70,6 +101,19 @@ def selftest() -> int:
     bad += ["an interrupted command's output was changed"] * (ask(long, interrupted=True) is not None)
     bad += ["another tool's output was changed"] * (reply({"tool_name": "Read", "tool_response": {"stdout": long}}) is not None)
     bad += ["a response that is not an object was changed"] * (reply({"tool_name": "Bash", "tool_response": long}) is not None)
+    frames = "\n".join(f"    frame {i} body line" for i in range(60))
+    failing = ("============ FAILURES ============\n____ test_rsi ____\n" + frames + "\n>       assert r.value == 57.92\n"
+               "E       assert 59.81 == 57.92\ntests/market/test_bars.py:40: AssertionError\n" + "PASSED x\n" * 40 +
+               "FAILED tests/market/test_bars.py::test_rsi - assert 59.81 == 57.92\n==== 1 failed, 41 passed in 2.1s ====")
+    cut = ask(failing)
+    told = (cut or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
+    for want in ("E       assert 59.81 == 57.92", "tests/market/test_bars.py:40:", "FAILED tests/market", "1 failed, 41 passed",
+                 "assert r.value == 57.92", "____ test_rsi ____"):
+        bad += [f"the squeezed test run lost {want!r}"] * (want not in told)
+    bad += ["frame bodies were kept"] * ("frame 30 body" in told)
+    last = Path(tmp) / "scratch" / "out" / "last-test.txt"
+    bad += ["the last test run was not recorded"] * (not last.is_file() or "1 failed, 41 passed" not in last.read_text(encoding="utf-8"))
+    bad += ["a short passing run was changed"] * (ask("..........\n10 passed in 0.5s\n") is not None)
     one = ask("y" * 50000)
     bad += ["one very long line was not cut"] * (not one or len(one["hookSpecificOutput"]["updatedToolOutput"]["stdout"]) > 1000)
     for item in bad:
