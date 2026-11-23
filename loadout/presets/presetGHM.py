@@ -14,8 +14,9 @@ at most 900 bytes), and sets the limits under `env` in .claude/settings.local.js
 the previous preset set. A workspace has one preset at a time: .claude/preset.txt names it.
 
 Some of what a preset needs cannot be put into a repo: a program on this PC (rtk, graphify) or a plugin
-switched on in Max's own settings. The preset names each under `outside` with how to get it; `show` and
-`apply` check each on this PC and print `ok`, or `MISSING` with the how.
+switched on in Max's own settings, or a step no file can hold (`hand:`, such as typing a user-only skill).
+The preset names each under `outside` with how to do it; `show` and `apply` check each on this PC and print
+`ok`, or `MISSING` with the how, and print every `hand:` step as BY HAND.
 
 Applying a second preset replaces the steps and the limits. It does not remove the first one's pieces
 (no piece has an uninstaller); the doctor still sees them.
@@ -57,6 +58,9 @@ def outside(preset: dict, repo: Path | None = None, home: Path | None = None) ->
     said = []
     for need in preset.get("outside", []):
         kind, what = need["needs"].split(":", 1)
+        if kind == "hand":                                  # no file can hold it: Max does it each time
+            said.append(f"outside    BY HAND  {what}: {need['how']}")
+            continue
         here = shutil.which(what) if kind == "program" else switches.get(what) is True
         said.append(f"outside    {'ok' if here else 'MISSING'}  {need['needs']}" + ("" if here else f": {need['how']}"))
     return said
@@ -152,16 +156,17 @@ def selftest() -> int:
     (home / ".claude" / "settings.json").write_text('{"enabledPlugins": {"on@m": true, "off@m": true}}', encoding="utf-8")
     (repo / ".claude" / "settings.json").write_text('{"enabledPlugins": {"off@m": false}}', encoding="utf-8")
     checked = outside({"outside": [{"needs": "program:python", "how": "-"}, {"needs": "program:no-such-program-ghm", "how": "get it"},
-                                   {"needs": "plugin:on@m", "how": "-"}, {"needs": "plugin:off@m", "how": "turn it on"}]}, repo, home)
-    bad += ["`outside` judged a program or a plugin wrongly: " + "; ".join(checked)] * (
-        [line.split()[1] for line in checked] != ["ok", "MISSING", "ok", "MISSING"] or not checked[1].endswith("get it"))
+                                   {"needs": "plugin:on@m", "how": "-"}, {"needs": "plugin:off@m", "how": "turn it on"},
+                                   {"needs": "hand:type a skill", "how": "/x"}]}, repo, home)
+    bad += ["`outside` judged a program, a plugin or a step by hand wrongly: " + "; ".join(checked)] * (
+        [line.split()[1] for line in checked] != ["ok", "MISSING", "ok", "MISSING", "BY"] or not checked[1].endswith("get it"))
     for name, preset in real.items():
         size = len("\n".join(preset["workflow"]).encode())
         bad += [f"{name}: its steps are {size} bytes, over the 900 shown at start"] * (size > 900)
         bad += [f"{name}: the file's name and its `name` differ"] * (preset.get("name") != name)
         bad += [f"{name}: `{key}` is missing" for key in ("for", "pieces", "env", "workflow", "leaves_out") if key not in preset]
         bad += [f"{name}: an `outside` entry is not program:/plugin: with a how" for need in preset.get("outside", [])
-                if need.get("needs", "").split(":")[0] not in ("program", "plugin") or not need.get("how")]
+                if need.get("needs", "").split(":")[0] not in ("program", "plugin", "hand") or not need.get("how")]
     for item in bad:
         print("  " + item)
     print("PRESETS FAILED" if bad else f"PRESETS OK ({len(real)} presets)")
@@ -179,6 +184,7 @@ if __name__ == "__main__":
         preset = presets()[args[1]]
         print(f"{args[1]}: {preset['for']}\npieces: " + " + ".join(preset["pieces"]) + "\nlimits: "
               + ", ".join(f"{k}={v}" for k, v in preset["env"].items()) + f"\nleaves out: {preset['leaves_out']}\n\n" + "\n".join(preset["workflow"])
+              + "".join(f"\njudged     {key}: {why}" for key, why in preset.get("judged", {}).items())
               + "".join("\n" + line for line in outside(preset)))
     elif args[:1] == ["apply"] and len(args) == 3:
         print("\n".join(apply(args[1], Path(args[2]))))
