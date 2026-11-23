@@ -1,6 +1,6 @@
 """The fractal recall: one small card at every scale of a repo, so a question costs a few cards, not files.
 
-    python fractal.py build  [repo]            graphify-out/graph.json -> fractal-out/cards.db
+    python fractal.py build  [repo]            graphify-out/graph.json -> graphify-out/fractal-cards.db
     python fractal.py root   [repo]            the repo's card (what a session is shown at start)
     python fractal.py open   <id> [repo]       one card: a folder, a group, a file or a symbol
     python fractal.py find   "<words>" [repo] [--budget BYTES]   the best cards at every scale at once
@@ -32,7 +32,9 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 CAP, FAN, TIES = 1200, 12, 5          # bytes per card, children per card, ties per card
-OUT, GRAPH = "fractal-out/cards.db", "graphify-out/graph.json"
+# The cards live beside the graph they are built from: a repo that allows graphify-out/ at its root needs nothing
+# new. A fractal-out/ folder failed Autotrade.3's filing check, and every session there spent turns on it (2026-11-23).
+OUT, GRAPH = "graphify-out/fractal-cards.db", "graphify-out/graph.json"
 WORD = re.compile(r"[A-Za-z][a-z]+|[A-Z]+(?![a-z])|\d{2,}")
 DULL = {"the", "and", "for", "with", "from", "this", "that", "self", "none", "true", "false", "init", "main", "test",
         "py", "md", "txt", "json", "get", "set", "run", "def", "class", "import", "return", "str", "int", "path", "file"}
