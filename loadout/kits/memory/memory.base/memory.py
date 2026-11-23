@@ -8,7 +8,11 @@ Installed by memory.base as .claude/hooks/memory.py. Standard library only. It i
                                                    and the next session is shown it at start
                 python .claude/hooks/memory.py list [type] [--all]
                 python .claude/hooks/memory.py sweep        exit 1: a stale note, a broken link, an edited note
-  SessionStart  (--start) prints the short-term notes and the newest titles, at most CAP bytes.
+  SessionStart  (--start) prints the short-term notes and the newest titles, at most CAP bytes. On a resume
+                or a fork the session already holds what it was shown, so when that is unchanged (a hash per
+                session, kept in the system temp folder) one line says so instead; as OpenAI Codex sends
+                its context again only when it changed (core/src/context/world_state).
+                python .claude/hooks/memory.py --selftest
   PreToolUse    refuses an Edit or Write to a note that already exists. A note is corrected by adding a
                 new one with --replaces; the old one stays, so nothing remembered is ever lost.
 
@@ -127,7 +131,33 @@ def sweep() -> int:
     return 1 if problems else 0
 
 
-def start() -> int:
+def seen_file() -> Path:
+    import hashlib
+    import tempfile
+    return Path(tempfile.gettempdir()) / f"ghm-memory-{hashlib.sha1(str(ROOT).encode()).hexdigest()[:12]}.json"
+
+
+def unchanged(event: dict, text: str) -> bool:
+    """True when this resumed or forked session was already shown exactly `text`; remembers what it is shown."""
+    import hashlib
+    session, mark = str(event.get("session_id") or ""), hashlib.sha1(text.encode()).hexdigest()
+    try:
+        seen = json.loads(seen_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        seen = {}
+    seen = seen if isinstance(seen, dict) else {}
+    same = bool(session) and event.get("source") in ("resume", "fork") and seen.get(session) == mark
+    if session:
+        seen.pop(session, None)
+        seen[session] = mark
+        try:
+            seen_file().write_text(json.dumps(dict(list(seen.items())[-50:])), encoding="utf-8")
+        except OSError:
+            pass
+    return same
+
+
+def start(event: dict | None = None) -> int:
     found = [note for note in notes() if not note["replaced"]]
     out = ["MEMORY: `python .claude/hooks/memory.py add <type> \"<title>\" --body ...` when you learn something "
            "that outlives this session (types: " + ", ".join(types()) + "). Never edit a note: add one with "
@@ -145,8 +175,47 @@ def start() -> int:
         if note["type"] != "working" and seen[note["type"]] <= 3:
             out.append(f"[{note['type']}] {note['title']}  ({note['path']})" + ("  STALE" if note["stale"] else ""))
     text = "\n".join(out)
-    print(text if len(text.encode()) <= CAP else text.encode()[:CAP].decode(errors="ignore") + "\n(cut; run list)")
+    text = text if len(text.encode()) <= CAP else text.encode()[:CAP].decode(errors="ignore") + "\n(cut; run list)"
+    print("MEMORY: unchanged since this session was shown it; `python .claude/hooks/memory.py list` shows all."
+          if unchanged(event or {}, text) else text)
     return 0
+
+
+def selftest() -> int:
+    import contextlib
+    import io
+    import tempfile
+    global ROOT
+    problems = []
+    def shown(event: dict) -> str:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            start(event)
+        return out.getvalue()
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        ROOT = Path(tmp).resolve()
+        (ROOT / "config").mkdir()
+        (ROOT / TYPES).write_text("working = memory/working\n", encoding="utf-8")
+        (ROOT / "memory/working").mkdir(parents=True)
+        (ROOT / "memory/working/a.md").write_text("---\ntype: working\ntitle: first\n---\n# first\nhalf done\n", encoding="utf-8")
+        full = shown({"session_id": "s1", "source": "startup"})
+        if "half done" not in full:
+            problems.append("a working note was not shown at startup")
+        if "unchanged" not in shown({"session_id": "s1", "source": "resume"}):
+            problems.append("a resumed session was shown memory it already holds")
+        if "half done" not in shown({"session_id": "s2", "source": "resume"}):
+            problems.append("a session never shown memory was told it is unchanged")
+        if "half done" not in shown({"session_id": "s1", "source": "compact"}):
+            problems.append("memory was not shown again after a compaction")
+        (ROOT / "memory/working/b.md").write_text("---\ntype: working\ntitle: second\n---\n# second\nnew fact\n", encoding="utf-8")
+        if "new fact" not in shown({"session_id": "s1", "source": "resume"}):
+            problems.append("memory that changed was not shown again on resume")
+        if "half done" not in shown({}):
+            problems.append("an event with no session must show memory in full")
+        seen_file().unlink(missing_ok=True)
+    print("\n".join("  " + p for p in problems) + ("\n" if problems else "") + "MEMORY START " + ("FAILED" if problems else "OK"))
+    return 1 if problems else 0
 
 
 def guard(event: dict) -> int:
@@ -171,6 +240,8 @@ def guard(event: dict) -> int:
 def main() -> int:
     global ROOT
     sys.stdout.reconfigure(encoding="utf-8")
+    if "--selftest" in sys.argv:
+        return selftest()
     if "--start" in sys.argv or len(sys.argv) == 1:      # run by Claude Code, which hands over the event
         try:
             event = {} if sys.stdin.isatty() else json.load(sys.stdin)
@@ -183,7 +254,7 @@ def main() -> int:
         at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
         ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
                                        for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
-        return start() if "--start" in sys.argv else guard(event)
+        return start(event) if "--start" in sys.argv else guard(event)
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="command", required=True)
     one = sub.add_parser("add")
