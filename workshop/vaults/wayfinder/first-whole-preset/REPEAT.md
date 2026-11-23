@@ -20,7 +20,8 @@ A handoff is not enough to repeat it: a handoff carries what a session knew, not
 ends with the same check. Each line it prints is one of:
 
 - `ok`: in place.
-- `MISSING`: a program or plugin this PC lacks, with the command that gets it.
+- `MISSING`: a plugin this PC lacks, with the command that gets it. A missing program (rtk, graphify, git)
+  is shown in readyGHM's banner instead; `apply long-cheap <folder> --install-tools` installs it first.
 - `BY HAND`: a step no file can hold, done each time: say yes to the graphify server the first time a
   session asks; type `/mattpocock-skills:handoff` yourself
   before a conversation has to carry over (Claude may not start that skill).
