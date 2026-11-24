@@ -1,0 +1,16 @@
+{
+  "name": "race-cards",
+  "for": "Contest entry (2026-11-24), one question: Do the cards alone pay: locating by card instead of grep and whole reads? Judged by the bench against bare and lean-long; not measured yet.",
+  "pieces": [
+    "graphify.base",
+    "fractal.base",
+    "fractal.rules"
+  ],
+  "env": {},
+  "workflow": [
+    "PRESET race-cards (a contest entry: follow these steps exactly)",
+    "1. Locate with cards: `fractal.py find`, then `open` one card down. Read by line range, never a whole big file.",
+    "2. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "leaves_out": "caps, tool cut, output savers"
+}
