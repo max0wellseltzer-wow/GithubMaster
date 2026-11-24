@@ -6,9 +6,11 @@ Copies idle_handoff.py to .claude/hooks/ and adds it to Stop twice: once to run 
 as an async hook that may wake the idle session (the 50-minute timer). Its docstring says when it speaks, what it
 asks for and what was measured. --handoffs names the folder the handoffs go to, such as a folder of an Obsidian
 vault; without it the hook uses the repo's own handoff folder. It adds no tokens until it speaks; each stop starts
-one small process that sleeps. Seen live 2026-11-24: the size check, in a headless session. The idle timer rests
-on `asyncRewake` as the hooks page describes it and has not been seen to wake a session yet. Stacks on anything;
-with layout.project the next session is shown the handoff it wrote. Safe to run again.
+one small process that sleeps. Seen live 2026-11-24, both: the size check held a headless session's stop and the
+note came back whole; and with the timer set to 2 minutes, an interactive session Max started was woken 2 minutes
+2 seconds after it stopped and finished its note 74 seconds later (4,877 bytes, no section empty). The 50 minutes
+themselves have not been waited out. The timer's own time limit is an hour (settings_merge.LONGER). Stacks on
+anything; with packet.state the next session is given the handoff's path after /clear. Safe to run again.
 """
 
 import shutil
@@ -30,7 +32,7 @@ def install(repo: Path, handoffs: str = "") -> None:
     shutil.copyfile(HERE / "idle_handoff.py", dest)
     settings_merge.merge(repo, {"Stop": [{"hooks": [
         {"type": "command", "command": HOOK},
-        {"type": "command", "command": HOOK + " --wait", "async": True, "asyncRewake": True, "timeout": 3600}]}]})
+        {"type": "command", "command": HOOK + " --wait", "async": True, "asyncRewake": True}]}]})   # an hour: settings_merge.LONGER
     if handoffs:
         settings_merge.env(repo, {"GHM_HANDOFF_DIR": Path(handoffs).as_posix()}, replace=True)
 
