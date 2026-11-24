@@ -10,8 +10,10 @@ typed it, what the session last said, the files it edited, git's branch, status 
 (trim.pointer records it in scratch/out/last-test.txt) and the plan's open items. It goes in the git folder (ghm-packet.md), never in the
 tree. SessionStart gives it back after a /clear or a compaction, and at a fresh start only while the tree has
 uncommitted changes and the packet is under two hours old, so a new session finishes the work in flight without
-re-reading to find it. Under 2 KB, every line from code. Standard library only; copied alone into a repo, so it
-asks git for its folder itself rather than importing rule_guard's helper.
+re-reading to find it. A compaction's summary is a user line Max did not type, so it is never taken for the task:
+on the 10 real transcripts here with a /compact, read as they stood before the next prompt, the task was the
+summary in 10 of 10 until this was skipped, and is Max's last typed prompt in 10 of 10 now. Under 2 KB, every line from code. Standard library only; copied alone into a
+repo, so it asks git for its folder itself rather than importing rule_guard's helper.
 
 With GHM_PACKET=brief in the settings' env (the piece packet.handbrief sets it) the same facts are laid out as ops-lean's handbrief: L0, Now, Changed,
 Open, Files, Do not redo. Each part has its own byte allowance, so the last part is never the one cut off, and the
@@ -48,7 +50,8 @@ def saved_at(repo: Path) -> Path | None:
 
 
 def transcript(path: str | None) -> tuple[str, str, list[str]]:
-    """The last prompt Max typed, the last thing the session said, and the files it edited, in order."""
+    """The last prompt Max typed, the last thing the session said, and the files it edited, in order.
+    A compaction's summary is a user line too (isCompactSummary); it is skipped, as Max did not type it."""
     asked, said, edited = "", "", []
     try:
         lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines() if path else []
@@ -58,6 +61,8 @@ def transcript(path: str | None) -> tuple[str, str, list[str]]:
         try:
             event = json.loads(line)
         except ValueError:
+            continue
+        if event.get("isCompactSummary"):
             continue
         message = event.get("message") or {}
         content = message.get("content")
@@ -202,6 +207,9 @@ def selftest() -> int:
     bad += [f"the handbrief lacks its part {name}" for name in PARTS if f"\n{name}: " not in note]
     bad += ["a long task cut off the handbrief's last part"] * ("closed, never do again: " not in note or "done" not in note.splitlines()[-1])
     bad += ["a /clear did not get the handbrief"] * ("# Handbrief" not in json.dumps(given("clear")))
+    summary = {"type": "user", "isCompactSummary": True, "message": {"content": "This session is being continued"}}
+    log.write_text("\n".join(json.dumps(e) for e in events + [summary]), encoding="utf-8")
+    bad += ["after a compaction the task as typed was the summary"] * (not transcript(str(log))[0].startswith("Add rsi"))
     for item in bad:
         print("  " + item)
     print("STATE PACKET FAILED" if bad else f"STATE PACKET OK ({len(text)} bytes)")

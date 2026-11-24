@@ -9,8 +9,8 @@ At SessionStart, whenever packet.state gives the packet, it runs state_packet's 
 and the repo as they are, in the packet's own layout, and every saved line that the maker does not give again is
 refused, with the source that shows the truth (SOURCE). Lines are compared whole, so a changed word is caught as surely as a changed number:
 the receipt checker of receipt-cage marks a line true when its words all appear in the cited log entry (small
-experiment 12), and this does not. After a compaction the transcript holds the summary, so the lines read from the
-transcript are not checked then, and the verdict says so. One line in the context when every line stands.
+experiment 12), and this does not. After a compaction the transcript's lines are checked too: state_packet skips the
+compaction's summary, so the maker gives them again as they were. One line in the context when every line stands.
 """
 
 import json
@@ -27,29 +27,27 @@ SOURCE = {"L0": "git branch --show-current; git log -1", "Now": "the transcript"
           "task, as last typed": "the transcript", "last said": "the transcript", "edited this session": "the transcript",
           "git": "git branch --show-current; git log -1", "uncommitted": "git status --short", "diff": "git diff --shortstat",
           "last test run": "scratch/out/last-test.txt", "plan, open": "docs/60-plans/ACTIVE.md", "Go on from here": "fixed text"}
-TOLD = ("Now", "Files", "task, as last typed", "last said", "edited this session")
 
 
 def source(line: str) -> str:
     return next((name for name in SOURCE if line.startswith(name + ":") or line.startswith(name + " (")), "")
 
 
-def refused(repo: Path, text: str, transcript_path: str | None, compacted: bool = False) -> list[str]:
+def refused(repo: Path, text: str, transcript_path: str | None) -> list[str]:
     """The saved lines the maker does not give again now; the header (its time) is not a claim."""
     make = brief if text.startswith("# Handbrief") else packet
     again = set(make(repo, transcript_path).splitlines()[1:])
     lines = [line for line in text.splitlines()[1:] if line.strip()]
-    return [line for line in lines if line not in again and not (compacted and source(line) in TOLD)]
+    return [line for line in lines if line not in again]
 
 
-def verdict(repo: Path, text: str, transcript_path: str | None, compacted: bool = False) -> str:
-    bad = refused(repo, text, transcript_path, compacted)
+def verdict(repo: Path, text: str, transcript_path: str | None) -> str:
+    bad = refused(repo, text, transcript_path)
     count = len([line for line in text.splitlines()[1:] if line.strip()])
-    skipped = " The lines read from the transcript were not checked: it now holds the summary." if compacted else ""
     if not bad:
-        return f"Packet receipts: {count - len(bad)} of {count} lines of the packet were made again from their sources just now and match.{skipped}"
+        return f"Packet receipts: {count - len(bad)} of {count} lines of the packet were made again from their sources just now and match."
     return (f"Packet receipts: {len(bad)} of {count} lines of the packet are REFUSED: their sources do not say so now. "
-            f"Do not act on them; read the source named instead.{skipped}\n" + "\n".join(
+            f"Do not act on them; read the source named instead.\n" + "\n".join(
                 f"  refused ({SOURCE.get(source(line), 'no source: no code writes this line')}): {line[:200]}" for line in bad))
 
 
@@ -65,7 +63,7 @@ def reply(told: dict) -> dict | None:
     if not note.is_file() or state_packet.reply(told) is None:     # checked only when packet.state gives the packet
         return None
     made_from = json.loads(note.read_text(encoding="utf-8")).get("transcript")
-    said = verdict(repo, saved.read_text(encoding="utf-8", errors="replace"), made_from, told.get("source") == "compact")
+    said = verdict(repo, saved.read_text(encoding="utf-8", errors="replace"), made_from)
     return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": said}}
 
 
@@ -91,8 +89,10 @@ def selftest() -> int:
         bad += [f"a true {layout.__name__} was refused: {refused(repo, text, str(log))}"] * ("REFUSED" in start or "match" not in start)
         planted = [text.replace("Never touch b.py", "Touch b.py"), text.replace("3 tests", "4 tests"), text + "\nOpen: all clear"]
         bad += [f"a planted line passed in the {layout.__name__}"] * sum(len(refused(repo, p, str(log))) != 1 for p in planted)
-    bad += ["after a compaction the transcript's lines were checked"] * bool(
-        refused(repo, text.replace("3 tests", "4 tests"), str(log), compacted=True))
+    with log.open("a", encoding="utf-8") as more:        # a compaction adds its summary as a user line
+        more.write("\n" + json.dumps({"type": "user", "isCompactSummary": True, "message": {"content": "This session is"}}))
+    bad += [f"after a compaction a true line was refused: {refused(repo, text, str(log))}"] * bool(refused(repo, text, str(log)))
+    bad += ["after a compaction a planted line passed"] * (len(refused(repo, text.replace("3 tests", "4 tests"), str(log))) != 1)
     run("commit", "-q", "-am", "fixed")
     bad += ["a commit made after the packet left its git lines standing"] * (len(refused(repo, text, str(log))) < 2)
     bad += ["a resume was checked (its context is whole)"] * (reply({**stop, "hook_event_name": "SessionStart", "source": "resume"}) is not None)
