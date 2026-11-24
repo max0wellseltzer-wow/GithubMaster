@@ -18,6 +18,7 @@ Standard library only; stands alone.
 import argparse
 import os
 import re
+import shutil
 import sys
 from fractions import Fraction
 from pathlib import Path
@@ -62,10 +63,12 @@ def main() -> int:
         line = "check: " + " ".join(f"{name}={value}" for name, value in zip(FIELDS, now))
         if note and not note.endswith("\n"):
             note += end
-        spare = args.file.with_name(args.file.name + ".tmp")           # the note is replaced whole or not at all
+        real = args.file.resolve()                 # a note reached through a link stays a link; its mode is kept
+        spare = real.with_name(real.name + ".tmp")                     # the note is replaced whole or not at all
         with open(spare, "w", encoding="utf-8", newline="") as handle:
             handle.write(note + line + end)
-        os.replace(spare, args.file)
+        shutil.copymode(real, spare)
+        os.replace(spare, real)
         print(line)
         return 0
     if held is None:

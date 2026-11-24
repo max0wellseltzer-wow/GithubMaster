@@ -66,7 +66,7 @@ def selftest() -> int:
     hook, log = repo / ".claude" / "hooks" / "allowance.py", repo / allowance.LOG
 
     def run(text: str, env: dict | None = None) -> str:
-        done = subprocess.run([sys.executable, "-S", "-B", str(hook)], input=text, capture_output=True, text=True, env=env)
+        done = subprocess.run([sys.executable, "-S", "-B", str(hook)], input=text, capture_output=True, text=True, env=env, cwd=repo)
         bad.extend(["the hook crashed on: " + text[:40]] * (done.returncode != 0 or bool(done.stderr)))
         return done.stdout.strip()
 

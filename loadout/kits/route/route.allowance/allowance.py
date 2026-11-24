@@ -16,7 +16,6 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]            # <workspace>/.claude/hooks/allowance.py
 LOG = ".claude/state/helpers.txt"
 LINES, CALLS = "GHM_HELPER_LINES", "GHM_HELPER_CALLS"
 DEFAULT = {LINES: 12, CALLS: 25}
@@ -56,8 +55,10 @@ def main() -> int:
                                                  "additionalContext": allowance(number(LINES), number(CALLS))}}))
     elif kind == "SubagentStop":
         try:
-            (ROOT / LOG).parent.mkdir(parents=True, exist_ok=True)
-            with open(ROOT / LOG, "a", encoding="utf-8") as log:
+            # The event's cwd names the git worktree a session works in; the hook's own place would be the main checkout.
+            log_file = Path(str(event.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or ".")) / LOG
+            log_file.parent.mkdir(parents=True, exist_ok=True)
+            with open(log_file, "a", encoding="utf-8") as log:
                 log.write(ended(event) + "\n")
         except OSError:
             pass                                      # a line that cannot be written never stops a helper
