@@ -749,6 +749,21 @@ def exam_grade(answer: str, truth: str, tolerance: float = 0.0) -> bool:
     return said == true
 
 
+SO_FAR = ("in", "out", "cache_read", "cache_write", "cache_write_1h", "cost_list_usd")
+
+
+def late_turn(said: dict, before: dict) -> dict:
+    """One late turn's own share. `claude -p --resume` reports cost and tokens for the whole session so far
+    (seen 2026-11-24: six rows of one bare run summed to $3.16; the session's own last total was $0.57), so the
+    turn is what it reports less what the session had reported before it."""
+    use, was = dict(said.get("usage") or {}), before.get("usage") or {}
+    for name in SO_FAR:
+        if name in use:
+            use[name] = round((use[name] or 0) - (was.get(name) or 0), 7)
+    return {**said, "usage": use, "cost": said["cost"] - before["cost"], "tokens": said["tokens"] - before["tokens"],
+            "so_far": said}
+
+
 def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask, label: str = "",
          quiet: bool = False, arm: str | None = None) -> int:
     """The memory exam. Each question is put to a fresh session in its own copy of `repo`, hooks off (the stacks
@@ -799,9 +814,11 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 later = q.get("then") or []      # questions asked late, into the same session (the long task)
                 phases = [ask(copy, q["ask"], model, sources, build=True, **how, **({"persist": True} if later else {}))]
                 late = []                         # (id, verdict) of each late question, graded the moment it is answered
+                upto = dict(phases[0])            # a resumed session reports the whole session so far, not its turn
                 for item in later:
                     said = ask(copy, item["ask"], model, sources, session=phases[-1].get("session") or None,
                                persist=True, **how)
+                    said, upto = late_turn(said, upto), said
                     seen = exam_truth(copy, item, env)
                     said["late"] = (item["id"], "NO KEY" if seen is None else "NO ANSWER" if not said["answer"]
                                     else "RIGHT" if exam_grade(said["answer"], seen, float(item.get("tolerance", 0)))
@@ -1105,8 +1122,8 @@ def exam_selftest() -> bool:
             asked.append((text, session, persist))
             if text == "one":
                 (copy / "one").write_text("done", encoding="utf-8")
-            return {"answer": {"one": "", "seven": "7", "eight": "9"}[text], "tokens": 1, "seconds": 0, "cost": 0.0,
-                    "session": "s1"}
+            return {"answer": {"one": "", "seven": "7", "eight": "9"}[text], "seconds": 0, "cost": 0.0,
+                    "tokens": {"one": 1, "seven": 3, "eight": 6}[text], "session": "s1"}   # so far, as --resume says
         seven = "python -c \"print('n 7')\""
         late = {"id": "l", "build": True, "ask": "one", "key": "python -c \"import os; raise SystemExit(not os.path.isfile('one'))\"",
                 "then": [{"id": "a", "ask": "seven", "key": seven, "pick": r"^n (\d+)"},
@@ -1117,7 +1134,7 @@ def exam_selftest() -> bool:
         good = record.read_text(encoding="utf-8").splitlines()[-1]
     return (code == 0 and len(lines) == 2 and "| 4/5 right | 1 no key | 0 no answer |" in lines[1]
             and "| 1/1 right |" in resumed and "| 2 tokens |" in resumed
-            and "| 0/1 right |" in lated and "| 3 tokens |" in lated and "| 1/1 right |" in good
+            and "| 0/1 right |" in lated and "| 6 tokens |" in lated and "| 1/1 right |" in good
             and asked[:3] == [("one", None, True), ("seven", "s1", True), ("eight", "s1", True)])
 
 
