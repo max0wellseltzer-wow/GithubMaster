@@ -18,10 +18,13 @@ random line edited in each, the new chunks and the new list counted. The kill te
 lines median 48.1% (172 of 3,840), because a short text is a few chunks and its list of hashes. Cutting finer
 (about one line in two) helped short texts and lost on long ones (500+ lines: 8.9%), the list growing; one in
 eight lost on all sizes. After experiment 19's edit (3 lines inserted near the top, 2 changed in the middle) the
-median file reused 80.8% of its bytes. The selftest holds the floor on this repo's own files of 200 lines or more.
-Safe to run again.
+median file of 20 lines or more reused 80.8% of its bytes (the builder skipped shorter files; the checker's re-run
+gives 81.4% for them, and 67.4% over all 8,250 files, short ones included). The selftest holds the floor on this repo's own files of 200 lines or more.
+In a git repo it also runs from a subfolder and from outside (one store, at the top, never in git status), and a
+missing file or a broken store must exit 2 without a traceback. Safe to run again.
 """
 
+import shutil
 import statistics
 import subprocess
 import sys
@@ -42,6 +45,34 @@ def install(repo: Path) -> Path:
     dest.write_bytes((HERE / "chunk_store.py").read_bytes())
     settings_merge.ignore(repo, [chunk_store.STORE], "index.chunk: the chunk store, rebuilt by use, never committed")
     return dest
+
+
+def anchored(repo: Path, tool: Path) -> list:
+    """In a git repo: run from a subfolder and from outside, one store at the top, never shown by git; clean refusals."""
+    bad, run = [], lambda where, *args: subprocess.run([sys.executable, "-S", "-B", str(tool), *args], cwd=where, capture_output=True, text=True)  # noqa: E731
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    (repo / "sub").mkdir()
+    (repo / "sub" / "f.txt").write_bytes(b"one\ntwo\nthree\n")
+    outside = Path(tempfile.mkdtemp())
+    ran = run(repo / "sub", "put", "f.txt")
+    away = run(outside, "put", str(repo / "sub" / "f.txt"))
+    status = subprocess.run(["git", "-C", str(repo), "status", "--porcelain", "--untracked-files=all"], capture_output=True, text=True).stdout
+    bad += [f"run from a subfolder or from outside, the store was not the one at the top: {status!r}"] * (
+        ran.returncode != 0 or away.returncode != 0 or (repo / "sub" / ".claude").exists() or (outside / ".claude").exists() or "chunks.sqlite" in status)
+    bad += ["a short text that cost more than its bytes was not said so"] * ("short" not in ran.stderr)
+    ran = run(repo / "sub", "put", "missing.txt")
+    bad += [f"a missing file did not exit 2 cleanly: {ran.returncode} {ran.stderr[-200:]}"] * (ran.returncode != 2 or "Traceback" in ran.stderr)
+    (outside / "bad.sqlite").write_bytes(b"not a database" * 100)
+    ran = run(repo, "put", "sub/f.txt", "--store", str(outside / "bad.sqlite"))
+    bad += [f"a store that is not one did not exit 2 cleanly: {ran.returncode} {ran.stderr[-200:]}"] * (ran.returncode != 2 or "Traceback" in ran.stderr)
+    loose = outside / "chunk_store.py"
+    loose.write_bytes(tool.read_bytes())
+    (repo / ".claude" / "chunks.sqlite").unlink()
+    ran = subprocess.run([sys.executable, "-S", "-B", str(loose), "put", "f.txt"], cwd=repo / "sub", capture_output=True, text=True)
+    bad += ["not installed and run from a subfolder, the store was not put at git's top folder"] * (
+        ran.returncode != 0 or not (repo / ".claude" / "chunks.sqlite").exists() or (repo / "sub" / ".claude").exists())
+    shutil.rmtree(outside, ignore_errors=True)
+    return bad
 
 
 def selftest() -> int:
@@ -74,6 +105,8 @@ def selftest() -> int:
     back = subprocess.run([sys.executable, "-S", "-B", str(tool), "get", ran.stdout.split(" ")[0]], cwd=repo, capture_output=True)
     bad += ["the installed tool did not put and get a file back exactly"] * (back.returncode != 0 or back.stdout != (repo / "a.txt").read_bytes())
     bad += ["an unknown id did not fail"] * (subprocess.run([sys.executable, "-S", "-B", str(tool), "get", "00"], cwd=repo, capture_output=True).returncode == 0)
+    bad += anchored(repo, tool)
+    shutil.rmtree(repo, ignore_errors=True)
     for item in bad:
         print("  " + item)
     print("INDEX CHUNK FAILED" if bad else f"INDEX CHUNK OK ({len(texts)} files of this repo: a one-line edit re-stored a median "

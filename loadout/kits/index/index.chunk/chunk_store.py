@@ -9,12 +9,17 @@ changes its own chunk (and at most a neighbour it merges with or splits from): t
 are the chunks they were (fixed-size blocks all shift; ticket 19's experiment 19: fixed blocks reused 0%). A chunk
 is kept once in one SQLite file (default .claude/chunks.sqlite) under 8 bytes of its hash; a text is kept as the
 list of its chunks' hashes, and its id is the hash of that list. "Newly stored" counts the new chunks and that
-list. Nothing is compressed and nothing is ever deleted.
+list, so a short text can cost more than its own bytes (its list of hashes); `put` says so on stderr when it does.
+Nothing is compressed and nothing is ever deleted. The store (and a relative --store) is read against the repo's top
+folder, never the current folder: the repo this file is installed in (<repo>/.claude/hooks/), else the git top
+folder of the current folder; outside both it refuses (exit 2). A file that cannot be read, or a store that is not
+one, exits 2 with one line, no traceback.
 """
 
 import argparse
 import hashlib
 import sqlite3
+import subprocess
 import sys
 from pathlib import Path
 
@@ -32,10 +37,34 @@ def chunks(data: bytes) -> list:
     out, current = [], []
     for line in data.splitlines(keepends=True):
         current.append(line)
-        if len(current) >= MOST or (len(current) >= LEAST and int.from_bytes(key(line)) % EVERY == 0):
+        if len(current) >= MOST or (len(current) >= LEAST and int.from_bytes(key(line), "big") % EVERY == 0):
             out.append(b"".join(current))
             current = []
     return out + [b"".join(current)] * bool(current)
+
+
+def refuse(why: str):
+    print(why, file=sys.stderr)
+    raise SystemExit(2)
+
+
+def top(folder: Path):
+    try:
+        done = subprocess.run(["git", "-C", str(folder), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    except OSError:
+        return None
+    return Path(done.stdout.strip()) if done.returncode == 0 and done.stdout.strip() else None
+
+
+def root() -> Path:
+    """The repo the store belongs to: where this file is installed, else git's top folder of the current folder."""
+    here = Path(__file__).resolve().parent
+    if here.name == "hooks" and here.parent.name == ".claude":
+        return top(here) or here.parent.parent
+    found = top(Path.cwd())
+    if found is None:
+        refuse("chunk_store: not installed in a repo and not run inside a git repository; give an absolute --store")
+    return found
 
 
 def open_store(path: Path) -> sqlite3.Connection:
@@ -62,7 +91,10 @@ def get(db: sqlite3.Connection, ident: str) -> bytes:
     if not row:
         raise KeyError(ident)
     hashes = [row[0][i:i + SIZE] for i in range(0, len(row[0]), SIZE)]
-    return b"".join(db.execute("SELECT data FROM chunk WHERE hash = ?", (h,)).fetchone()[0] for h in hashes)
+    found = [db.execute("SELECT data FROM chunk WHERE hash = ?", (h,)).fetchone() for h in hashes]
+    if None in found:
+        raise KeyError(f"{ident} (a chunk of it is missing)")
+    return b"".join(row[0] for row in found)
 
 
 if __name__ == "__main__":
@@ -71,14 +103,27 @@ if __name__ == "__main__":
     ap.add_argument("what", nargs="+", help="put: files; get: one id")
     ap.add_argument("--store", type=Path, default=Path(STORE))
     a = ap.parse_args()
-    db = open_store(a.store)
-    if a.verb == "get":
-        try:
-            sys.stdout.buffer.write(get(db, a.what[0]))
-        except KeyError:
-            sys.exit(f"chunk_store: no text {a.what[0]} in {a.store}")
-        sys.exit(0)
-    for name in a.what:
-        data = Path(name).read_bytes()
-        ident, count, fresh = put(db, data)
-        print(f"{ident} {count} chunks, {fresh:,} of {len(data):,} bytes newly stored  {name}")
+    a.store = a.store if a.store.is_absolute() else root() / a.store
+    try:
+        db = open_store(a.store)
+        if a.verb == "get":
+            try:
+                sys.stdout.buffer.write(get(db, a.what[0]))
+            except KeyError:
+                refuse(f"chunk_store: no text {a.what[0]} in {a.store}")
+            sys.exit(0)
+        failed = False
+        for name in a.what:
+            try:
+                data = Path(name).read_bytes()
+            except OSError as err:
+                print(f"chunk_store: cannot read {name}: {err.strerror or err}", file=sys.stderr)
+                failed = True
+                continue
+            ident, count, fresh = put(db, data)
+            print(f"{ident} {count} chunks, {fresh:,} of {len(data):,} bytes newly stored  {name}")
+            if data and fresh > len(data):
+                print(f"chunk_store: {name} is short: storing it cost more than its bytes (its list of hashes)", file=sys.stderr)
+        sys.exit(2 if failed else 0)
+    except sqlite3.Error as err:
+        refuse(f"chunk_store: the store {a.store} cannot be used: {err}")
