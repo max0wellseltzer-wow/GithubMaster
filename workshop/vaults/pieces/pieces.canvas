@@ -160,7 +160,7 @@
    "x": 1180,
    "y": -60,
    "width": 340,
-   "height": 3570
+   "height": 3660
   },
   {
    "id": "kits/budget/budget.bill",
@@ -496,11 +496,20 @@
    "height": 70
   },
   {
+   "id": "kits/tools/tools.connectors",
+   "type": "text",
+   "text": "**tools.connectors**\nKeep the connectors a repo never calls out of its sessions: their tool lists sto",
+   "x": 1200,
+   "y": 3330,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/tools/tools.lean",
    "type": "text",
    "text": "**tools.lean**\nTake out of a repo's sessions the built-in tools long coding work never calls, s",
    "x": 1200,
-   "y": 3330,
+   "y": 3420,
    "width": 300,
    "height": 70
   },
@@ -509,7 +518,7 @@
    "type": "text",
    "text": "**trim.pointer**\nKeep a long shell output out of the session: head, tail and a path instead of th",
    "x": 1200,
-   "y": 3420,
+   "y": 3510,
    "width": 300,
    "height": 70
   }
