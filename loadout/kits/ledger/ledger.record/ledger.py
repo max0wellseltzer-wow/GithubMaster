@@ -88,9 +88,12 @@ def usage_rows(usage: Path) -> list[list[str]]:
     """A bench usage file's rows as ledger rows. The task carries the sheet's label and the machine, because rows
     of another sheet label or another machine are another round and are never pooled."""
     out = []
-    for line in usage.read_text(encoding="utf-8").splitlines():
-        if line.startswith("{"):
-            r = json.loads(line)
+    for line in usage.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            r = json.loads(line) if line.startswith("{") else {}
+        except ValueError:                      # a line cut short is no row
+            continue
+        if r.get("t"):                          # a row with no time cannot be named: skipped, never a KeyError
             machine = "pc" if str(r.get("repo", ""))[1:2] == ":" else "cloud"
             task = clean(f"{'@'.join(str(r.get('sheet', '')).split()[:2])}:{r.get('q', '')}@{machine}")
             out.append([r["t"], "run", task, clean(r.get("model", "")), clean(r.get("arm", "")), r.get("verdict", ""),
