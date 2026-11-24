@@ -90,7 +90,26 @@ Not measured by any row; say so wherever a result is quoted:
 | wide-four | opus | `bare` | 3 | 3/3 | 1.74 (1.69-1.98) | 94,780 | 1,952,626 | 28,582 | 41 | 370 | 31 | 11 | 0 | 0 | 6 | 0 | 2 |
 | wide-four | sonnet | `bare` | 1 | 1/1 | 0.43 (0.43-0.43) | 50,920 | 997,055 | 11,573 | 22 | 122 | 20 | 0 | 0 | 0 | 0 | 0 | 1 |
 
-What it shows so far (leads; the leave-out arms have one or two runs):
+### 2026-11-24, the opus batch finished: three runs an arm, all right
+
+| workflow | model | entry | runs | right | $ median (range) | cache written | cache read | out | turns | seconds | Bash | Read | Edit | subagents | re-reads | refusals | compactions |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| wide-four | opus | `lean-deep~reads.fence` | 3 | 3/3 | 1.20 (1.18-1.29) | 70,797 | 1,221,958 | 20,438 | 38 | 312 | 23 | 9 | 3 | 0 | 6 | 1 | 1 |
+| wide-four | opus | `lean-deep~reads.once` | 3 | 3/3 | 1.29 (1.29-1.31) | 75,042 | 1,386,796 | 20,522 | 40 | 328 | 25 | 10 | 2 | 0 | 6 | 1 | 1 |
+| wide-four | opus | `lean-deep~reads.outline` | 3 | 3/3 | 1.32 (1.30-1.35) | 75,935 | 1,278,254 | 21,574 | 47 | 284 | 25 | 11 | 8 | 0 | 8 | 1 | 1 |
+| wide-four | opus | `lean-deep` | 3 | 3/3 | 1.54 (1.34-1.73) | 94,655 | 1,392,176 | 24,271 | 43 | 281 | 24 | 11 | 0 | 0 | 7 | 1 | 1 |
+| wide-four | opus | `bare` | 3 | 3/3 | 1.74 (1.69-1.98) | 94,780 | 1,952,626 | 28,582 | 41 | 370 | 31 | 11 | 0 | 0 | 6 | 0 | 2 |
+
+`benchGHM.py --rent`, the same rows: reads.fence COSTS (its absence $0.310 cheaper, 1.18-1.29 against 1.34-1.73);
+reads.once COSTS ($0.243 cheaper, 1.29-1.31); reads.outline no receipt yet ($0.218 cheaper, 1.30-1.35, the ranges
+touch at 1.34); lean-deep whole against bare no receipt yet (1.34-1.73 against 1.69-1.98).
+
+Read with care: taking out any one of the three gave nearly the same saving, and lean-deep's own three runs spread
+the widest (1.34-1.73). That fits three unlucky lean-deep runs as well as it fits three savers that each cost. What
+it does not fit is any read saver paying on this task. How often each saver acted was not counted reliably (the
+preset's own steps name the savers, so a text search of a transcript cannot tell a saver's reply from its mention).
+
+What the earlier rows showed (leads; the leave-out arms had one or two runs then):
 - The model changes the workflow more than any piece: sonnet-5-5 never calls Read or Edit (shell reads, scripted
   edits, half the turns); opus calls Read about 11 times a run with 6 to 8 re-reads.
 - lean-deep reads about 0.56 million fewer cached tokens than bare on opus (1.39 against 1.95 million) and takes
