@@ -206,7 +206,9 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | 86 | `benchGHM.py --exam <repo> --questions <sheet> --keep` | built 2026-11-24 as a bench command, not a piece: grades live only here. A question's reference is `<id>.reference.patch` beside its sheet (the sheet's text and label do not change). On the wide task: KEEP OK, 11 seconds, no session (untouched: WRONG; with the reference: RIGHT). The reference came from one bare sonnet run (RIGHT, $0.33; its row is in `usage.txt` under the label `wide-exam.toml reference-run`, a set of its own). It caught a real case the same hour: an edit beside `rent()` made the reference stop applying. Not kept yet: references for `wide-resume`, `rent-csv` and the three long-task questions (those need C:/Autotrade.3) |
 | 74 | `packet.handbrief` | built 2026-11-24. It goes on top of `packet.state` (refuses without it) and adds one settings value; `packet.state`'s script writes the six-part layout, 1,470 bytes at most. A first build that swapped the hook was refused by the bench ("drops") and redone. No bench row: its floor and kill test need the resume task, three runs a side |
 
-Wave 1 still owed: 34 `index.count`, and the two tasks. The pieces above that change no session (three measures,
+| 34 | `index.count` | built 2026-11-24. `real` counts by one small call a file (good to about 5 tokens). The card's kill test fired on the estimate: fitted on 40 random files of this repo, each left out in turn, worst miss 30.45%, median 3.08% (haiku). So `estimate` refuses here and only `real` counts. 1.87 to 3.23 bytes a token, median 2.445 |
+
+Wave 1 still owed: the two tasks (a long one for fable; one bare fails some of the time). The pieces above that change no session (three measures,
 one check, the keeper) have nothing for `--rent` to say; their proof is their selftest and the real data named.
 `packet.handbrief` does change a session and is not proven until its resume runs exist.
 
