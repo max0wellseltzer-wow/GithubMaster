@@ -1,5 +1,5 @@
 type: experiment (every saving skill, listed and forced, on the long task)
-status: open (written 2026-11-24 by cloud session 012R3Cnc on Max's yes; step 1 built, step 2 running)
+status: open (written 2026-11-24 by cloud session 012R3Cnc on Max's yes; screening and finals done; step 6 waits on Max)
 blocked-by: 19 (the long task), 13 (the language stackables)
 
 # Every skill Max named, and dozens more, tested on long sessions
@@ -102,6 +102,36 @@ against bare, round 1) is that case. A skill is **constant** only when a hook ap
   lumen (needs Ollama), ooples token-optimizer (same name as alexgreensh's), memsearch (bge-m3 download).
 - Screened as installed, no setup step run: basic-memory (`/bm-setup`), llmdoc (docs first), tokeneconomizer
   and claude-mem (learn from earlier sessions) may need runs of their own to show what they can do.
+
+## Results (2026-11-24; sonnet, long task, list $; spent $66.80 of the $250 cap, all 816 rows in usage.txt)
+
+**Screening** (45 arms, one run each): every arm 9/9 on the later checks; after the grade fix every arm
+10/10. Cost spread -17% to +25% against bare. The ten cheapest went to finals with bare and t20-pc.
+
+**Finals** (3 runs each, arm order rotated, run 3 at a time; all 36 runs 10/10):
+
+| Arm | Runs ($) | Median | vs bare | Every run under every bare run |
+|---|---|---|---|---|
+| t20-compact-indra | 0.721 0.725 0.773 | 0.725 | -25% | yes |
+| lean-long | 0.752 0.739 0.684 | 0.739 | -24% | yes |
+| t20-cave-off | 0.723 0.754 0.823 | 0.754 | -22% | yes |
+| t20-list-receipt-cage | 0.759 0.745 0.878 | 0.759 | -22% | no |
+| t20-list-sutra-glyph | 0.838 0.770 0.683 | 0.770 | -21% | yes |
+| t20-pc (Max's PC: caveman ultracave + context7) | 0.837 0.795 0.771 | 0.795 | -18% | yes |
+| t20-list-braid | 0.839 0.817 0.738 | 0.817 | -16% | yes |
+| t20-force-longrun | 0.855 0.786 0.832 | 0.832 | -14% | yes |
+| t20-plug-madhan-reducer | 0.848 0.770 0.860 | 0.848 | -13% | yes |
+| t20-force-sutra-indra | 1.007 0.739 0.852 | 0.852 | -12% | no (one run compacted twice) |
+| t20-plug-claude-mem | 0.869 0.947 0.817 | 0.869 | -11% | no |
+| bare | 0.971 0.870 1.052 | 0.971 | 0 | - |
+
+Reading, by ticket 17's rule (every run under every bare run, and a range apart from the runner-up, or a tie):
+- **lean-long beats bare** again, on a longer task: -24%, every run under every bare run.
+- **lean-long beats t20-pc**: ranges apart (lean-long at most 0.752, t20-pc at least 0.771). On this task the
+  setup of Max's PC (caveman ultracave and context7 on) costs about 8% more than lean-long without them.
+- **No skill, language or plugin beat lean-long**: compact-indra's median is 2% lower, ranges overlap: a tie.
+  sutra+indra forced, longrun forced, claude-mem and claude-token-reducer cost more than lean-long.
+- Not tested by this task: what Max reads. Caveman shortens replies to a person; the bench has none to read.
 
 ## Screening fault (2026-11-24, found and fixed the same hour)
 
