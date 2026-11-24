@@ -90,7 +90,7 @@ def selftest() -> int:
         told = {"session_id": session, "tool_name": tool, "tool_input": {"file_path": str(path), **(ask or {"content": content})}}
         if reply({"hook_event_name": "PreToolUse", **told}, home):
             return True
-        path.write_text(content, encoding="utf-8")
+        path.write_text(content, encoding="utf-8", newline="")
         reply({"hook_event_name": "PostToolUse", **told}, home)
         return False
     file.write_text(a, encoding="utf-8")
