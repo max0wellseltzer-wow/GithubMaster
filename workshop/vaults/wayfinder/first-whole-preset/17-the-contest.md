@@ -109,6 +109,16 @@ the widest (1.34-1.73). That fits three unlucky lean-deep runs as well as it fit
 it does not fit is any read saver paying on this task. How often each saver acted was not counted reliably (the
 preset's own steps name the savers, so a text search of a transcript cannot tell a saver's reply from its mention).
 
+### 2026-11-24, round 1 stopped after two runs and begun again: the task had become ambiguous
+
+The first bare run of round 1 was graded WRONG. Cause, read from its transcript: the contest's own preset
+`race-map` names the piece `graphify.base+map`, and the ask ("a piece written with options after its name still
+counts by its name") did not say whether that counts as `graphify.base`. The session said yes; the grade says no.
+The ask now says a name with a `+` is a piece of its own. That changes the sheet's label, so the rows of the old
+wording (label `b3d04fd9397b`: every opus row above, and two sonnet rows of 07:11 and 07:13) are a closed set and
+are never pooled with round 1. Lesson for every later round: adding a preset changes the repo the task runs on;
+check the grade still has one right answer before spending.
+
 What the earlier rows showed (leads; the leave-out arms had one or two runs then):
 - The model changes the workflow more than any piece: sonnet-5-5 never calls Read or Edit (shell reads, scripted
   edits, half the turns); opus calls Read about 11 times a run with 6 to 8 re-reads.
