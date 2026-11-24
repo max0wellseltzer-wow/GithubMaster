@@ -8,7 +8,8 @@ vault workshop/vaults/languages, one each; its VAULT.md says what each is for. T
 when none is named) to <repo>/.claude/skills/<name>/SKILL.md, which is where Claude Code looks for a repo's own
 skills. They were copied on 2026-11-24 from the skills of Max's claude.ai account, so a fresh clone on any
 machine carries them. Cost: each skill's name and description are listed at every session start (the eight
-descriptions are about 2,200 bytes together); a skill's body loads only when it is used. No hook, no setting. A name
+descriptions are about 2,200 bytes together); a skill's body loads only when it is used. Where the
+account's skills are loaded too (a cloud session), a language is listed twice. No hook, no setting. A name
 the vault does not have is refused before anything is written. Safe to run again: a page that changed in the
 vault replaces the copy. Not yet measured on the bench (ticket 13 of the first-whole-preset map).
 """
@@ -44,6 +45,7 @@ def selftest() -> int:
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
     install(repo, ["sutra"])
+    bad += ["naming one language installed others too"] * ([p.name for p in (repo / ".claude" / "skills").iterdir()] != ["sutra"])
     made = install(repo)
     pages = {name: (repo / ".claude" / "skills" / name / "SKILL.md") for name in made}
     bad += ["fewer than eight languages in the vault"] * (len(made) < 8)
@@ -63,7 +65,14 @@ def selftest() -> int:
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--selftest"]:
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("repo", nargs="?", type=Path)
+    ap.add_argument("--skill", action="append", metavar="NAME", help="one language; give it again for more. None: all")
+    ap.add_argument("--selftest", action="store_true")
+    a = ap.parse_args()                      # a misspelled option is refused here, never read as "all eight"
+    if a.selftest:
         sys.exit(selftest())
-    names = [word for flag, word in zip(sys.argv[2:], sys.argv[3:]) if flag == "--skill"]
-    print("skills.lang: " + ", ".join(install(Path(sys.argv[1]), names)))
+    if a.repo is None:
+        ap.error("a repo is required (or --selftest)")
+    print("skills.lang: " + ", ".join(install(a.repo, a.skill)))
