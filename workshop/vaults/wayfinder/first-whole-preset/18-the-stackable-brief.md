@@ -262,8 +262,8 @@ before building the first one; it changes what a stack is.
 Max, 2026-11-24: "Make new things and massively cool effective systems out of old concepts remixed in insanely
 unique and creative and fun and awesome and favorite ways." The first breeding crossed neighbours. This one
 brings a parent from far away each time: an idea that has worked for decades in another trade, crossed with a
-piece or a language of this repo. Names are from his `word-sex` tool. Prior art for these was being searched
-when this was written; treat each as "partly exists" until its row says otherwise.
+piece or a language of this repo. Names are from his `word-sex` tool. Their prior art was searched the same
+way as the first breeding's; the verdicts are under the table.
 
 | Child | The far parent | Crossed with | What it is | How it dies (its test) |
 |---|---|---|---|---|
@@ -280,6 +280,35 @@ when this was written; treat each as "partly exists" until its row says otherwis
 | `raiff` | parity across disks (redundant arrays) | handoffs | two cheap handoffs made independently, one by code (the packet) and one by a small model (the handbrief). A script compares them; only the lines where they disagree are checked by the next session | false handoff lines caught, for the cost of the second handoff |
 | `shadol` | the control group (experiments) | the ledger | one bare run rides along on a schedule, so every saving is measured against today's bare and not last week's. A standing control | how far bare drifts between weeks; savings restated against the fresh control |
 | `armer` | Max's fascination-forge (plant the truth, starve on noise) | every saver, by pollination | no saver is believed until it sees a planted waste (a session built to waste in exactly the way it claims to fix) and stays quiet on a session with none. A saver that "saves" on the quiet session is breached | each saver's two runs: armed, and starved |
+
+Prior art found for the thirteen (five agents, told to find it): twelve "partly exists", one "exists".
+- `shadol` exists: a standing untreated control is standard practice in experimentation. Keep it as a practice
+  of the ledger family, not as an invention.
+- `bintext` is mostly unnecessary: the per-turn token counts in a transcript already show where cost jumped,
+  with no replay. Build the plot, not the bisection.
+- `corbage`: Pichay (arXiv 2603.09023) already evicts old tool results to a handle and pins what is asked for
+  again. Left: promoting a referenced output to a distilled note.
+- `leidout`: memories that strengthen on use and fade exist (MemoryBank, arXiv 2305.10250). Left: boxes that
+  schedule what loads at start, with "the session had to re-derive it" as the failed review.
+- `baladger`: per-component ablation scores exist (Scylla, arXiv 2602.08765) and so do baseline gates. Left: the
+  two joined as a two-sided ledger a commit gate reads.
+- `surity`: fidelity of compressed context is checked offline against the source (arXiv 2605.17304). Left: a
+  check line that travels with the note, so a reader tests its own reading with no source.
+- `antigram`: a lessons plugin with a match-only hook, and an "immunity" preprint with decaying fingerprints,
+  were found in search results only (their pages would not open here). Left: rare-trigram signatures, and
+  keeping an antibody by whether its lesson was heeded.
+- `reckonit`: commit plus test status plus next steps is Anthropic's own long-running practice. Left: storing no
+  state summary at all, and one fix command.
+- `bloon`: a Bloom filter over tool calls exists; content-hash read dedup exists. Left: one copy-free filter
+  over all output, and a cross-session "unchanged since digested".
+- `tiche`: Claude Code's status line already gives the cache's expiry and the tokens a cold re-read would cost.
+  Left: pricing the re-read against a fresh start from the handoff, for this session.
+- `colper`: a verifier that gates a helper's output is established (arXiv 2605.17998). Left: a claim-by-claim
+  vote by script and the stated zero cost to the lead of a rejected card.
+- `raiff`: one handoff checked against the repo exists. Left: two independent handoffs compared, only the
+  disagreeing lines passed on.
+- `armer`: planted-waste tests with a clean control exist for waste detectors. Left: making it a gate every
+  saver must pass against the waste it claims to fix.
 
 Three systems these make with the first breeding:
 - **An immune memory**: `antigram` (recognise), `leidout` (what is kept near), `bloon` (seen before), `corbage`
