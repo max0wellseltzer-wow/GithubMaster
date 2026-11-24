@@ -10,14 +10,15 @@ every later turn, and the lines of a changed file that did not change are alread
 unchanged re-read is one line); delta: a changed re-read is its diff. They never answer the same read: one acts only
 when the text is the same, the other only when it differs. Stacks on anything, reads.once included.
 Cost every session: nothing at start; one hook process after every Read, no tokens unless it acts, then fewer. Its
-state holds the text of every file the session read, in the system temp folder.
+state holds the text of every file the session read, one file per read, in the system temp folder.
 Quality floor (card 64 of ticket 19): edits after a diff-read still apply first time. Kill test: an edit fails for
 a stale anchor. Not measured in a live session: no bench row. What code can show, seen on real data 2026-11-24:
-every file a commit modified, read before and again after it. GithubMaster, its 170 commits: 510 re-reads, it acted
+every file a commit modified, read before and again after it. GithubMaster, its 170 commits at 6df6e94: 510 re-reads, it acted
 on 397 (the rest: a diff over half the file, or over 1 MB), 7,322,088 bytes became 879,252 (8.3x smaller);
 `patch` rebuilt the new file from the kept copy and the diff exactly in 397 of 397, so an anchor taken from it is
-the file's own. /home/user/brain, its 19 commits: 27 re-reads, 22 acted, 418,950 bytes became 51,886 (8.1x), 22 of
-22 rebuilt. In this machine's transcripts (9 Reads with a kept result) it would have acted 0 times: no read there
+the file's own. /home/user/brain at 63a32f9, its 19 commits, only files ending .py .md .txt .toml .json .yaml .yml .sh .canvas:
+27 re-reads, 22 acted, 418,950 bytes became 51,886 (8.1x), 22 of 22 rebuilt; every modified file (its .jsonl too):
+39 re-reads, 31 acted, 2,893,000 bytes became 382,336 (7.6x), 31 of 31 rebuilt. In this machine's transcripts (9 Reads with a kept result) it would have acted 0 times: no read there
 followed a change to the same file.
 Safe to run again.
 """
