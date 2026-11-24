@@ -26,7 +26,7 @@ def install(repo: Path) -> None:
     dest = repo / ".claude" / "hooks" / "trim_pointer.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "trim_pointer.py", dest)
-    settings_merge.unhook(repo, "trim_pointer.py")       # its own Bash-only hook from before 2026-11-23, or the tool runs it twice
+    settings_merge.unhook(repo, "trim_pointer.py", "Bash")   # its own Bash-only hook from before 2026-11-23, or the tool runs it twice
     settings_merge.merge(repo, {
         "PostToolUse": [{"matcher": "Bash|PowerShell", "hooks": [{"type": "command", "command": HOOK}]}],
     })
