@@ -25,7 +25,6 @@ Safe to run again: the copy in the workspace is replaced by this one.
 """
 
 import re
-import shutil
 import sys
 from pathlib import Path
 
@@ -38,13 +37,7 @@ NAME = "changelog.py"
 
 
 def install(repo: Path) -> Path:
-    repo = Path(repo).resolve()
-    if not repo.is_dir():
-        raise SystemExit(f"REFUSED: {repo} is not a folder. Nothing was written.")
-    dest = repo / ".claude" / "hooks" / NAME
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(HERE / NAME, dest)
-    return dest
+    return settings_merge.place(HERE, repo, NAME)
 
 
 def refused(act) -> str:
