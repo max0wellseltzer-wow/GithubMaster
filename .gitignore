@@ -1,3 +1,6 @@
 # added by graphify.base: the graph is rebuilt, never committed
 graphify-out/
 .claude/rules/fractal/
+
+# added by a preset: its limits are this clone's own, put back by readyGHM
+.claude/settings.local.json
