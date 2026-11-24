@@ -5,7 +5,8 @@
 
 Copies decider.py, and memory.recipes' recipes.py as its transcript reader (not wired: memory.recipes' own hooks are
 not added), to <repo>/.claude/hooks/, and wires decider.py as a UserPromptSubmit and a Stop hook. Each prompt gets two
-lines asking for `Falsifier: <command>` before a change; at the reply's end a session that changed files is sent
+lines asking for `Falsifier: <command>` before a change (read also with backticks and words after, after "run", as a
+bullet, in bold); caches a command leaves and files git ignores are not a change; at the reply's end a session that changed files is sent
 back once when it named none, or when no command it ran holds the one it named. Why: Max's order 75, the decider
 first (ticket 16, row 31): a test chosen before the build is chosen to fail it, one chosen after to pass it.
 Cost every session: nothing at start; ASK, 193 bytes, with every prompt; one extra turn when it sends a reply back.
@@ -42,9 +43,38 @@ def install(repo: Path) -> Path:
     hooks.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(READER, hooks / "recipes.py")
     shutil.copyfile(HERE / "decider.py", hooks / "decider.py")
-    hook = [{"type": "command", "command": HOOK}]
-    settings_merge.merge(repo, {"UserPromptSubmit": [{"hooks": hook}], "Stop": [{"hooks": hook}]})
+    hook = lambda: [{"type": "command", "command": HOOK}]  # noqa: E731  one dict a group: each gets its own timeout
+    settings_merge.merge(repo, {"UserPromptSubmit": [{"hooks": hook()}], "Stop": [{"hooks": hook()}]})
     return hooks / "decider.py"
+
+
+def quiet(repo: Path, tool: Path, log: Path) -> list:
+    """Caches and ignored files a command leaves are no change; a falsifier from an earlier prompt does not count."""
+    bad, git = [], lambda *args: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=repo, capture_output=True)  # noqa: E731
+    hook = lambda told: subprocess.run([sys.executable, "-S", "-B", str(tool)], input=json.dumps(dict(told, cwd=str(repo))),  # noqa: E731
+                                       capture_output=True, text=True, cwd=repo).stdout
+    (repo / ".gitignore").write_text("build/\n", encoding="utf-8")
+    git("add", "-A"), git("commit", "-qm", "base")
+    hook({"hook_event_name": "UserPromptSubmit", "prompt": "x"})
+    for name in ("__pycache__/a.cpython-312.pyc", ".pytest_cache/v/cache/nodeids", "sub/__pycache__/b.pyc", "build/out.txt"):
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_bytes(b"x")
+    events = [{"type": "user", "message": {"content": "what is 2+2?"}},
+              {"type": "assistant", "message": {"content": [{"type": "text", "text": "4"},
+               {"type": "tool_use", "id": "t0", "name": "Bash", "input": {"command": "python3 -m pytest -q"}}]}}]
+    log.write_text("\n".join(map(json.dumps, events)), encoding="utf-8")
+    said = hook({"hook_event_name": "Stop", "transcript_path": str(log)})
+    bad += [f"caches and ignored files a command left were taken as a change: {said}"] * bool(said)
+    run = {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "python3 -m pytest -q"}}
+    edit = {"type": "tool_use", "id": "t2", "name": "Edit", "input": {"file_path": str(repo / "a.py")}}
+    events = [{"type": "user", "message": {"content": "first"}},
+              {"type": "assistant", "message": {"content": [{"type": "text", "text": "Falsifier: `python3 -m pytest -q`"}, run]}},
+              {"type": "user", "message": {"content": "second"}},
+              {"type": "assistant", "message": {"content": [{"type": "text", "text": "done"}, edit, run]}}]
+    log.write_text("\n".join(map(json.dumps, events)), encoding="utf-8")
+    said = hook({"hook_event_name": "Stop", "transcript_path": str(log)})
+    bad += [f"a falsifier named before the last prompt was counted: {said!r}"] * ("named no" not in said)
+    return bad
 
 
 def selftest() -> int:
@@ -82,6 +112,17 @@ def selftest() -> int:
     ask()
     (repo / "b.py").write_text("x = 1\n", encoding="utf-8")       # an edit made by shell: no Edit tool in the transcript
     bad += ["a change made by shell, with no falsifier, was let go"] * ('"block"' not in stop("done", [("Bash", {"command": "echo x > b.py"})]))
+    test = ("Bash", {"command": "python -m pytest -q tests/test_a.py"})
+    for form in ("Falsifier: `python -m pytest -q tests/test_a.py` (fails if a.py is wrong)",
+                 "Falsifier: run `python -m pytest -q tests/test_a.py`", "- Falsifier: `python -m pytest -q tests/test_a.py`",
+                 "**Falsifier**: `python -m pytest -q tests/test_a.py`", "Falsifier: run python -m pytest -q tests/test_a.py"):
+        bad += [f"a falsifier named and run as {form!r} was sent back"] * bool(stop(form, [edit, test]))
+    stamp = settings_merge.LIMITS.get("Stop", settings_merge.LIMIT)
+    bad += [f"the Stop hook does not have its own timeout ({stamp})"] * (wired["Stop"][0]["hooks"][0].get("timeout") != stamp
+                                                                       or wired["Stop"][0]["hooks"] is wired["UserPromptSubmit"][0]["hooks"])
+    bad += quiet(repo, tool, log)
+    shutil.rmtree(repo, ignore_errors=True)
+    log.unlink()
     for item in bad:
         print("  " + item)
     print("LIFT DECIDER FAILED" if bad else "LIFT DECIDER OK (asked at each prompt; no falsifier, or one not run, sent back once)")
