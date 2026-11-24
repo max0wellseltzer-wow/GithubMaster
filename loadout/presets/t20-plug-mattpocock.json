@@ -14,8 +14,7 @@
     "cache.keep",
     "compact.base",
     "subagents.base",
-    "plugins.on --on caveman@caveman --on context7@claude-plugins-official",
-    "plugins.on --on mattpocock-skills@mattpocock"
+    "plugins.on --on caveman@caveman --on context7@claude-plugins-official --on mattpocock-skills@mattpocock"
   ],
   "env": {
     "BASH_MAX_OUTPUT_LENGTH": "12000",
