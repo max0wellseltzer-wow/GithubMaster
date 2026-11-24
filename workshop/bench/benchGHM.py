@@ -906,6 +906,52 @@ def unused(repo: Path, model: str, transcripts: Path = Path.home() / ".claude" /
     return lines
 
 
+def ttl(paths: list[Path], write_1h: float = 2.0, write_5m: float = 1.25, read: float = 0.1) -> dict:
+    """Would a 5-minute prompt cache cost less than the 1-hour one on these transcripts? (CLAUDE_CODE_PROMPT_CACHE_TTL,
+    "5m" or "1h"; Claude Code's own help: automatic is 1 hour on a subscription, and 1-hour writes are billed higher.)
+    Each API call after a session's first, by its gap since the call before: under 5 minutes both caches hold and
+    only the write price differs; past 5 minutes the 5-minute cache is gone, so all it would have read is written
+    again. Prices in units of the input price. Returns calls, the share of gaps over 5 minutes, and both costs."""
+    from datetime import datetime
+    out = {"calls": 0, "late": 0, "cost_1h": 0.0, "cost_5m": 0.0}
+    for path in paths:
+        last, seen = None, set()
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            if '"usage"' not in line:
+                continue
+            try:
+                event = json.loads(line)
+                message = event.get("message") or {}
+                when = datetime.fromisoformat(str(event.get("timestamp")).replace("Z", "+00:00")).timestamp()
+            except ValueError:
+                continue
+            used = message.get("usage")
+            if event.get("type") != "assistant" or not used or message.get("id") in seen:
+                continue
+            seen.add(message.get("id"))
+            gap, last = (None if last is None else when - last), when
+            if gap is None:
+                continue
+            wrote, kept = int(used.get("cache_creation_input_tokens") or 0), int(used.get("cache_read_input_tokens") or 0)
+            out["calls"] += 1
+            out["late"] += gap > 300
+            out["cost_1h"] += wrote * write_1h + kept * read
+            out["cost_5m"] += (wrote * write_5m + kept * read) if gap <= 300 else (wrote + kept) * write_5m
+    return out
+
+
+def ttl_selftest() -> bool:
+    import tempfile
+    folder = Path(tempfile.mkdtemp())
+    call = lambda second, wrote, kept, n: json.dumps({"type": "assistant", "timestamp": f"2026-11-23T10:{second // 60:02d}:{second % 60:02d}Z",  # noqa: E731
+                                                     "message": {"id": n, "usage": {"cache_creation_input_tokens": wrote, "cache_read_input_tokens": kept}}})
+    (folder / "a.jsonl").write_text("\n".join([call(0, 100, 0, "a"), call(30, 10, 100, "b"), call(30, 10, 100, "b"),
+                                               call(630, 10, 110, "c")]), encoding="utf-8")
+    got = ttl([folder / "a.jsonl"])
+    return (got["calls"] == 2 and got["late"] == 1 and abs(got["cost_1h"] - (20 + 10 + 20 + 11)) < 1e-9
+            and abs(got["cost_5m"] - (12.5 + 10 + 150)) < 1e-9)
+
+
 def rent_selftest() -> bool:
     """The rent ledger and the start-load table on made-up rows: no session, no tokens."""
     row = lambda arm, cost, cw, right="RIGHT": {"sheet": "s", "q": "x", "model": "m", "arm": arm,  # noqa: E731
@@ -917,7 +963,7 @@ def rent_selftest() -> bool:
             and any(l.startswith("| b | p ") and "-0.100" in l and "1/1 / 0/1" in l and "too few runs" in l for l in lines)
             and "RECEIPT" in rent([row("p", c, 1) for c in (0.3, 0.35, 0.4)] + [row("p~a", c, 1) for c in (0.5, 0.6, 0.7)])[2]
             and "no receipt yet" in rent([row("p", c, 1) for c in (0.3, 0.5, 0.6)] + [row("p~a", c, 1) for c in (0.4, 0.6, 0.7)])[2]
-            and unused_selftest() and len(lines) == 5 and len(faked) == len(START_PARTS) and "(-100)" in faked[1])
+            and unused_selftest() and ttl_selftest() and len(lines) == 5 and len(faked) == len(START_PARTS) and "(-100)" in faked[1])
 
 
 def exam_selftest() -> bool:
@@ -1149,6 +1195,8 @@ def main() -> int:
                     "question's measures go to usage.txt. Costs tokens")
     ap.add_argument("--rent", action="store_true", help="what each piece of a preset bought: its leave-one-out arms "
                     "in usage.txt against the whole preset, per question. Reads only")
+    ap.add_argument("--ttl", type=int, metavar="N", help="on the newest N transcripts: would a 5-minute prompt cache "
+                    "(CLAUDE_CODE_PROMPT_CACHE_TTL=5m) cost less than the 1-hour one? Reads only")
     ap.add_argument("--unused", metavar="REPO", help="what a session in REPO loads at start that no transcript on "
                     "this PC ever called: candidates to cut. One one-turn session, then reads only")
     ap.add_argument("--startload", metavar="REPO", help="what a session in REPO carries before anyone types, by "
@@ -1156,6 +1204,12 @@ def main() -> int:
     a = ap.parse_args()
     if a.rent:
         print("\n".join(rent()))
+        return 0
+    if a.ttl:
+        paths = sorted((Path.home() / ".claude" / "projects").rglob("*.jsonl"), key=lambda p: p.stat().st_mtime)[-a.ttl:]
+        got = ttl(paths)
+        print(f"{len(paths)} transcripts, {got['calls']} calls; {got['late'] / max(got['calls'], 1):.1%} after a gap over 5 minutes; "
+              f"cache cost with a 5-minute cache = {got['cost_5m'] / max(got['cost_1h'], 1):.3f} x the 1-hour cache's")
         return 0
     if a.unused:
         print("\n".join(unused(Path(a.unused).resolve(), a.model)))
