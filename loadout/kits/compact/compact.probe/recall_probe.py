@@ -37,6 +37,8 @@ def plant(source: Path, folder: Path, count: int, seed: int) -> dict[int, int]:
     """Copy `count` of the repo's tracked text files into folder/data, one FACT line planted in each one's middle."""
     names = subprocess.run(["git", "ls-files", "*.py", "*.md"], cwd=source, capture_output=True, text=True).stdout.splitlines()
     sized = sorted(n for n in names if (source / n).is_file() and 2000 <= (source / n).stat().st_size <= 16000)
+    if len(sized) < count:
+        raise SystemExit(f"REFUSED: {source} has {len(sized)} tracked .py/.md files of 2 to 16 KB, fewer than {count}. Nothing was written.")
     pick, codes = random.Random(seed), {}
     (folder / "data").mkdir(parents=True)
     for number, name in enumerate(pick.sample(sized, count), 1):
@@ -65,14 +67,15 @@ def claude(folder: Path, prompt: str, model: str, *more: str) -> dict:
 
 
 def ended(folder: Path, session: str) -> None:
-    """Run the folder's Stop hooks once on the session, as Claude Code does when a reply ends."""
+    """Run the folder's Stop hooks once on the session, as Claude Code does when a reply ends: with the settings' env."""
     settings = folder / ".claude" / "settings.json"
-    groups = json.loads(settings.read_text(encoding="utf-8")).get("hooks", {}).get("Stop", []) if settings.is_file() else []
+    held = json.loads(settings.read_text(encoding="utf-8")) if settings.is_file() else {}
+    groups, env = held.get("hooks", {}).get("Stop", []), {k: str(v) for k, v in held.get("env", {}).items()}
     log = next(Path.home().glob(f".claude/projects/*/{session}.jsonl"), None)
     told = json.dumps({"hook_event_name": "Stop", "cwd": str(folder), "session_id": session, "transcript_path": str(log)})
     for hook in (h for group in groups for h in group.get("hooks", []) if not h.get("async")):
         subprocess.run(hook["command"], shell=True, input=told, text=True, cwd=folder, capture_output=True,
-                       env={**os.environ, "CLAUDE_PROJECT_DIR": str(folder)}, timeout=120)
+                       env={**os.environ, **env, "CLAUDE_PROJECT_DIR": str(folder)}, timeout=120)
 
 
 def arm(folder: Path, session: str, label: str, step: str, pieces: list[str], codes: dict, model: str, tools: str) -> str:
@@ -101,19 +104,49 @@ def arm(folder: Path, session: str, label: str, step: str, pieces: list[str], co
 
 def selftest() -> int:
     import tempfile
-    bad, folder = [], Path(tempfile.mkdtemp()) / "probe"
+    bad, top = [], Path(tempfile.mkdtemp())
+    folder = top / "probe"
     source = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=Path(__file__).resolve().parent,
                                  capture_output=True, text=True).stdout.strip())        # the repo this copy is in
-    codes = plant(source, folder, 4, 79)
-    texts = [p.read_text(encoding="utf-8") for p in sorted((folder / "data").glob("part*.txt"))]
-    bad += ["not 4 files, each with one FACT line"] * (len(texts) != 4 or any(t.count("\nFACT part") != 1 for t in texts))
-    bad += ["a planted file is not a real file of the repo plus one line"] * any(len(t) < 2000 for t in texts)
-    bad += ["the same seed drew other files or codes"] * (plant(source, folder.with_name("again"), 4, 79) != codes)
+    try:
+        codes = plant(source, folder, 4, 79)
+        texts = [p.read_text(encoding="utf-8") for p in sorted((folder / "data").glob("part*.txt"))]
+        bad += ["not 4 files, each with one FACT line"] * (len(texts) != 4 or any(t.count("\nFACT part") != 1 for t in texts))
+        bad += ["a planted file is not a real file of the repo plus one line"] * any(len(t) < 2000 for t in texts)
+        bad += ["the same seed drew other files or codes"] * (plant(source, folder.with_name("again"), 4, 79) != codes)
+    except SystemExit as refused:                                # a repo too small to draw from: say so, do not crash
+        bad.append(f"the repo this copy is in cannot be drawn from: {refused}")
+        codes = {1: 11111, 2: 22222, 3: 33333, 4: 44444}
+    subprocess.run(["git", "init", "-q", str(top / "small")], capture_output=True)
+    try:
+        plant(top / "small", top / "small-probe", 4, 79)
+        bad.append("an empty repo was drawn from")
+    except SystemExit:
+        bad += ["a refused draw wrote something"] * (top / "small-probe").exists()
     answer = f"part01 {codes[1]}\npart02 unknown\npart03 12345\npart04: {codes[4]}"
     bad += [f"scored {score(answer, codes)}, not (2, 1, 1)"] * (score(answer, codes) != (2, 1, 1))
+    piece = top / "piece.py"                                     # an arm's piece: a Stop hook, and an env the hook needs
+    hook = f"{sys.executable} -c \"import os; open('seen', 'w').write(os.environ.get('GHM_T', '') + ' ' + os.environ['CLAUDE_PROJECT_DIR'])\""
+    piece.write_text("import json, pathlib, sys\nd = pathlib.Path(sys.argv[1], '.claude'); d.mkdir(parents=True)\n(d / 'settings.json').write_text("
+                     f"json.dumps({{'env': {{'GHM_T': 'brief'}}, 'hooks': {{'Stop': [{{'hooks': [{{'type': 'command', 'command': {hook!r}}}]}}]}}}}))\n",
+                     encoding="utf-8")
+    calls, real = [], globals()["claude"]
+    globals()["claude"] = lambda where, prompt, model, *more: calls.append((prompt, more)) or {
+        "session_id": "forked" if prompt == "/compact" else "asked", "result": answer, "total_cost_usd": 0.01}
+    try:
+        lines = {step: arm(folder, "read1", step, step, [str(piece)], codes, "haiku", "") for step in ("none", "compact", "clear")}
+    finally:
+        globals()["claude"] = real
+    seen = (folder / "seen").read_text(encoding="utf-8") if (folder / "seen").is_file() else ""
+    bad += [f"the arm's Stop hook ran without the settings' env or the project dir: {seen!r}"] * (seen != f"brief {folder}")
+    want = [(ASK, ("--tools", "", "--resume", "read1", "--fork-session")), ("/compact", ("--resume", "read1", "--fork-session")),
+            (ASK, ("--tools", "", "--resume", "forked")), (ASK, ("--tools", ""))]
+    bad += [f"the arms asked {calls}, not a fork, a compacted fork, and a fresh session"] * (calls != want)
+    bad += [f"an arm's line is not scored 2 right, 1 unknown, 1 wrong: {lines}"] * any(
+        "right 2 of 4, unknown 1, wrong 1" not in line for line in lines.values())
     for item in bad:
         print("  " + item)
-    print("RECALL PROBE FAILED" if bad else "RECALL PROBE OK (4 real files planted by seed; scored right, unknown, wrong)")
+    print("RECALL PROBE FAILED" if bad else "RECALL PROBE OK (4 real files planted by seed; scored; three arms run with their hooks' env)")
     return 1 if bad else 0
 
 
