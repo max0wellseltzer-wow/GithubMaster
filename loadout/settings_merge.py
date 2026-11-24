@@ -46,6 +46,16 @@ PYTHON_FLAGS = re.compile(r"^python(\s+-[A-Za-z]+)*\s+")
 # (code.claude.com/docs/en/hooks, read 2026-11-17). Every hook an installer writes gets three times that;
 # a timeout already written on a hook is kept. Running an installer again stamps a workspace made before this.
 LIMIT, LIMITS = 1800, {"UserPromptSubmit": 90}
+# One hook is allowed longer: cache.handoff's idle timer waits 50 minutes before it may speak, so it gets an hour
+# (Max, 2026-11-24: "THe rule gets a exception for that hook."). Keyed by a part of the hook's command.
+LONGER = {'idle_handoff.py" --wait': 3600}
+
+
+def limit(event: str, hook: dict) -> int:
+    """The time limit a hook gets: its own where LONGER names its command, else its event's, else LIMIT."""
+    return next((seconds for part, seconds in LONGER.items() if part in hook.get("command", "")), LIMITS.get(event, LIMIT))
+
+
 # What this PC's owner is called. One line in a file in the home folder, so it is the same for every clone and
 # worktree of GithubMaster on the PC and is never committed with it. NOBODY is said where no name was given.
 OWNER_FILE = Path.home() / ".claude" / "ghm-owner.txt"
@@ -116,7 +126,7 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: 
         have = settings.setdefault("hooks", {}).setdefault(event, [])
         for group in groups:
             for hook in group.get("hooks", []):          # Max, 2026-11-17: three times the time a hook is allowed
-                hook.setdefault("timeout", LIMITS.get(event, LIMIT))
+                hook.setdefault("timeout", limit(event, hook))
             same = [i for i, old in enumerate(have) if script(old) == script(group)]
             if same:
                 for new, old in zip(group.get("hooks", []), have[same[0]].get("hooks", [])):
@@ -140,7 +150,7 @@ def limits(repo: Path) -> int:
     bare = [(event, hook) for event, groups in settings.get("hooks", {}).items() for group in groups
             for hook in group.get("hooks", []) if "timeout" not in hook]
     for event, hook in bare:
-        hook["timeout"] = LIMITS.get(event, LIMIT)
+        hook["timeout"] = limit(event, hook)
     if bare:
         save(target, settings)
     return len(bare)
