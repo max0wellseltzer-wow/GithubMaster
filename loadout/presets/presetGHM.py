@@ -133,8 +133,17 @@ def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
     import tempfile
     repo = Path(repo).resolve()
     common = subprocess.run(["git", "-C", str(repo), "rev-parse", "--git-common-dir"], capture_output=True, text=True)
+    if common.returncode and repo.is_dir() and any((child / ".git").exists() for child in repo.iterdir() if child.is_dir()):
+        # A folder that holds repos is the session's folder when a session has several (a cloud session with two
+        # repos starts in their parent): hooks load from there, not from the repos. Git is started in it with every
+        # path excluded, so it can carry the preset and git sees nothing (proven live 2026-11-24: in such a folder
+        # the hooks fired, SessionStart and Stop; git status empty in the folder and in each repo).
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        with open(repo / ".git" / "info" / "exclude", "a", encoding="utf-8") as exclude:
+            exclude.write("*\n")
+        common = subprocess.run(["git", "-C", str(repo), "rev-parse", "--git-common-dir"], capture_output=True, text=True)
     if common.returncode:
-        raise SystemExit(f"{repo} is not a git repository: nothing was changed")
+        raise SystemExit(f"{repo} is not a git repository, nor a folder of repos: nothing was changed")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         stage = Path(tmp) / "stage"
         subprocess.run(["git", "init", "-q", str(stage)], check=True)
@@ -232,6 +241,12 @@ def selftest() -> int:
         bad.append("a local apply accepted a folder that is no git repository")
     except SystemExit:
         pass
+    apply_local("one", tmp, root)                         # a folder holding repos: a multi-repo session's folder
+    outer = subprocess.run(["git", "-C", str(tmp), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
+    inner = subprocess.run(["git", "-C", str(kept), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
+    bad += [f"a folder of repos did not take the preset with git seeing nothing: {outer!r} {inner!r}"] * (
+        outer != "" or inner != "A  tracked.txt" or not json.loads((tmp / ".claude" / "settings.local.json").read_text(
+            encoding="utf-8")).get("hooks"))
     home = tmp / "home"
     (home / ".claude").mkdir(parents=True)
     (home / ".claude" / "settings.json").write_text('{"enabledPlugins": {"on@m": true, "off@m": true}}', encoding="utf-8")
