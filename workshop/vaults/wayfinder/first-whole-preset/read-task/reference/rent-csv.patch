@@ -1,75 +1,30 @@
 diff --git a/workshop/bench/benchGHM.py b/workshop/bench/benchGHM.py
-index ca8cd65..6816d90 100644
+index c681983..443f09a 100644
 --- a/workshop/bench/benchGHM.py
 +++ b/workshop/bench/benchGHM.py
-@@ -1028,7 +1028,7 @@ def paired_selftest() -> bool:
-             and paired("a", "c", contest(set(), set()))[0].startswith("no question") and false_wins <= 2000 * ALPHA)
- 
- 
--def rent(rows: list[dict] | None = None) -> list[str]:
-+def rent_pairs(rows: list[dict] | None = None) -> list[dict]:
-     """Max's rent ledger (PROTOCOL_RENT_LEDGER: "every order billed against evidence"), for pieces: each
-     `<preset>~<piece>` arm against `<preset>` on the same sheet, question, phase, model and implements. A piece's
-     receipt is what its absence cost: more list cost, cache written and turns, or fewer right. A piece with no
-@@ -1066,8 +1066,7 @@ def rent(rows: list[dict] | None = None) -> list[str]:
-             return ""
-         gap = max(min(a) - max(b), min(b) - max(a)).days if a and b else 0
-         return f" (STALE: the two sides ran {gap} days apart)" if gap > CONTROL_DAYS else ""
--    lines = ["| piece | preset | question | runs (with/without) | its absence costs $ | $ with | $ without | cache write | turns | "
--             "right with / without | verdict |", "|---|---|---|---|---|---|---|---|---|---|---|"]
-+    out = []
-     for (sheet, q, phase, model, _), arms in sorted(groups.items(), key=str):
-         def whole_of(arm: str) -> str:                          # "p~a@v" -> "p@v"
-             name, _, version = arm.partition("@")
-@@ -1078,15 +1077,41 @@ def rent(rows: list[dict] | None = None) -> list[str]:
-                   if "bare" in arms and arm and arm != "bare" and "~" not in arm.partition("@")[0]]
-         for arm, whole, without in sorted(pairs, key=lambda p: str(p[0])):
-             name, _, version = arm.partition("@")
--            lines.append(f"| {' + '.join(name.split('~')[1:])} | {name.split('~')[0]} {version} | {q}{f' phase {phase}' if phase else ''} ({model}) | "
--                         f"{len(whole)}/{len(without)} | {mean(without, 'cost_list_usd') - mean(whole, 'cost_list_usd'):+.3f} | "
--                         f"{min(span(whole)):.2f}-{max(span(whole)):.2f} | {min(span(without)):.2f}-{max(span(without)):.2f} | "
--                         f"{mean(without, 'cache_write') - mean(whole, 'cache_write'):+,.0f} | "
--                         f"{mean(without, 'turns') - mean(whole, 'turns'):+.1f} | {right(whole)} / {right(without)} | "
--                         f"{verdict(whole, without)}{stale(whole, without)} |")
-+            out.append({"piece": " + ".join(name.split("~")[1:]), "preset": name.split("~")[0], "version": version, "q": q,
-+                        "phase": phase, "model": model, "whole": whole, "without": without,
-+                        "absence": f"{mean(without, 'cost_list_usd') - mean(whole, 'cost_list_usd'):+.3f}",
-+                        "cost_with": f"{min(span(whole)):.2f}-{max(span(whole)):.2f}",
-+                        "cost_without": f"{min(span(without)):.2f}-{max(span(without)):.2f}",
-+                        "cache_write": f"{mean(without, 'cache_write') - mean(whole, 'cache_write'):+,.0f}",
-+                        "turns": f"{mean(without, 'turns') - mean(whole, 'turns'):+.1f}",
-+                        "right": f"{right(whole)} / {right(without)}", "verdict": f"{verdict(whole, without)}{stale(whole, without)}"})
-+    return out
-+
-+
-+def rent(rows: list[dict] | None = None) -> list[str]:
-+    """The rent ledger as a Markdown table: one line a comparison of `rent_pairs`."""
-+    lines = ["| piece | preset | question | runs (with/without) | its absence costs $ | $ with | $ without | cache write | turns | "
-+             "right with / without | verdict |", "|---|---|---|---|---|---|---|---|---|---|---|"]
-+    lines += [f"| {c['piece']} | {c['preset']} {c['version']} | {c['q']}{(' phase ' + str(c['phase'])) if c['phase'] else ''} ({c['model']}) | "
-+              f"{len(c['whole'])}/{len(c['without'])} | {c['absence']} | {c['cost_with']} | {c['cost_without']} | {c['cache_write']} | "
-+              f"{c['turns']} | {c['right']} | {c['verdict']} |" for c in rent_pairs(rows)]
+@@ -1266,6 +1266,21 @@ def rent(rows: list[dict] | None = None) -> list[str]:
      return lines if len(lines) > 2 else ["no leave-one-out rows yet: run --exam with --arm <preset> --arm <preset>~<piece>"]
  
  
 +def rent_csv(rows: list[dict] | None = None) -> list[str]:
-+    """The same comparisons, in the same order, as CSV lines: piece, preset, question, runs_with, runs_without,
-+    absence_cost_usd, verdict. Written with the csv module, so a field that holds a comma is quoted."""
++    """The rent ledger's comparisons, in rent()'s own order, as CSV lines: piece, preset, question, runs_with,
++    runs_without, absence_cost_usd, verdict. Read from the table rent() builds, so nothing is computed twice;
++    written with the csv module, so a field that holds a comma is quoted."""
 +    import csv
 +    import io
 +    out = io.StringIO()
 +    sheet = csv.writer(out, lineterminator="\n")
 +    sheet.writerow(["piece", "preset", "question", "runs_with", "runs_without", "absence_cost_usd", "verdict"])
-+    for c in rent_pairs(rows):
-+        sheet.writerow([c["piece"], c["preset"], f"{c['q']} phase {c['phase']}" if c["phase"] else c["q"], len(c["whole"]), len(c["without"]),
-+                        c["absence"], c["verdict"]])
++    for line in rent(rows)[2:]:
++        piece, preset, question, runs, absence, *_between, verdict = (cell.strip() for cell in line.strip().strip("|").split("|"))
++        sheet.writerow([piece, preset.split(" ")[0], question.rsplit(" (", 1)[0], *runs.split("/"), absence, verdict])
 +    return out.getvalue().splitlines()
 +
 +
  CONTROL_DAYS = 7     # a control older than this against its other side is not today's control
  
  
-@@ -1511,6 +1536,7 @@ def main() -> int:
+@@ -1697,6 +1712,7 @@ def main() -> int:
      ap.add_argument("--paired", nargs=2, metavar=("ARM", "OTHER"), help="did ARM answer better than OTHER on the same frozen "
                      "questions, or is it a tie: WIN, LOSS or TIE by an exact sign test over the questions that parted them "
                      "(usage.txt rows; --model narrows it)")
@@ -77,10 +32,10 @@ index ca8cd65..6816d90 100644
      ap.add_argument("--rent", action="store_true", help="what each piece of a preset bought: its leave-one-out arms "
                      "in usage.txt against the whole preset, per question. Reads only")
      ap.add_argument("--ttl", type=int, metavar="N", help="on the newest N transcripts: would a 5-minute prompt cache "
-@@ -1536,6 +1562,9 @@ def main() -> int:
+@@ -1731,6 +1747,9 @@ def main() -> int:
          lines = armer()
          print("\n".join(lines))
-         return 1 if any("ARMED" not in line for line in lines) else 0
+         return 1 if any("ARMED" not in line for line in lines[:-1]) else 0
 +    if a.rent_csv:
 +        print("\n".join(rent_csv()))
 +        return 0
