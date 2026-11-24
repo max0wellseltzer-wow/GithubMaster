@@ -1,0 +1,19 @@
+{
+  "name": "race-sutra",
+  "for": "Contest entry (2026-11-24), one question: Does sutra for what Claude writes for Claude pay on top of the tool cut and trim? Judged by the bench against bare and lean-long; not measured yet.",
+  "pieces": [
+    "tools.lean",
+    "trim.pointer",
+    "skills.lang --skill sutra"
+  ],
+  "env": {
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1"
+  },
+  "workflow": [
+    "PRESET race-sutra (a contest entry: follow these steps exactly)",
+    "1. Notes, status and briefs for Claude: /sutra. What Max reads stays plain English.",
+    "2. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "leaves_out": "cards, packet, the other languages"
+}

@@ -1,0 +1,20 @@
+{
+  "name": "race-denytools",
+  "for": "Contest entry (2026-11-24), one question: deny.tools against tools.lean: the other tool cut, with the same savers beside it. Judged by the bench against bare and lean-long; not measured yet.",
+  "pieces": [
+    "deny.base",
+    "deny.tools",
+    "trim.pointer",
+    "cache.keep"
+  ],
+  "env": {
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1"
+  },
+  "workflow": [
+    "PRESET race-denytools (a contest entry: follow these steps exactly)",
+    "1. Fewer turns: batch independent reads and commands into one message.",
+    "2. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "leaves_out": "tools.lean, cards"
+}

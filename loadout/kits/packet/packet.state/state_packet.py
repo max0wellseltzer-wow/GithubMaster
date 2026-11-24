@@ -13,6 +13,12 @@ under a week old (cache.handoff has a session write one before its cache is lost
 uncommitted changes and the packet is under two hours old, so a new session finishes the work in flight without
 re-reading to find it. Under 2 KB, every line from code. Standard library only; copied alone into a repo, so it
 asks git for its folder itself rather than importing rule_guard's helper.
+
+With GHM_PACKET=brief in the settings' env (the piece packet.handbrief sets it) the same facts are laid out as ops-lean's handbrief: L0, Now, Changed,
+Open, Files, Do not redo. Each part has its own byte allowance, so the last part is never the one cut off, and the
+whole stays under 1,470 bytes: 600 tokens at 2.45 bytes a token, the densest this repo has measured. "Do not
+redo" is the commits made since the session began, worded "closed" and "never": in Max's fresh-reader test those
+words were read right 14 times of 14 where "seal" and "refuse" were read right 12 of 14.
 """
 
 import json
@@ -25,6 +31,7 @@ from pathlib import Path
 
 FRESH, CAP, WEEK = 2 * 3600, 2000, 7 * 86400
 HANDOFFS = ("docs/80-sessions/handoffs", "brain/handoffs", "handoffs")     # where cache.handoff writes and layout.project reads
+PARTS = {"L0": 120, "Now": 520, "Changed": 180, "Open": 300, "Files": 150, "Do not redo": 200}     # bytes; 1,470 together
 
 
 def git(repo: Path, *args: str) -> str:
@@ -75,6 +82,40 @@ def transcript(path: str | None) -> tuple[str, str, list[str]]:
     return asked, said, edited
 
 
+def began(path: str | None) -> str:
+    """When the session began, as its transcript's first line says; '' when it cannot be read."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as lines:
+            for line in lines:
+                if '"timestamp"' in line:
+                    return str(json.loads(line).get("timestamp") or "")
+    except (OSError, TypeError, ValueError):
+        pass
+    return ""
+
+
+def brief(repo: Path, transcript_path: str | None = None) -> str:
+    """The same facts as packet(), in the handbrief's six parts, each cut to its own allowance."""
+    asked, said, edited = transcript(transcript_path)
+    root = repo.resolve()
+    names = [Path(p).resolve().relative_to(root).as_posix() if Path(p).resolve().is_relative_to(root) else p for p in edited]
+    status = git(repo, "status", "--short").splitlines()
+    since = began(transcript_path)
+    done = git(repo, "log", f"--since={since}", "--format=%h %s").splitlines() if since else []
+    test = repo / "scratch" / "out" / "last-test.txt"
+    tested = "; last test run: " + test.read_text(encoding="utf-8", errors="replace") if test.is_file() else ""
+    said_parts = {
+        "L0": f"{root.name} on {git(repo, 'branch', '--show-current') or '?'} at {git(repo, 'log', '-1', '--format=%h %s')}",
+        "Now": f"task as last typed: {asked or '(none found)'} / last said: {said or '(none)'}",
+        "Changed": git(repo, "diff", "--shortstat") or "nothing uncommitted differs",
+        "Open": f"uncommitted ({len(status)}): {'; '.join(status) or 'none'}{tested}",
+        "Files": f"{', '.join(names[-8:]) or 'none edited'} (the tree is the authority, not this note)",
+        "Do not redo": ("closed, never do again: " + "; ".join(done)) if done else "nothing closed by a commit yet",
+    }
+    head = f"# Handbrief (by code, {time.strftime('%Y-%m-%d %H:%M')}; nothing in it is a model's claim)"
+    return "\n".join([head] + [f"{name}: {short(said_parts[name], size - len(name) - 6)}" for name, size in PARTS.items()])
+
+
 def short(text: str, size: int) -> str:
     text = re.sub(r"\s+", " ", text).strip()
     return text if len(text) <= size else text[:size] + " …"
@@ -111,13 +152,13 @@ def packet(repo: Path, transcript_path: str | None = None) -> str:
     return text if len(text) <= CAP else text[:CAP] + " …"
 
 
-def reply(told: dict) -> dict | None:
+def reply(told: dict, as_brief: bool = False) -> dict | None:
     repo = Path(told.get("cwd") or ".")
     saved = saved_at(repo)
     if saved is None:
         return None
     if told.get("hook_event_name") == "Stop":
-        saved.write_text(packet(repo, told.get("transcript_path")), encoding="utf-8")
+        saved.write_text((brief if as_brief else packet)(repo, told.get("transcript_path")), encoding="utf-8")
         return None
     if told.get("hook_event_name") != "SessionStart" or not saved.is_file():
         return None
@@ -158,6 +199,15 @@ def selftest() -> int:
     run("commit", "-q", "-am", "done")
     bad += ["a fresh start on a clean tree was given an old packet"] * (given("startup") is not None)
     bad += ["outside git it did something"] * (reply({"hook_event_name": "Stop", "cwd": tempfile.mkdtemp()}) is not None)
+    events[0]["timestamp"] = "2020-01-01T00:00:00Z"
+    events[0]["message"]["content"] = "Add rsi to bars.py " + "and say why " * 200
+    log.write_text("\n".join(json.dumps(e) for e in events), encoding="utf-8")
+    reply({"hook_event_name": "Stop", "cwd": str(repo), "transcript_path": str(log)}, as_brief=True)
+    note = saved.read_text(encoding="utf-8")
+    bad += [f"the handbrief is {len(note.encode())} bytes, over 1,470"] * (len(note.encode()) > sum(PARTS.values()) + 80)
+    bad += [f"the handbrief lacks its part {name}" for name in PARTS if f"\n{name}: " not in note]
+    bad += ["a long task cut off the handbrief's last part"] * ("closed, never do again: " not in note or "done" not in note.splitlines()[-1])
+    bad += ["a /clear did not get the handbrief"] * ("# Handbrief" not in json.dumps(given("clear")))
     for item in bad:
         print("  " + item)
     print("STATE PACKET FAILED" if bad else f"STATE PACKET OK ({len(text)} bytes)")
@@ -171,7 +221,7 @@ if __name__ == "__main__":
         print(packet(Path(sys.argv[2] if len(sys.argv) > 2 else ".")))
         sys.exit(0)
     try:
-        answer = reply(json.loads(sys.stdin.read() or "{}"))
+        answer = reply(json.loads(sys.stdin.read() or "{}"), as_brief=os.environ.get("GHM_PACKET") == "brief")
         if answer:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(json.dumps(answer))
