@@ -208,7 +208,22 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 
 | 34 | `index.count` | built 2026-11-24. `real` counts by one small call a file (good to about 5 tokens). The card's kill test fired on the estimate: fitted on 40 random files of this repo, each left out in turn, worst miss 30.45%, median 3.08% (haiku). So `estimate` refuses here and only `real` counts. 1.87 to 3.23 bytes a token, median 2.445 |
 
-Wave 1 still owed: the two tasks (a long one for fable; one bare fails some of the time). The pieces above that change no session (three measures,
+Wave 1 still owed: the two tasks (a long one for fable; one bare fails some of the time). Not built. What was
+found while building the keeper, so the next session does not find it again:
+
+- "Asked late about things read early" cannot be done by today's bench: `exam_ask` starts every session with
+  `--no-session-persistence`, and a sheet's `resume` is a fresh session (a /clear), not a later turn. The long task
+  needs one new thing in `exam()`: follow-up asks sent into the same session (the result event's session id, then
+  `--resume`), one usage row a turn, as `resume` already gives one row a phase.
+- A shape that uses only real files (Max: "no weak nonapplicable tests"): turn 1 reads a named set of this repo's
+  big files and does the wide task's four changes; later turns ask questions whose truth the repo's own code
+  computes (the form `recall-exam.toml` already has: `key` and `pick`), about the files read in turn 1; then a
+  /clear and a resume that finishes a fifth change. Window 100,000, so it compacts several times.
+- Its grade needs a reference kept the keeper's way (`<id>.reference.patch`) before any round is paid for.
+- `wide-resume` has the same ask and grade as `wide-four`, so the same patch is its reference; a second copy of
+  the file would be a twin. The keeper needs a way to name one patch for two questions without changing a sheet.
+- The headroom task (bare right about 3 in 10): no candidate yet. `wide-four` is right every time on sonnet and
+  opus. Score by how many of the hidden checks pass, which `exam()` does not record today (only RIGHT or WRONG). The pieces above that change no session (three measures,
 one check, the keeper) have nothing for `--rent` to say; their proof is their selftest and the real data named.
 `packet.handbrief` does change a session and is not proven until its resume runs exist.
 
