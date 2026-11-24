@@ -69,3 +69,4 @@
 2026-11-24T06:26 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | opus | 1/1 right | 0 no key | 0 no answer | 2,160,065 tokens | 382 s | $1.69 | wide-exam.toml b3d04fd9397b | arm bare
 2026-11-24T06:32 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | opus | 1/1 right | 0 no key | 0 no answer | 1,798,474 tokens | 385 s | $1.73 | wide-exam.toml b3d04fd9397b | arm lean-deep
 2026-11-24T06:38 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | opus | 1/1 right | 0 no key | 0 no answer | 1,348,611 tokens | 328 s | $1.29 | wide-exam.toml b3d04fd9397b | arm lean-deep~reads.once
+2026-11-24T06:43 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | opus | 1/1 right | 0 no key | 0 no answer | 1,291,539 tokens | 300 s | $1.32 | wide-exam.toml b3d04fd9397b | arm lean-deep~reads.outline
