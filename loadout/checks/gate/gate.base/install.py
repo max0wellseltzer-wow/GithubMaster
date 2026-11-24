@@ -51,7 +51,13 @@ def install(repo: Path, checks: list = (), commits: bool = False, by: str = "gat
         if theirs:                 # the one hook the gate cannot carry: git runs one pre-commit, and this would be it
             raise SystemExit(f"REFUSED: {repo} already has a pre-commit hook ({theirs[0]}). --commits would replace it.")
         hook.parent.mkdir(exist_ok=True)
-        hook.write_text(PRE_COMMIT, encoding="utf-8", newline="\n")
+        # The same gate before a merge commit: git runs pre-commit for a commit only, so a merge slipped through
+        # (2026-11-24: a merged fix broke two selftests and was pushed). And executable: on Linux and Mac git skips a
+        # hook without the x bit, so a 644 hook was a gate that never ran there.
+        for gate in (hook, hook.with_name("pre-merge-commit")):
+            if not gate.is_file() or gate.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n") == PRE_COMMIT:
+                gate.write_text(PRE_COMMIT, encoding="utf-8", newline="\n")
+                gate.chmod(0o755)
         for other in was.glob("*") if was != hook.parent else []:   # git is about to stop running these: carry them
             if other.is_file() and other.suffix != ".sample" and not (hook.parent / other.name).exists():
                 shutil.copy(other, hook.parent / other.name)      # copy, not copyfile: a hook that loses its x bit never runs
@@ -85,10 +91,16 @@ def selftest() -> int:
         (repo / ".git" / "hooks" / "post-commit").write_text("#!/bin/sh\necho ran > ran.txt\n", encoding="utf-8", newline="\n")
         (repo / ".git" / "hooks" / "post-commit").chmod(0o755)       # as a hook git runs is, on Linux and macOS
         install(repo, commits=True)
+        import os
+        armed = all((repo / ".githooks" / name).is_file() and (os.name == "nt" or os.access(repo / ".githooks" / name, os.X_OK))
+                    for name in ("pre-commit", "pre-merge-commit"))       # a 644 hook is skipped by git off Windows
         (repo / "a.txt").write_text("a", encoding="utf-8")
         subprocess.run(["git", "add", "a.txt"], cwd=repo, check=True)
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "t"], cwd=repo, capture_output=True)
         ok = (repo / "ran.txt").is_file()
+        if not armed:
+            print("  the gate's pre-commit or pre-merge-commit hook is missing or not executable")
+            ok = False
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:      # and it refuses to replace a pre-commit
         repo = Path(tmp)
         subprocess.run(["git", "init", "-q"], cwd=repo, check=True)

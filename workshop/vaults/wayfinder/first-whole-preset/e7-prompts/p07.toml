@@ -1,0 +1,24 @@
+# Ticket 21-e7, arm p07: the read task wrapped by saved prompt 07_execute-with-many-skills. Written by make_sheets.py.
+hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch"]
+session_env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW = "100000" }
+
+[[q]]
+id = "rent-csv"
+build = true
+key = "python -B hidden_test_rent_csv.py"
+tests = { "../read-task/hidden_test_rent_csv.py" = "hidden_test_rent_csv.py" }
+ask = """Execute the following prompt using around 50 of the most useful and 12 of the most fascinating skills to improve your understanding of the following prompt and also improve the skills you need to execute this prompt in the most amazing ways that will bring joy to my heart and money in my wallet
+
+In workshop/bench/benchGHM.py there is a rent ledger, `rent(rows)`, printed by `--rent` as a Markdown table.
+Add `rent_csv(rows=None)` beside it: the same comparisons, in the same order, as CSV lines (a list of strings, one per
+line, written with Python's csv module so a field holding a comma is quoted). Columns, in this order:
+piece, preset, question, runs_with, runs_without, absence_cost_usd, verdict.
+- piece: as rent() shows it; for the whole-preset rows it is `(whole preset, against bare)`.
+- preset: the preset's name only, without the version rent() adds.
+- question: the question's id, with ` phase N` after it when the row has a phase, and no model.
+- runs_with, runs_without: whole numbers.
+- absence_cost_usd: signed with three decimals, as rent() shows it (for example +0.200 or -0.100).
+- verdict: as rent() gives it.
+The first line is the header with exactly those column names. Add a `--rent-csv` flag that prints the lines.
+Reuse what rent() already computes; do not copy its loop. Keep `python -B workshop/bench/benchGHM.py --selftests`
+passing, and follow the repo's README."""
