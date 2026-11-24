@@ -41,6 +41,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/memory/memory.graph` | memory.base, plus each note tied to the files it names: a session meets a file's notes when it touches it. | memory.base | max |
 | `kits/memory/memory.indra` | A memory file in indra's layers, loaded in parts: its core at every start, a detail section only when asked for. | not benched yet: run the full bench |  |
 | `kits/memory/memory.recipes` | Workflow memory: a task solved here leaves its recipe (files, commands, the test that passed); a like prompt later is handed it, so the session goes to the files instead of searching for them. | not benched yet: run the full bench |  |
+| `kits/memory/memory.tiers` | The memory a session loads at every start: which files, in what order, and a byte budget for each. | not benched yet: run the full bench |  |
 | `kits/obsidian/obsidian.base` | Make a repo an Obsidian vault: vault settings, where new notes go, which template folder to use. |  | project |
 | `kits/obsidian/obsidian.base+canvas` | Install the architecture canvas (canvas_map.py): the repo drawn for Obsidian, redrawn when a session starts. | graphify.base+map, obsidian.base | max |
 | `kits/obsidian/obsidian.base+dash` | obsidian.base, plus dashboards: live tables over the header block of the repo's notes. |  | full, knowing, max |
