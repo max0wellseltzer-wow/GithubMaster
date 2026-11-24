@@ -153,7 +153,7 @@ is copied into this repo; a card names the file.
 | 009 | `kits/cache/cache.lint` | a moving counter and a printed session id each named with their line, through a shell too; still, settling, failing, matched and non-command hooks told apart | a timestamp to the minute (not caught at the default wait); whether a hook it passes ever breaks a real cache |
 | 008 | `kits/budget/budget.count` | a text is asked about once, then read from the kept file; with no key the answer is "not counted" and no number | the real counter: no key on this machine. One request with a key that is no key was answered 401, so the address and headers are read; no count has been returned |
 | 007 | `kits/budget/budget.meter` | the warm and cold price of the next turn to the cent of a hand-worked case; never blocks a reply | THE CARD'S FLOOR IS NOT MET (below) |
-| 003 | `benchGHM.py --refs` (in the bench, not a kit: it reuses the exam's copy and grading) | a sound grade with its reference passes; the four faults are each named (no reference, a reference that no longer applies, a grade that cannot fail, a grade the reference fails) | on the real wide task it reports "no reference solution": none is stored in the repo. Until one is written, no grade of this map is proven for the repo as it now is |
+| 003 | `benchGHM.py --refs` (in the bench, not a kit: it reuses the exam's copy and grading) | a sound grade with its reference passes; the four faults are each named (no reference, a reference that no longer applies, a grade that cannot fail, a grade the reference fails) | whether a right solution other than the reference passes (a reference shows a grade can pass and can fail, no more) |
 | 010 | `benchGHM.py --rent` marks a verdict STALE (in the bench) | marked when the two sides ran on different machines or more than 7 days apart, and only then; the verdict itself never changes | on the real rows: 0 verdicts marked. Whether bare drifts between rounds (the card's kill test) is not known |
 | 004 | `benchGHM.py --armer` (in the bench: it installs each saver in a throwaway repo) | three made-up savers told apart (acts only on waste, acts on everything, never acts); on the real `trim.pointer`, `reads.once` and `reads.outline`: ARMED, each acted on its planted waste and stayed quiet on 2 or 3 near misses | ITS OWN KILL TEST FIRED (below). Savers with no case yet: every other one |
 | 005 | `benchGHM.py --paired ARM OTHER` (in the bench: it reads the bench's own rows) | the exact sign test against five values worked by hand; WIN, LOSS and TIE each given where due; only the same sheet, model and question are paired; between two arms that are the same, 53 to 72 false wins in 2,000 made-up contests on four seeds (2.7% to 3.6%; the test's bound is 5%) | the card's floor as worded ("TIE in 20 of 20 trials"): at that rate 20 ties in 20 happens about half the time, so no honest test can promise it. What holds is the rate |
@@ -194,8 +194,12 @@ Checks run on them here, each by a command, none from memory:
   `settings_merge.place`, used by all six.
 
 Wave 1 is built. Still owed on it:
-- a reference solution for the wide task (`read-task/reference/wide-four.patch`), without which `--refs` can prove no
-  grade (no card names it);
+- (done, 2026-11-24) a reference solution for the wide task, written by this session and kept as
+  `read-task/reference/wide-four.patch` (`rent-csv.patch` is its first part; `same.txt` gives the resume form the same
+  patch). `--refs` on `wide-exam.toml`, `wide-resume-exam.toml` and `read-exam.toml`: each grade fails on the repo as
+  committed and passes with the reference, 38 seconds, no session. What it costs to keep: an edit near the lines the
+  patch touches (in `benchGHM.py`, `checkupGHM.py`, `presetGHM.py`, `seed.py`) makes it "no longer apply", and the
+  patch is then made again. The long tasks (`long-task/`) have no reference: they run on C:/Autotrade.3;
 - a second reader for 003, 004, 005, 007, 008 and 010 (the two readings done so far found 20 and 18 faults);
 - the pair bench for 006 to 009, on the PC;
 - every proof: no piece has a bench row, and the long tasks and many-question sheets a proof needs do not exist yet.
