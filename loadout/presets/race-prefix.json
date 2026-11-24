@@ -1,0 +1,23 @@
+{
+  "name": "race-prefix",
+  "for": "Contest entry (2026-11-24), one question: How much is saved before anyone types: tools cut, plugins cut, skill listing held to 3%? Judged by the bench against bare and lean-long; not measured yet.",
+  "pieces": [
+    "tools.lean",
+    "plugins.lean"
+  ],
+  "env": {
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1"
+  },
+  "settings": {
+    "skillListingBudgetFraction": 0.03,
+    "autoMemoryEnabled": false,
+    "awaySummaryEnabled": false
+  },
+  "workflow": [
+    "PRESET race-prefix (a contest entry: follow these steps exactly)",
+    "1. Fewer turns: batch independent reads and commands into one message.",
+    "2. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "leaves_out": "every hook that acts during work"
+}
