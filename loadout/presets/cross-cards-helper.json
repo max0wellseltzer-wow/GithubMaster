@@ -1,0 +1,25 @@
+{
+  "name": "cross-cards-helper",
+  "for": "Hybrid contest entry (2026-11-24), crossed from race-cards x race-helper x race-tools. It tests: find by card, hand wide reading to a haiku helper, with the tool cut under both. Built before its parents' round 1 was read; not measured yet.",
+  "pieces": [
+    "tools.lean",
+    "graphify.base",
+    "fractal.base",
+    "fractal.rules",
+    "fractal.herdr",
+    "subagents.base"
+  ],
+  "env": {
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "haiku",
+    "CLAUDE_CODE_SUBAGENT_EFFORT": "medium"
+  },
+  "workflow": [
+    "PRESET cross-cards-helper (a contest entry: follow these steps exactly)",
+    "1. Locate with cards: `fractal.py find`, then `open` one card down. Read by line range, never a whole big file.",
+    "2. Do not read widely yourself: `python .claude/hooks/fractal_helper.py brief <card> \"<task>\"`, run the line it prints, answer from the card it returns.",
+    "3. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "leaves_out": "output savers, packet"
+}

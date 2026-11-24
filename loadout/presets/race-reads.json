@@ -1,0 +1,17 @@
+{
+  "name": "race-reads",
+  "for": "Contest entry (2026-11-24), one question: Do the three read savers pay on their own, where a model reads with Read? Judged by the bench against bare and lean-long; not measured yet.",
+  "pieces": [
+    "reads.once",
+    "reads.outline",
+    "reads.fence"
+  ],
+  "env": {},
+  "workflow": [
+    "PRESET race-reads (a contest entry: follow these steps exactly)",
+    "1. A [read.once] line means the file is already above: use it.",
+    "2. A [read.outline] refusal is the file's map: read the line ranges you need.",
+    "3. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "leaves_out": "everything else"
+}
