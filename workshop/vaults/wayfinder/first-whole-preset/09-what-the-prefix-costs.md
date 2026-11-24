@@ -96,3 +96,15 @@ no 1-hour writes in any: bare median $0.336 ($0.25-0.36) against $0.399 at the d
 ($0.15-0.20) against $0.213. With no person in the run, a 5-minute cache is cheaper. Applied where GithubMaster
 starts sessions itself for one or a few quick calls (judge_check, the bench's replays); the exam keeps what the sheet
 says, so the default stays measured.
+
+## Resume after /clear, five runs an arm (task 4, sonnet, 1-hour cache, 2026-11-23; all right)
+
+| arm | session 1 + 2, median $ | range $ | session 2 alone, median $ | range $ |
+|---|---|---|---|---|
+| bare | 0.568 | 0.33-0.85 | 0.170 | 0.13-0.24 |
+| lean-long | 0.366 | 0.30-0.42 | 0.149 | 0.14-0.16 |
+| lean-long without packet.state | 0.383 | 0.36-0.54 | 0.169 | 0.16-0.35 |
+
+lean-long is 36% cheaper than bare over both sessions. With the packet, session 2 (the one that re-orients) cost
+$0.14-0.16 in five runs out of five; without it $0.16-0.35, one run reaching 21 turns. The ranges touch at $0.16, so
+it is not yet a receipt by the rent rule, but every run with the packet cost no more than the cheapest run without.
