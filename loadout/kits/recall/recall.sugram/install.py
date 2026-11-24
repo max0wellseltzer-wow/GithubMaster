@@ -7,7 +7,8 @@ added to the session stays as short as it was written.
 
 Installs recall.focus (its --path, its refusals), copies sugram.py to .claude/hooks/ (its docstring is the two
 glossary forms it reads) and adds each --glossary, a file in the repo, to "glossary" in .claude/recall.json. A
-glossary that is not a file in the repo, or holds no term, is refused before anything is written. Why: small
+glossary that is not a file in the repo (an absolute path or ../ outside it included), or holds no term, is refused
+before anything is written; one deleted later is skipped by the hook. Why: small
 experiment 04 (ticket 19's experiments page, the strongest lead of 22): with each concept of a terse note expanded
 to a one-line definition inside the index, plain-language queries found the right note first 0.36 -> 0.80 (its
 20 queries) and 0.35 -> 0.87 (15 by haiku); wrong definitions fell below terse.
@@ -30,6 +31,7 @@ Safe to run again.
 
 import shutil
 import sys
+import types
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -39,36 +41,55 @@ import settings_merge  # noqa: E402
 FOCUS = settings_merge.piece(HERE.parent / "recall.focus" / "install.py")
 
 
-def install(repo: Path, glossaries: list[str], paths: list[str] | None = None) -> int:
-    """Returns how many terms the glossaries define; 0 is said by the caller, the files are kept."""
-    repo = Path(repo).resolve()
-    names = [Path(g).as_posix() for g in glossaries or []]
-    bad = [g for g in names if not (repo / g).is_file()]
-    if not names or bad:
-        raise SystemExit(f"REFUSED: no --glossary, or not a file in {repo}: {', '.join(bad)}. Nothing was written.")
-    FOCUS.install(repo, paths)
-    hooks = repo / ".claude" / "hooks"
-    shutil.copyfile(HERE / "sugram.py", hooks / "sugram.py")
-    FOCUS.configure(repo, glossary=names)
-    sys.path.insert(0, str(hooks))
+def terms(files: list[Path]) -> int:
+    """How many terms the glossaries define, read by sugram.py with focus.py from longrun's page, nothing written."""
+    if "focus" not in sys.modules:
+        sys.modules["focus"] = focus = types.ModuleType("focus")
+        exec(FOCUS.focus_source(), focus.__dict__)
+    sys.path.insert(0, str(HERE))
     import sugram
-    return len(sugram.glossary([repo / g for g in names]))
+    return len(sugram.glossary(files))
+
+
+def install(repo: Path, glossaries: list[str], paths: list[str] | None = None) -> int:
+    """Returns how many terms the glossaries define, after refusing a glossary not a file in the repo, or none."""
+    repo = Path(repo).resolve()
+    full = [(repo / g).resolve() for g in glossaries or []]
+    bad = [g for g, f in zip(glossaries or [], full) if not (f.is_file() and f.is_relative_to(repo))]
+    if not full or bad:
+        raise SystemExit(f"REFUSED: no --glossary, or not a file in {repo}: {', '.join(bad)}. Nothing was written.")
+    count = terms(full)
+    if not count:
+        raise SystemExit("REFUSED: no term in " + ", ".join(glossaries) + ": a glossary is `| term | meaning |` rows or"
+                         " `term: x = y` lines. Nothing was written.")
+    FOCUS.install(repo, paths)
+    shutil.copyfile(HERE / "sugram.py", repo / ".claude" / "hooks" / "sugram.py")
+    FOCUS.configure(repo, glossary=[f.relative_to(repo).as_posix() for f in full])
+    return count
 
 
 def selftest() -> int:
     """On GithubMaster's own words: its README as the glossary, a passage of ticket 18 that names an island."""
     import json
+    import os
     import subprocess
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
-    try:
-        install(repo, ["no-such.md"])
-        bad.append("a glossary that is not a file was accepted")
-    except SystemExit:
-        bad += ["a refused install wrote something"] * any(repo.iterdir())
     ticket = FOCUS.G.parent / "workshop" / "vaults" / "wayfinder" / "first-whole-preset" / "18-the-stackable-brief.md"
     (repo / "notes").mkdir()
     shutil.copyfile(ticket, repo / "notes" / ticket.name)
+    outside = Path(tempfile.mkdtemp()) / "README.md"
+    shutil.copyfile(FOCUS.G.parent / "README.md", outside)
+    (repo / "plain.md").write_text("Plain text, no table and no coined term.\n", encoding="utf-8")
+    for glossary, why in (("no-such.md", "not a file"), (str(outside), "outside the repo"), ("../" + outside.parent.name + "/README.md",
+                          "outside the repo by ..'s"), ("plain.md", "with no term")):
+        try:
+            install(repo, [glossary], ["notes"])
+            bad.append(f"a glossary {why} was accepted")
+            shutil.rmtree(repo / ".claude")
+        except SystemExit:
+            bad += [f"an install refused for a glossary {why} wrote something"] * (repo / ".claude").exists()
+    (repo / "plain.md").unlink()
     shutil.copyfile(FOCUS.G.parent / "README.md", repo / "README.md")
     install(repo, ["README.md"], ["notes"])
     count = install(repo, ["README.md"], ["notes"])
@@ -80,8 +101,13 @@ def selftest() -> int:
     bad += ["README's words were not read as terms"] * (count != len(terms) or not {("island",), ("twin",), ("gate",)} <= set(terms))
     bad += ["a table's header row was read as a term"] * (("word",) in terms or ("kind",) in terms)
     line = repo / "coined.md"
-    line.write_text("term: drift = scope creep\n", encoding="utf-8")        # sutra's own example of a coined term
-    bad += ["sutra's coined term was not read"] * (sugram.glossary([line]).get(("drift",)) != "scope creep")
+    line.write_text("term: drift = scope creep\nterm: drift = a fact that slowly stops being true\n", encoding="utf-8")  # sutra's example
+    bad += ["sutra's coined term, defined twice, did not keep both meanings"] * (
+        sugram.glossary([line]).get(("drift",)) != "scope creep a fact that slowly stops being true")
+    rows = focus.load([str(repo / "README.md")], 300)
+    multi = [t for t in terms if len(t) > 1 and any(" ".join(t) in " ".join(focus.W(s[2])) for s in rows)]
+    bad += ["a term of several words (memory.graph) was not given its meaning"] * (("memory", "graph") not in multi or any(
+        terms[t] not in k[2] for t in multi for s, k in zip(rows, sugram.expand(rows, terms)) if " ".join(t) in " ".join(focus.W(s[2]))))
     secs = focus.load([str(repo / "notes")], 300)
     keys = sugram.expand(secs, terms)
     held = [i for i, s in enumerate(secs) if "island" in focus.W(s[2])]
@@ -89,11 +115,19 @@ def selftest() -> int:
     bad += ["a section's own text was changed"] * any(not k[2].startswith(s[2]) for s, k in zip(secs, keys))
     asked = "which design stops a block of new code that uses nothing the repo had?"
     bad += ["the island's section was not ranked first by its meaning"] * (focus.rank(keys, asked)[:1] != held[:1])
-    done = subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "recall_focus.py")], cwd=repo, capture_output=True,
-                          input=json.dumps({"cwd": str(repo), "prompt": asked}), text=True, encoding="utf-8")
-    given = json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"] if done.stdout.strip() else done.stderr
-    bad += [f"the hook failed or gave nothing: {given[-300:]}"] * (done.returncode or not given)
+
+    def ask() -> str:
+        done = subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "recall_focus.py")], cwd=repo, capture_output=True,
+                              input=json.dumps({"cwd": str(repo), "prompt": asked}), text=True, encoding="utf-8",
+                              env={**os.environ, "CLAUDE_PROJECT_DIR": str(repo)})
+        given = json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"] if done.stdout.strip() else done.stderr
+        bad.extend([f"the hook failed or gave nothing: {given[-300:]}"] * bool(done.returncode or not given))
+        return given
+    given = ask()
     bad += ["a definition was added to the session's context, not only to the index"] * (terms[("island",)] in given)
+    (repo / "README.md").rename(repo / "gone")
+    (repo / "README.md").mkdir()                # the glossary gone, a folder in its place: passages still given
+    ask()
     for item in bad:
         print("  " + item)
     print("RECALL SUGRAM FAILED" if bad else f"RECALL SUGRAM OK ({len(terms)} terms from README, {len(held)} island sections given its meaning)")
@@ -112,5 +146,4 @@ if __name__ == "__main__":
         sys.exit(selftest())
     if a.repo is None:
         ap.error("a repo is required (or --selftest)")
-    terms = install(a.repo, a.glossary, a.path)
-    print(f"recall.sugram installed; {terms} terms" + ("; none found: a glossary is `| term | meaning |` rows or `term: x = y` lines" * (not terms)))
+    print(f"recall.sugram installed; {install(a.repo, a.glossary, a.path)} terms")
