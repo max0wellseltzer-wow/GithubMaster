@@ -1,0 +1,89 @@
+"""Before "done", the tests of the changed files are run: only the tests that import what changed, at session end.
+
+    python <GithubMaster>/loadout/kits/lift/lift.changed/install.py <repo>
+    python install.py --selftest
+
+Installed through gate.base (gate.add): changed_tests.py goes to <repo>/.claude/hooks/ and is one line of the
+check list, so the gate runs it when a session ends and before a commit, and sends the session back while a test
+of a changed file fails. A test is a test_*.py file; it is chosen when it changed or imports a changed file's
+module by name. Why: a session that says "done" without running the tests near its change is the commonest
+false "done" (ticket 18, family 10); running only those keeps the cost to the tests that can fail.
+Cost every session: nothing at start; at session end, the time of the chosen tests (none when nothing they import
+changed). Quality floor (the card's, on cost): at most 10% added. Kill test: no rise in right answers on the
+headroom task. Neither is measured: the headroom task does not exist yet, so this piece has no bench row.
+Seen on real data, 2026-11-24, a copy of brain's skill-library (21 test_*.py files, 987 other .py files): 21 of the
+987 are imported by a test, each by exactly one, so a change to one of them runs one test: median 0.7 s, at most
+5.5 s, against 24.8 s for all 21 (one, land-a-change/test_land.py, fails on the copy: 4 of its 11 tests). Files
+named *_test.py are not taken as tests: in that library 4 of its 5 are tools that fail when run bare
+(smell_test.py runs on its own sample text). By name only: a module name two folders share picks the tests of
+both (not seen in that library), and an import made by a string (importlib) is not seen.
+Safe to run again.
+"""
+
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+G = HERE.parents[2]
+sys.path.insert(0, str(G))
+import settings_merge  # noqa: E402
+
+GATE = G / "checks" / "gate" / "gate.base" / "install.py"
+
+
+def install(repo: Path) -> None:
+    settings_merge.piece(GATE).add(Path(repo).resolve(), HERE / "changed_tests.py", "lift.changed")
+
+
+def selftest() -> int:
+    import tempfile
+    bad, repo = [], Path(tempfile.mkdtemp())
+    git = lambda *args: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=repo,  # noqa: E731
+                                       capture_output=True, text=True)
+    git("init", "-q")
+    files = {"src/a.py": "def one():\n    return 1\n", "src/b.py": "def two():\n    return 2\n",
+             "tests/test_a.py": "import sys\nsys.path.insert(0, 'src')\nfrom a import one\nassert one() == 1\n",
+             "tests/test_b.py": "import sys\nsys.path.insert(0, 'src')\nimport b as B\nassert B.two() == 3\n"}
+    for name, text in files.items():
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text(text, encoding="utf-8")
+    git("add", "."), git("commit", "-qm", "t")
+    install(repo)
+    install(repo)
+    lines = (repo / "config" / "checks.txt").read_text(encoding="utf-8")
+    bad += ["the check line is missing or written twice"] * (lines.count("changed_tests.py") != 1)
+
+    def check() -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, "-S", "-B", ".claude/hooks/changed_tests.py"], cwd=repo, capture_output=True, text=True)
+
+    git("add", "."), git("commit", "-qm", "installed")
+    bad += ["with nothing changed, a test ran"] * ("0 of 2 tests" not in check().stdout)
+    (repo / "src/a.py").write_text("def one():\n    return 1  # same\n", encoding="utf-8")
+    done = check()
+    bad += [f"a change to a.py did not run only test_a, which passes: {done.stdout!r}"] * (
+        done.returncode != 0 or "1 of 2 tests import them: tests/test_a.py" not in done.stdout)
+    (repo / "src/a.py").write_text("def one():\n    return 0\n", encoding="utf-8")
+    done = check()
+    bad += ["a broken a.py passed"] * (done.returncode != 1 or "FAILED tests/test_a.py" not in done.stdout)
+    (repo / "src/a.py").write_text(files["src/a.py"], encoding="utf-8")
+    (repo / "src/b.py").write_text("def two():\n    return 2  # test_b fails as committed\n", encoding="utf-8")
+    bad += ["a change to b.py did not run test_b, imported as `import b as B`"] * ("FAILED tests/test_b.py" not in check().stdout)
+    for item in bad:
+        print("  " + item)
+    print("LIFT CHANGED FAILED" if bad else "LIFT CHANGED OK (only the tests that import what changed run; a failing one fails the check)")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("repo", nargs="?", type=Path)
+    ap.add_argument("--selftest", action="store_true")
+    a = ap.parse_args()
+    if a.selftest:
+        sys.exit(selftest())
+    if a.repo is None:
+        ap.error("a repo is required (or --selftest)")
+    install(a.repo)
+    print("lift.changed installed")
