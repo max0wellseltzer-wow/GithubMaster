@@ -48,16 +48,17 @@ def install(repo: Path) -> Path:
 def selftest() -> int:
     import subprocess
     import tempfile
-    repo = Path(tempfile.mkdtemp())
-    first = install(repo).read_bytes()
-    alone = subprocess.run([sys.executable, "-S", "-B", str(install(repo)), "selftest"], capture_output=True, text=True, cwd=repo)
-    bad = ["the second install changed the tool"] * (install(repo).read_bytes() != first)
-    bad += ["the copied tool does not pass alone: " + alone.stdout + alone.stderr] * (alone.returncode != 0)
-    try:
-        install(repo / "absent")
-        bad.append("a missing repo was not refused")
-    except SystemExit:
-        bad += ["the refusal wrote into the missing repo"] * (repo / "absent").exists()
+    with tempfile.TemporaryDirectory() as folder:
+        repo = Path(folder)
+        first = install(repo).read_bytes()
+        alone = subprocess.run([sys.executable, "-S", "-B", str(install(repo)), "selftest"], capture_output=True, text=True, cwd=repo)
+        bad = ["the second install changed the tool"] * (install(repo).read_bytes() != first)
+        bad += ["the copied tool does not pass alone: " + alone.stdout + alone.stderr] * (alone.returncode != 0)
+        try:
+            install(repo / "absent")
+            bad.append("a missing repo was not refused")
+        except SystemExit:
+            bad += ["the refusal wrote into the missing repo"] * (repo / "absent").exists()
     print("\n".join("  " + item for item in bad) if bad else alone.stdout.strip().splitlines()[-1])
     return 1 if bad else 0
 
