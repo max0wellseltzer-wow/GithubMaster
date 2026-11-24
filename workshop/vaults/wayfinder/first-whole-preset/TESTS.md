@@ -25,7 +25,7 @@ contest for cheapest right setup; all rows before Nov 24 2026 08:40 are NOT VALI
 [hybrids] 8 cross-* presets built Nov 24 before round 1 was read, not run; cross-prefix-rtk, cross-cards-helper, cross-long-helper carry a parent that lost round 1
 [heirs] 6 heir-* presets built Nov 24 after round 1 was read, each follows a named lead (all-short, all-early, all-trimmed, start-small, sutra-recipes, long-dry); not run
 [field] 38 contestants = bare, lean-long, lean-deep, lean-lang + 20 race-* + 8 cross-* + 6 heir-*; full table in the perm handoffs note of Nov 24 08:45
-[next] round 2 running since Nov 24 (Max: "resume the contest"): the 10 entries under $0.41 + bare, 2 more runs each, and the 14 cross-/heir- entries 1 run each; was paused Nov 24 because Max said "do not worry about the contest yet"
+[next] round 2 running since Nov 24 (Max: "resume the contest"): the 10 entries under $0.41 + bare, 2 more runs each, and the 14 cross-/heir- entries 1 run each; was paused until Nov 24 because Max said "do not worry about the contest yet"
 [caveat-r2] round 2 runs on a repo with 14 more presets than round 1 (same sheet label a0e042b033ff); the grade was re-proven on it with the reference solution before the round
 index: rounds grades machines
 
