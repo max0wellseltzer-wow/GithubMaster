@@ -154,6 +154,68 @@ Assignments (each is at least one card; the best become pieces):
     then compare with the bench row. A forecast that misses is a finding too.
 12. The librarian as a piece: a repo's sessions are told the three skills its work needs, found by `find.py`.
 
+## Systems: pieces that only pay together
+
+Max, 2026-11-24: "combine multiple into systems. Do good novel reshuffling of old concepts". A system is two to
+five pieces designed as one mechanism, shipped as a stack, and tested whole and with each part left out. Each
+below is an old idea moved to a place it has not been used. At least 30 of the first 100 cards are parts of one
+of these, and you add systems of your own in the same form: the old idea, where it moves, the parts, the test.
+
+1. **Memory laid out like a cache.** Old idea: a cache is a strict prefix (sources 1, 2). Moved to: memory
+   layout. The stable tiers (indra L0 and L1, the codebook) sit first and never change bytes within a session,
+   so they are read at the cached price every turn; what changes (the recall bundle for this question) is
+   appended last, where the model also reads best (source 6). Parts: a tier loader, a byte-stability linter, a
+   tail packer. Test: cache writes and blind recall against the same memory loaded in one block.
+2. **The context as a backup store.** Old idea: a backup tool splits files at content-defined cuts and stores
+   each chunk once by its hash (restic's design). Moved to: tool output. Every large output is chunked and
+   stored by hash; the context gets a pointer; the same output again is the same pointer; a changed file
+   re-enters as only its changed chunks. A trigram index (source 20) over the store answers "where did I see
+   that" without a re-read. Parts: a chunk store, a pointer hook, a diff-on-reread hook, the index. Test: cache
+   read tokens and re-reads on the wide task; exact recall of a line seen 30 turns earlier.
+3. **The thermostat.** Old idea: a controller holds one measured value inside a band. Moved to: the price of
+   the next turn (context size times the read price, sources 1 and 3). Under the band: go on. Entering it: wide
+   reading goes to a helper (finding 4). Above it: seal a handbrief and /clear. Round 1 is the lead: the ten
+   cheapest entries never crossed the compaction window, every other entry did. Parts: a meter, a router, a
+   sealer. Test: billed total on a long task against the same pieces with the bands off.
+4. **Helpers that show their receipts.** Old idea: a claim carries how it is known (BRAID) and a script checks
+   it against a log (receipt-cage). Moved to: what a helper hands its lead. The helper's card marks each line
+   `saw` or `recall` with a receipt number; the lead's hook checks the receipts by script and refuses a card
+   that fails. The lead trusts a card without re-reading the files, which is the whole saving (finding 4) made
+   safe. Parts: the card format, the helper's log, the checking hook. Test: plant a false claim in a helper's
+   report; count how often the lead acts on it with and without the check.
+5. **One ledger for facts and for proof.** Old idea: a fact carries when it became true and when it stopped
+   (source 11), kept as a change log (indra's codebook form). Moved to: the repo's own decisions and its bench
+   rows in the same structure, each tied to a commit. "What did we believe at commit X, and which row said so"
+   is answered by a script. Parts: the ledger writer, an as-of reader, a rent view over it. Test: twenty
+   questions about this repo's past decisions, asked blind, against reading the tickets.
+6. **Search with no model in the loop.** Old ideas: a rare-trigram shortlist (source 20), one-bit vector codes
+   compared by bit counts (source 17), embeddings whose first dimensions already rank (source 16). Moved
+   together: shortlist by trigrams, rerank by bit codes, settle ties on the full vector, pack best-first and
+   best-last (source 6). All of it compiled, local, in milliseconds; the model sees at most 1,500 tokens.
+   Parts: three small programs and a packer. Test: blind questions over the cowork compilation (655 files)
+   against `focus.py` and against grep by the session.
+7. **Compression by a shared dictionary.** Old idea: a compressor trained on a dictionary both sides hold
+   writes only differences. Moved to: language. The project codebook (OPS terms, a few LEX words, the repo's own
+   names) is loaded once in the cached prefix; everything Claude writes for Claude is deltas against it in
+   sutra; a checker refuses a term the codebook lacks. Max's write-up names this as the untested next step.
+   Parts: the codebook, the delta writer, the checker. Test: real token counts and a fresh reader's recovery of
+   twenty packets, against plain sutra.
+8. **The night shift.** Old idea: think about a context before anyone asks (source 12). Moved to: the gap
+   between sessions. At session end, compiled indexers rebuild the trigram index and the definition map
+   (source 21), a script folds the session into the ledger and rewrites the handbrief to 600 tokens. The next
+   session starts from the handbrief and an index, not from files. In the cloud the results are committed, or
+   they are gone (finding 10). Parts: an end-of-session runner, the indexers, the handbrief writer. Test: the
+   resume task, second session's cost and turns, against a model-written handoff.
+9. **One finder for everything that can be loaded.** Old idea: tools read on demand from a file tree
+   (source 9). Moved to: tools, skills (the librarian over 2,541), pieces and memory sections behind one finder
+   with one ranking. A session starts with the finder and almost nothing else listed. Round 1 says start size
+   decides whether a short task compacts. Parts: the unified index, the finder, a start that lists only it.
+   Test: start tokens (`--startload`), and whether the right tool or skill is still found, on twenty tasks.
+10. **Grades kept like code.** Old idea: a test suite is rerun after every change. Moved to: the bench's own
+    tasks. Each task carries a reference solution; after every batch of new pieces the references are rerun, and
+    a grade that no longer has exactly one right answer stops the batch (finding 6 cost a round). Parts: a
+    reference store, a rerun command, a gate line. Test: replay this session's `+` ambiguity and see it caught.
+
 ## The families to write (100 cards, then build; a second hundred built without cards)
 
 Max, 2026-11-24: "it writes a 1 card spec for 100 candidates which you will then build in waves of ten. then the
