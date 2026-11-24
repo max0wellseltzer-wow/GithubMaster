@@ -35,6 +35,18 @@ repo on 2026-11-24 (exit 0). The references they race against: `bare`, `lean-lon
 | `race-denytools` | deny.tools against tools.lean | deny.base, deny.tools, trim.pointer, cache.keep |
 | `race-all` | Does everything at once still save? | lean-deep's pieces, fractal.herdr, four languages |
 
+## Entries added after the first twenty (none run yet)
+
+- Eight hybrids, `cross-*.json`, each crossed from named parents before round 1 was read (Max: "create 4-18 new
+  contest participant-hybrids ... Do not start the contest just make the hybrids"): cross-tools-trim,
+  cross-prefix-rtk, cross-cards-helper, cross-long-plain, cross-long-helper, cross-short-wide, cross-resume-notes,
+  cross-small-proven. Three carry a parent that lost round 1 (race-rtk or race-helper).
+- Six of a third set, `heir-*.json`, built after round 1 was read, each following a named lead: heir-all-short,
+  heir-all-early, heir-all-trimmed (race-all without rtk and the read savers), heir-start-small, heir-sutra-recipes,
+  heir-long-dry (lean-long without rtk).
+Each preset's `for` says what it tests. The whole field, 38 with the references, is one table in the `perm
+handoffs` note `2026-11-24_0845_012R3Cnc_contestants-brief-and-open.md`.
+
 ## The rules of the contest
 
 1. Same task, same model, same machine for every entry in a round. Rows from another machine are another round.
