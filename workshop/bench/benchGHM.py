@@ -838,7 +838,9 @@ def refs(repo: Path, sheet: dict) -> list[str]:
     """Grades kept like code (ticket 19, card 003). For every `build` question of a sheet: the grade must FAIL on the
     repo as it stands in its folder (uncommitted edits included: it is what a session's copy would hold) and PASS once the question's reference solution is applied, in the same copy `exam` makes for
     a session and by the same key. The reference is `reference/<question id>.patch` beside the sheet (the sheet's
-    folder is never in a copy, so no session sees it), applied with `git apply`. Where two questions are the same
+    folder is never in a copy, so no session sees it), applied with `git apply -C1`: one line of context is enough to
+    place a hunk, so an edit a few lines away does not make the reference stale, and a hunk placed wrongly shows as a
+    grade that fails. Where two questions are the same
     work (a task and its stop-and-resume form), `reference/same.txt` says so in a line, `<id> = <the id whose patch
     it uses>`, so no patch is kept twice. Returns one line a fault:
     no reference, a reference that no longer applies (the repo the task runs on has changed: the grade is not
@@ -858,7 +860,7 @@ def refs(repo: Path, sheet: dict) -> list[str]:
         applied = []
         def solve(copy: Path, text: str, model: str, sources: str, **how) -> dict:
             if not applied:                                   # a resumed question is one piece of work: applied once
-                done = subprocess.run(["git", "apply", "--whitespace=nowarn", str(patch)], cwd=copy, capture_output=True, text=True)
+                done = subprocess.run(["git", "apply", "-C1", "--whitespace=nowarn", str(patch)], cwd=copy, capture_output=True, text=True)
                 applied.append(done.returncode == 0 or done.stderr.strip()[-300:])
             return {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}
         idle = lambda copy, text, model, sources, **how: {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}  # noqa: E731
