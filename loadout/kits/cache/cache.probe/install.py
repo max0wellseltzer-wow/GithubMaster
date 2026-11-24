@@ -52,7 +52,7 @@ def selftest() -> int:
     bad, repo = [], Path(tempfile.mkdtemp())
     tool = install(repo)
     bad += ["bill.py is not beside it"] * (not (repo / ".claude" / "hooks" / "bill.py").is_file())
-    planted = settings_merge.piece(BILL).planted()          # budget.bill's planted session: request 1 reads nothing
+    planted = settings_merge.piece(BILL).planted(plain=True)          # budget.bill's planted session: request 1 reads nothing
     logs = repo / "logs" / "s" / "subagents"
     logs.mkdir(parents=True)
     (repo / "logs" / "s.jsonl").write_text("\n".join(map(json.dumps, planted)) + "\n", encoding="utf-8")

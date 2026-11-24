@@ -48,12 +48,13 @@ def install(repo: Path) -> Path:
     return dest
 
 
-def planted() -> list[dict]:
+def planted(plain: bool = False) -> list[dict]:
     """Six requests: request 4 reads a 40,000-token output (the bloat); request 6 reads almost nothing (the break).
     Request 2 is written twice (one line a content block), one helper request rides along, and a /compact ran:
     its own call (read 9,000, input 2,000, output 600) is in no request line, only in the running total (the last
     cost-state; the early one is smaller), as on the real ptest session (2026-11-24). The total also holds the
-    helper in subagents/ (one request: write 2,000, input 10, output 40)."""
+    helper in subagents/ (one request: write 2,000, input 10, output 40). plain=True: without the running totals
+    and that helper, the session other pieces' selftests were written against (budget.cap, cache.probe)."""
     def total(got: int, wrote: int, five: int, fresh: int, out: int) -> dict:
         return {"type": "cost-state", "modelUsage": {"claude-haiku-5-5": {
             "cacheReadInputTokens": got, "cacheCreationInputTokens": wrote, "cacheCreationEphemeral5mInputTokens": five,
@@ -65,11 +66,12 @@ def planted() -> list[dict]:
             "cache_creation": {"ephemeral_1h_input_tokens": wrote - 100, "ephemeral_5m_input_tokens": 100}}}}
     hook = {"type": "attachment", "attachment": {"type": "hook_success", "hookName": "SessionStart:startup",
                                                  "command": "command hook 1", "content": "fractal: " + "x" * 91}}
-    return [hook, hook, request("a", 0, 10000, 50), total(0, 10000, 100, 10, 50), request("b", 10000, 500, 50),
+    whole = [hook, hook, request("a", 0, 10000, 50), total(0, 10000, 100, 10, 50), request("b", 10000, 500, 50),
             request("b", 10000, 500, 50), request("c", 10500, 500, 50), request("h", 0, 3000, 70, helper=True),
             {"type": "system", "subtype": "compact_boundary"}, request("d", 11000, 40000, 50),
             request("e", 51000, 500, 50), request("f", 1000, 51000, 50), total(92500, 107500, 800, 2080, 1010),
             request("s1", 0, 2000, 40, helper=True)]
+    return [event for event in whole[:-1] if event["type"] != "cost-state"] if plain else whole
 
 
 def streamed() -> list[dict]:
@@ -95,7 +97,17 @@ def selftest() -> int:
     (repo / "t" / "subagents").mkdir(parents=True)
     (repo / "t" / "subagents" / "agent-a.jsonl").write_text(json.dumps(sub), encoding="utf-8")
     (repo / "t" / "subagents" / "journal.jsonl").write_text(json.dumps(sub), encoding="utf-8")
-    got = bill.read(log)
+    nest = repo / "n" / "subagents" / "agent-x" / "subagents"  # a helper's own helper: one file, counted once
+    nest.mkdir(parents=True)
+    (nest / "agent-y.jsonl").write_text(json.dumps(sub), encoding="utf-8")
+    (nest.parent.with_suffix(".jsonl")).write_text("", encoding="utf-8")  # agent-x.jsonl, the middle helper
+    (repo / "n.jsonl").write_text("", encoding="utf-8")
+    nested = bill.read(repo / "n.jsonl")["helpers"]["output"]
+    bad += [f"a nested helper was counted {nested // 40} times, not once"] * (nested != 40)
+    plain = dict(planted_bill := bill.read(log), compactions=0)
+    bad += ["a leftover with no compaction was called a /compact's call"] * (
+        "a /compact's own call" in "\n".join(bill.report(plain)))
+    got = planted_bill
     total = {kind: sum(turn[kind] for turn in got["turns"]) for kind in bill.KINDS}
     bad += [f"sums are not the transcript's: {total}"] * (total != {
         "read": 83500, "write_1h": 102500 - 600, "write_5m": 600, "input": 60, "output": 300})

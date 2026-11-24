@@ -35,7 +35,7 @@ def add(rows: list[dict]) -> dict:
     return {kind: sum(row[kind] for row in rows) for kind in KINDS}
 
 
-def read(path: Path) -> dict:
+def read(path: Path, nested: bool = False) -> dict:
     """Every request once (a message id repeats, one line a content block), in order, with the largest output count
     seen for it (a stream-json line carries the count at the message's start, its message_delta the final one);
     hooks by event and command; and the last running total, which counts a /compact's call no other line holds."""
@@ -68,7 +68,8 @@ def read(path: Path) -> dict:
     for ident, (turn, _) in requests.items():
         turn["output"] = max(turn["output"], late.get(ident, 0))
     turns = [turn for turn, side in requests.values() if not side]
-    subs = [read(sub) for sub in sorted(Path(path).with_suffix("").glob("subagents/**/agent-*.jsonl"))]
+    # The glob reaches every depth, so a helper read here does not look for helpers of its own: counted once.
+    subs = [] if nested else [read(sub, True) for sub in sorted(Path(path).with_suffix("").glob("subagents/**/agent-*.jsonl"))]
     helpers = add([turn for turn, side in requests.values() if side] + [sub["helpers"] for sub in subs] +
                   [turn for sub in subs for turn in sub["turns"]])
     counted = add(turns + [helpers])
@@ -91,7 +92,8 @@ def report(bill: dict, usd_in: float = 0.0, usd_out: float = 0.0, every: bool = 
              f"helpers ({bill.get('subagents', 0)} transcripts in subagents/ and sidechain lines): " +
              ", ".join(f"{kind} {bill['helpers'][kind]:,}" for kind in KINDS)]
     if unseen and any(unseen.values()):
-        lines.append(f"in no request line ({bill.get('compactions', 0)} compactions; a /compact's own call), from the "
+        what = "a /compact's own call" if bill.get("compactions") else "no compaction seen: some other model call"
+        lines.append(f"in no request line ({bill.get('compactions', 0)} compactions; {what}), from the "
                      "session's running total: " + ", ".join(f"{kind} {unseen[kind]:,}" for kind in KINDS))
     elif bill.get("compactions"):
         lines.append(f"{bill['compactions']} compactions: their own call is not counted (no running total in this file)")

@@ -25,7 +25,8 @@ $0.000001 and was silent under $100, and both ran to their answer. Replayed at e
 session's transcript, with a limit set between two Stops, it spoke at exactly the first Stop past it, 4 of 4, and
 never again. Claude Code's own cost (`cost-state`) priced haiku 5.5 at exactly $0.10 in and $0.50 out per million
 on three runs; on a session with a /compact it was $0.00729 where the transcript's requests come to $0.0052 at those
-prices: 29% was the compaction's own call, which no request in the transcript shows. The lead session's helpers'
+prices: 29% was the compaction's own call, which no request line shows (bill.py now finds it in the running
+total and the cap adds it, 2026-11-24). The lead session's helpers'
 transcripts held 3.6 times the lead's own input-side spend: a cap on the lead alone would have been far short.
 Not measured: a bench row; whether a session that is told ends sooner. Safe to run again.
 """
@@ -93,11 +94,11 @@ def selftest() -> int:
     bad += ["it spoke twice in one session"] * bool(say("over", [cost(0.9)]))
     brief = say("over", [cost(0.9)], "s2", GHM_PACKET="brief") or ""
     bad += [f"another session was not told, or the handbrief not named: {brief!r}"] * ("/clear now" not in brief)
-    planted = settings_merge.piece(BILL).planted()           # budget.bill's planted session: 6 requests and a helper
+    planted = settings_merge.piece(BILL).planted(plain=True)           # budget.bill's planted session: 6 requests and a helper
     bad += ["a transcript with no cost and no prices was priced"] * bool(say("tokens", planted, "s3", GHM_CAP_USD="0.0001"))
     helper = repo / "tokens" / "subagents"
     helper.mkdir(parents=True)
-    (helper / "a.jsonl").write_text(json.dumps({**planted[2], "isSidechain": True}) + "\n", encoding="utf-8")
+    (helper / "agent-a.jsonl").write_text(json.dumps({**planted[2], "isSidechain": True}) + "\n", encoding="utf-8")
     sys.path.insert(0, str(HERE))
     import budget_cap
     alone = (83500 * 0.1 + 104800 * 2 + 700 * 1.25 + 70 + 370 * 5) / 1e6          # bill's own selftest total

@@ -47,18 +47,16 @@ def own_total(transcript: Path) -> float | None:
 
 def spent(transcript: Path, usd_in: float = 0.0, usd_out: float = 0.0) -> tuple[float | None, str]:
     """(dollars spent so far, where the number came from); None when it cannot be known. Both sources fall short:
-    the transcript's requests leave out a compaction's own call, and Claude Code writes its cost-state as a run
+    the requests (with a /compact's own call once bill.py finds it in the running total, which lags) and Claude
+    Code's cost-state, written as a run
     ends, after the Stop hook, so it leaves out the run in progress. The larger of the two is taken."""
     own, found = own_total(transcript), []
     if own is not None:
         found.append((own, "Claude Code's own total as of the last run that ended"))
     if usd_in and usd_out:
-        total = dict.fromkeys(bill.KINDS, 0)
-        for path in [transcript, *sorted(transcript.with_suffix("").glob("subagents/*.jsonl"))]:
-            got = bill.read(path)
-            for turn in [*got["turns"], got["helpers"]]:
-                for kind in bill.KINDS:
-                    total[kind] += turn[kind]
+        got = bill.read(transcript)  # its requests, its helpers (subagents/ beside it, once) and a /compact's call
+        total = {kind: sum(turn[kind] for turn in [*got["turns"], got["helpers"], got.get("unseen") or {}] if turn)
+                 for kind in bill.KINDS}
         found.append(((bill.units(total) * usd_in + total["output"] * usd_out) / 1e6, "its requests at the prices given"))
     return max(found) if found else (None, "the transcript holds no cost-state and no prices are given")
 
