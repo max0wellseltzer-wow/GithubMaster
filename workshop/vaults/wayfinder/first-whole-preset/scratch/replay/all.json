@@ -1,0 +1,269 @@
+{
+ "files": 1675,
+ "span": [
+  "2026-10-04T05:36:08.175Z",
+  "2026-11-23T16:36:47.075Z"
+ ],
+ "compactions": 338,
+ "requests": 62611,
+ "usage_total": {
+  "requests": 62611,
+  "input": 177320,
+  "cache_write": 355671699,
+  "cache_write_1h": 198767655,
+  "cache_read": 14837447471,
+  "output": 59163424
+ },
+ "usage": {
+  "main | claude-opus-5-5": {
+   "requests": 23816,
+   "input": 50465,
+   "cache_write": 117873086,
+   "cache_write_1h": 116915621,
+   "cache_read": 7017736799,
+   "output": 22502537
+  },
+  "subagent | claude-opus-5-5": {
+   "requests": 18399,
+   "input": 36990,
+   "cache_write": 99365966,
+   "cache_write_1h": 32270,
+   "cache_read": 2463248030,
+   "output": 8158829
+  },
+  "main | claude-fable-5-2": {
+   "requests": 2866,
+   "input": 5774,
+   "cache_write": 37171370,
+   "cache_write_1h": 37171370,
+   "cache_read": 1211797119,
+   "output": 5330921
+  },
+  "main | claude-opus-5": {
+   "requests": 2546,
+   "input": 5280,
+   "cache_write": 9924021,
+   "cache_write_1h": 9924021,
+   "cache_read": 845951823,
+   "output": 2228457
+  },
+  "main | claude-sonnet-5-5": {
+   "requests": 1909,
+   "input": 4056,
+   "cache_write": 8018247,
+   "cache_write_1h": 8018247,
+   "cache_read": 838698817,
+   "output": 1774405
+  },
+  "main | claude-opus-4-8": {
+   "requests": 1509,
+   "input": 3018,
+   "cache_write": 9271581,
+   "cache_write_1h": 9271581,
+   "cache_read": 721033292,
+   "output": 2969512
+  },
+  "subagent | claude-sonnet-5-5": {
+   "requests": 6931,
+   "input": 14178,
+   "cache_write": 37395555,
+   "cache_write_1h": 0,
+   "cache_read": 627817055,
+   "output": 9594885
+  },
+  "main | claude-fable-5": {
+   "requests": 1247,
+   "input": 2489,
+   "cache_write": 7873222,
+   "cache_write_1h": 7873222,
+   "cache_read": 584865023,
+   "output": 1610792
+  },
+  "main | claude-fable-5-1": {
+   "requests": 1286,
+   "input": 32030,
+   "cache_write": 7983629,
+   "cache_write_1h": 7983629,
+   "cache_read": 357286878,
+   "output": 1854067
+  },
+  "subagent | claude-fable-5-1": {
+   "requests": 689,
+   "input": 20092,
+   "cache_write": 5534418,
+   "cache_write_1h": 0,
+   "cache_read": 81187875,
+   "output": 916063
+  },
+  "subagent | claude-haiku-5-5": {
+   "requests": 609,
+   "input": 1246,
+   "cache_write": 6671741,
+   "cache_write_1h": 0,
+   "cache_read": 32409167,
+   "output": 1152876
+  },
+  "subagent | claude-fable-5-2": {
+   "requests": 367,
+   "input": 746,
+   "cache_write": 4340082,
+   "cache_write_1h": 0,
+   "cache_read": 22008400,
+   "output": 753476
+  },
+  "subagent | claude-opus-4-8": {
+   "requests": 325,
+   "input": 650,
+   "cache_write": 2507601,
+   "cache_write_1h": 0,
+   "cache_read": 20899152,
+   "output": 273452
+  },
+  "main | claude-haiku-5-5": {
+   "requests": 72,
+   "input": 156,
+   "cache_write": 1181843,
+   "cache_write_1h": 1181843,
+   "cache_read": 9547728,
+   "output": 19562
+  },
+  "subagent | claude-fable-5": {
+   "requests": 22,
+   "input": 44,
+   "cache_write": 163486,
+   "cache_write_1h": 0,
+   "cache_read": 1388117,
+   "output": 11549
+  },
+  "main | claude-haiku-4-5-20251001": {
+   "requests": 12,
+   "input": 96,
+   "cache_write": 343791,
+   "cache_write_1h": 343791,
+   "cache_read": 1324322,
+   "output": 9611
+  },
+  "main | claude-sonnet-4-6": {
+   "requests": 6,
+   "input": 10,
+   "cache_write": 52060,
+   "cache_write_1h": 52060,
+   "cache_read": 247874,
+   "output": 2430
+  }
+ },
+ "cold_requests_after_first": {
+  "n": 196,
+  "cache_write_tokens": 47703623
+ },
+ "tool_calls": 90393,
+ "denied_tools_called": {
+  "Artifact": 21,
+  "ArtifactData": 5,
+  "CronCreate": 9,
+  "CronDelete": 4,
+  "CronList": 8,
+  "ScheduleWakeup": 7,
+  "SendFeedback": 9,
+  "Workflow": 1
+ },
+ "saved": {
+  "reads.once | replay": [
+   7,
+   9459,
+   1033176
+  ],
+  "trim.pointer | gap: PowerShell": [
+   264,
+   1646807,
+   127120822
+  ],
+  "trim.pointer | real": [
+   15,
+   50195,
+   3125140
+  ],
+  "trim.pointer | replay": [
+   2903,
+   18308510,
+   1081921169
+  ]
+ },
+ "results_in": {
+  "Bash": [
+   32811,
+   73992690,
+   5544185270
+  ],
+  "Read": [
+   8884,
+   72489599,
+   3011045141
+  ],
+  "PowerShell": [
+   5930,
+   8283569,
+   636939471
+  ],
+  "WebSearch": [
+   1758,
+   5608904,
+   252637974
+  ],
+  "WebFetch": [
+   2147,
+   5868252,
+   205841842
+  ],
+  "Grep": [
+   2978,
+   4705636,
+   199761070
+  ],
+  "Agent": [
+   1089,
+   1181083,
+   143094040
+  ],
+  "Write": [
+   7962,
+   1516989,
+   138401478
+  ],
+  "Edit": [
+   8952,
+   1360273,
+   119187389
+  ],
+  "SendMessage": [
+   662,
+   244322,
+   37243143
+  ],
+  "ExitPlanMode": [
+   20,
+   250313,
+   34867350
+  ],
+  "Artifact": [
+   19,
+   271704,
+   20539865
+  ],
+  "TaskStop": [
+   173,
+   194907,
+   20263312
+  ],
+  "Glob": [
+   222,
+   256325,
+   7089813
+  ]
+ },
+ "results_in_all": [
+  75591,
+  176409402,
+  10391690854
+ ]
+}
