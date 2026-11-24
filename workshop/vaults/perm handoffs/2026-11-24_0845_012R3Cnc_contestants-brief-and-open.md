@@ -78,7 +78,7 @@ every arm, bare included).
 | What | Where | State |
 |---|---|---|
 | The opus batch on the read savers | ticket 17; `TESTS.md` [reads] | reads.fence COSTS, reads.once COSTS, reads.outline no receipt; lean-deep against bare no receipt |
-| The stackable brief | ticket 18 | Max answered its eight questions; holds 12 findings with their places, 38 checked sources, 10 systems, 21 bred designs with prior art (all "partly exists"), 13 more from far parents (their prior-art search was running), the families, the proof |
+| The stackable brief | ticket 18 | Max answered its eight questions; holds 12 findings with their places, 38 checked sources, 10 systems, 21 bred designs with prior art (all "partly exists"), 13 more from far parents with theirs (12 partly, 1 exists), the families, the proof |
 | The test memory | `TESTS.md` | saved on Max's yes; update a line in place after every round |
 | Max's cowork work | the brain repo, `brain/library/cowork-2026-11-24/` (655 files, a catalog) | in pull request 5 there |
 | The librarian in the cloud | the brain repo, `skill-library/librarian/SKILL.md` | works where the brain repo is cloned; Max was sent `librarian.zip` to add to his account's skills |
@@ -88,8 +88,8 @@ every arm, bare included).
 
 - Max: merge the two pull requests; upload `librarian.zip` as an account skill; add the brain repo to the cloud
   environment's repositories; is `lift` the name of the quality-raising family; when the contest resumes.
-- Next session: add to ticket 18 the rows of the two searches that were running when this was written (sources
-  toward 77; prior art for the 13 far-parent designs), if their results were not yet written in.
+- Next session: add to ticket 18 the rows of the second source search (toward 77 sources), which was still
+  running when this session ended, if they are not there. The prior art for the 13 far-parent designs is in.
 - Next session: before any piece is tested for quality, write tasks bare fails some of the time; on the wide
   task every arm is right, so neither a lift nor a loss can show.
 - Not looked into: why `cache.keep` read as not-idempotent in the cloud's `--stacks` run; the bench exits 0
