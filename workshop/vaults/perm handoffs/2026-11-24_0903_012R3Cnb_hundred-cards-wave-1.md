@@ -4,9 +4,13 @@ Written in the vault on Max's word ("yes write the handoff note"). It points; th
 
 ## Start here
 
-1. Branch `claude/focused-wright-xr5u5x`, draft pull request 10 on `max0wellseltzer-wow/GithubMaster`. Not merged.
-   It was fast-forwarded to `claude/wizardly-gates-l99u1d` (draft pull request 7), so it shows that branch's 52
-   commits too until 7 merges. `git log 9ea5d10..HEAD` is this session, commit by commit.
+1. Pull request 10 on `max0wellseltzer-wow/GithubMaster` was merged into `master` on 2026-11-24 (merge commit
+   `fdd4c4c`): start from `master`. It carried the first 52 commits of `claude/wizardly-gates-l99u1d` (draft
+   pull request 7). That pull request is still open: another session went on pushing to it (8 commits `master`
+   lacks at 09:06 UTC: bench rows of the clean round, ticket 18's 77 sources), and it now conflicts with `master`
+   in `usage.txt`, `exams.txt` and `TESTS.md`. To land it: merge `master` into it, keep both sides' rows, keep
+   `TESTS.md`'s new lines and the word "until" on `[next]`, run the keeper, merge. `git log 9ea5d10..76c9208` is
+   this session, commit by commit.
 2. Read `workshop/vaults/wayfinder/first-whole-preset/19-the-hundred-cards.md`: the 100 cards, the waves, the
    table "Built so far", the list "Wave 1 still owed". That page is the whole state. Ticket 18 is the assignment.
 3. Work in a worktree (`.claude/worktrees/<name>`); the main folder refuses edits. The cloud container is gone
