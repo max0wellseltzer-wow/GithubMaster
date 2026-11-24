@@ -103,6 +103,14 @@ against bare, round 1) is that case. A skill is **constant** only when a hook ap
 - Screened as installed, no setup step run: basic-memory (`/bm-setup`), llmdoc (docs first), tokeneconomizer
   and claude-mem (learn from earlier sessions) may need runs of their own to show what they can do.
 
+## Screening fault (2026-11-24, found and fixed the same hour)
+
+- The four-change grade failed in every screened arm (9/10): hidden_test_wide.py counts a preset once per time
+  it names a piece, and the plugin arms named `plugins.on` twice. The sessions' work was not at fault. Fixed by
+  one `plugins.on` line per preset; `--keep` OK again. Rows before the fix: read the nine later checks only.
+  Lesson: run `--keep` after every batch of new presets, not only new pieces.
+- Bare's row is under the sheet's earlier label (3fc634c98c8a) and a repo without the t20 presets: rerun in finals.
+
 ## Traps known before the first run
 
 - Checked 2026-11-24, not a trap: a headless bench session in the cloud (`claude -p`, `--setting-sources
