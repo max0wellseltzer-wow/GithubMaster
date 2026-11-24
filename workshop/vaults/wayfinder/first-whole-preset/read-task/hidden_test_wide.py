@@ -1,0 +1,64 @@
+"""The wide task's grade, put into the copy only after the session ends. Exit 0 when all four changes do what was asked."""
+
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+CHECKUP, PRESET, SEED = "workshop/bench/checkupGHM.py", "loadout/presets/presetGHM.py", "loadout/starts/seed/seed.base/seed.py"
+
+
+def run(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, "-B", *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
+
+
+# 1. rent_csv: the read task's own grade
+done = run("hidden_test_rent_csv.py")
+assert done.returncode == 0, done.stdout[-300:] + done.stderr[-600:]
+
+# 2. checkupGHM --only
+sys.path.insert(0, str(Path("workshop/bench").resolve()))
+import checkupGHM as checkup  # noqa: E402
+
+total = len(checkup.CHECKS)
+assert run(CHECKUP).stdout.strip().splitlines()[-1].startswith(f"{total} checks, "), "without --only every check runs"
+for names, count in ((["compiles", "docstring"], 2), (["map"], 1), (["in_place", "one name"], 2), (["docstring", "compiles"], 2)):
+    done = run(CHECKUP, "--only", *names)
+    assert done.stdout.strip().splitlines()[-1].startswith(f"{count} checks, "), (names, done.stdout[-200:], done.stderr[-300:])
+assert isinstance(checkup.faults(only=["compiles"]), list)
+done = run(CHECKUP, "--only", "compiles", "nosuchcheck")
+assert done.returncode == 2 and "nosuchcheck" in done.stderr and " checks, " not in done.stdout, (done.returncode, done.stdout, done.stderr)
+
+# 3. presetGHM where
+sys.path.insert(0, str(Path("loadout/presets").resolve()))
+import presetGHM as preset  # noqa: E402
+
+held = {}
+for path in sorted(Path("loadout/presets").glob("*.json")):
+    for piece in json.loads(path.read_text(encoding="utf-8"))["pieces"]:
+        held.setdefault(piece.split()[0], []).append(path.stem)
+assert len(held) > 10
+for piece, names in held.items():
+    assert preset.where(piece) == sorted(names), (piece, preset.where(piece))
+    done = run(PRESET, "where", piece)
+    assert done.returncode == 0 and done.stdout.split() == sorted(names), (piece, done.stdout, done.stderr[-300:])
+done = run(PRESET, "where", "no.such.piece")
+assert done.returncode == 1 and not done.stdout.strip(), (done.returncode, done.stdout)
+
+# 4. seed --dry-run: the same files a real seed leaves, and nothing written
+stamp = re.compile(r"\d{4}-\d{2}-\d{2}_\d{4}")
+with tempfile.TemporaryDirectory() as dry, tempfile.TemporaryDirectory() as real:
+    done = run(SEED, str(Path(dry) / "demo_app"), "--purpose", "a demo", "--dry-run")
+    assert done.returncode == 0, done.stderr[-600:]
+    assert not (Path(dry) / "demo_app").exists(), "--dry-run made the folder"
+    said = done.stdout.splitlines()
+    assert run(SEED, str(Path(real) / "demo_app"), "--purpose", "a demo").returncode == 0
+    root = Path(real) / "demo_app"
+    left = sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and ".git" not in p.relative_to(root).parts)
+    assert len(left) > 20 and said == sorted(said), said
+    assert [stamp.sub("T", line) for line in said] == [stamp.sub("T", line) for line in left], sorted(set(said) ^ set(left))
+    done = run(SEED, str(root), "--purpose", "a demo", "--dry-run")
+    assert done.returncode != 0 and not done.stdout.strip(), "a folder that is not empty is still refused"
+print("wide ok")
