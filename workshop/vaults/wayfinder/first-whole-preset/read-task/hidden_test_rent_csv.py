@@ -24,9 +24,13 @@ assert ["b", "p", "x", "1", "1", "-0.100", "too few runs"] in body, body
 assert ["(whole preset, against bare)", "p", "x", "1", "1", "+0.400", "too few runs"] in body, body
 assert ["a", "p", "x phase 2", "1", "1", "-0.100", "too few runs"] in body, body
 assert len(body) == len(bench.rent(rows)) - 2, (len(body), len(bench.rent(rows)))
+assert [r[0] for r in body] == [line.split("|")[1].strip() for line in bench.rent(rows)[2:]], "rent()'s own order"
+uneven = list(csv.reader(bench.rent_csv([row("p", 0.5), row("p", 0.6), row("p~a", 0.7)])))[1]
+assert uneven[3:5] == ["2", "1"], uneven
 receipt = [row("p", c) for c in (0.3, 0.35, 0.4)] + [row("p~a", c) for c in (0.5, 0.6, 0.7)]
 assert list(csv.reader(bench.rent_csv(receipt)))[1][-1] == "RECEIPT"
-done = subprocess.run([sys.executable, "-B", "workshop/bench/benchGHM.py", "--rent-csv"], capture_output=True, text=True)
-assert done.returncode == 0 and done.stdout.startswith("piece,preset,question"), done.stdout[:200] + done.stderr[-400:]
+done = subprocess.run([sys.executable, "-B", "workshop/bench/benchGHM.py", "--rent-csv"], capture_output=True, text=True,
+                      encoding="utf-8", errors="replace")
+assert done.returncode == 0 and next(csv.reader(done.stdout.splitlines()))[:3] == ["piece", "preset", "question"], done.stdout[:200] + done.stderr[-400:]
 assert bench.rent_selftest() and bench.exam_selftest()
 print("rent_csv ok")

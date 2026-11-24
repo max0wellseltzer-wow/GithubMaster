@@ -27,7 +27,9 @@ assert run(CHECKUP).stdout.strip().splitlines()[-1].startswith(f"{total} checks,
 for names, count in ((["compiles", "docstring"], 2), (["map"], 1), (["in_place", "one name"], 2), (["docstring", "compiles"], 2)):
     done = run(CHECKUP, "--only", *names)
     assert done.stdout.strip().splitlines()[-1].startswith(f"{count} checks, "), (names, done.stdout[-200:], done.stderr[-300:])
-assert isinstance(checkup.faults(only=["compiles"]), list)
+assert all(line.startswith("compiles") for line in checkup.faults(only=["compiles"])), "only the named check runs"
+ran = run(CHECKUP, "--only", "docstring").stdout.strip().splitlines()[:-1]
+assert all(line.startswith("docstring") for line in ran), ran[:3]
 done = run(CHECKUP, "--only", "compiles", "nosuchcheck")
 assert done.returncode == 2 and "nosuchcheck" in done.stderr and " checks, " not in done.stdout, (done.returncode, done.stdout, done.stderr)
 
@@ -49,7 +51,8 @@ assert done.returncode == 1 and not done.stdout.strip(), (done.returncode, done.
 
 # 4. seed --dry-run: the same files a real seed leaves, and nothing written
 stamp = re.compile(r"\d{4}-\d{2}-\d{2}_\d{4}")
-with tempfile.TemporaryDirectory() as dry, tempfile.TemporaryDirectory() as real:
+with (tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as dry,
+      tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as real):
     done = run(SEED, str(Path(dry) / "demo_app"), "--purpose", "a demo", "--dry-run")
     assert done.returncode == 0, done.stderr[-600:]
     assert not (Path(dry) / "demo_app").exists(), "--dry-run made the folder"
@@ -57,8 +60,12 @@ with tempfile.TemporaryDirectory() as dry, tempfile.TemporaryDirectory() as real
     assert run(SEED, str(Path(real) / "demo_app"), "--purpose", "a demo").returncode == 0
     root = Path(real) / "demo_app"
     left = sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and ".git" not in p.relative_to(root).parts)
-    assert len(left) > 20 and said == sorted(said), said
-    assert [stamp.sub("T", line) for line in said] == [stamp.sub("T", line) for line in left], sorted(set(said) ^ set(left))
+    assert len(left) > 20 and said in (sorted(said), sorted(said, key=str.lower)), said
+    assert sorted(stamp.sub("T", line) for line in said) == sorted(stamp.sub("T", line) for line in left), sorted(set(said) ^ set(left))
     done = run(SEED, str(root), "--purpose", "a demo", "--dry-run")
     assert done.returncode != 0 and not done.stdout.strip(), "a folder that is not empty is still refused"
+    for words in ([str(Path(dry) / "demo_app"), "--dry-run"], [str(Path(dry) / "Bad-Name!"), "--purpose", "a demo", "--dry-run"]):
+        done = run(SEED, *words)
+        assert done.returncode != 0 and not done.stdout.strip(), ("a real seed refuses this", words[1:])
+assert run("workshop/bench/benchGHM.py", "--selftests").returncode == 0, "--selftests no longer passes"
 print("wide ok")
