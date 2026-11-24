@@ -31,7 +31,8 @@
     "promptCacheTtl": "1h",
     "outputStyle": "Concise",
     "autoMemoryEnabled": false,
-    "awaySummaryEnabled": false
+    "awaySummaryEnabled": false,
+    "skillListingBudgetFraction": 0.03
   },
   "judged": {
     "compact.base": "a compaction's summary is told what to keep (Max's rulings word for word, what is open), so less is read again after it",
@@ -40,7 +41,8 @@
     "CLAUDE_CODE_SUBAGENT_EFFORT": "subagents do reading (step 3), not judgment",
     "outputStyle": "shorter replies; corrections and error output keep their full length",
     "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more)",
-    "left out: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70": "compacting earlier means more compactions, and each one rebuilds the cache, the largest cost line (51-62% in task 3)"
+    "left out: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70": "compacting earlier means more compactions, and each one rebuilds the cache, the largest cost line (51-62% in task 3)",
+    "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest"
   },
   "workflow": [
     "PRESET lean-long (whole; slower is allowed, more usage is not)",
@@ -52,10 +54,22 @@
     "6. End: three lines (RESULT / FILES / OPEN)."
   ],
   "outside": [
-    {"needs": "plugin:context7@claude-plugins-official", "how": "claude plugin install context7@claude-plugins-official (step 3)"},
-    {"needs": "plugin:caveman@caveman", "how": "claude plugin marketplace add JuliusBrussee/caveman, then claude plugin install caveman@caveman"},
-    {"needs": "hand:the graphify server", "how": "the first session in the repo may ask whether to use the servers in .mcp.json: say yes"},
-    {"needs": "hand:a conversation that must carry over", "how": "type /mattpocock-skills:handoff yourself before /clear or a new session: Claude may not start that skill"}
+    {
+      "needs": "plugin:context7@claude-plugins-official",
+      "how": "claude plugin install context7@claude-plugins-official (step 3)"
+    },
+    {
+      "needs": "plugin:caveman@caveman",
+      "how": "claude plugin marketplace add JuliusBrussee/caveman, then claude plugin install caveman@caveman"
+    },
+    {
+      "needs": "hand:the graphify server",
+      "how": "the first session in the repo may ask whether to use the servers in .mcp.json: say yes"
+    },
+    {
+      "needs": "hand:a conversation that must carry over",
+      "how": "type /mattpocock-skills:handoff yourself before /clear or a new session: Claude may not start that skill"
+    }
   ],
   "leaves_out": "helpers, memory notes, the vault, the commit gate; graphify's map at start (cards do it)"
 }
