@@ -259,7 +259,19 @@ built in one go, and its docstring carries what the card would have. The proof i
    lives only in a session. Max: "Record your tests well to it would be a shame to loose this memory."
 9. **sleep**: work done when nobody waits. At session end or on a schedule: rebuild the indexes, digest the
    last session into the memory tiers, pre-answer the questions the next start always asks (source 12).
-10. **lab**: straight experiments. Text as images with searched settings (source 19, finding 11's 2.5 ceiling),
+10. **lift** (name proposed, not yet agreed by Max): pieces that raise quality for little usage. Max, 2026-11-24:
+   "if we can massively improve the quality of Claude with something that doesn't take up much usage at all we
+   may also need to use that stackable so we have a quality claude to work with in the first place that way we
+   have some actual quality to sacrifice for usage savings." So quality is a budget with two sides: lift pieces
+   earn it, saving pieces may spend it, and a preset's sum must not go below bare. Candidates: a check the final
+   report must pass before the session stops (system 4's proof at the last boundary); the repo's own tests run
+   by a hook before "done" is said; a decider test named at the start of a task; a second cheap reader on the
+   diff only; the grade-keeper (system 10). A lift piece is judged the other way round from a saver: it must
+   raise the right-answer rate, and its floor is on cost (how much more it may spend, written before testing).
+   This needs tasks with headroom: on the wide task all 22 arms of round 1 were right, so no lift can show
+   there. Write tasks that bare fails some of the time (three right in ten is a good target) before any lift
+   piece is tested, and score more than pass or fail where a grade allows it (how many of its checks pass).
+11. **lab**: straight experiments. Text as images with searched settings (source 19, finding 11's 2.5 ceiling),
    notations against the 40% ceiling (finding 11), anything that may well fail. A lab piece never enters a
    preset; it is promoted to another family only by a receipt.
 
