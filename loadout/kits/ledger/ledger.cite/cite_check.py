@@ -25,11 +25,16 @@ DEFAULT = Path("workshop/bench/usage.txt")
 
 
 def rows(files: list[Path]) -> dict[tuple, list[dict]]:
+    """Each usage row by (time, arm). A damaged or non-UTF-8 line (an interrupted bench append) is skipped: it is
+    no row, so a tag naming it is refused as missing, and the check never dies of it."""
     keyed: dict[tuple, list[dict]] = {}
     for path in files:
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if line.startswith("{"):
-                row = json.loads(line)
+        for raw in path.read_bytes().splitlines():
+            try:
+                row = json.loads(raw.decode("utf-8")) if raw.startswith(b"{") else None
+            except ValueError:                      # UnicodeDecodeError and JSONDecodeError both are
+                continue
+            if row is not None:                     # a line from "{" that parses is an object
                 arm = str(row.get("arm")) + (f"#{row['phase']}" if "phase" in row else "")
                 keyed.setdefault((row.get("t"), arm), []).append(row)
     return keyed
