@@ -5,9 +5,11 @@ change of a grade, one row each. Update a line in place and move the old value i
 second value for the same fact. Raw rows: `workshop/bench/usage.txt`. Full tables and readings: ticket 17.
 
 ## L0 bindu
-contest for cheapest right setup; cloud round 1 (sonnet, wide task) done Nov 24 2026: 22 of 22 right, 1 run each = leads; no winner; round 2 running
+contest for cheapest right setup; all rows before Nov 24 2026 08:40 are NOT VALID as results (the hidden test lay in every copy; 7 of 43 sessions opened it); bench fixed, contest restarted clean Nov 24
 
 ## L1 sutra
+[void] every wide-task row with sheet label b3d04fd9397b or a0e042b033ff = lead only, never a result; because the copy held the hidden test and the pages describing the task (found Nov 24 after Max asked "is the contest valid?"); was treated as valid until Nov 24 08:40
+[rule-key] a copy never holds the sheet's folder nor what the sheet lists under `hide`; because of [void]
 [rule-win] RECEIPT only when every run without costs more than every run with; >=3 runs a side; because one arm has cost 2.0-2.6x apart on the same task
 [rule-round] rows from another machine or another sheet label = another round, never pooled; because cloud != PC, and the wide task's ask changed Nov 24
 [rule-floor] each piece has its own quality floor, written before it is tested; Max Nov 24 because one rule for all was refused
@@ -38,6 +40,7 @@ index: rounds grades machines
 2026-11-24|helper test (not a bench row)|none|cloud|sonnet + haiku|29 installers question|2 leads x1|answers agree 29/29|see [helper]
 
 ### [grades] date|grade|change|reason
+2026-11-24|bench exam copy; both wide sheets (`hide`)|the answer key and the pages about the task are left out of every copy|7 of 43 sessions had opened the hidden test
 2026-11-24|hidden_test_wide.py, hidden_test_rent_csv.py|7 fixes: only the named check runs, rent order, uneven run counts, seed refusals, Windows cleanup and sort order, selftests|a review found false passes and Windows traps (commit dc3a97c)
 2026-11-24|wide-exam.toml, wide-resume-exam.toml (the ask)|a name with a `+` is a piece of its own|the contest's preset race-map made `graphify.base+map` ambiguous; a fair reading was graded WRONG (commit 114e610)
 

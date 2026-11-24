@@ -4,6 +4,10 @@
 # Session 1 gets the whole task, does changes 1 and 2 and leaves a handoff; session 2 starts fresh in the same copy
 # and is told only that work was left. Graded like the wide task, by hidden_test_wide.py, after session 2.
 
+# Left out of every copy, with this folder itself: the pages that describe this task and its grade, and what a
+# session left in scratch/. Before 2026-11-24 they were in the copy, and some sessions opened the hidden test.
+hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch"]
+
 session_env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW = "100000" }
 
 [[q]]

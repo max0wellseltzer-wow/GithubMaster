@@ -764,7 +764,12 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     with tempfile.TemporaryDirectory(prefix="exam-", ignore_cleanup_errors=True) as tmp:
         for q in sheet.get("q") or []:
             copy = Path(tmp) / q["id"]
-            shutil.copytree(repo, copy, ignore=shutil.ignore_patterns(*COPY_SKIP))
+            # The copy never holds the answer key: the sheet's own folder (its hidden tests) and whatever the sheet
+            # names under `hide` (pages that describe the task) stay out. On 2026-11-24, 7 of 43 sessions opened the
+            # hidden test where it lay in the repo's vault.
+            hidden = {Path(p).resolve() for p in [sheet.get("_dir") or tmp, *((repo / h) for h in sheet.get("hide", []))]}
+            shutil.copytree(repo, copy, ignore=lambda folder, names: {
+                n for n in names if n in COPY_SKIP or (Path(folder) / n).resolve() in hidden})
             if (copy / ".git").is_file():      # a worktree's pointer: left in, an installer wrote into the real repo's .git
                 (copy / ".git").unlink()
                 subprocess.run(["git", "init", "-q"], cwd=copy, check=True)

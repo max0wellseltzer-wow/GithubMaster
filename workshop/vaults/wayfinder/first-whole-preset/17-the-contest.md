@@ -174,6 +174,26 @@ What it shows:
 
 The contest is paused here on Max's word (2026-11-24: "now we take a pause"). Round 2 is not started.
 
+### 2026-11-24, the contest so far declared not valid: the answer key lay in every copy
+
+Max asked "is the contest valid?" Checked from the kept transcripts: the hidden test files sat in the repo's own
+vault, so every session's copy held them, beside the pages that describe the task. Of the 25 contest runs (new
+wording), the name of a hidden test appeared in 14 transcripts and 3 sessions opened or ran the test (race-early,
+race-haiku, race-resume). Of the 18 opus and pilot runs (old wording), 14 saw the name and 4 opened it (one bare,
+three leave-out arms). A session that reads the grade works differently and cannot fail, so neither the costs
+nor "all right" can be trusted from those rows. Round 2 was stopped after 3 runs.
+
+Also found, smaller: every arm's first request reads a start cached by an earlier run (about 31,000 tokens with
+the full tool list, about 13,000 with the tool cut), so the order of arms did not favour the leaders; but
+race-denytools, whose tool list is its own, paid a cold start (0 read, 18,587 written), which overstates it by
+about $0.10 against the others.
+
+Fixed in the bench (`exam`): a copy never holds the sheet's own folder, nor what the sheet names under `hide`
+(here the wayfinder and perm handoffs vaults, and scratch/). Proven: a clean copy holds no hidden test and no
+file that names `rent_csv`; the grade fails on it as committed and passes with the reference solution. The sheets'
+text changed, so their label did too: rows with labels `b3d04fd9397b` and `a0e042b033ff` are closed sets, kept
+as they are and never pooled with what follows. Everything those rows suggested is a lead to be run again.
+
 What the earlier rows showed (leads; the leave-out arms had one or two runs then):
 - The model changes the workflow more than any piece: sonnet-5-5 never calls Read or Edit (shell reads, scripted
   edits, half the turns); opus calls Read about 11 times a run with 6 to 8 re-reads.
