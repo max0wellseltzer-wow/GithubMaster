@@ -16,6 +16,10 @@ never edit it by hand.
     python <GithubMaster>/workshop/bench/benchGHM.py --exam <repo> --questions FILE --arm bare --arm <preset>
                                                        # the usage harness: the same questions under each arm, hooks
                                                        # on; one JSON row per question per arm appended to usage.txt
+    python <GithubMaster>/workshop/bench/benchGHM.py --hindsight [N]
+                                                       # every tool call in this PC's transcripts (the newest N) asked
+                                                       # again of the hooks that can answer it: what each would have
+                                                       # replaced, kept out and refused. No session, no tokens
 
 A piece is any folder under guards/, checks/ or kits/ with an install.py, plus each start. A new piece shows up
 in the grid on the next run; give it a line in ARGS only if its install.py needs arguments.
@@ -391,6 +395,7 @@ def selftests() -> list[tuple[str, bool]]:
             out.append((path.relative_to(G).as_posix(), done.returncode == 0))
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))
+    out.append(("bench --hindsight", hindsight_selftest()))
     return out
 
 
@@ -1011,6 +1016,139 @@ def ttl(paths: list[Path], write_1h: float = 2.0, write_5m: float = 1.25, read: 
     return out
 
 
+# The hooks that answer from what a tool call was given and what it returned, and so can be asked again about calls
+# already made. Each has reply(told, ...): the function its own hook runs.
+HINDSIGHT = {"trim.same": "kits/trim/trim.same/trim_same.py", "trim.pointer": "kits/trim/trim.pointer/trim_pointer.py",
+             "reads.once": "kits/reads/reads.once/read_once.py", "breaker.trip": "guards/breaker/breaker.trip/breaker_trip.py",
+             "loop.cycle": "guards/loop/loop.cycle/loop_cycle.py"}
+
+
+def hindsight(paths: list[Path]) -> list[str]:
+    """What each hook in HINDSIGHT would have done in sessions that already happened: the trace-driven simulation a
+    cache design is judged by before it is built (Mattson et al., 1970), with transcripts as the trace. Every tool call
+    in `paths` is given, in order, to each hook's own reply(), with its real input and its real result, and what the
+    hook answers is counted: outputs it would have replaced, the bytes that would not have entered the context, and
+    calls it would have refused. No session is run and no token is spent.
+
+    Bytes alone undercount: what enters the context is read back from the prompt cache on every later call until a
+    compaction. So each saved byte is also multiplied by the API calls that followed it in that context ("carried").
+    Each hook is asked alone, as if it were the only one installed. A refusal changes nothing downstream here: the
+    session goes on as the transcript says it did, so a count of refusals is a floor on turns saved, not a measure.
+    An edit is replayed on a copy of the file the transcript recorded, in a temp folder."""
+    import importlib.util
+    import inspect
+    hooks = {}
+    for name, where in HINDSIGHT.items():
+        spec = importlib.util.spec_from_file_location("hindsight_" + Path(where).stem, G / where)
+        hooks[name] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hooks[name])
+    after_edit = hooks["loop.cycle"].after
+    tally = {name: {"acted": 0, "refused": 0, "bytes": 0, "carried": 0} for name in hooks}
+    calls = given = 0
+    size = lambda thing: len(json.dumps(thing, ensure_ascii=False).encode("utf-8", "replace"))        # noqa: E731
+    for number, path in enumerate(paths):
+        events = []
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                events.append(json.loads(line))
+            except ValueError:
+                continue
+        events = [e for e in events if isinstance(e, dict)]
+        cut = lambda e: bool(e.get("isCompactSummary")) or e.get("subtype") == "compact_boundary"       # noqa: E731
+        later, count, ids = [0] * len(events), 0, set()                 # API calls after each line, in the same context
+        for i in range(len(events) - 1, -1, -1):
+            later[i] = count
+            message = events[i].get("message") or {}
+            if cut(events[i]):
+                count, ids = 0, set()
+            elif events[i].get("type") == "assistant" and isinstance(message, dict) and message.get("usage") and message.get("id") not in ids:
+                ids.add(message.get("id"))
+                count += 1
+        with tempfile.TemporaryDirectory(prefix="hindsight-", ignore_cleanup_errors=True) as tmp:
+            uses, base = {}, {"session_id": f"t{number}", "cwd": tmp}
+            def ask(name: str, told: dict):
+                wants = inspect.signature(hooks[name].reply).parameters
+                try:
+                    return hooks[name].reply(told, **({"home": Path(tmp) / name} if "home" in wants else {}))
+                except Exception:                                # a hook that cannot take a call leaves it alone, as when live
+                    return None
+            for i, event in enumerate(events):
+                content = (event.get("message") or {}).get("content") if isinstance(event.get("message"), dict) else None
+                blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
+                uses.update({b.get("id"): b for b in blocks if b.get("type") == "tool_use"})
+                if cut(event):
+                    for name in hooks:
+                        ask(name, {**base, "hook_event_name": "PreCompact"})
+                done = next((b for b in blocks if b.get("type") == "tool_result" and b.get("tool_use_id") in uses), None)
+                if not done or "toolUseResult" not in event:
+                    continue
+                use, result = uses[done["tool_use_id"]], event["toolUseResult"]
+                tool, asked = str(use.get("name")), dict(use.get("input") or {})
+                edit = tool in ("Edit", "Write", "MultiEdit") and isinstance(result, dict) and asked.get("file_path")
+                if edit:                                         # the file as it was, where loop.cycle can read it
+                    copy = Path(tmp) / "files" / hashlib.sha256(str(asked["file_path"]).encode()).hexdigest()[:16]
+                    copy.parent.mkdir(exist_ok=True)
+                    was = result.get("originalFile") if isinstance(result.get("originalFile"), str) else ""
+                    copy.write_text(was, encoding="utf-8", errors="replace", newline="")
+                    asked["file_path"] = str(copy)
+                told = {**base, "tool_name": tool, "tool_input": asked, "tool_use_id": done["tool_use_id"],
+                        **({"agent_id": event["agentId"]} if event.get("agentId") else {})}
+                calls += 1
+                given += size(result) if tool in ("Bash", "PowerShell", "Read") else 0
+                for name in hooks:
+                    said = ask(name, {**told, "hook_event_name": "PreToolUse"}) or {}
+                    tally[name]["refused"] += said.get("hookSpecificOutput", {}).get("permissionDecision") == "deny"
+                if edit:
+                    now = after_edit(tool, asked, was)
+                    copy.write_text(was if now is None else now, encoding="utf-8", errors="replace", newline="")
+                for name in hooks:
+                    if done.get("is_error"):
+                        ask(name, {**told, "hook_event_name": "PostToolUseFailure", "error": str(result)})
+                        continue
+                    said = ask(name, {**told, "hook_event_name": "PostToolUse", "tool_response": result}) or {}
+                    short = said.get("hookSpecificOutput", {}).get("updatedToolOutput")
+                    if short is not None and size(short) < size(result):
+                        tally[name]["acted"] += 1
+                        tally[name]["bytes"] += size(result) - size(short)
+                        tally[name]["carried"] += (size(result) - size(short)) * later[i]
+    lines = [f"{len(paths)} transcripts, {calls} tool calls asked again; shell and Read results came to {given:,} bytes (~{given // 4:,} tokens).",
+             "Each hook alone, on what already happened. carried = tokens kept out x the API calls that would have read them back.", "",
+             "| hook | outputs replaced | bytes kept out | of all shell and Read bytes | tokens kept out | carried (token-calls) | calls refused |",
+             "|---|---|---|---|---|---|---|"]
+    for name, got in tally.items():
+        lines.append(f"| {name} | {got['acted']} | {got['bytes']:,} | {got['bytes'] / max(given, 1):.1%} | ~{got['bytes'] // 4:,} | "
+                     f"~{got['carried'] // 4:,} | {got['refused']} |")
+    return lines
+
+
+def hindsight_selftest() -> bool:
+    """One made-up transcript: a repeated shell output with two API calls after it, the same again after a compaction,
+    a command that fails four times, and a file written back and forth."""
+    folder, rows = Path(tempfile.mkdtemp()), []
+    def call(n: int, tool: str, asked: dict, result, error: bool = False) -> None:
+        rows.append({"type": "assistant", "message": {"id": f"m{n}", "usage": {"input_tokens": 1},
+                                                      "content": [{"type": "tool_use", "id": f"u{n}", "name": tool, "input": asked}]}})
+        rows.append({"type": "user", "toolUseResult": result,
+                     "message": {"content": [{"type": "tool_result", "tool_use_id": f"u{n}", "is_error": error}]}})
+    shell = lambda text: {"stdout": text, "stderr": "", "interrupted": False, "isImage": False}        # noqa: E731
+    call(1, "Bash", {"command": "git status"}, shell("x" * 1000))
+    call(2, "Bash", {"command": "git status"}, shell("x" * 1000))          # replaced; m3 and m4 would read it back
+    call(3, "Bash", {"command": "ls"}, shell("a"))
+    call(4, "Bash", {"command": "pwd"}, shell("b"))
+    rows.append({"type": "system", "subtype": "compact_boundary"})
+    call(5, "Bash", {"command": "git status"}, shell("x" * 1000))          # the first copy left with the compaction
+    for n in range(6, 10):
+        call(n, "Bash", {"command": "make"}, "Error: Exit code 2", error=True)      # the fourth is refused
+    for n, (was, now) in enumerate([("A", "B"), ("B", "A"), ("A", "B"), ("B", "A")], start=10):
+        call(n, "Write", {"file_path": "/r/f.py", "content": now}, {"type": "update", "filePath": "/r/f.py", "content": now, "originalFile": was})
+    (folder / "a.jsonl").write_text("\n".join(json.dumps(row) for row in rows) + "\nnot json\n", encoding="utf-8")
+    row = {line.split(" | ")[0].strip("| "): [cell.strip(" |~") for cell in line.split(" | ")[1:]] for line in hindsight([folder / "a.jsonl"])[5:]}
+    saved = int(row["trim.same"][1].replace(",", "")) if row.get("trim.same") else 0
+    return (row["trim.same"][0] == "1" and 700 < saved < 1000 and row["trim.same"][4] == f"{saved * 2 // 4:,}"
+            and row["breaker.trip"][5] == "1" and row["loop.cycle"][5] == "1" and row["trim.pointer"][0] == "0"
+            and row["reads.once"][5] == "0")
+
+
 def ttl_selftest() -> bool:
     import tempfile
     folder = Path(tempfile.mkdtemp())
@@ -1271,6 +1409,8 @@ def main() -> int:
                     "in usage.txt against the whole preset, per question. Reads only")
     ap.add_argument("--ttl", type=int, metavar="N", help="on the newest N transcripts: would a 5-minute prompt cache "
                     "(CLAUDE_CODE_PROMPT_CACHE_TTL=5m) cost less than the 1-hour one? Reads only")
+    ap.add_argument("--hindsight", type=int, nargs="?", const=0, metavar="N", help="what the hooks in HINDSIGHT would have "
+                    "done on the newest N transcripts on this PC (all of them without N): outputs replaced, bytes kept out, calls refused. No session, no tokens")
     ap.add_argument("--unused", metavar="REPO", help="what a session in REPO loads at start that no transcript on "
                     "this PC ever called: candidates to cut. One one-turn session, then reads only")
     ap.add_argument("--startload", metavar="REPO", help="what a session in REPO carries before anyone types, by "
@@ -1284,6 +1424,10 @@ def main() -> int:
         got = ttl(paths)
         print(f"{len(paths)} transcripts, {got['calls']} calls; {got['late'] / max(got['calls'], 1):.1%} after a gap over 5 minutes; "
               f"cache cost with a 5-minute cache = {got['cost_5m'] / max(got['cost_1h'], 1):.3f} x the 1-hour cache's")
+        return 0
+    if a.hindsight is not None:
+        found = sorted((Path.home() / ".claude" / "projects").rglob("*.jsonl"), key=lambda p: p.stat().st_mtime)
+        print("\n".join(hindsight(found[-a.hindsight:] if a.hindsight else found)))
         return 0
     if a.unused:
         print("\n".join(unused(Path(a.unused).resolve(), a.model)))
