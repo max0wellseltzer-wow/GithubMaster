@@ -194,6 +194,13 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | 99 | `lab.clear` | 10 | Can stale tool results be cleared in Claude Code at all? | a probe of settings and env, nothing more | 0 | S7; T16 row 22 | none | no switch reaches it: recorded as not reachable |
 | 100 | `lab.geo` | 10 | Do tree coordinates find the right card faster? | each card gets its place in the folder tree as a code; nearest cards by tree distance, then bit codes | 0 at start | S15; Poincaré embeddings; Max: "geometric" | blind set: not below `index.finder` | below |
 
+## Built so far (the piece's docstring holds what the card would; `workshop/maps/PIECES.md` lists it)
+
+| Card | Piece | State |
+|---|---|---|
+| 1 | `ledger.record` | built 2026-11-24; selftest: 100 of 100 rows from two writers at once, and it fails with the lock taken out; took this repo's 128 bench rows |
+| 12, 2, 3 | `budget.bill` | built 2026-11-24. Cards 2 (`ledger.hookcost`) and 3 (`ledger.turns`) are folded into it: one transcript reader, not three. Dollars only from prices given: prices fitted from the bench rows were off by up to 28% on sonnet rows, so card 12's floor ("within 1% of `cost_list_usd`") is not met and is replaced by "token sums equal the transcript's" |
+
 ## The waves
 
 | Wave | Cards | Why this order |
