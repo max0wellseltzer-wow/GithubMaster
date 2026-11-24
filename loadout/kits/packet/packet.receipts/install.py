@@ -17,9 +17,11 @@ Seen on real data, 2026-11-24: this worktree and this session's own transcript (
 layouts made, 0 of 6 and 0 of 7 true lines refused; in each layout 10 planted false lines, one a copy (an older
 commit, another branch, a swapped pair of words, a number, a diff that is not there, a status flipped, a count, a
 file renamed, a commit that is not this session's or a reply changed, a line no code writes): 10 of 10 refused,
-each alone. What it cannot see: a line packet.state itself got wrong is made again just as wrong; after a
-compaction the transcript's lines are not checked (the transcript then holds the summary). Not measured on the
-bench. Safe to run again.
+each alone. After a compaction the transcript's lines are checked too (state_packet skips the summary): on the 10
+real transcripts here with a /compact, packets made at the Stop before it in both layouts and checked against the
+transcript as it stood at the next start, 0 of 130 true lines refused and 20 of 20 planted task lines refused (the
+maker before it skipped the summary refused 20 true lines). What it cannot see: a line packet.state itself got wrong
+is made again just as wrong. Not measured on the bench. Safe to run again.
 """
 
 import shutil
