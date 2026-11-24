@@ -10,14 +10,17 @@ text, the session is given the unified diff against the kept copy instead, its h
 (the read's startLine added), when the diff is at most half the text. A first read, an unchanged one (reads.once's
 job), an image, a notebook, a text over CAP bytes pass untouched. A compaction or a /clear takes the kept copy out
 of the context, so SessionStart (compact, clear) and PreCompact forget, as reads.once does. The line always says how
-to get the whole text: Read with another offset or limit. State: one JSON per session in the system temp folder,
-the texts read; nothing is written in the repo. Standard library and reads.once's read_once.py (copied beside it).
+to get the whole text: Read with another offset or limit. State: one folder per session in the system temp folder,
+one file per read key holding its text, written whole beside it and swapped in (os.replace): Read hooks run in
+parallel, and a sibling read never writes back another key's old text; nothing is written in the repo. Standard library and reads.once's read_once.py (copied beside it).
 """
 
 import difflib
+import hashlib
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -35,7 +38,7 @@ def reply(told: dict, home: Path = HOME) -> dict | None:
     session = str(told.get("session_id") or "")
     if told.get("hook_event_name") in ("PreCompact", "SessionStart"):
         if told.get("hook_event_name") == "PreCompact" or told.get("source") in ("compact", "clear"):
-            read_once.ledger(session).unlink(missing_ok=True)
+            shutil.rmtree(read_once.ledger(session), ignore_errors=True)
         return None
     out, ask = told.get("tool_response"), told.get("tool_input") or {}
     if told.get("tool_name") != "Read" or not isinstance(out, dict) or out.get("type") != "text":
@@ -46,11 +49,12 @@ def reply(told: dict, home: Path = HOME) -> dict | None:
     text = file["content"]
     key = json.dumps([str(told.get("agent_id") or ""), os.path.normcase(str(file.get("filePath") or ask.get("file_path"))),
                       ask.get("offset"), ask.get("limit")])
-    path = read_once.ledger(session)
-    kept = read_once.load(path)
-    before, kept[key] = kept.get(key), text
+    path = read_once.ledger(session) / hashlib.sha1(key.encode()).hexdigest()
+    before = read_once.load(path).get("text")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(kept), encoding="utf-8")
+    whole = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    whole.write_text(json.dumps({"text": text}), encoding="utf-8")
+    os.replace(whole, path)
     if before is None or before == text:
         return None
     shift = int(file.get("startLine") or 1) - 1
@@ -89,7 +93,10 @@ def selftest() -> int:
     bad += ["a read with an offset did not shift its hunk to the file's lines"] * ("@@ -103," not in sliced.get("content", ""))
     bad += ["a subagent was given the parent's copy"] * (read(body, agent="sub1") is not None)
     bad += ["another session was given this one's copy"] * (read(body, session="s2") is not None)
-    bad += ["a rewrite was given as a diff bigger than half the text"] * (read(body.upper()) is not None)
+    third = (read(changed.replace("line 60\n", "line 60 again\n")) or {}).get("content", "")
+    bad += ["a third read was not diffed against the second"] * ("-line 150" in third or "+line 60 again" not in third)
+    halved = "".join(f"line {i}{' x' * (i % 2)}\n" for i in range(1, 201))     # a diff of about 1.5 times the text
+    bad += ["a rewrite was given as a diff bigger than half the text"] * (read(halved) is not None or read(body.upper()) is not None)
     reply({"hook_event_name": "SessionStart", "session_id": "s1", "source": "compact"}, home)
     bad += ["after a compaction the copy was still assumed"] * (read(changed) is not None)
     reply({"hook_event_name": "PreCompact", "session_id": "s1"}, home)

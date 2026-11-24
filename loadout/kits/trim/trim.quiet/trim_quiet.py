@@ -6,7 +6,7 @@
 A passing run has one thing to say, that it passed, and says it in pages: a selftest list, a test runner's dots, a
 linter's file list. Claude Code calls PostToolUse only for a call that succeeded: a command that exits non-zero
 reaches the model as an error ("Exit code 2", seen in this machine's transcripts) and this hook never sees it. So
-what it shortens has exited 0. It acts only on one command, alone or after one `cd DIR &&`, with no pipe, `;`,
+what it shortens has exited 0. It acts only on one command, alone or after one `cd DIR &&` (the cwd Claude Code passes is already DIR), with no pipe, `;`,
 `||`, `&&` past the cd, backtick or `#` (a pipe or a `|| true` exits 0 whatever the run did), that is a line of the
 workspace's config/checks.txt (the gate's own list) or a test, lint or selftest run (RUNS). And even then an output
 that names a failure (FAILS) passes whole. What the model gets instead: the command passed, how many lines and bytes
@@ -41,7 +41,7 @@ def reply(told: dict) -> dict | None:
     command = str((told.get("tool_input") or {}).get("command") or "").strip()
     lead = re.match(r"cd\s+(\S+)\s*&&\s*", command)
     run = re.sub(r"\s+2>&1$", "", command[lead.end():] if lead else command).strip()
-    where = str(Path(str(told.get("cwd") or ".")) / (lead.group(1).strip("'\"") if lead else "."))
+    where = str(told.get("cwd") or (lead.group(1).strip("'\"") if lead else "."))    # Claude Code's cwd already has the cd
     if re.search(r"[|;&<>`#\n]", run.replace("2>&1", "")) or not (run in gate(where) or RUNS.match(run)):
         return None
     text = "\n".join(part for part in (out["stdout"], str(out.get("stderr") or "")) if part.strip())
@@ -63,7 +63,7 @@ def selftest() -> int:
     passing = "ok  a\n" * 40 + "GATE OK (4 checks)\n"
     ask = lambda command, stdout=passing, **more: reply({"tool_name": "Bash", "cwd": str(tmp), "tool_input": {"command": command},  # noqa: E731
                                                        "tool_response": {"stdout": stdout, "stderr": "", "interrupted": False, **more}})
-    for command in ("python -S -B check.py --all", f"cd {tmp} && python -S -B check.py --all", "python -m pytest -q", "pytest tests 2>&1",
+    for command in ("python -S -B check.py --all", f"cd {tmp} && python -S -B check.py --all", f"cd {tmp.name} && python -S -B check.py --all", "python -m pytest -q", "pytest tests 2>&1",
                     "python -B x/install.py --selftest", "npm run lint", "cargo test"):
         told = ((ask(command) or {}).get("hookSpecificOutput") or {}).get("updatedToolOutput", {}).get("stdout", "")
         bad += [f"{command!r} passing was not one line"] * ("GATE OK (4 checks)" not in told or "\n" in told or "41 lines" not in told)
@@ -72,7 +72,8 @@ def selftest() -> int:
         bad += [f"{command!r} was shortened"] * (ask(command) is not None)
     for text in ("....F\n=== 1 failed, 4 passed ===\n", "x\nTraceback (most recent call last):\n  boom\n", "a\nb\nTRIM FAILED\n",
                  "a\nsrc/x.ts(3,1): error: TS2304\n"):
-        bad += [f"an output naming a failure was shortened: {text!r}"] * (ask("pytest", stdout=text) is not None)
+        for long in (text, passing + text):                          # long enough that only FAILS can keep it whole
+            bad += [f"an output naming a failure was shortened: {long[-40:]!r}"] * (ask("pytest", stdout=long) is not None)
     bad += ["a one-line output was changed"] * (ask("pytest", stdout="5 passed\n") is not None)
     bad += ["an interrupted run was changed"] * (ask("pytest", interrupted=True) is not None)
     bad += ["another tool was changed"] * (reply({"tool_name": "Read", "tool_response": {"stdout": passing}}) is not None)
