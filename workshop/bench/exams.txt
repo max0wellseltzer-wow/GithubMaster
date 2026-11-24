@@ -118,3 +118,10 @@
 2026-11-24T09:05 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 761,391 tokens | 103 s | $0.31 | wide-exam.toml c8fc1f123a30 | arm race-recipes
 2026-11-24T09:07 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 993,025 tokens | 130 s | $0.45 | wide-exam.toml c8fc1f123a30 | arm race-resume
 2026-11-24T09:10 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 1,439,443 tokens | 195 s | $0.76 | wide-exam.toml c8fc1f123a30 | arm race-rtk
+2026-11-24T09:13 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 693,893 tokens | 121 s | $0.29 | wide-exam.toml c8fc1f123a30 | arm race-short
+2026-11-24T09:15 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 732,414 tokens | 102 s | $0.30 | wide-exam.toml c8fc1f123a30 | arm race-sutra
+2026-11-24T09:17 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 882,433 tokens | 108 s | $0.35 | wide-exam.toml c8fc1f123a30 | arm race-tools
+2026-11-24T09:19 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 1,141,563 tokens | 127 s | $0.47 | wide-exam.toml c8fc1f123a30 | arm race-trim
+2026-11-24T09:21 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 876,156 tokens | 128 s | $0.37 | wide-exam.toml c8fc1f123a30 | arm race-wide
+2026-11-24T09:23 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 535,557 tokens | 101 s | $0.35 | wide-exam.toml c8fc1f123a30 | arm cross-cards-helper
+2026-11-24T09:26 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 1,203,658 tokens | 129 s | $0.42 | wide-exam.toml c8fc1f123a30 | arm cross-long-helper
