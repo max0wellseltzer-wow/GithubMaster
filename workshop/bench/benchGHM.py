@@ -837,16 +837,20 @@ def refs(repo: Path, sheet: dict) -> list[str]:
     """Grades kept like code (ticket 19, card 003). For every `build` question of a sheet: the grade must FAIL on the
     repo as committed and PASS once the question's reference solution is applied, in the same copy `exam` makes for
     a session and by the same key. The reference is `reference/<question id>.patch` beside the sheet (the sheet's
-    folder is never in a copy, so no session sees it), applied with `git apply`. Returns one line a fault:
+    folder is never in a copy, so no session sees it), applied with `git apply`. Where two questions are the same
+    work (a task and its stop-and-resume form), `reference/same.txt` says so in a line, `<id> = <the id whose patch
+    it uses>`, so no patch is kept twice. Returns one line a fault:
     no reference, a reference that no longer applies (the repo the task runs on has changed: the grade is not
     proven for it), a grade the committed repo passes (it cannot fail), a grade the reference fails. No session,
     no tokens. A reference is a solution, not the only one: this proves the grade can pass and can fail, not that
     every right answer passes."""
-    faults = []
+    faults, folder = [], Path(sheet["_dir"]) / "reference"
+    same = dict(re.split(r"\s*=\s*", line.strip(), maxsplit=1) for line in (folder / "same.txt").read_text(encoding="utf-8").splitlines()
+                if "=" in line and not line.startswith("#")) if (folder / "same.txt").is_file() else {}
     for q in sheet.get("q") or []:
         if not q.get("build"):
             continue
-        patch = Path(sheet["_dir"]) / "reference" / f"{q['id']}.patch"
+        patch = folder / f"{same.get(q['id'], q['id'])}.patch"
         if not patch.is_file():
             faults.append(f"{q['id']}: no reference solution ({patch.name} is not in the sheet's reference/ folder)")
             continue
@@ -883,14 +887,15 @@ def refs_selftest() -> bool:
         fix = "--- a/tool.py\n+++ b/tool.py\n@@ -1 +1 @@\n-VALUE = 1\n+VALUE = 2\n"
         for name, body in (("sound", fix), ("cannot-fail", fix), ("fails", fix), ("stale", fix.replace("-VALUE = 1", "-VALUE = 0"))):
             (sheets / "reference" / f"{name}.patch").write_text(body, encoding="utf-8")
+        (sheets / "reference" / "same.txt").write_text("# two questions, one piece of work\nsound-again = sound\n", encoding="utf-8")
         key = lambda want: f"python -c \"import tool; raise SystemExit(tool.VALUE not in {want})\""  # noqa: E731
         q = lambda name, want: {"id": name, "build": True, "ask": "set VALUE to 2", "key": key(want)}  # noqa: E731
-        sheet = {"_dir": str(sheets), "q": [q("sound", (2,)), q("cannot-fail", (1, 2)), q("fails", (3,)), q("stale", (2,)),
+        sheet = {"_dir": str(sheets), "q": [q("sound", (2,)), q("sound-again", (2,)), q("cannot-fail", (1, 2)), q("fails", (3,)), q("stale", (2,)),
                                             q("none", (2,)), {"id": "a-question", "ask": "?", "key": "python -c pass"}]}
         found = refs(repo, sheet)
         resumed = refs(repo, {"_dir": str(sheets), "q": [{**q("sound", (2,)), "resume": "go on"}]})
     said = lambda name, words: any(line.startswith(name + ":") and words in line for line in found)  # noqa: E731
-    return (len(found) == 4 and not any(line.startswith(("sound:", "a-question:")) for line in found) and resumed == []
+    return (len(found) == 4 and not any(line.startswith(("sound:", "sound-again:", "a-question:")) for line in found) and resumed == []
             and said("cannot-fail", "cannot fail") and said("fails", "fails with the reference") and said("stale", "no longer applies")
             and said("none", "no reference solution"))
 
