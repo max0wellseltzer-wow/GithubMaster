@@ -53,7 +53,11 @@ against bare, round 1) is that case. A skill is **constant** only when a hook ap
    changes, then five questions are asked as later turns of that same session (`then` in `exam()`), about files
    read early and about its own work. Window 100,000. RIGHT only when all six checks pass; each row says how many
    passed. `--keep` OK: the repo as committed fails it, the wide task's reference patch passes it.
-2. **Measure** (running): one bare sonnet run. Its cost per run sets the price of the rest; Max sets the cap.
+2. **Measure** (done 2026-11-24): one bare sonnet run, RIGHT, 6/6 checks, **$0.57** list, 1,550,994 tokens,
+   787 s, one compaction. The work turn was $0.486; each late question $0.013-0.025 (cached context). Found on
+   the way: `--resume` reports the whole session so far, so the first count summed to $3.16; `late_turn()` now
+   takes each turn's own share, and the six rows were corrected (marked `corrected`). Reading: one compaction
+   is not yet a long session; see "Open" below. Max sets the cap from this price.
 3. **Build** each forced stackable in B and A: selftest, dupes and island checks, listed in PIECES.md.
 4. **Screen**: one run per arm on the long task. Leads, not results.
 5. **Finals**: the ten cheapest that stayed right, and bare, three runs each. A winner: every run under every
@@ -65,6 +69,12 @@ against bare, round 1) is that case. A skill is **constant** only when a hook ap
 - An arm that drops any check (work or a late answer) that `lean-long` passes is cut, whatever it saves.
 - A forced form that costs more than its listed form is cut; the listed form stays only if it beat `lean-long`.
 - A stackable whose hook is slower than 1 second at start is cut (`cache.lint` measures it).
+
+## Open
+
+- The long task compacted once and its late questions cost cents: memory savers have little to save on it.
+  A longer form: `then` items that are work too (more changes, each with its own hidden test and reference),
+  so one session compacts several times. Max's call (it raises the price per run).
 
 ## Traps known before the first run
 
