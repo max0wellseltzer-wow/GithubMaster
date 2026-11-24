@@ -3,7 +3,7 @@
     python warm.py <usage.txt> [--usd-in X]
 
 A round is a task and a model as ledger.record keys them (sheet label, question, machine), so arms are compared
-only inside one round. For each row, budget.bill's reader gives request 1: what it read from the prompt cache
+only inside one round. For each row, cache.probe's reader (budget.bill's first request) gives request 1: what it read from the prompt cache
 and what it wrote to it. An arm that read nothing while it wrote paid a cold start: COLD, with the most that
 cost it in units of the input price (each token written at request 1 priced as written less as read: 1.9 a
 1-hour write, 1.15 a 5-minute one), and in dollars when --usd-in (dollars a million input tokens) is given.
@@ -14,17 +14,16 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "ledger.record"), str(HERE.parents[1] / "budget" / "budget.bill")]
+sys.path[:0] = [str(HERE), str(HERE.parent / "ledger.record"), str(HERE.parents[1] / "budget" / "budget.bill"),
+                str(HERE.parents[1] / "cache" / "cache.probe")]
 import bill  # noqa: E402
+import cache_probe  # noqa: E402  request 1 is cache.probe's reader, which is budget.bill's first request
 import ledger  # noqa: E402
 
 
 def request_one(transcript: str) -> dict | None:
-    try:
-        turns = bill.read(Path(transcript))["turns"] if transcript else []
-    except OSError:
-        return None
-    return turns[0] if turns else None
+    got = cache_probe.opening(Path(transcript)) if transcript else None
+    return got and got[1]
 
 
 def rounds(usage: Path, usd_in: float = 0.0) -> tuple[list[str], int]:

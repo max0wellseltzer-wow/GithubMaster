@@ -28,10 +28,15 @@ on three runs; on a session with a /compact it was $0.00729 where the transcript
 prices: 29% was the compaction's own call, which no request line shows (bill.py now finds it in the running
 total and the cap adds it, 2026-11-24). The lead session's helpers'
 transcripts held 3.6 times the lead's own input-side spend: a cap on the lead alone would have been far short.
+--limit alone is installed with a warning: with no prices the only spend is Claude Code's cost-state, written after
+the Stop hook as a run ends, so it never speaks in an interactive session or a run's first reply (the lead's
+transcript: no cost-state after 7 Stops; with prices it reported $15.92). A limit or price that is 0, nan or inf is
+refused; with bill.py missing the hook still exits 0 and uses Claude Code's own total (selftest).
 Not measured: a bench row; whether a session that is told ends sooner. Safe to run again.
 """
 
 import json
+import math
 import shutil
 import subprocess
 import sys
@@ -48,8 +53,8 @@ BILL = HERE.parent / "budget.bill" / "install.py"
 
 def install(repo: Path, limit: float | None = None, usd_in: float | None = None, usd_out: float | None = None) -> Path:
     repo = Path(repo).resolve()
-    if any(value is not None and value <= 0 for value in (limit, usd_in, usd_out)):
-        raise SystemExit("REFUSED: a limit or a price must be over 0. Nothing was written.")
+    if any(value is not None and not (math.isfinite(value) and value > 0) for value in (limit, usd_in, usd_out)):
+        raise SystemExit("REFUSED: a limit or a price must be a number over 0. Nothing was written.")
     settings_merge.piece(BILL).install(repo)
     dest = repo / ".claude" / "hooks" / "budget_cap.py"
     shutil.copyfile(HERE / "budget_cap.py", dest)
@@ -58,6 +63,19 @@ def install(repo: Path, limit: float | None = None, usd_in: float | None = None,
     settings_merge.merge(repo, {"Stop": [{"hooks": [{"type": "command", "command": HOOK}]}]})
     settings_merge.ignore(repo, [".claude/budget-cap.said"], "budget.cap: the sessions already told, this clone's own")
     return dest
+
+
+def said(limit: float | None, usd_in: float | None, usd_out: float | None) -> str:
+    """The installer's last line. A limit with no prices can only use Claude Code's own total, written as a run ends,
+    after the Stop hook: so the cap never speaks in a run's first reply, nor in an interactive session (seen: the
+    lead's transcript held no cost-state after 7 Stops). Say so, rather than let it look armed."""
+    if not limit:
+        return "budget.cap installed, no limit set yet (--limit)"
+    import budget_cap
+    line = f"budget.cap installed, limit {budget_cap.dollars(limit)}"
+    return line if usd_in and usd_out else line + (
+        ". WARNING: no --usd-in/--usd-out, so it speaks only after a run ends (Claude Code writes its own total then):"
+        " never in an interactive session, never in a headless run's first reply. Give both prices to price each reply.")
 
 
 def selftest() -> int:
@@ -71,11 +89,14 @@ def selftest() -> int:
         {k: settings["env"].get(k) for k in ("GHM_CAP_USD", "GHM_CAP_USD_IN", "GHM_CAP_USD_OUT")} != {
             "GHM_CAP_USD": "0.5", "GHM_CAP_USD_IN": "1.0", "GHM_CAP_USD_OUT": "5.0"})
     bad += ["bill.py is not beside it"] * (not (repo / ".claude" / "hooks" / "bill.py").is_file())
-    try:
-        install(repo, 0)
-        bad.append("a limit of 0 was accepted")
-    except SystemExit:
-        pass
+    for wrong in (0, float("nan"), float("inf")):
+        try:
+            install(repo, wrong)
+            bad.append(f"a limit of {wrong} was accepted")
+        except SystemExit:
+            pass
+    bad += ["--limit alone did not say it speaks only after a run ends"] * ("only after a run ends" not in said(0.5, None, None))
+    bad += ["--limit with prices gave the no-prices warning"] * ("WARNING" in said(0.5, 1.0, 5.0))
 
     def say(name: str, events: list, session: str = "s1", **env: str) -> str | None:
         path = repo / f"{name}.jsonl"
@@ -108,8 +129,19 @@ def selftest() -> int:
     (repo / "both.jsonl").write_text("\n".join(map(json.dumps, [*planted, cost(0.25)])) + "\n", encoding="utf-8")
     bad += ["of the two lower bounds the smaller was taken"] * (
         budget_cap.spent(repo / "both.jsonl", 1.0, 5.0)[0] != 0.25 or budget_cap.spent(repo / "both.jsonl", 10.0, 50.0)[0] <= 0.25)
-    line = say("tokens", planted, "s4", GHM_CAP_USD="0.0001", GHM_CAP_USD_IN="1", GHM_CAP_USD_OUT="5") or ""
+    line = say("tokens", planted, "s4", GHM_CAP_USD="0.000001", GHM_CAP_USD_IN="1", GHM_CAP_USD_OUT="5") or ""
     bad += [f"a priced transcript past the limit was not told: {line!r}"] * ("prices given" not in line)
+    bad += [f"a tiny limit is not plain dollars: {line!r}"] * ("limit of $0.000001." not in line)
+    lone = repo / "lone" / ".claude" / "hooks"
+    lone.mkdir(parents=True)
+    shutil.copyfile(HERE / "budget_cap.py", lone / "budget_cap.py")
+    alone = subprocess.run(
+        [sys.executable, "-S", "-B", str(lone / "budget_cap.py")], input=json.dumps({"transcript_path": str(repo / "over.jsonl")}),
+        capture_output=True, text=True, env={"GHM_CAP_USD": "0.5", "GHM_CAP_USD_IN": "1", "GHM_CAP_USD_OUT": "5",
+                                             "CLAUDE_PROJECT_DIR": str(lone.parent.parent)})
+    bad += [f"with no bill.py the hook broke or lost Claude Code's own total: {alone.stderr or alone.stdout!r}"] * (
+        alone.stderr != "" or "$0.9 (Claude Code" not in alone.stdout)
+    bad += ["GHM_CAP_USD=nan was taken as a limit"] * bool(say("over", [cost(0.9)], "s5", GHM_CAP_USD="nan"))
     bad += ["garbage on stdin broke the hook"] * (subprocess.run([sys.executable, "-S", "-B", str(hook)], input="[1",
                                                                   capture_output=True, text=True).returncode != 0)
     for item in bad:
@@ -132,4 +164,5 @@ if __name__ == "__main__":
     if a.repo is None:
         ap.error("a repo is required (or --selftest)")
     install(a.repo, a.limit, a.usd_in, a.usd_out)
-    print("budget.cap installed" + (f", limit ${a.limit}" if a.limit else ", no limit set yet (--limit)"))
+    sys.path.insert(0, str(HERE))
+    print(said(a.limit, a.usd_in, a.usd_out))
