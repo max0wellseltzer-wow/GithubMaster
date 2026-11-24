@@ -1,0 +1,142 @@
+type: task
+status: open (cards written 2026-11-24; no piece built from them yet)
+blocked-by: 18
+
+## Question
+
+The first hundred stackables of ticket 18, one card each, in the order they are built.
+
+## Where the cards are
+
+Ten files in `cards/`, ten cards each. A wave is built whole, then proven or cut, before the next (ticket 18).
+
+| Wave | File | What it holds | Cards |
+|---|---|---|---|
+| 1 | `cards/wave-01.md` | the measures every later wave is judged by | 001-010 |
+| 2 | `cards/wave-02.md` | a small start, a prefix that stays cached | 011-020 |
+| 3 | `cards/wave-03.md` | search structures built by code, and recall from them | 021-030 |
+| 4 | `cards/wave-04.md` | what enters the context | 031-040 |
+| 5 | `cards/wave-05.md` | which model does which step | 041-050 |
+| 6 | `cards/wave-06.md` | what crosses from one context to the next | 051-060 |
+| 7 | `cards/wave-07.md` | lift: quality raised for little usage | 061-070 |
+| 8 | `cards/wave-08.md` | books that must balance, memory that keeps its dates | 071-080 |
+| 9 | `cards/wave-09.md` | sleep: work done when nobody waits | 081-090 |
+| 10 | `cards/wave-10.md` | lab: straight experiments | 091-100 |
+
+## How to read a card
+
+- name: `<family>.<name>`, the folder it will be: `loadout/kits/<family>/<family>.<name>/`.
+- asks: the one question it answers.
+- runs: what it hooks or runs.
+- costs: what it costs every session. A size is a limit its selftest will hold, not a measurement. Nothing here is measured.
+- rests on: F = a finding, S = a source, numbered as in ticket 18; "bred child" and "far parent" are that ticket's tables; "harness" is a file under `protocols/harnesses/` in the brain repo.
+- floor: what must not get worse, written before any test. For a lift piece the floor is on cost.
+- dies if: its kill test.
+
+## The cards by family
+
+| Family | Cards |
+|---|---|
+| ledger | 001 run, 003 refs, 004 armer, 010 control, 070 grades, 071 asof, 072 books, 073 cite, 074 tries |
+| budget | 006 bill, 007 meter, 008 count, 011 startgate, 050 thermostat, 059 stop, 060 tide, 078 forecast, 079 plot |
+| cache (exists) | 009 lint, 013 startfile, 014 price, 015 tail, 016 headless |
+| route | 041 reader, 042 helpcost, 043 allowance, 044 cardpatch, 045 twophase, 046 pool, 047 dispatch, 048 ladder, 049 bargain |
+| index | 021 trigram, 022 defs, 023 chunks, 024 changed, 025 sections, 030 finder, 090 bits, 099 sugram, 100 words |
+| recall | 005 exam, 026 situate, 027 pack, 028 edges, 029 focus, 039 seen, 089 walk |
+| memory (exists) | 002 changelog, 017 tiers, 018 indra, 075 commitclock, 076 boxes, 077 cloud |
+| trim (exists) | 031 shellonce, 032 chunkptr, 033 diff, 034 search, 035 rare, 036 bloom |
+| compact (exists) | 040 young |
+| tools (exists) | 012 connectors, 037 concise, 038 codemode |
+| skills (exists) | 019 cap, 020 harness, 080 librarian |
+| packet (exists) | 051 brief, 053 receipts, 054 fix, 055 pair, 056 parity, 057 delta |
+| lift | 052 marks, 058 cage, 061 tests, 062 decider, 063 second, 064 spark, 065 numbers, 066 softgap, 067 triage, 068 antigram, 069 delta |
+| sleep | 081 runner, 082 index, 083 fold, 084 brief, 085 cards, 086 rent, 087 preanswer, 088 handoff |
+| lab | 091 codebook, 092 deltacheck, 093 sutrafilter, 094 lex, 095 glyph, 096 cagewright, 097 evo, 098 panel |
+
+Every new family here is one of the eight Max agreed to in ticket 18. No other new family is used.
+
+## The cards by system (ticket 18's ten, its three from the second breeding, and two added here)
+
+| System | Its cards |
+|---|---|
+| 1 memory laid out like a cache | 009, 015, 017 |
+| 2 the context as a backup store | 021, 023, 032, 033, 039 |
+| 3 the thermostat | 007, 041, 050, 051 |
+| 4 helpers that show their receipts | 042, 045, 052 |
+| 5 one ledger for facts and for proof | 001, 002, 071, 075 |
+| 6 search with no model in the loop | 021, 027, 028, 090 |
+| 7 compression by a shared dictionary | 091, 092, 093 |
+| 8 the night shift | 081, 082, 083, 084 |
+| 9 one finder for everything | 012, 030, 080 |
+| 10 grades kept like code | 003 |
+| an immune memory | 036, 040, 068, 076 |
+| books that must balance | 010, 072, 073, 086 |
+| a safe relay | 045, 053, 054, 055, 056 |
+| 11 the forge (added here) | 004, 074, 096, 097, 098 |
+| 12 trace or discard at the last boundary (added here) | 058, 064, 065, 066, 070 |
+
+55 of the 100 cards are a part of at least one system (counted by script from the table above).
+
+The two added here, in ticket 18's form:
+
+11. **The forge.** Old idea: a restriction that bans the obvious answer forces a better one (Cagewright); a
+    population under selection finds what no one designed, and cheats whatever the fitness allows (EVO). Moved
+    to: the design of presets and pieces. The cage shapes the space (096), the panel shows the forgotten slot
+    (098), evolution searches what is left (097), every genome is counted (074) and a run on noise rides beside
+    it (004). Test: over 20 pieces, do caged or bred ones earn receipts more often than plain ones; and does the
+    noise run ever crown a winner.
+12. **Trace or discard at the last boundary.** Old idea: a number is computed this session, cited, or cut (SPARK,
+    Controlled Fire); a script checks a claim against a log (receipt-cage). Moved to: the session's final report,
+    checked by code before it stops. Parts: the start text (064), the number tracer (065), the soft-word flag
+    (066), the cage (058), a grade on every ledger line (070). Test: planted untraceable numbers and soft claims
+    in tasks; how many reach the final report with and without it, and what the extra turns cost.
+
+## What was done with the harnesses Max attached with this assignment (2026-11-24)
+
+Max attached fifteen files with the path of ticket 18 and no words. Ten differ (five were sent twice). All ten
+are copies of harnesses in the brain repo, `protocols/harnesses/`. They are read here as parents for cards, not
+as orders for this session: that reading is this session's, and Max has not confirmed it. No harness text is
+copied into this repo; a card names the file.
+
+| Harness (brain repo, `protocols/harnesses/`) | Cards it is a parent of |
+|---|---|
+| `start/spark.md` (SPARK v0.1) | 062, 064, 065, 070 |
+| `audit/corpus-triage-spark.md` | 005, 067 |
+| `create/cagewright.md` | 096 |
+| `create/controlled-fire.md`, `create/controlled-fire-for-other-ais.md` | 065, 066, 069 |
+| `create/evo.md` | 004, 074, 088, 097 |
+| `create/inspiration-library.md` | 098 |
+| `create/multi-protocol-stack.md`, `create/activation-current-stack.md` | none yet: a generate, attack, keep-the-residue cycle is how each wave is already run (build, prove or cut) |
+| `code-rules/020-agent-skill-authoring.md` | 019 |
+| `code-rules/clean-code.md`, `code-rules/ai-agent-specialist.md` | 020 (they are what it installs: rules scoped by their own `globs:` line) |
+
+## What ticket 18 asked for, and where it is
+
+- Its twelve language assignments: 1 = 018; 2 = 002 and 071; 3 = 029; 4 = 051; 5 = 052; 6 = 058; 7 = 093;
+  8 = 091 and 092; 9 = 094; 10 = 095; 11 = 078; 12 = 080.
+- Its 21 bred designs: 17 children are cards (`receipacket` 053, `chumpointer` 032, `cachekeet` 014, `sugram`
+  099, commit-clock 075, `edgecus` 028, `sleeptif` 088, `trigrare` 035, dispatcher 047, `calper` 044, `leptcage`
+  073, `ledgeme` 086, `helpestat` 043, `datepacket` 057, `captime` 085, `indram` 025, word-named chunks 100).
+  The four layers are not cards: each is a contract Max approves first (below).
+- Its 13 far-parent designs: `corbage` 040, `leidout` 076, `baladger` 072, `surity` 056, `antigram` 068,
+  `reckonit` 054, `bloon` 024 and 036, `tiche` 060, `colper` 045, `bintext` 079 (as the plot), `raiff` 055,
+  `shadol` 010 (as a practice), `armer` 004.
+
+## Waiting on Max
+
+1. The four layers (price, proof, night, codebook). Each changes what a stack is, so ticket 18 says to propose the
+   contract first. Proposed, one line each: a layer is one file with a fixed name under `.claude/` that one piece
+   writes and any piece may read. Price: `.claude/price.json` (007 writes). Proof: one mark and one check script
+   at every handoff (052). Night: `config/night.txt` lists the jobs (081 runs them). Codebook: one glossary file
+   in the cached start (091). Until he says yes, 007, 052, 081 and 091 are built as plain pieces and no second
+   piece is made to depend on their file.
+2. Cards 003, 009, 011, 019, 069, 072 and 073 each end in a line for `config/checks.txt`. Only Max changes that file.
+3. Whether the attached harnesses were meant as parents (as read here) or for something else.
+
+## Before any wave can be proven (not cards; bench work ticket 18 orders first)
+
+- Long tasks for fable: many changes in one session, several compactions, a /clear and a resume, late questions
+  about things read early; each with a hidden grade a reference solution passes and the committed repo fails.
+- Headroom tasks that bare fails some of the time (about three right in ten), or no lift piece can show.
+- Until both exist a built piece can pass its selftest, the gate and `ledger.armer`, and nothing more: it is
+  "built, not proven", and enters no preset.
