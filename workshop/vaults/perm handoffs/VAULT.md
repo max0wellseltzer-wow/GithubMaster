@@ -11,6 +11,7 @@ wired to it.
 |---|---|
 | `2026-11-16_1358_4be5ac58_githubmaster-stacks-and-rebuild-checks.md` | no folder. Copied on 2026-11-18 from Windows Temp, where it was written; six of the rows in `loadout/practices/README.md` quote Max from it |
 | `2026-11-17_2136_84eac287_tokeneconomizer-caveman-cross.md` | 51 files: the mission file `CROSS_BENCH_MISSION_2_DRAFT.md`, the running log `MISSION_STATE.md`, the fact sheet, and every agent's report |
+| `2026-11-23_2126_04501823_lean-long-what-anthropic-bills.md` | no folder: the work is committed on `claude/jolly-bouman-80ef8c`, and the note points to it |
 
 It sits under `workshop/vaults/` because GithubMaster's layout allows a new page only there. A folder at the
 root needs a line in `config/allowed-new.txt`, which is Max's to add.
