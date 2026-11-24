@@ -1,0 +1,15 @@
+{
+  "name": "race-indra",
+  "for": "Contest entry (2026-11-24), one question: Does layered memory pay: memory notes kept, written as indra layers? Judged by the bench against bare and lean-long; not measured yet.",
+  "pieces": [
+    "memory.base",
+    "skills.lang --skill indra"
+  ],
+  "env": {},
+  "workflow": [
+    "PRESET race-indra (a contest entry: follow these steps exactly)",
+    "1. Anything to remember goes in a memory note written with /indra.",
+    "2. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "leaves_out": "cards, tool cut, output savers"
+}
