@@ -319,7 +319,8 @@ LONG_OUTPUT = "".join(f"{n:>5} a line of build or test output, as a shell comman
 def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, int]:
     """Run the workspace's hooks for one event the way Claude Code would.
     Returns (hooks run, bytes printed, milliseconds, how many refused)."""
-    settings = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))
+    wired = repo / ".claude/settings.json"          # a stack that wires no hook (skills.lang alone) writes none
+    settings = json.loads(wired.read_text(encoding="utf-8")) if wired.is_file() else {}
     payload = {"hook_event_name": event, "session_id": "bench", "cwd": repo.as_posix(), "source": "startup",
                "stop_hook_active": False, "tool_name": tool, "tool_use_id": "bench",
                "tool_response": {"stdout": LONG_OUTPUT, "stderr": "", "interrupted": False, "isImage": False},
