@@ -1,0 +1,16 @@
+{
+  "name": "race-caps",
+  "for": "Contest entry (2026-11-24), one question: Do output caps alone save, with no piece installed? Judged by the bench against bare and lean-long; not measured yet.",
+  "pieces": [],
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "12000",
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+    "MAX_MCP_OUTPUT_TOKENS": "8000"
+  },
+  "workflow": [
+    "PRESET race-caps (a contest entry: follow these steps exactly)",
+    "1. Fewer turns: batch independent reads and commands into one message.",
+    "2. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "leaves_out": "every piece"
+}

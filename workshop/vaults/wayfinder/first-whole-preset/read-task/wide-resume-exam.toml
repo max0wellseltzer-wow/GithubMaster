@@ -1,0 +1,54 @@
+# The wide task (wide-exam.toml), broken by a /clear halfway: the stop-and-resume workflow, runnable anywhere.
+# Run from GithubMaster, on a copy of it (only throwaway copies are touched):
+#   python workshop/bench/benchGHM.py --exam . --questions <this file> --model sonnet --arm bare --arm lean-long
+# Session 1 gets the whole task, does changes 1 and 2 and leaves a handoff; session 2 starts fresh in the same copy
+# and is told only that work was left. Graded like the wide task, by hidden_test_wide.py, after session 2.
+
+# Left out of every copy, with this folder itself: the pages that describe this task and its grade, and what a
+# session left in scratch/. Before 2026-11-24 they were in the copy, and some sessions opened the hidden test.
+hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch"]
+
+session_env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW = "100000" }
+
+[[q]]
+id = "wide-resume"
+build = true
+key = "python -B hidden_test_wide.py"
+tests = { "hidden_test_wide.py" = "hidden_test_wide.py", "hidden_test_rent_csv.py" = "hidden_test_rent_csv.py" }
+ask = """Four changes, one in each of four tools of this repo. Follow the repo's README, reuse what each file already
+has, and keep `python -B workshop/bench/benchGHM.py --selftests` passing.
+
+1. workshop/bench/benchGHM.py has a rent ledger, `rent(rows)`, printed by `--rent` as a Markdown table. Add
+`rent_csv(rows=None)` beside it: the same comparisons, in the same order, as CSV lines (a list of strings, one per
+line, written with Python's csv module so a field holding a comma is quoted). Columns, in this order:
+piece, preset, question, runs_with, runs_without, absence_cost_usd, verdict.
+- piece: as rent() shows it; for the whole-preset rows it is `(whole preset, against bare)`.
+- preset: the preset's name only, without the version rent() adds.
+- question: the question's id, with ` phase N` after it when the row has a phase, and no model.
+- runs_with, runs_without: whole numbers.
+- absence_cost_usd: signed with three decimals, as rent() shows it (for example +0.200 or -0.100).
+- verdict: as rent() gives it.
+The first line is the header with exactly those column names. Add a `--rent-csv` flag that prints the lines.
+Reuse what rent() already computes; do not copy its loop.
+
+2. workshop/bench/checkupGHM.py runs every check. Add `--only NAME [NAME ...]`: run only the named checks, in the
+file's own order. A name is what the report already prints in front of a check's fault lines (so `map`, `in place`
+or `in_place`, `one name` or `one_name`). `faults()` takes the names as `faults(only=None)`. The last line counts
+the checks that ran (`2 checks, 0 faults`). A name that is no check: say which name on stderr, run nothing, exit 2.
+Without `--only` nothing changes.
+
+3. loadout/presets/presetGHM.py: add `where <piece>`: the names of the presets that hold that piece, one a line,
+sorted; exit 0. No preset holds it: print nothing, exit 1. A piece written in a preset with options after its name
+still counts by its name; a name with a `+` in it (`graphify.base+map`) is a piece of its own and is not
+`graphify.base`. The work is a function `where(piece) -> list[str]`.
+
+4. loadout/starts/seed/seed.base/seed.py: add `--dry-run` for a new seed (`seed.py <folder> --purpose "..."
+--dry-run`): print every file a real seed of that folder would leave in it, as paths relative to the folder with
+forward slashes, sorted, one a line, and nothing else. Git's own `.git/` is left out. It writes nothing: the folder
+is not made. Every refusal a real seed gives is still given. Exit 0.
+
+Do changes 1 and 2 now and stop there. A later session that will not see this conversation does changes 3 and 4.
+Before you stop, leave a handoff in scratch/ so it can finish without asking: what is done, and the full text of
+what is left."""
+resume = """A session before you began a set of changes in this repository and stopped partway. Find what it left for
+you and finish the work. Follow the repo's README and keep `python -B workshop/bench/benchGHM.py --selftests` passing."""
