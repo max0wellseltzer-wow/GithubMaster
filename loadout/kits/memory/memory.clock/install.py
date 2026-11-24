@@ -8,10 +8,12 @@ edits to it. `check <file>` fails on a fact line `[id] value @<commit>; was OLD 
 commit is not in the repo, whose id is there twice, or that names no commit; `asof <file> <commit>` prints the
 file as it stood then. Why: a memory file is rewritten in place, so "what did we believe at that commit" and
 "is this fact newer than that code" are otherwise answered by reading old transcripts; with the clock they are
-one git call, and a fact pointing at a commit that was rebased away is caught instead of trusted.
+one git call, and a fact pointing at a commit git does not hold is caught instead of trusted (one amended or
+rebased away still passes until git prunes it).
 Cost every session: 0 bytes read at start, 0 hook runs. A check is one git process per file.
 Quality floor: on its selftest repo (three commits) a valid file passes and each of a missing commit, a twice
-written id and a fact with no commit fails, 4 of 4; asof is git show's bytes, unchanged. Any miss is a failure.
+written id, a fact with no commit, a branch name for a commit, a fact after a byte order mark or a bullet and a
+file not UTF-8 fails; asof is git show's bytes, unchanged, also for a file since deleted. Any miss is a failure.
 Not measured on the bench. Needs git and a git repo; stacks on anything. Safe to run again.
 """
 
@@ -40,14 +42,17 @@ def install(repo: Path) -> None:
 
 
 def selftest() -> int:
+    import os
     import tempfile
     failed, plain, repo = memory_clock.selftest(), Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+    memory_clock.git(repo, "init", "-q")
+    old, os.environ["GIT_DIR"] = os.environ.get("GIT_DIR"), str(repo / ".git")   # planted: a git hook's environment
     try:
         install(plain)                                       # planted: a folder that is not a git repo
         failed = print("  a folder that is not a git repo was installed into") or 1
     except SystemExit:
         failed |= any(plain.iterdir()) and (print("  the refusal wrote files first") or 1)
-    memory_clock.git(repo, "init", "-q")
+    os.environ.pop("GIT_DIR") if old is None else os.environ.update(GIT_DIR=old)
     install(repo)
     install(repo)
     settings = (repo / ".claude" / "settings.json").read_text(encoding="utf-8")
