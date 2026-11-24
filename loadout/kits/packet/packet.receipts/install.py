@@ -22,6 +22,13 @@ real transcripts here with a /compact, packets made at the Stop before it in bot
 transcript as it stood at the next start, 0 of 130 true lines refused and 20 of 20 planted task lines refused (the
 maker before it skipped the summary refused 20 true lines). What it cannot see: a line packet.state itself got wrong
 is made again just as wrong. Not measured on the bench. Safe to run again.
+Fixed after a check, 2026-11-24: the header line was not compared and lines were checked as a set, so an order
+added to line 1, a true line copied twice or the lines reversed all passed. Now the header (all but its time), the
+order and the count are checked: on this worktree and a real 3,217,993-byte transcript, 0 of 7 (brief) and 0 of 8
+(packet) true lines refused; an edited header, a copied line and a dropped line each refused 1, reversed lines 10
+and 12. Install now also installs packet.state again, so a state_packet.py from before brief existed is replaced
+(beside one, the hook used to exit 1 at every Stop; now it says so and exits 0). The receipt note is still written at
+every Stop, packet or not: Stop hooks run side by side, so the packet may not exist yet when it is written.
 """
 
 import shutil
@@ -41,6 +48,7 @@ def install(repo: Path) -> None:
     hooks = repo / ".claude" / "hooks"
     if not (hooks / "state_packet.py").is_file():
         raise SystemExit("REFUSED: packet.receipts needs packet.state installed first. Nothing was written.")
+    settings_merge.piece(HERE.parent / "packet.state" / "install.py").install(repo)   # its maker, as new as this check
     shutil.copyfile(HERE / "packet_receipts.py", hooks / "packet_receipts.py")
     hook = [{"type": "command", "command": HOOK}]
     settings_merge.merge(repo, {"Stop": [{"hooks": hook}], "SessionStart": [{"hooks": hook}]})
@@ -59,8 +67,15 @@ def selftest() -> int:
     bad += ["its refusal wrote something"] * any(repo.iterdir())
     subprocess.run(["git", "init", "-q"], cwd=repo, capture_output=True)
     settings_merge.piece(HERE.parent / "packet.state" / "install.py").install(repo)
+    (repo / ".claude" / "hooks" / "state_packet.py").write_text("def packet(repo, path=None):\n    return ''\n", encoding="utf-8")
+    shutil.copyfile(HERE / "packet_receipts.py", repo / ".claude" / "hooks" / "packet_receipts.py")
+    old = subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "packet_receipts.py")],
+                         input='{"hook_event_name": "Stop"}', text=True, capture_output=True, cwd=repo)
+    bad += [f"beside an old state_packet.py the hook exits {old.returncode}"] * bool(old.returncode)
+    install(repo)                                               # a state_packet.py from before brief existed
     install(repo)
-    install(repo)
+    bad += ["install left an old state_packet.py beside the check"] * (
+        (repo / ".claude" / "hooks" / "state_packet.py").read_bytes() != (HERE.parent / "packet.state" / "state_packet.py").read_bytes())
     hooks = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
     for event in ("Stop", "SessionStart"):
         commands = [h["command"] for group in hooks[event] for h in group["hooks"]]
