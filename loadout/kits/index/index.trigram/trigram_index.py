@@ -3,12 +3,14 @@
     python .claude/hooks/trigram_index.py build [repo]           # writes graphify-out/trigrams.sqlite, whole, each time
     python .claude/hooks/trigram_index.py find [--repo R] [-n N] <words>
 
-build reads every text file git tracks that is CAP bytes or less and stores, for each run of three characters
-inside a word (lower case), the files that hold it. No positions are kept: the index says which files, never where.
-find takes each query word of three characters or more, intersects the file lists of its RAREST rarest trigrams (a
-word with a trigram no file holds is in no file), then opens those few candidates and keeps the ones that really
-hold the word. It prints the files holding the most query words first (then the rarer word), one path a line: paths only, never a line of
-a file. Exit 1 when nothing is found, as grep does. A very common word has many candidates and is slow to check.
+build reads every text file git tracks that is CAP bytes or less (a symbolic link is not followed) and stores,
+for each run of three characters inside a word (lower case), the files that hold it. No positions are kept: the
+index says which files, never where.
+find takes each query word that has such a run, intersects the file lists of its rarest trigrams (RAREST of them;
+a word with a trigram no file holds is in no file), then opens those few candidates and keeps the ones that really
+hold the word. It prints the files holding the most query words first (then the rarer word), one path a line:
+paths only, never a line of a file. Exit 1 when nothing is found and 2 on an error (no index, no usable word), as
+grep does. A very common word has many candidates and is slow to check.
 The index does not follow edits: a file changed since the build is checked as it now is, a new one is not seen.
 """
 
@@ -46,7 +48,7 @@ def build(repo: Path) -> tuple:
     paths, held = [], {}
     for rel in filter(None, listed.stdout.decode("utf-8", "replace").split("\0")):
         try:
-            if (repo / rel).stat().st_size > CAP:
+            if (repo / rel).is_symlink() or (repo / rel).stat().st_size > CAP:
                 continue
             data = (repo / rel).read_bytes()
         except OSError:                                      # deleted, or a folder git tracks as one entry
@@ -79,7 +81,7 @@ def find(repo: Path, words: list, top: int = 10) -> list:
     db = sqlite3.connect(repo / OUT)
     path = lambda i: db.execute("SELECT path FROM files WHERE id = ?", (i,)).fetchone()[0]  # noqa: E731
     texts, held = {}, collections.Counter()
-    for word in {flat(word) for word in words if len(word) >= 3}:
+    for word in {flat(word) for word in words}:
         rows = sorted(db.execute("SELECT n, ids FROM tri WHERE t = ?", (t,)).fetchone() or (0, b"") for t in trigrams(word))[:RAREST]
         if not rows or not rows[0][0]:
             continue
@@ -105,17 +107,24 @@ def main() -> int:
     finder.add_argument("-n", type=int, default=10, help="paths printed at most")
     finder.add_argument("words", nargs="+")
     args = parser.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # a path may be outside the console's code page
     if args.do == "build":
         start = time.perf_counter()
         count, out = build(Path(args.repo))
         print(f"{count} files indexed in {time.perf_counter() - start:.2f} s, {out.stat().st_size} bytes: {out}")
         return 0
-    if not any(len(word) >= 3 for word in args.words):
-        raise SystemExit("trigram_index: a query needs a word of three characters or more")
+    if not any(trigrams(word) for word in args.words):
+        raise SystemExit("trigram_index: a query needs three characters in a row with no space")
     paths = find(Path(args.repo), args.words, args.n)
     print("\n".join(paths), end="\n" if paths else "")
     return 0 if paths else 1
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except SystemExit as stop:
+        if not isinstance(stop.code, str):
+            raise
+        print(stop.code, file=sys.stderr)
+        sys.exit(2)                                              # an error is not "nothing found"
