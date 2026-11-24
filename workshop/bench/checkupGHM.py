@@ -252,10 +252,12 @@ def incidents() -> list:
 
 
 def kinds() -> list:
-    """README's table of kinds names exactly the folders of loadout/."""
-    named = set(re.findall(r"^\| `(\w+)/` \|", read("README.md"), re.M))
+    """README's table of kinds names exactly the folders of loadout/, each once."""
+    rows = re.findall(r"^\| `(\w+)/` \|", read("README.md"), re.M)
+    named = set(rows)
     have = {p.name for p in G.iterdir() if p.is_dir()}
     return [f"loadout/{name}/ is not in README's kinds" for name in sorted(have - named)] + \
+           [f"README's kinds has {rows.count(name)} rows for {name}/" for name in sorted(named) if rows.count(name) > 1] + \
            [f"README names the kind {name}/, which is not a folder" for name in sorted(named & set(KINDS + ("stacks", "practices")) - have)]
 
 
