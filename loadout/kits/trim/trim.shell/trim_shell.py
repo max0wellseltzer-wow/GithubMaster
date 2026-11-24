@@ -5,7 +5,7 @@
 
 reads.outline answers a whole Read of a big file with its outline; a session that prints the file through the shell
 walks past it. This hook sees the same thing after the command ran: one `cat [-n] FILE` or `sed -n 'Xp'` from line 1
-to the end (`1,$p`, `p`, or `1,Np` with N past the last line), alone or after one `cd DIR &&`, of a text file over
+to the end (`1,$p`, `p`, or `1,Np` with N past the last line), alone or after one `cd DIR &&` (DIR is not joined again: the cwd Claude Code passes is the one after the cd), of a text file over
 BIG lines. The model is given reads.outline's outline of it (`read_outline.outline`, copied beside this file) and
 how to print the lines it needs; stderr and the flags are kept, the command is never changed. Anything else passes
 untouched: a range that starts past line 1, a pipe, a redirect, two commands, a file with fewer than 3 marks.
@@ -33,7 +33,7 @@ def printed(command: str, cwd: str) -> Path | None:
         return None
     try:
         words = shlex.split(rest)
-        where = Path(cwd or ".") / (shlex.split(lead.group(1))[0] if lead else ".")
+        where = Path(cwd) if cwd else Path(shlex.split(lead.group(1))[0] if lead else ".")  # Claude Code's cwd already has the cd
     except ValueError:
         return None
     if words[:1] == ["cat"] and len(words) in (2, 3) and words[1:-1] in ([], ["-n"]):
@@ -43,7 +43,7 @@ def printed(command: str, cwd: str) -> Path | None:
     else:
         return None
     path = where / name
-    if path.suffix.lower() not in TEXT or not path.is_file():
+    if path.suffix.lower() not in TEXT or not path.is_file() or path.stat().st_size > 1 << 25:   # over 32 MB: not worth re-reading
         return None
     if words[0] == "sed" and hit.group(2) and int(hit.group(2)) < path.read_bytes().count(b"\n") + 1:
         return None
@@ -85,7 +85,16 @@ def selftest() -> int:
         got = ask(command)
         told = (got or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
         bad += [f"{command!r} was passed whole"] * ("1-3  def f0  - Does 0." not in told or "sed -n 'A,Bp' big.py" not in told)
-    for command in ("cat big.py # all", "sed -n '100,700p' big.py", "sed -n 1,300p big.py", "cat big.py | head", "cat big.py other.py",
+    sub = tmp / "sub"
+    sub.mkdir()
+    (sub / "big.py").write_text(body.replace("def f", "def g"), encoding="utf-8")
+    (tmp / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp / "#x.py").write_text(body, encoding="utf-8")                  # bash reads `cat #x.py` as a bare `cat`
+    for cwd, command in ((sub, "cd sub && cat big.py"), (sub, "cd .. && cat big.py")):   # cwd as Claude Code passes it
+        told = json.dumps(reply({"tool_name": "Bash", "cwd": str(cwd), "tool_input": {"command": command},
+                                 "tool_response": {"stdout": body, "stderr": "", "interrupted": False}}))
+        bad += [f"{command!r} in {cwd.name} did not outline sub/big.py"] * ("def g0" not in told)
+    for command in ("cat big.py # all", "cat a.py big.py", "cat -A big.py", "cat #x.py", "sed -n '100,700p' big.py", "sed -n 1,300p big.py", "cat big.py | head", "cat big.py other.py",
                     "cat big.py > copy.py", "cat $(ls big.py)", "cat no.py", "grep -n def big.py"):
         bad += [f"{command!r} was changed"] * (ask(command) is not None)
     bad += ["a short output was changed"] * (ask("cat big.py", stdout="x\n") is not None)

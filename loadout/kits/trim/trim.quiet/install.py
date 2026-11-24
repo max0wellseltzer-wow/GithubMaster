@@ -15,10 +15,10 @@ not been seen in a live session, and either is true.
 Cost every session: nothing at start; one hook process after every shell call, no tokens unless it acts.
 Quality floor (card 62 of ticket 19): a failure's evidence is whole. Kill test: a failure is hidden.
 Seen on real data, 2026-11-24, real runs given to the hook as the shell returned them. GithubMaster: its gate and
-the 43 selftests of loadout/, 47 runs, all passing; it acted on 3 (4,862 bytes became 627): the gate's
+the 43 selftests of loadout/, 47 runs, all passing; it acted on 3 (4,863 bytes became 627, re-run at 7844cbb): the gate's
 `benchGHM.py --selftests` 1,950 bytes became 162; the rest already print one line or nothing, and are left alone.
-/home/user/brain, every skill-library script that names --selftest, 826 runs: of the 662 that exited 0 it acted
-on 612 (325,112 bytes became 105,901, 3.1x). The 164 that exited non-zero were handed to it as well, though Claude
+/home/user/brain, every skill-library script that names --selftest, 826 runs at 63a32f9: of the 661 that exited 0 it
+acted on 611 (324,868 bytes became 105,756, 3.1x; one script is flaky, the first run gave 662/612). The 165 that exited non-zero were handed to it as well, though Claude
 Code would not: it shortened none of them. In this machine's transcripts (45 shell calls with a kept result) it
 would have acted 0 times: none was a lone test, lint or gate command (the runs there are chained, as in
 `--selftest; echo "exit $?"`, which it leaves whole).
