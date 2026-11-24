@@ -16,10 +16,17 @@ Quality floor: none, it is the measure. Kill test: scores do not differ between 
 Seen on real data, 2026-11-24, haiku, 20 files of this repo drawn by seed 79 (66,877 to 67,347 tokens when
 compacted), one run an arm: the control 20 of 20; /compact 5 of 20 in each of two readings, and where the probe
 named them they were the last 5 read (16 to 20); with compact.base 5 of 20 in both (the same 16 to 20); with
-compact.indra (branch sleepy-volta, one reading) 7 of 20; a /clear with packet.handbrief 0 of 20. Every miss was said "unknown", none was a wrong code. So the scores differ between
+compact.indra (branch sleepy-volta, one reading) 7 of 20; a /clear with packet.handbrief installed 0 of 20, but
+that arm was given packet.state's packet, not the handbrief (see below), so the handbrief is not measured yet. Every miss was said "unknown", none was a wrong code. So the scores differ between
 settings: the kill test did not fire. Not seen: whether compact.base and compact.indra differ beyond one run's
 noise (5 against 7, n = 1), and any model but haiku. A first build asked the control on the reading session itself,
 which then held the codes for every arm after it; the control now asks a fork. Safe to run again.
+Fixed after a check, 2026-11-24: ended() ran the arm's Stop hooks without the settings' env block, so a piece set
+by env (packet.handbrief's GHM_PACKET=brief, compact.seal's GHM_SEAL_AT, budget.cap) ran as if not set: the
+handbrief arms of probe2 to probe4 got '# State packet' at the start. Now the env is applied (packet.state with
+packet.handbrief, ended() writes '# Handbrief'). Those runs were not made again (no paid calls here). The selftest
+now runs the three arms with a fake claude (forks, resumes, the hook's env) and refuses a repo with too few files
+to draw from instead of crashing.
 """
 
 import shutil
