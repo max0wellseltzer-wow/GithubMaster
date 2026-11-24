@@ -119,6 +119,10 @@ def limits(name: str, repo: Path, preset: dict | None = None) -> list[str]:
     held = [key for key in wanted if key in settings]       # a setting Max set by hand is his
     settings.update({key: value for key, value in wanted.items() if key not in held})
     local.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    if (repo / ".git").exists():        # this clone's own file: git must not offer it for a commit
+        sys.path.insert(0, str(G))
+        import settings_merge
+        settings_merge.ignore(repo, [".claude/settings.local.json"], "a preset: its limits are this clone's own, put back by readyGHM")
     (claude / "preset.md").write_text("\n".join(preset["workflow"]) + "\n", encoding="utf-8")
     record.write_text(name + "\n" + json.dumps([key for key in preset["env"] if key not in kept]) + "\n"
                       + json.dumps([key for key in wanted if key not in held]) + "\n", encoding="utf-8")
