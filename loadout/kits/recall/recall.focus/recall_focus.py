@@ -44,7 +44,7 @@ def sections(root: Path, conf: dict) -> tuple[list, list]:
         secs = keys = focus.load(paths, 300)
     if conf.get("glossary"):
         import sugram
-        keys = sugram.expand(keys, sugram.glossary([root / g for g in conf["glossary"]]))
+        keys = sugram.expand(keys, sugram.glossary([root / g for g in conf["glossary"] if (root / g).is_file()]))
     return secs, keys
 
 
