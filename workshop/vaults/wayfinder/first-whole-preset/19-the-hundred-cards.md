@@ -1,5 +1,5 @@
 type: task
-status: open (cards written 2026-11-24; wave 1: 8 of 10 built, none proven)
+status: open (cards written 2026-11-24; wave 1: 9 of 10 built, none proven)
 blocked-by: 18
 
 ## Question
@@ -155,6 +155,7 @@ is copied into this repo; a card names the file.
 | 007 | `kits/budget/budget.meter` | the warm and cold price of the next turn to the cent of a hand-worked case; never blocks a reply | THE CARD'S FLOOR IS NOT MET (below) |
 | 003 | `benchGHM.py --refs` (in the bench, not a kit: it reuses the exam's copy and grading) | a sound grade with its reference passes; the four faults are each named (no reference, a reference that no longer applies, a grade that cannot fail, a grade the reference fails) | on the real wide task it reports "no reference solution": none is stored in the repo. Until one is written, no grade of this map is proven for the repo as it now is |
 | 010 | `benchGHM.py --rent` marks a verdict STALE (in the bench) | marked when the two sides ran on different machines or more than 7 days apart, and only then; the verdict itself never changes | on the real rows: 0 verdicts marked. Whether bare drifts between rounds (the card's kill test) is not known |
+| 004 | `benchGHM.py --armer` (in the bench: it installs each saver in a throwaway repo) | three made-up savers told apart (acts only on waste, acts on everything, never acts); on the real `trim.pointer`, `reads.once` and `reads.outline`: ARMED, each acted on its planted waste and stayed quiet on 2 or 3 near misses | ITS OWN KILL TEST FIRED (below). Savers with no case yet: every other one |
 
 Checks run on them here, each by a command, none from memory:
 - Second readers (another agent each time, given the code and not the author's opinion). On 001 and 002: 20 faults,
@@ -178,8 +179,13 @@ Checks run on them here, each by a command, none from memory:
   and is already in the handoff note: `cache.keep` and `fractal.herdr` read as not-idempotent in the cloud.
   `STACKS.md` and the "refuses to go without" column of `PIECES.md` were not rewritten from the cloud. The pieces
   built after that run (006 to 009) have not been through the pair bench.
+- Card 004's kill test reads: "dies if a saver that costs in the bench passes both runs: then the gate tells nothing
+  the bench does not." `reads.once` reads COSTS in the bench (opus, 3 runs a side, rows since declared leads) and is
+  ARMED here. As worded, the card dies. This session's reading, not Max's: the wording was wrong, not the piece. The
+  two answer different questions (does the hook fire on its waste and hold its fire; does firing pay), and a saver
+  can do the first and fail the second, which is what these rows show. Keep or cut is Max's.
 - The dupes check named a twin (one `install` body in two new installers): the copy step is now
   `settings_merge.place`, used by all six.
 
-Left of wave 1: 004 `ledger.armer`, 005 `recall.exam`. And one thing no card names: a reference solution for the
+Left of wave 1: 005 `recall.exam`. And one thing no card names: a reference solution for the
 wide task (`read-task/reference/wide-four.patch`), without which `--refs` can prove no grade.
