@@ -15,8 +15,10 @@ denied started at 58,533). Kept: Bash, PowerShell, Read, Edit, Write, Glob, Grep
 SendMessage, ListAgents, and WebSearch, WebFetch and Monitor where the session has them. A repo that wants one back
 removes its rule. Merged with the repo's own rules; safe to run again.
 
-The one tool cut. deny.tools, built beside it the same day, was removed on Max's word ("Keep tools.lean",
-2026-11-23); what it added besides denying (tool search on, the skill listing at 3%) is set by the presets.
+deny.tools (kits/deny) is the other tool cut, and both stay as stackables. Max, 2026-11-23: "Keep tools.lean" (for
+lean-long), then "have one that still runs deny.tools" (solo-recall does). deny.tools denies 14 of these 16 and also
+turns on tool search and caps the skill listing. This one only denies, and is the cut lean-long fixes.
+Stacked together in either order they leave 16 rules, none twice (run 2026-11-23).
 """
 
 import json

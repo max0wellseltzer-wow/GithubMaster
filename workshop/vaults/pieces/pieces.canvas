@@ -160,7 +160,7 @@
    "x": 1180,
    "y": -60,
    "width": 340,
-   "height": 2400
+   "height": 2490
   },
   {
    "id": "kits/cache/cache.keep",
@@ -190,11 +190,20 @@
    "height": 70
   },
   {
+   "id": "kits/deny/deny.tools",
+   "type": "text",
+   "text": "**deny.tools**\nDeny the tools a coding repo never calls, so their schemas leave every request o",
+   "x": 1200,
+   "y": 270,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/fractal/fractal.base",
    "type": "text",
    "text": "**fractal.base**\nGive a workspace the fractal recall: one small card per scale, the root card sho",
    "x": 1200,
-   "y": 270,
+   "y": 360,
    "width": 300,
    "height": 70
   },
@@ -203,7 +212,7 @@
    "type": "text",
    "text": "**fractal.herdr**\nLet a lead hand one subtree of the fractal to a herdr helper and read one card b",
    "x": 1200,
-   "y": 360,
+   "y": 450,
    "width": 300,
    "height": 70
   },
@@ -212,7 +221,7 @@
    "type": "text",
    "text": "**fractal.obsidian**\nShow the fractal in the workspace's Obsidian vault: notes for its folders and gr",
    "x": 1200,
-   "y": 450,
+   "y": 540,
    "width": 300,
    "height": 70
   },
@@ -221,7 +230,7 @@
    "type": "text",
    "text": "**fractal.rules**\nPut each top folder's card in front of a session when it first touches a file th",
    "x": 1200,
-   "y": 540,
+   "y": 630,
    "width": 300,
    "height": 70
   },
@@ -230,7 +239,7 @@
    "type": "text",
    "text": "**graphify.base**\nGive a repo graphify: the code graph, kept true by hooks so nobody runs graphify",
    "x": 1200,
-   "y": 630,
+   "y": 720,
    "width": 300,
    "height": 70
   },
@@ -239,7 +248,7 @@
    "type": "text",
    "text": "**graphify.base+map**\ngraphify.base, plus a map of what already exists printed at every session start.",
    "x": 1200,
-   "y": 720,
+   "y": 810,
    "width": 300,
    "height": 70
   },
@@ -248,7 +257,7 @@
    "type": "text",
    "text": "**graphify.base+repos**\ngraphify.base, plus one graph across repos: a session is told when another repo ",
    "x": 1200,
-   "y": 810,
+   "y": 900,
    "width": 300,
    "height": 70
   },
@@ -257,7 +266,7 @@
    "type": "text",
    "text": "**memory.base**\nGive a repo a long-term memory: dated notes sorted by type, added and replaced, ",
    "x": 1200,
-   "y": 900,
+   "y": 990,
    "width": 300,
    "height": 70
   },
@@ -266,7 +275,7 @@
    "type": "text",
    "text": "**memory.graph**\nmemory.base, plus each note tied to the files it names: a session meets a file's",
    "x": 1200,
-   "y": 990,
+   "y": 1080,
    "width": 300,
    "height": 70
   },
@@ -275,7 +284,7 @@
    "type": "text",
    "text": "**memory.recipes**\nWorkflow memory: a task solved here leaves its recipe (files, commands, the test",
    "x": 1200,
-   "y": 1080,
+   "y": 1170,
    "width": 300,
    "height": 70
   },
@@ -284,7 +293,7 @@
    "type": "text",
    "text": "**obsidian.base**\nMake a repo an Obsidian vault: vault settings, where new notes go, which templat",
    "x": 1200,
-   "y": 1170,
+   "y": 1260,
    "width": 300,
    "height": 70
   },
@@ -293,7 +302,7 @@
    "type": "text",
    "text": "**obsidian.base+canvas**\nInstall the architecture canvas (canvas_map.py): the repo drawn for Obsidian, re",
    "x": 1200,
-   "y": 1260,
+   "y": 1350,
    "width": 300,
    "height": 70
   },
@@ -302,7 +311,7 @@
    "type": "text",
    "text": "**obsidian.base+dash**\nobsidian.base, plus dashboards: live tables over the header block of the repo's ",
    "x": 1200,
-   "y": 1350,
+   "y": 1440,
    "width": 300,
    "height": 70
   },
@@ -311,7 +320,7 @@
    "type": "text",
    "text": "**packet.state**\nThe state packet: where the work stands, written by code at every reply's end, g",
    "x": 1200,
-   "y": 1440,
+   "y": 1530,
    "width": 300,
    "height": 70
   },
@@ -320,7 +329,7 @@
    "type": "text",
    "text": "**plugins.lean**\nSwitch off, for one repo, the plugins it has no use for, so its sessions stop lo",
    "x": 1200,
-   "y": 1530,
+   "y": 1620,
    "width": 300,
    "height": 70
   },
@@ -329,7 +338,7 @@
    "type": "text",
    "text": "**reads.fence**\nDeny reads of what no session should spend context on: virtual environments, ins",
    "x": 1200,
-   "y": 1620,
+   "y": 1710,
    "width": 300,
    "height": 70
   },
@@ -338,7 +347,7 @@
    "type": "text",
    "text": "**reads.outline**\nA whole read of a big file (over 400 lines) is answered with its outline and lin",
    "x": 1200,
-   "y": 1710,
+   "y": 1800,
    "width": 300,
    "height": 70
   },
@@ -347,7 +356,7 @@
    "type": "text",
    "text": "**rtk.base**\nGive a repo RTK: shell commands are rewritten to their `rtk` form, so their outp",
    "x": 1200,
-   "y": 1800,
+   "y": 1890,
    "width": 300,
    "height": 70
   },
@@ -356,7 +365,7 @@
    "type": "text",
    "text": "**skills.base**\nConnect a repo to the skill library GithubMaster holds: the skills its work need",
    "x": 1200,
-   "y": 1890,
+   "y": 1980,
    "width": 300,
    "height": 70
   },
@@ -365,7 +374,7 @@
    "type": "text",
    "text": "**subagents.base**\nTell every subagent what the session was told at its start: the rules, what exis",
    "x": 1200,
-   "y": 1980,
+   "y": 2070,
    "width": 300,
    "height": 70
   },
@@ -374,7 +383,7 @@
    "type": "text",
    "text": "**templates.base**\nCopy the note templates (decision, finding, handoff, how-to, idea, prereg) into ",
    "x": 1200,
-   "y": 2070,
+   "y": 2160,
    "width": 300,
    "height": 70
   },
@@ -383,7 +392,7 @@
    "type": "text",
    "text": "**tools.lean**\nTake out of a repo's sessions the built-in tools long coding work never calls, s",
    "x": 1200,
-   "y": 2160,
+   "y": 2250,
    "width": 300,
    "height": 70
   },
@@ -392,7 +401,7 @@
    "type": "text",
    "text": "**trim.pointer**\nKeep a long shell output out of the session: head, tail and a path instead of th",
    "x": 1200,
-   "y": 2250,
+   "y": 2340,
    "width": 300,
    "height": 70
   }
