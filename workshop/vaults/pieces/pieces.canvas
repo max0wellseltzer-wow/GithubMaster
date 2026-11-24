@@ -183,7 +183,7 @@
   {
    "id": "kits/compact/compact.window",
    "type": "text",
-   "text": "**compact.window**\nStop a long conversation from being sent whole again: compact it at 200,000 toke",
+   "text": "**compact.window**\nStop a long conversation from being sent whole again: compact it near 270,000 to",
    "x": 1200,
    "y": 180,
    "width": 300,

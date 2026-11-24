@@ -22,7 +22,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `guards/rules/rules.base` | Install rule_guard.py: sessions cannot write a CLAUDE.md-type file; protected files reported at Stop. |  | guarded, judged, project |
 | `kits/cache/cache.keep` | Have /model ask, with the cost, before a mid-session switch empties a warm prompt cache. |  | recall, savers, swarm |
 | `kits/compact/compact.base` | Make a long session's summary keep what matters: the owner's rulings in their own words, open questions, unfinished files. |  | full, knowing |
-| `kits/compact/compact.window` | Stop a long conversation from being sent whole again: compact it at 200,000 tokens, and while it sits idle. | not benched yet: run the full bench |  |
+| `kits/compact/compact.window` | Stop a long conversation from being sent whole again: compact it near 270,000 tokens, and while it sits idle. | not benched yet: run the full bench |  |
 | `kits/deny/deny.base` | Deny rules for what cannot be taken back: secrets read into the transcript, rewritten or deleted GitHub history, thrown-away uncommitted work. |  | knowing, lean, project, recall, swarm |
 | `kits/deny/deny.tools` | Deny the tools a coding repo never calls, so their schemas leave every request of every session. | not benched yet: run the full bench |  |
 | `kits/fractal/fractal.base` | Give a workspace the fractal recall: one small card per scale, the root card shown at session start. |  | recall, swarm |

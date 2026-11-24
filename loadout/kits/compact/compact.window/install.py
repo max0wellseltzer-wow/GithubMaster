@@ -1,4 +1,4 @@
-"""Stop a long conversation from being sent whole again: compact it at 200,000 tokens, and while it sits idle.
+"""Stop a long conversation from being sent whole again: compact it near 270,000 tokens, and while it sits idle.
 
     python <GithubMaster>/loadout/kits/compact/compact.window/install.py <repo>
     python install.py --selftest
@@ -8,13 +8,19 @@ the next message writes all of it again at the 1-hour write price. Measured 2026
 Max's PC (2026-10-04 to 2026-11-23; a token weighed by its list-price multiplier): 294 returns
 after an hour or more wrote 91,760,705 tokens again, 10.4% of all cost and 25.5% of the last 14 days. His user
 settings had `autoCompactEnabled` and `idleCompaction` off. This piece turns both on for the repo and sets:
-  autoCompactWindow 200000                     compact when the conversation reaches it
+  autoCompactWindow 300000                     compaction fires about 32,000 under it
   CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS 100000   the smallest conversation idle compaction will shrink (the floor)
-Why 200,000 and not lower: the 207 real compactions that fired under 200,000 (median 118,033 tokens before, 74,114
-after) came 21.5 requests apart, each one a summary and a rewrite. Replayed on the same main sessions with a
-compaction priced as a cached read, about 23,400 output tokens and a 72,200-token rewrite, a window of 100,000 saves
-13.3% of all cost, 150,000 29.9%, 200,000 31.0%, 300,000 27.6%; 200,000 with the idle cut 32.4%. Simulated, not
-seen live, and what a summary loses is not priced. A value the repo already set is kept. Safe to run again.
+Where it fires: with the window at 150,000, 203 real automatic compactions fired at a median of 118,064 tokens
+(117,018 to 129,561 for the middle 80%), each 21.5 requests after the last. Why 300,000: the same main sessions
+replayed with a compaction priced as measured on the real ones (a cached read; a summary of 5,358 tokens, median
+of 265; 56.5% of the next prompt written again; 1.91 files read again). Firing at 250,000 or 275,000 is within 1.1
+points of the best in every view tried: all sessions (33.0% and 32.5% of all cost saved), the last 14 days, opus-5-5
+alone, fable-5-2 alone, files read again counted at nothing and at three times. Firing at 200,000 is up to 7.6
+points worse (fable-5-2, whose cached reads cost half), 160,000 up to 10.9, 400,000 up to 4.5. That is a simulation.
+Seen live 2026-11-23, one opus session with Max's user settings loaded and this piece in the folder: it compacted
+once, at 271,080 tokens, and then listed 60 of 60 codes it had been told to keep, 39 of them from before the
+compaction. Idle compaction is not seen: no headless run can show it. A `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` in the repo's own settings lowers the point further (70 makes it about
+210,000). A value the repo already set is kept. Safe to run again.
 """
 
 import json
@@ -25,7 +31,7 @@ G = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
-KEYS = {"autoCompactEnabled": True, "idleCompaction": True, "autoCompactWindow": 200000}
+KEYS = {"autoCompactEnabled": True, "idleCompaction": True, "autoCompactWindow": 300000}
 FLOOR = {"CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS": "100000"}
 
 
@@ -51,7 +57,7 @@ def selftest() -> int:
     bad += ["a window the repo set itself was overwritten"] * (install(own).get("autoCompactWindow") != 400000)
     for item in bad:
         print("  " + item)
-    print("COMPACT WINDOW FAILED" if bad else "COMPACT WINDOW OK (window 200000, idle floor 100000)")
+    print("COMPACT WINDOW FAILED" if bad else f"COMPACT WINDOW OK (window {KEYS['autoCompactWindow']}, idle floor {FLOOR['CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS']})")
     return 1 if bad else 0
 
 
