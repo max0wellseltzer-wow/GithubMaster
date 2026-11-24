@@ -41,6 +41,27 @@ Seen in that live session, not mine to fix (to-do):
   modelUsage ($0.207); the control without the env showed only sonnet too ($0.194). Not distinguishable on this CLI;
   the bench rows' `models` are the check.
 
-## Results
+## Results (2026-11-24; sonnet, wide-four, 3 runs an arm, 3 batches in parallel with arm order rotated; usage.txt rows 130-138)
 
-(after the runs)
+| arm | right | $ runs | $ median | vs bare | cache written | cache read | out | thinking | turns | compactions |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `lean-long` | 0/3 (grader void) | 0.386 0.346 0.309 | 0.346 | -29% | 39,118 | 706,350 | 9,929 | 1,514 | 20 | 0 |
+| `bare` | 0/3 (grader void) | 0.571 0.491 0.481 | 0.491 | 0 | 56,330 | 1,058,200 | 14,303 | 1,400 | 22 | 1 |
+| `ultra-cloud` | 0/3 (grader void) | 0.793 0.658 0.718 | 0.718 | +46% | 82,809 | 1,338,743 | 23,769 | 3,838 | 46 | 1 |
+
+(token columns: the median run's row.) No haiku in any row's `models`.
+
+- Tripwire: lean-long under bare, every run under every bare run (-29%, as ticket 17's -29%): the cost measure is armed.
+- RUIN: VOID. All 9 runs WRONG, because the grader cannot pass in a bench copy on this branch: the hidden test needs
+  `benchGHM.py --selftests` to pass, and recall.sugram's selftest copies
+  `workshop/vaults/wayfinder/first-whole-preset/18-the-stackable-brief.md`, which every copy hides. The reference
+  patch (presetGHM.py hunk merged by hand) passes with the vault present and fails without it. Not these arms' work.
+- Verdict, cost only: ultra-cloud COSTS: +107% on lean-long, +46% on bare, every run above every bare run.
+  WHERE: twice the turns (38-47 against 20-23), output x2.4, thinking x2.5, cache read x1.9. That is the main loop's
+  high effort (more turns and thinking); the added pieces start no extra work on a short task. Expectation (+5% to
+  +20%) was wrong by a factor of five.
+- Spend: $5.16 list (9 runs $4.75, subagent-model probes $0.40, live haiku $0.005, tools.unused probe $0.002).
+
+Next: separate the levers (ultra-cloud at medium effort, and lean-long + high effort only); fix recall.sugram's
+selftest so the wide task grades again; tools.unused fed the real repo's transcripts in apply_local; rtk.base vs
+trim.shell on `cat`; rtk_guard's false "settings.json does not parse" after --local.
