@@ -1,5 +1,5 @@
 type: spec (one card a candidate)
-status: open (written 2026-11-24 by the cloud session 012R3CnbtbPEs4rbj72hDWAE from ticket 18; no candidate is built or measured)
+status: open (written 2026-11-24 by the cloud session 012R3CnbtbPEs4rbj72hDWAE from ticket 18; four pieces built, see "Built so far"; none has a bench row)
 blocked-by: 18
 
 # The hundred cards: one row a candidate stackable
@@ -200,6 +200,12 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 |---|---|---|
 | 1 | `ledger.record` | built 2026-11-24; selftest: 100 of 100 rows from two writers at once, and it fails with the lock taken out; took this repo's 128 bench rows |
 | 12, 2, 3 | `budget.bill` | built 2026-11-24. Cards 2 (`ledger.hookcost`) and 3 (`ledger.turns`) are folded into it: one transcript reader, not three. Dollars only from prices given: prices fitted from the bench rows were off by up to 28% on sonnet rows, so card 12's floor ("within 1% of `cost_list_usd`") is not met and is replaced by "token sums equal the transcript's" |
+| 52 | `memory.indra` | built 2026-11-24; 11 planted faults fail, the indra page's example passes; on real data it found one line of `TESTS.md` out of form (put right) |
+| 20 | `cache.lint` | built 2026-11-24; a clock is named, a build-once hook is not. On this repo no start hook changes within a second; RTK's start line is a slow counter, so the lint also compares with its last run. The card's floor ("names the RTK line") is met only by that second comparison |
+
+Wave 1 still owed: 34 `index.count`, 74 `packet.handbrief`, 86 `lift.keeper`, and the two tasks. No piece above
+has a bench row: all four change no session (three are measures, one is a check), so `--rent` has nothing to say
+about them; their proof is their selftest and the real data named.
 
 ## The waves
 
