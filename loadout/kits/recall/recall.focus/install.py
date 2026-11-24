@@ -102,10 +102,40 @@ def selftest() -> int:
     bad += [f"{len(given)} characters given: over the budget"] * (len(given) > 2 * 1500)
     bad += ["the reader instruction of focus.py was passed to a working session"] * ("NOT IN CONTEXT." in given[-200:])
     bad += ["a slash command or a two-word prompt was given passages"] * bool(ask("/clear the doctor") or ask("doctor GHM"))
+    bad += threaded(repo, ["which tool says whether the pieces installed in a workspace are present, current and running?",
+                           "how is a preset applied to a workspace, and what if a piece is missing?",
+                           "what does a guard refuse and when does a check give its verdict?",
+                           "how many times can a failing check send a session back in one turn?"])
     for item in bad:
         print("  " + item)
     print("RECALL FOCUS FAILED" if bad else f"RECALL FOCUS OK (the answering passage given in {len(given)} characters)")
     return 1 if bad else 0
+
+
+def threaded(repo: Path, prompts: list[str], rounds: int = 20) -> list[str]:
+    """The hook's context() called on one thread per prompt at once, many rounds: each must give what it gives alone,
+    and focus must be left as it was (a hook that swaps focus.rank for a call hands one thread another's order)."""
+    import threading
+    sys.path.insert(0, str(repo / ".claude" / "hooks"))
+    import recall_focus as hook
+    secs, keys = hook.sections(repo, json.loads((repo / CONF).read_text(encoding="utf-8")))
+    alone = {p: hook.context(secs, keys, p, 1350) for p in prompts}
+    plain, wrong, start = hook.focus.rank, [], threading.Barrier(len(prompts))
+
+    def ask(prompt: str) -> None:
+        for _ in range(rounds):
+            start.wait()
+            wrong.extend([prompt] * (hook.context(secs, keys, prompt, 1350) != alone[prompt]))
+    workers, switch = [threading.Thread(target=ask, args=(p,)) for p in prompts], sys.getswitchinterval()
+    sys.setswitchinterval(1e-6)                 # threads take turns every microsecond, so the calls overlap as on a busy PC
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join()
+    sys.setswitchinterval(switch)
+    return ([f"on {len(prompts)} threads, {len(wrong)} of {len(prompts) * rounds} contexts differ from the same call alone"] * bool(wrong)
+            + ["focus.rank was left changed after calls on several threads"] * (hook.focus.rank is not plain)
+            + ["the threaded prompts are not ranked apart"] * (len({text for text, _ in alone.values()}) < len(prompts)))
 
 
 if __name__ == "__main__":
