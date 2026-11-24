@@ -26,7 +26,6 @@ Safe to run again: the copies in the workspace are replaced by these.
 """
 
 import json
-import shutil
 import sys
 from pathlib import Path
 
@@ -40,13 +39,8 @@ FORM = G / "kits" / "memory" / "memory.changelog" / "install.py"
 
 
 def install(repo: Path) -> Path:
-    repo = Path(repo).resolve()
-    if not repo.is_dir() or not (HERE / NAME).is_file():
-        raise SystemExit(f"REFUSED: {repo} is not a folder, or {NAME} is missing from this piece. Nothing was written.")
-    settings_merge.piece(FORM).install(repo)
-    dest = repo / ".claude" / "hooks" / NAME
-    shutil.copyfile(HERE / NAME, dest)
-    settings_merge.allow_new(repo, ["ledger/*"], "ledger.run")
+    dest = settings_merge.place(HERE, settings_merge.piece(FORM).install(repo).parents[2], NAME)
+    settings_merge.allow_new(dest.parents[2], ["ledger/*"], "ledger.run")
     return dest
 
 

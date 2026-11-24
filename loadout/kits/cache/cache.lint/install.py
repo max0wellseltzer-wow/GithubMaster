@@ -22,7 +22,6 @@ Safe to run again.
 """
 
 import json
-import shutil
 import sys
 from pathlib import Path
 
@@ -36,12 +35,9 @@ CHECK = 'python -S -B .claude/hooks/cache_lint.py .'
 
 
 def install(repo: Path, check: bool = False) -> Path:
-    repo = Path(repo).resolve()
-    dest = repo / ".claude" / "hooks" / NAME
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(HERE / NAME, dest)
+    dest = settings_merge.place(HERE, repo, NAME)
     if check:
-        settings_merge.check(repo, [CHECK], "cache.lint")
+        settings_merge.check(dest.parents[2], [CHECK], "cache.lint")
     return dest
 
 
