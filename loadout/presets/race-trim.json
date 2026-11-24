@@ -1,0 +1,15 @@
+{
+  "name": "race-trim",
+  "for": "Contest entry (2026-11-24), one question: Do the two output savers alone pay: long output cut to a pointer, a warm cache kept? Judged by the bench against bare and lean-long; not measured yet.",
+  "pieces": [
+    "trim.pointer",
+    "cache.keep"
+  ],
+  "env": {},
+  "workflow": [
+    "PRESET race-trim (a contest entry: follow these steps exactly)",
+    "1. A cut output names a file: grep it, do not rerun.",
+    "2. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "leaves_out": "everything else"
+}
