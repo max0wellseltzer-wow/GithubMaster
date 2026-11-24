@@ -11,22 +11,16 @@ focus.py splits keeps its chain in every piece, as its first piece has it.
 
 import os
 import re
+import types
 
 import focus
 
 MARK = {".py": re.compile(r"^()(?:async def|def|class) +(\w+)", re.M), "": re.compile(r"^(#{1,6}) +(.+?)[ #]*$", re.M)}
-SUFFIXES = (".md", ".txt", ".py", ".csv", ".tsv")          # what focus.load reads in a folder
 
 
 def files(paths: list[str]) -> list[str]:
-    out = []
-    for path in paths:
-        if os.path.isdir(path):
-            for top, _, names in os.walk(path):
-                out += [os.path.join(top, name) for name in sorted(names) if name.endswith(SUFFIXES)]
-        else:
-            out.append(path)
-    return out
+    """The files focus.load reads, in its order: its own walk, run with each file standing for its sections."""
+    return types.FunctionType(focus.load.__code__, {**vars(focus), "sections": lambda path, _mx: [path]})(paths, 0)
 
 
 def chains(path: str, secs: list) -> list[str]:
