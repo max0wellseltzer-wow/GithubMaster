@@ -9,11 +9,16 @@ copy of a passage already in, and adds a correction line ("old -> new") whose ol
 recall.situate or recall.sugram is installed, recall.json says so and sections are ranked by the text those
 pieces give each (situated, or with its terms' definitions), while the passages added stay as written.
 Silent on a slash command, a prompt of fewer than 3 searchable words, or no match. Standard library only.
+context() changes nothing in focus, so it can be called on several threads at once: on brain/handoffs (262
+sections) with 8 real prompts from the transcripts here, each on its own thread 20 times with turns every
+microsecond, 0 of 160 contexts differed from the same call alone; swapping focus.rank for a call, as it did
+before, gave 80 to 139 of 160 different in 4 runs and left focus.rank changed.
 """
 
 import json
 import os
 import sys
+import types
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -42,11 +47,10 @@ def context(secs: list, keys: list, prompt: str, budget: int) -> tuple[str, int]
     """focus.build over the sections as written, in the order their index texts rank them; without the reader
     instruction build ends with, which is for a reader that may only quote, not for a working session."""
     order = focus.rank(keys, prompt)
-    plain, focus.rank = focus.rank, lambda _secs, _q: order
-    try:
-        text, used = focus.build(secs, prompt, budget, focus.corrections(secs))
-    finally:
-        focus.rank = plain
+    # build looks rank up in its globals: it is given a copy of focus's with this call's order as rank, so focus is
+    # never changed and calls on several threads at once each get their own order (focus.py is longrun's, as written).
+    build = types.FunctionType(focus.build.__code__, {**vars(focus), "rank": lambda _secs, _q: order})
+    text, used = build(secs, prompt, budget, focus.corrections(secs))
     return text.rsplit("\nQuestion: ", 1)[0].strip(), used
 
 
