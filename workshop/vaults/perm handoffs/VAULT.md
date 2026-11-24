@@ -13,6 +13,7 @@ wired to it.
 | `2026-11-17_2136_84eac287_tokeneconomizer-caveman-cross.md` | 51 files: the mission file `CROSS_BENCH_MISSION_2_DRAFT.md`, the running log `MISSION_STATE.md`, the fact sheet, and every agent's report |
 | `2026-11-23_0839_80ef8c_lean-long-preset.md` | no folder. Copied on 2026-11-23 from Windows Temp. `80ef8c` is the branch suffix (`claude/jolly-bouman-80ef8c`), not a session id: the note names none |
 | `2026-11-23_1108_80ef8c_lean-long-after-leave-one-out.md` | no folder. Copied on 2026-11-23 from Windows Temp (`handoff-lean-long-2026-11-23-b.md`); it supersedes the note above, which it names by its Temp path. Its branch was merged into master the same day; tickets it calls 09 and 10 are now 15 and 16 |
+| `2026-11-23_2132_b0fd42c5_one-place-lean-long.md` | no folder. Written in the vault. The day's last word on lean-long: everything merged into master, one preset holding every lever, the numbers, what is open |
 
 It sits under `workshop/vaults/` because GithubMaster's layout allows a new page only there. A folder at the
 root needs a line in `config/allowed-new.txt`, which is Max's to add.
