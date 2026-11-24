@@ -46,8 +46,8 @@ a claim: no piece here has shown it, and you report the score a blind test gives
 - Nothing exists twice. Before a new file, search for what already does the job; reuse `settings_merge`,
   `fractal`, the bench. The gate: `config/checks.txt` (dupes, island, every selftest). Run its commands by
   hand before every commit if the commit hook is not active.
-- A new folder under `loadout/kits/` is a new family: that is Max's decision. He has agreed to seven new ones: `index`, `recall`,
-  `route`, `budget`, `lab`, `ledger`, `sleep` ("Max's answers", 6). Any other new family: ask him first.
+- A new folder under `loadout/kits/` is a new family: that is Max's decision. He has agreed to eight new ones: `index`, `recall`,
+  `route`, `budget`, `lab`, `ledger`, `sleep`, `lift` ("Max's answers", 6). Any other new family: ask him first.
 
 ## The twelve findings of this session your designs must rest on
 
@@ -362,7 +362,7 @@ built in one go, and its docstring carries what the card would have. The proof i
    lives only in a session. Max: "Record your tests well to it would be a shame to loose this memory."
 9. **sleep**: work done when nobody waits. At session end or on a schedule: rebuild the indexes, digest the
    last session into the memory tiers, pre-answer the questions the next start always asks (source 12).
-10. **lift** (name proposed, not yet agreed by Max): pieces that raise quality for little usage. Max, 2026-11-24:
+10. **lift** (Max, 2026-11-24: "yes lift is the name"): pieces that raise quality for little usage. Max, 2026-11-24:
    "if we can massively improve the quality of Claude with something that doesn't take up much usage at all we
    may also need to use that stackable so we have a quality claude to work with in the first place that way we
    have some actual quality to sacrifice for usage savings." So quality is a budget with two sides: lift pieces
