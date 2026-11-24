@@ -29,11 +29,12 @@ PARTS = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens
 
 
 def limit(text: str | None) -> int:
-    """GHM_PRICE_THRESHOLD as a number: the default when it is unset or not a whole number."""
+    """GHM_PRICE_THRESHOLD as a number: the default when it is unset, not a whole number, or under 1."""
     try:
-        return int(text or DEFAULT)
+        number = int(text or DEFAULT) if isinstance(text, (str, type(None))) else 0
     except ValueError:
         return DEFAULT
+    return number if number >= 1 else DEFAULT
 
 
 def measure(path: str | None) -> dict | None:
