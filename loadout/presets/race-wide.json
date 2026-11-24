@@ -1,0 +1,38 @@
+{
+  "name": "race-wide",
+  "for": "Contest entry (2026-11-24), one question: lean-long with a 300,000 compaction window: one live run compacted at 271,080 and cost 12.9% less. Judged by the bench against bare and lean-long; not measured yet.",
+  "pieces": [
+    "deny.base",
+    "tools.lean",
+    "rtk.base",
+    "plugins.lean",
+    "graphify.base",
+    "fractal.base",
+    "fractal.rules",
+    "trim.pointer",
+    "packet.state",
+    "cache.keep",
+    "compact.base",
+    "subagents.base"
+  ],
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "12000",
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+    "MAX_MCP_OUTPUT_TOKENS": "8000",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "haiku",
+    "CLAUDE_CODE_SUBAGENT_EFFORT": "medium",
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "300000"
+  },
+  "settings": {
+    "promptCacheTtl": "1h"
+  },
+  "workflow": [
+    "PRESET race-wide (a contest entry: follow these steps exactly)",
+    "1. Locate with cards: `fractal.py find`, then `open` one card down. Read by line range, never a whole big file.",
+    "2. Fewer turns: batch independent reads and commands into one message.",
+    "3. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "leaves_out": "nothing of lean-long"
+}

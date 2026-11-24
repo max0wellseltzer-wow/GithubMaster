@@ -1,0 +1,15 @@
+{
+  "name": "race-map",
+  "for": "Contest entry (2026-11-24), one question: Does graphify's map at start beat cards on demand? Judged by the bench against bare and lean-long; not measured yet.",
+  "pieces": [
+    "graphify.base+map",
+    "trim.pointer"
+  ],
+  "env": {},
+  "workflow": [
+    "PRESET race-map (a contest entry: follow these steps exactly)",
+    "1. The map printed at start says where things are: use it before any search.",
+    "2. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "leaves_out": "the cards; caps; tool cut"
+}

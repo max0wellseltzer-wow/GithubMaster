@@ -1,0 +1,19 @@
+{
+  "name": "race-recipes",
+  "for": "Contest entry (2026-11-24), one question: Does a solved task's recipe, offered on a like task, save turns? Judged by the bench against bare and lean-long; not measured yet.",
+  "pieces": [
+    "tools.lean",
+    "trim.pointer",
+    "memory.recipes"
+  ],
+  "env": {
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1"
+  },
+  "workflow": [
+    "PRESET race-recipes (a contest entry: follow these steps exactly)",
+    "1. A [memory.recipes] note is a past route: check it, then use it.",
+    "2. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "leaves_out": "cards, packet"
+}
