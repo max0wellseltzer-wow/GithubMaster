@@ -51,3 +51,49 @@ repo on 2026-11-24 (exit 0). The references they race against: `bare`, `lean-lon
     python -B workshop/bench/benchGHM.py --exam . --questions workshop/vaults/wayfinder/first-whole-preset/read-task/wide-exam.toml --model sonnet --arm bare --arm lean-long --arm race-caps --arm race-tools ...
 
 About $0.40 and 2 to 5 minutes a run on sonnet (one bare run, 2026-11-24, cloud). 22 arms, three runs: about $26.
+
+## The workflows an entry is mapped on
+
+| Workflow | Sheet | What it stresses | Where it runs |
+|---|---|---|---|
+| Build, wide | `read-task/wide-exam.toml` | many files, edits, the repo's tests | anywhere (GithubMaster itself) |
+| Stop and resume | `read-task/wide-resume-exam.toml` | a handoff, re-orienting after /clear | anywhere |
+| Find and answer | `recall-exam.toml` | locating, no edits | anywhere |
+| Build, long; resume, long | `long-task/long-exam.toml`, `resume-exam.toml` | compaction, a real project's laws | the PC only (C:/Autotrade.3) |
+
+## Effects: what a row measures, and what no row measures
+
+Measured in every usage row (so the map can show them an entry and a workflow at a time): right or wrong by a
+hidden grade; billed total; tokens of each kind (cache written, cache read, output, input); turns; seconds; calls
+of each tool (so: does it read with Read or with the shell, does it edit with Edit or with scripts, does it start
+subagents); files read more than once; refusals; compactions; hook time before the first request.
+
+Not measured by any row; say so wherever a result is quoted:
+- how good the work is beyond passing the grade (reuse of what the file had, readability, slop);
+- what Max has to read: length and plainness of the replies;
+- what a setup costs or saves over days: memory that carries between sessions, a recipe offered a week later;
+- start cost in a real interactive session with Max's user settings and plugins (the bench strips them);
+- the cost a helper started by a shell command adds (it is outside the lead's row: the 2026-11-24 helper test
+  measured it apart, about $0.022 beside a $0.060 lead);
+- plan usage (the weekly share), as against list dollars.
+
+## Rounds log (newest last; each table is medians an entry, counted by a throwaway script from `workshop/bench/usage.txt`, cloud rows only)
+
+### 2026-11-24, before round 1: the opus runs of the wide task (batch still running when written)
+
+| workflow | model | entry | runs | right | $ median (range) | cache written | cache read | out | turns | seconds | Bash | Read | Edit | subagents | re-reads | refusals | compactions |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| wide-four | opus | `lean-deep~reads.fence` | 1 | 1/1 | 1.29 (1.29-1.29) | 73,312 | 1,233,895 | 21,188 | 41 | 312 | 23 | 9 | 6 | 0 | 6 | 1 | 1 |
+| wide-four | opus | `lean-deep~reads.outline` | 1 | 1/1 | 1.30 (1.30-1.30) | 74,316 | 1,278,254 | 21,574 | 43 | 281 | 25 | 11 | 5 | 0 | 8 | 0 | 1 |
+| wide-four | opus | `lean-deep~reads.once` | 2 | 2/2 | 1.30 (1.29-1.31) | 75,700 | 1,317,024 | 20,512 | 45 | 299 | 21 | 12 | 8 | 0 | 6 | 1 | 1 |
+| wide-four | opus | `lean-deep` | 3 | 3/3 | 1.54 (1.34-1.73) | 94,655 | 1,392,176 | 24,271 | 43 | 281 | 24 | 11 | 0 | 0 | 7 | 1 | 1 |
+| wide-four | opus | `bare` | 3 | 3/3 | 1.74 (1.69-1.98) | 94,780 | 1,952,626 | 28,582 | 41 | 370 | 31 | 11 | 0 | 0 | 6 | 0 | 2 |
+| wide-four | sonnet | `bare` | 1 | 1/1 | 0.43 (0.43-0.43) | 50,920 | 997,055 | 11,573 | 22 | 122 | 20 | 0 | 0 | 0 | 0 | 0 | 1 |
+
+What it shows so far (leads; the leave-out arms have one or two runs):
+- The model changes the workflow more than any piece: sonnet-5-5 never calls Read or Edit (shell reads, scripted
+  edits, half the turns); opus calls Read about 11 times a run with 6 to 8 re-reads.
+- lean-deep reads about 0.56 million fewer cached tokens than bare on opus (1.39 against 1.95 million) and takes
+  one compaction where bare takes two; its dollar range (1.34-1.73) still touches bare's (1.69-1.98): no receipt.
+- No run without a read saver has cost more than the cheapest lean-deep run. So far the read savers show no
+  receipt on this task.
