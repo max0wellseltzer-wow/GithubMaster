@@ -257,6 +257,39 @@ A layer is new to this repo: today a stack is a flat list of pieces. A layer is 
 one thing it publishes for the others (a file with a fixed name under `.claude/`). Propose the contract to Max
 before building the first one; it changes what a stack is.
 
+## Second breeding: far parents (old ideas from other trades)
+
+Max, 2026-11-24: "Make new things and massively cool effective systems out of old concepts remixed in insanely
+unique and creative and fun and awesome and favorite ways." The first breeding crossed neighbours. This one
+brings a parent from far away each time: an idea that has worked for decades in another trade, crossed with a
+piece or a language of this repo. Names are from his `word-sex` tool. Prior art for these was being searched
+when this was written; treat each as "partly exists" until its row says otherwise.
+
+| Child | The far parent | Crossed with | What it is | How it dies (its test) |
+|---|---|---|---|---|
+| `corbage` | generational garbage collection (runtimes) | trim.pointer | tool outputs are born young; one not referred to again within N turns is collected to a pointer; one referred to is promoted to a kept note | cache read tokens on a long task, and no answer lost that needed a collected output |
+| `leidout` | Leitner flashcard boxes (spaced repetition) | what loads at start | every fact and rule sits in a box; a fact a session had to re-derive moves to box 1 (always loaded); a fact loaded and never used sinks a box and loads less often. The start tunes itself from use | start tokens over ten sessions, and re-derivations counted from transcripts |
+| `baladger` | double-entry bookkeeping | the bench ledger | every piece posts two entries a round: what it cost and what it bought (usage saved, or right answers gained). A preset's books must balance to no worse than bare. Max's two-sided quality budget, kept as accounts | the gate fails a preset whose books do not balance |
+| `surity` | parity bits (error-correcting codes) | sutra | compression removes the redundancy that lets a reader catch a misreading (Max's write-up: one flipped decision). A compressed note ends with one check line made by code: how many decisions, the sum of its numbers, its negations listed. A reader or a script that does not reproduce the line knows the note was misread | planted misreadings caught, against plain sutra, for the tokens the line costs |
+| `antigram` | the immune system | incidents, a trigram index | an antibody is the rare-trigram signature of a past mistake's command. A hook matches each new command in milliseconds and says the one-line lesson only on a match. An antibody that fires and is heeded is kept; one that never fires decays | incidents replayed (`--incidents`): caught, and start tokens against loading every lesson |
+| `reckonit` | dead reckoning (navigation) | the state packet | do not store the state; store the last fixed position (a commit, the passing tests) and the heading (the next three moves). The resuming session takes one fix (one cheap command) instead of reading | session 2's cost and turns on the resume task |
+| `bloon` | Bloom filters | reads.once | a few kilobytes that answer "has this exact content been in the context" for any tool's output, with no copy kept; and across sessions, "is this file unchanged since it was last digested" | repeats caught on opus, false "seen" answers counted (a Bloom filter has them: state the rate) |
+| `tiche` | tide tables | the prompt cache's lifetime | the cache ebbs at a known time. A status line shows the ebb; on return after it, a hook prices two roads, re-reading the whole context or starting fresh from the handbrief, and names the cheaper | billed total on a task with a planted 70-minute pause |
+| `colper` | two-phase commit (databases) | the helper | a helper's card is first prepared outside the lead's context; the proof layer votes; only a card that passes is committed into the lead. A failed card costs the lead nothing | lead tokens spent on cards later found false |
+| `bintext` | bisection (debugging) | a session's transcript | when a session ran dear, replay halves of it headless to find the turn where the cost jumped (the output that bloated everything after it). A tool for after, not a hook | it finds a planted bloat turn in at most log2(turns) replays |
+| `raiff` | parity across disks (redundant arrays) | handoffs | two cheap handoffs made independently, one by code (the packet) and one by a small model (the handbrief). A script compares them; only the lines where they disagree are checked by the next session | false handoff lines caught, for the cost of the second handoff |
+| `shadol` | the control group (experiments) | the ledger | one bare run rides along on a schedule, so every saving is measured against today's bare and not last week's. A standing control | how far bare drifts between weeks; savings restated against the fresh control |
+| `armer` | Max's fascination-forge (plant the truth, starve on noise) | every saver, by pollination | no saver is believed until it sees a planted waste (a session built to waste in exactly the way it claims to fix) and stays quiet on a session with none. A saver that "saves" on the quiet session is breached | each saver's two runs: armed, and starved |
+
+Three systems these make with the first breeding:
+- **An immune memory**: `antigram` (recognise), `leidout` (what is kept near), `bloon` (seen before), `corbage`
+  (what is let go). Four old ideas about remembering and forgetting, one job each, no model in any of them.
+- **Books that must balance**: `baladger` (two entries), `leptcage` (every number cites its row), `shadol` (a
+  fresh control), `ledgeme` (nightly rent). The ledger family as an accounting system.
+- **A safe relay**: `colper` (prepare, vote, commit), `receipacket` (receipts), `raiff` (two handoffs compared),
+  `surity` (a check line), `reckonit` (take a fix). Everything that crosses from one context to another arrives
+  checked, and cheap to check.
+
 ## The families to write (100 cards, then build; a second hundred built without cards)
 
 Max, 2026-11-24: "it writes a 1 card spec for 100 candidates which you will then build in waves of ten. then the
