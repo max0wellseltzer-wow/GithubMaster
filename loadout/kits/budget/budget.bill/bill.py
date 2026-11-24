@@ -38,8 +38,13 @@ def price_of(prices: dict, model: str) -> dict | None:
 
 def requests(path: Path) -> list[dict]:
     """One dict a request, in order: model, when, and its tokens by kind."""
+    return requests_in(Path(path).read_text(encoding="utf-8", errors="replace"))
+
+
+def requests_in(text: str) -> list[dict]:
+    """The same, for transcript text already read (the meter hands it a transcript's tail)."""
     seen: dict = {}
-    for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+    for line in text.split("\n"):
         if '"usage"' not in line:
             continue
         try:

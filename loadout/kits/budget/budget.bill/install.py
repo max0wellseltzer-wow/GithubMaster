@@ -21,7 +21,6 @@ Safe to run again.
 """
 
 import json
-import shutil
 import sys
 from pathlib import Path
 
@@ -34,11 +33,7 @@ FILES = ("bill.py", "prices.json")
 
 
 def install(repo: Path) -> Path:
-    dest = Path(repo).resolve() / ".claude" / "hooks"
-    dest.mkdir(parents=True, exist_ok=True)
-    for name in FILES:
-        shutil.copyfile(HERE / name, dest / name)
-    return dest / FILES[0]
+    return settings_merge.place(HERE, repo, *FILES)
 
 
 def line(n, model, used, when="2026-11-24T08:00:00Z", helper=False) -> str:
