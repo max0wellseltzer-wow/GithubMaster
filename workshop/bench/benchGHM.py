@@ -635,7 +635,8 @@ def incidents() -> int:
 
 
 def exam_ask(repo: Path, question: str, model: str, sources: str = "project", build: bool = False,
-             settings: dict | None = None, env: dict | None = None, implements: bool = False) -> dict:
+             settings: dict | None = None, env: dict | None = None, implements: bool = False,
+             session: str | None = None, persist: bool = False) -> dict:
     """One fresh headless session in `repo`, with the repo's own settings only (`sources`: which of them). Its last
     line is its answer. `usage` holds every measure the run reports that code can read: the four kinds of token,
     turns, each tool called, files read more than once, refusals, subagents, compactions, wall and model time, hook
@@ -645,7 +646,10 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
     `settings` (`--settings`) and `env` go to every arm alike, such as CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000 (the
     documented floor; a smaller autoCompactWindow never compacted) so a long task compacts. With `implements` the
     session keeps its skills and commands and the MCP servers in the repo's own .mcp.json, which a preset may add;
-    without it (every row before 2026-11-23) it had none of them, so a preset was measured without its own tools."""
+    without it (every row before 2026-11-23) it had none of them, so a preset was measured without its own tools.
+    With `persist` the session is kept on disk and its id comes back as `session`; with `session` the ask is a
+    later turn of that kept session (`--resume`), not a fresh one: a question asked late, with everything before
+    it still in the context or in its compaction summary (ticket 19, the long task)."""
     prompt = (question + ("\n\nDo the work in this repository. Stop when it is done and its own tests pass." if build else
               "\n\nFind the answer in this repository: its files, its records and its own commands. "
               "Do not guess. End with one line that holds only the answer."))
@@ -654,7 +658,8 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
     done = subprocess.run(
         [shutil.which("claude"), "-p", prompt, "--model", model, "--setting-sources", sources, "--allowedTools",
          *tools, "--output-format", "stream-json", "--verbose", "--max-turns", "200" if build else "20",
-         "--no-session-persistence", "--strict-mcp-config",
+         *([] if persist or session else ["--no-session-persistence"]), *(["--resume", session] if session else []),
+         "--strict-mcp-config",
          *(([] if not (repo / ".mcp.json").is_file() else ["--mcp-config", str(repo / ".mcp.json")]) if implements
            else ["--disable-slash-commands"]),
          *(["--settings", json.dumps(settings)] if settings else [])], cwd=repo,
@@ -713,7 +718,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         "transcript": kept.as_posix()})
     lines = [line.strip() for line in str(out.get("result") or "").splitlines() if line.strip()]
     return {"answer": lines[-1] if lines else "", "seconds": seconds, "cost": float(out.get("total_cost_usd") or 0),
-            "tokens": sum(measures[name] for name in kinds), "usage": measures}
+            "tokens": sum(measures[name] for name in kinds), "usage": measures, "session": out.get("session_id")}
 
 
 def exam_truth(repo: Path, q: dict, env: dict) -> str | None:
@@ -759,7 +764,11 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     (beside the sheet, mapped to where they go in the copy) are put in and `key` is run. RIGHT when it exits 0.
     The sheet's `settings` and `session_env` tables are given to every build session in every arm. With `resume`,
     a second fresh session is put to the same copy after the first ends, as after /clear: the first is told to stop
-    partway and leave a handoff, the second is given only `resume`. One usage row per session, `phase` 1 and 2."""
+    partway and leave a handoff, the second is given only `resume`. One usage row per session, `phase` 1 and 2.
+    With `then` (a list of questions, each with `id`, `ask`, `key` and `pick`), each is asked after the work, as a
+    later turn of the same session, and graded at once by its key in the copy as it is then. One usage row a turn,
+    with `late_q` and `late_verdict`. The question is RIGHT only when the work passes and every late answer is
+    right; `checks` on each row says how many of them passed (ticket 19: a score by checks passed)."""
     env = {name: str(value) for name, value in (sheet.get("env") or {}).items()}
     rows, verdicts, spent = [], [], {"tokens": 0, "seconds": 0, "cost": 0.0}
     with tempfile.TemporaryDirectory(prefix="exam-", ignore_cleanup_errors=True) as tmp:
@@ -784,10 +793,23 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 settings.write_text(json.dumps({**json.loads(settings.read_text(encoding="utf-8")),
                                                 "disableAllHooks": True}), encoding="utf-8")
             if q.get("build"):        # work to do: graded after, by tests the session never saw
-                phases = [ask(copy, text, model, "project,local" if arm else "project", build=True,
-                              settings=sheet.get("settings"), env=sheet.get("session_env"),
-                              **({"implements": True} if arm else {}))
-                          for text in [q["ask"]] + ([q["resume"]] if q.get("resume") else [])]
+                how = {"settings": sheet.get("settings"), "env": sheet.get("session_env"),
+                       **({"implements": True} if arm else {})}
+                sources = "project,local" if arm else "project"
+                later = q.get("then") or []      # questions asked late, into the same session (the long task)
+                phases = [ask(copy, q["ask"], model, sources, build=True, **how, **({"persist": True} if later else {}))]
+                late = []                         # (id, verdict) of each late question, graded the moment it is answered
+                for item in later:
+                    said = ask(copy, item["ask"], model, sources, session=phases[-1].get("session") or None,
+                               persist=True, **how)
+                    seen = exam_truth(copy, item, env)
+                    said["late"] = (item["id"], "NO KEY" if seen is None else "NO ANSWER" if not said["answer"]
+                                    else "RIGHT" if exam_grade(said["answer"], seen, float(item.get("tolerance", 0)))
+                                    else "WRONG")
+                    late.append(said["late"])
+                    phases.append(said)
+                if q.get("resume"):
+                    phases.append(ask(copy, q["resume"], model, sources, build=True, **how))
                 got = {**phases[-1], **{name: sum(p[name] for p in phases) for name in spent}}
                 for source, target in (q.get("tests") or {}).items():
                     (copy / target).parent.mkdir(parents=True, exist_ok=True)
@@ -797,6 +819,10 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 passed = subprocess.run(words, cwd=copy, env={**os.environ, **env}, timeout=1800, capture_output=True,
                                         stdin=subprocess.DEVNULL).returncode == 0
                 truth, verdict = "tests pass", "RIGHT" if passed else "WRONG"
+                if later:     # RIGHT only when the work passes and every late question is right; the checks count apart
+                    checks = [passed] + [v == "RIGHT" for _, v in late]
+                    verdict = "RIGHT" if all(checks) else "WRONG"
+                    truth = f"tests pass and {len(late)} late answers ({sum(checks)}/{len(checks)} checks passed)"
                 got["answer"] = got["answer"] or "(work)"
             else:
                 truth = exam_truth(copy, q, env)
@@ -811,7 +837,10 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 row = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(), "arm": arm, "model": model,
                        "sheet": label, "q": q["id"], "verdict": verdict, "implements": True,
                        "pieces_sha": pieces_sha(arm.split("~")[0]),
-                       **({"phase": number} if len(phases) > 1 else {}), **phase.get("usage", {})}
+                       **({"phase": number} if len(phases) > 1 else {}),
+                       **({"late_q": phase["late"][0], "late_verdict": phase["late"][1]} if phase.get("late") else {}),
+                       **({"checks": truth.split("(")[1].split(" checks")[0]} if "checks passed" in truth else {}),
+                       **phase.get("usage", {})}
                 with USAGE.open("a", encoding="utf-8", newline="\n") as rows_file:
                     rows_file.write(json.dumps(row) + "\n")
             rows.append(f"{verdict:9} {q['id']:18} truth {truth!r}  said {got['answer'][:80]!r}  "
@@ -1071,8 +1100,25 @@ def exam_selftest() -> bool:
         exam(repo, {"q": [{"id": "r", "build": True, "ask": "one", "resume": "two", "key": both}]}, "none", record,
              ask=work, quiet=True)
         resumed = record.read_text(encoding="utf-8").splitlines()[-1]
+        asked = []           # the late questions: each must reach the session the work kept, and be graded on its own
+        def kept(copy: Path, text: str, model: str, sources: str, session=None, persist=False, **how) -> dict:
+            asked.append((text, session, persist))
+            if text == "one":
+                (copy / "one").write_text("done", encoding="utf-8")
+            return {"answer": {"one": "", "seven": "7", "eight": "9"}[text], "tokens": 1, "seconds": 0, "cost": 0.0,
+                    "session": "s1"}
+        seven = "python -c \"print('n 7')\""
+        late = {"id": "l", "build": True, "ask": "one", "key": "python -c \"import os; raise SystemExit(not os.path.isfile('one'))\"",
+                "then": [{"id": "a", "ask": "seven", "key": seven, "pick": r"^n (\d+)"},
+                         {"id": "b", "ask": "eight", "key": "python -c \"print('n 8')\"", "pick": r"^n (\d+)"}]}
+        exam(repo, {"q": [late]}, "none", record, ask=kept, quiet=True)
+        lated = record.read_text(encoding="utf-8").splitlines()[-1]
+        exam(repo, {"q": [{**late, "then": late["then"][:1]}]}, "none", record, ask=kept, quiet=True)
+        good = record.read_text(encoding="utf-8").splitlines()[-1]
     return (code == 0 and len(lines) == 2 and "| 4/5 right | 1 no key | 0 no answer |" in lines[1]
-            and "| 1/1 right |" in resumed and "| 2 tokens |" in resumed)
+            and "| 1/1 right |" in resumed and "| 2 tokens |" in resumed
+            and "| 0/1 right |" in lated and "| 3 tokens |" in lated and "| 1/1 right |" in good
+            and asked[:3] == [("one", None, True), ("seven", "s1", True), ("eight", "s1", True)])
 
 
 def keep(repo: Path, sheet: dict) -> list[str]:
@@ -1087,7 +1133,8 @@ def keep(repo: Path, sheet: dict) -> list[str]:
         return {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}
     found = []
     for q in [q for q in sheet.get("q") or [] if q.get("build")]:
-        patch = (Path(sheet["_dir"]) / f"{q['id']}.reference.patch").resolve()
+        # `reference` names another question's patch when the work is the same, so the patch is never copied (a twin)
+        patch = (Path(sheet["_dir"]) / (q.get("reference") or f"{q['id']}.reference.patch")).resolve()
         if not patch.is_file():
             found.append(f"{q['id']}: no reference solution is kept beside the sheet ({patch.name})")
             continue
@@ -1098,7 +1145,7 @@ def keep(repo: Path, sheet: dict) -> list[str]:
                                  (solve, "| 1/1 right |", f"the reference {patch.name} no longer applies, or no longer passes")):
             with tempfile.TemporaryDirectory(prefix="keep-", ignore_cleanup_errors=True) as tmp:
                 record = Path(tmp) / "record.txt"
-                exam(repo, {**sheet, "q": [{**q, "resume": ""}]}, "none", record, ask=ask, quiet=True)
+                exam(repo, {**sheet, "q": [{**q, "resume": "", "then": []}]}, "none", record, ask=ask, quiet=True)
                 found += [f"{q['id']}: {fault}"] * (want not in record.read_text(encoding="utf-8"))
     return found
 
