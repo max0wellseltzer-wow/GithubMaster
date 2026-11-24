@@ -5,19 +5,23 @@
 
 Copies bill.py and prices.json to <repo>/.claude/hooks/ (bill.py's docstring is the command and what a cache break
 is). Why: a session's total says nothing about which kind of token made it, and one request that writes the whole
-context again can cost more than fifty that read it; neither shows until the transcript is read request by request.
-The prices are a data file that names its source and the day it was read: a price that changed is one edit there,
-and a model the file lacks is reported as not priced, never guessed.
+context again costs what 12.5 to 80 requests that read it cost (the write price over the read price, by model and
+cache lifetime, worked from prices.json); neither shows until the transcript is read request by request.
+The prices are a data file that names its source and the day it was read. A price that changed is one edit to this
+piece's prices.json, then this installer again: the workspace's copy is replaced each time, so an edit made only
+in a workspace is lost on the next install. A model the file lacks is reported as not priced, never guessed.
 
 nearest: the bench's `cost_list_usd` (one total a run, taken from Claude Code's own result); delta: the same run split
-by kind of token and by request, from the transcript alone, with every cache break named.
+by kind of token and by request, from the transcripts alone, helpers' included, with every cache break named.
 Cost every session: none. No hook, no setting, nothing read at start; one process when the command is run.
 Quality floor, written before testing (card 006 of ticket 19): its total is within 1% of the bench row's
 `cost_list_usd` on 10 kept transcripts.
-Measured: the selftest only (planted transcripts whose bill is worked out by hand in the test). The floor is NOT
+Measured: the selftest only (planted transcripts whose bills are worked out by hand in the test: two models' rates
+for every kind, the Haiku tier at its boundary, the break rule on both sides of its threshold). The floor is NOT
 measured: no kept transcript with a bench row was on the machine this was built on (a cloud container), so how
 close its total comes to Claude Code's own is not known. Until it is, read its totals as this file's arithmetic.
-Safe to run again.
+A second review (2026-11-24) found that the first version left a session's helpers out (23% of that session's
+bill) and priced look-alike model names; both are fixed and tested here.
 """
 
 import json
@@ -89,11 +93,69 @@ def selftest() -> int:
     bad += ["exit 0 with an unpriced model"] * (run(str(big)).returncode != 1)
     bad += ["a file that is not there was accepted"] * (run(str(repo / "none.jsonl")).returncode != 2)
     bad += ["a misspelled option was accepted"] * (run(str(talk), "--jsn").returncode == 0)
+    # The break rule on both sides of its threshold (half), under its floor, a model at a time, and what it reports.
+    def breaks_of(name: str, *lines: str) -> list:
+        path = repo / f"{name}.jsonl"
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return bill.bill([path], prices)["breaks"]
+
+    son = "claude-sonnet-5-5"
+    bad += ["reading back 60% was called a break"] * bool(breaks_of("b60", line(1, son, use(0, 1, 0, 0, 100000)), line(2, son, use(0, 1, 60000, 0, 40000))))
+    half = breaks_of("b40", line(1, son, use(0, 1, 0, 0, 100000)), line(2, son, use(0, 0, 40000, 20000, 40000)))
+    #   that request: 40000 read x 0.10 + 20000 x 2.5 + 40000 x 4 = 4000 + 50000 + 160000 -> 0.214
+    bad += [f"reading back 40%: {half}"] * (len(half) != 1 or half[0]["written_again"] != 60000 or half[0]["held_before"] != 100000
+                                            or half[0]["usd"] != 0.214 or half[0]["turn"] != 2)
+    bad += ["a prompt under the floor was called a break"] * bool(breaks_of("small", line(1, son, use(0, 1, 0, 0, 1500)), line(2, son, use(0, 1, 0, 0, 1500))))
+    bad += ["another model's request between two was called a break"] * bool(breaks_of(
+        "two-models", line(1, son, use(0, 1, 0, 0, 50000)), line(2, "claude-haiku-5-5", use(100, 1, 0, 0, 0)), line(3, son, use(0, 1, 50000, 0, 0))))
+    bad += ["a helper's request on the same model was called a break"] * bool(breaks_of(
+        "helper-between", line(1, son, use(0, 1, 0, 0, 50000)), line(2, son, use(100, 1, 0, 0, 0), helper=True), line(3, son, use(0, 1, 50000, 0, 0))))
+    zero = repo / "zero.jsonl"
+    zero.write_text(line(1, son, use(0, 1, 0, 0, 50000)) + "\n" + line(2, "<synthetic>", use(0, 0, 0, 0, 0)) + "\n"
+                    + line(3, son, use(0, 1, 0, 0, 50000)) + "\n", encoding="utf-8")
+    after_zero = bill.bill([zero], prices)
+    bad += [f"a line with no tokens: {after_zero['requests']} requests, breaks at {[b['turn'] for b in after_zero['breaks']]}, "
+            f"unpriced {after_zero['unpriced']}"] * (after_zero["requests"] != 2 or len(after_zero["breaks"]) != 1 or bool(after_zero["unpriced"]))
+
+    # Other models' rates and the Haiku tier at its boundary, each by hand (dollars per million in prices.json).
+    one_of = lambda model, used, kind: bill.cost(prices, bill.requests_in(line(1, model, used))[0])[kind]  # noqa: E731
+    by_hand = [("claude-fable-5-2", use(0, 0, 1000000, 0, 0), "cache_read", 0.20), ("claude-fable-5-2", use(0, 0, 0, 0, 1000000), "cache_write_1h", 16.0),
+               ("claude-fable-5-2", use(0, 0, 0, 1000000, 0), "cache_write_5m", 10.0), ("claude-fable-5-2", use(0, 1000000, 0, 0, 0), "output", 40.0),
+               ("claude-opus-4-7", use(1000000, 0, 0, 0, 0), "input", 5.0), ("claude-opus-5[1m]", use(1000000, 0, 0, 0, 0), "input", 5.0),
+               ("claude-opus-5-20260101", use(0, 1000000, 0, 0, 0), "output", 25.0),
+               ("claude-haiku-5-5", use(100000, 0, 0, 0, 0), "input", 0.01),                 # exactly at the tier: the lower price
+               ("claude-haiku-5-5", use(1, 0, 100000, 0, 0), "cache_read", 0.005),           # one over, counting what was read: the higher
+               ("claude-haiku-5-5", use(1, 1000, 100000, 0, 0), "output", 0.0025), ("claude-haiku-5-5", use(100001, 0, 0, 0, 0), "input", 0.0500005)]
+    bad += [f"{model} {kind}: ${one_of(model, used, kind):.7f}, by hand ${usd:.7f}" for model, used, kind, usd in by_hand
+            if abs(one_of(model, used, kind) - usd) > 1e-9]
+    alike = ["claude-opus-5-6", "claude-sonnet-5-50", "claude-opus-5-5-fast", "us.anthropic.claude-opus-5-5", "claude-opus"]
+    bad += [f"{name} was priced as another model" for name in alike if bill.price_of(prices, name) is not None]
+    fast = bill.requests_in(line(1, "claude-opus-5-5", {**use(1000, 0, 0, 0, 0), "speed": "fast"}))[0]
+    bad += ["a request in fast mode was priced at the standard price"] * (bill.cost(prices, fast) is not None)
+
+    # A transcript named twice is billed once; a session's helpers, kept in the folder beside it, are billed with it.
+    twice = bill.bill([talk, talk], prices)
+    bad += [f"one transcript named twice: {twice['requests']} requests"] * (twice["requests"] != 5 or abs(twice["total_usd"] - found["total_usd"]) > 1e-9)
+    (repo / "session" / "subagents").mkdir(parents=True)
+    (repo / "session" / "subagents" / "agent-1.jsonl").write_text(line(9, "claude-haiku-5-5", use(1000, 1000, 0, 0, 0), helper=True) + "\n", encoding="utf-8")
+    helped = bill.bill([talk], prices)
+    bad += [f"a helper's transcript beside the session: {helped['requests']} requests, {helped['helper_requests']} by helpers"] * (
+        helped["requests"] != 6 or helped["helper_requests"] != 2 or abs(helped["total_usd"] - found["total_usd"] - 0.0006) > 1e-9)
+    bad += ["--no-helpers still billed the helper's transcript"] * (bill.bill([talk], prices, helpers=False)["requests"] != 5)
+
+    as_json = run(str(talk), "--json")
+    try:
+        told = json.loads(as_json.stdout)
+    except ValueError:
+        told = {}
+    bad += ["--json did not print the bill as JSON"] * (as_json.returncode != 0 or told.get("requests") != 6 or len(told.get("breaks", [])) != 1)
+    bad += ["an unpriced model's bill was not marked INCOMPLETE"] * ("INCOMPLETE" not in run(str(big)).stdout)
     bad += ["a price is not a positive number"] * any(not (v > 0) for rate in prices["models"].values() for v in (rate["in"], rate["out"], rate["read"]))
 
     for item in bad:
         print("  " + item)
-    print("BUDGET BILL FAILED" if bad else f"BUDGET BILL OK (5 kinds to the cent of a hand-worked bill; 1 planted break named; {len(prices['models'])} models priced)")
+    print("BUDGET BILL FAILED" if bad else f"BUDGET BILL OK (5 kinds to the cent of a hand-worked bill; {len(by_hand)} more rates by hand; the break rule "
+          f"on both sides of half; helpers billed; {len(alike)} look-alike names not priced; {len(prices['models'])} models in the table)")
     return 1 if bad else 0
 
 
