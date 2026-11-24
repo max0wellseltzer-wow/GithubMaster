@@ -1,17 +1,22 @@
 """A check line for a compressed note: three facts code counted from the note, kept as its last line.
 
     python check_line.py add <file>      # writes or renews the last line: check: decisions=3 sum=95/2 neg=never:1,not:2
-    python check_line.py verify <file>   # exit 0 the note still matches, 1 a field differs (named), 2 no check line
+    python check_line.py verify <file>   # exit 0 the note still matches, 1 a field differs (named), 2 nothing was verified
 
-decisions  lines that hold one of the words pick, use, keep, drop, never, not
+decisions  lines that hold one of the bare words pick, use, keep, drop, never, not
 sum        every number in the note added up, exact (a fraction when it is not whole)
 neg        each negation word in the note and how often it stands there
 
-Not caught: two numbers changed so the sum stays, a decision word swapped for another (keep for drop), a
-"not" moved to another line, words reordered. Standard library only; stands alone.
+The note is the whole file except its last check line, so text added after that line counts as a change.
+Exit 2 means no check line, a file that cannot be read, or the tool failed; it never means the note is valid.
+Not caught: two numbers swapped or changed so the sum stays (keep 5, not 60 -> keep 60, not 5), a sign or a
+unit suffix changed (-5 -> 5, 12k -> 12M), a decision word swapped for another (keep for drop), inflected
+decision words (dropped, kept, picked, using are not counted), a "not" moved to another line, words reordered.
+Standard library only; stands alone.
 """
 
 import argparse
+import os
 import re
 import sys
 from fractions import Fraction
@@ -20,7 +25,7 @@ from pathlib import Path
 DECIDES = re.compile(r"\b(?:pick|use|keep|drop|never|not)\b", re.I)
 NEGATES = re.compile(r"\b(?:not|never|no|none|without|cannot)\b|n['’]t\b", re.I)
 NUMBER = re.compile(r"\d+(?:\.\d+)?")
-LINE = re.compile(r"(?:\A|\n)check: decisions=(\S+) sum=(\S+) neg=(\S+)\s*\Z")
+LINE = re.compile(r"^check: decisions=(\S+) sum=(\S+) neg=(\S+)[ \t]*\r?(?:\n|\Z)", re.M)
 FIELDS = ("decisions", "sum", "neg")
 
 
@@ -32,9 +37,11 @@ def fields(note: str) -> tuple:
 
 
 def split(text: str) -> tuple:
-    """(the note without its check line, the three fields that line held or None)."""
-    found = LINE.search(text)
-    return (text[:found.start()], found.groups()) if found else (text, None)
+    """(the note without its last check line, the three fields that line held or None)."""
+    found = None
+    for found in LINE.finditer(text):
+        pass
+    return (text[:found.start()] + text[found.end():], found.groups()) if found else (text, None)
 
 
 def main() -> int:
@@ -53,8 +60,12 @@ def main() -> int:
     if args.command == "add":
         end = "\r\n" if "\r\n" in text else "\n"
         line = "check: " + " ".join(f"{name}={value}" for name, value in zip(FIELDS, now))
-        with open(args.file, "w", encoding="utf-8", newline="") as handle:
-            handle.write(note.rstrip("\r\n") + end + line + end)
+        if note and not note.endswith("\n"):
+            note += end
+        spare = args.file.with_name(args.file.name + ".tmp")           # the note is replaced whole or not at all
+        with open(spare, "w", encoding="utf-8", newline="") as handle:
+            handle.write(note + line + end)
+        os.replace(spare, args.file)
         print(line)
         return 0
     if held is None:
@@ -66,4 +77,11 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.stdout.reconfigure(errors="backslashreplace")              # a path the console cannot print still prints
+        getattr(sys, "set_int_max_str_digits", int)(0)                 # a long digit run is a number, not a crash
+        code = main()
+    except Exception as error:                                         # exit 1 is kept for "a field differs"
+        print(f"check_line: failed, nothing verified: {error!r}")
+        code = 2
+    sys.exit(code)
