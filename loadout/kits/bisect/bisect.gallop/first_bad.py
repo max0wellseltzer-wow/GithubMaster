@@ -9,7 +9,10 @@ that commit and the last failing one is halved until two neighbours are left. A 
 15 runs, and the session spends one call and reads five lines, where finding it by reading diffs costs a turn per guess.
 `git bisect` does the halving but wants a good commit named first, and it checks commits out in the folder being
 worked in; this never touches that folder. Every run happens in a throwaway git worktree in the system temp folder,
-removed at the end, and only the command's exit status and its last lines at the first bad commit are kept.
+removed at the end, and only the command's exit status and its last lines at the first bad commit are kept. What a
+run leaves behind (compiled files, caches) is deleted before the next commit is tried: on 2026-11-24, in a live
+session, a .pyc compiled at one commit was loaded at the next, whose source had the same size and second, and every
+commit failed.
 
 It answers one of four things: the first bad commit (with the last good one, the files it changed and the failure's
 last lines); "passes at HEAD", when the failure is in uncommitted work; "fails in every commit"; or why it could not
@@ -75,6 +78,7 @@ def find(repo: Path, command: str, timeout: int = 600) -> list[str]:
         return ["COULD NOT RUN: git could not make a worktree in " + str(tree.parent)]
     def passes(i: int) -> bool:
         subprocess.run(["git", "checkout", "--detach", "-q", "-f", commits[i]], cwd=tree, capture_output=True)
+        subprocess.run(["git", "clean", "-fdxq"], cwd=tree, capture_output=True)      # what the last run built is stale here
         try:
             done = subprocess.run(command, shell=True, cwd=tree / inside, capture_output=True, text=True, encoding="utf-8",
                                   errors="replace", timeout=timeout)
@@ -118,6 +122,7 @@ def selftest() -> int:
     git(repo, "init", "-q")
     for turn in range(1, 13):                                # commit 8 breaks it; four more commits follow
         (repo / "value.txt").write_text("broken\n" if turn >= 8 else "fine\n", encoding="utf-8")
+        (repo / "part.py").write_text(f"OK = {int(turn < 8)}\n", encoding="utf-8")      # same size in every commit: a stale .pyc fits
         (repo / "log.txt").write_text(f"{turn}\n", encoding="utf-8")
         git(repo, "add", "-A")
         git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", f"change {turn}")
@@ -126,6 +131,8 @@ def selftest() -> int:
     said = find(repo, check)
     bad += [f"the breaking commit was not found: {said[0]}"] * (not said[0].startswith("FIRST BAD") or not said[0].endswith("change 8"))
     bad += ["the changed files or the last good commit are not named"] * ("value.txt" not in said[2] or "last good" not in said[1])
+    built = find(repo, f'"{sys.executable}" -c "import part, sys; sys.exit(not part.OK)"')
+    bad += [f"a compiled file left by one run was used at another commit: {built[0]}"] * (not built[0].endswith("change 8"))
     bad += ["the folder being worked in was touched"] * ((repo / "value.txt").read_text(encoding="utf-8") != "uncommitted\n"
                                                          or git(repo, "status", "--porcelain") != "M value.txt")
     bad += ["the throwaway worktree was left behind"] * (git(repo, "worktree", "list").count("\n") != 0)
