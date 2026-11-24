@@ -68,6 +68,9 @@ def install(repo: Path, glossaries: list[str], paths: list[str] | None = None) -
     return count
 
 
+TICKET_18 = '## What a stackable is here (the form every one of yours must have)\n\n- One folder: `loadout/kits/<family>/<family>.<name>/` (or `guards/`, `checks/`), holding `install.py` and\n  whatever it copies into a workspace. Copy the shape of `loadout/kits/reads/reads.fence/install.py` (the\n  smallest) or `loadout/kits/skills/skills.lang/install.py` (options, a refusal, a selftest).\n- `install.py <repo>` only adds, is safe to run twice, and refuses before it writes when something it needs is\n  missing. `install.py --selftest` proves it on a temp folder and exits 0.\n- Its docstring says what it does, why, what it costs every session (bytes read at start, hook runs), and its\n  measured numbers, or "not measured". `workshop/maps/PIECES.md` is generated from that docstring\n  (`python -B workshop/bench/benchGHM.py --map`).\n- Hooks are Python, standard library only (the checkup\'s `stdlib` check). A program a piece needs (rtk,\n  graphify) is not shipped: it is a row of the table in `loadout/README.md`, and the piece refuses without it.\n- Nothing exists twice. Before a new file, search for what already does the job; reuse `settings_merge`,\n  `fractal`, the bench. The gate: `config/checks.txt` (dupes, island, every selftest). Run its commands by\n  hand before every commit if the commit hook is not active.\n- A new folder under `loadout/kits/` is a new family: that is Max\'s decision. He has agreed to eight new ones: `index`, `recall`,\n  `route`, `budget`, `lab`, `ledger`, `sleep`, `lift` ("Max\'s answers", 6). Any other new family: ask him first.\n\n'
+
+
 def selftest() -> int:
     """On GithubMaster's own words: its README as the glossary, a passage of ticket 18 that names an island."""
     import json
@@ -76,6 +79,9 @@ def selftest() -> int:
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
     ticket = FOCUS.G.parent / "workshop" / "vaults" / "wayfinder" / "first-whole-preset" / "18-the-stackable-brief.md"
+    if not ticket.is_file():   # a bench copy hides the wayfinder tickets, and its grade runs every selftest: the
+        ticket = Path(tempfile.mkdtemp()) / ticket.name   # section the test needs, as ticket 18 held it (2026-11-24)
+        ticket.write_text(TICKET_18, encoding="utf-8")
     (repo / "notes").mkdir()
     shutil.copyfile(ticket, repo / "notes" / ticket.name)
     outside = Path(tempfile.mkdtemp()) / "README.md"
