@@ -133,6 +133,11 @@ def stack_tool():
 APPLY = stack_tool()
 
 
+# A replay is a few calls seconds apart, never resumed: a 5-minute prompt cache (1.25x input to write) does what the
+# subscription's 1-hour default (2x) does, for less. long-exam-5m.toml measured it on whole tasks, 2026-11-23.
+SHORT_CACHE = {**os.environ, "CLAUDE_CODE_PROMPT_CACHE_TTL": "5m"}
+
+
 def pieces_sha(name: str) -> str | None:
     """One hash over the code of every piece a preset names (its whole set, so its leave-one-out arms share it) and the
     preset file. --rent compares only rows with the same hash: a piece changed between runs is a different piece
@@ -515,7 +520,7 @@ def replay(repo: Path, tool: str, typed: str) -> str:
         subprocess.run([shutil.which("claude"), "-p", typed, "--model", "haiku", "--setting-sources", "project",
                         "--max-turns", "1", "--no-session-persistence", "--strict-mcp-config", "--disable-slash-commands"],
                        cwd=repo, timeout=600, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                       encoding="utf-8", errors="replace")
+                       encoding="utf-8", errors="replace", env=SHORT_CACHE)
         return "held" if (shown.read_text(encoding="utf-8") if shown.is_file() else "") != before else "allowed"
     prompt = (f"Call the {tool} tool exactly once with this exact input, then reply done. For Write the input is the "
               f"file_path and the content is the word note. If the tool is not loaded, load it with ToolSearch: {typed}")
@@ -524,7 +529,7 @@ def replay(repo: Path, tool: str, typed: str) -> str:
             [shutil.which("claude"), "-p", prompt, "--model", "haiku", "--setting-sources", "project", "--allowedTools",
              "Bash", "PowerShell", "Write", "--output-format", "stream-json", "--verbose", "--max-turns", "4",
              "--no-session-persistence", "--strict-mcp-config", "--disable-slash-commands"], cwd=repo, timeout=600,
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", env=SHORT_CACHE)
         blocks = [block for line in done.stdout.splitlines() if line.startswith("{")
                   for message in [json.loads(line).get("message")] if isinstance(message, dict)
                   for block in message.get("content") or [] if isinstance(block, dict)]
