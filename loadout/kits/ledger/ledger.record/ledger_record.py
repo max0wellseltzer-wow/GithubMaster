@@ -155,7 +155,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("verb", choices=["record", "summary", "selftest"])
     parser.add_argument("paths", nargs="*", type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args(["selftest"] if sys.argv[1:] == ["--selftest"] else None)   # the bench asks every piece this way
     if args.verb == "selftest":
         sys.exit(selftest())
     if len(args.paths) != (2 if args.verb == "record" else 1) or not args.paths[0].is_file():
