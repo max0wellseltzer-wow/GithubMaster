@@ -94,6 +94,11 @@ whole reads over 400 lines. `--rent` has given no piece a verdict yet: every ran
 - presetGHM checks plugins and BY HAND steps; programs are readyGHM's (from GitHub's master), not a second copy.
 - Ticket numbers collided: the fork's 09 and 10 are now 15 (what the prefix costs) and 16 (fifty savers). Its own
   handoff still calls them 09 and 10.
+- Nothing that works is thrown away; a piece no preset wants stays a stackable for the next preset. Found
+  after the merge: lean-deep named reads.once, which the fork had cut that morning, so lean-deep could not be
+  applied; reads.once is back. deep-read stopped at obsidian.base, whose installer needs options; a preset's
+  piece may now carry its options as in a stack. The preset selftest now fails when a preset names a piece that
+  is not in loadout, and all six presets apply to an empty repo.
 - Also merged: the hc guard (reverent-driscoll), the start map's cap (graphify-meaning), the token savers ported
   from Codex (kind-austin), and readyGHM with the install table (GitHub's master).
 

@@ -72,23 +72,24 @@ def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) 
     """`without` leaves named pieces out: the bench's leave-one-out arms (`<preset>~<piece>`) measure what each
     piece of a preset buys, so a piece that buys nothing can be cut. A name it does not hold is refused."""
     preset, repo = dict(presets()[name]), Path(repo).resolve()
-    if set(without) - set(preset["pieces"]):
-        raise SystemExit(f"{name} has no piece {', '.join(sorted(set(without) - set(preset['pieces'])))}")
-    preset["pieces"] = [piece for piece in preset["pieces"] if piece not in without]
+    names = [piece.split()[0] for piece in preset["pieces"]]   # a piece may carry its installer's options, as in a stack
+    if set(without) - set(names):
+        raise SystemExit(f"{name} has no piece {', '.join(sorted(set(without) - set(names)))}")
+    preset["pieces"] = [piece for piece in preset["pieces"] if piece.split()[0] not in without]
     if not repo.is_dir():
         raise SystemExit(f"{repo} is not a folder")
     found, missing = [], []
     for piece in preset["pieces"]:
         try:
-            found.append(find_piece(piece, root))
+            found.append((find_piece(piece.split()[0], root), piece.split()[1:]))
         except LookupError as why:
             missing.append(str(why))
     if missing:
         raise SystemExit("nothing was changed:\n  " + "\n  ".join(missing))
     said = []
-    for folder in found:
+    for folder, options in found:
         # each installer is run as its own program, as applyGHM.py runs it: some have no install() to call
-        if subprocess.run([sys.executable, "-B", str(folder / "install.py"), str(repo)]).returncode:
+        if subprocess.run([sys.executable, "-B", str(folder / "install.py"), str(repo), *options]).returncode:
             raise SystemExit(f"STOPPED at {folder.relative_to(root).as_posix()}: fix what it says and apply again; nothing is installed twice.")
         said.append(f"installed  {folder.relative_to(root).as_posix()}")
     sys.path.insert(0, str(G))
@@ -175,6 +176,11 @@ def selftest() -> int:
         bad += [f"{name}: `{key}` is missing" for key in ("for", "pieces", "env", "workflow", "leaves_out") if key not in preset]
         bad += [f"{name}: an `outside` entry is not plugin:/hand: with a how" for need in preset.get("outside", [])
                 if need.get("needs", "").split(":")[0] not in ("plugin", "hand") or not need.get("how")]
+        for piece in preset.get("pieces", []):              # a piece cut from loadout must not leave a preset unappliable
+            try:
+                find_piece(piece.split()[0])
+            except LookupError as why:
+                bad.append(f"{name}: {why}")
     for item in bad:
         print("  " + item)
     print("PRESETS FAILED" if bad else f"PRESETS OK ({len(real)} presets)")
@@ -198,10 +204,10 @@ if __name__ == "__main__":
         sys.stdout.reconfigure(encoding="utf-8")
         sys.path.insert(0, str(G))
         import readyGHM as ready
-        gaps = ready.missing(presets()[args[1]]["pieces"])
+        gaps = ready.missing([piece.split()[0] for piece in presets()[args[1]]["pieces"]])
         if gaps and args[3:]:
             print("\n".join(ready.install(gaps)))
-            gaps = ready.missing(presets()[args[1]]["pieces"])
+            gaps = ready.missing([piece.split()[0] for piece in presets()[args[1]]["pieces"]])
         ready.shout(gaps, Path(args[2]).resolve().as_posix())
         print("\n".join(apply(args[1], Path(args[2]))))
     else:
