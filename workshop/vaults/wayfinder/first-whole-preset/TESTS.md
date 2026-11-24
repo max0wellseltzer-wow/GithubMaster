@@ -1,0 +1,43 @@
+# Test memory of the first-whole-preset map (indra form; saved on Max's yes, 2026-11-24)
+
+How to read it: L0 and L1 are always enough to answer "what do we know now". L2 holds each round and each
+change of a grade, one row each. Update a line in place and move the old value into `was`; never append a
+second value for the same fact. Raw rows: `workshop/bench/usage.txt`. Full tables and readings: ticket 17.
+
+## L0 bindu
+contest for cheapest right setup; cloud round 1 (sonnet, wide task) done Nov 24 2026: 22 of 22 right, 1 run each = leads; no winner; contest paused by Max Nov 24
+
+## L1 sutra
+[rule-win] RECEIPT only when every run without costs more than every run with; >=3 runs a side; because one arm has cost 2.0-2.6x apart on the same task
+[rule-round] rows from another machine or another sheet label = another round, never pooled; because cloud != PC, and the wide task's ask changed Nov 24
+[rule-floor] each piece has its own quality floor, written before it is tested; Max Nov 24 because one rule for all was refused
+[rule-model] main screening on fable, long tasks; side tests any model; Max Nov 24
+[model-read] sonnet-5-5 never calls Read or Edit (shell reads, scripted edits); opus calls Read 4-15 a run (src: usage.txt rows Nov 24)
+[reads] reads.fence COSTS, reads.once COSTS, reads.outline no receipt yet; opus, wide task, 3 runs a side, Nov 24; caution: lean-deep's own 3 runs spread widest (1.34-1.73)
+[deep-vs-bare] lean-deep 1.34-1.73 vs bare 1.69-1.98 on opus: no receipt yet (ranges touch); cache read 1.39M vs 1.95M
+[helper] lead $0.060 + helper ~$0.022 vs $0.206 reading 29 installers itself, same 29 answers; sonnet lead, haiku helper, 1 run each, Nov 24; helper cost is outside the lead's row
+[r1-top] race-all 0.275, race-early 0.287, race-short 0.288, race-sutra 0.312, race-recipes 0.328, lean-long 0.337; bare 0.477
+[r1-bottom] race-rtk 0.575, race-helper 0.536 (started no helper), race-resume 0.494, race-longrun 0.493, race-indra 0.485
+[r1-pattern] the 10 entries under $0.41 all cut the tool list and none compacted; all 12 others compacted once (window 100,000); 1 round
+[not-shown] nothing about long work is measured yet: the tasks run 2-6 min and compact at most once
+[hybrids] 8 cross-* presets built Nov 24 before round 1 was read, not run; cross-prefix-rtk, cross-cards-helper, cross-long-helper carry a parent that lost round 1
+[next] round 2 = the 10 entries under $0.41 + bare, 2 more runs each; not started; Max Nov 24: "do not worry about the contest yet"
+index: rounds grades machines
+
+## L2 bhashya
+
+### [rounds] date|round|sheet label|machine|model|task|arms x runs|right|result
+2026-11-23|PC rounds (before this map's cloud work)|several|PC|sonnet|long task, resume|see ticket 15|all|lean-long median 0.213 vs bare 0.399; tools.lean carries most; 5 runs an arm
+2026-11-24|pilots|b3d04fd9397b|cloud|sonnet, opus|wide|bare x1 each|2/2|sonnet 0.43 with 0 Read; opus 1.98 with 11 Read
+2026-11-24|opus batch|b3d04fd9397b|cloud|opus|wide|bare, lean-deep, lean-deep~reads.once, ~reads.outline, ~reads.fence x3|15/15|see [reads], [deep-vs-bare]
+2026-11-24|round 1, first start|b3d04fd9397b|cloud|sonnet|wide|bare, lean-long x1|1/2|bare WRONG by an ambiguous ask; stopped; closed set
+2026-11-24|round 1|a0e042b033ff|cloud|sonnet|wide|22 arms x1|22/22|see [r1-top], [r1-bottom], [r1-pattern]
+2026-11-24|helper test (not a bench row)|none|cloud|sonnet + haiku|29 installers question|2 leads x1|answers agree 29/29|see [helper]
+
+### [grades] date|grade|change|reason
+2026-11-24|hidden_test_wide.py, hidden_test_rent_csv.py|7 fixes: only the named check runs, rent order, uneven run counts, seed refusals, Windows cleanup and sort order, selftests|a review found false passes and Windows traps (commit dc3a97c)
+2026-11-24|wide-exam.toml, wide-resume-exam.toml (the ask)|a name with a `+` is a piece of its own|the contest's preset race-map made `graphify.base+map` ambiguous; a fair reading was graded WRONG (commit 114e610)
+
+### [machines] what differs
+cloud (Linux container): rtk and graphify installed by the environment's setup script; no user settings, no plugins; a session's copy is gone at its end
+PC (Windows, C:/GithubMaster): Max's user settings and plugins; the long tasks (C:/Autotrade.3) run only here
