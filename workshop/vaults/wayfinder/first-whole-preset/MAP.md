@@ -26,6 +26,8 @@ settings, by more than one measure.
   - The first preset is the slower, cheaper one. Max, 2026-11-23: "longer and cheaper is for sure the first build
     I want to make with you. Its the one I will use the most." Wall time may grow; usage may not. A stackable on
     top is "allowed unless it changes what the preset fixes", so one that buys speed with usage is refused.
+  - The tool cut: tools.lean, not deny.tools (built the same day in the gifted-lamarr worktree). Max, 2026-11-23:
+    "Keep tools.lean". deny.tools is not to be merged; solo-recall names tools.lean in its place when the branches meet.
   - No cap on what finding the best combination may spend. What fails is a measure that costs more usage
     than it saves over a long project, and that cost is always counted.
   - Max, 2026-11-23, answering the grilling: "factor you opinion and judgment as a factor whether it can be
