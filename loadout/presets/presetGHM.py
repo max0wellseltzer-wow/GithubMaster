@@ -286,3 +286,6 @@ if __name__ == "__main__":
         print("\n".join(apply(args[1], Path(args[2]))))
     else:
         print(__doc__)
+        # Words it does not know are a refusal, not the guide: a setup script that ran `apply ... --local` on a
+        # copy without --local read exit 0 and every cloud session started without the preset (2026-11-24).
+        sys.exit(2 if args else 0)
