@@ -396,6 +396,7 @@ def selftests() -> list[tuple[str, bool]]:
     out.append(("bench --refs", refs_selftest()))
     out.append(("bench --armer", armer_selftest()))
     out.append(("bench --paired", paired_selftest()))
+    out.append(("bench --startgate", startgate_selftest()))
     return out
 
 
@@ -967,6 +968,80 @@ def armer_selftest() -> bool:
             and "BREACHED: acted on 2 of 2" in found[1] and "BLIND: let 1 of 1" in found[2] and "ARMED" in found[3])
 
 
+def start_bytes(repo: Path) -> dict:
+    """What a workspace's own files put in front of every session, in bytes, counted with no session: what its
+    SessionStart hooks print, the name and description line of each of its skills, its rules that have no `paths:`
+    (those load at every start), and its CLAUDE.md. NOT in it, because only a real start shows them: the tool
+    definitions (the largest part: `--startload` read 32,998 start tokens against 16,027 with the tool cut, ticket
+    16), the system prompt, plugins and connectors."""
+    hooks = run_hooks(repo, "SessionStart")[1]
+    skills = 0
+    for page in sorted((repo / ".claude" / "skills").glob("*/SKILL.md")):
+        head = re.match(r"\A\ufeff?---\n(.*?)\n---", page.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"), re.S)
+        skills += sum(len(line.encode()) for line in (head.group(1).splitlines() if head else []) if line.startswith(("name:", "description:")))
+    rules = sum(len(page.read_bytes()) for page in sorted((repo / ".claude" / "rules").glob("*.md"))
+                if not re.match(rb"\A(\xef\xbb\xbf)?---\r?\n(.*?\n)?paths:", page.read_bytes(), re.S))
+    claude = sum(len(page.read_bytes()) for page in (repo / "CLAUDE.md", repo / ".claude" / "CLAUDE.md") if page.is_file())
+    return {"hooks": hooks, "skills": skills, "rules": rules, "claude_md": claude, "total": hooks + skills + rules + claude}
+
+
+def startgate(names: list[str] | None = None, apply=None, known: dict | None = None) -> tuple[list[str], list[str]]:
+    """(lines, faults): each preset applied to a throwaway repo and its `start_bytes` set against the budget its json
+    names (`"start_bytes": N`; ticket 19, card 011). A preset over its budget is a fault; one with no budget is
+    listed with what it measures, so a budget can be written from a number. No session, no tokens."""
+    tool = preset_tool()
+    apply, known = apply or tool.apply, tool.presets() if known is None else known
+    lines, faults = [], []
+    for name in names or sorted(known):
+        if name not in known:
+            faults.append(f"{name}: no such preset (bare is no preset: it adds nothing)")
+            continue
+        with tempfile.TemporaryDirectory(prefix="startgate-", ignore_cleanup_errors=True) as tmp:
+            repo = Path(tmp)
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+            sys.stdout.flush()
+            kept, quiet = os.dup(1), os.open(os.devnull, os.O_WRONLY)      # the installers are programs of their own: their
+            os.dup2(quiet, 1)                                              # chatter is silenced at the file descriptor
+            try:
+                apply(name, repo)
+            except SystemExit as stop:
+                lines.append(f"{name:22} could not be applied here: {(str(stop).splitlines() or ['?'])[0][:80]}")
+                continue
+            finally:
+                sys.stdout.flush()
+                os.dup2(kept, 1)
+                os.close(kept)
+                os.close(quiet)
+            parts, budget = start_bytes(repo), known.get(name, {}).get("start_bytes")
+        said = f"{name:22} {parts['total']:>7,} bytes (hooks {parts['hooks']:,}, skills {parts['skills']:,}, rules {parts['rules']:,}, CLAUDE.md {parts['claude_md']:,})"
+        if budget is None:
+            lines.append(said + " | no budget set")
+        elif parts["total"] > budget:
+            lines.append(said + f" | OVER its budget of {budget:,} by {parts['total'] - budget:,}")
+            faults.append(f"{name}: {parts['total']:,} start bytes, {parts['total'] - budget:,} over its budget of {budget:,}")
+        else:
+            lines.append(said + f" | within its budget of {budget:,}")
+    return lines, faults
+
+
+def startgate_selftest() -> bool:
+    """A made-up repo whose every part has a known size; a preset over, one within and one without a budget."""
+    with tempfile.TemporaryDirectory(prefix="startgate-test-", ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp)
+        for path, text in ((".claude/hooks/say.py", "print('x' * 99)"), (".claude/skills/a/SKILL.md", '---\nname: "a"\ndescription: "twelve chars"\nother: 1\n---\nbody ' * 1 + "y" * 500),
+                           (".claude/rules/always.md", "z" * 40), (".claude/rules/scoped.md", '---\npaths:\n  - "src/**"\n---\n' + "w" * 400), ("CLAUDE.md", "q" * 7)):
+            (repo / path).parent.mkdir(parents=True, exist_ok=True)
+            (repo / path).write_text(text, encoding="utf-8")
+        (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
+            {"type": "command", "command": f'"{Path(sys.executable).as_posix()}" -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/say.py"'}]}]}}), encoding="utf-8")
+        parts = start_bytes(repo)
+    made = lambda name, repo: (repo / "CLAUDE.md").write_text("q" * 300, encoding="utf-8")  # noqa: E731
+    lines, faults = startgate(["over", "within", "open"], apply=made, known={"over": {"start_bytes": 299}, "within": {"start_bytes": 300}, "open": {}})
+    return (parts == {"hooks": 100, "skills": 9 + 27, "rules": 40, "claude_md": 7, "total": 183}
+            and len(faults) == 1 and faults[0].startswith("over: 300 start bytes, 1 over its budget of 299")
+            and "within its budget of 300" in lines[1] and "no budget set" in lines[2])
+
+
 ALPHA = 0.05     # a paired difference this unlikely under "no difference" is called a WIN or a LOSS; anything else is a TIE
 
 
@@ -1513,6 +1588,8 @@ def main() -> int:
                     "the sheet). No session, no tokens")
     ap.add_argument("--armer", action="store_true", help="armed and starved: each saver's hook is handed a planted waste of "
                     "the kind it claims to fix and a quiet case; it must act on the first and not on the second. No tokens")
+    ap.add_argument("--startgate", nargs="*", metavar="PRESET", help="what each preset's own files put in front of every session, "
+                    "in bytes, against the budget its json names (`start_bytes`); every preset when none is named. No tokens")
     ap.add_argument("--paired", nargs=2, metavar=("ARM", "OTHER"), help="did ARM answer better than OTHER on the same frozen "
                     "questions, or is it a tie: WIN, LOSS or TIE by an exact sign test over the questions that parted them "
                     "(usage.txt rows; --model narrows it)")
@@ -1533,6 +1610,10 @@ def main() -> int:
             faults += [f"{path.name}: {fault}" for fault in found]
             print(f"{path.name}: " + ("the grade fails as committed and passes with its reference" if not found else f"{len(found)} faults"))
         print("\n".join(faults))
+        return 1 if faults else 0
+    if a.startgate is not None:
+        lines, faults = startgate(a.startgate or None)
+        print("\n".join(lines + faults))
         return 1 if faults else 0
     if a.paired:
         print("\n".join(paired(*a.paired, model=a.model if "--model" in sys.argv else "")))
