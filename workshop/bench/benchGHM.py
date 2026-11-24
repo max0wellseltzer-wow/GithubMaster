@@ -43,6 +43,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import shlex
@@ -394,6 +395,7 @@ def selftests() -> list[tuple[str, bool]]:
     out.append(("bench --rent, --startload", rent_selftest()))
     out.append(("bench --refs", refs_selftest()))
     out.append(("bench --armer", armer_selftest()))
+    out.append(("bench --paired", paired_selftest()))
     return out
 
 
@@ -960,6 +962,72 @@ def armer_selftest() -> bool:
             and "BREACHED: acted on 2 of 2" in found[1] and "BLIND: let 1 of 1" in found[2] and "ARMED" in found[3])
 
 
+ALPHA = 0.05     # a paired difference this unlikely under "no difference" is called a WIN or a LOSS; anything else is a TIE
+
+
+def sign_test(wins: int, losses: int) -> float:
+    """The exact two-sided sign test: how likely a split at least this uneven is when each question that parted the
+    two arms was a coin toss. Questions on which the arms did the same say nothing and are left out."""
+    n, k = wins + losses, min(wins, losses)
+    return min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n) if n else 1.0
+
+
+def paired(one: str, other: str, rows: list[dict] | None = None, model: str = "", sheet: str = "") -> list[str]:
+    """Did arm `one` answer better than arm `other`, or is it a tie (ticket 19, card 005; ticket 18, finding 12: most
+    "matches or beats" headlines of the map contest were ties)? Only what is paired counts: the same sheet (its label
+    holds the hash of its text, so the questions are frozen), the same model, the same question, asked of both arms.
+    A question is scored for an arm by its share of RIGHT over that arm's runs of it (NO KEY rows are no score); it
+    parts the arms when the shares differ. WIN or LOSS only when the exact sign test over the questions that parted
+    them is under ALPHA; else TIE, with the counts. It says nothing of cost: `--rent` does. It cannot know who wrote
+    the questions: that they were not written by the author of the piece under test is the tester's to say."""
+    if rows is None:
+        rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()] if USAGE.is_file() else []
+    groups: dict = {}
+    for row in rows:
+        if row.get("arm") in (one, other) and row.get("verdict") in ("RIGHT", "WRONG", "NO ANSWER") \
+                and (not model or row.get("model") == model) and (not sheet or sheet in str(row.get("sheet"))):
+            groups.setdefault((row.get("sheet"), row.get("model")), {}).setdefault(row.get("q"), {}).setdefault(row["arm"], []).append(
+                row["verdict"] == "RIGHT")
+    lines = []
+    for (label, used), questions in sorted(groups.items(), key=str):
+        both = {q: arms for q, arms in questions.items() if one in arms and other in arms}
+        share = lambda q, arm: sum(both[q][arm]) / len(both[q][arm])  # noqa: E731
+        wins, losses = sum(share(q, one) > share(q, other) for q in both), sum(share(q, one) < share(q, other) for q in both)
+        if not both:
+            continue
+        p = sign_test(wins, losses)
+        verdict = "TIE" if p >= ALPHA else "WIN" if wins > losses else "LOSS"
+        right = lambda arm: f"{sum(sum(both[q][arm]) for q in both)}/{sum(len(both[q][arm]) for q in both)}"  # noqa: E731
+        lines.append(f"{verdict} | {one} against {other} | {label} ({used}) | {len(both)} questions asked of both | {one} better on {wins}, "
+                     f"{other} better on {losses}, the same on {len(both) - wins - losses} | right: {right(one)} against {right(other)} | "
+                     f"sign test p = {p:.4f}" + (" | under 6 questions parted them: no split of so few can be a WIN" if wins + losses < 6 else ""))
+    return lines or [f"no question was asked of both {one} and {other} on one sheet and model"]
+
+
+def paired_selftest() -> bool:
+    """The sign test against values worked by hand, the three verdicts, what is paired, and the rate of false wins
+    between two arms that are the same: 2,000 made-up contests of 36 coin-toss questions, which ALPHA bounds."""
+    import random
+    row = lambda arm, q, right, sheet="s 1", model="m": {"arm": arm, "q": q, "verdict": "RIGHT" if right else "WRONG", "sheet": sheet, "model": model}  # noqa: E731
+    contest = lambda a_right, b_right: [row("a", f"q{n}", n in a_right) for n in range(20)] + [row("b", f"q{n}", n in b_right) for n in range(20)]  # noqa: E731
+    win = paired("a", "b", contest(set(range(20)), set(range(12))))[0]                      # a better on 8, b on 0
+    tie = paired("a", "b", contest(set(range(14)), {0, 1, 2, 3, 4, 5, 6, 7, 19}))[0]        # a better on 6, b on 1
+    loss = paired("b", "a", contest(set(range(20)), set(range(12))))[0]
+    mixed = paired("a", "b", contest(set(range(20)), set(range(12))) + [row("a", "q99", True), row("b", "q98", False),
+                                                                        row("b", "q0", False, sheet="s 2"), row("b", "q0", False, model="n")])[0]
+    runs = paired("a", "b", [row("a", "q", True), row("a", "q", False), row("b", "q", False), row("b", "q", False)])[0]
+    rng, false_wins = random.Random(7), 0
+    for _ in range(2000):
+        same = [row(arm, f"q{n}", rng.random() < 0.6) for arm in "ab" for n in range(36)]
+        false_wins += not paired("a", "b", same)[0].startswith("TIE")
+    return (abs(sign_test(8, 0) - 0.0078125) < 1e-12 and abs(sign_test(6, 1) - 0.125) < 1e-12 and sign_test(0, 0) == 1.0
+            and abs(sign_test(5, 5) - 1.0) < 1e-12 and abs(sign_test(0, 5) - 0.0625) < 1e-12
+            and win.startswith("WIN |") and "a better on 8, b better on 0, the same on 12" in win and "right: 20/20 against 12/20" in win
+            and tie.startswith("TIE |") and "a better on 6, b better on 1" in tie and "p = 0.1250" in tie and loss.startswith("LOSS |")
+            and "20 questions asked of both" in mixed and runs.startswith("TIE |") and "a better on 1" in runs and "no split of so few" in runs
+            and paired("a", "c", contest(set(), set()))[0].startswith("no question") and false_wins <= 2000 * ALPHA)
+
+
 def rent(rows: list[dict] | None = None) -> list[str]:
     """Max's rent ledger (PROTOCOL_RENT_LEDGER: "every order billed against evidence"), for pieces: each
     `<preset>~<piece>` arm against `<preset>` on the same sheet, question, phase, model and implements. A piece's
@@ -1440,6 +1508,9 @@ def main() -> int:
                     "the sheet). No session, no tokens")
     ap.add_argument("--armer", action="store_true", help="armed and starved: each saver's hook is handed a planted waste of "
                     "the kind it claims to fix and a quiet case; it must act on the first and not on the second. No tokens")
+    ap.add_argument("--paired", nargs=2, metavar=("ARM", "OTHER"), help="did ARM answer better than OTHER on the same frozen "
+                    "questions, or is it a tie: WIN, LOSS or TIE by an exact sign test over the questions that parted them "
+                    "(usage.txt rows; --model narrows it)")
     ap.add_argument("--rent", action="store_true", help="what each piece of a preset bought: its leave-one-out arms "
                     "in usage.txt against the whole preset, per question. Reads only")
     ap.add_argument("--ttl", type=int, metavar="N", help="on the newest N transcripts: would a 5-minute prompt cache "
@@ -1458,6 +1529,9 @@ def main() -> int:
             print(f"{path.name}: " + ("the grade fails as committed and passes with its reference" if not found else f"{len(found)} faults"))
         print("\n".join(faults))
         return 1 if faults else 0
+    if a.paired:
+        print("\n".join(paired(*a.paired, model=a.model if "--model" in sys.argv else "")))
+        return 0
     if a.armer:
         lines = armer()
         print("\n".join(lines))

@@ -1,5 +1,5 @@
 type: task
-status: open (cards written 2026-11-24; wave 1: 9 of 10 built, none proven)
+status: open (cards written 2026-11-24; wave 1: 10 of 10 built, none proven; 4 of them are bench commands, not kits)
 blocked-by: 18
 
 ## Question
@@ -156,6 +156,7 @@ is copied into this repo; a card names the file.
 | 003 | `benchGHM.py --refs` (in the bench, not a kit: it reuses the exam's copy and grading) | a sound grade with its reference passes; the four faults are each named (no reference, a reference that no longer applies, a grade that cannot fail, a grade the reference fails) | on the real wide task it reports "no reference solution": none is stored in the repo. Until one is written, no grade of this map is proven for the repo as it now is |
 | 010 | `benchGHM.py --rent` marks a verdict STALE (in the bench) | marked when the two sides ran on different machines or more than 7 days apart, and only then; the verdict itself never changes | on the real rows: 0 verdicts marked. Whether bare drifts between rounds (the card's kill test) is not known |
 | 004 | `benchGHM.py --armer` (in the bench: it installs each saver in a throwaway repo) | three made-up savers told apart (acts only on waste, acts on everything, never acts); on the real `trim.pointer`, `reads.once` and `reads.outline`: ARMED, each acted on its planted waste and stayed quiet on 2 or 3 near misses | ITS OWN KILL TEST FIRED (below). Savers with no case yet: every other one |
+| 005 | `benchGHM.py --paired ARM OTHER` (in the bench: it reads the bench's own rows) | the exact sign test against five values worked by hand; WIN, LOSS and TIE each given where due; only the same sheet, model and question are paired; between two arms that are the same, 53 to 72 false wins in 2,000 made-up contests on four seeds (2.7% to 3.6%; the test's bound is 5%) | the card's floor as worded ("TIE in 20 of 20 trials"): at that rate 20 ties in 20 happens about half the time, so no honest test can promise it. What holds is the rate |
 
 Checks run on them here, each by a command, none from memory:
 - Second readers (another agent each time, given the code and not the author's opinion). On 001 and 002: 20 faults,
@@ -184,8 +185,17 @@ Checks run on them here, each by a command, none from memory:
   ARMED here. As worded, the card dies. This session's reading, not Max's: the wording was wrong, not the piece. The
   two answer different questions (does the hook fire on its waste and hold its fire; does firing pay), and a saver
   can do the first and fail the second, which is what these rows show. Keep or cut is Max's.
+- `--paired` on the real rows (`lean-long` against `bare`, `race-all` against `bare`): TIE on every sheet, and it can
+  be nothing else: every task of this map is ONE question, and no split of fewer than 6 questions that part two arms
+  can be a WIN. So today no row can show that a piece raised or lowered quality. That is the same gap ticket 18
+  names (tasks bare fails some of the time), now with its number: a sheet needs at least 6 questions that part the
+  arms, which in practice means a few dozen questions.
 - The dupes check named a twin (one `install` body in two new installers): the copy step is now
   `settings_merge.place`, used by all six.
 
-Left of wave 1: 005 `recall.exam`. And one thing no card names: a reference solution for the
-wide task (`read-task/reference/wide-four.patch`), without which `--refs` can prove no grade.
+Wave 1 is built. Still owed on it:
+- a reference solution for the wide task (`read-task/reference/wide-four.patch`), without which `--refs` can prove no
+  grade (no card names it);
+- a second reader for 003, 004, 005, 007, 008 and 010 (the two readings done so far found 20 and 18 faults);
+- the pair bench for 006 to 009, on the PC;
+- every proof: no piece has a bench row, and the long tasks and many-question sheets a proof needs do not exist yet.
