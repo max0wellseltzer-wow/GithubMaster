@@ -74,8 +74,14 @@ def selftest() -> int:
     bad += ["a tag on a field that is not a number was passed"] * (not cite.faults(f"0 {{row {ROW['t']} {ROW['arm']} model}}", keyed))
     twice = {(ROW["t"], ROW["arm"]): [ROW, ROW]}
     bad += ["a tag naming two rows was passed"] * (not cite.faults(f"22 {{row {ROW['t']} {ROW['arm']} turns}}", twice))
-    (repo / "usage.txt").write_text(json.dumps(ROW) + "\n", encoding="utf-8")
-    bad += ["rows were not read from a usage file"] * (cite.rows([repo / "usage.txt"]) != keyed)
+    resumed = {**ROW, "phase": 2}
+    damaged = [json.dumps(ROW)[:-9].encode(), b'{"t": "\xff"}', b"\xff\xfe", b"[1]"]   # cut short, not UTF-8, not a row
+    (repo / "usage.txt").write_bytes(b"\n".join([json.dumps(ROW).encode(), json.dumps(resumed).encode(), *damaged]))
+    read = cite.rows([repo / "usage.txt"])
+    bad += [f"rows were not read from a usage file, or a damaged line was kept: {list(read)}"] * (
+        read != {**keyed, (ROW["t"], ROW["arm"] + "#2"): [resumed]})
+    shared = {**keyed, ("2026-11-24T00:00:00", "other"): [{**ROW, "t": "2026-11-24T00:00:00", "arm": "other"}]}
+    bad += ["--suggest tagged a number two rows hold"] * bool(cite.suggest("48,654 tokens", shared))
     for item in bad:
         print("  " + item)
     print("LEDGER CITE FAILED" if bad else f"LEDGER CITE OK (a real line tagged and passed, {len(wrong)} of {len(wrong)} planted wrong numbers caught)")
