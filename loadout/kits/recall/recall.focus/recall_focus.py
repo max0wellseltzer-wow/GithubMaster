@@ -1,0 +1,71 @@
+"""recall.focus's UserPromptSubmit hook: the memory passages that best match the prompt, verbatim, after it.
+
+    python -S -B .claude/hooks/recall_focus.py        (Claude Code hands it the event on stdin)
+
+The memory is what .claude/recall.json lists under "paths" (files or folders, from the repo root). focus.py, which
+the installer wrote beside this file from longrun's page, splits it into sections and ranks them (BM25 plus the
+exact numbers, ids and word pairs of the prompt); its build() packs the best under the budget, drops a near
+copy of a passage already in, and adds a correction line ("old -> new") whose old value a passage holds. When
+recall.situate or recall.sugram is installed, recall.json says so and sections are ranked by the text those
+pieces give each (situated, or with its terms' definitions), while the passages added stay as written.
+Silent on a slash command, a prompt of fewer than 3 searchable words, or no match. Standard library only.
+"""
+
+import json
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import focus  # noqa: E402
+
+CONF = Path(".claude") / "recall.json"
+WORDS = 3
+HEAD = "[recall.focus: memory passages that match this prompt, verbatim, best first; a lead, not an order]\n"
+
+
+def sections(root: Path, conf: dict) -> tuple[list, list]:
+    """The sections as they are added, and the text each is ranked by."""
+    paths = [str(root / p) for p in conf.get("paths", []) if (root / p).exists()]
+    if conf.get("situate"):
+        import situate
+        secs, keys = situate.sections(paths, root)
+    else:
+        secs = keys = focus.load(paths, 300)
+    if conf.get("glossary"):
+        import sugram
+        keys = sugram.expand(keys, sugram.glossary([root / g for g in conf["glossary"]]))
+    return secs, keys
+
+
+def context(secs: list, keys: list, prompt: str, budget: int) -> tuple[str, int]:
+    """focus.build over the sections as written, in the order their index texts rank them; without the reader
+    instruction build ends with, which is for a reader that may only quote, not for a working session."""
+    order = focus.rank(keys, prompt)
+    plain, focus.rank = focus.rank, lambda _secs, _q: order
+    try:
+        text, used = focus.build(secs, prompt, budget, focus.corrections(secs))
+    finally:
+        focus.rank = plain
+    return text.rsplit("\nQuestion: ", 1)[0].strip(), used
+
+
+def reply(event: dict) -> dict | None:
+    root = Path(event.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or ".")
+    prompt = str(event.get("prompt") or "")
+    if not (root / CONF).is_file() or prompt.lstrip().startswith("/"):
+        return None
+    if len([w for w in focus.W(prompt) if w not in focus.STOP]) < WORDS:
+        return None
+    conf = json.loads((root / CONF).read_text(encoding="utf-8"))
+    secs, keys = sections(root, conf)
+    text, _ = context(secs, keys, prompt, int(conf.get("budget", 1350)))
+    if not text:
+        return None
+    return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": HEAD + text}}
+
+
+if __name__ == "__main__":
+    out = reply(json.load(sys.stdin))
+    if out:
+        print(json.dumps(out))
