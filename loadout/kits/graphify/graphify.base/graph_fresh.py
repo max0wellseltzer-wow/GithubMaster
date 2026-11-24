@@ -125,7 +125,7 @@ def git_hooks() -> None:
 def keep(wait: int = WAIT) -> str:
     """Rebuild the graph if it is behind and say what happened in one line ('' when there is nothing to say)."""
     if not shutil.which("graphify"):
-        return "THE CODE GRAPH IS OFF: graphify is not installed (uv tool install graphifyy). Tell " + OWNER + "."
+        return "THE CODE GRAPH IS OFF: graphify is not installed (uv tool install graphifyy[mcp]). Tell " + OWNER + "."
     git_hooks()
     why = stale()
     first = GRAPH != HOME and HOME.is_file() and not GRAPH.is_file() and not REFUSED.is_file()   # a worktree with no graph yet

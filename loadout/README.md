@@ -14,7 +14,7 @@ is shown and never guessed. "also found at" is where a program counts as install
 |---|---|---|---|---|
 | git | every piece | `winget install -e --id Git.Git` | every guard, check and hook asks git | |
 | uv | `graphify.*`, `fractal.base` | `winget install -e --id astral-sh.uv` | installs graphify, and runs its MCP server | |
-| graphify | `graphify.*`, `fractal.base` | `uv tool install graphifyy` | the code graph: dupes, cards, map and the graph MCP tools | |
+| graphify | `graphify.*`, `fractal.base` | `uv tool install graphifyy[mcp]` | the code graph: dupes, cards, map and the graph MCP tools | |
 | rtk | `rtk.base` | `winget install -e --id rtk-ai.rtk` | shortens command output | |
 | claude | `rebuild.judge`, `fractal.herdr` | `powershell -NoProfile -Command "irm https://claude.ai/install.ps1 \| iex"` | the Claude Code command line: the judge's model call, herdr helpers | |
 | hc | `fractal.herdr` | none: install by hand | herdr-core: starts helper sessions | |
