@@ -6,11 +6,12 @@
 Goes on top of packet.state and refuses without it: delta_chain.py imports state_packet.py's own readers of git and
 the transcript. Copies delta_chain.py to .claude/hooks/ and adds it as a Stop hook (appends a block when HEAD moved:
 the range, the task as the owner last typed it, the commits, every file changed) and a SessionStart hook (not on a
-resume: the last block, at most 900 bytes, and the command that finds older ones). --backfill seeds the chain from
-the repo's history, one block a first-parent commit. The chain is in the git folder, never in the tree.
+resume: the last block, cut to 900 bytes, and the command that finds older ones). --backfill seeds the chain from
+the repo's history, one block a first-parent commit, and only when there is no chain yet (delta_chain.py backfill too). The chain is in the git folder, never in the tree.
 Why: packet.state's packet is rewritten at every reply, so what an older session did is gone from it; the chain
 keeps every range at the price of the last one (datepacket, ticket 18).
-Cost every session: at most 900 bytes at a start (the last block); two or three git calls at each reply's end.
+Cost every session: at most 1,030 bytes at a start (900 of the last block, the header and the find line; 1,025
+on this repo's largest block, 10,809 bytes); two or three git calls at each reply's end.
 Quality floor: a question about an old delta is answered from the chain. Kill test: it is not.
 Seen on real data, 2026-11-24, this repo (master at fdd4c4c): --backfill wrote 68 blocks, 61,781 bytes; the last
 block is 10,809 bytes, so 900 of it are given. For every file under loadout/ that git says was added on the
@@ -18,6 +19,11 @@ first-parent line (187 files), `find <path>`'s oldest hit is the range git names
 fresh session given only the start text and leave to run find, asked which range first added a file drawn at random
 (seed 19): 5 of 5 right ($0.029), and 5 of 5 again with the files drawn only from blocks older than the last
 ($0.033). The answers are graded by git, not by the chain. Not measured on the bench. Safe to run again.
+Fixed after a check, 2026-11-24: in a repo with no commit from before the session, the first block held only the
+last commit (now every commit up to HEAD, and every file they touched); with no transcript, the first reply's end
+wrote a block though HEAD had not moved (now it notes where HEAD stands, and the next move starts there); the
+backfill command wrote over a live chain (now it writes only when there is none). On this repo at e6348de,
+--backfill wrote 81 blocks, 69,746 bytes, run again 0, and leaves no __pycache__ in .claude/hooks.
 """
 
 import shutil
@@ -42,10 +48,9 @@ def install(repo: Path, seed: bool = False) -> None:
     settings_merge.merge(repo, {"Stop": [{"hooks": hook}], "SessionStart": [{"hooks": hook}]})
     if seed:
         sys.path.insert(0, str(hooks))
+        sys.dont_write_bytecode = True                           # no __pycache__ left in the repo's hooks
         import delta_chain
-        at = delta_chain.chain(repo)
-        if at and not at.is_file():                              # never over a chain that holds live blocks
-            delta_chain.backfill(repo)
+        delta_chain.backfill(repo)                               # never over a chain that is there
 
 
 def selftest() -> int:

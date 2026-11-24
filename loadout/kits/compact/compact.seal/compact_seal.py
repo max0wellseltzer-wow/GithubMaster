@@ -5,60 +5,51 @@
 
 packet.state (in packet.handbrief's layout) writes the handbrief at this same reply's end, and gives it back after a
 /clear, so a /clear there costs no summary. The line is a systemMessage: the owner sees it, the model's context does
-not get it. It speaks once a session, at the end of the first reply in which a request passed the mark (one small
-file a session in the system temp folder remembers it; after a /clear the transcript is new, so is the count).
-The context of a request is its input, cache read and cache write tokens, read from the transcript's last 512 KB;
-a helper's requests (sidechain) are not the session's. Standard library only.
+not get it. It speaks once a session, at the end of the first reply in which a request passed the mark, noted in
+budget.cap's own once-a-session file (.claude/budget-cap.said, as `compact.seal:<session>`; after a /clear the
+session is new, so is the count). The context of a request is bill.py's held(): input, cache read and cache write,
+each request once, a helper's (sidechain) not the session's. Standard library only.
 """
 
-import hashlib
 import json
 import os
 import sys
-import tempfile
 from pathlib import Path
 
-TAIL = 512 * 1024
+HERE = Path(__file__).resolve().parent
+KITS = HERE.parents[1]                                           # in GithubMaster; installed, both sit beside it
+sys.path[:0] = [str(HERE), str(KITS / "budget" / "budget.bill"), str(KITS / "budget" / "budget.cap")]
+import bill  # noqa: E402
+from budget_cap import SAID  # noqa: E402
 
 
 def sizes(transcript: str | None) -> list[int]:
-    """The context of each of the session's own requests in the transcript's tail, oldest first, each once."""
-    seen, out = set(), []
+    """The context of each of the session's own requests, oldest first, each once (bill.py's reader)."""
     try:
-        with open(transcript or "", "rb") as file:
-            file.seek(max(0, file.seek(0, 2) - TAIL))
-            raw = file.read().splitlines()
+        return [bill.held(turn) for turn in bill.read(Path(transcript or ""), nested=True)["turns"]]
     except OSError:
         return []
-    for line in raw:
-        if b'"usage"' not in line:
-            continue
-        try:
-            event = json.loads(line)
-        except ValueError:
-            continue
-        message = event.get("message") or {}
-        used = message.get("usage") or {}
-        if event.get("type") != "assistant" or event.get("isSidechain") or not used or message.get("id") in seen:
-            continue
-        seen.add(message.get("id"))
-        out.append(sum(int(used.get(key) or 0) for key in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")))
-    return out
 
 
-def line(transcript: str | None, at: int) -> str:
+def line(told: dict, at: int, project: str = "") -> str:
     """The one line for the owner, or '' when it was said already in this session or the mark is not reached."""
-    said = Path(tempfile.gettempdir()) / ("ghm-seal-" + hashlib.sha1(str(transcript).encode()).hexdigest()[:16])
+    transcript = told.get("transcript_path")
+    said = Path(project or told.get("cwd") or ".") / SAID
+    key = "compact.seal:" + str(told.get("session_id") or Path(str(transcript)).stem)
     seen = sizes(transcript)
-    if at <= 0 or not seen or seen[-1] < at or said.exists():
+    if at <= 0 or not seen or seen[-1] < at or (said.is_file() and key in said.read_text(encoding="utf-8").split()):
         return ""
-    said.write_text(str(seen[-1]), encoding="utf-8")
+    said.parent.mkdir(parents=True, exist_ok=True)
+    with said.open("a", encoding="utf-8") as kept:
+        kept.write(key + "\n")
     return (f"Context {seen[-1]:,} tokens, past {at:,}: the handbrief is written. Type /clear now; it comes back, "
             "and no summary is paid for.")
 
 
 def selftest() -> int:
+    import tempfile
     bad, log = [], Path(tempfile.mkdtemp()) / "t.jsonl"
+    told = {"transcript_path": str(log), "cwd": str(log.parent), "session_id": "s1"}
 
     def turn(n: int, size: int, side: bool = False) -> str:
         return json.dumps({"type": "assistant", "isSidechain": side, "message": {"id": f"m{n}", "usage": {
@@ -67,12 +58,15 @@ def selftest() -> int:
     rows = [turn(1, 90_000), turn(1, 90_000), turn(2, 120_000, side=True), turn(3, 140_000)]
     log.write_text("\n".join(rows), encoding="utf-8")
     bad += [f"read {sizes(str(log))}, not [90000, 140000]"] * (sizes(str(log)) != [90_000, 140_000])
-    bad += ["it spoke under the mark"] * bool(line(str(log), 200_000))
-    bad += ["the crossing reply was silent"] * ("140,000 tokens, past 100,000" not in line(str(log), 100_000))
+    bad += ["it spoke under the mark"] * bool(line(told, 200_000))
+    bad += ["the crossing reply was silent"] * ("140,000 tokens, past 100,000" not in line(told, 100_000))
     log.write_text("\n".join(rows + [turn(4, 150_000)]), encoding="utf-8")
-    bad += ["it spoke again after the crossing"] * bool(line(str(log), 100_000))
-    Path(tempfile.gettempdir(), "ghm-seal-" + hashlib.sha1(str(log).encode()).hexdigest()[:16]).unlink(missing_ok=True)
-    bad += ["a missing transcript did something"] * bool(line(str(log.with_name("none.jsonl")), 100_000))
+    bad += ["it spoke again after the crossing"] * bool(line(told, 100_000))
+    noted = (log.parent / SAID).read_text(encoding="utf-8").split()
+    bad += [f"not noted once in budget.cap's file: {noted}"] * (noted != ["compact.seal:s1"])
+    bad += ["a new session after a /clear was silenced"] * (not line({**told, "session_id": "s2"}, 100_000))
+    bad += ["a missing transcript did something"] * bool(line({**told, "transcript_path": str(log.with_name("none.jsonl")),
+                                                              "session_id": "s3"}, 100_000))
     for item in bad:
         print("  " + item)
     print("COMPACT SEAL FAILED" if bad else "COMPACT SEAL OK (speaks once, at the crossing; helpers and repeats not counted)")
@@ -84,7 +78,7 @@ if __name__ == "__main__":
         sys.exit(selftest())
     try:
         told = json.loads(sys.stdin.read() or "{}")
-        said = line(told.get("transcript_path"), int(os.environ.get("GHM_SEAL_AT") or 0))
+        said = line(told, int(os.environ.get("GHM_SEAL_AT") or 0), os.environ.get("CLAUDE_PROJECT_DIR", ""))
         if said:
             print(json.dumps({"systemMessage": said}))
     except Exception:                                            # a line that cannot be made is no reason to stop
