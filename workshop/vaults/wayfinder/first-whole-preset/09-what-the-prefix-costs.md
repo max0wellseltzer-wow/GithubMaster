@@ -90,3 +90,9 @@ against 1.25x). Subagents and helper requests have their own, `CLAUDE_CODE_SUBAG
 over 5 minutes, and those would rewrite the whole context under a 5-minute cache. Result: a 5-minute cache would
 cost 1.261x the 1-hour one. For Max's interactive sessions the 1-hour default is right. For runs with no person in
 them (bench, headless, long autonomous work) gaps are short: `long-task/long-exam-5m.toml` measures that.
+
+Measured, long task with `CLAUDE_CODE_PROMPT_CACHE_TTL=5m` (`long-exam-5m.toml`), sonnet, 3 runs an arm, all right,
+no 1-hour writes in any: bare median $0.336 ($0.25-0.36) against $0.399 at the default; lean-long median $0.160
+($0.15-0.20) against $0.213. With no person in the run, a 5-minute cache is cheaper. Applied where GithubMaster
+starts sessions itself for one or a few quick calls (judge_check, the bench's replays); the exam keeps what the sheet
+says, so the default stays measured.
