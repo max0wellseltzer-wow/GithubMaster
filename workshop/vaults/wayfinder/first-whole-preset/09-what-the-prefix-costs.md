@@ -80,3 +80,13 @@ The last 300 transcripts on this PC (Max's own sessions), counted by script:
   little to build for; no piece made.
 So the bench's tasks under-read compared with real work: they cannot judge the read savers, and real sessions say
 those are about a quarter of what Read brings in. A task that reads like Max's sessions is still to be written.
+
+## The prompt cache's lifetime (2026-11-23)
+
+Claude Code reads `CLAUDE_CODE_PROMPT_CACHE_TTL` ("5m" or "1h"); its own help text, read from the binary: automatic
+is "1 hour on a Claude subscription", and "1-hour cache writes are billed at a higher rate" (2x the input price
+against 1.25x). Subagents and helper requests have their own, `CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL`, automatic 5m.
+`benchGHM.py --ttl 400` on Max's newest 400 transcripts (8,688 calls): median gap 41 s, 9.1% of calls after a gap
+over 5 minutes, and those would rewrite the whole context under a 5-minute cache. Result: a 5-minute cache would
+cost 1.261x the 1-hour one. For Max's interactive sessions the 1-hour default is right. For runs with no person in
+them (bench, headless, long autonomous work) gaps are short: `long-task/long-exam-5m.toml` measures that.
