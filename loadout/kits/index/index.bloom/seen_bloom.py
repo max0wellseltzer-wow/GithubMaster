@@ -57,7 +57,7 @@ def grown(filters: list) -> list:
 def seen(filters: list, line: str) -> bool:
     """Look the line up, then add it. True when some filter already had every one of its bits."""
     digest = hashlib.blake2b(line.encode("utf-8", "replace"), digest_size=16).digest()
-    one, two = int.from_bytes(digest[:8]), int.from_bytes(digest[8:]) | 1
+    one, two = int.from_bytes(digest[:8], "big"), int.from_bytes(digest[8:], "big") | 1
     spots = lambda f: [(one + i * two) % f["m"] for i in range(f["k"])]  # noqa: E731
     found = any(all(f["bits"][s >> 3] >> (s & 7) & 1 for s in spots(f)) for f in filters)
     if not found:
