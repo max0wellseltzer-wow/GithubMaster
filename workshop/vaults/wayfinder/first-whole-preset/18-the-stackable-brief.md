@@ -1,5 +1,5 @@
 type: brief (instructions for another session)
-status: written 2026-11-24 by the first cloud session (012R3Cnc); the eight decisions in "Asked of Max" are not answered yet
+status: written 2026-11-24 by the first cloud session (012R3Cnc); Max answered its eight questions the same day ("Max's answers", at the end)
 
 # Brief: write hundreds of new stackables for GithubMaster
 
@@ -46,7 +46,8 @@ a claim: no piece here has shown it, and you report the score a blind test gives
 - Nothing exists twice. Before a new file, search for what already does the job; reuse `settings_merge`,
   `fractal`, the bench. The gate: `config/checks.txt` (dupes, island, every selftest). Run its commands by
   hand before every commit if the commit hook is not active.
-- A new folder under `loadout/kits/` is a new family: that is Max's decision (see "Asked of Max", 6).
+- A new folder under `loadout/kits/` is a new family: that is Max's decision. He has agreed to seven new ones: `index`, `recall`,
+  `route`, `budget`, `lab`, `ledger`, `sleep` ("Max's answers", 6). Any other new family: ask him first.
 
 ## The twelve findings of this session your designs must rest on
 
@@ -98,11 +99,71 @@ tree-sitter's README, tantivy's ARCHITECTURE.md, restic's design document on con
 | 21 | Aider, "Building a better repository map with tree sitter" (github.com/Aider-AI/aider, website/_posts) | a ranked map of definitions built by a parser, sized to a token budget | index, recall |
 | 22 | BurntSushi, ripgrep README (github.com/BurntSushi/ripgrep) | why a search tool in a systems language is fast: its own benchmarks and design notes | index (compiled code) |
 
-## The families to write (aim: 200 or more cards; build in batches of 10)
+## Sixteen more sources that passed the same double check
 
-For each family: write a one-card spec for every candidate first (name, the one question it answers, what it
-hooks or runs, what it costs every session, the finding or source above it rests on, how it could lose quality,
-its kill test). Then build ten, prove or cut them, and only then the next ten.
+Read these too; each is a lead for at least one piece. Prompt Cache: Modular Attention Reuse (arxiv.org/abs/2311.04934:
+where caching comes from); Anthropic, "Prompt caching with Claude" (claude.com/blog/prompt-caching: a 100,000-token
+cached prompt from 11.5 s to 2.4 s); Mem0 (arxiv.org/abs/2504.19413: salient facts kept and consolidated, over 90% of
+token cost saved against full history); Generative Agents (arxiv.org/abs/2304.03442: an append-only record, reflected
+on in passes); Late Chunking (arxiv.org/abs/2409.04701); ColBERT (arxiv.org/abs/2004.12832); DiskANN (Microsoft
+Research: a billion vectors searched from disk); Poincaré Embeddings (arxiv.org/abs/1705.08039: hierarchies in
+hyperbolic space); The Faiss library (arxiv.org/abs/2401.08281); LLMLingua (arxiv.org/abs/2310.05736); Selective
+Context (arxiv.org/abs/2310.06201); DeepSeek-OCR (arxiv.org/abs/2510.18234: about 97% read back within 10x, about 60%
+at 20x); Petrov and others on tokenizers (arxiv.org/abs/2305.15425: the same content up to 15x the tokens by
+language); tantivy's ARCHITECTURE.md (immutable segments, a finite state transducer for terms); tree-sitter's README
+(incremental parsing in dependency-free C); restic's design document (content-defined chunks addressed by SHA-256,
+so an edit re-stores only what changed). Three candidates did not pass and are not listed. A further search (talk
+and podcast transcripts, practitioners' posts, benchmarks, data structures) was running when this was written, to
+bring the list to 77: its rows are added below the 22 when it reports.
+
+## Use Max's languages and his library, and use them better than the first session did
+
+The first session only copied the eight languages into a vault and installed them as skills. That is the least
+that could be done with them. You have three stores; read into each before you write a card.
+
+- The eight languages, `workshop/vaults/languages/` (its `VAULT.md` is the map): sutra, sutra-glyph, longrun,
+  ops-lean, indra, indra-corpus, braid, receipt-cage.
+- The cowork compilation in the repo `max0wellseltzer-wow/brain`, `brain/library/cowork-2026-11-24/` (its
+  `README.md` is the catalog): BRAID v1 and its playground with `cage.txt`, LEX and its coined words, OPS v1's 36
+  terms (seal, handbrief, focuspack, bootcap...), the token cost simulator's `stackmodel.js`, the project archive's
+  state packets LO-001 to LO-019, `tokensave/` (ledger, reports, scripts).
+- Max's ~2,500 custom skills, `skill-library/` in the same repo: `python <brain>/skill-library/librarian/find.py
+  <words>`. Search it for every family before designing: a skill may already hold the method.
+
+Assignments (each is at least one card; the best become pieces):
+1. indra as the memory family's file format, enforced by code: a checker that a memory file has L0, L1 with ids,
+   one current value a fact, `was ... until DATE because WHY`; a hook that loads L0 and L1 only and pages L2 by id.
+2. The codebook form of indra as a recall index: L1 as a table of current values, L2 as a change log; a script
+   answers "as of DATE" from the log without a model.
+3. longrun's `focus.py` as a recall piece that runs before the model reads anything (finding 12 is its receipt
+   in cowork; no bench row here yet).
+4. ops-lean's handbrief as the state packet's shape, held to 600 tokens by code, with the keyword fix Max's test
+   found ("closed" and "never" read right where "seal" and "refuse" did not: 14 of 14 against 12 of 14).
+5. BRAID's proof marks on what agents hand each other: a helper's card says `saw` or `recall` a claim, and the
+   lead's hook refuses a `did` with no receipt.
+6. receipt-cage's `cage.py` as a check a session's final report must pass before it stops (its script caught
+   1,436 of 1,650 false claims and missed 67% of one kind: say both).
+7. sutra applied by code, not by asking: a filter that rewrites what Claude writes for Claude (packets, briefs,
+   cards) and never what Max reads; counted with the real token counter (finding 11).
+8. OPS terms as a project codebook loaded once: the cached glossary plus delta-only statements that Max's own
+   write-up names as the untested next experiment.
+9. LEX's coined words as one-token pointers for states a session keeps describing at length (`deadclaim`: a
+   corrected claim still in the transcript). A lab piece: it must show a fresh reader recovers the meaning.
+10. sutra-glyph for one job only, bulk reference prose, held under 2.5 text tokens an image token by a check.
+11. The token cost simulator's model as the budget family's forecaster: predict a task's spend from its levers,
+    then compare with the bench row. A forecast that misses is a finding too.
+12. The librarian as a piece: a repo's sessions are told the three skills its work needs, found by `find.py`.
+
+## The families to write (100 cards, then build; a second hundred built without cards)
+
+Max, 2026-11-24: "it writes a 1 card spec for 100 candidates which you will then build in waves of ten. then the
+second hundred you need to build will be built from scratch right there in the moment flow of consciousness
+style. So basically no spec cards needed for the second half."
+
+So: write a one-card spec for each of 100 candidates (name, the one question it answers, what it hooks or runs,
+what it costs every session, the finding or source it rests on, its quality floor, its kill test). They are built
+in waves of ten, each wave proven or cut before the next. The second hundred get no card: each is designed and
+built in one go, and its docstring carries what the card would have. The proof is the same for both hundreds.
 
 1. **budget**: spend made visible and bounded. A per-turn price of the next request from the context's size
    (sources 1, 3); a stop when a task's spend passes a set limit; a ledger that prices a finished session by
@@ -111,13 +172,16 @@ its kill test). Then build ten, prove or cut them, and only then the next ten.
    ticket 16's item 8); a warning before an action that rewrites a warm cache; the right lifetime per kind of
    run (ticket 15: a 5-minute cache won headless, a 1-hour cache fits Max's interactive sessions).
 3. **route**: which model does which step. Reading to a cheap helper with a one-card return (finding 4); the
-   lead on the strongest model the saving can pay for. This is where Max's model bargain lives (Asked of Max, 1):
+   lead on the strongest model the saving can pay for. This is where Max's model bargain lives (Max's answers, 1):
    measure a lead on fable with helpers on haiku against a lead on opus alone, on billed total and on the grade.
    Every routing piece reports the helpers' cost itself (finding 5).
 4. **index**: hard-coded search structures built by code, never by a model. A trigram index (source 20), a
    parser-built map of definitions sized to a budget (source 21), compact vector codes (sources 15-17) over
    notes and past sessions. A compiled helper is a separate program a piece calls, with a Python fallback
-   (Asked of Max, 4), and it must beat the fallback by a measured factor on one of Max's real repos.
+   (Max's answers, 4), and it must beat the fallback by a measured factor on one of Max's real repos. Max
+   wants more of this than the first plan had, "as long as it runs lean and is worth it-not slop": write compiled
+   code wherever a hot path is searched, hashed, parsed or scored many times a session (indexes, token counting,
+   chunking, change detection by content hash, vector codes), in Rust, one small program a job.
 5. **recall**: answering from stored context. A small context built per question (finding 12), packed with
    the best records first and last (source 6), chunks that carry a situating line (source 13), multi-hop by a
    graph walk (source 14). Judged on blind, frozen questions; a tie is a tie (finding 12).
@@ -128,22 +192,38 @@ its kill test). Then build ten, prove or cut them, and only then the next ten.
 7. **trim** and **tools**: what enters the context. Stale tool results turned into pointers (source 7),
    concise-by-default outputs for the repo's own commands (source 8), tool definitions read on demand
    (source 9). Hook the tool the model really uses (finding 1): on sonnet that is the shell.
-8. **lab**: straight experiments. Text as images with searched settings (source 19, finding 11's 2.5 ceiling),
+8. **ledger**: every test kept. One command records a run (the arm, the task, the model, the row, the path of
+   its transcript, what was decided from it) into a file the repo keeps, in indra's codebook form, so no result
+   lives only in a session. Max: "Record your tests well to it would be a shame to loose this memory."
+9. **sleep**: work done when nobody waits. At session end or on a schedule: rebuild the indexes, digest the
+   last session into the memory tiers, pre-answer the questions the next start always asks (source 12).
+10. **lab**: straight experiments. Text as images with searched settings (source 19, finding 11's 2.5 ceiling),
    notations against the 40% ceiling (finding 11), anything that may well fail. A lab piece never enters a
    preset; it is promoted to another family only by a receipt.
 
 ## How a stackable is proven (no row, no place in a preset)
 
 1. Its selftest passes; the gate's three checks pass; `--map-check` passes; `--stacks` runs.
-2. A preset that adds it, and the same preset without it (`--arm <preset>~<piece>`), on the same task, model
+2. Its quality floor is written before it is tested. Every piece has its own, decided when it is designed and
+   stated in its docstring: what must not get worse, by how much at most, on which task. Max: "Each stackable has
+   its own quality floor that you decide in the moment. (quality floors are vital, do not forgo them out of
+   laziness)". A piece with no floor written is not tested. A marked bargain (at most 1 right answer lost in 10
+   runs for at least 30% saved) is allowed and is named a bargain wherever the piece is named.
+3. A preset that adds it, and the same preset without it (`--arm <preset>~<piece>`), on the same task, model
    and machine, at least three runs a side. Tasks that run anywhere: `read-task/wide-exam.toml`,
-   `read-task/wide-resume-exam.toml`, `recall-exam.toml`. Long work is proven on Max's PC
-   (`long-task/`, C:/Autotrade.3) before a preset takes the piece.
-3. The verdict is `benchGHM.py --rent`'s: RECEIPT only when every run without it cost more than every run with
+   `read-task/wide-resume-exam.toml`, `recall-exam.toml`.
+4. The main screening is on fable, and it is long. Max: "literally run long long screenings on fable, Like
+   really long ... we are shooting for it to work really great on all the models. Fable is just really important
+   for testing." The tasks above are short (2 to 6 minutes): write long ones first (many changes in one session,
+   several compactions, a /clear and a resume, questions asked late about things read early), each with a
+   hidden grade that a reference solution passes and the committed repo fails. Side tests that do not need the
+   long context may use any model, and should use several.
+5. The verdict is `benchGHM.py --rent`'s: RECEIPT only when every run without it cost more than every run with
    it. Anything else is "no receipt yet" or COSTS. Rows from another machine are another round.
-4. Quality: the right-answer rate may not fall (Asked of Max, 2), unless the piece is marked a bargain with its
-   price (Asked of Max, 3). Report what no row measures (ticket 17 lists it) as not measured.
-5. A second reader checks every number in the docstring against its source before the commit.
+6. Report what no row measures (ticket 17 lists it) as not measured. No significant drop in quality is
+   accepted to make the top model affordable: that is the bargain's one fixed term (Max's answers, 1).
+7. Every run is recorded (the ledger family's first piece is built first), and a second reader checks every
+   number in a docstring against its source before the commit.
 
 ## Traps this session paid for
 
@@ -156,15 +236,19 @@ its kill test). Then build ten, prove or cut them, and only then the next ten.
   CLAUDE APP (Settings).
 - Never put Max's name on words he did not type; quote him exactly or not at all.
 
-## Asked of Max, not answered when this was written (the recommended answer to each is yes)
+## Max's answers (2026-11-24, his words; the question in brackets)
 
-1. The model bargain means: the saving stacks should make the top model affordable (a lead on fable for about
-   half the spend a lead on opus took)?
-2. A piece is kept only if its right-answer rate over at least three runs is no lower than without it?
-3. A piece may be kept as a marked bargain if it loses at most 1 right answer in 10 runs and saves at least 30%?
-4. Hooks stay Python standard library; compiled code only as a separate program with a Python fallback and a
-   measured 10x on a real repo?
-5. Cards for 200 or more candidates, built in batches of 10, each batch proven or cut before the next?
-6. Five new family folders: `index`, `recall`, `route`, `budget`, `lab`?
-7. Screening in the cloud on sonnet, finalists on opus or fable, long work on the PC before a preset?
-8. This page lives here?
+1. [The model bargain: the saving stacks make the top model affordable, a lead on fable for about half the spend
+   a lead on opus took?] "you got that exactly right, but we still can not accept any significant quality drops
+   is the main thing"
+2. [One quality rule for all?] "No Each stackable has its own quality floor that you decide in the moment.
+   (quality floors are vital, do not forgo them out of laziness)"
+3. [A marked bargain: at most 1 right answer lost in 10 runs for at least 30% saved?] "yes"
+4. [Hooks stay Python standard library; compiled code as a separate program with a fallback and a measured gain?]
+   "Yes to all that accept implement and add even more useful coding then you planned. The only problem is we
+   need more then you think. As long as it runs lean and is worth it-not slop."
+5. [Cards first, built in batches of 10?] quoted under "The families to write".
+6. [Five new family folders: index, recall, route, budget, lab?] "Yes and see if you can think of just a couple
+   more." Two were added: ledger and sleep.
+7. [Where each proof runs?] quoted under "How a stackable is proven", 4.
+8. [This page lives here?] "yes"
