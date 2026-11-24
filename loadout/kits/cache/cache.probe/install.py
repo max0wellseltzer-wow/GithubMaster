@@ -22,7 +22,10 @@ tokens between them (63,455 to 63,626 each); whether because none could read wha
 because each helper's start differs was not isolated. The lead read 58.0% of its own. Six one-turn headless
 sessions, each in a new folder, read 84.3% each (29,225 tokens), so the folder does not split the cache. A bench
 arm's first run in a new folder read 0.0% of 43,035 tokens and its next two 93.2%: the cold first run ticket 17 found. Not measured: what starting helpers a few seconds apart would save.
-Safe to run again.
+Request 1 is now budget.bill's own first request (bill.read gained "sides", a helper transcript's requests in
+order, for a helper's own start); on this machine's 58 transcripts the old reader and this one agree exactly
+(1,129,515 of 2,375,439 tokens read, 47.5%). A missing path is refused, a file named twice counts once, a damaged
+usage line is no row (selftest). Safe to run again.
 """
 
 import json
@@ -53,7 +56,7 @@ def selftest() -> int:
     tool = install(repo)
     bad += ["bill.py is not beside it"] * (not (repo / ".claude" / "hooks" / "bill.py").is_file())
     planted = settings_merge.piece(BILL).planted(plain=True)          # budget.bill's planted session: request 1 reads nothing
-    logs = repo / "logs" / "s" / "subagents"
+    logs = repo / "logs" / "a" / "subagents"          # a helper whose path sorts before the session but starts after it
     logs.mkdir(parents=True)
     (repo / "logs" / "s.jsonl").write_text("\n".join(map(json.dumps, planted)) + "\n", encoding="utf-8")
     warm = {**planted[3], "isSidechain": True, "timestamp": "2026-11-24T10:00:00Z"}   # 10,000 read, 500 written, 10 fresh; later
@@ -66,10 +69,23 @@ def selftest() -> int:
     bad += [f"request 1 of the session is not first, at 0.0%: {lines[:1]}"] * (not lines or "  0.0% read" not in lines[0])
     bad += [f"the helper's own start is not 95.1%: {lines[1:2]}"] * (len(lines) < 2 or " 95.1% read" not in lines[1])
     bad += [f"the total is wrong: {lines[-1:]}"] * (lines[-1:] != ["2 starts: 10,000 of 20,520 tokens read from cache (48.7%)"])
+    twice = run(str(repo / "logs"), str(logs / "a.jsonl")).stdout.splitlines()
+    bad += [f"a file named twice was counted twice: {twice[-1:]}"] * (twice[-1:] != lines[-1:])
+    side = repo / "side.jsonl"                        # a helper's request inline, before the session's own request 1
+    side.write_text("\n".join(map(json.dumps, [{**planted[3], "isSidechain": True, "message": {**planted[3]["message"], "id": "x"}},
+                                               *planted])) + "\n", encoding="utf-8")
+    sys.path.insert(0, str(repo / ".claude" / "hooks"))
+    import bill
+    import cache_probe
+    bad += ["request 1 is not the bill's first request"] * (cache_probe.opening(side)[1] != bill.read(side)["turns"][0])
+    for args in (["/no/such.jsonl"], ["--rows", "/no/such.txt"]):
+        gone = run(*args)
+        bad += [f"a missing path gave {gone.returncode} and {gone.stderr[-80:]!r}"] * (
+            gone.returncode != 1 or "Traceback" in gone.stderr or "not found" not in gone.stderr)
     row = {"arm": "p", "q": "x", "transcript": str(repo / "logs" / "s.jsonl"), "cache_read": 83500, "cache_write": 105500, "in": 70}
     usage = repo / "usage.txt"
-    usage.write_text(json.dumps(row) + "\n" + json.dumps({"arm": "p", "q": "gone", "transcript": "/no/such.jsonl"}) + "\n",
-                     encoding="utf-8")
+    usage.write_text(json.dumps(row) + "\n\n[1]\n{cut" + "\n" + json.dumps({"arm": "p", "q": "gone", "transcript": "/no/such.jsonl"})
+                     + "\n", encoding="utf-8")            # a blank line, a non-object and a damaged one are no rows
     done = run("--rows", str(usage))
     bad += [f"a row equal to its transcript did not pass: {done.stdout!r}"] * (done.returncode != 0 or "equals the row's" not in done.stdout)
     bad += ["the share by arm is missing"] * ("arm p: 1 rows, request 1 read 0.0%" not in done.stdout)

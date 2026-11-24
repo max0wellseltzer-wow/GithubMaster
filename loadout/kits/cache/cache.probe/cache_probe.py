@@ -8,7 +8,8 @@
 Request 1 is the first request of a transcript, a helper's too (a helper's transcript is a session of its own).
 Its share is what it read from cache over all it sent (read, written and fresh input). A share near 1 means an
 earlier session, in any folder, had written the same start within the cache's life; 0 means this one
-paid to write it all. The sums use bill.py (budget.bill), so the probe and the bill cannot disagree on a transcript.
+paid to write it all. Request 1 and the sums are bill.py's (budget.bill), so the probe and the bill cannot disagree
+on a transcript; ledger.warm takes request 1 from here.
 Output is not compared: a bench transcript is `stream-json`, whose assistant events carry the output count of a
 message's start, not its end.
 Standard library only.
@@ -24,44 +25,54 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent.parent / "budget" / "budget.bill")]   # installed: beside it. Here: its piece
 import bill  # noqa: E402
 
-PARTS = ("cache_read_input_tokens", "cache_creation_input_tokens", "input_tokens")
+def started(path: Path) -> str:
+    """The transcript's first timestamp, which orders sessions; "" when it has none."""
+    with Path(path).open(encoding="utf-8", errors="replace") as lines:
+        for line in lines:
+            try:
+                when = json.loads(line).get("timestamp") if '"timestamp"' in line else None
+            except (ValueError, AttributeError):
+                continue
+            if when:
+                return str(when)
+    return ""
 
 
 def opening(path: Path) -> tuple[str, dict] | None:
-    """(when, the three counts) of the transcript's first request, or None when it holds none."""
-    with Path(path).open(encoding="utf-8", errors="replace") as lines:
-        for line in lines:
-            if '"usage"' not in line:
-                continue
-            try:
-                event = json.loads(line)
-            except ValueError:
-                continue
-            used = (event.get("message") or {}).get("usage")
-            if event.get("type") == "assistant" and used:
-                return str(event.get("timestamp") or ""), {part: int(used.get(part) or 0) for part in PARTS}
-    return None
+    """(when, request 1 as budget.bill counts it), or None when it holds none or cannot be read. Request 1 is the
+    bill's first request; in a helper's own transcript, whose requests are all the helper's, its first of those."""
+    try:
+        got = bill.read(Path(path), nested=True)
+        first = (got["turns"] or got.get("sides") or [None])[0]
+        return (started(path), first) if first else None
+    except OSError:
+        return None
 
 
-def share(counts: dict) -> float:
-    return counts[PARTS[0]] / max(1, sum(counts.values()))
+def share(turn: dict) -> float:
+    return turn["read"] / max(1, bill.held(turn))
 
 
 def probe(paths: list[Path]) -> list[str]:
-    found = sorted((got[0], path, got[1]) for path in paths if (got := opening(path)))
-    lines = [f"{when[:19] or '?':19} {share(c):6.1%} read  {c[PARTS[0]]:>9,} read {c[PARTS[1]]:>9,} written  {path}"
-             for when, path, c in found]
-    read, sent = sum(c[PARTS[0]] for *_, c in found), sum(sum(c.values()) for *_, c in found)
+    found = sorted((got[0], str(path), got[1]) for path in dict.fromkeys(Path(p).resolve() for p in paths)
+                   if (got := opening(path)))       # a file named twice (itself and through its folder) counts once
+    lines = [f"{when[:19] or '?':19} {share(c):6.1%} read  {c['read']:>9,} read {c['write_1h'] + c['write_5m']:>9,} "
+             f"written  {path}" for when, path, c in found]
+    read, sent = sum(c["read"] for *_, c in found), sum(bill.held(c) for *_, c in found)
     lines.append(f"{len(found)} starts: {read:,} of {sent:,} tokens read from cache ({read / max(1, sent):.1%})")
     return lines
 
 
 def rows(usage: Path) -> tuple[list[str], int]:
-    """Request 1 of every row whose transcript is on disk, by arm; and each row's counts against its transcript's."""
+    """Request 1 of every row whose transcript is on disk, by arm; and each row's counts against its transcript's.
+    A blank, damaged or non-object line is no row."""
     lines, arms, differ = [], {}, 0
-    for text in Path(usage).read_text(encoding="utf-8").splitlines():
-        row = json.loads(text)
-        path = Path(str(row.get("transcript") or ""))
+    for text in Path(usage).read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            row = json.loads(text)
+            path = Path(str(row.get("transcript") or ""))
+        except (ValueError, AttributeError):
+            continue
         got = opening(path) if path.is_file() else None
         if not got:
             continue
@@ -78,11 +89,14 @@ def rows(usage: Path) -> tuple[list[str], int]:
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--rows"] and len(sys.argv) == 3:
-        out, bad = rows(Path(sys.argv[2]))
+    rowed = sys.argv[1:2] == ["--rows"]
+    given = [Path(arg) for arg in sys.argv[1 + rowed:]]
+    if not given or rowed and len(given) != 1:
+        sys.exit(__doc__)
+    if any(not arg.exists() for arg in given):
+        sys.exit("REFUSED: not found: " + ", ".join(str(arg) for arg in given if not arg.exists()))
+    if rowed:
+        out, bad = rows(given[0])
         print("\n".join(out))
         sys.exit(1 if bad else 0)
-    given = [Path(arg) for arg in sys.argv[1:]]
-    if not given:
-        sys.exit(__doc__)
     print("\n".join(probe([p for arg in given for p in (sorted(arg.rglob("*.jsonl")) if arg.is_dir() else [arg])])))
