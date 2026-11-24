@@ -24,7 +24,7 @@ DEFAULT = {LINES: 12, CALLS: 25}
 
 def number(name: str) -> int:
     value = os.environ.get(name, "")
-    return int(value) if value.isdigit() and int(value) else DEFAULT[name]
+    return int(value) if value.isascii() and value.isdigit() and int(value) else DEFAULT[name]
 
 
 def allowance(lines: int, calls: int) -> str:
@@ -40,7 +40,7 @@ def word(value) -> str:
 def ended(event: dict) -> str:
     usage = event.get("usage")
     pool = dict(event, **(usage if isinstance(usage, dict) else {}))
-    counts = [f"{key}={pool[key]}" for key in sorted(pool) if key.endswith("tokens") and type(pool[key]) is int]
+    counts = [f"{word(key)}={pool[key]}" for key in sorted(pool) if key.endswith("tokens") and type(pool[key]) is int]
     return " ".join([time.strftime("%Y-%m-%dT%H:%M:%S"), "type=" + word(event.get("agent_type")),
                      "id=" + word(event.get("agent_id")), *(counts or ["tokens=UNKNOWN"])])
 
@@ -48,7 +48,7 @@ def ended(event: dict) -> str:
 def main() -> int:
     try:
         event = json.load(sys.stdin)
-    except ValueError:
+    except (ValueError, RecursionError):
         return 0
     kind = event.get("hook_event_name") if isinstance(event, dict) else None
     if kind == "SubagentStart":

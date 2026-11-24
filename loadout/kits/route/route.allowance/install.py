@@ -83,15 +83,18 @@ def selftest() -> int:
         part not in want for part in ("12 lines", "25 tool calls", "RESULT", "FILES", "OPEN"))
     eight = run(json.dumps({"hook_event_name": "SubagentStart"}), settings.get("env", {}))
     bad += ["the chosen number did not reach the allowance"] * ("at most 8 lines" not in eight)
-    for planted in ("{not json", "", "[1, 2]", '"SubagentStop"', json.dumps({"hook_event_name": "Stop"})):
+    odd = run(json.dumps({"hook_event_name": "SubagentStart"}), {allowance.LINES: "²"})
+    bad += ["a number that is no number did not fall back to the default"] * ("at most 12 lines" not in odd)
+    for planted in ("{not json", "", "[1, 2]", '"SubagentStop"', "[" * 100000, json.dumps({"hook_event_name": "Stop"})):
         bad += ["malformed input printed something: " + planted] * bool(run(planted, {}))
     bad += ["malformed input wrote a line"] * log.exists()
     run(json.dumps({"hook_event_name": "SubagentStop", "agent_type": "Explore", "agent_id": "a1"}), {})
     run(json.dumps({"hook_event_name": "SubagentStop", "agent_type": "lean worker", "usage": {"output_tokens": 310},
                     "total_tokens": 4200, "note_tokens": "many"}), {})
+    run(json.dumps({"hook_event_name": "SubagentStop", "agent_type": "x", "a\n2026 type=Fake id=z total_tokens": 7}), {})
     rows = log.read_text(encoding="utf-8").splitlines() if log.is_file() else []
-    bad += ["SubagentStop did not write one line each"] * (len(rows) != 2)
-    if len(rows) == 2:
+    bad += ["SubagentStop did not write one line each"] * (len(rows) != 3)
+    if len(rows) == 3:
         bad += ["a missing token count was not written UNKNOWN"] * (not rows[0].endswith("type=Explore id=a1 tokens=UNKNOWN"))
         bad += ["token counts the input carried were lost or guessed"] * (
             not rows[1].endswith("type=leanworker id=UNKNOWN output_tokens=310 total_tokens=4200"))
