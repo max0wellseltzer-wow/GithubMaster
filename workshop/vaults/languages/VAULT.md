@@ -34,3 +34,45 @@ once from the account.
 | The preset (lean-long plus the four that save) | `loadout/presets/lean-lang.json` | `python loadout/presets/presetGHM.py apply lean-lang <repo>` |
 
 After that a session in the repo uses one by typing its name with a slash, for example `/sutra` or `/longrun`.
+
+## The rest of the cowork work: where it is kept
+
+The language and token-saving work Max did on claude.ai (BRAID, LEX, OPS, the atlases, the research behind them)
+is not copied here. It was fetched whole on 2026-11-24 into the repo `max0wellseltzer-wow/brain`, folder
+`brain/library/cowork-2026-11-24/` (655 files; its `README.md` says what each artifact is and the numbers it
+states). One row an artifact; the folder is its folder there.
+
+| Artifact (the live one) | Folder in the brain repo's compilation |
+|---|---|
+| [Atlas of the Unnamed](https://claude.ai/artifact/GWXwNcbRpRhRBkbP8cx3qF) | `atlas-unnamed-1/` |
+| [Atlas of the Unnamed II](https://claude.ai/artifact/9xW5wJmhNr1epMVdM3wesW) | `atlas-unnamed-2/` |
+| [Atlas of the Unnamed III](https://claude.ai/artifact/UFcfU4iDQStfuUTarM9hRu) | `atlas-unnamed-3/` |
+| [Atlas of the Unnamed IV](https://claude.ai/artifact/FajzkMXhQtb9FGxVpimZmC) | `atlas-unnamed-4/` |
+| [Atlas of the Unnamed V](https://claude.ai/artifact/ExDsCxCc7G1Yq7DwXpA7Dx) | `atlas-unnamed-5/` |
+| [BRAID Playground](https://claude.ai/artifact/KNF8Tj9mjYx7EYZ26a5vB3) | `braid-playground/` |
+| [BRAID v1: A Crossbred Language](https://claude.ai/artifact/UvwQJa5b4Sp2BzAD1TJ4DZ) | `braid-v1/` |
+| [Contraction Framework: Open Gates Research](https://claude.ai/artifact/6krhUtHB3fHxv4fvsZTkF1) | `contraction-framework/` |
+| [How do you know? BRAID one-pager](https://claude.ai/artifact/RMWgSN9wvZgwWtTJw7uKnM) | `braid-one-pager/` |
+| [Language and the Brain: 10 Articles, 19 Talks](https://claude.ai/artifact/UAxPeMVSMs1vT2VK39C3T3) | `language-and-the-brain/` |
+| [LEX + OPS project archive](https://claude.ai/artifact/M9PEtgaNYHtEE8AJf7oEPw) | `lex-ops-project-archive/` |
+| [LEX Forge](https://claude.ai/artifact/PNzReRQhGLKzCT6bQFDnDe) | `lex-forge/` |
+| [LEX Pocket](https://claude.ai/artifact/W6pAPrPxBhGseZMXCk1sSk) | `lex-pocket/` |
+| [LEX v1: Geometric Lexicon](https://claude.ai/artifact/AmAFHPu1tJ1Y14YEvKq4hq) | `lex-v1/` |
+| [LEX Workbench](https://claude.ai/artifact/PTEG8DDKvBdPpWDRuRNV62) | `lex-workbench/` |
+| [LEX-C v1: Code Lexicon](https://claude.ai/artifact/LMoTLk5XpLJC8DSf1eCpEc) | `lex-c-v1/` |
+| [LEX-H v1: Human-LLM Work Lexicon](https://claude.ai/artifact/UgaDhisS9AEPFu4wFgnkNG) | `lex-h-v1/` |
+| [Lexpedition](https://claude.ai/artifact/BweG1Jk3h2vbiwLDD29apB) | `lexpedition/` |
+| [Literature Map: Contraction Framework Neighbors](https://claude.ai/artifact/C6aQ5W6xq54UoLb7ntCzon) | `literature-map/` |
+| [Mote Playground](https://claude.ai/artifact/Krt5sQkW3UsJ1o4AnjhLs3) | `mote-playground/` |
+| [New Meaning Discovery Protocol](https://claude.ai/artifact/Kvz5bBUM6aCASGrKbGJtZ5) | `new-meaning-discovery-protocol/` |
+| [OPS Token Cost Simulator](https://claude.ai/artifact/EjTbDgefHPp8McEdnT9gn3) | `ops-token-cost-simulator/` |
+| [OPS v1: Token-Lean Operating Terms](https://claude.ai/artifact/QaNmE4gaBxZJjGaALzRdYy) | `ops-v1/` |
+| [Skill Atlas](https://claude.ai/artifact/B2C2oE3xDL2Km69ZVL5NsK) | `skill-atlas/` |
+| [Three Unparaphrasable Languages](https://claude.ai/artifact/RbYmG76xeyUggwU3WyFb4V) | `three-unparaphrasable-languages/` |
+| [Token Saving Research Record](https://claude.ai/artifact/1zD3sz46ASEDQH88zDP9tT) | `token-saving-research-record/` |
+| [Usage Atlas](https://claude.ai/artifact/Qp5j3H8uCxCSfAqTUNWWyo) | `usage-atlas/` |
+| [What Survives](https://claude.ai/artifact/WU4SaEsAk4sbhF9fRaREHn) | `what-survives/` |
+| [Working Method: Long Theory Research with AI](https://claude.ai/artifact/G4B22mAFyCY7FKwRumPJxF) | `working-method/` |
+
+Max's ~2,500 custom skills are in the same repo, `skill-library/`; its `librarian` skill finds one by the task's
+words (`python <brain>/skill-library/librarian/find.py <words>`), on the PC and in a cloud session.
