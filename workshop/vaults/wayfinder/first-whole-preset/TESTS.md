@@ -5,7 +5,7 @@ change of a grade, one row each. Update a line in place and move the old value i
 second value for the same fact. Raw rows: `workshop/bench/usage.txt`. Full tables and readings: ticket 17.
 
 ## L0 bindu
-contest for cheapest right setup; all wide-task rows before Nov 24 2026 08:30 are NOT VALID as results (the hidden test lay in every copy; 7 of 43 sessions opened it); bench fixed, contest restarted clean Nov 24
+contest decided Nov 24 2026 on clean copies (82 runs, 36 arms, sonnet, wide task, cloud): winning pieces = lean-long's; race-short (5-minute cache) cheapest where nobody pauses, lean-long where a person does; all wide-task rows before 08:30 that day are void
 
 ## L1 sutra
 [void] every wide-task row with sheet label b3d04fd9397b or a0e042b033ff = lead only, never a result; because the copy held the hidden test and the pages describing the task (found Nov 24 after Max asked "is the contest valid?"); was treated as valid until Nov 24 08:30
@@ -25,7 +25,12 @@ contest for cheapest right setup; all wide-task rows before Nov 24 2026 08:30 ar
 [hybrids] 8 cross-* presets built Nov 24 before round 1 was read, not run; cross-prefix-rtk, cross-cards-helper, cross-long-helper carry a parent that lost round 1
 [heirs] 6 heir-* presets built Nov 24 after round 1 was read, each follows a named lead (all-short, all-early, all-trimmed, start-small, sutra-recipes, long-dry); not run
 [field] 38 contestants = bare, lean-long, lean-deep, lean-lang + 20 race-* + 8 cross-* + 6 heir-*; full table in the perm handoffs note of Nov 24 08:45
-[next] clean round running since Nov 24 08:30: all 36 arms x1 (bare, lean-long, 20 race-*, 8 cross-*, 6 heir-*), sonnet, wide task, copies without the key; then 2 more runs for the leaders and bare; was "round 2" on the old copies until it was stopped after 3 runs
+[winner] race-short median 0.267 (5/5 right, 0.235-0.289) vs bare 0.447 (0.417-0.474) = -40%, RECEIPT; lean-long 0.299 (0.275-0.322) = -33%, RECEIPT; ranges of the two touch, 22-23 of 25 pairings favour race-short; cause known: 5-minute cache write 1.25x vs 1-hour 2x
+[winner-use] nobody pauses -> race-short; a person in the session -> lean-long; because a pause over 5 min rebuilds the cache (ticket 15: 1.261x on Max's 400 transcripts)
+[out] heir-all-short lowest median 0.259 but 4/5 right: out by rule 3; cause of the wrong run not known
+[why] bare compacted 5 of 5; no entry under $0.36 compacted; heir-start-small (2 pieces) alone = -28%
+[levers] saves: tool search + no git text -0.069, 5-minute cache -0.062, tools.lean -0.054, output caps -0.042 (82 runs; pairs share credit); 22 levers not told apart from zero
+[next] make the winner the cloud start (test the apply on a clone, propose the setup-script line to Max); tasks with headroom still not written (3 tries were passed by haiku); long work unproven for all but lean-long
 [other-session] session 012R3Cndw8 re-runs the read-saver arms on the fixed bench (opus, 5 runs an arm), branch claude/bold-mccarthy-bjymxy, a draft PR against this branch; do not re-run them here (src: its message Nov 24 08:34)
 [caveat-r2] round 2 runs on a repo with 14 more presets than round 1 (same sheet label a0e042b033ff); the grade was re-proven on it with the reference solution before the round
 index: rounds grades machines
@@ -33,6 +38,7 @@ index: rounds grades machines
 ## L2 bhashya
 
 ### [rounds] date|round|sheet label|machine|model|task|arms x runs|right|result
+2026-11-24|clean contest|c8fc1f123a30|cloud|sonnet|wide|36 arms, 82 runs (5 each for 8 arms)|81/82|see [winner], [out], [why], [levers]; no transcript holds the hidden test's name
 2026-11-23|PC rounds (before this map's cloud work)|several|PC|sonnet|long task, resume|see ticket 15|all|lean-long median 0.213 vs bare 0.399; tools.lean carries most; 5 runs an arm
 2026-11-24|pilots|b3d04fd9397b|cloud|sonnet, opus|wide|bare x1 each|2/2|sonnet 0.43 with 0 Read; opus 1.98 with 11 Read
 2026-11-24|opus batch|b3d04fd9397b|cloud|opus|wide|bare, lean-deep, lean-deep~reads.once, ~reads.outline, ~reads.fence x3|15/15|see [reads], [deep-vs-bare]
