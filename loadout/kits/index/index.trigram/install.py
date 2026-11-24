@@ -19,6 +19,7 @@ saving is claimed.
 """
 
 import argparse
+import os
 import shutil
 import subprocess
 import sys
@@ -56,28 +57,42 @@ def selftest() -> int:
     (repo / "file05.txt").write_text("the decoy: quokka kazephyr\n", encoding="utf-8")       # every trigram of the word, not the word
     (repo / "blob.bin").write_bytes(b"\0binarytokenzz")                                   # the planted bad cases: none may be named
     (repo / "huge.txt").write_text("hugetokenqq " + "x" * trigram_index.CAP, encoding="utf-8")
+    (repo / "жар.txt").write_text("needleword\n", encoding="utf-8")                        # a path no cp1252 console can print
+    (bare / "outside.txt").write_text("outsidetokenvv\n", encoding="utf-8")
+    try:
+        (repo / "link.txt").symlink_to(bare / "outside.txt")                              # tracked, but its text is not the repo's
+    except OSError:                                                                       # Windows without the right to link
+        pass
     subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
     (repo / "untracked.txt").write_text("untrackedtokenjj\n", encoding="utf-8")
     install(repo)
     install(repo)
     bad += ["graphify-out/ is not ignored exactly once"] * ((repo / ".gitignore").read_text(encoding="utf-8").count("graphify-out/\n") != 1)
-    ran = subprocess.run([sys.executable, "-S", "-B", str(repo / TOOL), "build", str(repo)], capture_output=True, text=True)
+    cli = lambda *args, **more: subprocess.run([sys.executable, "-S", "-B", str(repo / TOOL), *args], capture_output=True, encoding="utf-8", **more)  # noqa: E731
+    ran = cli("build", str(repo))
     bad += ["the installed tool did not build: " + ran.stderr.strip()] * (ran.returncode != 0)
+    said = lambda ran: (ran.returncode, ran.stdout)  # noqa: E731
+    bad += ["the command did not print the one path and exit 0"] * (said(cli("find", "--repo", str(repo), "quokkazephyr")) != (0, "file17.txt\n"))
+    bad += ["an absent string did not print nothing and exit 1"] * (said(cli("find", "--repo", str(repo), "xylophagous9")) != (1, ""))
+    ran = cli("find", "--repo", str(repo), "needleword", env=dict(os.environ, PYTHONIOENCODING="cp1252"))
+    bad += ["a path outside the console's code page was not printed"] * (said(ran) != (0, "жар.txt\n"))
+    bad += ["a query with no run of three characters was not refused with exit 2"] * (cli("find", "--repo", str(repo), "ab cd").returncode != 2)
+    bad += ["a folder with no index did not exit 2"] * (cli("find", "--repo", str(bare), "kestrel").returncode != 2)
     ask = lambda *words: trigram_index.find(repo, list(words))  # noqa: E731
     bad += ["the one file holding a string was not the one named"] * (ask("quokkazephyr") != ["file17.txt"])
     bad += ["the file holding both words was not first"] * (ask("quokkazephyr", "words")[:2] != ["file17.txt", "file00.txt"])
     bad += ["an absent string named a file"] * bool(ask("xylophagous9"))
     bad += ["a file holding the word was lost"] * (set(ask("kestrel")) != {"file00.txt", "file01.txt", "file02.txt"})
-    for word in ("binarytokenzz", "hugetokenqq", "untrackedtokenjj"):
-        bad += [f"{word}: a binary, oversized or untracked file was indexed"] * bool(ask(word))
+    for word in ("binarytokenzz", "hugetokenqq", "untrackedtokenjj", "outsidetokenvv"):
+        bad += [f"{word}: a binary, oversized, untracked or linked file was indexed"] * bool(ask(word))
     (repo / "file07.txt").write_text("edited to hold marmaladefjord\n", encoding="utf-8")
     bad += ["the index followed an edit without a build"] * bool(ask("marmaladefjord"))
     count, out = trigram_index.build(repo)
     bad += ["a rebuild did not pick up the edit"] * (ask("marmaladefjord") != ["file07.txt"])
-    bad += [f"{count} files indexed, 30 expected"] * (count != 30)
+    bad += [f"{count} files indexed, 31 expected"] * (count != 31)
     for item in bad:
         print("  " + item)
-    print("INDEX TRIGRAM FAILED" if bad else f"INDEX TRIGRAM OK ({count} files, {out.stat().st_size} bytes, 13 cases)")
+    print("INDEX TRIGRAM FAILED" if bad else f"INDEX TRIGRAM OK ({count} files, {out.stat().st_size} bytes)")
     return 1 if bad else 0
 
 
