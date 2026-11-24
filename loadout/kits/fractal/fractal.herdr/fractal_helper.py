@@ -10,10 +10,13 @@ a plain `claude` helper through hc, which is the only thing the herdr.verbs guar
 helper is told to write its full report to scratch/reports/NAME.md and to end with a reply of at most
 one card. `fold` gives the lead that report cut to a card: its RESULT / FILES / OPEN lines first, then a
 pointer to the whole file. So a lead pays about 300 tokens per helper, whatever the helper read.
+Where hc is not installed (a cloud session, Linux) the line starts the same helper with `claude -p`: it runs in
+the workspace under the workspace's own hooks, and its reply is the card.
 Standard library only; fractal.py is beside this file once installed.
 """
 
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -29,7 +32,7 @@ Stay inside the card below and its children. For anything outside it, say so und
 To go deeper: python .claude/hooks/fractal.py open "<child id>"."""
 
 
-def brief(repo: Path, cid: str, task: str, name: str) -> tuple[Path, str]:
+def brief(repo: Path, cid: str, task: str, name: str, hc: bool | None = None) -> tuple[Path, str]:
     repo = Path(repo).resolve()
     db = fractal.connect(repo)
     if not db:
@@ -44,8 +47,9 @@ def brief(repo: Path, cid: str, task: str, name: str) -> tuple[Path, str]:
     path.parent.mkdir(parents=True, exist_ok=True)
     (repo / "scratch" / "reports").mkdir(exist_ok=True)
     path.write_text("\n".join(parts), encoding="utf-8")
-    line = (f'hc run --bg --name {name} --cwd "{repo.as_posix()}" claude --model haiku '
-            f'"Read scratch/briefs/{name}.md and do the task in it. Reply as it says."')
+    ask = f'--model haiku "Read scratch/briefs/{name}.md and do the task in it. Reply as it says."'
+    line = (f'hc run --bg --name {name} --cwd "{repo.as_posix()}" claude {ask}'
+            if (shutil.which("hc") if hc is None else hc) else f"claude -p --allowedTools Read Grep Glob Bash Write Edit {ask}")
     return path, line
 
 
@@ -72,7 +76,10 @@ def selftest() -> int:
     (tmp / "graphify-out").mkdir()
     (tmp / fractal.GRAPH).write_text(json.dumps({"nodes": nodes, "links": []}), encoding="utf-8")
     fractal.build(tmp)
-    path, line = brief(tmp, "src/", "Find what calls fn3.", "probe")
+    path, line = brief(tmp, "src/", "Find what calls fn3.", "probe", hc=True)
+    bare = brief(tmp, "src/", "Find what calls fn3.", "probe", hc=False)[1]
+    bad += ["without hc the line is not a headless claude helper"] * (not bare.startswith("claude -p ") or "hc " in bare)
+    bad += ["without hc the line holds a substitution"] * bool(re.search(r"[$`;|&]", bare))
     text = path.read_text(encoding="utf-8")
     bad += ["the brief lacks the task"] * ("Find what calls fn3." not in text)
     bad += ["the brief lacks the card"] * ("@ src/  dir" not in text)
@@ -104,8 +111,9 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["brief"] and len(argv) >= 3:
         name = opts.get("--name") or re.sub(r"[^a-z0-9_-]+", "-", fractal.name_of(argv[1]).lower()).strip("-")[:24] or "helper"
         path, line = brief(Path(argv[3] if len(argv) > 3 else "."), argv[1], argv[2], name)
-        print(f"brief: {path.as_posix()} ({path.stat().st_size} bytes; do not read it)\nstart: {line}\n"
-              f"then:  hc wait --children any ; python .claude/hooks/fractal_helper.py fold scratch/reports/{name}.md")
+        then = (f"hc wait --children any ; python .claude/hooks/fractal_helper.py fold scratch/reports/{name}.md"
+                if line.startswith("hc ") else f"its reply is the card; the whole report is scratch/reports/{name}.md")
+        print(f"brief: {path.as_posix()} ({path.stat().st_size} bytes; do not read it)\nstart: {line}\nthen:  {then}")
         return 0
     if argv[:1] == ["fold"] and len(argv) >= 2:
         file = Path(argv[1])
