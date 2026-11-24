@@ -52,6 +52,7 @@ sys.path.insert(0, str(G))
 import applyGHM as apply  # noqa: E402
 import readyGHM as ready  # noqa: E402
 
+BY_HAND = {"fractal_rules.py"}      # copied to be run by a person (`fractal_rules.py write`), by no hook: fractal.rules says so
 RENAMED = {"session_guard.py": "guards/layout/guard.py"}      # the one file an installer copies under another name
 SHIPPED = {path.name: path for path in G.glob("*/*/*/*.py")          # only files a piece's installer copies: a
            if path.name != "install.py" and (path.parent / "install.py").is_file()}  # workspace's own alive.py is not ours
@@ -87,13 +88,14 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
         import checkupGHM
         checkupGHM.ask()                       # its git questions are answered while the hooks below are read
     checks = repo / "config" / "checks.txt"
-    runs = wired + (checks.read_text(encoding="utf-8", errors="replace") if checks.is_file() else "")
+    # what runs a copied file: a hook, a check, a server .mcp.json starts (graph_serve.py), or a person by hand
+    runs = wired + "".join(place.read_text(encoding="utf-8", errors="replace") for place in (checks, repo / ".mcp.json") if place.is_file())
     for path in sorted(hooks.glob("*.py")) if hooks.is_dir() else []:
         source = G / RENAMED[path.name] if path.name in RENAMED else SHIPPED.get(path.name)
         if source and path.read_bytes().replace(b"\r\n", b"\n") != source.read_bytes().replace(b"\r\n", b"\n"):
             out.append(f"differs     {path.name} is not the copy GithubMaster holds ({source.relative_to(G).as_posix()})")
         whole = re.compile(r"(?<![\w.])" + re.escape(path.stem) + r"(?![\w])")     # rule_guard.py is not guard.py
-        if source and not whole.search(runs) and not any(whole.search(other.read_text(encoding="utf-8", errors="replace"))
+        if source and path.name not in BY_HAND and not whole.search(runs) and not any(whole.search(other.read_text(encoding="utf-8", errors="replace"))
                                                          for other in hooks.glob("*.py") if other != path):
             out.append(f"not run     {path.name} is installed and nothing runs it")
     out += [f"broken      a hook runs {name}, which is not there"

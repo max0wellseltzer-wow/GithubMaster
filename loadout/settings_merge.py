@@ -19,6 +19,7 @@ another's entries.
                                    every layout guard reads, so a kit's files are never strays
     ignore(repo, lines)            .gitignore
     mcp_server(repo, name, spec)   .mcp.json: one server, others kept
+    start_hook(repo, program)      SessionStart: one of GithubMaster's own tools, by a path that holds on any PC
     plugins(repo, switches)        .claude/settings.json: enabledPlugins, a switch already set is kept
     env(repo, values)              .claude/settings.json: env, a variable already set is kept
     owner()                        what this PC's owner is called, for every message and note a piece writes.
@@ -164,6 +165,29 @@ def piece(path: Path):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def start_hook(repo: Path, program: Path) -> str:
+    """The SessionStart hook that runs one of GithubMaster's own tools (`<program> --start <workspace>`) on a
+    workspace. The command names the tool where GithubMaster is kept on this PC; in GithubMaster's own settings
+    it names it under $CLAUDE_PROJECT_DIR, so a clone on any PC or in the cloud runs it (the doctor's hook named
+    C:/GithubMaster and ran nowhere else). A hook for the same tool at another path is rewritten where it
+    stands, never moved: the order of a settings file is not changed. Returns the command."""
+    repo, program = Path(repo).resolve(), Path(program).resolve()
+    inside = program.is_relative_to(repo)
+    place = "$CLAUDE_PROJECT_DIR/" + program.relative_to(repo).as_posix() if inside else program.as_posix()
+    command = f'python -B "{place}" --start "$CLAUDE_PROJECT_DIR"'
+    target = repo / ".claude" / "settings.json"
+    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    tail, stale = f'/{program.name}" --start "$CLAUDE_PROJECT_DIR"', 0
+    for group in settings.get("hooks", {}).get("SessionStart", []):
+        for hook in group.get("hooks", []):
+            if hook.get("command", "").endswith(tail) and hook["command"] != command:
+                hook["command"], stale = command, stale + 1
+    if stale:
+        save(target, settings)
+    merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": command}]}]})
+    return command
 
 
 def unhook(repo: Path, needle: str) -> int:
