@@ -1,0 +1,134 @@
+"""Tell the owner, once, when a session's spend passes the limit set for it, and name the handbrief.
+
+    python <GithubMaster>/loadout/kits/budget/budget.cap/install.py <repo> --limit <dollars> [--usd-in X --usd-out Y]
+    python install.py --selftest
+
+Installs budget.bill (the transcript reader), copies budget_cap.py to <repo>/.claude/hooks/ and adds one Stop hook
+that runs it; the limit and the prices (dollars per million tokens) go in the settings' env: GHM_CAP_USD,
+GHM_CAP_USD_IN, GHM_CAP_USD_OUT. After each reply the hook compares the session's spend so far with the limit;
+past it, one line to the owner, once a session (budget_cap.py's docstring says where the spend comes from).
+Why: every request re-reads the whole history, so a long task's spend grows faster than anyone sees (Anthropic,
+"Manage costs effectively"); ticket 18's budget family: "a stop when a task's spend passes a set limit". It tells
+and never stops: a cap that ends a run fails its card under the limit and throws away the work in flight over it;
+packet.handbrief keeps that work for a /clear.
+The card says it reads budget.meter's file. It does not, and needs no budget.meter: that file (`.claude/price.json`
+on the branch claude/eloquent-feynman-jrvk5k, `.claude/state/price.json` on claude/wizardly-gates-l99u1d; neither is
+on master) holds the price of the NEXT turn, not what was spent, so the cap reads the transcript through bill.py.
+Cost every session: one hook run after every reply (0.06 s for a 1.5 MB transcript and its six helpers'
+transcripts, cloud, 2026-11-24). No tokens: the line is a systemMessage, shown to the owner and not sent to the
+model (seen: a resumed second turn was 34,724 input tokens after the cap spoke and 34,725 when it had not, and the
+model, asked, had seen no such message). One line, once.
+Quality floor (the card's): it never speaks under the limit; answers under it are unchanged (it prints nothing).
+Kill test: it stops a run under its limit. It cannot: it never blocks and exits 0 on every path (selftest).
+Seen on real data, 2026-11-24, this machine: in two real headless sessions (haiku) it spoke once over a limit of
+$0.000001 and was silent under $100, and both ran to their answer. Replayed at each of the 4 real Stops of the lead
+session's transcript, with a limit set between two Stops, it spoke at exactly the first Stop past it, 4 of 4, and
+never again. Claude Code's own cost (`cost-state`) priced haiku 5.5 at exactly $0.10 in and $0.50 out per million
+on three runs; on a session with a /compact it was $0.00729 where the transcript's requests come to $0.0052 at those
+prices: 29% was the compaction's own call, which no request in the transcript shows. The lead session's helpers'
+transcripts held 3.6 times the lead's own input-side spend: a cap on the lead alone would have been far short.
+Not measured: a bench row; whether a session that is told ends sooner. Safe to run again.
+"""
+
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+G = HERE.parents[2]
+sys.path.insert(0, str(G))
+import settings_merge  # noqa: E402
+
+HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/budget_cap.py"'
+BILL = HERE.parent / "budget.bill" / "install.py"
+
+
+def install(repo: Path, limit: float | None = None, usd_in: float | None = None, usd_out: float | None = None) -> Path:
+    repo = Path(repo).resolve()
+    if any(value is not None and value <= 0 for value in (limit, usd_in, usd_out)):
+        raise SystemExit("REFUSED: a limit or a price must be over 0. Nothing was written.")
+    settings_merge.piece(BILL).install(repo)
+    dest = repo / ".claude" / "hooks" / "budget_cap.py"
+    shutil.copyfile(HERE / "budget_cap.py", dest)
+    given = {"GHM_CAP_USD": limit, "GHM_CAP_USD_IN": usd_in, "GHM_CAP_USD_OUT": usd_out}
+    settings_merge.env(repo, {name: str(value) for name, value in given.items() if value is not None}, replace=True)
+    settings_merge.merge(repo, {"Stop": [{"hooks": [{"type": "command", "command": HOOK}]}]})
+    settings_merge.ignore(repo, [".claude/budget-cap.said"], "budget.cap: the sessions already told, this clone's own")
+    return dest
+
+
+def selftest() -> int:
+    import tempfile
+    bad, repo = [], Path(tempfile.mkdtemp())
+    hook = install(repo, 0.5, 1.0, 5.0)
+    install(repo, 0.5)
+    settings = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    bad += ["the Stop hook is missing or written twice"] * (json.dumps(settings["hooks"]["Stop"]).count("budget_cap.py") != 1)
+    bad += [f"the env is not the limit and prices given: {settings.get('env')}"] * (
+        {k: settings["env"].get(k) for k in ("GHM_CAP_USD", "GHM_CAP_USD_IN", "GHM_CAP_USD_OUT")} != {
+            "GHM_CAP_USD": "0.5", "GHM_CAP_USD_IN": "1.0", "GHM_CAP_USD_OUT": "5.0"})
+    bad += ["bill.py is not beside it"] * (not (repo / ".claude" / "hooks" / "bill.py").is_file())
+    try:
+        install(repo, 0)
+        bad.append("a limit of 0 was accepted")
+    except SystemExit:
+        pass
+
+    def say(name: str, events: list, session: str = "s1", **env: str) -> str | None:
+        path = repo / f"{name}.jsonl"
+        path.write_text("\n".join(map(json.dumps, events)) + "\n", encoding="utf-8")
+        done = subprocess.run([sys.executable, "-S", "-B", str(hook)], input=json.dumps(
+            {"session_id": session, "transcript_path": str(path), "cwd": str(repo)}), capture_output=True, text=True,
+            env={"CLAUDE_PROJECT_DIR": str(repo), "GHM_CAP_USD": "0.5", **env})
+        bad.extend([f"exit {done.returncode} on {name}"] * (done.returncode != 0))
+        return json.loads(done.stdout)["systemMessage"] if done.stdout.strip() else None
+
+    cost = lambda usd: {"type": "cost-state", "totalCostUSD": usd}  # noqa: E731
+    bad += ["it spoke under the limit"] * bool(say("under", [cost(0.2), cost(0.49)]))
+    line = say("over", [cost(0.2), cost(0.61)]) or ""
+    bad += [f"over the limit it did not say the last total: {line!r}"] * ("$0.61" not in line or "limit of $0.5." not in line)
+    bad += ["it named a handbrief that is not there"] * ("install packet.handbrief" not in line)
+    bad += ["it spoke twice in one session"] * bool(say("over", [cost(0.9)]))
+    brief = say("over", [cost(0.9)], "s2", GHM_PACKET="brief") or ""
+    bad += [f"another session was not told, or the handbrief not named: {brief!r}"] * ("/clear now" not in brief)
+    planted = settings_merge.piece(BILL).planted()           # budget.bill's planted session: 6 requests and a helper
+    bad += ["a transcript with no cost and no prices was priced"] * bool(say("tokens", planted, "s3", GHM_CAP_USD="0.0001"))
+    helper = repo / "tokens" / "subagents"
+    helper.mkdir(parents=True)
+    (helper / "a.jsonl").write_text(json.dumps({**planted[2], "isSidechain": True}) + "\n", encoding="utf-8")
+    sys.path.insert(0, str(HERE))
+    import budget_cap
+    alone = (83500 * 0.1 + 104800 * 2 + 700 * 1.25 + 70 + 370 * 5) / 1e6          # bill's own selftest total
+    got, _ = budget_cap.spent(repo / "tokens.jsonl", 1.0, 5.0)
+    want = alone + (9900 * 2 + 100 * 1.25 + 10 + 50 * 5) / 1e6
+    bad += [f"tokens priced {got}, not {want} (the helper's transcript beside it included)"] * (abs((got or 0) - want) > 1e-12)
+    (repo / "both.jsonl").write_text("\n".join(map(json.dumps, [*planted, cost(0.25)])) + "\n", encoding="utf-8")
+    bad += ["of the two lower bounds the smaller was taken"] * (
+        budget_cap.spent(repo / "both.jsonl", 1.0, 5.0)[0] != 0.25 or budget_cap.spent(repo / "both.jsonl", 10.0, 50.0)[0] <= 0.25)
+    line = say("tokens", planted, "s4", GHM_CAP_USD="0.0001", GHM_CAP_USD_IN="1", GHM_CAP_USD_OUT="5") or ""
+    bad += [f"a priced transcript past the limit was not told: {line!r}"] * ("prices given" not in line)
+    bad += ["garbage on stdin broke the hook"] * (subprocess.run([sys.executable, "-S", "-B", str(hook)], input="[1",
+                                                                  capture_output=True, text=True).returncode != 0)
+    for item in bad:
+        print("  " + item)
+    print("BUDGET CAP FAILED" if bad else "BUDGET CAP OK (silent under, once over, the larger of two short counts, helpers priced)")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("repo", nargs="?", type=Path)
+    ap.add_argument("--limit", type=float, help="dollars a session may spend before the owner is told")
+    ap.add_argument("--usd-in", type=float, help="input price, dollars per million tokens (for a transcript with no cost)")
+    ap.add_argument("--usd-out", type=float, help="output price, dollars per million tokens")
+    ap.add_argument("--selftest", action="store_true")
+    a = ap.parse_args()
+    if a.selftest:
+        sys.exit(selftest())
+    if a.repo is None:
+        ap.error("a repo is required (or --selftest)")
+    install(a.repo, a.limit, a.usd_in, a.usd_out)
+    print("budget.cap installed" + (f", limit ${a.limit}" if a.limit else ", no limit set yet (--limit)"))
