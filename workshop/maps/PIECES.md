@@ -20,6 +20,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `guards/layout/layout.project` | Install the layout guard with the project layout (the folders starts/project/project.base lays out), and wire it. |  | guarded, judged, project |
 | `guards/rebuild/rebuild.notice` | Make sure the owner knows: they are shown every refusal before their next message, and asked before a new package. |  | full, guarded, judged, knowing, project |
 | `guards/rules/rules.base` | Install rule_guard.py: sessions cannot write a CLAUDE.md-type file; protected files reported at Stop. |  | guarded, judged, project |
+| `kits/cache/cache.handoff` | Have a session write its handoff before the prompt cache is lost, and at the size where it would be compacted. | not benched yet: run the full bench | handoff |
 | `kits/cache/cache.keep` | Have /model ask, with the cost, before a mid-session switch empties a warm prompt cache. |  | recall, savers, swarm |
 | `kits/compact/compact.base` | Make a long session's summary keep what matters: the owner's rulings in their own words, open questions, unfinished files. |  | full, knowing |
 | `kits/compact/compact.window` | Stop a long conversation from being sent whole again: compact it near 270,000 tokens, and while it sits idle. | not benched yet: run the full bench |  |
@@ -36,7 +37,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/obsidian/obsidian.base` | Make a repo an Obsidian vault: vault settings, where new notes go, which template folder to use. |  | project |
 | `kits/obsidian/obsidian.base+canvas` | Install the architecture canvas (canvas_map.py): the repo drawn for Obsidian, redrawn when a session starts. | graphify.base+map, obsidian.base |  |
 | `kits/obsidian/obsidian.base+dash` | obsidian.base, plus dashboards: live tables over the header block of the repo's notes. |  | full, knowing |
-| `kits/packet/packet.state` | The state packet: where the work stands, written by code at every reply's end, given back after a /clear. | not benched yet: run the full bench |  |
+| `kits/packet/packet.state` | The state packet: where the work stands, written by code at every reply's end, given back after a /clear. | not benched yet: run the full bench | handoff |
 | `kits/plugins/plugins.lean` | Switch off, for one repo, the plugins it has no use for, so its sessions stop loading their skill lists. |  | full, knowing, lean, recall, swarm |
 | `kits/rtk/rtk.base` | Give a repo RTK: shell commands are rewritten to their `rtk` form, so their output reaches the session filtered and shorter (`rtk gain` shows what was saved). |  | full, knowing, lean, recall, swarm |
 | `kits/skills/skills.base` | Connect a repo to the skill library GithubMaster holds: the skills its work needs are named to every session. |  |  |
