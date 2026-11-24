@@ -9,6 +9,7 @@ outputs pile up in scratch/out/: the sweep, or Max, clears them. Stacks on anyth
 (RTK's shortened output is usually under the limit, so this stays silent). Safe to run again.
 """
 
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -26,7 +27,13 @@ def install(repo: Path) -> None:
     dest = repo / ".claude" / "hooks" / "trim_pointer.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "trim_pointer.py", dest)
-    settings_merge.unhook(repo, "trim_pointer.py")       # its own Bash-only hook from before 2026-11-23, or the tool runs it twice
+    try:
+        groups = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8-sig")).get("hooks", {}).get("PostToolUse", [])
+    except (OSError, ValueError):
+        groups = []
+    if any(g.get("matcher") == "Bash" and "trim_pointer.py" in json.dumps(g) for g in groups):
+        settings_merge.unhook(repo, "trim_pointer.py")    # its own Bash-only hook from before 2026-11-23: with it a tool runs twice.
+                                                          # Only then: a second install must change nothing, or a stack is not repeatable
     settings_merge.merge(repo, {
         "PostToolUse": [{"matcher": "Bash|PowerShell", "hooks": [{"type": "command", "command": HOOK}]}],
     })
