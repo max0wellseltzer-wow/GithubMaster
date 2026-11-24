@@ -54,8 +54,8 @@ only a few files each, so these had nothing to do. In Max's real sessions they t
 
 ## Waiting on Max
 
-- `tools.lean` (this branch) or `deny.tools` (the `gifted-lamarr-1781ec` worktree, uncommitted there, already in its
-  solo-recall). The duplicate guard will refuse both when the branches meet. The numbers favour tools.lean.
+- Settled 2026-11-23, Max: "Keep tools.lean". `deny.tools` (uncommitted in the `gifted-lamarr-1781ec` worktree,
+  named by its solo-recall) is not to be merged; when the branches meet, solo-recall names tools.lean instead.
 - Whether to merge this branch.
 - `--unused` found graphify's and context7's MCP servers never called in 1,680 transcripts (graphify is used by its
   command line), the six claude.ai connectors never called, and 61 of 98 listed skills never called. Candidates for
