@@ -35,6 +35,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/ledger/ledger.record` | Keep every test run: one command records a run and what was decided from it, in a file the repo keeps. | not benched yet: run the full bench |  |
 | `kits/memory/memory.base` | Give a repo a long-term memory: dated notes sorted by type, added and replaced, never edited. |  | full, knowing, max |
 | `kits/memory/memory.graph` | memory.base, plus each note tied to the files it names: a session meets a file's notes when it touches it. | memory.base | max |
+| `kits/memory/memory.indra` | Hold a memory file to indra form by code: a session cannot end with a memory that grew a second value for a fact. | not benched yet: run the full bench |  |
 | `kits/memory/memory.recipes` | Workflow memory: a task solved here leaves its recipe (files, commands, the test that passed); a like prompt later is handed it, so the session goes to the files instead of searching for them. | not benched yet: run the full bench |  |
 | `kits/obsidian/obsidian.base` | Make a repo an Obsidian vault: vault settings, where new notes go, which template folder to use. |  | project |
 | `kits/obsidian/obsidian.base+canvas` | Install the architecture canvas (canvas_map.py): the repo drawn for Obsidian, redrawn when a session starts. | graphify.base+map, obsidian.base | max |
