@@ -48,6 +48,6 @@ no folder for them (Next, 7).
 4. The skill listing by plugin: which plugins to switch off (`plugins.lean` names three).
 5. trim.pointer with 20 lines of head and tail: how often the cut is read back.
 6. Effort level as an arm: thinking is 13.3% of what a prompt grows from.
-7. Where the walk and its experiments live. The layout guard refused `workshop/research/2026-11-23_replay/`; they are
-   in the scratchpad of the session that ran them, which a reboot can clear. A folder for them, or the walk as a
+7. Where the walk and its experiments live. The layout guard refused a new dated folder under the research folder;
+   they are in the scratchpad of the session that ran them, which a reboot can clear. A folder for them, or the walk as a
    GithubMaster tool (`replayGHM`) so the ledger can be rerun each month: Max's call.
