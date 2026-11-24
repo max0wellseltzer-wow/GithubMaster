@@ -21,16 +21,25 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "budget.bill")]      # installed: beside it. In GithubMaster: its piece
-import bill  # noqa: E402
+try:
+    import bill  # noqa: E402
+except ImportError:   # bill.py gone: price nothing, and the hook still exits 0 (Claude Code's own total still counts)
+    bill = None
 
 SAID = Path(".claude") / "budget-cap.said"
 
 
 def number(text: str | None) -> float:
     try:
-        return max(float(text or 0), 0.0)
+        value = float(text or 0)
     except ValueError:
         return 0.0
+    return value if value > 0 else 0.0               # nan is not over 0, so it is no limit
+
+
+def dollars(value: float) -> str:
+    """$15.92, $0.61, $0.000001: cents from a dollar up, else the digits a small number needs (never 1e-06)."""
+    return f"${value:,.2f}" if value >= 0.995 else "$" + f"{value:.6f}".rstrip("0").rstrip(".")
 
 
 def own_total(transcript: Path) -> float | None:
@@ -53,7 +62,7 @@ def spent(transcript: Path, usd_in: float = 0.0, usd_out: float = 0.0) -> tuple[
     own, found = own_total(transcript), []
     if own is not None:
         found.append((own, "Claude Code's own total as of the last run that ended"))
-    if usd_in and usd_out:
+    if usd_in and usd_out and bill:
         got = bill.read(transcript)  # its requests, its helpers (subagents/ beside it, once) and a /compact's call
         total = {kind: sum(turn[kind] for turn in [*got["turns"], got["helpers"], got.get("unseen") or {}] if turn)
                  for kind in bill.KINDS}
@@ -79,7 +88,7 @@ def reply(told: dict, env: dict) -> str | None:
     brief = ("the handbrief is written at every reply's end (packet.handbrief): /clear now and the next session starts "
              "from it" if env.get("GHM_PACKET") == "brief" else
              "install packet.handbrief, so a /clear starts the next session from a handbrief")
-    return f"budget.cap: this session has spent ${cost:.4g} ({source}), past its limit of ${limit:.4g}. To go on, {brief}."
+    return f"budget.cap: this session has spent {dollars(cost)} ({source}), past its limit of {dollars(limit)}. To go on, {brief}."
 
 
 if __name__ == "__main__":
