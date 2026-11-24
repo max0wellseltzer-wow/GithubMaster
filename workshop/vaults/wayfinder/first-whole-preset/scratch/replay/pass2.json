@@ -1,0 +1,64 @@
+{
+ "totals": {
+  "tool_calls": 86764,
+  "requests": 62624,
+  "cache_read": 14839503451,
+  "prompt": 15195379376
+ },
+ "reads": {
+  "reads": 8862,
+  "same file read again in one context, any range": 1801,
+  "same file, offset and limit read again in one context": 91,
+  "... and the same bytes": 39,
+  "... and 400 bytes or more (what read.once acts on)": 7,
+  "bytes of those": 10598,
+  "... with changed bytes": 52
+ },
+ "cold": {
+  "idle 5 to 60 min | cache write tokens": 5804108,
+  "idle 5 to 60 min | n": 51,
+  "idle 60 min or more | cache write tokens": 35324330,
+  "idle 60 min or more | n": 116,
+  "idle under 5 min | cache write tokens": 2435469,
+  "idle under 5 min | n": 9,
+  "model changed | cache write tokens": 4139716,
+  "model changed | n": 20
+ },
+ "start_load": {
+  "main": {
+   "prompt tokens, all requests": 11790368785,
+   "start prompt x requests": 2000015818,
+   "requests": 35282,
+   "files": 366
+  },
+  "subagent": {
+   "prompt tokens, all requests": 3405010591,
+   "start prompt x requests": 1054612020,
+   "requests": 27342,
+   "files": 1309
+  }
+ },
+ "denied_by_project": {
+  "C--Users-Max": {
+   "SendFeedback": 7,
+   "ScheduleWakeup": 3,
+   "Artifact": 11,
+   "CronCreate": 7,
+   "CronDelete": 4,
+   "CronList": 5
+  },
+  "C--Autotrade": {
+   "ScheduleWakeup": 4,
+   "SendFeedback": 2,
+   "CronList": 3,
+   "CronCreate": 2,
+   "Artifact": 6,
+   "ArtifactData": 4,
+   "Workflow": 1
+  },
+  "C--Autotrade-tv-screener": {
+   "Artifact": 4,
+   "ArtifactData": 1
+  }
+ }
+}
