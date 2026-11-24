@@ -66,6 +66,6 @@ if __name__ == "__main__":
         sys.exit(selftest())
     python = graphify_python(Path.home(), shutil.which("graphify"))
     if not python:
-        sys.exit("graph_serve: graphify is not installed (uv tool install graphifyy); the graph tools are off")
+        sys.exit("graph_serve: graphify is not installed (uv tool install graphifyy[mcp]); the graph tools are off")
     graph = workspace(Path(__file__).resolve()) / "graphify-out" / "graph.json"
     sys.exit(subprocess.call([python, "-m", "graphify.serve", str(graph)], env=dict(os.environ)))

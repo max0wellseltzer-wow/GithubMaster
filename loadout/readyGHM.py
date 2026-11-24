@@ -201,7 +201,7 @@ def selftest() -> int:
                  ("the table has every program, git first", list(PROGRAMS)[:1] == ["git"] and {"uv", "graphify", "rtk", "claude", "hc", "obsidian"} <= set(PROGRAMS)),
                  ("a | inside a command is kept", PROGRAMS["claude"][0].endswith("install.ps1 | iex\"")),
                  ("winget is asked nothing; another command is run as written",
-                  command("rtk")[-2:] == ACCEPT and command("graphify") == ["uv", "tool", "install", "graphifyy"]),
+                  command("rtk")[-2:] == ACCEPT and command("graphify") == ["uv", "tool", "install", "graphifyy[mcp]"]),
                  ("hc has no command", PROGRAMS["hc"][0] is None),
                  ("every row of NEEDS names a piece that is there",
                   all(any(s == k or (k.endswith(".") and s.startswith(k)) for s in short) for k in NEEDS))]
