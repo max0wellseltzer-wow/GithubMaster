@@ -3,8 +3,8 @@
     python <GithubMaster>/loadout/kits/fractal/fractal.herdr/install.py <repo>
 
 Copies fractal_helper.py to .claude/hooks/ (its docstring is the manual). No hook, so no cost per turn or
-per command. Needs fractal.base (the cards) and, to start helpers, herdr-core's `hc`; with herdr.verbs
-installed the line it prints is one that guard allows. scratch/briefs and scratch/reports hold what it
+per command. Needs fractal.base (the cards). Helpers are started through herdr-core's `hc` where it is installed
+(with herdr.verbs the line it prints is one that guard allows), and by `claude -p` where it is not (a cloud session). scratch/briefs and scratch/reports hold what it
 writes. Safe to run again.
 """
 
