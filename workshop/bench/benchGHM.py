@@ -392,6 +392,7 @@ def selftests() -> list[tuple[str, bool]]:
             out.append((path.relative_to(G).as_posix(), done.returncode == 0))
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))
+    out.append(("bench --refs", refs_selftest()))
     return out
 
 
@@ -829,6 +830,68 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     return 0 if proven else 1
 
 
+def refs(repo: Path, sheet: dict) -> list[str]:
+    """Grades kept like code (ticket 19, card 003). For every `build` question of a sheet: the grade must FAIL on the
+    repo as committed and PASS once the question's reference solution is applied, in the same copy `exam` makes for
+    a session and by the same key. The reference is `reference/<question id>.patch` beside the sheet (the sheet's
+    folder is never in a copy, so no session sees it), applied with `git apply`. Returns one line a fault:
+    no reference, a reference that no longer applies (the repo the task runs on has changed: the grade is not
+    proven for it), a grade the committed repo passes (it cannot fail), a grade the reference fails. No session,
+    no tokens. A reference is a solution, not the only one: this proves the grade can pass and can fail, not that
+    every right answer passes."""
+    faults = []
+    for q in sheet.get("q") or []:
+        if not q.get("build"):
+            continue
+        patch = Path(sheet["_dir"]) / "reference" / f"{q['id']}.patch"
+        if not patch.is_file():
+            faults.append(f"{q['id']}: no reference solution ({patch.name} is not in the sheet's reference/ folder)")
+            continue
+        applied = []
+        def solve(copy: Path, text: str, model: str, sources: str, **how) -> dict:
+            if not applied:                                   # a resumed question is one piece of work: applied once
+                done = subprocess.run(["git", "apply", "--whitespace=nowarn", str(patch)], cwd=copy, capture_output=True, text=True)
+                applied.append(done.returncode == 0 or done.stderr.strip()[-300:])
+            return {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}
+        idle = lambda copy, text, model, sources, **how: {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}  # noqa: E731
+        verdicts = []
+        for ask in (idle, solve):
+            with tempfile.TemporaryDirectory(prefix="refs-", ignore_cleanup_errors=True) as tmp:
+                record = Path(tmp) / "exams.txt"
+                exam(repo, {**sheet, "q": [q]}, "none", record, ask=ask, quiet=True)
+                verdicts.append("| 1/1 right |" in record.read_text(encoding="utf-8").splitlines()[-1])
+        if applied[0] is not True:
+            faults.append(f"{q['id']}: the reference no longer applies, so the grade is not proven for this repo: {applied[0]}")
+        elif verdicts[0]:
+            faults.append(f"{q['id']}: the grade passes on the repo as committed: it cannot fail")
+        elif not verdicts[1]:
+            faults.append(f"{q['id']}: the grade fails with the reference solution applied")
+    return faults
+
+
+def refs_selftest() -> bool:
+    """A sound grade with its reference passes; each of the four faults is named. On a made-up repo and sheet."""
+    with tempfile.TemporaryDirectory(prefix="refs-test-", ignore_cleanup_errors=True) as tmp:
+        repo, sheets = Path(tmp) / "repo", Path(tmp) / "sheets"
+        (repo / ".claude").mkdir(parents=True)
+        (repo / ".claude" / "settings.json").write_text('{"hooks": {}}', encoding="utf-8")
+        (repo / "tool.py").write_text("VALUE = 1\n", encoding="utf-8")
+        (sheets / "reference").mkdir(parents=True)
+        fix = "--- a/tool.py\n+++ b/tool.py\n@@ -1 +1 @@\n-VALUE = 1\n+VALUE = 2\n"
+        for name, body in (("sound", fix), ("cannot-fail", fix), ("fails", fix), ("stale", fix.replace("-VALUE = 1", "-VALUE = 0"))):
+            (sheets / "reference" / f"{name}.patch").write_text(body, encoding="utf-8")
+        key = lambda want: f"python -c \"import tool; raise SystemExit(tool.VALUE not in {want})\""  # noqa: E731
+        q = lambda name, want: {"id": name, "build": True, "ask": "set VALUE to 2", "key": key(want)}  # noqa: E731
+        sheet = {"_dir": str(sheets), "q": [q("sound", (2,)), q("cannot-fail", (1, 2)), q("fails", (3,)), q("stale", (2,)),
+                                            q("none", (2,)), {"id": "a-question", "ask": "?", "key": "python -c pass"}]}
+        found = refs(repo, sheet)
+        resumed = refs(repo, {"_dir": str(sheets), "q": [{**q("sound", (2,)), "resume": "go on"}]})
+    said = lambda name, words: any(line.startswith(name + ":") and words in line for line in found)  # noqa: E731
+    return (len(found) == 4 and not any(line.startswith(("sound:", "a-question:")) for line in found) and resumed == []
+            and said("cannot-fail", "cannot fail") and said("fails", "fails with the reference") and said("stale", "no longer applies")
+            and said("none", "no reference solution"))
+
+
 def rent(rows: list[dict] | None = None) -> list[str]:
     """Max's rent ledger (PROTOCOL_RENT_LEDGER: "every order billed against evidence"), for pieces: each
     `<preset>~<piece>` arm against `<preset>` on the same sheet, question, phase, model and implements. A piece's
@@ -853,6 +916,20 @@ def rent(rows: list[dict] | None = None) -> list[str]:
         if len(a) < 3 or len(b) < 3:
             return "too few runs"
         return "RECEIPT" if min(b) > max(a) else "COSTS" if max(b) < min(a) else "no receipt yet"
+    def stale(whole: list, without: list) -> str:
+        """A verdict is marked, never changed, when its two sides are not one round (ticket 19, card 010): they ran
+        on different machines (a Windows path against a Linux one), or the nearest runs of the two sides are more
+        than CONTROL_DAYS apart, so the control is not today's. Rows with no `repo` or `t` are not judged."""
+        from datetime import datetime
+        machine = lambda runs: {"windows" if re.match(r"[A-Za-z]:", r["repo"]) else "posix" for r in runs if r.get("repo")}  # noqa: E731
+        if machine(whole) and machine(without) and machine(whole) != machine(without):
+            return " (STALE: the two sides ran on different machines)"
+        try:
+            a, b = ([datetime.fromisoformat(r["t"]) for r in runs if r.get("t")] for runs in (whole, without))
+        except ValueError:
+            return ""
+        gap = max(min(a) - max(b), min(b) - max(a)).days if a and b else 0
+        return f" (STALE: the two sides ran {gap} days apart)" if gap > CONTROL_DAYS else ""
     lines = ["| piece | preset | question | runs (with/without) | its absence costs $ | $ with | $ without | cache write | turns | "
              "right with / without | verdict |", "|---|---|---|---|---|---|---|---|---|---|---|"]
     for (sheet, q, phase, model, _), arms in sorted(groups.items(), key=str):
@@ -870,8 +947,11 @@ def rent(rows: list[dict] | None = None) -> list[str]:
                          f"{min(span(whole)):.2f}-{max(span(whole)):.2f} | {min(span(without)):.2f}-{max(span(without)):.2f} | "
                          f"{mean(without, 'cache_write') - mean(whole, 'cache_write'):+,.0f} | "
                          f"{mean(without, 'turns') - mean(whole, 'turns'):+.1f} | {right(whole)} / {right(without)} | "
-                         f"{verdict(whole, without)} |")
+                         f"{verdict(whole, without)}{stale(whole, without)} |")
     return lines if len(lines) > 2 else ["no leave-one-out rows yet: run --exam with --arm <preset> --arm <preset>~<piece>"]
+
+
+CONTROL_DAYS = 7     # a control older than this against its other side is not today's control
 
 
 START_PARTS = {      # one switch each; the "full" row is the session as this PC starts it
@@ -1040,7 +1120,21 @@ def rent_selftest() -> bool:
             and any(l.startswith("| b | p ") and "-0.100" in l and "1/1 / 0/1" in l and "too few runs" in l for l in lines)
             and "RECEIPT" in rent([row("p", c, 1) for c in (0.3, 0.35, 0.4)] + [row("p~a", c, 1) for c in (0.5, 0.6, 0.7)])[2]
             and "no receipt yet" in rent([row("p", c, 1) for c in (0.3, 0.5, 0.6)] + [row("p~a", c, 1) for c in (0.4, 0.6, 0.7)])[2]
+            and rent_stale_selftest(row)
             and unused_selftest() and ttl_selftest() and len(lines) == 5 and len(faked) == len(START_PARTS) and "(-100)" in faked[1])
+
+
+def rent_stale_selftest(row) -> bool:
+    """A receipt is marked STALE when its control ran on another machine or over CONTROL_DAYS away, and only then."""
+    def last(day_with: int, day_without: int, repo_with: str = "/home/x", repo_without: str = "/home/x") -> str:
+        on = lambda arm, day, repo: [dict(row(arm, c, 1), t=f"2026-11-{day:02d}T0{n}:00:00", repo=repo)  # noqa: E731
+                                     for n, c in enumerate((0.3, 0.35, 0.4) if arm == "p" else (0.5, 0.6, 0.7))]
+        return rent(on("p", day_with, repo_with) + on("p~a", day_without, repo_without))[2]
+    return ("RECEIPT |" in last(20, 20) and "RECEIPT |" in last(20, 13)                       # 7 days apart is still one round
+            and "RECEIPT (STALE: the two sides ran 8 days apart)" in last(20, 11)
+            and "RECEIPT (STALE: the two sides ran 8 days apart)" in last(11, 20)
+            and "different machines" in last(20, 20, "C:/GithubMaster", "/home/user/GithubMaster")
+            and "STALE" not in rent([row("p", c, 1) for c in (0.3, 0.35, 0.4)] + [row("p~a", c, 1) for c in (0.5, 0.6, 0.7)])[2])
 
 
 def exam_selftest() -> bool:
@@ -1273,6 +1367,9 @@ def main() -> int:
     ap.add_argument("--arm", action="append", metavar="PRESET", help="with --exam: sit it once per arm, `bare` (no "
                     "preset), a preset's name, or `<preset>~<piece>` (the preset without that piece), hooks on; each "
                     "question's measures go to usage.txt. Costs tokens")
+    ap.add_argument("--refs", metavar="SHEET", nargs="+", help="grades kept like code: each build question's grade must "
+                    "fail on the repo as committed and pass with its reference solution (reference/<id>.patch beside "
+                    "the sheet). No session, no tokens")
     ap.add_argument("--rent", action="store_true", help="what each piece of a preset bought: its leave-one-out arms "
                     "in usage.txt against the whole preset, per question. Reads only")
     ap.add_argument("--ttl", type=int, metavar="N", help="on the newest N transcripts: would a 5-minute prompt cache "
@@ -1282,6 +1379,15 @@ def main() -> int:
     ap.add_argument("--startload", metavar="REPO", help="what a session in REPO carries before anyone types, by "
                     "part (skills, MCP, user settings, hooks, tools, per-machine sections); rows to usage.txt. Costs tokens")
     a = ap.parse_args()
+    if a.refs:
+        faults = []
+        for name in a.refs:
+            path = Path(name).resolve()
+            found = refs(G.parent, {**tomllib.loads(path.read_text(encoding="utf-8")), "_dir": str(path.parent)})
+            faults += [f"{path.name}: {fault}" for fault in found]
+            print(f"{path.name}: " + ("the grade fails as committed and passes with its reference" if not found else f"{len(found)} faults"))
+        print("\n".join(faults))
+        return 1 if faults else 0
     if a.rent:
         print("\n".join(rent()))
         return 0
