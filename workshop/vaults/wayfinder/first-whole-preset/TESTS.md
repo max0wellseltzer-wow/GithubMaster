@@ -21,6 +21,8 @@ contest for cheapest right setup; cloud round 1 (sonnet, wide task) done Nov 24 
 [r1-pattern] the 10 entries under $0.41 all cut the tool list and none compacted; all 12 others compacted once (window 100,000); 1 round
 [not-shown] nothing about long work is measured yet: the tasks run 2-6 min and compact at most once
 [hybrids] 8 cross-* presets built Nov 24 before round 1 was read, not run; cross-prefix-rtk, cross-cards-helper, cross-long-helper carry a parent that lost round 1
+[heirs] 6 heir-* presets built Nov 24 after round 1 was read, each follows a named lead (all-short, all-early, all-trimmed, start-small, sutra-recipes, long-dry); not run
+[field] 38 contestants = bare, lean-long, lean-deep, lean-lang + 20 race-* + 8 cross-* + 6 heir-*; full table in the perm handoffs note of Nov 24 08:45
 [next] round 2 = the 10 entries under $0.41 + bare, 2 more runs each; not started; Max Nov 24: "do not worry about the contest yet"
 index: rounds grades machines
 

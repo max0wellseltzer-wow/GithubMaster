@@ -16,6 +16,7 @@ wired to it.
 | `2026-11-23_2132_b0fd42c5_one-place-lean-long.md` | no folder. Written in the vault. The day's last word on lean-long, after both sessions met: one preset holding every lever, master pushed, the numbers, what is open |
 | `2026-11-23_2126_04501823_lean-long-what-anthropic-bills.md` | no folder: the work it points to on `claude/jolly-bouman-80ef8c` was merged into master the same day; tickets it calls 09 and 10 are now 15 and 16. Its "deny.tools won't be merged" was overtaken by Max the same day: deny.tools stays, solo-recall runs it |
 | `2026-11-24_0611_012R3Cnc_cloud-wide-task-languages-contest.md` | no folder. Written in the vault. The first cloud session: the wide task, the languages as a stackable, the helper route without hc, the 20-entry contest, and what a cloud session can and cannot use |
+| `2026-11-24_0845_012R3Cnc_contestants-brief-and-open.md` | no folder. Written in the vault. The same session's second note: all 38 contestants with round 1's results, the stackable brief, the test memory, what is open and whose |
 
 It sits under `workshop/vaults/` because GithubMaster's layout allows a new page only there. A folder at the
 root needs a line in `config/allowed-new.txt`, which is Max's to add.
