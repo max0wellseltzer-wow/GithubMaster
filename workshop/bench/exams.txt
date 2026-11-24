@@ -101,3 +101,8 @@
 2026-11-24T08:24 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 1,541,594 tokens | 187 s | $0.59 | wide-exam.toml a0e042b033ff | arm bare
 2026-11-24T08:26 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 680,512 tokens | 96 s | $0.31 | wide-exam.toml a0e042b033ff | arm race-all
 2026-11-24T08:28 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 646,023 tokens | 96 s | $0.29 | wide-exam.toml a0e042b033ff | arm race-early
+2026-11-24T08:39 | /home/user/GithubMaster | opus | 1/1 right | 0 no key | 0 no answer | 1,732,654 tokens | 294 s | $1.48 | wide-exam.toml c8fc1f123a30 | arm bare
+2026-11-24T08:43 | /home/user/GithubMaster | opus | 1/1 right | 0 no key | 0 no answer | 1,106,647 tokens | 240 s | $1.29 | wide-exam.toml c8fc1f123a30 | arm lean-deep
+2026-11-24T08:48 | /home/user/GithubMaster | opus | 1/1 right | 0 no key | 0 no answer | 1,266,904 tokens | 269 s | $1.21 | wide-exam.toml c8fc1f123a30 | arm lean-deep~reads.once
+2026-11-24T08:53 | /home/user/GithubMaster | opus | 1/1 right | 0 no key | 0 no answer | 1,268,498 tokens | 264 s | $1.08 | wide-exam.toml c8fc1f123a30 | arm lean-deep~reads.outline
+2026-11-24T08:58 | /home/user/GithubMaster | opus | 1/1 right | 0 no key | 0 no answer | 1,252,172 tokens | 305 s | $1.31 | wide-exam.toml c8fc1f123a30 | arm lean-deep~reads.fence
