@@ -58,3 +58,6 @@
 2026-11-23T19:31 | C:/Autotrade.3 | sonnet | 1/1 right | 0 no key | 0 no answer | 684,618 tokens | 622 s | $0.33 | resume-exam.toml 3669f37629dd | arm bare
 2026-11-23T19:42 | C:/Autotrade.3 | sonnet | 1/1 right | 0 no key | 0 no answer | 432,679 tokens | 536 s | $0.30 | resume-exam.toml 3669f37629dd | arm lean-long
 2026-11-23T19:56 | C:/Autotrade.3 | sonnet | 1/1 right | 0 no key | 0 no answer | 583,807 tokens | 812 s | $0.36 | resume-exam.toml 3669f37629dd | arm lean-long~packet.state
+2026-11-24T05:21 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 1,064,283 tokens | 122 s | $0.43 | wide-exam.toml b3d04fd9397b | arm bare
+2026-11-24T05:29 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | opus | 1/1 right | 0 no key | 0 no answer | 1,810,565 tokens | 370 s | $1.98 | wide-exam.toml b3d04fd9397b | arm bare
+2026-11-24T05:42 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | opus | 1/1 right | 0 no key | 0 no answer | 1,515,472 tokens | 274 s | $1.54 | wide-exam.toml b3d04fd9397b | arm lean-deep
