@@ -73,7 +73,7 @@ def read(path: Path, nested: bool = False) -> dict:
     helpers = add([turn for turn, side in requests.values() if side] + [sub["helpers"] for sub in subs] +
                   [turn for sub in subs for turn in sub["turns"]])
     counted = add(turns + [helpers])
-    return {"turns": turns, "helpers": helpers, "hooks": hooks, "subagents": len(subs), "compactions": compactions,
+    return {"turns": turns, "sides": [turn for turn, side in requests.values() if side], "helpers": helpers, "hooks": hooks, "subagents": len(subs), "compactions": compactions,
             "unseen": state and {kind: state[kind] - counted[kind] for kind in KINDS}}
 
 

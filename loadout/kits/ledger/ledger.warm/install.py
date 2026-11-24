@@ -3,7 +3,7 @@
     python <GithubMaster>/loadout/kits/ledger/ledger.warm/install.py <repo>
     python install.py --selftest
 
-Installs ledger.record and budget.bill (it reads with both) and copies warm.py to <repo>/.claude/hooks/.
+Installs ledger.record and cache.probe (with budget.bill; it reads with them) and copies warm.py to <repo>/.claude/hooks/.
 `python .claude/hooks/warm.py <usage.txt>` reads request 1 of every row from the transcript the row names
 (budget.bill's reader), groups rows into rounds by ledger.record's task key, and marks COLD an arm that read
 nothing from the cache while it wrote, with the most that start overstated it in input-price units. Why: arms
@@ -21,6 +21,8 @@ Also seen: a `permissions.deny` of NotebookEdit given by --settings did not chan
 read the same 40,110), so it is not a tool list of its own. On ticket 17's stated numbers the bound is
 18,587 x 1.9 = 35,315 input units. The bench does not record request 1 in its row (a change to exam_ask, not
 made here: outside this piece), so a row is judged only while its transcript is on the machine.
+Request 1 comes from cache.probe's reader (one reader for both pieces). A usage row with no 't', or a line cut
+short, is skipped by ledger.record's usage_rows, not a KeyError (selftest).
 Measured: not measured on the bench (it changes no session). Safe to run again.
 """
 
@@ -35,7 +37,7 @@ G = HERE.parents[2]
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
-NEEDS = (HERE.parent / "ledger.record" / "install.py", G / "kits" / "budget" / "budget.bill" / "install.py")
+NEEDS = (HERE.parent / "ledger.record" / "install.py", G / "kits" / "cache" / "cache.probe" / "install.py")   # it brings budget.bill
 KNOWN = "2026-11-24T07:26:37 race-denytools"      # ticket 17's cold row
 
 
@@ -65,14 +67,16 @@ def selftest() -> int:
         rows.append({"t": "2026-01-01T00:00:0" + str(len(rows)), "arm": arm, "model": "m", "sheet": "s.toml abc", "q": "q",
                      "verdict": "RIGHT", "cost_list_usd": 0.1, "transcript": str(repo / f"{arm}.jsonl")})
     rows.append({**rows[1], "t": "2026-01-01T00:00:09", "arm": "gone", "transcript": str(repo / "gone.jsonl")})
-    (repo / "usage.txt").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    timeless = {k: v for k, v in rows[0].items() if k != "t"}         # a row with no 't' and a cut line: no rows
+    (repo / "usage.txt").write_text("".join(json.dumps(r) + "\n" for r in [*rows, timeless]) + '{"t": "cut', encoding="utf-8")
     done = subprocess.run([sys.executable, "-S", "-B", str(tool), "usage.txt", "--usd-in", "3"], cwd=repo,
                           capture_output=True, text=True)
     bad += ["the cold arm was not flagged, with 1,900 units and $0.006"] * (
         "cold: request 1 read 0, wrote 1,000; COLD, overstated by at most 1,900 input units ($0.006)" not in done.stdout)
     bad += ["the warm arm was not called warm"] * ("warm: request 1 read 900, wrote 100; warm" not in done.stdout)
     bad += ["a missing transcript was not counted as not measured"] * ("1 of 3 rows not measured" not in done.stdout)
-    bad += ["a cold arm did not exit 1"] * (done.returncode != 1)
+    bad += [f"a cold arm did not exit 1: {done.stderr[-120:]!r}"] * (done.returncode != 1 or "Traceback" in done.stderr)
+    bad += ["a row with no time was counted"] * (done.stdout.count("cold: request 1") != 1)
     real = G.parent / "workshop" / "bench" / "usage.txt"
     if real.is_file():                  # in GithubMaster: the known cold row is never passed as warm
         said = subprocess.run([sys.executable, "-S", "-B", str(tool), str(real)], capture_output=True, text=True).stdout
