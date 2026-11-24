@@ -319,7 +319,8 @@ LONG_OUTPUT = "".join(f"{n:>5} a line of build or test output, as a shell comman
 def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, int]:
     """Run the workspace's hooks for one event the way Claude Code would.
     Returns (hooks run, bytes printed, milliseconds, how many refused)."""
-    settings = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))
+    wired = repo / ".claude/settings.json"          # a stack that wires no hook (skills.lang alone) writes none
+    settings = json.loads(wired.read_text(encoding="utf-8")) if wired.is_file() else {}
     payload = {"hook_event_name": event, "session_id": "bench", "cwd": repo.as_posix(), "source": "startup",
                "stop_hook_active": False, "tool_name": tool, "tool_use_id": "bench",
                "tool_response": {"stdout": LONG_OUTPUT, "stderr": "", "interrupted": False, "isImage": False},
@@ -390,6 +391,7 @@ def selftests() -> list[tuple[str, bool]]:
                                   encoding="utf-8", errors="replace")
             out.append((path.relative_to(G).as_posix(), done.returncode == 0))
     out.append(("bench --exam", exam_selftest()))
+    out.append(("bench --exam --keep", keep_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))
     return out
 
@@ -763,7 +765,12 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     with tempfile.TemporaryDirectory(prefix="exam-", ignore_cleanup_errors=True) as tmp:
         for q in sheet.get("q") or []:
             copy = Path(tmp) / q["id"]
-            shutil.copytree(repo, copy, ignore=shutil.ignore_patterns(*COPY_SKIP))
+            # The copy never holds the answer key: the sheet's own folder (its hidden tests) and whatever the sheet
+            # names under `hide` (pages that describe the task) stay out. On 2026-11-24, 7 of 43 sessions opened the
+            # hidden test where it lay in the repo's vault.
+            hidden = {Path(p).resolve() for p in [sheet.get("_dir") or tmp, *((repo / h) for h in sheet.get("hide", []))]}
+            shutil.copytree(repo, copy, ignore=lambda folder, names: {
+                n for n in names if n in COPY_SKIP or (Path(folder) / n).resolve() in hidden})
             if (copy / ".git").is_file():      # a worktree's pointer: left in, an installer wrote into the real repo's .git
                 (copy / ".git").unlink()
                 subprocess.run(["git", "init", "-q"], cwd=copy, check=True)
@@ -1068,6 +1075,53 @@ def exam_selftest() -> bool:
             and "| 1/1 right |" in resumed and "| 2 tokens |" in resumed)
 
 
+def keep(repo: Path, sheet: dict) -> list[str]:
+    """Grades kept like code (ticket 19, card 86). A build question's reference solution is the patch
+    `<question id>.reference.patch` beside the sheet, so no copy a session works in holds it, and the sheet's text
+    (and so its label, which rounds are pooled by) does not change when one is added. Each is graded twice by exam() with no session: untouched, where the
+    grade must say WRONG, and with the patch applied, where it must say RIGHT. Anything else is a fault: the grade
+    passes the repo as committed, or its one known right answer no longer applies or no longer passes (a preset
+    added on 2026-11-24 made the wide task's ask ambiguous and a round was run before anyone knew). Run it after
+    every batch of new pieces and before a round is paid for. Returns the faults; none means every grade holds."""
+    def idle(copy: Path, *said, **how) -> dict:
+        return {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}
+    found = []
+    for q in [q for q in sheet.get("q") or [] if q.get("build")]:
+        patch = (Path(sheet["_dir"]) / f"{q['id']}.reference.patch").resolve()
+        if not patch.is_file():
+            found.append(f"{q['id']}: no reference solution is kept beside the sheet ({patch.name})")
+            continue
+        def solve(copy: Path, *said, **how) -> dict:
+            subprocess.run(["git", "apply", "--whitespace=nowarn", str(patch)], cwd=copy, capture_output=True)
+            return idle(copy)
+        for ask, want, fault in ((idle, "| 0/1 right |", "the grade passes on the repo as committed"),
+                                 (solve, "| 1/1 right |", f"the reference {patch.name} no longer applies, or no longer passes")):
+            with tempfile.TemporaryDirectory(prefix="keep-", ignore_cleanup_errors=True) as tmp:
+                record = Path(tmp) / "record.txt"
+                exam(repo, {**sheet, "q": [{**q, "resume": ""}]}, "none", record, ask=ask, quiet=True)
+                found += [f"{q['id']}: {fault}"] * (want not in record.read_text(encoding="utf-8"))
+    return found
+
+
+def keep_selftest() -> bool:
+    """A grade that holds gives no fault; one that passes as committed, a patch that does not apply, and a build
+    question with no reference each give one."""
+    key = "python -c \"raise SystemExit(open('a.txt').read().strip() != 'new')\""
+    patch = "--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-old\n+new\n"
+    with tempfile.TemporaryDirectory(prefix="keep-test-", ignore_cleanup_errors=True) as tmp:
+        repo, side = Path(tmp) / "repo", Path(tmp) / "sheet"
+        (repo / ".claude").mkdir(parents=True)
+        side.mkdir()
+        (repo / ".claude" / "settings.json").write_text('{"hooks": {}}', encoding="utf-8")
+        (repo / "a.txt").write_text("old\n", encoding="utf-8")
+        (side / "good.reference.patch").write_text(patch, encoding="utf-8", newline="\n")
+        (side / "stale.reference.patch").write_text(patch.replace("-old", "-older"), encoding="utf-8", newline="\n")
+        def faults(ident: str, **q) -> int:
+            return len(keep(repo, {"_dir": str(side), "q": [{"id": ident, "build": True, "ask": "x", "key": key, **q}]}))
+        return (faults("good") == 0 and faults("stale") == 1 and faults("none-kept") == 1
+                and faults("good", key="python -c \"pass\"") == 1)
+
+
 def render_grid(names: list[str], cells: dict[tuple[str, str], str]) -> list[str]:
     lines = ["Row = installed first. Column = installed on top of it. ✓ = both installed, nothing of the "
              "first was dropped or overwritten, a second install changed nothing, and the start's own check "
@@ -1263,6 +1317,8 @@ def main() -> int:
     ap.add_argument("--exam", metavar="REPO", help="the memory exam: fresh sessions answer REPO's config/exam.toml "
                     "(or --questions); its own code grades them; one line appended to exams.txt. Costs tokens")
     ap.add_argument("--questions", metavar="FILE", help="with --exam: the question sheet")
+    ap.add_argument("--keep", action="store_true", help="with --exam: start no session; grade each build question "
+                    "untouched (must be WRONG) and with <id>.reference.patch from beside the sheet (must be RIGHT)")
     ap.add_argument("--model", default="haiku", help="with --exam: the model that sits it")
     ap.add_argument("--arm", action="append", metavar="PRESET", help="with --exam: sit it once per arm, `bare` (no "
                     "preset), a preset's name, or `<preset>~<piece>` (the preset without that piece), hooks on; each "
@@ -1306,6 +1362,10 @@ def main() -> int:
             print("REFUSED: no preset named " + ", ".join(unknown), file=sys.stderr)
             return 1
         loaded = {**tomllib.loads(text), "_dir": str(sheet.parent)}
+        if a.keep:
+            held = keep(repo, loaded)
+            print("\n".join(held + [f"KEEP {'FAILED' if held else 'OK'} ({sheet.name}: {len(held)} faults)"]))
+            return 1 if held else 0
         return max(exam(repo, loaded, a.model, EXAMS, label=label, arm=arm) for arm in a.arm or [None])
     if a.map or a.map_check:
         behind = write_map(pieces(), saved_grid(), check=a.map_check)
