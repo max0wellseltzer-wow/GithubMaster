@@ -393,6 +393,7 @@ def selftests() -> list[tuple[str, bool]]:
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))
     out.append(("bench --refs", refs_selftest()))
+    out.append(("bench --armer", armer_selftest()))
     return out
 
 
@@ -892,6 +893,73 @@ def refs_selftest() -> bool:
             and said("none", "no reference solution"))
 
 
+def armer_cases(repo: Path) -> dict[str, tuple[str, list, list]]:
+    """For each saver that has a case: (its hook file, planted wastes, quiet cases). A case is the hook inputs of
+    one made-up session, in order; the saver is judged on the last. A planted waste is the very thing the saver's
+    docstring says it fixes; a quiet case is a near miss it must leave alone."""
+    big, small = repo / "armer_big.py", repo / "armer_small.py"
+    big.write_text("".join(f"def f{i}():\n    return {i}\n\n" for i in range(200)), encoding="utf-8")
+    small.write_text("VALUE = 1\n", encoding="utf-8")
+    body, other = "x = 1\n" * 200, "y = 2\n" * 200
+    shell = lambda out: {"hook_event_name": "PostToolUse", "session_id": "armer", "cwd": repo.as_posix(), "tool_name": "Bash",  # noqa: E731
+                         "tool_use_id": "armer", "tool_input": {"command": "make"},
+                         "tool_response": {"stdout": out, "stderr": "", "interrupted": False, "isImage": False}}
+    read = lambda session, path, content: {"hook_event_name": "PostToolUse", "session_id": session, "tool_name": "Read",  # noqa: E731
+                                           "tool_input": {"file_path": path},
+                                           "tool_response": {"type": "text", "file": {"filePath": path, "content": content, "numLines": 200}}}
+    ask = lambda path, **how: {"hook_event_name": "PreToolUse", "session_id": "armer", "tool_name": "Read",  # noqa: E731
+                               "tool_input": {"file_path": str(path), **how}}
+    return {
+        "kits/trim/trim.pointer": ("trim_pointer.py", [[shell("a line of output\n" * 3000)]], [[shell("ok\n")], [shell("a line\n" * 100)]]),
+        "kits/reads/reads.once": ("read_once.py", [[read("armer-a", "a.py", body), read("armer-a", "a.py", body)]],
+                                  [[read("armer-b", "a.py", body)], [read("armer-c", "a.py", body), read("armer-c", "a.py", other)],
+                                   [read("armer-d", "a.py", body), read("armer-d", "b.py", body)]]),
+        "kits/reads/reads.outline": ("read_outline.py", [[ask(big)]], [[ask(big, offset=1, limit=50)], [ask(small)]]),
+    }
+
+
+def armer(cases: dict | None = None, repo: Path | None = None) -> list[str]:
+    """Armed and starved (ticket 19, card 004; Max's fascination-forge and the EVO harness's run on noise): a saver is
+    believed only if its hook acts on a planted waste of the kind it claims to fix and stays quiet where there is
+    none. Each saver is installed in a throwaway repo and its hook is handed made-up sessions; "acted" is what Claude
+    Code would see as acting: something on stdout, or exit 2. ARMED, BLIND (a planted waste it let pass) or BREACHED
+    (it acted where there was no waste). No session, no tokens. It proves the mechanism fires and holds its fire;
+    what the saver then costs or saves is the bench's question (`--rent`), not this one's."""
+    lines = []
+    with tempfile.TemporaryDirectory(prefix="armer-", ignore_cleanup_errors=True) as tmp:
+        repo = repo or Path(tmp)
+        for piece, (hook, armed, quiet) in (cases or armer_cases(repo)).items():
+            if cases is None and install(piece, repo) != "ok":
+                lines.append(f"{short(piece):16} COULD NOT INSTALL")
+                continue
+            def acted(case: list) -> bool:
+                for told in case:
+                    done = subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / hook)], input=json.dumps(told),
+                                          capture_output=True, text=True, cwd=repo, encoding="utf-8", errors="replace",
+                                          env=dict(os.environ, CLAUDE_PROJECT_DIR=repo.as_posix()))
+                return bool(done.stdout.strip()) or done.returncode == 2
+            missed, fired = sum(not acted(case) for case in armed), sum(acted(case) for case in quiet)
+            lines.append(f"{short(piece):16} " + (f"BREACHED: acted on {fired} of {len(quiet)} quiet cases" if fired else
+                                                  f"BLIND: let {missed} of {len(armed)} planted wastes pass" if missed else
+                                                  f"ARMED: acted on {len(armed)} of {len(armed)} planted wastes, quiet on {len(quiet)} of {len(quiet)}"))
+    return lines
+
+
+def armer_selftest() -> bool:
+    """Three made-up savers: one that acts only on waste, one that acts on everything, one that never acts."""
+    with tempfile.TemporaryDirectory(prefix="armer-test-", ignore_cleanup_errors=True) as tmp:
+        hooks = Path(tmp) / ".claude" / "hooks"
+        hooks.mkdir(parents=True)
+        read = "import json, sys\nbig = len(json.load(sys.stdin)['text']) > 10\n"
+        for name, body in (("good.py", read + "print('cut') if big else None"), ("eager.py", read + "print('cut')"),
+                           ("asleep.py", read), ("refuses.py", read + "sys.exit(2 if big else 0)")):
+            (hooks / name).write_text(body + "\n", encoding="utf-8")
+        waste, calm = [[{"text": "short"}, {"text": "x" * 50}]], [[{"text": "short"}], [{"text": "x" * 50}, {"text": "tiny"}]]
+        found = armer({name: (name + ".py", waste, calm) for name in ("good", "eager", "asleep", "refuses")}, Path(tmp))
+    return (len(found) == 4 and "ARMED: acted on 1 of 1 planted wastes, quiet on 2 of 2" in found[0]
+            and "BREACHED: acted on 2 of 2" in found[1] and "BLIND: let 1 of 1" in found[2] and "ARMED" in found[3])
+
+
 def rent(rows: list[dict] | None = None) -> list[str]:
     """Max's rent ledger (PROTOCOL_RENT_LEDGER: "every order billed against evidence"), for pieces: each
     `<preset>~<piece>` arm against `<preset>` on the same sheet, question, phase, model and implements. A piece's
@@ -1370,6 +1438,8 @@ def main() -> int:
     ap.add_argument("--refs", metavar="SHEET", nargs="+", help="grades kept like code: each build question's grade must "
                     "fail on the repo as committed and pass with its reference solution (reference/<id>.patch beside "
                     "the sheet). No session, no tokens")
+    ap.add_argument("--armer", action="store_true", help="armed and starved: each saver's hook is handed a planted waste of "
+                    "the kind it claims to fix and a quiet case; it must act on the first and not on the second. No tokens")
     ap.add_argument("--rent", action="store_true", help="what each piece of a preset bought: its leave-one-out arms "
                     "in usage.txt against the whole preset, per question. Reads only")
     ap.add_argument("--ttl", type=int, metavar="N", help="on the newest N transcripts: would a 5-minute prompt cache "
@@ -1388,6 +1458,10 @@ def main() -> int:
             print(f"{path.name}: " + ("the grade fails as committed and passes with its reference" if not found else f"{len(found)} faults"))
         print("\n".join(faults))
         return 1 if faults else 0
+    if a.armer:
+        lines = armer()
+        print("\n".join(lines))
+        return 1 if any("ARMED" not in line for line in lines) else 0
     if a.rent:
         print("\n".join(rent()))
         return 0
