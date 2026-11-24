@@ -3,6 +3,7 @@
     python <GithubMaster>/loadout/presets/presetGHM.py list
     python <GithubMaster>/loadout/presets/presetGHM.py show  <preset>
     python <GithubMaster>/loadout/presets/presetGHM.py apply <preset> <repo> [--install-tools]
+    python <GithubMaster>/loadout/presets/presetGHM.py apply <preset> <repo> --local    # nothing git would see changes
     python <GithubMaster>/loadout/presets/presetGHM.py --selftest
 
 A stack is a list of pieces you may add to. A preset is not: it is one file (<preset>.json beside this
@@ -122,6 +123,65 @@ def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) 
     return said + outside(preset, repo)
 
 
+def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
+    """The preset for a repo whose own files must not change (GithubMaster itself, whose settings are protected; a
+    cloud session's fresh clone). It is applied to an empty stage; then only what git never sees is carried over:
+    hooks, deny rules, limits and settings into .claude/settings.local.json (what is already there wins), hook
+    scripts, skills and the steps into .claude/, each carried path named in the clone's own exclude file. Every
+    other file a piece writes (.mcp.json, .gitignore, config/...) is left out and said. Safe to run again."""
+    import shutil
+    import tempfile
+    repo = Path(repo).resolve()
+    common = subprocess.run(["git", "-C", str(repo), "rev-parse", "--git-common-dir"], capture_output=True, text=True)
+    if common.returncode and repo.is_dir() and any((child / ".git").exists() for child in repo.iterdir() if child.is_dir()):
+        # A folder that holds repos is the session's folder when a session has several (a cloud session with two
+        # repos starts in their parent): hooks load from there, not from the repos. Git is started in it with every
+        # path excluded, so it can carry the preset and git sees nothing (proven live 2026-11-24: in such a folder
+        # the hooks fired, SessionStart and Stop; git status empty in the folder and in each repo).
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        with open(repo / ".git" / "info" / "exclude", "a", encoding="utf-8") as exclude:
+            exclude.write("*\n")
+        common = subprocess.run(["git", "-C", str(repo), "rev-parse", "--git-common-dir"], capture_output=True, text=True)
+    if common.returncode:
+        raise SystemExit(f"{repo} is not a git repository, nor a folder of repos: nothing was changed")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        stage = Path(tmp) / "stage"
+        subprocess.run(["git", "init", "-q", str(stage)], check=True)
+        said = [line for line in apply(name, stage, root) if not line.startswith("outside")]
+        local = repo / ".claude" / "settings.local.json"
+        mine = json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}
+        for source in ("settings.json", "settings.local.json"):
+            for key, value in json.loads((stage / ".claude" / source).read_text(encoding="utf-8")).items():
+                if key in ("hooks", "permissions"):          # lists by event or by kind: add what is not there yet
+                    for part, items in value.items():
+                        have = mine.setdefault(key, {}).setdefault(part, [])
+                        have.extend(item for item in items if item not in have)
+                elif key == "env":
+                    mine["env"] = {**value, **mine.get("env", {})}
+                elif key != "$schema":
+                    mine.setdefault(key, value)
+        carried = [".claude/settings.local.json"]
+        for item in sorted(p for p in (stage / ".claude").rglob("*") if p.is_file() and not p.name.startswith("settings")):
+            target = repo / item.relative_to(stage)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(item, target)
+            carried.append(item.relative_to(stage).as_posix())
+        left = sorted({p.relative_to(stage).parts[0] + ("/" if p.is_dir() else "") for p in stage.iterdir()
+                       if p.name not in (".claude", ".git")})
+        text = json.dumps(mine, indent=2) + "\n"
+        if stage.as_posix() in text or str(stage) in text:
+            raise SystemExit("STOPPED: a piece wrote the stage's own path into its settings; nothing was carried over")
+        local.parent.mkdir(exist_ok=True)
+        local.write_text(text, encoding="utf-8")
+    exclude = Path(common.stdout.strip() if Path(common.stdout.strip()).is_absolute() else repo / common.stdout.strip()) / "info" / "exclude"
+    exclude.parent.mkdir(parents=True, exist_ok=True)
+    have = exclude.read_text(encoding="utf-8").splitlines() if exclude.is_file() else []
+    wanted = [f"/{path}" for path in carried] + ["/graphify-out/", "/scratch/"]     # and where the pieces write as they run
+    exclude.write_text("\n".join(have + [line for line in wanted if line not in have]) + "\n", encoding="utf-8")
+    return said + [f"local      {len(carried)} files carried, all ignored by this clone (.git/info/exclude); no tracked file touched"] \
+        + [f"left out   {path} (a local apply writes nothing git would see)" for path in left] + outside(presets()[name], repo)
+
+
 def selftest() -> int:
     import tempfile
     bad, tmp = [], Path(tempfile.mkdtemp())
@@ -161,6 +221,32 @@ def selftest() -> int:
             pass
     bad += ["a refused preset still changed the workspace"] * ((repo / ".claude" / "preset.txt").read_text(encoding="utf-8").split()[0] != "two"
                                                              or "Q" in local()["env"])
+    kept = tmp / "kept"                                   # a repo whose own files must not change
+    kept.mkdir()
+    subprocess.run(["git", "init", "-q", str(kept)], check=True)
+    (kept / "tracked.txt").write_text("x", encoding="utf-8")
+    subprocess.run(["git", "-C", str(kept), "add", "tracked.txt"], check=True)
+    apply_local("one", kept, root)
+    apply_local("one", kept, root)
+    seen = subprocess.run(["git", "-C", str(kept), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
+    bad += ["a local apply left something git sees: " + seen] * (seen != "A  tracked.txt")
+    bad += ["a local apply wrote the repo's own settings.json"] * (kept / ".claude" / "settings.json").exists()
+    carried = json.loads((kept / ".claude" / "settings.local.json").read_text(encoding="utf-8"))
+    bad += ["a local apply did not carry the limits and the hooks"] * (carried.get("env", {}).get("Y") != "2" or not carried.get("hooks"))
+    bad += ["a local apply run twice wired a hook twice"] * any(
+        len(groups) != len({json.dumps(group, sort_keys=True) for group in groups}) for groups in carried.get("hooks", {}).values())
+    bad += ["a piece's own file was carried into the repo"] * (kept / "got-kits-a.base").exists()
+    try:
+        apply_local("one", tmp / "home-not-a-repo-yet", root)
+        bad.append("a local apply accepted a folder that is no git repository")
+    except SystemExit:
+        pass
+    apply_local("one", tmp, root)                         # a folder holding repos: a multi-repo session's folder
+    outer = subprocess.run(["git", "-C", str(tmp), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
+    inner = subprocess.run(["git", "-C", str(kept), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
+    bad += [f"a folder of repos did not take the preset with git seeing nothing: {outer!r} {inner!r}"] * (
+        outer != "" or inner != "A  tracked.txt" or not json.loads((tmp / ".claude" / "settings.local.json").read_text(
+            encoding="utf-8")).get("hooks"))
     home = tmp / "home"
     (home / ".claude").mkdir(parents=True)
     (home / ".claude" / "settings.json").write_text('{"enabledPlugins": {"on@m": true, "off@m": true}}', encoding="utf-8")
@@ -200,6 +286,9 @@ if __name__ == "__main__":
               + ", ".join(f"{k}={v}" for k, v in preset["env"].items()) + f"\nleaves out: {preset['leaves_out']}\n\n" + "\n".join(preset["workflow"])
               + "".join(f"\njudged     {key}: {why}" for key, why in preset.get("judged", {}).items())
               + "".join("\n" + line for line in outside(preset)))
+    elif args[:1] == ["apply"] and len(args) == 4 and args[3] == "--local":
+        sys.stdout.reconfigure(encoding="utf-8")
+        print("\n".join(apply_local(args[1], Path(args[2]))))
     elif args[:1] == ["apply"] and len(args) in (3, 4) and args[3:] in ([], ["--install-tools"]):
         sys.stdout.reconfigure(encoding="utf-8")
         sys.path.insert(0, str(G))
@@ -212,3 +301,6 @@ if __name__ == "__main__":
         print("\n".join(apply(args[1], Path(args[2]))))
     else:
         print(__doc__)
+        # Words it does not know are a refusal, not the guide: a setup script that ran `apply ... --local` on a
+        # copy without --local read exit 0 and every cloud session started without the preset (2026-11-24).
+        sys.exit(2 if args else 0)
