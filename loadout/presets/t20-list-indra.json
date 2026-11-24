@@ -1,6 +1,6 @@
 {
   "name": "t20-list-indra",
-  "for": "Ticket 20 arm, on the long task: lean-long with indra listed as a skill of the repo: Claude may use it or not. Everything else is lean-long, unchanged.",
+  "for": "Ticket 20 arm, on the long task. Baseline t20-pc (lean-long with caveman and context7 on, as on Max's PC), plus: indra listed as a skill of the repo: Claude may use it or not.",
   "pieces": [
     "deny.base",
     "tools.lean",
@@ -14,6 +14,7 @@
     "cache.keep",
     "compact.base",
     "subagents.base",
+    "plugins.on --on caveman@caveman --on context7@claude-plugins-official",
     "skills.lang --skill indra"
   ],
   "env": {
@@ -46,7 +47,7 @@
     "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest"
   },
   "workflow": [
-    "PRESET t20-list-indra (lean-long plus skills.lang; ticket 20 arm)",
+    "PRESET t20-list-indra (ticket 20 arm on t20-pc plus skills.lang)",
     "1. Locate with cards: `fractal.py find`, then `open` one card down. Read by line range, never a whole big file.",
     "2. Fewer turns: batch independent reads and commands into one message. Every turn re-reads the whole prefix.",
     "3. Wide reading goes to a subagent (haiku) that returns a card, not the files. Library docs through context7.",
@@ -56,12 +57,8 @@
   ],
   "outside": [
     {
-      "needs": "plugin:context7@claude-plugins-official",
-      "how": "claude plugin install context7@claude-plugins-official (step 3)"
-    },
-    {
-      "needs": "plugin:caveman@caveman",
-      "how": "claude plugin marketplace add JuliusBrussee/caveman, then claude plugin install caveman@caveman"
+      "needs": "hand:the plugins it switches on, installed on this machine",
+      "how": "claude plugin marketplace add JuliusBrussee/caveman; claude plugin install caveman@caveman; claude plugin install context7@claude-plugins-official"
     },
     {
       "needs": "hand:the graphify server",
