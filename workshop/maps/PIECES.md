@@ -23,6 +23,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/cache/cache.keep` | Have /model ask, with the cost, before a mid-session switch empties a warm prompt cache. |  | full, knowing, max, recall, savers, swarm |
 | `kits/compact/compact.base` | Make a long session's summary keep what matters: the owner's rulings in their own words, open questions, unfinished files. |  | full, knowing, max |
 | `kits/deny/deny.base` | Deny rules for what cannot be taken back: secrets read into the transcript, rewritten or deleted GitHub history, thrown-away uncommitted work. |  | knowing, lean, max, project, recall, swarm |
+| `kits/deny/deny.tools` | Deny the tools a coding repo never calls, so their schemas leave every request of every session. | not benched yet: run the full bench |  |
 | `kits/fractal/fractal.base` | Give a workspace the fractal recall: one small card per scale, the root card shown at session start. |  | full, knowing, max, recall, swarm |
 | `kits/fractal/fractal.herdr` | Let a lead hand one subtree of the fractal to a herdr helper and read one card back. |  | full, knowing, max, swarm |
 | `kits/fractal/fractal.obsidian` | Show the fractal in the workspace's Obsidian vault: notes for its folders and groups, and one canvas. |  | full, knowing, max |
