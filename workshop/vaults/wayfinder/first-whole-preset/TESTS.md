@@ -5,10 +5,10 @@ change of a grade, one row each. Update a line in place and move the old value i
 second value for the same fact. Raw rows: `workshop/bench/usage.txt`. Full tables and readings: ticket 17.
 
 ## L0 bindu
-contest for cheapest right setup; all rows before Nov 24 2026 08:40 are NOT VALID as results (the hidden test lay in every copy; 7 of 43 sessions opened it); bench fixed, contest restarted clean Nov 24
+contest for cheapest right setup; all wide-task rows before Nov 24 2026 08:30 are NOT VALID as results (the hidden test lay in every copy; 7 of 43 sessions opened it); bench fixed, contest restarted clean Nov 24
 
 ## L1 sutra
-[void] every wide-task row with sheet label b3d04fd9397b or a0e042b033ff = lead only, never a result; because the copy held the hidden test and the pages describing the task (found Nov 24 after Max asked "is the contest valid?"); was treated as valid until Nov 24 08:40
+[void] every wide-task row with sheet label b3d04fd9397b or a0e042b033ff = lead only, never a result; because the copy held the hidden test and the pages describing the task (found Nov 24 after Max asked "is the contest valid?"); was treated as valid until Nov 24 08:30
 [rule-key] a copy never holds the sheet's folder nor what the sheet lists under `hide`; because of [void]
 [rule-win] RECEIPT only when every run without costs more than every run with; >=3 runs a side; because one arm has cost 2.0-2.6x apart on the same task
 [rule-round] rows from another machine or another sheet label = another round, never pooled; because cloud != PC, and the wide task's ask changed Nov 24
@@ -25,7 +25,8 @@ contest for cheapest right setup; all rows before Nov 24 2026 08:40 are NOT VALI
 [hybrids] 8 cross-* presets built Nov 24 before round 1 was read, not run; cross-prefix-rtk, cross-cards-helper, cross-long-helper carry a parent that lost round 1
 [heirs] 6 heir-* presets built Nov 24 after round 1 was read, each follows a named lead (all-short, all-early, all-trimmed, start-small, sutra-recipes, long-dry); not run
 [field] 38 contestants = bare, lean-long, lean-deep, lean-lang + 20 race-* + 8 cross-* + 6 heir-*; full table in the perm handoffs note of Nov 24 08:45
-[next] round 2 running since Nov 24 (Max: "resume the contest"): the 10 entries under $0.41 + bare, 2 more runs each, and the 14 cross-/heir- entries 1 run each; was paused Nov 24 because Max said "do not worry about the contest yet"
+[next] clean round running since Nov 24 08:30: all 36 arms x1 (bare, lean-long, 20 race-*, 8 cross-*, 6 heir-*), sonnet, wide task, copies without the key; then 2 more runs for the leaders and bare; was "round 2" on the old copies until it was stopped after 3 runs
+[other-session] session 012R3Cndw8 re-runs the read-saver arms on the fixed bench (opus, 5 runs an arm), branch claude/bold-mccarthy-bjymxy, a draft PR against this branch; do not re-run them here (src: its message Nov 24 08:34)
 [caveat-r2] round 2 runs on a repo with 14 more presets than round 1 (same sheet label a0e042b033ff); the grade was re-proven on it with the reference solution before the round
 index: rounds grades machines
 
