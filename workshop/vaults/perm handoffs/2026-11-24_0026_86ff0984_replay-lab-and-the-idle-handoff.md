@@ -154,7 +154,7 @@ The data agrees. What makes a long session dear is not what it starts with but w
 
 <!-- live things only, one line each, each marked: seen live / measured / simulated / read / not checked -->
 - `cache.handoff`, size trigger and closing check: **seen live** (haiku, headless). Code started the note with the prompt verbatim; the session filled 15 sections, 7,228 bytes, none left empty.
-- `cache.handoff`, the 50-minute idle timer: **not checked**. It rests on `asyncRewake` as the hooks page describes it.
+- `cache.handoff`, the idle timer: **seen live** at 01:26 on 2026-11-24, with the wait set to 2 minutes. An interactive session Max started was woken 2 minutes 2 seconds after it stopped and finished its note 74 seconds later (4,877 bytes, no section empty). The full 50 minutes have not been waited out.
 - Stack `handoff` (`packet.state` + `cache.handoff`): **seen** applied to two empty repos, `STACK OK handoff`.
 - `compact.window`, window 300,000: **seen live**. Compacted at 271,080 tokens; 60 of 60 codes recalled, 39 of 39 from before the compaction; $5.18 at list price against $5.94 for the control that never compacted. One run each.
 - Idle returns: **measured**. 294 returns after an hour or more wrote 91,760,705 tokens again: 10.4% of all cost, 25.5% of the last 14 days.
@@ -219,7 +219,8 @@ The data agrees. What makes a long session dear is not what it starts with but w
 <!-- what is undecided / what to do meanwhile -->
 | Gate | Meanwhile |
 |---|---|
-| Does `asyncRewake` wake an idle session in the desktop app? | the timer is unproven; the size trigger works |
+| Does the timer wake a session in the desktop app's Code tab, and after a real 50 minutes? | it wakes a terminal session at 2 minutes (seen); install the stack in a repo and leave a large session idle to see the rest |
+| The checkup's one time limit for hooks | Max, 2026-11-24: "THe rule gets a exception for that hook." It is in `settings_merge.LONGER` |
 | Compaction in Max's own settings ("I still don't know about that compaction thing") | off, as he left it; idle returns keep costing until the handoff rhythm is in use |
 | Where each repo's handoffs go | with `GHM_HANDOFF_DIR` unset, the repo's own handoff folder; for GithubMaster, this vault, by hand |
 | `compact.window` in lean-long, now that a handoff replaces compaction | both are there; decide after the idle test |
@@ -249,7 +250,7 @@ About the method: the replay lab, the cost ledger, the fit, three rounds of simu
 
 The session leaned to method until Max forced a live run. That run took one command and settled what hours of simulation had not. The lesson is the one in his own goal-drift detector: prefer the thing that can be wrong.
 
-**The one most valuable next act:** watch the idle timer wake a real session. Three minutes.
+**The one most valuable next act:** that was "watch the idle timer wake a real session", and Max did it: it woke. Next: install the stack in a repo he works in, and score what a fresh session recalls from the note it is handed.
 
 ## First commands
 
@@ -305,6 +306,6 @@ Leave it for three minutes. **Stop and check:** did the session speak by itself,
 <!-- what transfers well / what was simulated, not observed / what is live and unsolved -->
 **Transfers well:** the measured ledger (two passes written apart agree: 62,611 requests against 62,624); the live compaction result; the hook's size trigger and closing check; the block by code above.
 
-**Simulated, not observed:** every saving figure for a handoff, for idle compaction and for the window; the 50-minute timer.
+**Simulated, not observed:** every saving figure for a handoff, for idle compaction and for the window; the timer at its real 50 minutes (it was seen at 2).
 
-**Live and unsolved:** whether `asyncRewake` wakes a session; what a fresh session recalls from a handoff; idle compaction; and plan usage itself, which the meter shows only in whole percents (weekly use went from 31% to 35% during this session, with other sessions drawing on it too).
+**Live and unsolved:** whether the timer also wakes a desktop-app session; what a fresh session recalls from a handoff; idle compaction; and plan usage itself, which the meter shows only in whole percents (weekly use went from 31% to 35% during this session, with other sessions drawing on it too).
