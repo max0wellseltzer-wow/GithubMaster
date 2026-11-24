@@ -117,3 +117,4 @@
 2026-11-24T09:03 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 1,124,059 tokens | 139 s | $0.48 | wide-exam.toml c8fc1f123a30 | arm race-reads
 2026-11-24T09:05 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 761,391 tokens | 103 s | $0.31 | wide-exam.toml c8fc1f123a30 | arm race-recipes
 2026-11-24T09:07 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 993,025 tokens | 130 s | $0.45 | wide-exam.toml c8fc1f123a30 | arm race-resume
+2026-11-24T09:10 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 1,439,443 tokens | 195 s | $0.76 | wide-exam.toml c8fc1f123a30 | arm race-rtk
