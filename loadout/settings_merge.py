@@ -13,7 +13,8 @@ another's entries.
     check(repo, commands)          config/checks.txt: commands that must pass before a session ends
                                    (checks/gate/gate.base runs them). The list is protected here: only
                                    an installer adds a line, and no session edits or removes one.
-    unhook(repo, needle)           .claude/settings.json: a piece removes its own retired hook
+    unhook(repo, needle, matcher)  .claude/settings.json: a piece removes its own retired hook; with `matcher`,
+                                   only the groups on exactly that matcher
     piece(path)                    another piece's install.py, imported by path
     allow_new(repo, patterns)      config/allowed-new.txt: where a kit's files may go, which
                                    every layout guard reads, so a kit's files are never strays
@@ -156,14 +157,17 @@ def piece(path: Path):
     return module
 
 
-def unhook(repo: Path, needle: str) -> int:
+def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
     """Remove every hook group whose command mentions `needle`. For a piece retiring its OWN old hook
-    when it is run on an older workspace; never for another piece's. Returns how many were removed."""
+    when it is run on an older workspace; never for another piece's. Returns how many were removed.
+    A piece whose hook kept its command and changed only its matcher names the old `matcher`: without it the
+    hook it has now is removed too and added back at the end of the list, so a second install moves it."""
     target = Path(repo) / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     removed = 0
     for event, groups in list(settings.get("hooks", {}).items()):
-        kept = [group for group in groups if not any(needle in hook.get("command", "") for hook in group.get("hooks", []))]
+        kept = [group for group in groups if (matcher is not None and group.get("matcher") != matcher)
+                or not any(needle in hook.get("command", "") for hook in group.get("hooks", []))]
         removed += len(groups) - len(kept)
         if kept:
             settings["hooks"][event] = kept
@@ -341,6 +345,16 @@ def selftest() -> int:
         servers = json.loads((repo / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]
         if set(servers) != {"other", "graphify"}:
             problems.append("mcp_server dropped another server")
+        old, new, other = ({"matcher": m, "hooks": [{"type": "command", "command": c}]}
+                           for m, c in (("Bash", "python x_y.py"), ("Bash|PowerShell", "python x_y.py"), ("Read", "python z.py")))
+        (repo / ".claude/settings.json").write_text(json.dumps({"hooks": {"PostToolUse": [old, new, other]}}), encoding="utf-8")
+        gone = unhook(repo, "x_y.py", "Bash")
+        left = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]["PostToolUse"]
+        if gone != 1 or left != [new, other]:
+            problems.append("unhook with a matcher did not remove exactly the group on that matcher, in place")
+        if unhook(repo, "x_y.py") != 1 or unhook(repo, "z.py") != 1 or json.loads(
+                (repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]:
+            problems.append("unhook without a matcher did not remove every group that names the script")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
