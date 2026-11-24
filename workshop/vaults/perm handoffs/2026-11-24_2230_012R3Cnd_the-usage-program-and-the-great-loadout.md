@@ -69,6 +69,13 @@ knocks, and the rest stay dark and free. This is how 888 skills are used literal
    weightings, and the next object taken from the softenings. The open hole: intensities are still self-written;
    have a different session score them.
 
+**Max's ruling on the 888, word for word (after this note was first written):** "yes you don't install the 555 and
+333 and more you reverse engineer and if you need to install and then delete then thats what you need to do to get
+that to happen". So each skill is taken apart, not hung: install it in a throwaway copy, run it on a real task,
+measure it with the bench, write down the one mechanism that did the work (a rule, a check, a format, a script),
+then remove it. The mechanisms that measure as SAVES become GithubMaster pieces or lines of the lamp's catalogue;
+the skill itself stays in the library, dark and free. Log each one: skill, mechanism, row, verdict, removed (yes).
+
 ## How to work, learned the hard way here
 - The Workflow tool was denied by permissions 3 times this session; Agent helpers worked. Ask Max to pick Auto mode.
 - Every helper's "still waiting" stop wakes the lead and re-reads its whole history: tell helpers to wait in one
