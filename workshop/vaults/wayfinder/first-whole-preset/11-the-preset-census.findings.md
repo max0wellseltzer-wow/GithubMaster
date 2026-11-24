@@ -6,10 +6,10 @@ are a lead until a row is measured. "repo" = a project's .claude/settings.json (
 
 | lever | where | effect | repo | in lean-long |
 |---|---|---|---|---|
-| deny a tool by bare name | permissions.deny | its schema leaves requests (docs: only for tools not deferred by tool search; measured here: 32,136 to 15,153 tokens for built-in tools) | yes | deny.tools |
-| tool search | ENABLE_TOOL_SEARCH | MCP schemas load on demand; `auto:N` loads up front under N% | yes (env) | deny.tools |
+| deny a tool by bare name | permissions.deny | its schema leaves requests (docs: only for tools not deferred by tool search; measured here: 32,136 to 15,153 tokens for built-in tools) | yes | tools.lean |
+| tool search | ENABLE_TOOL_SEARCH | MCP schemas load on demand; `auto:N` loads up front under N% | yes (env) | env |
 | alwaysLoad | .mcp.json per server | forces a server's tools up front | yes | not set |
-| skill listing | skillListingBudgetFraction, skillListingMaxDescChars, skillOverrides, `disable-model-invocation` | listing size; name-only; hidden | yes (MaxDescChars: not stated) | 3% in deny.tools |
+| skill listing | skillListingBudgetFraction, skillListingMaxDescChars, skillOverrides, `disable-model-invocation` | listing size; name-only; hidden | yes (MaxDescChars: not stated) | 3% in settings |
 | CLAUDE.md | claudeMdExcludes; CLAUDE_CODE_DISABLE_CLAUDE_MDS | skip some or all | yes | not set |
 | auto memory | autoMemoryEnabled | MEMORY.md, up to 200 lines or 25 KB | yes | not set |
 | bare mode | CLAUDE_CODE_SIMPLE=1 (= --bare) | minimal prompt, Bash/Read/Edit only | env | arm to test |
