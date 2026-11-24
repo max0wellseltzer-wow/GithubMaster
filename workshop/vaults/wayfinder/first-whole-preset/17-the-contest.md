@@ -1,0 +1,53 @@
+type: experiment
+status: open (built 2026-11-24; no entry has a bench row yet)
+
+## Question
+
+Which setup saves the most usage over long work? Max, 2026-11-24: "build literally 20 distinct unique, completely
+uniquely arranged-fitted stacks (or presents, or maps or stackables) all designed as experiments in a contest to
+see which stack setup actually saves the most tokens long term."
+
+## The 20 entries
+
+Each is a preset, `loadout/presets/race-<name>.json`, and answers one question. Every one was applied to a fresh
+repo on 2026-11-24 (exit 0). The references they race against: `bare`, `lean-long`, `lean-deep`, `lean-lang`.
+
+| Entry | The one question it answers | What is in it |
+|---|---|---|
+| `race-caps` | Do output caps alone save? | no piece; three output limits |
+| `race-tools` | Does the tool cut alone carry the saving? | tools.lean |
+| `race-trim` | Do the two output savers alone pay? | trim.pointer, cache.keep |
+| `race-rtk` | Does rtk alone pay? | rtk.base |
+| `race-prefix` | How much is saved before anyone types? | tools.lean, plugins.lean, skill listing 3%, auto memory off |
+| `race-cards` | Do the cards alone pay? | graphify.base, fractal.base, fractal.rules |
+| `race-map` | Does graphify's map at start beat cards on demand? | graphify.base+map, trim.pointer |
+| `race-reads` | Do the three read savers pay on their own? | reads.once, reads.outline, reads.fence |
+| `race-resume` | Is stopped-and-resumed work cheaper with a code-written packet? | packet.state, compact.base, cache.keep |
+| `race-helper` | Does a lead that hands reading to haiku helpers pay? | graphify.base, fractal.base, fractal.herdr, subagents.base |
+| `race-haiku` | Do haiku subagents pay with no helper tool and no cards? | subagents.base |
+| `race-short` | lean-long with a 5-minute prompt cache | lean-long's pieces |
+| `race-early` | lean-long compacting at 70% | lean-long's pieces |
+| `race-wide` | lean-long with a 300,000 compaction window | lean-long's pieces |
+| `race-sutra` | Does sutra for Claude's own notes pay? | tools.lean, trim.pointer, skills.lang (sutra) |
+| `race-longrun` | Do longrun and ops-lean pay on long work? | packet.state, skills.lang (longrun, ops-lean) |
+| `race-indra` | Does layered memory pay? | memory.base, skills.lang (indra) |
+| `race-recipes` | Does a solved task's recipe save turns? | tools.lean, trim.pointer, memory.recipes |
+| `race-denytools` | deny.tools against tools.lean | deny.base, deny.tools, trim.pointer, cache.keep |
+| `race-all` | Does everything at once still save? | lean-deep's pieces, fractal.herdr, four languages |
+
+## The rules of the contest
+
+1. Same task, same model, same machine for every entry in a round. Rows from another machine are another round.
+2. A round is at least three runs an entry. One run is a lead: the same arm has cost 2.0 and 2.6 times apart.
+3. A wrong answer loses, whatever it cost.
+4. The score is the billed total (`cost_list_usd`), then turns. `benchGHM.py --rent` gives the verdict against bare.
+5. "Long term" needs long tasks: `long-task/long-exam.toml` and `resume-exam.toml` (they need C:/Autotrade.3), and
+   `read-task/wide-exam.toml` (runs anywhere, on GithubMaster itself). On sonnet-5-5 no session calls Read, so
+   `race-reads` can only be judged on opus.
+6. An entry that does not beat `bare` in two rounds is deleted. The winner's lever goes into lean-long.
+
+## One round
+
+    python -B workshop/bench/benchGHM.py --exam . --questions workshop/vaults/wayfinder/first-whole-preset/read-task/wide-exam.toml --model sonnet --arm bare --arm lean-long --arm race-caps --arm race-tools ...
+
+About $0.40 and 2 to 5 minutes a run on sonnet (one bare run, 2026-11-24, cloud). 22 arms, three runs: about $26.
