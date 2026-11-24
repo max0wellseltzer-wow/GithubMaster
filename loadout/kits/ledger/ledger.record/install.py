@@ -10,11 +10,16 @@ are never pooled). The
 file is indra's codebook form: an append-only log, and above it one current line an arm, rewritten from the log.
 Why: a result that lives only in a session is lost with it (Max, 2026-11-24: "Record your tests well").
 Cost every session: nothing is read at start and no hook is wired; the file is read only when someone asks.
-Quality floor: 100 of 100 rows written by two writers at once are read back, none twice (the selftest runs it).
+Quality floor: 100 of 100 rows written by two writers at once are read back, none twice (the selftest runs it);
+a bench row that is not plainly a run (a cut-short line, a NaN, text or true as a cost, a `|` or `#` in its
+name, a file with a byte order mark or not in UTF-8) is skipped and counted or refused, never guessed at (ledger.py --selftest).
 Kill test: one row lost or doubled there. Measured: not measured on the bench (it changes no session).
+The tool's own selftest runs first and a failing tool is not installed. Refuses a <repo> that is not a folder.
 Safe to run again.
 """
 
+import contextlib
+import io
 import shutil
 import subprocess
 import sys
@@ -22,17 +27,26 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 G = HERE.parents[2]
-sys.path.insert(0, str(G))
+sys.path[:0] = [str(G), str(HERE)]
 import settings_merge  # noqa: E402
+import ledger  # noqa: E402
 
 FILE = "config/ledger.md"
 
 
 def install(repo: Path) -> Path:
     repo = Path(repo).resolve()
+    if not repo.is_dir():
+        raise SystemExit(f"ledger.record: {repo} is not a folder; nothing installed")
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        failed = ledger.selftest()
+    if failed:
+        raise SystemExit("ledger.record: its selftest failed; nothing installed\n" + said.getvalue())
     dest = repo / ".claude" / "hooks" / "ledger.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "ledger.py", dest)
+    settings_merge.name_in_readme(repo, ".claude/hooks/ledger.py", "kits/ledger/ledger.record")
     settings_merge.allow_new(repo, [FILE], "ledger.record")
     return dest
 
@@ -41,12 +55,22 @@ def selftest() -> int:
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
     tool = install(repo)
+    first = tool.read_bytes()
     install(repo)
+    bad += ["the second install changed the tool"] * (tool.read_bytes() != first)
     allowed = (repo / "config" / "allowed-new.txt").read_text(encoding="utf-8")
     bad += ["the ledger file is allowed twice"] * (allowed.count(FILE) != 1)
+    try:
+        install(repo / "absent")
+        bad.append("a missing repo was not refused")
+    except SystemExit:
+        bad += ["the refusal wrote into the missing repo"] * (repo / "absent").exists()
 
     def run(*args: str) -> subprocess.CompletedProcess:
         return subprocess.run([sys.executable, "-S", "-B", str(tool), *args], cwd=repo, capture_output=True, text=True)
+
+    alone = run("--selftest")
+    bad += ["the copied tool does not pass alone: " + alone.stdout + alone.stderr] * (alone.returncode != 0)
 
     def writer(arm: str) -> subprocess.Popen:      # 50 runs from one process, while another does the same
         code = (f"import sys; sys.argv=['x']; sys.path.insert(0, {str(tool.parent)!r}); import ledger\n"
@@ -81,13 +105,13 @@ def selftest() -> int:
         "0 rows added" not in run("from-usage", "usage.txt").stdout or "[s.toml@abc:q1@cloud|m|bare] runs 1; right 0" not in run("show").stdout)
     for item in bad:
         print("  " + item)
-    print("LEDGER RECORD FAILED" if bad else "LEDGER RECORD OK (100 rows from two writers, decisions, a usage file)")
+    print("LEDGER RECORD FAILED" if bad else "LEDGER RECORD OK (100 rows from two writers, decisions, a usage file, bad input)")
     return 1 if bad else 0
 
 
 if __name__ == "__main__":
     import argparse
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("repo", nargs="?", type=Path)
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
