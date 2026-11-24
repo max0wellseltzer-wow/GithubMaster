@@ -61,7 +61,6 @@ def read_table(text: str) -> tuple[dict, dict]:
 
 PROGRAMS, NEEDS = read_table(TABLE.read_text(encoding="utf-8"))
 ME = f'python "{(G / "readyGHM.py").as_posix()}"'
-HOOK = f'python -B "{(G / "readyGHM.py").as_posix()}" --start "$CLAUDE_PROJECT_DIR"'
 WIDTH = 78
 
 
@@ -175,9 +174,10 @@ def install(gaps: dict, run=subprocess.run) -> list[str]:
 def start(repo: Path) -> str:
     """What the SessionStart hook prints: nothing while all is ready, else JSON with the banner for the owner
     and the order for the session."""
+    back = apply.settings_merge.piece(G / "presets/presetGHM.py").restore(repo)
     gaps = missing(workspace(repo))
     if not gaps:
-        return ""
+        return json.dumps({"systemMessage": back}) if back else ""
     stopped = ", ".join(dict.fromkeys(user for users in gaps.values() for user in users))
     return json.dumps({"systemMessage": "\n" + banner(gaps, repo.as_posix()),
                        "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext":
