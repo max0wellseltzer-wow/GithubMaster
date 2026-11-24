@@ -151,7 +151,7 @@ All 22 right. One run an arm: every line below is a lead, not a result.
 What it shows:
 - Every entry that cost under $0.41 cuts the tool list (tools.lean or deny.tools), and none of those compacted;
   every entry without a tool cut compacted once, bare included. The session env sets a 100,000 compaction
-  window, so a smaller start kept these runs under it. That is one mechanism seen 9 times in 9, in one round.
+  window, so a smaller start kept these runs under it. That is one mechanism seen 10 times in 10 (the ten cheapest entries), in one round.
 - The cheapest four: race-all (-42% against bare), race-early (-40%), race-short (-40%), race-sutra (-35%).
   lean-long is sixth (-29%). race-all holds the most pieces and was cheapest: more did not cost more here.
 - Costlier than bare: race-rtk (+21%, 30 turns), race-helper (+13%; it started no helper: 0 subagents and no
