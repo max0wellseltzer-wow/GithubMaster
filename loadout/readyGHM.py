@@ -97,7 +97,7 @@ def workspace(repo: Path) -> list[str]:
         sys.path.insert(0, str(G / "presets"))
         import presetGHM
         name = (record.read_text(encoding="utf-8").split() or [""])[0]
-        pieces += presetGHM.presets().get(name, {}).get("pieces", [])
+        pieces += [piece.split()[0] for piece in presetGHM.presets().get(name, {}).get("pieces", [])]
     return pieces
 
 
