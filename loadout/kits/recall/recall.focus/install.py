@@ -23,12 +23,13 @@ Seen on real data, 2026-11-24: memory = the 22 handoff notes at the top of Max's
 note it read whole; haiku answered from this hook's context and, in other calls, from all 22 notes; one sonnet
 judge graded both against the key. Whole memory 31 of 36 right, this context 28 of 36: 3 below, so the kill
 test is met and the floor is NOT met (7 questions only the whole memory got, 4 only this context got). The
-passage a question was written from was in the context 29 times in 36. Contexts were 1,070 real tokens on
-average (largest 1,210, the label line included), 1.35% of the whole memory. Not measured: a bench row.
+passage a question was written from was in the context 29 times in 36. Contexts were 1,086 to 1,206 real tokens,
+median 1,116 (haiku's count, recounted; the label line included), 1.4% of the whole memory. Not measured: a bench row.
 Safe to run again.
 """
 
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -51,7 +52,7 @@ def focus_source() -> str:
 def configure(repo: Path, **values) -> dict:
     """Merge values into .claude/recall.json: a list grows by what it lacks, anything else is set."""
     target = Path(repo) / CONF
-    conf = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
+    conf = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     for key, value in values.items():
         conf[key] = conf.get(key, []) + [v for v in value if v not in conf.get(key, [])] if isinstance(value, list) else value
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -91,16 +92,39 @@ def selftest() -> int:
     hooks = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["UserPromptSubmit"]
     bad += ["installed twice, the hook or a path is doubled"] * (len(hooks) != 1 or conf["paths"] != ["notes", "notes/README.md"])
 
-    def ask(prompt: str) -> str:
-        done = subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "recall_focus.py")], cwd=repo,
-                              input=json.dumps({"cwd": str(repo), "prompt": prompt}), capture_output=True, text=True, encoding="utf-8")
-        bad.extend([f"the hook failed: {done.stderr[-300:]}"] * bool(done.returncode))
-        return json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"] if done.stdout.strip() else ""
+    def ask(prompt: str, cwd: Path = repo, top: bool = True, raw: bytes | None = None) -> str:
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"} | {"PYTHONIOENCODING": "cp1252"} | ({"CLAUDE_PROJECT_DIR": str(repo)} if top else {})
+        done = subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "recall_focus.py")], cwd=cwd, env=env,
+                              input=raw if raw is not None else json.dumps({"cwd": str(cwd), "prompt": prompt}).encode(), capture_output=True)
+        bad.extend([f"the hook failed: {done.stderr[-300:]!r}"] * bool(done.returncode))
+        out = done.stdout.decode("utf-8")
+        return json.loads(out)["hookSpecificOutput"]["additionalContext"] if out.strip() else ""
 
-    given = ask("which tool says whether the pieces installed in a workspace are present, current and running?")
+    question = "which tool says whether the pieces installed in a workspace are present, current and running?"
+    given = ask(question)
     bad += ["the passage that answers was not given"] * ("doctorGHM.py" not in given)
+    bad += ["the passage that answers was not ranked first"] * ("doctorGHM.py" not in (given.split("\n[", 2) + [""])[1])
     bad += [f"{len(given)} characters given: over the budget"] * (len(given) > 2 * 1500)
     bad += ["the reader instruction of focus.py was passed to a working session"] * ("NOT IN CONTEXT." in given[-200:])
+    git = subprocess.run(["git", "init", "-q", str(repo)], capture_output=True).returncode == 0
+    bad += ["a session cd'd into a subfolder was given nothing"] * any(
+        "doctorGHM.py" not in ask(question, repo / "notes", top) for top in [True] + [False] * git)
+    for raw in (b"", b"not json", b"null", b"[1, 2]", b'"x"'):
+        ask("", raw=raw)                        # each must exit 0; a failure is said by ask
+    odd = "\ufeff" + json.dumps({"cwd": str(repo), "prompt": question + " \U0001F600 \u0141"}, ensure_ascii=False)
+    bad += ["a prompt with a BOM, an emoji or a \u0141 (read as cp1252) gave nothing"] * ("doctorGHM.py" not in ask("", raw=odd.encode("utf-8")))
+    conf_file = repo / CONF
+    for text in ("{not json", '{"paths": ["notes"], "budget": "many"}', "\ufeff" + json.dumps(conf)):
+        conf_file.write_text(text, encoding="utf-8")
+        given_now = ask(question)                # each must exit 0; a failure is said by ask
+    bad += ["a recall.json with a BOM gave nothing"] * ("doctorGHM.py" not in given_now)
+    bad += ["installing over a recall.json with a BOM lost its paths"] * (install(repo, ["notes"])["paths"] != conf["paths"])
+    try:
+        os.symlink(repo / "gone.md", repo / "notes" / "gone.md")
+        ask(question)                           # a broken link in the memory: exit 0
+        os.remove(repo / "notes" / "gone.md")
+    except OSError:                             # no symlinks here (Windows without the right)
+        pass
     bad += ["a slash command or a two-word prompt was given passages"] * bool(ask("/clear the doctor") or ask("doctor GHM"))
     bad += threaded(repo, ["which tool says whether the pieces installed in a workspace are present, current and running?",
                            "how is a preset applied to a workspace, and what if a piece is missing?",
