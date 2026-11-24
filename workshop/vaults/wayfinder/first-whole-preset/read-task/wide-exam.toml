@@ -6,6 +6,10 @@
 # Graded by hidden_test_wide.py (it runs hidden_test_rent_csv.py too), put into the copy only after the session ends.
 # Proven 2026-11-24: a reference solution passes it; the repo as committed fails it.
 
+# Left out of every copy, with this folder itself: the pages that describe this task and its grade, and what a
+# session left in scratch/. Before 2026-11-24 they were in the copy, and some sessions opened the hidden test.
+hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch"]
+
 session_env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW = "100000" }
 
 [[q]]
