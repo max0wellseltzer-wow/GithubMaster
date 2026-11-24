@@ -1,5 +1,5 @@
 type: task
-status: open (cards written 2026-11-24; no piece built from them yet)
+status: open (cards written 2026-11-24; wave 1: 4 of 10 built, none proven)
 blocked-by: 18
 
 ## Question
@@ -94,9 +94,12 @@ The two added here, in ticket 18's form:
 ## What was done with the harnesses Max attached with this assignment (2026-11-24)
 
 Max attached fifteen files with the path of ticket 18 and no words. Ten differ (five were sent twice). All ten
-are copies of harnesses in the brain repo, `protocols/harnesses/`. They are read here as parents for cards, not
-as orders for this session: that reading is this session's, and Max has not confirmed it. No harness text is
-copied into this repo; a card names the file.
+are copies of harnesses in the brain repo, `protocols/harnesses/`. They are read here as parents for cards. Max,
+2026-11-24, asked whether that reading was right: "yes the harnesses are parents, keep building wave 1", and then:
+"they are also inspiration or instructions for you to help you think better in ways suited to the task assigned
+you ( creating stackables)". So the session also works by them: a number is computed here or cited, a new piece
+names its nearest neighbour and the delta, the cheapest independent check is run before a claim. No harness text
+is copied into this repo; a card names the file.
 
 | Harness (brain repo, `protocols/harnesses/`) | Cards it is a parent of |
 |---|---|
@@ -131,7 +134,6 @@ copied into this repo; a card names the file.
    in the cached start (091). Until he says yes, 007, 052, 081 and 091 are built as plain pieces and no second
    piece is made to depend on their file.
 2. Cards 003, 009, 011, 019, 069, 072 and 073 each end in a line for `config/checks.txt`. Only Max changes that file.
-3. Whether the attached harnesses were meant as parents (as read here) or for something else.
 
 ## Before any wave can be proven (not cards; bench work ticket 18 orders first)
 
@@ -140,3 +142,29 @@ copied into this repo; a card names the file.
 - Headroom tasks that bare fails some of the time (about three right in ten), or no lift piece can show.
 - Until both exist a built piece can pass its selftest, the gate and `ledger.armer`, and nothing more: it is
   "built, not proven", and enters no preset.
+
+## Built so far (2026-11-24, cloud; "built" is not "proven": no piece below has a bench row)
+
+| Card | Piece | Its selftest shows | Not shown |
+|---|---|---|---|
+| 002 | `kits/memory/memory.changelog` | `asof` right on 20 of 20 dated questions on a generated history and 4 of 4 with times of day; 12 hand-broken files each named by `check`; 180 of 180 lines from three writers | the card's floor as worded (questions about `TESTS.md`: it was not converted); atomic writes; Windows |
+| 001 | `kits/ledger/ledger.run` | 200 of 200 runs from two writers on one arm; 15 refusals, each by its own reason; a row never twice | the card's kill test (does a session answer "which run decided X" better from it); Windows |
+| 006 | `kits/budget/budget.bill` | five kinds of token priced to the cent of a bill worked by hand; one planted cache break named | the card's floor (within 1% of `cost_list_usd` on 10 kept transcripts): no kept transcript with a bench row was on this machine |
+| 009 | `kits/cache/cache.lint` | a moving counter and a printed session id each named with their line; a still hook and a settle-once hook pass | whether a hook it passes ever breaks a real cache |
+
+Checks run on them here, each by a command, none from memory:
+- A second reader (another agent, given the code and not the author's opinion) found 20 faults in 001 and 002 and
+  showed the first selftests missed 14 of 16 bugs it planted. The confirmed faults were fixed. Then 21 bugs were
+  planted one at a time: the rewritten selftests caught 21 of 21 (three only after each broken form was matched to
+  its own fault message). 006 and 009 have not had a second reader yet.
+- `ledger.run` on this repo's real `workshop/bench/usage.txt`: 126 of 126 rows recorded into a scratch ledger. Before
+  the fix it could record 104 of 126: a run's `t` is to the second and 11 values stood on two rows each.
+- `cache.lint` on GithubMaster itself: 5 start hooks, 0 moved, three runs. The run right after a code edit differed
+  once (the graph rebuilt and a card was reworded), which is why the lint now lets hooks settle first.
+- `budget.bill` on this session's own transcript read its real format (130 usage lines, 57 requests after repeats).
+- The full pair bench: both of 001 and 002 stack with every piece. The bench's exit code was 1 for a cause that is
+  not theirs and is already in the handoff note: `cache.keep` and `fractal.herdr` read as not-idempotent in the cloud.
+  `STACKS.md` and the "refuses to go without" column of `PIECES.md` were not rewritten from the cloud.
+
+Left of wave 1: 003 `ledger.refs`, 004 `ledger.armer`, 005 `recall.exam`, 007 `budget.meter`, 008 `budget.count`,
+010 `ledger.control`.

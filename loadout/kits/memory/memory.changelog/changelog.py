@@ -17,12 +17,25 @@ The form (workshop/vaults/languages/indra.md, "Big memories: codebook form"):
 
 `set` writes the new value into L1 and the change into L2 in one step, under a lock, so the two cannot drift
 and two processes cannot lose each other's line. `check` fails a file a hand edit broke: an item on two rows
-(two current values for one fact), a row of the wrong width, a change log whose last value for a fact is not
-the one L1 shows, or whose rows for one fact do not follow each other. `asof` undoes, newest first, every change
-dated after DATE. A fact that had a value before its first row in the log reads the same at every earlier
-date: the file does not know better, and `asof` does not pretend to.
+(two current values for one fact), a row of the wrong width, an item with no name, a column or a section that
+appears twice, a date that is no date, a change log whose last value for a fact is not the one L1 shows, or
+whose rows for one fact do not follow each other. `asof` undoes, newest first, every change dated after DATE.
 
-A value holds no `|`, no `>` and no line break: each is refused, because each would be read as structure.
+What the file cannot know, and neither command pretends to: a fact that had a value before its first row in the
+log reads the same at every earlier date; an L1 value with no row in the log at all is taken as it stands.
+
+Dates. A row dated with a day and no time counts as the END of that day, everywhere: in the order of the log and
+in `asof`. A `set` with no --date is stamped in UTC, so two machines in different time zones do not refuse each
+other. A date earlier than the log's last row is refused (the log is oldest first), and so is a date more than
+a day ahead of now, which would lock out every later undated `set`.
+
+A value holds no `|`, no `>` and no line break, and no name starts with `#`: each is refused, because each would
+be read as structure. Values are stripped of spaces at both ends. The file is written with LF line ends; a
+file that had CRLF is read, and comes back with LF.
+
+The lock is a file made with O_EXCL beside the memory file. A writer waits LOCK_WAIT seconds for it and is then
+refused, with the lock's age: a lock is never taken over, because two waiters taking over one dead lock can both
+end up holding it. A lock left by a writer that died is deleted by hand, and the refusal says so.
 """
 
 from __future__ import annotations
@@ -31,13 +44,14 @@ import os
 import re
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 SECTIONS = ("L0", "L1", "L2")
 LOG_HEAD = "date|item|field|old>new|reason"
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?\Z")
-LOCK_WAIT, LOCK_STALE = 60.0, 120.0       # seconds to wait for another writer; age at which a lock was abandoned
+LOCK_WAIT = 60.0                          # seconds to wait for another writer before refusing
+AHEAD = timedelta(days=1)                 # a date further ahead of now than this is refused
 
 
 class Refused(SystemExit):
@@ -49,37 +63,58 @@ def clean(value: str, what: str) -> str:
     value = str(value).strip()
     if re.search(r"[|>\r\n]", value):
         raise Refused(f"{what} {value!r} holds a |, a > or a line break, which the file reads as structure")
+    if value.startswith("#") and what != "value":
+        raise Refused(f"{what} {value!r} starts with #, which the file reads as a heading or a comment")
     return value
 
 
+def dated(date: str) -> str:
+    """The date if it is a real one in the form this file keeps, else a refusal."""
+    try:
+        if not DATE.match(date):
+            raise ValueError
+        datetime.fromisoformat(date)
+    except ValueError:
+        raise Refused(f"{date!r} is not a date like 2026-11-24 or 2026-11-24T08:40") from None
+    return date
+
+
+def moment(date: str) -> str:
+    """A date as a string that sorts in time: a day with no time is the end of that day."""
+    return date if "T" in date else date + "T99"
+
+
 def earlier(one: str, other: str) -> bool:
-    """A day against a day and a time is compared on the day alone: `2026-11-24` is not before `2026-11-24T08:40`."""
-    size = min(len(one), len(other))
-    return one[:size] < other[:size]
+    return moment(one) < moment(other)
 
 
 def read(text: str) -> dict:
     """The file as {l0, fields, now: {item: {field: value}}, log: [(date, item, field, old, new, reason)], faults}."""
-    parts, name = {}, None
-    for line in text.replace("\r\n", "\n").split("\n"):
+    parts, name, twice = {}, None, []
+    for line in text.lstrip("\ufeff").replace("\r\n", "\n").split("\n"):
         head = re.match(r"## (L[012])\b", line)
         if head:
             name = head.group(1)
+            twice += [f"two ## {name} sections"] * (name in parts)
             parts.setdefault(name, [])
         elif name and line.strip() and not line.startswith("#"):
             parts[name].append(line.strip())
-    book = {"l0": "", "fields": [], "now": {}, "log": [], "faults": [f"no ## {s} section" for s in SECTIONS if s not in parts]}
+    book = {"l0": "", "fields": [], "now": {}, "log": [], "faults": twice + [f"no ## {s} section" for s in SECTIONS if s not in parts]}
     faults = book["faults"]
     if faults:
         return book
     faults += [f"L0 is {len(parts['L0'])} lines, not one"] * (len(parts["L0"]) != 1)
     book["l0"] = " ".join(parts["L0"])
     header, *rows = parts["L1"] or ["item"]
-    book["fields"] = header.split("|")[1:]
-    faults += ["L1's header does not start with `item`"] * (header.split("|")[0] != "item")
+    book["fields"] = [cell.strip() for cell in header.split("|")[1:]]
+    faults += ["L1's header does not start with `item`"] * (header.split("|")[0].strip() != "item")
+    faults += [f"L1's header names `{f}` twice" for f in sorted(set(book["fields"])) if book["fields"].count(f) > 1]
+    faults += ["L1's header has a column with no name"] * ("" in book["fields"])
     for row in rows:
-        item, *values = row.split("|")
-        if item in book["now"]:
+        item, *values = (cell.strip() for cell in row.split("|"))
+        if not item:
+            faults.append(f"L1 has a row with no item name: {row[:80]}")
+        elif item in book["now"]:
             faults.append(f"L1 has two rows for `{item}`: two current values for one fact")
         elif len(values) != len(book["fields"]):
             faults.append(f"L1 row `{item}` has {len(values)} values for {len(book['fields'])} fields")
@@ -87,13 +122,17 @@ def read(text: str) -> dict:
             book["now"][item] = dict(zip(book["fields"], values))
     last, before = {}, ""
     for row in parts["L2"][parts["L2"][:1] == [LOG_HEAD]:]:
-        cells = row.split("|")
-        if len(cells) != 5 or ">" not in cells[3] or not DATE.match(cells[0]):
-            faults.append(f"L2 row is not `{LOG_HEAD}`: {row[:80]}")
+        cells = [cell.strip() for cell in row.split("|")]
+        try:
+            ok = len(cells) == 5 and ">" in cells[3] and bool(dated(cells[0]))
+        except SystemExit:
+            ok = False
+        if not ok:
+            faults.append(f"L2 row is not `{LOG_HEAD}` with a real date: {row[:80]}")
             continue
         date, item, field, change, reason = cells
-        old, new = change.split(">", 1)
-        faults += [f"L2 is out of order at {date} ({item})"] * earlier(date, before)
+        old, new = (side.strip() for side in change.split(">", 1))
+        faults += [f"L2 is out of order at {date} ({item})"] * bool(before and earlier(date, before))
         faults += [f"L2 names a field L1 lacks: {field}"] * (field not in book["fields"])
         if last.get((item, field), old) != old:
             faults.append(f"L2: `{item}` {field} goes from {last[item, field]!r} to a row that says it was {old!r}")
@@ -115,47 +154,60 @@ def write(book: dict) -> str:
 
 def asof(book: dict, date: str) -> dict:
     """What L1 showed at the end of `date` (a day, or a day and a time): every later change undone."""
-    if not DATE.match(date):
-        raise Refused(f"{date!r} is not a date like 2026-11-24 or 2026-11-24T08:40")
+    date = dated(date)
     then = {item: dict(values) for item, values in book["now"].items()}
     for when, item, field, old, _new, _why in reversed(book["log"]):
-        if when[:len(date)] > date:
+        if moment(when) > moment(date):
             then.setdefault(item, {})[field] = old
     return {item: values for item, values in then.items() if any(values.values())}
 
 
 class lock:
-    """One writer at a time, on any system: a lock file made with O_EXCL. A lock older than LOCK_STALE is a
-    writer that died, and is taken over."""
+    """One writer at a time: a lock file made with O_EXCL. Never taken over (see the module's last paragraph)."""
 
     def __init__(self, path: Path):
-        self.file = Path(str(path) + ".lock")
+        self.file, self.held = Path(str(path) + ".lock"), False
 
     def __enter__(self):
         until = time.monotonic() + LOCK_WAIT
         while True:
             try:
                 os.close(os.open(self.file, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+                self.held = True
                 return self
-            except FileExistsError:
-                try:
-                    if time.time() - self.file.stat().st_mtime > LOCK_STALE:
-                        self.file.unlink()
-                        continue
-                except FileNotFoundError:
-                    continue
+            except (FileExistsError, PermissionError):      # PermissionError: Windows, while another writer deletes its lock
                 if time.monotonic() > until:
-                    raise Refused(f"{self.file} is held by another writer for over {LOCK_WAIT:.0f} s") from None
+                    try:
+                        age = f"{time.time() - self.file.stat().st_mtime:.0f} s old"
+                    except OSError:
+                        age = "age unknown"
+                    raise Refused(f"{self.file} is held ({age}) after a wait of {LOCK_WAIT:g} s. If no writer is running, "
+                                  "one died holding it: delete that file and run this again") from None
                 time.sleep(0.01)
 
     def __exit__(self, *exc):
-        self.file.unlink(missing_ok=True)
+        if self.held:
+            self.file.unlink(missing_ok=True)
+
+
+def replace(tmp: Path, path: Path) -> None:
+    """os.replace, tried again for a moment: on Windows it fails while a reader has the file open."""
+    for attempt in range(50):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if attempt == 49:
+                raise
+            time.sleep(0.05)
 
 
 def new(path: Path, l0: str, fields: list) -> None:
     path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
     book = {"l0": clean(l0, "L0"), "fields": [clean(f, "field") for f in fields], "now": {}, "log": []}
+    if not book["l0"] or "" in book["fields"] or len(set(book["fields"])) != len(book["fields"]):
+        raise Refused("L0 is one line that is not empty, and every field has a name of its own")
+    path.parent.mkdir(parents=True, exist_ok=True)
     with lock(path):                      # two makers at once: the second is refused, it does not wipe the first's rows
         if path.exists():
             raise Refused(f"{path} exists; `set` changes it")
@@ -168,14 +220,18 @@ def change(path: Path, changes, because: str, date: str = "") -> int:
     `changes` may be a function of the file as read under the lock: it returns the list, so a value worked out
     from the current one (a count) cannot be overtaken by another writer."""
     path = Path(path)
-    if date and not DATE.match(date):
-        raise Refused(f"{date!r} is not a date like 2026-11-24 or 2026-11-24T08:40")
+    ahead = (datetime.now(timezone.utc) + AHEAD).strftime("%Y-%m-%dT%H:%M:%S")
+    if date and dated(date)[:10] > ahead[:10]:
+        raise Refused(f"{date} is more than a day ahead of now (UTC): it would lock out every later `set` with no --date")
     because = clean(because, "reason")
+    if not path.is_file():
+        raise Refused(f"{path} does not exist; `new` makes it")
     with lock(path):
-        date = date or datetime.now().strftime("%Y-%m-%dT%H:%M:%S")     # read once the lock is held: a writer that waited is not early
+        # UTC, read once the lock is held: a writer that waited is not early, and no time zone is before another
+        date = date or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
         if not path.is_file():
             raise Refused(f"{path} does not exist; `new` makes it")
-        book = read(path.read_text(encoding="utf-8"))
+        book = read(path.read_text(encoding="utf-8-sig"))
         if book["faults"]:
             raise Refused(f"{path} is not well formed: " + "; ".join(book["faults"][:3]))
         if book["log"] and earlier(date, book["log"][-1][0]):
@@ -195,7 +251,7 @@ def change(path: Path, changes, because: str, date: str = "") -> int:
         if done:
             tmp = Path(str(path) + ".tmp")
             tmp.write_text(write(book), encoding="utf-8", newline="\n")
-            os.replace(tmp, path)
+            replace(tmp, path)
     return done
 
 
@@ -221,13 +277,18 @@ def main(argv: list) -> int:
     look = sub.add_parser("check")
     look.add_argument("file", type=Path)
     a = ap.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):           # a value outside the console's code page is shown as ?, not a crash
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     if a.verb == "new":
         new(a.file, a.l0, a.fields)
         return 0
     if a.verb == "set":
         print("changed" if change(a.file, [(a.item, a.field, a.value)], a.because, a.date) else "unchanged: it already says that")
         return 0
-    book = read(a.file.read_text(encoding="utf-8"))
+    if not a.file.is_file():
+        raise Refused(f"{a.file} does not exist")
+    book = read(a.file.read_text(encoding="utf-8-sig"))
     for fault in book["faults"]:
         print(fault)
     if a.verb == "check" or book["faults"]:
