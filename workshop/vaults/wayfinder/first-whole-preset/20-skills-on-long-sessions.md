@@ -89,7 +89,19 @@ against bare, round 1) is that case. A skill is **constant** only when a hook ap
   `t20-pc` plus one lever. `lean-long` itself stays an arm: it measures what caveman and context7 add.
 - Arms now (26): `t20-pc`; listed and forced for each of the 8 languages (16); `t20-compact-indra`,
   `t20-indra-both`, `t20-force-four`, `t20-force-sutra-indra`; caveman `off`, `lite`, `full`, `megacave`;
-  `t20-tokenopt`. More plugin arms follow the search for the dozen others.
+  `t20-tokenopt`.
+- The dozen others (searched 2026-11-24, each repo's marketplace file read; claims are the authors'): installed
+  here and switched off at user level (so they never load in a working session), each switched on by its own
+  arm `t20-plug-<name>` = t20-pc + that plugin: context-mode (mksglu), token-reducer (richard5mith),
+  tokeneconomizer (microsoft), codebase-memory (DeusData), claude-mem (thedotmack), basic-memory
+  (basicmachines-co), context-optimizer (egorfedorov, `cco`), llmdoc (TokenRollAI), claude-token-reducer
+  (Madhan230205), mattpocock-skills, superpowers (obra), and from the official marketplace serena,
+  pyright-lsp, remember, claude-md-management, session-report. `t20-pc-full`: every plugin Max's PC has on
+  that installs here (token-optimizer, tokeneconomizer, superpowers, mattpocock-skills).
+- Ruled out: effort-optimizer (no marketplace), llm-tldr (no marketplace), claude-context (OpenAI key),
+  lumen (needs Ollama), ooples token-optimizer (same name as alexgreensh's), memsearch (bge-m3 download).
+- Screened as installed, no setup step run: basic-memory (`/bm-setup`), llmdoc (docs first), tokeneconomizer
+  and claude-mem (learn from earlier sessions) may need runs of their own to show what they can do.
 
 ## Traps known before the first run
 
