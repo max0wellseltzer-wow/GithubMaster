@@ -28,8 +28,8 @@ a claim: no piece here has shown it, and you report the score a blind test gives
    what a bench row measures and what none does, the rounds log.
 3. `workshop/vaults/wayfinder/first-whole-preset/15-what-the-prefix-costs.md` and `16-fifty-savers.md`: what
    is already measured and already listed. Do not build what is BUILT there.
-4. `workshop/vaults/perm handoffs/2026-11-24_0611_012R3Cnc_cloud-wide-task-languages-contest.md`: what a cloud
-   session can and cannot use.
+4. The note `2026-11-24_0611_012R3Cnc_cloud-wide-task-languages-contest.md` in the `perm handoffs` vault: what
+   a cloud session can and cannot use.
 
 ## What a stackable is here (the form every one of yours must have)
 
