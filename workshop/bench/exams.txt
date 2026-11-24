@@ -112,3 +112,6 @@
 2026-11-24T08:50 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 1,367,186 tokens | 157 s | $0.53 | wide-exam.toml c8fc1f123a30 | arm race-helper
 2026-11-24T08:53 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 1,180,004 tokens | 140 s | $0.51 | wide-exam.toml c8fc1f123a30 | arm race-indra
 2026-11-24T08:55 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 914,136 tokens | 114 s | $0.44 | wide-exam.toml c8fc1f123a30 | arm race-longrun
+2026-11-24T08:58 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 1,557,939 tokens | 184 s | $0.74 | wide-exam.toml c8fc1f123a30 | arm race-map
+2026-11-24T09:00 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 800,397 tokens | 118 s | $0.37 | wide-exam.toml c8fc1f123a30 | arm race-prefix
+2026-11-24T09:03 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 1,124,059 tokens | 139 s | $0.48 | wide-exam.toml c8fc1f123a30 | arm race-reads
