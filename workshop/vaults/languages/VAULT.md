@@ -13,7 +13,7 @@ session start.
 |---|---|---|---|
 | `sutra.md` | Claude writes for Claude: notes, memory, status, context | terse English plus named-concept pointers; never on a problem to reason through | about 38% fewer tokens |
 | `sutra-glyph.md` | a long document, table or log must be sent into a chat | sends it as a dense image or chart; never for digit-exact reading | a table read at 8.8 times fewer tokens, 25 of 25 facts; its own description says 2.5 to 55 times |
-| `longrun.md` | a session or project runs long, or usage limits are near | what to load, in what form, when to start fresh; `focus.py` builds a small context per question | about 1,100 tokens a question against an 88,600-token memory, 33 of 36 right |
+| `longrun.md` | a session or project runs long, or usage limits are near | what to load, in what form, when to start fresh; `focus.py` builds a small context per question | the answer key was in the built context for 33 of 36 questions at about 1,100 tokens; the whole 88,600-token memory scored 33 of 36 |
 | `ops-lean.md` | work spans many sessions | sealed handoffs, a handbrief of at most 600 tokens, small startup, memory patches | startup about 3,500 to about 1,500 tokens |
 | `indra.md` | something must be remembered across chats | layered memory: one-line core, live decisions with reasons, details on demand | 3,700 text + 9,200 image tokens answered all 42 questions a 42,700-token log answered |
 | `indra-corpus.md` | the material is too big for a context | turns a large corpus into a tested indra memory | none given |
@@ -21,8 +21,8 @@ session start.
 | `receipt-cage.md` | a report must be checkable | every action logged with a receipt number; a script checks each claim | saves nothing; it catches false claims |
 
 The numbers are each page's own, or ticket 08's of `workshop/vaults/wayfinder/first-whole-preset/` ("Max's saving
-languages and methods"). None is a bench row of GithubMaster yet: ticket 13 there lists the arms that would measure
-them. Where Max's account skills are loaded too (a cloud session), a language is listed twice: once from the repo,
+languages and methods"). None is a bench row of GithubMaster yet: ticket 13 there lists the strategies to
+measure; no arm for these skills or for lean-lang has been run. Where Max's account skills are loaded too (a cloud session), a language is listed twice: once from the repo,
 once from the account.
 
 ## How a repo gets them

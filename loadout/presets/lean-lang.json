@@ -36,7 +36,7 @@
     "skillListingBudgetFraction": 0.03
   },
   "judged": {
-    "skills.lang": "four descriptions listed at every start (about 1,100 bytes); each language's author reports a saving, none is a bench row here yet",
+    "skills.lang": "four descriptions listed at every start (about 1,100 bytes); the numbers each page gives are its author's own (workshop/vaults/languages/VAULT.md); none is a bench row here yet",
     "compact.base": "a compaction's summary is told what to keep (Max's rulings word for word, what is open), so less is read again after it",
     "subagents.base": "every subagent pays up to 4,000 bytes; it is told the card index, so it reads less than it would by grepping",
     "CAVEMAN_DEFAULT_MODE": "shorter replies; the caveman rules exempt code, commands, commits and anything written to a file",
