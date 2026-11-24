@@ -1,0 +1,17 @@
+{
+  "name": "race-haiku",
+  "for": "Contest entry (2026-11-24), one question: Do haiku subagents for wide reading pay with no helper tool and no cards? Judged by the bench against bare and lean-long; not measured yet.",
+  "pieces": [
+    "subagents.base"
+  ],
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL": "haiku",
+    "CLAUDE_CODE_SUBAGENT_EFFORT": "medium"
+  },
+  "workflow": [
+    "PRESET race-haiku (a contest entry: follow these steps exactly)",
+    "1. Wide reading goes to a subagent (haiku) that returns a summary, not the files.",
+    "2. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "leaves_out": "cards, helper tool, caps"
+}

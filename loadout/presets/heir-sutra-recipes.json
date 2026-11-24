@@ -1,0 +1,22 @@
+{
+  "name": "heir-sutra-recipes",
+  "for": "Contest entry of the third set (2026-11-24), built after round 1 was read. It follows race-sutra (-35%) and race-recipes (-31%): the two cheap notation and memory levers on the tool cut. One run each stood behind those leads; not measured itself.",
+  "pieces": [
+    "tools.lean",
+    "trim.pointer",
+    "memory.recipes",
+    "skills.lang --skill sutra"
+  ],
+  "env": {
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1"
+  },
+  "workflow": [
+    "PRESET heir-sutra-recipes (a contest entry: follow these steps exactly)",
+    "1. A [memory.recipes] note is a past route: check it, then use it.",
+    "2. Notes for Claude: /sutra. What Max reads stays plain English.",
+    "3. A cut output names a file: grep it, do not rerun.",
+    "4. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "leaves_out": "cards, packet, helpers"
+}

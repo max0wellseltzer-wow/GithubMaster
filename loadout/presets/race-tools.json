@@ -1,0 +1,17 @@
+{
+  "name": "race-tools",
+  "for": "Contest entry (2026-11-24), one question: Does cutting unused tools alone carry the saving (lean-long without it lost most of its)? Judged by the bench against bare and lean-long; not measured yet.",
+  "pieces": [
+    "tools.lean"
+  ],
+  "env": {
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1"
+  },
+  "workflow": [
+    "PRESET race-tools (a contest entry: follow these steps exactly)",
+    "1. Fewer turns: batch independent reads and commands into one message.",
+    "2. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "leaves_out": "everything but the tool cut"
+}
