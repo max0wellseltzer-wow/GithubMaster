@@ -119,6 +119,49 @@ wording (label `b3d04fd9397b`: every opus row above, and two sonnet rows of 07:1
 are never pooled with round 1. Lesson for every later round: adding a preset changes the repo the task runs on;
 check the grade still has one right answer before spending.
 
+### 2026-11-24, round 1: 22 arms, wide task, sonnet, cloud, one run each (sheet label `a0e042b033ff`)
+
+All 22 right. One run an arm: every line below is a lead, not a result.
+
+| entry | right | $ | against bare | cache written | cache read | out | turns | seconds | Bash | other tools | refusals | compactions |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `race-all` | yes | 0.275 | -42% | 33,681 | 529,827 | 8,772 | 17 | 91 | 16 | none | 0 | 0 |
+| `race-early` | yes | 0.287 | -40% | 33,643 | 615,588 | 9,069 | 21 | 94 | 19 | Write 1 | 2 | 0 |
+| `race-short` | yes | 0.288 | -40% | 42,203 | 808,585 | 10,118 | 23 | 102 | 20 | Read 2 | 1 | 0 |
+| `race-sutra` | yes | 0.312 | -35% | 38,217 | 670,025 | 9,188 | 20 | 88 | 19 | none | 0 | 0 |
+| `race-recipes` | yes | 0.328 | -31% | 38,659 | 761,074 | 9,715 | 22 | 106 | 21 | none | 0 | 0 |
+| `lean-long` | yes | 0.337 | -29% | 40,119 | 738,455 | 10,261 | 22 | 101 | 21 | none | 2 | 0 |
+| `race-prefix` | yes | 0.350 | -27% | 43,545 | 765,347 | 9,892 | 20 | 114 | 19 | none | 0 | 0 |
+| `race-denytools` | yes | 0.356 | -25% | 48,654 | 728,369 | 8,831 | 22 | 103 | 21 | none | 2 | 0 |
+| `race-tools` | yes | 0.370 | -22% | 46,578 | 750,884 | 10,873 | 19 | 101 | 18 | none | 0 | 0 |
+| `race-wide` | yes | 0.406 | -15% | 45,145 | 1,028,810 | 12,196 | 27 | 156 | 24 | Read 2 | 1 | 0 |
+| `race-trim` | yes | 0.413 | -13% | 45,336 | 1,098,227 | 11,842 | 22 | 118 | 19 | Read 1 | 0 | 1 |
+| `race-caps` | yes | 0.418 | -12% | 47,510 | 895,903 | 13,540 | 18 | 118 | 16 | none | 0 | 1 |
+| `race-reads` | yes | 0.436 | -9% | 49,436 | 909,466 | 13,802 | 19 | 125 | 17 | none | 0 | 1 |
+| `race-cards` | yes | 0.438 | -8% | 51,833 | 927,446 | 13,236 | 19 | 120 | 17 | none | 0 | 1 |
+| `race-map` | yes | 0.446 | -6% | 50,571 | 1,077,273 | 13,278 | 23 | 129 | 21 | none | 0 | 1 |
+| `race-haiku` | yes | 0.466 | -2% | 50,655 | 1,131,988 | 14,675 | 23 | 129 | 21 | none | 0 | 1 |
+| `bare` | yes | 0.477 | +0% | 52,050 | 998,611 | 15,759 | 21 | 125 | 18 | bash 1 | 0 | 1 |
+| `race-indra` | yes | 0.485 | +2% | 56,259 | 1,041,305 | 14,624 | 23 | 140 | 21 | none | 0 | 1 |
+| `race-longrun` | yes | 0.493 | +3% | 52,636 | 1,228,254 | 15,174 | 25 | 152 | 22 | bash 1 | 0 | 1 |
+| `race-resume` | yes | 0.494 | +4% | 55,841 | 940,726 | 16,258 | 22 | 153 | 20 | none | 0 | 1 |
+| `race-helper` | yes | 0.536 | +13% | 59,797 | 1,200,938 | 16,769 | 25 | 155 | 22 | bash 1 | 0 | 1 |
+| `race-rtk` | yes | 0.575 | +21% | 60,126 | 1,454,828 | 18,320 | 30 | 201 | 27 | Read 1 | 0 | 1 |
+
+What it shows:
+- Every entry that cost under $0.41 cuts the tool list (tools.lean or deny.tools), and none of those compacted;
+  every entry without a tool cut compacted once, bare included. The session env sets a 100,000 compaction
+  window, so a smaller start kept these runs under it. That is one mechanism seen 9 times in 9, in one round.
+- The cheapest four: race-all (-42% against bare), race-early (-40%), race-short (-40%), race-sutra (-35%).
+  lean-long is sixth (-29%). race-all holds the most pieces and was cheapest: more did not cost more here.
+- Costlier than bare: race-rtk (+21%, 30 turns), race-helper (+13%; it started no helper: 0 subagents and no
+  helper line in its tools), race-resume, race-longrun, race-indra (+2 to +4%: inside what one run can vary).
+- Single levers that did little alone: race-haiku (-2%), race-map (-6%), race-cards (-8%), race-reads (-9%;
+  sonnet does not call Read, so the read savers had nothing to act on).
+- Not shown by this round: anything about long work. The task is two minutes and compacts at most once.
+
+The contest is paused here on Max's word (2026-11-24: "now we take a pause"). Round 2 is not started.
+
 What the earlier rows showed (leads; the leave-out arms had one or two runs then):
 - The model changes the workflow more than any piece: sonnet-5-5 never calls Read or Edit (shell reads, scripted
   edits, half the turns); opus calls Read about 11 times a run with 6 to 8 re-reads.
