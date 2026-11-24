@@ -836,7 +836,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
 
 def refs(repo: Path, sheet: dict) -> list[str]:
     """Grades kept like code (ticket 19, card 003). For every `build` question of a sheet: the grade must FAIL on the
-    repo as committed and PASS once the question's reference solution is applied, in the same copy `exam` makes for
+    repo as it stands in its folder (uncommitted edits included: it is what a session's copy would hold) and PASS once the question's reference solution is applied, in the same copy `exam` makes for
     a session and by the same key. The reference is `reference/<question id>.patch` beside the sheet (the sheet's
     folder is never in a copy, so no session sees it), applied with `git apply`. Where two questions are the same
     work (a task and its stop-and-resume form), `reference/same.txt` says so in a line, `<id> = <the id whose patch
@@ -845,7 +845,7 @@ def refs(repo: Path, sheet: dict) -> list[str]:
     proven for it), a grade the committed repo passes (it cannot fail), a grade the reference fails. No session,
     no tokens. A reference is a solution, not the only one: this proves the grade can pass and can fail, not that
     every right answer passes."""
-    faults, folder = [], Path(sheet["_dir"]) / "reference"
+    faults, folder = [], Path(sheet["_dir"]).resolve() / "reference"
     same = dict(re.split(r"\s*=\s*", line.strip(), maxsplit=1) for line in (folder / "same.txt").read_text(encoding="utf-8").splitlines()
                 if "=" in line and not line.startswith("#")) if (folder / "same.txt").is_file() else {}
     for q in sheet.get("q") or []:
@@ -863,11 +863,15 @@ def refs(repo: Path, sheet: dict) -> list[str]:
             return {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}
         idle = lambda copy, text, model, sources, **how: {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}  # noqa: E731
         verdicts = []
-        for ask in (idle, solve):
-            with tempfile.TemporaryDirectory(prefix="refs-", ignore_cleanup_errors=True) as tmp:
-                record = Path(tmp) / "exams.txt"
-                exam(repo, {**sheet, "q": [q]}, "none", record, ask=ask, quiet=True)
-                verdicts.append("| 1/1 right |" in record.read_text(encoding="utf-8").splitlines()[-1])
+        try:
+            for ask in (idle, solve):
+                with tempfile.TemporaryDirectory(prefix="refs-", ignore_cleanup_errors=True) as tmp:
+                    record = Path(tmp) / "exams.txt"
+                    exam(repo, {**sheet, "q": [q]}, "none", record, ask=ask, quiet=True)
+                    verdicts.append("| 1/1 right |" in record.read_text(encoding="utf-8").splitlines()[-1])
+        except OSError as error:              # a `tests` file that is not beside the sheet, a key whose program is not there
+            faults.append(f"{q['id']}: the grade could not be run: {type(error).__name__}: {error}")
+            continue
         if applied[0] is not True:
             faults.append(f"{q['id']}: the reference no longer applies, so the grade is not proven for this repo: {applied[0]}")
         elif verdicts[0]:
@@ -893,10 +897,13 @@ def refs_selftest() -> bool:
         q = lambda name, want: {"id": name, "build": True, "ask": "set VALUE to 2", "key": key(want)}  # noqa: E731
         sheet = {"_dir": str(sheets), "q": [q("sound", (2,)), q("sound-again", (2,)), q("cannot-fail", (1, 2)), q("fails", (3,)), q("stale", (2,)),
                                             q("none", (2,)), {"id": "a-question", "ask": "?", "key": "python -c pass"}]}
+        (sheets / "reference" / "no-test.patch").write_text(fix, encoding="utf-8")
+        lost = refs(repo, {"_dir": str(sheets), "q": [{**q("no-test", (2,)), "tests": {"missing_test.py": "missing_test.py"}}]})
         found = refs(repo, sheet)
         resumed = refs(repo, {"_dir": str(sheets), "q": [{**q("sound", (2,)), "resume": "go on"}]})
     said = lambda name, words: any(line.startswith(name + ":") and words in line for line in found)  # noqa: E731
     return (len(found) == 4 and not any(line.startswith(("sound:", "sound-again:", "a-question:")) for line in found) and resumed == []
+            and len(lost) == 1 and "could not be run" in lost[0]
             and said("cannot-fail", "cannot fail") and said("fails", "fails with the reference") and said("stale", "no longer applies")
             and said("none", "no reference solution"))
 
@@ -926,46 +933,89 @@ def armer_cases(repo: Path) -> dict[str, tuple[str, list, list]]:
     }
 
 
+ACTS = ("updatedToolOutput", "updatedInput", "additionalContext", "permissionDecision")
+
+
+def hook_acted(done: subprocess.CompletedProcess) -> bool | None:
+    """Did a hook act, as Claude Code reads its answer? True: exit 2 (it refuses), or exit 0 with a JSON object that
+    changes something (a `hookSpecificOutput` holding one of ACTS, or `"decision": "block"`). False: exit 0 with
+    nothing, or with text that changes nothing (a warning on stdout is not acting). None: it crashed (any other
+    exit code), which is neither."""
+    if done.returncode == 2:
+        return True
+    if done.returncode != 0:
+        return None
+    try:
+        said = json.loads(done.stdout)
+    except ValueError:
+        return False
+    return isinstance(said, dict) and (said.get("decision") == "block" or any(
+        key in (said.get("hookSpecificOutput") or {}) for key in ACTS))
+
+
 def armer(cases: dict | None = None, repo: Path | None = None) -> list[str]:
     """Armed and starved (ticket 19, card 004; Max's fascination-forge and the EVO harness's run on noise): a saver is
     believed only if its hook acts on a planted waste of the kind it claims to fix and stays quiet where there is
-    none. Each saver is installed in a throwaway repo and its hook is handed made-up sessions; "acted" is what Claude
-    Code would see as acting: something on stdout, or exit 2. ARMED, BLIND (a planted waste it let pass) or BREACHED
-    (it acted where there was no waste). No session, no tokens. It proves the mechanism fires and holds its fire;
-    what the saver then costs or saves is the bench's question (`--rent`), not this one's."""
+    none. Each saver that has a case is installed in a throwaway repo, the repo's settings must name its hook file
+    (else NOT WIRED), and the hook is handed made-up sessions, with the system's temp folder pointed into the
+    throwaway repo so what a hook keeps between calls is not left on the machine nor found by the next run.
+    `hook_acted` says what counts as acting. ARMED, BLIND (a planted waste it let pass), BREACHED (it acted where
+    there was no waste) or CRASHED. No session, no tokens. It proves the mechanism fires and holds its fire; what
+    the saver then costs or saves is the bench's question (`--rent`), not this one's. It does not prove the matcher
+    in the settings is right: the hook file is run directly. Savers with no case are counted in the last line."""
     lines = []
     with tempfile.TemporaryDirectory(prefix="armer-", ignore_cleanup_errors=True) as tmp:
-        repo = repo or Path(tmp)
-        for piece, (hook, armed, quiet) in (cases or armer_cases(repo)).items():
+        repo, state = repo or Path(tmp) / "repo", Path(tmp) / "state"
+        repo.mkdir(exist_ok=True)
+        state.mkdir()
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=repo.as_posix(), TMPDIR=str(state), TEMP=str(state), TMP=str(state))
+        todo = cases or armer_cases(repo)
+        for piece, (hook, armed, quiet) in todo.items():
             if cases is None and install(piece, repo) != "ok":
                 lines.append(f"{short(piece):16} COULD NOT INSTALL")
                 continue
-            def acted(case: list) -> bool:
-                for told in case:
-                    done = subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / hook)], input=json.dumps(told),
-                                          capture_output=True, text=True, cwd=repo, encoding="utf-8", errors="replace",
-                                          env=dict(os.environ, CLAUDE_PROJECT_DIR=repo.as_posix()))
-                return bool(done.stdout.strip()) or done.returncode == 2
-            missed, fired = sum(not acted(case) for case in armed), sum(acted(case) for case in quiet)
-            lines.append(f"{short(piece):16} " + (f"BREACHED: acted on {fired} of {len(quiet)} quiet cases" if fired else
+            wired = repo / ".claude" / "settings.json"
+            if cases is None and hook not in (wired.read_text(encoding="utf-8") if wired.is_file() else ""):
+                lines.append(f"{short(piece):16} NOT WIRED: the repo's settings do not name {hook}")
+                continue
+            def judged(case: list) -> bool | None:
+                answers = [hook_acted(subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / hook)], input=json.dumps(told),
+                                                     capture_output=True, text=True, cwd=repo, encoding="utf-8", errors="replace", env=env,
+                                                     timeout=120)) for told in case]
+                return None if None in answers else answers[-1]
+            on_waste, on_quiet = [judged(case) for case in armed], [judged(case) for case in quiet]
+            crashed, fired, missed = (on_waste + on_quiet).count(None), on_quiet.count(True), on_waste.count(False)
+            lines.append(f"{short(piece):16} " + (f"CRASHED on {crashed} of {len(armed) + len(quiet)} cases" if crashed else
+                                                  f"BREACHED: acted on {fired} of {len(quiet)} quiet cases" if fired else
                                                   f"BLIND: let {missed} of {len(armed)} planted wastes pass" if missed else
                                                   f"ARMED: acted on {len(armed)} of {len(armed)} planted wastes, quiet on {len(quiet)} of {len(quiet)}"))
+    if cases is None:
+        others = [p for p in pieces() if p.startswith("kits/") and len(list((G / p).glob("*.py"))) > 1 and p not in todo]
+        lines.append(f"{len(lines)} savers have a case; {len(others)} other kits that install a script have none, so nothing here says "
+                     "they fire or hold their fire")
     return lines
 
 
 def armer_selftest() -> bool:
-    """Three made-up savers: one that acts only on waste, one that acts on everything, one that never acts."""
+    """Six made-up hooks, one a kind: acts only on waste; acts on everything; never acts; refuses with exit 2; prints a
+    warning that changes nothing; crashes on a quiet case. And a hook that keeps state is ARMED twice running."""
     with tempfile.TemporaryDirectory(prefix="armer-test-", ignore_cleanup_errors=True) as tmp:
         hooks = Path(tmp) / ".claude" / "hooks"
         hooks.mkdir(parents=True)
-        read = "import json, sys\nbig = len(json.load(sys.stdin)['text']) > 10\n"
-        for name, body in (("good.py", read + "print('cut') if big else None"), ("eager.py", read + "print('cut')"),
-                           ("asleep.py", read), ("refuses.py", read + "sys.exit(2 if big else 0)")):
-            (hooks / name).write_text(body + "\n", encoding="utf-8")
+        read = "import json, sys, tempfile, pathlib\nbig = len(json.load(sys.stdin)['text']) > 10\n"
+        act = "print(json.dumps({'hookSpecificOutput': {'updatedToolOutput': 'cut'}}))"
+        bodies = {"good": read + f"{act} if big else None", "eager": read + act, "asleep": read, "refuses": read + "sys.exit(2 if big else 0)",
+                  "talker": read + "print('DeprecationWarning: x') if big else None", "crasher": read + f"{act} if big else 1 / 0",
+                  "keeper": read + "seen = pathlib.Path(tempfile.gettempdir()) / 'keeper-seen'\n" + f"{act} if big and not seen.exists() else None\nseen.touch()"}
+        for name, body in bodies.items():
+            (hooks / f"{name}.py").write_text(body + "\n", encoding="utf-8")
         waste, calm = [[{"text": "short"}, {"text": "x" * 50}]], [[{"text": "short"}], [{"text": "x" * 50}, {"text": "tiny"}]]
-        found = armer({name: (name + ".py", waste, calm) for name in ("good", "eager", "asleep", "refuses")}, Path(tmp))
-    return (len(found) == 4 and "ARMED: acted on 1 of 1 planted wastes, quiet on 2 of 2" in found[0]
-            and "BREACHED: acted on 2 of 2" in found[1] and "BLIND: let 1 of 1" in found[2] and "ARMED" in found[3])
+        found = dict(zip(bodies, armer({name: (name + ".py", waste, calm) for name in bodies if name != "keeper"}, Path(tmp))))
+        twice = [armer({"keeper": ("keeper.py", [[{"text": "x" * 50}]], [[{"text": "short"}]])}, Path(tmp))[0] for _ in range(2)]
+        left = (Path(tempfile.gettempdir()) / "keeper-seen").exists()
+    return ("ARMED: acted on 1 of 1 planted wastes, quiet on 2 of 2" in found["good"] and "BREACHED: acted on 2 of 2" in found["eager"]
+            and "BLIND: let 1 of 1" in found["asleep"] and "ARMED" in found["refuses"] and "BLIND" in found["talker"]
+            and "CRASHED on 3 of 3" in found["crasher"] and all("ARMED" in line for line in twice) and not left)
 
 
 def start_bytes(repo: Path) -> dict:
@@ -1055,57 +1105,98 @@ def sign_test(wins: int, losses: int) -> float:
 def paired(one: str, other: str, rows: list[dict] | None = None, model: str = "", sheet: str = "") -> list[str]:
     """Did arm `one` answer better than arm `other`, or is it a tie (ticket 19, card 005; ticket 18, finding 12: most
     "matches or beats" headlines of the map contest were ties)? Only what is paired counts: the same sheet (its label
-    holds the hash of its text, so the questions are frozen), the same model, the same question, asked of both arms.
-    A question is scored for an arm by its share of RIGHT over that arm's runs of it (NO KEY rows are no score); it
-    parts the arms when the shares differ. WIN or LOSS only when the exact sign test over the questions that parted
-    them is under ALPHA; else TIE, with the counts. It says nothing of cost: `--rent` does. It cannot know who wrote
-    the questions: that they were not written by the author of the piece under test is the tester's to say."""
+    holds the hash of its text, so the questions are frozen), the same model, the same kind of session (`implements`),
+    and the same question and phase (the two sessions of a resumed task are two questions), asked of both arms.
+
+    An arm that was run in several versions of its pieces (`pieces_sha`) is judged in its newest version only, and
+    the line says how many older ones were left out: an old version's answers are another arm's. A session that
+    errored is no answer about the arm and is left out. For each question both arms are cut to the same number of
+    runs, the earliest of each: with unequal counts a share of RIGHT differs by chance far more often for the arm
+    with fewer runs (two identical arms, 1 run against 3: a second reader measured 25% false verdicts), and the test
+    below would no longer be a coin toss under "no difference".
+
+    A question parts the arms when their shares of RIGHT over those runs differ. WIN or LOSS only when the exact
+    sign test over the questions that parted them is under ALPHA; else TIE, with the counts. Each sheet and model is
+    its own line and its own test: several lines are several chances of a false verdict, and nothing here corrects
+    for that. It says nothing of cost (`--rent` does), nothing of rows from different machines (it pools them), and
+    it cannot know who wrote the questions."""
+    if one == other:
+        return [f"{one} against itself is no comparison"]
     if rows is None:
         rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()] if USAGE.is_file() else []
     groups: dict = {}
     for row in rows:
-        if row.get("arm") in (one, other) and row.get("verdict") in ("RIGHT", "WRONG", "NO ANSWER") \
+        if row.get("arm") in (one, other) and row.get("verdict") in ("RIGHT", "WRONG", "NO ANSWER") and not row.get("error") \
                 and (not model or row.get("model") == model) and (not sheet or sheet in str(row.get("sheet"))):
-            groups.setdefault((row.get("sheet"), row.get("model")), {}).setdefault(row.get("q"), {}).setdefault(row["arm"], []).append(
-                row["verdict"] == "RIGHT")
+            groups.setdefault((row.get("sheet"), row.get("model"), bool(row.get("implements"))), {}).setdefault(
+                row["arm"], {}).setdefault(str(row.get("pieces_sha") or ""), []).append(row)
     lines = []
-    for (label, used), questions in sorted(groups.items(), key=str):
-        both = {q: arms for q, arms in questions.items() if one in arms and other in arms}
-        share = lambda q, arm: sum(both[q][arm]) / len(both[q][arm])  # noqa: E731
-        wins, losses = sum(share(q, one) > share(q, other) for q in both), sum(share(q, one) < share(q, other) for q in both)
+    for (label, used, _kind), arms in sorted(groups.items(), key=str):
+        if one not in arms or other not in arms:
+            continue
+        newest, left_out = {}, []
+        for arm in (one, other):
+            version = max(arms[arm], key=lambda v: max(str(r.get("t") or "") for r in arms[arm][v]))
+            newest[arm] = sorted(arms[arm][version], key=lambda r: str(r.get("t") or ""))
+            left_out += [f"{len(arms[arm]) - 1} older versions of {arm} left out"] * (len(arms[arm]) > 1)
+        by_q = {arm: {} for arm in newest}
+        for arm, runs in newest.items():
+            for row in runs:
+                by_q[arm].setdefault((row.get("q"), row.get("phase")), []).append(row["verdict"] == "RIGHT")
+        both = sorted(set(by_q[one]) & set(by_q[other]), key=str)
         if not both:
             continue
+        cut_to = {q: min(len(by_q[one][q]), len(by_q[other][q])) for q in both}
+        share = lambda q, arm: sum(by_q[arm][q][:cut_to[q]]) / cut_to[q]  # noqa: E731
+        wins, losses = sum(share(q, one) > share(q, other) for q in both), sum(share(q, one) < share(q, other) for q in both)
         p = sign_test(wins, losses)
         verdict = "TIE" if p >= ALPHA else "WIN" if wins > losses else "LOSS"
-        right = lambda arm: f"{sum(sum(both[q][arm]) for q in both)}/{sum(len(both[q][arm]) for q in both)}"  # noqa: E731
+        right = lambda arm: f"{sum(sum(by_q[arm][q][:cut_to[q]]) for q in both)}/{sum(cut_to.values())}"  # noqa: E731
         lines.append(f"{verdict} | {one} against {other} | {label} ({used}) | {len(both)} questions asked of both | {one} better on {wins}, "
                      f"{other} better on {losses}, the same on {len(both) - wins - losses} | right: {right(one)} against {right(other)} | "
-                     f"sign test p = {p:.4f}" + (" | under 6 questions parted them: no split of so few can be a WIN" if wins + losses < 6 else ""))
+                     f"sign test p = {p:.4f}" + (" | under 6 questions parted them: no split of so few can be a WIN" if wins + losses < 6 else "")
+                     + "".join(" | " + note for note in left_out))
     return lines or [f"no question was asked of both {one} and {other} on one sheet and model"]
 
 
 def paired_selftest() -> bool:
-    """The sign test against values worked by hand, the three verdicts, what is paired, and the rate of false wins
-    between two arms that are the same: 2,000 made-up contests of 36 coin-toss questions, which ALPHA bounds."""
+    """The sign test against values worked by hand; the three verdicts at ALPHA's edge; what is paired and what is
+    left out; and the rate of false verdicts between two arms that are the same, with equal and with unequal runs."""
     import random
-    row = lambda arm, q, right, sheet="s 1", model="m": {"arm": arm, "q": q, "verdict": "RIGHT" if right else "WRONG", "sheet": sheet, "model": model}  # noqa: E731
-    contest = lambda a_right, b_right: [row("a", f"q{n}", n in a_right) for n in range(20)] + [row("b", f"q{n}", n in b_right) for n in range(20)]  # noqa: E731
-    win = paired("a", "b", contest(set(range(20)), set(range(12))))[0]                      # a better on 8, b on 0
-    tie = paired("a", "b", contest(set(range(14)), {0, 1, 2, 3, 4, 5, 6, 7, 19}))[0]        # a better on 6, b on 1
-    loss = paired("b", "a", contest(set(range(20)), set(range(12))))[0]
-    mixed = paired("a", "b", contest(set(range(20)), set(range(12))) + [row("a", "q99", True), row("b", "q98", False),
-                                                                        row("b", "q0", False, sheet="s 2"), row("b", "q0", False, model="n")])[0]
-    runs = paired("a", "b", [row("a", "q", True), row("a", "q", False), row("b", "q", False), row("b", "q", False)])[0]
-    rng, false_wins = random.Random(7), 0
-    for _ in range(2000):
-        same = [row(arm, f"q{n}", rng.random() < 0.6) for arm in "ab" for n in range(36)]
-        false_wins += not paired("a", "b", same)[0].startswith("TIE")
-    return (abs(sign_test(8, 0) - 0.0078125) < 1e-12 and abs(sign_test(6, 1) - 0.125) < 1e-12 and sign_test(0, 0) == 1.0
-            and abs(sign_test(5, 5) - 1.0) < 1e-12 and abs(sign_test(0, 5) - 0.0625) < 1e-12
-            and win.startswith("WIN |") and "a better on 8, b better on 0, the same on 12" in win and "right: 20/20 against 12/20" in win
-            and tie.startswith("TIE |") and "a better on 6, b better on 1" in tie and "p = 0.1250" in tie and loss.startswith("LOSS |")
-            and "20 questions asked of both" in mixed and runs.startswith("TIE |") and "a better on 1" in runs and "no split of so few" in runs
-            and paired("a", "c", contest(set(), set()))[0].startswith("no question") and false_wins <= 2000 * ALPHA)
+    row = lambda arm, q, right, sheet="s 1", model="m", **more: {"arm": arm, "q": q, "verdict": "RIGHT" if right else "WRONG",  # noqa: E731
+                                                                "sheet": sheet, "model": model, **more}
+    def split(a_only: int, b_only: int, same: int = 3) -> str:        # a contest where a alone is right on a_only questions, b alone on b_only
+        n = a_only + b_only + same
+        return paired("a", "b", [row("a", f"q{i}", i < a_only or i >= a_only + b_only) for i in range(n)]
+                      + [row("b", f"q{i}", i >= a_only) for i in range(n)])[0]
+    hand = (abs(sign_test(8, 0) - 0.0078125) < 1e-12 and abs(sign_test(6, 1) - 0.125) < 1e-12 and sign_test(0, 0) == 1.0
+            and abs(sign_test(5, 5) - 1.0) < 1e-12 and abs(sign_test(0, 5) - 0.0625) < 1e-12 and abs(sign_test(13, 4) - 6428 / 131072) < 1e-12)
+    edge = (split(13, 4).startswith("WIN |") and "p = 0.0490" in split(13, 4)          # 0.0490: a WIN at 0.05, not at 0.04
+            and split(5, 0).startswith("TIE |") and "no split of so few" in split(5, 0)  # 0.0625: a TIE at 0.05, a WIN at 0.10
+            and split(6, 0).startswith("WIN |") and "so few" not in split(6, 0) and split(4, 13).startswith("LOSS |")
+            and "a better on 13, b better on 4, the same on 3" in split(13, 4) and "right: 16/20 against 7/20" in split(13, 4))
+    base = [row("a", f"q{i}", True) for i in range(8)] + [row("b", f"q{i}", False) for i in range(8)]
+    kept = (paired("a", "b", base)[0].startswith("WIN |")
+            and paired("a", "b", base + [row("a", f"q{i}", False, sheet="s 2") for i in range(8)])[0].count("8 questions") == 1      # another sheet is not pooled
+            and len(paired("a", "b", base + [row(arm, "q0", True, model="n") for arm in "ab"])) == 2                                  # nor another model
+            and paired("a", "b", base, model="n")[0].startswith("no question") and paired("a", "b", base, sheet="s 9")[0].startswith("no question")
+            and "right: 8/8 against 0/8" in paired("a", "b", base + [row("a", "q0", False, verdict_note=1) | {"verdict": "NO KEY"}])[0]  # NO KEY is no score
+            and "right: 7/8 against 0/8" in paired("a", "b", base[1:] + [row("a", "q0", False) | {"verdict": "NO ANSWER"}])[0]          # NO ANSWER is wrong
+            and "right: 8/8 against 0/8" in paired("a", "b", base + [row("a", "q0", False, error=True)])[0]                             # an errored session is left out
+            and paired("a", "a", base)[0].endswith("no comparison"))
+    old = [row("a", f"q{i}", True, pieces_sha="old", t="2026-11-01") for i in range(8)] + [row("a", f"q{i}", False, pieces_sha="new", t="2026-11-20") for i in range(8)]
+    versions = paired("a", "b", old + [row("b", f"q{i}", False) for i in range(8)])[0]
+    phases = paired("a", "b", [row("a", "q", True, phase=1), row("a", "q", True, phase=2), row("b", "q", False, phase=1), row("b", "q", False, phase=2)])[0]
+    uneven = paired("a", "b", [row("a", "q", False, t="1"), row("a", "q", True, t="2"), row("a", "q", True, t="3"), row("b", "q", False, t="1")])[0]
+    apart = (versions.startswith("TIE |") and "right: 0/8 against 0/8" in versions and "1 older versions of a left out" in versions
+             and "2 questions asked of both" in phases and "right: 0/1 against 0/1" in uneven and "the same on 1" in uneven)
+    rng, false_even, false_uneven = random.Random(7), 0, 0
+    for _ in range(1000):
+        even = [row(arm, f"q{n}", rng.random() < 0.6) for arm in "ab" for n in range(36)]
+        false_even += not paired("a", "b", even)[0].startswith("TIE")
+        lop = [row("a", f"q{n}", rng.random() < 0.9, t=str(k)) for n in range(40) for k in range(3)] + [row("b", f"q{n}", rng.random() < 0.9) for n in range(40)]
+        false_uneven += not paired("a", "b", lop)[0].startswith("TIE")
+    return hand and edge and kept and apart and false_even <= 1000 * ALPHA and false_uneven <= 1000 * ALPHA
 
 
 def rent(rows: list[dict] | None = None) -> list[str]:
@@ -1133,19 +1224,27 @@ def rent(rows: list[dict] | None = None) -> list[str]:
             return "too few runs"
         return "RECEIPT" if min(b) > max(a) else "COSTS" if max(b) < min(a) else "no receipt yet"
     def stale(whole: list, without: list) -> str:
-        """A verdict is marked, never changed, when its two sides are not one round (ticket 19, card 010): they ran
-        on different machines (a Windows path against a Linux one), or the nearest runs of the two sides are more
-        than CONTROL_DAYS apart, so the control is not today's. Rows with no `repo` or `t` are not judged."""
+        """A verdict is marked, never changed, when its two sides are not one round (ticket 19, card 010): one side ran
+        on a Windows path and the other on a Linux one, or no run of one side is within CONTROL_DAYS of a run of the
+        other, so nothing of the control is of the same days. `t` is each machine's own local time with no zone, so a
+        gap can be off by the hours between two machines' zones. A row with no `repo` or no readable `t` is not used;
+        two Linux machines, or two Windows ones, cannot be told apart from their paths."""
         from datetime import datetime
-        machine = lambda runs: {"windows" if re.match(r"[A-Za-z]:", r["repo"]) else "posix" for r in runs if r.get("repo")}  # noqa: E731
+        machine = lambda runs: {"windows" if re.match(r"[A-Za-z]:", str(r["repo"])) else "posix" for r in runs if r.get("repo")}  # noqa: E731
         if machine(whole) and machine(without) and machine(whole) != machine(without):
             return " (STALE: the two sides ran on different machines)"
-        try:
-            a, b = ([datetime.fromisoformat(r["t"]) for r in runs if r.get("t")] for runs in (whole, without))
-        except ValueError:
-            return ""
-        gap = max(min(a) - max(b), min(b) - max(a)).days if a and b else 0
-        return f" (STALE: the two sides ran {gap} days apart)" if gap > CONTROL_DAYS else ""
+        def times(runs: list) -> list:
+            out = []
+            for r in runs:
+                try:
+                    out.append(datetime.fromisoformat(str(r.get("t"))).replace(tzinfo=None))
+                except ValueError:
+                    pass
+            return out
+        a, b = times(whole), times(without)
+        nearest = min((abs((x - y).total_seconds()) for x in a for y in b), default=0.0)
+        return f" (STALE: no run of one side is within {CONTROL_DAYS} days of the other; the nearest are {nearest / 86400:.1f} days apart)" \
+            if nearest > CONTROL_DAYS * 86400 else ""
     lines = ["| piece | preset | question | runs (with/without) | its absence costs $ | $ with | $ without | cache write | turns | "
              "right with / without | verdict |", "|---|---|---|---|---|---|---|---|---|---|---|"]
     for (sheet, q, phase, model, _), arms in sorted(groups.items(), key=str):
@@ -1341,15 +1440,20 @@ def rent_selftest() -> bool:
 
 
 def rent_stale_selftest(row) -> bool:
-    """A receipt is marked STALE when its control ran on another machine or over CONTROL_DAYS away, and only then."""
-    def last(day_with: int, day_without: int, repo_with: str = "/home/x", repo_without: str = "/home/x") -> str:
-        on = lambda arm, day, repo: [dict(row(arm, c, 1), t=f"2026-11-{day:02d}T0{n}:00:00", repo=repo)  # noqa: E731
-                                     for n, c in enumerate((0.3, 0.35, 0.4) if arm == "p" else (0.5, 0.6, 0.7))]
-        return rent(on("p", day_with, repo_with) + on("p~a", day_without, repo_without))[2]
-    return ("RECEIPT |" in last(20, 20) and "RECEIPT |" in last(20, 13)                       # 7 days apart is still one round
-            and "RECEIPT (STALE: the two sides ran 8 days apart)" in last(20, 11)
-            and "RECEIPT (STALE: the two sides ran 8 days apart)" in last(11, 20)
-            and "different machines" in last(20, 20, "C:/GithubMaster", "/home/user/GithubMaster")
+    """A verdict is marked STALE when its control ran on another machine or no run of it is within CONTROL_DAYS, to
+    the second, and only then; a time that cannot be read, or one with a zone beside one without, breaks nothing."""
+    def last(with_times: list, without_times: list, repo_with: str = "/home/x", repo_without: str = "/home/x") -> str:
+        on = lambda arm, times, repo: [dict(row(arm, c, 1), t=when, repo=repo)  # noqa: E731
+                                       for when, c in zip(times, (0.3, 0.35, 0.4) if arm == "p" else (0.5, 0.6, 0.7))]
+        return rent(on("p", with_times, repo_with) + on("p~a", without_times, repo_without))[2]
+    day20 = ["2026-11-20T00:00:00", "2026-11-20T01:00:00", "2026-11-20T02:00:00"]
+    at = lambda stamp: [stamp, "2026-11-01T00:00:00", "2026-11-02T00:00:00"]  # noqa: E731
+    return ("RECEIPT |" in last(day20, day20) and "RECEIPT |" in last(day20, at("2026-11-13T00:00:00"))          # 7 days to the second: one round
+            and "RECEIPT (STALE: no run of one side is within 7 days" in last(day20, at("2026-11-12T23:59:59"))   # one second more
+            and "STALE" in last(at("2026-11-12T23:59:59"), day20)
+            and "STALE" not in last(day20, ["2026-11-01T00:00:00", "2026-11-19T00:00:00", "2026-12-25T00:00:00"])  # one fresh run of the control
+            and "different machines" in last(day20, day20, "C:/GithubMaster", "/home/user/GithubMaster")
+            and "RECEIPT |" in last(day20, ["2026-11-20T00:00:00Z", "not a time", "2026-11-20T03:00:00+02:00"])
             and "STALE" not in rent([row("p", c, 1) for c in (0.3, 0.35, 0.4)] + [row("p~a", c, 1) for c in (0.5, 0.6, 0.7)])[2])
 
 
@@ -1606,6 +1710,9 @@ def main() -> int:
         faults = []
         for name in a.refs:
             path = Path(name).resolve()
+            if not path.is_file():
+                print(f"REFUSED: not a file: {path}")
+                return 2
             found = refs(G.parent, {**tomllib.loads(path.read_text(encoding="utf-8")), "_dir": str(path.parent)})
             faults += [f"{path.name}: {fault}" for fault in found]
             print(f"{path.name}: " + ("the grade fails as committed and passes with its reference" if not found else f"{len(found)} faults"))
@@ -1616,12 +1723,14 @@ def main() -> int:
         print("\n".join(lines + faults))
         return 1 if faults else 0
     if a.paired:
-        print("\n".join(paired(*a.paired, model=a.model if "--model" in sys.argv else "")))
-        return 0
+        named = any(arg == "--model" or arg.startswith("--model=") for arg in sys.argv)      # --model has a default for --exam
+        lines = paired(*a.paired, model=a.model if named else "")
+        print("\n".join(lines))
+        return 0 if lines[0][:3] in ("WIN", "TIE", "LOS") else 1
     if a.armer:
         lines = armer()
         print("\n".join(lines))
-        return 1 if any("ARMED" not in line for line in lines) else 0
+        return 1 if any("ARMED" not in line for line in lines[:-1]) else 0
     if a.rent:
         print("\n".join(rent()))
         return 0
