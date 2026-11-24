@@ -1,5 +1,5 @@
 type: task
-status: open (cards written 2026-11-24; wave 1: 4 of 10 built, none proven)
+status: open (cards written 2026-11-24; wave 1: 8 of 10 built, none proven)
 blocked-by: 18
 
 ## Question
@@ -149,22 +149,37 @@ is copied into this repo; a card names the file.
 |---|---|---|---|
 | 002 | `kits/memory/memory.changelog` | `asof` right on 20 of 20 dated questions on a generated history and 4 of 4 with times of day; 12 hand-broken files each named by `check`; 180 of 180 lines from three writers | the card's floor as worded (questions about `TESTS.md`: it was not converted); atomic writes; Windows |
 | 001 | `kits/ledger/ledger.run` | 200 of 200 runs from two writers on one arm; 15 refusals, each by its own reason; a row never twice | the card's kill test (does a session answer "which run decided X" better from it); Windows |
-| 006 | `kits/budget/budget.bill` | five kinds of token priced to the cent of a bill worked by hand; one planted cache break named | the card's floor (within 1% of `cost_list_usd` on 10 kept transcripts): no kept transcript with a bench row was on this machine |
-| 009 | `kits/cache/cache.lint` | a moving counter and a printed session id each named with their line; a still hook and a settle-once hook pass | whether a hook it passes ever breaks a real cache |
+| 006 | `kits/budget/budget.bill` | five kinds of token priced to the cent of a bill worked by hand, 11 more rates by hand, the Haiku tier at its boundary; the break rule on both sides of its threshold; helpers' transcripts billed; 5 look-alike model names not priced | the card's floor (within 1% of `cost_list_usd` on 10 kept transcripts): no kept transcript with a bench row was on this machine |
+| 009 | `kits/cache/cache.lint` | a moving counter and a printed session id each named with their line, through a shell too; still, settling, failing, matched and non-command hooks told apart | a timestamp to the minute (not caught at the default wait); whether a hook it passes ever breaks a real cache |
+| 008 | `kits/budget/budget.count` | a text is asked about once, then read from the kept file; with no key the answer is "not counted" and no number | the real counter: no key on this machine. One request with a key that is no key was answered 401, so the address and headers are read; no count has been returned |
+| 007 | `kits/budget/budget.meter` | the warm and cold price of the next turn to the cent of a hand-worked case; never blocks a reply | THE CARD'S FLOOR IS NOT MET (below) |
+| 003 | `benchGHM.py --refs` (in the bench, not a kit: it reuses the exam's copy and grading) | a sound grade with its reference passes; the four faults are each named (no reference, a reference that no longer applies, a grade that cannot fail, a grade the reference fails) | on the real wide task it reports "no reference solution": none is stored in the repo. Until one is written, no grade of this map is proven for the repo as it now is |
+| 010 | `benchGHM.py --rent` marks a verdict STALE (in the bench) | marked when the two sides ran on different machines or more than 7 days apart, and only then; the verdict itself never changes | on the real rows: 0 verdicts marked. Whether bare drifts between rounds (the card's kill test) is not known |
 
 Checks run on them here, each by a command, none from memory:
-- A second reader (another agent, given the code and not the author's opinion) found 20 faults in 001 and 002 and
-  showed the first selftests missed 14 of 16 bugs it planted. The confirmed faults were fixed. Then 21 bugs were
-  planted one at a time: the rewritten selftests caught 21 of 21 (three only after each broken form was matched to
-  its own fault message). 006 and 009 have not had a second reader yet.
+- Second readers (another agent each time, given the code and not the author's opinion). On 001 and 002: 20 faults,
+  and the first selftests missed 14 of 16 bugs it planted. On 006 and 009: 18 faults, and the first selftests missed
+  28 of 44. The confirmed faults were fixed and the selftests rewritten. Then bugs were planted one at a time: 21 of
+  21 caught on 001 and 002; 32 of 33 on 006 and 009 (the one left is no bug on Linux: the shell does that
+  substitution itself). 003, 007, 008 and 010 have not had a second reader yet.
 - `ledger.run` on this repo's real `workshop/bench/usage.txt`: 126 of 126 rows recorded into a scratch ledger. Before
   the fix it could record 104 of 126: a run's `t` is to the second and 11 values stood on two rows each.
-- `cache.lint` on GithubMaster itself: 5 start hooks, 0 moved, three runs. The run right after a code edit differed
-  once (the graph rebuilt and a card was reworded), which is why the lint now lets hooks settle first.
-- `budget.bill` on this session's own transcript read its real format (130 usage lines, 57 requests after repeats).
-- The full pair bench: both of 001 and 002 stack with every piece. The bench's exit code was 1 for a cause that is
-  not theirs and is already in the handoff note: `cache.keep` and `fractal.herdr` read as not-idempotent in the cloud.
-  `STACKS.md` and the "refuses to go without" column of `PIECES.md` were not rewritten from the cloud.
+- `cache.lint` on GithubMaster itself: 4 start hooks judged, 0 moved; 1 not judged (its command names a C: path that
+  is not on a cloud machine). Two hooks differed on the first run after a code edit (the graph rebuilt, a card was
+  reworded) and stood still after: a note, one cache write after each such edit.
+- `budget.bill` on this session's own transcript: the first version billed the main file only and left out the two
+  helper sessions kept in a folder beside it, 23% of the bill by the second reader's count. Fixed: helpers are billed.
+- `budget.meter --check` on the same transcript, at the time of writing: 98 next requests; the billed input side was
+  within 5% of the published warm price for 35 and within 20% for 68; lowest 0.929 times it, median 1.077, highest
+  14.939. The card's floor (within 5%) is not met: a turn that brings in a large tool result costs far more than what
+  was known before it. The file is the price of re-sending what the session holds, not a forecast. One transcript,
+  one model: a lead. A new floor for this piece is Max's to agree before any piece is made to act on the file.
+- The full pair bench: 001 and 002 stack with every piece. The bench's exit code was 1 for a cause that is not theirs
+  and is already in the handoff note: `cache.keep` and `fractal.herdr` read as not-idempotent in the cloud.
+  `STACKS.md` and the "refuses to go without" column of `PIECES.md` were not rewritten from the cloud. The pieces
+  built after that run (006 to 009) have not been through the pair bench.
+- The dupes check named a twin (one `install` body in two new installers): the copy step is now
+  `settings_merge.place`, used by all six.
 
-Left of wave 1: 003 `ledger.refs`, 004 `ledger.armer`, 005 `recall.exam`, 007 `budget.meter`, 008 `budget.count`,
-010 `ledger.control`.
+Left of wave 1: 004 `ledger.armer`, 005 `recall.exam`. And one thing no card names: a reference solution for the
+wide task (`read-task/reference/wide-four.patch`), without which `--refs` can prove no grade.
