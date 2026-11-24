@@ -26,7 +26,7 @@ memory, output). Sources by number at the end; their numbers are their own.
 | 8 | SessionStart hook text kept byte-stable (no counters, times) so the prefix after it caches across sessions | cache | audit of every SessionStart piece | IDEA | 3, 4 |
 | 9 | No model or effort switch mid-task: each model has its own cache | cache | `cache.keep` | BUILT | 3, 4 |
 | 10 | No edit of a file loaded at start (CLAUDE.md, rules) mid-task: it rewrites the cached prefix | cache | a PreToolUse warning | IDEA | 3 |
-| 11 | Cache TTL fitted to the real gaps between requests (writes here are 1-hour, 2x input price) | cache | `CLAUDE_CODE_PROMPT_CACHE_TTL`; `benchGHM.py --ttl N` decides | BUILT (measure): 1h is 26% cheaper for Max's interactive sessions | 3, 4 |
+| 11 | Cache TTL fitted to the real gaps between requests (writes here are 1-hour, 2x input price) | cache | `CLAUDE_CODE_PROMPT_CACHE_TTL`; `benchGHM.py --ttl N` decides | BUILT: 1h is 26% cheaper for Max's interactive sessions; 5m cheaper with no person in the run (lean-long $0.160 vs $0.213 median), set for GithubMaster's own one-shot calls | 3, 4 |
 | 12 | /clear at each task boundary instead of compaction; a code-written packet carries the work | cache, memory | `packet.state` | BUILT | 2, 5 |
 | 13 | Compaction window sized for quality (context rot) as well as cost: 100k vs default | memory | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` arm | IDEA | 2, 6 |
 | 14 | A file read again unchanged costs one line | reads | `reads.once` | BUILT | 7 |

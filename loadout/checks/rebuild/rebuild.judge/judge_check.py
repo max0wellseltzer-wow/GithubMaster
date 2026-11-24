@@ -28,6 +28,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -114,7 +115,9 @@ def ask(text: str, system: str = SYSTEM) -> str | None:
             done = subprocess.run([exe, "-p", "--model", MODEL, "--system-prompt", system, "--tools", "",
                                    "--disable-slash-commands", "--strict-mcp-config", "--setting-sources", "",
                                    "--no-session-persistence"], input=text, cwd=empty, capture_output=True, text=True,
-                                  encoding="utf-8", errors="replace", timeout=270)   # Max, 2026-11-17: three times 90
+                                  encoding="utf-8", errors="replace", timeout=270,   # Max, 2026-11-17: three times 90
+                                  env={**os.environ, "CLAUDE_CODE_PROMPT_CACHE_TTL": "5m"})   # one call reuses nothing:
+                                  # a 1-hour cache write (the subscription default) costs 2x input, a 5-minute one 1.25x
         except (OSError, subprocess.TimeoutExpired):
             return None
     return done.stdout if done.returncode == 0 else None
