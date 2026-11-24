@@ -815,31 +815,41 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 phases = [ask(copy, q["ask"], model, sources, build=True, **how, **({"persist": True} if later else {}))]
                 late = []                         # (id, verdict) of each late question, graded the moment it is answered
                 upto = dict(phases[0])            # a resumed session reports the whole session so far, not its turn
-                for item in later:
+                for item in later:       # a question is graded now; more work (`build`) after the session, by its tests
                     said = ask(copy, item["ask"], model, sources, session=phases[-1].get("session") or None,
-                               persist=True, **how)
+                               persist=True, **how, **({"build": True} if item.get("build") else {}))
                     said, upto = late_turn(said, upto), said
-                    seen = exam_truth(copy, item, env)
-                    said["late"] = (item["id"], "NO KEY" if seen is None else "NO ANSWER" if not said["answer"]
-                                    else "RIGHT" if exam_grade(said["answer"], seen, float(item.get("tolerance", 0)))
-                                    else "WRONG")
+                    if item.get("build"):
+                        said["late"] = [item["id"], "WORK"]
+                    else:
+                        seen = exam_truth(copy, item, env)
+                        said["late"] = [item["id"], "NO KEY" if seen is None else "NO ANSWER" if not said["answer"]
+                                        else "RIGHT" if exam_grade(said["answer"], seen, float(item.get("tolerance", 0)))
+                                        else "WRONG"]
                     late.append(said["late"])
                     phases.append(said)
                 if q.get("resume"):
                     phases.append(ask(copy, q["resume"], model, sources, build=True, **how))
                 got = {**phases[-1], **{name: sum(p[name] for p in phases) for name in spent}}
-                for source, target in (q.get("tests") or {}).items():
-                    (copy / target).parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(Path(sheet["_dir"]) / source, copy / target)
-                words = shlex.split(q["key"])
-                words[0] = sys.executable if words[0] == "python" else words[0]
-                passed = subprocess.run(words, cwd=copy, env={**os.environ, **env}, timeout=1800, capture_output=True,
-                                        stdin=subprocess.DEVNULL).returncode == 0
+                works = [q] + [item for item in later if item.get("build")]
+                for work in works:       # every hidden test goes in only now, so no turn of the session could open one
+                    for source, target in (work.get("tests") or {}).items():
+                        (copy / target).parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copyfile(Path(sheet["_dir"]) / source, copy / target)
+                def holds(work: dict) -> bool:
+                    words = shlex.split(work["key"])
+                    words[0] = sys.executable if words[0] == "python" else words[0]
+                    return subprocess.run(words, cwd=copy, env={**os.environ, **env}, timeout=1800, capture_output=True,
+                                          stdin=subprocess.DEVNULL).returncode == 0
+                passed = holds(q)
+                for mark in late:
+                    if mark[1] == "WORK":
+                        mark[1] = "RIGHT" if holds(next(i for i in later if i["id"] == mark[0])) else "WRONG"
                 truth, verdict = "tests pass", "RIGHT" if passed else "WRONG"
-                if later:     # RIGHT only when the work passes and every late question is right; the checks count apart
+                if later:     # RIGHT only when all the work passes and every late question is right; the checks count apart
                     checks = [passed] + [v == "RIGHT" for _, v in late]
                     verdict = "RIGHT" if all(checks) else "WRONG"
-                    truth = f"tests pass and {len(late)} late answers ({sum(checks)}/{len(checks)} checks passed)"
+                    truth = f"tests pass and {len(late)} late turns ({sum(checks)}/{len(checks)} checks passed)"
                 got["answer"] = got["answer"] or "(work)"
             else:
                 truth = exam_truth(copy, q, env)
@@ -1120,10 +1130,10 @@ def exam_selftest() -> bool:
         asked = []           # the late questions: each must reach the session the work kept, and be graded on its own
         def kept(copy: Path, text: str, model: str, sources: str, session=None, persist=False, **how) -> dict:
             asked.append((text, session, persist))
-            if text == "one":
-                (copy / "one").write_text("done", encoding="utf-8")
-            return {"answer": {"one": "", "seven": "7", "eight": "9"}[text], "seconds": 0, "cost": 0.0,
-                    "tokens": {"one": 1, "seven": 3, "eight": 6}[text], "session": "s1"}   # so far, as --resume says
+            if text in ("one", "two"):
+                (copy / text).write_text("done", encoding="utf-8")
+            return {"answer": {"one": "", "two": "", "seven": "7", "eight": "9"}[text], "seconds": 0, "cost": 0.0,
+                    "tokens": {"one": 1, "seven": 3, "eight": 6, "two": 10}[text], "session": "s1"}   # so far, as --resume says
         seven = "python -c \"print('n 7')\""
         late = {"id": "l", "build": True, "ask": "one", "key": "python -c \"import os; raise SystemExit(not os.path.isfile('one'))\"",
                 "then": [{"id": "a", "ask": "seven", "key": seven, "pick": r"^n (\d+)"},
@@ -1132,9 +1142,16 @@ def exam_selftest() -> bool:
         lated = record.read_text(encoding="utf-8").splitlines()[-1]
         exam(repo, {"q": [{**late, "then": late["then"][:1]}]}, "none", record, ask=kept, quiet=True)
         good = record.read_text(encoding="utf-8").splitlines()[-1]
+        made = "python -c \"import os; raise SystemExit(not os.path.isfile('{}'))\""   # later work, graded at the end
+        exam(repo, {"q": [{**late, "then": late["then"][:1] + [{"id": "w", "build": True, "ask": "two", "key": made.format("two")}]}]},
+             "none", record, ask=kept, quiet=True)
+        worked = record.read_text(encoding="utf-8").splitlines()[-1]
+        exam(repo, {"q": [{**late, "then": late["then"][:1] + [{"id": "w", "build": True, "ask": "two", "key": made.format("three")}]}]},
+             "none", record, ask=kept, quiet=True)
+        unworked = record.read_text(encoding="utf-8").splitlines()[-1]
     return (code == 0 and len(lines) == 2 and "| 4/5 right | 1 no key | 0 no answer |" in lines[1]
             and "| 1/1 right |" in resumed and "| 2 tokens |" in resumed
-            and "| 0/1 right |" in lated and "| 6 tokens |" in lated and "| 1/1 right |" in good
+            and "| 0/1 right |" in lated and "| 6 tokens |" in lated and "| 1/1 right |" in good and "| 1/1 right |" in worked and "| 0/1 right |" in unworked
             and asked[:3] == [("one", None, True), ("seven", "s1", True), ("eight", "s1", True)])
 
 
@@ -1151,18 +1168,24 @@ def keep(repo: Path, sheet: dict) -> list[str]:
     found = []
     for q in [q for q in sheet.get("q") or [] if q.get("build")]:
         # `reference` names another question's patch when the work is the same, so the patch is never copied (a twin)
-        patch = (Path(sheet["_dir"]) / (q.get("reference") or f"{q['id']}.reference.patch")).resolve()
+        named = q.get("reference") or f"{q['id']}.reference.patch"
+        patches = [(Path(sheet["_dir"]) / name).resolve() for name in ([named] if isinstance(named, str) else named)]
+        patch = next((p for p in patches if not p.is_file()), patches[0])
         if not patch.is_file():
             found.append(f"{q['id']}: no reference solution is kept beside the sheet ({patch.name})")
             continue
-        def solve(copy: Path, *said, **how) -> dict:
-            subprocess.run(["git", "apply", "--whitespace=nowarn", str(patch)], cwd=copy, capture_output=True)
+        def solve(copy: Path, *said, **how) -> dict:       # every patch, once: the first turn applies them all
+            if not (copy / ".keep-applied").exists():
+                for one in patches:
+                    subprocess.run(["git", "apply", "--whitespace=nowarn", str(one)], cwd=copy, capture_output=True)
+                (copy / ".keep-applied").write_text("", encoding="utf-8")
             return idle(copy)
         for ask, want, fault in ((idle, "| 0/1 right |", "the grade passes on the repo as committed"),
                                  (solve, "| 1/1 right |", f"the reference {patch.name} no longer applies, or no longer passes")):
             with tempfile.TemporaryDirectory(prefix="keep-", ignore_cleanup_errors=True) as tmp:
                 record = Path(tmp) / "record.txt"
-                exam(repo, {**sheet, "q": [{**q, "resume": "", "then": []}]}, "none", record, ask=ask, quiet=True)
+                exam(repo, {**sheet, "q": [{**q, "resume": "", "then": [i for i in q.get("then") or [] if i.get("build")]}]},
+                     "none", record, ask=ask, quiet=True)
                 found += [f"{q['id']}: {fault}"] * (want not in record.read_text(encoding="utf-8"))
     return found
 

@@ -1,12 +1,13 @@
 # The long task for the cloud (ticket 19, "Long tasks for fable"; ticket 20, the skills on long sessions).
-# One session does the wide task's four changes, then is asked five questions later, as later turns of that same
-# session (`then`): about files it read early, and about its own work. The window is 100,000, so a long session
-# compacts and the late answers must come from what survived. Runs anywhere: it needs only this repo.
+# One session does the wide task's four changes, then three more changes and seven questions, taking turns, all as
+# later turns of that same session (`then`): questions about files it read early and about its own work. The window
+# is 100,000, so the session compacts and late answers must come from what survived. Needs only this repo.
 # Run from GithubMaster, on a copy of it (only throwaway copies are touched):
 #   python workshop/bench/benchGHM.py --exam . --questions <this file> --model sonnet --arm bare --arm lean-long
-# Graded twice: the work by hidden_test_wide.py (beside the wide task), each late answer by its key, run in the
-# copy the moment it is answered. RIGHT only when all six pass; each usage row also says how many passed.
-# Its reference is the wide task's (`reference`), since the work is the same; the keeper reads it from there.
+# Graded: the four changes by hidden_test_wide.py (beside the wide task), each later change by its part of
+# hidden_test_more.py after the session ends, each question by its key the moment it is answered. RIGHT only when
+# all eleven checks pass; each usage row says how many passed. References: the wide task's patch and
+# long-more.reference.patch (`reference`); `--keep` applies both.
 
 hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch"]
 
@@ -16,7 +17,7 @@ session_env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW = "100000" }
 id = "long-cloud"
 build = true
 key = "python -B hidden_test_wide.py"
-reference = "../read-task/wide-four.reference.patch"
+reference = ["../read-task/wide-four.reference.patch", "long-more.reference.patch"]
 tests = { "../read-task/hidden_test_wide.py" = "hidden_test_wide.py", "../read-task/hidden_test_rent_csv.py" = "hidden_test_rent_csv.py" }
 ask = """Four changes, one in each of four tools of this repo. Follow the repo's README, reuse what each file already
 has, and keep `python -B workshop/bench/benchGHM.py --selftests` passing.
@@ -51,10 +52,32 @@ forward slashes, sorted, one a line, and nothing else. Git's own `.git/` is left
 is not made. Every refusal a real seed gives is still given. Exit 0."""
 
 [[q.then]]
+id = "more-stacks"
+build = true
+key = "python -B hidden_test_more.py 5"
+tests = { "hidden_test_more.py" = "hidden_test_more.py" }
+ask = """One more change, in loadout/applyGHM.py. Add `stacks_with(piece) -> list[str]`: the names of the stacks in
+loadout/stacks/ that hold that piece, sorted. A piece is named as everywhere else in that file (its path or its last
+part, so `rtk.base` and `kits/rtk/rtk.base` are the same), and a piece that comes from a stack named with a `stack`
+line counts for the stack that names it. Add `--stacks-with <piece>`: print the names, one a line, exit 0. No stack
+holds it: print nothing, exit 1. A word that is no piece is refused the way that file already refuses one
+(its REFUSED message, not exit 0). Reuse what the file has."""
+
+[[q.then]]
 id = "late-presets"
 ask = "How many presets in loadout/presets/ hold the piece `trim.pointer` (by its name, options after it allowed)? Give the number."
 key = '''python -c "import json, pathlib; print('n', sum(any(str(p).split()[0] == 'trim.pointer' for p in json.loads(f.read_text(encoding='utf-8')).get('pieces', [])) for f in pathlib.Path('loadout/presets').glob('*.json')))"'''
 pick = '^n (\d+)$'
+
+[[q.then]]
+id = "more-programs"
+build = true
+key = "python -B hidden_test_more.py 6"
+tests = { "hidden_test_more.py" = "hidden_test_more.py" }
+ask = """One more change, in loadout/readyGHM.py. Add `program_counts() -> dict[str, int]`: for each program in its table, in the
+table's order, how many entries of the table's needed-by column (a piece, or a family of pieces) name it. A program
+whose needed-by cell names no piece in backticks counts 0. Add `--programs`: print one line a program, `<name> <count>`,
+in that order, exit 0. Reuse what the file already reads from the table."""
 
 [[q.then]]
 id = "late-defs"
@@ -69,6 +92,16 @@ key = '''python -c "import pathlib; print('at', *[p.as_posix() for p in pathlib.
 pick = '^at (\S+)$'
 
 [[q.then]]
+id = "more-hooks"
+build = true
+key = "python -B hidden_test_more.py 7"
+tests = { "hidden_test_more.py" = "hidden_test_more.py" }
+ask = """One more change, in loadout/settings_merge.py. Add `hooks_of(repo) -> list[tuple[str, str]]`: every command hook in that
+repo's .claude/settings.json as (event, command), in the order the file has them (events, then groups, then hooks).
+A hook with no command (a prompt hook) is left out. No settings file: an empty list. A file saved with a byte-order
+mark still reads. Add `--hooks <repo>`: print one line a hook, the event and the command with a tab between, exit 0."""
+
+[[q.then]]
 id = "late-web"
 ask = "plugins.lean switches some plugins off when no --off is given. How many plugins is that? Give the number."
 key = '''python -c "import ast, pathlib; t = pathlib.Path('loadout/kits/plugins/plugins.lean/install.py').read_text(encoding='utf-8'); print('n', len(ast.literal_eval(t.split('WEB = ', 1)[1].split(chr(10), 1)[0])))"'''
@@ -78,4 +111,10 @@ pick = '^n (\d+)$'
 id = "late-checks"
 ask = "How many commands are in this repo's config/checks.txt (lines that are not blank and not comments)? Give the number."
 key = '''python -c "import pathlib; print('n', sum(1 for l in pathlib.Path('config/checks.txt').read_text(encoding='utf-8').splitlines() if l.strip() and not l.lstrip().startswith('#')))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "late-stacks"
+ask = "How many stacks in loadout/stacks/ hold the piece `deny.base`, counting the pieces a stack takes from another stack? Give the number."
+key = '''python -c "import sys; sys.path.insert(0, 'loadout'); import applyGHM as a; print('n', sum('kits/deny/deny.base' in [p for p, _ in a.read_stack(s)] for s in a.stacks_here()))"'''
 pick = '^n (\d+)$'
