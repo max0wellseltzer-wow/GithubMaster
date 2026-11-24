@@ -1,0 +1,235 @@
+diff --git a/loadout/presets/presetGHM.py b/loadout/presets/presetGHM.py
+index 08750ea..779b43f 100644
+--- a/loadout/presets/presetGHM.py
++++ b/loadout/presets/presetGHM.py
+@@ -3,6 +3,7 @@
+     python <GithubMaster>/loadout/presets/presetGHM.py list
+     python <GithubMaster>/loadout/presets/presetGHM.py show  <preset>
+     python <GithubMaster>/loadout/presets/presetGHM.py apply <preset> <repo> [--install-tools]
++    python <GithubMaster>/loadout/presets/presetGHM.py where <piece>
+     python <GithubMaster>/loadout/presets/presetGHM.py --selftest
+ 
+ A stack is a list of pieces you may add to. A preset is not: it is one file (<preset>.json beside this
+@@ -21,6 +22,9 @@ how to do it: a plugin switched on in Max's own settings (`plugin:`), or a step
+ such as typing a user-only skill). `show` and `apply` check each plugin on this PC and print `ok`, or
+ `MISSING` with the how, and print every `hand:` step as BY HAND.
+ 
++`where <piece>` prints the presets that hold that piece, one a line, sorted (exit 1 and nothing if none does). A piece
++written with options after its name counts by its name; `graphify.base+map` is a piece of its own, not `graphify.base`.
++
+ Applying a second preset replaces the steps and the limits. It does not remove the first one's pieces
+ (no piece has an uninstaller); the doctor still sees them.
+ """
+@@ -38,6 +42,11 @@ def presets() -> dict:
+     return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in sorted(HERE.glob("*.json"))}
+ 
+ 
++def where(piece: str) -> list[str]:
++    """The names of the presets that hold `piece`, sorted. Options after the name (`rtk.base --x`) are not part of it."""
++    return sorted(name for name, preset in presets().items() if any(held.split()[0] == piece for held in preset["pieces"] if held.split()))
++
++
+ def find_piece(name: str, root: Path = G) -> Path:
+     """`rtk.base` -> loadout/kits/rtk/rtk.base. A name with a `+option` falls back to the piece without it."""
+     for want in dict.fromkeys([name, name.split("+")[0]]):
+@@ -194,6 +203,10 @@ if __name__ == "__main__":
+     if args[:1] == ["list"]:
+         for name, preset in presets().items():
+             print(f"{name:14} {len(preset['pieces']):2} pieces  {preset['for']}")
++    elif args[:1] == ["where"] and len(args) == 2:
++        found = where(args[1])
++        print("".join(name + "\n" for name in found), end="")
++        sys.exit(0 if found else 1)
+     elif args[:1] == ["show"] and len(args) == 2:
+         preset = presets()[args[1]]
+         print(f"{args[1]}: {preset['for']}\npieces: " + " + ".join(preset["pieces"]) + "\nlimits: "
+diff --git a/loadout/starts/seed/seed.base/seed.py b/loadout/starts/seed/seed.base/seed.py
+index e7ed6d8..cfd7ec4 100644
+--- a/loadout/starts/seed/seed.base/seed.py
++++ b/loadout/starts/seed/seed.base/seed.py
+@@ -1,6 +1,8 @@
+ """seed - start a repo that needs nothing afterwards.
+ 
+     python <GithubMaster>/loadout/starts/seed/seed.base/seed.py C:/<folder> --purpose "<one sentence>"
++    python <GithubMaster>/loadout/starts/seed/seed.base/seed.py C:/<folder> --purpose "<one sentence>" --dry-run
++                                                                                           # list the files a seed would leave; write nothing
+     python <GithubMaster>/loadout/starts/seed/seed.base/seed.py C:/<folder> --update      # refresh the guard only
+     python <GithubMaster>/loadout/starts/seed/seed.base/seed.py C:/<folder> --add <package> --purpose "<one sentence>"
+                                                                                            # a second package, with its own tests
+@@ -628,6 +630,14 @@ def seed(folder: Path, purpose: str, package: str, run_git: bool = True) -> list
+     return sorted(made)
+ 
+ 
++def would_leave(purpose: str, package: str) -> list:
++    """Every file a seed leaves in its folder, sorted, `.git/` left out: a real seed, run in a temp folder that is
++    removed again, so the list cannot drift from what seed() writes."""
++    with tempfile.TemporaryDirectory() as scratch:
++        seed(Path(scratch), purpose, package, run_git=False)
++        return sorted(p.relative_to(scratch).as_posix() for p in Path(scratch).rglob("*") if p.is_file())
++
++
+ ADDED_TEST = '''"""The tests of PROJNAME, one stdlib script. Prints PROJUPPER TESTS PASS and exits 0, or fails loudly.
+ 
+     python tests/test_PROJNAME.py
+@@ -889,6 +899,8 @@ def main() -> int:
+                         help="with --update, overwrite a guard that has been edited")
+     parser.add_argument("--add", default="", metavar="PACKAGE",
+                         help="put a second package into a repo that is already seeded (with --purpose)")
++    parser.add_argument("--dry-run", action="store_true",
++                        help="with --purpose: print the files a seed of the folder would leave, write nothing")
+     parser.add_argument("--selftest", action="store_true")
+     args = parser.parse_args()
+ 
+@@ -954,6 +966,10 @@ def main() -> int:
+     if not NAME_OK.match(package):
+         parser.error("package name " + package + " must match [a-z][a-z0-9_]*; pass --name")
+ 
++    if args.dry_run:
++        print("".join(line + "\n" for line in would_leave(args.purpose.strip(), package)), end="")
++        return 0
++
+     folder.mkdir(parents=True, exist_ok=True)
+     made = seed(folder, args.purpose.strip(), package)
+     if args.remote:
+diff --git a/workshop/bench/benchGHM.py b/workshop/bench/benchGHM.py
+index 9f7f534..d090bf7 100644
+--- a/workshop/bench/benchGHM.py
++++ b/workshop/bench/benchGHM.py
+@@ -829,8 +829,10 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
+     return 0 if proven else 1
+ 
+ 
+-def rent(rows: list[dict] | None = None) -> list[str]:
+-    """Max's rent ledger (PROTOCOL_RENT_LEDGER: "every order billed against evidence"), for pieces: each
++def rent_comparisons(rows: list[dict] | None = None) -> list[dict]:
++    """The comparisons behind rent() and rent_csv(), in ledger order, one dict each.
++
++    Max's rent ledger (PROTOCOL_RENT_LEDGER: "every order billed against evidence"), for pieces: each
+     `<preset>~<piece>` arm against `<preset>` on the same sheet, question, phase, model and implements. A piece's
+     receipt is what its absence cost: more list cost, cache written and turns, or fewer right. A piece with no
+     receipt is a candidate to merge or cut. One run each side is a lead, and the line says how many runs it rests on."""
+@@ -853,8 +855,7 @@ def rent(rows: list[dict] | None = None) -> list[str]:
+         if len(a) < 3 or len(b) < 3:
+             return "too few runs"
+         return "RECEIPT" if min(b) > max(a) else "COSTS" if max(b) < min(a) else "no receipt yet"
+-    lines = ["| piece | preset | question | runs (with/without) | its absence costs $ | $ with | $ without | cache write | turns | "
+-             "right with / without | verdict |", "|---|---|---|---|---|---|---|---|---|---|---|"]
++    found = []
+     for (sheet, q, phase, model, _), arms in sorted(groups.items(), key=str):
+         def whole_of(arm: str) -> str:                          # "p~a@v" -> "p@v"
+             name, _, version = arm.partition("@")
+@@ -865,15 +866,45 @@ def rent(rows: list[dict] | None = None) -> list[str]:
+                   if "bare" in arms and arm and arm != "bare" and "~" not in arm.partition("@")[0]]
+         for arm, whole, without in sorted(pairs, key=lambda p: str(p[0])):
+             name, _, version = arm.partition("@")
+-            lines.append(f"| {' + '.join(name.split('~')[1:])} | {name.split('~')[0]} {version} | {q}{f' phase {phase}' if phase else ''} ({model}) | "
+-                         f"{len(whole)}/{len(without)} | {mean(without, 'cost_list_usd') - mean(whole, 'cost_list_usd'):+.3f} | "
+-                         f"{min(span(whole)):.2f}-{max(span(whole)):.2f} | {min(span(without)):.2f}-{max(span(without)):.2f} | "
+-                         f"{mean(without, 'cache_write') - mean(whole, 'cache_write'):+,.0f} | "
+-                         f"{mean(without, 'turns') - mean(whole, 'turns'):+.1f} | {right(whole)} / {right(without)} | "
+-                         f"{verdict(whole, without)} |")
++            found.append({
++                "piece": " + ".join(name.split("~")[1:]), "preset": name.split("~")[0], "version": version,
++                "question": q, "phase": phase, "model": model, "runs_with": len(whole), "runs_without": len(without),
++                "absence_cost": mean(without, "cost_list_usd") - mean(whole, "cost_list_usd"),
++                "with_range": f"{min(span(whole)):.2f}-{max(span(whole)):.2f}",
++                "without_range": f"{min(span(without)):.2f}-{max(span(without)):.2f}",
++                "cache_write": mean(without, "cache_write") - mean(whole, "cache_write"),
++                "turns": mean(without, "turns") - mean(whole, "turns"),
++                "right": f"{right(whole)} / {right(without)}", "verdict": verdict(whole, without)})
++    return found
++
++
++def rent(rows: list[dict] | None = None) -> list[str]:
++    """Max's rent ledger as a Markdown table, one line per comparison of rent_comparisons()."""
++    lines = ["| piece | preset | question | runs (with/without) | its absence costs $ | $ with | $ without | cache write | turns | "
++             "right with / without | verdict |", "|---|---|---|---|---|---|---|---|---|---|---|"]
++    for c in rent_comparisons(rows):
++        lines.append(f"| {c['piece']} | {c['preset']} {c['version']} | {c['question']}{f' phase {c['phase']}' if c['phase'] else ''} ({c['model']}) | "
++                     f"{c['runs_with']}/{c['runs_without']} | {c['absence_cost']:+.3f} | {c['with_range']} | {c['without_range']} | "
++                     f"{c['cache_write']:+,.0f} | {c['turns']:+.1f} | {c['right']} | {c['verdict']} |")
+     return lines if len(lines) > 2 else ["no leave-one-out rows yet: run --exam with --arm <preset> --arm <preset>~<piece>"]
+ 
+ 
++
++
++def rent_csv(rows: list[dict] | None = None) -> list[str]:
++    """The rent ledger as CSV lines (header first): piece, preset, question, runs_with, runs_without,
++    absence_cost_usd, verdict. The same comparisons, in the same order, as rent()."""
++    import csv
++    import io
++    buffer = io.StringIO()
++    writer = csv.writer(buffer, lineterminator="\n")
++    writer.writerow(["piece", "preset", "question", "runs_with", "runs_without", "absence_cost_usd", "verdict"])
++    for c in rent_comparisons(rows):
++        writer.writerow([c["piece"], c["preset"], f"{c['question']}{f' phase {c['phase']}' if c['phase'] else ''}",
++                         c["runs_with"], c["runs_without"], f"{c['absence_cost']:+.3f}", c["verdict"]])
++    return buffer.getvalue().splitlines()
++
++
+ START_PARTS = {      # one switch each; the "full" row is the session as this PC starts it
+     "full": [], "no skills or commands": ["--disable-slash-commands"], "no MCP servers": ["--strict-mcp-config"],
+     "no user settings": ["--setting-sources", "project,local"], "no hooks": ["--settings", '{"disableAllHooks": true}'],
+@@ -1275,6 +1306,8 @@ def main() -> int:
+                     "question's measures go to usage.txt. Costs tokens")
+     ap.add_argument("--rent", action="store_true", help="what each piece of a preset bought: its leave-one-out arms "
+                     "in usage.txt against the whole preset, per question. Reads only")
++    ap.add_argument("--rent-csv", action="store_true", help="the --rent ledger as CSV lines: piece, preset, question, "
++                    "runs_with, runs_without, absence_cost_usd, verdict")
+     ap.add_argument("--ttl", type=int, metavar="N", help="on the newest N transcripts: would a 5-minute prompt cache "
+                     "(CLAUDE_CODE_PROMPT_CACHE_TTL=5m) cost less than the 1-hour one? Reads only")
+     ap.add_argument("--unused", metavar="REPO", help="what a session in REPO loads at start that no transcript on "
+@@ -1285,6 +1318,9 @@ def main() -> int:
+     if a.rent:
+         print("\n".join(rent()))
+         return 0
++    if a.rent_csv:
++        print("\n".join(rent_csv()))
++        return 0
+     if a.ttl:
+         paths = sorted((Path.home() / ".claude" / "projects").rglob("*.jsonl"), key=lambda p: p.stat().st_mtime)[-a.ttl:]
+         got = ttl(paths)
+diff --git a/workshop/bench/checkupGHM.py b/workshop/bench/checkupGHM.py
+index e405dab..33ee902 100644
+--- a/workshop/bench/checkupGHM.py
++++ b/workshop/bench/checkupGHM.py
+@@ -415,19 +415,33 @@ CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired,
+           paths, retired, tables, generated]
+ 
+ 
+-def faults() -> list[str]:
++name_of = lambda check: check.__name__.strip("_").replace("_", " ")      # noqa: E731  what the report prints
++
++
++def chosen(only: list[str]) -> tuple[list, list[str]]:
++    """The checks `only` names, in the file's own order, and the names that are no check. `in place` and `in_place` are one."""
++    wanted = {name.strip().strip("_").replace("_", " ") for name in only}
++    return [check for check in CHECKS if name_of(check) in wanted], sorted(wanted - {name_of(check) for check in CHECKS})
++
++
++def faults(only: list[str] | None = None) -> list[str]:
+     out = []
+     ask()
+-    for check in CHECKS:
++    for check in CHECKS if only is None else chosen(only)[0]:
+         try:
+-            out += [f"{check.__name__.strip('_').replace('_', ' '):11} {line}" for line in check()]
++            out += [f"{name_of(check):11} {line}" for line in check()]
+         except Exception as error:          # a check that cannot run is itself a fault, never a silent pass
+-            out.append(f"{check.__name__.strip('_'):11} COULD NOT RUN: {type(error).__name__}: {error}")
++            out.append(f"{name_of(check):11} COULD NOT RUN: {type(error).__name__}: {error}")
+     return out
+ 
+ 
+ if __name__ == "__main__":
+     sys.stdout.reconfigure(encoding="utf-8")
+-    found = faults()
+-    print("".join(line + "\n" for line in found) + f"{len(CHECKS)} checks, {len(found)} faults")
++    only = sys.argv[sys.argv.index("--only") + 1:] if "--only" in sys.argv else None
++    ran, unknown = (CHECKS, []) if only is None else chosen(only)
++    if only is not None and (unknown or not only):
++        print("no such check: " + ", ".join(unknown or ["(no name given)"]), file=sys.stderr)
++        sys.exit(2)
++    found = faults(only)
++    print("".join(line + "\n" for line in found) + f"{len(ran)} checks, {len(found)} faults")
+     sys.exit(1 if found else 0)

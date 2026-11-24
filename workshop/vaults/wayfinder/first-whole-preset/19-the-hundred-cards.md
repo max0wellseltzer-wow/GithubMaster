@@ -203,9 +203,12 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | 52 | `memory.indra` | built 2026-11-24; 11 planted faults fail, the indra page's example passes; on real data it found one line of `TESTS.md` out of form (put right) |
 | 20 | `cache.lint` | built 2026-11-24; a clock is named, a build-once hook is not. On this repo no start hook changes within a second; RTK's start line is a slow counter, so the lint also compares with its last run. The card's floor ("names the RTK line") is met only by that second comparison |
 
-Wave 1 still owed: 34 `index.count`, 74 `packet.handbrief`, 86 `lift.keeper`, and the two tasks. No piece above
-has a bench row: all four change no session (three are measures, one is a check), so `--rent` has nothing to say
-about them; their proof is their selftest and the real data named.
+| 86 | `benchGHM.py --exam <repo> --questions <sheet> --keep` | built 2026-11-24 as a bench command, not a piece: grades live only here. A question's reference is `<id>.reference.patch` beside its sheet (the sheet's text and label do not change). On the wide task: KEEP OK, 11 seconds, no session (untouched: WRONG; with the reference: RIGHT). The reference came from one bare sonnet run (RIGHT, $0.33; its row is in `usage.txt` under the label `wide-exam.toml reference-run`, a set of its own). It caught a real case the same hour: an edit beside `rent()` made the reference stop applying. Not kept yet: references for `wide-resume`, `rent-csv` and the three long-task questions (those need C:/Autotrade.3) |
+| 74 | `packet.handbrief` | built 2026-11-24. It goes on top of `packet.state` (refuses without it) and adds one settings value; `packet.state`'s script writes the six-part layout, 1,470 bytes at most. A first build that swapped the hook was refused by the bench ("drops") and redone. No bench row: its floor and kill test need the resume task, three runs a side |
+
+Wave 1 still owed: 34 `index.count`, and the two tasks. The pieces above that change no session (three measures,
+one check, the keeper) have nothing for `--rent` to say; their proof is their selftest and the real data named.
+`packet.handbrief` does change a session and is not proven until its resume runs exist.
 
 ## The waves
 
@@ -245,7 +248,12 @@ whole and with each part left out. A wave is still proven or cut before the next
 
 45 of the 100 cards are parts of a system (ticket 18 asks for at least 30).
 
-## Waiting on Max before the piece is built
+## Max's answers (2026-11-24: "yes to all 3, keep building wave 1")
+
+The three asked: the layer contract below (yes); `skills.scoped` as the reading of the rule files he attached
+(yes); long fable screenings started once the long task is written, without asking again (yes).
+
+## What was waiting on Max (answered above; kept for the wording of the contract)
 
 - **The layer contract** (ticket 18: "Propose the contract to Max before building the first one"). Proposed:
   a layer is a role a stack fills at most once, and one file it publishes under `.claude/layers/<role>.json`
