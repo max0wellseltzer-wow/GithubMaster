@@ -9,7 +9,10 @@ with --start one real one-turn headless start in <repo> (`benchGHM.start_session
 reads; it also names the tools loaded whole, which no transcript does). Called: every tool_use in the last WINDOW
 sessions of <repo> (~/.claude/projects/<repo as Claude Code names it>, its worktrees too; a session is its own
 transcript and its subagents'). Cut: offered, never called in that window, not in tools.lean's NEVER (ToolSearch,
-Bash, Read, Edit, Write, Glob, Grep, Task, Skill), no `mcp__` tool (tools.connectors cuts servers). Each cut is a
+Bash, Read, Edit, Write, Glob, Grep, Task, Skill), no `mcp__` tool (tools.connectors cuts servers), and never a tool
+of plan mode, tasks, messages or files sent (KEEP: EnterPlanMode, ExitPlanMode, Task*, SendMessage, SendUserFile,
+ReportFindings and the like): a session that never used them yet cannot do without them when it does. A transcript
+line cut short is skipped; a settings.json whose "permissions" is not an object is refused, nothing written. Each cut is a
 bare-name deny rule merged into <repo>/.claude/settings.json (settings_merge.merge), which takes the tool and its
 definition out of every request. --plan prints the list and writes nothing. No transcript of <repo>: nothing is cut or written.
 nearest: tools.lean and deny.tools deny a fixed list made on Max's PC; delta: this list is the repo's own, so it
@@ -20,8 +23,11 @@ Quality floor (card 71 of ticket 19): ToolSearch is never cut; a tool called in 
 every run prints how many of the window's sessions called a tool the repo already denies by bare name.
 Seen on real data, 2026-11-24, the one repo on this machine with transcripts (/home/user: 1 session, its main
 transcript and its subagents') and a real haiku start there: 42 tools offered and never called, 31 of them loaded at
-start; kept Bash, Edit, Read, Skill, Task, ToolSearch, Write (NEVER) and ReadNotifications (called). A headless haiku
-start in an empty folder: 39 tools and 39,782 tokens; with the 42 rules 8 tools and 18,472 tokens (-21,310, 54%).
+start; kept Bash, Edit, Read, Skill, Task, ToolSearch, Write (NEVER) and ReadNotifications (called); a recheck the
+same day gave 41 (Workflow had been called since). A headless haiku start in an empty folder: 39 tools and 39,782
+tokens; with the 42 rules 8 tools and 18,472 tokens (-21,310, 54%); rechecked 39,791 and 18,485 with the 41. Those
+rules were made before KEEP and cut plan mode, tasks and messages. With KEEP, from the transcripts alone (no start):
+33 offered and never called, 11 kept by KEEP, 22 cut; the tokens with those 22 are not measured.
 Refusals of a cut tool: not measured (no session has run under the rules). One session is not the year: a tool used
 once a month can be cut; delete its rule to bring it back.
 Safe to run again.
@@ -41,6 +47,7 @@ from benchGHM import calls_made, start_session  # noqa: E402
 
 NEVER = settings_merge.piece(G / "kits" / "tools" / "tools.lean" / "install.py").NEVER | {"Agent"}   # Task, as transcripts name it
 WINDOW = 20
+KEEP = re.compile(r"PlanMode|Task|Message|^Send|File|Handback|Findings|AskUser")   # plan mode, tasks, messages, files sent
 
 
 def sessions(repo: Path, projects: Path) -> list[list[Path]]:
@@ -55,26 +62,33 @@ def offered(paths: list[Path]) -> set:
     names = set()
     for path in paths:
         for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-            if '"deferred_tools_delta"' in line:
-                names |= set((json.loads(line).get("attachment") or {}).get("addedNames") or [])
+            try:
+                if '"deferred_tools_delta"' in line:
+                    names |= set((json.loads(line).get("attachment") or {}).get("addedNames") or [])
+            except (ValueError, AttributeError):             # a line cut short or not an object: skipped
+                pass
     return names
 
 
 def plan(repo: Path, projects: Path, start: str | None = None) -> dict:
     window = sessions(repo, projects)
     if not window:                                           # nothing says which tools it uses: cut nothing
-        return {"sessions": 0, "cut": [], "kept": [], "refused_in": 0}
+        return {"sessions": 0, "cut": [], "kept": [], "refused_in": 0, "permissions": {}}
     called = [set(calls_made(files)["tools"]) for files in window]
     loaded = offered([f for files in window for f in files]) | set(start_session(repo, start, [])["loaded"]["tools"] if start else [])
     used = set().union(*called)
     target = Path(repo) / ".claude" / "settings.json"
-    denied = set(json.loads(target.read_text(encoding="utf-8-sig")).get("permissions", {}).get("deny", [])) if target.is_file() else set()
-    return {"sessions": len(window), "cut": sorted(n for n in loaded - used - NEVER if not n.startswith("mcp__")),
-            "kept": sorted(loaded & (used | NEVER)), "refused_in": sum(bool(c & denied) for c in called)}
+    perms = (json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}).get("permissions", {})
+    denied = set(perms.get("deny") or []) if isinstance(perms, dict) else set()
+    kept = {n for n in loaded if n in used | NEVER or KEEP.search(n)}
+    return {"sessions": len(window), "cut": sorted(n for n in loaded - kept if not n.startswith("mcp__")),
+            "kept": sorted(kept), "refused_in": sum(bool(c & denied) for c in called), "permissions": perms}
 
 
 def install(repo: Path, projects: Path = Path.home() / ".claude" / "projects", start: str | None = None, write: bool = True) -> dict:
     got = plan(Path(repo).resolve(), projects, start)
+    if write and got["cut"] and not isinstance(got["permissions"], dict):
+        raise SystemExit("REFUSED: \"permissions\" in .claude/settings.json is not an object. Nothing was written.")
     if write and got["cut"]:
         settings_merge.merge(Path(repo).resolve(), deny=got["cut"])
     return got
@@ -88,9 +102,10 @@ def selftest() -> int:
     folder = home / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(repo.resolve()))
     use = lambda name: json.dumps({"message": {"content": [{"type": "tool_use", "name": name, "input": {}}]}})  # noqa: E731
     hand = json.dumps({"type": "attachment", "attachment": {"type": "deferred_tools_delta", "addedNames": [
-        "ToolSearch", "WebSearch", "Monitor", "CronCreate", "Agent", "mcp__github__get_me", "NotebookEdit"]}})
+        "ToolSearch", "WebSearch", "Monitor", "CronCreate", "Agent", "mcp__github__get_me", "NotebookEdit",
+        "EnterPlanMode", "ExitPlanMode", "TaskCreate", "TaskUpdate", "SendMessage", "SendUserFile", "ReportFindings"]}})
     (folder / "s1" / "subagents").mkdir(parents=True)
-    (folder / "s1.jsonl").write_text("\n".join([hand, use("Read")]), encoding="utf-8")
+    (folder / "s1.jsonl").write_text("\n".join([hand, use("Read"), hand[:-9]]), encoding="utf-8")   # its last line cut short
     (folder / "s1" / "subagents" / "agent-a.jsonl").write_text(use("Monitor"), encoding="utf-8")
     (home / "other").mkdir()
     bad += ["a repo with no transcript was given rules"] * (install(home / "other", home / "projects")["cut"] or (home / "other" / ".claude").exists())
@@ -100,6 +115,16 @@ def selftest() -> int:
     bad += ["ToolSearch was cut"] * ("ToolSearch" in deny)
     bad += ["a tool a subagent called was cut"] * ("Monitor" in deny)
     bad += ["an MCP tool was cut"] * any(r.startswith("mcp__") for r in deny)
+    bad += ["a plan-mode, task, message or file-sending tool was cut"] * any(KEEP.search(r) for r in deny)
+    nulled = home / "nulled"
+    (nulled / ".claude").mkdir(parents=True)
+    (nulled / ".claude" / "settings.json").write_text('{"permissions": null}', encoding="utf-8")
+    __import__("shutil").copytree(folder, home / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(nulled.resolve())))
+    try:
+        install(nulled, home / "projects")
+        bad.append('"permissions": null was written over')
+    except SystemExit:
+        bad += ['a refused "permissions": null was changed'] * ((nulled / ".claude" / "settings.json").read_text() != '{"permissions": null}')
     old = folder / "s1.jsonl"
     for i in range(WINDOW):                                  # twenty newer sessions push s1 (and its Monitor call) out
         (folder / f"n{i}.jsonl").write_text(hand + "\n" + use("CronCreate"), encoding="utf-8")
