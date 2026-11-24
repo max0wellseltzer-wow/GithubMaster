@@ -57,5 +57,6 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/skills/skills.lang` | Max's saving languages become skills of a repo: any session there can use one by name, on any machine. | not benched yet: run the full bench | languages |
 | `kits/subagents/subagents.base` | Tell every subagent what the session was told at its start: the rules, what exists, what waits on the owner. |  | full, knowing, max |
 | `kits/templates/templates.base` | Copy the note templates (decision, finding, handoff, how-to, idea, prereg) into a repo. |  | knowing, project |
+| `kits/tools/tools.connectors` | Keep the connectors a repo never calls out of its sessions: their tool lists stop riding along in every request. | not benched yet: run the full bench |  |
 | `kits/tools/tools.lean` | Take out of a repo's sessions the built-in tools long coding work never calls, so their definitions stop riding along in every request. | not benched yet: run the full bench |  |
 | `kits/trim/trim.pointer` | Keep a long shell output out of the session: head, tail and a path instead of the whole text. |  | full, knowing, max, recall, savers, swarm |
