@@ -37,7 +37,8 @@ Without `--only` nothing changes.
 
 3. loadout/presets/presetGHM.py: add `where <piece>`: the names of the presets that hold that piece, one a line,
 sorted; exit 0. No preset holds it: print nothing, exit 1. A piece written in a preset with options after its name
-still counts by its name. The work is a function `where(piece) -> list[str]`.
+still counts by its name; a name with a `+` in it (`graphify.base+map`) is a piece of its own and is not
+`graphify.base`. The work is a function `where(piece) -> list[str]`.
 
 4. loadout/starts/seed/seed.base/seed.py: add `--dry-run` for a new seed (`seed.py <folder> --purpose "..."
 --dry-run`): print every file a real seed of that folder would leave in it, as paths relative to the folder with
