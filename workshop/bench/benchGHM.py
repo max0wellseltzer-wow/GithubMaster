@@ -149,7 +149,7 @@ def pieces_sha(name: str) -> str | None:
     tool = preset_tool()
     digest = hashlib.sha256((G / "presets" / f"{name}.json").read_bytes())
     for piece in tool.presets()[name]["pieces"]:
-        for path in sorted(p for p in tool.find_piece(piece, G).rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+        for path in sorted(p for p in tool.find_piece(piece.split()[0], G).rglob("*") if p.is_file() and "__pycache__" not in p.parts):
             digest.update(path.name.encode() + path.read_bytes())
     return digest.hexdigest()[:12]
 
