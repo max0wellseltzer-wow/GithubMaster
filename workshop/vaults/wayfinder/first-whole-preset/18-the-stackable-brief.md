@@ -216,6 +216,47 @@ of these, and you add systems of your own in the same form: the old idea, where 
     a grade that no longer has exactly one right answer stops the batch (finding 6 cost a round). Parts: a
     reference store, a rerun command, a gate line. Test: replay this session's `+` ambiguity and see it caught.
 
+## Bred designs: seventeen children and four layers, each with its prior art
+
+Max, 2026-11-24: "crossbreed everything and come up with amazing new stackables and even stack layers that have
+never before been thought of". Bred with his own skill (`cross-breed` in the brain repo's skill-library): its
+`skill_soup.py` crossed 20 parents (this repo's pieces, his languages, ideas from the checked sources) into 190
+named candidates, one reproduction operator each; these 21 were kept as more than one parent lightly edited.
+
+"Never before thought of" was then tested, not asserted: seven agents searched for prior art on each, told to
+find it. Verdict for all 21: **partly**. Every one has close relatives; none was found whole. The last column is
+what the searches did not find, and "not found" is not proof of new. Build the part that is left, cite the
+relative, and do not rebuild what a relative already does well. A child is kept only on hybrid vigor: it must
+beat both parents on the measure named in its card, or it is culled and the cull is recorded.
+
+| Child | Cross (operator) | What it is | Closest existing thing | The part not found |
+|---|---|---|---|---|
+| `receipacket` | state packet x receipt-cage (conjugation) | a handoff whose every line carries a receipt, checked by script before the next session trusts it | the "Handover" handoff linter; a signed audit-trail plugin for Claude Code tool calls | each handoff line tied to a logged command and the next session gated on the check |
+| `chumpointer` | trim.pointer x chunk store (pollination) | every tool output stored by content hash; a repeat is "seen above as X" | ContextPilot (arXiv 2511.03475); read-once hooks | the first occurrence kept out of the window too; chunk-level, not whole-response |
+| `cachekeet` | cache.keep x thermostat (symbiogenesis) | the dollar price of breaking a warm cache, shown before the action | Claude Code's own warm-cache confirmations and PreModelSwitch hook | a price at the decision point (note: a warm /compact costs a fraction of context size) |
+| `sugram` | sutra x trigram (crossover) | notes compressed at rest, expanded only inside the search index | doc2query; Contextual Retrieval; cavemem | indexing the expanded meaning while storing only the shorthand |
+| commit-clock memory | indra x dated fact (meiosis) | each fact line stamped with the commit it became true at and the commit that ended it | mnemonic (markdown and git, bi-temporal); Graphiti's valid_at | born-at and superseded-at commits a line, in one flat file |
+| `edgecus` | focus x edge packing (crossover) | best passages first and last; the best one at both ends | LongContextReorder (LangChain, LlamaIndex) | repeating the single best passage at both ends |
+| `sleeptif` | handbrief x sleep-time (mutation) | handoff notes evolved between sessions; a cheap fresh reader scores variants on held-out questions | GEPA; probe-question scoring of compaction (arXiv 2610.27301) | evolving the handoff itself, selected on score a token |
+| `trigrare` | trigram x chunk store (mutation) | outputs sharing their rarest trigrams count as one; only the diff enters | winnowing fingerprints; tool-output dedup pipelines | rarest-trigram match paired with a diff-only insert |
+| preset dispatcher | tool cut x thermostat (crossover) | a script reads the task before the first request and picks the whole loadout | pre-execution routers (arXiv 2504.10519); Claude Code profile switchers | choosing the whole configuration by forecast because a later tool change breaks the cache |
+| `calper` | cards x helper (mutation) | a helper returns a patch to the card index, not prose | PatchBoard (arXiv 2605.29313) | the patch target being a lasting index of the repository |
+| `leptcage` | receipt-cage x ledger (graft) | every number in a page cites a bench row; the gate recomputes it | a CI test that doc numbers map to published benchmark keys (pygraphistry) | recomputing each cited number from its row at commit time |
+| `ledgeme` | sleep-time x ledger (heterosis) | nightly: pieces whose receipt lapsed are proposed for removal | SHarP harness pruning (arXiv 2610.04178) | re-judging every installed piece on a schedule from a growing ledger |
+| `helpestat` | helper x thermostat (meiosis) | a helper's allowance, capped reply, turn limit, and spend recorded beside the lead's | subagent `maxTurns`; the Agent SDK's budget limit | one package, with the allowance written into the brief |
+| `datepacket` | state packet x dated fact (crossover) | handoffs as deltas with a commit range | handoff skills that list recent commits | a chain of deltas read from its tail |
+| `captime` | cards x sleep-time (crossover) | the questions most asked of each folder, answered onto its card overnight | Anthropic's "dreaming" between-session consolidation | ranking by questions really asked, a folder at a time |
+| `indram` | indra x trigram (graft) | the right detail section paged in by a hook at prompt submission | hooks that inject a file on hand-written triggers | an index of the sections built by code, no triggers to write |
+| word-named chunks | sutra x chunk store (conjugation) | chunks named by dictionary words, not hex | word-based ids for agents (id-agent) | choosing the words to be far apart from each other |
+| price layer | new layer | one layer publishes the price of the next turn; every other layer reads that number | compaction hooks that sum tokens for one decision | one published number that all layers obey |
+| proof layer | new layer | a claim is checked wherever one context hands text to another | delegation contracts with attested provenance (arXiv 2603.18043); a SubagentStop attest hook | one mark and one check at every boundary, pages against data included |
+| night layer | new layer | runs only between sessions: indexes, the evolved handoff, lapsed pieces | Anthropic's "dreaming"; Claude Code's auto-dream | the three jobs as one layer with a contract |
+| codebook layer | new layer | the project's coined terms in the cached prefix; agents write differences from it | closed inter-agent vocabularies (Slipstream, CRISP) | a glossary a project coins itself, with a checker for unknown terms |
+
+A layer is new to this repo: today a stack is a flat list of pieces. A layer is a role a stack fills once and
+one thing it publishes for the others (a file with a fixed name under `.claude/`). Propose the contract to Max
+before building the first one; it changes what a stack is.
+
 ## The families to write (100 cards, then build; a second hundred built without cards)
 
 Max, 2026-11-24: "it writes a 1 card spec for 100 candidates which you will then build in waves of ten. then the
