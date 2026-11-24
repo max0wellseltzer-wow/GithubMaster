@@ -104,3 +104,4 @@
 2026-11-24T08:32 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 992,452 tokens | 111 s | $0.44 | wide-exam.toml c8fc1f123a30 | arm bare
 2026-11-24T08:34 | /home/user/GithubMaster/.claude/worktrees/wide-read-task | sonnet | 1/1 right | 0 no key | 0 no answer | 619,283 tokens | 97 s | $0.28 | wide-exam.toml c8fc1f123a30 | arm lean-long
 2026-11-24T09:42 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 1,550,994 tokens | 787 s | $0.57 | long-cloud-exam.toml da9ffa9be5a7 | arm bare | corrected: --resume reports the session so far (was 7,455,001 tokens, $3.16)
+2026-11-24T17:44 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 2,318,303 tokens | 268 s | $0.88 | long-cloud-exam.toml 3fc634c98c8a | arm bare

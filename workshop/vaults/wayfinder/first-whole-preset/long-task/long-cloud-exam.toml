@@ -6,7 +6,7 @@
 #   python workshop/bench/benchGHM.py --exam . --questions <this file> --model sonnet --arm bare --arm lean-long
 # Graded: the four changes by hidden_test_wide.py (beside the wide task), each later change by its part of
 # hidden_test_more.py after the session ends, each question by its key the moment it is answered. RIGHT only when
-# all eleven checks pass; each usage row says how many passed. References: the wide task's patch and
+# all ten checks pass (the first four changes as one, then nine later turns); each usage row says how many passed. References: the wide task's patch and
 # long-more.reference.patch (`reference`); `--keep` applies both.
 
 hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch"]

@@ -70,11 +70,26 @@ against bare, round 1) is that case. A skill is **constant** only when a hook ap
 - A forced form that costs more than its listed form is cut; the listed form stays only if it beat `lean-long`.
 - A stackable whose hook is slower than 1 second at start is cut (`cache.lint` measures it).
 
-## Open
+2b. **Made longer** (done 2026-11-24, on Max's "Make it longer"; cap **$250**, his): `then` items can be work
+   (`build = true`, graded after the session by their own part of `long-task/hidden_test_more.py`). The sheet
+   now has the four changes, then three more (`applyGHM.py --stacks-with`, `readyGHM.py --programs`,
+   `settings_merge.py --hooks`) and seven questions taking turns: 10 checks. Bare sonnet: RIGHT, 10/10,
+   **$0.88**, two compactions. At that price the whole plan is about $70-100, inside the cap.
 
-- The long task compacted once and its late questions cost cents: memory savers have little to save on it.
-  A longer form: `then` items that are work too (more changes, each with its own hidden test and reference),
-  so one session compacts several times. Max's call (it raises the price per run).
+## Plugins (Max, 2026-11-24: "yes install both and a dozen others that have any chance at all at cutting down
+## on usage or helping claude at usage efficiently recalling memory"; the baseline "should be like my PC or
+## better then my PC")
+
+- Found: caveman was not installed in the cloud, so `CAVEMAN_DEFAULT_MODE=ultracave` did nothing in every cloud
+  row before 2026-11-24 (lean-long's included). Installed here (container only): caveman 4.2.0, token-optimizer,
+  context7. Checked: a bench session (`--setting-sources project,local`) loads only plugins its repo switches
+  on, so `bare` stays bare; with caveman on, its SessionStart hook prints `CAVEMAN MODE ACTIVE — mode: ultracave`.
+- New piece `plugins.on`: switches named plugins on in a repo's own settings (warns when one is not installed).
+- Baseline `t20-pc`: lean-long plus caveman and context7 switched on, as on Max's PC. Every `t20-*` arm is
+  `t20-pc` plus one lever. `lean-long` itself stays an arm: it measures what caveman and context7 add.
+- Arms now (26): `t20-pc`; listed and forced for each of the 8 languages (16); `t20-compact-indra`,
+  `t20-indra-both`, `t20-force-four`, `t20-force-sutra-indra`; caveman `off`, `lite`, `full`, `megacave`;
+  `t20-tokenopt`. More plugin arms follow the search for the dozen others.
 
 ## Traps known before the first run
 
