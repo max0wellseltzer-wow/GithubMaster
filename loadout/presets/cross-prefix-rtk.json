@@ -1,0 +1,24 @@
+{
+  "name": "cross-prefix-rtk",
+  "for": "Hybrid contest entry (2026-11-24), crossed from race-prefix x race-rtk. It tests: everything that shrinks the start, plus the program that shortens every command's output. Built before its parents' round 1 was read; not measured yet.",
+  "pieces": [
+    "tools.lean",
+    "plugins.lean",
+    "rtk.base"
+  ],
+  "env": {
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1"
+  },
+  "settings": {
+    "skillListingBudgetFraction": 0.03,
+    "autoMemoryEnabled": false,
+    "awaySummaryEnabled": false
+  },
+  "workflow": [
+    "PRESET cross-prefix-rtk (a contest entry: follow these steps exactly)",
+    "1. Fewer turns: batch independent reads and commands into one message.",
+    "2. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "leaves_out": "cards, trim, packet"
+}
