@@ -9,7 +9,8 @@ Why: a helper that only replies "ok" started at 54,308 tokens as general-purpose
 Explore, 22,057 as claude-code-guide (5 tools): the tool schemas are the start. Measured 2026-11-25, headless,
 haiku, one task (count loadout/ files calling settings_merge.merge(; truth 55), 5 v 5: lean-reader 5/5 right,
 median 3,515 units (1-hour cache writes 2x) against general-purpose 22,708, -85%; no run overlapped
-(lean 3,492-6,003, general 22,080-30,966). Start 3,881 vs 16,394 tokens. Not measured: a task that needs a tool
+(lean 3,492-6,003, general 22,080-30,966). Start 3,881 vs 16,394 tokens. Wide reading (14 files, sonnet lead,
+both helpers on haiku), 5 v 5: 5/5 each, median 27k v 50k units, -45%, no overlap. Not measured: a task that needs a tool
 the lean types lack (they cannot fetch the web or use MCP: pick general-purpose for those).
 Safe to run again: an agent file already there with other text is left as it is and said.
 """
