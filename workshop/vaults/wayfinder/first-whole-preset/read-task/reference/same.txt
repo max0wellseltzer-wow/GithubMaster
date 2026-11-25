@@ -1,0 +1,2 @@
+# A question that is the same work as another uses that one's patch: <id> = <the id whose patch it uses>
+wide-resume = wide-four

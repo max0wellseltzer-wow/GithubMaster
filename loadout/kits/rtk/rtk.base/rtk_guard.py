@@ -40,17 +40,17 @@ def alive() -> str:
     Where GithubMaster is, it reads from the settings (env GHM_HOME): no path to it is written in this file."""
     if not shutil.which("rtk"):
         return "RTK IS OFF: rtk is not installed, so no command output is shortened (winget install rtk-ai.rtk). Tell " + OWNER + "."
-    settings, wired = {}, ""
-    for source in SOURCES[:2]:         # a local apply (multi-repo folder) wires the hooks in settings.local.json only
-        if not source.is_file():
-            continue
+    found, settings = [f for f in SOURCES[:2] if f.is_file()], {}   # a --local apply wires only settings.local.json
+    for source in found:
         try:
-            found = json.loads(source.read_text(encoding="utf-8-sig"))
+            part = json.loads(source.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError):
             return f"RTK WAS NOT CHECKED: .claude/{source.name} does not parse. Tell " + OWNER + "."
-        settings = settings or found
-        settings.setdefault("env", {}).update({k: v for k, v in found.get("env", {}).items() if k not in settings["env"]})
-        wired += json.dumps(found.get("hooks", {}).get("PreToolUse", []))
+        settings = {**part, **settings, "hooks": {**part.get("hooks", {}), **settings.get("hooks", {})},
+                    "env": {**part.get("env", {}), **settings.get("env", {})}}
+    if not found:
+        return "RTK WAS NOT CHECKED: this folder has no .claude/settings.json or settings.local.json. Tell " + OWNER + "."
+    wired = json.dumps(settings.get("hooks", {}).get("PreToolUse", []))
     if "rtk hook claude" not in wired or "rtk_guard.py" not in wired:
         installer = Path(str(settings.get("env", {}).get("GHM_HOME") or "?")) / INSTALLER
         if HERE.parent.name == "hooks" and installer.is_file():

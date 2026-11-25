@@ -1,0 +1,14 @@
+measured: summary tokens 5358 | kept above the first prompt after a compaction 24183 | share written again 0.565
+idle returns with a conversation of 100,000 tokens or more; saving as % of all cost:
+  idle compaction           23.1%  | returns acted on 204 | requests added 0
+  keep warm                  7.9%  | returns acted on 241 | requests added 1631
+  handoff, fresh session    25.0%  | returns acted on 183 | requests added 183
+idle returns with a conversation of 0 tokens or more; saving as % of all cost:
+  idle compaction           23.3%  | returns acted on 293 | requests added 0
+  keep warm                  8.1%  | returns acted on 294 | requests added 1993
+  handoff, fresh session    26.0%  | returns acted on 293 | requests added 293
+  handoff of 2,000 tokens, fresh session, floor 100,000: 25.2%
+  handoff of 4,000 tokens, fresh session, floor 100,000: 25.0%
+  handoff of 8,000 tokens, fresh session, floor 100,000: 24.5%
+  handoff of 16,000 tokens, fresh session, floor 100,000: 23.6%
+gaps over an hour between requests of one main session: n 328 median hours 2.9 p90 13.7 | over 24 h: 16
