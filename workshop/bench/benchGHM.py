@@ -349,10 +349,13 @@ def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, 
         count = size = refused = 0
         began = time.perf_counter()
         for group in settings.get("hooks", {}).get(event, []):
-            if tool and group.get("matcher") and not re.fullmatch(group["matcher"], tool):
+            if tool and group.get("matcher") not in (None, "", "*") and not re.fullmatch(group["matcher"], tool):  # "*": every tool
                 continue
             for hook in group.get("hooks", []):
-                command = shlex.split(hook["command"].replace("$CLAUDE_PROJECT_DIR", repo.as_posix()))
+                line = hook["command"].replace("$CLAUDE_PROJECT_DIR", repo.as_posix())
+                # Claude Code runs a hook through a shell: a line with ; && || (budget.fresh's guard) needs one here too
+                shell = re.search(r";|&&|\|\|", line) and shutil.which("bash")
+                command = [shell, "-c", line] if shell else shlex.split(line)
                 done = subprocess.run(command, input=json.dumps(payload), capture_output=True, text=True, cwd=repo,
                                       env=env, encoding="utf-8", errors="replace")
                 count, size, refused = count + 1, size + len(done.stdout.encode()), refused + (done.returncode == 2)
@@ -398,7 +401,7 @@ def meter(repo: Path, runs: int = 5) -> list[str]:
             for event, tool in METERED:
                 payload = json.dumps(event_payload(work, event, tool))
                 for group in settings.get("hooks", {}).get(event, []):
-                    if tool and group.get("matcher") and not re.fullmatch(group["matcher"], tool):
+                    if tool and group.get("matcher") not in (None, "", "*") and not re.fullmatch(group["matcher"], tool):  # "*": every tool
                         continue
                     for hook in group.get("hooks", []):
                         command = hook.get("command", "").replace("$CLAUDE_PROJECT_DIR", work.as_posix())

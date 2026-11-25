@@ -27,8 +27,16 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `max` | a laid-out project should get every tool at its fullest: `full`, plus the fractal cards, the vault as a canvas, one graph across repos, memory notes tied to the files they name, the library skills, the doctor, short output and a kept prompt cache |
 | `judged` | rebuilds have happened there: `guarded` plus the small-model judge. It spends tokens |
 | `project` | never by hand: `project.base` applies it |
+| `rhythm` | on top of any stack or preset: one goal per session, a shutdown note, a fresh start when it is cheaper, /clear at a mark |
+| `meters` | on top of any: what sessions cost and whether a number is true (bill, meter, cap, counts, cache probe and lint, ledger) |
+| `quality` | on top of any: the same failure three times refused, a file edited back and forth refused, a savepoint each prompt, the cheapest falsifying test first |
+| `memory-lab` | on top of any: dated memory notes held to a form, loaded in tiers, with as-of answers |
+| `toolbox` | on top of any: code that answers what a model would read for (definitions map, changed files, trigram and Bloom indexes, chunk store) |
 
 Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
+
+Every usage, memory and quality technique past sessions found, what it measured and the command that installs
+it: `workshop/vaults/wayfinder/first-whole-preset/23-every-saver-saved.md`.
 
 ## What is where
 
@@ -187,7 +195,7 @@ Newport's Deep Work (one task per block, a shutdown ritual) and what models meas
 | `goal.line` | a message starting `goal: <one line> \| done: <command>` fences the session: said back once, said again after a compaction, kept by the summary. A second goal in one session is named as one |
 | `shutdown.stub` | at session end and at `/clear`, writes facts to resume from (goal, commits, uncommitted files, the last reply's OPEN lines) into the checkout's git folder; the next fresh session is shown it once |
 
-Both are in `full`, and so in `knowing`. Numbers come before any rule built on them: `loadout/usageGHM.py` and `benchGHM.py --meter` measure; the owner sets the lines.
+Both are in the `rhythm` stack, not in `full`: whether they join `full` is the owner's call (merge 6152384). Numbers come before any rule built on them: `loadout/usageGHM.py` and `benchGHM.py --meter` measure; the owner sets the lines.
 
 ## The doctor
 
