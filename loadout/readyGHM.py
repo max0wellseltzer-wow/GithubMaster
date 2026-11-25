@@ -79,7 +79,7 @@ def needs(pieces: list[str]) -> dict[str, list[str]]:
     """program -> the pieces (by last part) that run it, in PROGRAMS' order."""
     found: dict = {}
     for piece in pieces:
-        last = piece.rsplit("/", 1)[-1]
+        last = piece.split()[0].rsplit("/", 1)[-1]          # a preset may give a piece arguments after its name
         for key, programs in NEEDS.items():
             if last == key or (key.endswith(".") and last.startswith(key)):
                 for program in programs:

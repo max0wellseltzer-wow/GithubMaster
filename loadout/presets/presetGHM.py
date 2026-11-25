@@ -13,7 +13,8 @@ follows, chosen together and measured together. `apply` first finds every piece 
 one is missing or two folders carry the name, it stops and nothing is changed. Then it runs each piece's
 installer in order, writes the steps to .claude/preset.md (fractal.base shows them at session start,
 at most 900 bytes), and sets the limits under `env` in .claude/settings.local.json, removing the limits
-the previous preset set. A workspace has one preset at a time: .claude/preset.txt names it.
+the previous preset set. A piece may be given arguments, as in a stack: "obsidian.base --templates docs/00-templates" runs its installer
+with them. A workspace has one preset at a time: .claude/preset.txt names it.
 Before the first piece, the programs the pieces run are looked for (loadout/readyGHM.py): one that is missing
 is shown in a banner, and --install-tools installs it first. The workspace gets readyGHM's SessionStart hook,
 which shows that banner at every session start until all is ready.
@@ -27,6 +28,7 @@ Applying a second preset replaces the steps and the limits. It does not remove t
 (no piece has an uninstaller); the doctor still sees them.
 """
 
+import shlex
 import subprocess
 import json
 import sys
@@ -81,17 +83,18 @@ def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) 
     if not repo.is_dir():
         raise SystemExit(f"{repo} is not a folder")
     found, missing = [], []
-    for piece in preset["pieces"]:
+    for entry in preset["pieces"]:
+        piece, *arguments = shlex.split(entry)         # "obsidian.base --templates <dir>": a piece and its arguments
         try:
-            found.append((find_piece(piece.split()[0], root), piece.split()[1:]))
+            found.append((find_piece(piece, root), arguments))
         except LookupError as why:
             missing.append(str(why))
     if missing:
         raise SystemExit("nothing was changed:\n  " + "\n  ".join(missing))
     said = []
-    for folder, options in found:
+    for folder, arguments in found:
         # each installer is run as its own program, as applyGHM.py runs it: some have no install() to call
-        if subprocess.run([sys.executable, "-B", str(folder / "install.py"), str(repo), *options]).returncode:
+        if subprocess.run([sys.executable, "-B", str(folder / "install.py"), str(repo), *arguments]).returncode:
             raise SystemExit(f"STOPPED at {folder.relative_to(root).as_posix()}: fix what it says and apply again; nothing is installed twice.")
         said.append(f"installed  {folder.relative_to(root).as_posix()}")
     sys.path.insert(0, str(G))
@@ -219,9 +222,9 @@ def selftest() -> int:
         folder = root / kind / family / piece
         folder.mkdir(parents=True)
         (folder / "install.py").write_text(
-            f"import sys\nfrom pathlib import Path\n(Path(sys.argv[1]) / 'got-{kind}-{piece}').write_text('x')\n", encoding="utf-8")
+            f"import sys\nfrom pathlib import Path\n(Path(sys.argv[1]) / 'got-{kind}-{piece}').write_text(' '.join(sys.argv[2:]))\n", encoding="utf-8")
     real = presets()
-    globals()["presets"] = lambda: {"one": {"pieces": ["a.base", "b.base+opt"], "env": {"X": "1", "Y": "2"}, "workflow": ["ONE"],
+    globals()["presets"] = lambda: {"one": {"pieces": ["a.base --dest 'my notes'", "b.base+opt"], "env": {"X": "1", "Y": "2"}, "workflow": ["ONE"],
                                             "settings": {"promptCacheTtl": "1h", "model": "theirs"}},
                                     "two": {"pieces": ["a.base"], "env": {"Y": "9", "Z": "3"}, "workflow": ["TWO"]},
                                     "gap": {"pieces": ["a.base", "nope.base"], "env": {"Q": "1"}, "workflow": ["GAP"]},
@@ -233,6 +236,7 @@ def selftest() -> int:
     bad += ["a preset's setting was not set, or one Max set was overwritten"] * (
         local().get("promptCacheTtl") != "1h" or local().get("model") != "mine")
     bad += ["a piece's installer did not run"] * (not (repo / "got-kits-a.base").is_file() or not (repo / "got-guards-b.base").is_file())
+    bad += ["a piece's arguments did not reach its installer"] * ((repo / "got-kits-a.base").read_text() != "--dest my notes")
     bad += ["a limit Max set by hand was overwritten"] * (local()["env"].get("X") != "mine")
     bad += ["the preset's limit was not set"] * (local()["env"].get("Y") != "2")
     bad += ["another key of the local settings was lost"] * (local().get("permissions") != {"deny": ["x"]})
