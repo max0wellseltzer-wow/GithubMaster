@@ -73,7 +73,6 @@ Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, writ
 | `stacks/` | names a list of pieces; `applyGHM.py <repo> <stack>` installs one and records it in the workspace |
 | `presets/` | a whole way of working in one `<preset>.json`: its pieces, limits and steps, fixed together. `presets/presetGHM.py list` shows them; `apply <preset> <repo>` installs one or changes nothing |
 | `practices/` | Max's own words on ways of working no hook can enforce |
-| `presets/` | a whole way of working in one command: `presetGHM.py apply <preset> <repo>` gives a workspace all of it, or changes nothing |
 
 Checks are one protected list per workspace, `config/checks.txt`: one command per line, each must exit 0.
 Only an installer adds a line. `gate.base --commits` makes git run the same list before every commit.

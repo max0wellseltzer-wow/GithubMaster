@@ -1,0 +1,214 @@
+# Picks, 2026-11-24. v20: maestro.py score TASK --no-ledger --context 0 (first table).
+#### T1
+  precise     reach (nearest the ask <-> farthest still in the lane): hook-cost-ledger <-> moment-whisper
+  guard       reach (nearest the ask <-> farthest still in the lane): deny-list-advisor <-> gray-goo-guard
+  proof       form (runs a script <-> a way of thinking): cost-myth-test <-> context-audit
+  craft       form (runs a script <-> a way of thinking): scratch-clean <-> caveman:caveman-evidence-review
+  alien       reach (nearest the ask <-> farthest still in the lane): spore-handoff <-> dream-recombination
+  memory      reach (nearest the ask <-> farthest still in the lane): hook-cost-ledger <-> brain-context-claim
+  finisher    form (runs a script <-> a way of thinking): spore-handoff <-> cold-handoff-check
+  big picture reach (nearest the ask <-> farthest still in the lane): anthropic-skills:longrun <-> horizontal-
+  spark       reach (nearest the ask <-> farthest still in the lane): deny-list-advisor <-> skill-foundry
+  1. hook-cost-ledger             [words] S3 <precise> Price every hook in context tokens from the real t
+  2. number-theorist              [meaning] S3 <spark> concept 'Price every hook in context tokens in th' (
+  3. moment-whisper               S3 <precise> verify role
+  4. settings-health              S3 <guard> cover: Price every hook in context tokens in th
+FINDER ALSO SAYS (judge these too): cost-myth-test
+COST sheet ~770 tokens; reading all 4 picks ~8591 tokens (read only those that FIT)
+real	0m14.677s
+#### T2
+  precise     reach (nearest the ask <-> farthest still in the lane): cost-table <-> cost-myth-test
+  guard       form (runs a script <-> a way of thinking): limit-headroom <-> limits-atlas-substitution
+  proof       form (runs a script <-> a way of thinking): cost-myth-test <-> classical-questions-checklist
+  craft       form (runs a script <-> a way of thinking): exam-lint <-> usage-atlas-review-date
+  alien       reach (nearest the ask <-> farthest still in the lane): prompt-portfolio-budget <-> mutation-aud
+  memory      reach (nearest the ask <-> farthest still in the lane): approval-ledger <-> score-history-writer
+  finisher    form (runs a script <-> a way of thinking): landing-inbox <-> session-dollars-per-commit-spread
+  big picture reach (nearest the ask <-> farthest still in the lane): reproductive-strategy <-> worms-eye
+  spark       reach (nearest the ask <-> farthest still in the lane): classical-questions-checklist <-> immuno
+  1. cost-table                   [words] S3 <precise> Turn an exam's results file into a table of calls,
+  2. limit-headroom               [meaning] S3 <guard> Room left right now under each of Max's signed money
+  3. cost-myth-test               [both] S3 <proof> Test a claim about token or time cost with measured 
+  4. trapsetter                   [meaning] S3 <proof> concept 'In workshop/bench/usage.txt, on sheet 'w' (
+FINDER ALSO SAYS (judge these too): cost-per-right
+COST sheet ~894 tokens; reading all 4 picks ~2944 tokens (read only those that FIT)
+real	0m11.879s
+#### T3
+  precise     reach (nearest the ask <-> farthest still in the lane): speciation <-> handoff-loadout-size
+  guard       reach (nearest the ask <-> farthest still in the lane): permission-rot <-> limit-headroom
+  proof       form (runs a script <-> a way of thinking): signal-nulls <-> loadout-size-check
+  craft       reach (nearest the ask <-> farthest still in the lane): precommit-bundle <-> mise-en-place
+  alien       reach (nearest the ask <-> farthest still in the lane): significance-budget <-> mutation-forge
+  memory      reach (nearest the ask <-> farthest still in the lane): promise-ledger <-> rule-edit-gate
+  finisher    form (runs a script <-> a way of thinking): precommit-bundle <-> handoff-loadout-size
+  big picture reach (nearest the ask <-> farthest still in the lane): long-job <-> reproductive-strategy
+  spark       reach (nearest the ask <-> farthest still in the lane): deny-list-advisor <-> list-position-bias
+  1. speciation                   [words] S3 <precise> Measure how reproductively isolated two branches o
+  2. number-theorist              [meaning] S3 <spark> concept 'How many Python files under loadout/ cal' (
+  3. handoff-loadout-size         [words] S3 <precise> Measures the context a handoff asks the next sessi
+  4. permission-rot               [both] S3 <guard> Find permission rules that went stale in the setting
+  5. plan-vs-git                  S3 <proof> verify role
+  6. decision-renumber            S3 <finisher> cover: How many Python files under loadout/ cal
+FINDER ALSO SAYS (judge these too): subagent-preamble
+COST sheet ~1069 tokens; reading all 6 picks ~10359 tokens (read only those that FIT)
+real	0m16.255s
+
+# v3_pre_b (--state in scratch), finder (librarian/find.py), and v20 WITH the default session context (dial M41, read the lead's prompts)
+#### T1
+-- v20
+MAESTRO c52e937d1d: 3 picks from 51 [ORGANIZED, not VERIFIED]  | debt 3 run(s): `maestro.py debt`
+MEANING OFF: the meaning, mode, personal reading(s) did not run (no meaning model reachable from this Python), so these 
+LANES precise: oscillatory-stack | guard: settings-health | spark: number-theorist
+LANE PAIRS (two ends of one metric per lane; try both, keep what fits):
+  precise     reach (nearest the ask <-> farthest still in the lane): oscillatory-stack <-> anthropic-skills:indra-corpu
+  guard       reach (nearest the ask <-> farthest still in the lane): deny-list-advisor <-> plain-terms
+  proof       form (runs a script <-> a way of thinking): cost-myth-test <-> context-audit
+  craft       form (runs a script <-> a way of thinking): scratch-clean <-> caveman:caveman-evidence-review
+  alien       reach (nearest the ask <-> farthest still in the lane): spore-handoff <-> backoff-retry
+  memory      reach (nearest the ask <-> farthest still in the lane): retire-a-rule <-> read-count-vs-transcripts
+  finisher    form (runs a script <-> a way of thinking): peer-handoff <-> handoff-open-claims-price
+  big picture reach (nearest the ask <-> farthest still in the lane): long-job <-> caveman:caveman-evidence-review
+  1. oscillatory-stack            [words] S3 <precise> Run and audit Max's Oscillatory Fire stack (Contro
+       run: python oscillatory_audit.py LOG.jsonl [--tax 0.5] [--rate 1.0] [--git REPO]
+       tested partial: Audited a one-cycle Oscillatory Fire JSONL log I wrote and flagged a lock not timestamped before 
+  2. number-theorist              [meaning] S3 <spark> concept 'Price every hook in context tokens in th' (
+       run: invoke /number-theorist (the Skill tool; it has no script of its own)
+  3. settings-health              S3 <guard> cover: Price every hook in context tokens in th
+       run: invoke /settings-health (the Skill tool; it has no script of its own)
+FINDER ALSO SAYS (judge these too): hook-cost-ledger, moment-whisper, cost-myth-test
+SPARK (one to invent with): combine-parents=blind-men-elephant, analogize=automotive-engineer, generate-variants=anthrop
+CONTEXT: ranked with the last 2 prompt(s) of this session (transcript 9aa7e477, found by session id; dial M41; `--contex
+ODDS: 3 similar past run(s), none tried on its subject: untested; try the picks this time (`rehearse`) or skip the Maest
+NEXT: try each pick on the subject (`maestro.py try c52e937d1d <skill> -- <cmd>`), then `fit ... works|misfit`; read onl
+COST sheet ~808 tokens; reading all 3 picks ~6748 tokens (read only those that FIT)
+real	0m9.046s
+-- v3_pre_b
+MAESTRO run 4ab6f35d0e: 40 considered (task read 2 ways: raw, feedback), 6 chosen, families Code quality & safety, Coord
+PLAIN READING ADDS (the task without its asking-words finds these too; judge them with the pool): no-home-team-web, hook
+rank skill                          total  fit   use   fasc  fav  [T/D] lines why
+   1 hook-cost-ledger               1.2625 1.0   0.75  0.5   0.0  [T]   37  Price every hook in context tokens from the 
+   2 probe-denial-audit             1.2434 0.985 0.75  0.5   0.0  [T]   32  Check whether the permission checker, not th
+   3 cost-myth-test                 1.2424 0.984 0.75  0.5   0.0  [T]   31  Test a claim about token or time cost with m
+   4 session-roster                 1.223  0.969 0.75  0.5   0.0  [T]   43  List the Claude Code sessions on this PC - s
+   5 deny-list-advisor              1.0856 0.86  0.75  0.5   0.0  [T]   31  Find the junk folders (.venv, venv, node_mod
+   6 numbers-pass                   1.0585 0.838 0.75  0.5   0.0  [T]   53  Check that every number in a draft report, c
+SELECT DIVERSITY (third of one family; a near-tie from another family): moment-whisper -> session-roster
+SELECT DIVERSITY (third of one family; a near-tie from another family): moment-whisper -> deny-list-advisor (fit gap 0.1
+SELECT DIVERSITY (third of one family; a near-tie from another family): moment-whisper -> numbers-pass (fit gap 0.131)
+AGENDA by phase: 1. UNDERSTAND hook-cost-ledger  ->  2. BUILD deny-list-advisor  ->  3. VERIFY probe-denial-audit  ->  4
+UNDERSTAND (227 lines to read): read each SKILL.md, then `maestro.py read 4ab6f35d0e <skills>`; a choice is not used unt
+FIRST MOVE (minutes, not hours): run `python hook_ledger.py [--days 7] [--project SUBSTR] [--top 20]` on the task; after
+real	0m0.824s
+-- finder
+ 49.2  hook-cost-ledger  /home/user/brain/skill-library/hook
+ 46.3  context-audit  /home/user/brain/skill-library/context
+ 44.8  hook-preflight  /home/user/brain/skill-library/hook-p
+ 44.5  cost-myth-test  /home/user/brain/skill-library/cost-m
+#### T2
+-- v20
+MAESTRO 3055ec2f47: 5 picks from 51 [ORGANIZED, not VERIFIED]  | debt 3 run(s): `maestro.py debt`
+MEANING OFF: the meaning, mode, personal reading(s) did not run (no meaning model reachable from this Python), so these 
+LANES precise: oscillatory-stack, cost-table | guard: limit-headroom | proof: trapsetter, cost-myth-test
+LANE PAIRS (two ends of one metric per lane; try both, keep what fits):
+  precise     reach (nearest the ask <-> farthest still in the lane): oscillatory-stack <-> cost-table
+  guard       form (runs a script <-> a way of thinking): limit-headroom <-> limits-atlas-substitution
+  proof       form (runs a script <-> a way of thinking): cost-myth-test <-> context-audit
+  craft       form (runs a script <-> a way of thinking): smuggled-premise <-> fuse-pairs-barbell-sheet
+  memory      reach (nearest the ask <-> farthest still in the lane): retire-a-rule <-> lineage-goal-share
+  finisher    form (runs a script <-> a way of thinking): peer-handoff <-> session-dollars-per-commit-spread
+  big picture reach (nearest the ask <-> farthest still in the lane): long-job <-> usage-atlas-conditions-map
+  1. oscillatory-stack            [words] S3 <precise> Run and audit Max's Oscillatory Fire stack (Contro
+       run: python oscillatory_audit.py LOG.jsonl [--tax 0.5] [--rate 1.0] [--git REPO]
+       tested partial: Audited a one-cycle Oscillatory Fire JSONL log I wrote and flagged a lock not timestamped before 
+  2. limit-headroom               [meaning] S3 <guard> concept 'In workshop/bench/usage.txt, on sheet 'w' (
+       run: python headroom.py                                     # tv-exec limits.toml + audit chain + C:\Autotrade\tr
+       tested works: Reads tv-exec limits.toml, the audit chain and trading_plans.toml and prints room left under each s
+  3. cost-table                   [words] S3 <precise> Turn an exam's results file into a table of calls,
+       run: invoke /cost-table (the Skill tool; it has no script of its own)
+  4. trapsetter                   [meaning] S3 <proof> concept 'In workshop/bench/usage.txt, on sheet 'w' (
+       run: python ~/.claude/skills/code-types/code_types.py check trapsetter --repo <repo> [--base HEAD]
+       tested works: A coding-mode profile (CODE type 5 of code-types) for writing tests that must go red on a planted b
+       tested run touched: `code_types.py learn trapsetter` appends to ~/.claude/code-types-memory/trapsetter.md (not ru
+  5. cost-myth-test               S3 <proof> cover: In workshop/bench/usage.txt, on sheet 'w
+       run: invoke /cost-myth-test (the Skill tool; it has no script of its own)
+FINDER ALSO SAYS (judge these too): cost-per-right
+SPARK (one to invent with): combine-parents=blind-men-elephant, analogize=automotive-engineer, generate-variants=anthrop
+CONTEXT: ranked with the last 2 prompt(s) of this session (transcript 9aa7e477, found by session id; dial M41; `--contex
+ODDS: no similar past run in the ledger; the Maestro's help on this kind of task is untested
+NEXT: try each pick on the subject (`maestro.py try 3055ec2f47 <skill> -- <cmd>`), then `fit ... works|misfit`; read onl
+COST sheet ~983 tokens; reading all 5 picks ~3983 tokens (read only those that FIT)
+real	0m9.819s
+-- v3_pre_b
+MAESTRO run 098b9937c9: 40 considered (task read 2 ways: raw, feedback), 6 chosen, families Code quality & safety, Long 
+PLAIN READING ADDS (the task without its asking-words finds these too; judge them with the pool): memhalt-usage-branch-c
+rank skill                          total  fit   use   fasc  fav  [T/D] lines why
+   1 cost-table                     1.2437 0.985 0.75  0.5   0.0  [T]   12  Turn an exam's results file into a table of 
+   2 cost-myth-test                 1.1961 0.976 0.75  0.25  0.0  [T]   31  Test a claim about token or time cost with m
+   3 cost-per-right                 1.1375 1.0   0.25  0.5   0.0  [D]   16  Compare prompts by tokens per right answer r
+   4 approval-ledger                1.1291 0.894 0.75  0.5   0.0  [T]   32  List every time Max answered yes, "yes but" 
+   5 soup-cost-per-name             1.129  0.993 0.25  0.5   0.0  [D]   14  Fills the soup ledger's hole, since cost row
+   6 promise-ledger                 1.0439 0.827 0.75  0.5   0.0  [T]  160  List every promise I made to Max in a sessio
+SELECT DIVERSITY (third of one family; a near-tie from another family): token-usage-guide -> promise-ledger (fit gap 0.0
+AGENDA by phase: 1. UNDERSTAND promise-ledger  ->  2. BUILD approval-ledger  ->  3. VERIFY cost-myth-test  ->  4. LAND s
+UNDERSTAND (265 lines to read): read each SKILL.md, then `maestro.py read 098b9937c9 <skills>`; a choice is not used unt
+real	0m1.230s
+-- finder
+ 45.5  exam-confusion  /home/user/brain/skill-library/exam-c
+ 45.5  cost-table  /home/user/brain/skill-library/cost-table
+ 43.0  cost-per-right  /home/user/brain/skill-library/cost-p
+ 42.5  unsettled-prompt-questions  /home/user/brain/skill-li
+#### T3
+-- v20
+MAESTRO 2be555df66: 5 picks from 51 [ORGANIZED, not VERIFIED]  | debt 3 run(s): `maestro.py debt`
+MEANING OFF: the meaning, mode, personal reading(s) did not run (no meaning model reachable from this Python), so these 
+LANES precise: oscillatory-stack, protocol-kit | guard: permission-rot | finisher: decision-renumber | spark: number-the
+LANE PAIRS (two ends of one metric per lane; try both, keep what fits):
+  precise     reach (nearest the ask <-> farthest still in the lane): oscillatory-stack <-> protocol-kit
+  guard       reach (nearest the ask <-> farthest still in the lane): safe-bulk-edit <-> permission-rot
+  proof       form (runs a script <-> a way of thinking): skill-sync-audit <-> context-audit
+  craft       form (runs a script <-> a way of thinking): precommit-bundle <-> code-review
+  memory      reach (nearest the ask <-> farthest still in the lane): retire-a-rule <-> transcript-miner
+  finisher    form (runs a script <-> a way of thinking): landing-inbox <-> handoff-loadout-size
+  big picture reach (nearest the ask <-> farthest still in the lane): long-job <-> code-review
+  spark       reach (nearest the ask <-> farthest still in the lane): number-theorist <-> landscape-ecologist
+  1. oscillatory-stack            [words] S3 <precise> Run and audit Max's Oscillatory Fire stack (Contro
+       run: python oscillatory_audit.py LOG.jsonl [--tax 0.5] [--rate 1.0] [--git REPO]
+       tested partial: Audited a one-cycle Oscillatory Fire JSONL log I wrote and flagged a lock not timestamped before 
+  2. number-theorist              [meaning] S3 <spark> Think and work like an expert Number Theorist
+       run: invoke /number-theorist (the Skill tool; it has no script of its own)
+  3. protocol-kit                 [words] S3 <precise> The working commands behind Max's discovery, triag
+       run: invoke /protocol-kit (the Skill tool; it has no script of its own)
+  4. permission-rot               [meaning] S3 <guard> concept 'How many Python files under loadout/ cal' (
+       run: invoke /permission-rot (the Skill tool; it has no script of its own)
+  5. decision-renumber            S3 <finisher> cover: How many Python files under loadout/ cal
+       run: python .claude/skills/decision-renumber/renumber_refs.py --repo <clone> --base <main-ref> --branch <branch> 
+       tested works: Procedure plus scripts for DECISIONS.md and other id ledgers: check_decisions.py proves a branch on
+       tested run touched: renumber_refs.py --apply rewrites files in a clone (not run here; dry run is default) (survey
+FINDER ALSO SAYS (judge these too): handoff-loadout-size, speciation, subagent-preamble
+SPARK (one to invent with): combine-parents=blind-men-elephant, analogize=automotive-engineer, generate-variants=anthrop
+CONTEXT: ranked with the last 2 prompt(s) of this session (transcript 9aa7e477, found by session id; dial M41; `--contex
+ODDS: no similar past run in the ledger; the Maestro's help on this kind of task is untested
+NEXT: try each pick on the subject (`maestro.py try 2be555df66 <skill> -- <cmd>`), then `fit ... works|misfit`; read onl
+COST sheet ~943 tokens; reading all 5 picks ~9716 tokens (read only those that FIT)
+real	0m10.833s
+-- v3_pre_b
+MAESTRO run d5928e2cb6: 40 considered (task read 2 ways: raw, feedback), 6 chosen, families Code history (git lineage), 
+rank skill                          total  fit   use   fasc  fav  [T/D] lines why
+   1 speciation                     1.2625 1.0   0.75  0.5   0.0  [T]   29  Measure how reproductively isolated two bran
+   2 subagent-preamble              1.2423 0.984 0.75  0.5   0.0  [T]   59  Give every subagent the session's learned ru
+   3 handoff-loadout-size           1.1199 0.984 0.25  0.5   0.0  [D]   15  Measures the context a handoff asks the next
+       EASIER_BUT_CALLED_FOR (fit within margin; record or favour higher)
+   4 max-inbox                      1.097  0.869 0.75  0.5   0.0  [T]  126  Harvest every item waiting on Max - NEEDS_MA
+   5 loadout-size-check             1.0933 0.961 0.25  0.5   0.0  [D]   15  Check that a mission loads the smallest set 
+       EASIER_BUT_CALLED_FOR (fit within margin; record or favour higher)
+   6 settings-health                1.0459 0.828 0.75  0.5   0.0  [T]   33  One numbered checkup of the Claude Code sett
+SELECT DIVERSITY (third of one family; a near-tie from another family): loadout-change-watch -> settings-health (fit gap
+AGENDA by phase: 1. UNDERSTAND handoff-loadout-size  ->  2. BUILD speciation  ->  3. VERIFY loadout-size-check  ->  4. L
+UNDERSTAND (277 lines to read): read each SKILL.md, then `maestro.py read d5928e2cb6 <skills>`; a choice is not used unt
+FIRST MOVE (minutes, not hours): run `python speciation.py REPO REF_A REF_B [--samples 4] [--hybrid-max 3] [--isolated-d
+real	0m1.395s
+-- finder
+ 44.5  handoff-loadout-size  /home/user/brain/skill-library/
+ 42.1  loadout-size-check  /home/user/brain/skill-library/lo
+ 41.2  loadout-change-watch  /home/user/brain/skill-library/
+ 40.6  count-min-sketch  /home/user/brain/skill-library/coun
