@@ -83,8 +83,10 @@ The C++ map (idea -> session):
 
 Measured on this session's own transcript (split.py replays, list-price ratios):
 - the fixed prefix: this cloud chat starts at 82,476 tokens; a bench `claude -p` session in the same repo at
-  36k (44k with 60 skills: +136 each, E6 again); my helpers started at ~51k. Re-reading the prefix was about a
-  third of this session's cost.
+  36k (44k with 60 skills: +136 each, E6 again); my helpers started at 51-55k. Re-reading the prefix was 29% of
+  this session's cost (22% if a cache read is 0.05x). A skeptic traced the extra 46k: the remote-session tools'
+  schemas (59 tools, ~140k chars, ~32k tokens) and the remote-environment prompt; repo files explain ~0. That is
+  platform-set: no setting found yet moves it.
 - separate compilation: fresh start with a 3k handoff and 15k re-read: best fixed threshold -11%; the ski
   rule -13%; with a start 46k smaller -38%, 60k smaller and a split at 80k -45%. Short sessions: never split.
 These are a model of real turns, not a race. A 5 v 5 race of a long task, told vs not told, is next.
