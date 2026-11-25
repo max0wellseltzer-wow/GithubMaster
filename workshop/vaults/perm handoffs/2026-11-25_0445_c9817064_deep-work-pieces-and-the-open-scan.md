@@ -34,10 +34,23 @@ session. Do a deep scan and a deep mine".
 - Since then another session changed --meter: "bench --meter lists an async hook instead of timing it" (aff53f3, read).
 - Open, not built (read, from the report): rank 5 cache.cold, rank 6 lanes.base, rank 7 briefs.base, the
   shutdown.stub+ask variant, a `rhythm` stack, session-type presets (plan, deep, batch, review, away).
-- A read-only scan of master for which of those already exist under other names was started with a search agent
-  and had not reported when this note was written (not checked). Re-run it before building (First commands).
-- Gate on master right now: `benchGHM.py --selftests` FAILS on kits/packet/packet.receipts/install.py (seen live in
-  this session's Stop hook, 2026-11-25). Not this session's piece; not yet looked into.
+- The read-only scan of master 3c365e7 reported (read, by a search agent, 2026-11-25):
+  - Merge 6152384 took master's loadout/stacks/full.txt whole: goal.line and shutdown.stub are in NO stack now,
+    against Max's 2026-11-20 ruling "add both kits to the full and knowing stacks". README.md:190 still says
+    "Both are in `full`, and so in `knowing`" (false). The merge note calls stack membership "the owner's call"
+    because shutdown.stub overlaps packet.state / packet.handbrief.
+  - Rank 5 cache.cold: mostly covered by kits/cache/cache.handoff (idle_handoff.py: a 50-minute timer writes a
+    handoff before the cache is lost; it measured "294 returns after an hour or more wrote 91,760,705 tokens
+    again"), kits/budget/budget.meter and kits/compact/compact.window. No piece holds a message once after a gap.
+  - Rank 6 lanes: not built; guard.py:498 argues against it ("No lock and no 'is another session live': those go stale").
+  - Rank 7 briefs, the shutdown.stub+ask variant, a rhythm stack, plan/deep/batch/review/away presets: not built.
+  - checkupGHM: 29 checks, 13 faults, none in this session's pieces. 39 PIECES.md rows "not benched yet",
+    goal.line and shutdown.stub among them. No Max ruling on any of these pieces found since 2026-11-20.
+- FIXED: `benchGHM.py --selftests` failed in the Stop gate on kits/packet/packet.receipts/install.py: its
+  selftest's hooks inherited the session's CLAUDE_PROJECT_DIR. Now given the test repo (commit ebfbd93, draft
+  pull request 23). Reproduced before (FAILED with the variable, OK without), OK both ways after (measured).
+- Still failing in this cloud clone: `git config --get core.hooksPath`; the gate sent the session back 8 times and
+  shut it down (seen live).
 - core.hooksPath is not set in this cloud clone: `git config --get core.hooksPath` fails at every Stop (seen live).
 
 ## What landed, and how each was proven
@@ -77,6 +90,15 @@ session. Do a deep scan and a deep mine".
   Reopen only on his word.
 
 ## Open gates
+
+Asked of Max on 2026-11-25, unanswered when this was written:
+1. Put goal.line and shutdown.stub back in full (and so knowing), or keep shutdown.stub out for its overlap with
+   packet.state / packet.handbrief / cache.handoff? Either way fix README.md:190.
+2. Build which of: briefs, shutdown.stub+ask, the rhythm stack and the five session-type presets? (Suggested:
+   skip lanes and cache.cold: other pieces cover or argue against them.)
+3. In GithubMaster itself cache.handoff writes to handoffs/ in the main folder, which the layout guard forbids
+   editing: point it at the vault (`--handoffs "workshop/vaults/perm handoffs"`) or leave it?
+4. core.hooksPath in the cloud clone (Only Max can do).
 
 - Whether to build ranks 5-7 now. The report says wait for usageGHM / --meter numbers; Max's latest ask is "do
   all the work you have not done". Meanwhile: run the scan, then build what nothing on master already does.
