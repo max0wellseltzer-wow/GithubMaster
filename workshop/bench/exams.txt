@@ -383,3 +383,10 @@
 2026-11-25T05:17 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 1,139,848 tokens | 693 s | $0.48 | wide-resume-exam.toml fd814c2aa64f | arm lean-long
 2026-11-25T05:17 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 1,232,895 tokens | 753 s | $0.53 | wide-resume-exam.toml fd814c2aa64f | arm syn-indra-receipts
 2026-11-25T05:18 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 2,508,872 tokens | 1007 s | $0.87 | long-cloud-exam.toml 7f09ee25c74e | arm t20-tools-more
+2026-11-25T05:25 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 2,108,035 tokens | 633 s | $0.75 | long-cloud-exam.toml 7f09ee25c74e | arm lean-long
+2026-11-25T05:27 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 2,335,367 tokens | 892 s | $0.79 | long-cloud-exam.toml 7f09ee25c74e | arm lean-lang
+2026-11-25T05:30 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 959,982 tokens | 623 s | $0.44 | wide-resume-exam.toml fd814c2aa64f | arm syn-delta-brief
+2026-11-25T05:30 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 2,581,344 tokens | 576 s | $0.79 | long-cloud-exam.toml 7f09ee25c74e | arm lean-long
+2026-11-25T05:31 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 2,335,917 tokens | 819 s | $0.79 | long-cloud-exam.toml 7f09ee25c74e | arm t20-tools-more
+2026-11-25T05:31 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 1,114,876 tokens | 781 s | $0.52 | wide-resume-exam.toml fd814c2aa64f | arm lean-long
+2026-11-25T05:35 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 1,301,531 tokens | 1028 s | $0.54 | wide-resume-exam.toml fd814c2aa64f | arm syn-focus-brief
