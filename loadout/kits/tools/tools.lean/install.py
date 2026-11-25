@@ -20,7 +20,7 @@ own rules; safe to run again.
 deny.tools (kits/deny) is the other tool cut, and both stay as stackables. Max, 2026-11-23: "Keep tools.lean" (for
 lean-long), then "have one that still runs deny.tools" (solo-recall does). deny.tools denies 14 of these 16 and also
 turns on tool search and caps the skill listing. This one only denies, and is the cut lean-long fixes.
-Stacked together in either order they leave 16 rules, none twice (run 2026-11-23).
+Stacked together in either order they leave 16 rules, none twice (run 2026-11-23; 29 since the 2026-11-25 additions).
 """
 
 import json
@@ -33,7 +33,12 @@ import settings_merge  # noqa: E402
 
 OFF = ["NotebookEdit", "CronCreate", "CronDelete", "CronList", "ScheduleWakeup", "RemoteTrigger", "PushNotification",
        "DesignSync", "Artifact", "ArtifactComments", "ArtifactData", "Workflow", "ReportFindings", "EnterWorktree",
-       "ExitWorktree", "SendFeedback"]
+       "ExitWorktree", "SendFeedback",
+       # added 2026-11-25: loaded at start in GithubMaster and never called (bench --unused); cut 25,390 -> 24,857
+       # start tokens, haiku, one-turn probe. Plugin/skill/connector shopping and MCP-resource browsing.
+       "ShowOnboardingRolePicker", "SuggestPluginInstall", "SuggestSkills", "SuggestConnectors", "SearchPlugins",
+       "ListPlugins", "SearchSkills", "SearchMcpRegistry", "ListConnectors", "ListMcpResourcesTool",
+       "ReadMcpResourceTool", "ReadMcpResourceDirTool", "McpTaskCheck"]
 NEVER = {"ToolSearch", "Bash", "PowerShell", "Read", "Edit", "Write", "Glob", "Grep", "Task", "Skill"}
 
 
