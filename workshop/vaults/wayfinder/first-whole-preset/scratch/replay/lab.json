@@ -1,0 +1,646 @@
+{
+ "E1 units total": 1706365860,
+ "E1 share by kind": {
+  "main | cache read": 38.1,
+  "main | cache write 1h": 23.5,
+  "subagent | cache write 5m": 11.4,
+  "main | output": 11.3,
+  "subagent | cache read": 9.5,
+  "subagent | output": 6.1,
+  "main | cache write 5m": 0.1,
+  "main | input": 0.0,
+  "subagent | input": 0.0,
+  "subagent | cache write 1h": 0.0
+ },
+ "E1 share by model": {
+  "main | claude-opus-5-5": 41.2,
+  "subagent | claude-opus-5-5": 16.9,
+  "main | claude-fable-5-2": 7.8,
+  "subagent | claude-sonnet-5-5": 7.4,
+  "main | claude-opus-5": 6.8,
+  "main | claude-opus-4-8": 6.2,
+  "main | claude-fable-5": 4.8,
+  "main | claude-sonnet-5-5": 3.9,
+  "main | claude-fable-5-1": 2.0,
+  "subagent | claude-haiku-5-5": 1.0
+ },
+ "E1 list price usd (models with a listed price)": {
+  "main | claude-opus-5-5": 2809,
+  "subagent | claude-opus-5-5": 1153,
+  "subagent | claude-sonnet-5-5": 253,
+  "main | claude-sonnet-5-5": 134
+ },
+ "E2 cache misses (n, tokens re-sent, units lost, % of all units)": {
+  "main | idle past the cache lifetime": [
+   294,
+   91814608,
+   178364804,
+   10.5
+  ],
+  "main | compaction": [
+   257,
+   46974593,
+   91399329,
+   5.4
+  ],
+  "subagent | idle past the cache lifetime": [
+   329,
+   23155930,
+   27806548,
+   1.6
+  ],
+  "main | model changed": [
+   40,
+   10580789,
+   20566039,
+   1.2
+  ],
+  "main | idle 5 to 60 min (main)": [
+   14,
+   4129109,
+   8061752,
+   0.5
+  ],
+  "subagent | compaction": [
+   67,
+   5823372,
+   6997690,
+   0.4
+  ],
+  "main | other": [
+   16,
+   3327909,
+   6419055,
+   0.4
+  ],
+  "main | after a ToolSearch result": [
+   5,
+   1553418,
+   3029165,
+   0.2
+  ],
+  "main | effort changed": [
+   5,
+   1080340,
+   2064802,
+   0.1
+  ],
+  "subagent | other": [
+   25,
+   1592723,
+   1909043,
+   0.1
+  ],
+  "subagent | after a ToolSearch result": [
+   3,
+   338181,
+   405817,
+   0.0
+  ],
+  "subagent | model changed": [
+   3,
+   171799,
+   205984,
+   0.0
+  ]
+ },
+ "E3 prompt after a real compaction: median, n": [
+  72171.5,
+  330
+ ],
+ "E3 compaction triggers": {
+  "{\"trigger\": \"auto\", \"preTokens\": 967166, \"postTokens\": 33099": 2,
+  "{\"trigger\": \"auto\", \"preTokens\": 785856, \"durationMs\": 16650": 2,
+  "{\"trigger\": \"manual\", \"preTokens\": 298034, \"preCompactOrgani": 2,
+  "{\"trigger\": \"auto\", \"preTokens\": 966765, \"postTokens\": 14983": 1,
+  "{\"trigger\": \"auto\", \"preTokens\": 967462, \"postTokens\": 25758": 1,
+  "{\"trigger\": \"auto\", \"preTokens\": 967730, \"postTokens\": 32144": 1
+ },
+ "E3 idle returns, main sessions, by prompt size": {
+  "under 100k": {
+   "returns": 53,
+   "mean prompt": 74653,
+   "units lost to the rewrite": 5510868,
+   "units a cut to the post-compaction size would have saved, summary call not charged": 4427036,
+   "% of all units": 0.3
+  },
+  "200k and over": {
+   "returns": 174,
+   "mean prompt": 487522,
+   "units lost to the rewrite": 157926023,
+   "units a cut to the post-compaction size would have saved, summary call not charged": 520744280,
+   "% of all units": 30.5
+  },
+  "100k to 200k": {
+   "returns": 67,
+   "mean prompt": 135683,
+   "units lost to the rewrite": 14927912,
+   "units a cut to the post-compaction size would have saved, summary call not charged": 35894256,
+   "% of all units": 2.1
+  }
+ },
+ "E3 idle returns by size and Claude Code version": {
+  "100k to 200k | 2.1.289": 1,
+  "100k to 200k | 2.1.294": 1,
+  "100k to 200k | 2.1.296": 5,
+  "100k to 200k | 2.1.301": 1,
+  "100k to 200k | 2.1.302": 3,
+  "100k to 200k | 2.1.304": 1,
+  "100k to 200k | 2.1.308": 2,
+  "100k to 200k | 2.1.309": 7,
+  "100k to 200k | 2.1.310": 11,
+  "100k to 200k | 2.1.311": 3,
+  "100k to 200k | 2.1.312": 2,
+  "100k to 200k | 2.1.314": 5,
+  "100k to 200k | 2.1.316": 4,
+  "100k to 200k | 2.1.317": 1,
+  "100k to 200k | 2.1.325": 9,
+  "100k to 200k | 2.1.326": 9,
+  "100k to 200k | 2.1.330": 2,
+  "200k and over | 2.1.288": 1,
+  "200k and over | 2.1.289": 2,
+  "200k and over | 2.1.290": 4,
+  "200k and over | 2.1.291": 4,
+  "200k and over | 2.1.293": 11,
+  "200k and over | 2.1.294": 1,
+  "200k and over | 2.1.295": 3,
+  "200k and over | 2.1.296": 20,
+  "200k and over | 2.1.299": 4,
+  "200k and over | 2.1.301": 6,
+  "200k and over | 2.1.302": 8,
+  "200k and over | 2.1.303": 1,
+  "200k and over | 2.1.304": 6,
+  "200k and over | 2.1.305": 3,
+  "200k and over | 2.1.308": 1,
+  "200k and over | 2.1.309": 6,
+  "200k and over | 2.1.310": 1,
+  "200k and over | 2.1.314": 3,
+  "200k and over | 2.1.316": 10,
+  "200k and over | 2.1.317": 4,
+  "200k and over | 2.1.318": 6,
+  "200k and over | 2.1.323": 3,
+  "200k and over | 2.1.325": 29,
+  "200k and over | 2.1.326": 30,
+  "200k and over | 2.1.330": 7,
+  "under 100k | 2.1.289": 1,
+  "under 100k | 2.1.294": 1,
+  "under 100k | 2.1.295": 1,
+  "under 100k | 2.1.296": 2,
+  "under 100k | 2.1.301": 1,
+  "under 100k | 2.1.309": 2,
+  "under 100k | 2.1.310": 12,
+  "under 100k | 2.1.311": 1,
+  "under 100k | 2.1.312": 10,
+  "under 100k | 2.1.314": 5,
+  "under 100k | 2.1.316": 4,
+  "under 100k | 2.1.317": 1,
+  "under 100k | 2.1.318": 1,
+  "under 100k | 2.1.325": 7,
+  "under 100k | 2.1.326": 4
+ },
+ "E4 fit, all models": {
+  "n": 56945,
+  "dropped": 4072,
+  "r2": 0.9914,
+  "tokens per unit": {
+   "visible output tokens": 0.9636,
+   "thinking tokens": 0.9924,
+   "tool result bytes": 0.4087,
+   "user text bytes": 0.3769,
+   "hook text bytes": 0.4084,
+   "images": -0.0,
+   "att:deferred_tools_record": 0.3678,
+   "att:nested_memory": 0.1751,
+   "att:output_style": -0.6961,
+   "att:file": 0.3812,
+   "att:queued_command": 0.2149,
+   "att:skill_listing": 0.3724,
+   "att other bytes": 0.0086,
+   "per request (constant)": 252.1371
+  },
+  "bytes per token, tool results": 2.45
+ },
+ "E4 fit, claude-opus-5-5": {
+  "n": 38436,
+  "r2": 0.9839,
+  "bytes per token, tool results": 2.4,
+  "visible output": 0.9364,
+  "thinking": 0.9748,
+  "constant": 295.3298,
+  "hook text": 0.4407
+ },
+ "E4 fit, claude-sonnet-5-5": {
+  "n": 7830,
+  "r2": 0.9971,
+  "bytes per token, tool results": 2.52,
+  "visible output": 0.9895,
+  "thinking": 0.996,
+  "constant": 145.8054,
+  "hook text": 0.4615
+ },
+ "E4 fit, claude-fable-5-2": {
+  "n": 3067,
+  "r2": 0.9992,
+  "bytes per token, tool results": 2.45,
+  "visible output": 1.0015,
+  "thinking": 1.0104,
+  "constant": 105.7812,
+  "hook text": 0.4587
+ },
+ "E4 fit, claude-opus-5": {
+  "n": 2372,
+  "r2": 0.9981,
+  "bytes per token, tool results": 2.51,
+  "visible output": 0.9967,
+  "thinking": 1.0185,
+  "constant": 180.4731,
+  "hook text": 0.6285
+ },
+ "E4 prompts that shrank with no compaction: n, tokens": [
+  21,
+  630919
+ ],
+ "E5 byte-turns in all": 29277757311,
+ "E5 what rides in context, top by byte-turns (n, bytes, byte-turns, %)": {
+  "att:prompt_snapshot": [
+   3393,
+   164556911,
+   7430669938,
+   25.4
+  ],
+  "tool:Bash": [
+   37526,
+   83041787,
+   5492747336,
+   18.8
+  ],
+  "tool:Read": [
+   10445,
+   88135310,
+   3100221297,
+   10.6
+  ],
+  "att:skill_listing": [
+   2968,
+   72469938,
+   3002292151,
+   10.3
+  ],
+  "user:text": [
+   8016,
+   18003599,
+   1721100592,
+   5.9
+  ],
+  "att:queued_command": [
+   3900,
+   10633439,
+   1515448809,
+   5.2
+  ],
+  "att:deferred_tools_delta": [
+   2163,
+   13778861,
+   784846646,
+   2.7
+  ],
+  "tool:PowerShell": [
+   7019,
+   9428298,
+   716825179,
+   2.4
+  ],
+  "att:deferred_tools_record": [
+   9948,
+   6308195,
+   590942943,
+   2.0
+  ],
+  "att:file": [
+   1314,
+   5773181,
+   480923738,
+   1.6
+  ],
+  "att:total_tokens_reminder": [
+   39291,
+   3693354,
+   420009296,
+   1.4
+  ],
+  "att:instructions": [
+   1492,
+   9172806,
+   398866727,
+   1.4
+  ],
+  "att:nested_memory": [
+   477,
+   2815079,
+   318514641,
+   1.1
+  ],
+  "att:agent_listing_delta": [
+   1192,
+   5576683,
+   304010795,
+   1.0
+  ],
+  "att:invoked_skills": [
+   216,
+   3412080,
+   295542960,
+   1.0
+  ],
+  "att:environment": [
+   4381,
+   2369964,
+   233926365,
+   0.8
+  ],
+  "tool:Grep": [
+   3515,
+   5679426,
+   209343515,
+   0.7
+  ],
+  "tool:WebSearch": [
+   1905,
+   6068267,
+   204894275,
+   0.7
+  ],
+  "tool:WebFetch": [
+   2437,
+   7758451,
+   202213108,
+   0.7
+  ],
+  "att:output_style": [
+   8991,
+   1411587,
+   148046133,
+   0.5
+  ],
+  "att:mcp_instructions_delta": [
+   1179,
+   2964979,
+   143795988,
+   0.5
+  ],
+  "tool:Agent": [
+   1170,
+   1200577,
+   140275077,
+   0.5
+  ],
+  "att:edited_text_file": [
+   1601,
+   1320556,
+   138398575,
+   0.5
+  ],
+  "tool:Write": [
+   8431,
+   1621579,
+   135884392,
+   0.5
+  ],
+  "hook:SessionStart:EXTREMELYIMPORTANTYou have c": [
+   50,
+   402832,
+   127339776,
+   0.4
+  ],
+  "tool:Edit": [
+   9295,
+   1715710,
+   121912462,
+   0.4
+  ],
+  "att:hook_non_blocking_error": [
+   1594,
+   589695,
+   108505262,
+   0.4
+  ],
+  "att:task_reminder": [
+   488,
+   567322,
+   105490258,
+   0.4
+  ],
+  "att:hook_cancelled": [
+   6095,
+   1309498,
+   88379165,
+   0.3
+  ],
+  "att:session_context": [
+   1708,
+   1427779,
+   57473649,
+   0.2
+  ],
+  "att:plan_file_reference": [
+   52,
+   1142844,
+   47631307,
+   0.2
+  ],
+  "att:dynamic_skill": [
+   14,
+   394122,
+   43941329,
+   0.2
+  ],
+  "att:silent_turn_reminder": [
+   2466,
+   357570,
+   38796490,
+   0.1
+  ],
+  "tool:SendMessage": [
+   663,
+   244485,
+   36116254,
+   0.1
+  ]
+ },
+ "E6 trim.pointer sweep on Bash (limit, head, tail): results cut, bytes, byte-turns": {
+  "(2000, 20, 20)": [
+   7455,
+   32576171,
+   1934203349
+  ],
+  "(4000, 20, 20)": [
+   5078,
+   30602437,
+   1782489594
+  ],
+  "(6000, 20, 20)": [
+   3279,
+   26921113,
+   1513415902
+  ],
+  "(3000, 30, 30)": [
+   5223,
+   24646092,
+   1410210447
+  ],
+  "(4000, 40, 40)": [
+   3788,
+   19259147,
+   1072962054
+  ],
+  "(6000, 40, 40)": [
+   2882,
+   18285394,
+   1007942665
+  ]
+ },
+ "E6 real cuts: n, bytes saved, whole output read back later": [
+  20,
+  63374,
+  2
+ ],
+ "E7 reads": {
+  "reads": 8873,
+  "whole file (no offset, no limit)": 4448,
+  "bytes": 69316114,
+  "bytes above 10000 per read": 29771717,
+  "reads above 10000": 1824,
+  "bytes above 20000 per read": 16545430,
+  "reads above 20000": 974,
+  "bytes above 40000 per read": 5349286,
+  "reads above 40000": 218
+ },
+ "E8 subagent files by type": {
+  "general-purpose": 508,
+  "lean-worker": 311,
+  "?": 208,
+  "Explore": 143,
+  "lean-reader": 67,
+  "claude-code-guide": 20,
+  "fork": 16,
+  "numbers-auditor": 9,
+  "terms-reader": 6,
+  "workflow-subagent": 6,
+  "lean-finder": 4,
+  "web-fetch": 4
+ },
+ "E8 subagents by type and model: requests, cache write tokens, units, % of all units, list usd": {
+  "general-purpose | claude-opus-5-5": [
+   15280,
+   81290589,
+   240368522,
+   14.1,
+   961
+  ],
+  "lean-worker | claude-sonnet-5-5": [
+   3551,
+   15240978,
+   52728424,
+   3.1,
+   105
+  ],
+  "general-purpose | claude-sonnet-5-5": [
+   2670,
+   12801693,
+   51675773,
+   3.0,
+   103
+  ],
+  "Explore | claude-opus-5-5": [
+   2032,
+   12447048,
+   29611601,
+   1.7,
+   118
+  ],
+  "lean-reader | claude-sonnet-5-5": [
+   244,
+   7174197,
+   15918119,
+   0.9,
+   32
+  ],
+  "general-purpose | claude-fable-5-1": [
+   679,
+   5366795,
+   13159907,
+   0.8,
+   0
+  ],
+  "lean-worker | claude-opus-5-5": [
+   631,
+   2792358,
+   9578816,
+   0.6,
+   38
+  ],
+  "lean-worker | claude-haiku-5-5": [
+   386,
+   2410266,
+   8802949,
+   0.5,
+   0
+  ],
+  "fork | claude-opus-5-5": [
+   319,
+   1609195,
+   6392625,
+   0.4,
+   26
+  ],
+  "lean-worker | claude-fable-5-2": [
+   235,
+   2442938,
+   5844640,
+   0.3,
+   0
+  ],
+  "claude-code-guide | claude-haiku-5-5": [
+   98,
+   2839277,
+   5238695,
+   0.3,
+   0
+  ],
+  "general-purpose | claude-opus-4-8": [
+   213,
+   1426084,
+   3776140,
+   0.2,
+   0
+  ],
+  "Explore | claude-fable-5-2": [
+   34,
+   1091596,
+   2191940,
+   0.1,
+   0
+  ],
+  "Explore | claude-opus-4-8": [
+   81,
+   945966,
+   1995391,
+   0.1,
+   0
+  ],
+  "? | claude-sonnet-5-5": [
+   151,
+   446958,
+   1988271,
+   0.1,
+   4
+  ],
+  "numbers-auditor | claude-sonnet-5-5": [
+   144,
+   449852,
+   1410447,
+   0.1,
+   3
+  ]
+ }
+}

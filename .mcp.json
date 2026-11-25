@@ -1,11 +1,10 @@
 {
   "mcpServers": {
     "graphify": {
-      "command": "C:/Users/Max/AppData/Roaming/uv/tools/graphifyy/Scripts/python.exe",
+      "command": "python",
       "args": [
-        "-m",
-        "graphify.serve",
-        "C:/GithubMaster/graphify-out/graph.json"
+        "-B",
+        "${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/graph_serve.py"
       ]
     }
   }

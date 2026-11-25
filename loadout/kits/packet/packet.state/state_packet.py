@@ -7,8 +7,9 @@
 Max's STATE_PACKET rule, made a hook: "AUTO-REGENERATED, never hand-append". No model writes or reads a summary to
 carry work across a /clear: at every Stop this hook writes, from the repo and the transcript, the task as Max last
 typed it, what the session last said, the files it edited, git's branch, status and diff size, the last test run
-(trim.pointer records it in scratch/out/last-test.txt) and the plan's open items. It goes in the git folder (ghm-packet.md), never in the
-tree. SessionStart gives it back after a /clear or a compaction, and at a fresh start only while the tree has
+(trim.pointer records it in scratch/out/last-test.txt), the plan's open items, and the path of the newest handoff
+under a week old (cache.handoff has a session write one before its cache is lost). It goes in the git folder
+(ghm-packet.md), never in the tree. SessionStart gives it back after a /clear or a compaction, and at a fresh start only while the tree has
 uncommitted changes and the packet is under two hours old, so a new session finishes the work in flight without
 re-reading to find it. A compaction's summary is a user line Max did not type, so it is never taken for the task:
 on the 10 real transcripts here with a /compact, read as they stood before the next prompt, the task was the
@@ -31,7 +32,8 @@ import sys
 import time
 from pathlib import Path
 
-FRESH, CAP = 2 * 3600, 2000
+FRESH, CAP, WEEK = 2 * 3600, 2000, 7 * 86400
+HANDOFFS = ("docs/80-sessions/handoffs", "brain/handoffs", "handoffs")     # where cache.handoff writes and layout.project reads
 PARTS = {"L0": 120, "Now": 520, "Changed": 180, "Open": 300, "Files": 150, "Do not redo": 200}     # bytes; 1,470 together
 
 
@@ -166,6 +168,10 @@ def packet(repo: Path, transcript_path: str | None = None) -> str:
                       if l.strip().startswith("- [ ]")][:6]
         if open_items:
             lines.append("plan, open: " + " | ".join(short(i[5:], 90) for i in open_items))
+    places = [Path(os.environ["GHM_HANDOFF_DIR"])] if os.environ.get("GHM_HANDOFF_DIR") else [repo / known for known in HANDOFFS]
+    notes = next((found for found in (sorted(place.glob("*.md")) for place in places if place.is_dir()) if found), [])
+    if notes and time.time() - notes[-1].stat().st_mtime < WEEK:      # second line, so the cap never cuts it
+        lines.insert(1, f"newest handoff ({int((time.time() - notes[-1].stat().st_mtime) // 3600)} h old): {notes[-1].as_posix()} ; read it first.")
     lines.append("Go on from here: check the files named above, not the whole repo.")
     text = "\n".join(lines)
     return text if len(text) <= CAP else text[:CAP] + " …"
