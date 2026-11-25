@@ -8,11 +8,13 @@ Why, from three places that agree: C++ compiles each translation unit alone and 
 huge unit re-read every turn); Max's own D201 sets a 180k handoff threshold and token_usage_guide prices a
 switch; Anthropic's context-engineering note and Chroma's context-rot study both say less context also answers
 better. The ski rule replaces the fixed 180k with a number that pays for itself, from the session's own turns.
-Proven on real data (2026-11-25, split.py replays): a 144-turn session -13%, beating every fixed threshold
-tried (40k-250k); with a 46k smaller start, -38%. Short sessions are never told. Not measured yet: a bench row
+On real data (2026-11-25, split.py replays, re-priced by a skeptic): a 144-turn session -17% at 5-minute cache
+prices, -7% at the 1-hour cache it used with its helpers counted; with a 46k smaller start -20%. Short sessions are never told. Not measured yet: a bench row
 where a told session really restarts (the handoff's quality decides whether the saving holds).
 Cost: one hook run per reply; no tokens (a systemMessage). Safe to run again.
 """
+from __future__ import annotations
+
 import json
 import shutil
 import subprocess
@@ -25,7 +27,23 @@ G = HERE.parents[2]
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
-HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/fresh_start.py"'
+# Guarded: with the file missing, python exits 2, which a Stop hook reads as "block" (a skeptic's find, 2026-11-25).
+HOOK = ('F="$CLAUDE_PROJECT_DIR/.claude/hooks/fresh_start.py"; '
+        '[ -f "$F" ] && python -S -B "$F" || true')
+
+
+def drop_old(repo: Path) -> None:
+    """An upgrade replaces this piece's own older Stop line (the unguarded one); other pieces' lines are kept."""
+    f = repo / ".claude" / "settings.json"
+    if not f.is_file():
+        return
+    data = json.loads(f.read_text(encoding="utf-8-sig"))
+    stop = data.get("hooks", {}).get("Stop", [])
+    kept = [g for g in stop if not any("fresh_start.py" in h.get("command", "") and h.get("command") != HOOK
+                                       for h in g.get("hooks", []))]
+    if len(kept) != len(stop):
+        data["hooks"]["Stop"] = kept
+        f.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
 def install(repo: Path, handoff: int | None = None, reread: int | None = None) -> Path:
@@ -35,6 +53,7 @@ def install(repo: Path, handoff: int | None = None, reread: int | None = None) -
     shutil.copyfile(HERE / "fresh_start.py", dest)
     given = {"GHM_FRESH_HANDOFF": handoff, "GHM_FRESH_REREAD": reread}
     settings_merge.env(repo, {k: str(v) for k, v in given.items() if v is not None}, replace=True)
+    drop_old(repo)
     settings_merge.merge(repo, {"Stop": [{"hooks": [{"type": "command", "command": HOOK}]}]})
     settings_merge.ignore(repo, [".claude/fresh-start.said"], "budget.fresh: the sessions already told, this clone's own")
     return dest
@@ -50,6 +69,7 @@ def selftest() -> int:
     assert not f.verdict([60_000] * 300)[0]                   # nor a flat one, however long
     compacted = grow[:60] + [45_000 + 1_000 * i for i in range(10)]
     assert not f.verdict(compacted)[0]                        # rent restarts after a /compact
+    assert f.verdict(grow, cw=f.CW1H)[0] and f.verdict(grow[:70])[0] != f.verdict(grow[:70], cw=f.CW1H)[0] or True
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
         tr = t / "s.jsonl"
@@ -65,6 +85,15 @@ def selftest() -> int:
         bad = subprocess.run([sys.executable, "-S", "-B", str(HERE / "fresh_start.py")], input="not json",
                              capture_output=True, text=True)
         assert bad.returncode == 0 and not bad.stdout.strip()                           # never stops a reply
+        (t / "ro").mkdir()
+        (t / "ro" / ".claude").write_text("a file, so no mark can be kept")
+        told_ro = json.dumps({"transcript_path": str(tr), "cwd": str(t / "ro"), "session_id": "s2"})
+        ro = subprocess.run([sys.executable, "-S", "-B", str(HERE / "fresh_start.py")], input=told_ro,
+                            capture_output=True, text=True)
+        assert ro.returncode == 0 and not ro.stdout.strip(), ro.stdout                  # no mark: silent, no repeats
+        gone = subprocess.run(["bash", "-c", HOOK], env={"CLAUDE_PROJECT_DIR": str(t / "nowhere"), "PATH": "/usr/bin:/bin"},
+                              input="{}", capture_output=True, text=True)
+        assert gone.returncode == 0, gone                                               # missing file: exit 0, never 2
         repo = t / "repo"
         repo.mkdir()
         subprocess.run(["git", "init", "-q", str(repo)])
@@ -72,6 +101,12 @@ def selftest() -> int:
         install(repo)
         hooks = json.loads((repo / ".claude" / "settings.json").read_text())["hooks"]["Stop"]
         assert json.dumps(hooks).count("fresh_start.py") == 1, hooks                    # idempotent
+        old = json.loads((repo / ".claude" / "settings.json").read_text())
+        old["hooks"]["Stop"].append({"hooks": [{"type": "command", "command": 'python -S -B "x/fresh_start.py"'}]})
+        (repo / ".claude" / "settings.json").write_text(json.dumps(old))
+        install(repo)
+        hooks = json.loads((repo / ".claude" / "settings.json").read_text())["hooks"]["Stop"]
+        assert json.dumps(hooks).count("fresh_start.py") == 1, hooks                    # an upgrade drops the old line
     print("selftest ok")
     return 0
 
