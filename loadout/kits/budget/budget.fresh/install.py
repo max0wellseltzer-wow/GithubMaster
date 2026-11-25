@@ -16,6 +16,7 @@ Cost: one hook run per reply; no tokens (a systemMessage). Safe to run again.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -60,6 +61,9 @@ def install(repo: Path, handoff: int | None = None, reread: int | None = None) -
 
 
 def selftest() -> int:
+    # a hook's CLAUDE_PROJECT_DIR (the Stop gate runs this from one) points the hooks below at the real repo, not
+    # the test folder: every session was sent back by the gate for it (2026-11-25)
+    os.environ.pop("CLAUDE_PROJECT_DIR", None)
     sys.path.insert(0, str(HERE))
     import fresh_start as f
     grow = [40_000 + 2_000 * i for i in range(120)]          # a session growing 2k a turn
