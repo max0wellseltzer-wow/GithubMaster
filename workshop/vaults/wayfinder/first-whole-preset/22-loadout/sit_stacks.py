@@ -60,6 +60,15 @@ ARMS = {
                     "env": {"CLAUDE_CODE_EFFORT_LEVEL": "low", "CLAUDE_CODE_DISABLE_THINKING": "1"}},
     "x+bare-sink": {"base": "bare-tools", "add": ["rtk.base", "trim.pointer", "trim.diff", "trim.quiet",
                                                   "reads.once", "reads.outline"], "steps": [TERSE, BATCH, NOREAD]},
+    # round 2 (start load is at its floor, ~7.4k: what is left is turns x context): shrink the context itself
+    "x+pct50": {"env": {"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "50"}},   # the window floors at 100k: compact at a share
+    "x+pct30": {"env": {"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "30"}},
+    "x+ttl5m": {"env": {"CLAUDE_CODE_PROMPT_CACHE_TTL": "5m"}},
+    "x+small-out": {"env": {"BASH_MAX_OUTPUT_LENGTH": "2000", "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "2000"}},
+    "x+mega": {"add": ["trim.diff", "trim.quiet", "trim.same", "trim.shell", "trim.checkline", "reads.once",
+                       "reads.outline", "reads.fence"], "steps": [TERSE, BATCH, NOREAD],
+               "env": {"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "50", "CLAUDE_CODE_PROMPT_CACHE_TTL": "5m",
+                       "BASH_MAX_OUTPUT_LENGTH": "2000", "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "2000"}},
 }
 
 
