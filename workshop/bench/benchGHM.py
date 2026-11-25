@@ -887,6 +887,12 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             if (copy / ".git").is_file():      # a worktree's pointer: left in, an installer wrote into the real repo's .git
                 (copy / ".git").unlink()
                 subprocess.run(["git", "init", "-q"], cwd=copy, check=True)
+                # and committed once, so its files are tracked as in a copy of a main checkout: with none tracked,
+                # every selftest that draws from the repo's own files failed, and with them every build grade that
+                # runs --selftests (found 2026-11-25: compact.probe and index.hash, so wide-four failed on any answer)
+                subprocess.run(["git", "add", "-A"], cwd=copy, check=True, capture_output=True)
+                subprocess.run(["git", "-c", "user.name=bench", "-c", "user.email=bench@localhost", "commit", "-qm",
+                                "the repo as copied", "--no-verify", "--allow-empty"], cwd=copy, check=True, capture_output=True)
             settings = copy / ".claude" / "settings.json"
             if arm:
                 shutil.rmtree(copy / ".claude", ignore_errors=True)
@@ -994,15 +1000,25 @@ def refs(repo: Path, sheet: dict) -> list[str]:
     for q in sheet.get("q") or []:
         if not q.get("build"):
             continue
-        patch = folder / f"{same.get(q['id'], q['id'])}.patch"
+        # `reference` names the patches when a question's work spans several (the long task: the wide task's patch and
+        # its own), paths beside the sheet; else reference/<id>.patch, or the one same.txt points to
+        alias = same.get(q["id"], q["id"])         # same.txt may name a patch in another sheet's folder by its path
+        named = q.get("reference") or f"reference/{alias if alias.endswith('.patch') else alias + '.patch'}"
+        patches = [Path(sheet["_dir"]).resolve() / name for name in ([named] if isinstance(named, str) else named)]
+        patch = next((one for one in patches if not one.is_file()), patches[0])
         if not patch.is_file():
             faults.append(f"{q['id']}: no reference solution ({patch.name} is not in the sheet's reference/ folder)")
             continue
         applied = []
         def solve(copy: Path, text: str, model: str, sources: str, **how) -> dict:
-            if not applied:                                   # a resumed question is one piece of work: applied once
-                done = subprocess.run(["git", "apply", "-C1", "--whitespace=nowarn", str(patch)], cwd=copy, capture_output=True, text=True)
-                applied.append(done.returncode == 0 or done.stderr.strip()[-300:])
+            if not applied:                       # a resumed question or later work is one piece of work: applied once
+                for one in patches:
+                    done = subprocess.run(["git", "apply", "-C1", "--whitespace=nowarn", str(one)], cwd=copy, capture_output=True, text=True)
+                    if done.returncode:
+                        applied.append(f"{one.name}: " + done.stderr.strip()[-300:])
+                        break
+                else:
+                    applied.append(True)
             return {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}
         idle = lambda copy, text, model, sources, **how: {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}  # noqa: E731
         verdicts = []
@@ -1010,7 +1026,9 @@ def refs(repo: Path, sheet: dict) -> list[str]:
             for ask in (idle, solve):
                 with tempfile.TemporaryDirectory(prefix="refs-", ignore_cleanup_errors=True) as tmp:
                     record = Path(tmp) / "exams.txt"
-                    exam(repo, {**sheet, "q": [q]}, "none", record, ask=ask, quiet=True)
+                    # later work in `then` is graded with it; later questions need a session, so they are left out
+                    work = {**q, "then": [item for item in q.get("then") or [] if item.get("build")]}
+                    exam(repo, {**sheet, "q": [work]}, "none", record, ask=ask, quiet=True)
                     verdicts.append("| 1/1 right |" in record.read_text(encoding="utf-8").splitlines()[-1])
         except OSError as error:              # a `tests` file that is not beside the sheet, a key whose program is not there
             faults.append(f"{q['id']}: the grade could not be run: {type(error).__name__}: {error}")
@@ -1789,38 +1807,9 @@ def exam_selftest() -> bool:
 
 
 def keep(repo: Path, sheet: dict) -> list[str]:
-    """Grades kept like code (ticket 19, card 86). A build question's reference solution is the patch
-    `<question id>.reference.patch` beside the sheet, so no copy a session works in holds it, and the sheet's text
-    (and so its label, which rounds are pooled by) does not change when one is added. Each is graded twice by exam() with no session: untouched, where the
-    grade must say WRONG, and with the patch applied, where it must say RIGHT. Anything else is a fault: the grade
-    passes the repo as committed, or its one known right answer no longer applies or no longer passes (a preset
-    added on 2026-11-24 made the wide task's ask ambiguous and a round was run before anyone knew). Run it after
-    every batch of new pieces and before a round is paid for. Returns the faults; none means every grade holds."""
-    def idle(copy: Path, *said, **how) -> dict:
-        return {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}
-    found = []
-    for q in [q for q in sheet.get("q") or [] if q.get("build")]:
-        # `reference` names another question's patch when the work is the same, so the patch is never copied (a twin)
-        named = q.get("reference") or f"{q['id']}.reference.patch"
-        patches = [(Path(sheet["_dir"]) / name).resolve() for name in ([named] if isinstance(named, str) else named)]
-        patch = next((p for p in patches if not p.is_file()), patches[0])
-        if not patch.is_file():
-            found.append(f"{q['id']}: no reference solution is kept beside the sheet ({patch.name})")
-            continue
-        def solve(copy: Path, *said, **how) -> dict:       # every patch, once: the first turn applies them all
-            if not (copy / ".keep-applied").exists():
-                for one in patches:
-                    subprocess.run(["git", "apply", "--whitespace=nowarn", str(one)], cwd=copy, capture_output=True)
-                (copy / ".keep-applied").write_text("", encoding="utf-8")
-            return idle(copy)
-        for ask, want, fault in ((idle, "| 0/1 right |", "the grade passes on the repo as committed"),
-                                 (solve, "| 1/1 right |", f"the reference {patch.name} no longer applies, or no longer passes")):
-            with tempfile.TemporaryDirectory(prefix="keep-", ignore_cleanup_errors=True) as tmp:
-                record = Path(tmp) / "record.txt"
-                exam(repo, {**sheet, "q": [{**q, "resume": "", "then": [i for i in q.get("then") or [] if i.get("build")]}]},
-                     "none", record, ask=ask, quiet=True)
-                found += [f"{q['id']}: {fault}"] * (want not in record.read_text(encoding="utf-8"))
-    return found
+    """`--keep` is `--refs` for one sheet (they were two keepers of the same grades until 2026-11-25; refs() now holds
+    every case keep() had: a patch list in `reference`, later work in `then`)."""
+    return refs(repo, sheet)
 
 
 def keep_selftest() -> bool:
@@ -1834,8 +1823,9 @@ def keep_selftest() -> bool:
         side.mkdir()
         (repo / ".claude" / "settings.json").write_text('{"hooks": {}}', encoding="utf-8")
         (repo / "a.txt").write_text("old\n", encoding="utf-8")
-        (side / "good.reference.patch").write_text(patch, encoding="utf-8", newline="\n")
-        (side / "stale.reference.patch").write_text(patch.replace("-old", "-older"), encoding="utf-8", newline="\n")
+        (side / "reference").mkdir()
+        (side / "reference" / "good.patch").write_text(patch, encoding="utf-8", newline="\n")
+        (side / "reference" / "stale.patch").write_text(patch.replace("-old", "-older"), encoding="utf-8", newline="\n")
         def faults(ident: str, **q) -> int:
             return len(keep(repo, {"_dir": str(side), "q": [{"id": ident, "build": True, "ask": "x", "key": key, **q}]}))
         return (faults("good") == 0 and faults("stale") == 1 and faults("none-kept") == 1
@@ -2038,7 +2028,7 @@ def main() -> int:
                     "(or --questions); its own code grades them; one line appended to exams.txt. Costs tokens")
     ap.add_argument("--questions", metavar="FILE", help="with --exam: the question sheet")
     ap.add_argument("--keep", action="store_true", help="with --exam: start no session; grade each build question "
-                    "untouched (must be WRONG) and with <id>.reference.patch from beside the sheet (must be RIGHT)")
+                    "untouched (must be WRONG) and with its reference patch (must be RIGHT): the same check as --refs, for one sheet")
     ap.add_argument("--model", default="haiku", help="with --exam: the model that sits it")
     ap.add_argument("--arm", action="append", metavar="PRESET", help="with --exam: sit it once per arm, `bare` (no "
                     "preset), a preset's name, or `<preset>~<piece>` (the preset without that piece), hooks on; each "
