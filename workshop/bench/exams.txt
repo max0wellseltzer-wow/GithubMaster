@@ -442,3 +442,6 @@
 2026-11-25T05:09 | /home/user/GithubMaster/.claude/worktrees/levers | haiku | 1/1 right | 0 no key | 0 no answer | 126,647 tokens | 16 s | $0.01 | lv-t3 33ef42b25721 | arm lv-compact5
 2026-11-25T05:09 | /home/user/GithubMaster/.claude/worktrees/levers | haiku | 1/1 right | 0 no key | 0 no answer | 114,178 tokens | 9 s | $0.00 | lv-t3 33ef42b25721 | arm lv-effort-low
 2026-11-25T05:09 | /home/user/GithubMaster/.claude/worktrees/levers | haiku | 1/1 right | 0 no key | 0 no answer | 207,168 tokens | 14 s | $0.01 | lv-t3 33ef42b25721 | arm lv-compact5
+2026-11-25T05:38 | /home/user/GithubMaster/.claude/worktrees/leanmax | sonnet | 0/1 right | 0 no key | 0 no answer | 2,263,527 tokens | 521 s | $0.75 | long-cloud-exam.toml 338c0599881e | arm lean-long
+2026-11-25T05:42 | /home/user/GithubMaster/.claude/worktrees/leanmax | sonnet | 0/1 right | 0 no key | 0 no answer | 1,993,689 tokens | 458 s | $0.74 | long-cloud-exam.toml 338c0599881e | arm lean-max
+2026-11-25T05:42 | /home/user/GithubMaster/.claude/worktrees/leanmax | haiku | 0/1 right | 0 no key | 0 no answer | 4,106,324 tokens | 778 s | $0.13 | long-cloud-exam.toml 338c0599881e | arm lean-long
