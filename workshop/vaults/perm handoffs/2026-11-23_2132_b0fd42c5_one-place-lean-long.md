@@ -89,6 +89,9 @@ whole reads over 400 lines. `--rent` has given no piece a verdict yet: every ran
   already had bench rows under that name.
 - Two state packets wrote the same file: the fork's packet.state stayed (it records the task as Max typed it,
   the files edited and the last test run, and shows only after /clear or compaction); compact.base+packet went.
+- Undone 2026-11-24 on Max's "yes more stackables": long-cheap is its own preset again (deny.tools and
+  compact.base+packet, where lean-long has tools.lean and packet.state), and compact.base+packet is back, writing
+  its own `ghm-compact-packet.md`. Both apply to an empty repo. A twin worth racing is kept, not merged away.
 - trim.pointer kept both lines of work: the byte budget ported from OpenAI Codex, stderr included, and the fork's
   pytest cut and PowerShell cover.
 - presetGHM checks plugins and BY HAND steps; programs are readyGHM's (from GitHub's master), not a second copy.
