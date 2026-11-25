@@ -51,6 +51,10 @@ def arm(name):
         elif part == "nobundled": env.update(CLAUDE_CODE_DISABLE_BUNDLED_SKILLS="1", CLAUDE_CODE_DISABLE_CLAUDE_API_SKILL="1")
         elif part == "nomem": env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
         elif part == "5m": env["FORCE_PROMPT_CACHING_5M"] = "1"
+        elif part == "bashonly": flags += ["--tools", "Bash"]
+        elif part == "sys": flags += ["--system-prompt", "You are a coding agent in a shell. Use the tools to check facts; "
+                                      "never guess. Reply only with what was asked."]
+        elif part == "sonnet": flags += ["--model", "sonnet"]
         else: raise SystemExit(f"unknown lever {part}")
     if sysp: flags += ["--append-system-prompt", " ".join(sysp)]
     return flags, env, settings
