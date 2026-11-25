@@ -20,8 +20,9 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `guards/layout/layout.project` | Install the layout guard with the project layout (the folders starts/project/project.base lays out), and wire it. |  | guarded, judged, project |
 | `guards/rebuild/rebuild.notice` | Make sure the owner knows: they are shown every refusal before their next message, and asked before a new package. |  | full, guarded, judged, knowing, max, project |
 | `guards/rules/rules.base` | Install rule_guard.py: sessions cannot write a CLAUDE.md-type file; protected files reported at Stop. |  | guarded, judged, project |
-| `kits/budget/budget.bill` | Price a finished session from its transcript: tokens by kind, the turn the context jumped, where the cache broke, and what each hook put in. | not benched yet: run the full bench |  |
+| `kits/budget/budget.bill` | Price a finished session from its transcript: tokens by kind, the turn the context jumped, where the cache broke, what each hook put in, and what each model cost. | not benched yet: run the full bench |  |
 | `kits/budget/budget.cap` | Tell the owner, once, when a session's spend passes the limit set for it, and name the handbrief. | not benched yet: run the full bench |  |
+| `kits/budget/budget.count` | Real token counts for a workspace: Anthropic's own counter asked once a text, the answer kept, never an estimate. | not benched yet: run the full bench |  |
 | `kits/budget/budget.meter` | A price meter: once a conversation is long, each prompt is told what the next turn costs and that a /clear is cheaper. | not benched yet: run the full bench |  |
 | `kits/cache/cache.keep` | Have /model ask, with the cost, before a mid-session switch empties a warm prompt cache. |  | full, knowing, max, recall, savers, swarm |
 | `kits/cache/cache.lint` | Find the text a session is told at its start that changes from one start to the next, and so breaks the prompt cache. | not benched yet: run the full bench |  |
@@ -51,10 +52,12 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/lift/lift.changed` | Before "done", the tests of the changed files are run: only the tests that import what changed, at session end. | not benched yet: run the full bench |  |
 | `kits/lift/lift.decider` | The decider first: a session names the cheapest test that could prove its change wrong, and runs it before "done". | not benched yet: run the full bench |  |
 | `kits/memory/memory.base` | Give a repo a long-term memory: dated notes sorted by type, added and replaced, never edited. |  | full, knowing, max |
+| `kits/memory/memory.changelog` | A memory file that code keeps: what is true now, every change with its reason, and what was true on any date. | not benched yet: run the full bench |  |
 | `kits/memory/memory.clock` | A commit clock for memory files: a fact names the commit it was set at, and git says what was believed when. | not benched yet: run the full bench |  |
 | `kits/memory/memory.graph` | memory.base, plus each note tied to the files it names: a session meets a file's notes when it touches it. | memory.base | max |
 | `kits/memory/memory.indra` | Hold a memory file to indra form by code: a session cannot end with a memory that grew a second value for a fact. | not benched yet: run the full bench |  |
 | `kits/memory/memory.recipes` | Workflow memory: a task solved here leaves its recipe (files, commands, the test that passed); a like prompt later is handed it, so the session goes to the files instead of searching for them. | not benched yet: run the full bench |  |
+| `kits/memory/memory.tiers` | The memory a session loads at every start: which files, in what order, and a byte budget for each. | not benched yet: run the full bench |  |
 | `kits/obsidian/obsidian.base` | Make a repo an Obsidian vault: vault settings, where new notes go, which template folder to use. |  | project |
 | `kits/obsidian/obsidian.base+canvas` | Install the architecture canvas (canvas_map.py): the repo drawn for Obsidian, redrawn when a session starts. | graphify.base+map, obsidian.base | max |
 | `kits/obsidian/obsidian.base+dash` | obsidian.base, plus dashboards: live tables over the header block of the repo's notes. |  | full, knowing, max |
@@ -73,9 +76,12 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/route/route.allowance` | A helper's allowance: every subagent is told how short its reply must be and when to stop, and every subagent that ends leaves one line. | not benched yet: run the full bench |  |
 | `kits/rtk/rtk.base` | Give a repo RTK: shell commands are rewritten to their `rtk` form, so their output reaches the session filtered and shorter (`rtk gain` shows what was saved). |  | full, knowing, lean, max, recall, swarm |
 | `kits/skills/skills.base` | Connect a repo to the skill library GithubMaster holds: the skills its work needs are named to every session. |  | max |
+| `kits/skills/skills.cap` | A check that a repo's skills stay small enough to be read whole, and name no tool of one program. | not benched yet: run the full bench |  |
+| `kits/skills/skills.harness` | One harness (standing orders in a file) put on a workspace so that it costs nothing until it is needed. | not benched yet: run the full bench |  |
 | `kits/skills/skills.lang` | Max's saving languages become skills of a repo: any session there can use one by name, on any machine. | not benched yet: run the full bench | languages |
 | `kits/subagents/subagents.base` | Tell every subagent what the session was told at its start: the rules, what exists, what waits on the owner. |  | full, knowing, max |
 | `kits/templates/templates.base` | Copy the note templates (decision, finding, handoff, how-to, idea, prereg) into a repo. |  | knowing, project |
+| `kits/tools/tools.connectors` | Keep the connectors a repo never calls out of its sessions: their tool lists stop riding along in every request. | not benched yet: run the full bench |  |
 | `kits/tools/tools.lean` | Take out of a repo's sessions the built-in tools long coding work never calls, so their definitions stop riding along in every request. | not benched yet: run the full bench |  |
 | `kits/tools/tools.unused` | Deny the tools this repo's own sessions are offered and never call: the list comes from its transcripts, not from a fixed list. | not benched yet: run the full bench |  |
 | `kits/trim/trim.checkline` | A check line for compressed notes: code counts three facts of a note and a later reader can recount them. | not benched yet: run the full bench |  |

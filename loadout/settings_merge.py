@@ -35,6 +35,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -154,6 +155,21 @@ def piece(path: Path):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def place(piece: Path, repo: Path, *names: str) -> Path:
+    """Copy a piece's files to <repo>/.claude/hooks/, where a workspace keeps its hooks and its tools. Refused
+    before anything is written: a repo that is no folder (a mistyped path is not made), a file the piece lacks.
+    A copy already there is replaced. Returns the first copy."""
+    repo, missing = Path(repo).resolve(), [name for name in names if not (Path(piece) / name).is_file()]
+    if not repo.is_dir() or missing:
+        raise SystemExit(f"REFUSED: {repo} is not a folder." if not repo.is_dir() else
+                         f"REFUSED: {piece} lacks {', '.join(missing)}. Nothing was written.")
+    dest = repo / ".claude" / "hooks"
+    dest.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        shutil.copyfile(Path(piece) / name, dest / name)
+    return dest / names[0]
 
 
 def unhook(repo: Path, needle: str) -> int:

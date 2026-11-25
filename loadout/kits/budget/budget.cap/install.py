@@ -119,7 +119,8 @@ def selftest() -> int:
     bad += ["a transcript with no cost and no prices was priced"] * bool(say("tokens", planted, "s3", GHM_CAP_USD="0.0001"))
     helper = repo / "tokens" / "subagents"
     helper.mkdir(parents=True)
-    (helper / "agent-a.jsonl").write_text(json.dumps({**planted[2], "isSidechain": True}) + "\n", encoding="utf-8")
+    (helper / "agent-a.jsonl").write_text(json.dumps({**planted[2], "isSidechain": True, "message": {**planted[2]["message"], "id": "ha"}})
+                                          + "\n", encoding="utf-8")  # its own request id: a message id shared with the lead is billed once
     sys.path.insert(0, str(HERE))
     import budget_cap
     alone = (83500 * 0.1 + 104800 * 2 + 700 * 1.25 + 70 + 370 * 5) / 1e6          # bill's own selftest total
