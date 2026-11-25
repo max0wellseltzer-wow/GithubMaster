@@ -178,7 +178,7 @@
    "x": 1180,
    "y": -60,
    "width": 340,
-   "height": 6000
+   "height": 6090
   },
   {
    "id": "kits/bisect/bisect.gallop",
@@ -676,11 +676,20 @@
    "height": 70
   },
   {
+   "id": "kits/skills/skills.forced",
+   "type": "text",
+   "text": "**skills.forced**\nMax's saving languages made constant in a repo: a hook applies them, Claude does",
+   "x": 1200,
+   "y": 4950,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/skills/skills.lang",
    "type": "text",
    "text": "**skills.lang**\nMax's saving languages become skills of a repo: any session there can use one by",
    "x": 1200,
-   "y": 4950,
+   "y": 5040,
    "width": 300,
    "height": 70
   },
@@ -689,7 +698,7 @@
    "type": "text",
    "text": "**subagents.base**\nTell every subagent what the session was told at its start: the rules, what exis",
    "x": 1200,
-   "y": 5040,
+   "y": 5130,
    "width": 300,
    "height": 70
   },
@@ -698,7 +707,7 @@
    "type": "text",
    "text": "**templates.base**\nCopy the note templates (decision, finding, handoff, how-to, idea, prereg) into ",
    "x": 1200,
-   "y": 5130,
+   "y": 5220,
    "width": 300,
    "height": 70
   },
@@ -707,7 +716,7 @@
    "type": "text",
    "text": "**tools.lean**\nTake out of a repo's sessions the built-in tools long coding work never calls, s",
    "x": 1200,
-   "y": 5220,
+   "y": 5310,
    "width": 300,
    "height": 70
   },
@@ -716,7 +725,7 @@
    "type": "text",
    "text": "**tools.unused**\nDeny the tools this repo's own sessions are offered and never call: the list com",
    "x": 1200,
-   "y": 5310,
+   "y": 5400,
    "width": 300,
    "height": 70
   },
@@ -725,7 +734,7 @@
    "type": "text",
    "text": "**trim.checkline**\nA check line for compressed notes: code counts three facts of a note and a later",
    "x": 1200,
-   "y": 5400,
+   "y": 5490,
    "width": 300,
    "height": 70
   },
@@ -734,7 +743,7 @@
    "type": "text",
    "text": "**trim.diff**\nA file read again after it changed re-enters the session as its diff, not whole.",
    "x": 1200,
-   "y": 5490,
+   "y": 5580,
    "width": 300,
    "height": 70
   },
@@ -743,7 +752,7 @@
    "type": "text",
    "text": "**trim.pointer**\nKeep a long shell output out of the session: head, tail and a path instead of th",
    "x": 1200,
-   "y": 5580,
+   "y": 5670,
    "width": 300,
    "height": 70
   },
@@ -752,7 +761,7 @@
    "type": "text",
    "text": "**trim.quiet**\nThe repo's own checks, tests and lint print one line when they pass; a failure's",
    "x": 1200,
-   "y": 5670,
+   "y": 5760,
    "width": 300,
    "height": 70
   },
@@ -761,7 +770,7 @@
    "type": "text",
    "text": "**trim.same**\nA shell command that prints again exactly what it printed last time gives the se",
    "x": 1200,
-   "y": 5760,
+   "y": 5850,
    "width": 300,
    "height": 70
   },
@@ -770,7 +779,7 @@
    "type": "text",
    "text": "**trim.shell**\nA whole big file printed through the shell (`cat`, a whole `sed -n`) reaches the",
    "x": 1200,
-   "y": 5850,
+   "y": 5940,
    "width": 300,
    "height": 70
   }
