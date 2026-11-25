@@ -28,6 +28,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/cache/cache.lint` | Find the text a session is told at its start that changes from one start to the next, and so breaks the prompt cache. | not benched yet: run the full bench |  |
 | `kits/cache/cache.probe` | Measure how much of each session's start was read from cache, and so which runs paid to write their start. | not benched yet: run the full bench |  |
 | `kits/compact/compact.base` | Make a long session's summary keep what matters: the owner's rulings in their own words, open questions, unfinished files. |  | full, knowing, max |
+| `kits/compact/compact.base+packet` | compact.base, plus a state packet written by code at every Stop and shown at the next session's start. | not benched yet: run the full bench |  |
 | `kits/compact/compact.indra` | Write a long session's compaction summary as an indra memory: a one-line core, decisions with reasons, details by pointer. | not benched yet: run the full bench |  |
 | `kits/compact/compact.probe` | Measure what a session cannot recall after a summary: codes planted in real files, read early, asked after. | not benched yet: run the full bench |  |
 | `kits/compact/compact.seal` | Past a mark of context, tell the owner in one line to /clear: the handbrief is written and comes back, no summary paid. | not benched yet: run the full bench |  |
