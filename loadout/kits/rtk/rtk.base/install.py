@@ -45,5 +45,8 @@ def install(repo: Path) -> None:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) != 2 or sys.argv[1].startswith("-") or not Path(sys.argv[1]).is_dir():
+        # `install.py --selftest` once made a folder named --selftest and installed into it (2026-11-25)
+        sys.exit("usage: install.py <repo>   (an existing folder; this piece has no selftest of its own)")
     install(Path(sys.argv[1]))
     print("rtk.base installed")
