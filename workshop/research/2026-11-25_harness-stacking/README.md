@@ -9,9 +9,9 @@ About 520 real headless sessions (`claude -p`) over haiku, sonnet and opus. Ever
 |---|---|---|
 | rtk pytest fix | `loadout/kits/rtk/rtk.base/rtk_guard.py` (`pytest_raw`) | at every session start, rtk's own config is told to leave `python -m pytest` raw, then proven by one probe |
 | `tools.core` | `loadout/kits/tools/tools.core/install.py` | denies every built-in tool except Bash, Read, Edit, Write, Glob, Grep, ToolSearch, Agent/Task and a few that cost ~0; honors `config/tools-kept.txt` |
-| `tests.autotest` | `loadout/kits/tests/tests.autotest/` | runs the tests after each .py edit and hands back the short result (fewer turns) |
+| `tests.autotest` | `loadout/kits/tests/tests.autotest/` | runs the tests after each .py edit and hands back the short result (opt-in: in no preset, see below) |
 | `tests.prefetch` | `loadout/kits/tests/tests.prefetch/` | a session that starts with failing tests gets them and the files they import (one-shot bug fixes); not in a preset |
-| `lean-long` | `loadout/presets/lean-long.json` | gains `tools.core` after `tools.lean`, and `tests.autotest` |
+| `lean-long` | `loadout/presets/lean-long.json` | gains `tools.core` after `tools.lean` |
 
 ## The proof: GithubMaster's own installer, old vs new `lean-long`
 
