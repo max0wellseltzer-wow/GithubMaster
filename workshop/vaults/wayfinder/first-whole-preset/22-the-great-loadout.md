@@ -65,6 +65,47 @@ the graph table above. Parallel `web_fetch` vs the web-fetch helper on 10 URLs f
 Exa `get_code_context` vs a docs fetch on 10 library questions; Lacuna/alphaXiv vs fetching the arXiv PDF on
 10 paper questions from the wayfinder tickets. A winner then gets a 5 v 5 bench row.
 
+## Wave 4 (2026-11-25): C++ as the lens, ~330 of Max's files mined, 14 outside sources, two crossbreeds
+Read: the C++ protocol files in `brain/protocols/harnesses` (no C++ source exists in either repo); three helpers
+read ~330 of Max's protocols, harnesses, saved prompts and memory skills (tables: `22-loadout/mine-1..3.md`;
+each says which files were read whole and which by slice or keyword). Exa is connected but out of credits
+(402): untested.
+
+The C++ map (idea -> session):
+| C++ | Session | Where it already lives |
+|---|---|---|
+| precompiled header (included by every unit) | the fixed prefix re-read every turn | Max's size law (flat at 6 KB, cost x2 by 50 KB) |
+| translation units + linker | short sessions + a handoff | Max's D201 (hand off at 180k), protocol 26 snapshot + addenda |
+| headers, not bodies | signatures, not files | graphify (now live in the cloud), aider repo map, repomix --compress, Serena |
+| include guard | read once | reads.once (measured: COSTS) |
+| one definition rule | one copy of each fact | dupes guard |
+| zero overhead: pay for what you use | dark skills, deferred tools | the lamp (-32%), ENABLE_TOOL_SEARCH |
+
+Measured on this session's own transcript (split.py replays, list-price ratios):
+- the fixed prefix: this cloud chat starts at 82,476 tokens; a bench `claude -p` session in the same repo at
+  36k (44k with 60 skills: +136 each, E6 again); my helpers started at ~51k. Re-reading the prefix was about a
+  third of this session's cost.
+- separate compilation: fresh start with a 3k handoff and 15k re-read: best fixed threshold -11%; the ski
+  rule -13%; with a start 46k smaller -38%, 60k smaller and a split at 80k -45%. Short sessions: never split.
+These are a model of real turns, not a race. A 5 v 5 race of a long task, told vs not told, is next.
+
+Crossbreed 1 built: `loadout/kits/budget/budget.fresh` (ski rental from the web, D201 + token_usage_guide from
+Max, split.py from this session): a Stop hook tells the owner once when a fresh session has become cheaper.
+Selftest ok; installed in this session's folder; replayed it would have spoken at turn 60 (152k context).
+Crossbreed 2, next: the prefix diet. What fills the cloud chat's extra ~46k (the remote-session tools'
+descriptions, connector notes, the skill listing) is set by the platform, not by settings found so far; the
+levers map lists the candidates. Max's own top picks from the mining: snapshot + addenda handoff (cache-stable
+body), agent count as the cost lever (one checklist agent matched a 1.07M pipeline at 198k), look-up-not-read
+with a `wc -c` gate, the usage_hooks read cap + batch nudge.
+
+Sources (web): aider repo map (aider.chat/2023/10/22/repomap.html; deepwiki Aider-AI/aider 4.1; NousResearch
+hermes-agent issue 535); repomix code-compress (repomix.com/guide/code-compress); Serena evaluation
+(oraios.github.io/serena); Microsoft "compare inclusion methods" (learn.microsoft.com/cpp/build); Wikipedia
+"Modules (C++)"; Computing for Geeks tool benchmark (20-43%); wearedevelopers 6 tools; Chroma context rot
+(research.trychroma.com/context-rot); Anthropic prompt caching + pricing (platform.claude.com); Claude blog
+"Maximizing the value of your Claude Code sessions"; LLMLingua (arxiv 2310.05736); Lost in the Middle (arxiv
+2307.03172); Anthropic "Effective context engineering for AI agents".
+
 ## Open, next waves
 - w2 reverse-engineer: classify every catalogued skill's mechanism by reading (rule / check / format / script /
   workflow), bench one representative per class 5 v 5, log `reverse-log.tsv` (skill, mechanism, row, verdict,
