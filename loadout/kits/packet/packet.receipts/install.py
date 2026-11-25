@@ -31,6 +31,7 @@ and 12. Install now also installs packet.state again, so a state_packet.py from 
 every Stop, packet or not: Stop hooks run side by side, so the packet may not exist yet when it is written.
 """
 
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -85,10 +86,13 @@ def selftest() -> int:
     bad += ["the hook script's own test fails"] * subprocess.run(script + ["--selftest"], capture_output=True).returncode
     packet = [sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "state_packet.py")]
     stop = json.dumps({"hook_event_name": "Stop", "cwd": str(repo)})
+    # Claude Code sets CLAUDE_PROJECT_DIR to the workspace. Run inside a session's gate, the hooks would otherwise
+    # inherit that session's own folder and look for the packet there (2026-11-25: failed only at the gate).
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(repo))
     for hook in (packet, script):                                # both Stop hooks, as a reply's end runs them
-        subprocess.run(hook, input=stop, text=True, cwd=repo)
+        subprocess.run(hook, input=stop, text=True, cwd=repo, env=env)
     start = subprocess.run(script, input=json.dumps({"hook_event_name": "SessionStart", "cwd": str(repo), "source": "clear"}),
-                           text=True, capture_output=True, cwd=repo).stdout
+                           text=True, capture_output=True, cwd=repo, env=env).stdout
     bad += [f"a packet just written did not stand: {start[:200]}"] * ("match" not in start)
     for item in bad:
         print("  " + item)
