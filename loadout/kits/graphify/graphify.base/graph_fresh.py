@@ -122,10 +122,19 @@ def git_hooks() -> None:
         subprocess.run(["graphify", "hook", "install"], cwd=ROOT, capture_output=True)
 
 
+def holds_repos() -> bool:
+    """True for the folder a multi-repo session starts in: repos inside it, and nothing tracked of its own
+    (presetGHM's local apply starts git there with every path excluded, only to carry the hooks)."""
+    inner = any((child / ".git").exists() for child in ROOT.iterdir() if child.is_dir() and child.name != ".git")
+    return inner and not git("ls-files")
+
+
 def keep(wait: int = WAIT) -> str:
     """Rebuild the graph if it is behind and say what happened in one line ('' when there is nothing to say)."""
     if not shutil.which("graphify"):
         return "THE CODE GRAPH IS OFF: graphify is not installed (uv tool install graphifyy). Tell " + OWNER + "."
+    if holds_repos():                  # a folder holding several repos (a multi-repo cloud session): each repo
+        return ""                      # keeps its own graph; this folder has no code of its own to graph
     git_hooks()
     why = stale()
     first = GRAPH != HOME and HOME.is_file() and not GRAPH.is_file() and not REFUSED.is_file()   # a worktree with no graph yet
