@@ -29,15 +29,18 @@
    - Project `.claude/settings.json`: 39,300 → 38,151 (-1,149).
    - Plugin skills left the listing too, which public reports say should not happen.
    Selftest: `SKILLS SHELF OK`. On GithubMaster, `--plan` would shelve 42 and keep none.
-3. **doctorGHM `twice`** (`loadout/doctorGHM.py`). It reports a hook registered in both `.claude/settings.json` and `settings.local.json` (or `~/.claude/settings.json`), where the commands differ only by path. Claude Code dedupes only identical command strings, so both copies run.
-   Real data: all 13 hooks in GithubMaster's settings.local.json repeat hooks in settings.json. That puts about 830 extra chars at every start and about 4,130 at every resume (fractal + rtk said twice).
-   Selftest: `DOCTOR OK (13 cases)`.
+3. **doctorGHM `twice`** (`loadout/doctorGHM.py`). It reports a hook registered in both `.claude/settings.json` and `settings.local.json` (or `~/.claude/settings.json`) whose commands run the same script by another path. A hook whose command is identical in both files is not reported, because it runs once.
+   Test (2026-11-25, `claude -p` haiku, a fresh git folder, a SessionStart and a UserPromptSubmit hook each appending to count.txt):
+   - Commands identical in both files: each hook ran **once**. The parent session (012R3Cnd) got the same result.
+   - Same script content, but `a/h.py` in one file and `b/h.py` in the other: each hook ran **twice**.
+   Real data: 7 of the 13 hooks in GithubMaster's settings.local.json are identical to settings.json and run once (the first version of this piece counted them; corrected). **6 run twice**: cache_keep, rtk_guard (PreToolUse and SessionStart), fractal, graph_fresh, readyGHM. They are the `.claude/hooks/` copy, or a whole path, next to the kit path. rtk and fractal are among the 6, so the ~830 chars at a start and ~4,130 at a resume still hold. This session's own start showed "RTK is on" twice.
+   Selftest: `DOCTOR OK (14 cases)`, including "an identical command runs once, so is not twice".
 
 ## Top 10, each with its decider
 
 | # | mechanism | state | decider (the cheapest test that settles it) |
 |---|---|---|---|
-| 1 | duplicate hooks (`twice`) | built | fix the root cause: applyGHM `--local` / the setup script writes settings.local.json. Rerun setup, then count the hooks in a fresh start's text. |
+| 1 | duplicate hooks (`twice`), 6 by-path pairs | built | find what writes the `.claude/hooks/` copies and whole paths into settings.local.json; make it write the kit path (then dedupe is free), and count the start text again |
 | 2 | skills.shelf | built | one cloud session start with the project's skillOverrides set. Does the platform's listing shrink? Kill test: a Skill call that fails on a shelved name. |
 | 3 | fat-line byte map | built | 20 transcripts: for each map given, did the next read take less than the whole file? |
 | 4 | handback-rescue (recover a lost subagent report from its transcript) | open | count lost hand-backs in 20 transcripts × ~50k a rerun. No subagent transcript exists in this container. |
@@ -64,7 +67,7 @@ Every number above is input tokens or bytes from one run an arm. That is about 2
 - **Helpers counted:** if subagents carry the same listing and hooks, #1 and #2 multiply by the helper count. This was not measured.
 
 **Missing pieces:** a subagent transcript (for #4 and #6), and a cloud-start measure of skillOverrides (#2).
-**Next decider:** #1's root-cause fix. It is the only one that removes text from every start with no unknown behind it.
+**Next decider:** #1: make the 6 by-path pairs one command string. The test above shows that is enough. It removes text from every start with no unknown behind it.
 
 ## Gate 2 (searched on the standard name)
 
@@ -75,5 +78,5 @@ Every number above is input tokens or bytes from one run an arm. That is about 2
 
 ## Ledger
 
-- OBJECT: 3 pieces built, each selftest passes, each measured on real data. 38 rows binned.
+- OBJECT: the first `twice` counted 13 duplicates, and the parent session showed identical commands run once. The retest split them: 7 identical (run once, no longer told) and 6 by path (run twice, told). 3 pieces built, each selftest passes, each measured on real data. 38 rows binned.
 - META: brain was cloned only after Max granted access; the add_repo denials were not worked around. Helpers used: 0 of the 2 allowed. Token counts come from one run an arm. "Chars" were never turned into "tokens" without a measurement.
