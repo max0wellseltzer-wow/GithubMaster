@@ -52,7 +52,9 @@ def run(command: str) -> tuple[bool, str]:
     env = {name: value for name, value in os.environ.items() if name not in GIT_LENDS}
     done = subprocess.run(command, cwd=ROOT, shell=True, capture_output=True, text=True, encoding="utf-8",
                           errors="replace", env=env)
-    return done.returncode == 0, "\n".join((done.stdout + done.stderr).strip().splitlines()[-TAIL:])
+    lines = (done.stdout + done.stderr).strip().splitlines()
+    hidden = [line for line in lines[:-TAIL] if "FAILED" in line]       # a failure above the tail is still named
+    return done.returncode == 0, "\n".join(hidden + lines[-TAIL:])
 
 
 def run_all() -> int:
