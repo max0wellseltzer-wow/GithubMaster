@@ -1,0 +1,18 @@
+# Code that answers what a model would otherwise read for, standard library only, to stack on any other stack.
+# The definitions most referred to, cut to a budget (20 of 20 names in 2,375 tokens against the graph map's
+# 6,471); which files changed since a job last read them (equals git diff --name-status, 0.16 s); which files
+# hold a word (trigram index); whether a line was already in this context (Bloom filter, 0.297% false "seen",
+# none missed); text stored once by content (42% reuse against 0% for fixed blocks); a repeated identical shell
+# output as one line; a check line under a compressed note; a skill body held small enough to read whole; a
+# helper told its reply cap. index.defs reads dupes.graph's index, so graphify.base and dupes.graph come first.
+kits/graphify/graphify.base
+guards/dupes/dupes.graph
+kits/index/index.defs
+kits/index/index.hash
+kits/index/index.trigram
+kits/index/index.bloom
+kits/index/index.chunk
+kits/trim/trim.same
+kits/trim/trim.checkline
+kits/skills/skills.cap
+kits/route/route.allowance
