@@ -14,7 +14,8 @@
     "compact.window",
     "cache.keep",
     "compact.base",
-    "subagents.base"
+    "subagents.base",
+    "subagents.lean"
   ],
   "env": {
     "BASH_MAX_OUTPUT_LENGTH": "12000",
@@ -43,13 +44,14 @@
     "outputStyle": "shorter replies; corrections and error output keep their full length",
     "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more)",
     "left out: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70": "compacting earlier means more compactions, and each one rebuilds the cache, the largest cost line (51-62% in task 3)",
-    "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest"
+    "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest",
+    "subagents.lean": "a helper's start is its tool list: lean-reader 5/5 right at a median 3,515 units against general-purpose 22,708 (-85%, 5 v 5, haiku, 2026-11-25)"
   },
   "workflow": [
     "PRESET lean-long (whole; slower is allowed, more usage is not)",
     "1. Locate with cards: `fractal.py find`, then `open` one card down. Read by line range, never a whole big file.",
     "2. Fewer turns: batch independent reads and commands into one message. Every turn re-reads the whole prefix.",
-    "3. Wide reading goes to a subagent (haiku) that returns a card, not the files. Library docs through context7.",
+    "3. Wide reading goes to a subagent that returns a card, not the files: subagent_type lean-reader (edits: lean-worker); general-purpose only for web or MCP work.",
     "4. Tests: `pytest -q`; a failing run comes cut to its evidence with a path to the rest. Do not rerun to see more: grep the file.",
     "5. Task changes: /clear. The state packet brings the work back. No model or effort switch mid-task.",
     "6. End: three lines (RESULT / FILES / OPEN)."
