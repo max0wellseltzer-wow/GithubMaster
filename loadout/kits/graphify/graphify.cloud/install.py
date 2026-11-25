@@ -5,7 +5,9 @@
 
 The repo's own .mcp.json names Max's Windows python (C:/Users/Max/...), so in the cloud the server never
 started; and the cloud's graphify had no `mcp` extra (fix: uv tool install --force 'graphifyy[mcp]').
-This piece finds the python graphify runs on, here, and registers one server per repo:
+graphify.base's graph_serve.py (from another session, on master) lets .mcp.json start the server on any PC; this
+piece is for the cases a project .mcp.json cannot cover: a multi-repo cloud folder, and no approval prompt.
+It finds the python graphify runs on (graph_serve's own finder) and registers one server per repo:
   - <folder> is a repo: server "graphify"; <folder> holds repos (a multi-repo cloud session): "graphify-<repo>"
   - always in local scope (~/.claude.json, projects[<folder>].mcpServers): it needs no approval (a project
     .mcp.json server waits "pending approval" even when enabledMcpjsonServers names it, seen 2026-11-25)
@@ -22,13 +24,13 @@ import sys
 from pathlib import Path
 
 
-def graphify_python() -> str:
-    """The python graphify's own launcher runs on, checked to hold the mcp package."""
-    exe = shutil.which("graphify")
-    if not exe:
+def mcp_python() -> str:
+    """The python graphify runs on (graphify.base's graph_serve finds it, on any PC), checked to hold `mcp`."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "graphify.base"))
+    import graph_serve
+    py = graph_serve.graphify_python(Path.home(), shutil.which("graphify"))
+    if not py:
         raise SystemExit("MISSING graphify: uv tool install 'graphifyy[mcp]'")
-    first = Path(exe).read_text(encoding="utf-8", errors="replace").splitlines()[0]
-    py = first[2:].strip() if first.startswith("#!") else sys.executable
     if subprocess.run([py, "-c", "import mcp, graphify.serve"], capture_output=True).returncode:
         raise SystemExit(f"MISSING mcp for graphify ({py}): uv tool install --force 'graphifyy[mcp]'")
     return py
@@ -119,5 +121,5 @@ if __name__ == "__main__":
         sys.exit(selftest())
     if not args or args[0].startswith("--"):
         sys.exit(__doc__)
-    for line in install(Path(args[0]), graphify_python(), Path.home(), "--build" in args):
+    for line in install(Path(args[0]), mcp_python(), Path.home(), "--build" in args):
         print(line)

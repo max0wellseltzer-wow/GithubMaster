@@ -21,7 +21,7 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | Stack | Pick it when |
 |---|---|
 | `lean` | the workspace should waste nothing and risk nothing: what cannot be taken back is denied, command output is shortened, the web plugins are off |
-| `full` | a workspace that has its folders should get every tool: the graph and its map, nothing built twice, memory, the vault with dashboards, short output, fewer plugins |
+| `full` | a workspace that has its folders should get every tool: the graph and its map, nothing built twice, memory, the vault with dashboards, short output, fewer plugins, one goal per session, a shutdown stub |
 | `knowing` | `seed.base` made the workspace: `full`, plus the deny rules and note templates a seed does not bring |
 | `guarded` | a laid-out project needs its layout held, its checks gated and nothing built twice, without the other tools |
 | `max` | a laid-out project should get every tool at its fullest: `full`, plus the fractal cards, the vault as a canvas, one graph across repos, memory notes tied to the files they name, the library skills, the doctor, short output and a kept prompt cache |
@@ -53,6 +53,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/readyGHM.py` | says whether the programs a workspace's pieces run are on this PC, warns in a banner when not, installs them |
 | `loadout/renameGHM.py` | changes a name in every place that knows it; shows every place first |
 | `loadout/mergeGHM.py` | says what merging two repos would take, before anything is moved; changes nothing |
+| `loadout/usageGHM.py` | what a workspace's sessions spent, read from Claude Code's transcripts: tokens, cold resumes, goals, stubs, helpers, and a scoreboard. On command; writes nothing |
 | `workshop/bench/benchGHM.py` | proves every pair of pieces and every stack, and measures what a stack costs |
 | `workshop/bench/checkupGHM.py` | 29 checks on GithubMaster's own parts and whole; the doctor runs them here |
 | `workshop/vaults/sources/distillGHM.py` | distills a transcript or article into a short note |
@@ -175,6 +176,19 @@ A tool that somebody has to remember to run is a tool that is off. Each kit keep
 
 Every hook an installer writes is allowed 1800 seconds, three times Claude Code's own limit (`settings_merge.LIMIT`).
 
+## Walls in time, not only in space
+
+The guards above decide where files go and what may run. Two kits give a session edges in time, after Cal
+Newport's Deep Work (one task per block, a shutdown ritual) and what models measurably do with crowded context
+(`workshop/vaults/sources/research/2026-11-20_deep-work-for-ai-workflows/REPORT.md`). Neither calls a model or refuses anything.
+
+| Kit | What it does |
+|---|---|
+| `goal.line` | a message starting `goal: <one line> \| done: <command>` fences the session: said back once, said again after a compaction, kept by the summary. A second goal in one session is named as one |
+| `shutdown.stub` | at session end and at `/clear`, writes facts to resume from (goal, commits, uncommitted files, the last reply's OPEN lines) into the checkout's git folder; the next fresh session is shown it once |
+
+Both are in `full`, and so in `knowing`. Numbers come before any rule built on them: `loadout/usageGHM.py` and `benchGHM.py --meter` measure; the owner sets the lines.
+
 ## The doctor
 
 Installed is not the same as working. `loadout/doctorGHM.py` says which it is, and changes nothing:
@@ -226,6 +240,10 @@ session's edit to any file git tracks in the main folder, and answers with the c
                                                    # `--arm <preset>~<piece>`: the preset without that piece
     python workshop/bench/benchGHM.py --rent       # what each piece bought: its leave-one-out arms against the preset
     python workshop/bench/benchGHM.py --startload <repo>   # what a session there carries before anyone types, by part
+    python workshop/bench/benchGHM.py --hindsight [N]  # every tool call in this PC's transcripts (the newest N) asked again
+                                                   # of the hooks that can answer it: what each would have replaced,
+                                                   # kept out of the context and refused. No session, no tokens
+    python workshop/bench/benchGHM.py --meter <repo>   # each hook a real workspace has, timed on its own; prints only
 
 Results: `workshop/bench/STACKS.md` and `INCIDENTS.md`, generated, never edited. A new mistake is one new
 line in `workshop/bench/incidents.txt`; it stays OPEN there until a guard answers it the way Max wants.
