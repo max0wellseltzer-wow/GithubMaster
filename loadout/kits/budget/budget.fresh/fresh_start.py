@@ -79,7 +79,8 @@ def main(told: dict, env: dict) -> str | None:
     speak, line = verdict(ctx, int(env.get("GHM_FRESH_HANDOFF") or 3000), int(env.get("GHM_FRESH_REREAD") or 15000), cw)
     if not speak:
         return None
-    mark = Path(str(told.get("cwd") or ".")) / ".claude" / "fresh-start.said"
+    home = env.get("CLAUDE_PROJECT_DIR") or told.get("cwd") or "."     # the project, not wherever the shell stood
+    mark = Path(str(home)) / ".claude" / "fresh-start.said"
     sid = str(told.get("session_id") or path.stem)
     try:
         said = set(mark.read_text(encoding="utf-8").split()) if mark.is_file() else set()
