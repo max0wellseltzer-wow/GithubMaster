@@ -31,6 +31,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/cache/cache.keep` | Have /model ask, with the cost, before a mid-session switch empties a warm prompt cache. |  | full, knowing, max, recall, savers, swarm |
 | `kits/cache/cache.lint` | Find the text a session is told at its start that changes from one start to the next, and so breaks the prompt cache. |  |  |
 | `kits/cache/cache.probe` | Measure how much of each session's start was read from cache, and so which runs paid to write their start. | not benched yet: run the full bench |  |
+| `kits/cave/cave.hook` | Caveman where it pays, by hook: a short terse rule at start, the full rules only once a session runs long, and a plain-words line on questions the owner reads. | not benched yet: run the full bench |  |
 | `kits/compact/compact.base` | Make a long session's summary keep what matters: the owner's rulings in their own words, open questions, unfinished files. |  | full, knowing, max |
 | `kits/compact/compact.indra` | Write a long session's compaction summary as an indra memory: a one-line core, decisions with reasons, details by pointer. | not benched yet: run the full bench |  |
 | `kits/compact/compact.probe` | Measure what a session cannot recall after a summary: codes planted in real files, read early, asked after. | not benched yet: run the full bench |  |
