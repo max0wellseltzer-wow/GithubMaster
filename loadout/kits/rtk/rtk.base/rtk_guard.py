@@ -40,10 +40,16 @@ def alive() -> str:
     Where GithubMaster is, it reads from the settings (env GHM_HOME): no path to it is written in this file."""
     if not shutil.which("rtk"):
         return "RTK IS OFF: rtk is not installed, so no command output is shortened (winget install rtk-ai.rtk). Tell " + OWNER + "."
-    try:
-        settings = json.loads(SOURCES[0].read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError):
-        return "RTK WAS NOT CHECKED: .claude/settings.json does not parse. Tell " + OWNER + "."
+    found, settings = [f for f in SOURCES[:2] if f.is_file()], {}   # a --local apply wires only settings.local.json
+    for source in found:
+        try:
+            part = json.loads(source.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            return f"RTK WAS NOT CHECKED: .claude/{source.name} does not parse. Tell " + OWNER + "."
+        settings = {**part, **settings, "hooks": {**part.get("hooks", {}), **settings.get("hooks", {})},
+                    "env": {**part.get("env", {}), **settings.get("env", {})}}
+    if not found:
+        return "RTK WAS NOT CHECKED: this folder has no .claude/settings.json or settings.local.json. Tell " + OWNER + "."
     wired = json.dumps(settings.get("hooks", {}).get("PreToolUse", []))
     if "rtk hook claude" not in wired or "rtk_guard.py" not in wired:
         installer = Path(str(settings.get("env", {}).get("GHM_HOME") or "?")) / INSTALLER
