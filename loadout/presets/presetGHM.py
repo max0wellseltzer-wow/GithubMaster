@@ -178,9 +178,21 @@ def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
         said = [line for line in apply(name, stage, root) if not line.startswith("outside")]
         local = repo / ".claude" / "settings.local.json"
         mine = json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}
+        from doctorGHM import hook_keys                      # one key for a hook: event, matcher, script by name
+        shared = repo / ".claude" / "settings.json"          # the repo's own, committed: its hooks already run
+        committed = hook_keys(json.loads(shared.read_text(encoding="utf-8-sig"))) if shared.is_file() else set()
         for source in ("settings.json", "settings.local.json"):
             for key, value in json.loads((stage / ".claude" / source).read_text(encoding="utf-8")).items():
-                if key in ("hooks", "permissions"):          # lists by event or by kind: add what is not there yet
+                if key == "hooks":                           # a script settings.json already runs is not wired again:
+                    for event, groups in value.items():      # by another path both copies run (22-mine.md, tested)
+                        have = mine.setdefault(key, {}).setdefault(event, [])
+                        for group in groups:
+                            group = {**group, "hooks": [h for h in group.get("hooks", [])
+                                                        if not hook_keys({"hooks": {event: [{**group, "hooks": [h]}]}}) & committed]}
+                            if group["hooks"] and group not in have:
+                                have.append(group)
+                    mine[key] = {event: groups for event, groups in mine[key].items() if groups}
+                elif key == "permissions":                   # lists by kind: add what is not there yet
                     for part, items in value.items():
                         have = mine.setdefault(key, {}).setdefault(part, [])
                         have.extend(item for item in items if item not in have)
@@ -264,6 +276,14 @@ def selftest() -> int:
     bad += ["a local apply run twice wired a hook twice"] * any(
         len(groups) != len({json.dumps(group, sort_keys=True) for group in groups}) for groups in carried.get("hooks", {}).values())
     bad += ["a piece's own file was carried into the repo"] * (kept / "got-kits-a.base").exists()
+    shared = tmp / "shared"                               # a repo whose committed settings.json already runs readyGHM
+    (shared / ".claude").mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", str(shared)], check=True)
+    (shared / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command",
+        "command": 'python -B "$CLAUDE_PROJECT_DIR/loadout/readyGHM.py" --start "$CLAUDE_PROJECT_DIR"'}]}]}}), encoding="utf-8")
+    apply_local("one", shared, root)
+    wired = json.dumps(json.loads((shared / ".claude" / "settings.local.json").read_text(encoding="utf-8")).get("hooks", {}))
+    bad += ["a local apply wired again, by another path, a script the repo's settings.json already runs"] * ("readyGHM.py" in wired)
     try:
         apply_local("one", tmp / "home-not-a-repo-yet", root)
         bad.append("a local apply accepted a folder that is no git repository")
