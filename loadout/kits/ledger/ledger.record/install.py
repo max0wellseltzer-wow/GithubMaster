@@ -48,6 +48,7 @@ def install(repo: Path) -> Path:
     shutil.copyfile(HERE / "ledger.py", dest)
     settings_merge.name_in_readme(repo, ".claude/hooks/ledger.py", "kits/ledger/ledger.record")
     settings_merge.allow_new(repo, [FILE], "ledger.record")
+    settings_merge.merge(repo, deny=[f"Edit({FILE})", f"Write({FILE})"])   # only ledger.py writes it: append-only, a changed decision needs its reason
     return dest
 
 
@@ -58,6 +59,9 @@ def selftest() -> int:
     first = tool.read_bytes()
     install(repo)
     bad += ["the second install changed the tool"] * (tool.read_bytes() != first)
+    import json
+    denied = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8")).get("permissions", {}).get("deny", [])
+    bad += ["a session may still Edit or Write the ledger by hand"] * (not {f"Edit({FILE})", f"Write({FILE})"} <= set(denied))
     allowed = (repo / "config" / "allowed-new.txt").read_text(encoding="utf-8")
     bad += ["the ledger file is allowed twice"] * (allowed.count(FILE) != 1)
     try:
