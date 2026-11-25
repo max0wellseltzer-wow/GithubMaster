@@ -1,7 +1,7 @@
 """Take out of a repo's sessions the built-in tools long coding work never calls, so their definitions stop riding
 along in every request.
 
-    python <GithubMaster>/loadout/kits/tools/tools.lean/install.py <repo> [--keep <Tool> ...] [--more]
+    python <GithubMaster>/loadout/kits/tools/tools.lean/install.py <repo> [--keep <Tool> ...] [--more | --min]
     python install.py --selftest
 
 A deny rule with a bare tool name removes that tool from the session's context, definition and all. Every
@@ -39,13 +39,17 @@ OFF = ["NotebookEdit", "CronCreate", "CronDelete", "CronList", "ScheduleWakeup",
 MORE = ["ListConnectors", "ListPlugins", "ListSkills", "McpTaskCheck", "ReadNotifications", "SearchMcpRegistry",
         "SearchPlugins", "SearchSkills", "SendUserFile", "ShowOnboardingRolePicker", "SuggestConnectors",
         "SuggestPluginInstall", "SuggestSkills"]
+# --min (ticket 22): MORE and every tool but the four the long task ever called, and ToolSearch (denying it
+# backfires). An experiment: it takes Grep, Glob, Task and Skill too, which NEVER keeps for everyone else.
+MIN = MORE + ["Grep", "Glob", "Task", "Skill", "WebSearch", "WebFetch", "Monitor", "ListAgents", "SendMessage", "TaskStop"]
+CORE = {"Bash", "Read", "Edit", "Write", "ToolSearch", "PowerShell"}
 NEVER = {"ToolSearch", "Bash", "PowerShell", "Read", "Edit", "Write", "Glob", "Grep", "Task", "Skill"}
 
 
 KEPT = "config/tools-kept.txt"
 
 
-def install(repo: Path, keep: tuple[str, ...] = (), more: bool = False) -> list[str]:
+def install(repo: Path, keep: tuple[str, ...] = (), more: bool = False, least: bool = False) -> list[str]:
     """Deny OFF (and MORE with `more`) less the tools the repo keeps; a tool kept now loses the rule an earlier run gave it."""
     repo = Path(repo).resolve()
     listed = repo / KEPT
@@ -54,7 +58,7 @@ def install(repo: Path, keep: tuple[str, ...] = (), more: bool = False) -> list[
         kept |= set(keep)
         listed.parent.mkdir(parents=True, exist_ok=True)
         listed.write_text("".join(name + "\n" for name in sorted(kept)), encoding="utf-8")
-    settings_merge.merge(repo, deny=[name for name in OFF + (MORE if more else []) if name not in kept])
+    settings_merge.merge(repo, deny=[name for name in OFF + (MIN if least else MORE if more else []) if name not in kept])
     target = repo / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig"))
     rules = settings.get("permissions", {}).get("deny", [])
@@ -82,6 +86,10 @@ def selftest() -> int:
     install(repo, more=True)
     deny = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"]
     bad += ["--more did not deny the app's tools"] * (not set(MORE) <= set(deny))
+    bad += [f"--min would deny {name}" for name in CORE & set(MIN)]
+    install(repo, least=True)
+    deny = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"]
+    bad += ["--min did not deny Grep and Task"] * (not {"Grep", "Task"} <= set(deny))
     for item in bad:
         print("  " + item)
     print("TOOLS LEAN FAILED" if bad else f"TOOLS LEAN OK ({len(OFF)} tools out)")
@@ -91,6 +99,6 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    kept = install(Path(sys.argv[1]), tuple(arg for arg in sys.argv[2:] if arg not in ("--keep", "--more")),
-                   more="--more" in sys.argv[2:])
+    kept = install(Path(sys.argv[1]), tuple(arg for arg in sys.argv[2:] if arg not in ("--keep", "--more", "--min")),
+                   more="--more" in sys.argv[2:], least="--min" in sys.argv[2:])
     print("tools.lean installed" + (f" (kept: {', '.join(kept)})" if kept else ""))

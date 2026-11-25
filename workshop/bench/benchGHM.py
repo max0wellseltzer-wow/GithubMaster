@@ -98,6 +98,9 @@ ARGS = {
     "kits/obsidian/obsidian.base+dash": VAULT,
     "kits/graphify/graphify.base": ["--no-graph"],
     "kits/graphify/graphify.base+map": ["--no-graph"],
+    "kits/skills/skills.forced": ["--skill", "sutra"],          # refuses with no language named (ticket 20)
+    "kits/plugins/plugins.on": ["--on", "caveman@caveman"],    # refuses with no plugin named (ticket 20)
+    "kits/tools/tools.connectors": ["--all-claude-ai"],        # refuses with no server named
 }
 REASONS = [
     (r"already has a layout guard", "duplicate-guard"),
