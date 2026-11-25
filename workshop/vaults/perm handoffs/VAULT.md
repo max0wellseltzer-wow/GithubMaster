@@ -21,6 +21,7 @@ wired to it.
 | `2026-11-24_0903_012R3Cnb_hundred-cards-wave-1.md` | no folder. Written in the vault. The second cloud session: ticket 19's hundred cards, the seven things built in wave 1 with what each showed, what is owed, the traps |
 | `2026-11-24_2230_012R3Cnd_the-usage-program-and-the-great-loadout.md` | no folder. Written in the vault. The third cloud session: 21 pieces built and fixed, lean-long in multi-repo sessions, the merge gate, the usage program's first results (E0, E2, E3, E6/E8, E7), and the next session's mission, the great loadout |
 | `2026-11-25_0221_012R3Cnc_skills-and-plugins-on-long-sessions.md` | no folder. Written in the vault. Ticket 20: every skill and plugin Max named, listed and forced, on the long task; what was built, the finals, Max's open choice on lean-long, the traps |
+| `2026-11-25_0453_012R3CnbQ_rescue-of-the-lost-branches.md` | no folder. Written in the vault. The session that merged every open line of work into master (pull requests 21 and 22), stopped GithubMaster's hooks running twice, and what is left: sweet-curie, STACKS.md on the PC |
 | `2026-11-25_0506_012R3Cnc_deep-scan-deep-mine-and-the-broken-grades.md` | no folder. Written in the vault. The same session's next round: the grades master had broken (fixed), one keeper, tools.lean --more, the deep mine, the runs still going, the open list and whose |
 
 It sits under `workshop/vaults/` because GithubMaster's layout allows a new page only there. A folder at the
