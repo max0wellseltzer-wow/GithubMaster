@@ -10,9 +10,10 @@ and for edits to files other than .py.
 Bench 2026-11-25 (workshop/research/2026-11-25_harness-stacking): lean-long on a 6-step session in one
 conversation, every run passed every step's hidden check. sonnet, 6 runs each: 22.5 -> 17 turns, tokens the same
 (252k -> 250k: the results it hands back cost what the saved turns did), $ 0.114 -> 0.094 (-17%, inside the
-spread). haiku, 3 runs each: tokens +4%. In lean-long because fewer turns means fewer requests against a usage
-limit, and that preset spends time to save usage: every .py edit waits for the tests (capped, GHM_TESTS_SECONDS,
-default 60). Stacks on anything; rtk.base leaves `python -m pytest` raw, which this runs. Safe to run again.
+spread). haiku, 3 runs each: tokens +4%. Then applied by presetGHM as part of lean-long, 3 runs each, against
+lean-long without it: haiku 311k -> 409k tokens (+31%), sonnet 228k -> 261k (+14%), $ +17%: the first win was
+noise. So it is in no preset: stack it by hand where the time a session spends matters less than its turns, and
+measure there. Every .py edit waits for the tests (capped, GHM_TESTS_SECONDS, default 60). Stacks on anything; rtk.base leaves `python -m pytest` raw, which this runs. Safe to run again.
 """
 
 import json
