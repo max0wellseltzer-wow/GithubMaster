@@ -1,0 +1,85 @@
+# Harness stacking experiments (2026-11-25)
+
+Max asked: GithubMaster still costs too many tokens at its best settings; stack more and run many experiments.
+About 470 real headless sessions (`claude -p`) over haiku, sonnet and opus. Every number below is a real run's usage.
+
+## What was built from it
+
+| change | file | what it does |
+|---|---|---|
+| rtk pytest fix | `loadout/kits/rtk/rtk.base/rtk_guard.py` (`pytest_raw`) | at every session start, rtk's own config is told to leave `python -m pytest` raw, then proven by one probe |
+| `tools.core` | `loadout/kits/tools/tools.core/install.py` | denies every built-in tool except Bash, Read, Edit, Write, Glob, Grep, ToolSearch, Agent/Task and a few that cost ~0; honors `config/tools-kept.txt` |
+| `lean-long` | `loadout/presets/lean-long.json` | gains `tools.core` after `tools.lean` |
+
+## The proof: GithubMaster's own installer, old vs new `lean-long`
+
+A 6-step session in ONE conversation (fix 2 bugs, add a method + its test, add a unit, answer a question, add a
+method, rename a function everywhere), each step graded by a hidden check. Old = this repo at 3c365e7.
+Each run had an empty rtk config folder, as on a fresh PC. Every run passed 6/6.
+
+| model (runs) | old tokens / $ | new tokens / $ | tokens | $ |
+|---|---|---|---|---|
+| haiku (3) | 753k / 0.083 | 369k / 0.044 | -51% | -47% |
+| sonnet (2) | 585k / 0.86 | 265k / 0.59 | -55% | -31% |
+| opus (1) | 584k / 1.90 | 233k / 1.05 | -60% | -45% |
+
+Tokens = every input token read across the session (fresh + cache write + cache read). $ = `total_cost_usd`.
+
+## The findings, in order of size
+
+1. **rtk breaks pytest.** rtk 0.49 rewrites `python -m pytest` to `rtk pytest`, which runs without the repo on the
+   import path: every test fails to import. The model chases that fake ImportError for 6+ turns (one even wrote a
+   `pytest.ini`). With GithubMaster's settings a session cost MORE than plain Claude because of it. 35 commands probed
+   raw against rewritten (`kit/rtkcheck.py`): only the `python -m pytest` forms break. Fix alone: -46% (short task).
+   Trap: rtk ignores its whole config file if one section in it is incomplete (`[display]` with one key).
+2. **Tool definitions are re-sent every turn.** "say hi" in an empty folder: 39,537 tokens. Core tools only: 6,485.
+   Per kept tool, every turn: Workflow 8.4k, Skill 8.3k, Monitor 2.9k, SendMessage 2.0k, SendUserFile 1.1k,
+   WebSearch 0.6k, ListAgents 0.5k, WebFetch 0.4k; ToolSearch, TaskStop, TodoWrite, AskUserQuestion ~0.
+   Agent kept costs about +20% on a 6-step session; kept anyway (Max runs many-agent work).
+3. **Skills still work with the Skill tool denied**: a typed `/probe` and "use the probe skill" both ran it.
+4. **`skillListingBudgetFraction`**: 0.03 cut nothing here; 0.003 saved 4.4k; **0 loads every skill (34.6k)**.
+
+## Tried and not adopted
+
+| idea | result |
+|---|---|
+| sutra reply style (appended) | +18% |
+| `--exclude-dynamic-system-prompt-sections` | +14% |
+| "do it all in at most 2 Bash calls" | passed 1 of 3 with rtk: unsafe |
+| tiny system prompt | -2k only: the tools, not the prompt, are the weight |
+| `--strict-mcp-config`, `--disable-slash-commands` | ~0 |
+| CLAUDE.md file map, deny reads of big folders, output caps | small, inside noise |
+| effort low | mixed: -15% haiku, +13% $ sonnet, -12% $ opus; risky on hard work |
+| terse instruction | mixed: fewer tokens, sometimes more $ |
+| prefetch hook (failing tests + files they import, at start) | -40% more on one-shot bug fixes, ~0 on long sessions; kept in `kit/hooks/`, not a piece yet |
+| `--autocompact` below 100k | refused by the CLI |
+
+## Open (next experiments)
+
+- graphify's MCP server + graph hook: removing them saved another 10-17% on the 6-step session, near noise, on a
+  12-file repo where a code map cannot pay off. Needs a big-repo task before any cut.
+- Long sessions past 100k context, where compact/cache pieces fire: none of these tasks reached them.
+- Opus had 1 run per arm in the long tests.
+
+## Not in this folder: the two test projects
+
+The test projects (a 3-file cart library with 1 planted bug; a 12-module inventory library with 2) are not committed:
+their filler modules trip the commit gate (dupes + island checks), and only Max may add a folder to
+`config/twins-allowed.txt`. The runner expects them at `fixtures/task1-cart` and `fixtures/task2-inventory`.
+
+## Folder map
+
+| path | what |
+|---|---|
+| `kit/run.py` | one-shot runner: arms are stacks of layers (CLI flags, env, settings, CLAUDE.md, hooks dropped) |
+| `kit/run_long.py` | 6-step one-conversation runner with hidden graders |
+| `kit/run_real.py` | the same 6 steps on a folder a preset was really applied to |
+| `kit/score.py` | median table: `python3 kit/score.py runs/*.jsonl` |
+| `kit/rtkcheck.py`, `kit/rtkcases.txt` | rtk rewrite audit (no model) |
+| `kit/deny*.json`, `kit/sk0003.json` | the tool-cut settings tested; `kit/alltools.json` = a cloud session's tool list |
+| `kit/hooks/prefetch.py` | the prefetch SessionStart hook |
+| `kit/xdg/rtk/config.toml` | the rtk fix as a config file (arm `rtkfix` points XDG_CONFIG_HOME here) |
+| `runs/*.jsonl` | raw results, one line per session |
+
+Run (cloud container; `GHM_CLAUDE` = a `.claude` folder lean-long was applied to):
+`RUNS_DIR=/tmp/ghm-runs python3 kit/run.py out.jsonl 3 haiku ghm ghm+tools3` then `python3 kit/score.py out.jsonl`.
