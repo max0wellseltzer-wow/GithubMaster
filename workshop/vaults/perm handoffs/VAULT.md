@@ -19,6 +19,7 @@ wired to it.
 | `2026-11-24_0845_012R3Cnc_contestants-brief-and-open.md` | no folder. Written in the vault. The same session's second note: all 38 contestants with round 1's results, the stackable brief, the test memory, what is open and whose |
 | `2026-11-24_0903_012R3Cnb_hundred-cards-wave-1.md` | no folder. Written in the vault. The second cloud session: ticket 19's hundred cards, the seven things built in wave 1 with what each showed, what is owed, the traps |
 | `2026-11-24_2230_012R3Cnd_the-usage-program-and-the-great-loadout.md` | no folder. Written in the vault. The third cloud session: 21 pieces built and fixed, lean-long in multi-repo sessions, the merge gate, the usage program's first results (E0, E2, E3, E6/E8, E7), and the next session's mission, the great loadout |
+| `2026-11-25_0221_012R3Cnc_skills-and-plugins-on-long-sessions.md` | no folder. Written in the vault. Ticket 20: every skill and plugin Max named, listed and forced, on the long task; what was built, the finals, Max's open choice on lean-long, the traps |
 
 It sits under `workshop/vaults/` because GithubMaster's layout allows a new page only there. A folder at the
 root needs a line in `config/allowed-new.txt`, which is Max's to add.
