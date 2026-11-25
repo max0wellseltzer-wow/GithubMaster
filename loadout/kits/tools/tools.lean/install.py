@@ -1,7 +1,7 @@
 """Take out of a repo's sessions the built-in tools long coding work never calls, so their definitions stop riding
 along in every request.
 
-    python <GithubMaster>/loadout/kits/tools/tools.lean/install.py <repo> [--keep <Tool> ...]
+    python <GithubMaster>/loadout/kits/tools/tools.lean/install.py <repo> [--keep <Tool> ...] [--more]
     python install.py --selftest
 
 A deny rule with a bare tool name removes that tool from the session's context, definition and all. Every
@@ -34,14 +34,19 @@ import settings_merge  # noqa: E402
 OFF = ["NotebookEdit", "CronCreate", "CronDelete", "CronList", "ScheduleWakeup", "RemoteTrigger", "PushNotification",
        "DesignSync", "Artifact", "ArtifactComments", "ArtifactData", "Workflow", "ReportFindings", "EnterWorktree",
        "ExitWorktree", "SendFeedback"]
+# --more: the app's own tools, never called in 816 long-task turns (ticket 20, 2026-11-25: Bash, Read, Edit and Grep
+# were the only tools used) and newer than OFF. Not in lean-long's own line; an arm measures them first.
+MORE = ["ListConnectors", "ListPlugins", "ListSkills", "McpTaskCheck", "ReadNotifications", "SearchMcpRegistry",
+        "SearchPlugins", "SearchSkills", "SendUserFile", "ShowOnboardingRolePicker", "SuggestConnectors",
+        "SuggestPluginInstall", "SuggestSkills"]
 NEVER = {"ToolSearch", "Bash", "PowerShell", "Read", "Edit", "Write", "Glob", "Grep", "Task", "Skill"}
 
 
 KEPT = "config/tools-kept.txt"
 
 
-def install(repo: Path, keep: tuple[str, ...] = ()) -> list[str]:
-    """Deny OFF less the tools the repo keeps; a tool kept now loses the rule an earlier run gave it."""
+def install(repo: Path, keep: tuple[str, ...] = (), more: bool = False) -> list[str]:
+    """Deny OFF (and MORE with `more`) less the tools the repo keeps; a tool kept now loses the rule an earlier run gave it."""
     repo = Path(repo).resolve()
     listed = repo / KEPT
     kept = set(listed.read_text(encoding="utf-8").split()) if listed.is_file() else set()
@@ -49,7 +54,7 @@ def install(repo: Path, keep: tuple[str, ...] = ()) -> list[str]:
         kept |= set(keep)
         listed.parent.mkdir(parents=True, exist_ok=True)
         listed.write_text("".join(name + "\n" for name in sorted(kept)), encoding="utf-8")
-    settings_merge.merge(repo, deny=[name for name in OFF if name not in kept])
+    settings_merge.merge(repo, deny=[name for name in OFF + (MORE if more else []) if name not in kept])
     target = repo / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig"))
     rules = settings.get("permissions", {}).get("deny", [])
@@ -73,6 +78,10 @@ def selftest() -> int:
     deny = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"]
     bad += ["a kept tool is still denied, or came back on the next run"] * ("Workflow" in deny)
     bad += ["keeping one tool let another back"] * (set(OFF) - {"Workflow"} != set(deny))
+    bad += [f"{name} would be denied by --more" for name in NEVER & set(MORE)]
+    install(repo, more=True)
+    deny = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"]
+    bad += ["--more did not deny the app's tools"] * (not set(MORE) <= set(deny))
     for item in bad:
         print("  " + item)
     print("TOOLS LEAN FAILED" if bad else f"TOOLS LEAN OK ({len(OFF)} tools out)")
@@ -82,5 +91,6 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    kept = install(Path(sys.argv[1]), tuple(arg for arg in sys.argv[2:] if arg != "--keep"))
+    kept = install(Path(sys.argv[1]), tuple(arg for arg in sys.argv[2:] if arg not in ("--keep", "--more")),
+                   more="--more" in sys.argv[2:])
     print("tools.lean installed" + (f" (kept: {', '.join(kept)})" if kept else ""))
