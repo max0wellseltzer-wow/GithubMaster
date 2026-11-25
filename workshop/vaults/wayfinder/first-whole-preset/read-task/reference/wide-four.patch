@@ -1,0 +1,152 @@
+diff --git a/loadout/presets/presetGHM.py b/loadout/presets/presetGHM.py
+index 08750ea..de51286 100644
+--- a/loadout/presets/presetGHM.py
++++ b/loadout/presets/presetGHM.py
+@@ -38,6 +38,12 @@ def presets() -> dict:
+     return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in sorted(HERE.glob("*.json"))}
+ 
+ 
++def where(piece: str) -> list[str]:
++    """The presets that hold this piece, sorted. A piece written with options after its name counts by its name; a
++    name with a `+` (`graphify.base+map`) is a piece of its own."""
++    return sorted(name for name, preset in presets().items() if piece in (entry.split()[0] for entry in preset["pieces"]))
++
++
+ def find_piece(name: str, root: Path = G) -> Path:
+     """`rtk.base` -> loadout/kits/rtk/rtk.base. A name with a `+option` falls back to the piece without it."""
+     for want in dict.fromkeys([name, name.split("+")[0]]):
+@@ -194,6 +200,10 @@ if __name__ == "__main__":
+     if args[:1] == ["list"]:
+         for name, preset in presets().items():
+             print(f"{name:14} {len(preset['pieces']):2} pieces  {preset['for']}")
++    elif args[:1] == ["where"] and len(args) == 2:
++        names = where(args[1])
++        print("\n".join(names), end="\n" if names else "")
++        sys.exit(0 if names else 1)
+     elif args[:1] == ["show"] and len(args) == 2:
+         preset = presets()[args[1]]
+         print(f"{args[1]}: {preset['for']}\npieces: " + " + ".join(preset["pieces"]) + "\nlimits: "
+diff --git a/loadout/starts/seed/seed.base/seed.py b/loadout/starts/seed/seed.base/seed.py
+index e7ed6d8..fc014e8 100644
+--- a/loadout/starts/seed/seed.base/seed.py
++++ b/loadout/starts/seed/seed.base/seed.py
+@@ -889,6 +889,8 @@ def main() -> int:
+                         help="with --update, overwrite a guard that has been edited")
+     parser.add_argument("--add", default="", metavar="PACKAGE",
+                         help="put a second package into a repo that is already seeded (with --purpose)")
++    parser.add_argument("--dry-run", action="store_true",
++                        help="print every file a new seed of the folder would leave in it; write nothing")
+     parser.add_argument("--selftest", action="store_true")
+     args = parser.parse_args()
+ 
+@@ -954,6 +956,19 @@ def main() -> int:
+     if not NAME_OK.match(package):
+         parser.error("package name " + package + " must match [a-z][a-z0-9_]*; pass --name")
+ 
++    if args.dry_run:                      # a real seed of a folder of the same name, somewhere that is thrown away
++        import tempfile
++        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
++            ghost = Path(tmp) / folder.name
++            done = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), str(ghost), "--purpose", args.purpose,
++                                   "--name", package], capture_output=True, text=True, encoding="utf-8", errors="replace")
++            if done.returncode != 0:
++                print(done.stdout + done.stderr, file=sys.stderr)
++                return done.returncode
++            print("\n".join(sorted(path.relative_to(ghost).as_posix() for path in ghost.rglob("*")
++                                   if path.is_file() and ".git" not in path.relative_to(ghost).parts)))
++        return 0
++
+     folder.mkdir(parents=True, exist_ok=True)
+     made = seed(folder, args.purpose.strip(), package)
+     if args.remote:
+diff --git a/workshop/bench/benchGHM.py b/workshop/bench/benchGHM.py
+index c681983..443f09a 100644
+--- a/workshop/bench/benchGHM.py
++++ b/workshop/bench/benchGHM.py
+@@ -1266,6 +1266,21 @@ def rent(rows: list[dict] | None = None) -> list[str]:
+     return lines if len(lines) > 2 else ["no leave-one-out rows yet: run --exam with --arm <preset> --arm <preset>~<piece>"]
+ 
+ 
++def rent_csv(rows: list[dict] | None = None) -> list[str]:
++    """The rent ledger's comparisons, in rent()'s own order, as CSV lines: piece, preset, question, runs_with,
++    runs_without, absence_cost_usd, verdict. Read from the table rent() builds, so nothing is computed twice;
++    written with the csv module, so a field that holds a comma is quoted."""
++    import csv
++    import io
++    out = io.StringIO()
++    sheet = csv.writer(out, lineterminator="\n")
++    sheet.writerow(["piece", "preset", "question", "runs_with", "runs_without", "absence_cost_usd", "verdict"])
++    for line in rent(rows)[2:]:
++        piece, preset, question, runs, absence, *_between, verdict = (cell.strip() for cell in line.strip().strip("|").split("|"))
++        sheet.writerow([piece, preset.split(" ")[0], question.rsplit(" (", 1)[0], *runs.split("/"), absence, verdict])
++    return out.getvalue().splitlines()
++
++
+ CONTROL_DAYS = 7     # a control older than this against its other side is not today's control
+ 
+ 
+@@ -1697,6 +1712,7 @@ def main() -> int:
+     ap.add_argument("--paired", nargs=2, metavar=("ARM", "OTHER"), help="did ARM answer better than OTHER on the same frozen "
+                     "questions, or is it a tie: WIN, LOSS or TIE by an exact sign test over the questions that parted them "
+                     "(usage.txt rows; --model narrows it)")
++    ap.add_argument("--rent-csv", action="store_true", help="the rent ledger's comparisons as CSV lines")
+     ap.add_argument("--rent", action="store_true", help="what each piece of a preset bought: its leave-one-out arms "
+                     "in usage.txt against the whole preset, per question. Reads only")
+     ap.add_argument("--ttl", type=int, metavar="N", help="on the newest N transcripts: would a 5-minute prompt cache "
+@@ -1731,6 +1747,9 @@ def main() -> int:
+         lines = armer()
+         print("\n".join(lines))
+         return 1 if any("ARMED" not in line for line in lines[:-1]) else 0
++    if a.rent_csv:
++        print("\n".join(rent_csv()))
++        return 0
+     if a.rent:
+         print("\n".join(rent()))
+         return 0
+diff --git a/workshop/bench/checkupGHM.py b/workshop/bench/checkupGHM.py
+index e405dab..7f1e880 100644
+--- a/workshop/bench/checkupGHM.py
++++ b/workshop/bench/checkupGHM.py
+@@ -415,19 +415,38 @@ CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired,
+           paths, retired, tables, generated]
+ 
+ 
+-def faults() -> list[str]:
++def label(name: str) -> str:
++    """A check's name as the report prints it: `in_place` and `in place` are one check, `map_` is `map`."""
++    return name.strip("_").replace("_", " ")
++
++
++def faults(only=None) -> list[str]:
++    """Every check's faults, or only those of the checks named in `only`, in this file's own order."""
++    wanted = None if only is None else {label(name) for name in only}
+     out = []
+     ask()
+     for check in CHECKS:
++        if wanted is not None and label(check.__name__) not in wanted:
++            continue
+         try:
+-            out += [f"{check.__name__.strip('_').replace('_', ' '):11} {line}" for line in check()]
++            out += [f"{label(check.__name__):11} {line}" for line in check()]
+         except Exception as error:          # a check that cannot run is itself a fault, never a silent pass
+             out.append(f"{check.__name__.strip('_'):11} COULD NOT RUN: {type(error).__name__}: {error}")
+     return out
+ 
+ 
+ if __name__ == "__main__":
++    import argparse
+     sys.stdout.reconfigure(encoding="utf-8")
+-    found = faults()
+-    print("".join(line + "\n" for line in found) + f"{len(CHECKS)} checks, {len(found)} faults")
++    ap = argparse.ArgumentParser()
++    ap.add_argument("--only", nargs="+", metavar="NAME", help="run only the named checks, in this file's order")
++    a = ap.parse_args()
++    known = {label(check.__name__) for check in CHECKS}
++    unknown = [name for name in a.only or [] if label(name) not in known]
++    if unknown:
++        print("no such check: " + ", ".join(unknown), file=sys.stderr)
++        sys.exit(2)
++    found = faults(a.only)
++    ran = len(CHECKS) if a.only is None else len({label(name) for name in a.only})
++    print("".join(line + "\n" for line in found) + f"{ran} checks, {len(found)} faults")
+     sys.exit(1 if found else 0)
