@@ -23,6 +23,7 @@ wired to it.
 | `2026-11-25_0221_012R3Cnc_skills-and-plugins-on-long-sessions.md` | no folder. Written in the vault. Ticket 20: every skill and plugin Max named, listed and forced, on the long task; what was built, the finals, Max's open choice on lean-long, the traps |
 | `2026-11-25_0453_012R3CnbQ_rescue-of-the-lost-branches.md` | no folder. Written in the vault. The session that merged every open line of work into master (pull requests 21 and 22), stopped GithubMaster's hooks running twice, and what is left: sweet-curie, STACKS.md on the PC |
 | `2026-11-25_0506_012R3Cnc_deep-scan-deep-mine-and-the-broken-grades.md` | no folder. Written in the vault. The same session's next round: the grades master had broken (fixed), one keeper, tools.lean --more, the deep mine, the runs still going, the open list and whose |
+| `2026-11-25_0445_c9817064_deep-work-pieces-and-the-open-scan.md` | no folder. Written in the vault, because `cache.handoff`'s copy in the main checkout's `handoffs/` cannot be edited there. The Deep Work report's four pieces (merged in pull request 5), what of the report is still open, the hooksPath trap, the scan to run first |
 
 It sits under `workshop/vaults/` because GithubMaster's layout allows a new page only there. A folder at the
 root needs a line in `config/allowed-new.txt`, which is Max's to add.
