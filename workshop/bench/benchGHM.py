@@ -887,6 +887,11 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             if (copy / ".git").is_file():      # a worktree's pointer: left in, an installer wrote into the real repo's .git
                 (copy / ".git").unlink()
                 subprocess.run(["git", "init", "-q"], cwd=copy, check=True)
+                # tracked as in a main checkout: with nothing tracked, the selftests that read git's file list
+                # (compact.probe, index.hash) fail, and so does every build check (2026-11-25: 3 of 3 runs 9/10)
+                subprocess.run(["git", "add", "-A"], cwd=copy, check=True, capture_output=True)
+                subprocess.run(["git", "-c", "user.name=bench", "-c", "user.email=bench@localhost", "commit", "-q",
+                                "-m", "copy"], cwd=copy, check=True, capture_output=True)
             settings = copy / ".claude" / "settings.json"
             if arm:
                 shutil.rmtree(copy / ".claude", ignore_errors=True)
