@@ -35,7 +35,7 @@ for a in ["ghm", "ghm+rtkfix", "ghm+rtkfix+denyC", "ghm+rtkfix+denyCA", "ghm+rtk
 
 def one(arm, model, rep):
     w, args, env = run.build(arm); e = dict(os.environ, **env); sid = str(uuid.uuid4())
-    tot = dict(inp=0, cw=0, cr=0, out=0, cost=0.0, turns=0); per = []; t0 = time.time()
+    tot = dict(inp=0, cw=0, cr=0, out=0, cost=0.0, turns=0); per = []; per_step = []; t0 = time.time()
     for i, step in enumerate(STEPS):
         cmd = ["claude", "-p", step, "--model", model, "--output-format", "json", "--dangerously-skip-permissions"] + args
         cmd += ["--session-id", sid] if i == 0 else ["--resume", sid]
@@ -47,12 +47,18 @@ def one(arm, model, rep):
         for k, uk in [("inp", "input_tokens"), ("cw", "cache_creation_input_tokens"), ("cr", "cache_read_input_tokens"), ("out", "output_tokens")]:
             tot[k] += u.get(uk, 0)
         tot["cost"] += d.get("total_cost_usd") or 0; tot["turns"] += d.get("num_turns") or 0
+        cc = u.get("cache_creation", {})
+        per_step.append(dict(cw=u.get("cache_creation_input_tokens", 0), cr=u.get("cache_read_input_tokens", 0),
+                             w1h=cc.get("ephemeral_1h_input_tokens", 0), w5m=cc.get("ephemeral_5m_input_tokens", 0),
+                             out=u.get("output_tokens", 0), cost=d.get("total_cost_usd"), turns=d.get("num_turns"),
+                             iters=[(i.get("cache_creation_input_tokens"), i.get("cache_read_input_tokens")) for i in u.get("iterations", [])]))
         if GRADE[i] is None: ok = "25" in (d.get("result") or "")
         else: ok = subprocess.run([sys.executable, "-c", GRADE[i]], cwd=w, capture_output=True).returncode == 0
         per.append(int(ok))
     tests_ok = all(open(os.path.join(w, "tests", f)).read() == open(os.path.join(run.FIX, "tests", f)).read() for f in ["test_stock.py"])
+    tot["cost"] = per_step[-1]["cost"] if per_step else 0   # total_cost_usd is the running total of the conversation
     return dict(arm=arm, rep=rep, model=model, steps=per, pass_=sum(per) == 6 and tests_ok, ctx=tot["inp"] + tot["cw"] + tot["cr"],
-                secs=round(time.time() - t0), **tot)
+                secs=round(time.time() - t0), per_step=per_step, **tot)
 
 if __name__ == "__main__":
     outf, reps, model, arms = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4:]

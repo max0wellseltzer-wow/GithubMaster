@@ -11,6 +11,7 @@
     "fractal.base",
     "fractal.rules",
     "trim.pointer",
+    "tests.autotest",
     "packet.state",
     "compact.window",
     "cache.keep",
@@ -37,6 +38,7 @@
     "skillListingBudgetFraction": 0.03
   },
   "judged": {
+    "tests.autotest": "6-step bench 2026-11-25: sonnet 22.5 -> 17 turns and $ -17% inside the spread, tokens the same, haiku +4%: fewer requests against the usage limit, paid in time",
     "compact.base": "a compaction's summary is told what to keep (Max's rulings word for word, what is open), so less is read again after it",
     "subagents.base": "every subagent pays up to 4,000 bytes; it is told the card index, so it reads less than it would by grepping",
     "CAVEMAN_DEFAULT_MODE": "shorter replies; the caveman rules exempt code, commands, commits and anything written to a file",
