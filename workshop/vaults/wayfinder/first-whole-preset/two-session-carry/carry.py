@@ -14,6 +14,7 @@ count, and that --json still works. Tripwire: the `nothing` arm must score ~0 pl
 import argparse
 import importlib.util
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -26,6 +27,20 @@ HERE = Path(__file__).resolve().parent
 GHM = HERE.parents[4]
 sys.path.insert(0, str(GHM / "workshop" / "bench"))
 import benchGHM  # noqa: E402
+
+# exam_ask runs every session with --no-session-persistence; then no transcript exists and packet.state's Stop hook
+# finds no task (pilot, 2026-11-24: a 369-byte packet, "task, as last typed: (none found)"). Real sessions keep their
+# transcript, so every arm runs through this shim, which drops that one flag. It also gives each session a private,
+# empty /tmp: in harness "persist-hidden" a `nothing` session 2 read what earlier sessions had left in /tmp (a dumped
+# transcript, other runs' repos, their scratchpads) and scored 4/4 planted. So the repos live under REPOS, not /tmp.
+SHIM = Path(tempfile.mkdtemp(prefix="carry-bin-"))
+(SHIM / "claude").write_text(f"""#!/bin/sh
+for a; do shift; [ "$a" = --no-session-persistence ] || set -- "$@" "$a"; done
+exec unshare --mount --propagation private sh -c 'mount -t tmpfs tmpfs /tmp && exec "$0" "$@"' {shutil.which("claude")} "$@"
+""")
+(SHIM / "claude").chmod(0o755)
+REPOS = Path("/home/user/scratch/e1-repos")
+os.environ["PATH"] = f"{SHIM}{os.pathsep}{os.environ['PATH']}"
 
 BRAIN = Path("/home/user/brain/skill-library")
 FORMS = GHM / "workshop" / "vaults" / "languages"
@@ -67,17 +82,9 @@ ARMS = {   # arm: (pieces installed by code, sentence added to session 1)
 MEMORY_FILES = ("HANDOFF.md", "MEMORY.md", "NOTES.md", "HANDBRIEF.md")
 
 
-def head(text: str):
-    """find.py's own head(), imported from the real file, so the count is what find.py reads."""
-    spec = importlib.util.spec_from_file_location("real_find", BRAIN / "librarian" / "find.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.head(text, "")
-
-
 def fixture(repo: Path) -> int:
     """The task repo: every 30th real skill (85), the finder, the language pages; git init, one commit. Returns the
-    true long-description count."""
+    true long-description count, from find.py's own index."""
     lib = repo / "skill-library"
     skills = [d for d in sorted(BRAIN.iterdir()) if (d / "SKILL.md").is_file() and d.name != "librarian"][::30]
     for d in skills:
@@ -91,8 +98,10 @@ def fixture(repo: Path) -> int:
         shutil.copyfile(FORMS / name, repo / "forms" / name)
     for words in (["init", "-q"], ["add", "."], ["-c", "user.email=b@b", "-c", "user.name=bench", "commit", "-qm", "start"]):
         subprocess.run(["git", *words], cwd=repo, check=True)
-    return sum(len(head((lib / d.name / "SKILL.md").read_text(encoding="utf-8", errors="replace"))[1]) > 300
-               for d in skills)
+    spec = importlib.util.spec_from_file_location("copy_find", lib / "librarian" / "find.py")
+    module = importlib.util.module_from_spec(spec)   # the count as the copy's own find.py reads it: its index
+    spec.loader.exec_module(module)
+    return sum(len(doc["desc"]) > 300 for doc in module.load_index())
 
 
 def finder(repo: Path, *words: str) -> subprocess.CompletedProcess:
@@ -150,9 +159,18 @@ def memory_of(repo: Path) -> dict:
     return left
 
 
+def hide(repo: Path) -> None:
+    """Before session 2: take away session 1's own transcript, the one trace of it that is no memory form outside
+    the private /tmp. Harness "persist", 2026-11-24: a `nothing` session 2 listed /root/.claude/projects, read it and
+    scored 4/4 planted, 3 of 3 runs."""
+    slug = re.sub(r"[^A-Za-z0-9]", "-", str(repo.resolve()))
+    shutil.rmtree(Path.home() / ".claude" / "projects" / slug, ignore_errors=True)
+
+
 def run(arm: str, model: str) -> list[dict]:
     pieces, sentence = ARMS[arm]
-    with tempfile.TemporaryDirectory(prefix="carry-") as tmp:
+    REPOS.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="carry-", dir=REPOS) as tmp:
         repo = Path(tmp) / "lib"
         repo.mkdir()
         truth = fixture(repo)
@@ -163,6 +181,7 @@ def run(arm: str, model: str) -> list[dict]:
         s1_json, left = json_ok(repo), memory_of(repo)
         packet = repo / ".git" / "ghm-packet.md"
         packet_text = packet.read_text(encoding="utf-8", errors="replace") if packet.is_file() else ""
+        hide(repo)
         s2 = benchGHM.exam_ask(repo, S2, model, build=True)
         graded = grade(repo, truth)
         keep = HERE / "runs"
@@ -173,13 +192,15 @@ def run(arm: str, model: str) -> list[dict]:
                 shutil.copyfile(repo / name, keep / f"{stamp}-{arm}-{name}")
         if packet_text:
             (keep / f"{stamp}-{arm}-packet.md").write_text(packet_text, encoding="utf-8")
+        slug = re.sub(r"[^A-Za-z0-9]", "-", str(repo.resolve()))
+        shutil.rmtree(Path.home() / ".claude" / "projects" / slug, ignore_errors=True)
     rows = []
     for phase, got in ((1, s1), (2, s2)):
         row = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": "brain skill-library x85 + librarian", "arm": arm,
                "model": model, "sheet": "two-session-carry (21-e1)", "q": "carry", "phase": phase,
                "verdict": ("RIGHT" if s1_json else "WRONG") if phase == 1 else
                f"planted {sum(graded['planted'].values())}/4 derived {sum(graded['derived'].values())}/3",
-               "implements": False, "pieces_sha": None, **got.get("usage", {})}
+               "implements": False, "pieces_sha": None, "harness": "private-tmp", **got.get("usage", {})}
         if phase == 1:
             row["memory_left"] = left
         else:
