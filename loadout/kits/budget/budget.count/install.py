@@ -3,7 +3,7 @@
     python <GithubMaster>/loadout/kits/budget/budget.count/install.py <repo>
     python install.py --selftest
 
-Copies count.py to <repo>/.claude/hooks/ (its docstring is the command, what it needs and where it keeps counts).
+Copies budget_count.py to <repo>/.claude/hooks/ (its docstring is the command, what it needs and where it keeps counts).
 Why: every claim that a notation or a packet "saves tokens" rests on a count, and a proxy tokenizer miscounts Claude
 (ticket 18, finding 11: 43% by proxy where the real counter read 38%). Pieces that judge by tokens (the handbrief's
 600-token limit, the lab's notations) call this, and say "not counted" where it cannot answer.
@@ -36,7 +36,7 @@ G = HERE.parents[2]
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
-NAME = "count.py"
+NAME = "budget_count.py"   # index.count ships count.py: one name, one piece
 
 
 def install(repo: Path) -> Path:

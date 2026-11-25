@@ -7,7 +7,7 @@ Copies changelog.py to <repo>/.claude/hooks/ (its docstring is the file form and
 asof, check). The form is indra's codebook form: current values in one table, history as a change log. Until now
 that form was kept by hand (`TESTS.md` of the first-whole-preset map) and nothing checked it; here `set` writes
 the value and its log row in one locked step, `check` fails a file a hand edit broke, and `asof DATE` answers
-from the log with no model. ledger.run keeps its ledger in this form.
+from the log with no model.
 
 nearest: memory.base (dated notes, added and replaced whole); delta: one file of current values with a log, changed
 a value at a time and answerable as of a date.
@@ -20,7 +20,7 @@ started together; 12 ways of breaking a file by hand each fail `check`. The floo
 `TESTS.md` is kept by hand in another form and was not converted, so no question about it was asked.
 Not tested: that a write is atomic (a crash half way through one); anything on Windows (built on Linux; what was
 done for Windows is by reading its rules, not by running there). Not measured: any saving in a session; no bench row.
-A second review (2026-11-24) found 20 faults in this piece and ledger.run; what it confirmed is fixed and tested here.
+A second review (2026-11-24) found 20 faults in this piece and the ledger built with it (ledger.run, not merged: ledger.record is the ledger); what it confirmed is fixed and tested here.
 Safe to run again: the copy in the workspace is replaced by this one.
 """
 
@@ -151,7 +151,7 @@ def selftest() -> int:
     held.unlink()
     log.LOCK_WAIT = 60.0
 
-    # Three writers started together lose no line (what ledger.run's floor rests on).
+    # Three writers started together lose no line (the floor a ledger on this form rests on).
     shared, go = repo / "shared.md", repo / "go"
     log.new(shared, "three writers", ["n"])
     script = ("import sys, time, pathlib; sys.path.insert(0, sys.argv[1]); import changelog\n"
