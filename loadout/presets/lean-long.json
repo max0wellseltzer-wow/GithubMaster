@@ -4,6 +4,7 @@
   "pieces": [
     "deny.base",
     "tools.lean",
+    "tools.core",
     "rtk.base",
     "plugins.lean",
     "graphify.base",
