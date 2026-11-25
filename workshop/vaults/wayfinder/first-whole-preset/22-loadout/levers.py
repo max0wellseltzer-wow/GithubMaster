@@ -102,6 +102,18 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         selftest()
         sys.exit()
+    if sys.argv[1:] == ["--verdicts"]:      # only re-stamp verdict/decided_by from VERDICTS; the rows stay as read
+        path = HERE / "levers.tsv"
+        head, *body = path.read_text(encoding="utf-8").splitlines()
+        cols = head.split("\t")
+        rows = [dict(zip(cols, line.split("\t"))) for line in body]
+        for r in rows:
+            if r["lever"] in VERDICTS:
+                r["verdict"], r["decided_by"] = VERDICTS[r["lever"]]
+        write(rows, path)
+        print(f"verdicts {sum(r['verdict'] != 'untested' for r in rows)}; "
+              f"untested {sum(r['verdict'] == 'untested' for r in rows)}")
+        sys.exit()
     binary = Path(sys.argv[1] if len(sys.argv) > 1 else "/opt/claude-code/bin/claude")
     sfile = Path(sys.argv[2]) if len(sys.argv) > 2 else Path.cwd() / ".claude" / "settings.local.json"
     settings = json.loads(sfile.read_text(encoding="utf-8-sig")) if sfile.is_file() else {}
