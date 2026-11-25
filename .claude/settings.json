@@ -118,7 +118,20 @@
       "Bash(git -C * add --all*)",
       "PowerShell(git -C * add --all*)",
       "Edit(data/records/**)",
-      "Write(data/records/**)"
+      "Write(data/records/**)",
+      "ShowOnboardingRolePicker",
+      "SuggestPluginInstall",
+      "SuggestSkills",
+      "SuggestConnectors",
+      "SearchPlugins",
+      "ListPlugins",
+      "SearchSkills",
+      "SearchMcpRegistry",
+      "ListConnectors",
+      "ListMcpResourcesTool",
+      "ReadMcpResourceTool",
+      "ReadMcpResourceDirTool",
+      "McpTaskCheck"
     ],
     "ask": [
       "Bash(claude plugin*)",

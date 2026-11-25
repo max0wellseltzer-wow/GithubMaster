@@ -43,7 +43,7 @@
     "outputStyle": "shorter replies; corrections and error output keep their full length",
     "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more)",
     "left out: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70": "compacting earlier means more compactions, and each one rebuilds the cache, the largest cost line (51-62% in task 3)",
-    "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest"
+    "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest. Measured 2026-11-25 (haiku, one-turn start, GithubMaster, 50 skills): 0.03, 0.015 and 0.008 all started at 25,379 tokens, so no effect was seen; kept, it costs nothing"
   },
   "workflow": [
     "PRESET lean-long (whole; slower is allowed, more usage is not)",
