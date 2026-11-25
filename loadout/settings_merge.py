@@ -45,6 +45,7 @@ SCHEMA = "https://json.schemastore.org/claude-code-settings.json"
 CHECKS = "config/checks.txt"
 PROTECTED = "config/do-not-edit.txt"
 PYTHON_FLAGS = re.compile(r"^python(\s+-[A-Za-z]+)*\s+")
+SCRIPT_FOLDER = re.compile(r'"?[^"\s]*[\\/]([\w.+-]+\.py)"?')      # "<any folder>/x.py" -> x.py
 # A hook's `timeout`, in seconds. Claude Code gives a command hook 600, and 30 on UserPromptSubmit
 # (code.claude.com/docs/en/hooks, read 2026-11-17). Every hook an installer writes gets three times that;
 # a timeout already written on a hook is kept. Running an installer again stamps a workspace made before this.
@@ -98,10 +99,20 @@ def save(target: Path, settings: dict) -> None:
 
 
 def script(group: dict) -> tuple:
-    """What a hook group runs, without python's own flags: `python -B x.py --stop` and
-    `python -S -B x.py --stop` are the same hook."""
+    """What a hook group runs, without python's own flags or the folder the script is in: `python -B x.py --stop`,
+    `python -S -B x.py --stop` and `python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x.py" --stop` are the same hook.
+    No two hook files share a name (checkupGHM), so the name is the hook."""
     return (group.get("matcher"),
-            tuple(PYTHON_FLAGS.sub("python ", hook.get("command", "")) for hook in group.get("hooks", [])))
+            tuple(SCRIPT_FOLDER.sub(r"\1", PYTHON_FLAGS.sub("python ", hook.get("command", "")))
+                  for hook in group.get("hooks", [])))
+
+
+def runs_where_it_lives(group: dict) -> bool:
+    """A hook that runs its script where it lives in this repo, not from a copy in .claude/hooks/: GithubMaster
+    runs its own pieces so (checkupGHM in_place). An install that would add the copy's hook beside it keeps this
+    one, or the hook runs twice (lean-long applied to GithubMaster, 2026-11-24)."""
+    commands = [hook.get("command", "") for hook in group.get("hooks", [])]
+    return bool(commands) and all('"$CLAUDE_PROJECT_DIR/' in c and "/.claude/hooks/" not in c for c in commands)
 
 
 def forms(rules: list) -> list:
@@ -131,6 +142,8 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: 
             for hook in group.get("hooks", []):          # Max, 2026-11-17: three times the time a hook is allowed
                 hook.setdefault("timeout", limit(event, hook))
             same = [i for i, old in enumerate(have) if script(old) == script(group)]
+            if same and runs_where_it_lives(have[same[0]]) and not runs_where_it_lives(group):
+                continue                                      # it already runs where it lives: no copy beside it
             if same:
                 for new, old in zip(group.get("hooks", []), have[same[0]].get("hooks", [])):
                     if "timeout" in old:
@@ -405,6 +418,19 @@ def selftest() -> int:
         if unhook(repo, "x_y.py") != 1 or unhook(repo, "z.py") != 1 or json.loads(
                 (repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]:
             problems.append("unhook without a matcher did not remove every group that names the script")
+        live = {"hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/loadout/kits/k/k.base/k_hook.py" --go'}]}
+        copy = {"hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/k_hook.py" --go'}]}
+        old_place = {"hooks": [{"type": "command", "command": 'python -B "C:/GithubMaster/loadout/kits/k/k.base/k_hook.py" --go'}]}
+        (repo / ".claude/settings.json").write_text(json.dumps({"hooks": {"SessionStart": [live]}}), encoding="utf-8")
+        merge(repo, {"SessionStart": [json.loads(json.dumps(copy))]})
+        held = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"]
+        if [h["command"] for g in held for h in g["hooks"]] != [live["hooks"][0]["command"]]:
+            problems.append("a hook that runs where it lives got its .claude/hooks copy beside it, or was replaced by it")
+        (repo / ".claude/settings.json").write_text(json.dumps({"hooks": {"SessionStart": [old_place]}}), encoding="utf-8")
+        merge(repo, {"SessionStart": [json.loads(json.dumps(copy))]})
+        held = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"]
+        if [h["command"] for g in held for h in g["hooks"]] != [copy["hooks"][0]["command"]]:
+            problems.append("a hook at another PC's path was not replaced in place by the copy's hook")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
