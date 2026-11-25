@@ -1,7 +1,7 @@
 # Harness stacking experiments (2026-11-25)
 
 Max asked: GithubMaster still costs too many tokens at its best settings; stack more and run many experiments.
-About 470 real headless sessions (`claude -p`) over haiku, sonnet and opus. Every number below is a real run's usage.
+About 520 real headless sessions (`claude -p`) over haiku, sonnet and opus. Every number below is a real run's usage.
 
 ## What was built from it
 
@@ -9,7 +9,9 @@ About 470 real headless sessions (`claude -p`) over haiku, sonnet and opus. Ever
 |---|---|---|
 | rtk pytest fix | `loadout/kits/rtk/rtk.base/rtk_guard.py` (`pytest_raw`) | at every session start, rtk's own config is told to leave `python -m pytest` raw, then proven by one probe |
 | `tools.core` | `loadout/kits/tools/tools.core/install.py` | denies every built-in tool except Bash, Read, Edit, Write, Glob, Grep, ToolSearch, Agent/Task and a few that cost ~0; honors `config/tools-kept.txt` |
-| `lean-long` | `loadout/presets/lean-long.json` | gains `tools.core` after `tools.lean` |
+| `tests.autotest` | `loadout/kits/tests/tests.autotest/` | runs the tests after each .py edit and hands back the short result (fewer turns) |
+| `tests.prefetch` | `loadout/kits/tests/tests.prefetch/` | a session that starts with failing tests gets them and the files they import (one-shot bug fixes); not in a preset |
+| `lean-long` | `loadout/presets/lean-long.json` | gains `tools.core` after `tools.lean`, and `tests.autotest` |
 
 ## The proof: GithubMaster's own installer, old vs new `lean-long`
 
@@ -19,11 +21,14 @@ Each run had an empty rtk config folder, as on a fresh PC. Every run passed 6/6.
 
 | model (runs) | old tokens / $ | new tokens / $ | tokens | $ |
 |---|---|---|---|---|
-| haiku (3) | 753k / 0.083 | 369k / 0.044 | -51% | -47% |
-| sonnet (2) | 585k / 0.86 | 265k / 0.59 | -55% | -31% |
-| opus (1) | 584k / 1.90 | 233k / 1.05 | -60% | -45% |
+| haiku (3) | 729k / 0.019 | 330k / 0.010 | -55% | -47% |
+| sonnet (2) | 640k / 0.197 | 263k / 0.109 | -59% | -45% |
+| opus (2) | 568k / 0.416 | 253k / 0.219 | -55% | -47% |
 
-Tokens = every input token read across the session (fresh + cache write + cache read). $ = `total_cost_usd`.
+Tokens = every input token read across the session (fresh + cache write + cache read), median. $ = the last step's
+`total_cost_usd`: in a resumed conversation it is the running total, so it must not be summed over steps (an
+earlier version of this table did, and showed $ about 4x too high; tokens were right). Raw: `runs/w5-real-*.jsonl`.
+One old-build opus run passed every step's check but left the test suite failing.
 
 ## The findings, in order of size
 
@@ -53,13 +58,14 @@ Tokens = every input token read across the session (fresh + cache write + cache 
 | terse instruction | mixed: fewer tokens, sometimes more $ |
 | prefetch hook (failing tests + files they import, at start) | -40% more on one-shot bug fixes, ~0 on long sessions; kept in `kit/hooks/`, not a piece yet |
 | `--autocompact` below 100k | refused by the CLI |
+| autotest hook (run the tests after each .py edit, hand the result back) | sonnet 6 runs: fewer turns (17 vs 22.5), same tokens, $ -17% inside the spread; haiku +4%: not a piece; `kit/hooks/autotest.py` |
+| `promptCacheTtl` 5m instead of 1h | cheaper in a bench whose steps come seconds apart; kept at 1h: Max's pauses run longer than 5 minutes |
 
 ## Open (next experiments)
 
 - graphify's MCP server + graph hook: removing them saved another 10-17% on the 6-step session, near noise, on a
   12-file repo where a code map cannot pay off. Needs a big-repo task before any cut.
 - Long sessions past 100k context, where compact/cache pieces fire: none of these tasks reached them.
-- Opus had 1 run per arm in the long tests.
 
 ## Not in this folder: the two test projects
 
@@ -77,7 +83,7 @@ their filler modules trip the commit gate (dupes + island checks), and only Max 
 | `kit/score.py` | median table: `python3 kit/score.py runs/*.jsonl` |
 | `kit/rtkcheck.py`, `kit/rtkcases.txt` | rtk rewrite audit (no model) |
 | `kit/deny*.json`, `kit/sk0003.json` | the tool-cut settings tested; `kit/alltools.json` = a cloud session's tool list |
-| `kit/hooks/prefetch.py` | the prefetch SessionStart hook |
+| `kit/hooks/prefetch.py`, `kit/hooks/autotest.py` | the prefetch SessionStart hook; the autotest PostToolUse hook |
 | `kit/xdg/rtk/config.toml` | the rtk fix as a config file (arm `rtkfix` points XDG_CONFIG_HOME here) |
 | `runs/*.jsonl` | raw results, one line per session |
 
