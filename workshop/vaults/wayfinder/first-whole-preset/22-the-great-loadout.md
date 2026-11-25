@@ -47,10 +47,27 @@ Reading: the lamp still saves with 8,400 found skills behind it (fewer turns); p
 Installing 60 still costs. Limits: one short task that needs no skill; one model; the lamp's wrong answer is a
 miscount, not a lamp fault, until shown otherwise. Next: a task only a found skill solves, sonnet, a long session.
 
+## Connectors (2026-11-25): 135 read; 3 sure uses, 4 to test
+Read: the account's 7 + ~128 from 16 directory searches (description + tools). Sure: GitHub (live), graphify
+(below), claude-code-remote (parallel bench sessions). To test: Parallel Search, Exa, Lacuna Research / alphaXiv,
+Notion or Drive only if Max's notes live there. Context7 already COSTS (ticket 17). The rest: no task here.
+
+graphify in the cloud, fixed (piece `loadout/kits/graphify/graphify.cloud`): two causes, `.mcp.json` names
+Max's Windows python and the cloud graphify had no `mcp` extra. The piece registers one server per repo in local
+scope (~/.claude.json: no approval prompt; project `.mcp.json` servers stayed "pending approval" even when
+`enabledMcpjsonServers` named them). `claude mcp list`: graphify-githubmaster and graphify-brain Connected; a live
+`get_node holds_repos` answered in-session. Setup script updated (installs `graphifyy[mcp]`, runs the piece with
+`--build`): unproven until a fresh container starts, and the piece reaches master only when PR 18 merges.
+Stray: `/home/user/.mcp.json` from the first try (untracked; deleting it is deny-ruled; harmless).
+
+Connector test plan (once Max connects them): the same 10 real lookups each way, chars returned and turns, as
+the graph table above. Parallel `web_fetch` vs the web-fetch helper on 10 URLs from the allowed hosts;
+Exa `get_code_context` vs a docs fetch on 10 library questions; Lacuna/alphaXiv vs fetching the arXiv PDF on
+10 paper questions from the wayfinder tickets. A winner then gets a 5 v 5 bench row.
+
 ## Open, next waves
 - w2 reverse-engineer: classify every catalogued skill's mechanism by reading (rule / check / format / script /
   workflow), bench one representative per class 5 v 5, log `reverse-log.tsv` (skill, mechanism, row, verdict,
   removed). 888 skills x 10 runs is ~9,000 sessions: classes are benched, not every skill.
 - w4 levers: bench the untested levers most likely to move cost first (compaction, thinking/effort, cache TTL).
-- Fix `.mcp.json` for cloud (it is edit-denied: Max decides; a `--local` copy per OS is one way).
 - Max's 4,000+ library on his PC is not pushed: 2,552 here.
