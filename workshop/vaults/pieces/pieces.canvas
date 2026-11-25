@@ -469,20 +469,11 @@
    "height": 70
   },
   {
-   "id": "kits/ledger/ledger.run",
-   "type": "text",
-   "text": "**ledger.run**\nEvery test run recorded where the repo keeps it: one command writes the arm, the",
-   "x": 1200,
-   "y": 2880,
-   "width": 300,
-   "height": 70
-  },
-  {
    "id": "kits/ledger/ledger.warm",
    "type": "text",
    "text": "**ledger.warm**\nDid every arm start equally warm? Flags a bench row whose first request paid a c",
    "x": 1200,
-   "y": 2970,
+   "y": 2880,
    "width": 300,
    "height": 70
   },
@@ -491,7 +482,7 @@
    "type": "text",
    "text": "**lift.changed**\nBefore \"done\", the tests of the changed files are run: only the tests that impor",
    "x": 1200,
-   "y": 3060,
+   "y": 2970,
    "width": 300,
    "height": 70
   },
@@ -500,7 +491,7 @@
    "type": "text",
    "text": "**lift.decider**\nThe decider first: a session names the cheapest test that could prove its change",
    "x": 1200,
-   "y": 3150,
+   "y": 3060,
    "width": 300,
    "height": 70
   },
@@ -509,7 +500,7 @@
    "type": "text",
    "text": "**memory.base**\nGive a repo a long-term memory: dated notes sorted by type, added and replaced, ",
    "x": 1200,
-   "y": 3240,
+   "y": 3150,
    "width": 300,
    "height": 70
   },
@@ -518,7 +509,7 @@
    "type": "text",
    "text": "**memory.changelog**\nA memory file that code keeps: what is true now, every change with its reason, a",
    "x": 1200,
-   "y": 3330,
+   "y": 3240,
    "width": 300,
    "height": 70
   },
@@ -527,7 +518,7 @@
    "type": "text",
    "text": "**memory.clock**\nA commit clock for memory files: a fact names the commit it was set at, and git ",
    "x": 1200,
-   "y": 3420,
+   "y": 3330,
    "width": 300,
    "height": 70
   },
@@ -536,7 +527,7 @@
    "type": "text",
    "text": "**memory.graph**\nmemory.base, plus each note tied to the files it names: a session meets a file's",
    "x": 1200,
-   "y": 3510,
+   "y": 3420,
    "width": 300,
    "height": 70
   },
@@ -545,7 +536,7 @@
    "type": "text",
    "text": "**memory.indra**\nHold a memory file to indra form by code: a session cannot end with a memory tha",
    "x": 1200,
-   "y": 3600,
+   "y": 3510,
    "width": 300,
    "height": 70
   },
@@ -553,6 +544,15 @@
    "id": "kits/memory/memory.recipes",
    "type": "text",
    "text": "**memory.recipes**\nWorkflow memory: a task solved here leaves its recipe (files, commands, the test",
+   "x": 1200,
+   "y": 3600,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/memory/memory.tiers",
+   "type": "text",
+   "text": "**memory.tiers**\nThe memory a session loads at every start: which files, in what order, and a byt",
    "x": 1200,
    "y": 3690,
    "width": 300,
