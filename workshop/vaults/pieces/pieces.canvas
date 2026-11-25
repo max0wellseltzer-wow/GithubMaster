@@ -178,7 +178,7 @@
    "x": 1180,
    "y": -60,
    "width": 340,
-   "height": 6990
+   "height": 7260
   },
   {
    "id": "kits/bisect/bisect.gallop",
@@ -793,11 +793,38 @@
    "height": 70
   },
   {
+   "id": "kits/tests/tests.autotest",
+   "type": "text",
+   "text": "**tests.autotest**\nRun a repo's tests after every .py edit and hand the session the short result, s",
+   "x": 1200,
+   "y": 6120,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/tests/tests.prefetch",
+   "type": "text",
+   "text": "**tests.prefetch**\nWhen a session starts with failing tests, hand it the failing lines and the repo",
+   "x": 1200,
+   "y": 6210,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/tools/tools.connectors",
    "type": "text",
    "text": "**tools.connectors**\nKeep the connectors a repo never calls out of its sessions: their tool lists sto",
    "x": 1200,
-   "y": 6120,
+   "y": 6300,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/tools/tools.core",
+   "type": "text",
+   "text": "**tools.core**\nLeave a repo's sessions only the core tools: every other built-in tool is denied",
+   "x": 1200,
+   "y": 6390,
    "width": 300,
    "height": 70
   },
@@ -806,7 +833,7 @@
    "type": "text",
    "text": "**tools.lean**\nTake out of a repo's sessions the built-in tools long coding work never calls, s",
    "x": 1200,
-   "y": 6210,
+   "y": 6480,
    "width": 300,
    "height": 70
   },
@@ -815,7 +842,7 @@
    "type": "text",
    "text": "**tools.unused**\nDeny the tools this repo's own sessions are offered and never call: the list com",
    "x": 1200,
-   "y": 6300,
+   "y": 6570,
    "width": 300,
    "height": 70
   },
@@ -824,7 +851,7 @@
    "type": "text",
    "text": "**trim.checkline**\nA check line for compressed notes: code counts three facts of a note and a later",
    "x": 1200,
-   "y": 6390,
+   "y": 6660,
    "width": 300,
    "height": 70
   },
@@ -833,7 +860,7 @@
    "type": "text",
    "text": "**trim.diff**\nA file read again after it changed re-enters the session as its diff, not whole.",
    "x": 1200,
-   "y": 6480,
+   "y": 6750,
    "width": 300,
    "height": 70
   },
@@ -842,7 +869,7 @@
    "type": "text",
    "text": "**trim.pointer**\nKeep a long shell output out of the session: head, tail and a path instead of th",
    "x": 1200,
-   "y": 6570,
+   "y": 6840,
    "width": 300,
    "height": 70
   },
@@ -851,7 +878,7 @@
    "type": "text",
    "text": "**trim.quiet**\nThe repo's own checks, tests and lint print one line when they pass; a failure's",
    "x": 1200,
-   "y": 6660,
+   "y": 6930,
    "width": 300,
    "height": 70
   },
@@ -860,7 +887,7 @@
    "type": "text",
    "text": "**trim.same**\nA shell command that prints again exactly what it printed last time gives the se",
    "x": 1200,
-   "y": 6750,
+   "y": 7020,
    "width": 300,
    "height": 70
   },
@@ -869,7 +896,7 @@
    "type": "text",
    "text": "**trim.shell**\nA whole big file printed through the shell (`cat`, a whole `sed -n`) reaches the",
    "x": 1200,
-   "y": 6840,
+   "y": 7110,
    "width": 300,
    "height": 70
   }
