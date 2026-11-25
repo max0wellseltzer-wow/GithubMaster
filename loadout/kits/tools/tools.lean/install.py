@@ -1,7 +1,7 @@
 """Take out of a repo's sessions the built-in tools long coding work never calls, so their definitions stop riding
 along in every request.
 
-    python <GithubMaster>/loadout/kits/tools/tools.lean/install.py <repo>
+    python <GithubMaster>/loadout/kits/tools/tools.lean/install.py <repo> [--keep <Tool> ...]
     python install.py --selftest
 
 A deny rule with a bare tool name removes that tool from the session's context, definition and all. Every
@@ -13,7 +13,9 @@ bench, whose arms leave user settings out: there a GithubMaster session starts w
 ToolSearch is never denied: without it every deferred tool's schema is loaded whole (the same probe with ToolSearch
 denied started at 58,533). Kept: Bash, PowerShell, Read, Edit, Write, Glob, Grep, Task, Skill, ToolSearch, TaskStop,
 SendMessage, ListAgents, and WebSearch, WebFetch and Monitor where the session has them. A repo that wants one back
-removes its rule. Merged with the repo's own rules; safe to run again.
+names it with --keep: the name goes to config/tools-kept.txt, its rule is taken out, and no later run of this piece
+or of a preset puts it back (GithubMaster keeps Workflow: Max runs many-agent work in it). Merged with the repo's
+own rules; safe to run again.
 
 deny.tools (kits/deny) is the other tool cut, and both stay as stackables. Max, 2026-11-23: "Keep tools.lean" (for
 lean-long), then "have one that still runs deny.tools" (solo-recall does). deny.tools denies 14 of these 16 and also
@@ -35,8 +37,26 @@ OFF = ["NotebookEdit", "CronCreate", "CronDelete", "CronList", "ScheduleWakeup",
 NEVER = {"ToolSearch", "Bash", "PowerShell", "Read", "Edit", "Write", "Glob", "Grep", "Task", "Skill"}
 
 
-def install(repo: Path) -> None:
-    settings_merge.merge(Path(repo).resolve(), deny=OFF)
+KEPT = "config/tools-kept.txt"
+
+
+def install(repo: Path, keep: tuple[str, ...] = ()) -> list[str]:
+    """Deny OFF less the tools the repo keeps; a tool kept now loses the rule an earlier run gave it."""
+    repo = Path(repo).resolve()
+    listed = repo / KEPT
+    kept = set(listed.read_text(encoding="utf-8").split()) if listed.is_file() else set()
+    if set(keep) - kept:
+        kept |= set(keep)
+        listed.parent.mkdir(parents=True, exist_ok=True)
+        listed.write_text("".join(name + "\n" for name in sorted(kept)), encoding="utf-8")
+    settings_merge.merge(repo, deny=[name for name in OFF if name not in kept])
+    target = repo / ".claude" / "settings.json"
+    settings = json.loads(target.read_text(encoding="utf-8-sig"))
+    rules = settings.get("permissions", {}).get("deny", [])
+    if kept & set(rules):
+        settings["permissions"]["deny"] = [rule for rule in rules if rule not in kept]
+        settings_merge.save(target, settings)
+    return sorted(kept)
 
 
 def selftest() -> int:
@@ -48,6 +68,11 @@ def selftest() -> int:
     deny = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"]
     bad += ["a tool rule is missing"] * (not set(OFF) <= set(deny))
     bad += ["a rule was written twice"] * (len(deny) != len(set(deny)))
+    install(repo, keep=("Workflow",))
+    install(repo)
+    deny = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"]
+    bad += ["a kept tool is still denied, or came back on the next run"] * ("Workflow" in deny)
+    bad += ["keeping one tool let another back"] * (set(OFF) - {"Workflow"} != set(deny))
     for item in bad:
         print("  " + item)
     print("TOOLS LEAN FAILED" if bad else f"TOOLS LEAN OK ({len(OFF)} tools out)")
@@ -57,5 +82,5 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    install(Path(sys.argv[1]))
-    print("tools.lean installed")
+    kept = install(Path(sys.argv[1]), tuple(arg for arg in sys.argv[2:] if arg != "--keep"))
+    print("tools.lean installed" + (f" (kept: {', '.join(kept)})" if kept else ""))

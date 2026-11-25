@@ -1,0 +1,418 @@
+{
+ "A total units, prompt tokens": [
+  1706365860,
+  15230800021
+ ],
+ "B cache misses: n, tokens written again, units lost, % of all units": {
+  "main | idle past the cache lifetime": [
+   294,
+   91760705,
+   178259693,
+   10.4
+  ],
+  "subagent | idle past the cache lifetime": [
+   329,
+   23155930,
+   27806548,
+   1.6
+  ],
+  "main | compaction": [
+   257,
+   11642469,
+   22692080,
+   1.3
+  ],
+  "main | model changed": [
+   40,
+   8967218,
+   17434270,
+   1.0
+  ],
+  "main | other": [
+   30,
+   7079196,
+   13741626,
+   0.8
+  ],
+  "main | after a ToolSearch result": [
+   5,
+   1553418,
+   3029165,
+   0.2
+  ],
+  "subagent | compaction": [
+   67,
+   2249720,
+   2703988,
+   0.2
+  ],
+  "subagent | other": [
+   25,
+   1576758,
+   1889885,
+   0.1
+  ],
+  "main | effort changed": [
+   5,
+   897061,
+   1707408,
+   0.1
+  ],
+  "subagent | after a ToolSearch result": [
+   3,
+   338181,
+   405817,
+   0.0
+  ],
+  "subagent | model changed": [
+   3,
+   143917,
+   173543,
+   0.0
+  ]
+ },
+ "B compaction triggers": {
+  "auto": 325,
+  "manual": 13
+ },
+ "B main idle returns, units lost by project folder": {
+  "C--Users-Max": 61495184,
+  "C--Autotrade": 48233419,
+  "C--GithubMaster": 18703209,
+  "C--GithubMaster--claude-worktrees-graphify-meani": 15745962,
+  "C--GithubMaster--claude-worktrees-dazzling-einst": 6799417,
+  "C--GithubMaster--claude-worktrees-gifted-lamarr-": 4823761
+ },
+ "B main idle returns, units lost by period": {
+  "before": 106683268,
+  "last 14 days": 71576424
+ },
+ "B subagents on a 1-hour cache instead: extra units on every write, units of idle misses it could save, net": [
+  117216693,
+  27806548,
+  89410145
+ ],
+ "C after a real compaction: median prompt, median prompt above the session's first prompt, n": [
+  72171.5,
+  23371.5,
+  330
+ ],
+ "C simulated (cuts, input-side units as they were, as simulated, saving as % of all units)": {
+  "cap none, idle cut at 200000": [
+   96,
+   1051423625,
+   696385083,
+   20.8
+  ],
+  "cap none, idle cut at 100000": [
+   192,
+   1051423625,
+   674097252,
+   22.1
+  ],
+  "cap 500000, idle cut at none": [
+   83,
+   1051423625,
+   743858998,
+   18.0
+  ],
+  "cap 300000, idle cut at none": [
+   190,
+   1051423625,
+   580234169,
+   27.6
+  ],
+  "cap 200000, idle cut at none": [
+   384,
+   1051423625,
+   523091468,
+   31.0
+  ],
+  "cap 150000, idle cut at none": [
+   675,
+   1051423625,
+   540522365,
+   29.9
+  ],
+  "cap 100000, idle cut at none": [
+   2055,
+   1051423625,
+   824427738,
+   13.3
+  ],
+  "cap 300000, idle cut at 100000": [
+   329,
+   1051423625,
+   525886128,
+   30.8
+  ],
+  "cap 200000, idle cut at 100000": [
+   490,
+   1051423625,
+   498771566,
+   32.4
+  ],
+  "cap 150000, idle cut at 100000": [
+   746,
+   1051423625,
+   523780864,
+   30.9
+  ]
+ },
+ "D growth of a prompt between requests, share by source (fitted)": {
+  "tool result bytes": 47.8,
+  "visible output tokens": 18.2,
+  "thinking tokens": 13.3,
+  "per request (constant)": 8.8,
+  "user text bytes": 1.8,
+  "att:skill_listing": 1.4,
+  "att:queued_command": 1.3,
+  "att:deferred_tools_record": 0.8,
+  "att other bytes": 0.8,
+  "att:nested_memory": 0.3,
+  "att:file": 0.2,
+  "hook text bytes": 0.2,
+  "att:output_style": -0.6
+ },
+ "E riders, certified kinds: n, tokens, token-turns, % of all prompt tokens": {
+  "tool:Bash": [
+   37526,
+   33939178,
+   2244885836,
+   14.7
+  ],
+  "tool:Read": [
+   10445,
+   36020901,
+   1267060444,
+   8.3
+  ],
+  "att:skill_listing": [
+   2968,
+   26987805,
+   1118053597,
+   7.3
+  ],
+  "user text": [
+   8016,
+   6785556,
+   648682813,
+   4.3
+  ],
+  "att:queued_command": [
+   3900,
+   2285126,
+   325669949,
+   2.1
+  ],
+  "tool:PowerShell": [
+   7019,
+   3853345,
+   292966451,
+   1.9
+  ],
+  "att:deferred_tools_record": [
+   9948,
+   2320154,
+   217348814,
+   1.4
+  ],
+  "att:file": [
+   1314,
+   2200737,
+   183328129,
+   1.2
+  ],
+  "hook:SessionStart": [
+   1124,
+   753836,
+   86185823,
+   0.6
+  ],
+  "tool:Grep": [
+   3515,
+   2321181,
+   85558695,
+   0.6
+  ],
+  "tool:WebSearch": [
+   1905,
+   2480101,
+   83740290,
+   0.5
+  ],
+  "tool:WebFetch": [
+   2437,
+   3170879,
+   82644497,
+   0.5
+  ],
+  "tool:Agent": [
+   1170,
+   490676,
+   57330424,
+   0.4
+  ],
+  "att:nested_memory": [
+   477,
+   492920,
+   55771914,
+   0.4
+  ],
+  "tool:Write": [
+   8431,
+   662739,
+   55535951,
+   0.4
+  ],
+  "tool:Edit": [
+   9295,
+   701211,
+   49825623,
+   0.3
+  ]
+ },
+ "E hook texts by event and opening words: n, bytes, byte-turns": {
+  "SessionStart:EXTREMELYIMPORTANTYou have c": [
+   50,
+   402832,
+   127339776
+  ],
+  "SessionStart:WHAT ALREADY EXISTS HERE cod": [
+   40,
+   320550,
+   31777842
+  ],
+  "SessionStart:EXTREMELYIMPORTANTYou have s": [
+   48,
+   206273,
+   16832174
+  ],
+  "SessionStart:THIS REPO Pieces that set up": [
+   17,
+   135632,
+   7527929
+  ],
+  "UserPromptSubmit:Token Optimizer Prior sessio": [
+   68,
+   78785,
+   5360263
+  ],
+  "SessionStart:House rules enforced in code": [
+   9,
+   56785,
+   3897775
+  ],
+  "SessionStart:AFTER COMPACTION  the users": [
+   139,
+   210002,
+   3642414
+  ],
+  "SessionStart:CAVEMAN MODE ACTIVE  mode ca": [
+   6,
+   27288,
+   3447384
+  ],
+  "UserPromptSubmit:TOPIC SWITCH CHECK this prom": [
+   122,
+   54342,
+   2596683
+  ],
+  "SessionStart:GENOME     SAMEHEARTBEAT   m": [
+   52,
+   41165,
+   2238356
+  ],
+  "UserPromptSubmit:CAVEMAN MODE ACTIVE ultracav": [
+   111,
+   47397,
+   2199050
+  ],
+  "UserPromptSubmit:CAVEMAN MODE ACTIVE caveman": [
+   55,
+   22495,
+   2133753
+  ]
+ },
+ "F trim.pointer on Bash (limit, head, tail): cuts, tokens, units saved, % of all units": {
+  "(2000, 20, 20)": [
+   7441,
+   13290995,
+   59198463,
+   3.5
+  ],
+  "(4000, 20, 20)": [
+   5069,
+   12485882,
+   54697807,
+   3.2
+  ],
+  "(6000, 20, 20)": [
+   3272,
+   10984279,
+   46648116,
+   2.7
+  ],
+  "(3000, 30, 30)": [
+   5213,
+   10055837,
+   43323519,
+   2.5
+  ],
+  "(4000, 40, 40)": [
+   3780,
+   7857893,
+   33046090,
+   1.9
+  ],
+  "(6000, 40, 40)": [
+   2876,
+   7462148,
+   31072993,
+   1.8
+  ]
+ },
+ "F as installed: units saved, units if every cut were read back with one more request, break-even read-back rate %": [
+  31072993,
+  62546327,
+  49.7
+ ],
+ "G subagents by type and model: units in the last 14 days, units before": {
+  "general-purpose | claude-opus-5-5": [
+   0,
+   240368522
+  ],
+  "lean-worker | claude-sonnet-5-5": [
+   10389991,
+   42338433
+  ],
+  "general-purpose | claude-sonnet-5-5": [
+   515540,
+   51160234
+  ],
+  "Explore | claude-opus-5-5": [
+   5206630,
+   24404971
+  ],
+  "lean-reader | claude-sonnet-5-5": [
+   0,
+   15918119
+  ],
+  "general-purpose | claude-fable-5-1": [
+   0,
+   13159907
+  ],
+  "lean-worker | claude-opus-5-5": [
+   9578816,
+   0
+  ],
+  "lean-worker | claude-haiku-5-5": [
+   8802949,
+   0
+  ]
+ },
+ "G all units: last 14 days, before": [
+  280930616,
+  1425435243
+ ]
+}

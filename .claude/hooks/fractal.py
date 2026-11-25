@@ -1,0 +1,468 @@
+"""The fractal recall: one small card at every scale of a repo, so a question costs a few cards, not files.
+
+    python fractal.py build  [repo]            graphify-out/graph.json -> graphify-out/fractal-cards.db
+    python fractal.py root   [repo]            the repo's card (what a session is shown at start)
+    python fractal.py open   <id> [repo]       one card: a folder, a group, a file or a symbol
+    python fractal.py find   "<words>" [repo] [--budget BYTES]   the best cards at every scale at once
+    python fractal.py hook                     SessionStart hook: prints the root card, rebuilds when stale
+    python fractal.py --selftest
+
+Every card has the same shape and the same hard size (CAP bytes), whatever it stands for:
+
+    @ <id>  <kind>  <files> files <symbols> syms
+    = <gist: what is in here, from names and graphify's communities; no model wrote it>
+    ^ <parent id>
+    > <child id> <TAB> <weight> <TAB> <child gist>        at most FAN children
+    ~ <other card> <TAB> <relation>x<count>               at most TIES ties, from graphify's edges
+
+A folder with more than FAN children gets groups between it and them (named first..last), so a card never
+grows and the depth grows with the logarithm of the repo. Descending costs one card per step. Nothing is
+summarised by a model: the cards are rebuilt from graph.json alone, in seconds, whenever it is newer.
+Standard library only.
+"""
+
+import json
+import os
+import re
+import sqlite3
+import subprocess
+import sys
+import time
+from collections import Counter, defaultdict
+from pathlib import Path
+
+CAP, FAN, TIES = 1200, 12, 5          # bytes per card, children per card, ties per card
+# The cards live beside the graph they are built from: a repo that allows graphify-out/ at its root needs nothing
+# new. A fractal-out/ folder failed Autotrade.3's filing check, and every session there spent turns on it (2026-11-23).
+OUT, GRAPH = "graphify-out/fractal-cards.db", "graphify-out/graph.json"
+WORD = re.compile(r"[A-Za-z][a-z]+|[A-Z]+(?![a-z])|\d{2,}")
+DULL = {"the", "and", "for", "with", "from", "this", "that", "self", "none", "true", "false", "init", "main", "test",
+        "py", "md", "txt", "json", "get", "set", "run", "def", "class", "import", "return", "str", "int", "path", "file"}
+
+
+def words(text: str) -> list[str]:
+    return [w.lower() for w in WORD.findall(text or "") if len(w) > 2 and w.lower() not in DULL]
+
+
+def short(n: int) -> str:
+    return f"{n / 1000:.1f}k" if n >= 1000 else str(n)
+
+
+def clip(text: str, size: int) -> str:
+    text = " ".join(str(text).split())
+    return text if len(text.encode()) <= size else text.encode()[:size - 1].decode("utf-8", "ignore") + "…"
+
+
+def gist_of(counter: Counter, n: int = 6) -> str:
+    return ", ".join(name for name, _ in counter.most_common(n))
+
+
+def build(repo: Path) -> dict:
+    """Read graph.json once, write every card and the word index. Returns the counts."""
+    started, repo = time.time(), Path(repo).resolve()
+    source = repo / GRAPH
+    graph = json.loads(source.read_text(encoding="utf-8"))
+    nodes = [n for n in graph.get("nodes", []) if n.get("source_file")]
+    file_of = {n["id"]: n["source_file"].replace("\\", "/") for n in nodes}
+    degree, between = Counter(), defaultdict(Counter)       # between[file][(other file, relation)]
+    near = defaultdict(Counter)                             # near[symbol id][(relation, other label)]
+    label = {n["id"]: n.get("label") or n["id"] for n in nodes}
+    for link in graph.get("links", graph.get("edges", [])):
+        a, b, rel = link.get("source"), link.get("target"), link.get("relation", "ties")
+        degree[a] += 1
+        degree[b] += 1
+        fa, fb = file_of.get(a), file_of.get(b)
+        if fa and fb and fa != fb:
+            between[fa][(fb, rel)] += 1
+            between[fb][(fa, rel)] += 1
+        if rel != "contains" and a in label and b in label:
+            near[a][(rel, label[b])] += 1
+            near[b][(rel + "<", label[a])] += 1
+
+    files = defaultdict(list)
+    for n in nodes:
+        files[file_of[n["id"]]].append(n)
+
+    cards, terms = {}, []                                   # id -> [kind, parent, text]; (word, id)
+    said_by_max = says(repo)
+    kids, stats, topics = defaultdict(set), {}, {}          # per folder: children, (files, syms), Counter of topics
+
+    for path, members in files.items():
+        base = path.rsplit("/", 1)[-1]
+        page = next((n for n in members if n.get("label") == base or n.get("node_kind") == "page"), None)
+        syms = sorted((n for n in members if n is not page), key=lambda n: (-degree[n["id"]], n.get("label", "")))
+        topic = Counter(n["community_name"] for n in members if named(n.get("community_name")))
+        front = (page or {}).get("frontmatter") or {}
+        said = front.get("description") or front.get("when") or front.get("name") or ""
+        doc = next((n.get("label", "") for n in members if n.get("label", "").count(" ") > 3
+                    and n.get("source_location") in ("L1", "L2", "L3")), "")       # a module's docstring, when graphify kept it
+        gist = clip(said or doc, 110)
+        gist = clip((gist + "; " if gist else "") + gist_of(Counter(n.get("label", "") for n in syms[:6]
+                                                                   if n.get("label", "").count(" ") < 4), 6), 180) or base
+        if topic:
+            gist = clip(gist + " [" + gist_of(topic, 2) + "]", 200)
+        gist = told(said_by_max, path, gist)
+        stats[path], topics[path] = (1, len(syms)), topic
+        lines = [f"@ {path}  file  {len(syms)} syms", f"= {gist}", f"^ {parent_of(path)}"]
+        for n in syms[:FAN]:
+            sid = sym_id(path, n)
+            lines.append(f"> {sid}\t{degree[n['id']]}\t{clip(n.get('community_name') or '', 40) if named(n.get('community_name')) else ''}")
+        if len(syms) > FAN:
+            lines.append(f"> +{len(syms) - FAN} more symbols: find \"<name>\"")
+        lines += [f"~ {other}\t{rel}x{count}" for (other, rel), count in between[path].most_common(TIES)]
+        cards[path] = ["file", parent_of(path), cut(lines)]
+        terms += [(w, path) for w in set(words(path) + words(gist) + [w for n in syms for w in words(n.get("label", ""))])]
+        for n in syms:
+            sid = sym_id(path, n)
+            what = "class" if n.get("_callable_class") else "callable" if n.get("_callable") else n.get("file_type", "node")
+            line = (n.get("source_location") or "L1").lstrip("L")
+            body = [f"@ {sid}  symbol  {what}", f"= {clip(n.get('community_name') or n.get('label', ''), 120)}", f"^ {path}",
+                    f"src {path}:{line}  (Read with offset={line}, limit=60)" if n.get("file_type") != "document" else
+                    f"src {path}:{line}  (graphify section \"{clip(n.get('label', ''), 60)}\" --max-chars 3000, or Read offset={line} limit=60)"]
+            body += [f"~ {clip(other, 60)}\t{rel}x{count}" for (rel, other), count in near[n["id"]].most_common(8)]
+            cards[sid] = ["symbol", path, cut(body)]
+            terms += [(w, sid) for w in {*words(n.get("label", "")), str(n.get("label", "")).lower()[:80]}]
+        folder = parent_of(path)
+        kids[folder].add(path)
+        while folder != ".":
+            kids[parent_of(folder)].add(folder)
+            folder = parent_of(folder)
+
+    def roll(folder: str) -> tuple:
+        """A folder's card, after its children's: counts, topics and ties are sums of what is under it."""
+        count, syms, topic, tie = 0, 0, Counter(), Counter()
+        for child in kids[folder]:
+            if child.endswith("/"):
+                roll(child)
+            c, s = stats[child]
+            count, syms = count + c, syms + s
+            topic.update(topics[child])
+        stats[folder], topics[folder] = (count, syms), topic
+        return count, syms
+
+    def ties_of(folder: str) -> list[str]:
+        inside = folder if folder != "." else ""
+        tie = Counter()
+        for path in files:
+            if path.startswith(inside):
+                for (other, rel), count in between[path].items():
+                    if not other.startswith(inside):
+                        tie[(sibling(other, folder), rel)] += count
+        return [f"~ {other}\t{rel}x{count}" for (other, rel), count in tie.most_common(TIES)]
+
+    def emit(cid: str, parent: str, children: list[str], shown: str) -> None:
+        """Write one folder or group card; more than FAN children become groups first (the same shape again)."""
+        if len(children) > FAN:
+            size = -(-len(children) // FAN)
+            while size > FAN and -(-len(children) // size) > FAN:
+                size *= FAN
+            size = max(size, -(-len(children) // FAN))
+            groups = []
+            for i in range(0, len(children), size):
+                part = children[i:i + size]
+                if len(part) == 1:
+                    groups.append(part[0])
+                    continue
+                gid = f"{cid.rstrip('/') if cid != '.' else ''}/#{name_of(part[0])}..{name_of(part[-1])}".lstrip("/")
+                stats[gid] = (sum(stats[c][0] for c in part), sum(stats[c][1] for c in part))
+                topics[gid] = sum((topics[c] for c in part), Counter())
+                for child in part:                          # the child now hangs under its group
+                    cards[child][1] = gid
+                    head = cards[child][2].split("\n")
+                    head[2] = f"^ {gid}"
+                    cards[child][2] = cut(head)
+                emit(gid, cid, part, "group")
+                groups.append(gid)
+            children = groups
+        count, syms = stats[cid]
+        big = sorted(children, key=lambda c: -stats[c][0] * 1000 - stats[c][1])[:5]
+        gist = clip(", ".join(name_of(c) for c in big) + (" [" + gist_of(topics[cid], 3) + "]" if topics[cid] else ""), 220)
+        gist = told(said_by_max, cid, gist)
+        lines = [f"@ {cid}  {shown}  {short(count)} files {short(syms)} syms", f"= {gist}", f"^ {parent}"]
+        room = max(30, (CAP - 420) // max(1, len(children)) - 28)
+        for child in children:
+            weight = stats[child][0] if child.endswith("/") or "#" in child else stats[child][1]
+            lines.append(f"> {child}\t{short(weight)}\t{clip(first_line_gist(cards, topics, child), room)}")
+        if shown != "group":
+            lines += ties_of(cid)
+        cards[cid] = [shown, parent, cut(lines)]
+        terms.extend((w, cid) for w in set(words(cid) + words(gist)))
+
+    roll(".")
+    for folder in sorted(kids, key=lambda f: -f.count("/")):          # deepest first, so a child's gist exists
+        order = sorted(kids[folder], key=lambda c: (not c.endswith("/"), c.lower()))
+        emit(folder, parent_of(folder) if folder != "." else "", order, "repo" if folder == "." else "dir")
+
+    out = repo / OUT
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fresh = out.with_suffix(".new")
+    fresh.unlink(missing_ok=True)
+    db = sqlite3.connect(fresh)
+    db.executescript("create table cards(n integer primary key, id text unique, kind text, parent text, text text);"
+                     "create table terms(term text, n integer, primary key(term, n)) without rowid;"
+                     "create table meta(k text primary key, v text);")
+    number = {cid: i for i, cid in enumerate(cards)}
+    db.executemany("insert into cards values(?,?,?,?,?)", [(number[cid], cid, *row) for cid, row in cards.items()])
+    db.executemany("insert or ignore into terms values(?,?)", [(w, number[cid]) for w, cid in terms])
+    info = {"graph_mtime": str(source.stat().st_mtime_ns), "commit": graph.get("built_at_commit", ""), "cards": str(len(cards)),
+            "files": str(len(files)), "built": time.strftime("%Y-%m-%d %H:%M"), "seconds": f"{time.time() - started:.1f}"}
+    db.executemany("insert into meta values(?,?)", info.items())
+    db.commit()
+    db.close()
+    for attempt in range(20):                                # a reader never sees a half-written index;
+        try:                                                 # on Windows the swap waits for a reader to close
+            os.replace(fresh, out)
+            break
+        except PermissionError:
+            time.sleep(0.25)
+    else:
+        raise SystemExit(f"fractal: {out} is held open by another program; the new cards are in {fresh.name}")
+    return info
+
+
+def sym_id(path: str, n: dict) -> str:
+    name = " ".join(str(n.get("label") or n["id"]).split())[:80]
+    return f"{path}#{name}@{n.get('source_location', '')}"
+
+
+SAYS, VAULT = ".claude/fractal-says.json", "fractal-vault"
+
+
+def says(repo: Path) -> dict:
+    """What Max wrote about a card: `say:` in a vault note's frontmatter wins, then the kept file. The one
+    place a person's words enter the cards; everything else is rebuilt from the graph."""
+    repo, kept = Path(repo), {}
+    file = repo / SAYS
+    if file.is_file():
+        try:
+            kept = {str(k): str(v) for k, v in json.loads(file.read_text(encoding="utf-8")).items()}
+        except ValueError:
+            kept = {}
+    for note in sorted((repo / VAULT).glob("*.md")) if (repo / VAULT).is_dir() else []:
+        head = note.read_text(encoding="utf-8", errors="replace").split("\n---", 1)[0]
+        card_id = re.search(r"^card: (.+)$", head, re.M)
+        say = re.search(r"^say: (.*)$", head, re.M)
+        if card_id and say is not None:
+            text = say.group(1).strip().strip('"')
+            kept[card_id.group(1).strip().strip('"')] = text
+    return {k: v for k, v in kept.items() if v}
+
+
+def told(said: dict, cid: str, gist: str) -> str:
+    return clip(said[cid] + " · " + gist, 240) if cid in said else gist
+
+
+def named(topic) -> bool:
+    """A community name worth showing: graphify names an unlabelled one after its hub, often `sys` or a file."""
+    return bool(topic) and " " in topic and "/" not in topic and not topic.startswith("Community ")
+
+
+def parent_of(path: str) -> str:
+    head = path.rstrip("/").rsplit("/", 1)
+    return head[0] + "/" if len(head) == 2 else "."
+
+
+def name_of(cid: str) -> str:
+    return cid.rstrip("/").rsplit("/", 1)[-1].lstrip("#")
+
+
+def sibling(other: str, folder: str) -> str:
+    """The card beside `folder` that holds `other`: the tie points one step out, not at a far leaf."""
+    up = parent_of(folder) if folder != "." else "."
+    inside = "" if up == "." else up
+    rest = other[len(inside):] if other.startswith(inside) else other
+    head = rest.split("/", 1)
+    return inside + head[0] + ("/" if len(head) == 2 else "")
+
+
+def first_line_gist(cards: dict, topics: dict, cid: str) -> str:
+    if cid in cards:
+        return cards[cid][2].split("\n", 2)[1][2:]
+    return gist_of(topics.get(cid, Counter()), 3)
+
+
+def cut(lines: list[str]) -> str:
+    """Hold the card to CAP bytes: ties go first, then the last children, never the three head lines."""
+    lines = [line if len(line.encode()) <= 380 else line.encode()[:377].decode("utf-8", "ignore") + "…" for line in lines]
+    while len("\n".join(lines).encode()) > CAP and len(lines) > 3:
+        lines.pop()
+    return "\n".join(lines)
+
+
+def connect(repo: Path):
+    path = Path(repo).resolve() / OUT
+    return sqlite3.connect(path.as_uri() + "?mode=ro", uri=True) if path.is_file() else None
+
+
+def card(db, cid: str) -> str:
+    row = db.execute("select text from cards where id=?", (cid,)).fetchone()
+    if not row and cid not in (".", ""):
+        like = db.execute("select id, text from cards where id like ? order by length(id) limit 2",
+                          ("%" + cid.strip("/") + "%",)).fetchall()
+        row = (like[0][1],) if like else None
+    return row[0] if row else f"no card `{cid}`. Try: find \"{name_of(cid)}\""
+
+
+def find(db, query: str, budget: int = 1500) -> str:
+    """Every scale at once: folders, groups, files and symbols compete, the rarest words count most.
+    A file outranks its own symbols when both match, so the answer starts at the highest card that fits."""
+    total = db.execute("select v from meta where k='cards'").fetchone()
+    total = int(total[0]) if total else 1
+    score, asked = Counter(), {*words(query), *query.lower().split()}
+    for term in asked:
+        hits = [r[0] for r in db.execute("select n from terms where term=?", (term,))]
+        if not hits:
+            hits = [r[0] for r in db.execute("select n from terms where term like ? limit 400", (term + "%",))]
+        for cid in hits:
+            score[cid] += 1.0 + (total / (1 + len(hits))) ** 0.5 / 10
+    rank = {"repo": 0.3, "dir": 0.25, "group": 0.0, "file": 0.2, "symbol": 0.0}
+    rows = []
+    for cid, value in score.most_common(300):
+        cid, kind, text = db.execute("select id, kind, text from cards where n=?", (cid,)).fetchone()
+        full = value + rank.get(kind, 0) + (0.6 if re.split(r"[.(]", name_of(cid).split("#")[-1].split("@")[0].lower())[0] in asked else 0)
+        rows.append((-full, len(cid), cid, kind, text.split("\n", 2)[1][2:]))
+    exact = [r for r in rows if r[3] == "symbol" and re.split(r"[.(]", name_of(r[2]).split("#")[-1].split("@")[0].lower())[0] in asked]
+    if len(exact) == 1:                                      # the one symbol asked for: its card, and two more lines
+        rest = [f"{k[:3]}  {c}\t{clip(g, 70)}" for _, _, c, k, g in sorted(rows) if c != exact[0][2]][:2]
+        return "\n".join([db.execute("select text from cards where id=?", (exact[0][2],)).fetchone()[0], *rest])
+    out, used, seen = [f"find: {query}"], 0, set()
+    for _, _, cid, kind, gist in sorted(rows):
+        if kind == "symbol" and cid.split("#")[0] in seen and len(seen) > 3:
+            continue
+        line = f"{kind[:3]}  {cid}\t{clip(gist, 90)}"
+        if used + len(line) + 1 > budget:
+            out.append(f"(+{len(rows) - len(out) + 1} more; narrow the words or `open` a card above)")
+            break
+        out.append(line)
+        seen.add(cid)
+        used += len(line) + 1
+    return "\n".join(out) if len(out) > 1 else f"find: {query}\nnothing. The index holds names, not file text: try a symbol or folder name, or grep."
+
+
+HELP = "This repo has a card index. BEFORE any grep, ls, find or Glob, run:\n" \
+       "  python {me} find \"<names or words>\"   (folders, files and symbols in one call)\n" \
+       "  python {me} open \"<id from a line above>\"   (one card: children `>`, ties to other files `~`)\n" \
+       "The `~` ties are who imports or calls a file: use them instead of grepping for callers. Read a file only after its card."
+
+
+def hook() -> int:
+    """SessionStart: the root card and nothing else. A stale index is rebuilt behind the session's back."""
+    try:
+        told = json.loads(sys.stdin.read() or "{}")
+    except ValueError:
+        told = {}
+    repo = Path(told.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
+    source, db = repo / GRAPH, connect(repo)
+    if not source.is_file():
+        return 0                                             # no graph, nothing to say, no tokens spent
+    seen = db.execute("select v from meta where k='graph_mtime'").fetchone()[0] if db else ""
+    stale = seen != str(source.stat().st_mtime_ns)
+    if stale:
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
+        subprocess.Popen([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "build", str(repo)], creationflags=flags,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+    here = Path(__file__).resolve()                          # the copy that runs: .claude/hooks/ or GithubMaster's own
+    me = here.relative_to(repo).as_posix() if here.is_relative_to(repo) else here.as_posix()
+    if db:
+        print(card(db, ".") + ("\n(cards are being rebuilt from a newer graph)" if stale else "") + "\n" + HELP.format(me=me))
+    else:
+        print(f"fractal: first build started; `python {me} root` in a minute.")
+    preset = repo / ".claude" / "preset.md"
+    if preset.is_file():
+        print(preset.read_text(encoding="utf-8", errors="replace").strip()[:900])
+    return 0
+
+
+def selftest() -> int:
+    import tempfile
+    bad, tmp = [], Path(tempfile.mkdtemp())
+    nodes, links = [], []
+    for d in range(30):                                      # 30 folders x 20 files x 3 symbols: forces groups
+        for f in range(20):
+            path = f"pkg{d:02d}/mod{f:02d}.py"
+            nodes.append({"id": f"f{d}_{f}", "label": f"mod{f:02d}.py", "source_file": path, "community_name": f"topic{d % 4}"})
+            for s in range(3):
+                nodes.append({"id": f"s{d}_{f}_{s}", "label": f"Thing{d}x{f}x{s}" if s else "parse_ledger", "_callable": True,
+                              "source_file": path, "source_location": f"L{10 * s + 1}", "community_name": f"topic{d % 4}"})
+                links.append({"source": f"f{d}_{f}", "target": f"s{d}_{f}_{s}", "relation": "contains"})
+            links.append({"source": f"s{d}_{f}_1", "target": f"s{(d + 1) % 30}_{f}_2", "relation": "calls"})
+    (tmp / "graphify-out").mkdir()
+    (tmp / GRAPH).write_text(json.dumps({"nodes": nodes, "links": links, "built_at_commit": "abc"}), encoding="utf-8")
+    info = build(tmp)
+    db = connect(tmp)
+    rows = db.execute("select id, kind, parent, text from cards").fetchall()
+    ids = {r[0] for r in rows}
+    over = [r[0] for r in rows if len(r[3].encode()) > CAP]
+    fat = [r[0] for r in rows if sum(line.startswith("> ") for line in r[3].split("\n")) > FAN + 1]
+    orphan = [r[0] for r in rows if r[0] != "." and r[2] not in ids]
+    lost = [line[2:].split("\t")[0] for r in rows for line in r[3].split("\n")
+            if line.startswith("> ") and not line.startswith("> +") and line[2:].split("\t")[0] not in ids]
+    root = card(db, ".")
+    bad += [f"{len(over)} cards over {CAP} bytes: {over[:2]}"] * bool(over)
+    bad += [f"{len(fat)} cards with more than {FAN} children"] * bool(fat)
+    bad += [f"{len(orphan)} cards whose parent is not a card: {orphan[:2]}"] * bool(orphan)
+    bad += [f"{len(lost)} children named on a card that are not cards: {lost[:2]}"] * bool(lost)
+    bad += ["the root does not use groups for 30 folders"] * ("#pkg" not in root)
+    bad += ["the root does not count 600 files"] * ("600 files" not in root)
+    depth, cid = 0, "pkg07/mod03.py#Thing7x3x1@L11"                    # every symbol is reachable from the root
+    while cid != "." and depth < 9:
+        cid, depth = db.execute("select parent from cards where id=?", (cid,)).fetchone()[0], depth + 1
+    bad += [f"a symbol is {depth} steps from the root, wanted 5"] * (depth != 5)
+    hit = find(db, "Thing7x3x1")
+    bad += ["find does not return the symbol asked for"] * ("pkg07/mod03.py#Thing7x3x1" not in hit)
+    bad += ["find of one exact symbol does not carry its card"] * (not hit.startswith("@ pkg07/mod03.py#Thing7x3x1@L11  symbol"))
+    bad += ["find of a name 600 symbols share returned one card"] * find(db, "parse_ledger").startswith("@ ")
+    (tmp / ".claude").mkdir()
+    (tmp / SAYS).write_text(json.dumps({"pkg07/": "ledger readers, old"}), encoding="utf-8")
+    (tmp / VAULT).mkdir()
+    (tmp / VAULT / "pkg08.md").write_text("---\ncard: pkg08/\nsay: the new parser\n---\n# pkg08/\n", encoding="utf-8")
+    db.close()
+    build(tmp)
+    db = connect(tmp)
+    bad += ["Max's kept words are not on the card"] * ("= ledger readers, old · " not in card(db, "pkg07/"))
+    bad += ["Max's words in a vault note are not on the card"] * ("= the new parser · " not in card(db, "pkg08/"))
+    bad += ["Max's words made a card too big"] * (len(card(db, "pkg07/").encode()) > CAP)
+    bad += ["find went over its budget"] * (len(find(db, "parse ledger", 400).encode()) > 520)
+    bad += ["find on nonsense claims a hit"] * ("nothing" not in find(db, "zzzqqq"))
+    bad += ["a tie to the next folder is missing"] * ("~ pkg08/\tcallsx" not in card(db, "pkg07/"))
+    bad += ["open by a partial name fails"] * ("@ pkg07/mod03.py  file" not in card(db, "pkg07/mod03"))
+    db.close()
+    for line in bad:
+        print("  " + line)
+    print("FRACTAL FAILED" if bad else f"FRACTAL OK ({info['cards']} cards, root {len(root.encode())} bytes)")
+    return 1 if bad else 0
+
+
+def main(argv: list[str]) -> int:
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    if argv[0] == "--selftest":
+        return selftest()
+    if argv[0] == "hook":
+        try:
+            return hook()
+        except Exception:                                    # a start hook that fails must cost nothing
+            return 0
+    budget = 1500
+    if "--budget" in argv:
+        at = argv.index("--budget")
+        budget, argv = int(argv[at + 1]), argv[:at] + argv[at + 2:]
+    verb, rest = argv[0], argv[1:]
+    needs = 1 if verb in ("open", "find") else 0
+    repo = Path(rest[needs] if len(rest) > needs else ".")
+    if verb == "build":
+        info = build(repo)
+        print(f"fractal: {info['cards']} cards over {info['files']} files in {info['seconds']} s -> {OUT}")
+        return 0
+    db = connect(repo)
+    if not db:
+        print(f"fractal: no {OUT} here. Run: python fractal.py build")
+        return 2
+    print(card(db, ".") if verb == "root" else card(db, rest[0]) if verb == "open" else find(db, rest[0], budget))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.exit(main(sys.argv[1:]))
