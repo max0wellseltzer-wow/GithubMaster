@@ -24,6 +24,7 @@ updatedToolOutput "also works for built-in tools"; it has not been seen acting o
 """
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -96,7 +97,10 @@ def reply(told: dict) -> dict | None:
     if out.get("isImage") or out.get("interrupted"):
         return None
     name = re.sub(r"[^A-Za-z0-9_-]", "", str(told.get("tool_use_id") or "out"))[-24:] or "out"
-    folder = Path(told.get("cwd") or ".") / "scratch" / "out"
+    # Into the session's folder, whose ignore or exclude file covers scratch/, not the folder a command ran in: in a
+    # session with several repos a cd into one of them left untracked files in that repo (2026-11-24, brain).
+    here = Path(told.get("cwd") or ".")
+    folder = Path(os.environ.get("CLAUDE_PROJECT_DIR") or here) / "scratch" / "out"
     tally = test_run(out["stdout"])
     if tally:                                                 # the state packet names the last test run
         folder.mkdir(parents=True, exist_ok=True)
@@ -108,7 +112,7 @@ def reply(told: dict) -> dict | None:
         text, squeeze = out.get(key), failing and key == "stdout"
         if not isinstance(text, str) or size(text) <= (TEST_LIMIT if squeeze else LIMIT):
             continue
-        where = f"scratch/out/{file}"
+        where = f"scratch/out/{file}" if folder.parent.parent == here else (folder / file).as_posix()
         short = squeeze_tests(text, where) if squeeze else shorten(text, where)
         if size(short) >= size(text):
             continue
@@ -123,6 +127,15 @@ def reply(told: dict) -> dict | None:
 def selftest() -> int:
     import tempfile
     bad, tmp = [], tempfile.mkdtemp()
+    session = os.environ.pop("CLAUDE_PROJECT_DIR", None)    # the cases below are a session in tmp itself
+    top, repo = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())    # a multi-repo session folder, a cd into a repo
+    os.environ["CLAUDE_PROJECT_DIR"] = str(top)
+    far = reply({"tool_name": "Bash", "cwd": str(repo), "tool_use_id": "toolu_01FAR",
+                 "tool_response": {"stdout": "\n".join("y" * 70 for _ in range(3000)), "stderr": ""}})
+    del os.environ["CLAUDE_PROJECT_DIR"]
+    bad += ["after a cd into a repo the output landed in that repo, not the session's folder"] * (
+        (repo / "scratch").exists() or not (top / "scratch" / "out" / "toolu_01FAR.txt").is_file()
+        or (top / "scratch" / "out" / "toolu_01FAR.txt").as_posix() not in str(far))
     ask = lambda stdout, **more: reply({"tool_name": "Bash", "cwd": tmp, "tool_use_id": "toolu_01ABC",       # noqa: E731
                                         "tool_response": {"stdout": stdout, "stderr": "warn", "interrupted": False, "isImage": False, **more}})
     long = "\n".join(f"line {i} " + "x" * 60 for i in range(3000))
@@ -173,6 +186,8 @@ def selftest() -> int:
     for item in bad:
         print("  " + item)
     print("TRIM POINTER FAILED" if bad else f"TRIM POINTER OK ({len(long.encode())} bytes -> {len(short.encode())})")
+    if session is not None:
+        os.environ["CLAUDE_PROJECT_DIR"] = session
     return 1 if bad else 0
 
 
