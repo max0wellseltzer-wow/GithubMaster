@@ -179,16 +179,6 @@
             "timeout": 1800
           }
         ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/rtk_guard.py\"",
-            "timeout": 1800
-          }
-        ]
       }
     ],
     "Stop": [
@@ -277,33 +267,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/rtk_guard.py\" --start",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/graph_fresh.py\"",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py\" hook",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/state_packet.py\"",
             "timeout": 1800
           }
@@ -335,15 +298,6 @@
           {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/cache/cache.keep/cache_keep.py\"",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/cache_keep.py\"",
             "timeout": 1800
           }
         ]
