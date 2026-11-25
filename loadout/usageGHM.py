@@ -106,11 +106,11 @@ def calls(lines: list[dict]) -> list[tuple[datetime | None, dict, str]]:
     return sorted(last.values(), key=lambda call: (call[0] is not None, call[0].timestamp() if call[0] else 0))
 
 
-def text_of(content) -> str:
+def message_text(content) -> str:
     if isinstance(content, str):
         return content
     if isinstance(content, list):
-        return "".join(text_of(part.get("content", part.get("text", ""))) for part in content if isinstance(part, dict))
+        return "".join(message_text(part.get("content", part.get("text", ""))) for part in content if isinstance(part, dict))
     return ""
 
 
@@ -145,10 +145,10 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
             content = message.get("content")
             if isinstance(content, str) and GOAL.match(content):
                 row["goals"] += 1
-            if "Stop hook feedback" in text_of(content):
+            if "Stop hook feedback" in message_text(content):
                 row["back"] += 1
             if isinstance(content, list):
-                row["results"] += sum(len(text_of(part.get("content", ""))) for part in content
+                row["results"] += sum(len(message_text(part.get("content", ""))) for part in content
                                       if isinstance(part, dict) and part.get("type") == "tool_result")
         elif kind == "assistant" and isinstance(message.get("content"), list):
             row["skills"] += sum(1 for part in message["content"] if isinstance(part, dict)

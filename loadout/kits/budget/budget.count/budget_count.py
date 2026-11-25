@@ -1,8 +1,8 @@
 """How many real tokens is this text? Asked of Anthropic's own counter, once a text, and kept.
-Installed by budget.count as .claude/hooks/count.py. Standard library only.
+Installed by budget.count as .claude/hooks/budget_count.py. Standard library only.
 
-    python count.py <file> [<file> ...] [--model <model id>] [--cache <file>]
-    python count.py --text "<text>" [--model <model id>]
+    python budget_count.py <file> [<file> ...] [--model <model id>] [--cache <file>]
+    python budget_count.py --text "<text>" [--model <model id>]
 
 A count comes from POST https://api.anthropic.com/v1/messages/count_tokens (the text as one user message, so the
 number includes the few tokens that frame a message) and from nowhere else. It needs ANTHROPIC_API_KEY and a
