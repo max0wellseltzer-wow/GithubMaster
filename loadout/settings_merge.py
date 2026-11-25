@@ -13,12 +13,14 @@ another's entries.
     check(repo, commands)          config/checks.txt: commands that must pass before a session ends
                                    (checks/gate/gate.base runs them). The list is protected here: only
                                    an installer adds a line, and no session edits or removes one.
-    unhook(repo, needle)           .claude/settings.json: a piece removes its own retired hook
+    unhook(repo, needle, matcher)  .claude/settings.json: a piece removes its own retired hook; with `matcher`,
+                                   only the groups on exactly that matcher
     piece(path)                    another piece's install.py, imported by path
     allow_new(repo, patterns)      config/allowed-new.txt: where a kit's files may go, which
                                    every layout guard reads, so a kit's files are never strays
     ignore(repo, lines)            .gitignore
     mcp_server(repo, name, spec)   .mcp.json: one server, others kept
+    start_hook(repo, program)      SessionStart: one of GithubMaster's own tools, by a path that holds on any PC
     plugins(repo, switches)        .claude/settings.json: enabledPlugins, a switch already set is kept
     env(repo, values)              .claude/settings.json: env, a variable already set is kept
     owner()                        what this PC's owner is called, for every message and note a piece writes.
@@ -47,6 +49,16 @@ PYTHON_FLAGS = re.compile(r"^python(\s+-[A-Za-z]+)*\s+")
 # (code.claude.com/docs/en/hooks, read 2026-11-17). Every hook an installer writes gets three times that;
 # a timeout already written on a hook is kept. Running an installer again stamps a workspace made before this.
 LIMIT, LIMITS = 1800, {"UserPromptSubmit": 90}
+# One hook is allowed longer: cache.handoff's idle timer waits 50 minutes before it may speak, so it gets an hour
+# (Max, 2026-11-24: "THe rule gets a exception for that hook."). Keyed by a part of the hook's command.
+LONGER = {'idle_handoff.py" --wait': 3600}
+
+
+def limit(event: str, hook: dict) -> int:
+    """The time limit a hook gets: its own where LONGER names its command, else its event's, else LIMIT."""
+    return next((seconds for part, seconds in LONGER.items() if part in hook.get("command", "")), LIMITS.get(event, LIMIT))
+
+
 # What this PC's owner is called. One line in a file in the home folder, so it is the same for every clone and
 # worktree of GithubMaster on the PC and is never committed with it. NOBODY is said where no name was given.
 OWNER_FILE = Path.home() / ".claude" / "ghm-owner.txt"
@@ -117,7 +129,7 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: 
         have = settings.setdefault("hooks", {}).setdefault(event, [])
         for group in groups:
             for hook in group.get("hooks", []):          # Max, 2026-11-17: three times the time a hook is allowed
-                hook.setdefault("timeout", LIMITS.get(event, LIMIT))
+                hook.setdefault("timeout", limit(event, hook))
             same = [i for i, old in enumerate(have) if script(old) == script(group)]
             if same:
                 for new, old in zip(group.get("hooks", []), have[same[0]].get("hooks", [])):
@@ -141,7 +153,7 @@ def limits(repo: Path) -> int:
     bare = [(event, hook) for event, groups in settings.get("hooks", {}).items() for group in groups
             for hook in group.get("hooks", []) if "timeout" not in hook]
     for event, hook in bare:
-        hook["timeout"] = LIMITS.get(event, LIMIT)
+        hook["timeout"] = limit(event, hook)
     if bare:
         save(target, settings)
     return len(bare)
@@ -155,6 +167,29 @@ def piece(path: Path):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def start_hook(repo: Path, program: Path) -> str:
+    """The SessionStart hook that runs one of GithubMaster's own tools (`<program> --start <workspace>`) on a
+    workspace. The command names the tool where GithubMaster is kept on this PC; in GithubMaster's own settings
+    it names it under $CLAUDE_PROJECT_DIR, so a clone on any PC or in the cloud runs it (the doctor's hook named
+    C:/GithubMaster and ran nowhere else). A hook for the same tool at another path is rewritten where it
+    stands, never moved: the order of a settings file is not changed. Returns the command."""
+    repo, program = Path(repo).resolve(), Path(program).resolve()
+    inside = program.is_relative_to(repo)
+    place = "$CLAUDE_PROJECT_DIR/" + program.relative_to(repo).as_posix() if inside else program.as_posix()
+    command = f'python -B "{place}" --start "$CLAUDE_PROJECT_DIR"'
+    target = repo / ".claude" / "settings.json"
+    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    tail, stale = f'/{program.name}" --start "$CLAUDE_PROJECT_DIR"', 0
+    for group in settings.get("hooks", {}).get("SessionStart", []):
+        for hook in group.get("hooks", []):
+            if hook.get("command", "").endswith(tail) and hook["command"] != command:
+                hook["command"], stale = command, stale + 1
+    if stale:
+        save(target, settings)
+    merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": command}]}]})
+    return command
 
 
 def place(piece: Path, repo: Path, *names: str) -> Path:
@@ -172,14 +207,17 @@ def place(piece: Path, repo: Path, *names: str) -> Path:
     return dest / names[0]
 
 
-def unhook(repo: Path, needle: str) -> int:
+def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
     """Remove every hook group whose command mentions `needle`. For a piece retiring its OWN old hook
-    when it is run on an older workspace; never for another piece's. Returns how many were removed."""
+    when it is run on an older workspace; never for another piece's. Returns how many were removed.
+    A piece whose hook kept its command and changed only its matcher names the old `matcher`: without it the
+    hook it has now is removed too and added back at the end of the list, so a second install moves it."""
     target = Path(repo) / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     removed = 0
     for event, groups in list(settings.get("hooks", {}).items()):
-        kept = [group for group in groups if not any(needle in hook.get("command", "") for hook in group.get("hooks", []))]
+        kept = [group for group in groups if (matcher is not None and group.get("matcher") != matcher)
+                or not any(needle in hook.get("command", "") for hook in group.get("hooks", []))]
         removed += len(groups) - len(kept)
         if kept:
             settings["hooks"][event] = kept
@@ -357,6 +395,16 @@ def selftest() -> int:
         servers = json.loads((repo / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]
         if set(servers) != {"other", "graphify"}:
             problems.append("mcp_server dropped another server")
+        old, new, other = ({"matcher": m, "hooks": [{"type": "command", "command": c}]}
+                           for m, c in (("Bash", "python x_y.py"), ("Bash|PowerShell", "python x_y.py"), ("Read", "python z.py")))
+        (repo / ".claude/settings.json").write_text(json.dumps({"hooks": {"PostToolUse": [old, new, other]}}), encoding="utf-8")
+        gone = unhook(repo, "x_y.py", "Bash")
+        left = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]["PostToolUse"]
+        if gone != 1 or left != [new, other]:
+            problems.append("unhook with a matcher did not remove exactly the group on that matcher, in place")
+        if unhook(repo, "x_y.py") != 1 or unhook(repo, "z.py") != 1 or json.loads(
+                (repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]:
+            problems.append("unhook without a matcher did not remove every group that names the script")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))

@@ -10,6 +10,7 @@ wired to it.
 | Note | Its folder holds |
 |---|---|
 | `2026-11-16_1358_4be5ac58_githubmaster-stacks-and-rebuild-checks.md` | no folder. Copied on 2026-11-18 from Windows Temp, where it was written; six of the rows in `loadout/practices/README.md` quote Max from it |
+| `2026-11-24_0026_86ff0984_replay-lab-and-the-idle-handoff.md` | no folder. Its working files are the scripts in `workshop/vaults/wayfinder/first-whole-preset/scratch/replay/`. The first note written in the shape `cache.handoff` asks for |
 | `2026-11-17_2136_84eac287_tokeneconomizer-caveman-cross.md` | 51 files: the mission file `CROSS_BENCH_MISSION_2_DRAFT.md`, the running log `MISSION_STATE.md`, the fact sheet, and every agent's report |
 | `2026-11-23_0839_80ef8c_lean-long-preset.md` | no folder. Copied on 2026-11-23 from Windows Temp. `80ef8c` is the branch suffix (`claude/jolly-bouman-80ef8c`), not a session id: the note names none |
 | `2026-11-23_1108_80ef8c_lean-long-after-leave-one-out.md` | no folder. Copied on 2026-11-23 from Windows Temp (`handoff-lean-long-2026-11-23-b.md`); it supersedes the note above, which it names by its Temp path. Its branch was merged into master the same day; tickets it calls 09 and 10 are now 15 and 16 |
@@ -19,6 +20,7 @@ wired to it.
 | `2026-11-24_0845_012R3Cnc_contestants-brief-and-open.md` | no folder. Written in the vault. The same session's second note: all 38 contestants with round 1's results, the stackable brief, the test memory, what is open and whose |
 | `2026-11-24_0903_012R3Cnb_hundred-cards-wave-1.md` | no folder. Written in the vault. The second cloud session: ticket 19's hundred cards, the seven things built in wave 1 with what each showed, what is owed, the traps |
 | `2026-11-24_2230_012R3Cnd_the-usage-program-and-the-great-loadout.md` | no folder. Written in the vault. The third cloud session: 21 pieces built and fixed, lean-long in multi-repo sessions, the merge gate, the usage program's first results (E0, E2, E3, E6/E8, E7), and the next session's mission, the great loadout |
+| `2026-11-25_0221_012R3Cnc_skills-and-plugins-on-long-sessions.md` | no folder. Written in the vault. Ticket 20: every skill and plugin Max named, listed and forced, on the long task; what was built, the finals, Max's open choice on lean-long, the traps |
 
 It sits under `workshop/vaults/` because GithubMaster's layout allows a new page only there. A folder at the
 root needs a line in `config/allowed-new.txt`, which is Max's to add.

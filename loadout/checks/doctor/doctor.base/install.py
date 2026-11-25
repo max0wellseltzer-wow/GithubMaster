@@ -8,7 +8,8 @@ piece is present, current and running, so it costs a session no context then; a 
 ones until a day has passed. It never blocks a session from starting.
 Nothing is copied into the workspace: the hook runs the doctor where GithubMaster keeps it, at the path this
 installer was run from, because the doctor compares the workspace with GithubMaster and is nothing without it.
-Stacks on anything. On GithubMaster itself it is installed the same way.
+Stacks on anything. In GithubMaster's own settings the hook names the doctor under $CLAUDE_PROJECT_DIR, so a
+clone of GithubMaster on another PC or in the cloud runs it too (settings_merge.start_hook).
 """
 
 import sys
@@ -19,13 +20,10 @@ G = HERE.parents[2]
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
-HOOK = f'python -B "{(G / "doctorGHM.py").as_posix()}" --start "$CLAUDE_PROJECT_DIR"'
-
-
 def install(repo: Path) -> None:
     repo = Path(repo).resolve()
     settings_merge.unhook(repo, "stacks/doctorGHM.py")      # its own hook from before the doctor moved to loadout/
-    settings_merge.merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": HOOK}]}]})
+    settings_merge.start_hook(repo, G / "doctorGHM.py")
 
 
 if __name__ == "__main__":
