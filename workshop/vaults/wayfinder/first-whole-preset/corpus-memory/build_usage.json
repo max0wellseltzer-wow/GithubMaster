@@ -1,0 +1,90 @@
+[
+ {
+  "in": 6,
+  "out": 7012,
+  "cr": 55371,
+  "cw": 58766,
+  "usd": 0.3107331,
+  "step": "batch0_md.txt",
+  "refused": true
+ },
+ {
+  "in": 2,
+  "out": 18067,
+  "cr": 0,
+  "cw": 28679,
+  "usd": 0.29539,
+  "step": "batch1_md.txt",
+  "refused": false
+ },
+ {
+  "in": 6,
+  "out": 20771,
+  "cr": 109787,
+  "cw": 8199,
+  "usd": 0.2514967,
+  "step": "batch0_md.txt",
+  "refused": true
+ },
+ {
+  "in": 2,
+  "out": 21661,
+  "cr": 0,
+  "cw": 32446,
+  "usd": 0.346398,
+  "step": "batch0_md.txta",
+  "refused": false
+ },
+ {
+  "in": 6,
+  "out": 6323,
+  "cr": 24751,
+  "cw": 30295,
+  "usd": 0.1868971,
+  "step": "batch0_md.txtb",
+  "refused": false
+ },
+ {
+  "in": 2,
+  "out": 13756,
+  "cr": 0,
+  "cw": 43597,
+  "usd": 0.311952,
+  "step": "core"
+ },
+ {
+  "in": 6,
+  "out": 12790,
+  "cr": 48545,
+  "cw": 12077,
+  "usd": 0.18107450000000003,
+  "step": "batch0z_fill.txt",
+  "refused": true
+ },
+ {
+  "in": 2,
+  "out": 10351,
+  "cr": 0,
+  "cw": 15800,
+  "usd": 0.16671400000000003,
+  "step": "batch0z_fill.txta",
+  "refused": false
+ },
+ {
+  "in": 2,
+  "out": 6278,
+  "cr": 0,
+  "cw": 10781,
+  "usd": 0.105908,
+  "step": "batch0z_fill.txtb",
+  "refused": false
+ },
+ {
+  "in": 2,
+  "out": 14337,
+  "cr": 0,
+  "cw": 59269,
+  "usd": 0.38045,
+  "step": "core"
+ }
+]

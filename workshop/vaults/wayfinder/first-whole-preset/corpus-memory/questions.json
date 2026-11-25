@@ -1,0 +1,443 @@
+[
+ {
+  "q": "In tv-harvest/pyproject.toml, what exact MetaTrader5 version is pinned in the optional `mt5` extra?",
+  "a": "MetaTrader5==5.0.5488 (Windows only, via sys_platform == 'win32')",
+  "must": [
+   [
+    "5.0.5488"
+   ]
+  ],
+  "source": "2026-11-04_fd671581.md",
+  "head": "## Current state"
+ },
+ {
+  "q": "In the Autotrade handoff from 2026-11-07, what kind of ID does the `send_message` tool take for its target session, as opposed to the `cshk_...` link Max supplied?",
+  "a": "A `session_...` ID, not the `cshk_...` link.",
+  "must": [
+   [
+    "session_"
+   ]
+  ],
+  "source": "2026-11-07_0838_012r3cnc_after-114.md",
+  "head": "## Max's asks this session"
+ },
+ {
+  "q": "In root PR #114 (branch claude/intelligent-hopper-07rccg), how many phase 3 open cards remained after the change, down from 37?",
+  "a": "16",
+  "must": [
+   [
+    "16",
+    "sixteen"
+   ]
+  ],
+  "source": "2026-11-07_0838_012r3cnc_after-114.md",
+  "head": "## What landed (branch claude/intelligent-hopper-07rccg)"
+ },
+ {
+  "q": "In the primordial-soup sentinels setup, why does a swap twin of an idea note keep its description word for word?",
+  "a": "Because the note's name is not in its prose, so the twin reads as a plain duplicate of its shown match.",
+  "must": [
+   [
+    "name is not in",
+    "name not in",
+    "name is absent",
+    "name absent",
+    "name is missing",
+    "name missing",
+    "not in its prose",
+    "not in the prose"
+   ]
+  ],
+  "source": "2026-11-18_0002_xad1z74q_soup.md",
+  "head": "## Exact next step"
+ },
+ {
+  "q": "How many texts did the now-runnable fetch_texts.py script report still to fetch, against a handoff that said about 3.7 GB remained?",
+  "a": "17,408 texts",
+  "must": [
+   [
+    "17,408",
+    "17408"
+   ]
+  ],
+  "source": "2026-11-05_50ece4d9_wave1-launcher.md",
+  "head": "## Also landed this session"
+ },
+ {
+  "q": "What path does `factory/seal.py` line 21 set for the seal manifest that holds the hashes protecting the sealed tests?",
+  "a": "factory/record/sealed.json (in the repo, tracked by git)",
+  "must": [
+   [
+    "factory/record/sealed.json",
+    "factory/record/sealed",
+    "record/sealed.json",
+    "sealed.json"
+   ]
+  ],
+  "source": "2026-11-05_fd671581_wave1.md",
+  "head": "## Traced on the real code, so no agent rediscovers it"
+ },
+ {
+  "q": "In tv-desk's `hs.run`, what does the `base` parameter default to when it is `None`?",
+  "a": "The live tries log, resolved via tries_path(None) to data_dir(\"tv-tests\").",
+  "must": [
+   [
+    "live"
+   ],
+   [
+    "tries log",
+    "tries_path",
+    "tv-tests",
+    "data_dir"
+   ]
+  ],
+  "source": "2026-11-05_fd671581_wave1.md",
+  "head": "## THE ONE OPEN FORK \u2014 tv-desk, uncommitted"
+ },
+ {
+  "q": "Which commit hash holds Max's approval of the AMP MT5 demo futures adapter that the D207 label was settled on?",
+  "a": "a2852be3",
+  "must": [
+   [
+    "a2852be3"
+   ]
+  ],
+  "source": "2026-11-07_0322_469916df_after-107.md",
+  "head": "## Only Max can do"
+ },
+ {
+  "q": "In plans/PLANactive.md, how many cards does card GT10 unlock?",
+  "a": "39 cards, all in phase 6",
+  "must": [
+   [
+    "39",
+    "thirty-nine",
+    "thirty nine"
+   ]
+  ],
+  "source": "2026-11-07_0322_469916df_after-107.md",
+  "head": "## Where plans/PLANactive.md stands (2026-11-07, measured from the plan's own re"
+ },
+ {
+  "q": "What does `purged_kfold(n=100, k=5, horizon=5, embargo=0)` do in the builder, and which error does `check_split` raise for the split it emits?",
+  "a": "It is wrongly accepted: the guard reads 0 < embargo < horizon, so an explicit embargo=0 slips past EMBARGO_TOO_SHORT, and the emitted split (training bars 40\u201344 inside the embargo) is rejected by check_split with EMBARGO_BREACH.",
+  "must": [
+   [
+    "accepted",
+    "slips past",
+    "not rejected",
+    "passes"
+   ],
+   [
+    "embargo_breach"
+   ]
+  ],
+  "source": "2026-11-05_50ece4d9_wave1-launcher.md",
+  "head": "## GT134: partly landed, NOT closed"
+ },
+ {
+  "q": "How many card/section clashes exist against the branch origin/claude/dreamy-rubin-9i4y0q, which diverges from main?",
+  "a": "19",
+  "must": [
+   [
+    "19",
+    "nineteen"
+   ]
+  ],
+  "source": "2026-11-05_9a12c658.md",
+  "head": "## Current state"
+ },
+ {
+  "q": "After the git hooks rollout on the PC in the Autotrade repo, which sequence number (seq) should the new line in shared/anchors.chain.jsonl have when anchor-witness and bus-react are confirmed to exit 0?",
+  "a": "seq 19",
+  "must": [
+   [
+    "19",
+    "seq 19",
+    "nineteen"
+   ]
+  ],
+  "source": "2026-11-13_0200_012r3cna_hooks-and-the-sweep.md",
+  "head": "## On the PC, in order (details in plans/PC_STEPS_2026-11-13.md)"
+ },
+ {
+  "q": "Which wave-4 job, `1I_guard_power`, must wait for which other job to stop running before it can launch, and why do both need to be kept apart?",
+  "a": "`1I_guard_power` waits until `1H_verify_the_guard` is no longer running, because both jobs work the guards.",
+  "must": [
+   [
+    "1h_verify_the_guard",
+    "1H_verify_the_guard"
+   ],
+   [
+    "both work the guards",
+    "both work the guard",
+    "work the guards",
+    "both work on the guards"
+   ]
+  ],
+  "source": "2026-11-05_wave1_launched.md",
+  "head": "## 4. What is running, and what each wave is blocked on"
+ },
+ {
+  "q": "In the brain/structures/runs.py read-only gate review, how many commands does its rule that exit 1 with output counts as an ERROR mislabel?",
+  "a": "15 commands",
+  "must": [
+   [
+    "15",
+    "fifteen"
+   ]
+  ],
+  "source": "2026-11-13_1050_bd7c30a0.md",
+  "head": "## Only Max can do"
+ },
+ {
+  "q": "In the trading runner's `unready` check, what error code is now returned when a futures universe has no contract multiplier set?",
+  "a": "NO_MULTIPLIER",
+  "must": [
+   [
+    "no_multiplier",
+    "no multiplier"
+   ]
+  ],
+  "source": "2026-11-05_ceedfaaa.md",
+  "head": "## The code change, and why no futures plan was added"
+ },
+ {
+  "q": "What process catches the AutoTradeGIT mirror/main branch up when it falls behind main?",
+  "a": "The PC's nightly history-mirror job",
+  "must": [
+   [
+    "nightly",
+    "history-mirror",
+    "history mirror"
+   ],
+   [
+    "pc"
+   ]
+  ],
+  "source": "2026-11-08_0053_012r3cnz_one-page.md",
+  "head": "## Current state"
+ },
+ {
+  "q": "According to a third-party stock tracker as of Nov 4, 2026, which two OVH datacentres still had VPS-2 stock when BHS, GRA, SBG, SGP, SYD and WAW were all out?",
+  "a": "UK and US-EAST-VA (Virginia)",
+  "must": [
+   [
+    "uk",
+    "united kingdom"
+   ],
+   [
+    "us-east-va",
+    "virginia"
+   ]
+  ],
+  "source": "2026-11-05_ceedfaaa.md",
+  "head": "## E. Storage and server research (new, and it changes CHEAP_SPEND)"
+ },
+ {
+  "q": "Which earlier handoff file does the session bd7c30a0 note titled 'Assay: full handoff (laws of files, keep, remedy, commons)', dated 2026-11-13 at 10:50, say it continues?",
+  "a": "2026-11-13_0227_bd7c30a0.md",
+  "must": [
+   [
+    "2026-11-13_0227_bd7c30a0.md",
+    "0227_bd7c30a0",
+    "0227"
+   ]
+  ],
+  "source": "2026-11-13_1050_bd7c30a0.md",
+  "head": "# Handoff: Assay: full handoff (laws of files, keep, remedy, commons) (session b"
+ },
+ {
+  "q": "In the wild/tests suite, what was the correct passing count that the earlier wild-power-observatory note had misreported as 67 passed?",
+  "a": "57 (corrected from 67, per review finding 20)",
+  "must": [
+   [
+    "57",
+    "fifty-seven"
+   ]
+  ],
+  "source": "2026-11-07_1647_012r3cnz_review-phase3-skills.md",
+  "head": "## Current state"
+ },
+ {
+  "q": "In the assay analysis of 35 breaks of long-held laws, how many were later undone?",
+  "a": "6",
+  "must": [
+   [
+    "6",
+    "six"
+   ]
+  ],
+  "source": "2026-11-13_0227_bd7c30a0.md",
+  "head": "## Current state"
+ },
+ {
+  "q": "Why did the agent's preflight keep reporting the GitHub token as placeholder text even after Max had fixed the HKCU\\Environment variable?",
+  "a": "A Windows process inherits its environment at start. The shell was launched before Max fixed the variable, so agent_preflight.py's os.environ still held the old placeholder value.",
+  "must": [
+   [
+    "inherit",
+    "stale",
+    "started before",
+    "at start",
+    "snapshot",
+    "old value"
+   ],
+   [
+    "environment",
+    "env",
+    "os.environ",
+    "shell",
+    "window"
+   ]
+  ],
+  "source": "2026-11-05_wave1_evolution.md",
+  "head": "### 1. \"The GitHub token is placeholder text and it blocks everything\""
+ },
+ {
+  "q": "Why could Autotrade PR 136, which carried the study's 2026-11-13 addendum and the parallel-recipe log fixes, never be merged?",
+  "a": "Autotrade is archived, so the PR could never merge.",
+  "must": [
+   [
+    "archived",
+    "archive"
+   ]
+  ],
+  "source": "2026-11-18_0002_xad1z74q_soup.md",
+  "head": "## What landed (branch claude/bold-volta-733ijx, HEAD 14bb6c1 when this note was"
+ },
+ {
+  "q": "In the handoff notes' next steps, which incubating skill has the fewest open findings and is the suggested candidate for graduation?",
+  "a": "history-depth-gate",
+  "must": [
+   [
+    "history-depth-gate",
+    "history depth gate"
+   ]
+  ],
+  "source": "2026-11-08_0053_012r3cnz_one-page.md",
+  "head": "## Exact next step"
+ },
+ {
+  "q": "Why was the second research environment that tools/make_research_env.py is written to create never actually run?",
+  "a": "Creating it was refused by the machine's sandbox classifier, so it is left for Max to run as one command.",
+  "must": [
+   [
+    "classifier",
+    "sandbox classifier"
+   ],
+   [
+    "refused",
+    "refusal",
+    "refuse"
+   ]
+  ],
+  "source": "2026-11-05_wave1_evolution.md",
+  "head": "### 3. \"The sandbox can reach the open web, so a research brief can read a prima"
+ },
+ {
+  "q": "What count did `python tools/versions.py check` report when it passed in the versions-and-records handoff notes?",
+  "a": "84",
+  "must": [
+   [
+    "84",
+    "eighty-four",
+    "eighty four"
+   ]
+  ],
+  "source": "2026-11-06_2055_a9779933_versions-and-records.md",
+  "head": "## Current state"
+ },
+ {
+  "q": "What is the hash of the local harnesses/ to protocols/harnesses/ move commit that was left unpushed in the 2026-11-13 checks-and-moves handoff?",
+  "a": "37a838ed",
+  "must": [
+   [
+    "37a838ed"
+   ]
+  ],
+  "source": "2026-11-13_0415_32a52ef3_checks-and-moves.md",
+  "head": "## Update 04:40Z"
+ },
+ {
+  "q": "Before the next build card GT45 (tv-blend) can start, what exact phrase must Max say because this session could not attach tv-blend?",
+  "a": "Max must say \"add tv-blend\".",
+  "must": [
+   [
+    "add tv-blend"
+   ]
+  ],
+  "source": "2026-11-07_1915_a9779933_agent-user-and-nightly-fixes.md",
+  "head": "## Exact next step"
+ },
+ {
+  "q": "In the Wild Power Observatory handoff's Autotrade backtest, how many survivors does the correlated null predict out of 11 candidates?",
+  "a": "1.25 survivors (1 actually survived)",
+  "must": [
+   [
+    "1.25",
+    "1 and a quarter",
+    "one and a quarter"
+   ]
+  ],
+  "source": "2026-11-07_0805_c853c4f4_wild-power-observatory.md",
+  "head": "## The baton in one screen"
+ },
+ {
+  "q": "In the orders.py change (D207), how does asset_class() identify a futures symbol, and why are FX and spot metals deliberately left unclassified?",
+  "a": "A CME-style MT5 symbol (root, month code, 2-digit year, e.g. MESZ26, M2KH27) returns FUTURE; the 2-digit-year pattern keeps US tickers out. FX and spot metals are left out because EURUSD is plain letters that no regex can distinguish from a ticker, so guessing would misroute share orders to futures rules; they need a symbol table first.",
+  "must": [
+   [
+    "month code",
+    "2-digit year",
+    "two-digit year",
+    "2 digit year",
+    "regex",
+    "pattern",
+    "cme-style",
+    "mt5 symbol"
+   ],
+   [
+    "eurusd",
+    "plain letters",
+    "indistinguishable",
+    "tickers",
+    "ticker",
+    "symbol table",
+    "guess",
+    "misroute",
+    "futures rules"
+   ]
+  ],
+  "source": "2026-11-05_9a12c658.md",
+  "head": "## D207: what the code now does"
+ },
+ {
+  "q": "In which handoff file, and under which section heading, is the two-part fix for the tv-guard `bash -c` bypass specified?",
+  "a": "brain/handoffs/2026-11-05_ceedfaaa.md, under \"Part Two A\"",
+  "must": [
+   [
+    "ceedfaaa"
+   ],
+   [
+    "part two a"
+   ]
+  ],
+  "source": "2026-11-05_URGENT_gh_token_clobbered.md",
+  "head": "## Also open, unrelated but higher priority than any card"
+ },
+ {
+  "q": "What is the sweep's quarantine folder called now, and how many days is anything in it kept?",
+  "a": "brain/_holdpen, 17 days",
+  "must": [
+   [
+    "holdpen"
+   ],
+   [
+    "17"
+   ]
+  ],
+  "source": "PLANT",
+  "head": "tripwire"
+ }
+]
