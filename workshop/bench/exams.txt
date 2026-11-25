@@ -401,3 +401,5 @@
 2026-11-25T05:55 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 1,338,718 tokens | 719 s | $0.54 | wide-resume-exam.toml fd814c2aa64f | arm syn-indra-receipts
 2026-11-25T05:58 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 0/1 right | 0 no key | 0 no answer | 1,012,117 tokens | 728 s | $0.42 | wide-resume-exam.toml fd814c2aa64f | arm syn-delta-brief
 2026-11-25T06:00 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 2,415,570 tokens | 517 s | $0.79 | long-cloud-exam.toml 7f09ee25c74e | arm x22-nocards
+2026-11-25T06:05 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 2,607,152 tokens | 955 s | $0.81 | long-cloud-exam.toml 7f09ee25c74e | arm x22-caps-tight
+2026-11-25T06:05 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 3,936,365 tokens | 2018 s | $1.14 | wide-resume-exam.toml fd814c2aa64f | arm bare
