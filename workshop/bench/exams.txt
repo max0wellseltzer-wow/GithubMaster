@@ -390,3 +390,5 @@
 2026-11-25T05:48 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 436,967 tokens | 199 s | $0.24 | wide-exam.toml c8fc1f123a30 | arm x-batch
 2026-11-25T05:49 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 898,455 tokens | 223 s | $0.34 | wide-exam.toml c8fc1f123a30 | arm lean-long~graphify.base
 2026-11-25T05:51 | /home/user/GithubMaster | sonnet | 0/1 right | 0 no key | 0 no answer | 531,512 tokens | 149 s | $0.19 | wide-exam.toml c8fc1f123a30 | arm race-short~rtk.base~graphify.base
+2026-11-25T05:53 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 1,062,390 tokens | 274 s | $0.32 | wide-exam.toml c8fc1f123a30 | arm x-outcap
+2026-11-25T05:53 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 962,163 tokens | 234 s | $0.29 | wide-exam.toml c8fc1f123a30 | arm x-brace
