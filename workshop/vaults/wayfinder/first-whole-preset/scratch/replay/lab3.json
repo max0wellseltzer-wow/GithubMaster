@@ -1,0 +1,108 @@
+{
+ "compactions in main sessions by time since the request before": {
+  "compaction with under 50 min": 230,
+  "compaction with 50+ min since the request before it": 28
+ },
+ "compactions, under 200k before: n, median before, median prompt after, median requests to the next one": [
+  207,
+  118033,
+  74114,
+  21.5
+ ],
+ "compactions, 200k and over before: n, median before, median prompt after, median requests to the next one": [
+  51,
+  617776,
+  80971,
+  220
+ ],
+ "contexts that compacted under 200k, by project: units, units rewriting after compactions, %, requests": {
+  "C--Users-Max": [
+   53003805,
+   11398085,
+   21.5,
+   3044
+  ],
+  "C--Autotrade": [
+   48656451,
+   7040422,
+   14.5,
+   2307
+  ],
+  "C--Users-Max-AppData-Local-Temp-tmpwby4o": [
+   91119,
+   63939,
+   70.2,
+   2
+  ],
+  "C--Users-Max-AppData-Local-Temp-tmpj-96o": [
+   50023,
+   22521,
+   45.0,
+   2
+  ],
+  "C--Users-Max-AppData-Local-Temp-tmpqxbia": [
+   46965,
+   24770,
+   52.7,
+   2
+  ],
+  "C--Users-Max-AppData-Local-Temp-claude-d": [
+   34967,
+   15162,
+   43.4,
+   2
+  ]
+ },
+ "idle returns by gap: n, units lost, % of that period's units": {
+  "before | 1 to 2 hours": [
+   66,
+   35428391,
+   2.5
+  ],
+  "before | 2 to 8 hours": [
+   86,
+   50807774,
+   3.6
+  ],
+  "before | 8 hours and more": [
+   42,
+   20447104,
+   1.4
+  ],
+  "last 14 days | 1 to 2 hours": [
+   41,
+   28845840,
+   10.3
+  ],
+  "last 14 days | 2 to 8 hours": [
+   33,
+   22616415,
+   8.1
+  ],
+  "last 14 days | 8 hours and more": [
+   26,
+   20114170,
+   7.2
+  ]
+ },
+ "units by period": {
+  "before": 1425435243,
+  "last 14 days": 280930616
+ },
+ "settings in force (compaction and cache keys only)": {
+  "C:\\Users\\Max\\.claude\\settings.json": {
+   "autoCompactEnabled": false,
+   "autoCompactWindow": 150000,
+   "idleCompaction": false
+  },
+  "C:\\Users\\Max\\.claude\\settings.local.json": {},
+  "C:\\GithubMaster\\.claude\\settings.json": {
+   "TOKEN_OPTIMIZER_READ_CACHE_MODE": "block"
+  },
+  "C:\\Autotrade\\.claude\\settings.json": {
+   "idleCompaction": false,
+   "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"
+  },
+  "C:\\autotrade.2\\.claude\\settings.json": {}
+ }
+}

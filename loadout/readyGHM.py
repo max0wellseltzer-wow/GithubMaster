@@ -61,7 +61,6 @@ def read_table(text: str) -> tuple[dict, dict]:
 
 PROGRAMS, NEEDS = read_table(TABLE.read_text(encoding="utf-8"))
 ME = f'python "{(G / "readyGHM.py").as_posix()}"'
-HOOK = f'python -B "{(G / "readyGHM.py").as_posix()}" --start "$CLAUDE_PROJECT_DIR"'
 WIDTH = 78
 
 
@@ -175,9 +174,10 @@ def install(gaps: dict, run=subprocess.run) -> list[str]:
 def start(repo: Path) -> str:
     """What the SessionStart hook prints: nothing while all is ready, else JSON with the banner for the owner
     and the order for the session."""
+    back = apply.settings_merge.piece(G / "presets/presetGHM.py").restore(repo)
     gaps = missing(workspace(repo))
     if not gaps:
-        return ""
+        return json.dumps({"systemMessage": back}) if back else ""
     stopped = ", ".join(dict.fromkeys(user for users in gaps.values() for user in users))
     return json.dumps({"systemMessage": "\n" + banner(gaps, repo.as_posix()),
                        "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext":
@@ -201,7 +201,7 @@ def selftest() -> int:
                  ("the table has every program, git first", list(PROGRAMS)[:1] == ["git"] and {"uv", "graphify", "rtk", "claude", "hc", "obsidian"} <= set(PROGRAMS)),
                  ("a | inside a command is kept", PROGRAMS["claude"][0].endswith("install.ps1 | iex\"")),
                  ("winget is asked nothing; another command is run as written",
-                  command("rtk")[-2:] == ACCEPT and command("graphify") == ["uv", "tool", "install", "graphifyy"]),
+                  command("rtk")[-2:] == ACCEPT and command("graphify") == ["uv", "tool", "install", "graphifyy[mcp]"]),
                  ("hc has no command", PROGRAMS["hc"][0] is None),
                  ("every row of NEEDS names a piece that is there",
                   all(any(s == k or (k.endswith(".") and s.startswith(k)) for s in short) for k in NEEDS))]

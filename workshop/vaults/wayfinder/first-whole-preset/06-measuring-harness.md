@@ -104,4 +104,5 @@ prompt of a main-session request was 334,175 tokens; a session's first prompt, r
 17.0% of main-session prompt tokens (31.0% for subagents), so most of what is read back is what a session gathered,
 not what it started with. Subagents made 43.7% of the requests and 43.9% of the cache writes; 67.3% of their
 requests ran on claude-opus-5-5 and 2.2% on claude-haiku-5-5. Tool results by byte-turns: Bash 53.4%, Read 29.0%,
-PowerShell 6.1%. Not measured: what the rest of a prompt is made of, and bytes per token.
+PowerShell 6.1%. What the rest of a prompt is made of, bytes per token, and the same ledger weighed by price:
+ticket 10.
