@@ -57,3 +57,16 @@ are not connected. A stray untracked `22-loadout/.claude/fresh-start.said` is hi
 7. CLOSE with the single point of failure (the meter: list-price weights, cache tier 5m vs 1h, read 0.1 vs 0.05,
    helpers counted) stressed under three weightings, the missing-pieces list, and the one next decider.
 8. ANTI-GAMING: these orders are META. One tag a turn, a five-line ledger; never build drift machinery.
+
+## Loadout per session (Max's LOADOUT CARD: at most three law files; project state a separate file, not law)
+Law files live in brain (`protocols/harnesses/`); this handoff is the project state, never law.
+| Session | Law files (max 3) |
+|---|---|
+| race, levers, cards | `start/kernel.md` + `discover/usage-discovery.md` + `stay-on-goal/goal-drift-detector.md` |
+| deep mine (auditing an existing corpus) | `start/kernel.md` + `audit/corpus-triage.md` + `stay-on-goal/goal-drift-detector.md` |
+Precedence (the card's): KERNEL Layer 0 arbitrates; behaviour questions KERNEL, method questions the harness;
+gates beat steering; the five-bin tallies are the deliverable, not apparatus.
+KERNEL orders this session broke, so watch them: 4 the ASIDE RULE (my two wrong numbers, "a third" for 29% and
+-13% for -9%, were both side remarks), 5 PRECISION HONESTY (5 runs a side certify about two digits, no more),
+7 VERIFY THE VERIFIER (split.py and every new meter run on a known answer first), 12 the FINAL SWEEP (a separate
+read for numbers not from a script, counts done in prose, precision beyond its gate) before any report.
