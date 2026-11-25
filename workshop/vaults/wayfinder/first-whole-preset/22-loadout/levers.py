@@ -37,6 +37,26 @@ VERDICTS = {
     "CAVEMAN_DEFAULT_MODE": ("COSTS once its load is counted", "E3"),
     "enabledPlugins": ("16 plugins COST; context7 COSTS", "ticket 17"),
     "outputStyle": ("TIE (saved prompts tie a plain ask)", "E7, provisional for output styles"),
+    # ticket 22-levers (2026-11-25): e68 t3, haiku, bare + one env, 5 v 5 (sit_levers.py; usage.txt arm lv-*)
+    "DISABLE_PROMPT_CACHING": ("COSTS +251% (the known answer; the meter sees it)", "22-levers lv-nocache 1 v 5"),
+    "CLAUDE_CODE_PROMPT_CACHE_TTL": ("SAVES-KNOWN: 5m cheaper with no person in the run, 1h for Max's chats",
+                                     "ticket 15 long-exam-5m, 3 v 3 (Gate 2; not rerun)"),
+    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": ("UNMEASURABLE on a short task: =5 never compacted (0 of 5)",
+                                        "22-levers lv-compact5 5 v 5"),
+    "CLAUDE_CODE_EFFORT_LEVEL": ("OPEN: low -14% median, ranges overlap base; decider a long task 5 v 5",
+                                 "22-levers lv-effort-low 5 v 5"),
+    "CLAUDE_CODE_DISABLE_THINKING": ("OPEN: -14% median, ~2% from tokens, rest cache noise; decider a long task",
+                                     "22-levers lv-nothink 5 v 5"),
+    "CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING": ("OPEN: -12% median, ranges overlap base; decider a long task",
+                                              "22-levers lv-noadaptive 5 v 5"),
+    "DISABLE_INTERLEAVED_THINKING": ("OPEN: TIE -6% on a short task; decider a long task", "22-levers lv-nointerleave 5 v 5"),
+    "MAX_THINKING_TOKENS": ("OPEN: TIE -7% at 1024 on a short task; decider a long task", "22-levers lv-think1k 5 v 5"),
+    "CLAUDE_CODE_MAX_OUTPUT_TOKENS": ("OPEN: TIE +1% at 2000, cap never reached; decider a task with long replies",
+                                      "22-levers lv-out2k 5 v 5"),
+    "BASH_MAX_OUTPUT_LENGTH": ("OPEN: TIE +3% at 2000 vs 12000, outputs small; decider a task with big outputs",
+                               "22-levers lv-bash2k 5 v 5"),
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": ("OPEN: TIE -4% at 2000 vs 8000; decider a task that reads big files",
+                                                "22-levers lv-read2k 5 v 5"),
 }
 KW = re.compile(r"TOKEN|MODEL|EFFORT|THINK|COMPACT|CACHE|OUTPUT|TOOL|SUBAGENT|AGENT|SKILL|MEMORY|CONTEXT|BUDGET|PROMPT"
                 r"|AUTO|TIMEOUT|BACKGROUND|FAST|ATTACHMENT|CLAUDE_MD|SUGGEST|SUMMAR|MCP|BASH")
@@ -84,12 +104,12 @@ def write(rows, path):
 
 
 def selftest():
-    rows = build(["CLAUDE_CODE_SUBAGENT_MODEL", "MAX_THINKING_TOKENS"],
+    rows = build(["CLAUDE_CODE_SUBAGENT_MODEL", "CLAUDE_EFFORT"],
                  {"env": {"CLAUDE_CODE_SUBAGENT_MODEL": "haiku", "GHM_HOME": "/x", "CLAUDE_CODE_GOAL_X": "0"},
                   "autoMemoryEnabled": False},
-                 {"CLAUDE_CODE_SUBAGENT_MODEL", "MAX_THINKING_TOKENS", "CLAUDE_CODE_GOAL_X"})
+                 {"CLAUDE_CODE_SUBAGENT_MODEL", "CLAUDE_EFFORT", "CLAUDE_CODE_GOAL_X"})
     by = {r["lever"]: r for r in rows}
-    assert by["MAX_THINKING_TOKENS"]["group"] == "thinking+effort" and by["MAX_THINKING_TOKENS"]["verdict"] == "untested"
+    assert by["CLAUDE_EFFORT"]["group"] == "thinking+effort" and by["CLAUDE_EFFORT"]["verdict"] == "untested"
     assert by["CLAUDE_CODE_SUBAGENT_MODEL"]["lean_long"] == '"haiku"'
     assert by["GHM_HOME"]["group"] == "not in binary"
     assert by["CLAUDE_CODE_GOAL_X"]["group"] == "other"      # read by the binary, missed by the keyword filter
