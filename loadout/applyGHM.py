@@ -270,7 +270,7 @@ def main(argv: list | None = None, ask=None) -> int:
     if a.plan:
         print("PLAN ONLY: nothing was installed. The same command without --plan installs these.")
         return 0
-    settings_merge.merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": ready.HOOK}]}]})
+    settings_merge.start_hook(repo, ready.G / "readyGHM.py")
     if (repo / RECORD).is_file():
         remember(repo, recorded, had_extra, had_without)    # one note, and a true one, even if a piece stops below
     for at, (piece, arguments, _) in enumerate(rows):

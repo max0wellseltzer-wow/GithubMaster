@@ -9,6 +9,7 @@ outputs pile up in scratch/out/: the sweep, or Max, clears them. Stacks on anyth
 (RTK's shortened output is usually under the limit, so this stays silent). Safe to run again.
 """
 
+import json
 import shutil
 import sys
 from pathlib import Path

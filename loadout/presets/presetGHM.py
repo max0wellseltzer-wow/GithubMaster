@@ -4,6 +4,7 @@
     python <GithubMaster>/loadout/presets/presetGHM.py show  <preset>
     python <GithubMaster>/loadout/presets/presetGHM.py apply <preset> <repo> [--install-tools]
     python <GithubMaster>/loadout/presets/presetGHM.py apply <preset> <repo> --local    # nothing git would see changes
+    python <GithubMaster>/loadout/presets/presetGHM.py restore <repo>      a fresh clone gets its recorded preset's limits back
     python <GithubMaster>/loadout/presets/presetGHM.py --selftest
 
 A stack is a list of pieces you may add to. A preset is not: it is one file (<preset>.json beside this
@@ -95,7 +96,14 @@ def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) 
         said.append(f"installed  {folder.relative_to(root).as_posix()}")
     sys.path.insert(0, str(G))
     import readyGHM as ready
-    ready.apply.settings_merge.merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": ready.HOOK}]}]})
+    ready.apply.settings_merge.start_hook(repo, ready.G / "readyGHM.py")
+    return said + limits(name, repo, preset) + outside(preset, repo)
+
+
+def limits(name: str, repo: Path, preset: dict | None = None) -> list[str]:
+    """Write a preset's limits, settings and steps into the workspace: .claude/settings.local.json, preset.md and
+    the record preset.txt. No installer is run."""
+    preset, said = preset or presets()[name], []
     claude = repo / ".claude"
     claude.mkdir(exist_ok=True)
     record, local = claude / "preset.txt", claude / "settings.local.json"
@@ -112,6 +120,10 @@ def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) 
     held = [key for key in wanted if key in settings]       # a setting Max set by hand is his
     settings.update({key: value for key, value in wanted.items() if key not in held})
     local.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    if (repo / ".git").exists():        # this clone's own file: git must not offer it for a commit
+        sys.path.insert(0, str(G))
+        import settings_merge
+        settings_merge.ignore(repo, [".claude/settings.local.json"], "a preset: its limits are this clone's own, put back by readyGHM")
     (claude / "preset.md").write_text("\n".join(preset["workflow"]) + "\n", encoding="utf-8")
     record.write_text(name + "\n" + json.dumps([key for key in preset["env"] if key not in kept]) + "\n"
                       + json.dumps([key for key in wanted if key not in held]) + "\n", encoding="utf-8")
@@ -120,7 +132,23 @@ def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) 
     said += [f"kept yours {key} (the preset wanted {json.dumps(wanted[key])})" for key in held]
     said += [f"kept yours {key}={env[key]} (the preset wanted {preset['env'][key]})" for key in kept]
     said.append(f"preset     {name}" + (f" (was {before[0]})" if before and before[0] != name else ""))
-    return said + outside(preset, repo)
+    return said
+
+
+def restore(repo: Path) -> str:
+    """Put a recorded preset's limits back in a clone that has none. settings.local.json is not in git, so a fresh
+    clone (another PC, a cloud session) had the preset's hooks from settings.json and none of its limits: a
+    cloud session in GithubMaster ran so on 2026-11-24. readyGHM's SessionStart hook calls this; Claude Code
+    takes up the file in the same session (seen live that day: the output style changed mid-session). A clone
+    that has a settings.local.json is left alone, whatever is in it: it is its owner's."""
+    record = Path(repo) / ".claude" / "preset.txt"
+    if (Path(repo) / ".claude" / "settings.local.json").exists() or not record.is_file():
+        return ""
+    name = (record.read_text(encoding="utf-8").splitlines() or [""])[0]
+    if name not in presets():
+        return ""
+    limits(name, Path(repo).resolve())
+    return f"preset {name}: its limits were put back in .claude/settings.local.json (the file is not in git, and this clone had none)"
 
 
 def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
@@ -299,6 +327,8 @@ if __name__ == "__main__":
             gaps = ready.missing([piece.split()[0] for piece in presets()[args[1]]["pieces"]])
         ready.shout(gaps, Path(args[2]).resolve().as_posix())
         print("\n".join(apply(args[1], Path(args[2]))))
+    elif args[:1] == ["restore"] and len(args) == 2:
+        print(restore(Path(args[1])) or "nothing to put back")
     else:
         print(__doc__)
         # Words it does not know are a refusal, not the guide: a setup script that ran `apply ... --local` on a
