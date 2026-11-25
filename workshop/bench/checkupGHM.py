@@ -141,6 +141,7 @@ PROJECT = {     # hook files that serve the repository and not one checkout of i
     "rtk_guard.py": "reads the permission rules in force, which are the main checkout's",
     "subagent_start.py": "runs the main checkout's SessionStart hooks and hands each the event, so each turns for itself",
     "skills_start.py": "prints the repo's list of skills, which is the owner's and the same in every checkout",
+    "forced_rules.py": "prints the repo's forced languages (.claude/forced/), which are the owner's and the same in every checkout",
     "graph_repos.py": "keeps one graph across repos, named for the main checkout",
     "herdr_guard.py": "judges a command by the folder the event names against every checkout of the repository, "
                       "which it asks git for (checkouts()): it turns its own way, for the root and all its worktrees at once",
