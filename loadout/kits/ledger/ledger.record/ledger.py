@@ -4,14 +4,20 @@
     python ledger.py decide --task T --model M --arm A --decided "cut" --because "COSTS, 3 runs a side"
     python ledger.py from-usage <usage.txt>      # every bench row not yet in the ledger
     python ledger.py show
+    python ledger.py --selftest
 
 The file (config/ledger.md unless --file) is indra's codebook form. L2 is the log: one row a run or a decision,
 only ever appended. L0 and L1 are rewritten from L2 at every write, so L1 holds one current line an arm on a task
 and model, and a changed decision keeps the old one as `was ... until DATE because WHY`. Two writers at once
-lose no row: a lock file is held for each write. Standard library only.
+lose no row: a lock file is held for each write. Files are read as UTF-8, with or without a byte order mark; a
+file that is not UTF-8 is refused by name and nothing is written. A bench row is taken only when its t, arm and q
+are plain one-line text (no `|`, no `#` in q) and its cost a finite number; any other row is skipped and counted,
+never guessed at, so two runs never share a key. A row of a two-phase question has `#<phase>` after its task.
+Standard library only.
 """
 
 import json
+import math
 import os
 import statistics
 import sys
@@ -22,8 +28,27 @@ HEAD = "# Ledger of runs (indra codebook form). Written by ledger.py; never edit
 L2 = "## L2 log (date|kind|task|model|arm|value|usd|transcript|row or reason)"
 
 
+def read(path: Path) -> str:
+    """The file's text, "" where there is none; a file that is not UTF-8 ends the run with one plain line."""
+    try:
+        return path.read_text(encoding="utf-8-sig") if path.is_file() else ""
+    except UnicodeDecodeError:
+        raise SystemExit(f"REFUSED: {path} is not UTF-8 text; save it as UTF-8 and run again. Nothing was written.")
+
+
+def money(usd) -> float | None:
+    """A cost as a finite number, or None: a bool, a word, NaN or infinity is no cost."""
+    if isinstance(usd, bool):
+        return None
+    try:
+        value = float(usd)
+    except (TypeError, ValueError):
+        return None
+    return value if math.isfinite(value) else None
+
+
 def log_rows(path: Path) -> list[list[str]]:
-    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    text = read(path)
     body = text.split(L2, 1)[1] if L2 in text else ""
     return [line.split("|", 8) for line in body.splitlines() if line.count("|") >= 8]
 
@@ -36,7 +61,7 @@ def render(rows: list[list[str]]) -> str:
         if kind == "run":
             a["runs"] += 1
             a["right"] += value == "RIGHT"
-            a["usd"] += [float(usd)] if usd else []
+            a["usd"] += [money(usd)] if money(usd) is not None else []
         elif a["decided"] != value:
             a["was"] = f"; was {a['decided']} until {date[:10]} because {rest}" if a["decided"] else ""
             a["decided"], a["since"] = value, date[:10]
@@ -71,7 +96,11 @@ def write(path: Path, new: list[list[str]]) -> int:
     try:
         rows = log_rows(path)
         have = {tuple(row[:6]) for row in rows}
-        fresh = [row for row in new if tuple(row[:6]) not in have]
+        fresh = []
+        for row in new:                                   # a row given twice in one batch is kept once too
+            if tuple(row[:6]) not in have:
+                have.add(tuple(row[:6]))
+                fresh.append(row)
         temp = path.with_suffix(".tmp")
         temp.write_text(render(rows + fresh), encoding="utf-8", newline="\n")
         os.replace(temp, path)
@@ -84,40 +113,57 @@ def clean(text: str) -> str:
     return " ".join(str(text).replace("|", "/").split())
 
 
-def usage_rows(usage: Path) -> list[list[str]]:
-    """A bench usage file's rows as ledger rows. The task carries the sheet's label and the machine, because rows
-    of another sheet label or another machine are another round and are never pooled."""
-    out = []
-    for line in usage.read_text(encoding="utf-8", errors="replace").splitlines():
+def read_usage(usage: Path) -> tuple[list[list[str]], int]:
+    """A bench usage file's rows as ledger rows, and how many lines were skipped as no run. The task carries the
+    sheet's label and the machine, because rows of another sheet label or another machine are another round and
+    are never pooled; and the phase, because two phases of one question are two measurements."""
+    out, skipped = [], 0
+    for line in filter(str.strip, read(usage).splitlines()):
         try:
-            r = json.loads(line) if line.startswith("{") else {}
+            r = json.loads(line)
         except ValueError:                      # a line cut short is no row
+            skipped += 1
             continue
-        if r.get("t"):                          # a row with no time cannot be named: skipped, never a KeyError
-            machine = "pc" if str(r.get("repo", ""))[1:2] == ":" else "cloud"
-            task = clean(f"{'@'.join(str(r.get('sheet', '')).split()[:2])}:{r.get('q', '')}@{machine}")
-            out.append([r["t"], "run", task, clean(r.get("model", "")), clean(r.get("arm", "")), r.get("verdict", ""),
-                        str(r.get("cost_list_usd", "")), clean(r.get("transcript", "")), clean(str(r.get("sheet", "")))])
-    return out
+        known = [r.get(k) for k in ("t", "arm", "q")] if isinstance(r, dict) else [None]
+        cost = r.get("cost_list_usd") if isinstance(r, dict) else None
+        usd = money(cost) if isinstance(cost, (int, float)) else None    # a cost written as text is not read as one
+        if usd is None or any(not isinstance(k, str) or not k or clean(k) != k for k in known) \
+                or "#" in r["q"] or r["t"].startswith("#"):
+            skipped += 1                        # written unchanged or not at all: two runs must never share a key
+            continue
+        machine = "pc" if str(r.get("repo", ""))[1:2] == ":" else "cloud"
+        phase = f"#{r['phase']}" if r.get("phase") is not None else ""
+        task = clean(f"{'@'.join(str(r.get('sheet', '')).split()[:2])}:{r['q']}{phase}@{machine}")
+        out.append([r["t"], "run", task, clean(r.get("model", "")), r["arm"], clean(r.get("verdict", "")),
+                    repr(usd), clean(r.get("transcript", "")), clean(str(r.get("sheet", "")))])
+    return out, skipped
+
+
+def usage_rows(usage: Path) -> list[list[str]]:
+    """read_usage's rows alone: what ledger.warm reads."""
+    return read_usage(usage)[0]
 
 
 def main(argv: list[str]) -> int:
     import argparse
     ap = argparse.ArgumentParser()
-    ap.add_argument("verb", choices=["add", "decide", "from-usage", "show"])
+    ap.add_argument("verb", choices=["add", "decide", "from-usage", "show", "selftest"])
     ap.add_argument("usage", nargs="?", type=Path)
     ap.add_argument("--file", type=Path, default=Path("config/ledger.md"))
     for name in ("task", "model", "arm", "verdict", "usd", "transcript", "row", "decided", "because", "date"):
         ap.add_argument("--" + name, default="")
     a = ap.parse_args(argv)
     now = a.date or time.strftime("%Y-%m-%dT%H:%M:%S")
+    if a.verb == "selftest":
+        return selftest()
     if a.verb == "show":
-        print(a.file.read_text(encoding="utf-8").split(L2)[0] if a.file.is_file() else "no ledger yet")
+        print(read(a.file).split(L2)[0] if a.file.is_file() else "no ledger yet")
         return 0
     if a.verb == "from-usage":
         if not (a.usage and a.usage.is_file()):
             ap.error("from-usage needs the usage file")
-        print(f"ledger: {write(a.file, usage_rows(a.usage))} rows added")
+        rows, skipped = read_usage(a.usage)
+        print(f"ledger: {write(a.file, rows)} rows added, {skipped} malformed skipped")
         return 0
     if not (a.task and a.model and a.arm):
         ap.error("--task, --model and --arm are required")
@@ -125,7 +171,8 @@ def main(argv: list[str]) -> int:
     if a.verb == "add":
         if a.verdict not in ("RIGHT", "WRONG"):
             ap.error("--verdict is RIGHT or WRONG")
-        float(a.usd or 0)
+        if a.usd and money(a.usd) is None:
+            ap.error("--usd is a finite number")
         row = [now, "run", *key, a.verdict, a.usd, clean(a.transcript), clean(a.row)]
     else:
         if not a.decided:
@@ -138,5 +185,54 @@ def main(argv: list[str]) -> int:
     return 0
 
 
+def selftest() -> int:
+    """Bad input planted one fault at a time: each is skipped and counted or refused, none loses or repeats a run."""
+    import contextlib
+    import io
+    import tempfile
+    bad = []
+    with tempfile.TemporaryDirectory() as folder:
+        usage, ledger = Path(folder) / "usage.txt", Path(folder) / "kept" / "ledger.md"
+        row = lambda t, usd, **more: json.dumps({"t": t, "repo": "C:/Shop/x", "arm": "bare", "model": "haiku",
+                                                 "sheet": "s.toml 1", "q": "find", "verdict": "RIGHT", "cost_list_usd": usd, **more})
+        good = [row("d1", 0.10), row("d2", 0.30, verdict="WRONG"), row("d3", 0.20), row("d4", 1.0, phase=1), row("d4", 2.0, phase=2)]
+        malformed = ["{not json", "[1, 2]", json.dumps({"t": "d5", "arm": "bare"}), row("d6", None), row("d6", float("nan")),
+                     row("d6", float("inf")), row("d6", True), row("d6", "0.5"), row(None, 0.1), row("#d6", 0.1),
+                     row("d6", 0.1, q="a#1"), row("d6", 0.1, q="a|b"), row("d6", 0.1, q="a\x0cb"), row("d6", 0.1, arm=" bare")]
+        usage.write_text("\ufeff" + "\n".join(good + malformed + [good[0]]), encoding="utf-8")   # a mark, no last line end
+        rows, skipped = read_usage(usage)
+        bad += [f"{skipped} lines skipped of the {len(malformed)} malformed"] * (skipped != len(malformed))
+        first = write(ledger, rows)
+        bad += [f"{first} runs kept of the 5 good ones (one given twice)"] * (first != 5)
+        bad += ["the same usage file added rows the second time"] * (write(ledger, usage_rows(usage)) != 0)
+        text = read(ledger)
+        bad += ["the two phases of one question were pooled"] * (
+            "[s.toml@1:find#1@pc|haiku|bare] runs 1" not in text or "[s.toml@1:find#2@pc|haiku|bare] runs 1" not in text)
+        bad += ["the three plain runs are not summed as one arm"] * (
+            "[s.toml@1:find@pc|haiku|bare] runs 3; right 2; usd 0.100-0.200-0.300" not in text)
+        ledger.write_text("\ufeff" + text.replace("|run|s.toml@1:find@pc|haiku|bare|RIGHT|0.2|", "|run|s.toml@1:find@pc|haiku|bare|RIGHT|nan|"),
+                          encoding="utf-8")       # a mark and a hand-made bad cost in the ledger itself
+        bad += ["a ledger with a byte order mark lost its rows"] * (write(ledger, []) != 0 or len(log_rows(ledger)) != 5)
+        bad += ["a NaN cost in the log was counted as a cost"] * ("usd 0.100-0.200-0.300" not in read(ledger))
+        for word in ("nan", "inf", "abc"):
+            try:
+                with contextlib.redirect_stderr(io.StringIO()):
+                    main(["add", "--file", str(ledger), "--task", "t", "--model", "m", "--arm", "a", "--verdict", "RIGHT", "--usd", word])
+                bad.append(f"--usd {word} was accepted")
+            except SystemExit:
+                pass
+        usage.write_text(row("d8", 0.10) + "\n", encoding="utf-16")
+        try:
+            usage_rows(usage)
+            bad.append("a usage file that is not UTF-8 was read")
+        except SystemExit as refusal:
+            bad += ["the refusal of a non-UTF-8 file does not name it"] * (str(usage) not in str(refusal))
+        bad += ["a refused file changed the ledger"] * (len(log_rows(ledger)) != 5)
+    for item in bad:
+        print("  " + item)
+    print("LEDGER FAILED" if bad else f"LEDGER OK (5 runs kept, {len(malformed)} malformed skipped, second read added 0)")
+    return 1 if bad else 0
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(["selftest"] if sys.argv[1:] == ["--selftest"] else sys.argv[1:]))   # the bench asks every piece this way
