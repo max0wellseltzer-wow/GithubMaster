@@ -32,11 +32,25 @@ Files for this ticket: `22-loadout/`.
 Rule found: ask the graph when a name is common (>10 grep hits); grep when it is rare. Not yet a bench row
 (chars, not billed tokens; one session).
 
+## Wave 2 (2026-11-25): every skill read for its mechanism. CUT as a verdict tool
+`brain/skills-extras/found/mechanism.py` -> `reverse-log.tsv`: 10,970 rows (ours 2,552 + found 8,418; 3,435 found are
+catalogue-only, "unread"). Scored by a separate session, blind, on 40 random skills: 9/40 agree (chance is 8/40);
+17/40 after tuning on those same 40 (optimistic). The scorer itself called 10/40 hard. Kept only to pick candidates.
+
+## Wave 3 (2026-11-25): the lamp race, 5 v 5 (E0's rule), haiku, task t3 (count merge callers; truth 43)
+| Arm | Right | Median list $ | Mean list $ | Turns |
+|---|---|---|---|---|
+| none | 5/5 | 0.0057 | 0.0071 | 7 5 5 4 7 |
+| lamp: one CLAUDE.md line, find.py over ours + found (11k) | 4/5 (one said 46) | 0.0039 (-32%) | 0.0042 (-41%) | 4 3 4 4 3 |
+| 60 installed | 5/5 | 0.0069 (+21%) | 0.0066 | 7 6 4 3 6 |
+Reading: the lamp still saves with 8,400 found skills behind it (fewer turns); per RIGHT answer -26% by mean.
+Installing 60 still costs. Limits: one short task that needs no skill; one model; the lamp's wrong answer is a
+miscount, not a lamp fault, until shown otherwise. Next: a task only a found skill solves, sonnet, a long session.
+
 ## Open, next waves
 - w2 reverse-engineer: classify every catalogued skill's mechanism by reading (rule / check / format / script /
   workflow), bench one representative per class 5 v 5, log `reverse-log.tsv` (skill, mechanism, row, verdict,
   removed). 888 skills x 10 runs is ~9,000 sessions: classes are benched, not every skill.
-- w3 the lamp race: `skills.finder` (one CLAUDE.md line) vs `skills.base` vs top-20 installed, long task, 5 v 5.
 - w4 levers: bench the untested levers most likely to move cost first (compaction, thinking/effort, cache TTL).
 - Fix `.mcp.json` for cloud (it is edit-denied: Max decides; a `--local` copy per OS is one way).
 - Max's 4,000+ library on his PC is not pushed: 2,552 here.
