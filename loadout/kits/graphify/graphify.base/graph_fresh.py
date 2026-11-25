@@ -132,7 +132,7 @@ def holds_repos() -> bool:
 def keep(wait: int = WAIT) -> str:
     """Rebuild the graph if it is behind and say what happened in one line ('' when there is nothing to say)."""
     if not shutil.which("graphify"):
-        return "THE CODE GRAPH IS OFF: graphify is not installed (uv tool install graphifyy). Tell " + OWNER + "."
+        return "THE CODE GRAPH IS OFF: graphify is not installed (uv tool install graphifyy[mcp]). Tell " + OWNER + "."
     if holds_repos():                  # a folder holding several repos (a multi-repo cloud session): each repo
         return ""                      # keeps its own graph; this folder has no code of its own to graph
     git_hooks()

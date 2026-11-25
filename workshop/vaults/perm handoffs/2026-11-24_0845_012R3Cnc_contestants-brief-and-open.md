@@ -14,6 +14,15 @@ still holds what a cloud session can and cannot use. This one holds the contest 
    stackables).
 3. The contest is paused by Max ("do not worry about the contest yet"). Do not start a round unasked.
 
+## Read this first: the rounds below are not valid as results
+
+After this note was written Max asked "is the contest valid?" It was not: the hidden test lay in every copy the
+bench made, and 7 of 43 sessions had opened it. The bench is fixed (a copy leaves out the sheet's folder and what
+the sheet lists under `hide`), every earlier wide-task row is a lead only, and the contest was started again on
+clean copies (all 36 arms once, then two more runs for the leaders). The "Round 1" column in the table below is
+from the void round. `TESTS.md` and ticket 17 hold the current state. Another session (012R3Cndw8) is re-running
+the read-saver arms on the fixed bench and will open a pull request against this branch.
+
 ## Every contestant (38: 4 references, 20 of the first set, 8 hybrids, 6 of the third set)
 
 All are presets in `loadout/presets/`. Every one was applied to a fresh repo (exit 0). Round 1 is one run each,

@@ -141,6 +141,7 @@ PROJECT = {     # hook files that serve the repository and not one checkout of i
     "rtk_guard.py": "reads the permission rules in force, which are the main checkout's",
     "subagent_start.py": "runs the main checkout's SessionStart hooks and hands each the event, so each turns for itself",
     "skills_start.py": "prints the repo's list of skills, which is the owner's and the same in every checkout",
+    "forced_rules.py": "prints the repo's forced languages (.claude/forced/), which are the owner's and the same in every checkout",
     "graph_repos.py": "keeps one graph across repos, named for the main checkout",
     "herdr_guard.py": "judges a command by the folder the event names against every checkout of the repository, "
                       "which it asks git for (checkouts()): it turns its own way, for the root and all its worktrees at once",
@@ -317,7 +318,7 @@ def backup() -> list:
 # ---- The words. The checks above prove the pieces work; these prove what is written about them is still true.
 # What they read: every page a newcomer is sent to, and every docstring. Not the archive (history), not
 # practices (Max's words, quoted as said), not insight notes (other people's words), not the handoff vault
-# (what a session saw then).
+# (what a session saw then), not a research run (it names pieces it proposes, which do not exist yet).
 HERE = ("loadout", "workshop", ".githooks", "bench", "maps", "vaults", "presets", *KINDS, "stacks", "practices")
 ELSEWHERE = ("docs/", "src/", "tests/", "tools/", "config/", "memory/", "dash/", "data/", "scratch/", "graphify-out/",
              ".claude/", ".obsidian/", ".git/", "~", "http")       # a path in a workspace, or outside this PC's GithubMaster
@@ -328,7 +329,7 @@ def pages() -> dict:
     """Every text a reader is sent to, by its repo path: the markdown and stack files, and each code file's docstrings."""
     if not WORDS:
         roots = (G, GM / "workshop" / "bench", GM / "workshop" / "maps", GM / "workshop" / "vaults")
-        skip = {"archived", "insights", "demo", "practices", "perm handoffs"}
+        skip = {"archived", "insights", "demo", "practices", "perm handoffs", "research"}
         docs = [GM / "README.md"] + sorted(p for root in roots for kind in ("*.md", "*.txt") for p in root.rglob(kind)
                                            if not skip & set(p.parts))
         WORDS.update({rel(p): p.read_text(encoding="utf-8", errors="replace") for p in docs if p.is_file()})

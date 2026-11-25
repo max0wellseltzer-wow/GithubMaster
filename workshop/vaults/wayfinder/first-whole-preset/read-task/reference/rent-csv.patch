@@ -1,0 +1,44 @@
+diff --git a/workshop/bench/benchGHM.py b/workshop/bench/benchGHM.py
+index c681983..443f09a 100644
+--- a/workshop/bench/benchGHM.py
++++ b/workshop/bench/benchGHM.py
+@@ -1266,6 +1266,21 @@ def rent(rows: list[dict] | None = None) -> list[str]:
+     return lines if len(lines) > 2 else ["no leave-one-out rows yet: run --exam with --arm <preset> --arm <preset>~<piece>"]
+ 
+ 
++def rent_csv(rows: list[dict] | None = None) -> list[str]:
++    """The rent ledger's comparisons, in rent()'s own order, as CSV lines: piece, preset, question, runs_with,
++    runs_without, absence_cost_usd, verdict. Read from the table rent() builds, so nothing is computed twice;
++    written with the csv module, so a field that holds a comma is quoted."""
++    import csv
++    import io
++    out = io.StringIO()
++    sheet = csv.writer(out, lineterminator="\n")
++    sheet.writerow(["piece", "preset", "question", "runs_with", "runs_without", "absence_cost_usd", "verdict"])
++    for line in rent(rows)[2:]:
++        piece, preset, question, runs, absence, *_between, verdict = (cell.strip() for cell in line.strip().strip("|").split("|"))
++        sheet.writerow([piece, preset.split(" ")[0], question.rsplit(" (", 1)[0], *runs.split("/"), absence, verdict])
++    return out.getvalue().splitlines()
++
++
+ CONTROL_DAYS = 7     # a control older than this against its other side is not today's control
+ 
+ 
+@@ -1697,6 +1712,7 @@ def main() -> int:
+     ap.add_argument("--paired", nargs=2, metavar=("ARM", "OTHER"), help="did ARM answer better than OTHER on the same frozen "
+                     "questions, or is it a tie: WIN, LOSS or TIE by an exact sign test over the questions that parted them "
+                     "(usage.txt rows; --model narrows it)")
++    ap.add_argument("--rent-csv", action="store_true", help="the rent ledger's comparisons as CSV lines")
+     ap.add_argument("--rent", action="store_true", help="what each piece of a preset bought: its leave-one-out arms "
+                     "in usage.txt against the whole preset, per question. Reads only")
+     ap.add_argument("--ttl", type=int, metavar="N", help="on the newest N transcripts: would a 5-minute prompt cache "
+@@ -1731,6 +1747,9 @@ def main() -> int:
+         lines = armer()
+         print("\n".join(lines))
+         return 1 if any("ARMED" not in line for line in lines[:-1]) else 0
++    if a.rent_csv:
++        print("\n".join(rent_csv()))
++        return 0
+     if a.rent:
+         print("\n".join(rent()))
+         return 0
