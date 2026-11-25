@@ -9,6 +9,7 @@ About 520 real headless sessions (`claude -p`) over haiku, sonnet and opus. Ever
 |---|---|---|
 | rtk pytest fix | `loadout/kits/rtk/rtk.base/rtk_guard.py` (`pytest_raw`) | at every session start, rtk's own config is told to leave `python -m pytest` raw, then proven by one probe |
 | `tools.core` | `loadout/kits/tools/tools.core/install.py` | denies every built-in tool except Bash, Read, Edit, Write, Glob, Grep, ToolSearch, Agent/Task and a few that cost ~0; honors `config/tools-kept.txt` |
+| fractal resume line | `loadout/kits/fractal/fractal.base/fractal.py` (`hook`, `TOLD`) | a resumed session already shown the root card gets one line, not the card again: -6 to -9% tokens, -8 to -12% $ |
 | `tests.autotest` | `loadout/kits/tests/tests.autotest/` | runs the tests after each .py edit and hands back the short result (opt-in: in no preset, see below) |
 | `tests.prefetch` | `loadout/kits/tests/tests.prefetch/` | a session that starts with failing tests gets them and the files they import (one-shot bug fixes); not in a preset |
 | `lean-long` | `loadout/presets/lean-long.json` | gains `tools.core` after `tools.lean` |
@@ -43,6 +44,13 @@ One old-build opus run passed every step's check but left the test suite failing
    Agent kept costs about +20% on a 6-step session; kept anyway (Max runs many-agent work).
 3. **Skills still work with the Skill tool denied**: a typed `/probe` and "use the probe skill" both ran it.
 4. **`skillListingBudgetFraction`**: 0.03 cut nothing here; 0.003 saved 4.4k; **0 loads every skill (34.6k)**.
+
+5. **Where a lean-long session's tokens go** (`kit/anat.py`: each piece of context weighed by its size times the
+   requests made after it, i.e. how often it is read again; 19 sonnet/opus sessions). Largest: Bash results 14.4k,
+   start-hook text on resume 14.1k, trim.pointer's replaced Bash output 11.0k, start-hook text at startup 10.4k.
+   Code the model wrote is small. The resume text was fractal's root card again at every resume, while the first
+   copy was still in the conversation (checked: a code only a startup hook printed was quoted after `--resume`,
+   3/3). Fixed in fractal.py. With the Skill tool kept (old build) the skill listing alone was 30k.
 
 ## Tried and not adopted
 
@@ -80,6 +88,7 @@ their filler modules trip the commit gate (dupes + island checks), and only Max 
 | `kit/run.py` | one-shot runner: arms are stacks of layers (CLI flags, env, settings, CLAUDE.md, hooks dropped) |
 | `kit/run_long.py` | 6-step one-conversation runner with hidden graders |
 | `kit/run_real.py` | the same 6 steps on a folder a preset was really applied to |
+| `kit/anat.py` | token anatomy of saved transcripts: `python3 kit/anat.py ~/.claude/projects/<run dir>/*.jsonl` |
 | `kit/score.py` | median table: `python3 kit/score.py runs/*.jsonl` |
 | `kit/rtkcheck.py`, `kit/rtkcases.txt` | rtk rewrite audit (no model) |
 | `kit/deny*.json`, `kit/sk0003.json` | the tool-cut settings tested; `kit/alltools.json` = a cloud session's tool list |
