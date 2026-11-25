@@ -11,7 +11,9 @@ what exists, and a session asking the graph must not be answered with it.
 
 .mcp.json stays at the repo root under that name: it is the one place Claude Code reads a project's MCP
 servers from. It names a program that is started with every session, so sessions are denied Edit and Write
-on it; only this installer (settings_merge.mcp_server) changes it.
+on it; only this installer (settings_merge.mcp_server) changes it. The program it names is graph_serve.py,
+copied beside the other hooks: it finds the python graphify was installed with on this PC, so the same .mcp.json
+works for any user, on Windows, Linux and in a cloud session (it named C:/Users/Max/... until 2026-11-24).
 """
 
 import argparse
@@ -26,15 +28,18 @@ sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
 GRAPHIFY_PY = Path.home() / "AppData/Roaming/uv/tools/graphifyy/Scripts/python.exe"
+# no path of one PC: Claude Code starts a project's servers in the project folder (seen live 2026-11-24, with and
+# without CLAUDE_PROJECT_DIR set), and graph_serve.py finds graphify's python itself
+SERVER = {"command": "python", "args": ["-B", "${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/graph_serve.py"]}
 HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/graph_fresh.py"'
 ARCHIVES = ["archived/", "archive/", "90-archive/"]
 
 
 def install(repo: Path, build: bool = True) -> None:
     repo = Path(repo).resolve()
-    graph = (repo / "graphify-out/graph.json").as_posix()
-    settings_merge.mcp_server(repo, "graphify", {"command": GRAPHIFY_PY.as_posix(),
-                                                 "args": ["-m", "graphify.serve", graph]})
+    (repo / ".claude" / "hooks").mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(HERE / "graph_serve.py", repo / ".claude" / "hooks" / "graph_serve.py")
+    settings_merge.mcp_server(repo, "graphify", SERVER)
     settings_merge.ignore(repo, ["graphify-out/"], "graphify.base: the graph is rebuilt, never committed")
     # .gitattributes: graphify's hook install writes it (its merge driver), at install or at a later session start
     settings_merge.allow_new(repo, [".mcp.json", ".graphifyignore", ".gitattributes"], "graphify.base")
