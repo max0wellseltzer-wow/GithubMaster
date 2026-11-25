@@ -373,7 +373,8 @@ def meter(repo: Path, runs: int = 5) -> list[str]:
     folders, and a transcript's durationMs is not a hook's own run time (perm handoff 2026-11-17). So each hook is run
     `runs` times per event it answers, in a throwaway git worktree of the workspace (a hook that rebuilds or writes
     does it there), and its median milliseconds and the bytes it prints are reported. A hook slower than two seconds
-    is run once. Nothing is written: the table is printed. Returns its lines."""
+    is run once; an async hook is listed and not run, since no turn waits for it. Nothing is written: the table is
+    printed. Returns its lines."""
     import statistics
 
     repo = Path(repo).resolve()
@@ -401,6 +402,13 @@ def meter(repo: Path, runs: int = 5) -> list[str]:
                         continue
                     for hook in group.get("hooks", []):
                         command = hook.get("command", "").replace("$CLAUDE_PROJECT_DIR", work.as_posix())
+                        words = shlex.split(command) if command.count('"') % 2 == 0 else command.split()
+                        at = next((i for i, word in enumerate(words) if word.endswith(".py")), None)
+                        name = command if at is None else " ".join(   # the script, and its flags without a path
+                            [Path(words[at]).name] + [word for word in words[at + 1:] if "/" not in word])
+                        if hook.get("async"):                      # Claude Code runs it in the background: no turn waits
+                            out.append(f"| {event}{' ' + tool if tool else ''} | `{name[:60]}` | async, not timed | - | - |")
+                            continue
                         times, size, code = [], 0, ""
                         for _ in range(runs):
                             began = time.perf_counter()
@@ -415,10 +423,6 @@ def meter(repo: Path, runs: int = 5) -> list[str]:
                                 break
                         median = statistics.median(times)
                         total += median
-                        words = shlex.split(command) if command.count('"') % 2 == 0 else command.split()
-                        at = next((i for i, word in enumerate(words) if word.endswith(".py")), None)
-                        name = command if at is None else " ".join(   # the script, and its flags without a path
-                            [Path(words[at]).name] + [word for word in words[at + 1:] if "/" not in word])
                         out.append(f"| {event}{' ' + tool if tool else ''} | `{name[:60]}` | {median:.0f} | {size} | {code} |")
             out += ["", f"Sum of the medians: {total:.0f} ms. A tool call pays only its own event's rows."]
         finally:
