@@ -88,10 +88,19 @@ Measured on this session's own transcript (split.py replays, list-price ratios):
 - separate compilation: fresh start with a 3k handoff and 15k re-read: best fixed threshold -11%; the ski
   rule -13%; with a start 46k smaller -38%, 60k smaller and a split at 80k -45%. Short sessions: never split.
 These are a model of real turns, not a race. A 5 v 5 race of a long task, told vs not told, is next.
+CORRECTED by a skeptic (a separate session told to refute, 2026-11-25): this session's cache writes were all the
+1-hour tier (2x, not 1.25x) and its helpers were left out. Re-priced (split.py now prices each write tier and
+takes `--helpers`): ski rule -9% lead only, -5% with helpers; 46k smaller start + ski, helpers counted, -20%
+(was -38%). Helpers were 39% of this session's whole spend (3.13M of 8.0M units): agent count is a lever as big
+as the prefix (Max's mined rule, trailofbits row).
 
 Crossbreed 1 built: `loadout/kits/budget/budget.fresh` (ski rental from the web, D201 + token_usage_guide from
 Max, split.py from this session): a Stop hook tells the owner once when a fresh session has become cheaper.
 Selftest ok; installed in this session's folder; replayed it would have spoken at turn 60 (152k context).
+A second skeptic found 4 defects, all fixed: a missing hook file made python exit 2 (a Stop hook's "block"; the
+command is now guarded), an unwritable mark repeated the line every reply (now silent), no `from __future__
+import annotations` (Python < 3.10), and the fresh start was priced at 1.25x (now the transcript's real tier).
+Its reset after a /compact differs from split.py's and is not yet replayed on a real /compact.
 Crossbreed 2, next: the prefix diet. What fills the cloud chat's extra ~46k (the remote-session tools'
 descriptions, connector notes, the skill listing) is set by the platform, not by settings found so far; the
 levers map lists the candidates. Max's own top picks from the mining: snapshot + addenda handoff (cache-stable

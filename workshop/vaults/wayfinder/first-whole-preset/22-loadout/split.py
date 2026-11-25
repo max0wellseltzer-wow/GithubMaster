@@ -1,6 +1,6 @@
 """Separate compilation for sessions: what a long session would have cost cut into short ones joined by handoffs.
 
-Usage: split.py TRANSCRIPT.jsonl [--handoff 3000] [--reorient 15000] [--prefix-cut N]   one table: S (context at which a fresh
+Usage: split.py TRANSCRIPT.jsonl [--handoff 3000] [--reorient 15000] [--prefix-cut N] [--helpers DIR]   one table: S (context at which a fresh
                                                                        session starts) -> cost vs the real one
        split.py --selftest
 
@@ -19,8 +19,16 @@ whether the work after a split is as good (a weaker handoff can cost turns); the
 """
 import json
 import sys
+from pathlib import Path
 
 W = dict(inp=1.0, cw=1.25, cr=0.1, out=5.0)
+TIERS = {"1h": 0, "5m": 0}       # cache-write tokens per tier seen by turns(); price_writes() sets W["cw"] from them
+
+
+def price_writes():
+    """Cache writes at their real tier: 5-minute 1.25x, 1-hour 2x (a skeptic found this session's were all 1h)."""
+    n = TIERS["1h"] + TIERS["5m"]
+    W["cw"] = (2.0 * TIERS["1h"] + 1.25 * TIERS["5m"]) / n if n else 1.25
 
 
 def turns(path):
@@ -35,6 +43,9 @@ def turns(path):
         if m.get("type") != "assistant" or not u or mid in seen:
             continue
         seen.add(mid)
+        cc = u.get("cache_creation") or {}
+        TIERS["1h"] += cc.get("ephemeral_1h_input_tokens", 0)
+        TIERS["5m"] += cc.get("ephemeral_5m_input_tokens", 0)
         out.append(dict(inp=u.get("input_tokens", 0), cw=u.get("cache_creation_input_tokens", 0),
                         cr=u.get("cache_read_input_tokens", 0), out=u.get("output_tokens", 0)))
     return out
@@ -99,20 +110,28 @@ def shrink(ts, cut):
     return out
 
 
-def table(path, H=3000, R=15000, cut=0):
+def table(path, H=3000, R=15000, cut=0, helpers=None):
     real_ts = turns(path)
+    price_writes()
+    fixed = 0.0                    # helpers are their own sessions: a split of the lead does not change them
+    if helpers:
+        for h in sorted(Path(helpers).glob("*.jsonl")):
+            fixed += sum(cost(t) for t in turns(h))
     ts = shrink(real_ts, cut) if cut else real_ts
-    real = sum(cost(t) for t in real_ts)
+    real = sum(cost(t) for t in real_ts) + fixed
     if cut:
-        lean = sum(cost(t) for t in ts)
+        lean = sum(cost(t) for t in ts) + fixed
         print(f"prefix {cut:,} tokens smaller, no splits: {100 * (lean - real) / real:+.0f}%")
     peak = max(t["inp"] + t["cw"] + t["cr"] for t in ts)
-    rows = [f"turns {len(ts)}, peak context {peak:,}, real cost {real:,.0f} units; handoff {H:,}, re-read {R:,}",
+    rows = [f"turns {len(ts)}, peak context {peak:,}, real cost {real:,.0f} units (helpers {fixed:,.0f}); cache write "
+            f"{W['cw']:.2f}x; handoff {H:,}, re-read {R:,}",
             "S (fresh start at)   splits   cost      vs real"]
     for S in (40_000, 60_000, 80_000, 120_000, 160_000, 250_000):
         c, n = simulate(ts, S, H, R)
+        c += fixed
         rows.append(f"{S:>8,}            {n:>4}    {c:>9,.0f}  {100 * (c - real) / real:+.0f}%")
     c, n = ski(ts, H, R)
+    c += fixed
     rows.append(f"ski rule            {n:>4}    {c:>9,.0f}  {100 * (c - real) / real:+.0f}%")
     return "\n".join(rows)
 
@@ -139,6 +158,7 @@ if __name__ == "__main__":
         H = int(a[a.index("--handoff") + 1]) if "--handoff" in a else 3000
         R = int(a[a.index("--reorient") + 1]) if "--reorient" in a else 15000
         cut = int(a[a.index("--prefix-cut") + 1]) if "--prefix-cut" in a else 0
-        print(table(a[0], H, R, cut))
+        hp = a[a.index("--helpers") + 1] if "--helpers" in a else None
+        print(table(a[0], H, R, cut, hp))
     else:
         sys.exit(__doc__)
