@@ -885,3 +885,6 @@
 2026-11-27T22:45 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 2,580,554 tokens | 435 s | $0.82 | long-cloud-exam.toml 7f09ee25c74e | arm x22b-rule-recite
 2026-11-27T22:47 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 2,315,853 tokens | 480 s | $0.89 | long-cloud-exam.toml 7f09ee25c74e | arm x22b-compact-70
 2026-11-27T22:53 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 2,224,397 tokens | 453 s | $0.75 | long-cloud-exam.toml 7f09ee25c74e | arm x22-rule-grep-first
+2026-11-27T23:03 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 2,205,426 tokens | 486 s | $0.62 | long-cloud-exam.toml 7f09ee25c74e | arm lean-auto
+2026-11-27T23:04 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 2,099,645 tokens | 553 s | $0.63 | long-cloud-exam.toml 7f09ee25c74e | arm lean-auto
+2026-11-27T23:06 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 2,582,614 tokens | 650 s | $0.70 | long-cloud-exam.toml 7f09ee25c74e | arm lean-auto
