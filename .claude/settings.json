@@ -187,7 +187,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/rtk/rtk.base/rtk_guard.py\"",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/shrink/rtk/rtk.base/rtk_guard.py\"",
             "timeout": 1800
           }
         ]
@@ -254,7 +254,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/graphify/graphify.base/graph_fresh.py\"",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/graphify/graphify.base/graph_fresh.py\"",
             "timeout": 1800
           }
         ]
@@ -263,7 +263,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/graphify/graphify.base+map/graph_map.py\"",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/graphify/graphify.base+map/graph_map.py\"",
             "timeout": 1800
           }
         ]
@@ -272,7 +272,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/rtk/rtk.base/rtk_guard.py\" --start",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/shrink/rtk/rtk.base/rtk_guard.py\" --start",
             "timeout": 1800
           }
         ]
@@ -290,7 +290,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/fractal/fractal.base/fractal.py\" hook",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/fractal/fractal.base/fractal.py\" hook",
             "timeout": 1800
           }
         ]
@@ -329,7 +329,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/cache/cache.keep/cache_keep.py\"",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/limit/cache/cache.keep/cache_keep.py\"",
             "timeout": 1800
           }
         ]

@@ -60,7 +60,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 
 ## The kinds in `loadout/`
 
-A piece is `loadout/<kind>/<thing>/<thing>.<variant>/`, installed with `python <piece>/install.py <repo>`.
+A piece is `loadout/<kind>/<thing>/<thing>.<variant>/` (a kit: `loadout/kits/<group>/<thing>/...`), installed with `python <piece>/install.py <repo>`.
 A start is the one exception: it has no `install.py`, and is run by its own script on a new folder (first table).
 Each file's docstring is its documentation; there is no second page per piece.
 Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, written by the bench.
@@ -74,6 +74,20 @@ Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, writ
 | `stacks/` | names a list of pieces; `applyGHM.py <repo> <stack>` installs one and records it in the workspace |
 | `presets/` | a whole way of working in one `<preset>.json`: its pieces, limits and steps, fixed together. `presets/presetGHM.py list` shows them; `apply <preset> <repo>` installs one or changes nothing. `use/` holds the ways of working, `experiments/` the bench arms; the next table says which preset fits which situation |
 | `practices/` | Max's own words on ways of working no hook can enforce |
+
+### The kit groups
+
+A kit sits one folder deeper, in its group: `loadout/kits/<group>/<thing>/<thing>.<variant>/`.
+A piece is found by its name alone (`rtk.base`), so a stack or workspace that recorded the old path
+(the same path without its group folder) still works.
+
+| Group | What it does | Kits |
+|---|---|---|
+| `kits/find/` | read less to find things | fractal, graphify, index, reads, recall, route |
+| `kits/shrink/` | shorter output and replies | rtk, trim, caveman |
+| `kits/remember/` | state across clears and sessions | memory, packet, savepoint, compact, shutdown, obsidian, templates |
+| `kits/limit/` | what a session may spend or use | budget, cache, deny, goal, plugins, tools, skills, subagents |
+| `kits/test/` | tests, bug hunting, run records | tests, lift, bisect, ledger |
 
 ### Which preset for which situation
 
@@ -167,7 +181,7 @@ Every word this repo coined, in one place. The six kinds are in the table above.
 | `checks/dupes/dupes.clones` | session end, commit | a twin that arrived by any other route; a copied function body |
 | `checks/rebuild/rebuild.island` | session end, commit | a block of new code that uses nothing the repo had and that nothing uses |
 | `checks/rebuild/rebuild.judge` | session end, commit | a new file that does an existing file's job under new names. One small-model call, only when there is new code. In no start: install it where rebuilds hurt |
-| `kits/graphify/graphify.base+repos` | session start, before a new file | building what another repo already has: the repos in `config/repos.txt` are kept as one graph, and a name another repo defines is pointed at |
+| `kits/find/graphify/graphify.base+repos` | session start, before a new file | building what another repo already has: the repos in `config/repos.txt` are kept as one graph, and a name another repo defines is pointed at |
 
 A deliberate twin or second build is Max's decision: one line in the workspace's `config/twins-allowed.txt`,
 or for a whole workspace in `C:/Program Files/ClaudeCode/sacred/rebuilds-allowed.txt`. That second file is not

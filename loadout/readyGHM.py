@@ -195,7 +195,7 @@ def selftest() -> int:
     short = [piece.rsplit("/", 1)[-1] for piece in apply.installable()]
     try:
         cases = [("lean needs git and rtk only", list(needs(lineup("lean"))) == ["git", "rtk"]),
-                 ("lean without rtk.base needs git only", list(needs(lineup("lean", ["kits/rtk/rtk.base"]))) == ["git"]),
+                 ("lean without rtk.base needs git only", list(needs(lineup("lean", ["kits/shrink/rtk/rtk.base"]))) == ["git"]),
                  ("swarm needs graphify through uv, and hc and claude for helpers",
                   {"uv", "graphify", "hc", "claude"} <= set(needs(lineup("swarm")))),
                  ("no pieces, no programs", needs([]) == {}),
@@ -207,7 +207,7 @@ def selftest() -> int:
                  ("every row of NEEDS names a piece that is there",
                   all(any(s == k or (k.endswith(".") and s.startswith(k)) for s in short) for k in NEEDS))]
         there = lambda name: name in ("git", "uv")      # noqa: E731
-        gaps = missing(["kits/rtk/rtk.base", "kits/graphify/graphify.base+map", "kits/fractal/fractal.herdr"])
+        gaps = missing(["kits/shrink/rtk/rtk.base", "kits/find/graphify/graphify.base+map", "kits/find/fractal/fractal.herdr"])
         text = banner(gaps, "C:/w")
         cases += [("the banner names what is missing, what it stops and its fix", all(s in text for s in
                    ("rtk", "rtk-ai.rtk", "graphify.base+map", "graphifyy", "hc", "by hand", "C:/w --install-tools"))),

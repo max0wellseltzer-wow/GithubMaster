@@ -30,7 +30,7 @@ index 08750ea..779b43f 100644
 +
 +
  def find_piece(name: str, root: Path = G) -> Path:
-     """`rtk.base` -> loadout/kits/rtk/rtk.base. A name with a `+option` falls back to the piece without it."""
+     """`rtk.base` -> loadout/kits/shrink/rtk/rtk.base. A name with a `+option` falls back to the piece without it."""
      for want in dict.fromkeys([name, name.split("+")[0]]):
 @@ -194,6 +203,10 @@ if __name__ == "__main__":
      if args[:1] == ["list"]:

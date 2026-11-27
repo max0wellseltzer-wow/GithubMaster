@@ -26,7 +26,7 @@ class Dry(type(Path())):
         pass
 
 
-trim = settings_merge.piece(G / "kits/trim/trim.pointer/trim_pointer.py")
+trim = settings_merge.piece(G / "kits/shrink/trim/trim.pointer/trim_pointer.py")
 trim.Path = Dry
 CONFIGS = [(6000, 40, 40), (4000, 40, 40), (3000, 30, 30), (2000, 20, 20), (6000, 20, 20), (4000, 20, 20)]
 size = lambda text: len(text.encode("utf-8", "replace"))  # noqa: E731

@@ -1,8 +1,8 @@
 # A lean workspace for long talks (many questions in one session): lean, plus the caveman plugin on in the repo.
 # Ticket 22-E2: 13% cheaper over 8 replies; ties on build work; costs 28% more on a one-question session.
-# The hook-only caveman pieces (kits/caveman/caveman.core, .gate, .sub, .later) stay stackable: each TIED.
-kits/deny/deny.base
-kits/rtk/rtk.base
-kits/plugins/plugins.lean
-kits/plugins/plugins.on --on caveman@caveman
+# The hook-only caveman pieces (kits/shrink/caveman/caveman.core, .gate, .sub, .later) stay stackable: each TIED.
+kits/limit/deny/deny.base
+kits/shrink/rtk/rtk.base
+kits/limit/plugins/plugins.lean
+kits/limit/plugins/plugins.on --on caveman@caveman
 guards/herdr/herdr.verbs

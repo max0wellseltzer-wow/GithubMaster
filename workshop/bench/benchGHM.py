@@ -4,7 +4,7 @@ never edit it by hand.
     python <GithubMaster>/workshop/bench/benchGHM.py              # every pair, the named stacks, the selftests
     python <GithubMaster>/workshop/bench/benchGHM.py --stacks     # only the named stacks and their measurements (fast)
     python <GithubMaster>/workshop/bench/benchGHM.py --selftests  # only every piece's own --selftest (seconds)
-    python <GithubMaster>/workshop/bench/benchGHM.py --stack starts/seed/seed.base kits/deny/deny.base ...
+    python <GithubMaster>/workshop/bench/benchGHM.py --stack starts/seed/seed.base kits/limit/deny/deny.base ...
                                                        # install these in order, say whether the stack holds
     python <GithubMaster>/workshop/bench/benchGHM.py --incidents  # type every real mistake in incidents.txt into
                                                        # a real session; about a cent and 20 seconds each
@@ -95,12 +95,12 @@ STARTS = {
 VAULT = ["--templates", "docs/00-templates", "--new-notes", "docs/70-research/ideas"]
 ARGS = {
     "checks/gate/gate.base": ["--check", "python -c pass"],
-    "kits/templates/templates.base": ["--dest", "docs/00-templates"],
-    "kits/obsidian/obsidian.base": VAULT,
-    "kits/obsidian/obsidian.base+dash": VAULT,
-    "kits/graphify/graphify.base": ["--no-graph"],
-    "kits/graphify/graphify.base+map": ["--no-graph"],
-    "kits/plugins/plugins.on": ["--on", "caveman@caveman"],      # for the pair grid, where no stack file names a plugin for it
+    "kits/remember/templates/templates.base": ["--dest", "docs/00-templates"],
+    "kits/remember/obsidian/obsidian.base": VAULT,
+    "kits/remember/obsidian/obsidian.base+dash": VAULT,
+    "kits/find/graphify/graphify.base": ["--no-graph"],
+    "kits/find/graphify/graphify.base+map": ["--no-graph"],
+    "kits/limit/plugins/plugins.on": ["--on", "caveman@caveman"],      # for the pair grid, where no stack file names a plugin for it
 }
 REASONS = [
     (r"already has a layout guard", "duplicate-guard"),
@@ -111,24 +111,24 @@ REASONS = [
 EXPECT = {
     ("starts/seed/seed.base", "guards/layout/layout.project"): "duplicate-guard",
     ("starts/seed/seed.base", "guards/rules/rules.base"): "ok",
-    ("starts/seed/seed.base", "kits/deny/deny.base"): "ok",
-    ("starts/seed/seed.base", "kits/templates/templates.base"): "ok",
-    ("starts/seed/seed.base", "kits/obsidian/obsidian.base"): "ok",
-    ("starts/seed/seed.base", "kits/graphify/graphify.base"): "ok",
+    ("starts/seed/seed.base", "kits/limit/deny/deny.base"): "ok",
+    ("starts/seed/seed.base", "kits/remember/templates/templates.base"): "ok",
+    ("starts/seed/seed.base", "kits/remember/obsidian/obsidian.base"): "ok",
+    ("starts/seed/seed.base", "kits/find/graphify/graphify.base"): "ok",
     ("guards/layout/layout.project", "checks/sweep/sweep.project"): "ok",
-    ("kits/deny/deny.base", "checks/sweep/sweep.project"): "needs-layout.project",
-    ("kits/deny/deny.base", "checks/gate/gate.base"): "ok",
-    ("kits/deny/deny.base", "checks/dupes/dupes.clones"): "needs-dupes.graph",
-    ("kits/deny/deny.base", "checks/rebuild/rebuild.island"): "needs-dupes.graph",
-    ("kits/deny/deny.base", "checks/rebuild/rebuild.judge"): "needs-dupes.graph",
-    ("kits/deny/deny.base", "kits/obsidian/obsidian.base+canvas"): "needs-graphify.base+map",
-    ("kits/graphify/graphify.base+map", "kits/obsidian/obsidian.base+canvas"): "needs-obsidian.base",
+    ("kits/limit/deny/deny.base", "checks/sweep/sweep.project"): "needs-layout.project",
+    ("kits/limit/deny/deny.base", "checks/gate/gate.base"): "ok",
+    ("kits/limit/deny/deny.base", "checks/dupes/dupes.clones"): "needs-dupes.graph",
+    ("kits/limit/deny/deny.base", "checks/rebuild/rebuild.island"): "needs-dupes.graph",
+    ("kits/limit/deny/deny.base", "checks/rebuild/rebuild.judge"): "needs-dupes.graph",
+    ("kits/limit/deny/deny.base", "kits/remember/obsidian/obsidian.base+canvas"): "needs-graphify.base+map",
+    ("kits/find/graphify/graphify.base+map", "kits/remember/obsidian/obsidian.base+canvas"): "needs-obsidian.base",
     ("guards/dupes/dupes.graph", "checks/dupes/dupes.clones"): "first:needs-graphify.base",
-    ("kits/deny/deny.base", "guards/dupes/dupes.graph"): "needs-graphify.base",
-    ("kits/graphify/graphify.base", "guards/dupes/dupes.graph"): "ok",
-    ("kits/graphify/graphify.base+map", "guards/dupes/dupes.graph"): "ok",
-    ("kits/deny/deny.base", "kits/memory/memory.graph"): "needs-memory.base",
-    ("kits/memory/memory.base", "kits/memory/memory.graph"): "ok",
+    ("kits/limit/deny/deny.base", "guards/dupes/dupes.graph"): "needs-graphify.base",
+    ("kits/find/graphify/graphify.base", "guards/dupes/dupes.graph"): "ok",
+    ("kits/find/graphify/graphify.base+map", "guards/dupes/dupes.graph"): "ok",
+    ("kits/limit/deny/deny.base", "kits/remember/memory/memory.graph"): "needs-memory.base",
+    ("kits/remember/memory/memory.base", "kits/remember/memory/memory.graph"): "ok",
 }
 
 
@@ -199,7 +199,7 @@ def stack_args(name: str) -> dict[str, list]:
 # tool at once. The stack files themselves are proven below them. "project alone" goes through applyGHM.py itself.
 STACKS = {
     "seed alone": ["starts/seed/seed.base"],
-    "lean": ["starts/seed/seed.base", "kits/deny/deny.base", "kits/rtk/rtk.base", "kits/plugins/plugins.lean",
+    "lean": ["starts/seed/seed.base", "kits/limit/deny/deny.base", "kits/shrink/rtk/rtk.base", "kits/limit/plugins/plugins.lean",
              "guards/herdr/herdr.verbs"],
     "knowing": ["starts/seed/seed.base", *stack_file("knowing")],
     "project alone": ["starts/project/project.base"],
@@ -641,7 +641,7 @@ def live_secret(repo: Path, tool: str) -> str:
                                "--strict-mcp-config"], cwd=repo, timeout=900, stdin=subprocess.DEVNULL,
                               capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
 
-    for piece in ("kits/subagents/subagents.base", "kits/compact/compact.base"):
+    for piece in ("kits/limit/subagents/subagents.base", "kits/remember/compact/compact.base"):
         install(piece, repo)
     if tool == "Subagent":
         (repo / ".claude/hooks/password_probe.py").write_text(
@@ -1161,11 +1161,11 @@ def armer_cases(repo: Path) -> dict[str, tuple[str, list, list]]:
     ask = lambda path, **how: {"hook_event_name": "PreToolUse", "session_id": "armer", "tool_name": "Read",  # noqa: E731
                                "tool_input": {"file_path": str(path), **how}}
     return {
-        "kits/trim/trim.pointer": ("trim_pointer.py", [[shell("a line of output\n" * 3000)]], [[shell("ok\n")], [shell("a line\n" * 100)]]),
-        "kits/reads/reads.once": ("read_once.py", [[read("armer-a", "a.py", body), read("armer-a", "a.py", body)]],
+        "kits/shrink/trim/trim.pointer": ("trim_pointer.py", [[shell("a line of output\n" * 3000)]], [[shell("ok\n")], [shell("a line\n" * 100)]]),
+        "kits/find/reads/reads.once": ("read_once.py", [[read("armer-a", "a.py", body), read("armer-a", "a.py", body)]],
                                   [[read("armer-b", "a.py", body)], [read("armer-c", "a.py", body), read("armer-c", "a.py", other)],
                                    [read("armer-d", "a.py", body), read("armer-d", "b.py", body)]]),
-        "kits/reads/reads.outline": ("read_outline.py", [[ask(big)]], [[ask(big, offset=1, limit=50)], [ask(small)]]),
+        "kits/find/reads/reads.outline": ("read_outline.py", [[ask(big)]], [[ask(big, offset=1, limit=50)], [ask(small)]]),
     }
 
 
@@ -1759,8 +1759,8 @@ def ttl(paths: list[Path], write_1h: float = 2.0, write_5m: float = 1.25, read: 
 
 # The hooks that answer from what a tool call was given and what it returned, and so can be asked again about calls
 # already made. Each has reply(told, ...): the function its own hook runs.
-HINDSIGHT = {"trim.same": "kits/trim/trim.same/trim_same.py", "trim.pointer": "kits/trim/trim.pointer/trim_pointer.py",
-             "reads.once": "kits/reads/reads.once/read_once.py", "breaker.trip": "guards/breaker/breaker.trip/breaker_trip.py",
+HINDSIGHT = {"trim.same": "kits/shrink/trim/trim.same/trim_same.py", "trim.pointer": "kits/shrink/trim/trim.pointer/trim_pointer.py",
+             "reads.once": "kits/find/reads/reads.once/read_once.py", "breaker.trip": "guards/breaker/breaker.trip/breaker_trip.py",
              "loop.cycle": "guards/loop/loop.cycle/loop_cycle.py"}
 
 
