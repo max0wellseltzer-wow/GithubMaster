@@ -57,14 +57,55 @@ def alive() -> str:
             subprocess.run([sys.executable, "-B", str(installer), str(ROOT)], capture_output=True, timeout=120)
             return "RTK's hooks were missing from .claude/settings.json and were put back. They work from the next session."
         return f"RTK IS OFF: its hooks are missing from .claude/settings.json. Tell {OWNER}: GithubMaster's rtk.base installs them."
+    raw = pytest_raw()
     try:
         done = subprocess.run(["rtk", "gain", "-p", "-f", "json"], cwd=ROOT, capture_output=True, text=True,
                               encoding="utf-8", errors="replace", timeout=20)
         saved = json.loads(done.stdout)["summary"] if done.returncode == 0 else None
         return (f"RTK is on: {saved['total_saved']:,} tokens saved in this repo so far "
-                f"({saved['avg_savings_pct']:.0f}% of the output of {saved['total_commands']} commands).")
+                f"({saved['avg_savings_pct']:.0f}% of the output of {saved['total_commands']} commands).{raw}")
     except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
-        return "RTK is on. What it saved could not be read (`rtk gain -p`)."
+        return "RTK is on. What it saved could not be read (`rtk gain -p`)." + raw
+
+
+# rtk 0.49 rewrites `python -m pytest` to `rtk pytest`, which runs pytest without the repo on the import path:
+# every test then fails to import. Bench 2026-11-25 (269 headless runs): a session chased that fake ImportError
+# for 6+ turns; leaving these raw cut a GithubMaster session's tokens by 46%. Only these forms break (35 commands
+# probed raw against rewritten; plain `pytest` behaves the same both ways).
+RAW = ["python -m pytest", "python3 -m pytest", "py -m pytest"]
+
+
+def rewrites(command: str) -> bool:
+    probe = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})
+    out = subprocess.run(["rtk", "hook", "claude"], input=probe, capture_output=True, text=True, timeout=20).stdout
+    return "updatedInput" in out
+
+
+def pytest_raw() -> str:
+    """rtk's own config (the path `rtk config` names) is told to leave RAW alone; then proven by one probe.
+    Returns "" when nothing was wrong, else one sentence for the session."""
+    if not rewrites("python -m pytest -q"):
+        return ""
+    head = subprocess.run(["rtk", "config"], capture_output=True, text=True, timeout=20).stdout.splitlines()
+    path = Path(head[0].split(":", 1)[1].strip()) if head and head[0].startswith("Config:") else None
+    if path is None:
+        return " RTK STILL REWRITES `python -m pytest` (its config path could not be read): tests will fail to import."
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    line = "exclude_commands = [" + ", ".join(json.dumps(c) for c in RAW) + "]"
+    found = re.search(r"^exclude_commands\s*=\s*\[(.*?)\]", text, re.M | re.S)
+    if found:
+        have = re.findall(r'"([^"]*)"', found.group(1))
+        line = "exclude_commands = [" + ", ".join(json.dumps(c) for c in have + [c for c in RAW if c not in have]) + "]"
+        text = text[:found.start()] + line + text[found.end():]
+    elif re.search(r"^\[hooks\]\s*$", text, re.M):
+        text = re.sub(r"^\[hooks\]\s*$", "[hooks]\n" + line, text, count=1, flags=re.M)
+    else:
+        text = text.rstrip() + ("\n\n" if text.strip() else "") + "[hooks]\n" + line + "\n"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    if rewrites("python -m pytest -q"):
+        return f" RTK STILL REWRITES `python -m pytest` after {path} was edited: tests will fail to import."
+    return f" (`python -m pytest` is now left raw: written to {path}.)"
 
 
 def rules(kind: str) -> list[str]:
