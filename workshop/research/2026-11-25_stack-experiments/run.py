@@ -35,17 +35,9 @@ TOOLS4 = ["--tools", "Bash,Read,Grep,Glob"]
 APP_TOOLS = ["ListConnectors", "ListPlugins", "ListSkills", "McpTaskCheck", "SearchMcpRegistry", "SearchPlugins",
              "SearchSkills", "SendUserFile", "ShowOnboardingRolePicker", "SuggestConnectors", "SuggestPluginInstall",
              "SuggestSkills", "ReadNotifications", "ListMcpResourcesTool", "ReadMcpResourceTool", "ReadMcpResourceDirTool"]
-STYLE = """---
-name: Skeleton
-description: Fewest tokens. Answer only; one chained command instead of many; stop when it is known.
-keep-coding-instructions: false
----
-You are a coding agent in the repository at the current directory. Use the tools to find facts; never guess.
-- Fewest tool calls: chain grep -rn / find / wc in one Bash command. Read line ranges, never whole big files.
-- Batch independent calls into one message. Stop as soon as the answer is known; do not verify twice.
-- Edits: smallest change that does the job; run the repo's own tests once.
-- Reply: the answer only. No preamble, no recap. Code, commands and errors stay exact and whole.
-"""
+CORE_OFF = APP_TOOLS + ["ListAgents", "Monitor", "SendMessage", "TaskStop", "WebSearch", "WebFetch", "Skill",
+                        "TodoWrite", "AskUserQuestion", "EnterPlanMode", "ExitPlanMode", "mcp__graphify"]
+STYLE = (REPO / "loadout/kits/style/style.skeleton/skeleton.md").read_text(encoding="utf-8")   # the shipped piece
 
 
 def symbols(root: Path) -> str:
@@ -98,6 +90,10 @@ SINGLE = {
     "lowset":    dict(settings={"effortLevel": "low", "env": {"MAX_THINKING_TOKENS": "0"}}, note="effort low + no thinking, as settings"),
     "nohooks":   dict(settings={"disableAllHooks": True}, note="every hook off"),
     "noskill2":  dict(settings={"skillListingBudgetFraction": 0.001}, note="skill listing squeezed to almost nothing"),
+    "coredeny":  dict(settings={"permissions": {"deny": CORE_OFF}}, note="deny rules leave only the core tools (tools4 as a setting)"),
+    "skeletonp": dict(strip=True, preset="lean-skeleton", sources="project,local", note="the shipped lean-skeleton preset, whole"),
+    "bonep":     dict(strip=True, preset="lean-bone", sources="project,local", note="the shipped lean-bone preset, whole"),
+    "agentdeny": dict(settings={"permissions": {"deny": CORE_OFF + ["Task"]}}, note="coredeny and no subagents either"),
 }
 CROSS = {
     "skeleton":      ["sysmin", "tools4", "noskills", "nomcp"],
@@ -130,6 +126,10 @@ CROSS = {
     "ll+cuts+style": ["leanlong", "appdeny", "nograph", "noskill2", "style"],
     "ll+cuts+style+map": ["leanlong", "appdeny", "nograph", "noskill2", "style", "mapfile"],
     "ll+everything": ["leanlong", "appdeny", "nograph", "noskill2", "style", "mapfile", "lowset"],
+    # wave 3: the tool cut as deny rules, with and without subagents
+    "ll+core":       ["leanlong", "coredeny", "nograph", "noskill2"],
+    "ll+core+style": ["leanlong", "coredeny", "nograph", "noskill2", "style"],
+    "ll+agent+style": ["leanlong", "agentdeny", "nograph", "noskill2", "style"],
 }
 
 
@@ -202,9 +202,11 @@ def ask(job):
     copy = base
     if q.get("build"):           # an edit task gets its own copy
         copy = make_copy(name, a, COPIES / f"{name}--{q['id']}--{rep}")
-    cmd = ["claude", "-p", q["ask"], "--model", model, "--output-format", "stream-json", "--verbose",
+    prompt = q["ask"] + ("\n\nDo the work in this repository. Stop when it is done and its own tests pass." if q.get("build")
+                         else "")      # the bench's own build wording
+    cmd = ["claude", "-p", prompt, "--model", model, "--output-format", "stream-json", "--verbose",
            "--setting-sources", a["sources"], *(["--settings", json.dumps(a["settings"])] if a["settings"] else []),
-           "--allowedTools", "Bash,Read,Grep,Glob,Edit,Write", "--max-turns", "40"]
+           "--allowedTools", "Bash,Read,Grep,Glob,Edit,Write", "--max-turns", "120" if q.get("build") else "40"]
     sysp = a["sys"]
     extra = list(a["add"])
     if a["inject"]:
@@ -220,7 +222,7 @@ def ask(job):
     env = dict(os.environ); env.update(a["env"]); env.update(q.get("_env", {}))
     t = time.time()
     try:
-        p = subprocess.run(cmd, cwd=copy, capture_output=True, text=True, timeout=300, env=env, stdin=subprocess.DEVNULL)
+        p = subprocess.run(cmd, cwd=copy, capture_output=True, text=True, timeout=1800 if q.get("build") else 300, env=env, stdin=subprocess.DEVNULL)
         out = p.stdout + p.stderr
     except subprocess.TimeoutExpired as e:
         out = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
