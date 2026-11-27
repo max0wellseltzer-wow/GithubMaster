@@ -80,7 +80,9 @@ helper except the one skeptic. Precision: one run a side certifies nothing past 
   the standing orders were taken from the handoff's own copy of them.
 - The plan meter: weekly use went 94% to 99% during this work (shared with 3 sister sessions), so pairs 4-5 and any
   20-turn run were not started.
-- The bench logs a hop, not a silent check: add the rule's rent/buy to each fresh row so 0 hops is a record, not an absence.
+- Done after the skeptic: every checked row of a `fresh` question now carries `fresh_check` {speaks, rent_buy, requests}
+  (requests 0 = no stream found), so 0 hops is a record. Proven on fakes: rent_buy >= 1 exactly where speaks. The
+  3 race pairs ran before it: their ratios come from race_gap.py.
 - No bench task is long enough for the rule: the longest (long-cloud) ends at break-even.
 
 ## Next decider (one)
