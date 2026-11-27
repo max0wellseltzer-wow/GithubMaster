@@ -15,17 +15,18 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/rebuild/rebuild.island` | Install the island check (island_check.py): new code that uses nothing the repo had is reported as a rebuild. | dupes.graph | full, guarded, judged, knowing, max, project |
 | `checks/rebuild/rebuild.judge` | Install the judge (judge_check.py): a small model says whether a new code file redoes an existing one. | dupes.graph | judged |
 | `checks/sweep/sweep.project` | Install the stray-file check (stray_check.py): no new file outside the layout when a session ends. | layout.project | guarded, judged, project |
-| `guards/breaker/breaker.trip` | Refuse a shell command that failed the same way three times running, until a file is edited or it is sent again. |  |  |
+| `guards/breaker/breaker.trip` | Refuse a shell command that failed the same way three times running, until a file is edited or it is sent again. |  | guarded, judged, max, project |
 | `guards/dupes/dupes.graph` | Install the duplicate guard (dupes_guard.py): no second copy of a file, folder, function or class the repo has. | graphify.base | full, guarded, judged, knowing, max, project |
 | `guards/herdr/herdr.verbs` | Install the herdr guard (herdr_guard.py): through hc a session may run guarded Claude helpers and nothing else. |  | full, guarded, judged, knowing, lean, max, project, recall, swarm, talk |
 | `guards/layout/layout.project` | Install the layout guard with the project layout (the folders starts/project/project.base lays out), and wire it. |  | guarded, judged, project |
-| `guards/loop/loop.cycle` | Refuse, once, an edit that would put a file back a third time into content it already held: a session going in a circle. |  |  |
+| `guards/loop/loop.cycle` | Refuse, once, an edit that would put a file back a third time into content it already held: a session going in a circle. |  | guarded, judged, max, project |
 | `guards/rebuild/rebuild.notice` | Make sure the owner knows: they are shown every refusal before their next message, and asked before a new package. |  | full, guarded, judged, knowing, max, project |
 | `guards/rules/rules.base` | Install rule_guard.py: sessions cannot write a CLAUDE.md-type file; protected files reported at Stop. |  | guarded, judged, project |
-| `kits/bisect/bisect.gallop` | Give a repo's sessions a tool that finds the commit that broke a command, by code, in one call (the first-bad skill). |  |  |
+| `kits/bisect/bisect.gallop` | Give a repo's sessions a tool that finds the commit that broke a command, by code, in one call (the first-bad skill). |  | max |
 | `kits/budget/budget.bill` | Price a finished session from its transcript: tokens by kind, the turn the context jumped, where the cache broke, what each hook put in, and what each model cost. |  |  |
 | `kits/budget/budget.cap` | Tell the owner, once, when a session's spend passes the limit set for it, and name the handbrief. | not benched yet: run the full bench |  |
 | `kits/budget/budget.count` | Real token counts for a workspace: Anthropic's own counter asked once a text, the answer kept, never an estimate. | not benched yet: run the full bench |  |
+| `kits/budget/budget.fresh` | budget.fresh: tell the owner, once, when a fresh session with a handoff has become cheaper than going on. | not benched yet: run the full bench |  |
 | `kits/budget/budget.meter` | A price meter: once a conversation is long, each prompt is told what the next turn costs and that a /clear is cheaper. | not benched yet: run the full bench |  |
 | `kits/cache/cache.handoff` | Have a session write its handoff before the prompt cache is lost, and at the size where it would be compacted. | not benched yet: run the full bench | handoff |
 | `kits/cache/cache.keep` | Have /model ask, with the cost, before a mid-session switch empties a warm prompt cache. |  | full, knowing, max, recall, savers, swarm |
@@ -50,6 +51,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/graphify/graphify.base` | Give a repo graphify: the code graph, kept true by hooks so nobody runs graphify by hand, and the graph as MCP tools for Claude sessions (.mcp.json; other servers there are kept). |  | guarded, judged, project, recall, swarm |
 | `kits/graphify/graphify.base+map` | graphify.base, plus a map of what already exists printed at every session start. |  | full, knowing, max |
 | `kits/graphify/graphify.base+repos` | graphify.base, plus one graph across repos: a session is told when another repo already has what it is about to build. | graphify.base | max |
+| `kits/graphify/graphify.cloud` | graphify.cloud: graphify's MCP server (query_graph, get_neighbors, ...) working on Linux and in cloud sessions. | not benched yet: run the full bench |  |
 | `kits/graphify/graphify.nomcp` | Keep graphify's code graph and the hooks that keep it true, but take its MCP server out of a repo's sessions. | not benched yet: run the full bench |  |
 | `kits/index/index.bloom` | Count how much of what tools give a session it was already given: a Bloom filter of the lines, no copy kept. | not benched yet: run the full bench |  |
 | `kits/index/index.chunk` | Store a text once by content: cuts chosen by the content, each chunk kept once under its hash, a text as a list. | not benched yet: run the full bench |  |
@@ -86,13 +88,14 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/recall/recall.sugram` | recall.focus over notes kept short: a section is ranked with the definitions of the coined terms it uses written after it, so a question that describes an idea in plain words finds the note that only names it; the passage added to the session stays as short as it was written. | not benched yet: run the full bench |  |
 | `kits/route/route.allowance` | A helper's allowance: every subagent is told how short its reply must be and when to stop, and every subagent that ends leaves one line. | not benched yet: run the full bench |  |
 | `kits/rtk/rtk.base` | Give a repo RTK: shell commands are rewritten to their `rtk` form, so their output reaches the session filtered and shorter (`rtk gain` shows what was saved). |  | full, knowing, lean, max, recall, swarm, talk |
-| `kits/savepoint/savepoint.prompt` | Take a savepoint of the whole working tree at every prompt, kept in git under refs/savepoints/; any one can be put back. |  |  |
+| `kits/savepoint/savepoint.prompt` | Take a savepoint of the whole working tree at every prompt, kept in git under refs/savepoints/; any one can be put back. |  | max |
 | `kits/shutdown/shutdown.stub` | End every session with a ready-to-resume note, written by a hook, and show it to the next session once. | not benched yet: run the full bench |  |
 | `kits/skills/skills.base` | Connect a repo to the skill library GithubMaster holds: the skills its work needs are named to every session. |  | max |
 | `kits/skills/skills.cap` | A check that a repo's skills stay small enough to be read whole, and name no tool of one program. | not benched yet: run the full bench |  |
 | `kits/skills/skills.forced` | Max's saving languages made constant in a repo: a hook applies them, Claude does not choose them. | not benched yet: run the full bench |  |
 | `kits/skills/skills.harness` | One harness (standing orders in a file) put on a workspace so that it costs nothing until it is needed. | not benched yet: run the full bench |  |
 | `kits/skills/skills.lang` | Max's saving languages become skills of a repo: any session there can use one by name, on any machine. |  | languages |
+| `kits/skills/skills.skeleton` | Give a repo's sessions the Skeleton output style: the long built-in coding instructions out, five short rules in. | not benched yet: run the full bench |  |
 | `kits/subagents/subagents.base` | Tell every subagent what the session was told at its start: the rules, what exists, what waits on the owner. |  | full, knowing, max |
 | `kits/templates/templates.base` | Copy the note templates (decision, finding, handoff, how-to, idea, prereg) into a repo. |  | knowing, project |
 | `kits/tests/tests.autotest` | Run a repo's tests after every .py edit and hand the session the short result, so it needs no turn of its own to run them. | not benched yet: run the full bench |  |
@@ -105,5 +108,5 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/trim/trim.diff` | A file read again after it changed re-enters the session as its diff, not whole. | not benched yet: run the full bench |  |
 | `kits/trim/trim.pointer` | Keep a long shell output out of the session: head, tail and a path instead of the whole text. |  | full, knowing, max, recall, savers, swarm |
 | `kits/trim/trim.quiet` | The repo's own checks, tests and lint print one line when they pass; a failure's evidence reaches the session whole. | not benched yet: run the full bench |  |
-| `kits/trim/trim.same` | A shell command that prints again exactly what it printed last time gives the session one line, not the output. |  |  |
+| `kits/trim/trim.same` | A shell command that prints again exactly what it printed last time gives the session one line, not the output. |  | max, savers |
 | `kits/trim/trim.shell` | A whole big file printed through the shell (`cat`, a whole `sed -n`) reaches the session as its outline. | not benched yet: run the full bench |  |
