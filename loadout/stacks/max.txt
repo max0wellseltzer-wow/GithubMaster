@@ -15,3 +15,11 @@ kits/skills/skills.base
 kits/trim/trim.pointer
 kits/cache/cache.keep
 checks/doctor/doctor.base
+# The five from computer science (Max, 2026-11-27: into a stack, "Yes"): a failing command and a file going round
+# in a circle stopped once, a repeated output cut to one line, the whole tree saved at every prompt, and the
+# first-bad skill that finds the commit that broke a command.
+guards/breaker/breaker.trip
+guards/loop/loop.cycle
+kits/trim/trim.same
+kits/savepoint/savepoint.prompt
+kits/bisect/bisect.gallop
