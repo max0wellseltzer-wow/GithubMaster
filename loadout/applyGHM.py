@@ -53,6 +53,7 @@ from pathlib import Path
 
 G = Path(__file__).resolve().parent        # loadout/
 STACKS = G / "stacks"                      # where the stack files are
+sys.dont_write_bytecode = True     # it loads other tools, and must leave no cache among the code, even when run without -B
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
