@@ -175,7 +175,8 @@ def begin() -> tuple:
     is a worktree's first graph)."""
     git_hooks()
     why = stale()
-    first = GRAPH != HOME and HOME.is_file() and not GRAPH.is_file() and not REFUSED.is_file()   # a worktree with no graph yet
+    # a worktree with no graph yet (its .git is a file; a repo held in a folder of repos is no worktree of this one)
+    first = (ROOT / ".git").is_file() and GRAPH != HOME and HOME.is_file() and not GRAPH.is_file() and not REFUSED.is_file()
     if LOCK.is_file() and time.time() - LOCK.stat().st_mtime > STUCK:
         LOCK.unlink(missing_ok=True)
     if why:
