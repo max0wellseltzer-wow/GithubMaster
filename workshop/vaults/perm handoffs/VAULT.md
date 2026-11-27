@@ -22,6 +22,8 @@ wired to it.
 | `2026-11-24_2230_012R3Cnd_the-usage-program-and-the-great-loadout.md` | no folder. Written in the vault. The third cloud session: 21 pieces built and fixed, lean-long in multi-repo sessions, the merge gate, the usage program's first results (E0, E2, E3, E6/E8, E7), and the next session's mission, the great loadout |
 | `2026-11-25_0221_012R3Cnc_skills-and-plugins-on-long-sessions.md` | no folder. Written in the vault. Ticket 20: every skill and plugin Max named, listed and forced, on the long task; what was built, the finals, Max's open choice on lean-long, the traps |
 | `2026-11-25_0453_012R3CnbQ_rescue-of-the-lost-branches.md` | no folder. Written in the vault. The session that merged every open line of work into master (pull requests 21 and 22), stopped GithubMaster's hooks running twice, and what is left: sweet-curie, STACKS.md on the PC |
+| `2026-11-24_0959_30078c92_handoff.md` | no folder. Written by the idle-handoff hook in the root `handoffs/` folder; moved here 2026-11-27 on Max's word |
+| `2026-11-27_1825_012R3CnZ_kits-regroup.md` | no folder. How to regroup the 28 kits in `loadout/kits/` into folders by job. Written in the root `handoffs/` folder; moved here 2026-11-27 on Max's word |
 
 It sits under `workshop/vaults/` because GithubMaster's layout allows a new page only there. A folder at the
 root needs a line in `config/allowed-new.txt`, which is Max's to add.
