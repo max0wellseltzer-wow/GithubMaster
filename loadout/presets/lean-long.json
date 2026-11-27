@@ -41,7 +41,7 @@
     "subagents.base": "every subagent pays up to 4,000 bytes; it is told the card index, so it reads less than it would by grepping",
     "CLAUDE_CODE_SUBAGENT_EFFORT": "subagents do reading (step 3), not judgment",
     "outputStyle": "shorter replies; corrections and error output keep their full length",
-    "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more)",
+    "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more); for runs nobody pauses (cloud sessions alone, headless, the bench) use lean-auto, the same with 5m: 19% cheaper there (ticket 23)",
     "left out: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70": "compacting earlier means more compactions, and each one rebuilds the cache, the largest cost line (51-62% in task 3)",
     "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest",
     "compact.indra": "the compaction summary in indra's form (one-line core, decisions with reasons, details by pointer); ticket 20 finals: median 2% under lean-long, ranges overlap: a tie, so in by judgment (Max, 2026-11-25: \"apply all upgrades\")"

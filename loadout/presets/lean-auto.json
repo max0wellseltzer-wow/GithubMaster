@@ -67,6 +67,6 @@
   ],
   "leaves_out": "helpers, memory notes, the vault, the commit gate; graphify's map at start (cards do it)",
   "measured": {
-    "promptCacheTtl=5m": "ticket 23 (sonnet, long task, 3 runs each, lean-long 8 runs $0.730-0.864): every winner had it; x22-cache-5m $0.565-0.750, x22-low-5m-more $0.583-0.636, cross-short-wide $0.551-0.710; lean-auto's own runs in ticket 23"
+    "promptCacheTtl=5m": "ticket 23 (sonnet, long task, all 10 checks passing): lean-auto $0.624 0.629 0.697 against lean-long's 8 runs $0.730-0.864: every run under every lean-long run, median 19% cheaper"
   }
 }
