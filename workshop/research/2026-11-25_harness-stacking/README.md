@@ -71,8 +71,14 @@ One old-build opus run passed every step's check but left the test suite failing
 
 ## Open (next experiments)
 
-- graphify's MCP server + graph hook: removing them saved another 10-17% on the 6-step session, near noise, on a
-  12-file repo where a code map cannot pay off. Needs a big-repo task before any cut.
+- graphify on a big repo (`kit/run_big.py`: 6 graded steps on a copy of GithubMaster itself, ~640 files, lean-long
+  applied; sonnet 5 runs each, `runs/b-bigrepo.jsonl`): full lean-long 29/30 steps, 606k tokens, $0.214, 101 s;
+  without graphify's MCP server and graph hook 30/30, 572k (-6%), $0.185 (-14%), 72 s (-29%); without the card
+  index too 28/30, 559k, $0.190. So the code graph did not pay for itself here either. Not cut: the card index is
+  built from graph.json, which the graph hook keeps fresh. Next: an arm with only the MCP server off.
+- Trap seen on the big repo: a repo with GithubMaster applied to itself holds each hook twice (the source under
+  `loadout/` and the installed copy in `.claude/hooks/`). Asked to change "the rtk guard", 3 of 15 sessions edited
+  only the copy.
 - Long sessions past 100k context, where compact/cache pieces fire: none of these tasks reached them.
 
 ## Not in this folder: the two test projects
@@ -87,6 +93,7 @@ their filler modules trip the commit gate (dupes + island checks), and only Max 
 |---|---|
 | `kit/run.py` | one-shot runner: arms are stacks of layers (CLI flags, env, settings, CLAUDE.md, hooks dropped) |
 | `kit/run_long.py` | 6-step one-conversation runner with hidden graders |
+| `kit/run_big.py` | 6 graded steps on a copy of GithubMaster itself (big repo) |
 | `kit/run_real.py` | the same 6 steps on a folder a preset was really applied to |
 | `kit/anat.py` | token anatomy of saved transcripts: `python3 kit/anat.py ~/.claude/projects/<run dir>/*.jsonl` |
 | `kit/score.py` | median table: `python3 kit/score.py runs/*.jsonl` |
