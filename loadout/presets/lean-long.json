@@ -8,6 +8,7 @@
     "rtk.base",
     "plugins.lean --off vercel@claude-plugins-official --off expo@claude-plugins-official --off frontend-design@claude-plugins-official --off caveman@caveman --off context7@claude-plugins-official",
     "graphify.base",
+    "graphify.nomcp",
     "fractal.base",
     "fractal.rules",
     "trim.pointer",
@@ -61,15 +62,11 @@
   ],
   "outside": [
     {
-      "needs": "hand:the graphify server",
-      "how": "the first session in the repo may ask whether to use the servers in .mcp.json: say yes"
-    },
-    {
       "needs": "hand:a conversation that must carry over",
       "how": "type /mattpocock-skills:handoff yourself before /clear or a new session: Claude may not start that skill"
     }
   ],
-  "leaves_out": "helpers, memory notes, the vault, the commit gate; graphify's map at start (cards do it)",
+  "leaves_out": "helpers, memory notes, the vault, the commit gate; graphify's map at start (cards do it); graphify's MCP server (graphify.nomcp: -22% $ on a big repo, no step lost)",
   "measured": {
     "plugins.lean --off caveman@caveman --off context7@claude-plugins-official": "ticket 20 finals (sonnet, long task, 3 runs each): lean-long without them $0.684-0.752, with them (t20-pc, as on Max's PC) $0.771-0.837: ranges apart, about 8% cheaper. Neither was ever called (0 Skill, 0 MCP calls in 816 turns). Applied on Max's \"apply all upgrades\", 2026-11-25",
     "CAVEMAN_DEFAULT_MODE=off": "every caveman mode cost more than off in ticket 20's screen; off also where Max's own settings switch the plugin on",
