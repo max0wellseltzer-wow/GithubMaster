@@ -1,6 +1,6 @@
 {
   "name": "cross-long-plain",
-  "for": "Hybrid contest entry (2026-11-24), crossed from lean-long x race-tools. It tests: lean-long without the graph and the cards: do the cards earn the load they add?. Built before its parents' round 1 was read; not measured yet.",
+  "for": "Hybrid contest entry (2026-11-24), crossed from lean-long x race-tools. It tests: lean-long without the graph and the cards: do the cards earn the load they add?. Built before its parents' round 1 was read. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.411 (0.411-0.411) over 1 run, 1/1 right, -8% against bare. A lead only: 1 run.",
   "pieces": [
     "deny.base",
     "tools.lean",

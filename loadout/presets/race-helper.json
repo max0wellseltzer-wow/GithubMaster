@@ -1,6 +1,6 @@
 {
   "name": "race-helper",
-  "for": "Contest entry (2026-11-24), one question: Does a lead that hands its reading to haiku helpers and reads one card back pay? Judged by the bench against bare and lean-long; not measured yet.",
+  "for": "Contest entry (2026-11-24), one question: Does a lead that hands its reading to haiku helpers and reads one card back pay? Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.534 (0.534-0.534) over 1 run, 1/1 right, +20% against bare. A lead only: 1 run.",
   "pieces": [
     "graphify.base",
     "fractal.base",

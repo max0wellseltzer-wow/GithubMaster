@@ -1,6 +1,6 @@
 {
   "name": "heir-long-dry",
-  "for": "Contest entry of the third set (2026-11-24), built after round 1 was read. It follows lean-long (-29%) without rtk.base: does lean-long carry a piece that costs?. One run each stood behind those leads; not measured itself.",
+  "for": "Contest entry of the third set (2026-11-24), built after round 1 was read. It follows lean-long (-29%) without rtk.base: does lean-long carry a piece that costs?. One run each stood behind those leads. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.329 (0.323-0.357) over 3 runs, 3/3 right, -26% against bare. Every run under every bare run. Every run over every lean-long run.",
   "pieces": [
     "deny.base",
     "tools.lean",

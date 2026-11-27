@@ -1,6 +1,6 @@
 {
   "name": "lean-long",
-  "for": "Long, context-heavy work where time is cheap and usage is not (Max, 2026-11-23: \"longer and cheaper\", the one he will use the most). solo-recall plus code doing what a model would: failing tests come cut to their evidence, a /clear resumes from a packet written by code. Holds every saving lever of the long-cheap draft, merged in 2026-11-23; levers in it by judgment, not by a bench row, are named in `judged`.",
+  "for": "Long, context-heavy work where time is cheap and usage is not (Max, 2026-11-23: \"longer and cheaper\", the one he will use the most). solo-recall plus code doing what a model would: failing tests come cut to their evidence, a /clear resumes from a packet written by code. Holds every saving lever of the long-cheap draft, merged in 2026-11-23; levers in it by judgment, not by a bench row, are named in `judged`. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.299 (0.275-0.322) over 5 runs, 5/5 right, -33% against bare. Every run under every bare run. The contest winner where a person is in the session: a pause over 5 minutes does not rebuild its cache.",
   "pieces": [
     "deny.base",
     "tools.lean",
