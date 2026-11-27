@@ -13,7 +13,7 @@ Denying Skill stops Claude from starting a skill itself; Max can still type one.
 no subagents: lean-long's step 3 (wide reading in a haiku subagent) is then done in the main session.
 
 Measured 2026-11-25 (workshop/research/2026-11-25_stack-experiments), lean-long, haiku, 15 graded questions each,
-all 15/15 right: the first request falls from 19,806 tokens to 11,937 (8,970 with --no-agents). With style.skeleton
+all 15/15 right: the first request falls from 19,806 tokens to 11,937 (8,970 with --no-agents). With skills.skeleton
 on top, list cost -44% (-55% with --no-agents) against lean-long alone. Safe to run again.
 """
 

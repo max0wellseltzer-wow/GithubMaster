@@ -1,6 +1,6 @@
 """Give a repo's sessions the Skeleton output style: the long built-in coding instructions out, five short rules in.
 
-    python <GithubMaster>/loadout/kits/style/style.skeleton/install.py <repo>
+    python <GithubMaster>/loadout/kits/skills/skills.skeleton/install.py <repo>
     python install.py --selftest
 
 Copies skeleton.md to .claude/output-styles/ and sets `outputStyle: "Skeleton"` in .claude/settings.json.
@@ -54,11 +54,11 @@ def selftest() -> int:
     bad += ["the style's name is not the one set"] * (f"name: {NAME}" not in style)
     for item in bad:
         print("  " + item)
-    print("STYLE SKELETON FAILED" if bad else "STYLE SKELETON OK")
+    print("SKILLS SKELETON FAILED" if bad else "SKILLS SKELETON OK")
     return 1 if bad else 0
 
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
-    print(f"style.skeleton installed: {install(Path(sys.argv[1]))}")
+    print(f"skills.skeleton installed: {install(Path(sys.argv[1]))}")
