@@ -67,7 +67,26 @@ Every number above is input tokens or bytes from one run an arm. That is about 2
 - **Helpers counted:** if subagents carry the same listing and hooks, #1 and #2 multiply by the helper count. This was not measured.
 
 **Missing pieces:** a subagent transcript (for #4 and #6), and a cloud-start measure of skillOverrides (#2).
-**Next decider:** #1: make the 6 by-path pairs one command string. The test above shows that is enough. It removes text from every start with no unknown behind it.
+**Next decider:** #1 and #2 are done (see "Applied"). Next: does a cloud session started from claude.ai honour settings.local.json skillOverrides the way the headless start did? Read the next session's `skill_listing`.
+
+## Applied to GithubMaster's own clone (2026-11-25, after Max said "apply all upgrades")
+
+GithubMaster's own settings.json is protected, so both cuts went into `.claude/settings.local.json`, which git never sees. Each arm below is one headless `claude -p` haiku start in GithubMaster, counting all input tokens (plain + cache read + cache write):
+
+| arm | input tokens | skills the model says it sees |
+|---|---|---|
+| original | 24,759 | 42 |
+| duplicate hooks removed (13 local hooks that settings.json already runs) | 23,977 (−782, 3.2%) | 42 |
+| + skills.shelf `--local` (42 shelved; none used in 3 sessions) | **16,551 (−8,208, 33%)** | 0 |
+
+Kill test: `/anthropic-skills:sutra` still started, and the model answered in sutra mode. A shelved skill stays a /name away.
+The shelf cut here is 7× the headless test's 1,149. GithubMaster's start carries the full skill text the listing budget allows (`skillListingBudgetFraction`), not only names.
+Root cause fixed: `presetGHM.apply_local` no longer wires into settings.local.json a script that the repo's committed settings.json already runs (matched by script name). New selftest case; it fails on the old code.
+reads.outline is not in the lean-long preset, so its fat-line gate is live wherever the piece is installed, not here. Installing it here would change the benched preset; that is Max's decision.
+
+### The session folder too (2026-11-27)
+
+A cloud session that holds several repos starts in their parent folder (`/home/user` here). It loads that folder's `.claude/settings.local.json`, not GithubMaster's, so the first apply never reached this cloud session: it still listed 42 skills on resume. `skills.shelf --local /home/user` then shelved the same 42. One headless start from `/home/user`: **22,316 → 14,885 (−7,431, 33%)**. doctorGHM finds no `twice` there (that folder has no settings.json). Rule: apply a cut to the folder the session starts in.
 
 ## Gate 2 (searched on the standard name)
 

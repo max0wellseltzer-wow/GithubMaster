@@ -1,14 +1,15 @@
 """Take the skills this repo's own sessions are listed and never use out of the listing, and keep each one a /name
 away: skillOverrides "user-invocable-only", the list coming from the repo's transcripts.
 
-    python <GithubMaster>/loadout/kits/skills/skills.shelf/install.py <repo> [--plan]
+    python <GithubMaster>/loadout/kits/skills/skills.shelf/install.py <repo> [--plan] [--local]
     python install.py --selftest
 
 Listed: the names in every `skill_listing` attachment of the repo's last WINDOW sessions (~/.claude/projects/<repo as
 Claude Code names it>, its worktrees and subagents too). Used: every Skill tool call's `skill`, and every `/name` the
 owner typed (a <command-name> tag). Kept: used, or named in the repo's CLAUDE.md, README.md or .claude/*.md (a skill a
 rule file sends sessions to). Shelved: listed, never used, not kept. Each shelved skill gets
-`"skillOverrides": {"<name>": "user-invocable-only"}` merged into <repo>/.claude/settings.json: Claude Code then leaves
+`"skillOverrides": {"<name>": "user-invocable-only"}` merged into <repo>/.claude/settings.json (--local:
+settings.local.json, which git never sees: for a repo whose own settings must not change): Claude Code then leaves
 it out of the listing every request carries, and the owner can still start it with /<name>. An entry already in
 skillOverrides is never changed (the owner's choice, or "off"). --plan prints the list and writes nothing. No
 transcript of <repo>: nothing is shelved or written.
@@ -84,26 +85,29 @@ def named(repo: Path, names: set) -> set:
     return {n for n in names if re.search(r"(?:/|`)" + re.escape(n) + r"(?![\w-])|(?<![\w-])" + re.escape(n) + r"`?\s+skill", text)}
 
 
-def plan(repo: Path, projects: Path) -> dict:
+def plan(repo: Path, projects: Path, file: str = "settings.json") -> dict:
     window = sessions(repo, projects)
     if not window:
         return {"sessions": 0, "shelve": [], "kept": [], "listed": 0}
     listed, used = read([f for files in window for f in files])
-    target = repo / ".claude" / "settings.json"
-    have = (json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}).get("skillOverrides") or {}
+    have = {}
+    for name in {"settings.json", file}:
+        target = repo / ".claude" / name
+        have |= (json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}).get("skillOverrides") or {}
     kept = {n for n in listed if n in used or n.split(":")[-1] in used} | named(repo, listed)
     return {"sessions": len(window), "listed": len(listed), "kept": sorted(kept),
             "shelve": sorted(n for n in listed - kept if n not in have)}
 
 
-def install(repo: Path, projects: Path = Path.home() / ".claude" / "projects", write: bool = True) -> dict:
+def install(repo: Path, projects: Path = Path.home() / ".claude" / "projects", write: bool = True,
+            file: str = "settings.json") -> dict:
     repo = Path(repo).resolve()
-    got = plan(repo, projects)
+    got = plan(repo, projects, file)
     if write and got["shelve"]:
-        target = repo / ".claude" / "settings.json"
+        target = repo / ".claude" / file
         settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
         if not isinstance(settings.get("skillOverrides", {}), dict):
-            raise SystemExit('REFUSED: "skillOverrides" in .claude/settings.json is not an object. Nothing was written.')
+            raise SystemExit(f'REFUSED: "skillOverrides" in .claude/{file} is not an object. Nothing was written.')
         over = settings.setdefault("skillOverrides", {})
         for name in got["shelve"]:
             over.setdefault(name, HIDE)
@@ -143,6 +147,13 @@ def selftest() -> int:
     bad += ["a shelved skill is not user-invocable-only"] * (over.get("docx") != HIDE)
     again = install(repo, home / "projects", write=False)
     bad += ["a second run would shelve again"] * bool(again["shelve"])
+    again = install(repo, home / "projects", write=False, file="settings.local.json")
+    bad += ["--local would shelve again what settings.json already shelves"] * bool(again["shelve"])
+    (repo / ".claude" / "settings.json").write_text(json.dumps({"env": {"A": "1"}}), encoding="utf-8")
+    local = install(repo, home / "projects", file="settings.local.json")
+    wrote = json.loads((repo / ".claude" / "settings.local.json").read_text(encoding="utf-8")).get("skillOverrides", {})
+    bad += ["--local did not write settings.local.json"] * (sorted(wrote) != local["shelve"] or not wrote)
+    bad += ["--local wrote settings.json"] * ("skillOverrides" in json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8")))
     for item in bad:
         print("  " + item)
     print("SKILLS SHELF FAILED" if bad else f"SKILLS SHELF OK (shelved {', '.join(got['shelve'])}; kept {', '.join(got['kept'])})")
@@ -154,13 +165,14 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("repo", nargs="?", type=Path)
     ap.add_argument("--plan", action="store_true", help="print the list; write nothing")
+    ap.add_argument("--local", action="store_true", help="write .claude/settings.local.json, not settings.json")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
         sys.exit(selftest())
     if a.repo is None:
         ap.error("a repo is required (or --selftest)")
-    done = install(a.repo, write=not a.plan)
+    done = install(a.repo, write=not a.plan, file="settings.local.json" if a.local else "settings.json")
     print(f"skills.shelf: {done['sessions']} sessions read, {done['listed']} skills listed; "
           f"{'would shelve' if a.plan else 'shelved'} {len(done['shelve'])}: {', '.join(done['shelve']) or 'none'}; "
           f"kept {', '.join(done['kept']) or 'none'}")
