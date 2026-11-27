@@ -190,6 +190,24 @@ was not run again is a lead, not a result. "(5m cache)" marks arms with a 5-minu
 - `benchGHM.py`: `--plan-stop`; selftests run without the session's vars; `packet.receipts`' selftest fixed.
 - The pieces and rules above stay as stackables, marked by this table. No preset adds any of them.
 
+## After merging master (2026-11-27, late)
+
+Master had sorted presets into `use/` and `experiments/<family>/` and added `tools.core` and `graphify.nomcp` to
+lean-long. Merged here: lean-long keeps master's pieces and this branch's measured upgrades; lean-short is the
+same with the 5-minute cache. Run again, 3 each, sonnet, the long task:
+
+| arm | runs ($) | median | verdict |
+|---|---|---|---|
+| lean-short (merged) | 0.563 0.578 0.580 | 0.578 | WINS: every run under every lean-long run, -27% |
+| lean-long (merged) | 0.715 0.789 0.872 | 0.789 | as before the merge (0.778) |
+
+- The move broke two grades for every answer, both fixed: `read-task/hidden_test_wide.py` listed presets in the
+  top folder only, and this sheet's `late-presets` key counted the top folder only (truth 18; all six sessions
+  answered 161, the true count). Those six runs are regraded in `usage.txt` (field `regraded` says why). The
+  same key was fixed in `race-cloud-exam.toml` and `race-wide-exam.toml`.
+- The key's fix changes this sheet's label: from here on `long-cloud-exam.toml 43293319fe39`. Rows under
+  `7f09ee25c74e` stay as they are and are not compared with rows under the new label.
+
 ## Not done (next, if wanted)
 
 - The 1-run leads inside lean-long's noise (scaffold-drill, stopwaste-drill-low, budget-meter, quiet-decider, all
