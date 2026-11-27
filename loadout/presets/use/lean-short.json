@@ -4,9 +4,11 @@
   "pieces": [
     "deny.base",
     "tools.lean",
+    "tools.core",
     "rtk.base",
     "plugins.lean",
     "graphify.base",
+    "graphify.nomcp",
     "fractal.base",
     "fractal.rules",
     "trim.pointer",
@@ -62,10 +64,6 @@
     {
       "needs": "plugin:caveman@caveman",
       "how": "claude plugin marketplace add JuliusBrussee/caveman, then claude plugin install caveman@caveman"
-    },
-    {
-      "needs": "hand:the graphify server",
-      "how": "the first session in the repo may ask whether to use the servers in .mcp.json: say yes"
     },
     {
       "needs": "hand:a conversation that must carry over",
