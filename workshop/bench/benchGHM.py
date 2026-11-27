@@ -100,7 +100,7 @@ ARGS = {
     "kits/obsidian/obsidian.base+dash": VAULT,
     "kits/graphify/graphify.base": ["--no-graph"],
     "kits/graphify/graphify.base+map": ["--no-graph"],
-    "kits/plugins/plugins.on": ["--on", "caveman@caveman"],      # as stacks/talk.txt applies it; with no plugin named it refuses
+    "kits/plugins/plugins.on": ["--on", "caveman@caveman"],      # for the pair grid, where no stack file names a plugin for it
 }
 REASONS = [
     (r"already has a layout guard", "duplicate-guard"),
@@ -180,6 +180,15 @@ def stack_file(name: str) -> list[str]:
     return [piece for piece, _ in APPLY.read_stack(name)]
 
 
+def stack_args(name: str) -> dict[str, list]:
+    """The arguments loadout/stacks/<name>.txt gives its pieces ({} for a name that is no stack file), so a stack is
+    proven as applyGHM.py applies it. Until 2026-11-27 the bench dropped them, and a piece that refuses without its
+    argument (plugins.on with no --on, in stacks/talk.txt) made its whole stack an error. ARGS still wins where it
+    names a piece: those are the bench's own stand-ins (no graph built, a vault laid out for a temp folder)."""
+    known = (G / "stacks" / (name + ".txt")).is_file()
+    return {piece: given for piece, given in APPLY.read_stack(name) if given} if known else {}
+
+
 # Whole stacks, each proven on the start it is for and then measured. The first ones are copies of a stack
 # file put on its start (Max, 2026-11-17: copy, not move; checkupGHM.copies() holds them equal); "max" is every
 # tool at once. The stack files themselves are proven below them. "project alone" goes through applyGHM.py itself.
@@ -204,14 +213,14 @@ def short(piece: str) -> str:
     return piece.rsplit("/", 1)[-1]
 
 
-def install(piece: str, repo: Path) -> str:
-    """Install one piece. Returns 'ok' or the reason word."""
+def install(piece: str, repo: Path, given: dict | None = None) -> str:
+    """Install one piece, with ARGS's arguments for it or else those `given` (stack_args). Returns 'ok' or the reason word."""
     if piece in STARTS:
         args = [str(G / piece / STARTS[piece][0][0])] + [a.replace("{repo}", str(repo)) for a in STARTS[piece][0][1:]]
     else:
         if not (repo / ".git").exists():
             subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-        args = [str(G / piece / "install.py"), str(repo), *ARGS.get(piece, [])]
+        args = [str(G / piece / "install.py"), str(repo), *(ARGS.get(piece) or (given or {}).get(piece, []))]
     done = subprocess.run([sys.executable, "-B", *args], capture_output=True, text=True, encoding="utf-8",
                           errors="replace")
     if done.returncode == 0:
@@ -265,7 +274,7 @@ def check(start: str, repo: Path) -> bool:
     return done.returncode == 0
 
 
-def stack(order: list[str], prepared: Path | None = None, probe=None):
+def stack(order: list[str], prepared: Path | None = None, probe=None, given: dict | None = None):
     """Install the pieces in order in one temp folder. Returns (verdict, the piece it stopped at, probe result).
     `prepared` is a folder where order[0] is already installed: it is copied instead of installed again."""
     with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
@@ -276,7 +285,7 @@ def stack(order: list[str], prepared: Path | None = None, probe=None):
             repo.mkdir()
         for piece in order[1:] if prepared else order:
             before_files, before_entries = files(repo), entries(repo)
-            verdict = install(piece, repo)
+            verdict = install(piece, repo, given)
             if verdict != "ok":
                 return verdict, piece, None
             if before_entries - entries(repo):
@@ -288,7 +297,7 @@ def stack(order: list[str], prepared: Path | None = None, probe=None):
                 return "overwrites", piece, None
         settled = files(repo)
         for piece in order:
-            if piece not in STARTS and install(piece, repo) != "ok":
+            if piece not in STARTS and install(piece, repo, given) != "ok":
                 return "not-idempotent", piece, None
         if files(repo) != settled:
             return "not-idempotent", order[-1], None
@@ -2357,7 +2366,7 @@ def main() -> int:
         return 0 if verdict == "ok" else 1
     results = {}
     for name, order in STACKS.items():
-        verdict, at, m = stack(order, probe=measure)
+        verdict, at, m = stack(order, probe=measure, given=stack_args(name.removeprefix("stack ")))
         results[name] = (order, verdict, at, m)
         print(f"stack {name:14} {verdict}" + (f" at {short(at)}" if at else ""), flush=True)
     tests = selftests()
