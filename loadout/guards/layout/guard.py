@@ -230,6 +230,11 @@ def matches(relative: str, pattern: str) -> bool:
 
 
 def inside_layout(relative: str) -> bool:
+    """In GithubMaster a new file may go anywhere (Max, 2026-11-27: he never asked for new files to be blocked here).
+    Seed and project workspaces keep their layouts. The other GithubMaster rules (big reads, protected paths,
+    startup growth) are unchanged."""
+    if PROFILE == "master":
+        return True
     return any(matches(relative, pattern) for pattern in layout())
 
 
