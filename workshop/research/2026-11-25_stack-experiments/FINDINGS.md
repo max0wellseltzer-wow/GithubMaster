@@ -10,8 +10,8 @@ graded by a hidden test, 2 runs each). Every number: `RESULTS.md`, `results.json
 |---|---|---|
 | `tools.core` | `loadout/kits/tools/tools.core/` | built in parallel by another session (`2026-11-25_harness-stacking`, merged first) and kept; this work only adds `--no-agents` (denies Agent/Task). Tested here as `coredeny`, its own deny list |
 | `skills.skeleton` | `loadout/kits/skills/skills.skeleton/` | output style `Skeleton`: `keep-coding-instructions: false` plus five short rules |
-| `lean-skeleton` | `loadout/presets/lean-skeleton.json` | lean-long (now holding tools.core) + skills.skeleton. Subagents kept |
-| `lean-bone` | `loadout/presets/lean-bone.json` | lean-long with tools.core --no-agents + skills.skeleton, no subagents.base |
+| `lean-skeleton` | `loadout/presets/use/lean-skeleton.json` | lean-long (now holding tools.core) + skills.skeleton. Subagents kept |
+| `lean-bone` | `loadout/presets/use/lean-bone.json` | lean-long with tools.core --no-agents + skills.skeleton, no subagents.base |
 
 Apply: `python loadout/presets/presetGHM.py apply lean-skeleton <repo>` (or `lean-bone`).
 
