@@ -81,16 +81,18 @@ One old-build opus run passed every step's check but left the test suite failing
   only the copy.
 - Long sessions past 100k context, where compact/cache pieces fire: none of these tasks reached them.
 
-## Not in this folder: the two test projects
+## The two test projects (`fixtures/`)
 
-The test projects (a 3-file cart library with 1 planted bug; a 12-module inventory library with 2) are not committed:
-their filler modules trip the commit gate (dupes + island checks), and only Max may add a folder to
-`config/twins-allowed.txt`. The runner expects them at `fixtures/task1-cart` and `fixtures/task2-inventory`.
+`fixtures/task1-cart` (a 3-file cart library with 1 planted bug) and `fixtures/task2-inventory` (a 12-module
+inventory library with 2). Their filler modules are deliberate twins: Max allowed the folder in
+`config/twins-allowed.txt` (2026-11-27), and the dupes check now honors a folder line there as its header says.
+The runners copy them; never edit them in place.
 
 ## Folder map
 
 | path | what |
 |---|---|
+| `fixtures/` | the two test projects the runners copy |
 | `kit/run.py` | one-shot runner: arms are stacks of layers (CLI flags, env, settings, CLAUDE.md, hooks dropped) |
 | `kit/run_long.py` | 6-step one-conversation runner with hidden graders |
 | `kit/run_big.py` | 6 graded steps on a copy of GithubMaster itself (big repo) |
