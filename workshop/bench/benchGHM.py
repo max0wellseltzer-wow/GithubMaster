@@ -173,8 +173,13 @@ def preset_tool():
 
 
 def stack_file(name: str) -> list[str]:
-    """The pieces loadout/stacks/<name>.txt names, so every stack that can be applied is also proven here."""
-    return [piece for piece, _ in APPLY.read_stack(name)]
+    """The pieces loadout/stacks/<name>.txt names, so every stack that can be applied is also proven here.
+    A piece the stack gives arguments (plugins.on --on caveman@caveman) is installed with them, unless ARGS has its own."""
+    named = APPLY.read_stack(name)
+    for piece, args in named:
+        if args:
+            ARGS.setdefault(piece, list(args))
+    return [piece for piece, _ in named]
 
 
 # Whole stacks, each proven on the start it is for and then measured. The first ones are copies of a stack
