@@ -43,7 +43,7 @@
    "x": 380,
    "y": -60,
    "width": 340,
-   "height": 600
+   "height": 690
   },
   {
    "id": "checks/doctor/doctor.base",
@@ -64,11 +64,20 @@
    "height": 70
   },
   {
+   "id": "checks/dupes/dupes.hooks",
+   "type": "text",
+   "text": "**dupes.hooks**\ndupes.hooks: nothing to install into a repo's settings; run the check.",
+   "x": 400,
+   "y": 180,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "checks/gate/gate.base",
    "type": "text",
    "text": "**gate.base**\nInstall the gate (check_gate.py): the commands in config/checks.txt must pass be",
    "x": 400,
-   "y": 180,
+   "y": 270,
    "width": 300,
    "height": 70
   },
@@ -77,7 +86,7 @@
    "type": "text",
    "text": "**rebuild.island**\nInstall the island check (island_check.py): new code that uses nothing the repo ",
    "x": 400,
-   "y": 270,
+   "y": 360,
    "width": 300,
    "height": 70
   },
@@ -86,7 +95,7 @@
    "type": "text",
    "text": "**rebuild.judge**\nInstall the judge (judge_check.py): a small model says whether a new code file r",
    "x": 400,
-   "y": 360,
+   "y": 450,
    "width": 300,
    "height": 70
   },
@@ -95,7 +104,7 @@
    "type": "text",
    "text": "**sweep.project**\nInstall the stray-file check (stray_check.py): no new file outside the layout wh",
    "x": 400,
-   "y": 450,
+   "y": 540,
    "width": 300,
    "height": 70
   },

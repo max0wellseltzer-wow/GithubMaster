@@ -11,6 +11,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `starts/seed/seed.base` | seed - start a repo that needs nothing afterwards. | an empty folder |  |
 | `checks/doctor/doctor.base` | Install the doctor at session start: a workspace says for itself when one of its pieces is not working. |  | max |
 | `checks/dupes/dupes.clones` | Install the duplicate check (dupes_check.py): a session cannot end with something new that exists twice. | dupes.graph | full, guarded, judged, knowing, max, project |
+| `checks/dupes/dupes.hooks` | dupes.hooks: nothing to install into a repo's settings; run the check. | not benched yet: run the full bench |  |
 | `checks/gate/gate.base` | Install the gate (check_gate.py): the commands in config/checks.txt must pass before a session ends. |  | guarded, judged, project |
 | `checks/rebuild/rebuild.island` | Install the island check (island_check.py): new code that uses nothing the repo had is reported as a rebuild. | dupes.graph | full, guarded, judged, knowing, max, project |
 | `checks/rebuild/rebuild.judge` | Install the judge (judge_check.py): a small model says whether a new code file redoes an existing one. | dupes.graph | judged |
