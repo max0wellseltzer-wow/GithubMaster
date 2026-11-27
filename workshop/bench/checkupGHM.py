@@ -124,8 +124,8 @@ def shape() -> list:
 
 def stdlib() -> list:
     """A hook runs as `python -S`, without installed packages: it may import only the standard library and its neighbours."""
-    ours = {p.stem for p in CODE} | {"session_guard",       # guard.py under the name it is installed as
-            "focus"}       # focus.py, which recall.focus's installer writes beside its hook from longrun's page
+    ours = {p.stem for p in CODE} | {"session_guard"}       # guard.py under the name it is installed as
+    ours |= {"focus"}       # written beside the recall hooks by recall.focus/install.py from longrun's page: stdlib only (tiktoken is tried, not needed)
     return [f"{rel(path)} imports {name}" for path in HOOKS for node in ast.walk(tree(path))
             for name in ([a.name for a in node.names] if isinstance(node, ast.Import) else
                          [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
@@ -144,8 +144,7 @@ PROJECT = {     # hook files that serve the repository and not one checkout of i
     "skills_start.py": "prints the repo's list of skills, which is the owner's and the same in every checkout",
     "forced_rules.py": "prints the repo's forced languages (.claude/forced/), which are the owner's and the same in every checkout",
     "graph_repos.py": "keeps one graph across repos, named for the main checkout",
-    "changed_tests.py": "a gate check, not a hook: it judges the git top of the folder the gate runs it in, as every "
-                        "line of config/checks.txt does, so it turns wherever the gate turns",
+    "changed_tests.py": "is no hook: a check line the gate runs with cwd at the checkout the gate turned to, and its root is git's toplevel of cwd",
     "herdr_guard.py": "judges a command by the folder the event names against every checkout of the repository, "
                       "which it asks git for (checkouts()): it turns its own way, for the root and all its worktrees at once",
 }
@@ -358,6 +357,8 @@ def paths() -> list:
     for page, text in pages().items():
         for word, rooted in sorted(named(text)):
             if not rooted and (word.startswith(ELSEWHERE) or word.split("/")[0] not in HERE):   # only a path written as here
+                continue
+            if word.startswith(".claude/worktrees/"):     # a session's worktree is removed when its work is merged: a log names one that was
                 continue
             if not any((base / word).exists() for base in (GM, G, GM / "workshop", (GM / page).parent)):
                 out.append(f"{page} names {word}, which is not there")

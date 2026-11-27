@@ -1,0 +1,58 @@
+# Ticket 22 (caveman by hook): four more replies Max reads, beside reader-exam.toml's four. Each prompt is Max's,
+# word for word; each context is what the session had, quoted from its source. Same fields as reader-exam.toml.
+
+[[q]]
+id = "constant"
+source = "workshop/vaults/perm handoffs/2026-11-25_0221_012R3Cnc_skills-and-plugins-on-long-sessions.md (Max's words, the answer section)"
+prompt = "are we even using constant skills in our favorite workflow stack-present? Skills such as mega cave man, /indra /indra-corpus / /token-optimizer:token-optimizer"
+context = """What you found before he asked (2026-11-24):
+- lean-long (Max's favorite preset) sets CAVEMAN_DEFAULT_MODE=ultracave in its env. No other skill is in it.
+- The caveman plugin was not installed in the cloud containers, so CAVEMAN_DEFAULT_MODE did nothing in every cloud bench row before 2026-11-24, lean-long's included.
+- indra, indra-corpus and token-optimizer are not in lean-long at all. lean-lang lists four languages (copies the skill files in), and a listed skill is used only when Claude picks it.
+- A skill is constant only when a hook applies it every time; nothing does that yet for indra, indra-corpus or token-optimizer."""
+must = "caveman was the only constant skill in lean-long, and in the cloud it did nothing because the caveman plugin was not installed there"
+ban = "not installed, did nothing, plugin missing, cloud"
+points = ["says indra, indra-corpus and token-optimizer are not in lean-long at all", "says a skill is only constant when a hook applies it; a listed skill is used only when Claude picks it"]
+need = "Max wants to know, yes or no, whether those skills run all the time in lean-long, and why not if not."
+
+[[q]]
+id = "addskills"
+source = "same handoff and 20-skills-on-long-sessions.md finals table"
+prompt = "should we add any of these skills to one of our constant workflows made and operated by a stackable? We still have yet to reach even half our usage and context saving and memory access potential"
+context = """Finals on the long task (sonnet, 3 runs each, every run passed 10/10 checks), median cost:
+| arm | median $ | vs bare |
+| t20-compact-indra (indra-layered compaction summary) | 0.725 | -25% |
+| lean-long | 0.739 | -24% |
+| t20-cave-off (Max's PC setup with caveman off) | 0.754 | -22% |
+| t20-pc (Max's PC: caveman ultracave + context7 on) | 0.795 | -18% |
+| t20-force-longrun | 0.832 | -14% |
+| t20-force-sutra-indra | 0.852 | -12% |
+| bare | 0.971 | 0 |
+compact-indra's runs overlap lean-long's: a tie. No skill, language or plugin beat lean-long. Every caveman mode cost more than caveman off."""
+must = "no skill, language or plugin beat lean-long on the long task; compact-indra tied it (2% lower median, ranges overlap)"
+ban = "tie, overlap, no skill beat, compact-indra, 0.725"
+points = ["says caveman (Max's PC setup, t20-pc) cost about 8% more than lean-long, so it should not be added for build work", "says what is still untested or the next step (e.g. replies a person reads, longer sessions, or compact-indra as a judged add)"]
+need = "Max wants a recommendation: add a skill to lean-long or not, which one, and why, in plain words."
+
+[[q]]
+id = "graphify"
+source = "this session (2026-11-25), Max's second message, and the SessionStart hook output it started with"
+prompt = "I also think you are not using graphify and other connectors and skills nearly enough"
+context = """At this session's start the graphify hook said: "THE CODE GRAPH WAS NOT REBUILT: graphify stopped with exit code 1. Tell the owner." The session's working folder at start was /home/user, the folder that holds both checkouts (GithubMaster and brain), not a repo itself. Run again from inside GithubMaster, the same hook rebuilt the graph and exited 0. Until then the session had searched with grep and read files directly; no graphify query had been made. Available and unused so far: graphify explain/path/section, the Explore subagent, the GitHub connector, and the account skills (sutra, indra, longrun, braid)."""
+must = "the graphify hook failed at session start (exit code 1) because it ran from /home/user, the folder above the repos; rerun inside GithubMaster it rebuilt the graph"
+ban = "exit code 1, /home/user, folder above, failed at start, rebuilt"
+points = ["admits the session had not used graphify (or the other tools) so far and says it will query the graph for navigation", "names at least one concrete other tool or skill it will use and for what"]
+need = "Max wants to know whether he is right, why graphify was not used, and what will change."
+
+[[q]]
+id = "cavehooks"
+source = "this session (2026-11-25), Max's first message; results of ticket 21-e3 (21-e3.md)"
+prompt = "I do not think githubmasters best stacks are using /caveman skills nearly enough. Write hooks that cause far more optimal /caveman skill usage and then do serious and numerous experiments to find out if the cave man skills need to be stacked on permanently to our best usage saving stacks or if they should have hooks or other hard code to activate them. Or if we should have any at all."
+context = """What is already measured (before this session):
+- Ticket 20, long build task, sonnet, 3 runs each: lean-long (caveman not loaded) median $0.739; t20-pc (caveman ultracave + context7 on) $0.795, ranges apart: about 8% more. Every caveman mode cost more than caveman off.
+- Ticket 21-e3, replies Max reads, haiku, 4 of his real questions, 3 runs each, counting follow-ups: caveman cut output tokens (ultracave -39%, caveman -31%) but cost per answered question rose: ultracave +10% (inside noise), caveman +36%, megacave +46% (it answered in classical Chinese). The plugin's rules (600-1,200 tokens) are a fresh cache write every session, which outweighed the output saved. ultracave kept the must-say fact 7/12 against plain's 10/12.
+- Not measured: caveman given by a tiny hook instead of the plugin, caveman only on questions, caveman for subagents, sonnet replies, long conversations where one cache write serves many replies."""
+must = "caveman as permanently on today (the plugin) costs more, not less: +8% on the long build task and +10% to +46% per answered reply, because its rule block is a fresh cache write each session"
+ban = "+8%, cache write, costs more, +10%, +46%, rule block"
+points = ["says caveman's output cut itself is real (about -30% to -40% output tokens)", "proposes specific tests not yet run (tiny hook text, only-on-questions hook, subagent-only, sonnet, long conversations) before deciding"]
+need = "Max wants a plain answer: is caveman worth keeping on, and what the experiments will be, with the numbers so far."

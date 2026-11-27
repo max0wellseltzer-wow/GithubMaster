@@ -1,4 +1,5 @@
-# The two pieces that need no graph and no herdr, to stack on any other stack: long output cut to a
-# pointer, and a warning before a warm prompt cache is thrown away.
+# The pieces that need no graph and no herdr, to stack on any other stack: long output cut to a
+# pointer, a repeated output cut to one line, and a warning before a warm prompt cache is thrown away.
 kits/trim/trim.pointer
+kits/trim/trim.same
 kits/cache/cache.keep
