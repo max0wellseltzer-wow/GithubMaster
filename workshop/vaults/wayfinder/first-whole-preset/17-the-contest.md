@@ -288,7 +288,7 @@ What the earlier rows showed (leads; the leave-out arms had one or two runs then
 
 | change | where | why |
 |---|---|---|
-| new preset `lean-short`: lean-long as it is now, with a 5-minute prompt cache | `loadout/presets/lean-short.json` | the winner's setting, for work nobody pauses (the bench, scheduled tasks, a long job left to run) |
+| new preset `lean-short`: lean-long as it is now, with a 5-minute prompt cache | `loadout/presets/use/lean-short.json` | the winner's setting, for work nobody pauses (the bench, scheduled tasks, a long job left to run) |
 | `presetGHM.py --selftest` fails when lean-short and lean-long differ in more than the cache | `loadout/presets/presetGHM.py` | race-short had already drifted from lean-long (lean-long gained limits and settings after the race); proven: a changed limit in lean-short makes it fail |
 | the cache note names this result and lean-short | `lean-long.json`, `lean-talk.json` | a person in the session keeps the 1-hour cache, as the call says |
 | `race-short` marked winner, `heir-all-short` marked out | their `for` lines | both kept as the record of what was raced |
