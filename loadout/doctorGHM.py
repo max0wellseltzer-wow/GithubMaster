@@ -307,7 +307,7 @@ def selftest() -> int:
             {"type": "command", "command": f'python -B "{gone}" --start "$CLAUDE_PROJECT_DIR"', "timeout": 1800}]}]}}), encoding="utf-8")
         cases += [("a hook that names a file by its whole path, and the file is gone, is broken",
                    any(gone in fault and fault.startswith("broken") for fault in faults(plain)))]
-        start = lambda path: {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": f'python -S -B "{path}"', "timeout": 9}]}]}}  # noqa: E731
+        start = lambda path: {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": f'python -S -B "{path}"', "timeout": 1800}]}]}}  # noqa: E731
         (plain / ".claude" / "settings.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/loadout/kits/x/x.y/fractal.py")), encoding="utf-8")
         (plain / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")), encoding="utf-8")
         both = twice(plain, json.loads((plain / ".claude" / "settings.json").read_text()), home=Path(tmp))
