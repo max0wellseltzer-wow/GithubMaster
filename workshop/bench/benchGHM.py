@@ -100,6 +100,7 @@ ARGS = {
     "kits/obsidian/obsidian.base+dash": VAULT,
     "kits/graphify/graphify.base": ["--no-graph"],
     "kits/graphify/graphify.base+map": ["--no-graph"],
+    "kits/plugins/plugins.on": ["--on", "caveman@caveman"],      # as stacks/talk.txt applies it; with no plugin named it refuses
 }
 REASONS = [
     (r"already has a layout guard", "duplicate-guard"),
