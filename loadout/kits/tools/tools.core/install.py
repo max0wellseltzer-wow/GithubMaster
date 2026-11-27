@@ -28,7 +28,7 @@ import json
 import sys
 from pathlib import Path
 
-G = Path(__file__).resolve().parents[3]
+G = next(p for p in Path(__file__).resolve().parents if p.name == "loadout")   # loadout/, at any depth
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
@@ -44,7 +44,7 @@ KNOWN = sorted({
     "SearchSkills", "SendFeedback", "SendMessage", "SendUserFile", "ShowOnboardingRolePicker", "Skill",
     "SuggestConnectors", "SuggestPluginInstall", "SuggestSkills", "TaskCreate", "TaskGet", "TaskList", "TaskUpdate",
     "WebFetch", "WebSearch", "Workflow"} - KEEP)
-LEAN = settings_merge.piece(G / "kits" / "tools" / "tools.lean" / "install.py")
+LEAN = settings_merge.piece(settings_merge.find_piece("tools.lean") / "install.py")
 
 
 AGENTS = ["Task", "Agent"]

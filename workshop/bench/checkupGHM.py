@@ -30,7 +30,17 @@ import applyGHM  # noqa: E402
 KINDS = ("starts", "guards", "checks", "kits")
 CODE = [p for root in (G, GM / "workshop" / "bench", GM / "workshop" / "vaults") for p in sorted(root.rglob("*.py"))
         if "skeleton" not in p.parts]
-PIECES = sorted(p for kind in KINDS for p in (G / kind).glob("*/*") if p.is_dir())
+def piece_dirs(kind: str) -> list[Path]:
+    """A kind's piece folders: `<kind>/<thing>/<piece>`, or one group folder deeper (`kits/<group>/<thing>/<piece>`):
+    a folder holding folders named for it (`deny/deny.base`) is a thing folder, and its pieces are those."""
+    out = []
+    for p in sorted(q for q in (G / kind).glob("*/*") if q.is_dir()):
+        inner = [c for c in sorted(p.iterdir()) if c.is_dir() and c.name.split(".")[0].split("+")[0] == p.name]
+        out += inner or [p]
+    return out
+
+
+PIECES = sorted(p for kind in KINDS for p in piece_dirs(kind))
 HOOKS = sorted([p for piece in PIECES if (piece / "install.py").is_file() for p in piece.glob("*.py") if p.name != "install.py"]
                + [G / "guards" / "layout" / "guard.py"])       # the files installers copy into a workspace
 SHORT = {piece.name for piece in PIECES}

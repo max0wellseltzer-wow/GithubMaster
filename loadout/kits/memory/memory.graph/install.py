@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[2]))
+sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
 import settings_merge  # noqa: E402
 
 FILE, RULES = ".claude/hooks/memory_links.py", ".claude/rules/memory/"

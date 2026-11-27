@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-G = HERE.parents[2]
+G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any depth
 sys.path[:0] = [str(G), str(HERE)]
 import settings_merge  # noqa: E402
 import ledger  # noqa: E402

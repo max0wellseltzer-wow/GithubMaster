@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-G = HERE.parents[2]
+G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any depth
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
@@ -65,7 +65,7 @@ def install(repo: Path, templates: str, new_notes: str, hide: list, purpose: str
             f"- `.obsidian/` is Obsidian's and {settings_merge.owner()}'s. A session does not edit it."])
     if (repo / templates / "decision.md").is_file():      # templates.base came first: its line goes in now
         settings_merge.append_lines(repo / "VAULT.md", [
-            settings_merge.piece(G / "kits" / "templates" / "templates.base" / "install.py").VAULT_LINE])
+            settings_merge.piece(settings_merge.find_piece("templates.base") / "install.py").VAULT_LINE])
     dest = repo / ".claude" / "hooks" / "vault_about.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "vault_about.py", dest)

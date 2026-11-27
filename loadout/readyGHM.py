@@ -71,7 +71,7 @@ def there(name: str) -> bool:
     if name == "obsidian":
         return bool(shutil.which("obsidian")) or any(Path(place).expanduser().exists() for place in PROGRAMS[name][2])
     if name == "graphify" and os.name == "nt":
-        server = apply.settings_merge.piece(G / "kits/graphify/graphify.base/install.py").GRAPHIFY_PY
+        server = apply.settings_merge.piece(apply.settings_merge.find_piece("graphify.base") / "install.py").GRAPHIFY_PY
         return bool(shutil.which("graphify")) and server.exists()
     return bool(shutil.which(name))
 

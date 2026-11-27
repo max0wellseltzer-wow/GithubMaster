@@ -21,7 +21,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parents[2] / "guards" / "dupes" / "dupes.graph")]   # installed, then in GithubMaster
+sys.path[:0] = [str(HERE), str(next((p for p in HERE.parents if p.name == "loadout"), HERE) / "guards" / "dupes" / "dupes.graph")]   # installed, then in GithubMaster
 import dupes_guard as guard  # noqa: E402
 
 COMMON = 3                # a name defined in this many files is in no line

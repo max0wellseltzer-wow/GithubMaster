@@ -28,7 +28,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-G = HERE.parents[2]
+G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any depth
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
@@ -40,7 +40,7 @@ def install(repo: Path) -> None:
     hooks = repo / ".claude" / "hooks"
     hooks.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "trim_diff.py", hooks / "trim_diff.py")
-    shutil.copyfile(G / "kits" / "reads" / "reads.once" / "read_once.py", hooks / "read_once.py")
+    shutil.copyfile(settings_merge.find_piece("reads.once") / "read_once.py", hooks / "read_once.py")
     hook = [{"type": "command", "command": HOOK}]
     settings_merge.merge(repo, {"PostToolUse": [{"matcher": "Read", "hooks": hook}],
                                 "SessionStart": [{"matcher": "compact|clear", "hooks": hook}],

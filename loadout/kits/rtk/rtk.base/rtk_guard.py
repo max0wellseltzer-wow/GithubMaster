@@ -30,7 +30,7 @@ HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
 OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 SOURCES = [ROOT / ".claude/settings.json", ROOT / ".claude/settings.local.json", Path.home() / ".claude/settings.json"]
-INSTALLER = "loadout/kits/rtk/rtk.base/install.py"     # under GHM_HOME, which the installer wrote into the settings' env
+INSTALLER = "rtk.base/install.py"     # under GHM_HOME/loadout at any depth; GHM_HOME is what the installer wrote into the settings' env
 
 
 def alive() -> str:
@@ -52,7 +52,8 @@ def alive() -> str:
         return "RTK WAS NOT CHECKED: this folder has no .claude/settings.json or settings.local.json. Tell " + OWNER + "."
     wired = json.dumps(settings.get("hooks", {}).get("PreToolUse", []))
     if "rtk hook claude" not in wired or "rtk_guard.py" not in wired:
-        installer = Path(str(settings.get("env", {}).get("GHM_HOME") or "?")) / INSTALLER
+        loadout = Path(str(settings.get("env", {}).get("GHM_HOME") or "?")) / "loadout"
+        installer = next(loadout.rglob(INSTALLER), loadout / INSTALLER) if loadout.is_dir() else loadout / INSTALLER
         if HERE.parent.name == "hooks" and installer.is_file():
             subprocess.run([sys.executable, "-B", str(installer), str(ROOT)], capture_output=True, timeout=120)
             return "RTK's hooks were missing from .claude/settings.json and were put back. They work from the next session."

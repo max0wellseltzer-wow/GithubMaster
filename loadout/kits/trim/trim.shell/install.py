@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-G = HERE.parents[2]
+G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any depth
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
@@ -37,7 +37,7 @@ def install(repo: Path) -> None:
     hooks = repo / ".claude" / "hooks"
     hooks.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "trim_shell.py", hooks / "trim_shell.py")
-    shutil.copyfile(G / "kits" / "reads" / "reads.outline" / "read_outline.py", hooks / "read_outline.py")
+    shutil.copyfile(settings_merge.find_piece("reads.outline") / "read_outline.py", hooks / "read_outline.py")
     settings_merge.merge(repo, {"PostToolUse": [{"matcher": "Bash|PowerShell", "hooks": [{"type": "command", "command": HOOK}]}]})
 
 
