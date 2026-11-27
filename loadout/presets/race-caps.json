@@ -1,6 +1,6 @@
 {
   "name": "race-caps",
-  "for": "Contest entry (2026-11-24), one question: Do output caps alone save, with no piece installed? Judged by the bench against bare and lean-long; not measured yet.",
+  "for": "Contest entry (2026-11-24), one question: Do output caps alone save, with no piece installed? Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.459 (0.459-0.459) over 1 run, 1/1 right, +3% against bare. A lead only: 1 run.",
   "pieces": [],
   "env": {
     "BASH_MAX_OUTPUT_LENGTH": "12000",

@@ -1,6 +1,6 @@
 {
   "name": "race-short",
-  "for": "Contest entry (2026-11-24), one question: lean-long with a 5-minute prompt cache: cheaper when nobody pauses (measured so, headless, 3 runs)? Judged by the bench against bare and lean-long; not measured yet.",
+  "for": "Contest entry (2026-11-24), one question: lean-long with a 5-minute prompt cache: cheaper when nobody pauses (measured so, headless, 3 runs)? Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.267 (0.235-0.289) over 5 runs, 5/5 right, -40% against bare. Every run under every bare run. Not apart from lean-long. The contest winner where nobody pauses: use it for runs no person sits in (a bench, a loop, a scheduled run). Against lean-long the ranges touch (lean-long 0.275-0.322).",
   "pieces": [
     "deny.base",
     "tools.lean",

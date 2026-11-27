@@ -1,6 +1,6 @@
 {
   "name": "heir-all-early",
-  "for": "Contest entry of the third set (2026-11-24), built after round 1 was read. It follows race-all and race-early (-40%): everything, compacting at 70%. One run each stood behind those leads; not measured itself.",
+  "for": "Contest entry of the third set (2026-11-24), built after round 1 was read. It follows race-all and race-early (-40%): everything, compacting at 70%. One run each stood behind those leads. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.314 (0.296-0.327) over 3 runs, 3/3 right, -30% against bare. Every run under every bare run. Not apart from lean-long.",
   "pieces": [
     "deny.base",
     "tools.lean",

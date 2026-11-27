@@ -1,6 +1,6 @@
 {
   "name": "cross-small-proven",
-  "for": "Hybrid contest entry (2026-11-24), crossed from lean-long's levers that have a bench row. It tests: only what a row has shown to pay: the tool cut, the packet, trim, haiku readers. Built before its parents' round 1 was read; not measured yet.",
+  "for": "Hybrid contest entry (2026-11-24), crossed from lean-long's levers that have a bench row. It tests: only what a row has shown to pay: the tool cut, the packet, trim, haiku readers. Built before its parents' round 1 was read. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.324 (0.313-0.329) over 3 runs, 3/3 right, -27% against bare. Every run under every bare run. Not apart from lean-long.",
   "pieces": [
     "tools.lean",
     "trim.pointer",

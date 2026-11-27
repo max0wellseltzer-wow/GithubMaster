@@ -1,6 +1,6 @@
 {
   "name": "race-resume",
-  "for": "Contest entry (2026-11-24), one question: Does work that stops and resumes get cheaper by a packet written by code and a told compaction? Judged by the bench against bare and lean-long; not measured yet.",
+  "for": "Contest entry (2026-11-24), one question: Does work that stops and resumes get cheaper by a packet written by code and a told compaction? Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.451 (0.451-0.451) over 1 run, 1/1 right, +1% against bare. A lead only: 1 run.",
   "pieces": [
     "packet.state",
     "compact.base",
