@@ -176,6 +176,9 @@ no thinking on hard work (cheaper here, 21/21, but these tasks are easy); the S_
 Single point of failure: short read tasks over-weight the start; on a long session the start is paid once and
 cache reads dominate, so these percentages are expected to shrink on long work (not measured). Seen in passing: the repo changed
 under the bench (t1 56 to 57, t2 14 to 15 pieces), so the scorer takes both states; KERNEL order 7 caught it.
+leanp --edit --check, live run 2026-11-27 (haiku): m.py with two bugs, the task named only add(), the check tested
+add and mul. Cheap run fixed add; the check failed; one resume at effort high fixed mul; check passes, exit 0,
+$0.0039 for both runs. One run: proves the path works, not a saving.
 Not done: one runner. run.lean/leanp.py and budget.lean/lean_p.py overlap; leanp is cheaper (-81% v -57%) because
 it drops setting sources; one should call the other.
 
