@@ -1,6 +1,6 @@
 {
   "name": "race-short",
-  "for": "Contest entry (2026-11-24), one question: lean-long with a 5-minute prompt cache: cheaper when nobody pauses (measured so, headless, 3 runs)? Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.267 (0.235-0.289) over 5 runs, 5/5 right, -40% against bare. Every run under every bare run. Not apart from lean-long. The contest winner where nobody pauses: use it for runs no person sits in (a bench, a loop, a scheduled run). Against lean-long the ranges touch (lean-long 0.275-0.322).",
+  "for": "Contest entry (2026-11-24), the WINNER of ticket 17's clean contest: lean-long's pieces with a 5-minute prompt cache. Median $0.267, 5/5 right, -40% against bare. Kept as the record of what was raced; the preset to use is lean-short (lean-long as it is now, with this cache), for work nobody pauses.",
   "pieces": [
     "deny.base",
     "tools.lean",

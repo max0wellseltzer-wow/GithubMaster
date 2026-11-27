@@ -1,6 +1,6 @@
 {
   "name": "heir-all-short",
-  "for": "Contest entry of the third set (2026-11-24), built after round 1 was read. It follows race-all (cheapest, -42%) and race-short (-40%): everything, with a 5-minute cache for runs nobody pauses. One run each stood behind those leads. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.259 (0.250-0.276) over 5 runs, 4/5 right, -42% against bare. Out: one answer wrong.",
+  "for": "Contest entry (2026-11-24), built after round 1. OUT of ticket 17's contest by rule 3: lowest median ($0.259, -42%) but one wrong answer in five, the only one in 82 clean runs; the cause is not known. Kept as the record; do not use.",
   "pieces": [
     "deny.base",
     "tools.lean",
