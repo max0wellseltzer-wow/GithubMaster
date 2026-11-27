@@ -56,6 +56,9 @@ def install(repo: Path) -> None:
 
 
 def selftest() -> int:
+    # a hook's CLAUDE_PROJECT_DIR (the Stop gate runs this from one) points the hooks below at the real repo, not
+    # the test folder: every session was sent back by the gate for it (2026-11-25)
+    os.environ.pop("CLAUDE_PROJECT_DIR", None)
     import json
     import subprocess
     import tempfile
