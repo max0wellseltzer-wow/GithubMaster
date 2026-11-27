@@ -38,7 +38,7 @@ sys.path.insert(0, str(Path("loadout/presets").resolve()))
 import presetGHM as preset  # noqa: E402
 
 held = {}
-for path in sorted(Path("loadout/presets").glob("*.json")):
+for path in sorted(Path("loadout/presets").rglob("*.json")):     # presets live in use/ and experiments/<family>/
     for piece in json.loads(path.read_text(encoding="utf-8"))["pieces"]:
         held.setdefault(piece.split()[0], []).append(path.stem)
 assert len(held) > 10

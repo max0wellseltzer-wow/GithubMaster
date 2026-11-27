@@ -345,8 +345,17 @@ HELP = "This repo has a card index. BEFORE any grep, ls, find or Glob, run:\n" \
        "The `~` ties are who imports or calls a file: use them instead of grepping for callers. Read a file only after its card."
 
 
+TOLD = "graphify-out/.fractal-told"   # the sessions already shown the root card (last 50 ids)
+
+
 def hook() -> int:
-    """SessionStart: the root card and nothing else. A stale index is rebuilt behind the session's back."""
+    """SessionStart: the root card and nothing else. A stale index is rebuilt behind the session's back.
+    On resume a session that was shown the card still holds it (hook text is replayed with the conversation), so
+    it gets one line instead: bench 2026-11-25, 6-step lean-long sessions, the card came again at every resume,
+    2.6k of the 6k bytes all start hooks said per session. With one line instead, lean-long, 4 runs each:
+    haiku -6% tokens -8% $, sonnet -9% tokens -12% $ (workshop/research/2026-11-25_harness-stacking). That the
+    first card is still there was checked live: a code only a startup hook printed was quoted after --resume, 3/3.
+    /clear and a compaction drop it, so those (and a resume of a session never shown it) get it whole."""
     try:
         told = json.loads(sys.stdin.read() or "{}")
     except ValueError:
@@ -363,6 +372,13 @@ def hook() -> int:
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
     here = Path(__file__).resolve()                          # the copy that runs: .claude/hooks/ or GithubMaster's own
     me = here.relative_to(repo).as_posix() if here.is_relative_to(repo) else here.as_posix()
+    told_file, sid = repo / TOLD, str(told.get("session_id") or "")
+    shown = told_file.read_text(encoding="utf-8").split() if told_file.is_file() else []
+    if db and sid and told.get("source") == "resume" and sid in shown:
+        print(f"(card index: the root card above still holds; `python {me} find \"<words>\"` before any grep)")
+        return 0
+    if db and sid and sid not in shown:
+        told_file.write_text("\n".join((shown + [sid])[-50:]) + "\n", encoding="utf-8")
     if db:
         print(card(db, ".") + ("\n(cards are being rebuilt from a newer graph)" if stale else "") + "\n" + HELP.format(me=me))
     else:
@@ -427,6 +443,16 @@ def selftest() -> int:
     bad += ["a tie to the next folder is missing"] * ("~ pkg08/\tcallsx" not in card(db, "pkg07/"))
     bad += ["open by a partial name fails"] * ("@ pkg07/mod03.py  file" not in card(db, "pkg07/mod03"))
     db.close()
+
+    def start(source: str, sid: str) -> str:
+        run = subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "hook"], capture_output=True,
+                             text=True, input=json.dumps({"cwd": str(tmp), "source": source, "session_id": sid}))
+        return run.stdout
+    first, again, other = start("startup", "s1"), start("resume", "s1"), start("resume", "s2")
+    bad += ["the start hook did not show the root card"] * ("@ .  " not in first)
+    bad += ["a resumed session was shown the root card twice"] * ("@ .  " in again or "find" not in again)
+    bad += ["a resume of a session never shown the card got only the short line"] * ("@ .  " not in other)
+    bad += ["after a compaction the root card was not shown again"] * ("@ .  " not in start("compact", "s1"))
     for line in bad:
         print("  " + line)
     print("FRACTAL FAILED" if bad else f"FRACTAL OK ({info['cards']} cards, root {len(root.encode())} bytes)")
