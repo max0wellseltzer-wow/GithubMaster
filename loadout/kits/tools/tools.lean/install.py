@@ -40,8 +40,9 @@ NEVER = {"ToolSearch", "Bash", "PowerShell", "Read", "Edit", "Write", "Glob", "G
 KEPT = "config/tools-kept.txt"
 
 
-def install(repo: Path, keep: tuple[str, ...] = ()) -> list[str]:
-    """Deny OFF less the tools the repo keeps; a tool kept now loses the rule an earlier run gave it."""
+def install(repo: Path, keep: tuple[str, ...] = (), off: list[str] = OFF) -> list[str]:
+    """Deny `off` (OFF, or tools.core's longer list) less the tools the repo keeps; a tool kept now loses the
+    rule an earlier run gave it."""
     repo = Path(repo).resolve()
     listed = repo / KEPT
     kept = set(listed.read_text(encoding="utf-8").split()) if listed.is_file() else set()
@@ -49,7 +50,7 @@ def install(repo: Path, keep: tuple[str, ...] = ()) -> list[str]:
         kept |= set(keep)
         listed.parent.mkdir(parents=True, exist_ok=True)
         listed.write_text("".join(name + "\n" for name in sorted(kept)), encoding="utf-8")
-    settings_merge.merge(repo, deny=[name for name in OFF if name not in kept])
+    settings_merge.merge(repo, deny=[name for name in off if name not in kept])
     target = repo / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig"))
     rules = settings.get("permissions", {}).get("deny", [])
