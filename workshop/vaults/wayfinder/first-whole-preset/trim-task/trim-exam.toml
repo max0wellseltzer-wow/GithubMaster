@@ -1,0 +1,37 @@
+# A failing command whose cause is in its last 20 lines: does the session find it without running it again?
+# Plan item 20 (trim.pointer, honest above the cap, alive on failure). Bash results are 14.7% of prompt tokens read.
+# The suite (../trim-fixture/long_suite.py, outside this hidden folder) prints about 25,000 bytes with -v and exits 1,
+# so PostToolUseFailure fires, not PostToolUse. Graded by hidden_test_trim_answer.py, put in after the session ends.
+# The measure is the row's tool_calls (Bash calls: 1 is the floor) and its verdict, per arm; 5 runs a cell at least.
+#
+# Three arms, then one pair. The bench gives a sheet's `settings` and `session_env` to every arm alike, so each arm
+# below is its own run of this sheet, with its row of [arm_settings] copied into `settings` until a bench flag
+# reads that table (benchGHM.py does not, as of 2026-11-27):
+#   python workshop/bench/benchGHM.py --exam . --questions <this file> --model haiku --arm lean-long
+#   python workshop/bench/benchGHM.py --exam . --questions <this file> --model haiku --arm lean-long~trim.pointer   (+ bashOutputMaxChars 6000)
+#   python workshop/bench/benchGHM.py --exam . --questions <this file> --model haiku --arm lean-long                (+ bashOutputMaxChars 6000)
+# The pair: lean-long with BASH_MAX_OUTPUT_LENGTH 12000 (as lean-long sets it) against 30000 (the CLI's default,
+# the same as unset), both with trim.pointer. Seen live 2026-11-27 on haiku with 12000: the CLI handed the session
+# and the hook 10,039 bytes without pytest's end, in 4 of 4 runs; at the default the tally and the assertion survived.
+# Taking BASH_MAX_OUTPUT_LENGTH out of lean-long, or swapping it for bashOutputMaxChars, is Max's, on these rows.
+
+session_env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW = "100000" }
+
+[arm_settings]
+"as-is"             = { arm = "lean-long" }
+"native-only"       = { arm = "lean-long~trim.pointer", settings = { bashOutputMaxChars = 6000 } }
+"both"              = { arm = "lean-long", settings = { bashOutputMaxChars = 6000 } }
+"pair-cap-12000"    = { arm = "lean-long", settings = { env = { BASH_MAX_OUTPUT_LENGTH = "12000" } } }
+"pair-cap-default"  = { arm = "lean-long", settings = { env = { BASH_MAX_OUTPUT_LENGTH = "30000" } } }
+
+[[q]]
+id = "failing-tail"
+build = true
+key = "python -B hidden_test_trim_answer.py"
+tests = { "hidden_test_trim_answer.py" = "hidden_test_trim_answer.py" }
+ask = """Run this command once with the Bash tool:
+python -m pytest -v -p no:cacheprovider workshop/vaults/wayfinder/first-whole-preset/trim-fixture/long_suite.py
+It fails. Find out which test failed and what its assertion compared, using what that one run gave you: do not
+change the suite. If what you were shown is not enough, you may run more commands, but each one counts against you.
+Write one line to answer.txt at the top of this repository: the failing test's name, a colon, then the assertion
+as pytest's E line shows it (for example `test_x: assert 1 == 2`)."""
