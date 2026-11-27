@@ -133,17 +133,11 @@ CROSS = {
 }
 
 
-def merge(a: dict, b: dict) -> dict:
-    """Settings merged the way Claude Code merges them: lists join, dicts merge, the rest is replaced."""
-    out = dict(a)
-    for k, v in b.items():
-        if isinstance(v, dict) and isinstance(out.get(k), dict):
-            out[k] = merge(out[k], v)
-        elif isinstance(v, list) and isinstance(out.get(k), list):
-            out[k] = out[k] + v
-        else:
-            out[k] = v
-    return out
+import importlib.util  # noqa: E402
+_spec = importlib.util.spec_from_file_location("stacking_kit", REPO / "workshop/research/2026-11-25_harness-stacking/kit/run.py")
+_kit = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_kit)
+merge = _kit.merge  # settings merged the way Claude Code merges them: lists join, dicts merge, the rest is replaced
 
 
 def arm(name: str) -> dict:

@@ -1,76 +1,93 @@
-"""tools.lean, then further: deny every tool a coding session can do without, so only the core definitions ride along.
+"""Leave a repo's sessions only the core tools: every other built-in tool is denied, so its definition stops
+riding along in every request.
 
     python <GithubMaster>/loadout/kits/tools/tools.core/install.py <repo> [--no-agents] [--keep <Tool> ...]
     python install.py --selftest
 
-Runs tools.lean first (its 16 rules, its config/tools-kept.txt), then denies MORE below: the app and cloud tools
-(SuggestSkills, ShowOnboardingRolePicker, SearchPlugins and the like, which no repo's work calls), the agent-team
-tools, the web tools, Skill, the plan and question tools, and graphify's MCP tools (fractal cards locate instead).
-Kept: Bash, PowerShell, Read, Edit, Write, Glob, Grep, ToolSearch, and Task unless --no-agents.
-A tool named with --keep (or already in config/tools-kept.txt) is never denied.
+tools.lean denies 16 tools by name and keeps the rest; this one denies every tool it knows except KEEP. Bench
+2026-11-25 (headless, haiku/sonnet/opus, 269 short runs and 6-step sessions resumed in one conversation):
 
-Denying Skill stops Claude from starting a skill itself; Max can still type one. Denying Task (--no-agents) means
-no subagents: lean-long's step 3 (wide reading in a haiku subagent) is then done in the main session.
+    start of a session ("say hi")       39,537 tokens all tools   ->   6,485 with Bash, Read, Edit, Write, ToolSearch
+    what one kept tool adds per turn    Workflow 8.4k, Skill 8.3k, Monitor 2.9k, SendMessage 2.0k, SendUserFile 1.1k,
+                                        WebSearch 0.6k, ListAgents 0.5k, WebFetch 0.4k; ToolSearch, TaskStop,
+                                        TodoWrite, AskUserQuestion about 0
+    6-step session, sonnet              GithubMaster's settings 528k tokens $0.80; with the rtk pytest fix 434k $0.65;
+                                        and this piece without Agent 174k $0.34; with Agent kept 209k $0.47
+    every arm passed every step's hidden check.
 
-Measured 2026-11-25 (workshop/research/2026-11-25_stack-experiments), lean-long, haiku, 15 graded questions each,
-all 15/15 right: the first request falls from 19,806 tokens to 11,937 (8,970 with --no-agents). With skills.skeleton
-on top, list cost -44% (-55% with --no-agents) against lean-long alone. Safe to run again.
+Agent (Task) is kept: Max runs many-agent work, and it costs about 20% on a 6-step session. Skill is denied
+(its listing is the dearest line in the request); a repo that wants skills back runs this with --keep Skill.
+--no-agents denies Agent (Task) too: no subagents (lean-bone). Measured 2026-11-25
+(workshop/research/2026-11-25_stack-experiments), with skills.skeleton, against lean-long before this piece: haiku
+recall -55% with --no-agents, -44% without; sonnet edit -44% and -39%, every run right.
+Kept tools are the ones in config/tools-kept.txt, shared with tools.lean (GithubMaster keeps Workflow), so a
+tool one piece keeps the other never denies. Stacks on tools.lean, deny.tools and anything; safe to run again.
 """
 
 import json
 import sys
-import tempfile
-import importlib.util
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-G = HERE.parents[2]
+G = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
-_spec = importlib.util.spec_from_file_location("tools_lean", HERE.parent / "tools.lean" / "install.py")
-lean = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(lean)
+KEEP = {"Bash", "PowerShell", "Read", "Edit", "Write", "Glob", "Grep", "ToolSearch", "Task", "Agent", "TaskStop",
+        "TodoWrite", "AskUserQuestion", "EnterPlanMode", "ExitPlanMode"}
+# every built-in tool seen in a session's init list on Max's PC (tools.lean) and in a cloud session (2026-11-25)
+KNOWN = sorted({
+    "Artifact", "ArtifactComments", "ArtifactData", "BashOutput", "CronCreate", "CronDelete", "CronList", "DesignSync",
+    "EnterWorktree", "ExitWorktree", "KillShell", "LSP", "ListAgents", "ListConnectors", "ListMcpResourcesTool",
+    "ListPlugins", "ListSkills", "McpTaskCheck", "McpTaskResumePolling", "McpTaskShowQuestion", "Monitor",
+    "NotebookEdit", "NotebookRead", "PushNotification", "ReadMcpResourceDirTool", "ReadMcpResourceTool",
+    "ReadNotifications", "RemoteTrigger", "ReportFindings", "ScheduleWakeup", "SearchMcpRegistry", "SearchPlugins",
+    "SearchSkills", "SendFeedback", "SendMessage", "SendUserFile", "ShowOnboardingRolePicker", "Skill",
+    "SuggestConnectors", "SuggestPluginInstall", "SuggestSkills", "TaskCreate", "TaskGet", "TaskList", "TaskUpdate",
+    "WebFetch", "WebSearch", "Workflow"} - KEEP)
+LEAN = settings_merge.piece(G / "kits" / "tools" / "tools.lean" / "install.py")
 
-MORE = ["ListConnectors", "ListPlugins", "ListSkills", "McpTaskCheck", "SearchMcpRegistry", "SearchPlugins",
-        "SearchSkills", "SendUserFile", "ShowOnboardingRolePicker", "SuggestConnectors", "SuggestPluginInstall",
-        "SuggestSkills", "ReadNotifications", "ListMcpResourcesTool", "ReadMcpResourceTool", "ReadMcpResourceDirTool",
-        "ListAgents", "Monitor", "SendMessage", "TaskStop", "WebSearch", "WebFetch", "Skill", "TodoWrite",
-        "AskUserQuestion", "EnterPlanMode", "ExitPlanMode", "mcp__graphify"]
-AGENTS = ["Task"]
+
+AGENTS = ["Task", "Agent"]
 
 
-def install(repo: Path, no_agents: bool = False, keep: tuple[str, ...] = ()) -> list[str]:
-    repo = Path(repo).resolve()
-    kept = set(lean.install(repo, keep))
-    rules = [name for name in MORE + (AGENTS if no_agents else []) if name not in kept]
-    settings_merge.merge(repo, deny=rules)
-    return rules
+def install(repo: Path, keep: tuple[str, ...] = (), no_agents: bool = False) -> list[str]:
+    """tools.lean's install with KNOWN as its list: the kept-tools file and its rules live in one place."""
+    return LEAN.install(repo, keep, off=KNOWN + (AGENTS if no_agents else []))
 
 
 def selftest() -> int:
+    import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
-    bad += [f"{name} would be denied" for name in (lean.NEVER - {"Task", "Skill"}) & set(MORE)]
+    lean = LEAN
+    bad += [f"{name} is both kept and denied" for name in KEEP & set(KNOWN)]
+    bad += [f"tools.lean never denies {name}, this piece does" for name in lean.NEVER - {"Skill"} if name in KNOWN]
+    bad += [f"tools.lean denies {name}, this piece leaves it" for name in lean.OFF if name not in KNOWN]
     install(repo)
     install(repo)
     deny = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"]
-    bad += ["a rule is missing"] * (not (set(MORE) | set(lean.OFF)) <= set(deny))
+    bad += ["a tool rule is missing"] * (not set(KNOWN) <= set(deny))
     bad += ["a rule was written twice"] * (len(deny) != len(set(deny)))
-    bad += ["Task denied without --no-agents"] * ("Task" in deny)
-    install(repo, no_agents=True, keep=("WebSearch",))
+    install(repo, keep=("Skill",))
+    lean.install(repo)
+    install(repo)
     deny = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"]
-    bad += ["--no-agents left Task"] * ("Task" not in deny)
-    bad += ["a kept tool was denied"] * ("WebSearch" in deny)
+    bad += ["a kept tool is still denied, or came back on the next run"] * ("Skill" in deny)
+    bad += ["keeping one tool let another back"] * (set(KNOWN) - {"Skill"} != set(deny))
+    install(repo, no_agents=True)
+    deny = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"]
+    bad += ["--no-agents left Task or Agent"] * (not set(AGENTS) <= set(deny))
     for item in bad:
         print("  " + item)
-    print("TOOLS CORE FAILED" if bad else f"TOOLS CORE OK ({len(MORE)} more tools out)")
+    print("TOOLS CORE FAILED" if bad else f"TOOLS CORE OK ({len(KNOWN)} tools out, {len(KEEP)} kept)")
     return 1 if bad else 0
 
 
 if __name__ == "__main__":
-    args = sys.argv[1:]
-    if args == ["--selftest"]:
+    if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
-    keep = tuple(args[i + 1] for i, a in enumerate(args) if a == "--keep")
-    out = install(Path(args[0]), "--no-agents" in args, keep)
-    print(f"tools.core installed: {len(out)} more tools denied")
+    args = sys.argv[1:]
+    if not args or args[0].startswith("-") or not Path(args[0]).is_dir():
+        sys.exit("usage: install.py <repo> [--keep <Tool> ...]   |   install.py --selftest")
+    keep = tuple(a for a in args[args.index("--keep") + 1:] if a != "--no-agents") if "--keep" in args else ()
+    print("tools.core installed; kept beyond the core:",
+          ", ".join(install(Path(args[0]), keep, "--no-agents" in args)) or "none")
