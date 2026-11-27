@@ -3,7 +3,7 @@
     python <GithubMaster>/loadout/kits/ledger/ledger.record/install.py <repo>
     python install.py --selftest
 
-Copies ledger.py to <repo>/.claude/hooks/ and names config/ledger.md as a file the repo may hold. `ledger.py add`
+Copies ledger.py to <repo>/.claude/hooks/, names config/ledger.md as a file the repo may hold, and denies sessions its Edit and Write. `ledger.py add`
 records a run (task, model, arm, verdict, dollars, transcript path, the row), `decide` records what was decided
 and refuses a changed decision that gives no reason, `from-usage` takes every row of a bench usage file (sheet label and machine stay in the task's name, so rounds
 are never pooled). The
@@ -48,6 +48,7 @@ def install(repo: Path) -> Path:
     shutil.copyfile(HERE / "ledger.py", dest)
     settings_merge.name_in_readme(repo, ".claude/hooks/ledger.py", "kits/ledger/ledger.record")
     settings_merge.allow_new(repo, [FILE], "ledger.record")
+    settings_merge.merge(repo, None, [f"Edit({FILE})", f"Write({FILE})"])     # rows go in through ledger.py only: the log stays append-only
     return dest
 
 
