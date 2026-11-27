@@ -52,7 +52,7 @@ Read: the account's 7 + ~128 from 16 directory searches (description + tools). S
 (below), claude-code-remote (parallel bench sessions). To test: Parallel Search, Exa, Lacuna Research / alphaXiv,
 Notion or Drive only if Max's notes live there. Context7 already COSTS (ticket 17). The rest: no task here.
 
-graphify in the cloud, fixed (piece `loadout/kits/graphify/graphify.cloud`): two causes, `.mcp.json` names
+graphify in the cloud, fixed (piece `loadout/kits/find/graphify/graphify.cloud`): two causes, `.mcp.json` names
 Max's Windows python and the cloud graphify had no `mcp` extra. The piece registers one server per repo in local
 scope (~/.claude.json: no approval prompt; project `.mcp.json` servers stayed "pending approval" even when
 `enabledMcpjsonServers` named them). `claude mcp list`: graphify-githubmaster and graphify-brain Connected; a live
@@ -96,7 +96,7 @@ takes `--helpers`): ski rule -9% lead only, -5% with helpers; 46k smaller start 
 (was -38%). Helpers were 39% of this session's whole spend (3.13M of 8.0M units): agent count is a lever as big
 as the prefix (Max's mined rule, trailofbits row).
 
-Crossbreed 1 built: `loadout/kits/budget/budget.fresh` (ski rental from the web, D201 + token_usage_guide from
+Crossbreed 1 built: `loadout/kits/limit/budget/budget.fresh` (ski rental from the web, D201 + token_usage_guide from
 Max, split.py from this session): a Stop hook tells the owner once when a fresh session has become cheaper.
 Selftest ok; installed in this session's folder; replayed it would have spoken at turn 60 (152k context).
 A second skeptic found 4 defects, all fixed: a missing hook file made python exit 2 (a Stop hook's "block"; the
