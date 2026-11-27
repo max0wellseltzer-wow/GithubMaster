@@ -1,0 +1,39 @@
+{
+  "name": "x-batch",
+  "for": "Experiment 2026-11-25 (cloud): race-short with a 4-turn batch script as the workflow. Not measured yet.",
+  "pieces": [
+    "deny.base",
+    "tools.lean",
+    "rtk.base",
+    "plugins.lean",
+    "graphify.base",
+    "fractal.base",
+    "fractal.rules",
+    "trim.pointer",
+    "packet.state",
+    "cache.keep",
+    "compact.base",
+    "subagents.base"
+  ],
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "12000",
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+    "MAX_MCP_OUTPUT_TOKENS": "8000",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "haiku",
+    "CLAUDE_CODE_SUBAGENT_EFFORT": "medium",
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1"
+  },
+  "settings": {
+    "promptCacheTtl": "5m",
+    "outputStyle": "Concise"
+  },
+  "workflow": [
+    "PRESET x-batch (an experiment: follow these steps exactly)",
+    "1. Turn 1: one message holding EVERY search you need (Grep -n for each symbol, all files at once).",
+    "2. Turn 2: one message holding every Read, by line range only (offset/limit around the Grep hits).",
+    "3. Turn 3: all edits. Turn 4: run the tests ONCE. Fix only what failed. No re-reads of a region you saw.",
+    "4. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "leaves_out": "see pieces"
+}
