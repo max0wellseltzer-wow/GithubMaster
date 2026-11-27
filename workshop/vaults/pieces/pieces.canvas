@@ -858,7 +858,7 @@
   {
    "id": "kits/trim/trim.checkline",
    "type": "text",
-   "text": "**trim.checkline**\nA check line for compressed notes: code counts three facts of a note and a later",
+   "text": "**trim.checkline**\nA check line for compressed notes: code takes four facts from a note and a later",
    "x": 1200,
    "y": 6750,
    "width": 300,
