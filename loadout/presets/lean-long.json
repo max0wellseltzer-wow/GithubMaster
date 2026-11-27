@@ -4,6 +4,7 @@
   "pieces": [
     "deny.base",
     "tools.lean",
+    "tools.noskill",
     "rtk.base",
     "plugins.lean",
     "graphify.base",
@@ -35,7 +36,7 @@
     "outputStyle": "Concise",
     "autoMemoryEnabled": false,
     "awaySummaryEnabled": false,
-    "skillListingBudgetFraction": 0
+    "skillListingBudgetFraction": 0.03
   },
   "judged": {
     "compact.base": "a compaction's summary is told what to keep (Max's rulings word for word, what is open), so less is read again after it",
@@ -45,8 +46,9 @@
     "outputStyle": "shorter replies; corrections and error output keep their full length",
     "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more)",
     "left out: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70": "compacting earlier means more compactions, and each one rebuilds the cache, the largest cost line (51-62% in task 3)",
-    "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest",
-    "subagents.lean": "a helper's start is its tool list: lean-reader 5/5 right at a median 3,515 units against general-purpose 22,708 (-85%, 5 v 5, haiku, 2026-11-25)"
+    "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; with tools.noskill there is no listing, this holds if Skill is kept",
+    "subagents.lean": "a helper's start is its tool list: lean-reader 5/5 right at a median 3,515 units against general-purpose 22,708 (-85%, 5 v 5, haiku, 2026-11-25)",
+    "run.lean": "leanp: a side question as a headless session with no setting sources, a 3-sentence prompt and Bash only: -81% 19/20 right (wave 7, 5 tasks x 5, haiku; ticket 22)"
   },
   "workflow": [
     "PRESET lean-long (whole; slower is allowed, more usage is not)",
