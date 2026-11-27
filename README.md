@@ -40,7 +40,8 @@ Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
 
 A handoff note that must outlive its session goes in the `perm handoffs` vault under `workshop/vaults/`, named as its `VAULT.md`
-says; a file left in Windows Temp can be deleted by disk cleanup. Nothing there is read at session start.
+says; a file left in Windows Temp can be deleted by disk cleanup. It is GithubMaster's one handoff folder:
+`cache.handoff` writes there, and `packet.state` names the newest dated note at session start.
 Max's rulings on how to work here are in `loadout/practices/README.md`.
 
 A file whose name ends in `GHM` is a tool of GithubMaster itself, so it is never mistaken for a tool of the
