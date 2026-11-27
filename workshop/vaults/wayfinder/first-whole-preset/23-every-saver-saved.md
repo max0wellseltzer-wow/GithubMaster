@@ -53,7 +53,7 @@ and limits.
 | lean helpers (lean-reader, lean-worker) | 5/5 right, 3,515 vs 22,708 units (-85%), 5 v 5, haiku | piece `subagents.lean`, in lean-long |
 | tool cut | start 32,998 -> 16,027 tokens; lean-long without it $0.365 vs $0.213 | piece `tools.lean`, in lean-long |
 | cards before files | lean-long $0.16-0.26 every run vs bare $0.36-0.47 every run; haiku input -43% | pieces `fractal.base` + `fractal.rules`, in lean-long |
-| one finder line instead of listing skills ("lamp") | -32% median, 5 v 5 haiku (-47% in E6); 60 installed skills cost +21% to +56% | NOT a piece yet: `find.py` lives in the brain repo (section 5) |
+| one finder line instead of listing skills ("lamp") | -32% median, 5 v 5 haiku (-47% in E6); 60 installed skills cost +21% to +56% | `skills.base` (no `--skill`: prints the finder line alone; `--library <folder>` where the library is not GithubMaster's own) |
 | the one needed skill installed | -57%, 12/12 right; ties the finder | `skills.lang --skill <name>` |
 | recall by question (focus.py) | 30/31 right at 2,675 tokens vs 31/31 at 81,580 (-97%). On Max's 22 brain handoffs it got 28/36 against 31/36, so its own quality floor is NOT met there | piece `recall.focus` (after the first memory note; see stack `memory-lab`) |
 
@@ -123,7 +123,6 @@ One command each (each needs a choice from whoever installs it):
 
 | Idea | Number | Where it was found |
 |---|---|---|
-| skills.finder (the lamp, as a piece) | -32% / -47% | 22-the-great-loadout.md wave 3; find.py is in brain |
 | concise directory listing (tools.concise) | 6.7x smaller, 84/84 vs 76/84 | 19-small-experiments.md #17 |
 | shared codebook for deltas | 69.8% shorter, 90/92 facts | 19-small-experiments.md #10 |
 | one glossary line for coined words | 118/120 recovered | 19-small-experiments.md #18 |
