@@ -1,6 +1,6 @@
 {
   "name": "lean-skeleton",
-  "for": "lean-long with the 2026-11-25 stack experiments' winners on top (workshop/research/2026-11-25_stack-experiments): only the core tools are sent (tools.core) and the Skeleton output style replaces the built-in coding instructions. Subagents kept. Measured against lean-long: haiku recall -52% (15/15 right), sonnet edit -26% (2/2 passed).",
+  "for": "lean-long (which now holds tools.core) with the Skeleton output style on top: the built-in coding instructions swapped for five rules, so sessions take fewer turns (workshop/research/2026-11-25_stack-experiments). Subagents kept. Measured on top of the core tools, haiku recall: -32% against the core tools alone (15/15 right both). Against the old lean-long: haiku -52%, sonnet edit -26%.",
   "pieces": [
     "deny.base",
     "tools.lean",
@@ -8,6 +8,7 @@
     "rtk.base",
     "plugins.lean",
     "graphify.base",
+    "graphify.nomcp",
     "fractal.base",
     "fractal.rules",
     "trim.pointer",
@@ -27,8 +28,7 @@
     "ENABLE_TOOL_SEARCH": "true",
     "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
     "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
-    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false",
-    "CAVEMAN_DEFAULT_MODE": "ultracave"
+    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false"
   },
   "settings": {
     "promptCacheTtl": "1h",
@@ -40,12 +40,12 @@
   "judged": {
     "compact.base": "a compaction's summary is told what to keep (Max's rulings word for word, what is open), so less is read again after it",
     "subagents.base": "every subagent pays up to 4,000 bytes; it is told the card index, so it reads less than it would by grepping",
-    "CAVEMAN_DEFAULT_MODE": "shorter replies; the caveman rules exempt code, commands, commits and anything written to a file",
     "CLAUDE_CODE_SUBAGENT_EFFORT": "subagents do reading (step 3), not judgment",
+    "outputStyle": "Skeleton (skills.skeleton): fewer turns (3.6 -> 2.5 on recall); replaces Concise",
     "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more)",
     "left out: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70": "compacting earlier means more compactions, and each one rebuilds the cache, the largest cost line (51-62% in task 3)",
     "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest",
-    "outputStyle": "Skeleton (skills.skeleton): fewer turns, measured -22% alone on top of lean-long; Concise is replaced"
+    "left out: CAVEMAN_DEFAULT_MODE": "measured 2026-11-24: caveman off beat every caveman mode in ticket 20's finals (36 runs), and on replies a person reads every caveman mode cost more once its load was counted (ticket 21-e3; ultracave +10%, inside noise, and it dropped the must-say fact more often)"
   },
   "workflow": [
     "PRESET lean-skeleton (whole; fewest tokens)",
@@ -53,8 +53,9 @@
     "2. Fewer turns: batch independent reads and commands into one message. Every turn re-reads the whole prefix.",
     "3. Wide reading goes to a subagent (haiku) that returns a card, not the files. Library docs through context7.",
     "4. Tests: `pytest -q`; a failing run comes cut to its evidence with a path to the rest. Do not rerun to see more: grep the file.",
-    "5. Task changes: /clear. The state packet brings the work back. No model or effort switch mid-task.",
-    "6. End: three lines (RESULT / FILES / OPEN)."
+    "6. Skills: `librarian/find.py <words>`; read the one named.",
+    "6. A library skill: `python3 brain/skill-library/librarian/find.py <task words>` (or C:/brain on the PC), read the one SKILL.md it names. Never install a library skill: each one installed costs ~136 tokens on every request (ticket 21-e68); found on demand, -47%.",
+    "7. End: three lines (RESULT / FILES / OPEN)."
   ],
   "outside": [
     {
@@ -70,5 +71,5 @@
       "how": "type /mattpocock-skills:handoff yourself before /clear or a new session: Claude may not start that skill"
     }
   ],
-  "leaves_out": "helpers, memory notes, the vault, the commit gate; graphify's map at start (cards do it); skills Claude would start itself (Skill denied; Max can still type one); web search"
+  "leaves_out": "helpers, memory notes, the vault, the commit gate; graphify's map at start (cards do it); graphify's MCP server (graphify.nomcp: -22% $ on a big repo, no step lost)"
 }

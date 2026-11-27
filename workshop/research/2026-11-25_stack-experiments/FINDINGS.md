@@ -8,16 +8,16 @@ graded by a hidden test, 2 runs each). Every number: `RESULTS.md`, `results.json
 
 | Built | Where | What it does |
 |---|---|---|
-| `tools.core` | `loadout/kits/tools/tools.core/` | tools.lean, then 28 more tools denied (app/cloud tools, agent-team, web, Skill, plan, graphify MCP). `--no-agents` also denies Task |
+| `tools.core` | `loadout/kits/tools/tools.core/` | built in parallel by another session (`2026-11-25_harness-stacking`, merged first) and kept; this work only adds `--no-agents` (denies Agent/Task). Tested here as `coredeny`, its own deny list |
 | `skills.skeleton` | `loadout/kits/skills/skills.skeleton/` | output style `Skeleton`: `keep-coding-instructions: false` plus five short rules |
-| `lean-skeleton` | `loadout/presets/lean-skeleton.json` | lean-long + tools.core + skills.skeleton. Subagents kept |
-| `lean-bone` | `loadout/presets/lean-bone.json` | lean-long + tools.core --no-agents + skills.skeleton, no subagents.base |
+| `lean-skeleton` | `loadout/presets/lean-skeleton.json` | lean-long (now holding tools.core) + skills.skeleton. Subagents kept |
+| `lean-bone` | `loadout/presets/lean-bone.json` | lean-long with tools.core --no-agents + skills.skeleton, no subagents.base |
 
 Apply: `python loadout/presets/presetGHM.py apply lean-skeleton <repo>` (or `lean-bone`).
 
 ## The numbers that decided it
 
-Against lean-long, the best preset before this work. List cost (`total_cost_usd`). All rows all right unless said.
+Against lean-long as it was before tools.core joined it (the presets were measured then; master's lean-long now already holds the core-tool cut, so against it the Skeleton style alone measured -32% on haiku recall). List cost (`total_cost_usd`). All rows all right unless said.
 
 | Arm | Haiku recall (15 runs) | Sonnet edit (2 runs) |
 |---|---|---|
