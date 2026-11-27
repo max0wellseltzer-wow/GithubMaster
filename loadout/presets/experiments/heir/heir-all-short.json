@@ -1,0 +1,49 @@
+{
+  "name": "heir-all-short",
+  "for": "Contest entry (2026-11-24), built after round 1. OUT of ticket 17's contest by rule 3: lowest median ($0.259, -42%) but one wrong answer in five, the only one in 82 clean runs; the cause is not known. Kept as the record; do not use.",
+  "pieces": [
+    "deny.base",
+    "tools.lean",
+    "rtk.base",
+    "plugins.lean",
+    "graphify.base",
+    "fractal.base",
+    "fractal.rules",
+    "fractal.herdr",
+    "trim.pointer",
+    "reads.once",
+    "reads.outline",
+    "reads.fence",
+    "packet.state",
+    "memory.recipes",
+    "cache.keep",
+    "compact.base",
+    "subagents.base",
+    "skills.lang --skill sutra --skill longrun --skill ops-lean --skill indra"
+  ],
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "12000",
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+    "MAX_MCP_OUTPUT_TOKENS": "8000",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "haiku",
+    "CLAUDE_CODE_SUBAGENT_EFFORT": "medium",
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1"
+  },
+  "settings": {
+    "skillListingBudgetFraction": 0.03,
+    "autoMemoryEnabled": false,
+    "awaySummaryEnabled": false,
+    "outputStyle": "Concise",
+    "promptCacheTtl": "5m"
+  },
+  "workflow": [
+    "PRESET heir-all-short (a contest entry: follow these steps exactly)",
+    "1. Locate with cards: `fractal.py find`, then `open` one card down. Read by line range, never a whole big file.",
+    "2. Fewer turns: batch independent reads and commands into one message.",
+    "3. A cut output names a file: grep it, do not rerun.",
+    "4. Notes for Claude: /sutra.",
+    "5. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "leaves_out": "the 1-hour cache"
+}

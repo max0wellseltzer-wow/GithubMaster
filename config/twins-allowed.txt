@@ -1,1 +1,2 @@
 # One name, file or folder pattern per line: a twin Max decided to allow. Sessions cannot edit this file.
+workshop/research/2026-11-25_harness-stacking/fixtures
