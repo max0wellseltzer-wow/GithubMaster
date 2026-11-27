@@ -36,14 +36,18 @@ def runs(word="long-cloud", since=""):
         tout = sum(int(r.get("out") or 0) for r in rs)
         out.append(dict(arm=arm, model=model, t=t, phases=len(rs), right=all(r["verdict"] == "RIGHT" for r in rs),
                         usd=sum(r["cost_list_usd"] for r in rs), tin=tin, tout=tout, raw=tin + tout,
-                        compactions=sum(int(r.get("compactions") or 0) for r in rs)))
+                        compactions=sum(int(r.get("compactions") or 0) for r in rs),
+                        broken=any(r.get("stop") == "api_error" for r in rs)))
     return sorted(out, key=lambda x: (x["arm"], x["model"], x["t"]))
 
 
 def main(argv):
     word = next((a for a in argv if not a.startswith("--") and (argv.index(a) == 0 or argv[argv.index(a) - 1] != "--since")), "long-cloud")
     since = argv[argv.index("--since") + 1] if "--since" in argv else ""
-    rs = runs(word, since)
+    every = runs(word, since)
+    rs = [r for r in every if not r["broken"]]      # an api_error (plan limit, outage) is no measurement
+    if len(rs) < len(every):
+        print(f"(left out {len(every) - len(rs)} runs with an api_error phase)")
     print("arm\tmodel\tt\tphases\tright\t$\traw_in\traw_out\traw\tcompactions")
     for r in rs:
         print(r["arm"], r["model"], r["t"], r["phases"], r["right"], f"{r['usd']:.3f}", r["tin"], r["tout"], r["raw"],
