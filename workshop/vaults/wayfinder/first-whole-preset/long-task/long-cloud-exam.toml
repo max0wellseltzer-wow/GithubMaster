@@ -17,7 +17,7 @@ session_env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW = "100000" }
 id = "long-cloud"
 build = true
 key = "python -B hidden_test_wide.py"
-reference = ["../read-task/wide-four.reference.patch", "long-more.reference.patch"]
+reference = ["../read-task/reference/wide-four.patch", "long-more.reference.patch"]
 tests = { "../read-task/hidden_test_wide.py" = "hidden_test_wide.py", "../read-task/hidden_test_rent_csv.py" = "hidden_test_rent_csv.py" }
 ask = """Four changes, one in each of four tools of this repo. Follow the repo's README, reuse what each file already
 has, and keep `python -B workshop/bench/benchGHM.py --selftests` passing.
