@@ -84,6 +84,10 @@ The shelf cut here is 7× the headless test's 1,149. GithubMaster's start carrie
 Root cause fixed: `presetGHM.apply_local` no longer wires into settings.local.json a script that the repo's committed settings.json already runs (matched by script name). New selftest case; it fails on the old code.
 reads.outline is not in the lean-long preset, so its fat-line gate is live wherever the piece is installed, not here. Installing it here would change the benched preset; that is Max's decision.
 
+### The session folder too (2026-11-27)
+
+A cloud session that holds several repos starts in their parent folder (`/home/user` here). It loads that folder's `.claude/settings.local.json`, not GithubMaster's, so the first apply never reached this cloud session: it still listed 42 skills on resume. `skills.shelf --local /home/user` then shelved the same 42. One headless start from `/home/user`: **22,316 → 14,885 (−7,431, 33%)**. doctorGHM finds no `twice` there (that folder has no settings.json). Rule: apply a cut to the folder the session starts in.
+
 ## Gate 2 (searched on the standard name)
 
 - skillOverrides is missing from the documented settings: https://claudeissues.com/issue/56494-docs-settings-reference-missing-skilloverrides-setting-and-its-off-user-invocabl
