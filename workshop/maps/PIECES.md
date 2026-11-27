@@ -92,6 +92,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/skills/skills.lang` | Max's saving languages become skills of a repo: any session there can use one by name, on any machine. |  | languages |
 | `kits/skills/skills.shelf` | Take the skills this repo's own sessions are listed and never use out of the listing, and keep each one a /name away: skillOverrides "user-invocable-only", the list coming from the repo's transcripts. | not benched yet: run the full bench |  |
 | `kits/subagents/subagents.base` | Tell every subagent what the session was told at its start: the rules, what exists, what waits on the owner. |  | full, knowing, max |
+| `kits/subagents/subagents.lean` | subagents.lean: two helper types that start small, because a helper's start is mostly its tool list. | not benched yet: run the full bench |  |
 | `kits/templates/templates.base` | Copy the note templates (decision, finding, handoff, how-to, idea, prereg) into a repo. |  | knowing, project |
 | `kits/tests/tests.autotest` | Run a repo's tests after every .py edit and hand the session the short result, so it needs no turn of its own to run them. | not benched yet: run the full bench |  |
 | `kits/tests/tests.prefetch` | When a session starts with failing tests, hand it the failing lines and the repo files those tests import, so it reads those first instead of exploring. | not benched yet: run the full bench |  |
