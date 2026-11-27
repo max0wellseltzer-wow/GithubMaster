@@ -42,7 +42,7 @@
     "CAVEMAN_DEFAULT_MODE": "shorter replies; the caveman rules exempt code, commands, commits and anything written to a file",
     "CLAUDE_CODE_SUBAGENT_EFFORT": "subagents do reading (step 3), not judgment",
     "outputStyle": "shorter replies; corrections and error output keep their full length",
-    "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more)",
+    "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more). With nobody pausing the 5-minute cache is cheaper (ticket 17: -40% against bare, this one -33%): that is lean-short",
     "left out: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70": "compacting earlier means more compactions, and each one rebuilds the cache, the largest cost line (51-62% in task 3)",
     "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest",
     "plugins.on": "ticket 22-E2: the plugin's rule write costs more on reply 1 and less on every reply after; wins from about reply 3"
