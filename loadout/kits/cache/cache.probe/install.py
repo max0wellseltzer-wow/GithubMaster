@@ -78,6 +78,13 @@ def selftest() -> int:
     import bill
     import cache_probe
     bad += ["request 1 is not the bill's first request"] * (cache_probe.opening(side)[1] != bill.read(side)["turns"][0])
+    sid = "Scratchpad directory: /tmp/x/{}/scratchpad"         # 2026-11-25: a per-session line in the env block
+    a = {"tools": [{"name": "Bash"}], "system": [{"text": "You are Claude."}, {"text": "env " + sid.format("aaa") + " rest"}],
+         "messages": [{"role": "user", "content": "hi"}]}
+    b = json.loads(json.dumps(a).replace("aaa", "bbb"))
+    out = cache_probe.drift(a, b)
+    bad += [f"drift did not name the session line: {out[:1]}"] * (not out[0].startswith("first difference: system[1] at character 33"))
+    bad += ["drift found a difference in equal requests"] * (cache_probe.drift(a, a) != ["the two requests are the same in every cached part"])
     for args in (["/no/such.jsonl"], ["--rows", "/no/such.txt"]):
         gone = run(*args)
         bad += [f"a missing path gave {gone.returncode} and {gone.stderr[-80:]!r}"] * (
