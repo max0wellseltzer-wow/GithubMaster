@@ -55,6 +55,10 @@ def install(repo: Path) -> None:
 
 
 def selftest() -> int:
+    # a hook's CLAUDE_PROJECT_DIR points the hooks this runs at the real repo, not the temp one (found 2026-11-27:
+    # the gate's Stop run failed here and left .claude/fresh-start.said in the main folder)
+    import os
+    os.environ.pop("CLAUDE_PROJECT_DIR", None)
     import json
     import subprocess
     import tempfile
