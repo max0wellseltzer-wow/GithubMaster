@@ -127,5 +127,6 @@ back and did not: it lengthened replies. E2 held: no cave arm beats lean-long be
 
 Applied: `lean-long` itself (Max, 2026-11-27, option A: "I choose A"): plugin off (CAVEMAN_DEFAULT_MODE=off), cave.hook
 micro added. The interim preset lean-long-cave was the same thing and is removed. Stack `lean-cave` (lean + cave.hook
-micro), piece `kits/cave/cave.hook`. Still CAVEMAN_DEFAULT_MODE=ultracave, not changed without Max: lean-lang,
-ultra-cloud, syn-delta-brief, syn-focus-brief, syn-indra-receipts.
+micro), piece `kits/cave/cave.hook`. Then the other five (Max, 2026-11-27: "yes make the switch for the other 5 as well"):
+lean-lang, ultra-cloud, syn-delta-brief, syn-focus-brief, syn-indra-receipts: plugin off, cave.hook micro added.
+No working preset runs the caveman plugin now; only the t20-* and t22-ultra bench arms do, on purpose.
