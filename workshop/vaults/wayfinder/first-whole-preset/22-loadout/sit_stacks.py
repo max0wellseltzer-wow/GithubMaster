@@ -146,7 +146,13 @@ def main(argv):
         return 0
     opt = lambda k, d: argv[argv.index(k) + 1] if k in argv else d
     model, runs, par = opt("--model", "haiku"), int(opt("--runs", 1)), int(opt("--par", 3))
-    arms = [w for i, w in enumerate(argv) if not w.startswith("--") and (i == 0 or argv[i - 1] not in ("--model", "--runs", "--par"))]
+    arms = [w for i, w in enumerate(argv) if not w.startswith("--") and (i == 0 or argv[i - 1] not in ("--model", "--runs", "--par", "--resume"))]
+    if "--resume" in argv:          # the container restarts and kills the screen: skip arms with a valid run since
+        import score_runs
+        since = opt("--resume", "")
+        done = {r["arm"] for r in score_runs.runs("long-cloud", since) if not r["broken"] and r["model"] == model}
+        print(f"resume: {len(done & set(arms))} arms already have a valid run since {since}", flush=True)
+        arms = [a for a in arms if a not in done]
     bad = [a for a in arms if a not in ARMS]
     if bad:
         raise SystemExit(f"no arm {bad}")
