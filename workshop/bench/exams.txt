@@ -406,3 +406,16 @@
 2026-11-25T06:08 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 383,656 tokens | 175 s | $0.21 | wide-exam.toml c8fc1f123a30 | arm x-cross-kitchen
 2026-11-25T06:08 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 1,508,284 tokens | 958 s | $0.39 | wide-exam.toml c8fc1f123a30 | arm race-short~cache.keep
 2026-11-25T06:10 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 432,161 tokens | 172 s | $0.22 | wide-exam.toml c8fc1f123a30 | arm x-grep
+2026-11-25T06:10 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 796,318 tokens | 247 s | $0.29 | wide-exam.toml c8fc1f123a30 | arm x-tool-diet
+2026-11-25T06:13 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 575,214 tokens | 309 s | $0.23 | wide-exam.toml c8fc1f123a30 | arm x-cross-brace-sutra
+2026-11-25T06:14 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 947,835 tokens | 168 s | $0.44 | wide-exam.toml c8fc1f123a30 | arm bare
+2026-11-25T06:15 | /home/user/GithubMaster | sonnet | 0/1 right | 0 no key | 0 no answer | 476,385 tokens | 242 s | $0.18 | wide-exam.toml c8fc1f123a30 | arm x-cross-diet-brace-sutra
+2026-11-25T06:15 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 395,165 tokens | 224 s | $0.21 | wide-exam.toml c8fc1f123a30 | arm x-cross-batch-effort
+2026-11-25T06:15 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 314,624 tokens | 187 s | $0.16 | wide-exam.toml c8fc1f123a30 | arm x-apex
+2026-11-25T06:15 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 662,771 tokens | 192 s | $0.23 | wide-exam.toml c8fc1f123a30 | arm x-sutra
+2026-11-25T06:16 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 386,927 tokens | 162 s | $0.19 | wide-exam.toml c8fc1f123a30 | arm x-grep
+2026-11-25T06:17 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 1,938,638 tokens | 858 s | $0.59 | wide-exam.toml c8fc1f123a30 | arm x-cross-small-batch
+2026-11-25T06:18 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 213,618 tokens | 139 s | $0.15 | wide-exam.toml c8fc1f123a30 | arm x-apex
+2026-11-25T06:19 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 573,768 tokens | 159 s | $0.22 | wide-exam.toml c8fc1f123a30 | arm x-cross-diet-brace-sutra
+2026-11-25T06:20 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 540,796 tokens | 205 s | $0.21 | wide-exam.toml c8fc1f123a30 | arm x-sutra
+2026-11-25T06:20 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 959,549 tokens | 126 s | $0.29 | wide-exam.toml c8fc1f123a30 | arm x-cross-nortk-tight
