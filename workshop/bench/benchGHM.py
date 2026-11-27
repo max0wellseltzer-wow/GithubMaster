@@ -173,8 +173,14 @@ def preset_tool():
 
 
 def stack_file(name: str) -> list[str]:
-    """The pieces loadout/stacks/<name>.txt names, so every stack that can be applied is also proven here."""
-    return [piece for piece, _ in APPLY.read_stack(name)]
+    """The pieces loadout/stacks/<name>.txt names, so every stack that can be applied is also proven here.
+    A line's own words after the piece (plugins.on --on caveman@caveman) go to ARGS, so the bench installs it as
+    applyGHM.py does."""
+    rows = APPLY.read_stack(name)
+    for piece, args in rows:
+        if args:
+            ARGS.setdefault(piece, list(args))
+    return [piece for piece, _ in rows]
 
 
 # Whole stacks, each proven on the start it is for and then measured. The first ones are copies of a stack
