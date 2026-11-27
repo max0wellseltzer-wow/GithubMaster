@@ -13,12 +13,16 @@ vs current = cost change against the `current` arm (repo as committed) on the sa
 | bare+cuts | bare+tools4+noskills+nomcp+nogit+noauto | 15 | 15/15 | 0.0012 | -68% | 11711 | 7601 | 3.2 | 2.2 |
 | current+all | current+tools4+noskills+nomcp+effortlow+cave+batch+mapfile | 15 | 15/15 | 0.0012 | -67% | 11910 | 9489 | 2.3 | 1.3 |
 | skel+all | sysmin+tools4+noskills+nomcp+effortlow+nothink+cave+batch+stop+mapfile | 18 | 15/18 | 0.0013 | -65% | 12828 | 7128 | 2.7 | 1.5 |
+| ll+agent+style | leanlong+agentdeny+nograph+noskill2+style | 15 | 15/15 | 0.0013 | -64% | 13175 | 8970 | 2.6 | 1.6 |
 | skel+cave | sysmin+tools4+noskills+nomcp+cave | 15 | 15/15 | 0.0013 | -63% | 13466 | 7031 | 2.9 | 1.9 |
+| skeletonp | skeletonp | 15 | 15/15 | 0.0014 | -61% | 14229 | 11779 | 2.5 | 1.5 |
+| bonep | bonep | 15 | 15/15 | 0.0014 | -61% | 14284 | 9071 | 2.9 | 1.9 |
 | skel+low | sysmin+tools4+noskills+nomcp+effortlow+nothink | 15 | 15/15 | 0.0015 | -60% | 14645 | 7049 | 3.3 | 2.3 |
 | skel+batch | sysmin+tools4+noskills+nomcp+batch | 15 | 15/15 | 0.0015 | -59% | 15003 | 7067 | 2.9 | 1.9 |
 | safecuts+low | tools4+noskills+nomcp+nogit+effortlow+cave | 15 | 15/15 | 0.0015 | -58% | 15114 | 9391 | 3.1 | 2.1 |
 | map+tree+batch | tools4+noskills+mapfile+treefile+batch+stop | 15 | 15/15 | 0.0016 | -57% | 15801 | 12299 | 2.3 | 1.3 |
 | skel+map | sysmin+tools4+noskills+nomcp+mapfile | 15 | 15/15 | 0.0016 | -55% | 16321 | 7032 | 3.1 | 2.1 |
+| ll+core+style | leanlong+coredeny+nograph+noskill2+style | 15 | 15/15 | 0.0016 | -55% | 16425 | 11668 | 2.7 | 1.7 |
 | skeleton | sysmin+tools4+noskills+nomcp | 15 | 15/15 | 0.0017 | -55% | 16524 | 7036 | 3.4 | 2.4 |
 | safecuts | tools4+noskills+nomcp+nogit | 15 | 15/15 | 0.0018 | -51% | 17995 | 9290 | 3.4 | 2.4 |
 | current+cuts | current+tools4+noskills+nomcp | 15 | 15/15 | 0.0018 | -49% | 18430 | 9350 | 3.4 | 2.4 |
@@ -29,6 +33,7 @@ vs current = cost change against the `current` arm (repo as committed) on the sa
 | skel+inject | sysmin+tools4+noskills+nomcp+mapinject | 15 | 15/15 | 0.0022 | -41% | 21572 | 34254 | 2.4 | 1.4 |
 | ll+everything | leanlong+appdeny+nograph+noskill2+style+mapfile+lowset | 15 | 15/15 | 0.0023 | -38% | 22617 | 17132 | 2.7 | 1.7 |
 | ll+style | leanlong+style | 15 | 15/15 | 0.0023 | -37% | 22963 | 19535 | 2.5 | 1.5 |
+| ll+core | leanlong+coredeny+nograph+noskill2 | 15 | 15/15 | 0.0024 | -34% | 23964 | 11937 | 4.3 | 3.3 |
 | ll+cuts+style | leanlong+appdeny+nograph+noskill2+style | 15 | 15/15 | 0.0025 | -32% | 24919 | 17091 | 3.0 | 2.0 |
 | ll+cuts+style+map | leanlong+appdeny+nograph+noskill2+style+mapfile | 15 | 15/15 | 0.0025 | -31% | 25210 | 17146 | 2.7 | 1.7 |
 | low+cave+stop | effortlow+nothink+cave+stop | 15 | 15/15 | 0.0026 | -29% | 25782 | 22498 | 2.5 | 1.5 |
@@ -57,3 +62,15 @@ vs current = cost change against the `current` arm (repo as committed) on the sa
 | current | current | 19 | 19/19 | 0.0036 | +0% | 36397 | 22275 | 3.6 | 2.6 |
 | mapinject | mapinject | 15 | 15/15 | 0.0037 | +3% | 37338 | 49633 | 2.7 | 1.7 |
 | nomcp | nomcp | 17 | 14/17 | 0.0037 | +3% | 37452 | 22121 | 4.6 | 2.9 |
+
+## sonnet, edit task (rent-csv)
+
+| arm | parts | runs | right | avg cost $ | vs current | avg units | avg prefix | avg turns | avg tools |
+|---|---|---|---|---|---|---|---|---|---|
+| ll+agent+style | leanlong+agentdeny+nograph+noskill2+style | 2 | 2/2 | 0.1250 | - | 70102 | 7978 | 11.0 | 10.0 |
+| bonep | bonep | 2 | 2/2 | 0.1323 | - | 71730 | 7970 | 9.0 | 8.0 |
+| ll+core+style | leanlong+coredeny+nograph+noskill2+style | 2 | 2/2 | 0.1365 | - | 76611 | 10678 | 10.5 | 9.5 |
+| ll+style | leanlong+style | 2 | 2/2 | 0.1514 | - | 89466 | 18498 | 11.0 | 10.0 |
+| skeletonp | skeletonp | 2 | 2/2 | 0.1666 | - | 90723 | 10676 | 10.0 | 9.0 |
+| leanlong | leanlong | 2 | 2/2 | 0.2245 | - | 123794 | 18762 | 11.0 | 10.0 |
+| skel+cave | sysmin+tools4+noskills+nomcp+cave | 2 | 2/2 | 0.3780 | - | 235438 | 7444 | 35.0 | 26.0 |
