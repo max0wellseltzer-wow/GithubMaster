@@ -997,51 +997,79 @@
   },
   {
    "id": "arrow3",
+   "fromNode": "guards/dupes/dupes.graph",
+   "fromSide": "right",
+   "toNode": "kits/find/index/index.defs",
+   "toSide": "left"
+  },
+  {
+   "id": "arrow4",
    "fromNode": "guards/layout/layout.project",
    "fromSide": "right",
    "toNode": "checks/sweep/sweep.project",
    "toSide": "left"
   },
   {
-   "id": "arrow4",
+   "id": "arrow5",
    "fromNode": "kits/find/graphify/graphify.base",
    "fromSide": "right",
    "toNode": "guards/dupes/dupes.graph",
    "toSide": "left"
   },
   {
-   "id": "arrow5",
+   "id": "arrow6",
    "fromNode": "kits/find/graphify/graphify.base",
    "fromSide": "right",
    "toNode": "kits/find/graphify/graphify.base+repos",
    "toSide": "left"
   },
   {
-   "id": "arrow6",
+   "id": "arrow7",
    "fromNode": "kits/find/graphify/graphify.base+map",
    "fromSide": "right",
    "toNode": "kits/remember/obsidian/obsidian.base+canvas",
    "toSide": "left"
   },
   {
-   "id": "arrow7",
+   "id": "arrow8",
    "fromNode": "kits/remember/memory/memory.base",
    "fromSide": "right",
    "toNode": "kits/remember/memory/memory.graph",
    "toSide": "left"
   },
   {
-   "id": "arrow8",
+   "id": "arrow9",
    "fromNode": "kits/remember/obsidian/obsidian.base",
    "fromSide": "right",
    "toNode": "kits/remember/obsidian/obsidian.base+canvas",
    "toSide": "left"
   },
   {
-   "id": "arrow9",
+   "id": "arrow10",
+   "fromNode": "kits/remember/packet/packet.handbrief",
+   "fromSide": "right",
+   "toNode": "kits/remember/compact/compact.seal",
+   "toSide": "left"
+  },
+  {
+   "id": "arrow11",
+   "fromNode": "kits/remember/packet/packet.state",
+   "fromSide": "right",
+   "toNode": "kits/remember/packet/packet.delta",
+   "toSide": "left"
+  },
+  {
+   "id": "arrow12",
    "fromNode": "kits/remember/packet/packet.state",
    "fromSide": "right",
    "toNode": "kits/remember/packet/packet.handbrief",
+   "toSide": "left"
+  },
+  {
+   "id": "arrow13",
+   "fromNode": "kits/remember/packet/packet.state",
+   "fromSide": "right",
+   "toNode": "kits/remember/packet/packet.receipts",
    "toSide": "left"
   }
  ]

@@ -3,7 +3,7 @@
     python <GithubMaster>/loadout/kits/remember/obsidian/obsidian.base/install.py <repo> --templates <dir> --new-notes <dir>
                                                                 [--hide <dir> ...] [--purpose "<what this vault is for>"]
 
-Paths are relative to <repo>. The template files themselves come from kits/templates. Registers
+Paths are relative to <repo>. The template files themselves come from kits/remember/templates. Registers
 .obsidian/* in config/allowed-new.txt so any layout guard accepts the vault files.
 
 Every session is told what the vault is for (Max, 2026-11-16: not negotiable). The kit writes VAULT.md at
