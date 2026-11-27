@@ -44,7 +44,7 @@ work folders and are marked "rescored". Three were run again and are marked "rer
 | tools.edit (`lean_p.py --edit`) | lean_p.py | SAVES-NEW | hard task -47% with the lean rule; now allows its tools |
 | budget.escalate (`lean_p.py --check`) | lean_p.py | OPEN-WITH-DECIDER | works end to end; never needed on this task. Decider: a task where the cheap run fails |
 | dupes.hooks | loadout/checks/dupes/dupes.hooks/ | SAVES-NEW | GithubMaster: 6 twin hooks (settings.local.json), ~507 tokens every start, rtk guard twice on every Bash call |
-| gate.envsafe | workshop/bench/benchGHM.py selftests() | SAVES-NEW (stops a loop) | pre-fix pieces now fail at the shell, as under the Stop gate; the old bench passed them |
+| gate.envsafe | workshop/bench/benchGHM.py selftests() | SAVES-NEW (stops a loop) | pre-fix pieces now fail at the shell, as under the Stop gate; the old bench passed them. On its first commit it caught a third: packet_receipts.py, fixed the same way |
 | cache.drift (`cache_probe.py --drift`) | loadout/kits/cache/cache.probe/ | UNMEASURABLE-AS-STATED (a probe; it finds, it does not save) | two "say ok" starts: first difference at character 277 of the env block (the session id in the scratchpad path); ~6,640 tokens written again every start, 23% of it |
 | lift.keeper for the hard sheet (`hard.py --selftest`) | 23-hard/hard.py | SAVES-KNOWN (bench hygiene) | proves the reference passes all 71, the task as given fails some, and the self-check passes the reference. The pilot showed why it is needed: case "1._5" had two defensible answers (both arms failed it the same way), so it was dropped |
 Tally: SAVES-NEW 4 / SAVES-KNOWN 1 / COSTS 0 / UNMEASURABLE 1 / OPEN 1.
