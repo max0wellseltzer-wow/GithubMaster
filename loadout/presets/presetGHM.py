@@ -38,8 +38,21 @@ HERE = Path(__file__).resolve().parent
 G = HERE.parent                                             # loadout/
 
 
+def preset_path(name: str) -> Path:
+    """`lean-long` -> loadout/presets/use/lean-long.json. Presets sit in use/ (ways of working) and experiments/<family>/
+    (bench arms); a name is the file's stem, unique across both, so the folder never has to be typed."""
+    hits = sorted(HERE.rglob(f"{name}.json"))
+    if len(hits) != 1:
+        raise SystemExit(f"preset {name}: {'no file' if not hits else 'more than one file'} under {HERE}")
+    return hits[0]
+
+
 def presets() -> dict:
-    return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in sorted(HERE.glob("*.json"))}
+    found = sorted(HERE.rglob("*.json"), key=lambda path: path.stem)
+    stems = [path.stem for path in found]
+    if len(stems) != len(set(stems)):
+        raise SystemExit(f"two presets share a name under {HERE}: {sorted({s for s in stems if stems.count(s) > 1})}")
+    return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in found}
 
 
 def find_piece(name: str, root: Path = G) -> Path:
