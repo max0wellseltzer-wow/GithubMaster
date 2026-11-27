@@ -44,6 +44,7 @@ import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
+sys.dont_write_bytecode = True     # it loads other tools, and must leave no cache among the code, even when run without -B
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import settings_merge  # noqa: E402  (the owner's name: the scoreboard's lines are theirs to set)
 

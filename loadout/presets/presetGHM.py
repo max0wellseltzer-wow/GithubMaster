@@ -32,12 +32,27 @@ import json
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True     # it loads other tools, and must leave no cache among the code, even when run without -B
+
 HERE = Path(__file__).resolve().parent
 G = HERE.parent                                             # loadout/
 
 
+def preset_path(name: str) -> Path:
+    """`lean-long` -> loadout/presets/use/lean-long.json. Presets sit in use/ (ways of working) and experiments/<family>/
+    (bench arms); a name is the file's stem, unique across both, so the folder never has to be typed."""
+    hits = sorted(HERE.rglob(f"{name}.json"))
+    if len(hits) != 1:
+        raise SystemExit(f"preset {name}: {'no file' if not hits else 'more than one file'} under {HERE}")
+    return hits[0]
+
+
 def presets() -> dict:
-    return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in sorted(HERE.glob("*.json"))}
+    found = sorted(HERE.rglob("*.json"), key=lambda path: path.stem)
+    stems = [path.stem for path in found]
+    if len(stems) != len(set(stems)):
+        raise SystemExit(f"two presets share a name under {HERE}: {sorted({s for s in stems if stems.count(s) > 1})}")
+    return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in found}
 
 
 def find_piece(name: str, root: Path = G) -> Path:
@@ -295,6 +310,18 @@ def selftest() -> int:
                 find_piece(piece.split()[0])
             except LookupError as why:
                 bad.append(f"{name}: {why}")
+    # lean-short is lean-long with a 5-minute cache (ticket 17). A change to lean-long must reach it, or it stops being that.
+    if "lean-short" in real and "lean-long" in real:
+        def twin(preset: dict) -> dict:
+            copy = json.loads(json.dumps(preset))
+            for key in ("name", "for", "leaves_out"):
+                copy.pop(key, None)
+            copy.get("settings", {}).pop("promptCacheTtl", None)
+            copy.get("judged", {}).pop("promptCacheTtl", None)
+            copy["workflow"] = copy["workflow"][1:]
+            return copy
+        bad += ["lean-short differs from lean-long in more than its cache: copy lean-long's change into it"] * (
+            twin(real["lean-short"]) != twin(real["lean-long"]) or real["lean-short"]["settings"].get("promptCacheTtl") != "5m")
     for item in bad:
         print("  " + item)
     print("PRESETS FAILED" if bad else f"PRESETS OK ({len(real)} presets)")

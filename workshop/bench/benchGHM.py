@@ -16,6 +16,8 @@ never edit it by hand.
     python <GithubMaster>/workshop/bench/benchGHM.py --exam <repo> --questions FILE --arm bare --arm <preset>
                                                        # the usage harness: the same questions under each arm, hooks
                                                        # on; one JSON row per question per arm appended to usage.txt
+    python <GithubMaster>/workshop/bench/benchGHM.py --odds      # usage.txt's savings, each with the chance it is nothing:
+                                                       # every question a piece was tried on, judged together
     python <GithubMaster>/workshop/bench/benchGHM.py --hindsight [N]
                                                        # every tool call in this PC's transcripts (the newest N) asked
                                                        # again of the hooks that can answer it: what each would have
@@ -98,6 +100,7 @@ ARGS = {
     "kits/obsidian/obsidian.base+dash": VAULT,
     "kits/graphify/graphify.base": ["--no-graph"],
     "kits/graphify/graphify.base+map": ["--no-graph"],
+    "kits/plugins/plugins.on": ["--on", "caveman@caveman"],      # for the pair grid, where no stack file names a plugin for it
 }
 REASONS = [
     (r"already has a layout guard", "duplicate-guard"),
@@ -155,7 +158,7 @@ def pieces_sha(name: str) -> str | None:
     if name == "bare":
         return None
     tool = preset_tool()
-    digest = hashlib.sha256((G / "presets" / f"{name}.json").read_bytes())
+    digest = hashlib.sha256(tool.preset_path(name).read_bytes())
     for piece in tool.presets()[name]["pieces"]:
         for path in sorted(p for p in tool.find_piece(piece.split()[0], G).rglob("*") if p.is_file() and "__pycache__" not in p.parts):
             digest.update(path.name.encode() + path.read_bytes())
@@ -173,8 +176,22 @@ def preset_tool():
 
 
 def stack_file(name: str) -> list[str]:
-    """The pieces loadout/stacks/<name>.txt names, so every stack that can be applied is also proven here."""
-    return [piece for piece, _ in APPLY.read_stack(name)]
+    """The pieces loadout/stacks/<name>.txt names, so every stack that can be applied is also proven here.
+    A piece the stack gives arguments (plugins.on --on caveman@caveman) is installed with them, unless ARGS has its own."""
+    named = APPLY.read_stack(name)
+    for piece, args in named:
+        if args:
+            ARGS.setdefault(piece, list(args))
+    return [piece for piece, _ in named]
+
+
+def stack_args(name: str) -> dict[str, list]:
+    """The arguments loadout/stacks/<name>.txt gives its pieces ({} for a name that is no stack file), so a stack is
+    proven as applyGHM.py applies it. Until 2026-11-27 the bench dropped them, and a piece that refuses without its
+    argument (plugins.on with no --on, in stacks/talk.txt) made its whole stack an error. ARGS still wins where it
+    names a piece: those are the bench's own stand-ins (no graph built, a vault laid out for a temp folder)."""
+    known = (G / "stacks" / (name + ".txt")).is_file()
+    return {piece: given for piece, given in APPLY.read_stack(name) if given} if known else {}
 
 
 # Whole stacks, each proven on the start it is for and then measured. The first ones are copies of a stack
@@ -201,14 +218,14 @@ def short(piece: str) -> str:
     return piece.rsplit("/", 1)[-1]
 
 
-def install(piece: str, repo: Path) -> str:
-    """Install one piece. Returns 'ok' or the reason word."""
+def install(piece: str, repo: Path, given: dict | None = None) -> str:
+    """Install one piece, with ARGS's arguments for it or else those `given` (stack_args). Returns 'ok' or the reason word."""
     if piece in STARTS:
         args = [str(G / piece / STARTS[piece][0][0])] + [a.replace("{repo}", str(repo)) for a in STARTS[piece][0][1:]]
     else:
         if not (repo / ".git").exists():
             subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-        args = [str(G / piece / "install.py"), str(repo), *ARGS.get(piece, [])]
+        args = [str(G / piece / "install.py"), str(repo), *(ARGS.get(piece) or (given or {}).get(piece, []))]
     done = subprocess.run([sys.executable, "-B", *args], capture_output=True, text=True, encoding="utf-8",
                           errors="replace")
     if done.returncode == 0:
@@ -262,7 +279,7 @@ def check(start: str, repo: Path) -> bool:
     return done.returncode == 0
 
 
-def stack(order: list[str], prepared: Path | None = None, probe=None):
+def stack(order: list[str], prepared: Path | None = None, probe=None, given: dict | None = None):
     """Install the pieces in order in one temp folder. Returns (verdict, the piece it stopped at, probe result).
     `prepared` is a folder where order[0] is already installed: it is copied instead of installed again."""
     with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
@@ -273,7 +290,7 @@ def stack(order: list[str], prepared: Path | None = None, probe=None):
             repo.mkdir()
         for piece in order[1:] if prepared else order:
             before_files, before_entries = files(repo), entries(repo)
-            verdict = install(piece, repo)
+            verdict = install(piece, repo, given)
             if verdict != "ok":
                 return verdict, piece, None
             if before_entries - entries(repo):
@@ -285,7 +302,7 @@ def stack(order: list[str], prepared: Path | None = None, probe=None):
                 return "overwrites", piece, None
         settled = files(repo)
         for piece in order:
-            if piece not in STARTS and install(piece, repo) != "ok":
+            if piece not in STARTS and install(piece, repo, given) != "ok":
                 return "not-idempotent", piece, None
         if files(repo) != settled:
             return "not-idempotent", order[-1], None
@@ -472,12 +489,14 @@ def selftests() -> list[tuple[str, bool]]:
     for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]):
         if "def selftest(" in path.read_text(encoding="utf-8", errors="replace"):
             done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
-                                  encoding="utf-8", errors="replace")
+                                  encoding="utf-8", errors="replace",       # a session's project dir would aim a selftest's hooks at the real repo
+                                  env={k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"})
             out.append((path.relative_to(G).as_posix(), done.returncode == 0))
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))
     out.append(("bench --hindsight", hindsight_selftest()))
+    out.append(("bench --odds", odds_selftest()))
     out.append(("bench --refs", refs_selftest()))
     out.append(("bench --armer", armer_selftest()))
     out.append(("bench --paired", paired_selftest()))
@@ -853,6 +872,50 @@ def late_turn(said: dict, before: dict) -> dict:
             "so_far": said}
 
 
+def kit(path: str):
+    """A piece's own script under loadout/kits/, loaded by its path (`budget/budget.fresh/fresh_start.py`)."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(Path(path).stem, G / "kits" / path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def fresh_says(streams: list) -> tuple:
+    """budget.fresh's own verdict() on a kept session so far: the context of each of the lead's billed requests
+    (deduped by message id, a helper's messages left out), from the streams of its turns, priced at its real cache
+    tier. What its Stop hook would say at the end of the last turn (ticket 22, the race). Returns (speaks, rent/buy,
+    requests read): the ratio is written on the row, so a check that stayed silent is a record, not an absence
+    (a skeptic's point, 22-race.md); 0 requests means no stream was found."""
+    tool, seen, ctx, tiers = kit("budget/budget.fresh/fresh_start.py"), set(), [], {"1h": 0, "5m": 0}
+    for path in streams:
+        for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines() if path else []:
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            msg = event.get("message") if isinstance(event, dict) else None
+            if not isinstance(msg, dict):
+                continue
+            use, mid = msg.get("usage"), msg.get("id")
+            if event.get("type") != "assistant" or event.get("parent_tool_use_id") or not use or mid in seen:
+                continue
+            seen.add(mid)
+            cc = use.get("cache_creation") or {}
+            tiers["1h"] += cc.get("ephemeral_1h_input_tokens", 0)
+            tiers["5m"] += cc.get("ephemeral_5m_input_tokens", 0)
+            ctx.append(use.get("input_tokens", 0) + use.get("cache_creation_input_tokens", 0) + use.get("cache_read_input_tokens", 0))
+    cw = tool.CW1H if tiers["1h"] > tiers["5m"] else tool.CW5
+    speaks = tool.verdict(ctx, cw=cw)[0]
+    if len(ctx) < 2:
+        return speaks, 0.0, len(ctx)
+    start = max([i for i in range(1, len(ctx)) if ctx[i] < 0.7 * ctx[i - 1]], default=0)   # verdict()'s own rule
+    fresh = ctx[0] + 3000 + 15000                                                        # its default handoff + reread
+    ratio = sum(tool.CR * max(c - fresh, 0) for c in ctx[start:]) / ((cw - tool.CR) * fresh)
+    return speaks, round(ratio, 3), len(ctx)
+
+
 def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask, label: str = "",
          quiet: bool = False, arm: str | None = None) -> int:
     """The memory exam. Each question is put to a fresh session in its own copy of `repo`, hooks off (the stacks
@@ -887,11 +950,11 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             if (copy / ".git").is_file():      # a worktree's pointer: left in, an installer wrote into the real repo's .git
                 (copy / ".git").unlink()
                 subprocess.run(["git", "init", "-q"], cwd=copy, check=True)
-                # tracked as in a main checkout: with nothing tracked, the selftests that read git's file list
-                # (compact.probe, index.hash) fail, and so does every build check (2026-11-25: 3 of 3 runs 9/10)
+                # and one commit of it all: a repo with no commit failed three git selftests (index.hash,
+                # compact.probe), so from a worktree the wide task's grade failed even its reference (2026-11-25)
                 subprocess.run(["git", "add", "-A"], cwd=copy, check=True, capture_output=True)
-                subprocess.run(["git", "-c", "user.name=bench", "-c", "user.email=bench@localhost", "commit", "-q",
-                                "-m", "copy"], cwd=copy, check=True, capture_output=True)
+                subprocess.run(["git", "-c", "user.name=exam", "-c", "user.email=exam@localhost", "commit", "-q",
+                                "--no-verify", "-m", "the copy"], cwd=copy, check=True, capture_output=True)
             settings = copy / ".claude" / "settings.json"
             if arm:
                 shutil.rmtree(copy / ".claude", ignore_errors=True)
@@ -909,9 +972,31 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 phases = [ask(copy, q["ask"], model, sources, build=True, **how, **({"persist": True} if later else {}))]
                 late = []                         # (id, verdict) of each late question, graded the moment it is answered
                 upto = dict(phases[0])            # a resumed session reports the whole session so far, not its turn
+                session, streams = phases[0].get("session") or None, [(phases[0].get("usage") or {}).get("transcript")]
                 for item in later:       # a question is graded now; more work (`build`) after the session, by its tests
-                    said = ask(copy, item["ask"], model, sources, session=phases[-1].get("session") or None,
+                    lead = ""
+                    # `fresh = "budget"`: budget.fresh honoured. When its verdict speaks, the session finishes a handoff
+                    # cache.handoff has started (its own tool), and the next ask goes to a new session pointed at it.
+                    check = fresh_says(streams) if q.get("fresh") == "budget" and session else None
+                    if check:
+                        phases[-1]["fresh_check"] = {"speaks": check[0], "rent_buy": check[1], "requests": check[2]}
+                    if check and check[0]:
+                        os.environ["GHM_HANDOFF_DIR"] = str(copy / "scratch")
+                        text = kit("cache/cache.handoff/idle_handoff.py").ask(
+                            {"session_id": session, "transcript_path": streams[-1], "cwd": str(copy)},
+                            "budget.fresh says a fresh session is now cheaper than going on.")
+                        note = re.search(r"started at (\S+), before", text).group(1)
+                        said = ask(copy, text, model, sources, session=session, persist=True, build=True, **how)
+                        said = late_turn(said, upto)
+                        said["hop"] = True
+                        phases.append(said)
+                        session, streams, upto = None, [], {"cost": 0.0, "tokens": 0, "usage": {}}
+                        lead = (f"A session before you worked in this repository and left a handoff at "
+                                f"{Path(note).relative_to(copy).as_posix()}. Read it first, then do this:\n\n")
+                    said = ask(copy, lead + item["ask"], model, sources, session=session,
                                persist=True, **how, **({"build": True} if item.get("build") else {}))
+                    session = said.get("session") or session
+                    streams.append((said.get("usage") or {}).get("transcript"))
                     said, upto = late_turn(said, upto), said
                     if item.get("build"):
                         said["late"] = [item["id"], "WORK"]
@@ -959,6 +1044,8 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                        "sheet": label, "q": q["id"], "verdict": verdict, "implements": True,
                        "pieces_sha": pieces_sha(arm.split("~")[0]),
                        **({"phase": number} if len(phases) > 1 else {}),
+                       **({"fresh_hop": True} if phase.get("hop") else {}),
+                       **({"fresh_check": phase["fresh_check"]} if phase.get("fresh_check") else {}),
                        **({"late_q": phase["late"][0], "late_verdict": phase["late"][1]} if phase.get("late") else {}),
                        **({"checks": truth.split("(")[1].split(" checks")[0]} if "checks passed" in truth else {}),
                        **phase.get("usage", {})}
@@ -1347,11 +1434,10 @@ def paired_selftest() -> bool:
     return hand and edge and kept and apart and false_even <= 1000 * ALPHA and false_uneven <= 1000 * ALPHA
 
 
-def rent(rows: list[dict] | None = None) -> list[str]:
-    """Max's rent ledger (PROTOCOL_RENT_LEDGER: "every order billed against evidence"), for pieces: each
-    `<preset>~<piece>` arm against `<preset>` on the same sheet, question, phase, model and implements. A piece's
-    receipt is what its absence cost: more list cost, cache written and turns, or fewer right. A piece with no
-    receipt is a candidate to merge or cut. One run each side is a lead, and the line says how many runs it rests on."""
+def rent_sides(rows: list[dict] | None = None) -> list[tuple]:
+    """The two sides of every comparison usage.txt holds: (sheet, question, phase, model, implements) and, under it,
+    (arm, the runs with the piece, the runs without it). A `<preset>~<piece>` arm stands against `<preset>` of the same
+    pieces_sha; a whole preset stands against `bare`. rent() judges each comparison alone; odds() judges them together."""
     if rows is None:
         rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()] if USAGE.is_file() else []
     groups: dict = {}
@@ -1360,17 +1446,134 @@ def rent(rows: list[dict] | None = None) -> list[str]:
         version = row.get("pieces_sha") or "before pieces_sha"
         arm = row.get("arm") if not row.get("arm") or row.get("arm") == "bare" else f"{row['arm']}@{version}"
         groups.setdefault(key, {}).setdefault(arm, []).append(row)
+    out = []
+    for key, arms in sorted(groups.items(), key=str):
+        def whole_of(arm: str) -> str:                          # "p~a@v" -> "p@v"
+            name, _, version = arm.partition("@")
+            return f"{name.split('~')[0]}@{version}"
+        pairs = [(arm, arms[whole_of(arm)], without) for arm, without in arms.items()
+                 if arm and "~" in arm.partition("@")[0] and whole_of(arm) in arms]
+        pairs += [(arm.replace("@", "~(whole preset, against bare)@", 1), runs, arms["bare"]) for arm, runs in arms.items()
+                  if "bare" in arms and arm and arm != "bare" and "~" not in arm.partition("@")[0]]
+        out.append((key, sorted(pairs, key=lambda p: str(p[0]))))
+    return out
+
+
+ODDS_SHUFFLES, ODDS_RATE = 20000, 0.10      # shuffles when every relabelling is too many to try; the share of wrong calls allowed
+ODDS_ONE = 0.05     # one comparison alone: a receipt when chance makes it at most 1 time in 20, which is what three runs a
+                    # side, fully parted, always were (1 deal in 20). Max, 2026-11-27, on the older rule: "Yes replace that rule"
+
+
+def dealt_apart(strata: list) -> float:
+    """How far the two sides stand apart: each question's own (without - with) / mean, summed, so a dear question
+    does not outvote a cheap one. `strata` is [(costs with, costs without)], one pair per question."""
+    return sum((sum(b) / len(b) - sum(a) / len(a)) / ((sum(a) + sum(b)) / (len(a) + len(b)) or 1) for a, b in strata)
+
+
+def dealt_chance(strata: list) -> tuple[float, float, int]:
+    """Fisher's exact test by relabelling (1935), stratified: within each question the runs of the two sides are dealt
+    out again in every possible way (ODDS_SHUFFLES random ways, from one fixed seed, when there are too many). Returns
+    (the chance a saving this large comes from nothing, the chance a cost this large does, the number of possible
+    deals). It assumes nothing about the noise, is exact at any number of runs, and grows stronger with every run."""
+    import itertools
+    import random
+    real, deals = dealt_apart(strata), math.prod(math.comb(len(a) + len(b), len(a)) for a, b in strata)
+    if deals <= ODDS_SHUFFLES:
+        each = [[([pool[i] for i in pick], [pool[i] for i in range(len(pool)) if i not in pick])
+                 for pick in map(set, itertools.combinations(range(len(pool)), len(a)))] for a, b in strata for pool in [a + b]]
+        dealt, extra = [dealt_apart(list(deal)) for deal in itertools.product(*each)], 0
+    else:
+        rng, dealt, extra = random.Random(0), [], 1
+        for _ in range(ODDS_SHUFFLES):
+            deal = []
+            for a, b in strata:
+                pool = a + b
+                rng.shuffle(pool)
+                deal.append((pool[:len(a)], pool[len(a):]))
+            dealt.append(dealt_apart(deal))
+    return ((extra + sum(d >= real - 1e-12 for d in dealt)) / (extra + len(dealt)),
+            (extra + sum(d <= real + 1e-12 for d in dealt)) / (extra + len(dealt)), deals)
+
+
+def odds(rows: list[dict] | None = None) -> list[str]:
+    """How likely each saving in usage.txt is to be chance, with every question a piece was tried on counted together.
+
+    rent() judges one question at a time, so a piece tried once on ten questions is "too few runs" ten times. Here the
+    same exact test (dealt_chance) takes all of a piece's questions as strata of one test. Because many pieces are
+    asked at once, the calls are made by Benjamini and Hochberg's rule (1995): of the pieces called, about ODDS_RATE
+    are expected to be wrong, whatever their number. Versions of a preset are counted as one preset.
+    What it cannot mend: presets judged against the same bare runs are not separate proofs (the first line says how
+    many distinct bare samples the whole presets rest on), and cost is not correctness, so the right column stays."""
+    cost = lambda runs: [float(r.get("cost_list_usd") or 0) for r in runs]  # noqa: E731
+    pieces, bares, sides = {}, set(), rent_sides(rows)
+    for key, pairs in sides:
+        for arm, whole, without in pairs:
+            pieces.setdefault(arm.partition("@")[0], []).append((key, whole, without))
+            if "(whole preset" in arm:
+                bares.add((key, tuple(sorted(cost(without)))))
+    found = []
+    for name, tried in pieces.items():
+        strata = [(cost(whole), cost(without)) for _, whole, without in tried]
+        saves, costs, _ = dealt_chance(strata)
+        right = lambda side: f"{sum(r.get('verdict') == 'RIGHT' for t in tried for r in t[side])}/{sum(len(t[side]) for t in tried)}"  # noqa: E731
+        found.append((min(1.0, 2 * min(saves, costs)), name, len(tried), sum(len(a) for a, _ in strata), sum(len(b) for _, b in strata),
+                      dealt_apart(strata) / len(strata), saves <= costs, right(1), right(2)))
+    found.sort(key=lambda f: (f[0], f[1]))
+    passed = max([i for i, f in enumerate(found, 1) if f[0] <= ODDS_RATE * i / len(found)], default=0)
+    if not found:
+        return ["no comparisons yet: run --exam with --arm bare --arm <preset>, or --arm <preset> --arm <preset>~<piece>"]
+    lines = [f"{sum(len(p) for _, p in sides)} comparisons of {len(found)} pieces and presets; the whole presets stand against "
+             f"{len(bares)} distinct bare samples.",
+             f"All questions together. Of the {passed} called, about {passed * ODDS_RATE:.0f} are expected to be wrong.", "",
+             "| piece | preset | questions | runs with / without | its absence costs | chance it is nothing | right with / without | call |",
+             "|---|---|---|---|---|---|---|---|"]
+    for i, (p_value, name, strata, with_, without, size, saving, right_with, right_without) in enumerate(found, 1):
+        call = ("SAVES" if saving else "COSTS") if i <= passed else "not shown yet"
+        lines.append(f"| {' + '.join(name.split('~')[1:])} | {name.split('~')[0]} | {strata} | {with_} / {without} | {size:+.0%} | "
+                     f"{p_value:.4f} | {right_with} / {right_without} | {call} |")
+    return lines
+
+
+def odds_selftest() -> bool:
+    """Made-up runs on eight questions of eight prices: a saving of a fifth and a cost of a quarter whose ranges overlap
+    bare's on every question (four a side: the rule rent had until 2026-11-27 could call none of them), and a preset with
+    bare's own costs; the same rows give the same lines; three a side fully parted is 1 deal in 20, and overlapped is not."""
+    rows, base = [], [0.85, 0.95, 1.05, 1.15]
+    for price, q in enumerate("abcdefgh", start=1):
+        for arm, factor in (("bare", 1.0), ("saver", 0.8), ("coster", 1.25), ("nothing", 1.0)):
+            rows += [{"sheet": "s", "q": q, "model": "m", "arm": arm, "cost_list_usd": price * factor * cost, "verdict": "RIGHT"}
+                     for cost in base]
+    lines = odds(rows)
+    row = {line.split(" | ")[1]: line.split(" | ") for line in lines[5:]}
+    one = [line for line in rent(rows) if "| saver " in line or "| coster " in line]    # ranges overlap on every question
+    return (lines == odds(rows) and row["saver"][-1].startswith("SAVES") and row["coster"][-1].startswith("COSTS")
+            and row["nothing"][-1].startswith("not shown yet") and row["nothing"][5] == "1.0000" and row["saver"][2] == "8"
+            and row["saver"][3] == "32 / 32" and row["saver"][4] == "+22%" and "Of the 2 called" in lines[1]
+            and len(one) == 16 and sum("| RECEIPT |" in line for line in one) == 8 and sum("| COSTS |" in line for line in one) == 8
+            and dealt_chance([([1.0, 1.1, 1.2], [1.3, 1.4, 1.5])])[::2] == (0.05, 20)
+            and dealt_chance([([1.0, 1.1, 1.35], [1.3, 1.4, 1.5])])[0] > ODDS_ONE and odds([])[0].startswith("no comparisons"))
+
+
+def rent(rows: list[dict] | None = None) -> list[str]:
+    """Max's rent ledger (PROTOCOL_RENT_LEDGER: "every order billed against evidence"), for pieces: each
+    `<preset>~<piece>` arm against `<preset>` on the same sheet, question, phase, model and implements. A piece's
+    receipt is what its absence cost: more list cost, cache written and turns, or fewer right. A piece with no
+    receipt is a candidate to merge or cut. One run each side is a lead, and the line says how many runs it rests on."""
     mean = lambda runs, k: sum(float(r.get(k) or 0) for r in runs) / len(runs)  # noqa: E731
     right = lambda runs: f"{sum(r.get('verdict') == 'RIGHT' for r in runs)}/{len(runs)}"  # noqa: E731
     span = lambda runs: [float(r.get("cost_list_usd") or 0) for r in runs]  # noqa: E731
     def verdict(whole: list, without: list) -> str:
-        """RECEIPT only when every run without the piece cost more than every run with it; COSTS the other way round;
-        else the ranges overlap and a mean difference is noise until more runs part them (one arm ran 2.0x and
-        2.6x apart on the same task, 2026-11-23)."""
-        a, b = span(whole), span(without)
-        if len(a) < 3 or len(b) < 3:
+        """RECEIPT when dealing the runs of the two sides out again parts them this far at most ODDS_ONE of the time
+        (dealt_chance, on this one question); COSTS the same the other way; else "no receipt yet". "too few runs" when
+        the runs are so few that no outcome could reach ODDS_ONE: under 20 possible deals, so under three a side.
+        Until 2026-11-27 the rule was "every run without dearer than every run with". At three a side the two rules are
+        the same rule. Past that the old one lost strength with every run added (at usage.txt's own noise, a tenth of the
+        mean, and a true saving of a fifth it called 61 in 100 at three a side, 14 at eight, 1 at twenty), because one
+        unlucky run overlaps the ranges for good. Max, 2026-11-27: "Yes replace that rule"."""
+        saves, costs, deals = dealt_chance([(span(whole), span(without))])
+        if deals < 1 / ODDS_ONE:
             return "too few runs"
-        return "RECEIPT" if min(b) > max(a) else "COSTS" if max(b) < min(a) else "no receipt yet"
+        return "RECEIPT" if saves <= ODDS_ONE else "COSTS" if costs <= ODDS_ONE else "no receipt yet"
     def stale(whole: list, without: list) -> str:
         """A verdict is marked, never changed, when its two sides are not one round (ticket 19, card 010): one side ran
         on a Windows path and the other on a Linux one, or no run of one side is within CONTROL_DAYS of a run of the
@@ -1395,15 +1598,8 @@ def rent(rows: list[dict] | None = None) -> list[str]:
             if nearest > CONTROL_DAYS * 86400 else ""
     lines = ["| piece | preset | question | runs (with/without) | its absence costs $ | $ with | $ without | cache write | turns | "
              "right with / without | verdict |", "|---|---|---|---|---|---|---|---|---|---|---|"]
-    for (sheet, q, phase, model, _), arms in sorted(groups.items(), key=str):
-        def whole_of(arm: str) -> str:                          # "p~a@v" -> "p@v"
-            name, _, version = arm.partition("@")
-            return f"{name.split('~')[0]}@{version}"
-        pairs = [(arm, arms[whole_of(arm)], without) for arm, without in arms.items()
-                 if arm and "~" in arm.partition("@")[0] and whole_of(arm) in arms]
-        pairs += [(arm.replace("@", "~(whole preset, against bare)@", 1), runs, arms["bare"]) for arm, runs in arms.items()
-                  if "bare" in arms and arm and arm != "bare" and "~" not in arm.partition("@")[0]]
-        for arm, whole, without in sorted(pairs, key=lambda p: str(p[0])):
+    for (sheet, q, phase, model, _), pairs in rent_sides(rows):
+        for arm, whole, without in pairs:
             name, _, version = arm.partition("@")
             lines.append(f"| {' + '.join(name.split('~')[1:])} | {name.split('~')[0]} {version} | {q}{f' phase {phase}' if phase else ''} ({model}) | "
                          f"{len(whole)}/{len(without)} | {mean(without, 'cost_list_usd') - mean(whole, 'cost_list_usd'):+.3f} | "
@@ -2058,6 +2254,8 @@ def main() -> int:
     ap.add_argument("--paired", nargs=2, metavar=("ARM", "OTHER"), help="did ARM answer better than OTHER on the same frozen "
                     "questions, or is it a tie: WIN, LOSS or TIE by an exact sign test over the questions that parted them "
                     "(usage.txt rows; --model narrows it)")
+    ap.add_argument("--odds", action="store_true", help="how likely each saving in usage.txt is to be chance: every question a "
+                    "piece was tried on together, by exact relabelling, with the calls held to one wrong in ten. No session, no tokens")
     ap.add_argument("--rent", action="store_true", help="what each piece of a preset bought: its leave-one-out arms "
                     "in usage.txt against the whole preset, per question. Reads only")
     ap.add_argument("--ttl", type=int, metavar="N", help="on the newest N transcripts: would a 5-minute prompt cache "
@@ -2108,6 +2306,9 @@ def main() -> int:
         got = ttl(paths)
         print(f"{len(paths)} transcripts, {got['calls']} calls; {got['late'] / max(got['calls'], 1):.1%} after a gap over 5 minutes; "
               f"cache cost with a 5-minute cache = {got['cost_5m'] / max(got['cost_1h'], 1):.3f} x the 1-hour cache's")
+        return 0
+    if a.odds:
+        print("\n".join(odds()))
         return 0
     if a.hindsight is not None:
         found = sorted((Path.home() / ".claude" / "projects").rglob("*.jsonl"), key=lambda p: p.stat().st_mtime)
@@ -2171,7 +2372,7 @@ def main() -> int:
         return 0 if verdict == "ok" else 1
     results = {}
     for name, order in STACKS.items():
-        verdict, at, m = stack(order, probe=measure)
+        verdict, at, m = stack(order, probe=measure, given=stack_args(name.removeprefix("stack ")))
         results[name] = (order, verdict, at, m)
         print(f"stack {name:14} {verdict}" + (f" at {short(at)}" if at else ""), flush=True)
     tests = selftests()

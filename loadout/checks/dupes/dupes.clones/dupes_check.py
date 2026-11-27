@@ -85,9 +85,17 @@ def fresh() -> set[tuple]:
     return out
 
 
+def kept(rel: str) -> bool:
+    """A file under a file or folder pattern in the owner's list: its names are not counted at all, as the list's
+    header says (a folder line names the folder, with or without a trailing /)."""
+    paths = [rel] + [parent.as_posix() for parent in Path(rel).parents if parent.as_posix() != "."]
+    return guard.allowed(*paths, *(path + "/" for path in paths[1:]))
+
+
 def pairs() -> list[tuple]:
     """Every twin in the repo: (what it is, the (file, name) places it is made of)."""
     known, by_words, out = guard.index(), defaultdict(set), []
+    known = {name: live for name, files in known.items() if (live := {file for file in files if not kept(file)})}
     for name in known:
         by_words[guard.words(name)].add(name)
     for name, files in sorted(known.items()):
@@ -105,7 +113,7 @@ def pairs() -> list[tuple]:
             out.append((f"same words  {', '.join(sorted(names))}", {(file, name) for name in names for file in known[name]}))
     marks = defaultdict(set)
     for path in guard.live():
-        if path.suffix == ".py":
+        if path.suffix == ".py" and not kept(path.relative_to(guard.ROOT).as_posix()):
             for name, mark in bodies(guard.read(path)).items():
                 marks[mark].add((path.relative_to(guard.ROOT).as_posix(), name))
     for places in marks.values():
@@ -158,6 +166,13 @@ def selftest() -> int:
         (root / "config").mkdir()
         (root / guard.ALLOWED).write_text("edit_guard\nguard_edit\n", encoding="utf-8")
         cases.append(("twins the owner allowed", quiet(True), 0))
+        (root / "c/fix").mkdir(parents=True)
+        other = body.replace("item.ok and item.size > 3", "item.ready or item.size < 9").replace("* 2", "* 5")
+        (root / "c/real.py").write_text("def sum_pairs(items):\n" + other, encoding="utf-8")
+        (root / "c/fix/copy.py").write_text("def sum_pairs_copy(items):\n" + other, encoding="utf-8")
+        cases.append(("a copied body in a folder not listed", quiet(True), 1))
+        (root / guard.ALLOWED).write_text("edit_guard\nguard_edit\nc/fix/\n", encoding="utf-8")
+        cases.append(("a copied body in a folder the owner listed", quiet(True), 0))
         problems = [f"{label}: wanted {want}, got {got}" for label, got, want in cases if got != want]
     for line in problems:
         print("  " + line, file=sys.stderr)

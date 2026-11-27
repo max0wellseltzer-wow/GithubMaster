@@ -283,3 +283,21 @@ What the earlier rows showed (leads; the leave-out arms had one or two runs then
   one compaction where bare takes two; its dollar range (1.34-1.73) still touches bare's (1.69-1.98): no receipt.
 - No run without a read saver has cost more than the cheapest lean-deep run. So far the read savers show no
   receipt on this task.
+
+### 2026-11-27, the result put to use
+
+| change | where | why |
+|---|---|---|
+| new preset `lean-short`: lean-long as it is now, with a 5-minute prompt cache | `loadout/presets/use/lean-short.json` | the winner's setting, for work nobody pauses (the bench, scheduled tasks, a long job left to run) |
+| `presetGHM.py --selftest` fails when lean-short and lean-long differ in more than the cache | `loadout/presets/presetGHM.py` | race-short had already drifted from lean-long (lean-long gained limits and settings after the race); proven: a changed limit in lean-short makes it fail |
+| the cache note names this result and lean-short | `lean-long.json`, `lean-talk.json` | a person in the session keeps the 1-hour cache, as the call says |
+| `race-short` marked winner, `heir-all-short` marked out | their `for` lines | both kept as the record of what was raced |
+| deleted by rule 6 (not under bare in round 1 nor in the clean contest) | `race-indra`, `race-resume`, `race-helper`, `race-rtk` | their bench rows stay in `workshop/bench/usage.txt` |
+
+Checked: `presetGHM.py --selftest` PRESETS OK (90 presets); `apply lean-short <fresh clone> --local` exit 0, the clone's
+settings hold `promptCacheTtl` 5m, git sees the same three files changed as a lean-long apply.
+
+Not changed: the cloud start stays lean-talk (lean-long's pieces, 1-hour cache), because a person is in those sessions.
+The setup script cannot tell a scheduled session from one a person is in; a scheduled task that should run lean-short
+applies it itself (`python3 -B loadout/presets/presetGHM.py apply lean-short . --local`). Not measured: lean-short as
+it is now (it holds lean-long's later limits, which race-short did not); long work; quality.
