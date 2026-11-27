@@ -186,6 +186,7 @@ Newport's Deep Work (one task per block, a shutdown ritual) and what models meas
 |---|---|
 | `goal.line` | a message starting `goal: <one line> \| done: <command>` fences the session: said back once, said again after a compaction, kept by the summary. A second goal in one session is named as one |
 | `shutdown.stub` | at session end and at `/clear`, writes facts to resume from (goal, commits, uncommitted files, the last reply's OPEN lines) into the checkout's git folder; the next fresh session is shown it once |
+| `shutdown.stub+ask` | the same, and at Stop sends a session back once when it leaves files uncommitted and its last reply has no RESULT / FILES / OPEN / Next line, so the stub carries the session's own words on what is left |
 
 Both are in `full`, and so in `knowing`. Numbers come before any rule built on them: `loadout/usageGHM.py` and `benchGHM.py --meter` measure; the owner sets the lines.
 
