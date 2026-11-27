@@ -56,8 +56,10 @@ def install(repo: Path) -> None:
 
 def selftest() -> int:
     import json
+    import os
     import subprocess
     import tempfile
+    os.environ.pop("CLAUDE_PROJECT_DIR", None)      # inside a session it names the session's repo, not the test's folders
     bad, repo = [], Path(tempfile.mkdtemp())
     try:
         install(repo)
