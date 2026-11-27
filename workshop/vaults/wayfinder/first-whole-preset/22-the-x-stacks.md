@@ -19,7 +19,7 @@ some not." Does any new stack beat lean-long and race-short on the wide task, wi
 ## Result (sonnet, wide task, list-price $)
 
 | arm | runs | right | mean $ | min-max $ | turns | vs bare |
-| --- | --- | --- | --- | --- | --- | --- |
+|---|---|---|---|---|---|---|
 | x-apex | 4 | 4/4 | 0.167 | 0.142-0.217 | 19 | -65% |
 | x-apex-tools | 2 | 2/2 | 0.193 | 0.167-0.219 | 28 | -60% |
 | x-cross-brace-sutra | 3 | 3/3 | 0.199 | 0.156-0.229 | 16 | -58% |
