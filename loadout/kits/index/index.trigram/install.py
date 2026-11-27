@@ -27,7 +27,7 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parents[2]), str(HERE)]
+sys.path[:0] = [str(next(p for p in HERE.parents if p.name == "loadout")), str(HERE)]
 import settings_merge  # noqa: E402
 import trigram_index  # noqa: E402
 

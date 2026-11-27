@@ -28,7 +28,7 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-G = HERE.parents[2]
+G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any depth
 sys.path[:0] = [str(G), str(HERE)]
 import defs_map  # noqa: E402
 import settings_merge  # noqa: E402,F401  (every installer resolves the one library; this piece wires no setting)

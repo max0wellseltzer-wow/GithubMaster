@@ -33,11 +33,11 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-G = HERE.parents[2]
+G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any depth
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
-NEEDS = (HERE.parent / "ledger.record" / "install.py", G / "kits" / "cache" / "cache.probe" / "install.py")   # it brings budget.bill
+NEEDS = (HERE.parent / "ledger.record" / "install.py", settings_merge.find_piece("cache.probe") / "install.py")   # it brings budget.bill
 KNOWN = "2026-11-24T07:26:37 race-denytools"      # ticket 17's cold row
 
 

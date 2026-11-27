@@ -160,7 +160,7 @@ def pieces_sha(name: str) -> str | None:
     tool = preset_tool()
     digest = hashlib.sha256(tool.preset_path(name).read_bytes())
     for piece in tool.presets()[name]["pieces"]:
-        for path in sorted(p for p in tool.find_piece(piece.split()[0], G).rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+        for path in sorted(p for p in tool.settings_merge.find_piece(piece.split()[0], G).rglob("*") if p.is_file() and "__pycache__" not in p.parts):
             digest.update(path.name.encode() + path.read_bytes())
     return digest.hexdigest()[:12]
 
@@ -873,10 +873,11 @@ def late_turn(said: dict, before: dict) -> dict:
 
 
 def kit(path: str):
-    """A piece's own script under loadout/kits/, loaded by its path (`budget/budget.fresh/fresh_start.py`)."""
+    """A piece's own script under loadout/kits/, loaded by its piece and file (`budget/budget.fresh/fresh_start.py`:
+    the folder before the piece is not read, so the piece is found wherever its group put it)."""
     import importlib.util
 
-    spec = importlib.util.spec_from_file_location(Path(path).stem, G / "kits" / path)
+    spec = importlib.util.spec_from_file_location(Path(path).stem, APPLY.settings_merge.find_piece(Path(path).parent.name) / Path(path).name)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -2110,7 +2111,7 @@ def write_map(names: list[str], cells: dict[tuple[str, str], str], check: bool =
     (workshop/vaults/pieces/pieces.canvas): every piece, what its own docstring says it is, what it refuses
     to go without, and the stacks that hold it. Both are written from a grid, never by hand. With check=True
     nothing is written: it returns the pages that would change, which is how a stale map fails a commit."""
-    sys.path.insert(0, str(G / "kits" / "obsidian" / "obsidian.base+canvas"))
+    sys.path.insert(0, str(APPLY.settings_merge.find_piece("obsidian.base+canvas")))
     import canvas_map
 
     stacks = {path.stem: stack_file(path.stem) for path in sorted((G / "stacks").glob("*.txt"))}

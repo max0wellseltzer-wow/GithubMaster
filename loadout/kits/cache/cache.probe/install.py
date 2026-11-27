@@ -34,11 +34,11 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-G = HERE.parents[2]
+G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any depth
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
-BILL = HERE.parents[1] / "budget" / "budget.bill" / "install.py"
+BILL = settings_merge.find_piece("budget.bill") / "install.py"
 
 
 def install(repo: Path) -> Path:

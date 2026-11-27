@@ -80,7 +80,7 @@ def read_stack(name: str, inside: tuple = ()) -> list[tuple[str, list]]:
     out = []
     for words in (shlex.split(line, comments=True) for line in path.read_text(encoding="utf-8").splitlines()):
         if words:
-            out += read_stack(words[1], inside + (name,)) if words[0] == "stack" else [(words[0], words[1:])]
+            out += read_stack(words[1], inside + (name,)) if words[0] == "stack" else [(where(words[0]), words[1:])]
     return out
 
 
@@ -111,14 +111,25 @@ def needed(piece: str) -> list[str]:
 
 
 def installable() -> list[str]:
-    """Every piece an install.py installs, as `<kind>/<thing>/<variant>`."""
-    return sorted(path.parent.relative_to(G).as_posix() for path in G.glob("*/*/*/install.py"))
+    """Every piece an install.py installs, as its path under loadout/: `<kind>/<thing>/<thing>.<variant>`, with a
+    group folder or none between (`kits/<group>/<thing>/...`). A piece's folder sits in the one named for its thing."""
+    return sorted(path.parent.relative_to(G).as_posix() for path in G.rglob("install.py")
+                  if path.parent.name.split(".")[0].split("+")[0] == path.parent.parent.name)
+
+
+def where(piece: str) -> str:
+    """A piece's path as it is now, from a path a stack or a workspace recorded before it moved (`kits/rtk/rtk.base`)
+    or its name alone: settings_merge.find_piece, the one lookup. A piece no longer here is kept as written."""
+    try:
+        return settings_merge.find_piece(piece, G).relative_to(G).as_posix()
+    except LookupError:
+        return piece
 
 
 def piece_named(word: str) -> str:
     """The piece someone typed: its path, or its last part when only one piece ends in it."""
     have = installable()
-    hits = [piece for piece in have if word.replace("\\", "/").strip("/") in (piece, piece.rsplit("/", 1)[-1])]
+    hits = [piece for piece in have if word.replace("\\", "/").strip("/").rsplit("/", 1)[-1] == piece.rsplit("/", 1)[-1]]
     if len(hits) != 1:
         near = difflib.get_close_matches(word, have + [piece.rsplit("/", 1)[-1] for piece in have], 3, 0.5)
         raise SystemExit(f"REFUSED: {word!r} is not a piece." + (f" Did you mean {' or '.join(near)}?" if near else "")
@@ -135,9 +146,9 @@ def chosen(repo: Path) -> tuple[list, dict, list]:
         except ValueError as error:           # a quote opened and never closed, in a record edited by hand
             raise SystemExit(f"REFUSED: {record} line {at} cannot be read ({error}): {line.strip()[:80]}")
         if words[:1] == ["with"] and words[1:]:
-            extra[words[1]] = words[2:]
+            extra[where(words[1])] = words[2:]
         elif words[:1] == ["without"]:
-            without += words[1:]
+            without += map(where, words[1:])
         elif words:
             stacks.append(words[0])
     return stacks, extra, without
