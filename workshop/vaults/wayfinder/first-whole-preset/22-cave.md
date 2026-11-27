@@ -1,5 +1,5 @@
 type: experiment
-status: running 2026-11-25 (cloud session 012R3Cnd)
+status: closed 2026-11-27 (cloud session 012R3Cnd)
 
 # 22-cave: caveman always on, by hook, or not at all?
 
@@ -101,3 +101,30 @@ Reading:
 First attempt 2026-11-25 06:18-06:23: VOID. Every session answered "You've hit your weekly limit"; its 150 rows in
 `workshop/bench/usage.txt` (arms lean-long and t22-*, 0 tokens, 0/10) are not results. Rerun 2026-11-27, reduced
 to lean-long, t22-ultra, t22-micro, 2 runs each (late and gate tied or lost in E1).
+
+Rerun 2026-11-27 (sonnet-5-5, long-cloud-exam, list $; every run 10/10 checks, one compaction each; rows in usage.txt
+from 2026-11-27T05:04). t22-micro-bare = lean-long without the Concise style, cave.hook micro in its place.
+
+| arm | runs ($) | median | vs lean-long | range apart? |
+|---|---|---|---|---|
+| lean-long (caveman off) | 0.754 0.791 0.848 | 0.791 | 0 | - |
+| t22-micro | 0.706 0.744 0.824 | 0.744 | -6% | no: TIE (cheapest median) |
+| t22-micro-bare | 0.816 0.848 | 0.832 | +5% | no: TIE (dropping Concise does not pay on work) |
+| t22-ultra (plugin on) | 0.836 0.837 0.881 | 0.837 | +6% | no, but every run above lean-long's median; ticket 20 found +8%: COSTS |
+
+## Against the expectation
+
+E1 held: ultra and cave cost more; micro and late tie; Concise is worth keeping. gate was expected to win facts
+back and did not: it lengthened replies. E2 held: no cave arm beats lean-long beyond its range; ultra costs ~6%.
+
+## Verdict: hook, not permanent; and not the plugin
+
+1. Caveman stacked on permanently (the plugin, any mode): NO. It costs more in every test now (21-e3 short replies,
+   22-cave 10-turn reading sessions, ticket 20 and 22-cave long work) and drops facts.
+2. Caveman by hook: YES, as cave.hook micro: a tie or better everywhere, facts kept, ~100 tokens once. `late` ties
+   and is not needed once micro is on; `gate` costs and stays off.
+3. None at all: also a tie. micro is kept because it is the one terse form that costs nothing and Max wants terse.
+
+Applied: preset `lean-long-cave` (lean-long, plugin off, cave.hook micro), stack `lean-cave` (lean + cave.hook
+micro), piece `kits/cave/cave.hook`. NOT changed, Max's decision: `lean-long` itself still says
+CAVEMAN_DEFAULT_MODE=ultracave, so on a PC with the caveman plugin switched on it runs the plugin (+6% to +10%).
