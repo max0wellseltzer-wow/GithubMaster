@@ -44,9 +44,39 @@ def aim(event: dict) -> Path:
     at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
     ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
                                    for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
-    OUT = ROOT / "graphify-out"
+    held = next((repo for repo in repos_held() if repo == at or repo in at.parents), None)
+    return point(held or ROOT)
+
+
+def point(root: Path) -> Path:
+    """Keep the graph of this checkout from here on."""
+    global ROOT, OUT, GRAPH, LOCK, KEPT, REFUSED
+    ROOT, OUT = root, root / "graphify-out"
     GRAPH, LOCK, KEPT, REFUSED = OUT / "graph.json", OUT / ".fresh.lock", OUT / ".fresh.kept.json", OUT / ".fresh.refused"
     return ROOT
+
+
+def repos_held() -> list[Path]:
+    """The repos a folder holds when it is not one itself (a cloud session with several repos starts in the folder
+    that holds them, and loads hooks only from there): their graphs are kept, never one of the folder itself, which
+    has no code of its own (graphify: "No code files found", exit 1). The folder may be an empty git repo itself
+    (the cloud's /home/user is: no commit, no file), so it counts as holding them while git has no file of its
+    own there. [] inside a repo, a repo's submodules included."""
+    try:
+        held = sorted(child for child in ROOT.iterdir() if child.is_dir() and (child / ".git").exists())
+    except OSError:
+        return []
+    return held if held and not ((ROOT / ".git").exists() and git("ls-files")) else []
+
+
+def keep_held(wait: int = WAIT) -> str:
+    """keep() for every repo the folder holds, sharing one WAIT; each line names its repo."""
+    said, end, top = [], time.time() + wait, ROOT
+    for repo in repos_held():
+        line = keep(max(0, int(end - time.time())), point(repo))
+        said += [f"{repo.name}: {line}"] * bool(line)
+        point(top)
+    return "\n".join(said)
 
 
 def git(*args: str) -> str:
@@ -122,13 +152,15 @@ def git_hooks() -> None:
         subprocess.run(["graphify", "hook", "install"], cwd=ROOT, capture_output=True)
 
 
-def keep(wait: int = WAIT) -> str:
-    """Rebuild the graph if it is behind and say what happened in one line ('' when there is nothing to say)."""
+def keep(wait: int = WAIT, home: Path | None = None) -> str:
+    """Rebuild the graph if it is behind and say what happened in one line ('' when there is nothing to say).
+    home: the graph a new worktree is mapped from (this file's checkout unless keep_held names a held repo)."""
     if not shutil.which("graphify"):
         return "THE CODE GRAPH IS OFF: graphify is not installed (uv tool install graphifyy[mcp]). Tell " + OWNER + "."
     git_hooks()
     why = stale()
-    first = GRAPH != HOME and HOME.is_file() and not GRAPH.is_file() and not REFUSED.is_file()   # a worktree with no graph yet
+    home = (home / "graphify-out" / "graph.json") if home else HOME
+    first = GRAPH != home and home.is_file() and not GRAPH.is_file() and not REFUSED.is_file()   # a worktree with no graph yet
     if LOCK.is_file() and time.time() - LOCK.stat().st_mtime > STUCK:
         LOCK.unlink(missing_ok=True)
     if why:
@@ -160,7 +192,7 @@ if __name__ == "__main__":
         event = {}
     try:
         aim(event)
-        said = rebuild() if "--rebuild" in sys.argv else keep()
+        said = rebuild() if "--rebuild" in sys.argv else keep_held() if repos_held() else keep()
     except Exception as error:         # a graph that cannot be kept fresh must never stop a session from starting
         said = f"(the code graph was not checked: {type(error).__name__}: {error})"
     if said:
