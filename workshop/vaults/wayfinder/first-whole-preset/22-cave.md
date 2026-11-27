@@ -67,4 +67,37 @@ Arms are presets: `lean-long` (caveman off in the cloud), `t22-ultra` (lean-long
 
 ## Results
 
-(filled in when the runs end)
+### E1 (2026-11-25, haiku-5-5, 108 sessions of 10 turns, list $; judge sonnet; rows: `cave-task/e1-haiku.jsonl`)
+
+Six sessions lost their grade (the sonnet judge hit the account's weekly limit at 06:19); their costs stand, their
+marks are left out (runs column = graded sessions). The gate arms ran an earlier, looser question classifier.
+
+| arm | runs | $ turn 1 | $ 10 turns | vs concise | range ($ 10 turns) | out/turn | must | plain | turn 1 vs concise | turns 5-10 vs concise |
+|---|---|---|---|---|---|---|---|---|---|---|
+| concise (baseline) | 12 | 0.00137 | 0.00690 | 0 | 0.00626-0.00850 | 250 | 117/120 | 50/120 | 0 | 0 |
+| none | 12 | 0.00166 | 0.00815 | +18% | 0.00704-0.01074 | 362 | 106/110 | 63/110 | +21% | +22% |
+| ultra (plugin) | 11 | 0.00192 | 0.00760 | +10% | 0.00692-0.00938 | 216 | 104/110 | 57/110 | +40% | +11% |
+| cave (plugin) | 10 | 0.00223 | 0.00798 | +16% | 0.00728-0.00996 | 213 | 95/100 | 50/100 | +62% | +13% |
+| micro | 10 | 0.00132 | 0.00696 | +1% | 0.00645-0.00760 | 279 | 99/100 | 50/100 | -4% | +8% |
+| micro-bare | 12 | 0.00108 | 0.00657 | -5% | 0.00560-0.00788 | 272 | 116/120 | 55/120 | -21% | +6% |
+| late | 12 | 0.00115 | 0.00733 | +6% | 0.00679-0.00801 | 263 | 115/120 | 56/120 | -16% | +11% |
+| ultra-gate | 12 | 0.00163 | 0.00966 | +40% | 0.00911-0.01084 | 357 | 117/120 | 61/120 | +19% | +57% |
+| micro-gate | 12 | 0.00130 | 0.00779 | +13% | 0.00727-0.00834 | 316 | 118/120 | 43/120 | -5% | +27% |
+
+Reading:
+- The plugin always on does NOT cross over on a long session: ultra and cave still cost more on turns 5-10 (+11%,
+  +13%) after paying +40% / +62% on turn 1. They cut output 14-15% and drop facts (must 94-95% vs 97.5%). 21-e3's
+  open question is closed: COSTS, also on 10 turns, also without the resume re-load.
+- micro ties concise (+1%); micro without the Concise style ties too (-5%, ranges overlap) and is cheapest at
+  turn 1 (-21%): a 396-byte rule does the Concise style's job for less load. late ties (+6%).
+- gate COSTS (+13%, +40%): the extra line makes replies longer (out/turn 316-357) and plain-words does not rise.
+  Rejected.
+- The Concise output style itself is worth keeping: none costs +18%.
+- Output is a small share of a turn's bill here (the context re-read is the rest), which caps what any reply-style
+  lever can save: the best arm is within 5% of concise.
+
+### E2 (sonnet, long work task)
+
+First attempt 2026-11-25 06:18-06:23: VOID. Every session answered "You've hit your weekly limit"; its 150 rows in
+`workshop/bench/usage.txt` (arms lean-long and t22-*, 0 tokens, 0/10) are not results. Rerun 2026-11-27, reduced
+to lean-long, t22-ultra, t22-micro, 2 runs each (late and gate tied or lost in E1).
