@@ -16,6 +16,8 @@ never edit it by hand.
     python <GithubMaster>/workshop/bench/benchGHM.py --exam <repo> --questions FILE --arm bare --arm <preset>
                                                        # the usage harness: the same questions under each arm, hooks
                                                        # on; one JSON row per question per arm appended to usage.txt
+    python <GithubMaster>/workshop/bench/benchGHM.py --odds      # usage.txt's savings, each with the chance it is nothing:
+                                                       # every question a piece was tried on, judged together
     python <GithubMaster>/workshop/bench/benchGHM.py --hindsight [N]
                                                        # every tool call in this PC's transcripts (the newest N) asked
                                                        # again of the hooks that can answer it: what each would have
@@ -478,6 +480,7 @@ def selftests() -> list[tuple[str, bool]]:
     out.append(("bench --exam --keep", keep_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))
     out.append(("bench --hindsight", hindsight_selftest()))
+    out.append(("bench --odds", odds_selftest()))
     out.append(("bench --refs", refs_selftest()))
     out.append(("bench --armer", armer_selftest()))
     out.append(("bench --paired", paired_selftest()))
@@ -1342,11 +1345,10 @@ def paired_selftest() -> bool:
     return hand and edge and kept and apart and false_even <= 1000 * ALPHA and false_uneven <= 1000 * ALPHA
 
 
-def rent(rows: list[dict] | None = None) -> list[str]:
-    """Max's rent ledger (PROTOCOL_RENT_LEDGER: "every order billed against evidence"), for pieces: each
-    `<preset>~<piece>` arm against `<preset>` on the same sheet, question, phase, model and implements. A piece's
-    receipt is what its absence cost: more list cost, cache written and turns, or fewer right. A piece with no
-    receipt is a candidate to merge or cut. One run each side is a lead, and the line says how many runs it rests on."""
+def rent_sides(rows: list[dict] | None = None) -> list[tuple]:
+    """The two sides of every comparison usage.txt holds: (sheet, question, phase, model, implements) and, under it,
+    (arm, the runs with the piece, the runs without it). A `<preset>~<piece>` arm stands against `<preset>` of the same
+    pieces_sha; a whole preset stands against `bare`. rent() judges each comparison alone; odds() judges them together."""
     if rows is None:
         rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()] if USAGE.is_file() else []
     groups: dict = {}
@@ -1355,6 +1357,120 @@ def rent(rows: list[dict] | None = None) -> list[str]:
         version = row.get("pieces_sha") or "before pieces_sha"
         arm = row.get("arm") if not row.get("arm") or row.get("arm") == "bare" else f"{row['arm']}@{version}"
         groups.setdefault(key, {}).setdefault(arm, []).append(row)
+    out = []
+    for key, arms in sorted(groups.items(), key=str):
+        def whole_of(arm: str) -> str:                          # "p~a@v" -> "p@v"
+            name, _, version = arm.partition("@")
+            return f"{name.split('~')[0]}@{version}"
+        pairs = [(arm, arms[whole_of(arm)], without) for arm, without in arms.items()
+                 if arm and "~" in arm.partition("@")[0] and whole_of(arm) in arms]
+        pairs += [(arm.replace("@", "~(whole preset, against bare)@", 1), runs, arms["bare"]) for arm, runs in arms.items()
+                  if "bare" in arms and arm and arm != "bare" and "~" not in arm.partition("@")[0]]
+        out.append((key, sorted(pairs, key=lambda p: str(p[0]))))
+    return out
+
+
+ODDS_SHUFFLES, ODDS_RATE = 20000, 0.10      # shuffles when every relabelling is too many to try; the share of wrong calls allowed
+
+
+def odds(rows: list[dict] | None = None) -> list[str]:
+    """How likely each saving in usage.txt is to be chance, with every question a piece was tried on counted together.
+
+    rent() calls a RECEIPT when every run without the piece cost more than every run with it. That rule is exact at
+    three runs a side and then turns on itself: with the run-to-run noise usage.txt shows (a tenth of the mean) and a
+    true saving of a fifth, it finds the saving 61 times in 100 at three runs a side, 14 at eight and 1 at twenty,
+    because one unlucky run anywhere overlaps the ranges for good. More evidence, less proof. It also judges each
+    question alone, so a piece tried once on ten questions is "too few runs" ten times.
+
+    This is Fisher's exact test by relabelling (1935), stratified: within each question the runs of the two sides are
+    dealt out again in every possible way (or ODDS_SHUFFLES random ways when there are too many), and the share of
+    deals that part the two sides at least as far as the real labels did is the chance the saving is nothing. A
+    difference is each question's own (without - with) / mean, so a dear question does not outvote a cheap one. It
+    assumes nothing about the noise, it is exact at any number of runs, and it grows stronger with every run.
+    Because many pieces are asked at once, the calls are made by Benjamini and Hochberg's rule (1995): of the pieces
+    called, about ODDS_RATE are expected to be wrong, whatever their number. Versions of a preset are counted as
+    one preset. What it cannot mend: presets judged against the same bare runs are not separate proofs (the first line
+    says how many distinct bare samples the RECEIPTs rest on), and cost is not correctness, so the right column stays."""
+    import itertools
+    import math
+    import random
+    cost = lambda runs: [float(r.get("cost_list_usd") or 0) for r in runs]  # noqa: E731
+    pieces, eligible, called, bares = {}, 0.0, 0, set()
+    for key, pairs in rent_sides(rows):
+        for arm, whole, without in pairs:
+            pieces.setdefault(arm.partition("@")[0], []).append((key, whole, without))
+            a, b = cost(whole), cost(without)
+            if len(a) >= 3 and len(b) >= 3:
+                eligible += 2 / math.comb(len(a) + len(b), len(a))
+                hit = min(b) > max(a) or max(b) < min(a)
+                called += hit
+                if hit and "(whole preset" in arm:
+                    bares.add((key, tuple(sorted(b))))
+    def apart(strata: list) -> float:
+        return sum((sum(b) / len(b) - sum(a) / len(a)) / ((sum(a) + sum(b)) / (len(a) + len(b)) or 1) for a, b in strata)
+    def chance(strata: list) -> tuple[float, float]:
+        """(the chance of a saving this large from nothing, the chance of a cost this large from nothing)."""
+        real, deals = apart(strata), math.prod(math.comb(len(a) + len(b), len(a)) for a, b in strata)
+        if deals <= ODDS_SHUFFLES:
+            each = [[([pool[i] for i in pick], [pool[i] for i in range(len(pool)) if i not in pick])
+                     for pick in map(set, itertools.combinations(range(len(pool)), len(a)))] for a, b in strata for pool in [a + b]]
+            dealt, extra = [apart(list(deal)) for deal in itertools.product(*each)], 0
+        else:
+            rng, dealt, extra = random.Random(0), [], 1
+            for _ in range(ODDS_SHUFFLES):
+                deal = []
+                for a, b in strata:
+                    pool = a + b
+                    rng.shuffle(pool)
+                    deal.append((pool[:len(a)], pool[len(a):]))
+                dealt.append(apart(deal))
+        return ((extra + sum(d >= real - 1e-12 for d in dealt)) / (extra + len(dealt)),
+                (extra + sum(d <= real + 1e-12 for d in dealt)) / (extra + len(dealt)))
+    found = []
+    for name, tried in pieces.items():
+        strata = [(cost(whole), cost(without)) for _, whole, without in tried]
+        saves, costs = chance(strata)
+        right = lambda side: f"{sum(r.get('verdict') == 'RIGHT' for t in tried for r in t[side])}/{sum(len(t[side]) for t in tried)}"  # noqa: E731
+        found.append((min(1.0, 2 * min(saves, costs)), name, len(tried), sum(len(a) for a, _ in strata), sum(len(b) for _, b in strata),
+                      apart(strata) / len(strata), saves <= costs, right(1), right(2)))
+    found.sort(key=lambda f: (f[0], f[1]))
+    passed = max([i for i, f in enumerate(found, 1) if f[0] <= ODDS_RATE * i / len(found)], default=0)
+    if not found:
+        return ["no comparisons yet: run --exam with --arm bare --arm <preset>, or --arm <preset> --arm <preset>~<piece>"]
+    lines = [f"{sum(len(p) for _, p in rent_sides(rows))} comparisons of {len(found)} pieces and presets. rent's rule made {called} calls where chance "
+             f"alone makes {eligible:.1f}; its RECEIPTs against bare rest on {len(bares)} distinct bare samples.",
+             f"Below, all questions together. Of the {passed} called, about {passed * ODDS_RATE:.0f} are expected to be wrong.", "",
+             "| piece | preset | questions | runs with / without | its absence costs | chance it is nothing | right with / without | call |",
+             "|---|---|---|---|---|---|---|---|"]
+    for i, (p_value, name, strata, with_, without, size, saving, right_with, right_without) in enumerate(found, 1):
+        call = ("SAVES" if saving else "COSTS") if i <= passed else "not shown yet"
+        lines.append(f"| {' + '.join(name.split('~')[1:])} | {name.split('~')[0]} | {strata} | {with_} / {without} | {size:+.0%} | "
+                     f"{p_value:.4f} | {right_with} / {right_without} | {call} |")
+    return lines
+
+
+def odds_selftest() -> bool:
+    """Made-up runs on eight questions of eight prices: a saving of a fifth and a cost of a quarter whose ranges overlap
+    bare's on every question (rent: no receipt on any), and a preset with bare's own costs; the same rows give the same lines."""
+    rows, base = [], [0.85, 0.95, 1.05, 1.15]
+    for price, q in enumerate("abcdefgh", start=1):
+        for arm, factor in (("bare", 1.0), ("saver", 0.8), ("coster", 1.25), ("nothing", 1.0)):
+            rows += [{"sheet": "s", "q": q, "model": "m", "arm": arm, "cost_list_usd": price * factor * cost, "verdict": "RIGHT"}
+                     for cost in base]
+    lines = odds(rows)
+    row = {line.split(" | ")[1]: line.split(" | ") for line in lines[5:]}
+    old = [line for line in rent(rows) if "| saver " in line or "| coster " in line]
+    return (lines == odds(rows) and row["saver"][-1].startswith("SAVES") and row["coster"][-1].startswith("COSTS")
+            and row["nothing"][-1].startswith("not shown yet") and row["nothing"][5] == "1.0000" and row["saver"][2] == "8"
+            and row["saver"][3] == "32 / 32" and row["saver"][4] == "+22%" and "Of the 2 called" in lines[1]
+            and len(old) == 16 and all("no receipt yet" in line for line in old) and odds([])[0].startswith("no comparisons"))
+
+
+def rent(rows: list[dict] | None = None) -> list[str]:
+    """Max's rent ledger (PROTOCOL_RENT_LEDGER: "every order billed against evidence"), for pieces: each
+    `<preset>~<piece>` arm against `<preset>` on the same sheet, question, phase, model and implements. A piece's
+    receipt is what its absence cost: more list cost, cache written and turns, or fewer right. A piece with no
+    receipt is a candidate to merge or cut. One run each side is a lead, and the line says how many runs it rests on."""
     mean = lambda runs, k: sum(float(r.get(k) or 0) for r in runs) / len(runs)  # noqa: E731
     right = lambda runs: f"{sum(r.get('verdict') == 'RIGHT' for r in runs)}/{len(runs)}"  # noqa: E731
     span = lambda runs: [float(r.get("cost_list_usd") or 0) for r in runs]  # noqa: E731
@@ -1390,15 +1506,8 @@ def rent(rows: list[dict] | None = None) -> list[str]:
             if nearest > CONTROL_DAYS * 86400 else ""
     lines = ["| piece | preset | question | runs (with/without) | its absence costs $ | $ with | $ without | cache write | turns | "
              "right with / without | verdict |", "|---|---|---|---|---|---|---|---|---|---|---|"]
-    for (sheet, q, phase, model, _), arms in sorted(groups.items(), key=str):
-        def whole_of(arm: str) -> str:                          # "p~a@v" -> "p@v"
-            name, _, version = arm.partition("@")
-            return f"{name.split('~')[0]}@{version}"
-        pairs = [(arm, arms[whole_of(arm)], without) for arm, without in arms.items()
-                 if arm and "~" in arm.partition("@")[0] and whole_of(arm) in arms]
-        pairs += [(arm.replace("@", "~(whole preset, against bare)@", 1), runs, arms["bare"]) for arm, runs in arms.items()
-                  if "bare" in arms and arm and arm != "bare" and "~" not in arm.partition("@")[0]]
-        for arm, whole, without in sorted(pairs, key=lambda p: str(p[0])):
+    for (sheet, q, phase, model, _), pairs in rent_sides(rows):
+        for arm, whole, without in pairs:
             name, _, version = arm.partition("@")
             lines.append(f"| {' + '.join(name.split('~')[1:])} | {name.split('~')[0]} {version} | {q}{f' phase {phase}' if phase else ''} ({model}) | "
                          f"{len(whole)}/{len(without)} | {mean(without, 'cost_list_usd') - mean(whole, 'cost_list_usd'):+.3f} | "
@@ -2053,6 +2162,8 @@ def main() -> int:
     ap.add_argument("--paired", nargs=2, metavar=("ARM", "OTHER"), help="did ARM answer better than OTHER on the same frozen "
                     "questions, or is it a tie: WIN, LOSS or TIE by an exact sign test over the questions that parted them "
                     "(usage.txt rows; --model narrows it)")
+    ap.add_argument("--odds", action="store_true", help="how likely each saving in usage.txt is to be chance: every question a "
+                    "piece was tried on together, by exact relabelling, with the calls held to one wrong in ten. No session, no tokens")
     ap.add_argument("--rent", action="store_true", help="what each piece of a preset bought: its leave-one-out arms "
                     "in usage.txt against the whole preset, per question. Reads only")
     ap.add_argument("--ttl", type=int, metavar="N", help="on the newest N transcripts: would a 5-minute prompt cache "
@@ -2103,6 +2214,9 @@ def main() -> int:
         got = ttl(paths)
         print(f"{len(paths)} transcripts, {got['calls']} calls; {got['late'] / max(got['calls'], 1):.1%} after a gap over 5 minutes; "
               f"cache cost with a 5-minute cache = {got['cost_5m'] / max(got['cost_1h'], 1):.3f} x the 1-hour cache's")
+        return 0
+    if a.odds:
+        print("\n".join(odds()))
         return 0
     if a.hindsight is not None:
         found = sorted((Path.home() / ".claude" / "projects").rglob("*.jsonl"), key=lambda p: p.stat().st_mtime)
