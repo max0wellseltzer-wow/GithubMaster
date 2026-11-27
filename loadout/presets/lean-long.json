@@ -1,12 +1,14 @@
 {
   "name": "lean-long",
-  "for": "Long, context-heavy work where time is cheap and usage is not (Max, 2026-11-23: \"longer and cheaper\", the one he will use the most). solo-recall plus code doing what a model would: failing tests come cut to their evidence, a /clear resumes from a packet written by code. Holds every saving lever of the long-cheap draft, merged in 2026-11-23; levers in it by judgment, not by a bench row, are named in `judged`. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.299 (0.275-0.322) over 5 runs, 5/5 right, -33% against bare. Every run under every bare run. The contest winner where a person is in the session: a pause over 5 minutes does not rebuild its cache.",
+  "for": "Long, context-heavy work where time is cheap and usage is not (Max, 2026-11-23: \"longer and cheaper\", the one he will use the most). solo-recall plus code doing what a model would: failing tests come cut to their evidence, a /clear resumes from a packet written by code. Holds every saving lever of the long-cheap draft, merged in 2026-11-23; levers in it by judgment, not by a bench row, are named in `judged`.",
   "pieces": [
     "deny.base",
     "tools.lean",
+    "tools.core",
     "rtk.base",
     "plugins.lean",
     "graphify.base",
+    "graphify.nomcp",
     "fractal.base",
     "fractal.rules",
     "trim.pointer",
@@ -39,7 +41,7 @@
     "subagents.base": "every subagent pays up to 4,000 bytes; it is told the card index, so it reads less than it would by grepping",
     "CLAUDE_CODE_SUBAGENT_EFFORT": "subagents do reading (step 3), not judgment",
     "outputStyle": "shorter replies; corrections and error output keep their full length",
-    "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more)",
+    "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more). With nobody pausing the 5-minute cache is cheaper (ticket 17: -40% against bare, this one -33%): that is lean-short",
     "left out: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70": "compacting earlier means more compactions, and each one rebuilds the cache, the largest cost line (51-62% in task 3)",
     "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest",
     "left out: CAVEMAN_DEFAULT_MODE": "measured 2026-11-24: caveman off beat every caveman mode in ticket 20's finals (36 runs), and on replies a person reads every caveman mode cost more once its load was counted (ticket 21-e3; ultracave +10%, inside noise, and it dropped the must-say fact more often)"
@@ -50,8 +52,8 @@
     "2. Fewer turns: batch independent reads and commands into one message. Every turn re-reads the whole prefix.",
     "3. Wide reading goes to a subagent (haiku) that returns a card, not the files. Library docs through context7.",
     "4. Tests: `pytest -q`; a failing run comes cut to its evidence with a path to the rest. Do not rerun to see more: grep the file.",
-    "6. Skills: `librarian/find.py <words>`; read the one named.",
-    "6. A library skill: `python3 brain/skill-library/librarian/find.py <task words>` (or C:/brain on the PC), read the one SKILL.md it names. Never install a library skill: each one installed costs ~136 tokens on every request (ticket 21-e68); found on demand, -47%.",
+    "5. Task changes: /clear. The state packet brings the work back. No model or effort switch mid-task.",
+    "6. A library skill: `python3 brain/skill-library/librarian/find.py <task words>` (C:/brain on the PC), read the SKILL.md it names. Never install a library skill: each one installed costs ~136 tokens on every request (ticket 21-e68).",
     "7. End: three lines (RESULT / FILES / OPEN)."
   ],
   "outside": [
@@ -64,13 +66,9 @@
       "how": "claude plugin marketplace add JuliusBrussee/caveman, then claude plugin install caveman@caveman"
     },
     {
-      "needs": "hand:the graphify server",
-      "how": "the first session in the repo may ask whether to use the servers in .mcp.json: say yes"
-    },
-    {
       "needs": "hand:a conversation that must carry over",
       "how": "type /mattpocock-skills:handoff yourself before /clear or a new session: Claude may not start that skill"
     }
   ],
-  "leaves_out": "helpers, memory notes, the vault, the commit gate; graphify's map at start (cards do it)"
+  "leaves_out": "helpers, memory notes, the vault, the commit gate; graphify's map at start (cards do it); graphify's MCP server (graphify.nomcp: -22% $ on a big repo, no step lost)"
 }

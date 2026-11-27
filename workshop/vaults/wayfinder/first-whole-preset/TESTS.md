@@ -30,7 +30,8 @@ contest decided Nov 24 2026 on clean copies (82 runs, 36 arms, sonnet, wide task
 [out] heir-all-short lowest median 0.259 but 4/5 right: out by rule 3; cause of the wrong run not known
 [why] bare compacted 5 of 5; no entry under $0.36 compacted; heir-start-small (2 pieces) alone = -28%
 [levers] saves: tool search + no git text -0.069, 5-minute cache -0.062, tools.lean -0.054, output caps -0.042 (82 runs; pairs share credit); 22 levers not told apart from zero
-[next] make the winner the cloud start (test the apply on a clone, propose the setup-script line to Max); tasks with headroom still not written (3 tries were passed by haiku); long work unproven for all but lean-long
+[applied] Nov 27: lean-short = lean-long + 5-minute cache, for work nobody pauses; selftest keeps it lean-long's twin; race-indra, race-resume, race-helper, race-rtk deleted by rule 6; cloud start stays lean-talk (a person is in it); see ticket 17 end
+[next] lean-short not run as it is now; tasks with headroom still not written (3 tries were passed by haiku); long work unproven for all but lean-long
 [other-session] session 012R3Cndw8 re-runs the read-saver arms on the fixed bench (opus, 5 runs an arm), branch claude/bold-mccarthy-bjymxy, a draft PR against this branch; do not re-run them here (src: its message Nov 24 08:34)
 [caveat-r2] round 2 runs on a repo with 14 more presets than round 1 (same sheet label a0e042b033ff); the grade was re-proven on it with the reference solution before the round
 index: rounds grades machines
