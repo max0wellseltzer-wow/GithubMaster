@@ -51,7 +51,7 @@ settings, by more than one measure.
 - [Skills on long sessions](20-skills-on-long-sessions.md): no skill or plugin beat lean-long on the long task; lean-long 24% under bare; caveman and context7 switched off in it.
 - [Cross-bred stacks across a /clear](21-syn.md): on sonnet no cross beats lean-long; lean-long 44% under bare.
 - [Caveman by hook](22-caveman-by-hook.md): the plugin wins only on long talks (lean-talk); ties on build work.
-- [TOLL and REPAY](23-toll-and-repay.md): 77 arms; only the 5-minute cache wins, on runs nobody pauses: lean-auto, 19% under lean-long.
+- [TOLL and REPAY](23-toll-and-repay.md): 77 arms; only the 5-minute cache wins, on runs nobody pauses: lean-short, 19% under lean-long.
 
 ## Not yet specified
 

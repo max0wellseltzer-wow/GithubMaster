@@ -39,7 +39,7 @@ checks by code) cheaper than lean-long with every check passing: all 3 of its ru
   notes (after Anthropic's context engineering), recite (after Manus), read-tool; and copies of ten of Max's
   harnesses from brain (`harness-*.md`, each with its source line).
 - The bench: `--plan-stop` (below); every selftest run without the session's `CLAUDE_PROJECT_DIR` and git hook vars.
-- Presets: `x22-*` (37, wave 1, on lean-long before the 2026-11-25 upgrade), `x22b-*` (24, wave 2, on the
+- Presets in `loadout/presets/experiments/t23/`: `x22-*` (37, wave 1, on lean-long before the 2026-11-25 upgrade), `x22b-*` (24, wave 2, on the
   upgraded lean-long), and the 12 cross and heir contest presets of 2026-11-24 never run on this task.
 
 ## Incidents
@@ -69,7 +69,7 @@ was not run again is a lead, not a result. "(5m cache)" marks arms with a 5-minu
 | x22-everything | lean-long with everything at once: tools --more, low effort, tight caps, 5-minute cache, compact.indra, the dr (5m cache) | 0.584 0.588 0.665 | 0.588 | -24% | WINS |
 | cross-short-wide | lean-long for runs nobody pauses: a 5-minute cache and a 300,000 compaction window, so fewer compactions and c (5m cache) | 0.551 0.616 0.710 | 0.616 | -21% | WINS |
 | x22-low-5m-more | lean-long with low effort, a 5-minute cache, tools --more (5m cache) | 0.583 0.619 0.636 | 0.619 | -20% | WINS |
-| lean-auto | cloud sessions working alone, headless `claude -p`, the bench | 0.624 0.629 0.697 | 0.629 | -19% | WINS |
+| lean-auto (now lean-short) | lean-long with a 5-minute cache, for runs nobody pauses | 0.624 0.629 0.697 | 0.629 | -19% | WINS |
 | heir-all-short | everything, with a 5-minute cache for runs nobody pauses (5m cache) | 0.620 0.648 0.696 | 0.648 | -17% | WINS |
 | x22b-scaffold-drill | lean-long (as upgraded 2026-11-25) with both code scaffolds and the drill rule | 0.702 | 0.702 | -10% | lead (1 run), not tested further |
 | x22-stopwaste-drill-low | lean-long with Max's stop-wasting-tokens harness, the drill rule, low effort | 0.704 | 0.704 | -10% | lead (1 run), not tested further |
@@ -167,7 +167,7 @@ was not run again is a lead, not a result. "(5m cache)" marks arms with a 5-minu
 
 | domain | can a stack cut it? | what this ticket found |
 |---|---|---|
-| cache price (TTL) | yes, when the pauses are known | 5m for runs nobody pauses: -19% (lean-auto) |
+| cache price (TTL) | yes, when the pauses are known | 5m for runs nobody pauses: -19% (lean-short) |
 | start size (tools, cards, skills listing) | mostly done | lean-long is at the floor; smaller costs more |
 | output length (caveman, terse, sutra) | no, on build work | TIE (ticket 22 too); wins only on long talks (lean-talk) |
 | turns (batch, plan-first, decider) | not by words | TIE; the model already batches |
@@ -177,7 +177,8 @@ was not run again is a lead, not a result. "(5m cache)" marks arms with a 5-minu
 
 ## Verdict (against the question)
 
-- Yes, one: the 5-minute cache, for runs nobody pauses. As its own preset, `lean-auto` WINS: $0.624-0.697 against
+- Yes, one: the 5-minute cache, for runs nobody pauses. lean-long with it (run as `lean-auto`, then folded into
+  `lean-short`, which was already lean-long with a 5-minute cache, from ticket 17) WINS: $0.624-0.697 against
   lean-long's $0.730-0.864 (3 and 8 runs, every check passing), median 19% cheaper.
 - For Max's interactive sessions nothing beats lean-long: no arm without the 5-minute cache won.
 - Three arms are WRONG: cross-resume-notes and cross-tools-trim (old contest hybrids without the deny list;
@@ -185,8 +186,9 @@ was not run again is a lead, not a result. "(5m cache)" marks arms with a 5-minu
 
 ## What went into the loadout
 
-- `loadout/presets/lean-auto.json`: lean-long with `promptCacheTtl` 5m; `measured` holds its rows.
-- `loadout/presets/lean-long.json`: unchanged in what it fixes; its `judged` line for the cache points to lean-auto.
+- `loadout/presets/use/lean-short.json`: rebuilt as lean-long (as upgraded) with `promptCacheTtl` 5m; `measured` holds
+  ticket 23's rows. A separate `lean-auto` was made, measured, and folded into it on merging master (a twin).
+- `loadout/presets/use/lean-long.json`: unchanged in what it fixes; its `judged` line for the cache points to lean-short.
 - `benchGHM.py`: `--plan-stop`; selftests run without the session's vars; `packet.receipts`' selftest fixed.
 - The pieces and rules above stay as stackables, marked by this table. No preset adds any of them.
 
