@@ -60,6 +60,10 @@ def install(repo: Path, handoff: int | None = None, reread: int | None = None) -
 
 
 def selftest() -> int:
+    # a hook's CLAUDE_PROJECT_DIR points the hooks this runs at the real repo, not the temp one (found 2026-11-27:
+    # the gate's Stop run failed here and left .claude/fresh-start.said in the main folder)
+    import os
+    os.environ.pop("CLAUDE_PROJECT_DIR", None)
     sys.path.insert(0, str(HERE))
     import fresh_start as f
     grow = [40_000 + 2_000 * i for i in range(120)]          # a session growing 2k a turn
