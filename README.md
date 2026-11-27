@@ -72,8 +72,31 @@ Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, writ
 | `checks/` | gives a verdict before a session ends |
 | `kits/` | adds a tool |
 | `stacks/` | names a list of pieces; `applyGHM.py <repo> <stack>` installs one and records it in the workspace |
-| `presets/` | a whole way of working in one `<preset>.json`: its pieces, limits and steps, fixed together. `presets/presetGHM.py list` shows them; `apply <preset> <repo>` installs one or changes nothing |
+| `presets/` | a whole way of working in one `<preset>.json`: its pieces, limits and steps, fixed together. `presets/presetGHM.py list` shows them; `apply <preset> <repo>` installs one or changes nothing. `use/` holds the ways of working, `experiments/` the bench arms; the next table says which preset fits which situation |
 | `practices/` | Max's own words on ways of working no hook can enforce |
+
+### Which preset for which situation
+
+A saving is not universal: what pays on a long session can cost more on a two-prompt one.
+`loadout/presets/use/` holds these; `loadout/presets/experiments/<family>/` holds bench arms (race, cross, heir, syn,
+t20, t22), each testing one idea against a `use/` preset. A preset is named by its file name alone, in any folder.
+
+| Situation | Preset | Why (its own `for`) |
+|---|---|---|
+| one session, one repo, everyday work | `solo-recall` | cheapest whole setup: cards before files, filtered output, capped reads |
+| long, context-heavy work; time cheap, usage not | `lean-long` | solo-recall plus tests cut to their evidence, /clear resumes from a packet |
+| long work nobody pauses (bench, scheduled jobs) | `lean-short` | lean-long with a 5-minute cache: -40% against bare, ticket 17, 82 runs |
+| long work, fewer turns (Skeleton output style), subagents kept | `lean-skeleton` | lean-long plus skills.skeleton: haiku -52%, sonnet edit -26% against the old lean-long |
+| long work, fewer turns, no subagents | `lean-bone` | lean-skeleton with tools.core --no-agents: haiku recall -51%, sonnet edit -41% |
+| one long talk, many questions | `lean-talk` | caveman on: -13% on 8 questions, +28% on a one-question session |
+| long work using Max's saving languages | `lean-lang` | lean-long plus sutra, longrun, ops-lean, indra as repo skills |
+| long work, trying read and memory savers under test | `lean-deep` | kept only if its arms beat lean-long |
+| a question over a big corpus of notes, no edits | `deep-read` | breadth over cards, depth by a helper |
+| work across several folders | `lead-helpers` | a lead hands subtrees to cheap helpers, one card back from each |
+| code that must land clean | `ship-guarded` | every guard and the gate |
+| long cloud work on sonnet or opus | `ultra-cloud` | lean-long plus code doing what a model would; apply with `--local` |
+
+A preset moves into `use/` only once a bench row shows it pays in its situation; add its row here.
 
 Checks are one protected list per workspace, `config/checks.txt`: one command per line, each must exit 0.
 Only an installer adds a line. `gate.base --commits` makes git run the same list before every commit.

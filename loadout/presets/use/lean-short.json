@@ -47,13 +47,13 @@
     "left out: CAVEMAN_DEFAULT_MODE": "measured 2026-11-24: caveman off beat every caveman mode in ticket 20's finals (36 runs), and on replies a person reads every caveman mode cost more once its load was counted (ticket 21-e3; ultracave +10%, inside noise, and it dropped the must-say fact more often)"
   },
   "workflow": [
-    "PRESET lean-short (whole; slower is allowed, more usage is not)",
+    "PRESET lean-short (whole; slower is fine, more usage is not)",
     "1. Locate with cards: `fractal.py find`, then `open` one card down. Read by line range, never a whole big file.",
     "2. Fewer turns: batch independent reads and commands into one message. Every turn re-reads the whole prefix.",
     "3. Wide reading goes to a subagent (haiku) that returns a card, not the files. Library docs through context7.",
     "4. Tests: `pytest -q`; a failing run comes cut to its evidence with a path to the rest. Do not rerun to see more: grep the file.",
     "5. Task changes: /clear. The state packet brings the work back. No model or effort switch mid-task.",
-    "6. A library skill: `python3 brain/skill-library/librarian/find.py <task words>` (C:/brain on the PC), read the SKILL.md it names. Never install one: each one installed costs ~136 tokens on every request (ticket 21-e68).",
+    "6. A library skill: `python3 brain/skill-library/librarian/find.py <task words>` (C:/brain on the PC), read the SKILL.md it names. Never install a library skill: each one installed costs ~136 tokens on every request (ticket 21-e68).",
     "7. End: three lines (RESULT / FILES / OPEN)."
   ],
   "outside": [
