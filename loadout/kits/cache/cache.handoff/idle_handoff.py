@@ -245,6 +245,7 @@ def when_idle(told: dict, wait: int = WAIT, sleep=time.sleep) -> str | None:
 
 
 def selftest() -> int:
+    os.environ.pop("GHM_HANDOFF_DIR", None)      # the session's own folder must not steer the test (as in a gate)
     bad, tmp = [], Path(tempfile.mkdtemp())
     log = tmp / "t.jsonl"
     row = lambda uuid, size: json.dumps({"type": "assistant", "uuid": uuid, "message": {"usage": {"cache_read_input_tokens": size}}}) + "\n"  # noqa: E731
@@ -285,10 +286,10 @@ def selftest() -> int:
     (tmp / "docs" / "80-sessions" / "handoffs").mkdir(parents=True)
     bad += ["the repo's own handoff folder was not used"] * ("docs/80-sessions/handoffs/" not in ask(told, "x"))
     said(told["session_id"]).unlink(missing_ok=True)
-    os.environ["GHM_HANDOFF_DIR"], kept = "vault/perm handoffs", os.environ.get("GHM_HANDOFF_DIR")
+    os.environ["GHM_HANDOFF_DIR"] = "vault/perm handoffs"
     ask(told, "x")       # a relative folder is the repo's, whatever folder the hook runs in
     bad += ["a relative GHM_HANDOFF_DIR was not read from the repo"] * (not list((tmp / "vault" / "perm handoffs").glob("*.md")))
-    os.environ.pop("GHM_HANDOFF_DIR") if kept is None else os.environ.update(GHM_HANDOFF_DIR=kept)
+    os.environ.pop("GHM_HANDOFF_DIR")
     said(told["session_id"]).unlink(missing_ok=True)
     for item in bad:
         print("  " + item)
