@@ -89,4 +89,32 @@ about 11% false wins (21-e0).
 Why it matters: every task used so far is passed by bare at 100%, so "it stayed right" proved nothing about
 quality. A piece that makes answers worse could not be caught.
 
-(filled in below from this session's runs)
+Found 2026-11-27: `read-task/wide-resume-exam.toml` on haiku, sheet label `783ddb2e9482`.
+
+| task | model | bare right | $ a run | note |
+|---|---|---|---|---|
+| wide-resume (two sessions, a handoff between) | haiku | 6 of 10 | 0.06-0.12 | in the band (3 to 7 of 10): the task with headroom |
+| wide-four (one session) | haiku | 1 of 5 | 0.08-0.10 | too hard for a floor; usable to show a lift |
+| wide-four | sonnet | 6 of 6 | 0.42-0.47 | no headroom (ticket 17) |
+
+How it was kept honest:
+- `benchGHM.py --keep` passes on both sheets: the repo as committed is graded WRONG, the kept reference RIGHT.
+- The hidden test's name is in 0 of the 25 transcripts.
+- Hazard, seen once: a resumed session searched the machine's stored transcripts (`~/.claude/projects`) for the
+  first session's brief instead of reading the handoff. That run was graded WRONG. On a machine that keeps
+  transcripts, a resume task can be answered without the handoff. Not fixed. Until it is, search each resume run's
+  transcript for `.claude/projects` and drop a run that reads from there.
+- Why the earlier 0 of 15 on this task was not headroom: those copies failed the selftests whatever the session
+  did (no tracked files in a copy made from a worktree; fixed on master 2026-11-25 and here). Rows on label
+  `fd814c2aa64f` are void for right and wrong; their costs stand as leads.
+- Not known: why the 4 wrong runs were wrong (which of the four changes failed). The grade says pass or fail only.
+
+What it is for: a piece's quality floor can now be stated as "right at least as often as bare on wide-resume,
+haiku, 10 runs a side". With 6 of 10 as the base, a piece that drops answers to 2 of 10 or lifts them to 10 of 10
+is visible; one that moves 6 to 5 is not. A `lift` piece can be shown on wide-four haiku (1 of 5).
+
+## State on 2026-11-27
+
+Done: the contest winner is the cloud start (`lean-long` / `lean-talk`) and a named preset for unattended runs
+(`lean-short`); each contest preset's own line carries its result; the task with headroom exists.
+Open: build steps 2 to 7 above. None is started.
