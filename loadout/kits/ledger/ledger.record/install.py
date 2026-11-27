@@ -9,6 +9,7 @@ and refuses a changed decision that gives no reason, `from-usage` takes every ro
 are never pooled). The
 file is indra's codebook form: an append-only log, and above it one current line an arm, rewritten from the log.
 Why: a result that lives only in a session is lost with it (Max, 2026-11-24: "Record your tests well").
+Sessions are denied the Edit and the Write of that file: the log is append-only and only ledger.py writes it.
 Cost every session: nothing is read at start and no hook is wired; the file is read only when someone asks.
 Quality floor: 100 of 100 rows written by two writers at once are read back, none twice (the selftest runs it);
 a bench row that is not plainly a run (a cut-short line, a NaN, text or true as a cost, a `|` or `#` in its
@@ -48,6 +49,7 @@ def install(repo: Path) -> Path:
     shutil.copyfile(HERE / "ledger.py", dest)
     settings_merge.name_in_readme(repo, ".claude/hooks/ledger.py", "kits/ledger/ledger.record")
     settings_merge.allow_new(repo, [FILE], "ledger.record")
+    settings_merge.merge(repo, deny=[f"Edit({FILE})", f"Write({FILE})"])     # the log is append-only: ledger.py writes it, no session edits it
     return dest
 
 
@@ -60,6 +62,8 @@ def selftest() -> int:
     bad += ["the second install changed the tool"] * (tool.read_bytes() != first)
     allowed = (repo / "config" / "allowed-new.txt").read_text(encoding="utf-8")
     bad += ["the ledger file is allowed twice"] * (allowed.count(FILE) != 1)
+    denied = (repo / ".claude" / "settings.json").read_text(encoding="utf-8")
+    bad += ["a session may edit or overwrite the ledger file"] * (f"Edit({FILE})" not in denied or f"Write({FILE})" not in denied)
     try:
         install(repo / "absent")
         bad.append("a missing repo was not refused")
