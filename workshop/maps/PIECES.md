@@ -27,6 +27,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/budget/budget.cap` | Tell the owner, once, when a session's spend passes the limit set for it, and name the handbrief. | not benched yet: run the full bench |  |
 | `kits/budget/budget.count` | Real token counts for a workspace: Anthropic's own counter asked once a text, the answer kept, never an estimate. | not benched yet: run the full bench |  |
 | `kits/budget/budget.fresh` | budget.fresh: tell the owner, once, when a fresh session with a handoff has become cheaper than going on. | not benched yet: run the full bench |  |
+| `kits/budget/budget.lean` | Make every interactive session in a repo lean: the levers of ticket 22-cards that have a settings form. | not benched yet: run the full bench |  |
 | `kits/budget/budget.meter` | A price meter: once a conversation is long, each prompt is told what the next turn costs and that a /clear is cheaper. | not benched yet: run the full bench |  |
 | `kits/cache/cache.handoff` | Have a session write its handoff before the prompt cache is lost, and at the size where it would be compacted. | not benched yet: run the full bench | handoff |
 | `kits/cache/cache.keep` | Have /model ask, with the cost, before a mid-session switch empties a warm prompt cache. |  | full, knowing, max, recall, savers, swarm |
@@ -84,10 +85,12 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/reads/reads.once` | A file read again, unchanged, in the same context: one line instead of the whole file. |  |  |
 | `kits/reads/reads.outline` | A whole read of a big file (over 400 lines) is answered with its outline and line ranges; reads with an offset or limit pass. |  |  |
 | `kits/recall/recall.focus` | Each prompt gets the few memory passages that match it, verbatim, added after it: a small context built per question, so the memory is never read whole and the answer is in front of the session before it searches. | not benched yet: run the full bench |  |
+| `kits/recall/recall.ledger` | After a compaction or a /clear, tell the session which files it already read and edited, so it does not pay to learn them again. | not benched yet: run the full bench |  |
 | `kits/recall/recall.situate` | recall.focus with situated sections: each section is ranked with the line that says where it sits (its path, the heading chain above it, the def or class it is in), and is added under that line, so a passage that never names its own topic is still found by the words of its file and headings. | not benched yet: run the full bench |  |
 | `kits/recall/recall.sugram` | recall.focus over notes kept short: a section is ranked with the definitions of the coined terms it uses written after it, so a question that describes an idea in plain words finds the note that only names it; the passage added to the session stays as short as it was written. | not benched yet: run the full bench |  |
 | `kits/route/route.allowance` | A helper's allowance: every subagent is told how short its reply must be and when to stop, and every subagent that ends leaves one line. | not benched yet: run the full bench |  |
 | `kits/rtk/rtk.base` | Give a repo RTK: shell commands are rewritten to their `rtk` form, so their output reaches the session filtered and shorter (`rtk gain` shows what was saved). |  | full, knowing, lean, max, recall, swarm, talk |
+| `kits/run/run.lean` | run.lean: a command that runs one task as a headless Claude session that starts small (leanp.py). | not benched yet: run the full bench |  |
 | `kits/savepoint/savepoint.prompt` | Take a savepoint of the whole working tree at every prompt, kept in git under refs/savepoints/; any one can be put back. |  | max |
 | `kits/shutdown/shutdown.stub` | End every session with a ready-to-resume note, written by a hook, and show it to the next session once. | not benched yet: run the full bench |  |
 | `kits/skills/skills.base` | Connect a repo to the skill library GithubMaster holds: the skills its work needs are named to every session. |  | max |
@@ -95,8 +98,11 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/skills/skills.forced` | Max's saving languages made constant in a repo: a hook applies them, Claude does not choose them. | not benched yet: run the full bench |  |
 | `kits/skills/skills.harness` | One harness (standing orders in a file) put on a workspace so that it costs nothing until it is needed. | not benched yet: run the full bench |  |
 | `kits/skills/skills.lang` | Max's saving languages become skills of a repo: any session there can use one by name, on any machine. |  | languages |
+| `kits/skills/skills.shelf` | Take the skills this repo's own sessions are listed and never use out of the listing, and keep each one a /name away: skillOverrides "user-invocable-only", the list coming from the repo's transcripts. | not benched yet: run the full bench |  |
 | `kits/skills/skills.skeleton` | Give a repo's sessions the Skeleton output style: the long built-in coding instructions out, five short rules in. | not benched yet: run the full bench |  |
+| `kits/stop/stop.decider` | When a session's checks pass, tell it once that it may be done, so no turns go to proving the same pass again. | not benched yet: run the full bench |  |
 | `kits/subagents/subagents.base` | Tell every subagent what the session was told at its start: the rules, what exists, what waits on the owner. |  | full, knowing, max |
+| `kits/subagents/subagents.lean` | subagents.lean: two helper types that start small, because a helper's start is mostly its tool list. | not benched yet: run the full bench |  |
 | `kits/templates/templates.base` | Copy the note templates (decision, finding, handoff, how-to, idea, prereg) into a repo. |  | knowing, project |
 | `kits/tests/tests.autotest` | Run a repo's tests after every .py edit and hand the session the short result, so it needs no turn of its own to run them. | not benched yet: run the full bench |  |
 | `kits/tests/tests.prefetch` | When a session starts with failing tests, hand it the failing lines and the repo files those tests import, so it reads those first instead of exploring. | not benched yet: run the full bench |  |

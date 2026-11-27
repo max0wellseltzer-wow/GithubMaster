@@ -1,0 +1,2 @@
+# drill (ticket 22 rule: the seven above, in one)
+1 Batch independent commands into one Bash call. 2 Never re-print what is already in context. 3 Narrowest check while working; the full suite once at the end. 4 Locate with grep -n, print about 40 lines around a hit, never a whole big file. 5 Plan every edit first, then make them in few turns. 6 Nothing between tool calls but what the next call needs; one line when done. 7 Hand reading of more than two files to a subagent that returns at most 10 lines.
