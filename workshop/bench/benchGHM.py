@@ -853,6 +853,50 @@ def late_turn(said: dict, before: dict) -> dict:
             "so_far": said}
 
 
+def kit(path: str):
+    """A piece's own script under loadout/kits/, loaded by its path (`budget/budget.fresh/fresh_start.py`)."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(Path(path).stem, G / "kits" / path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def fresh_says(streams: list) -> tuple:
+    """budget.fresh's own verdict() on a kept session so far: the context of each of the lead's billed requests
+    (deduped by message id, a helper's messages left out), from the streams of its turns, priced at its real cache
+    tier. What its Stop hook would say at the end of the last turn (ticket 22, the race). Returns (speaks, rent/buy,
+    requests read): the ratio is written on the row, so a check that stayed silent is a record, not an absence
+    (a skeptic's point, 22-race.md); 0 requests means no stream was found."""
+    tool, seen, ctx, tiers = kit("budget/budget.fresh/fresh_start.py"), set(), [], {"1h": 0, "5m": 0}
+    for path in streams:
+        for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines() if path else []:
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            msg = event.get("message") if isinstance(event, dict) else None
+            if not isinstance(msg, dict):
+                continue
+            use, mid = msg.get("usage"), msg.get("id")
+            if event.get("type") != "assistant" or event.get("parent_tool_use_id") or not use or mid in seen:
+                continue
+            seen.add(mid)
+            cc = use.get("cache_creation") or {}
+            tiers["1h"] += cc.get("ephemeral_1h_input_tokens", 0)
+            tiers["5m"] += cc.get("ephemeral_5m_input_tokens", 0)
+            ctx.append(use.get("input_tokens", 0) + use.get("cache_creation_input_tokens", 0) + use.get("cache_read_input_tokens", 0))
+    cw = tool.CW1H if tiers["1h"] > tiers["5m"] else tool.CW5
+    speaks = tool.verdict(ctx, cw=cw)[0]
+    if len(ctx) < 2:
+        return speaks, 0.0, len(ctx)
+    start = max([i for i in range(1, len(ctx)) if ctx[i] < 0.7 * ctx[i - 1]], default=0)   # verdict()'s own rule
+    fresh = ctx[0] + 3000 + 15000                                                        # its default handoff + reread
+    ratio = sum(tool.CR * max(c - fresh, 0) for c in ctx[start:]) / ((cw - tool.CR) * fresh)
+    return speaks, round(ratio, 3), len(ctx)
+
+
 def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask, label: str = "",
          quiet: bool = False, arm: str | None = None) -> int:
     """The memory exam. Each question is put to a fresh session in its own copy of `repo`, hooks off (the stacks
@@ -887,6 +931,11 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             if (copy / ".git").is_file():      # a worktree's pointer: left in, an installer wrote into the real repo's .git
                 (copy / ".git").unlink()
                 subprocess.run(["git", "init", "-q"], cwd=copy, check=True)
+                # and one commit of it all: a repo with no commit failed three git selftests (index.hash,
+                # compact.probe), so from a worktree the wide task's grade failed even its reference (2026-11-25)
+                subprocess.run(["git", "add", "-A"], cwd=copy, check=True, capture_output=True)
+                subprocess.run(["git", "-c", "user.name=exam", "-c", "user.email=exam@localhost", "commit", "-q",
+                                "--no-verify", "-m", "the copy"], cwd=copy, check=True, capture_output=True)
             settings = copy / ".claude" / "settings.json"
             if arm:
                 shutil.rmtree(copy / ".claude", ignore_errors=True)
@@ -904,9 +953,31 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 phases = [ask(copy, q["ask"], model, sources, build=True, **how, **({"persist": True} if later else {}))]
                 late = []                         # (id, verdict) of each late question, graded the moment it is answered
                 upto = dict(phases[0])            # a resumed session reports the whole session so far, not its turn
+                session, streams = phases[0].get("session") or None, [(phases[0].get("usage") or {}).get("transcript")]
                 for item in later:       # a question is graded now; more work (`build`) after the session, by its tests
-                    said = ask(copy, item["ask"], model, sources, session=phases[-1].get("session") or None,
+                    lead = ""
+                    # `fresh = "budget"`: budget.fresh honoured. When its verdict speaks, the session finishes a handoff
+                    # cache.handoff has started (its own tool), and the next ask goes to a new session pointed at it.
+                    check = fresh_says(streams) if q.get("fresh") == "budget" and session else None
+                    if check:
+                        phases[-1]["fresh_check"] = {"speaks": check[0], "rent_buy": check[1], "requests": check[2]}
+                    if check and check[0]:
+                        os.environ["GHM_HANDOFF_DIR"] = str(copy / "scratch")
+                        text = kit("cache/cache.handoff/idle_handoff.py").ask(
+                            {"session_id": session, "transcript_path": streams[-1], "cwd": str(copy)},
+                            "budget.fresh says a fresh session is now cheaper than going on.")
+                        note = re.search(r"started at (\S+), before", text).group(1)
+                        said = ask(copy, text, model, sources, session=session, persist=True, build=True, **how)
+                        said = late_turn(said, upto)
+                        said["hop"] = True
+                        phases.append(said)
+                        session, streams, upto = None, [], {"cost": 0.0, "tokens": 0, "usage": {}}
+                        lead = (f"A session before you worked in this repository and left a handoff at "
+                                f"{Path(note).relative_to(copy).as_posix()}. Read it first, then do this:\n\n")
+                    said = ask(copy, lead + item["ask"], model, sources, session=session,
                                persist=True, **how, **({"build": True} if item.get("build") else {}))
+                    session = said.get("session") or session
+                    streams.append((said.get("usage") or {}).get("transcript"))
                     said, upto = late_turn(said, upto), said
                     if item.get("build"):
                         said["late"] = [item["id"], "WORK"]
@@ -954,6 +1025,8 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                        "sheet": label, "q": q["id"], "verdict": verdict, "implements": True,
                        "pieces_sha": pieces_sha(arm.split("~")[0]),
                        **({"phase": number} if len(phases) > 1 else {}),
+                       **({"fresh_hop": True} if phase.get("hop") else {}),
+                       **({"fresh_check": phase["fresh_check"]} if phase.get("fresh_check") else {}),
                        **({"late_q": phase["late"][0], "late_verdict": phase["late"][1]} if phase.get("late") else {}),
                        **({"checks": truth.split("(")[1].split(" checks")[0]} if "checks passed" in truth else {}),
                        **phase.get("usage", {})}
