@@ -874,7 +874,9 @@ def fresh_says(streams: list) -> bool:
                 event = json.loads(line)
             except ValueError:
                 continue
-            msg = (event.get("message") or {}) if isinstance(event, dict) else {}
+            msg = event.get("message") if isinstance(event, dict) else None
+            if not isinstance(msg, dict):
+                continue
             use, mid = msg.get("usage"), msg.get("id")
             if event.get("type") != "assistant" or event.get("parent_tool_use_id") or not use or mid in seen:
                 continue
