@@ -24,7 +24,7 @@ The sections come from Max's own harnesses: the state packet (live things only, 
 regenerates it), the branch ledger (every fork with how to re-enter it), the do-not-reopen list, the rent ledger,
 the goal-drift detector's anchor and honest ledger, the revive packets (gates with a meanwhile, non-actions, how
 far to trust the note), and the turn-closure gate.
-Where: GHM_HANDOFF_DIR if set (any folder, such as an Obsidian vault's), else the first of docs/80-sessions/handoffs,
+Where: GHM_HANDOFF_DIR if set (any folder, such as an Obsidian vault's; a relative one is read from the repo), else the first of docs/80-sessions/handoffs,
 brain/handoffs, handoffs that the repo has, else handoffs: the folders layout.project prints the newest handoff from
 when a session starts. The saving comes only if the next prompt goes to a fresh conversation (/clear).
 State: one small file per session in the system temp folder. Standard library only.
@@ -154,7 +154,7 @@ def note(session: str, **facts) -> dict:
 def start(told: dict, why: str) -> Path:
     """Start the note: the block by code, then every section empty. Returns its path."""
     repo = Path(told.get("cwd") or ".")
-    where = Path(os.environ.get("GHM_HANDOFF_DIR") or next((repo / k for k in KNOWN if (repo / k).is_dir()), repo / KNOWN[-1]))
+    where = repo / (os.environ.get("GHM_HANDOFF_DIR") or next((repo / k for k in KNOWN if (repo / k).is_dir()), repo / KNOWN[-1]))
     session = re.sub(r"[^0-9a-f]", "", str(told.get("session_id") or "").lower())[:8] or "session"
     path = where / f"{time.strftime('%Y-%m-%d_%H%M')}_{session}_handoff.md"
     typed, edited, began = session_facts(told.get("transcript_path"))
@@ -284,6 +284,11 @@ def selftest() -> int:
     bad += ["a conversation just over the size was not held"] * (at_stop(told) is None)
     (tmp / "docs" / "80-sessions" / "handoffs").mkdir(parents=True)
     bad += ["the repo's own handoff folder was not used"] * ("docs/80-sessions/handoffs/" not in ask(told, "x"))
+    said(told["session_id"]).unlink(missing_ok=True)
+    os.environ["GHM_HANDOFF_DIR"], kept = "vault/perm handoffs", os.environ.get("GHM_HANDOFF_DIR")
+    ask(told, "x")       # a relative folder is the repo's, whatever folder the hook runs in
+    bad += ["a relative GHM_HANDOFF_DIR was not read from the repo"] * (not list((tmp / "vault" / "perm handoffs").glob("*.md")))
+    os.environ.pop("GHM_HANDOFF_DIR") if kept is None else os.environ.update(GHM_HANDOFF_DIR=kept)
     said(told["session_id"]).unlink(missing_ok=True)
     for item in bad:
         print("  " + item)
