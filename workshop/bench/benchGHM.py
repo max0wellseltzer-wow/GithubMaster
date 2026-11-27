@@ -863,10 +863,12 @@ def kit(path: str):
     return module
 
 
-def fresh_says(streams: list) -> bool:
+def fresh_says(streams: list) -> tuple:
     """budget.fresh's own verdict() on a kept session so far: the context of each of the lead's billed requests
     (deduped by message id, a helper's messages left out), from the streams of its turns, priced at its real cache
-    tier. What its Stop hook would say at the end of the last turn (ticket 22, the race)."""
+    tier. What its Stop hook would say at the end of the last turn (ticket 22, the race). Returns (speaks, rent/buy,
+    requests read): the ratio is written on the row, so a check that stayed silent is a record, not an absence
+    (a skeptic's point, 22-race.md); 0 requests means no stream was found."""
     tool, seen, ctx, tiers = kit("budget/budget.fresh/fresh_start.py"), set(), [], {"1h": 0, "5m": 0}
     for path in streams:
         for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines() if path else []:
@@ -885,7 +887,14 @@ def fresh_says(streams: list) -> bool:
             tiers["1h"] += cc.get("ephemeral_1h_input_tokens", 0)
             tiers["5m"] += cc.get("ephemeral_5m_input_tokens", 0)
             ctx.append(use.get("input_tokens", 0) + use.get("cache_creation_input_tokens", 0) + use.get("cache_read_input_tokens", 0))
-    return tool.verdict(ctx, cw=tool.CW1H if tiers["1h"] > tiers["5m"] else tool.CW5)[0]
+    cw = tool.CW1H if tiers["1h"] > tiers["5m"] else tool.CW5
+    speaks = tool.verdict(ctx, cw=cw)[0]
+    if len(ctx) < 2:
+        return speaks, 0.0, len(ctx)
+    start = max([i for i in range(1, len(ctx)) if ctx[i] < 0.7 * ctx[i - 1]], default=0)   # verdict()'s own rule
+    fresh = ctx[0] + 3000 + 15000                                                        # its default handoff + reread
+    ratio = sum(tool.CR * max(c - fresh, 0) for c in ctx[start:]) / ((cw - tool.CR) * fresh)
+    return speaks, round(ratio, 3), len(ctx)
 
 
 def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask, label: str = "",
@@ -949,7 +958,10 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                     lead = ""
                     # `fresh = "budget"`: budget.fresh honoured. When its verdict speaks, the session finishes a handoff
                     # cache.handoff has started (its own tool), and the next ask goes to a new session pointed at it.
-                    if q.get("fresh") == "budget" and session and fresh_says(streams):
+                    check = fresh_says(streams) if q.get("fresh") == "budget" and session else None
+                    if check:
+                        phases[-1]["fresh_check"] = {"speaks": check[0], "rent_buy": check[1], "requests": check[2]}
+                    if check and check[0]:
                         os.environ["GHM_HANDOFF_DIR"] = str(copy / "scratch")
                         text = kit("cache/cache.handoff/idle_handoff.py").ask(
                             {"session_id": session, "transcript_path": streams[-1], "cwd": str(copy)},
@@ -1014,6 +1026,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                        "pieces_sha": pieces_sha(arm.split("~")[0]),
                        **({"phase": number} if len(phases) > 1 else {}),
                        **({"fresh_hop": True} if phase.get("hop") else {}),
+                       **({"fresh_check": phase["fresh_check"]} if phase.get("fresh_check") else {}),
                        **({"late_q": phase["late"][0], "late_verdict": phase["late"][1]} if phase.get("late") else {}),
                        **({"checks": truth.split("(")[1].split(" checks")[0]} if "checks passed" in truth else {}),
                        **phase.get("usage", {})}
