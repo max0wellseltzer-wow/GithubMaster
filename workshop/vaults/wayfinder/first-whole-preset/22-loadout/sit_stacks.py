@@ -69,6 +69,15 @@ ARMS = {
                        "reads.outline", "reads.fence"], "steps": [TERSE, BATCH, NOREAD],
                "env": {"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "50", "CLAUDE_CODE_PROMPT_CACHE_TTL": "5m",
                        "BASH_MAX_OUTPUT_LENGTH": "2000", "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "2000"}},
+    # round 3 (2026-11-27): crosses of round 1's winners (memory.recipes, sink-cold, budget.fresh, reads.outline)
+    "x+recipes-cold": {"add": ["memory.recipes", "trim.diff", "trim.quiet", "trim.same", "trim.shell", "trim.checkline",
+                               "reads.once", "reads.outline", "reads.fence", "compact.indra"],
+                       "steps": [TERSE, BATCH, NOREAD],
+                       "env": {"CLAUDE_CODE_EFFORT_LEVEL": "low", "CLAUDE_CODE_DISABLE_THINKING": "1"}},
+    "x+winners": {"add": ["memory.recipes", "budget.fresh", "reads.outline", "packet.delta", "trim.quiet"],
+                  "env": {"CLAUDE_CODE_EFFORT_LEVEL": "low", "CLAUDE_CODE_DISABLE_THINKING": "1"}},
+    "x+recipes-outline": {"add": ["memory.recipes", "reads.outline"]},
+    "x+recipes-raw": {"add": ["memory.recipes", "reads.outline"], "env": {"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "30"}},
 }
 
 
