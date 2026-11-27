@@ -78,6 +78,12 @@ ARMS = {
                   "env": {"CLAUDE_CODE_EFFORT_LEVEL": "low", "CLAUDE_CODE_DISABLE_THINKING": "1"}},
     "x+recipes-outline": {"add": ["memory.recipes", "reads.outline"]},
     "x+recipes-raw": {"add": ["memory.recipes", "reads.outline"], "env": {"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "30"}},
+    # round 4: x+winners plus sink-cold's pieces, minus the two pieces whose removal cost nothing (graphify, fractal)
+    "x+ultimate": {"add": ["memory.recipes", "budget.fresh", "reads.outline", "packet.delta", "trim.quiet",
+                           "trim.diff", "trim.same", "trim.shell", "trim.checkline", "reads.once", "reads.fence",
+                           "compact.indra"], "drop": ["graphify.base", "fractal.base", "fractal.rules"],
+                   "steps": [TERSE, BATCH, NOREAD],
+                   "env": {"CLAUDE_CODE_EFFORT_LEVEL": "low", "CLAUDE_CODE_DISABLE_THINKING": "1"}},
 }
 
 
