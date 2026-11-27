@@ -136,6 +136,46 @@ SAVES-NEW on both tasks. Seen in passing: the sonnet lead cost ~8x both helpers 
 $0.006-0.009 a run), so the lead's own turns, not helpers, decide this kind of run. Scripts: scratchpad only
 (race.py, score.py; the scorer was first run on wave 5's runs and read them right).
 
+## Wave 7 (2026-11-25 to 27): 46 arms, headless, what a GithubMaster session starts with
+Bench: `claude -p` from GithubMaster, haiku, list-price $ a run (`total_cost_usd`), each arm against the repo's
+default session on the same task. Screen: 3 tasks x 2 runs. Finals: 5 tasks x 5 runs (t1 count merge callers,
+t2 the 15 pieces' docstrings, t3 one number in fresh_start.py, t4 longest docstring, t5 a return value). Left out,
+counted as errors, not wrong: 109 runs that hit the account's weekly limit (it ran out mid-finals) and runs that
+timed out (the repo's Stop hooks run selftests on a dirty tree). Finals, cost v default, right / answered:
+
+| arm | what | cost | right |
+|---|---|---|---|
+| stackE | no setting sources, 3-sentence system prompt + terse + one-command rule, Bash only, no MCP, no slash | -81% | 25/25 |
+| leanp (run.lean) | stackE + the repo's deny rules + FLOOR | -81% | 19/20 |
+| E_lowthink | stackE + effort low + no thinking | -82% | 21/21 |
+| E_defsys | stackE with the default system prompt | -77% | 25/25 |
+| stackF | no setting sources, Bash/Read/Grep/Glob, no MCP, no slash, no dynamic sections | -68% | 25/25 |
+| stackD | local settings only, 4 tools, no MCP, no slash, terse | -64% | 25/25 |
+| lean_p4 (budget.lean's runner) | | -57% | 16/16 |
+| nohooks_nomcp | no setting sources, no MCP | -34% | 24/24 |
+| localonly | local settings only | -28% | 25/25 |
+
+Screen, single levers (6 runs each): skill/slash listing off -45%, no setting sources -35%, Bash only -30%, no Bash
+-28%, 4 tools -23%, no MCP -8%; onecmd, nodyn, nothink, terse, minsys, wcgate, effort low each -1 to -5% (small; 6 runs,
+no spread measured). Max's protocol texts appended cost more: spark +5%, batch rule +7%, LAYER 0 +7%, KERNEL +9%. On sonnet: the
+stackE cuts (sonnet_E, 9/10 right, one wrong on t5) $0.0093 a run v $0.0633 default on t1 (-85%); sonnet default cost 16x haiku default.
+Mechanism: the cost of a short session is its start. The default start carries the tool definitions, the skill and
+slash listing and hook text that differs each run (default runs wrote 25-27k tokens to the cache and read only 11k). Cutting the
+start is the whole win; telling the model to be brief does almost nothing.
+Start size, a normal session (2026-11-27, 3 runs each, its own settings and hooks, "Reply with only: OK", medians): 36,868
+tokens; skillListingBudgetFraction 0: 20,218 (account skills vanish from slash commands, 113 fell to 49); Skill
+denied: 16,865 (-54%, all 113 kept; typed /anthropic-skills:sutra still loaded the skill, +1,408 tokens, 1 run each). Built:
+`loadout/kits/tools/tools.noskill`, added to lean-long; lean-long's fraction back to 0.03.
+Bins: SAVES-NEW run.lean (leanp), tools.noskill. SAVES-KNOWN subagents.lean (wave 5/6), budget.lean's Skill deny
+(session 4 found it first; tools.noskill is it alone, without effort low and no thinking). COSTS: appending KERNEL,
+LAYER 0, spark, the batch rule to the system prompt. UNMEASURABLE-AS-STATED: none. OPEN-WITH-DECIDER: effort low +
+no thinking on hard work (cheaper here, 21/21, but these tasks are easy); the S_* settings arms (limit-truncated).
+Single point of failure: short read tasks over-weight the start; on a long session the start is paid once and
+cache reads dominate, so these percentages are expected to shrink on long work (not measured). Seen in passing: the repo changed
+under the bench (t1 56 to 57, t2 14 to 15 pieces), so the scorer takes both states; KERNEL order 7 caught it.
+Not done: one runner. run.lean/leanp.py and budget.lean/lean_p.py overlap; leanp is cheaper (-81% v -57%) because
+it drops setting sources; one should call the other.
+
 ## Open, next waves
 - w2 reverse-engineer: classify every catalogued skill's mechanism by reading (rule / check / format / script /
   workflow), bench one representative per class 5 v 5, log `reverse-log.tsv` (skill, mechanism, row, verdict,
