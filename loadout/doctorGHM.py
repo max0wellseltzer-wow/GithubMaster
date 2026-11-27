@@ -72,6 +72,13 @@ def git(repo: Path, *asks: tuple) -> list[str]:
     return [run.communicate()[0].strip() for run in runs]
 
 
+def ours(path: Path, source: Path) -> bool:
+    """A file under a renamed copy's name is GithubMaster's copy only if it opens as the source does: another
+    kit may ship its own file under that name (brain's repo-kit writes its own session_guard.py)."""
+    first = lambda file: file.read_text(encoding="utf-8", errors="replace").lstrip().splitlines()[:1]  # noqa: E731
+    return first(path) == first(source)
+
+
 def faults(repo: Path, starting: bool = False) -> list[str]:
     out, hooks = [], repo / ".claude" / "hooks"
     settings = repo / ".claude" / "settings.json"
@@ -96,6 +103,8 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
     runs = wired + "".join(place.read_text(encoding="utf-8", errors="replace") for place in (checks, repo / ".mcp.json") if place.is_file())
     for path in sorted(hooks.glob("*.py")) if hooks.is_dir() else []:
         source = G / RENAMED[path.name] if path.name in RENAMED else SHIPPED.get(path.name)
+        if path.name in RENAMED and not ours(path, source):
+            source = None                      # the workspace's own file under the same name (brain's repo-kit one)
         if source and path.read_bytes().replace(b"\r\n", b"\n") != source.read_bytes().replace(b"\r\n", b"\n"):
             out.append(f"differs     {path.name} is not the copy GithubMaster holds ({source.relative_to(G).as_posix()})")
         whole = re.compile(r"(?<![\w.])" + re.escape(path.stem) + r"(?![\w])")     # rule_guard.py is not guard.py
@@ -305,6 +314,12 @@ def selftest() -> int:
         (plain / ".claude").mkdir()
         (plain / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
             {"type": "command", "command": f'python -B "{gone}" --start "$CLAUDE_PROJECT_DIR"', "timeout": 1800}]}]}}), encoding="utf-8")
+        mine, drifted = Path(tmp) / "mine" / "session_guard.py", Path(tmp) / "drifted" / "session_guard.py"
+        for file, text in ((mine, '"""The workspace\'s own start hook."""\n'), (drifted, (G / RENAMED["session_guard.py"]).read_text(encoding="utf-8") + "#\n")):
+            file.parent.mkdir()
+            file.write_text(text, encoding="utf-8")
+        cases += [("a workspace's own file under a renamed copy's name is not called a drifted copy",
+                   not ours(mine, G / RENAMED["session_guard.py"]) and ours(drifted, G / RENAMED["session_guard.py"]))]
         cases += [("a hook that names a file by its whole path, and the file is gone, is broken",
                    any(gone in fault and fault.startswith("broken") for fault in faults(plain)))]
         start = lambda path: {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": f'python -S -B "{path}"', "timeout": 1800}]}]}}  # noqa: E731
