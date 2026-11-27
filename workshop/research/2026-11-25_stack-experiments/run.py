@@ -166,6 +166,7 @@ def make_copy(name: str, a: dict, dest: Path) -> Path:
     shutil.copytree(REPO, dest, ignore=lambda d, names: {n for n in names if n in SKIP or (Path(d) / n).resolve() in HIDE})
     if a["strip"]:
         shutil.rmtree(dest / ".claude", ignore_errors=True)
+    subprocess.run(["git", "init", "-q"], cwd=dest)      # presetGHM applies only to a git repository
     if a["preset"]:
         subprocess.run([sys.executable, str(REPO / "loadout/presets/presetGHM.py"), "apply", a["preset"], str(dest),
                         "--local"], capture_output=True, check=True)
