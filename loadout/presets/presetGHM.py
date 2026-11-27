@@ -32,6 +32,8 @@ import json
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True     # it loads other tools, and must leave no cache among the code, even when run without -B
+
 HERE = Path(__file__).resolve().parent
 G = HERE.parent                                             # loadout/
 
