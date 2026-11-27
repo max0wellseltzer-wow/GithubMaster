@@ -23,7 +23,7 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `lean` | the workspace should waste nothing and risk nothing: what cannot be taken back is denied, command output is shortened, the web plugins are off |
 | `full` | a workspace that has its folders should get every tool: the graph and its map, nothing built twice, memory, the vault with dashboards, short output, fewer plugins, one goal per session, a shutdown stub |
 | `knowing` | `seed.base` made the workspace: `full`, plus the deny rules and note templates a seed does not bring |
-| `guarded` | a laid-out project needs its layout held, its checks gated and nothing built twice, without the other tools |
+| `guarded` | a laid-out project needs its layout held, its checks gated, nothing built twice and a session going round in a circle stopped, without the other tools |
 | `max` | a laid-out project should get every tool at its fullest: `full`, plus the fractal cards, the vault as a canvas, one graph across repos, memory notes tied to the files they name, the library skills, the doctor, short output and a kept prompt cache |
 | `judged` | rebuilds have happened there: `guarded` plus the small-model judge. It spends tokens |
 | `project` | never by hand: `project.base` applies it |
@@ -262,6 +262,8 @@ session's edit to any file git tracks in the main folder, and answers with the c
                                                    # each preset, hooks on; every measure per question in usage.txt
                                                    # `--arm <preset>~<piece>`: the preset without that piece
     python workshop/bench/benchGHM.py --rent       # what each piece bought: its leave-one-out arms against the preset
+    python workshop/bench/benchGHM.py --odds       # how likely each saving in usage.txt is to be chance: all the questions a
+                                                   # piece was tried on together, by exact relabelling. No session, no tokens
     python workshop/bench/benchGHM.py --startload <repo>   # what a session there carries before anyone types, by part
     python workshop/bench/benchGHM.py --hindsight [N]  # every tool call in this PC's transcripts (the newest N) asked again
                                                    # of the hooks that can answer it: what each would have replaced,
