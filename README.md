@@ -40,7 +40,8 @@ Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
 
 A handoff note that must outlive its session goes in the `perm handoffs` vault under `workshop/vaults/`, named as its `VAULT.md`
-says; a file left in Windows Temp can be deleted by disk cleanup. Nothing there is read at session start.
+says; a file left in Windows Temp can be deleted by disk cleanup. It is GithubMaster's one handoff folder:
+`cache.handoff` writes there, and `packet.state` names the newest dated note at session start.
 Max's rulings on how to work here are in `loadout/practices/README.md`.
 
 A file whose name ends in `GHM` is a tool of GithubMaster itself, so it is never mistaken for a tool of the
@@ -209,6 +210,7 @@ Newport's Deep Work (one task per block, a shutdown ritual) and what models meas
 |---|---|
 | `goal.line` | a message starting `goal: <one line> \| done: <command>` fences the session: said back once, said again after a compaction, kept by the summary. A second goal in one session is named as one |
 | `shutdown.stub` | at session end and at `/clear`, writes facts to resume from (goal, commits, uncommitted files, the last reply's OPEN lines) into the checkout's git folder; the next fresh session is shown it once |
+| `shutdown.stub+ask` | the same, and at Stop sends a session back once when it leaves files uncommitted and its last reply has no RESULT / FILES / OPEN / Next line, so the stub carries the session's own words on what is left |
 
 Both are in `full`, and so in `knowing`. Numbers come before any rule built on them: `loadout/usageGHM.py` and `benchGHM.py --meter` measure; the owner sets the lines.
 
