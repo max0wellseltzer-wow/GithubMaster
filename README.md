@@ -21,6 +21,7 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | Stack | Pick it when |
 |---|---|
 | `lean` | the workspace should waste nothing and risk nothing: what cannot be taken back is denied, command output is shortened, the web plugins are off |
+| `lean-cave` | `lean`, and replies should be terse: one short caveman rule by hook (`cave.hook`), never the caveman plugin (ticket 22-cave) |
 | `full` | a workspace that has its folders should get every tool: the graph and its map, nothing built twice, memory, the vault with dashboards, short output, fewer plugins, one goal per session, a shutdown stub |
 | `knowing` | `seed.base` made the workspace: `full`, plus the deny rules and note templates a seed does not bring |
 | `guarded` | a laid-out project needs its layout held, its checks gated and nothing built twice, without the other tools |

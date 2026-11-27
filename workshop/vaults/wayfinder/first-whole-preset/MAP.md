@@ -49,6 +49,9 @@ settings, by more than one measure.
   at list price but took 1.8x as long, and its fractal-out/ folder fails Autotrade.3's filing check.
 - [Where the cost goes](10-where-the-cost-goes.md): on Max's real transcripts, 10.4% of all cost (25.5% of the last 14 days) was conversations left an hour and written again, with compaction switched off in his settings; `compact.window` turns it on with a window of 300,000, seen live to fire at 271,080.
 
+- 22-cave (2026-11-27): caveman by hook (`cave.hook micro`), never the plugin always on: preset `lean-long-cave`,
+  stack `lean-cave`. Whether lean-long itself switches the plugin off is Max's call.
+
 ## Not yet specified
 
 - Cycles of creation and destruction: sessions in parallel worktrees that build, attack, cut and cultivate a

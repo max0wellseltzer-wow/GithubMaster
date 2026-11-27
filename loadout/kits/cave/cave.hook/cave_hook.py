@@ -24,6 +24,7 @@ State: <git dir>/ghm-cave/<session>.txt, the prompt count. Never tracked; one pe
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -169,8 +170,15 @@ if __name__ == "__main__":
         event = json.loads(sys.stdin.read() or "{}")
     except ValueError:
         event = {}
-    cfg = config()
+    event = event if isinstance(event, dict) else {}
+    # In a git worktree Claude Code runs the main checkout's hooks and names the worktree only in the event (cwd):
+    # the worktree's own .claude/cave.json and git folder are the ones used, never this file's checkout.
+    at = Path(os.path.abspath(str(event.get("cwd") or ROOT)))
+    root = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
+    root = root if (root / ".claude" / "cave.json").is_file() else ROOT
+    cfg = config(root)
     if arg == ["--start"]:
-        emit("SessionStart", cave_start(event, cfg))
+        emit("SessionStart", cave_start(event, cfg, root))
     elif arg == ["--prompt"]:
-        emit("UserPromptSubmit", cave_prompt(event, cfg))
+        emit("UserPromptSubmit", cave_prompt(event, cfg, root))

@@ -98,6 +98,7 @@ ARGS = {
     "kits/obsidian/obsidian.base+dash": VAULT,
     "kits/graphify/graphify.base": ["--no-graph"],
     "kits/graphify/graphify.base+map": ["--no-graph"],
+    "kits/cave/cave.hook": ["--mode", "micro"],
 }
 REASONS = [
     (r"already has a layout guard", "duplicate-guard"),
