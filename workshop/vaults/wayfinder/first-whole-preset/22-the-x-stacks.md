@@ -73,7 +73,23 @@ some not." Does any new stack beat lean-long and race-short on the wide task, wi
 - `--paired` gives TIE for all of them: with one question, a WIN needs 6 questions that split. The saving is in cost, not grade.
 - The bench runs with slash commands off, so the skill-listing cost (about 24.7 KB at start in the cloud) does not show here.
 
+## Round 4 (2026-11-27): x-apex on the long task and on haiku
+
+| task, model | arm | runs RIGHT | mean $ a run |
+|---|---|---|---|
+| long task (`long-cloud-exam.toml`), sonnet | x-apex | 2/3 | 0.40 |
+| long task, sonnet | lean-long (earlier rounds) | 3/4 | 0.73 |
+| long task, sonnet | bare (earlier rounds) | all RIGHT | 0.95 |
+| wide task, haiku | x-apex | 3/4 | 0.034 |
+| wide task, haiku | lean-long | 1/3 | 0.075 |
+| wide task, haiku | bare | 1/2 | 0.080 |
+
+- x-apex is the cheapest arm on both: about -45% vs lean-long on the long task, about -55% vs lean-long on haiku.
+- x-apex is not proven safe: 1 WRONG run on each. The long-task miss passed 9 of 10 checks.
+- Haiku gets the wide task WRONG often on every arm (bare 1/2, lean-long 1/3), so haiku's misses are not x-apex's alone.
+- The haiku chain and the long-task chain ran at the same time on one machine. One haiku WRONG run reported unrelated changed files in its working tree; the two chains may have touched each other. Re-run alone before trusting the haiku WRONG rows.
+
 ## Next
 
-- Run x-apex on the long task (`long-task/`) and on haiku before calling it the new lean-long.
+- Re-run x-apex on haiku and on the long task, one chain at a time, to check the WRONG runs.
 - Leave-one-out rent on x-apex (`--arm x-apex~<piece>`, then `benchGHM.py --rent`).
