@@ -509,6 +509,9 @@ Wave 1 is built. Still owed on it:
 - a second reader for 003, 004, 005, 007, 008 and 010 (the two readings done so far found 20 and 18 faults);
 - the pair bench for 006 to 009, on the PC;
 - every proof: no piece has a bench row, and the long tasks and many-question sheets a proof needs do not exist yet.
+- the headroom task: a first candidate is built (2026-11-27, `headroom-task/`, its README has the numbers): six changes
+  to `loadout/usageGHM.py`, one a turn, scored by `checks`; `--refs` and `--keep` both pass on it. It is not at 3 in 10:
+  bare haiku was RIGHT in 6 of 10 sittings (45 of 60 checks), bare sonnet in 3 of 3. A harder sheet is still owed.
 
 ### Corrections to what is written above (2026-11-24, after a third second reading: 31 faults, 20 of 53 planted bugs missed)
 
