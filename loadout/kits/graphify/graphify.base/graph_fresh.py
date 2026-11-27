@@ -10,6 +10,9 @@ What it cannot see until the next commit: a file deleted or moved into an archiv
 graphify's own rebuild after a commit has no such guard; this one only guards the rebuilds it starts.
 A git worktree has its own graph (aim): its first one is built in the background without making the session
 wait, and until it is there the map (graph_map.py) is drawn from the main checkout's.
+A folder with no code of its own that holds git repos (a cloud session's /home/user, with one checkout per
+repo) has no graph of its own: graphify finds nothing there and stops. Each repo's graph is kept instead, all
+rebuilt at once, and the session is told which are fresh (repos). One graph across repos is graphify.base+repos.
 """
 
 from __future__ import annotations
@@ -39,14 +42,37 @@ def aim(event: dict) -> Path:
     """Turn to the checkout the session works in, and return it. In a git worktree Claude Code runs the main
     checkout's hooks and names the worktree only in the event, so the graph kept is the one of the checkout
     that holds the session's folder: never this file's own. graph_map.py turns with it."""
-    global ROOT, OUT, GRAPH, LOCK, KEPT, REFUSED
     asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
     at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
-    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
-                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
-    OUT = ROOT / "graphify-out"
+    return turn(next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+                                        for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT))
+
+
+def turn(root: Path) -> Path:
+    """Make `root` the checkout whose graph is kept, and return it."""
+    global ROOT, OUT, GRAPH, LOCK, KEPT, REFUSED
+    ROOT, OUT = Path(root), Path(root) / "graphify-out"
     GRAPH, LOCK, KEPT, REFUSED = OUT / "graph.json", OUT / ".fresh.lock", OUT / ".fresh.kept.json", OUT / ".fresh.refused"
     return ROOT
+
+
+def own_code(root: Path) -> bool:
+    """Whether `root` holds a code file of its own: one outside its hidden folders, graphify-out, node_modules
+    and the git repos inside it (graphify does not look there either)."""
+    for folder, subs, files in os.walk(root):
+        subs[:] = [sub for sub in subs if not sub.startswith(".") and sub not in ("graphify-out", "node_modules")
+                   and not (Path(folder) / sub / ".git").exists()]
+        if any(Path(name).suffix in SOURCE for name in files):
+            return True
+    return False
+
+
+def repos() -> list:
+    """The git repos directly inside ROOT whose graphs are kept instead of its own, when it has no code of its
+    own; [] when ROOT's own graph is the one to keep."""
+    if own_code(ROOT):
+        return []
+    return sorted(sub for sub in ROOT.iterdir() if sub.is_dir() and not sub.name.startswith(".") and (sub / ".git").exists())
 
 
 def git(*args: str) -> str:
@@ -122,22 +148,35 @@ def git_hooks() -> None:
         subprocess.run(["graphify", "hook", "install"], cwd=ROOT, capture_output=True)
 
 
-def holds_repos() -> bool:
-    """True for the folder a multi-repo session starts in: repos inside it, and nothing tracked of its own
-    (presetGHM's local apply starts git there with every path excluded, only to carry the hooks)."""
-    inner = any((child / ".git").exists() for child in ROOT.iterdir() if child.is_dir() and child.name != ".git")
-    return inner and not git("ls-files")
-
-
 def keep(wait: int = WAIT) -> str:
-    """Rebuild the graph if it is behind and say what happened in one line ('' when there is nothing to say)."""
+    """Rebuild the graph if it is behind and say what happened in one line ('' when there is nothing to say).
+    In a folder of repos with no code of its own, each repo's graph instead, one line for each."""
     if not shutil.which("graphify"):
         return "THE CODE GRAPH IS OFF: graphify is not installed (uv tool install graphifyy[mcp]). Tell " + OWNER + "."
-    if holds_repos():                  # a folder holding several repos (a multi-repo cloud session): each repo
-        return ""                      # keeps its own graph; this folder has no code of its own to graph
+    home, kids = ROOT, repos()
+    if not kids:
+        why, first = begin()
+        return told(why, first, wait)
+    started = [(kid, begin() if own_code(turn(kid)) else None) for kid in kids]
+    end = time.time() + wait           # every repo rebuilds at once: the session waits WAIT once, not once a repo
+    while any(begun and not begun[1] and (kid / "graphify-out" / ".fresh.lock").is_file() for kid, begun in started) and time.time() < end:
+        time.sleep(0.5)
+    lines = [f"{home.name or home} has no code of its own; the code graphs of the repos in it were kept instead:"]
+    for kid, begun in started:
+        turn(kid)
+        said = told(*begun, 0) if begun else "it has no code files, so it has no code graph."
+        lines.append(f"  {kid.name}: " + (said or "The code graph is fresh."))
+    turn(home)
+    return "\n".join(lines)
+
+
+def begin() -> tuple:
+    """Start a rebuild of ROOT's graph in the background if it is behind: (why it is behind or '', whether this
+    is a worktree's first graph)."""
     git_hooks()
     why = stale()
-    first = GRAPH != HOME and HOME.is_file() and not GRAPH.is_file() and not REFUSED.is_file()   # a worktree with no graph yet
+    # a worktree with no graph yet (its .git is a file; a repo held in a folder of repos is no worktree of this one)
+    first = (ROOT / ".git").is_file() and GRAPH != HOME and HOME.is_file() and not GRAPH.is_file() and not REFUSED.is_file()
     if LOCK.is_file() and time.time() - LOCK.stat().st_mtime > STUCK:
         LOCK.unlink(missing_ok=True)
     if why:
@@ -150,6 +189,11 @@ def keep(wait: int = WAIT) -> str:
             quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
             flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
             subprocess.Popen([sys.executable, "-S", "-B", str(HERE), "--rebuild", str(ROOT)], cwd=ROOT, creationflags=flags, **quiet)
+    return why, first
+
+
+def told(why: str, first: bool, wait: int) -> str:
+    """Wait up to `wait` seconds for ROOT's rebuild, then say how its graph stands ('' when nothing changed)."""
     end = time.time() + (0 if first else wait)
     while LOCK.is_file() and time.time() < end:
         time.sleep(0.5)
@@ -162,13 +206,52 @@ def keep(wait: int = WAIT) -> str:
     return f"The code graph was rebuilt ({why})." if why else ""
 
 
+def selftest() -> int:
+    """A folder with code keeps its own graph; a folder of two repos with none keeps both repos' graphs, through
+    a stand-in graphify (posix only), and says each is fresh with no fault."""
+    import tempfile
+    bad, top = [], Path(tempfile.mkdtemp())
+    for name in ("one", "two"):
+        (top / name / "src").mkdir(parents=True)
+        (top / name / "src" / "main.py").write_text("def go():\n    return 1\n", encoding="utf-8")
+        subprocess.run(["git", "init", "-q", str(top / name)], capture_output=True)
+    (top / ".claude" / "hooks").mkdir(parents=True)
+    (top / ".claude" / "hooks" / "graph_fresh.py").write_text("", encoding="utf-8")     # hooks are not its code
+    turn(top)
+    bad += ["a folder of repos was taken to have code of its own"] * own_code(top)
+    bad += ["the repos in a folder without code were not found"] * (repos() != [top / "one", top / "two"])
+    bad += ["a repo with code was not kept by its own graph"] * (turn(top / "one") and repos() != [])
+    if os.name == "posix":
+        tools = Path(tempfile.mkdtemp())
+        (tools / "graphify").write_text("#!/bin/sh\n[ \"$1\" = update ] || exit 0\n[ -n \"$(ls src 2>/dev/null)\" ] || exit 1\n"
+                                        "mkdir -p graphify-out && echo '{\"nodes\": [{\"id\": \"go\"}]}' > graphify-out/graph.json\n", encoding="utf-8")
+        (tools / "graphify").chmod(0o755)
+        path = os.environ.get("PATH", "")
+        os.environ["PATH"] = str(tools) + os.pathsep + path
+        try:
+            turn(top)
+            said = keep(wait=30)
+            again = keep(wait=30)
+        finally:
+            os.environ["PATH"] = path
+        bad += [f"the folder of repos was not kept: {said!r}"] * ("NOT REBUILT" in said or said.count("was rebuilt") != 2)
+        bad += ["a repo's graph was not built"] * (not all((top / name / "graphify-out" / "graph.json").is_file() for name in ("one", "two")))
+        bad += [f"fresh graphs were not said to be fresh: {again!r}"] * (again.count("is fresh") != 2)
+        bad += ["the folder itself was given a graph"] * (top / "graphify-out").exists()
+    for item in bad:
+        print("  " + item)
+    print("GRAPH FRESH FAILED" if bad else "GRAPH FRESH OK (own graph; a folder of two repos keeps both, no fault)")
+    return 1 if bad else 0
+
 if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
     try:
         event = {"cwd": sys.argv[-1]} if "--rebuild" in sys.argv else {} if sys.stdin.isatty() else json.load(sys.stdin)
     except ValueError:
         event = {}
     try:
-        aim(event)
+        turn(Path(sys.argv[-1])) if "--rebuild" in sys.argv else aim(event)
         said = rebuild() if "--rebuild" in sys.argv else keep()
     except Exception as error:         # a graph that cannot be kept fresh must never stop a session from starting
         said = f"(the code graph was not checked: {type(error).__name__}: {error})"
