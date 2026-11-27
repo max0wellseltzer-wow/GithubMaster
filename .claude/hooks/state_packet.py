@@ -155,7 +155,7 @@ def packet(repo: Path, transcript_path: str | None = None) -> str:
     root = repo.resolve()
     rel = lambda p: Path(p).resolve().relative_to(root).as_posix() if Path(p).resolve().is_relative_to(root) else p  # noqa: E731
     lines = [f"# State packet (by code, {time.strftime('%Y-%m-%d %H:%M')}; not a summary, nothing in it is a model's claim)",
-             f"task, as last typed: {short(asked, 500) or '(none found)'}",
+             f"task, as last typed: {short(asked, 1200) or '(none found)'}",  # 500 lost the task's later half (ticket 21-e1)
              f"last said: {short(said, 400) or '(none)'}",
              f"edited this session: {', '.join(rel(p) for p in edited[-15:]) or 'nothing'}",
              *[f"git: {line}" for line in now["at"]], *now["open"], *[f"diff: {line}" for line in now["diff"]]]
@@ -168,8 +168,8 @@ def packet(repo: Path, transcript_path: str | None = None) -> str:
                       if l.strip().startswith("- [ ]")][:6]
         if open_items:
             lines.append("plan, open: " + " | ".join(short(i[5:], 90) for i in open_items))
-    places = [Path(os.environ["GHM_HANDOFF_DIR"])] if os.environ.get("GHM_HANDOFF_DIR") else [repo / known for known in HANDOFFS]
-    notes = next((found for found in (sorted(place.glob("*.md")) for place in places if place.is_dir()) if found), [])
+    places = [repo / os.environ["GHM_HANDOFF_DIR"]] if os.environ.get("GHM_HANDOFF_DIR") else [repo / known for known in HANDOFFS]
+    notes = next((found for found in (sorted(n for n in place.glob("*.md") if n.name[:1].isdigit()) for place in places if place.is_dir()) if found), [])
     if notes and time.time() - notes[-1].stat().st_mtime < WEEK:      # second line, so the cap never cuts it
         lines.insert(1, f"newest handoff ({int((time.time() - notes[-1].stat().st_mtime) // 3600)} h old): {notes[-1].as_posix()} ; read it first.")
     lines.append("Go on from here: check the files named above, not the whole repo.")

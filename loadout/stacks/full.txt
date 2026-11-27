@@ -13,6 +13,10 @@ kits/rtk/rtk.base
 kits/plugins/plugins.lean
 kits/subagents/subagents.base
 kits/compact/compact.base
+# Walls in time (README): one goal per session, and the shutdown ritual run by a hook. Max's ruling,
+# 2026-11-20, said again 2026-11-27 after merge 6152384 had left them out.
+kits/goal/goal.line
+kits/shutdown/shutdown.stub
 # hc (herdr-core) may run guarded Claude helpers and nothing else: it is no way round the guards above.
 guards/herdr/herdr.verbs
 # The fractal recall (one small card per scale, shown when a session reaches that scale), a long shell

@@ -168,8 +168,8 @@ def packet(repo: Path, transcript_path: str | None = None) -> str:
                       if l.strip().startswith("- [ ]")][:6]
         if open_items:
             lines.append("plan, open: " + " | ".join(short(i[5:], 90) for i in open_items))
-    places = [Path(os.environ["GHM_HANDOFF_DIR"])] if os.environ.get("GHM_HANDOFF_DIR") else [repo / known for known in HANDOFFS]
-    notes = next((found for found in (sorted(place.glob("*.md")) for place in places if place.is_dir()) if found), [])
+    places = [repo / os.environ["GHM_HANDOFF_DIR"]] if os.environ.get("GHM_HANDOFF_DIR") else [repo / known for known in HANDOFFS]
+    notes = next((found for found in (sorted(n for n in place.glob("*.md") if n.name[:1].isdigit()) for place in places if place.is_dir()) if found), [])
     if notes and time.time() - notes[-1].stat().st_mtime < WEEK:      # second line, so the cap never cuts it
         lines.insert(1, f"newest handoff ({int((time.time() - notes[-1].stat().st_mtime) // 3600)} h old): {notes[-1].as_posix()} ; read it first.")
     lines.append("Go on from here: check the files named above, not the whole repo.")
