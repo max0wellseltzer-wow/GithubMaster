@@ -31,7 +31,7 @@ once from the account.
 |---|---|---|
 | The stackable | `loadout/kits/skills/skills.lang` | `python loadout/kits/skills/skills.lang/install.py <repo> [--skill <name> ...]` |
 | The stack (all eight on top of any stack) | `loadout/stacks/languages.txt` | `python loadout/applyGHM.py <repo> languages` |
-| The preset (lean-long plus the four that save) | `loadout/presets/lean-lang.json` | `python loadout/presets/presetGHM.py apply lean-lang <repo>` |
+| The preset (lean-long plus the four that save) | `loadout/presets/use/lean-lang.json` | `python loadout/presets/presetGHM.py apply lean-lang <repo>` |
 
 After that a session in the repo uses one by typing its name with a slash, for example `/sutra` or `/longrun`.
 
