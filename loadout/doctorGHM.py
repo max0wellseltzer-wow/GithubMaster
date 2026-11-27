@@ -1,10 +1,12 @@
-"""doctorGHM, GithubMaster's doctor (GHM marks a tool that lives in GithubMaster). Says whether a workspace's pieces are present, current and running. It changes nothing.
+"""doctorGHM, GithubMaster's doctor (GHM marks a tool that lives in GithubMaster). Says whether a workspace's pieces are present, current and running. It changes nothing, except at a session start (refresh()).
 
     python <GithubMaster>/loadout/doctorGHM.py <repo> [<repo> ...]   one line per fault, exit 1 if any
     python <GithubMaster>/loadout/doctorGHM.py --start <repo>        the same for a SessionStart hook: silent when
                                                                  nothing is wrong, never exit 1. It also tells a new
                                                                  session when the folder already holds uncommitted
-                                                                 work, which may be another session's (occupied())
+                                                                 work, which may be another session's (occupied()). It first
+                                                                 puts back each hook copy git does not track that
+                                                                 differs from GithubMaster's (refresh())
     python <GithubMaster>/loadout/doctorGHM.py --ties                what GithubMaster itself needs outside
                                                                  its own folder, and whether it is there
 
@@ -227,6 +229,23 @@ def occupied(repo: Path | None, event: dict) -> str:
             "Start this one in its own worktree (`claude -w <name>`).") if changed else ""
 
 
+def refresh(repo: Path) -> list[str]:
+    """Copy GithubMaster's file over each hook copy in .claude/hooks/ that differs from it and that git does not track.
+    Such a copy is carried, not committed (presetGHM apply --local): a cloud setup script carries them from the code
+    checked out while it runs, and the session can then start on newer code. On 2026-11-27 rtk_guard.py and
+    fractal.py differed at the start of a session that way. A tracked copy is the repo's own: it is told (differs), never changed."""
+    hooks, put = Path(repo) / ".claude" / "hooks", []
+    for path in sorted(hooks.glob("*.py")) if hooks.is_dir() else []:
+        source = G / RENAMED[path.name] if path.name in RENAMED else SHIPPED.get(path.name)
+        if not source or path.read_bytes().replace(b"\r\n", b"\n") == source.read_bytes().replace(b"\r\n", b"\n"):
+            continue
+        tracked = subprocess.run(["git", "ls-files", "--error-unmatch", path.name], cwd=hooks, capture_output=True)
+        if tracked.returncode != 0:
+            shutil.copyfile(source, path)
+            put.append(path.name)
+    return put
+
+
 def selftest() -> int:
     """What a session start is told about the same faults, start after start. The faults are made up: this
     tests the telling, not the examining."""
@@ -265,6 +284,16 @@ def selftest() -> int:
             {"type": "command", "command": f'python -B "{gone}" --start "$CLAUDE_PROJECT_DIR"', "timeout": 1800}]}]}}), encoding="utf-8")
         cases += [("a hook that names a file by its whole path, and the file is gone, is broken",
                    any(gone in fault and fault.startswith("broken") for fault in faults(plain)))]
+        hooks, name = repo / ".claude" / "hooks", next(iter(sorted(SHIPPED)))
+        hooks.mkdir(parents=True)
+        (hooks / name).write_text("old", encoding="utf-8")
+        (hooks / "kept.py").write_text("old", encoding="utf-8")
+        put = refresh(repo)
+        (hooks / name).write_text("old", encoding="utf-8")
+        subprocess.run(["git", "add", "-f", f".claude/hooks/{name}"], cwd=repo, capture_output=True)
+        cases += [("a carried hook copy that differs is put back from GithubMaster", put == [name]),
+                  ("a file GithubMaster does not ship is left alone", (hooks / "kept.py").read_text(encoding="utf-8") == "old"),
+                  ("a tracked copy is never changed", refresh(repo) == [] and (hooks / name).read_text(encoding="utf-8") == "old")]
         problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)
@@ -296,8 +325,10 @@ if __name__ == "__main__":
             at = Path(os.path.abspath(str(event.get("cwd") or repo)))
             repo = repo and next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
                                                     for note in (repo / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), repo)
+            put = refresh(repo) if repo else []
             found = faults(repo, starting=True) if repo else []
-            busy = occupied(repo, event)
+            busy = "\n".join(line for line in (f"doctorGHM: put back {', '.join(put)} from GithubMaster (an older copy was carried here)" if put else "", ) if line)
+            busy = "\n".join(line for line in (busy, occupied(repo, event)) if line)
         except (Exception, SystemExit) as error:   # a doctor that cannot examine (a record it cannot read) says so;
                                                     # it never stops a session from starting
             found = [f"doctor      could not examine this workspace: {type(error).__name__}: {error}"]
