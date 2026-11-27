@@ -1,6 +1,6 @@
 {
   "name": "lean-long",
-  "for": "Long, context-heavy work where time is cheap and usage is not (Max, 2026-11-23: \"longer and cheaper\", the one he will use the most). solo-recall plus code doing what a model would: failing tests come cut to their evidence, a /clear resumes from a packet written by code. Holds every saving lever of the long-cheap draft, merged in 2026-11-23; levers in it by judgment, not by a bench row, are named in `judged`.",
+  "for": "Long, context-heavy work where time is cheap and usage is not (Max, 2026-11-23: \"longer and cheaper\", the one he will use the most). solo-recall plus code doing what a model would: failing tests come cut to their evidence, a /clear resumes from a packet written by code. Holds every saving lever of the long-cheap draft, merged in 2026-11-23; levers in it by judgment, not by a bench row, are named in `judged`. Caveman by hook, not by plugin (ticket 22-cave; Max, 2026-11-27: \"I choose A\"): cave.hook micro gives one 396-byte terse rule at start, the plugin is off.",
   "pieces": [
     "deny.base",
     "tools.lean",
@@ -14,7 +14,8 @@
     "compact.window",
     "cache.keep",
     "compact.base",
-    "subagents.base"
+    "subagents.base",
+    "cave.hook --mode micro"
   ],
   "env": {
     "BASH_MAX_OUTPUT_LENGTH": "12000",
@@ -26,7 +27,7 @@
     "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
     "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
     "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false",
-    "CAVEMAN_DEFAULT_MODE": "ultracave"
+    "CAVEMAN_DEFAULT_MODE": "off"
   },
   "settings": {
     "promptCacheTtl": "1h",
@@ -43,7 +44,9 @@
     "outputStyle": "shorter replies; corrections and error output keep their full length",
     "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more)",
     "left out: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70": "compacting earlier means more compactions, and each one rebuilds the cache, the largest cost line (51-62% in task 3)",
-    "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest"
+    "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest",
+    "cave.hook --mode micro": "a tie in both 22-cave experiments (-6% work, +1% reading), never a loss; kept because it is the only caveman form that did not cost more or drop facts, and Max wants terse replies",
+    "CAVEMAN_DEFAULT_MODE=off": "22-cave and ticket 20: the plugin always on costs +6% to +16% and drops facts; off here even on a PC that has the plugin switched on for the user"
   },
   "workflow": [
     "PRESET lean-long (whole; slower is allowed, more usage is not)",
@@ -58,10 +61,6 @@
     {
       "needs": "plugin:context7@claude-plugins-official",
       "how": "claude plugin install context7@claude-plugins-official (step 3)"
-    },
-    {
-      "needs": "plugin:caveman@caveman",
-      "how": "claude plugin marketplace add JuliusBrussee/caveman, then claude plugin install caveman@caveman"
     },
     {
       "needs": "hand:the graphify server",
