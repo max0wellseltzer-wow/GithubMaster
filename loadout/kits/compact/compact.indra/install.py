@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-G = HERE.parents[2]
+G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any depth
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
@@ -35,7 +35,7 @@ def selftest() -> int:
     import subprocess
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
-    settings_merge.piece(G / "kits" / "compact" / "compact.base" / "install.py").install(repo)
+    settings_merge.piece(settings_merge.find_piece("compact.base") / "install.py").install(repo)
     install(repo)
     install(repo)
     groups = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["PreCompact"]

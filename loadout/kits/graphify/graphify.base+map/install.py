@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-G = HERE.parents[2]
+G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any depth
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
@@ -25,7 +25,7 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/graph_map.py"'
 
 
 def base():
-    spec = importlib.util.spec_from_file_location("graphify_base", G / "kits/graphify/graphify.base/install.py")
+    spec = importlib.util.spec_from_file_location("graphify_base", settings_merge.find_piece("graphify.base") / "install.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

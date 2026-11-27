@@ -40,12 +40,12 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-G = HERE.parents[2]
+G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any depth
 sys.path[:0] = [str(G), str(G.parent / "workshop" / "bench")]
 import settings_merge  # noqa: E402
 from benchGHM import calls_made, start_session  # noqa: E402
 
-NEVER = settings_merge.piece(G / "kits" / "tools" / "tools.lean" / "install.py").NEVER | {"Agent"}   # Task, as transcripts name it
+NEVER = settings_merge.piece(settings_merge.find_piece("tools.lean") / "install.py").NEVER | {"Agent"}   # Task, as transcripts name it
 WINDOW = 20
 KEEP = re.compile(r"PlanMode|Task|Message|^Send|File|Handback|Findings|AskUser")   # plan mode, tasks, messages, files sent
 

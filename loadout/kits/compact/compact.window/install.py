@@ -27,7 +27,7 @@ import json
 import sys
 from pathlib import Path
 
-G = Path(__file__).resolve().parents[3]
+G = next(p for p in Path(__file__).resolve().parents if p.name == "loadout")   # loadout/, at any depth
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 

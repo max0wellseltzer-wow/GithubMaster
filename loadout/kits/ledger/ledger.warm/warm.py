@@ -14,8 +14,11 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "ledger.record"), str(HERE.parents[1] / "budget" / "budget.bill"),
-                str(HERE.parents[1] / "cache" / "cache.probe")]
+LOADOUT = next((p for p in HERE.parents if p.name == "loadout"), None)   # in GithubMaster; installed, None: all sits beside HERE
+if LOADOUT:
+    sys.path.append(str(LOADOUT))
+    import settings_merge                                         # the one lookup: a piece by its name, at any depth
+sys.path[:0] = [str(HERE)] + ([str(settings_merge.find_piece(n)) for n in ('ledger.record', 'budget.bill', 'cache.probe')] if LOADOUT else [])   # installed: beside it. Here: their pieces
 import bill  # noqa: E402
 import cache_probe  # noqa: E402  request 1 is cache.probe's reader, which is budget.bill's first request
 import ledger  # noqa: E402

@@ -33,7 +33,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-G = HERE.parents[2]
+G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any depth
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
@@ -50,8 +50,8 @@ def install(repo: Path, at: int = 0) -> int:
     at = at or max(0, int(settings.get("autoCompactWindow") or 0) - BEFORE)
     if at <= 0:
         raise SystemExit("REFUSED: no mark. Give --at <tokens>, or set autoCompactWindow in .claude/settings.json. Nothing was written.")
-    settings_merge.piece(G / "kits" / "budget" / "budget.bill" / "install.py").install(repo)
-    shutil.copyfile(G / "kits" / "budget" / "budget.cap" / "budget_cap.py", repo / ".claude" / "hooks" / "budget_cap.py")
+    settings_merge.piece(settings_merge.find_piece("budget.bill") / "install.py").install(repo)
+    shutil.copyfile(settings_merge.find_piece("budget.cap") / "budget_cap.py", repo / ".claude" / "hooks" / "budget_cap.py")
     shutil.copyfile(HERE / "compact_seal.py", repo / ".claude" / "hooks" / "compact_seal.py")
     settings_merge.merge(repo, {"Stop": [{"hooks": [{"type": "command", "command": HOOK}]}]})
     settings_merge.env(repo, {"GHM_SEAL_AT": str(at)}, replace=True)
@@ -69,7 +69,7 @@ def selftest() -> int:
         pass
     bad += ["its refusal wrote something"] * any(repo.iterdir())
     for name in ("packet.state", "packet.handbrief"):
-        settings_merge.piece(G / "kits" / "packet" / name / "install.py").install(repo)
+        settings_merge.piece(settings_merge.find_piece(name) / "install.py").install(repo)
     try:
         install(repo)
         bad.append("it made up a mark")
