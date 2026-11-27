@@ -125,6 +125,7 @@ back and did not: it lengthened replies. E2 held: no cave arm beats lean-long be
    and is not needed once micro is on; `gate` costs and stays off.
 3. None at all: also a tie. micro is kept because it is the one terse form that costs nothing and Max wants terse.
 
-Applied: preset `lean-long-cave` (lean-long, plugin off, cave.hook micro), stack `lean-cave` (lean + cave.hook
-micro), piece `kits/cave/cave.hook`. NOT changed, Max's decision: `lean-long` itself still says
-CAVEMAN_DEFAULT_MODE=ultracave, so on a PC with the caveman plugin switched on it runs the plugin (+6% to +10%).
+Applied: `lean-long` itself (Max, 2026-11-27, option A: "I choose A"): plugin off (CAVEMAN_DEFAULT_MODE=off), cave.hook
+micro added. The interim preset lean-long-cave was the same thing and is removed. Stack `lean-cave` (lean + cave.hook
+micro), piece `kits/cave/cave.hook`. Still CAVEMAN_DEFAULT_MODE=ultracave, not changed without Max: lean-lang,
+ultra-cloud, syn-delta-brief, syn-focus-brief, syn-indra-receipts.
