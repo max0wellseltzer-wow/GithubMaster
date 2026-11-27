@@ -19,6 +19,7 @@ because a session that can delete a failing check will.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -55,6 +56,37 @@ def run(command: str) -> tuple[bool, str]:
     lines = (done.stdout + done.stderr).strip().splitlines()
     hidden = [line for line in lines[:-TAIL] if "FAILED" in line]       # a failure above the tail is still named
     return done.returncode == 0, "\n".join(hidden + lines[-TAIL:])
+
+
+def fingerprint() -> str:
+    """What the checks judged: HEAD, the changes on top of it, untracked files' bytes, and the list itself.
+    The same fingerprint as the last full pass means nothing they read has changed, so the gate skips the run.
+    Added 2026-11-27: without it every stop on a dirty tree reran the whole list (about 40 s), turn after turn."""
+    h = hashlib.sha256()
+    for part in (git("rev-parse", "HEAD"), git("status", "--porcelain"), git("diff", "HEAD", "--binary"),
+                 "\n".join(commands())):
+        h.update(part.encode("utf-8", "replace") + b"\0")
+    for name in sorted(git("ls-files", "-o", "--exclude-standard").splitlines()):
+        try:
+            h.update(name.encode() + b"\0" + (ROOT / name).read_bytes() + b"\0")
+        except OSError:
+            h.update(name.encode() + b"\0?\0")
+    return h.hexdigest()
+
+
+def passed(mark: str | None = None) -> bool:
+    """Read (no mark) or write the fingerprint of the last full pass, kept in the git folder."""
+    folder = git_folder()
+    if not folder:
+        return False
+    file = folder / "gate-passed.txt"
+    try:
+        if mark is not None:
+            file.write_text(mark, encoding="utf-8")
+            return True
+        return file.read_text(encoding="utf-8").strip() == fingerprint()
+    except OSError:
+        return False
 
 
 def run_all() -> int:
@@ -103,6 +135,9 @@ def sent_back(event: dict) -> int:
 def stop(event: dict) -> int:
     if not (git("status", "--porcelain") or git("rev-list", "@{u}..HEAD")):
         return 0
+    if passed():
+        return 0
+    mark = fingerprint()
     for command in commands():
         ok, tail = run(command)
         if ok:
@@ -124,6 +159,7 @@ def stop(event: dict) -> int:
               f"that is {OWNER}'s, ask them and say so in your final message; do not work around it.\n{tail}",
               file=sys.stderr)
         return 2
+    passed(mark)
     return 0
 
 
