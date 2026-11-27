@@ -3,7 +3,8 @@
     python <GithubMaster>/loadout/kits/ledger/ledger.record/install.py <repo>
     python install.py --selftest
 
-Copies ledger.py to <repo>/.claude/hooks/ and names config/ledger.md as a file the repo may hold. `ledger.py add`
+Copies ledger.py to <repo>/.claude/hooks/, names config/ledger.md as a file the repo may hold, and denies sessions
+its Edit and Write (only ledger.py writes it). `ledger.py add`
 records a run (task, model, arm, verdict, dollars, transcript path, the row), `decide` records what was decided
 and refuses a changed decision that gives no reason, `from-usage` takes every row of a bench usage file (sheet label and machine stay in the task's name, so rounds
 are never pooled). The
@@ -48,6 +49,8 @@ def install(repo: Path) -> Path:
     shutil.copyfile(HERE / "ledger.py", dest)
     settings_merge.name_in_readme(repo, ".claude/hooks/ledger.py", "kits/ledger/ledger.record")
     settings_merge.allow_new(repo, [FILE], "ledger.record")
+    # the log is append-only and a changed decision needs a reason: only ledger.py writes it, so no session edits it
+    settings_merge.merge(repo, deny=[f"Edit({FILE})", f"Write({FILE})"])
     return dest
 
 
@@ -60,6 +63,8 @@ def selftest() -> int:
     bad += ["the second install changed the tool"] * (tool.read_bytes() != first)
     allowed = (repo / "config" / "allowed-new.txt").read_text(encoding="utf-8")
     bad += ["the ledger file is allowed twice"] * (allowed.count(FILE) != 1)
+    deny = (repo / ".claude" / "settings.json").read_text(encoding="utf-8")
+    bad += ["the ledger file's Edit is not denied once"] * (deny.count(f'"Edit({FILE})"') != 1)
     try:
         install(repo / "absent")
         bad.append("a missing repo was not refused")

@@ -124,7 +124,7 @@ def shape() -> list:
 
 def stdlib() -> list:
     """A hook runs as `python -S`, without installed packages: it may import only the standard library and its neighbours."""
-    ours = {p.stem for p in CODE} | {"session_guard"}       # guard.py under the name it is installed as
+    ours = {p.stem for p in CODE} | {"session_guard", "focus"}   # guard.py as installed; focus.py, which recall.focus writes from longrun.md
     return [f"{rel(path)} imports {name}" for path in HOOKS for node in ast.walk(tree(path))
             for name in ([a.name for a in node.names] if isinstance(node, ast.Import) else
                          [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
@@ -143,6 +143,8 @@ PROJECT = {     # hook files that serve the repository and not one checkout of i
     "skills_start.py": "prints the repo's list of skills, which is the owner's and the same in every checkout",
     "forced_rules.py": "prints the repo's forced languages (.claude/forced/), which are the owner's and the same in every checkout",
     "graph_repos.py": "keeps one graph across repos, named for the main checkout",
+    "changed_tests.py": "goes by git's top folder of the current folder (root()), never by where its file is: "
+                        "the gate runs it in the checkout being checked, worktree or not",
     "herdr_guard.py": "judges a command by the folder the event names against every checkout of the repository, "
                       "which it asks git for (checkouts()): it turns its own way, for the root and all its worktrees at once",
 }
@@ -323,6 +325,7 @@ HERE = ("loadout", "workshop", ".githooks", "bench", "maps", "vaults", "presets"
 ELSEWHERE = ("docs/", "src/", "tests/", "tools/", "config/", "memory/", "dash/", "data/", "scratch/", "graphify-out/",
              ".claude/", ".obsidian/", ".git/", "~", "http")       # a path in a workspace, or outside this PC's GithubMaster
 WORDS: dict = {}
+LOGS = {"workshop/bench/exams.txt", "workshop/bench/usage.txt"}     # the bench's append-only run logs
 
 
 def pages() -> dict:
@@ -353,6 +356,8 @@ def paths() -> list:
     """A page or docstring names a file or folder of GithubMaster that is not there: a rename or a move nobody followed."""
     out = []
     for page, text in pages().items():
+        if page in LOGS:        # a run's record names the checkout it ran in, gone or not: history, not a pointer
+            continue
         for word, rooted in sorted(named(text)):
             if not rooted and (word.startswith(ELSEWHERE) or word.split("/")[0] not in HERE):   # only a path written as here
                 continue
