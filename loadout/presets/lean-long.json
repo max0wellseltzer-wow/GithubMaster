@@ -30,8 +30,7 @@
     "ENABLE_TOOL_SEARCH": "true",
     "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
     "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
-    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false",
-    "CAVEMAN_DEFAULT_MODE": "off"
+    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false"
   },
   "settings": {
     "promptCacheTtl": "1h",
@@ -45,21 +44,22 @@
     "subagents.base": "every subagent pays up to 4,000 bytes; it is told the card index, so it reads less than it would by grepping",
     "CLAUDE_CODE_SUBAGENT_EFFORT": "subagents do reading (step 3), not judgment",
     "outputStyle": "shorter replies; corrections and error output keep their full length",
-    "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more)",
+    "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more). With nobody pausing the 5-minute cache is cheaper (ticket 17: -40% against bare, this one -33%): that is lean-short",
     "left out: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70": "compacting earlier means more compactions, and each one rebuilds the cache, the largest cost line (51-62% in task 3)",
     "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest",
     "compact.indra": "the compaction summary in indra's form (one-line core, decisions with reasons, details by pointer); ticket 20 finals: median 2% under lean-long, ranges overlap: a tie, so in by judgment (Max, 2026-11-25: \"apply all upgrades\")",
-    "subagents.lean": "a helper's start is its tool list: lean-reader 5/5 right at a median 3,515 units against general-purpose 22,708 (-85%, 5 v 5, haiku, 2026-11-25)"
+    "subagents.lean": "a helper's start is its tool list: lean-reader 5/5 right at a median 3,515 units against general-purpose 22,708 (-85%, 5 v 5, haiku, 2026-11-25)",
+    "left out: CAVEMAN_DEFAULT_MODE": "measured 2026-11-24: caveman off beat every caveman mode in ticket 20's finals (36 runs), and on replies a person reads every caveman mode cost more once its load was counted (ticket 21-e3; ultracave +10%, inside noise, and it dropped the must-say fact more often)"
   },
   "workflow": [
     "PRESET lean-long (whole; slower is allowed, more usage is not)",
-    "TOLL = all billed units (input, output, cache, thinking, subagents) + REPAY (paid again when a session forgets). Cut TOLL; avoid REPAY.",
-    "1. Locate with cards: `fractal.py find`, then `open` one card down. Read line ranges, never a whole big file.",
+    "TOLL = all billed units + REPAY (paid again when a session forgets). Cut TOLL; avoid REPAY.",
+    "1. Locate: `fractal.py find`, then `open` one card down. Read line ranges, never a whole big file.",
     "2. Fewer turns: batch independent calls in one message; each turn re-reads the prefix.",
     "3. Wide reading: subagent lean-reader (edits: lean-worker) returns a card; general-purpose: web/MCP only. Side question: `python .claude/bin/leanp.py --read \"<q>\"`.",
     "4. Tests: `pytest -q`; a failure comes cut to evidence + a path. Don't rerun: grep the file.",
     "5. New task: /clear; the state packet restores the work. No model/effort switch mid-task.",
-    "6. Skills aren't listed: librarian `find.py \"<need>\"` or `ls ~/.claude/skills/synced/*/`; read that SKILL.md.",
+    "6. Skills aren't listed: `python3 brain/skill-library/librarian/find.py <words>` (PC: C:/brain); read the SKILL.md named. Never install one: +136 tokens a request.",
     "7. End: three lines (RESULT / FILES / OPEN)."
   ],
   "outside": [
@@ -71,7 +71,6 @@
   "leaves_out": "helpers, memory notes, the vault, the commit gate; graphify's map at start (cards do it); graphify's MCP server (graphify.nomcp: -22% $ on a big repo, no step lost)",
   "measured": {
     "plugins.lean --off caveman@caveman --off context7@claude-plugins-official": "ticket 20 finals (sonnet, long task, 3 runs each): lean-long without them $0.684-0.752, with them (t20-pc, as on Max's PC) $0.771-0.837: ranges apart, about 8% cheaper. Neither was ever called (0 Skill, 0 MCP calls in 816 turns). Applied on Max's \"apply all upgrades\", 2026-11-25",
-    "CAVEMAN_DEFAULT_MODE=off": "every caveman mode cost more than off in ticket 20's screen; off also where Max's own settings switch the plugin on",
     "left out: tools.lean --more": "ticket 20 race (3 runs each): $0.79-0.87 against lean-long's $0.75-0.82, no saving; the 13 app tools it denies are deferred, so their schemas were not in the start"
   }
 }
