@@ -1,6 +1,6 @@
 {
   "name": "lean-bone",
-  "for": "lean-long with the 2026-11-25 stack experiments' winners on top (workshop/research/2026-11-25_stack-experiments): only the core tools are sent (tools.core) and the Skeleton output style replaces the built-in coding instructions. No subagents and no skills Claude starts itself: the cheapest whole preset. Measured on haiku: -55% list cost against lean-long, 15/15 right.",
+  "for": "lean-long with the 2026-11-25 stack experiments' winners on top (workshop/research/2026-11-25_stack-experiments): only the core tools are sent (tools.core) and the Skeleton output style replaces the built-in coding instructions. No subagents and no skills Claude starts itself: the cheapest whole preset. Measured against lean-long: haiku recall -51% (15/15 right), sonnet edit -41% (2/2 passed).",
   "pieces": [
     "deny.base",
     "tools.lean",

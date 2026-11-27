@@ -1,7 +1,7 @@
 # Findings, 2026-11-25 to 11-27
 
-796 graded headless sessions. 63 arms: 20 single cuts, 18 CLI crosses, 25 settings forms and crosses on top of
-lean-long, the two shipped presets. Haiku on 5 recall questions (3 runs each); Sonnet on one real edit (rent-csv,
+848 headless sessions (a few ERROR rows retried). 55 arms run: 20 single cuts, 18 CLI crosses, 17 settings forms, crosses and presets on top of
+lean-long. Haiku on 5 recall questions (3 runs each); Sonnet on one real edit (rent-csv,
 graded by a hidden test, 2 runs each). Every number: `RESULTS.md`, `results.jsonl`.
 
 ## What was built from it
@@ -25,8 +25,8 @@ Against lean-long, the best preset before this work. List cost (`total_cost_usd`
 | + Skeleton style | -22% | -33% |
 | + core tools + Skeleton | -44% | -39% |
 | + core tools, no subagents, Skeleton | -55% | -44% |
-| **lean-skeleton, applied whole** | **-52%** | SONNET_SKEL |
-| **lean-bone, applied whole** | **-51%** | SONNET_BONE |
+| **lean-skeleton, applied whole** | **-52%** | -26% |
+| **lean-bone, applied whole** | **-51%** | -41% |
 | CLI skeleton (`--system-prompt` replaced, 4 tools, terse) | -54% | **+68%** |
 
 ## Lessons
