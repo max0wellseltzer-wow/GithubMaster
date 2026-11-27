@@ -35,6 +35,7 @@ import sys
 import time
 from pathlib import Path
 
+sys.dont_write_bytecode = True     # run without -B (presetGHM, a person) it must leave no __pycache__ in loadout/: the doctor faults one
 G = Path(__file__).resolve().parent        # loadout/
 sys.path.insert(0, str(G))
 import applyGHM as apply  # noqa: E402

@@ -37,12 +37,14 @@ them, and a resumed session nothing. A fault still there a day later is told aga
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -137,8 +139,203 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
         refused = repo / "graphify-out" / ".fresh.refused"
         if refused.is_file():
             out.append("tool        the code graph's last rebuild failed: " + refused.read_text(encoding="utf-8", errors="replace")[:120])
+    out += levers(repo, parsed, entries)
     if itself:
         out += checkupGHM.faults()
+    return out
+
+
+# Settings-file env names a host that manages the session's provider drops (seen live 2026-11-24, CLI 2.1.331:
+# "Ignoring CLAUDE_CODE_SUBAGENT_MODEL from localSettings - this session's provider routing is managed by the host",
+# a line shown only under --debug). Exported in the shell that starts Claude Code, they still hold.
+DROPPED = ("CLAUDE_CODE_SUBAGENT_MODEL",)
+HOSTED = "CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST"
+SKILLS = 0.01          # skillListingBudgetFraction's default: a larger value lets the listing grow, it caps nothing
+WEEK = 7 * 24 * 3600
+
+
+def launched() -> dict | None:
+    """The environment Claude Code was started with, before any settings file added to it: on Linux the
+    claude process's own /proc environ (CLAUDE_PID, else the first `claude` above this process). Outside a
+    session it is this process's own; None inside one when it cannot be read."""
+    if os.environ.get("CLAUDECODE") != "1":
+        return dict(os.environ)
+    pid = os.environ.get("CLAUDE_PID") or ""
+    here = str(os.getpid())
+    for _ in range(12):
+        if pid:
+            break
+        try:
+            stat = Path(f"/proc/{here}/stat").read_text().rsplit(")", 1)[1].split()
+            here = stat[1]
+            if Path(f"/proc/{here}/comm").read_text().strip() == "claude":
+                pid = here
+        except (OSError, IndexError):
+            break
+    try:
+        raw = Path(f"/proc/{pid}/environ").read_bytes() if pid else b""
+    except OSError:
+        raw = b""
+    pairs = [part.split(b"=", 1) for part in raw.split(b"\0") if b"=" in part]
+    return {key.decode(errors="replace"): value.decode(errors="replace") for key, value in pairs} if pairs else None
+
+
+def script(command: str, repo: Path) -> tuple[str, str, Path | None]:
+    """(file name, the arguments after it, the file) of the python script a hook command runs; ('', command, None)
+    for a command that runs no .py file (`rtk hook claude`)."""
+    words = re.findall(r'"[^"]*"|\'[^\']*\'|\S+', command)
+    for at, word in enumerate(words):
+        bare = word.strip("\"'")
+        if bare.endswith(".py"):
+            path = re.sub(r"^\$\{?CLAUDE_PROJECT_DIR(:-[^}]*)?\}?", repo.as_posix(), bare)
+            return Path(bare).name, " ".join(w.strip("\"'") for w in words[at + 1:]), Path(path)
+    return "", command.strip(), None
+
+
+def levers(repo: Path, parsed: dict, entries: list, environ: dict | None = None, start: dict | None = None,
+           procs: list | None = None) -> list[str]:
+    """Silent levers and clashes: settings that make a measured saving vanish with no error. Each line says
+    the fix. environ is the session's environment (this process's, plus the settings files' env, which the
+    settings win), start the one Claude Code was launched with, procs (age s, orphaned) of live idle timers:
+    given by the selftest, read from this PC otherwise."""
+    out, sm = [], apply.settings_merge
+    local = repo / ".claude" / "settings.local.json"
+    try:
+        mine = json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}
+    except ValueError:
+        mine = {}
+    mine = mine if isinstance(mine, dict) else {}
+    merged = {**parsed, **{k: v for k, v in mine.items() if k != "env"}}
+    files = {"settings.json": parsed.get("env") or {}, "settings.local.json": mine.get("env") or {}}
+    files = {name: env for name, env in files.items() if isinstance(env, dict)}
+    written = {key: str(value) for env in files.values() for key, value in env.items()}
+    env = {**(dict(os.environ) if environ is None else environ), **written}
+    start = launched() if start is None else start
+    hooked = [(event, group.get("matcher") or "", hook) for event, groups in parsed.get("hooks", {}).items()
+              if isinstance(groups, list) for group in groups if isinstance(group, dict) and isinstance(group.get("hooks"), list)
+              for hook in group["hooks"] if isinstance(hook, dict) and isinstance(hook.get("command"), str)]
+    # lever: a preset's env name the host drops, or one no settings file here holds
+    hosted = (start or {}).get(HOSTED) or env.get(HOSTED)
+    for name in DROPPED:
+        where = [file for file, values in files.items() if name in values]
+        if where and hosted and start is not None and name not in start:
+            out.append(f"lever       {name} in {where[0]} is dropped: this session's provider is managed by the host, "
+                       f"so subagents run on the parent's model. Export it in the shell that starts claude, or give the "
+                       f"agent a model in .claude/agents/<name>.md frontmatter (subagents.lean); Explore and Plan are "
+                       f"model: inherit either way")
+    preset = repo / ".claude" / "preset.txt"
+    name = preset.read_text(encoding="utf-8", errors="replace").strip() if preset.is_file() else ""
+    try:
+        wants = json.loads((G / "presets" / f"{name}.json").read_text(encoding="utf-8")).get("env", {}) if name else {}
+    except (OSError, ValueError, AttributeError):
+        wants = {}
+    absent = sorted(key for key in (wants if isinstance(wants, dict) else {}) if key not in env)
+    if absent:
+        out.append(f"lever       preset {name} sets {len(absent)} env names no settings file here holds and the "
+                   f"session does not have ({', '.join(absent)}): re-apply the preset")
+    # doubled: one event and matcher, the same script and arguments, or the same file and arguments
+    seen: dict = {}
+    for event, matcher, hook in hooked:
+        base, args, path = script(hook["command"], repo)
+        try:
+            digest = hashlib.sha1(path.read_bytes()).hexdigest() if path and path.is_file() else None
+        except OSError:
+            digest = None
+        for key in {(event, matcher, base or hook["command"], args), (event, matcher, digest, args) if digest else None} - {None}:
+            if key in seen and seen[key] != hook["command"]:
+                shown = f"{base} {args}".strip() if base else hook["command"]
+                line = (f"doubled     {event}{' ' + matcher if matcher else ''} runs {shown} twice (two paths to one hook): "
+                        f"every such event pays it twice; remove one entry")
+                if line not in out:
+                    out.append(line)
+            seen.setdefault(key, hook["command"])
+    # limit: a time limit other than the one installers write
+    for event, _, hook in hooked:
+        if "timeout" in hook and hook["timeout"] != sm.limit(event, hook):
+            base = script(hook["command"], repo)[0] or hook["command"][:40]
+            out.append(f"limit       {base} on {event} has timeout {hook['timeout']}, installers write {sm.limit(event, hook)}: "
+                       f"re-run its installer (settings_merge --limits)")
+    handoff = any("idle_handoff.py" in hook["command"] for _, _, hook in hooked)
+    waited = env.get("GHM_HANDOFF_WAIT", "")
+    if handoff and waited.isdigit() and int(waited) > max(sm.LONGER.values()) - 60:
+        out.append(f"limit       GHM_HANDOFF_WAIT is {waited} s, past the idle timer's own limit of {max(sm.LONGER.values())} s "
+                   f"less a minute: the timer is killed before it can speak")
+    # clashes between idle compaction, the idle handoff, the cache TTL and the compaction threshold
+    idle = merged.get("idleCompaction") is True
+    if idle and handoff:
+        out.append("clash       idleCompaction is on beside cache.handoff's idle timer: both act on the same idle spell, "
+                   "and a compaction after a handoff pays twice. Turn one off (idleCompaction: false in the settings)")
+    ttl = env.get("CLAUDE_CODE_PROMPT_CACHE_TTL") == "5m" or merged.get("promptCacheTtl") == "5m"
+    if ttl and (idle or handoff):
+        out.append("clash       the prompt cache lives 5 minutes (5m TTL) while idleCompaction or cache.handoff wait out "
+                   "a 60-minute cache: they act after the cache is already gone. Use the 1h TTL or turn them off")
+    window = merged.get("autoCompactWindow") or env.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW")
+    pct = env.get("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE") or (start or {}).get("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE")
+    size = env.get("GHM_HANDOFF_SIZE", "270000")
+    if handoff and merged.get("autoCompactEnabled") is not False and str(window).isdigit() and str(pct).isdigit() and size.isdigit():
+        threshold = (int(window) - 20000) * int(pct) // 100
+        if threshold < int(size):
+            out.append(f"clash       compaction comes at {threshold:,} tokens ((autoCompactWindow {int(window):,} - 20,000) x {pct}%), "
+                       f"before cache.handoff's size check at {int(size):,} (GHM_HANDOFF_SIZE): the handoff never speaks "
+                       f"for size. Lower GHM_HANDOFF_SIZE or raise the window")
+    fraction = merged.get("skillListingBudgetFraction")
+    if isinstance(fraction, (int, float)) and fraction > SKILLS:
+        out.append(f"setting     skillListingBudgetFraction is {fraction}: that lets the skill listing grow to {fraction:.0%} of "
+                   f"the context, {fraction / SKILLS:g} times the default {SKILLS}; it is no cap")
+    if env.get("ENABLE_TOOL_SEARCH", "").lower() == "false":
+        out.append("setting     ENABLE_TOOL_SEARCH=false: every MCP tool's schema is sent at every request; remove it")
+    if env.get("CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS"):
+        out.append("setting     CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS is set: tool search and other beta savings are off; remove it")
+    # programs and folders the hooks need
+    if any(re.match(r"python(\s|$)", hook["command"]) for _, _, hook in hooked) and not shutil.which("python", path=env.get("PATH")):
+        out.append("tool        `python` is not on PATH, and the hooks here run `python ...`: every one of them fails. "
+                   "Install python, or link python to python3")
+    folder = env.get("GHM_HANDOFF_DIR")
+    if folder and not Path(folder).is_absolute():
+        out.append(f"folder      GHM_HANDOFF_DIR is relative ({folder}): it is read from each hook's own folder. Make it a whole path")
+    elif folder and not Path(folder).is_dir():
+        out.append(f"folder      GHM_HANDOFF_DIR ({folder}) is not there: no handoff note can be written. Make it, or unset it")
+    elif folder and not os.access(folder, os.W_OK):
+        out.append(f"folder      GHM_HANDOFF_DIR ({folder}) cannot be written: no handoff note can be written there")
+    # idle timers that outlived their limit or their session, and old timer state
+    if procs is None:
+        procs = []
+        try:
+            tick, boot = os.sysconf("SC_CLK_TCK"), time.time() - float(Path("/proc/uptime").read_text().split()[0])
+            for cmd in Path("/proc").glob("[0-9]*/cmdline"):
+                try:
+                    line = cmd.read_bytes().replace(b"\0", b" ").decode(errors="replace")
+                    if "idle_handoff.py" in line and "--wait" in line and Path(os.path.realpath(cmd.parent / "cwd")) in (repo, *repo.parents):
+                        stat = (cmd.parent / "stat").read_text().rsplit(")", 1)[1].split()
+                        procs.append((time.time() - boot - int(stat[19]) / tick, stat[1] == "1"))
+                except (OSError, ValueError, IndexError):
+                    continue
+        except (OSError, ValueError, AttributeError):
+            pass
+    stray = [age for age, orphan in procs if orphan or age > max(sm.LONGER.values()) + 60]
+    if stray:
+        out.append(f"stray       {len(stray)} idle timers (idle_handoff.py --wait) still run past their limit or their session: "
+                   f"end them (pkill -f 'idle_handoff.py --wait')")
+    state = Path(tempfile.gettempdir()) / "ghm-idle-handoff"
+    old = [path for path in state.glob("*") if path.is_file() and time.time() - path.stat().st_mtime > WEEK] if handoff and state.is_dir() else []
+    if old:
+        out.append(f"stale       {len(old)} idle-handoff state files in {state.as_posix()} are over a week old: delete them")
+    # portable: a whole path to this workspace's own files, which another clone or PC does not have
+    commands = [hook["command"] for _, _, hook in hooked]
+    try:
+        servers = json.loads((repo / ".mcp.json").read_text(encoding="utf-8-sig")).get("mcpServers", {})
+        commands += [" ".join(map(str, [server.get("command", ""), *server.get("args", [])])) for server in servers.values() if isinstance(server, dict)]
+    except (OSError, ValueError, AttributeError, TypeError):
+        pass
+    own = repo.as_posix().lower().rstrip("/") + "/"
+    for found in sorted({hit.strip("\"'") for text in commands for hit in re.findall(r"(?<![\w$/{}.:-])(?:[A-Za-z]:[/\\]|/)[^\"'\s]+", text)}):
+        parts = Path(found.replace("\\", "/")).parts
+        tail = next((Path(*parts[at:]) for at in range(1, len(parts) - 1) if (repo / Path(*parts[at:])).is_file()), None)
+        inside = found.replace("\\", "/").lower().startswith(own)
+        if inside or tail:
+            rest = found.replace("\\", "/")[len(own):] if inside else tail.as_posix()
+            out.append(f"portable    a hook or server names {found} by its whole path: in another clone it is not there. "
+                       f"Write \"$CLAUDE_PROJECT_DIR/{rest}\"")
     return out
 
 
@@ -199,7 +396,7 @@ def report(repo: Path | None, found: list[str], event: dict, now: float | None =
         told = {}
     told = {fault: at for fault, at in told.items() if isinstance(at, (int, float)) and now - at < REMIND} if isinstance(told, dict) else {}
     new, known = [fault for fault in found if fault not in told], [fault for fault in found if fault in told]
-    if new and folder:
+    if new and folder and os.environ.get("GHM_SUBAGENT") != "1":    # a subagent's start must not use up the telling
         try:
             (folder / (TOLD + ".tmp")).write_text(json.dumps({**told, **dict.fromkeys(new, now)}, indent=1), encoding="utf-8")
             os.replace(folder / (TOLD + ".tmp"), folder / TOLD)
@@ -265,6 +462,48 @@ def selftest() -> int:
             {"type": "command", "command": f'python -B "{gone}" --start "$CLAUDE_PROJECT_DIR"', "timeout": 1800}]}]}}), encoding="utf-8")
         cases += [("a hook that names a file by its whole path, and the file is gone, is broken",
                    any(gone in fault and fault.startswith("broken") for fault in faults(plain)))]
+        os.environ["GHM_SUBAGENT"] = "1"
+        try:
+            under = told(repo, ["fresh       z"], "nine", "startup", 1400)
+        finally:
+            del os.environ["GHM_SUBAGENT"]
+        cases += [("a subagent's start is told a new fault and stamps nothing", alarm in under
+                   and alarm in told(repo, ["fresh       z"], "ten", "startup", 1460))]
+        # the silent levers, from planted settings
+        ws = Path(tmp) / "ws"
+        (ws / ".claude" / "hooks").mkdir(parents=True)
+        (ws / ".claude" / "hooks" / "a_b.py").write_text("x\n", encoding="utf-8")
+        (ws / "loadout").mkdir()
+        (ws / "loadout" / "doctorGHM.py").write_text("x\n", encoding="utf-8")
+        planted = {"idleCompaction": True, "autoCompactWindow": 300000, "skillListingBudgetFraction": 0.03,
+                   "env": {"CLAUDE_CODE_SUBAGENT_MODEL": "haiku", "ENABLE_TOOL_SEARCH": "false"}, "hooks": {
+                       "SessionStart": [{"hooks": [
+                           {"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/a_b.py" --start', "timeout": 1800},
+                           {"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/loadout/kits/a/a.b/a_b.py" --start', "timeout": 1800},
+                           {"type": "command", "command": 'python -B "C:/GithubMaster/loadout/doctorGHM.py" --start', "timeout": 1800}]}],
+                       "Stop": [{"hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/idle_handoff.py"', "timeout": 90}]}]}}
+        hosted = {HOSTED: "1", "PATH": os.environ.get("PATH", ""), "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "92"}
+        lines = levers(ws, planted, [], environ={**hosted, "GHM_HANDOFF_DIR": "/proc/nope"}, start=dict(hosted), procs=[(4000.0, False), (10.0, False)])
+
+        def has(word: str, part: str) -> bool:
+            return any(line.startswith(word) and part in line for line in lines)
+        cases += [("a host-dropped subagent model in a settings file is a lever fault", has("lever", "CLAUDE_CODE_SUBAGENT_MODEL")),
+                  ("exported at launch, it is not", not any(line.startswith("lever") for line in levers(
+                      ws, planted, [], environ=dict(hosted), start={**hosted, "CLAUDE_CODE_SUBAGENT_MODEL": "haiku"}, procs=[]))),
+                  ("one hook by two paths is doubled", has("doubled", "a_b.py --start")),
+                  ("a limit other than the installer's is told", has("limit", "timeout 90")),
+                  ("idleCompaction beside the idle handoff is a clash", has("clash", "idleCompaction")),
+                  ("257,600 under 270,000 is a clash", has("clash", "257,600")),
+                  ("a 0.03 listing fraction is not a cap", has("setting", "no cap")),
+                  ("ENABLE_TOOL_SEARCH=false is told", has("setting", "ENABLE_TOOL_SEARCH")),
+                  ("a handoff folder that is not there is told", has("folder", "/proc/nope")),
+                  ("a timer past its limit is stray, a young one is not", has("stray", "1 idle timers")),
+                  ("a whole path to the workspace's own file is not portable", has("portable", "$CLAUDE_PROJECT_DIR/loadout/doctorGHM.py")),
+                  ("a relative handoff folder is told", any(line.startswith("folder") and "relative" in line for line in levers(
+                      ws, planted, [], environ={**hosted, "GHM_HANDOFF_DIR": "notes"}, start=dict(hosted), procs=[]))),
+                  ("python missing from PATH is told", any("`python` is not on PATH" in line for line in levers(
+                      ws, planted, [], environ={**hosted, "PATH": str(ws)}, start=dict(hosted), procs=[]))),
+                  ("clean settings say nothing", levers(ws, {"hooks": {}}, [], environ=dict(hosted), start=dict(hosted), procs=[]) == [])]
         problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)
