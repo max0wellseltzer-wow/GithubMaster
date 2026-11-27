@@ -1444,75 +1444,71 @@ def rent_sides(rows: list[dict] | None = None) -> list[tuple]:
 
 
 ODDS_SHUFFLES, ODDS_RATE = 20000, 0.10      # shuffles when every relabelling is too many to try; the share of wrong calls allowed
+ODDS_ONE = 0.05     # one comparison alone: a receipt when chance makes it at most 1 time in 20, which is what three runs a
+                    # side, fully parted, always were (1 deal in 20). Max, 2026-11-27, on the older rule: "Yes replace that rule"
+
+
+def dealt_apart(strata: list) -> float:
+    """How far the two sides stand apart: each question's own (without - with) / mean, summed, so a dear question
+    does not outvote a cheap one. `strata` is [(costs with, costs without)], one pair per question."""
+    return sum((sum(b) / len(b) - sum(a) / len(a)) / ((sum(a) + sum(b)) / (len(a) + len(b)) or 1) for a, b in strata)
+
+
+def dealt_chance(strata: list) -> tuple[float, float, int]:
+    """Fisher's exact test by relabelling (1935), stratified: within each question the runs of the two sides are dealt
+    out again in every possible way (ODDS_SHUFFLES random ways, from one fixed seed, when there are too many). Returns
+    (the chance a saving this large comes from nothing, the chance a cost this large does, the number of possible
+    deals). It assumes nothing about the noise, is exact at any number of runs, and grows stronger with every run."""
+    import itertools
+    import random
+    real, deals = dealt_apart(strata), math.prod(math.comb(len(a) + len(b), len(a)) for a, b in strata)
+    if deals <= ODDS_SHUFFLES:
+        each = [[([pool[i] for i in pick], [pool[i] for i in range(len(pool)) if i not in pick])
+                 for pick in map(set, itertools.combinations(range(len(pool)), len(a)))] for a, b in strata for pool in [a + b]]
+        dealt, extra = [dealt_apart(list(deal)) for deal in itertools.product(*each)], 0
+    else:
+        rng, dealt, extra = random.Random(0), [], 1
+        for _ in range(ODDS_SHUFFLES):
+            deal = []
+            for a, b in strata:
+                pool = a + b
+                rng.shuffle(pool)
+                deal.append((pool[:len(a)], pool[len(a):]))
+            dealt.append(dealt_apart(deal))
+    return ((extra + sum(d >= real - 1e-12 for d in dealt)) / (extra + len(dealt)),
+            (extra + sum(d <= real + 1e-12 for d in dealt)) / (extra + len(dealt)), deals)
 
 
 def odds(rows: list[dict] | None = None) -> list[str]:
     """How likely each saving in usage.txt is to be chance, with every question a piece was tried on counted together.
 
-    rent() calls a RECEIPT when every run without the piece cost more than every run with it. That rule is exact at
-    three runs a side and then turns on itself: with the run-to-run noise usage.txt shows (a tenth of the mean) and a
-    true saving of a fifth, it finds the saving 61 times in 100 at three runs a side, 14 at eight and 1 at twenty,
-    because one unlucky run anywhere overlaps the ranges for good. More evidence, less proof. It also judges each
-    question alone, so a piece tried once on ten questions is "too few runs" ten times.
-
-    This is Fisher's exact test by relabelling (1935), stratified: within each question the runs of the two sides are
-    dealt out again in every possible way (or ODDS_SHUFFLES random ways when there are too many), and the share of
-    deals that part the two sides at least as far as the real labels did is the chance the saving is nothing. A
-    difference is each question's own (without - with) / mean, so a dear question does not outvote a cheap one. It
-    assumes nothing about the noise, it is exact at any number of runs, and it grows stronger with every run.
-    Because many pieces are asked at once, the calls are made by Benjamini and Hochberg's rule (1995): of the pieces
-    called, about ODDS_RATE are expected to be wrong, whatever their number. Versions of a preset are counted as
-    one preset. What it cannot mend: presets judged against the same bare runs are not separate proofs (the first line
-    says how many distinct bare samples the RECEIPTs rest on), and cost is not correctness, so the right column stays."""
-    import itertools
-    import math
-    import random
+    rent() judges one question at a time, so a piece tried once on ten questions is "too few runs" ten times. Here the
+    same exact test (dealt_chance) takes all of a piece's questions as strata of one test. Because many pieces are
+    asked at once, the calls are made by Benjamini and Hochberg's rule (1995): of the pieces called, about ODDS_RATE
+    are expected to be wrong, whatever their number. Versions of a preset are counted as one preset.
+    What it cannot mend: presets judged against the same bare runs are not separate proofs (the first line says how
+    many distinct bare samples the whole presets rest on), and cost is not correctness, so the right column stays."""
     cost = lambda runs: [float(r.get("cost_list_usd") or 0) for r in runs]  # noqa: E731
-    pieces, eligible, called, bares = {}, 0.0, 0, set()
-    for key, pairs in rent_sides(rows):
+    pieces, bares, sides = {}, set(), rent_sides(rows)
+    for key, pairs in sides:
         for arm, whole, without in pairs:
             pieces.setdefault(arm.partition("@")[0], []).append((key, whole, without))
-            a, b = cost(whole), cost(without)
-            if len(a) >= 3 and len(b) >= 3:
-                eligible += 2 / math.comb(len(a) + len(b), len(a))
-                hit = min(b) > max(a) or max(b) < min(a)
-                called += hit
-                if hit and "(whole preset" in arm:
-                    bares.add((key, tuple(sorted(b))))
-    def apart(strata: list) -> float:
-        return sum((sum(b) / len(b) - sum(a) / len(a)) / ((sum(a) + sum(b)) / (len(a) + len(b)) or 1) for a, b in strata)
-    def chance(strata: list) -> tuple[float, float]:
-        """(the chance of a saving this large from nothing, the chance of a cost this large from nothing)."""
-        real, deals = apart(strata), math.prod(math.comb(len(a) + len(b), len(a)) for a, b in strata)
-        if deals <= ODDS_SHUFFLES:
-            each = [[([pool[i] for i in pick], [pool[i] for i in range(len(pool)) if i not in pick])
-                     for pick in map(set, itertools.combinations(range(len(pool)), len(a)))] for a, b in strata for pool in [a + b]]
-            dealt, extra = [apart(list(deal)) for deal in itertools.product(*each)], 0
-        else:
-            rng, dealt, extra = random.Random(0), [], 1
-            for _ in range(ODDS_SHUFFLES):
-                deal = []
-                for a, b in strata:
-                    pool = a + b
-                    rng.shuffle(pool)
-                    deal.append((pool[:len(a)], pool[len(a):]))
-                dealt.append(apart(deal))
-        return ((extra + sum(d >= real - 1e-12 for d in dealt)) / (extra + len(dealt)),
-                (extra + sum(d <= real + 1e-12 for d in dealt)) / (extra + len(dealt)))
+            if "(whole preset" in arm:
+                bares.add((key, tuple(sorted(cost(without)))))
     found = []
     for name, tried in pieces.items():
         strata = [(cost(whole), cost(without)) for _, whole, without in tried]
-        saves, costs = chance(strata)
+        saves, costs, _ = dealt_chance(strata)
         right = lambda side: f"{sum(r.get('verdict') == 'RIGHT' for t in tried for r in t[side])}/{sum(len(t[side]) for t in tried)}"  # noqa: E731
         found.append((min(1.0, 2 * min(saves, costs)), name, len(tried), sum(len(a) for a, _ in strata), sum(len(b) for _, b in strata),
-                      apart(strata) / len(strata), saves <= costs, right(1), right(2)))
+                      dealt_apart(strata) / len(strata), saves <= costs, right(1), right(2)))
     found.sort(key=lambda f: (f[0], f[1]))
     passed = max([i for i, f in enumerate(found, 1) if f[0] <= ODDS_RATE * i / len(found)], default=0)
     if not found:
         return ["no comparisons yet: run --exam with --arm bare --arm <preset>, or --arm <preset> --arm <preset>~<piece>"]
-    lines = [f"{sum(len(p) for _, p in rent_sides(rows))} comparisons of {len(found)} pieces and presets. rent's rule made {called} calls where chance "
-             f"alone makes {eligible:.1f}; its RECEIPTs against bare rest on {len(bares)} distinct bare samples.",
-             f"Below, all questions together. Of the {passed} called, about {passed * ODDS_RATE:.0f} are expected to be wrong.", "",
+    lines = [f"{sum(len(p) for _, p in sides)} comparisons of {len(found)} pieces and presets; the whole presets stand against "
+             f"{len(bares)} distinct bare samples.",
+             f"All questions together. Of the {passed} called, about {passed * ODDS_RATE:.0f} are expected to be wrong.", "",
              "| piece | preset | questions | runs with / without | its absence costs | chance it is nothing | right with / without | call |",
              "|---|---|---|---|---|---|---|---|"]
     for i, (p_value, name, strata, with_, without, size, saving, right_with, right_without) in enumerate(found, 1):
@@ -1524,7 +1520,8 @@ def odds(rows: list[dict] | None = None) -> list[str]:
 
 def odds_selftest() -> bool:
     """Made-up runs on eight questions of eight prices: a saving of a fifth and a cost of a quarter whose ranges overlap
-    bare's on every question (rent: no receipt on any), and a preset with bare's own costs; the same rows give the same lines."""
+    bare's on every question (four a side: the rule rent had until 2026-11-27 could call none of them), and a preset with
+    bare's own costs; the same rows give the same lines; three a side fully parted is 1 deal in 20, and overlapped is not."""
     rows, base = [], [0.85, 0.95, 1.05, 1.15]
     for price, q in enumerate("abcdefgh", start=1):
         for arm, factor in (("bare", 1.0), ("saver", 0.8), ("coster", 1.25), ("nothing", 1.0)):
@@ -1532,11 +1529,13 @@ def odds_selftest() -> bool:
                      for cost in base]
     lines = odds(rows)
     row = {line.split(" | ")[1]: line.split(" | ") for line in lines[5:]}
-    old = [line for line in rent(rows) if "| saver " in line or "| coster " in line]
+    one = [line for line in rent(rows) if "| saver " in line or "| coster " in line]    # ranges overlap on every question
     return (lines == odds(rows) and row["saver"][-1].startswith("SAVES") and row["coster"][-1].startswith("COSTS")
             and row["nothing"][-1].startswith("not shown yet") and row["nothing"][5] == "1.0000" and row["saver"][2] == "8"
             and row["saver"][3] == "32 / 32" and row["saver"][4] == "+22%" and "Of the 2 called" in lines[1]
-            and len(old) == 16 and all("no receipt yet" in line for line in old) and odds([])[0].startswith("no comparisons"))
+            and len(one) == 16 and sum("| RECEIPT |" in line for line in one) == 8 and sum("| COSTS |" in line for line in one) == 8
+            and dealt_chance([([1.0, 1.1, 1.2], [1.3, 1.4, 1.5])])[::2] == (0.05, 20)
+            and dealt_chance([([1.0, 1.1, 1.35], [1.3, 1.4, 1.5])])[0] > ODDS_ONE and odds([])[0].startswith("no comparisons"))
 
 
 def rent(rows: list[dict] | None = None) -> list[str]:
@@ -1548,13 +1547,17 @@ def rent(rows: list[dict] | None = None) -> list[str]:
     right = lambda runs: f"{sum(r.get('verdict') == 'RIGHT' for r in runs)}/{len(runs)}"  # noqa: E731
     span = lambda runs: [float(r.get("cost_list_usd") or 0) for r in runs]  # noqa: E731
     def verdict(whole: list, without: list) -> str:
-        """RECEIPT only when every run without the piece cost more than every run with it; COSTS the other way round;
-        else the ranges overlap and a mean difference is noise until more runs part them (one arm ran 2.0x and
-        2.6x apart on the same task, 2026-11-23)."""
-        a, b = span(whole), span(without)
-        if len(a) < 3 or len(b) < 3:
+        """RECEIPT when dealing the runs of the two sides out again parts them this far at most ODDS_ONE of the time
+        (dealt_chance, on this one question); COSTS the same the other way; else "no receipt yet". "too few runs" when
+        the runs are so few that no outcome could reach ODDS_ONE: under 20 possible deals, so under three a side.
+        Until 2026-11-27 the rule was "every run without dearer than every run with". At three a side the two rules are
+        the same rule. Past that the old one lost strength with every run added (at usage.txt's own noise, a tenth of the
+        mean, and a true saving of a fifth it called 61 in 100 at three a side, 14 at eight, 1 at twenty), because one
+        unlucky run overlaps the ranges for good. Max, 2026-11-27: "Yes replace that rule"."""
+        saves, costs, deals = dealt_chance([(span(whole), span(without))])
+        if deals < 1 / ODDS_ONE:
             return "too few runs"
-        return "RECEIPT" if min(b) > max(a) else "COSTS" if max(b) < min(a) else "no receipt yet"
+        return "RECEIPT" if saves <= ODDS_ONE else "COSTS" if costs <= ODDS_ONE else "no receipt yet"
     def stale(whole: list, without: list) -> str:
         """A verdict is marked, never changed, when its two sides are not one round (ticket 19, card 010): one side ran
         on a Windows path and the other on a Linux one, or no run of one side is within CONTROL_DAYS of a run of the
