@@ -99,6 +99,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/skills/skills.harness` | One harness (standing orders in a file) put on a workspace so that it costs nothing until it is needed. |  |  |
 | `kits/skills/skills.lang` | Max's saving languages become skills of a repo: any session there can use one by name, on any machine. |  | languages |
 | `kits/skills/skills.shelf` | Take the skills this repo's own sessions are listed and never use out of the listing, and keep each one a /name away: skillOverrides "user-invocable-only", the list coming from the repo's transcripts. | not benched yet: run the full bench |  |
+| `kits/skills/skills.skeleton` | Give a repo's sessions the Skeleton output style: the long built-in coding instructions out, five short rules in. | not benched yet: run the full bench |  |
 | `kits/stop/stop.decider` | When a session's checks pass, tell it once that it may be done, so no turns go to proving the same pass again. | not benched yet: run the full bench |  |
 | `kits/subagents/subagents.base` | Tell every subagent what the session was told at its start: the rules, what exists, what waits on the owner. |  | full, knowing, max |
 | `kits/subagents/subagents.lean` | subagents.lean: two helper types that start small, because a helper's start is mostly its tool list. | not benched yet: run the full bench |  |

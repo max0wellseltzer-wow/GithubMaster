@@ -315,6 +315,18 @@ def selftest() -> int:
                 find_piece(piece.split()[0])
             except LookupError as why:
                 bad.append(f"{name}: {why}")
+    # lean-short is lean-long with a 5-minute cache (ticket 17). A change to lean-long must reach it, or it stops being that.
+    if "lean-short" in real and "lean-long" in real:
+        def twin(preset: dict) -> dict:
+            copy = json.loads(json.dumps(preset))
+            for key in ("name", "for", "leaves_out"):
+                copy.pop(key, None)
+            copy.get("settings", {}).pop("promptCacheTtl", None)
+            copy.get("judged", {}).pop("promptCacheTtl", None)
+            copy["workflow"] = copy["workflow"][1:]
+            return copy
+        bad += ["lean-short differs from lean-long in more than its cache: copy lean-long's change into it"] * (
+            twin(real["lean-short"]) != twin(real["lean-long"]) or real["lean-short"]["settings"].get("promptCacheTtl") != "5m")
     for item in bad:
         print("  " + item)
     print("PRESETS FAILED" if bad else f"PRESETS OK ({len(real)} presets)")
