@@ -3,8 +3,8 @@ date: 2026-11-25 04:45
 session: c9817064-13a1-5d57-be2d-57466b70b76e (cloud session_012R3CndV6p5G1JyHVSBcp1W)
 repo: GithubMaster
 branch: claude/busy-meitner-bcrjgy, fast-forwarded to master 3c365e7 on 2026-11-25
-started: by cache.handoff at 339,149 tokens. Its copy at handoffs/2026-11-25_0445_c9817064_handoff.md in the main
-  checkout holds the code-written block (Max's 12 messages, 330 commits, files edited); it could not be filled in
+started: by cache.handoff at 339,149 tokens. Its copy, now `2026-11-25_0445_c9817064_handoff.md` beside this note (moved
+  from the main checkout's handoffs/ on 2026-11-27), holds the code-written block (Max's 12 messages, 330 commits, files edited); it could not be filled in
   place, because the master layout guard refuses every edit in the main folder (loadout/guards/layout/guard.py,
   HANDOFF_DIRS["master"] = ()). This note is that handoff, filled, where the README says one must go.
 ---
