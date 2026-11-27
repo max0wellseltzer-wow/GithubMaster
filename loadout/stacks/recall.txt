@@ -2,8 +2,8 @@
 # the fractal cards over it, a folder's card when a file there is first touched, long output cut to a
 # pointer, and a warning before a warm prompt cache is thrown away.
 stack lean
-kits/graphify/graphify.base
-kits/fractal/fractal.base
-kits/fractal/fractal.rules
-kits/trim/trim.pointer
-kits/cache/cache.keep
+kits/find/graphify/graphify.base
+kits/find/fractal/fractal.base
+kits/find/fractal/fractal.rules
+kits/shrink/trim/trim.pointer
+kits/limit/cache/cache.keep

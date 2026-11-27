@@ -118,7 +118,7 @@ def installable() -> list[str]:
 
 
 def where(piece: str) -> str:
-    """A piece's path as it is now, from a path a stack or a workspace recorded before it moved (`kits/rtk/rtk.base`)
+    """A piece's path as it is now, from a path a stack or a workspace recorded before it moved (`kits/shrink/rtk/rtk.base`)
     or its name alone: settings_merge.find_piece, the one lookup. A piece no longer here is kept as written."""
     try:
         return settings_merge.find_piece(piece, G).relative_to(G).as_posix()
@@ -315,7 +315,7 @@ def selftest() -> int:
             problems.append("--owner did not set the name, or the guide does not say it")
         os.environ["GHM_OWNER"] = "Zed"       # an installer is its own program and reads this PC's file: hand it the name
         main([str(repo), "lean", "--plan"])
-        if any(repo.iterdir()) or "kits/deny/deny.base" not in said.getvalue():
+        if any(repo.iterdir()) or "kits/limit/deny/deny.base" not in said.getvalue():
             problems.append("--plan wrote into the workspace, or did not name the pieces")
         try:
             main([str(repo)], ask=False)
@@ -324,7 +324,7 @@ def selftest() -> int:
             pass
         answers = iter(["laen", "lean", "2, 3", "y"])      # a misspelt stack is asked again, not taken as a stop
         main([str(repo)], ask=lambda _: next(answers))
-        left, rtk = ["kits/rtk/rtk.base", "kits/plugins/plugins.lean"], repo / ".claude" / "hooks" / "rtk_guard.py"
+        left, rtk = ["kits/shrink/rtk/rtk.base", "kits/limit/plugins/plugins.lean"], repo / ".claude" / "hooks" / "rtk_guard.py"
         if not (repo / ".claude" / "settings.json").is_file() or rtk.exists():
             problems.append("the answers `lean`, leave out 2 and 3, yes did not install deny.base alone")
         if chosen(repo) != (["lean"], {}, left):
@@ -335,18 +335,18 @@ def selftest() -> int:
         main([str(repo)])
         if not any((repo / "notes" / "kept").glob("*.md")) or rtk.exists():
             problems.append("the update did not repeat the choices: a piece added is missing, or one left out arrived")
-        if chosen(repo) != (["lean"], {"kits/templates/templates.base": ["--dest", "notes/kept"]}, left):
+        if chosen(repo) != (["lean"], {"kits/remember/templates/templates.base": ["--dest", "notes/kept"]}, left):
             problems.append(f"an added piece and its arguments were not recorded: {chosen(repo)}")
         main([str(repo), "--without", "kits\\templates\\templates.base"])     # a path typed the Windows way
         main([str(repo), "--with", "templates.base"])
-        if chosen(repo) != (["lean"], {"kits/templates/templates.base": ["--dest", "notes/kept"]}, left):
+        if chosen(repo) != (["lean"], {"kits/remember/templates/templates.base": ["--dest", "notes/kept"]}, left):
             problems.append(f"a piece left out and brought back lost its arguments, or stayed out: {chosen(repo)}")
         said.seek(0)
         said.truncate()
         main([str(repo), "--with", "rtk.base", "--plan"])
-        if "kits/rtk/rtk.base" not in said.getvalue().split("left out")[0] or chosen(repo)[2] != left:
+        if "kits/shrink/rtk/rtk.base" not in said.getvalue().split("left out")[0] or chosen(repo)[2] != left:
             problems.append("--with did not bring back a piece left out, or --plan changed the record")
-        (repo / RECORD).write_text('lean\nwith "kits/rtk/rtk.base\n', encoding="utf-8")
+        (repo / RECORD).write_text('lean\nwith "kits/shrink/rtk/rtk.base\n', encoding="utf-8")
         try:
             main([str(repo), "--plan"])
             problems.append("a record line with an unclosed quote was read")
