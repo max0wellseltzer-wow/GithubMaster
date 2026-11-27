@@ -1,6 +1,6 @@
 {
   "name": "x-apex",
-  "for": "Experiment 2026-11-25 (cloud): stack of round-1 winners: brace-sutra pieces (no rtk) + grep + batch + effort low + no Explore/Plan agents + 14-tool deny diet. Not measured yet.",
+  "for": "Experiment 2026-11-25 (cloud): stack of round-1 winners: brace-sutra pieces (no rtk) + grep + batch + effort low + no Explore/Plan agents + 14-tool deny diet. Measured 2026-11-25: 4/4 RIGHT, mean $0.167 on the wide task (sonnet), -65% vs bare; see 22-the-x-stacks.md.",
   "pieces": [
     "deny.base",
     "tools.lean",
