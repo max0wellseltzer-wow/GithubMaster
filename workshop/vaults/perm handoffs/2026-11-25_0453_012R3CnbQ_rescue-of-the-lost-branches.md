@@ -30,9 +30,11 @@ state.
   keeps its copy's hook out. Proof: lean-long applied to a fresh copy of GithubMaster doubles those four with
   the old code and none with the new one.
 - `bench --meter` lists an async hook as "async, not timed". Before, it timed `idle_handoff --wait` at 20 s.
-- `checkupGHM`: 5 faults, from 12. Fixed: `focus` (written by recall.focus's installer) is known, ledger.record
-  denies hand edits of its append-only file, `changed_tests.py` and `forced_rules.py` are in `PROJECT` with why,
-  and the broken "Built so far" table is whole. The 5 left are `paths` faults that hold on the PC's checkout.
+- `checkupGHM`: 12 faults when this session began. It and another session fixed the same ones in parallel
+  (`focus` known, ledger.record denies hand edits of its append-only file, `changed_tests.py` and
+  `forced_rules.py` in `PROJECT` with why, the "Built so far" table whole); master's wording was kept.
+  On 2026-11-27 two are left: `.git/hooks/` (holds on the PC's checkout) and a table in `22-the-x-stacks.md`
+  with no `|---|` line, on a page two sessions were still editing.
 
 ## Open, and whose
 
