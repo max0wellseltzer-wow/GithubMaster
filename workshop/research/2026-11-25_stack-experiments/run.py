@@ -37,7 +37,7 @@ APP_TOOLS = ["ListConnectors", "ListPlugins", "ListSkills", "McpTaskCheck", "Sea
              "SuggestSkills", "ReadNotifications", "ListMcpResourcesTool", "ReadMcpResourceTool", "ReadMcpResourceDirTool"]
 CORE_OFF = APP_TOOLS + ["ListAgents", "Monitor", "SendMessage", "TaskStop", "WebSearch", "WebFetch", "Skill",
                         "TodoWrite", "AskUserQuestion", "EnterPlanMode", "ExitPlanMode", "mcp__graphify"]
-STYLE = (REPO / "loadout/kits/style/style.skeleton/skeleton.md").read_text(encoding="utf-8")   # the shipped piece
+STYLE = (REPO / "loadout/kits/skills/skills.skeleton/skeleton.md").read_text(encoding="utf-8")   # the shipped piece
 
 
 def symbols(root: Path) -> str:
