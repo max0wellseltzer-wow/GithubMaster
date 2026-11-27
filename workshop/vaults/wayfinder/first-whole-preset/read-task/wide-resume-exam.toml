@@ -13,6 +13,7 @@ session_env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW = "100000" }
 [[q]]
 id = "wide-resume"
 build = true
+reference = "wide-four.reference.patch"     # the same four changes: one patch, kept once
 key = "python -B hidden_test_wide.py"
 tests = { "hidden_test_wide.py" = "hidden_test_wide.py", "hidden_test_rent_csv.py" = "hidden_test_rent_csv.py" }
 ask = """Four changes, one in each of four tools of this repo. Follow the repo's README, reuse what each file already

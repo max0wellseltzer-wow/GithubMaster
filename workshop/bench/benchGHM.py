@@ -887,6 +887,10 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             if (copy / ".git").is_file():      # a worktree's pointer: left in, an installer wrote into the real repo's .git
                 (copy / ".git").unlink()
                 subprocess.run(["git", "init", "-q"], cwd=copy, check=True)
+                # and its files committed, as a clone's are: a copy with nothing tracked failed the selftests that draw
+                # from tracked files (index.hash, compact.probe), so every run from a worktree was graded WRONG (2026-11-27)
+                for args in (["add", "."], ["-c", "user.name=bench", "-c", "user.email=bench@bench", "commit", "-qm", "bench"]):
+                    subprocess.run(["git", *args], cwd=copy, check=True, capture_output=True)
             settings = copy / ".claude" / "settings.json"
             if arm:
                 shutil.rmtree(copy / ".claude", ignore_errors=True)
