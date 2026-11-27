@@ -239,6 +239,8 @@ session's edit to any file git tracks in the main folder, and answers with the c
                                                    # each preset, hooks on; every measure per question in usage.txt
                                                    # `--arm <preset>~<piece>`: the preset without that piece
     python workshop/bench/benchGHM.py --rent       # what each piece bought: its leave-one-out arms against the preset
+    python workshop/bench/benchGHM.py --odds       # how likely each saving in usage.txt is to be chance: all the questions a
+                                                   # piece was tried on together, by exact relabelling. No session, no tokens
     python workshop/bench/benchGHM.py --startload <repo>   # what a session there carries before anyone types, by part
     python workshop/bench/benchGHM.py --hindsight [N]  # every tool call in this PC's transcripts (the newest N) asked again
                                                    # of the hooks that can answer it: what each would have replaced,
