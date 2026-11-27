@@ -104,7 +104,27 @@ class Tool:
             presetGHM.presets = real
 
 
+PLAN_STOP = 0.5      # Max's seven-day plan share past which no new arm starts (the 2026-11-25 screen ran it to 100%)
+
+
+def plan_used():
+    """Live: the seven-day share one tiny haiku turn reports (~$0.003). 1.0 when it cannot tell (stop to be safe)."""
+    try:
+        out = subprocess.run(["claude", "-p", "Reply ok.", "--model", "haiku", "--output-format", "stream-json",
+                              "--verbose", "--no-session-persistence"], cwd="/tmp", capture_output=True, text=True,
+                             timeout=120).stdout
+        for line in out.splitlines():
+            e = json.loads(line) if line.startswith("{") else {}
+            if e.get("type") == "rate_limit_event":
+                return float(e["rate_limit_info"]["unifiedWindows"]["seven_day"]["utilization"])
+    except Exception:
+        pass
+    return 1.0
+
+
 def one(arm, model):
+    if plan_used() >= PLAN_STOP:
+        return f"{arm}: SKIPPED, plan {plan_used():.0%} used (stop at {PLAN_STOP:.0%})"
     code = (f"import sys; sys.path.insert(0, {str(HERE)!r}); sys.path.insert(0, {str(G / 'workshop/bench')!r});"
             f"import sit_stacks as s, benchGHM as b, tomllib;"
             f"b.preset_tool = s.Tool; b.pieces_sha = lambda n: s.sha(n);"
