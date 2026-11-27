@@ -155,7 +155,7 @@ def packet(repo: Path, transcript_path: str | None = None) -> str:
     root = repo.resolve()
     rel = lambda p: Path(p).resolve().relative_to(root).as_posix() if Path(p).resolve().is_relative_to(root) else p  # noqa: E731
     lines = [f"# State packet (by code, {time.strftime('%Y-%m-%d %H:%M')}; not a summary, nothing in it is a model's claim)",
-             f"task, as last typed: {short(asked, 500) or '(none found)'}",
+             f"task, as last typed: {short(asked, 1200) or '(none found)'}",  # 500 lost the task's later half (ticket 21-e1)
              f"last said: {short(said, 400) or '(none)'}",
              f"edited this session: {', '.join(rel(p) for p in edited[-15:]) or 'nothing'}",
              *[f"git: {line}" for line in now["at"]], *now["open"], *[f"diff: {line}" for line in now["diff"]]]
