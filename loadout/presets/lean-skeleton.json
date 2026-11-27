@@ -1,6 +1,6 @@
 {
   "name": "lean-skeleton",
-  "for": "lean-long with the 2026-11-25 stack experiments' winners on top (workshop/research/2026-11-25_stack-experiments): only the core tools are sent (tools.core) and the Skeleton output style replaces the built-in coding instructions. Subagents kept. Measured on haiku: -44% list cost against lean-long, 15/15 right.",
+  "for": "lean-long with the 2026-11-25 stack experiments' winners on top (workshop/research/2026-11-25_stack-experiments): only the core tools are sent (tools.core) and the Skeleton output style replaces the built-in coding instructions. Subagents kept. Measured against lean-long: haiku recall -52% (15/15 right), sonnet edit -26% (2/2 passed).",
   "pieces": [
     "deny.base",
     "tools.lean",
