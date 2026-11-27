@@ -109,7 +109,7 @@ def one(arm, model):
             f"import sit_stacks as s, benchGHM as b, tomllib;"
             f"b.preset_tool = s.Tool; b.pieces_sha = lambda n: s.sha(n);"
             f"sheet = tomllib.loads(open({str(SHEET)!r}).read()); sheet['_dir'] = {str(SHEET.parent)!r};"
-            f"b.exam(b.G.parent, sheet, {model!r}, b.EXAMS, label='x-stacks ' + {SHEET.name!r}, arm={arm!r}, quiet=True)")
+            f"b.exam(b.G.parent, sheet, {model!r}, b.EXAMS, label='x-stacks ' + {SHEET.name!r}, arm={arm!r})")
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=5400)
     last = [l for l in done.stdout.splitlines() if " right |" in l]
     return f"{arm}: {last[-1] if last else 'NO ROW ' + done.stderr[-300:]}"
