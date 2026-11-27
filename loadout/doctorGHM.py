@@ -19,6 +19,10 @@ applyGHM.py brings a workspace up to date; this says whether it is. Installed is
     missing       a piece of a stack the workspace recorded ships a hook file that is not there. A piece the
                   workspace left out (`without` in its config/stack.txt) is not looked for; one it added is
     no limit      hooks without the time limit installers now write
+    twice         one script runs twice on one event: a hook of .claude/settings.json and one of
+                  settings.local.json (or ~/.claude/settings.json) run the same file, a copy and its kit
+                  path. Both run (tested); an identical command runs once and is not told. What a start
+                  hook prints then enters every request twice (22-mine.md: 6 of 13 local hooks here)
     tool          rtk or graphify is not installed; the graph is older than the last commit; git no
                   longer runs graphify's hooks; hc (herdr-core) is installed and nothing guards it
 A piece that ships no hook file (deny rules, templates, vault settings) cannot be judged from outside.
@@ -70,6 +74,13 @@ def git(repo: Path, *asks: tuple) -> list[str]:
     return [run.communicate()[0].strip() for run in runs]
 
 
+def ours(path: Path, source: Path) -> bool:
+    """A file under a renamed copy's name is GithubMaster's copy only if it opens as the source does: another
+    kit may ship its own file under that name (brain's repo-kit writes its own session_guard.py)."""
+    first = lambda file: file.read_text(encoding="utf-8", errors="replace").lstrip().splitlines()[:1]  # noqa: E731
+    return first(path) == first(source)
+
+
 def faults(repo: Path, starting: bool = False) -> list[str]:
     out, hooks = [], repo / ".claude" / "hooks"
     settings = repo / ".claude" / "settings.json"
@@ -94,6 +105,8 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
     runs = wired + "".join(place.read_text(encoding="utf-8", errors="replace") for place in (checks, repo / ".mcp.json") if place.is_file())
     for path in sorted(hooks.glob("*.py")) if hooks.is_dir() else []:
         source = G / RENAMED[path.name] if path.name in RENAMED else SHIPPED.get(path.name)
+        if path.name in RENAMED and not ours(path, source):
+            source = None                      # the workspace's own file under the same name (brain's repo-kit one)
         if source and path.read_bytes().replace(b"\r\n", b"\n") != source.read_bytes().replace(b"\r\n", b"\n"):
             out.append(f"differs     {path.name} is not the copy GithubMaster holds ({source.relative_to(G).as_posix()})")
         whole = re.compile(r"(?<![\w.])" + re.escape(path.stem) + r"(?![\w])")     # rule_guard.py is not guard.py
@@ -119,6 +132,8 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
             if isinstance(hook, dict) and isinstance(hook.get("command"), str) and "timeout" not in hook]
     if bare:
         out.append(f"no limit    {len(bare)} hooks have no time limit, first: ...{bare[0]}")
+    out += [f"twice       {event} ({matcher}) runs {name} from .claude/settings.json and from {where}"
+            for event, matcher, name, where in twice(repo, parsed)]
     if "rtk_guard.py" in wired and not (shutil.which("rtk") and "rtk hook claude" in wired):
         out.append("tool        RTK is off: rtk is not installed, or `rtk hook claude` is not among the hooks")
     if shutil.which("hc") and "herdr_guard.py" not in wired:
@@ -141,6 +156,42 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
             out.append("tool        the code graph's last rebuild failed: " + refused.read_text(encoding="utf-8", errors="replace")[:120])
     if itself:
         out += checkupGHM.faults()
+    return out
+
+
+def hook_keys(settings: dict, skip: set = frozenset()) -> set:
+    """(event, matcher, the file or command it runs) for every hook: the file by its name, wherever it lives. A hook
+    whose (event, matcher, exact command) is in `skip` is left out: Claude Code runs an identical command once."""
+    keys = set()
+    for event, groups in (settings.get("hooks") or {}).items() if isinstance(settings, dict) else []:
+        for group in groups if isinstance(groups, list) else []:
+            for hook in (group.get("hooks") or []) if isinstance(group, dict) else []:
+                command = hook.get("command") if isinstance(hook, dict) else None
+                if isinstance(command, str) and (event, group.get("matcher") or "*", command) not in skip:
+                    file = re.search(r"([\w.+-]+\.py)\b", command)
+                    keys.add((event, group.get("matcher") or "*", file.group(1) if file else " ".join(command.split())))
+    return keys
+
+
+def exact(settings: dict) -> set:
+    """(event, matcher, command) for every hook, the command as written."""
+    return {(event, group.get("matcher") or "*", hook.get("command"))
+            for event, groups in (settings.get("hooks") or {}).items() if isinstance(settings, dict)
+            for group in (groups if isinstance(groups, list) else []) if isinstance(group, dict)
+            for hook in (group.get("hooks") or []) if isinstance(hook, dict)}
+
+
+def twice(repo: Path, parsed: dict, home: Path | None = None) -> list[tuple]:
+    """The hooks of the repo's settings.json that settings.local.json or the user's settings run again: the same
+    script by another path. An identical command is run once (tested 2026-11-25, 22-mine.md), so it is not told."""
+    mine, out = hook_keys(parsed), []
+    for where, path in ((".claude/settings.local.json", repo / ".claude" / "settings.local.json"),
+                        ("~/.claude/settings.json", (home or Path.home()) / ".claude" / "settings.json")):
+        try:
+            other = json.loads(path.read_text(encoding="utf-8-sig")) if path.is_file() else {}
+        except ValueError:
+            continue
+        out += [(*key, where) for key in sorted(mine & hook_keys(other, exact(parsed)))]
     return out
 
 
@@ -237,6 +288,8 @@ def refresh(repo: Path) -> list[str]:
     hooks, put = Path(repo) / ".claude" / "hooks", []
     for path in sorted(hooks.glob("*.py")) if hooks.is_dir() else []:
         source = G / RENAMED[path.name] if path.name in RENAMED else SHIPPED.get(path.name)
+        if source and path.name in RENAMED and not ours(path, source):
+            continue                           # the workspace's own file under that name: never written over
         if not source or path.read_bytes().replace(b"\r\n", b"\n") == source.read_bytes().replace(b"\r\n", b"\n"):
             continue
         tracked = subprocess.run(["git", "ls-files", "--error-unmatch", path.name], cwd=hooks, capture_output=True)
@@ -282,8 +335,25 @@ def selftest() -> int:
         (plain / ".claude").mkdir()
         (plain / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
             {"type": "command", "command": f'python -B "{gone}" --start "$CLAUDE_PROJECT_DIR"', "timeout": 1800}]}]}}), encoding="utf-8")
+        mine, drifted = Path(tmp) / "mine" / "session_guard.py", Path(tmp) / "drifted" / "session_guard.py"
+        for file, text in ((mine, '"""The workspace\'s own start hook."""\n'), (drifted, (G / RENAMED["session_guard.py"]).read_text(encoding="utf-8") + "#\n")):
+            file.parent.mkdir()
+            file.write_text(text, encoding="utf-8")
+        cases += [("a workspace's own file under a renamed copy's name is not called a drifted copy",
+                   not ours(mine, G / RENAMED["session_guard.py"]) and ours(drifted, G / RENAMED["session_guard.py"]))]
         cases += [("a hook that names a file by its whole path, and the file is gone, is broken",
                    any(gone in fault and fault.startswith("broken") for fault in faults(plain)))]
+        start = lambda path: {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": f'python -S -B "{path}"', "timeout": 1800}]}]}}  # noqa: E731
+        (plain / ".claude" / "settings.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/loadout/kits/x/x.y/fractal.py")), encoding="utf-8")
+        (plain / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")), encoding="utf-8")
+        both = twice(plain, json.loads((plain / ".claude" / "settings.json").read_text()), home=Path(tmp))
+        cases += [("a script run from settings.json and again from settings.local.json is twice",
+                   both == [("SessionStart", "*", "fractal.py", ".claude/settings.local.json")])]
+        (plain / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/other.py")), encoding="utf-8")
+        (plain / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/loadout/kits/x/x.y/fractal.py")), encoding="utf-8")
+        cases += [("an identical command in both files runs once, so is not twice", twice(plain, json.loads((plain / ".claude" / "settings.json").read_text()), home=Path(tmp)) == [])]
+        (plain / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/other.py")), encoding="utf-8")
+        cases += [("two different scripts are not twice", twice(plain, json.loads((plain / ".claude" / "settings.json").read_text()), home=Path(tmp)) == [])]
         hooks, name = repo / ".claude" / "hooks", next(iter(sorted(SHIPPED)))
         hooks.mkdir(parents=True)
         (hooks / name).write_text("old", encoding="utf-8")
