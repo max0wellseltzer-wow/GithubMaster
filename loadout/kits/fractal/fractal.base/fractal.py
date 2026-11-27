@@ -346,25 +346,32 @@ HELP = "This repo has a card index. BEFORE any grep, ls, find or Glob, run:\n" \
 
 
 def hook() -> int:
-    """SessionStart: the root card and nothing else. A stale index is rebuilt behind the session's back."""
+    """SessionStart: the root card and nothing else. A stale index is rebuilt behind the session's back.
+    A resumed session already holds the card: it is told nothing new. A subagent's start (GHM_SUBAGENT=1, set by
+    subagent_start.py) is told the card but starts no rebuild: the session's own start does that."""
     try:
         told = json.loads(sys.stdin.read() or "{}")
     except ValueError:
         told = {}
+    told = told if isinstance(told, dict) else {}
+    quiet = told.get("source") == "resume"
+    under = os.environ.get("GHM_SUBAGENT") == "1"
     repo = Path(told.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
     source, db = repo / GRAPH, connect(repo)
     if not source.is_file():
         return 0                                             # no graph, nothing to say, no tokens spent
     seen = db.execute("select v from meta where k='graph_mtime'").fetchone()[0] if db else ""
     stale = seen != str(source.stat().st_mtime_ns)
-    if stale:
+    if stale and not under:
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
         subprocess.Popen([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "build", str(repo)], creationflags=flags,
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+    if quiet:
+        return 0
     here = Path(__file__).resolve()                          # the copy that runs: .claude/hooks/ or GithubMaster's own
     me = here.relative_to(repo).as_posix() if here.is_relative_to(repo) else here.as_posix()
     if db:
-        print(card(db, ".") + ("\n(cards are being rebuilt from a newer graph)" if stale else "") + "\n" + HELP.format(me=me))
+        print(card(db, ".") + ("\n(cards are being rebuilt from a newer graph)" if stale and not under else "") + "\n" + HELP.format(me=me))
     else:
         print(f"fractal: first build started; `python {me} root` in a minute.")
     preset = repo / ".claude" / "preset.md"
@@ -427,6 +434,13 @@ def selftest() -> int:
     bad += ["a tie to the next folder is missing"] * ("~ pkg08/\tcallsx" not in card(db, "pkg07/"))
     bad += ["open by a partial name fails"] * ("@ pkg07/mod03.py  file" not in card(db, "pkg07/mod03"))
     db.close()
+    said = lambda source, **env: subprocess.run(  # noqa: E731
+        [sys.executable, "-S", "-B", str(Path(__file__).resolve()), "hook"], capture_output=True, text=True,
+        input=json.dumps({"cwd": str(tmp), "source": source}), env=dict(os.environ, **env)).stdout
+    bad += ["a fresh start was not given the root card"] * ("@ .  repo" not in said("startup"))
+    bad += ["a resumed session was told the card again"] * bool(said("resume").strip())
+    os.utime(tmp / GRAPH, ns=(time.time_ns(), time.time_ns() + 10 ** 9))           # the graph is newer than the cards
+    bad += ["a subagent's start started a rebuild"] * ("being rebuilt" in said("startup", GHM_SUBAGENT="1"))
     for line in bad:
         print("  " + line)
     print("FRACTAL FAILED" if bad else f"FRACTAL OK ({info['cards']} cards, root {len(root.encode())} bytes)")
