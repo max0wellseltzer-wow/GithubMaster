@@ -544,12 +544,15 @@ def in_scratch(work):
 
 
 def selftests_in() -> list[tuple[str, bool]]:
+    # Every selftest runs in the env a Stop hook gives it (CLAUDE_PROJECT_DIR = the repo root), wherever it is
+    # started: on 2026-11-25 two selftests passed at the shell and in pre-commit but failed under the Stop gate,
+    # which sent every session back up to 8 times (a headless "say ok" ran 26 requests). Same env, same answer.
+    hook_env = {**os.environ, "CLAUDE_PROJECT_DIR": str(G.parent)}
     out = []
     for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]):
         if "def selftest(" in path.read_text(encoding="utf-8", errors="replace"):
             done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
-                                  encoding="utf-8", errors="replace",       # a session's project dir would aim a selftest's hooks at the real repo
-                                  env={k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"})
+                                  encoding="utf-8", errors="replace", env=hook_env)
             out.append((path.relative_to(G).as_posix(), done.returncode == 0))
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
