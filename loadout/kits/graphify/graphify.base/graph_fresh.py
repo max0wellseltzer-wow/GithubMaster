@@ -157,7 +157,7 @@ def keep(wait: int = WAIT) -> str:
     if not kids:
         why, first = begin()
         return told(why, first, wait)
-    started = [(kid, begin(other=True) if own_code(turn(kid)) else None) for kid in kids]
+    started = [(kid, begin() if own_code(turn(kid)) else None) for kid in kids]
     end = time.time() + wait           # every repo rebuilds at once: the session waits WAIT once, not once a repo
     while any(begun and not begun[1] and (kid / "graphify-out" / ".fresh.lock").is_file() for kid, begun in started) and time.time() < end:
         time.sleep(0.5)
@@ -170,13 +170,13 @@ def keep(wait: int = WAIT) -> str:
     return "\n".join(lines)
 
 
-def begin(other: bool = False) -> tuple:
+def begin() -> tuple:
     """Start a rebuild of ROOT's graph in the background if it is behind: (why it is behind or '', whether this
-    is a worktree's first graph). `other`: ROOT is another repo in a folder of repos, never a worktree of the
-    checkout this file is in, so it is not told to use that checkout's map."""
+    is a worktree's first graph)."""
     git_hooks()
     why = stale()
-    first = not other and GRAPH != HOME and HOME.is_file() and not GRAPH.is_file() and not REFUSED.is_file()   # a worktree with no graph yet
+    # a worktree with no graph yet (its .git is a file; a repo held in a folder of repos is no worktree of this one)
+    first = (ROOT / ".git").is_file() and GRAPH != HOME and HOME.is_file() and not GRAPH.is_file() and not REFUSED.is_file()
     if LOCK.is_file() and time.time() - LOCK.stat().st_mtime > STUCK:
         LOCK.unlink(missing_ok=True)
     if why:
