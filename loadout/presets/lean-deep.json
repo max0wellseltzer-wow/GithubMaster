@@ -25,6 +25,9 @@
     "ENABLE_TOOL_SEARCH": "true",
     "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1"
   },
+  "settings": {
+    "skillListingMaxDescChars": 250
+  },
   "workflow": [
     "PRESET lean-deep (whole; slower is allowed, more usage is not)",
     "1. Locate with cards: `fractal.py find`, then `open` one card down. Read by line range, never a whole big file.",

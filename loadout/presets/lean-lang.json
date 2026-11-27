@@ -33,9 +33,11 @@
     "outputStyle": "Concise",
     "autoMemoryEnabled": false,
     "awaySummaryEnabled": false,
-    "skillListingBudgetFraction": 0.03
+    "skillListingBudgetFraction": 0.03,
+    "skillListingMaxDescChars": 250
   },
   "judged": {
+    "skillListingMaxDescChars": "each skill's description in the listing cut to 250 characters (Claude Code default 1,536). Measured 2026-11-25..27 (haiku, one-turn start, GithubMaster, 87 skills incl. the account-synced Carta plugin): 36,296 start tokens at the default, 24,913 at 250, 23,696 at 200. 250 keeps each description's first sentence, which is what picks the skill. skillOverrides does not reach account-synced plugin skills (tried every key form)",
     "skills.lang": "four descriptions listed at every start (about 1,100 bytes); the numbers each page gives are its author's own (workshop/vaults/languages/VAULT.md); none is a bench row here yet",
     "compact.base": "a compaction's summary is told what to keep (Max's rulings word for word, what is open), so less is read again after it",
     "subagents.base": "every subagent pays up to 4,000 bytes; it is told the card index, so it reads less than it would by grepping",
