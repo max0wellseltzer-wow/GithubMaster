@@ -69,7 +69,7 @@ jobs:
           releaseName: GithubMaster ${{ github.ref_name }}
           releaseDraft: true
           includeUpdaterJson: true
-          args: ${{ matrix.args }}
+          args: ${{ matrix.args }} --config src-tauri/tauri.release.conf.json
 
   vscode:
     runs-on: ubuntu-latest

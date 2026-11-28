@@ -2,3 +2,6 @@
 node_modules/
 src-tauri/target/
 src-tauri/gen/
+# The updater's signing key: only in GitHub secrets, never here.
+*.key
+*.key.pub
