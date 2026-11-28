@@ -708,3 +708,6 @@
 2026-11-28T18:00 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 4,643,687 tokens | 970 s | $0.20 | headroom-exam.toml d0d6ea331103 | arm lean-short
 2026-11-28T18:05 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 4,342,815 tokens | 1196 s | $0.15 | headroom-exam.toml d0d6ea331103 | arm s22-all
 2026-11-28T18:07 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 7,853,949 tokens | 1471 s | $0.36 | headroom-exam.toml d0d6ea331103 | arm bare
+2026-11-28T20:05 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 1,732,875 tokens | 430 s | $0.07 | headroom-exam.toml d0d6ea331103 | arm x-apex
+2026-11-28T20:05 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 1,624,891 tokens | 453 s | $0.08 | headroom-exam.toml d0d6ea331103 | arm x-apex
+2026-11-28T20:06 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 2,317,237 tokens | 488 s | $0.08 | headroom-exam.toml d0d6ea331103 | arm x-apex
