@@ -3,7 +3,8 @@ Standard library only. A piece that uses it copies it beside its own script (`pl
 so an installed hook imports it as a neighbour, the way `python -S` allows.
 
     ev = event()                     the hook's JSON from stdin ({} when there is none or it is not JSON)
-    run(reply)                       main for a hook: reply(ev) -> dict | None, printed as JSON; never raises
+    run(reply)                       main for a hook: reply(ev) -> dict | None, printed as JSON; never raises.
+                                     An error it swallows is logged to hookkit-errors.jsonl in the git folder
     root(ev) / home(top)             the checkout a hook judges (from the event's cwd) / its git folder, for state
     git(top, *args)                  git's stdout, "" on any failure
     load(top, name) / save(...)      a small JSON state file in the git folder: never tracked, one per worktree
@@ -40,14 +41,36 @@ def event() -> dict:
 
 def run(reply) -> None:
     """A hook's main: whatever goes wrong, the session goes on as if the hook were not there."""
+    ev = {}
     try:
-        answer = reply(event())
+        ev = event()
+        answer = reply(ev)
         if answer:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(json.dumps(answer))
+    except Exception as err:
+        swallowed(ev, err)
+    sys.exit(0)
+
+
+ERRORS, KEEP = "hookkit-errors.jsonl", 50
+
+
+def swallowed(ev: dict, err: BaseException) -> None:
+    """The error run() swallowed, one JSON line in the git folder (the newest KEEP kept), so a hook that fails in
+    silence can still be found: watch.swallowed reads it. Never raises."""
+    try:
+        import time
+        import traceback
+        where = traceback.extract_tb(err.__traceback__)[-1:] or [None]
+        line = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "hook": Path(sys.argv[0]).name,
+                "event": str(ev.get("hook_event_name") or ""), "error": f"{type(err).__name__}: {err}"[:300],
+                "line": f"{Path(where[0].filename).name}:{where[0].lineno}" if where[0] else ""}
+        path = home(root(ev)) / ERRORS
+        old = path.read_text(encoding="utf-8").splitlines()[-(KEEP - 1):] if path.is_file() else []
+        path.write_text("\n".join(old + [json.dumps(line)]) + "\n", encoding="utf-8")
     except Exception:
         pass
-    sys.exit(0)
 
 
 def git(top, *args: str, given: dict | None = None) -> str:
@@ -148,6 +171,9 @@ def selftest() -> int:
     bad += ["a hook's GIT_INDEX_FILE reached the sandbox"] * ("README.md" not in git(top, "ls-files"))
     del os.environ["GIT_INDEX_FILE"]
     bad += ["command not read"] * (command({"tool_input": {"command": "ls"}}) != "ls")
+    swallowed({"cwd": str(top), "hook_event_name": "Stop"}, ValueError("boom"))
+    logged = (home(top) / ERRORS).read_text(encoding="utf-8") if (home(top) / ERRORS).is_file() else ""
+    bad += ["a swallowed error was not logged"] * ("ValueError: boom" not in logged or '"Stop"' not in logged)
     return report("HOOKKIT", bad)
 
 
