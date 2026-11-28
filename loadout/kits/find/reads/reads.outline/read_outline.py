@@ -12,7 +12,7 @@ A whole read (no offset, no limit) of a big file is met in one of three modes:
   page    the call goes ahead cut to its first PAGE lines (updatedInput), and the outline rides along as
           additionalContext: no extra turn.
   reader  a whole read by the main session (its hook input has no agent_id) is refused and names the reader agent
-          (`.claude/agents/reader.md` when installed, else Explore) for wide reading; a subagent's read passes.
+          (subagents.lean's lean-reader, or a `.claude/agents/reader.md`, when installed, else Explore) for wide reading; a subagent's read passes.
 A read with an offset or a limit always passes, so the bytes are one call away and nothing is hidden; the answer says
 so. The second identical whole read of a file in a session (same path, size and time) passes: a per-session ledger
 under the temp folder remembers the first. To edit a file, read the lines you change (Edit works after a ranged read)
@@ -136,7 +136,10 @@ def card_hint(told: dict, path: Path) -> str:
 
 
 def reader_agent(told: dict) -> str:
-    return "reader" if (workspace(told) / ".claude" / "agents" / "reader.md").is_file() else "Explore"
+    """The agent a whole read is sent to: subagents.lean's lean-reader (seen live 2026-11-28: it installs lean-reader.md,
+    and a check for reader.md alone named Explore beside it), else a reader.md of the workspace's own, else Explore."""
+    agents = workspace(told) / ".claude" / "agents"
+    return next((name for name in ("lean-reader", "reader") if (agents / (name + ".md")).is_file()), "Explore")
 
 
 def reply(told: dict, mode: str = "deny") -> dict | None:
@@ -242,6 +245,10 @@ def selftest() -> int:
     (tmp / ".claude" / "agents" / "reader.md").write_text("---\nname: reader\n---\n", encoding="utf-8")
     named = (ask("reader", {"cwd": str(tmp)}) or {}).get("hookSpecificOutput", {}).get("permissionDecisionReason", "")
     bad += ["reader mode did not name the installed reader"] * ('subagent_type "reader"' not in named)
+    (tmp / ".claude" / "agents" / "lean-reader.md").write_text("---\nname: lean-reader\n---\n", encoding="utf-8")
+    named = (ask("reader", {"cwd": str(tmp)}) or {}).get("hookSpecificOutput", {}).get("permissionDecisionReason", "")
+    bad += ["reader mode did not name subagents.lean's lean-reader"] * ('subagent_type "lean-reader"' not in named)
+    (tmp / ".claude" / "agents" / "lean-reader.md").unlink()
     # ledger: the second identical whole read in a session passes; another session is refused again
     first, again = ask(told={"session_id": "s-1"}), ask(told={"session_id": "s-1"})
     bad += ["the ledger let the first read through"] * (first is None)

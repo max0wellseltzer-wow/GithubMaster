@@ -558,7 +558,9 @@ def limit(repo: Path) -> int:
         except (OSError, ValueError, AttributeError):
             continue
     share = os.environ.get("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", "")
-    under = int((int(window) - 20000) * (int(share) / 100 if share.isdigit() and 0 < int(share) <= 100 else 0.92)) - UNDER if window.isdigit() else SIZE
+    whole = int(window) - 20000 if window.isdigit() else 0         # the CLI compacts 13,000 under this, or at the override
+    at = min(whole - 13000, int(whole * int(share) / 100)) if share.isdigit() and 0 < int(share) <= 100 else whole - 13000   # seen 2026-11-28
+    under = at - UNDER if window.isdigit() else SIZE
     return min(SIZE, under) if under > 0 else SIZE
 
 
@@ -936,8 +938,16 @@ def selftest() -> int:
     bad += ["a conversation just over the size was not held"] * bool(at_stop(told) is None)
     (tmp / ".claude").mkdir()
     (tmp / ".claude" / "settings.json").write_text('{"autoCompactWindow": 300000}', encoding="utf-8")
-    bad += ["with a 300,000 window the size is not 40,000 under its threshold"] * bool(limit(tmp) != min(SIZE, int(280000 * limit.__defaults__[0]) - UNDER
-                                                                                                    if limit.__defaults__ else limit(tmp)))
+    share = os.environ.pop("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", None)
+    bad += ["with a 300,000 window and no override the size is not 40,000 under 267,000"] * bool(limit(tmp) != min(SIZE, 227000))
+    os.environ["CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"] = "92"
+    bad += ["with a 300,000 window at 92% the size is not 40,000 under 257,600"] * bool(limit(tmp) != min(SIZE, 217600))
+    os.environ["CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"] = "60"
+    (tmp / ".claude" / "settings.json").write_text('{"autoCompactWindow": 100000}', encoding="utf-8")
+    bad += ["with a 100,000 window at 60% the size is not 40,000 under 48,000"] * bool(limit(tmp) != 8000)
+    os.environ.pop("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE")
+    if share is not None:
+        os.environ["CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"] = share
     (tmp / ".claude" / "settings.json").unlink()
 
     told = fresh(name, asked, row("b", 300000, ago=10))                          # r04 probe H: the computer slept inside the wait
