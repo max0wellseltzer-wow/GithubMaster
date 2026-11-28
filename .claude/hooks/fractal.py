@@ -361,16 +361,30 @@ def hook() -> int:
     except ValueError:
         told = {}
     repo = Path(told.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
+    here = Path(__file__).resolve()                          # the copy that runs: .claude/hooks/ or GithubMaster's own
+    if told.get("source") not in ("resume", "fork"):         # they print one line, so they have no graph to wait for
+        try:                                                 # wait for graph_fresh.py as graph_map.py does: start hooks
+            sys.path[:0] = [str(here.parent), str(here.parents[2] / "graphify" / "graphify.base")]   # run at once, and
+            import graph_fresh                               # a fresh clone has no graph.json until it has built one
+            if graph_fresh.aim({"cwd": str(repo)}).resolve() == repo:
+                graph_fresh.keep()                           # its own hook prints what happened; here it only has to end
+        except Exception:
+            pass
     source, db = repo / GRAPH, connect(repo)
     if not source.is_file():
         return 0                                             # no graph, nothing to say, no tokens spent
+    if not db:                                               # the first build took 0.3 s over 753 files (GithubMaster,
+        try:                                                 # 2026-11-28): built now, the first session gets its card,
+            build(repo)                                      # where "in a minute" left it with none
+            db = connect(repo)
+        except Exception:
+            db = None
     seen = db.execute("select v from meta where k='graph_mtime'").fetchone()[0] if db else ""
     stale = seen != str(source.stat().st_mtime_ns)
     if stale:
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
-        subprocess.Popen([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "build", str(repo)], creationflags=flags,
+        subprocess.Popen([sys.executable, "-S", "-B", str(here), "build", str(repo)], creationflags=flags,
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
-    here = Path(__file__).resolve()                          # the copy that runs: .claude/hooks/ or GithubMaster's own
     me = here.relative_to(repo).as_posix() if here.is_relative_to(repo) else here.as_posix()
     told_file, sid = repo / TOLD, str(told.get("session_id") or "")
     shown = told_file.read_text(encoding="utf-8").split() if told_file.is_file() else []
@@ -453,6 +467,12 @@ def selftest() -> int:
     bad += ["a resumed session was shown the root card twice"] * ("@ .  " in again or "find" not in again)
     bad += ["a resume of a session never shown the card got only the short line"] * ("@ .  " not in other)
     bad += ["after a compaction the root card was not shown again"] * ("@ .  " not in start("compact", "s1"))
+    fresh = Path(tempfile.mkdtemp())                         # a fresh clone: the graph, no cards yet
+    (fresh / GRAPH).parent.mkdir(parents=True)
+    (fresh / GRAPH).write_bytes((tmp / GRAPH).read_bytes())
+    run = subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "hook"], capture_output=True,
+                         text=True, input=json.dumps({"cwd": str(fresh), "source": "startup", "session_id": "s9"}))
+    bad += ["the first start, with no cards yet, did not show the root card"] * ("@ .  " not in run.stdout)
     for line in bad:
         print("  " + line)
     print("FRACTAL FAILED" if bad else f"FRACTAL OK ({info['cards']} cards, root {len(root.encode())} bytes)")
