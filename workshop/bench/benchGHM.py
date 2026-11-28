@@ -679,7 +679,8 @@ def exam_home(given: dict | None) -> dict:
 
 def own_runs(paths: list[Path]) -> list[Path]:
     """Transcripts that are somebody's work: a bench session's own (its folder name holds EXAM_TAG) are left out."""
-    return [path for path in paths if EXAM_TAG not in path.parent.name and EXAM_TAG not in path.parent.parent.name]
+    # Any part of the path: a subagent's transcript lies two folders further down (<folder>/<session>/subagents/).
+    return [path for path in paths if not any(EXAM_TAG in part for part in path.parts)]
 
 
 def sitter(repo: Path, model: str, sources: str = "project", build: bool = False, settings: dict | None = None,
@@ -821,7 +822,9 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
             text, late = error.stdout or "", True
             text = text.decode("utf-8", "replace") if isinstance(text, bytes) else text
         seconds = round(time.time() - start)
-        if given.get("CLAUDE_CONFIG_DIR") == str(BENCH_HOME) and re.search(NOT_LOGGED_IN, text[-4000:], re.I):
+        worked = any(e.get("type") == "result" and not e.get("is_error") for e in stream_events(text))
+        # Only a run that did not work: an answer that merely names an "oauth token" is no lost login.
+        if given.get("CLAUDE_CONFIG_DIR") == str(BENCH_HOME) and not worked and re.search(NOT_LOGGED_IN, text[-4000:], re.I):
             HOME_LOST.append("the login did not survive a temp CLAUDE_CONFIG_DIR")      # then once more, in the real home
             continue
         break
@@ -897,6 +900,10 @@ def exam_talk(repo: Path, steps: list[dict], model: str, sources: str = "project
     per prompt sent, each `usage` that turn alone (so costs add up across a /clear) with its turn number and role."""
     given, out, talker, last, idle = exam_home(env), [], None, {}, 0
     words = sitter(repo, model, sources, build, settings, implements, effort, budget, ("--input-format", "stream-json", *more))
+    if any(str(step.get("say", "")).startswith("/") for step in steps):
+        # --disable-slash-commands turns /compact and /clear away too ("isn't available in this environment", seen live
+        # 2026-11-28 on 2.1.332): the cut never happened and recall after it read RIGHT.
+        words = [word for word in words if word != "--disable-slash-commands"]
     kept = Path(tempfile.gettempdir()) / "exam-transcripts" / f"{time.strftime('%Y%m%d-%H%M%S')}-{repo.name}-talk-{time.time_ns() % 100000}.jsonl"
     kept.parent.mkdir(exist_ok=True)
     try:
@@ -921,6 +928,9 @@ def exam_talk(repo: Path, steps: list[dict], model: str, sources: str = "project
                                      "effort": effort, "config": "temp" if given.get("CLAUDE_CONFIG_DIR") == str(BENCH_HOME) else "home",
                                      "levers": {name: given[name] for name in LEVERS if name in given},
                                      **({"stop": why, "error": True} if why else {})})
+                if step.get("role") in ("compact", "clear") and re.search(r"isn't available|not available|unknown (slash )?command", got["reply"], re.I):
+                    why = "cut refused"                     # a cut that was not made is no cut: the rest would read as recall
+                    got["usage"].update({"stop": why, "error": True})
                 opened = got["usage"].get("first_request") or {}
                 if idle and opened:          # the first request after the idle time: what a return costs, at both write prices
                     units = lambda write: round(opened["in"] + opened["cache_write"] * write + opened["cache_read"] * read_price(model))  # noqa: E731
@@ -1339,11 +1349,17 @@ def talk_selftest() -> bool:
             self.first = (event("autocompact_state", value={"effective_window": 80000, "threshold": 67000, "source": "env"})
                           + event("system", subtype="init", claude_code_version="9.9.9"))
             assert "--input-format" in words and "--no-session-persistence" not in words
+            self.slashless = "--disable-slash-commands" in words or Fake.refuse
+
+        refuse = False
 
         def say(self, text, limit):
             use = {"m": {"inputTokens": 1, "outputTokens": 2, "cacheReadInputTokens": 30, "cacheCreationInputTokens": 40,
                          "cacheCreationEphemeral5mInputTokens": 40, "thinkingTokens": 5, "costUSD": 0.01}}
             head, self.first = self.first, ""
+            if text.startswith("/") and self.slashless:     # as the CLI answers under --disable-slash-commands
+                said = f"{text} isn't available in this environment."
+                return head + event("result", num_turns=0, session_id=self.session, result=said), ""
             if text == "/clear":
                 self.known, self.session = "", self.session + "c"
                 return head + event("conversation_reset") + event("result", num_turns=0, session_id=self.session, local_command="clear"), ""
@@ -1380,6 +1396,9 @@ def talk_selftest() -> bool:
         record = Path(tmp) / "exams.txt"
         exam(repo, {"q": [q]}, "none", record, talk=lambda *a, **k: exam_talk(*a, **k, spawn=Fake), quiet=True)
         line = record.read_text(encoding="utf-8").splitlines()[-1]
+        Fake.refuse = True                       # a CLI that turns the cut away: the talk stops there, no answer read
+        refused = exam_talk(repo, talk_plan(q, "clear"), "none", spawn=Fake)
+        Fake.refuse = False
         ran = []
         def sit(arm: str, tags: dict) -> float:
             ran.append((tags["round"], tags["pos"], arm, tags["exp"]))
@@ -1393,6 +1412,7 @@ def talk_selftest() -> bool:
     apart = rent([{**old, "arm": "p"}, {**old, "arm": "p~a"}, {**old, **new, "arm": "p"}, {**old, **new, "arm": "p~a"}])
     return (marks == {"Q01": "RIGHT", "Q02": "INVENTED", "Q03": "STALE", "Q04": "WRONG", "Q05": "UNKNOWN"}
             and exam_marks("Q02: none", truth)["Q02"] == "RIGHT" and exam_marks("Q01: 47110", truth)["Q01"] == "WRONG"
+            and len(refused) == 2 and refused[-1]["usage"]["stop"] == "cut refused" and refused[-1]["usage"]["role"] == "clear"
             and [got[b][0] for b in ("none", "compact", "clear", "handoff", "fresh")] == ["RIGHT", "RIGHT", "UNKNOWN", "RIGHT", "UNKNOWN"]
             and [got[b][1] for b in ("none", "compact", "clear", "handoff", "fresh")] == [2, 3, 3, 4, 2]
             and abs(got["clear"][2] - 0.02) < 1e-9 and waited == [7]
@@ -1409,7 +1429,8 @@ def talk_selftest() -> bool:
             and plan_bracket({"seven_day": 40.0, "resets_at": 1}, {"seven_day": 41.5, "resets_at": 1}, True)["plan_delta"] == {"seven_day": 1.5}
             and plan_bracket({"seven_day": 40.0}, {"seven_day": 41.0}, False)["plan_void"] == "other sessions"
             and plan_bracket(None, {"seven_day": 41.0}, True) == {"plan_void": "null meter"}
-            and own_runs([Path("p/-tmp-ghm-exam-x-q/s.jsonl"), Path("p/-home-me/s.jsonl")]) == [Path("p/-home-me/s.jsonl")])
+            and own_runs([Path("p/-tmp-ghm-exam-x-q/s.jsonl"), Path("p/-home-me/s.jsonl"),
+                          Path("p/-tmp-ghm-exam-x-q/s/subagents/a.jsonl")]) == [Path("p/-home-me/s.jsonl")])
 
 
 def rent(rows: list[dict] | None = None) -> list[str]:
