@@ -14,5 +14,5 @@ Output line format (one per line, no blank lines, no headers, no numbering):
 S = under 1h, M = a day, L = bigger.
 
 Count rule: output line count == input line count. Verify with `wc -l`.
-No idea may duplicate another in /tmp/claude-0/-home-user-GithubMaster/dfc7faa5-343d-50ac-8c35-3848eafc0f99/scratchpad/ideas/all.md beyond the one you are replacing (grep to check).
+No idea may duplicate another in the whole list (IDEAS_1000.md) beyond the one you are replacing (grep to check).
 Last line of reply: `kept N, sharpened N, cut+replaced N`.
