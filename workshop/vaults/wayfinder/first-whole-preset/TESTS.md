@@ -22,8 +22,8 @@ contest decided Nov 24 2026 on clean copies (82 runs, 36 arms, sonnet, wide task
 [r1-bottom] race-rtk 0.575, race-helper 0.536 (started no helper), race-resume 0.494, race-longrun 0.493, race-indra 0.485
 [r1-pattern] the 10 entries under $0.41 all cut the tool list and none compacted; all 12 others compacted once (window 100,000); 1 round
 [not-shown] nothing about long work is measured yet: the tasks run 2-6 min and compact at most once
-[hybrids] 8 cross-* presets built Nov 24 before round 1 was read, not run; cross-prefix-rtk, cross-cards-helper, cross-long-helper carry a parent that lost round 1
-[heirs] 6 heir-* presets built Nov 24 after round 1 was read, each follows a named lead (all-short, all-early, all-trimmed, start-small, sutra-recipes, long-dry); not run
+[hybrids] 8 cross-* presets built Nov 24 before round 1 was read; run in the contest after round 1 (ticket 17's table: 1 to 3 runs each, against bare on the wide task from -32% to +9%); cross-prefix-rtk, cross-cards-helper, cross-long-helper carry a parent that lost round 1; was: not run
+[heirs] 6 heir-* presets built Nov 24 after round 1 was read, each following a named lead; run in the contest (ticket 17's table): heir-all-trimmed -37% 5/5, heir-start-small -28% 5/5, heir-all-early -30% 3/3, heir-long-dry -26% 3/3, heir-all-short -42% but 4/5 right (out by rule 3), heir-sutra-recipes -4% 1 run; was: not run
 [field] 38 contestants = bare, lean-long, lean-deep, lean-lang + 20 race-* + 8 cross-* + 6 heir-*; full table in the perm handoffs note of Nov 24 08:45
 [winner] race-short median 0.267 (5/5 right, 0.235-0.289) vs bare 0.447 (0.417-0.474) = -40%, RECEIPT; lean-long 0.299 (0.275-0.322) = -33%, RECEIPT; ranges of the two touch, 22-23 of 25 pairings favour race-short; cause known: 5-minute cache write 1.25x vs 1-hour 2x
 [winner-use] nobody pauses -> race-short; a person in the session -> lean-long; because a pause over 5 min rebuilds the cache (ticket 15: 1.261x on Max's 400 transcripts)
