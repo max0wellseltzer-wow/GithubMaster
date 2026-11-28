@@ -1,0 +1,219 @@
+{
+  "name": "githubmaster",
+  "displayName": "GithubMaster",
+  "description": "Sets up and checks the workspace that Claude Code sessions work in: stacks, faults, missing tools and usage.",
+  "version": "0.1.0",
+  "publisher": "githubmaster",
+  "license": "SEE LICENSE IN README.md",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/max0wellseltzer-wow/GithubMaster.git",
+    "directory": "apps/vscode"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "claude",
+    "claude code",
+    "workspace",
+    "githubmaster"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Status checks only read the workspace. Actions that install, change or remove files need a trusted folder."
+    }
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "githubmaster",
+          "title": "GithubMaster",
+          "icon": "media/ghm.svg"
+        }
+      ]
+    },
+    "views": {
+      "githubmaster": [
+        {
+          "id": "githubmaster.workspace",
+          "name": "Workspace and stacks"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "githubmaster.setUp",
+        "title": "Set up workspace",
+        "category": "GithubMaster"
+      },
+      {
+        "command": "githubmaster.applyStack",
+        "title": "Apply stack…",
+        "category": "GithubMaster"
+      },
+      {
+        "command": "githubmaster.showPlan",
+        "title": "Show plan…",
+        "category": "GithubMaster"
+      },
+      {
+        "command": "githubmaster.runDoctor",
+        "title": "Run doctor",
+        "category": "GithubMaster"
+      },
+      {
+        "command": "githubmaster.installTools",
+        "title": "Install missing tools",
+        "category": "GithubMaster"
+      },
+      {
+        "command": "githubmaster.showUsage",
+        "title": "Show usage",
+        "category": "GithubMaster"
+      },
+      {
+        "command": "githubmaster.update",
+        "title": "Update GithubMaster",
+        "category": "GithubMaster"
+      },
+      {
+        "command": "githubmaster.uninstall",
+        "title": "Uninstall from this workspace",
+        "category": "GithubMaster"
+      },
+      {
+        "command": "githubmaster.openDashboard",
+        "title": "Open dashboard",
+        "category": "GithubMaster"
+      },
+      {
+        "command": "githubmaster.copyInstallCommand",
+        "title": "Copy one-line install command",
+        "category": "GithubMaster"
+      },
+      {
+        "command": "githubmaster.installGhm",
+        "title": "Install GithubMaster",
+        "category": "GithubMaster"
+      },
+      {
+        "command": "githubmaster.setPath",
+        "title": "Set path to the ghm command",
+        "category": "GithubMaster"
+      },
+      {
+        "command": "githubmaster.refresh",
+        "title": "Refresh",
+        "category": "GithubMaster",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "githubmaster.statusClick",
+        "title": "Show GithubMaster status",
+        "category": "GithubMaster"
+      },
+      {
+        "command": "githubmaster.setUpHere",
+        "title": "Set up GithubMaster here",
+        "category": "GithubMaster"
+      },
+      {
+        "command": "githubmaster.applyStackHere",
+        "title": "Apply to this workspace…",
+        "category": "GithubMaster"
+      },
+      {
+        "command": "githubmaster.installToolsHere",
+        "title": "Install tools",
+        "category": "GithubMaster"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "githubmaster.statusClick",
+          "when": "false"
+        },
+        {
+          "command": "githubmaster.setUpHere",
+          "when": "false"
+        },
+        {
+          "command": "githubmaster.applyStackHere",
+          "when": "false"
+        },
+        {
+          "command": "githubmaster.installToolsHere",
+          "when": "false"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "githubmaster.refresh",
+          "when": "view == githubmaster.workspace",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "githubmaster.installToolsHere",
+          "when": "view == githubmaster.workspace && viewItem == ghmMissing",
+          "group": "0_ghm"
+        },
+        {
+          "command": "githubmaster.applyStackHere",
+          "when": "view == githubmaster.workspace && viewItem == ghmStack",
+          "group": "0_ghm"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "GithubMaster",
+      "properties": {
+        "githubmaster.command": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "How to run GithubMaster's `ghm` command. Leave empty to find it automatically. A string is one program, or a program and its arguments separated by spaces. An array is the program first, then each argument: `[\"python3\", \"/home/me/.githubmaster/home/loadout/ghmGHM.py\"]`. Use the array form for a path with spaces."
+        },
+        "githubmaster.autoCheck": {
+          "type": "boolean",
+          "default": true,
+          "description": "Check the workspace on startup, when its settings or stack files change, and again every few minutes."
+        },
+        "githubmaster.checkIntervalMinutes": {
+          "type": "number",
+          "default": 10,
+          "minimum": 1,
+          "maximum": 1440,
+          "description": "Minutes between automatic checks. Used only when auto check is on."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^3.2.0"
+  }
+}
