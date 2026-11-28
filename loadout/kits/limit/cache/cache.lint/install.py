@@ -136,9 +136,12 @@ def selftest() -> int:
     code = _repo({"fails": "import json, sys\nprint('session', json.load(sys.stdin)['session_id'])\nsys.exit(1)\n",
                   "slow": "import time\ntime.sleep(2)\nprint('slow but steady')\n"})
     _wire(code, [{"hooks": [{"type": "command", "command": _cmd("fails")}, {"type": "command", "command": _cmd("slow")}]}])
+    # The short timeout is for `slow` alone: on Windows a Python start through cmd.exe can take more than 0.5 s,
+    # so `fails` ran under it timed out (-1) as well as exiting 1, and the check failed there (2026-11-28).
+    got = {_name(row): row for row in cache_lint.lint(code, wait=0.05) if _name(row) == "fails"}
     saved, cache_lint.TIMEOUT = cache_lint.TIMEOUT, 0.5
     try:
-        got = {_name(row): row for row in cache_lint.lint(code, wait=0.05)}
+        got.update({_name(row): row for row in cache_lint.lint(code, wait=0.05) if _name(row) == "slow"})
     finally:
         cache_lint.TIMEOUT = saved
     bad += ["a hook that exits 1 was judged, or not counted as exit 1"] * bool(
