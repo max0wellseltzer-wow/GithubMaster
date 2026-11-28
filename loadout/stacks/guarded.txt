@@ -4,7 +4,7 @@ guards/layout/layout.project
 checks/gate/gate.base
 checks/sweep/sweep.project
 guards/rules/rules.base
-kits/graphify/graphify.base
+kits/find/graphify/graphify.base
 guards/dupes/dupes.graph
 checks/dupes/dupes.clones
 checks/rebuild/rebuild.island

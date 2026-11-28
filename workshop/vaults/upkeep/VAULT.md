@@ -21,7 +21,7 @@ Every command is run from the GithubMaster checkout (or a worktree of it). In Po
 | GithubMaster's own 29 checks | `python workshop/bench/checkupGHM.py` |
 | every piece's own selftest (seconds) | `python workshop/bench/benchGHM.py --selftests` |
 | every pair of pieces and every stack (slow) | `python workshop/bench/benchGHM.py` |
-| where something is, before grep or opening files | `python loadout/kits/fractal/fractal.base/fractal.py find "<words>"`, then `open "<id>"` |
+| where something is, before grep or opening files | `python loadout/kits/find/fractal/fractal.base/fractal.py find "<words>"`, then `open "<id>"` |
 | what a change would touch | `graphify affected <name>` |
 
 ## After a change: before it is committed
