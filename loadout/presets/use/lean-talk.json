@@ -7,6 +7,7 @@
     "rtk.base",
     "plugins.lean",
     "graphify.base",
+    "graphify.nomcp",
     "fractal.base",
     "fractal.rules",
     "trim.pointer",
@@ -66,15 +67,11 @@
       "how": "claude plugin marketplace add JuliusBrussee/caveman, then claude plugin install caveman@caveman"
     },
     {
-      "needs": "hand:the graphify server",
-      "how": "the first session in the repo may ask whether to use the servers in .mcp.json: say yes"
-    },
-    {
       "needs": "hand:a conversation that must carry over",
       "how": "type /mattpocock-skills:handoff yourself before /clear or a new session: Claude may not start that skill"
     }
   ],
-  "leaves_out": "helpers, memory notes, the vault, the commit gate; graphify's map at start (cards do it)",
+  "leaves_out": "helpers, memory notes, the vault, the commit gate; graphify's map at start (cards do it); graphify's MCP server (graphify.nomcp, as in lean-long)",
   "needs": [
     {
       "needs": "plugin:caveman@caveman",
