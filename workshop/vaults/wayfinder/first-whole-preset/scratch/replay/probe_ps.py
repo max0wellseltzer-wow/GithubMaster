@@ -9,7 +9,7 @@ loadout, repo = Path(sys.argv[1]), Path(__file__).parent / "probe-ps"
 shutil.rmtree(repo, ignore_errors=True)
 repo.mkdir()
 subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-subprocess.run([sys.executable, "-B", str(loadout / "kits/trim/trim.pointer/install.py"), str(repo)], check=True)
+subprocess.run([sys.executable, "-B", str(loadout / "kits/shrink/trim/trim.pointer/install.py"), str(repo)], check=True)
 prompt = ("Call the PowerShell tool once with exactly this command, then answer with the one word done:\n"
           "1..400 | ForEach-Object { \"line $_ \" + ('x' * 40) }")
 done = subprocess.run(

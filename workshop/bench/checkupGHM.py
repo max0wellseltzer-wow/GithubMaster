@@ -30,7 +30,17 @@ import applyGHM  # noqa: E402
 KINDS = ("starts", "guards", "checks", "kits")
 CODE = [p for root in (G, GM / "workshop" / "bench", GM / "workshop" / "vaults") for p in sorted(root.rglob("*.py"))
         if "skeleton" not in p.parts]
-PIECES = sorted(p for kind in KINDS for p in (G / kind).glob("*/*") if p.is_dir())
+def piece_dirs(kind: str) -> list[Path]:
+    """A kind's piece folders: `<kind>/<thing>/<piece>`, or one group folder deeper (`kits/<group>/<thing>/<piece>`):
+    a folder holding folders named for it (`deny/deny.base`) is a thing folder, and its pieces are those."""
+    out = []
+    for p in sorted(q for q in (G / kind).glob("*/*") if q.is_dir()):
+        inner = [c for c in sorted(p.iterdir()) if c.is_dir() and c.name.split(".")[0].split("+")[0] == p.name]
+        out += inner or [p]
+    return out
+
+
+PIECES = sorted(p for kind in KINDS for p in piece_dirs(kind))
 HOOKS = sorted([p for piece in PIECES if (piece / "install.py").is_file() for p in piece.glob("*.py") if p.name != "install.py"]
                + [G / "guards" / "layout" / "guard.py"])       # the files installers copy into a workspace
 SHORT = {piece.name for piece in PIECES}
@@ -117,14 +127,18 @@ def docstring() -> list:
 
 
 def shape() -> list:
-    """A piece is <kind>/<thing>/<thing>.<variant>/."""
+    """A piece is <kind>/<thing>/<thing>.<variant>/, and a kit sits one folder deeper, in its group:
+    kits/<group>/<thing>/<thing>.<variant>/ (the groups: README, "The kit groups")."""
     return [f"{rel(piece)} is not named {piece.parent.name}.<variant>" for piece in PIECES
-            if not piece.name.startswith(piece.parent.name + ".")]
+            if not piece.name.startswith(piece.parent.name + ".")] + \
+           [f"{rel(piece)} is a kit outside a group: move its folder into loadout/kits/<group>/ (README, The kit groups)"
+            for piece in PIECES if piece.parents[1] == G / "kits" and (piece / "install.py").is_file()]
 
 
 def stdlib() -> list:
     """A hook runs as `python -S`, without installed packages: it may import only the standard library and its neighbours."""
     ours = {p.stem for p in CODE} | {"session_guard"}       # guard.py under the name it is installed as
+    ours |= {"focus"}       # written beside the recall hooks by recall.focus/install.py from longrun's page: stdlib only (tiktoken is tried, not needed)
     return [f"{rel(path)} imports {name}" for path in HOOKS for node in ast.walk(tree(path))
             for name in ([a.name for a in node.names] if isinstance(node, ast.Import) else
                          [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
@@ -139,9 +153,13 @@ def in_place() -> list:
 
 PROJECT = {     # hook files that serve the repository and not one checkout of it, and why: these do not turn to a worktree
     "rtk_guard.py": "reads the permission rules in force, which are the main checkout's",
+    "read_ledger.py": "keeps one file a session, named by its session_id, under the main checkout's .claude/ledger/: it judges no checkout",
+    "stop_decider.py": "keeps one flag a session, named by its session_id, under the main checkout's .claude/ledger/: it judges no checkout",
     "subagent_start.py": "runs the main checkout's SessionStart hooks and hands each the event, so each turns for itself",
     "skills_start.py": "prints the repo's list of skills, which is the owner's and the same in every checkout",
+    "forced_rules.py": "prints the repo's forced languages (.claude/forced/), which are the owner's and the same in every checkout",
     "graph_repos.py": "keeps one graph across repos, named for the main checkout",
+    "changed_tests.py": "is no hook: a check line the gate runs with cwd at the checkout the gate turned to, and its root is git's toplevel of cwd",
     "herdr_guard.py": "judges a command by the folder the event names against every checkout of the repository, "
                       "which it asks git for (checkouts()): it turns its own way, for the root and all its worktrees at once",
 }
@@ -252,10 +270,12 @@ def incidents() -> list:
 
 
 def kinds() -> list:
-    """README's table of kinds names exactly the folders of loadout/."""
-    named = set(re.findall(r"^\| `(\w+)/` \|", read("README.md"), re.M))
+    """README's table of kinds names exactly the folders of loadout/, each once."""
+    rows = re.findall(r"^\| `(\w+)/` \|", read("README.md"), re.M)
+    named = set(rows)
     have = {p.name for p in G.iterdir() if p.is_dir()}
     return [f"loadout/{name}/ is not in README's kinds" for name in sorted(have - named)] + \
+           [f"README's kinds has {rows.count(name)} rows for {name}/" for name in sorted(named) if rows.count(name) > 1] + \
            [f"README names the kind {name}/, which is not a folder" for name in sorted(named & set(KINDS + ("stacks", "practices")) - have)]
 
 
@@ -315,7 +335,7 @@ def backup() -> list:
 # ---- The words. The checks above prove the pieces work; these prove what is written about them is still true.
 # What they read: every page a newcomer is sent to, and every docstring. Not the archive (history), not
 # practices (Max's words, quoted as said), not insight notes (other people's words), not the handoff vault
-# (what a session saw then).
+# (what a session saw then), not a research run (it names pieces it proposes, which do not exist yet).
 HERE = ("loadout", "workshop", ".githooks", "bench", "maps", "vaults", "presets", *KINDS, "stacks", "practices")
 ELSEWHERE = ("docs/", "src/", "tests/", "tools/", "config/", "memory/", "dash/", "data/", "scratch/", "graphify-out/",
              ".claude/", ".obsidian/", ".git/", "~", "http")       # a path in a workspace, or outside this PC's GithubMaster
@@ -326,7 +346,7 @@ def pages() -> dict:
     """Every text a reader is sent to, by its repo path: the markdown and stack files, and each code file's docstrings."""
     if not WORDS:
         roots = (G, GM / "workshop" / "bench", GM / "workshop" / "maps", GM / "workshop" / "vaults")
-        skip = {"archived", "insights", "demo", "practices", "perm handoffs"}
+        skip = {"archived", "insights", "demo", "practices", "perm handoffs", "research"}
         docs = [GM / "README.md"] + sorted(p for root in roots for kind in ("*.md", "*.txt") for p in root.rglob(kind)
                                            if not skip & set(p.parts))
         WORDS.update({rel(p): p.read_text(encoding="utf-8", errors="replace") for p in docs if p.is_file()})
@@ -352,6 +372,8 @@ def paths() -> list:
     for page, text in pages().items():
         for word, rooted in sorted(named(text)):
             if not rooted and (word.startswith(ELSEWHERE) or word.split("/")[0] not in HERE):   # only a path written as here
+                continue
+            if word.startswith(".claude/worktrees/"):     # a session's worktree is removed when its work is merged: a log names one that was
                 continue
             if not any((base / word).exists() for base in (GM, G, GM / "workshop", (GM / page).parent)):
                 out.append(f"{page} names {word}, which is not there")

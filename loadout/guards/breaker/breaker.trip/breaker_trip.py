@@ -1,0 +1,136 @@
+"""A shell command that failed the same way three times running is refused until something changes.
+
+    PreToolUse, PostToolUse and PostToolUseFailure hook:  python -S -B .claude/hooks/breaker_trip.py
+    python breaker_trip.py --selftest
+
+The circuit breaker of distributed systems (Nygard, "Release It!"): a caller that keeps calling a service that keeps
+failing is cut off, so the failure costs nothing more, and is let through once in a while to see whether the service
+is back. Here the caller is a session and the service is a shell command. A retry of a command that just failed, with
+no file edited in between, fails again, and every retry is a turn: the output is written to the prompt cache and read
+back on all later turns.
+
+    closed      the command runs. Each failure with the same error as the last one counts; another error starts at 1
+    open        after TRIP failures running the next identical command is refused, with the count and the two ways out
+    half-open   the refusal lets one more through, for what changed outside the session (a server came up, the owner
+                fixed something). If that fails too the circuit is open again
+    reset       the command succeeds, or any file is edited by the session: an edit is the change a retry waits for
+
+"The same error" ignores digits, so a time, a port or a process id in the message does not make it a new one. Counted
+per session and per agent; a subagent's failures never open the lead's circuit. An interrupted command is not a
+failure. TRIP is 3: the session that wrote this file chose it and Max kept it ("Yes", 2026-11-27). GHM_BREAKER_AFTER in
+the session's environment (the installer's `--after N` writes it in the workspace's settings) sets another. Not
+caught: the same command retried with a space of difference is the same command, but one with a flag added is a new
+one, and so is the same failure reached by another command.
+Seen live on 2026-11-24 (one haiku session, Claude Code on Linux): a command exiting 7 ran three times and the fourth
+was refused. On a Claude Code without the PostToolUseFailure event nothing is ever counted and nothing is refused.
+State: one small JSON per session in the system temp folder; nothing is written in the repo. Standard library only.
+"""
+
+import hashlib
+import json
+import os
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+TRIP = 3
+HOME = Path(tempfile.gettempdir()) / "ghm-breaker"
+SHELLS, EDITS = ("Bash", "PowerShell"), ("Edit", "Write", "MultiEdit", "NotebookEdit")
+OWNER = os.environ.get("GHM_OWNER") or "the owner"
+
+
+def blur(error: str) -> str:
+    """A fingerprint of an error without what differs from run to run (times, ports, ids, addresses)."""
+    return hashlib.sha256(re.sub(r"0x[0-9a-f]+|\d+", "#", error.lower()).encode("utf-8", "replace")).hexdigest()[:16]
+
+
+def reply(told: dict, after: int = TRIP, home: Path = HOME) -> dict | None:
+    event, tool = told.get("hook_event_name"), told.get("tool_name")
+    state = home / (re.sub(r"[^A-Za-z0-9_-]", "", str(told.get("session_id") or ""))[:80] or "none")
+    if event == "PostToolUse" and tool in EDITS:
+        state.unlink(missing_ok=True)                        # something changed: every circuit closes
+        return None
+    command = " ".join(str((told.get("tool_input") or {}).get("command") or "").split())
+    if tool not in SHELLS or not command:
+        return None
+    try:
+        fails = json.loads(state.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        fails = {}
+    key = f"{told.get('agent_id') or ''}|{command}"
+    was, answer = fails.get(key) or {}, None
+    if event == "PostToolUseFailure" and not told.get("is_interrupt"):
+        error = blur(str(told.get("error") or ""))
+        fails[key] = {"n": was.get("n", 0) + 1 if was.get("error") == error else 1, "error": error}
+    elif event == "PostToolUse" and was:
+        del fails[key]
+    elif event == "PreToolUse" and was.get("n", 0) >= after:
+        fails[key] = {**was, "n": after - 1}                 # half-open: sent again, it runs once more
+        answer = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason":
+                  f"REFUSED by breaker.trip: this exact command failed {was['n']} times running with the same error, and no "
+                  f"file was edited in between. Another try fails the same way. Change what makes it fail (a file, or the "
+                  f"command), or tell {OWNER} what blocks you. If something outside this session changed, send the same "
+                  f"command again: it runs once more."}}
+    else:
+        return None
+    state.parent.mkdir(parents=True, exist_ok=True)
+    state.write_text(json.dumps(fails), encoding="utf-8")
+    return answer
+
+
+def selftest() -> int:
+    bad, home = [], Path(tempfile.mkdtemp())
+    def say(event, command="pytest -q", tool="Bash", session="s1", **more):
+        return reply({"hook_event_name": event, "session_id": session, "tool_name": tool,
+                      "tool_input": {"command": command}, **more}, TRIP, home)
+    fail = lambda error="1 failed in 0.52s", **more: say("PostToolUseFailure", error=error, **more)      # noqa: E731
+    refused = lambda got: bool(got) and got["hookSpecificOutput"]["permissionDecision"] == "deny"          # noqa: E731
+    fail(), fail()
+    bad += ["a command that failed twice was refused"] * (say("PreToolUse") is not None)
+    fail("1 failed in 0.71s")                                # the third time, the same error but for its digits
+    third = say("PreToolUse", "pytest   -q")                 # and spaced differently: still the same command
+    bad += ["a command that failed three times the same way ran a fourth time"] * (not refused(third))
+    reason = third["hookSpecificOutput"]["permissionDecisionReason"] if third else ""
+    bad += ["the refusal does not give the count and both ways out"] * (
+        "3 times" not in reason or "send the same command again" not in reason or "Change what makes it fail" not in reason)
+    bad += ["after a refusal the command could not be tried once more (half-open)"] * (say("PreToolUse") is not None)
+    fail()
+    bad += ["a half-open try that failed did not open the circuit again"] * (not refused(say("PreToolUse")))
+    bad += ["another command was refused"] * (say("PreToolUse", "pytest -q tests/a.py") is not None)
+    bad += ["a subagent was refused for the lead's failures"] * (say("PreToolUse", agent_id="sub1") is not None)
+    bad += ["another session was refused"] * (say("PreToolUse", session="s2") is not None)
+    fail(), fail(), fail()
+    say("PostToolUse", "x", tool="Edit")
+    bad += ["an edit did not close the circuit"] * (say("PreToolUse") is not None)
+    fail(), fail(), say("PostToolUse"), fail()
+    bad += ["a success did not start the count again"] * (say("PreToolUse") is not None)
+    say("PostToolUse", "x", tool="Write")
+    fail("ModuleNotFoundError: a"), fail("ModuleNotFoundError: a"), fail("SyntaxError: b")
+    bad += ["three failures with two different errors opened the circuit"] * (say("PreToolUse") is not None)
+    say("PostToolUse", "x", tool="Write")
+    fail(), fail(), fail(is_interrupt=True)
+    bad += ["an interrupted command was counted as a failure"] * (say("PreToolUse") is not None)
+    say("PostToolUse", "x", tool="Write")
+    fail(), fail()
+    bad += ["a limit of 2 did not refuse after two"] * (not refused(reply(
+        {"hook_event_name": "PreToolUse", "session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "pytest -q"}}, 2, home)))
+    bad += ["a tool that is not a shell was answered"] * (say("PreToolUse", tool="Read") is not None)
+    for item in bad:
+        print("  " + item)
+    print("BREAKER TRIP FAILED" if bad else "BREAKER TRIP OK")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--selftest"]:
+        sys.exit(selftest())
+    try:
+        limit = os.environ.get("GHM_BREAKER_AFTER") or ""
+        answer = reply(json.loads(sys.stdin.read() or "{}"), int(limit) if limit.isdigit() and int(limit) else TRIP)
+        if answer:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+            print(json.dumps(answer))
+    except Exception:                                        # whatever went wrong, the command is not refused for it
+        pass
+    sys.exit(0)

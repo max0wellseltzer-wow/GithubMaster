@@ -13,8 +13,11 @@ another's entries.
     check(repo, commands)          config/checks.txt: commands that must pass before a session ends
                                    (checks/gate/gate.base runs them). The list is protected here: only
                                    an installer adds a line, and no session edits or removes one.
-    unhook(repo, needle)           .claude/settings.json: a piece removes its own retired hook
+    unhook(repo, needle, matcher)  .claude/settings.json: a piece removes its own retired hook; with `matcher`,
+                                   only the groups on exactly that matcher
     piece(path)                    another piece's install.py, imported by path
+    find_piece(name)               a piece's folder by its name (`rtk.base`), at any depth under loadout/; the old
+                                   path form (`kits/shrink/rtk/rtk.base`) a stack.txt records is read by its last part
     allow_new(repo, patterns)      config/allowed-new.txt: where a kit's files may go, which
                                    every layout guard reads, so a kit's files are never strays
     ignore(repo, lines)            .gitignore
@@ -36,6 +39,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -43,6 +47,7 @@ SCHEMA = "https://json.schemastore.org/claude-code-settings.json"
 CHECKS = "config/checks.txt"
 PROTECTED = "config/do-not-edit.txt"
 PYTHON_FLAGS = re.compile(r"^python(\s+-[A-Za-z]+)*\s+")
+SCRIPT_FOLDER = re.compile(r'"?[^"\s]*[\\/]([\w.+-]+\.py)"?')      # "<any folder>/x.py" -> x.py
 # A hook's `timeout`, in seconds. Claude Code gives a command hook 600, and 30 on UserPromptSubmit
 # (code.claude.com/docs/en/hooks, read 2026-11-17). Every hook an installer writes gets three times that;
 # a timeout already written on a hook is kept. Running an installer again stamps a workspace made before this.
@@ -96,10 +101,20 @@ def save(target: Path, settings: dict) -> None:
 
 
 def script(group: dict) -> tuple:
-    """What a hook group runs, without python's own flags: `python -B x.py --stop` and
-    `python -S -B x.py --stop` are the same hook."""
+    """What a hook group runs, without python's own flags or the folder the script is in: `python -B x.py --stop`,
+    `python -S -B x.py --stop` and `python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x.py" --stop` are the same hook.
+    No two hook files share a name (checkupGHM), so the name is the hook."""
     return (group.get("matcher"),
-            tuple(PYTHON_FLAGS.sub("python ", hook.get("command", "")) for hook in group.get("hooks", [])))
+            tuple(SCRIPT_FOLDER.sub(r"\1", PYTHON_FLAGS.sub("python ", hook.get("command", "")))
+                  for hook in group.get("hooks", [])))
+
+
+def runs_where_it_lives(group: dict) -> bool:
+    """A hook that runs its script where it lives in this repo, not from a copy in .claude/hooks/: GithubMaster
+    runs its own pieces so (checkupGHM in_place). An install that would add the copy's hook beside it keeps this
+    one, or the hook runs twice (lean-long applied to GithubMaster, 2026-11-24)."""
+    commands = [hook.get("command", "") for hook in group.get("hooks", [])]
+    return bool(commands) and all('"$CLAUDE_PROJECT_DIR/' in c and "/.claude/hooks/" not in c for c in commands)
 
 
 def forms(rules: list) -> list:
@@ -129,6 +144,8 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: 
             for hook in group.get("hooks", []):          # Max, 2026-11-17: three times the time a hook is allowed
                 hook.setdefault("timeout", limit(event, hook))
             same = [i for i, old in enumerate(have) if script(old) == script(group)]
+            if same and runs_where_it_lives(have[same[0]]) and not runs_where_it_lives(group):
+                continue                                      # it already runs where it lives: no copy beside it
             if same:
                 for new, old in zip(group.get("hooks", []), have[same[0]].get("hooks", [])):
                     if "timeout" in old:
@@ -155,6 +172,23 @@ def limits(repo: Path) -> int:
     if bare:
         save(target, settings)
     return len(bare)
+
+
+LOADOUT = Path(__file__).resolve().parent
+
+
+def find_piece(name: str, root: Path = LOADOUT) -> Path:
+    """`rtk.base` -> loadout/kits/<group>/rtk/rtk.base, found at any depth, so a piece can move to another folder.
+    A path (`kits/shrink/rtk/rtk.base`, as old stacks and workspaces record it) is read by its last part.
+    A name with a `+option` falls back to the piece without it. Names are unique: two hits are an error."""
+    name = name.replace("\\", "/").rstrip("/").split("/")[-1]
+    for want in dict.fromkeys([name, name.split("+")[0]]):
+        hits = sorted(path.parent for path in root.rglob(f"{want}/install.py") if "__pycache__" not in path.parts)
+        if len(hits) == 1:
+            return hits[0]
+        if len(hits) > 1:
+            raise LookupError(f"{name}: {len(hits)} pieces carry that name: " + ", ".join(h.relative_to(root).as_posix() for h in hits))
+    raise LookupError(f"{name}: no piece of that name under {root}")
 
 
 def piece(path: Path):
@@ -190,14 +224,32 @@ def start_hook(repo: Path, program: Path) -> str:
     return command
 
 
-def unhook(repo: Path, needle: str) -> int:
+def place(piece: Path, repo: Path, *names: str) -> Path:
+    """Copy a piece's files to <repo>/.claude/hooks/, where a workspace keeps its hooks and its tools. Refused
+    before anything is written: a repo that is no folder (a mistyped path is not made), a file the piece lacks.
+    A copy already there is replaced. Returns the first copy."""
+    repo, missing = Path(repo).resolve(), [name for name in names if not (Path(piece) / name).is_file()]
+    if not repo.is_dir() or missing:
+        raise SystemExit(f"REFUSED: {repo} is not a folder." if not repo.is_dir() else
+                         f"REFUSED: {piece} lacks {', '.join(missing)}. Nothing was written.")
+    dest = repo / ".claude" / "hooks"
+    dest.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        shutil.copyfile(Path(piece) / name, dest / name)
+    return dest / names[0]
+
+
+def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
     """Remove every hook group whose command mentions `needle`. For a piece retiring its OWN old hook
-    when it is run on an older workspace; never for another piece's. Returns how many were removed."""
+    when it is run on an older workspace; never for another piece's. Returns how many were removed.
+    A piece whose hook kept its command and changed only its matcher names the old `matcher`: without it the
+    hook it has now is removed too and added back at the end of the list, so a second install moves it."""
     target = Path(repo) / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     removed = 0
     for event, groups in list(settings.get("hooks", {}).items()):
-        kept = [group for group in groups if not any(needle in hook.get("command", "") for hook in group.get("hooks", []))]
+        kept = [group for group in groups if (matcher is not None and group.get("matcher") != matcher)
+                or not any(needle in hook.get("command", "") for hook in group.get("hooks", []))]
         removed += len(groups) - len(kept)
         if kept:
             settings["hooks"][event] = kept
@@ -375,6 +427,29 @@ def selftest() -> int:
         servers = json.loads((repo / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]
         if set(servers) != {"other", "graphify"}:
             problems.append("mcp_server dropped another server")
+        old, new, other = ({"matcher": m, "hooks": [{"type": "command", "command": c}]}
+                           for m, c in (("Bash", "python x_y.py"), ("Bash|PowerShell", "python x_y.py"), ("Read", "python z.py")))
+        (repo / ".claude/settings.json").write_text(json.dumps({"hooks": {"PostToolUse": [old, new, other]}}), encoding="utf-8")
+        gone = unhook(repo, "x_y.py", "Bash")
+        left = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]["PostToolUse"]
+        if gone != 1 or left != [new, other]:
+            problems.append("unhook with a matcher did not remove exactly the group on that matcher, in place")
+        if unhook(repo, "x_y.py") != 1 or unhook(repo, "z.py") != 1 or json.loads(
+                (repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]:
+            problems.append("unhook without a matcher did not remove every group that names the script")
+        live = {"hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/loadout/kits/k/k.base/k_hook.py" --go'}]}
+        copy = {"hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/k_hook.py" --go'}]}
+        old_place = {"hooks": [{"type": "command", "command": 'python -B "C:/GithubMaster/loadout/kits/k/k.base/k_hook.py" --go'}]}
+        (repo / ".claude/settings.json").write_text(json.dumps({"hooks": {"SessionStart": [live]}}), encoding="utf-8")
+        merge(repo, {"SessionStart": [json.loads(json.dumps(copy))]})
+        held = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"]
+        if [h["command"] for g in held for h in g["hooks"]] != [live["hooks"][0]["command"]]:
+            problems.append("a hook that runs where it lives got its .claude/hooks copy beside it, or was replaced by it")
+        (repo / ".claude/settings.json").write_text(json.dumps({"hooks": {"SessionStart": [old_place]}}), encoding="utf-8")
+        merge(repo, {"SessionStart": [json.loads(json.dumps(copy))]})
+        held = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"]
+        if [h["command"] for g in held for h in g["hooks"]] != [copy["hooks"][0]["command"]]:
+            problems.append("a hook at another PC's path was not replaced in place by the copy's hook")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))

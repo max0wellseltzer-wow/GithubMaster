@@ -1,0 +1,484 @@
+group	lever	kind	lean_long	verdict	decided_by
+auto mode	CLAUDE_CODE_ARTIFACT_AUTO_OPEN	env		untested	
+auto mode	CLAUDE_CODE_ARTIFACT_COMMENTS_AUTOREACT	env		untested	
+auto mode	CLAUDE_CODE_AUTOMOUNT_ROOTS	env		untested	
+auto mode	CLAUDE_CODE_AUTOUPDATER_DISABLED_BY_HOST	env		untested	
+auto mode	CLAUDE_CODE_AUTO_CONNECT_IDE	env		untested	
+auto mode	CLAUDE_CODE_AUTO_MODE_ARTIFACT_CONSENT_RULE	env		untested	
+auto mode	CLAUDE_CODE_AUTO_MODE_CLASSIFIER_OVERLAP	env		untested	
+auto mode	CLAUDE_CODE_AUTO_MODE_CLASSIFY_ASK_USER_QUESTION	env		untested	
+auto mode	CLAUDE_CODE_AUTO_MODE_CLASSIFY_EDITS	env		untested	
+auto mode	CLAUDE_CODE_AUTO_MODE_EDIT_REMOVAL	env		untested	
+auto mode	CLAUDE_CODE_AUTO_MODE_EDIT_REMOVAL_CAP	env		untested	
+auto mode	CLAUDE_CODE_AUTO_MODE_EMAIL_SENDER_REPLY_TURN	env		untested	
+auto mode	CLAUDE_CODE_AUTO_MODE_EMAIL_SENDER_TURN	env		untested	
+auto mode	CLAUDE_CODE_AUTO_MODE_EXTERNAL_PERMISSIONS	env		untested	
+auto mode	CLAUDE_CODE_AUTO_MODE_GIT_STATUS	env		untested	
+auto mode	CLAUDE_CODE_AUTO_MODE_GIT_STATUS_LIMIT	env		untested	
+auto mode	CLAUDE_CODE_AUTO_MODE_GIT_STATUS_UPLOADS	env		untested	
+auto mode	CLAUDE_CODE_AUTO_MODE_HEARTH_MEMBER_RELAY_ROWS	env		untested	
+auto mode	CLAUDE_CODE_AUTO_MODE_OUTCOME_CODES	env		untested	
+auto mode	CLAUDE_CODE_AUTO_MODE_REMOTE_BROWSER	env		untested	
+auto mode	CLAUDE_CODE_AUTO_MODE_REPO_VISIBILITY	env		untested	
+auto mode	CLAUDE_CODE_AUTO_MODE_SEGMENTED_TRANSCRIPT	env		untested	
+auto mode	CLAUDE_CODE_AUTO_MODE_SERVER	env		untested	
+auto mode	CLAUDE_CODE_AUTO_MODE_TEMPERATURE	env		untested	
+auto mode	CLAUDE_CODE_AUTO_MODE_THREAD_ASK_HELD	env		untested	
+auto mode	CLAUDE_CODE_AUTO_MODE_THREAD_ASK_OWN_WORK	env		untested	
+auto mode	CLAUDE_CODE_AUTO_MODE_TIER	env		untested	
+auto mode	CLAUDE_CODE_BRIDGE_CHILD_AUTO_DEFAULT	env		untested	
+auto mode	CLAUDE_CODE_BRIDGE_CHILD_HELD_TO_AUTO	env		untested	
+auto mode	CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL	env		untested	
+auto mode	CLAUDE_CODE_ENABLE_AUTO_MODE	env		untested	
+auto mode	CLAUDE_CODE_IDE_SKIP_AUTO_INSTALL	env		untested	
+auto mode	CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE	env		untested	
+auto mode	CLAUDE_CODE_YOU_SHOULD_KNOW_AUTO_SEND	env		untested	
+auto mode	DISABLE_AUTOUPDATER	env		untested	
+cache	CLAUDE_CODE_FEATURE_FLAGS_KICK_ON_WARM_CACHE	env		untested	
+cache	CLAUDE_CODE_FEDERATION_CACHE_DIR	env		untested	
+cache	CLAUDE_CODE_GB_DISK_CACHE_WHEN_TELEMETRY_OFF	env		untested	
+cache	CLAUDE_CODE_GROWTHBOOK_KICK_ON_WARM_CACHE	env		untested	
+cache	CLAUDE_CODE_MESSAGES_PROMPT_CACHE_TTL	env		untested	
+cache	CLAUDE_CODE_NORMALIZE_PREFIX_CACHE	env		untested	
+cache	CLAUDE_CODE_NORMALIZE_PREFIX_CACHE_VERIFY	env		untested	
+cache	CLAUDE_CODE_PLUGIN_CACHE_DIR	env		untested	
+cache	CLAUDE_CODE_PLUGIN_USE_ZIP_CACHE	env		untested	
+cache	CLAUDE_CODE_PROMPT_CACHE_TTL	env		SAVES-KNOWN: 5m cheaper with no person in the run, 1h for Max's chats	ticket 15 long-exam-5m, 3 v 3 (Gate 2; not rerun)
+cache	CLAUDE_CODE_RESUME_CACHE_WARM	env		untested	
+cache	CLAUDE_CODE_SKIP_AWS_CRED_CACHE	env		untested	
+cache	CLAUDE_CODE_SUBAGENT_CACHE_EVICT	env		untested	
+cache	CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL	env		untested	
+cache	CLAUDE_CODE_WEBFETCH_CACHE_TTL_MS	env		untested	
+cache	MCP_DISCOVERY_CACHE	env		untested	
+cache	MCP_DISCOVERY_CACHE_MAX_STALE_S	env		untested	
+cache	MCP_DISCOVERY_CACHE_STRIKES	env		untested	
+cache	MCP_DISCOVERY_CACHE_TTL_S	env		untested	
+compaction	CLAUDE_AFTER_LAST_COMPACT	env		untested	
+compaction	CLAUDE_AUTOCOMPACT_PCT_OVERRIDE	env		UNMEASURABLE on a short task: =5 never compacted (0 of 5)	22-levers lv-compact5 5 v 5
+compaction	CLAUDE_CODE_AUTO_COMPACT_WINDOW	env		untested	
+compaction	CLAUDE_CODE_AUTO_MODE_COMPACT_THREAD_RULE	env		untested	
+compaction	CLAUDE_CODE_COLD_COMPACT	env		untested	
+compaction	CLAUDE_CODE_DISABLE_PRECOMPACT_SKIP	env		untested	
+compaction	CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS	env		untested	
+compaction	CLAUDE_CODE_SLEEP_COMPACT	env		untested	
+compaction	CLAUDE_CODE_SLEEP_COMPACT_AFTER_MS	env		untested	
+compaction	DISABLE_AUTO_COMPACT	env		untested	
+compaction	DISABLE_COMPACT	env		untested	
+memory+claude.md	CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD	env		untested	
+memory+claude.md	CLAUDE_CODE_DISABLE_AUTO_MEMORY	env		untested	
+memory+claude.md	CLAUDE_CODE_DISABLE_CLAUDE_MDS	env		untested	
+memory+claude.md	CLAUDE_CODE_DISABLE_MEMORY_BULK_INFLATE	env		untested	
+memory+claude.md	CLAUDE_CODE_DISABLE_MEMORY_MASS_DELETE_HOLD	env		untested	
+memory+claude.md	CLAUDE_CODE_DISABLE_MEMORY_PERIODIC_RESYNC	env		untested	
+memory+claude.md	CLAUDE_CODE_DISABLE_MEMORY_RO_UNSAVED_NOTICE	env		untested	
+memory+claude.md	CLAUDE_CODE_DISABLE_MEMORY_STREAM_LIST	env		untested	
+memory+claude.md	CLAUDE_CODE_DISABLE_ORG_MEMORY	env		untested	
+memory+claude.md	CLAUDE_CODE_FORCE_EVALUATE_MEMORY	env		untested	
+memory+claude.md	CLAUDE_CODE_FORCE_MEMORY_SURVEY	env		untested	
+memory+claude.md	CLAUDE_CODE_MEMORY_API_TOKEN	env		untested	
+memory+claude.md	CLAUDE_CODE_MEMORY_CONTEXT_NO_WAIT	env		untested	
+memory+claude.md	CLAUDE_CODE_MEMORY_PUSH_DELETE_MODE	env		untested	
+memory+claude.md	CLAUDE_CODE_POST_TURN_MEMORY	env		untested	
+memory+claude.md	CLAUDE_CODE_POST_TURN_MEMORY_CONFIG	env		untested	
+memory+claude.md	CLAUDE_CODE_POST_TURN_MEMORY_SYNC	env		untested	
+memory+claude.md	CLAUDE_CODE_REMOTE_MEMORY_DIR	env		untested	
+memory+claude.md	CLAUDE_CODE_WARN_MEMORY_FREE_GIB	env		untested	
+memory+claude.md	CLAUDE_COWORK_MEMORY_EXTRA_GUIDELINES	env		untested	
+memory+claude.md	CLAUDE_COWORK_MEMORY_GUIDELINES	env		untested	
+memory+claude.md	CLAUDE_COWORK_MEMORY_INDEX_CONTENT	env		untested	
+memory+claude.md	CLAUDE_COWORK_MEMORY_PATH_OVERRIDE	env		untested	
+memory+claude.md	CLAUDE_MEMORY_STORES	env		untested	
+model	ANTHROPIC_CUSTOM_MODEL_OPTION	env		untested	
+model	ANTHROPIC_CUSTOM_MODEL_OPTION_DESCRIPTION	env		untested	
+model	ANTHROPIC_CUSTOM_MODEL_OPTION_NAME	env		untested	
+model	ANTHROPIC_CUSTOM_MODEL_OPTION_SUPPORTED_CAPABILITIES	env		untested	
+model	ANTHROPIC_DEFAULT_FABLE_MODEL	env		untested	
+model	ANTHROPIC_DEFAULT_FABLE_MODEL_DESCRIPTION	env		untested	
+model	ANTHROPIC_DEFAULT_FABLE_MODEL_NAME	env		untested	
+model	ANTHROPIC_DEFAULT_FABLE_MODEL_SUPPORTED_CAPABILITIES	env		untested	
+model	ANTHROPIC_DEFAULT_HAIKU_MODEL	env		untested	
+model	ANTHROPIC_DEFAULT_HAIKU_MODEL_DESCRIPTION	env		untested	
+model	ANTHROPIC_DEFAULT_HAIKU_MODEL_NAME	env		untested	
+model	ANTHROPIC_DEFAULT_HAIKU_MODEL_SUPPORTED_CAPABILITIES	env		untested	
+model	ANTHROPIC_DEFAULT_MODEL	env		untested	
+model	ANTHROPIC_DEFAULT_OPUS_MODEL	env		untested	
+model	ANTHROPIC_DEFAULT_OPUS_MODEL_DESCRIPTION	env		untested	
+model	ANTHROPIC_DEFAULT_OPUS_MODEL_NAME	env		untested	
+model	ANTHROPIC_DEFAULT_OPUS_MODEL_SUPPORTED_CAPABILITIES	env		untested	
+model	ANTHROPIC_DEFAULT_SONNET_MODEL	env		untested	
+model	ANTHROPIC_DEFAULT_SONNET_MODEL_DESCRIPTION	env		untested	
+model	ANTHROPIC_DEFAULT_SONNET_MODEL_NAME	env		untested	
+model	ANTHROPIC_DEFAULT_SONNET_MODEL_SUPPORTED_CAPABILITIES	env		untested	
+model	ANTHROPIC_MODEL	env		untested	
+model	ANTHROPIC_SMALL_FAST_MODEL	env		untested	
+model	ANTHROPIC_SMALL_FAST_MODEL_AWS_REGION	env		untested	
+model	CLAUDE_CODE_ALLOW_OTHER_MODELS	env		untested	
+model	CLAUDE_CODE_ARTIFACT_COMMENT_FAST_ACK	env		untested	
+model	CLAUDE_CODE_ARTIFACT_COMMENT_FAST_ACK_FIXED	env		untested	
+model	CLAUDE_CODE_AUTO_MODE_MODEL	env		untested	
+model	CLAUDE_CODE_BG_CLASSIFIER_MODEL	env		untested	
+model	CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL	env		untested	
+model	CLAUDE_CODE_DISABLE_FAST_MODE	env		untested	
+model	CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP	env		untested	
+model	CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK	env		untested	
+model	CLAUDE_CODE_DISABLE_UNKNOWN_MODEL_WINDOW_ENFORCEMENT	env		untested	
+model	CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY	env		untested	
+model	CLAUDE_CODE_ENABLE_OPUS_4_7_FAST_MODE	env		untested	
+model	CLAUDE_CODE_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS	env		untested	
+model	CLAUDE_CODE_MODEL_CAPABILITIES	env		untested	
+model	CLAUDE_CODE_MODEL_CATALOG	env		untested	
+model	CLAUDE_CODE_MODEL_NOBODY_CHOSE	env		untested	
+model	CLAUDE_CODE_NO_MODEL_FALLBACK	env		untested	
+model	CLAUDE_CODE_OPUS_4_6_FAST_MODE_OVERRIDE	env		untested	
+model	CLAUDE_CODE_SKIP_FAST_MODE_NETWORK_ERRORS	env		untested	
+model	CLAUDE_CODE_SKIP_FAST_MODE_ORG_CHECK	env		untested	
+model	CLAUDE_CODE_SKIP_MODEL_ACCESS_MEMORY	env		untested	
+model	CLAUDE_CODE_SUBAGENT_MODEL	env	"haiku"	part of lean-long -24%	ticket 20; leave-one-out not run (w-ablate)
+model	CLAUDE_CODE_SUBAGENT_MODEL_FORCE	env		untested	
+model	CLAUDE_CODE_USER_DELEGATED_SESSION_ALLOWED_CHECK_MODELS	env		untested	
+model	CLAUDE_CODE_USER_DELEGATED_SESSION_ANY_CHECK_MODEL	env		untested	
+model	CLAUDE_CODE_WEB_SEARCH_FAST_ARG	env		untested	
+model	CLAUDE_CODE_WORKFLOW_SUBAGENT_MODEL	env		untested	
+model	CLAUDE_RUNNER_FAIL_FAST_FETCH	env		untested	
+not in binary	CAVEMAN_DEFAULT_MODE	env	"ultracave"	COSTS once its load is counted	E3
+not in binary	GHM_HOME	env	"/home/user/GithubMaster"	not read by Claude Code itself (plugin or dead)	
+not in binary	RTK_SUPPRESS_HOOK_WARNING	env	"1"	not read by Claude Code itself (plugin or dead)	
+other	CLAUDE_CODE_ARTIFACTS_API_TOKEN	env		untested	
+other	CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS	env	"1"	untested	
+other	CLAUDE_CODE_GATEWAY_TOKEN	env		untested	
+other	CLAUDE_CODE_GOAL_CHECKIN_MINUTES	env	"0"	untested	
+other	CLAUDE_CODE_HFI_BEARER_TOKEN	env		untested	
+other	CLAUDE_CODE_IDLE_TOKEN_THRESHOLD	env		untested	
+other	CLAUDE_CODE_MESSAGING_TOKEN	env		untested	
+other	CLAUDE_CODE_RESUME_TOKEN_THRESHOLD	env		untested	
+other	CLAUDE_CODE_SESSION_ACCESS_TOKEN	env		untested	
+other	CLAUDE_CODE_SLACK_TAG_TOKEN	env		untested	
+other	CLAUDE_TRUSTED_DEVICE_TOKEN	env		untested	
+output caps	BASH_MAX_	env		untested	
+output caps	BASH_MAX_OUTPUT_LENGTH	env	"12000"	OPEN: TIE +3% at 2000 vs 12000, outputs small; decider a task with big outputs	22-levers lv-bash2k 5 v 5
+output caps	BASH_MAX_TIMEOUT_MS	env		untested	
+output caps	CLAUDE_CODE_BASH_OUTPUT_AUDIENCE_NOTE	env		untested	
+output caps	CLAUDE_CODE_DISABLE_STRUCTURED_OUTPUTS	env		untested	
+output caps	CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS	env	"8000"	OPEN: TIE -4% at 2000 vs 8000; decider a task that reads big files	22-levers lv-read2k 5 v 5
+output caps	CLAUDE_CODE_FORCE_SYNC_OUTPUT	env		untested	
+output caps	CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS	env		untested	
+output caps	CLAUDE_CODE_MAX_CONTEXT_TOKENS	env		untested	
+output caps	CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH	env		untested	
+output caps	CLAUDE_CODE_MAX_OUTPUT_TOKENS	env		OPEN: TIE +1% at 2000, cap never reached; decider a task with long replies	22-levers lv-out2k 5 v 5
+output caps	CLAUDE_CODE_MAX_SUBAGENTS_PER_SESSION	env		untested	
+output caps	CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH	env		untested	
+output caps	CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY	env		untested	
+output caps	CLAUDE_CODE_MCP_SERVE_TOOL_OUTPUT	env		untested	
+output caps	CLAUDE_CODE_TOTAL_TOKENS_REMINDER	env		untested	
+output caps	CLAUDE_CODE_TOTAL_TOKENS_REMINDER_AFTER_USER_TURN	env		untested	
+output caps	CLAUDE_CODE_TOTAL_TOKENS_REMINDER_BUDGET	env		untested	
+output caps	CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS	env		untested	
+output caps	CLAUDE_CODE_WORKFLOW_SIZE_WARNING_TOKENS	env		untested	
+output caps	ENABLE_MCP_LARGE_OUTPUT_FILES	env		untested	
+output caps	MAX_DOC_TEXT_TOKENS	env		untested	
+output caps	MAX_MCP_OUTPUT_TOKENS	env	"8000"	untested	
+prompt+context	CLAUDE_CODE_APPEND_PROMPT_HEAD	env		untested	
+prompt+context	CLAUDE_CODE_ATTACHMENTS_IN_USER_DATA	env		untested	
+prompt+context	CLAUDE_CODE_AUTO_MODE_FULL_CONTEXT	env		untested	
+prompt+context	CLAUDE_CODE_AUTO_MODE_PRIOR_ASSISTANT_CONTEXT	env		untested	
+prompt+context	CLAUDE_CODE_CLASSIFIER_SUMMARY	env		untested	
+prompt+context	CLAUDE_CODE_DISABLE_1M_CONTEXT	env		untested	
+prompt+context	CLAUDE_CODE_DISABLE_ATTACHMENTS	env		untested	
+prompt+context	CLAUDE_CODE_DISABLE_CFC_PROMPT	env		untested	
+prompt+context	CLAUDE_CODE_DISABLE_EXPORTED_VARIABLE_PROMPT	env		untested	
+prompt+context	CLAUDE_CODE_DISABLE_INLINE_SHELL_RM_PROMPT	env		untested	
+prompt+context	CLAUDE_CODE_DISABLE_MOUNTED_DRIVE_RM_PROMPT	env		untested	
+prompt+context	CLAUDE_CODE_DISABLE_PERMISSION_PROMPT_NOTIFY_HOOKS	env		untested	
+prompt+context	CLAUDE_CODE_DISABLE_SUBSTITUTION_RM_PROMPT	env		untested	
+prompt+context	CLAUDE_CODE_EMIT_USER_PROMPT_SUBMIT_HOOK_EVENTS	env		untested	
+prompt+context	CLAUDE_CODE_ENABLE_AWAY_SUMMARY	env		untested	
+prompt+context	CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION	env	"false"	untested	
+prompt+context	CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT	env		untested	
+prompt+context	CLAUDE_CODE_HOST_PROMPT_SUPERSEDES_RECORD	env		untested	
+prompt+context	CLAUDE_CODE_REMOVE_PROMPT_STRINGS	env		untested	
+prompt+context	CLAUDE_CODE_RESUME_PROMPT	env		untested	
+prompt+context	CLAUDE_CODE_RESUME_TOLERATES_CONTEXT_APPENDS	env		untested	
+prompt+context	CLAUDE_CODE_RESUME_TOLERATES_CONTEXT_SEEDS	env		untested	
+prompt+context	CLAUDE_CODE_SESSION_START_ANNOUNCEMENTS_BEFORE_PROMPT	env		untested	
+prompt+context	CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT	env		untested	
+prompt+context	CLAUDE_CODE_SKIP_PROMPT_HISTORY	env		untested	
+prompt+context	CLAUDE_CODE_STRICT_INLINE_SHELL_RM_PROMPT	env		untested	
+prompt+context	CLAUDE_CODE_SYSTEM_PROMPT_FEATURE_FLAG	env		untested	
+prompt+context	CLAUDE_CODE_SYSTEM_PROMPT_GB_FEATURE	env		untested	
+prompt+context	CLAUDE_CODE_WORKFLOW_PROMPT_PROVENANCE	env		untested	
+prompt+context	CLAUDE_HELPER_CONTEXT	env		untested	
+prompt+context	DISABLE_PROMPT_CACHING	env		COSTS +251% (the known answer; the meter sees it)	22-levers lv-nocache 1 v 5
+prompt+context	DISABLE_PROMPT_CACHING_FABLE	env		untested	
+prompt+context	DISABLE_PROMPT_CACHING_HAIKU	env		untested	
+prompt+context	DISABLE_PROMPT_CACHING_MYTHOS	env		untested	
+prompt+context	DISABLE_PROMPT_CACHING_OPUS	env		untested	
+prompt+context	DISABLE_PROMPT_CACHING_SONNET	env		untested	
+settings	alwaysThinkingEnabled	setting		untested	
+settings	autoMemoryEnabled	setting	false	untested	
+settings	awaySummaryEnabled	setting	false	untested	
+settings	cleanupPeriodDays	setting		untested	
+settings	effortLevel	setting		untested	
+settings	enabledPlugins	setting	{"vercel@claude-plugins-official": false	16 plugins COST; context7 COSTS	ticket 17
+settings	hooks	setting	{"PreToolUse": [{"matcher": "Bash", "hoo	untested	
+settings	includeCoAuthoredBy	setting		untested	
+settings	model	setting		untested	
+settings	outputStyle	setting	"Concise"	TIE (saved prompts tie a plain ask)	E7, provisional for output styles
+settings	permissions.defaultMode	setting	{"deny": ["Read(./.env)", "Read(./.env.*	untested	
+settings	promptCacheTtl	setting	"1h"	untested	
+settings	skillListingBudgetFraction	setting	0.03	SAVES: each listed skill ~136 tokens every request	E6
+settings	statusLine	setting		untested	
+skills	CLAUDE_CODE_CCR_EARLY_SKILLS_SYNC	env		untested	
+skills	CLAUDE_CODE_CCR_SLOW_SKILLS_WATCH	env		untested	
+skills	CLAUDE_CODE_COWORK_PLUGIN_SKILL	env		untested	
+skills	CLAUDE_CODE_DESKTOP_SKILLS_PLUGIN_DIR	env		untested	
+skills	CLAUDE_CODE_DESKTOP_SKILL_SWITCHES	env		untested	
+skills	CLAUDE_CODE_DISABLE_BUNDLED_SKILLS	env		untested	
+skills	CLAUDE_CODE_DISABLE_CLAUDE_API_SKILL	env		untested	
+skills	CLAUDE_CODE_DISABLE_CLAUDE_CODE_SKILL	env		untested	
+skills	CLAUDE_CODE_DISABLE_POLICY_SKILLS	env		untested	
+skills	CLAUDE_CODE_HOST_SKILL_CATALOG	env		untested	
+skills	CLAUDE_CODE_INVOKED_SKILLS	env		untested	
+skills	CLAUDE_CODE_SKILL_ATTRIBUTION	env		untested	
+skills	CLAUDE_CODE_SKILL_PROPOSALS	env		untested	
+skills	CLAUDE_CODE_SYNC_SKILLS	env		untested	
+skills	CLAUDE_CODE_SYNC_SKILLS_INSTALL_TIMEOUT_MS	env		untested	
+skills	CLAUDE_CODE_SYNC_SKILLS_WAIT_TIMEOUT_MS	env		untested	
+skills	CLAUDE_SKILL_DIR	env		untested	
+subagents+background	CLAUDE_AGENT	env		untested	
+subagents+background	CLAUDE_AGENTS_AUTO_RELAUNCHED_AT	env		untested	
+subagents+background	CLAUDE_AGENTS_SELECT	env		untested	
+subagents+background	CLAUDE_AGENT_SDK_CLIENT_APP	env		untested	
+subagents+background	CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS	env		untested	
+subagents+background	CLAUDE_AGENT_SDK_VERSION	env		untested	
+subagents+background	CLAUDE_ASYNC_AGENT_STALL_TIMEOUT_MS	env		untested	
+subagents+background	CLAUDE_AUTO_BACKGROUND_TASKS	env		untested	
+subagents+background	CLAUDE_BG_AUTO_MEMORY_OFF	env		untested	
+subagents+background	CLAUDE_BG_MEMORY_TOGGLED_OFF	env		untested	
+subagents+background	CLAUDE_BG_SILENT_PEER_TIMEOUT_MS	env		untested	
+subagents+background	CLAUDE_CODE_AGENT	env		untested	
+subagents+background	CLAUDE_CODE_AGENTS_MD_ROWS_EVERY_PROCESS	env		untested	
+subagents+background	CLAUDE_CODE_AGENT_PROGRESS_SUMMARIES	env		untested	
+subagents+background	CLAUDE_CODE_AGENT_PROXY_GH_SHIM	env		untested	
+subagents+background	CLAUDE_CODE_AGENT_PROXY_GIT_CONFIG	env		untested	
+subagents+background	CLAUDE_CODE_AGENT_PROXY_GIT_HOSTS	env		untested	
+subagents+background	CLAUDE_CODE_AGENT_RULE_DISABLED	env		untested	
+subagents+background	CLAUDE_CODE_AGENT_VIEW_RELAUNCH	env		untested	
+subagents+background	CLAUDE_CODE_AUTO_BACKGROUND_TIMEOUT_MS	env		untested	
+subagents+background	CLAUDE_CODE_COORDINATOR_PROPAGATE_NESTED_MEMORY	env		untested	
+subagents+background	CLAUDE_CODE_COORDINATOR_SKILL_GUIDANCE	env		untested	
+subagents+background	CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES	env		untested	
+subagents+background	CLAUDE_CODE_DISABLE_AGENT_VIEW	env		untested	
+subagents+background	CLAUDE_CODE_DISABLE_BACKGROUND_TASKS	env		untested	
+subagents+background	CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS	env		untested	
+subagents+background	CLAUDE_CODE_DISABLE_HTTPS_AGENT_KEEPING	env		untested	
+subagents+background	CLAUDE_CODE_DISABLE_QUIET_BACKGROUND_WAIT	env		untested	
+subagents+background	CLAUDE_CODE_DISABLE_SUBAGENT_HANDBACK	env		untested	
+subagents+background	CLAUDE_CODE_ENABLE_APPEND_SUBAGENT_PROMPT	env		untested	
+subagents+background	CLAUDE_CODE_ENABLE_BACKGROUND_PLUGIN_REFRESH	env		untested	
+subagents+background	CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS	env		untested	
+subagents+background	CLAUDE_CODE_EXPERIMENTAL_OBSERVER_AGENTS	env		untested	
+subagents+background	CLAUDE_CODE_FORK_SUBAGENT	env		untested	
+subagents+background	CLAUDE_CODE_FORWARD_SUBAGENT_TEXT	env		untested	
+subagents+background	CLAUDE_CODE_MEMORY_SUBAGENT_APPEND	env		untested	
+subagents+background	CLAUDE_CODE_PLAN_V2_AGENT_COUNT	env		untested	
+subagents+background	CLAUDE_CODE_PLAN_V2_EXPLORE_AGENT_COUNT	env		untested	
+subagents+background	CLAUDE_CODE_SUBAGENT_CONFIG_WARNING	env		untested	
+subagents+background	CLAUDE_CODE_SUBAGENT_HISTORY	env		untested	
+subagents+background	CLAUDE_CODE_SUBAGENT_PROMPT_SNAPSHOT	env		untested	
+subagents+background	CLAUDE_CODE_WEB_FETCH_AGENT	env		untested	
+subagents+background	CLAUDE_CODE_WORKFLOW_SIZE_WARNING_AGENTS	env		untested	
+subagents+background	CLAUDE_SDK_AGENT_IN_PROCESS_SERVER	env		untested	
+subagents+background	ENABLE_SESSION_BACKGROUNDING	env		untested	
+thinking+effort	CLAUDE_CODE_ALWAYS_ENABLE_EFFORT	env		untested	
+thinking+effort	CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING	env		OPEN: -12% median, ranges overlap base; decider a long task	22-levers lv-noadaptive 5 v 5
+thinking+effort	CLAUDE_CODE_DISABLE_THINKING	env		OPEN: -14% median, ~2% from tokens, rest cache noise; decider a long task	22-levers lv-nothink 5 v 5
+thinking+effort	CLAUDE_CODE_DISABLE_ULTRATHINK	env		untested	
+thinking+effort	CLAUDE_CODE_EFFORT_LEVEL	env		OPEN: low -14% median, ranges overlap base; decider a long task 5 v 5	22-levers lv-effort-low 5 v 5
+thinking+effort	CLAUDE_CODE_FIRST_CALL_THINKING_TITLES	env		untested	
+thinking+effort	CLAUDE_CODE_MAX_EFFORT_REMINDER	env		untested	
+thinking+effort	CLAUDE_CODE_SUBAGENT_EFFORT	env	"medium"	untested	
+thinking+effort	CLAUDE_CODE_THINKING_DISPLAY_UPDATES	env		untested	
+thinking+effort	CLAUDE_CODE_THINKING_RESUMPTION	env		untested	
+thinking+effort	CLAUDE_EFFORT	env		untested	
+thinking+effort	DISABLE_INTERLEAVED_THINKING	env		OPEN: TIE -6% on a short task; decider a long task	22-levers lv-nointerleave 5 v 5
+thinking+effort	MAX_THINKING_TOKENS	env		OPEN: TIE -7% at 1024 on a short task; decider a long task	22-levers lv-think1k 5 v 5
+timing	CLAUDE_AFK_TIMEOUT_MS	env		untested	
+timing	CLAUDE_BYTE_STREAM_IDLE_TIMEOUT_MS	env		untested	
+timing	CLAUDE_CODE_ATTRIBUTION_STATUS_TIMEOUT_MS	env		untested	
+timing	CLAUDE_CODE_AWS_CHAIN_RESOLVE_TIMEOUT_MS	env		untested	
+timing	CLAUDE_CODE_CONNECT_TIMEOUT_MS	env		untested	
+timing	CLAUDE_CODE_DISABLE_DANGEROUS_RM_TIMEOUT	env		untested	
+timing	CLAUDE_CODE_GLOB_TIMEOUT_SECONDS	env		untested	
+timing	CLAUDE_CODE_HOME_SEED_HOLD_TIMEOUT_MS	env		untested	
+timing	CLAUDE_CODE_HOME_SEED_VERDICT_TIMEOUT_MS	env		untested	
+timing	CLAUDE_CODE_HOST_AUTH_REFRESH_TIMEOUT_MS	env		untested	
+timing	CLAUDE_CODE_NONSTREAMING_TIMEOUT_RETRIES	env		untested	
+timing	CLAUDE_CODE_OTEL_FLUSH_TIMEOUT_MS	env		untested	
+timing	CLAUDE_CODE_OTEL_SHUTDOWN_TIMEOUT_MS	env		untested	
+timing	CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS	env		untested	
+timing	CLAUDE_CODE_PROJECT_DOC_LOOK_TIMEOUT_MS	env		untested	
+timing	CLAUDE_CODE_PWSH_PARSE_TIMEOUT_MS	env		untested	
+timing	CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS	env		untested	
+timing	CLAUDE_CODE_STALL_TIMEOUT_MS_FOR_TESTING	env		untested	
+timing	CLAUDE_CODE_SYNC_PLUGINS_INSTALL_TIMEOUT_MS	env		untested	
+timing	CLAUDE_CODE_SYNC_PLUGIN_INSTALL_TIMEOUT_MS	env		untested	
+timing	CLAUDE_CODE_TEAM_TEARDOWN_PARK_TIMEOUT_MS	env		untested	
+timing	CLAUDE_CODE_TICKLISH_WHISPER_TIMEOUT_MS	env		untested	
+timing	CLAUDE_CODE_USER_DIALOG_TIMEOUT_MS	env		untested	
+timing	CLAUDE_GATEWAY_DRAIN_TIMEOUT_MS	env		untested	
+timing	CLAUDE_SERVE_DRAIN_TIMEOUT_MS	env		untested	
+timing	CLAUDE_STREAM_FIRST_BYTE_TIMEOUT_MS	env		untested	
+timing	CLAUDE_STREAM_IDLE_TIMEOUT_MS	env		untested	
+tools+mcp	BASH_ALIASES	env		untested	
+tools+mcp	BASH_ARGC	env		untested	
+tools+mcp	BASH_ARGV	env		untested	
+tools+mcp	BASH_CMDS	env		untested	
+tools+mcp	BASH_COMMAND	env		untested	
+tools+mcp	BASH_COMMAND_CLAMP_CRASH_REASON	env		untested	
+tools+mcp	BASH_COMMAND_CLAMP_DENY_REASON	env		untested	
+tools+mcp	BASH_COMPAT	env		untested	
+tools+mcp	BASH_DEFAULT_TIMEOUT_MS	env		untested	
+tools+mcp	BASH_ENV	env		untested	
+tools+mcp	BASH_EXECUTION_STRING	env		untested	
+tools+mcp	BASH_FUNC_	env		untested	
+tools+mcp	BASH_INTERRUPTED_NOTE	env		untested	
+tools+mcp	BASH_LINENO	env		untested	
+tools+mcp	BASH_MONOSECONDS	env		untested	
+tools+mcp	BASH_REMATCH	env		untested	
+tools+mcp	BASH_SOURCE	env		untested	
+tools+mcp	BASH_SUBSHELL	env		untested	
+tools+mcp	BASH_TRAPSIG	env		untested	
+tools+mcp	BASH_VERSINFO	env		untested	
+tools+mcp	BASH_VERSION	env		untested	
+tools+mcp	BASH_XTRACEFD	env		untested	
+tools+mcp	CLAUDE_AGENT_SDK_DISABLE_MCP_MANIFESTS	env		untested	
+tools+mcp	CLAUDE_AGENT_SDK_MCP_NO_PREFIX	env		untested	
+tools+mcp	CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR	env		untested	
+tools+mcp	CLAUDE_CODE_ARTIFACT_MCP	env		untested	
+tools+mcp	CLAUDE_CODE_ARTIFACT_TOOLSET	env		untested	
+tools+mcp	CLAUDE_CODE_BASH_EDIT_DIFF	env		untested	
+tools+mcp	CLAUDE_CODE_BASH_SANDBOX_SHOW_INDICATOR	env		untested	
+tools+mcp	CLAUDE_CODE_BRIDGE_MCP_CARRIER	env		untested	
+tools+mcp	CLAUDE_CODE_CHROME_LATE_MCP_SERVER	env		untested	
+tools+mcp	CLAUDE_CODE_CHROME_MCP_ORG_DENIED	env		untested	
+tools+mcp	CLAUDE_CODE_COORDINATOR_EXTRA_TOOLS	env		untested	
+tools+mcp	CLAUDE_CODE_DISABLE_ADVISOR_TOOL	env		untested	
+tools+mcp	CLAUDE_CODE_DISABLE_DEFERRED_TOOL_RESUME	env		untested	
+tools+mcp	CLAUDE_CODE_DISABLE_MCP_INDEX_ROOM_COUNT	env		untested	
+tools+mcp	CLAUDE_CODE_DISABLE_MCP_TASKS	env		untested	
+tools+mcp	CLAUDE_CODE_DISABLE_MCP_TASK_BACKGROUND	env		untested	
+tools+mcp	CLAUDE_CODE_DROP_UNAVAILABLE_DEFERRED_TOOL	env		untested	
+tools+mcp	CLAUDE_CODE_EMIT_TOOL_USE_SUMMARIES	env		untested	
+tools+mcp	CLAUDE_CODE_ENABLE_EXPERIMENTAL_ADVISOR_TOOL	env		untested	
+tools+mcp	CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING	env		untested	
+tools+mcp	CLAUDE_CODE_ENABLE_REFRESH_MCP_TOOLS	env		untested	
+tools+mcp	CLAUDE_CODE_ENABLE_TODO_TOOLS	env		untested	
+tools+mcp	CLAUDE_CODE_HOST_GUARDS_ARTIFACTS_MCP	env		untested	
+tools+mcp	CLAUDE_CODE_HOST_READS_NO_BASH_EDIT_DIFF	env		untested	
+tools+mcp	CLAUDE_CODE_INLINE_TOOLS	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_ALLOWLIST_ENV	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_ALWAYS_LOAD_JOIN_BEFORE_INPUT	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_APPS_HOST	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_APPS_NO_TOOL_ROUTE	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_CONNECTOR_PREWAIT_MS	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_MEMORY_CGROUP	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_NO_REDIAL_AFTER_POLICY_REFUSAL	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_PREWAIT_SERVERS	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_PREWAIT_SERVERS_MS	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_PREWAIT_SERVERS_MS_BY_NAME	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_REGISTRY_FETCH_AT_STARTUP	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_SERVER_NAME	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_SERVE_ENABLED_PLUGINS	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_SERVE_GARBAGE_COLLECTIONS	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_SERVE_INTERFACE_MIN_VERSION	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_SERVE_MACHINE_PLUGINS	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_SERVE_SETTINGS	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_SERVE_TUNNEL_BINARY_FRAMES	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_SERVE_WORKSPACE_ROOT	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_SKIP_UNCHANGED_RELIST	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_STARTUP_WAIT_MS	env		untested	
+tools+mcp	CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT	env		untested	
+tools+mcp	CLAUDE_CODE_PEWTER_OWL_TOOL	env		untested	
+tools+mcp	CLAUDE_CODE_PLUGIN_MCPB_DIR	env		untested	
+tools+mcp	CLAUDE_CODE_PLUGIN_REMOTE_MCP_REACHABLE_HOSTS_HINT	env		untested	
+tools+mcp	CLAUDE_CODE_REMOTE_MCP_CONFIG	env		untested	
+tools+mcp	CLAUDE_CODE_REMOTE_TOOLS_ADOPT_MCP	env		untested	
+tools+mcp	CLAUDE_CODE_REMOTE_TOOLS_ASK_SEATS	env		untested	
+tools+mcp	CLAUDE_CODE_REMOTE_TOOLS_CALLER_SESSIONS_MAX	env		untested	
+tools+mcp	CLAUDE_CODE_REMOTE_TOOLS_DESKTOP_APP_HOST	env		untested	
+tools+mcp	CLAUDE_CODE_REMOTE_TOOLS_FORWARD	env		untested	
+tools+mcp	CLAUDE_CODE_REMOTE_TOOLS_HOST_ALLOWS_UNATTENDED	env		untested	
+tools+mcp	CLAUDE_CODE_REMOTE_TOOLS_HOST_IDLE_RELEASE_MINUTES	env		untested	
+tools+mcp	CLAUDE_CODE_REMOTE_TOOLS_JUMP_QUEUE	env		untested	
+tools+mcp	CLAUDE_CODE_REMOTE_TOOLS_PIN_STORED_LOGIN	env		untested	
+tools+mcp	CLAUDE_CODE_REMOTE_TOOLS_POLICY	env		untested	
+tools+mcp	CLAUDE_CODE_REMOTE_TOOLS_SERVE	env		untested	
+tools+mcp	CLAUDE_CODE_REMOTE_TOOLS_SESSION_CHANNEL	env		untested	
+tools+mcp	CLAUDE_CODE_REMOTE_TOOLS_SPECULATIVE_CLASSIFIER	env		untested	
+tools+mcp	CLAUDE_CODE_SDK_MCP_TOOL_IDLE_TIMEOUT	env		untested	
+tools+mcp	CLAUDE_CODE_SHELL_MCP_SERVERS	env		untested	
+tools+mcp	CLAUDE_CODE_SKIP_MCP_DEBUG_LOG_FILES	env		untested	
+tools+mcp	CLAUDE_CODE_SKIP_PLUGIN_LOCAL_MCP_SERVERS	env		untested	
+tools+mcp	CLAUDE_CODE_SKIP_PLUGIN_MCP_BUNDLES	env		untested	
+tools+mcp	CLAUDE_CODE_SKIP_PLUGIN_MCP_SERVERS	env		untested	
+tools+mcp	CLAUDE_CODE_SKIP_PLUGIN_MCP_SERVERS_EXCEPT	env		untested	
+tools+mcp	CLAUDE_CODE_SPARE_DEFER_ALL_MCP	env		untested	
+tools+mcp	CLAUDE_CODE_SYNC_PLUGINS_MCP_TIMEOUT_MS	env		untested	
+tools+mcp	CLAUDE_CODE_TERMINAL_MCP_TOOLS	env		untested	
+tools+mcp	CLAUDE_CODE_TOOL_MEMORY_CGROUP_EXCLUDE	env		untested	
+tools+mcp	CLAUDE_CODE_TOOL_MEMORY_LIMIT	env		untested	
+tools+mcp	CLAUDE_CODE_TOOL_PICTURE_SERVERS	env		untested	
+tools+mcp	CLAUDE_CODE_TOOL_USE_ID	env		untested	
+tools+mcp	CLAUDE_CODE_TRANSCRIPT_SLIM_TOOL_RESULTS	env		untested	
+tools+mcp	CLAUDE_CODE_UPFRONT_TOOLS	env		untested	
+tools+mcp	CLAUDE_CODE_USE_POWERSHELL_TOOL	env		untested	
+tools+mcp	CLAUDE_CODE_WEBFETCH_MCP_TOOL	env		untested	
+tools+mcp	CLAUDE_IN_CHROME_DOMAIN_RULE_TOOL	env		untested	
+tools+mcp	CLAUDE_IN_CHROME_MANAGED_MCP_REFUSAL	env		untested	
+tools+mcp	CLAUDE_IN_CHROME_MCP_SERVER_NAME	env		untested	
+tools+mcp	CLAUDE_IN_CHROME_TOOL_PREFIX	env		untested	
+tools+mcp	CLAUDE_SDK_CAN_USE_TOOL_SHADOWED	env		untested	
+tools+mcp	CLAUDE_SDK_MCP_SERVERS_ARGV_DEPRECATED	env		untested	
+tools+mcp	CLAUDE_SDK_MCP_SERVERS_NOT_APPLIED	env		untested	
+tools+mcp	ENABLE_CLAUDEAI_MCP_SERVERS	env		untested	
+tools+mcp	ENABLE_LSP_TOOL	env		untested	
+tools+mcp	ENABLE_STUB_TOOLS	env		untested	
+tools+mcp	ENABLE_TOOL_SEARCH	env	"true"	SAVES: deferred tools cost ~0 until loaded	E6 / ticket 15
+tools+mcp	MCP_APP_SANDBOX_BASE_HOST	env		untested	
+tools+mcp	MCP_APP_SANDBOX_WILDCARD_HOST	env		untested	
+tools+mcp	MCP_ASK_FOR_TOOLS_MAX	env		untested	
+tools+mcp	MCP_ASK_FOR_TOOLS_NAME	env		untested	
+tools+mcp	MCP_CONNECT	env		untested	
+tools+mcp	MCP_CONNECTION_NONBLOCKING	env		untested	
+tools+mcp	MCP_CONNECT_TIMEOUT_MS	env		untested	
+tools+mcp	MCP_ENTRY_AUTHORITY_HOST	env		untested	
+tools+mcp	MCP_ENTRY_SCOPES_LIST	env		untested	
+tools+mcp	MCP_ENTRY_SOURCE	env		untested	
+tools+mcp	MCP_ENTRY_TOOL_POLICY_ASK_SESSION	env		untested	
+tools+mcp	MCP_ENTRY_TRANSPORT_BUILTIN	env		untested	
+tools+mcp	MCP_ENTRY_TRANSPORT_MISSING	env		untested	
+tools+mcp	MCP_FILE_UNREAD	env		untested	
+tools+mcp	MCP_INNER_TOOL_ERROR_NAME	env		untested	
+tools+mcp	MCP_INPUT_MAY_BE_JUDGED_REPAIRED	env		untested	
+tools+mcp	MCP_NAME_HEADER	env		untested	
+tools+mcp	MCP_PROTOCOL_NEGOTIATION	env		untested	
+tools+mcp	MCP_QUESTION_GRACE_MS	env		untested	
+tools+mcp	MCP_REMOTE_SERVER_CONNECTION_BATCH_SIZE	env		untested	
+tools+mcp	MCP_REQUIRED_KEY_ABSENT	env		untested	
+tools+mcp	MCP_SDK_GENERATION	env		untested	
+tools+mcp	MCP_SERVERS	env		untested	
+tools+mcp	MCP_SERVERS_GROUP	env		untested	
+tools+mcp	MCP_SERVER_CONNECTION_BATCH_SIZE	env		untested	
+tools+mcp	MCP_SETTINGS_SCOPES	env		untested	
+tools+mcp	MCP_SETTINGS_SCOPE_SET	env		untested	
+tools+mcp	MCP_TASK	env		untested	
+tools+mcp	MCP_TASK_CHECK_TOOL_NAME	env		untested	
+tools+mcp	MCP_TASK_RESUME_POLLING_TOOL_NAME	env		untested	
+tools+mcp	MCP_TASK_SHOW_QUESTION_TOOL_NAME	env		untested	
+tools+mcp	MCP_TIMEOUT	env		untested	
+tools+mcp	MCP_TOOL	env		untested	
+tools+mcp	MCP_TOOL_TIMEOUT	env		untested	
+tools+mcp	MCP_TRANSPORT_POLICY_ONLY	env		untested	
+tools+mcp	MCP_TREE_ID	env		untested	
+tools+mcp	MCP_TRUNCATION_PROMPT_OVERRIDE	env		untested	

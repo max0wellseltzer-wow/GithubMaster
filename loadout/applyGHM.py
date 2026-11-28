@@ -53,6 +53,7 @@ from pathlib import Path
 
 G = Path(__file__).resolve().parent        # loadout/
 STACKS = G / "stacks"                      # where the stack files are
+sys.dont_write_bytecode = True     # it loads other tools, and must leave no cache among the code, even when run without -B
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
@@ -79,7 +80,7 @@ def read_stack(name: str, inside: tuple = ()) -> list[tuple[str, list]]:
     out = []
     for words in (shlex.split(line, comments=True) for line in path.read_text(encoding="utf-8").splitlines()):
         if words:
-            out += read_stack(words[1], inside + (name,)) if words[0] == "stack" else [(words[0], words[1:])]
+            out += read_stack(words[1], inside + (name,)) if words[0] == "stack" else [(where(words[0]), words[1:])]
     return out
 
 
@@ -110,14 +111,25 @@ def needed(piece: str) -> list[str]:
 
 
 def installable() -> list[str]:
-    """Every piece an install.py installs, as `<kind>/<thing>/<variant>`."""
-    return sorted(path.parent.relative_to(G).as_posix() for path in G.glob("*/*/*/install.py"))
+    """Every piece an install.py installs, as its path under loadout/: `<kind>/<thing>/<thing>.<variant>`, with a
+    group folder or none between (`kits/<group>/<thing>/...`). A piece's folder sits in the one named for its thing."""
+    return sorted(path.parent.relative_to(G).as_posix() for path in G.rglob("install.py")
+                  if path.parent.name.split(".")[0].split("+")[0] == path.parent.parent.name)
+
+
+def where(piece: str) -> str:
+    """A piece's path as it is now, from a path a stack or a workspace recorded before it moved (`kits/shrink/rtk/rtk.base`)
+    or its name alone: settings_merge.find_piece, the one lookup. A piece no longer here is kept as written."""
+    try:
+        return settings_merge.find_piece(piece, G).relative_to(G).as_posix()
+    except LookupError:
+        return piece
 
 
 def piece_named(word: str) -> str:
     """The piece someone typed: its path, or its last part when only one piece ends in it."""
     have = installable()
-    hits = [piece for piece in have if word.replace("\\", "/").strip("/") in (piece, piece.rsplit("/", 1)[-1])]
+    hits = [piece for piece in have if word.replace("\\", "/").strip("/").rsplit("/", 1)[-1] == piece.rsplit("/", 1)[-1]]
     if len(hits) != 1:
         near = difflib.get_close_matches(word, have + [piece.rsplit("/", 1)[-1] for piece in have], 3, 0.5)
         raise SystemExit(f"REFUSED: {word!r} is not a piece." + (f" Did you mean {' or '.join(near)}?" if near else "")
@@ -134,9 +146,9 @@ def chosen(repo: Path) -> tuple[list, dict, list]:
         except ValueError as error:           # a quote opened and never closed, in a record edited by hand
             raise SystemExit(f"REFUSED: {record} line {at} cannot be read ({error}): {line.strip()[:80]}")
         if words[:1] == ["with"] and words[1:]:
-            extra[words[1]] = words[2:]
+            extra[where(words[1])] = words[2:]
         elif words[:1] == ["without"]:
-            without += words[1:]
+            without += map(where, words[1:])
         elif words:
             stacks.append(words[0])
     return stacks, extra, without
@@ -303,7 +315,7 @@ def selftest() -> int:
             problems.append("--owner did not set the name, or the guide does not say it")
         os.environ["GHM_OWNER"] = "Zed"       # an installer is its own program and reads this PC's file: hand it the name
         main([str(repo), "lean", "--plan"])
-        if any(repo.iterdir()) or "kits/deny/deny.base" not in said.getvalue():
+        if any(repo.iterdir()) or "kits/limit/deny/deny.base" not in said.getvalue():
             problems.append("--plan wrote into the workspace, or did not name the pieces")
         try:
             main([str(repo)], ask=False)
@@ -312,7 +324,7 @@ def selftest() -> int:
             pass
         answers = iter(["laen", "lean", "2, 3", "y"])      # a misspelt stack is asked again, not taken as a stop
         main([str(repo)], ask=lambda _: next(answers))
-        left, rtk = ["kits/rtk/rtk.base", "kits/plugins/plugins.lean"], repo / ".claude" / "hooks" / "rtk_guard.py"
+        left, rtk = ["kits/shrink/rtk/rtk.base", "kits/limit/plugins/plugins.lean"], repo / ".claude" / "hooks" / "rtk_guard.py"
         if not (repo / ".claude" / "settings.json").is_file() or rtk.exists():
             problems.append("the answers `lean`, leave out 2 and 3, yes did not install deny.base alone")
         if chosen(repo) != (["lean"], {}, left):
@@ -323,18 +335,18 @@ def selftest() -> int:
         main([str(repo)])
         if not any((repo / "notes" / "kept").glob("*.md")) or rtk.exists():
             problems.append("the update did not repeat the choices: a piece added is missing, or one left out arrived")
-        if chosen(repo) != (["lean"], {"kits/templates/templates.base": ["--dest", "notes/kept"]}, left):
+        if chosen(repo) != (["lean"], {"kits/remember/templates/templates.base": ["--dest", "notes/kept"]}, left):
             problems.append(f"an added piece and its arguments were not recorded: {chosen(repo)}")
         main([str(repo), "--without", "kits\\templates\\templates.base"])     # a path typed the Windows way
         main([str(repo), "--with", "templates.base"])
-        if chosen(repo) != (["lean"], {"kits/templates/templates.base": ["--dest", "notes/kept"]}, left):
+        if chosen(repo) != (["lean"], {"kits/remember/templates/templates.base": ["--dest", "notes/kept"]}, left):
             problems.append(f"a piece left out and brought back lost its arguments, or stayed out: {chosen(repo)}")
         said.seek(0)
         said.truncate()
         main([str(repo), "--with", "rtk.base", "--plan"])
-        if "kits/rtk/rtk.base" not in said.getvalue().split("left out")[0] or chosen(repo)[2] != left:
+        if "kits/shrink/rtk/rtk.base" not in said.getvalue().split("left out")[0] or chosen(repo)[2] != left:
             problems.append("--with did not bring back a piece left out, or --plan changed the record")
-        (repo / RECORD).write_text('lean\nwith "kits/rtk/rtk.base\n', encoding="utf-8")
+        (repo / RECORD).write_text('lean\nwith "kits/shrink/rtk/rtk.base\n', encoding="utf-8")
         try:
             main([str(repo), "--plan"])
             problems.append("a record line with an unclosed quote was read")

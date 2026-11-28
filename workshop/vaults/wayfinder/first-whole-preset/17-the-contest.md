@@ -194,6 +194,88 @@ file that names `rent_csv`; the grade fails on it as committed and passes with t
 text changed, so their label did too: rows with labels `b3d04fd9397b` and `a0e042b033ff` are closed sets, kept
 as they are and never pooled with what follows. Everything those rows suggested is a lead to be run again.
 
+### 2026-11-24, the clean contest: 82 runs, 36 arms, sonnet, the wide task, cloud (sheet label `c8fc1f123a30`)
+
+Copies without the answer key. Every transcript was searched for the hidden test's name: none of the 82 holds
+it. 81 right; the one wrong run is `heir-all-short`'s fourth.
+
+| entry | runs | right | $ median | $ range | against bare | compactions |
+|---|---|---|---|---|---|---|
+| `heir-all-short` | 5 | 4/5 | 0.259 | 0.250-0.276 | -42% | 0 in 5 |
+| `race-short` | 5 | 5/5 | 0.267 | 0.235-0.289 | -40% | 0 in 5 |
+| `race-early` | 5 | 5/5 | 0.270 | 0.249-0.314 | -40% | 0 in 5 |
+| `heir-all-trimmed` | 5 | 5/5 | 0.283 | 0.243-0.322 | -37% | 0 in 5 |
+| `lean-long` | 5 | 5/5 | 0.299 | 0.275-0.322 | -33% | 0 in 5 |
+| `cross-short-wide` | 3 | 3/3 | 0.302 | 0.203-0.323 | -32% | 0 in 3 |
+| `race-all` | 5 | 5/5 | 0.307 | 0.274-0.350 | -31% | 0 in 5 |
+| `heir-all-early` | 3 | 3/3 | 0.314 | 0.296-0.327 | -30% | 0 in 3 |
+| `heir-start-small` | 5 | 5/5 | 0.321 | 0.276-0.355 | -28% | 0 in 5 |
+| `cross-small-proven` | 3 | 3/3 | 0.324 | 0.313-0.329 | -27% | 0 in 3 |
+| `heir-long-dry` | 3 | 3/3 | 0.329 | 0.323-0.357 | -26% | 0 in 3 |
+| `cross-resume-notes` | 1 | 1/1 | 0.338 | 0.338-0.338 | -24% | 0 in 1 |
+| `race-sutra` | 3 | 3/3 | 0.341 | 0.300-0.452 | -24% | 0 in 3 |
+| `cross-cards-helper` | 1 | 1/1 | 0.348 | 0.348-0.348 | -22% | 0 in 1 |
+| `race-tools` | 1 | 1/1 | 0.349 | 0.349-0.349 | -22% | 0 in 1 |
+| `cross-tools-trim` | 1 | 1/1 | 0.349 | 0.349-0.349 | -22% | 0 in 1 |
+| `race-recipes` | 3 | 3/3 | 0.370 | 0.307-0.373 | -17% | 0 in 3 |
+| `race-prefix` | 3 | 3/3 | 0.372 | 0.367-0.414 | -17% | 0 in 3 |
+| `race-wide` | 1 | 1/1 | 0.372 | 0.372-0.372 | -17% | 0 in 1 |
+| `race-denytools` | 1 | 1/1 | 0.395 | 0.395-0.395 | -12% | 0 in 1 |
+| `cross-long-plain` | 1 | 1/1 | 0.411 | 0.411-0.411 | -8% | 0 in 1 |
+| `cross-long-helper` | 1 | 1/1 | 0.416 | 0.416-0.416 | -7% | 0 in 1 |
+| `heir-sutra-recipes` | 1 | 1/1 | 0.429 | 0.429-0.429 | -4% | 0 in 1 |
+| `race-haiku` | 1 | 1/1 | 0.437 | 0.437-0.437 | -2% | 1 in 1 |
+| `race-longrun` | 1 | 1/1 | 0.440 | 0.440-0.440 | -2% | 1 in 1 |
+| `race-cards` | 1 | 1/1 | 0.447 | 0.447-0.447 | -0% | 1 in 1 |
+| `bare` | 5 | 5/5 | 0.447 | 0.417-0.474 | +0% | 5 in 5 |
+| `race-resume` | 1 | 1/1 | 0.451 | 0.451-0.451 | +1% | 1 in 1 |
+| `race-caps` | 1 | 1/1 | 0.459 | 0.459-0.459 | +3% | 1 in 1 |
+| `race-trim` | 1 | 1/1 | 0.469 | 0.469-0.469 | +5% | 1 in 1 |
+| `race-reads` | 1 | 1/1 | 0.476 | 0.476-0.476 | +7% | 1 in 1 |
+| `cross-prefix-rtk` | 1 | 1/1 | 0.485 | 0.485-0.485 | +9% | 0 in 1 |
+| `race-indra` | 1 | 1/1 | 0.506 | 0.506-0.506 | +13% | 1 in 1 |
+| `race-helper` | 1 | 1/1 | 0.534 | 0.534-0.534 | +20% | 1 in 1 |
+| `race-map` | 1 | 1/1 | 0.744 | 0.744-0.744 | +67% | 2 in 1 |
+| `race-rtk` | 1 | 1/1 | 0.764 | 0.764-0.764 | +71% | 2 in 1 |
+
+`benchGHM.py --rent` on these rows gives RECEIPT against bare (every run under every bare run) to thirteen
+entries, among them all with five runs: race-short, race-early, heir-all-trimmed, lean-long, race-all,
+heir-start-small, and heir-all-short (which has a wrong run). race-sutra: no receipt yet (one run at $0.452).
+
+**The call.** Rule 3 puts `heir-all-short` out: one wrong answer in five, the only one in 82 clean runs; its
+cause is not known (the copy is gone). Of the entries right every time, **`race-short` has the lowest median
+($0.267, 40% under bare)**. It is lean-long with a 5-minute prompt cache. Against lean-long ($0.299) it wins 22
+or 23 of the 25 pairings of runs and the two ranges touch between $0.275 and $0.289, so by the strict rule
+(ranges apart) race-short, race-early, heir-all-trimmed, lean-long and race-all are one group. Two things
+separate them anyway. race-early is lean-long plus compacting at 70%, and no run of it compacted: on this task
+it is lean-long, and their difference is noise. race-short's edge has a known cause in the price list (a
+5-minute cache write is 1.25x input, a 1-hour write 2x) and the PC rows of 2026-11-23 point the same way.
+
+So: the winning set of pieces is lean-long's. With nobody pausing (a bench, scheduled work, a long job) the
+5-minute cache is the cheaper setting: `race-short`. With a person in the session, pauses over five minutes
+rebuild the whole cache (ticket 15: 1.261x on Max's own 400 transcripts), so there it is `lean-long` as it is.
+
+Why the leaders win, read from the rows: bare compacted in 5 of 5 runs; no run of any entry under $0.36 compacted
+at all. `heir-start-small`, two pieces and a few limits, is 28% under bare by itself; the rest of lean-long adds
+about five to twelve points. The levers over all 82 runs (ridge least squares of a run's cost on which levers its
+preset holds; a 90% range from 400 resamples; levers that always travel together share their credit, so read
+pairs, not single rows):
+
+| lever | runs with it | effect on a run's cost $ | 90% range (bootstrap) | reading |
+|---|---|---|---|---|
+| limit:tool search, no git text | 66 | -0.069 | -0.088 to -0.042 | saves |
+| setting:5-minute cache | 13 | -0.062 | -0.078 to -0.032 | saves |
+| tools.lean | 65 | -0.054 | -0.078 to -0.033 | saves |
+| fractal.rules | 43 | -0.044 | -0.067 to -0.004 | saves |
+| limit:output caps | 54 | -0.042 | -0.068 to -0.022 | saves |
+| limit:compact at 70% | 8 | -0.028 | -0.047 to -0.002 | saves |
+
+Every other lever's range crosses zero. On this task `fractal.herdr` read as a cost in the fit at 49 runs and
+no run started a helper; `race-rtk` ($0.764) and `race-map` ($0.744) were the dearest single runs.
+
+Not shown: anything about long work or about quality. The task is two minutes, bare passes it 5 of 5, and one
+machine ran everything. On long work only lean-long has rows (PC, five runs an arm).
+
 What the earlier rows showed (leads; the leave-out arms had one or two runs then):
 - The model changes the workflow more than any piece: sonnet-5-5 never calls Read or Edit (shell reads, scripted
   edits, half the turns); opus calls Read about 11 times a run with 6 to 8 re-reads.
@@ -201,3 +283,21 @@ What the earlier rows showed (leads; the leave-out arms had one or two runs then
   one compaction where bare takes two; its dollar range (1.34-1.73) still touches bare's (1.69-1.98): no receipt.
 - No run without a read saver has cost more than the cheapest lean-deep run. So far the read savers show no
   receipt on this task.
+
+### 2026-11-27, the result put to use
+
+| change | where | why |
+|---|---|---|
+| new preset `lean-short`: lean-long as it is now, with a 5-minute prompt cache | `loadout/presets/use/lean-short.json` | the winner's setting, for work nobody pauses (the bench, scheduled tasks, a long job left to run) |
+| `presetGHM.py --selftest` fails when lean-short and lean-long differ in more than the cache | `loadout/presets/presetGHM.py` | race-short had already drifted from lean-long (lean-long gained limits and settings after the race); proven: a changed limit in lean-short makes it fail |
+| the cache note names this result and lean-short | `lean-long.json`, `lean-talk.json` | a person in the session keeps the 1-hour cache, as the call says |
+| `race-short` marked winner, `heir-all-short` marked out | their `for` lines | both kept as the record of what was raced |
+| deleted by rule 6 (not under bare in round 1 nor in the clean contest) | `race-indra`, `race-resume`, `race-helper`, `race-rtk` | their bench rows stay in `workshop/bench/usage.txt` |
+
+Checked: `presetGHM.py --selftest` PRESETS OK (90 presets); `apply lean-short <fresh clone> --local` exit 0, the clone's
+settings hold `promptCacheTtl` 5m, git sees the same three files changed as a lean-long apply.
+
+Not changed: the cloud start stays lean-talk (lean-long's pieces, 1-hour cache), because a person is in those sessions.
+The setup script cannot tell a scheduled session from one a person is in; a scheduled task that should run lean-short
+applies it itself (`python3 -B loadout/presets/presetGHM.py apply lean-short . --local`). Not measured: lean-short as
+it is now (it holds lean-long's later limits, which race-short did not); long work; quality.

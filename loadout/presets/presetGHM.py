@@ -3,6 +3,7 @@
     python <GithubMaster>/loadout/presets/presetGHM.py list
     python <GithubMaster>/loadout/presets/presetGHM.py show  <preset>
     python <GithubMaster>/loadout/presets/presetGHM.py apply <preset> <repo> [--install-tools]
+    python <GithubMaster>/loadout/presets/presetGHM.py apply <preset> <repo> --local    # nothing git would see changes
     python <GithubMaster>/loadout/presets/presetGHM.py restore <repo>      a fresh clone gets its recorded preset's limits back
     python <GithubMaster>/loadout/presets/presetGHM.py --selftest
 
@@ -31,23 +32,29 @@ import json
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True     # it loads other tools, and must leave no cache among the code, even when run without -B
+
 HERE = Path(__file__).resolve().parent
 G = HERE.parent                                             # loadout/
+sys.path.insert(0, str(G))
+import settings_merge  # noqa: E402   find_piece: a piece by its name, at any depth
+
+
+def preset_path(name: str) -> Path:
+    """`lean-long` -> loadout/presets/use/lean-long.json. Presets sit in use/ (ways of working) and experiments/<family>/
+    (bench arms); a name is the file's stem, unique across both, so the folder never has to be typed."""
+    hits = sorted(HERE.rglob(f"{name}.json"))
+    if len(hits) != 1:
+        raise SystemExit(f"preset {name}: {'no file' if not hits else 'more than one file'} under {HERE}")
+    return hits[0]
 
 
 def presets() -> dict:
-    return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in sorted(HERE.glob("*.json"))}
-
-
-def find_piece(name: str, root: Path = G) -> Path:
-    """`rtk.base` -> loadout/kits/rtk/rtk.base. A name with a `+option` falls back to the piece without it."""
-    for want in dict.fromkeys([name, name.split("+")[0]]):
-        hits = [path.parent for path in root.glob(f"*/*/{want}/install.py")]
-        if len(hits) == 1:
-            return hits[0]
-        if len(hits) > 1:
-            raise LookupError(f"{name}: {len(hits)} pieces carry that name: " + ", ".join(h.relative_to(root).as_posix() for h in hits))
-    raise LookupError(f"{name}: no piece of that name under {root}")
+    found = sorted(HERE.rglob("*.json"), key=lambda path: path.stem)
+    stems = [path.stem for path in found]
+    if len(stems) != len(set(stems)):
+        raise SystemExit(f"two presets share a name under {HERE}: {sorted({s for s in stems if stems.count(s) > 1})}")
+    return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in found}
 
 
 def outside(preset: dict, repo: Path | None = None, home: Path | None = None) -> list[str]:
@@ -82,7 +89,7 @@ def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) 
     found, missing = [], []
     for piece in preset["pieces"]:
         try:
-            found.append((find_piece(piece.split()[0], root), piece.split()[1:]))
+            found.append((settings_merge.find_piece(piece.split()[0], root), piece.split()[1:]))
         except LookupError as why:
             missing.append(str(why))
     if missing:
@@ -150,6 +157,86 @@ def restore(repo: Path) -> str:
     return f"preset {name}: its limits were put back in .claude/settings.local.json (the file is not in git, and this clone had none)"
 
 
+def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
+    """The preset for a repo whose own files must not change (GithubMaster itself, whose settings are protected; a
+    cloud session's fresh clone). It is applied to an empty stage; then only what git never sees is carried over:
+    hooks, deny rules, limits and settings into .claude/settings.local.json (what is already there wins), hook
+    scripts, skills and the steps into .claude/, each carried path named in the clone's own exclude file. Every
+    other file a piece writes (.mcp.json, .gitignore, config/...) is left out and said. Safe to run again."""
+    import shutil
+    import tempfile
+    repo = Path(repo).resolve()
+    common = subprocess.run(["git", "-C", str(repo), "rev-parse", "--git-common-dir"], capture_output=True, text=True)
+    if common.returncode and repo.is_dir() and any((child / ".git").exists() for child in repo.iterdir() if child.is_dir()):
+        # A folder that holds repos is the session's folder when a session has several (a cloud session with two
+        # repos starts in their parent): hooks load from there, not from the repos. Git is started in it with every
+        # path excluded, so it can carry the preset and git sees nothing (proven live 2026-11-24: in such a folder
+        # the hooks fired, SessionStart and Stop; git status empty in the folder and in each repo).
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        with open(repo / ".git" / "info" / "exclude", "a", encoding="utf-8") as exclude:
+            exclude.write("*\n")
+        common = subprocess.run(["git", "-C", str(repo), "rev-parse", "--git-common-dir"], capture_output=True, text=True)
+    if common.returncode:
+        raise SystemExit(f"{repo} is not a git repository, nor a folder of repos: nothing was changed")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        stage = Path(tmp) / "stage"
+        subprocess.run(["git", "init", "-q", str(stage)], check=True)
+        said = [line for line in apply(name, stage, root) if not line.startswith("outside")]
+        local = repo / ".claude" / "settings.local.json"
+        mine = json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}
+        from doctorGHM import hook_keys                      # one key for a hook: event, matcher, script by name
+        shared = repo / ".claude" / "settings.json"          # the repo's own, committed: its hooks already run
+        committed = hook_keys(json.loads(shared.read_text(encoding="utf-8-sig"))) if shared.is_file() else set()
+        for source in ("settings.json", "settings.local.json"):
+            for key, value in json.loads((stage / ".claude" / source).read_text(encoding="utf-8")).items():
+                if key == "hooks":                           # a script settings.json already runs is not wired again:
+                    for event, groups in value.items():      # by another path both copies run (22-mine.md, tested)
+                        have = mine.setdefault(key, {}).setdefault(event, [])
+                        for group in groups:
+                            group = {**group, "hooks": [h for h in group.get("hooks", [])
+                                                        if not hook_keys({"hooks": {event: [{**group, "hooks": [h]}]}}) & committed]}
+                            if group["hooks"] and group not in have:
+                                have.append(group)
+                    mine[key] = {event: groups for event, groups in mine[key].items() if groups}
+                elif key == "permissions":                   # lists by kind: add what is not there yet
+                    for part, items in value.items():
+                        have = mine.setdefault(key, {}).setdefault(part, [])
+                        have.extend(item for item in items if item not in have)
+                elif key == "env":
+                    mine["env"] = {**value, **mine.get("env", {})}
+                elif key != "$schema":
+                    mine.setdefault(key, value)
+        if committed and mine.get("hooks"):                  # a twin an older apply left here runs twice too: drop it
+            for event, groups in list(mine["hooks"].items()):
+                kept = [{**g, "hooks": [h for h in g.get("hooks", [])
+                                        if not hook_keys({"hooks": {event: [{**g, "hooks": [h]}]}}) & committed]}
+                        for g in groups]
+                mine["hooks"][event] = [g for g in kept if g["hooks"]]
+            mine["hooks"] = {event: groups for event, groups in mine["hooks"].items() if groups}
+            if not mine["hooks"]:
+                del mine["hooks"]
+        carried = [".claude/settings.local.json"]
+        for item in sorted(p for p in (stage / ".claude").rglob("*") if p.is_file() and not p.name.startswith("settings")):
+            target = repo / item.relative_to(stage)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(item, target)
+            carried.append(item.relative_to(stage).as_posix())
+        left = sorted({p.relative_to(stage).parts[0] + ("/" if p.is_dir() else "") for p in stage.iterdir()
+                       if p.name not in (".claude", ".git")})
+        text = json.dumps(mine, indent=2) + "\n"
+        if stage.as_posix() in text or str(stage) in text:
+            raise SystemExit("STOPPED: a piece wrote the stage's own path into its settings; nothing was carried over")
+        local.parent.mkdir(exist_ok=True)
+        local.write_text(text, encoding="utf-8")
+    exclude = Path(common.stdout.strip() if Path(common.stdout.strip()).is_absolute() else repo / common.stdout.strip()) / "info" / "exclude"
+    exclude.parent.mkdir(parents=True, exist_ok=True)
+    have = exclude.read_text(encoding="utf-8").splitlines() if exclude.is_file() else []
+    wanted = [f"/{path}" for path in carried] + ["/graphify-out/", "/scratch/"]     # and where the pieces write as they run
+    exclude.write_text("\n".join(have + [line for line in wanted if line not in have]) + "\n", encoding="utf-8")
+    return said + [f"local      {len(carried)} files carried, all ignored by this clone (.git/info/exclude); no tracked file touched"] \
+        + [f"left out   {path} (a local apply writes nothing git would see)" for path in left] + outside(presets()[name], repo)
+
+
 def selftest() -> int:
     import tempfile
     bad, tmp = [], Path(tempfile.mkdtemp())
@@ -189,6 +276,40 @@ def selftest() -> int:
             pass
     bad += ["a refused preset still changed the workspace"] * ((repo / ".claude" / "preset.txt").read_text(encoding="utf-8").split()[0] != "two"
                                                              or "Q" in local()["env"])
+    kept = tmp / "kept"                                   # a repo whose own files must not change
+    kept.mkdir()
+    subprocess.run(["git", "init", "-q", str(kept)], check=True)
+    (kept / "tracked.txt").write_text("x", encoding="utf-8")
+    subprocess.run(["git", "-C", str(kept), "add", "tracked.txt"], check=True)
+    apply_local("one", kept, root)
+    apply_local("one", kept, root)
+    seen = subprocess.run(["git", "-C", str(kept), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
+    bad += ["a local apply left something git sees: " + seen] * (seen != "A  tracked.txt")
+    bad += ["a local apply wrote the repo's own settings.json"] * (kept / ".claude" / "settings.json").exists()
+    carried = json.loads((kept / ".claude" / "settings.local.json").read_text(encoding="utf-8"))
+    bad += ["a local apply did not carry the limits and the hooks"] * (carried.get("env", {}).get("Y") != "2" or not carried.get("hooks"))
+    bad += ["a local apply run twice wired a hook twice"] * any(
+        len(groups) != len({json.dumps(group, sort_keys=True) for group in groups}) for groups in carried.get("hooks", {}).values())
+    bad += ["a piece's own file was carried into the repo"] * (kept / "got-kits-a.base").exists()
+    shared = tmp / "shared"                               # a repo whose committed settings.json already runs readyGHM
+    (shared / ".claude").mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", str(shared)], check=True)
+    (shared / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command",
+        "command": 'python -B "$CLAUDE_PROJECT_DIR/loadout/readyGHM.py" --start "$CLAUDE_PROJECT_DIR"'}]}]}}), encoding="utf-8")
+    apply_local("one", shared, root)
+    wired = json.dumps(json.loads((shared / ".claude" / "settings.local.json").read_text(encoding="utf-8")).get("hooks", {}))
+    bad += ["a local apply wired again, by another path, a script the repo's settings.json already runs"] * ("readyGHM.py" in wired)
+    try:
+        apply_local("one", tmp / "home-not-a-repo-yet", root)
+        bad.append("a local apply accepted a folder that is no git repository")
+    except SystemExit:
+        pass
+    apply_local("one", tmp, root)                         # a folder holding repos: a multi-repo session's folder
+    outer = subprocess.run(["git", "-C", str(tmp), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
+    inner = subprocess.run(["git", "-C", str(kept), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
+    bad += [f"a folder of repos did not take the preset with git seeing nothing: {outer!r} {inner!r}"] * (
+        outer != "" or inner != "A  tracked.txt" or not json.loads((tmp / ".claude" / "settings.local.json").read_text(
+            encoding="utf-8")).get("hooks"))
     home = tmp / "home"
     (home / ".claude").mkdir(parents=True)
     (home / ".claude" / "settings.json").write_text('{"enabledPlugins": {"on@m": true, "off@m": true}}', encoding="utf-8")
@@ -206,9 +327,21 @@ def selftest() -> int:
                 if need.get("needs", "").split(":")[0] not in ("plugin", "hand") or not need.get("how")]
         for piece in preset.get("pieces", []):              # a piece cut from loadout must not leave a preset unappliable
             try:
-                find_piece(piece.split()[0])
+                settings_merge.find_piece(piece.split()[0])
             except LookupError as why:
                 bad.append(f"{name}: {why}")
+    # lean-short is lean-long with a 5-minute cache (ticket 17). A change to lean-long must reach it, or it stops being that.
+    if "lean-short" in real and "lean-long" in real:
+        def twin(preset: dict) -> dict:
+            copy = json.loads(json.dumps(preset))
+            for key in ("name", "for", "leaves_out"):
+                copy.pop(key, None)
+            copy.get("settings", {}).pop("promptCacheTtl", None)
+            copy.get("judged", {}).pop("promptCacheTtl", None)
+            copy["workflow"] = copy["workflow"][1:]
+            return copy
+        bad += ["lean-short differs from lean-long in more than its cache: copy lean-long's change into it"] * (
+            twin(real["lean-short"]) != twin(real["lean-long"]) or real["lean-short"]["settings"].get("promptCacheTtl") != "5m")
     for item in bad:
         print("  " + item)
     print("PRESETS FAILED" if bad else f"PRESETS OK ({len(real)} presets)")
@@ -228,6 +361,9 @@ if __name__ == "__main__":
               + ", ".join(f"{k}={v}" for k, v in preset["env"].items()) + f"\nleaves out: {preset['leaves_out']}\n\n" + "\n".join(preset["workflow"])
               + "".join(f"\njudged     {key}: {why}" for key, why in preset.get("judged", {}).items())
               + "".join("\n" + line for line in outside(preset)))
+    elif args[:1] == ["apply"] and len(args) == 4 and args[3] == "--local":
+        sys.stdout.reconfigure(encoding="utf-8")
+        print("\n".join(apply_local(args[1], Path(args[2]))))
     elif args[:1] == ["apply"] and len(args) in (3, 4) and args[3:] in ([], ["--install-tools"]):
         sys.stdout.reconfigure(encoding="utf-8")
         sys.path.insert(0, str(G))
@@ -242,3 +378,6 @@ if __name__ == "__main__":
         print(restore(Path(args[1])) or "nothing to put back")
     else:
         print(__doc__)
+        # Words it does not know are a refusal, not the guide: a setup script that ran `apply ... --local` on a
+        # copy without --local read exit 0 and every cloud session started without the preset (2026-11-24).
+        sys.exit(2 if args else 0)
