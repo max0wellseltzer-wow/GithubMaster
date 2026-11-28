@@ -37,7 +37,7 @@ made-up table before it was run on the real one. Scripts and result files: `scra
 
 ## Built from it
 
-- `compact.window` (kits/compact), in lean-long: turns compaction and idle compaction on for the repo, window 300,000, idle floor 100,000. Automatic compaction seen live (row 14); idle compaction not: it fires only in an interactive session left for about an hour.
+- `compact.window` (kits/remember/compact), in lean-long: turns compaction and idle compaction on for the repo, window 300,000, idle floor 100,000. Automatic compaction seen live (row 14); idle compaction not: it fires only in an interactive session left for about an hour.
 - trim.pointer covers PowerShell; reads.once cut (ticket 06).
 
 ## Next, best first

@@ -3,5 +3,5 @@
 # given back after /clear, and names the newest handoff. The handoff is written by the session itself 50
 # minutes into an idle spell, before its prompt cache is lost, and at the size where it would be compacted.
 # In a project laid out by project.base, layout.project also shows the newest handoff at every start.
-kits/packet/packet.state
-kits/cache/cache.handoff
+kits/remember/packet/packet.state
+kits/limit/cache/cache.handoff
