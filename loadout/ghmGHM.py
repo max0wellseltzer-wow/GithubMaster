@@ -374,6 +374,20 @@ def update(argv: list) -> int:
     return 1 if bad else 0
 
 
+def stand_ins(folder: Path) -> str:
+    """PATH with a do-nothing stand-in, last, for each program the pieces run (rtk, graphify...). A piece's installer
+    refuses when its program is missing, but only looks for it; a rehearsal must write what the real install wrote
+    even on a PC that has since lost the program. A real program earlier on PATH still wins."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in own_tools()[2].PROGRAMS:
+        if name in ("python", "git"):
+            continue
+        (folder / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (folder / name).chmod(0o755)
+        (folder / f"{name}.bat").write_text("@exit /b 0\r\n", encoding="utf-8")
+    return os.environ.get("PATH", "") + os.pathsep + str(folder)
+
+
 def rehearse(repo: Path, folder: Path) -> str:
     """Apply what the workspace recorded to an empty folder, so what GithubMaster writes there is known exactly.
     Returns what a step that stopped said, '' when none did."""
@@ -386,11 +400,13 @@ def rehearse(repo: Path, folder: Path) -> str:
     record = repo / ".claude" / "preset.txt"
     if record.is_file():
         steps.append([str(tool("presets/presetGHM.py")), "apply", (record.read_text(encoding="utf-8").split() or [""])[0], str(folder)])
-    for step in steps:
-        done = subprocess.run([sys.executable, "-B", *step], capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", stdin=subprocess.DEVNULL)
-        if done.returncode:
-            said.append((done.stdout + done.stderr)[-400:])
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as bin_dir:
+        env = {**os.environ, "PATH": stand_ins(Path(bin_dir))}
+        for step in steps:
+            done = subprocess.run([sys.executable, "-B", *step], capture_output=True, text=True, encoding="utf-8",
+                                  errors="replace", stdin=subprocess.DEVNULL, env=env)
+            if done.returncode:
+                said.append((done.stdout + done.stderr)[-400:])
     return "\n".join(said)
 
 
@@ -703,12 +719,12 @@ def shell_integration(argv: list) -> int:
 
 
 def python_ok(name: str = "python") -> str:
-    """'' when `python` (what every hook runs) is a real python 3.10 or newer, else what is wrong."""
+    """'' when `python` (what every hook runs) is a real python 3.11 or newer, else what is wrong."""
     found = shutil.which(name)
     if not found:
         return f"`{name}` is not on PATH, and every hook runs `{name}`"
-    done = subprocess.run([found, "-c", "import sys; print(sys.version_info >= (3, 10))"], capture_output=True, text=True)
-    return "" if done.stdout.strip() == "True" else f"`{name}` at {found} is not python 3.10 or newer (a Store stub, or too old)"
+    done = subprocess.run([found, "-c", "import sys; print(sys.version_info >= (3, 11))"], capture_output=True, text=True)
+    return "" if done.stdout.strip() == "True" else f"`{name}` at {found} is not python 3.11 or newer (a Store stub, or too old)"
 
 
 def setup(argv: list) -> int:
@@ -826,8 +842,12 @@ def selftest() -> int:
             repo = Path(tmp) / "ws"
             repo.mkdir()
             subprocess.run(["git", "init", "-q", str(repo)], capture_output=True)
+            # lean's rtk.base refuses without rtk on PATH: a PC or CI runner without it gets stand_ins
+            path_before = os.environ.get("PATH", "")
+            os.environ["PATH"] = stand_ins(Path(tmp) / "bin")
             with contextlib.redirect_stdout(io.StringIO()):
                 code = init([str(repo), "--kind", "existing", "--stack", "lean", "--yes"])
+            os.environ["PATH"] = path_before
             if code or repo.resolve() not in tracked() or not (repo / ".claude" / "settings.json").is_file():
                 problems.append("init --kind existing --stack lean --yes did not apply the stack and track the folder")
             if workspace_state(repo)["stacks"] != ["lean"]:

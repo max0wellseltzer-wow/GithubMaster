@@ -13,7 +13,7 @@ The scripts that put GithubMaster's one command, `ghm`, on a computer. Each is s
 
 1. git: there, or installed (Homebrew, apt-get, dnf, pacman, zypper, apk; winget on Windows).
 2. uv: there, or installed by its own one-line installer (no admin rights).
-3. python 3.10 or newer as `python`: there, or `uv python install 3.12 --default`. Every hook a stack writes runs `python`.
+3. python 3.11 or newer as `python`: there, or `uv python install 3.12 --default`. Every hook a stack writes runs `python`.
 4. `ghm`: `uv tool install` of GithubMaster.
 5. `ghm setup`: GithubMaster kept in `~/.githubmaster/home`, where the hooks find it across updates.
 
