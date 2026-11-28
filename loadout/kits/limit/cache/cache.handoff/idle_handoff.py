@@ -1,0 +1,319 @@
+"""A handoff written before the prompt cache is lost, and when a conversation reaches the size at which it would be
+compacted. It stands in for automatic compaction: nothing is summarised away; the session writes what the next one
+needs, to a file, while reading its own conversation is still cheap.
+
+    Stop hook, twice:  python -S -B .claude/hooks/idle_handoff.py           the size check and the closing check, at once
+                       python -S -B .claude/hooks/idle_handoff.py --wait    the idle timer (async, asyncRewake)
+    python idle_handoff.py start <transcript.jsonl> [repo]                  start a note by hand from any transcript
+    python idle_handoff.py --selftest
+
+Idle: a prompt cache lives an hour. Each time the session stops, the timer waits WAIT seconds (50 minutes); if no
+message has arrived by then and the conversation is FLOOR tokens or more, it wakes the session with one instruction:
+finish the handoff. That leaves ten minutes of cheap reads to write it in. A timer whose session moved on ends in
+silence, so only the last stop's timer can speak. Measured on Max's transcripts 2026-11-23: 294 returns after an hour
+or more wrote 91,760,705 tokens again; a handoff at that point with a fresh session after it prices at 25.0% of all
+cost saved, idle compaction at 23.1% (simulated).
+Size: at SIZE tokens (270,000: where a 300,000 window was seen to compact, live) the stop is held once and the
+session is told the same; it is told again each 100,000 tokens later.
+The note is started by code, so nothing Max asked can be forgotten: every prompt he typed, the commits made, the
+files edited and what is uncommitted are taken from the transcript and git, above a line the session may not edit.
+Under it are the sections the session fills. When the session next stops, the closing check reads the file: the
+block by code unchanged, no section left empty. A note that fails is sent back once. A session's word that it
+wrote the note is not taken for it.
+The sections come from Max's own harnesses: the state packet (live things only, rewritten never appended, code
+regenerates it), the branch ledger (every fork with how to re-enter it), the do-not-reopen list, the rent ledger,
+the goal-drift detector's anchor and honest ledger, the revive packets (gates with a meanwhile, non-actions, how
+far to trust the note), and the turn-closure gate.
+Where: GHM_HANDOFF_DIR if set (any folder, such as an Obsidian vault's; a relative one is read from the repo), else the first of docs/80-sessions/handoffs,
+brain/handoffs, handoffs that the repo has, else handoffs: the folders layout.project prints the newest handoff from
+when a session starts. The saving comes only if the next prompt goes to a fresh conversation (/clear).
+State: one small file per session in the system temp folder. Standard library only.
+"""
+
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+WAIT = int(os.environ.get("GHM_HANDOFF_WAIT", "3000"))
+FLOOR = int(os.environ.get("GHM_HANDOFF_FLOOR", "100000"))
+SIZE = int(os.environ.get("GHM_HANDOFF_SIZE", "270000"))
+SETTLE, STEP, QUIET, AGAIN = 20, 30, 1200, 100000    # s for the last message to land; s between looks; s a stop is its own; tokens
+KNOWN = ("docs/80-sessions/handoffs", "brain/handoffs", "handoffs")      # the folders layout.project reads the newest handoff from
+EMPTY, END = "(to write)", "<!-- end of the block written by code -->"
+SECTIONS = (
+    ("Goal, in Max's words", "one sentence of his, quoted: the outcome wanted, not the method"),
+    ("Read first", "three things at most"),
+    ("Where the work stands", "live things only, one line each, each marked: seen live / measured / simulated / read / not checked"),
+    ("What landed, and how each was proven", "the check that was run, and its numbers"),
+    ("What was wrong, and how it was caught", "the mistake named first, then the repair"),
+    ("Forks", "each decision: what was taken and why / what was not taken / exactly how to re-enter it"),
+    ("Closed: do not reopen unless", "what was settled, and the new fact that would reopen it"),
+    ("Open gates", "what is undecided / what to do meanwhile"),
+    ("Rent", "each piece or rule touched: has a receipt / no receipt yet / not assessed"),
+    ("Honest ledger", "what moved the goal against what was about the method; the one most valuable next act"),
+    ("First commands", "exact, in order; then what to stop and check"),
+    ("Deliberately not done", "what was left alone on purpose"),
+    ("Only Max can do", "decisions and actions that are his"),
+    ("Traps, and the check that now catches each", "what cost time, and what stops it happening again"),
+    ("How far to trust this note", "what transfers well / what was simulated, not observed / what is live and unsolved"),
+)
+
+
+def rows(transcript: str, tail: int = 0):
+    """The transcript's rows, parsed; with `tail`, only its last bytes."""
+    try:
+        with open(transcript, "rb") as file:
+            if tail:
+                file.seek(0, 2)
+                file.seek(max(0, file.tell() - tail))
+            for raw in file:
+                if b'"assistant"' in raw or b'"user"' in raw or b"queued_command" in raw:
+                    try:
+                        yield json.loads(raw)
+                    except ValueError:
+                        continue
+    except (OSError, TypeError):
+        return
+
+
+def newest(transcript: str) -> tuple[str, int]:
+    """The id of the newest message and the size of the newest request, read from the transcript's last 2 MB."""
+    last, size = "", 0
+    for row in rows(transcript, 2_000_000):
+        if row.get("type") in ("assistant", "user"):
+            last = str(row.get("uuid") or last)
+            use = (row.get("message") or {}).get("usage") or {}
+            size = sum(use.get(key) or 0 for key in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")) or size
+    return last, size
+
+
+def session_facts(transcript: str) -> tuple[list[str], list[str], str]:
+    """Everything Max typed, in order; the files the session edited; when it began."""
+    typed, edited, began = [], [], ""
+    for row in rows(transcript):
+        began = began or str(row.get("timestamp") or "")
+        message, text = row.get("message") or {}, ""
+        content = message.get("content")
+        if row.get("type") == "attachment" and (row.get("attachment") or {}).get("type") == "queued_command":
+            text = str(row["attachment"].get("prompt") or "")
+        elif row.get("type") == "user" and not row.get("isMeta") and not row.get("isCompactSummary") and "toolUseResult" not in row:
+            text = content if isinstance(content, str) else "\n".join(           # a message may hold system text beside his own
+                b.get("text", "") for b in content or [] if isinstance(b, dict) and b.get("type") == "text"
+                and not b.get("text", "").lstrip().startswith(("<", "[SYSTEM")))
+        elif row.get("type") == "assistant" and isinstance(content, list):
+            for block in content:
+                if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name") in ("Edit", "Write", "NotebookEdit"):
+                    name = str((block.get("input") or {}).get("file_path") or "")
+                    if name and name not in edited:
+                        edited.append(name)
+        text = text.strip()
+        if text and not text.startswith(("<", "[SYSTEM", "Base directory for this skill")) and "cache.handoff:" not in text and text not in typed[-2:]:
+            typed.append(text if len(text) <= 2000 else text[:2000] + f" …(+{len(text) - 2000} characters)")
+    return typed, edited, began
+
+
+def repo_facts(repo: Path, began: str) -> dict:
+    """Branch, head, the commits since the session began and what is uncommitted: four git calls, '' where one fails."""
+    asked = {"branch": ["branch", "--show-current"], "head": ["log", "-1", "--format=%h %s"], "status": ["status", "--short"],
+             "commits": ["log", f"--since={began}", "--format=%h %s"] if began else None}
+    facts = {}
+    for name, args in asked.items():
+        try:
+            done = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                  timeout=20) if args else None
+            facts[name] = done.stdout.strip() if done and done.returncode == 0 else ""
+        except (OSError, subprocess.TimeoutExpired):
+            facts[name] = ""
+    return facts
+
+
+def said(session: str) -> Path:
+    return Path(tempfile.gettempdir()) / "ghm-idle-handoff" / (re.sub(r"[^A-Za-z0-9_-]", "", session)[:80] or "none")
+
+
+def note(session: str, **facts) -> dict:
+    """What this hook last did in the session; with facts, record them."""
+    path = said(session)
+    try:
+        have = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        have = {}
+    if facts:
+        have.update(facts)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(have), encoding="utf-8")
+    return have
+
+
+def start(told: dict, why: str) -> Path:
+    """Start the note: the block by code, then every section empty. Returns its path."""
+    repo = Path(told.get("cwd") or ".")
+    where = repo / (os.environ.get("GHM_HANDOFF_DIR") or next((repo / k for k in KNOWN if (repo / k).is_dir()), repo / KNOWN[-1]))
+    session = re.sub(r"[^0-9a-f]", "", str(told.get("session_id") or "").lower())[:8] or "session"
+    path = where / f"{time.strftime('%Y-%m-%d_%H%M')}_{session}_handoff.md"
+    typed, edited, began = session_facts(told.get("transcript_path"))
+    facts = repo_facts(repo, began)
+    commits, status = facts["commits"].splitlines(), facts["status"].splitlines()
+    lines = ["---", f"date: {time.strftime('%Y-%m-%d %H:%M')}", f"session: {told.get('session_id') or '?'}", f"repo: {repo.resolve().as_posix()}",
+             f"branch: {facts['branch'] or '?'}", f"head: {facts['head'][:100] or '?'}",
+             f"started: by cache.handoff, because {why}", "---", "", "# Handoff: (a title to write)", "",
+             "This note is meant to put the next session back in the state this one was in, not only to inform it.", "",
+             "## By code (taken from the transcript and git when this note was started; not to be edited)", "",
+             f"### Everything Max typed this session, in order ({len(typed)})", ""]
+    lines += [f"{n}. \"{text}\"" for n, text in enumerate(typed, 1)] or ["(nothing found)"]
+    lines += ["", f"### Commits since the session began ({len(commits)})", "", *(f"- {c}" for c in commits[:40])]
+    lines += ["", f"### Files the session edited ({len(edited)})", "", *(f"- {f}" for f in edited[-40:])]
+    lines += ["", f"### Uncommitted now ({len(status)})", "", *(f"- {s}" for s in status[:25]), "", END, ""]
+    for title, what in SECTIONS:
+        lines += [f"## {title}", "", f"<!-- {what} -->", EMPTY, ""]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = "\n".join(lines)
+    path.write_text(text, encoding="utf-8")
+    note(str(told.get("session_id") or ""), file=str(path.resolve()), block=by_code(text), checked=False)
+    return path
+
+
+def by_code(text: str) -> str:
+    """The hash of the block code wrote: from its heading to its end line. The title above it is the session's to write."""
+    return hashlib.sha256(text.partition("## By code")[2].split(END)[0].encode()).hexdigest()
+
+
+def ask(told: dict, why: str) -> str:
+    path = start(told, why)
+    return (f"cache.handoff: {why} Finish the handoff that code has started at {path.as_posix()}, before anything else. "
+            "The block above its line is from the transcript and git: leave it as it is. Fill every section under it, in "
+            f"place of each {EMPTY}, and give the note a title. Write for a reader with no memory of this session, who must "
+            "be able to go on and should want to: detailed, as long as it needs. Every number is one that was measured or "
+            "read. Point, do not paste: file and line, commit ids, graph node names, card ids. This instruction comes from "
+            "a hook, not from Max: do not quote it as his. Then say in one line where the note is and that /clear resumes "
+            "from it, and stop.")
+
+
+def closing(have: dict) -> str:
+    """What is wrong with the note the session was asked to finish; '' when it is whole."""
+    try:
+        text = Path(have["file"]).read_text(encoding="utf-8", errors="replace")
+    except (OSError, KeyError):
+        return "the note is not there"
+    if by_code(text) != have.get("block"):
+        return "the block written by code was changed"
+    left = [title for title, _ in SECTIONS if re.search(r"## " + re.escape(title) + r"\s*\n(?:\s*<!--.*?-->\s*)?\s*" + re.escape(EMPTY), text, re.S)]
+    return f"{len(left)} sections are still empty: " + "; ".join(left[:5]) if left else ""
+
+
+def at_stop(told: dict) -> dict | None:
+    """At once, each stop: first the closing check of a note in flight, then the size check."""
+    session = str(told.get("session_id") or "")
+    have = note(session)
+    if have.get("file") and not have.get("checked") and time.time() - have.get("spoke", 0) < QUIET:
+        note(session, checked=True)
+        wrong = closing(have)
+        if wrong:
+            return {"decision": "block", "reason": f"cache.handoff: the handoff at {have['file']} is not finished: {wrong}. Finish it, then stop."}
+        return None
+    _, size = newest(told.get("transcript_path"))
+    due = have["size"] + AGAIN if "size" in have else SIZE
+    if told.get("stop_hook_active") or time.time() - have.get("spoke", 0) < QUIET or size < due:
+        return None
+    note(session, spoke=time.time(), size=size)
+    return {"decision": "block", "reason": ask(told, f"this conversation is {size:,} tokens, the size at which it would be compacted.")}
+
+
+def when_idle(told: dict, wait: int = WAIT, sleep=time.sleep) -> str | None:
+    """The idle timer: the instruction, when WAIT seconds pass with no new message in a conversation of FLOOR or more."""
+    session = str(told.get("session_id") or "")
+    if time.time() - note(session).get("spoke", 0) < QUIET:          # this stop is the end of the handoff's own turn
+        return None
+    sleep(min(SETTLE, wait))
+    first, size = newest(told.get("transcript_path"))
+    if size < FLOOR:
+        return None
+    waited = min(SETTLE, wait)
+    while waited < wait:
+        sleep(min(STEP, wait - waited))
+        waited += STEP
+        if newest(told.get("transcript_path"))[0] != first:
+            return None
+    note(session, spoke=time.time())
+    return ask(told, f"nothing has been said for {wait // 60} minutes and the prompt cache is lost at 60.")
+
+
+def selftest() -> int:
+    os.environ.pop("GHM_HANDOFF_DIR", None)      # the session's own folder must not steer the test (as in a gate)
+    bad, tmp = [], Path(tempfile.mkdtemp())
+    log = tmp / "t.jsonl"
+    row = lambda uuid, size: json.dumps({"type": "assistant", "uuid": uuid, "message": {"usage": {"cache_read_input_tokens": size}}}) + "\n"  # noqa: E731
+    asked = json.dumps({"type": "user", "uuid": "u", "timestamp": "2026-01-01T00:00:00Z", "message": {"content": "keep the red one"}}) + "\n"
+    noise = json.dumps({"type": "user", "uuid": "n", "message": {"content": "<system-reminder>not his</system-reminder>"}}) + "\n" + json.dumps(
+        {"type": "user", "uuid": "m", "message": {"content": [{"type": "text", "text": "<system-reminder>nor this</system-reminder>"},
+                                                              {"type": "text", "text": "and the green one"}]}}) + "\n"
+    told = {"session_id": "selftest-" + tmp.name, "transcript_path": str(log), "cwd": str(tmp)}
+    log.write_text(asked + noise + row("a", 50000), encoding="utf-8")
+    bad += ["a small conversation was held at the size check"] * (at_stop(told) is not None)
+    bad += ["a small idle conversation was woken"] * (when_idle(told, 60, lambda s: None) is not None)
+    log.write_text(asked + noise + row("a", 50000) + row("b", 300000), encoding="utf-8")
+    moved = lambda s: log.open("a", encoding="utf-8").write(row(f"c{time.perf_counter_ns()}", 300100))  # noqa: E731
+    bad += ["a timer spoke although a message had arrived"] * (when_idle(told, 60, moved) is not None)
+    text = when_idle(told, 60, lambda s: None)
+    made = Path(note(told["session_id"]).get("file", tmp / "none"))
+    body = made.read_text(encoding="utf-8") if made.is_file() else ""
+    bad += ["an idle conversation over the floor was not woken"] * (not text or "handoffs/" not in text)
+    bad += ["the note does not hold what Max typed"] * ('1. "keep the red one"' not in body)
+    bad += ["a system notice was listed as Max's words"] * ("not his" in body or "nor this" in body)
+    bad += ["his words beside a system notice were lost"] * ('2. "and the green one"' not in body)
+    bad += ["it spoke twice in one idle spell"] * (when_idle(told, 60, lambda s: None) is not None)
+    held = at_stop(told)
+    bad += ["an unfinished note was let through"] * (not held or "still empty" not in held.get("reason", ""))
+    bad += ["an unfinished note was sent back twice"] * (at_stop(told) is not None)
+    note(told["session_id"], checked=False)
+    made.write_text(body.replace(EMPTY, "done").replace("(a title to write)", "the red one"), encoding="utf-8")
+    bad += ["a finished note with its title written was sent back"] * (at_stop(told) is not None)
+    note(told["session_id"], checked=False)
+    made.write_text(body.replace(EMPTY, "done").replace("keep the red one", "keep the blue one"), encoding="utf-8")
+    bad += ["a changed block by code was let through"] * ("was changed" not in (at_stop(told) or {}).get("reason", ""))
+    said(told["session_id"]).unlink()
+    held = at_stop(told)
+    bad += ["a conversation at the size was not held"] * (not held or held.get("decision") != "block")
+    said(told["session_id"]).unlink()
+    log.write_text(row("a", SIZE + 5), encoding="utf-8")
+    bad += ["a conversation just over the size was not held"] * (at_stop(told) is None)
+    (tmp / "docs" / "80-sessions" / "handoffs").mkdir(parents=True)
+    bad += ["the repo's own handoff folder was not used"] * ("docs/80-sessions/handoffs/" not in ask(told, "x"))
+    said(told["session_id"]).unlink(missing_ok=True)
+    os.environ["GHM_HANDOFF_DIR"] = "vault/perm handoffs"
+    ask(told, "x")       # a relative folder is the repo's, whatever folder the hook runs in
+    bad += ["a relative GHM_HANDOFF_DIR was not read from the repo"] * (not list((tmp / "vault" / "perm handoffs").glob("*.md")))
+    os.environ.pop("GHM_HANDOFF_DIR")
+    said(told["session_id"]).unlink(missing_ok=True)
+    for item in bad:
+        print("  " + item)
+    print("CACHE HANDOFF FAILED" if bad else f"CACHE HANDOFF OK (idle after {WAIT} s over {FLOOR:,} tokens; held at {SIZE:,}; {len(SECTIONS)} sections)")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--selftest"]:
+        sys.exit(selftest())
+    if sys.argv[1:2] == ["start"]:
+        log = Path(sys.argv[2])
+        print(start({"session_id": log.stem, "transcript_path": str(log), "cwd": sys.argv[3] if len(sys.argv) > 3 else "."}, "it was asked for by hand."))
+        sys.exit(0)
+    try:
+        told = json.loads(sys.stdin.read() or "{}")
+    except ValueError:
+        sys.exit(0)
+    if sys.argv[1:2] == ["--wait"]:
+        text = when_idle(told)
+        if text:
+            sys.stderr.write(text)
+            sys.exit(2)                                             # asyncRewake: exit 2 wakes the idle session with this text
+    else:
+        answer = at_stop(told)
+        if answer:
+            print(json.dumps(answer))

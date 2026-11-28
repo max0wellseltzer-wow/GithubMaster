@@ -12,6 +12,7 @@ Every command is run from the GithubMaster checkout (or a worktree of it). In Po
 | `VAULT.md` | this page |
 | `hook_time.py` | per hook: runs, hours, seconds per run, how often it timed out, read from session transcripts |
 | `hook_run.py` | runs every hook in a repo's settings once, now, and times it |
+| `rulings.py` | Max's words pulled from the handoff notes: proposed practice rows, the asks done / closed / open, and every quote of his in code and docs checked against a note; writes nothing |
 
 ## Before a change: is everything well
 
@@ -21,7 +22,7 @@ Every command is run from the GithubMaster checkout (or a worktree of it). In Po
 | GithubMaster's own 29 checks | `python workshop/bench/checkupGHM.py` |
 | every piece's own selftest (seconds) | `python workshop/bench/benchGHM.py --selftests` |
 | every pair of pieces and every stack (slow) | `python workshop/bench/benchGHM.py` |
-| where something is, before grep or opening files | `python loadout/kits/fractal/fractal.base/fractal.py find "<words>"`, then `open "<id>"` |
+| where something is, before grep or opening files | `python loadout/kits/find/fractal/fractal.base/fractal.py find "<words>"`, then `open "<id>"` |
 | what a change would touch | `graphify affected <name>` |
 
 ## After a change: before it is committed

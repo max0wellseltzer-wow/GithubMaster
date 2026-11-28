@@ -27,7 +27,7 @@ waits for your word. Marks: seen live / measured / read / not checked, with date
 | 33 E1 follow-up arms | the usage spent |
 | 34 tool-result clearing | CLAUDE_CODE_EXTRA_BODY is an undocumented door, ignored from project settings; the result is a lead only and nothing ships without your word |
 | 35 /handoff, /resume | the end-of-session hold stays off until you turn it on; whether the commands duplicate the mattpocock handoff skill you use |
-| 36 where handoffs go | the folder per repo and the vault's name; nothing is set for GithubMaster |
+| 36 where handoffs go | the folder per repo and the vault's name; GithubMaster's is set to workshop/vaults/perm handoffs |
 | 37 wake probe | running it once in the desktop app's Code tab |
 | 38 agent.lead | the tool cut is closed (tools.lean in lean-long, deny.tools in solo-recall); this is a third stackable only |
 | 39 your rulings, pulled by code | every row; you accept them by hand |
@@ -40,14 +40,14 @@ Items 1, 2, 4, 6, 7, 8, 9, 11, 14, 18, 22, 24, 25, 28, 29 leave you nothing to d
 State on 2026-11-28 (read in the file on branch claude/festive-pascal-q7zel7): the five doubled hooks are already
 gone (commit aff53f3, "GithubMaster's own hooks run once each"), and the doctor hook already runs from
 `$CLAUDE_PROJECT_DIR`, not a C:/ path. On your PC check that your copy matches after a pull (not checked there).
-Two changes are left, below:
+One change is left, below:
 
-1. The SessionStart `graph_map.py` entry still prints the code graph's map at start: 15,863 bytes (seen live
-   2026-11-28, `echo '{}' | python -S -B loadout/kits/graphify/graphify.base+map/graph_map.py | wc -c`), though
+1. The SessionStart `graph_map.py` entry still prints the code graph's map at start: 15,868 bytes (seen live
+   2026-11-28 on the regrouped base, `echo '{}' | python -S -B loadout/kits/find/graphify/graphify.base+map/graph_map.py | wc -c`), though
    lean-long says it leaves "graphify's map at start (cards do it)".
-2. `GHM_HANDOFF_DIR` is absent. Without it the handoff goes to the first of docs/80-sessions/handoffs,
-   brain/handoffs, handoffs that the repo has (read in idle_handoff.py on branch ghm/handoff): `handoffs/` here.
-   The line below only makes that explicit; the folder's name and place are yours (item 36).
+
+`GHM_HANDOFF_DIR` is already set on master to `workshop/vaults/perm handoffs`: the second change this page
+once proposed is done there (item 36 keeps the folder's name and place yours).
 
 ```diff
 --- a/.claude/settings.json
@@ -56,7 +56,7 @@ Two changes are left, below:
          "hooks": [
            {
              "type": "command",
--            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/graphify/graphify.base+map/graph_map.py\"",
+-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/graphify/graphify.base+map/graph_map.py\"",
 -            "timeout": 1800
 -          }
 -        ]
@@ -65,22 +65,12 @@ Two changes are left, below:
 -        "hooks": [
 -          {
 -            "type": "command",
-             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/rtk/rtk.base/rtk_guard.py\" --start",
+             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/shrink/rtk/rtk.base/rtk_guard.py\" --start",
              "timeout": 1800
            }
-@@ -380,7 +371,8 @@
-     "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
-     "MAX_MCP_OUTPUT_TOKENS": "8000",
-     "GHM_HOME": "/home/user/GithubMaster",
--    "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS": "100000"
-+    "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS": "100000",
-+    "GHM_HANDOFF_DIR": "handoffs"
-   },
-   "enabledPlugins": {
-     "caveman@caveman": true,
 ```
 
-Checked 2026-11-28: `git apply --check` accepts it on that branch and the result parses as JSON. Not checked: a
+Checked 2026-11-28: `git apply --check` accepts it on the regrouped base (8c058b0) and the result parses as JSON. Not checked: a
 session started with it applied.
 
 Seen in the same file, for your judgment, not in the diff: compaction fires at 257,600 (window 300,000 at this

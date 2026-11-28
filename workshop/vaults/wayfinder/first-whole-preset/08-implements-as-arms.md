@@ -48,7 +48,7 @@ fractal and graphify (ticket 05); the Batch API's half price (API billing, not a
 | the same repo with `deny.tools` | 15,153 |
 
 The biggest cut on this PC was already Max's user deny list: each denied tool's schema leaves every request.
-A downloaded GithubMaster has none of it, so `loadout/kits/deny/deny.tools` now carries the list (without the
+A downloaded GithubMaster has none of it, so `loadout/kits/limit/deny/deny.tools` now carries the list (without the
 Autotrade reads and the subagent types), tool search and a 3% skill listing; solo-recall installs it.
 
 Done the same day, Max's "Yes to all" to round 4 of the grilling:
