@@ -1,0 +1,38 @@
+"""Hidden tests for the hard task: run against the work folder's calc.py after the session ends (CALC_DIR)."""
+import os, sys, math, pytest
+sys.path.insert(0, os.environ.get("CALC_DIR", "."))
+from calc import evaluate
+
+OK = [("1+2*3", 7), ("(1+2)*3", 9), ("7//2", 3), ("-7//2", -4), ("-7 % 3", 2), ("7/2", 3.5), ("6/3", 2.0),
+      ("2**3**2", 512), ("-2**2", -4), ("2**-1", 0.5), ("(-2)**2", 4), ("--3", 3), ("+-+3", -3), ("1_000+1", 1001),
+      ("1e3", 1000.0), ("2.5e-1*4", 1.0), ("1.5", 1.5), ("10-4-3", 3), ("100/10/5", 2.0), ("2*3%4", 2),
+      ("min(3, 1, 2)", 1), ("max(1, -5)", 1), ("abs(-4)", 4), ("round(2.567, 2)", 2.57), ("round(2.5)", 2),
+      ("round(3.7)", 4), ("  1 +\t2  ", 3), ("x*y+1", 7), ("max(x, y)**2", 9), ("-x**2", -4), ("2*-3", -6),
+      ("8 // 3 * 3 + 8 % 3", 8),
+      ("1 < 2", True), ("1 < 2 < 3", True), ("3 > 2 > 2", False), ("1 == 1.0", True), ("2 != 2", False),
+      ("1+1 <= 2*1", True), ("0 or 5", 5), ("3 and 4", 4), ("0 and 1/0", 0), ("1 or 1/0", 1), ("not 0", True),
+      ("not 1 == 2", True), ("1 > 2 < 1/0", False), ("1 if x > 1 else 1/0", 1), ("1/0 if 0 else 7", 7),
+      ("1 if 0 else 2 if 1 else 3", 2), ("max(1, 2 if 0 else 9)", 9), ("(0 or 2) * 3", 6), ("notx + 1", 5),
+      ("z if 0 else 1", 1), ("not x and 1/0", False), ("x < y == 3", True), ("-1 < -0.5", True)]
+
+@pytest.mark.parametrize("e,v", OK)
+def test_ok(e, v):
+    got = evaluate(e, {"x": 2, "y": 3, "notx": 4})
+    assert got == v and type(got) is type(v), (e, got, v)
+
+ERR = [("1 if 2", 6), ("if", 0), ("1 < ", 4), ("1 = 1", 2), ("1 and", 5), ("1+", 2), ("(1+2", 4), ("1 2", 2), ("2**", 3), ("1+*2", 2), ("", 0), ("3)", 1), ("min(1,", 6), ("1__0", 1),
+       ("2 $ 3", 2)]
+
+@pytest.mark.parametrize("e,at", ERR)
+def test_err(e, at):
+    with pytest.raises(ValueError) as x:
+        evaluate(e)
+    assert str(x.value).endswith(f"at {at}"), (e, str(x.value))
+
+def test_names():
+    with pytest.raises(NameError):
+        evaluate("z+1")
+    with pytest.raises(ZeroDivisionError):
+        evaluate("1/0")
+    with pytest.raises(ZeroDivisionError):
+        evaluate("5 // (2-2)")

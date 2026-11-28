@@ -19,7 +19,7 @@ On these tasks arm B is arm A, so a 5 v 5 would measure only noise. Bin: UNMEASU
 | `benchGHM.py` `fresh = "budget"` (sheet key) | after each turn, `fresh_says()` runs budget.fresh's own `verdict()` on the lead's requests so far (1h tier when the rows say so). When it speaks: cache.handoff's `ask()` starts a note in `scratch/`, the old session fills it, the next change goes to a NEW `claude -p` session pointed at it. Hop rows carry `fresh_hop` | fake-session test: flat context, 0 hops (correct); growing context, hop, handoff, new session, then resume of the new one (phases 2,4,6 `fresh_hop`) |
 | `benchGHM.py` copy fix | a copy made from a worktree got `git init` with no commit: 3 git selftests failed, so the wide task's grade failed even its own reference (`--refs`: 2 faults on `wide-exam.toml` too). Now one commit is made | `--refs` race + wide sheets: fail as committed, pass with reference |
 | `benchGHM.py` guard | a stream event whose `message` is a string crashed the context reader | race_gap.py on all 6 runs |
-| `long-cloud-exam.toml` | named a stale reference (`wide-four.reference.patch` no longer applies); now `reference/wide-four.patch` | `--keep` on race-cloud: KEEP OK, 0 faults |
+| `long-cloud-exam.toml` | named a stale reference (the old wide-four reference patch, which no longer applied); now `reference/wide-four.patch` | `--keep` on race-cloud: KEEP OK, 0 faults |
 | `read-task/race-exam.toml` | the wide task as 4 turns, one change a turn | refs OK |
 | `long-task/race-cloud-exam.toml` | long-cloud (10 turns: 4 changes, 3 more, 7 questions... graded 10 checks), window forced 100k | KEEP OK |
 | `long-task/race-wide-exam.toml` | the same, no forced window: lean-long's `compact.window` 300k applies | same sheet body |
