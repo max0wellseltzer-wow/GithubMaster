@@ -29,7 +29,9 @@ bracket(before, after, own) gives the row keys the bench writes: plan_before, pl
 plan_window, plan_source, plan_void. plan_void is None or the reason: 'null meter' (a side has no window),
 'window reset' (resets_at moved or passed), 'other sessions: N' (transcripts written between the readings by
 sessions not in `own`: the bench passes the session ids of its own runs), 'cache not refreshed' (both from the same
-cached fetch). The 5-hour window is used when both sides have it (it moves faster), else seven_day.
+cached fetch), 'too long to check: N s' (the readings are further apart than `seen` reaches back). The 5-hour
+window is used when both sides have it (it moves faster), else seven_day. plan_source is 'a+b' when the two
+readings came from different sources (an events reading moves in whole points, get_usage in hundredths).
 
 until(run, k, reader) repeats an arm until the meter moves k points, for runs per point. It spends plan: it is
 Max's to start, and it starts nothing when the first reading is null.
@@ -273,8 +275,9 @@ def bracket(before: dict | None, after: dict | None, own=()) -> dict:
     name = pick(before, after)
     a = (before.get("windows") or {}).get(name) or {}
     b = (after.get("windows") or {}).get(name) or {}
+    sources = [s for s in (before.get("source"), after.get("source")) if s]
     row = {"plan_before": a.get("pct"), "plan_after": b.get("pct"), "plan_delta": None, "plan_window": name or None,
-           "plan_source": after.get("source") or before.get("source"), "plan_void": None}
+           "plan_source": "+".join(dict.fromkeys(sources)) or None, "plan_void": None}
     if not a or not b:
         row["plan_void"] = "null meter"
         return row
@@ -286,6 +289,9 @@ def bracket(before: dict | None, after: dict | None, own=()) -> dict:
         row["plan_void"] = "window reset"
     elif foreign:
         row["plan_void"] = "other sessions: %d" % len(foreign)
+    elif end - start > SEEN_S:
+        # `seen` keeps only the last SEEN_S seconds, so a session that wrote early in a longer bracket is not seen
+        row["plan_void"] = "too long to check: %d s" % (end - start)
     elif before.get("source") == after.get("source") == "cached" and before.get("fetched_ms") == after.get(
             "fetched_ms"):
         row["plan_void"] = "cache not refreshed"
@@ -301,10 +307,17 @@ def until(run, k: float, reader=None, most: int = 20, own=()) -> dict:
         return {"runs": 0, "void": "null meter", "note": NULL}
     out = {"runs": 0, "void": None}
     for n in range(1, most + 1):
-        own.update(run() or ())
-        got = bracket(before, reader(), own)
-        out.update(runs=n, delta=got["plan_delta"], window=got["plan_window"], void=got["plan_void"])
-        if got["plan_void"]:
+        ids = run() or ()
+        own.update([ids] if isinstance(ids, str) else ids)
+        now = reader()
+        got = bracket(before, now, own)
+        # each step is checked for other sessions on its own, so a run of steps longer than SEEN_S stays checkable
+        step = bracket(last, now, own)["plan_void"] if n > 1 else None
+        if (got["plan_void"] or "").startswith("too long"):
+            got["plan_void"] = None
+        out.update(runs=n, delta=got["plan_delta"], window=got["plan_window"], void=step or got["plan_void"])
+        last = now
+        if out["void"]:
             return out
         if got["plan_delta"] is not None and got["plan_delta"] >= k:
             out["runs_per_point"] = round(n / got["plan_delta"], 3)
@@ -436,6 +449,10 @@ def selftest() -> bool:
         got = bracket({}, ev)
         checks.append(("null before, event after", got["plan_void"] == "null meter" and got["plan_after"] == 57.0
                        and got["plan_window"] == "seven_day"))
+        checks.append(("too long a bracket void", bracket(a, dict(b, seen={}, at=100 + SEEN_S + 1))[
+            "plan_void"].startswith("too long")))
+        checks.append(("mixed sources named", bracket(a, dict(b, seen={}, source="events"))["plan_source"] ==
+                       "get_usage+events"))
         cache = {"source": "cached", "fetched_ms": 5, "windows": a["windows"], "at": 1}
         checks.append(("same cached fetch void", bracket(cache, dict(cache, at=2))["plan_void"] ==
                        "cache not refreshed"))
@@ -451,6 +468,14 @@ def selftest() -> bool:
             return ["run"]
         got = until(run, 2, reader)
         checks.append(("until k points", got["runs"] == 4 and got["runs_per_point"] == 2.0))
+        clock, level[0] = [0.0], 10.0
+
+        def slow():   # 1500 s a step: the whole run is longer than SEEN_S, each step is not
+            clock[0] += 1500
+            return {"at": clock[0], "source": "get_usage", "seen": {"run-1": clock[0] - 10},
+                    "windows": {"five_hour": {"pct": level[0], "resets": None}}}
+        got = until(lambda: (level.__setitem__(0, level[0] + 0.5), "run-1")[1], 2, slow)
+        checks.append(("until long run, string id own", got.get("runs_per_point") == 2.0 and got["void"] is None))
         spent = []
         got = until(lambda: spent.append(1), 2, lambda: {"windows": {}})
         checks.append(("until refuses a null meter", got["void"] == "null meter" and not spent))
