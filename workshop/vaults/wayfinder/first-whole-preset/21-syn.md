@@ -74,6 +74,9 @@ plus bench dollars. "Built" = a preset of this ticket, from pieces on this branc
   `wide-resume-exam.toml fd814c2aa64f`).
 - The tripwire fired as planted: lean-long -20% against bare, ranges apart, the size tickets 17 and 20 found. So the
   bench can see a 20% effect here; it cannot see the 1-6% the two ties show.
+- (2026-11-25, found later: these runs fell after compact.probe and index.hash landed, when every bench copy of a
+  worktree failed `--selftests`, so this grade failed whatever the answer; see ticket 20, "Grades broken on master".
+  The line below is about the grade, not haiku. Rerun on sonnet with the fix.)
 - RUIN: haiku got this task WRONG in all 15 runs, bare included (session 2 claims 3 and 4 done, or stops to ask). So
   no arm can be said to keep right answers; a saving on a task nobody passes is not a saving. Verdicts on cost stand
   only as leads. The pre-registered "no arm wins" held.

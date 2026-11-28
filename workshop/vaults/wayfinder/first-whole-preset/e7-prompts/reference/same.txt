@@ -1,0 +1,2 @@
+# A question that is the same work as another uses that one's patch: <id> = <its id, or a patch path from here>
+rent-csv = ../../read-task/reference/rent-csv.patch
