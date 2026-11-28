@@ -6,7 +6,7 @@
     "tools.lean",
     "tools.core",
     "rtk.base",
-    "plugins.lean --off vercel@claude-plugins-official --off expo@claude-plugins-official --off frontend-design@claude-plugins-official --off caveman@caveman --off context7@claude-plugins-official",
+    "plugins.lean --off vercel@claude-plugins-official --off expo@claude-plugins-official --off frontend-design@claude-plugins-official --off context7@claude-plugins-official",
     "graphify.base",
     "graphify.nomcp",
     "fractal.base",
