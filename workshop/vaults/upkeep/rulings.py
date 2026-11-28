@@ -43,6 +43,11 @@ def plain(text: str) -> str:
     return " ".join(re.findall(r"[a-z0-9]+", text.lower()))
 
 
+def holds(text: str, key: str) -> bool:
+    """True when plain text holds the plain key as whole words ('yes' is not in 'yesterday')."""
+    return bool(key) and f" {key} " in f" {text} "
+
+
 def note_sections(text: str) -> list[tuple[str, str]]:
     """A note's sections: (heading, body) for every '#' heading."""
     out, head, body = [], "", []
@@ -65,8 +70,18 @@ def front(path: Path, text: str) -> tuple[str, str]:
 
 
 def typed_items(body: str) -> list[str]:
-    """The numbered prompts of an 'Everything Max typed' block, each without its outer quotes."""
-    items = re.split(r"(?m)^\d+\. ", "\n" + body)[1:]
+    """The numbered prompts of an 'Everything Max typed' block, each without its outer quotes.
+
+    A prompt starts only at the next number in order followed by a quote, so a pasted prompt holding its own
+    numbered list stays one prompt."""
+    items, at, number = [], None, 1
+    for match in re.finditer(r'(?m)^(\d+)\. (?=")', body):
+        if int(match.group(1)) != number:
+            continue
+        if at is not None:
+            items.append(body[at:match.start()])
+        at, number = match.end(), number + 1
+    items += [body[at:]] if at is not None else []
     out = []
     for item in items:
         item = item.strip()
@@ -108,9 +123,13 @@ def note_files(dirs: list[Path]) -> list[Path]:
 
 
 def transcript_quotes(folder: Path | None) -> list[dict]:
-    """Every prompt typed in the transcripts of a folder, read by idle_handoff.session_facts."""
+    """Every prompt typed in the transcripts of a folder, read by idle_handoff.session_facts.
+
+    A subagent's transcript is left out: its prompts were written by a session or a workflow, not typed by Max."""
     out = []
     for log in sorted(folder.rglob("*.jsonl")) if folder and folder.is_dir() else []:
+        if "subagents" in log.relative_to(folder).parts:
+            continue
         typed, _edited, began = idle_handoff.session_facts(str(log))
         out += [{"text": said, "date": began[:10], "session": log.stem[:8], "note": log.name, "heading": "transcript"}
                 for said in typed]
@@ -149,8 +168,8 @@ def commit_text(repo: Path) -> str:
 
 def standing(quote: dict, commits: str, closed: str) -> str:
     """done / closed / open for one ask: by its words in a commit message, then in a note's Closed section."""
-    key = plain(quote["text"])[:200]
-    return "done" if key and key in commits else "closed" if key and key in closed else "open"
+    key = " ".join(plain(quote["text"]).split()[:40])
+    return "done" if holds(commits, key) else "closed" if holds(closed, key) else "open"
 
 
 def ruled(practices: Path) -> str:
@@ -165,7 +184,7 @@ def rows_report(quotes: list[dict], commits: str, closed: str, have: str) -> str
     tally = {"done": 0, "open": 0, "closed": 0}
     asks = []
     for q in quotes:
-        mark = " (already a row)" if plain(q["text"]) in have else ""
+        mark = " (already a row)" if holds(have, plain(q["text"])) else ""
         mark += " (long: likely pasted text)" if len(q["text"]) > LONG else ""
         words = q["text"].replace("|", "\\|").replace("\n", " ")
         lines.append(f"| (Max to name) | \"{words}\"{mark} | {q['date']} | {q['session']} | {q['note']} |")
@@ -207,7 +226,7 @@ def quotes_report(found: list[tuple[str, int, str, str]], corpus: str) -> str:
     lines, missing, short = [], [], 0
     for name, number, date, words in found:
         key = plain(words)
-        state = "SHORT  " if len(key.split()) < SHORT else "found  " if key in corpus else "NO NOTE"
+        state = "SHORT  " if len(key.split()) < SHORT else "found  " if holds(corpus, key) else "NO NOTE"
         short += state == "SHORT  "
         missing += [f"  {name}:{number}"] * (state == "NO NOTE")
         lines.append(f"{state} {name}:{number} Max, {date}: \"{words[:90]}\"")
@@ -229,34 +248,39 @@ def selftest() -> int:
     (notes / "2026-01-02_0900_abcd1234_one.md").write_text(
         "---\ndate: 2026-01-02 09:00\nsession: abcd1234-0000\n---\n# Handoff\n## By code\n"
         "### Everything Max typed this session, in order (2)\n\n1. \"keep the red one\"\n"
-        "2. \"@\"C:\\x.md\" read it\nand then build\"\n### Commits\n- a1 \"not his\"\n"
+        "2. \"@\"C:\\x.md\" read it\nand then build\"\n3. \"the plan:\n1. \"Merge it.\"\n2. Ship it.\nend\"\n### Commits\n- a1 \"not his\"\n"
         "## Waiting on Max\n- \"a question of the session\"\n| a gate | Max, 2026-01-01: \"one more rule.\" kept |\n## Closed: do not reopen unless\n- keep the red one: done\n",
         encoding="utf-8")
     (notes / "2026-01-03_1000_ffff0000_two.md").write_text(
-        "# Handoff\n## Max's words this session, verbatim\n- \"keep the red one\"\n- \"paint it blue,\n  not green\" (his)\n"
+        "# Handoff\n## Max's words this session, verbatim\n- \"keep the red one\"\n- \"yes\"\n- \"paint it blue,\n  not green\" (his)\n"
         "## Goal, in Max's words\n<!-- \"not this\" -->\n\"ship it\"\n", encoding="utf-8")
     (notes / "README.md").write_text("\"not a note\"\n", encoding="utf-8")
     logs = tmp / "logs"
     logs.mkdir()
     (logs / "99998888-x.jsonl").write_text(json.dumps({"type": "user", "uuid": "u", "timestamp": "2026-01-04T00:00:00Z",
                                                        "message": {"content": "only in a transcript"}}) + "\n", encoding="utf-8")
+    (logs / "99998888-x" / "subagents").mkdir(parents=True)
+    (logs / "99998888-x" / "subagents" / "agent-1.jsonl").write_text(json.dumps({"type": "user", "uuid": "v",
+        "timestamp": "2026-01-04T00:00:00Z", "message": {"content": "a workflow wrote this"}}) + "\n", encoding="utf-8")
     quotes = harvest([notes], logs)
     texts = [q["text"] for q in quotes]
-    want = ["keep the red one", '@"C:\\x.md" read it\nand then build', "paint it blue, not green", "ship it", "only in a transcript", "one more rule."]
+    want = ["keep the red one", '@"C:\\x.md" read it\nand then build', "paint it blue, not green", "ship it", "only in a transcript", "one more rule.",
+            'the plan:\n1. "Merge it."\n2. Ship it.\nend', "yes"]
     bad += [f"missing: {w!r}" for w in want if w not in texts]
-    bad += [f"not his, taken: {t!r}" for t in texts if t in ("not his", "a question of the session", "not this", "not a note")]
+    bad += [f"not his, taken: {t!r}" for t in texts if t in ("not his", "a question of the session", "not this", "not a note", "a workflow wrote this")]
     red = next((q for q in quotes if q["text"] == "keep the red one"), {})
     bad += ["a quote was not kept at its earliest note"] * (red.get("date", "")[:10] != "2026-01-02" or red.get("session") != "abcd1234")
     bad += ["a quote seen twice was not counted twice"] * (red.get("seen") != 2)
     two = next((q for q in quotes if q["text"] == "ship it"), {})
     bad += ["a note with no front matter got no date or session"] * (two.get("date") != "2026-01-03" or two.get("session") != "ffff0000")
-    report = rows_report(quotes, plain("paint it blue, not green\nCo-Authored-By"), closed_text([notes]),
+    report = rows_report(quotes, plain("paint it blue, not green\nyesterday\nCo-Authored-By"), closed_text([notes]),
                          plain('| x | "ship it" | 2026-01-03 |'))
     bad += ["the ask in a commit is not done"] * ('done   2026-01-03 ffff0000 "paint it blue' not in report)
     bad += ["the ask in a Closed section is not closed"] * ('closed 2026-01-02 abcd1234 "keep the red one"' not in report)
     bad += ["an ask in neither is not open"] * ('open   2026-01-03 ffff0000 "ship it"' not in report)
     bad += ["a quote already in practices is not marked"] * ('"ship it" (already a row)' not in report)
-    bad += ["the roll-up count is wrong"] * ("6 quotes; done 1" not in report or "open 4" not in report)
+    bad += ["the roll-up count is wrong"] * ("8 quotes; done 1" not in report or "open 6" not in report)
+    bad += ["a short ask matched inside a longer word"] * ('open   2026-01-03 ffff0000 "yes"' not in report)
     code = tmp / "code"
     code.mkdir()
     subprocess.run(["git", "init", "-q", str(code)], capture_output=True)
