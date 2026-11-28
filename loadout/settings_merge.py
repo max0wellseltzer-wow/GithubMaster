@@ -16,6 +16,8 @@ another's entries.
     unhook(repo, needle, matcher)  .claude/settings.json: a piece removes its own retired hook; with `matcher`,
                                    only the groups on exactly that matcher
     piece(path)                    another piece's install.py, imported by path
+    kit(piece, repo, script, hooks) a small kit's whole install: its script and kits/hookkit.py copied to
+                                   .claude/hooks/, then each event's matcher -> hook running the script
     find_piece(name)               a piece's folder by its name (`rtk.base`), at any depth under loadout/; the old
                                    path form (`kits/shrink/rtk/rtk.base`) a stack.txt records is read by its last part
     allow_new(repo, patterns)      config/allowed-new.txt: where a kit's files may go, which
@@ -253,6 +255,18 @@ def place(piece: Path, repo: Path, *names: str) -> Path:
     for name in names:
         shutil.copyfile(Path(piece) / name, dest / name)
     return dest / names[0]
+
+
+def kit(piece: Path, repo: Path, script: str, hooks: dict, args: str = "") -> Path:
+    """Install a kit built on kits/hookkit.py: copy its script and hookkit beside it, then wire `hooks`
+    ({event: matcher or ""}) to run the script. Returns the copied script."""
+    copied = place(piece, repo, script)
+    place(LOADOUT / "kits", repo, "hookkit.py")
+    line = f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"' + (f" {args}" if args else "")
+    merge(Path(repo).resolve(), {name: [{**({"matcher": match} if match else {}),
+                                        "hooks": [{"type": "command", "command": line}]}]
+                                 for name, match in hooks.items()})
+    return copied
 
 
 def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:

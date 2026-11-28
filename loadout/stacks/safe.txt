@@ -1,0 +1,11 @@
+# On top of any stack: what cannot be taken back is caught before it lands. Secrets, huge or binary files,
+# a push to main and secret-printing commands refused; conflict markers and an unbacked "tests pass" sent back;
+# every edit kept in an undo ring; a file deleted on purpose named when it is written again. No saving measured.
+guards/secrets/secrets.write
+guards/bigwrite/bigwrite.cap
+guards/mainpush/mainpush.refuse
+guards/envdump/envdump.refuse
+checks/conflict/conflict.markers
+checks/claims/claims.tests
+kits/remember/undo/undo.edit
+kits/remember/tombstone/tombstone.names
