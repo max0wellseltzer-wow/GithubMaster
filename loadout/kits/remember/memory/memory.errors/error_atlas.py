@@ -53,6 +53,12 @@ def program(command: str) -> str:
     return words[0] if words else ""
 
 
+def programs(command: str) -> set[str]:
+    """The program of each command in a chain: `printf x > conf.json && python3 app.py` runs printf and python3 app.py,
+    and a fix is often written that way, the edit and the rerun in one call (seen live, 2026-11-28)."""
+    return {program(part) for part in re.split(r"&&|\|\||;", command) if part.strip()} - {""}
+
+
 def atlas_path(told: dict, root: Path | None) -> Path:
     return Path(root or os.environ.get("CLAUDE_PROJECT_DIR") or told.get("cwd") or ".") / ".claude" / "error-atlas.jsonl"
 
@@ -102,7 +108,7 @@ def reply(told: dict, home: Path = HOME, root: Path | None = None) -> dict | Non
                 f"  then edited: {edits}\n  then passed: {known.get('fix', '')[:300]}\n"
                 f"  A lead, not a cure: check it fits before you follow it.]")
         return {"hookSpecificOutput": {"hookEventName": "PostToolUseFailure", "additionalContext": note}}
-    if event == "PostToolUse" and pending and program(command) == pending.get("program"):
+    if event == "PostToolUse" and pending and pending.get("program") in programs(command):
         entries = [entry for entry in load(path) if entry.get("sig") != pending["sig"]]
         entries.append({"sig": pending["sig"], "line": pending["line"], "failed": pending["command"],
                         "edits": pending.get("edits", []), "fix": command[:300], "date": time.strftime("%Y-%m-%d")})
@@ -137,6 +143,10 @@ def selftest() -> int:
     say("PostToolUseFailure", "make", session="s4", error="make: *** No rule to make target 'x'.  Stop.")
     say("PostToolUse", "make z", session="s4")
     bad += ["one signature was kept twice"] * (len(load(root / ".claude" / "error-atlas.jsonl")) != 2)
+    say("PostToolUseFailure", "python3 run.py", session="s5", error="FileNotFoundError: [Errno 2] No such file: 'conf.json'")
+    say("PostToolUse", "printf '{}' > conf.json && python3 run.py", session="s5")
+    bad += ["a fix chained after an edit was not learned"] * (not any("conf.json && python3 run.py" in entry.get("fix", "")
+                                                                       for entry in load(root / ".claude" / "error-atlas.jsonl")))
     for item in bad:
         print("  " + item)
     print("ERROR ATLAS FAILED" if bad else "ERROR ATLAS OK")
