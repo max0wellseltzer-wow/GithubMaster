@@ -51,7 +51,7 @@ Plugin hooks ship limits of 5 to 30 s; on this PC they run slower than that when
 
 | To do | Run |
 |---|---|
-| which hooks timed out, last 3 days | `python -I -B workshop/vaults/upkeep/hook_time.py 3 C--GithubMaster` (days back, then transcript folder prefix) |
+| which hooks timed out, last 3 days | `python -I -B workshop/vaults/upkeep/hook_time.py 3 C--GithubMaster` on Windows, `... 3 -home-user-GithubMaster` on a Linux clone at `/home/user/GithubMaster` (days back, then transcript folder prefix; `ls ~/.claude/projects` shows yours; a wrong prefix prints 0 runs) |
 | time GithubMaster's own hooks now | `python -B workshop/vaults/upkeep/hook_run.py .` |
 | raise the plugin limits again, after any plugin or marketplace update | `python $HOME\.claude\hook-limit-backups\raise_limits.py --apply` |
 | see what it would raise, changing nothing | `python $HOME\.claude\hook-limit-backups\raise_limits.py` |
@@ -67,6 +67,6 @@ sessions started afterwards.
 | To do | Run |
 |---|---|
 | bring a worktree up to master | `git merge --ff-only master` (in the worktree) |
-| put a worktree branch on master (Max's yes first) | `git -C C:/GithubMaster merge --ff-only <branch>` |
+| put a worktree branch on master (Max's yes first) | `git -C "$GHM_HOME" merge --ff-only <branch>` (`GHM_HOME` is set in `.claude/settings.json`; on Windows, `C:/GithubMaster`) |
 
 A session commits or merges only on Max's yes.

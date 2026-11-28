@@ -19,4 +19,4 @@ Asked to "run the tools on the forward record", I downloaded prices and ran 28 t
 
 **Why:** effort spent on a question the data can't answer, or that was already settled, is waste. So is a long reply.
 **Rule (Max, verbatim):** "no tests unless I ask for them or they improve the software".
-**How to apply:** first check whether the data exists and can answer the question; if it can't, say so in a few lines and stop. Run only the tests that serve the known edge (see [[autotrade-strategy-state]]), pre-register one metric, keep replies short.
+**How to apply:** first check whether the data exists and can answer the question; if it can't, say so in a few lines and stop. Run only the tests that serve the known edge (see autotrade-strategy-state, a note of another project, not in this vault), pre-register one metric, keep replies short.
