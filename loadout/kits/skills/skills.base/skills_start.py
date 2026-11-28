@@ -20,6 +20,7 @@ ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude")
 OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 PINNED = "config/skills.txt"
 CAP, EACH = 1_500, 120
+FINDERS = lambda library: (library.parent / "findGHM.py", library / "librarian" / "find.py")   # beside it, or its own
 
 
 def purpose(library: Path, name: str) -> str:
@@ -37,12 +38,17 @@ def build() -> str:
              if line.strip() and not line.startswith("#")]
     where = [line.split("=", 1)[1].strip() for line in lines if line.startswith("library") and "=" in line]
     names = [line for line in lines if "=" not in line]
-    if not where or not names:
+    library = Path(where[-1]) if where else None
+    if library is None or not library.is_dir():
         return ""
-    library = Path(where[-1])
-    finder = library.parent / "findGHM.py"
+    # The finder (the "lamp"): with no skill installed, one line naming it took a median run -32%, 4 of 5 right,
+    # against no line, 5 v 5 (wayfinder 22, wave 3). So it is said even when no skill is pinned.
+    finder = next((path for path in FINDERS(library) if path.is_file()), None)
+    lamp = f"python {finder.as_posix()} <task words>, then Read the SKILL.md of one that fits" if finder else ""
+    if not names:
+        return f"SKILL LIBRARY (not installed). To find a skill for a task: {lamp}." if lamp else ""
     out = [f"SKILLS FOR THIS REPO. Before the job a line names, Read {library.as_posix()}/<name>/SKILL.md and follow it."
-           + (f" For any other job: python {finder.as_posix()} <task words>" if finder.is_file() else "")]
+           + (f" For any other job: {lamp}." if lamp else "")]
     for name in names:
         line = f"  {name} - {purpose(library, name)}"
         if sum(len(text.encode()) + 1 for text in out) + len(line.encode()) > CAP:

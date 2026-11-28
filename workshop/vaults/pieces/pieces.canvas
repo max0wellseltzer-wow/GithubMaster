@@ -43,7 +43,7 @@
    "x": 380,
    "y": -60,
    "width": 340,
-   "height": 600
+   "height": 690
   },
   {
    "id": "checks/doctor/doctor.base",
@@ -64,11 +64,20 @@
    "height": 70
   },
   {
+   "id": "checks/dupes/dupes.hooks",
+   "type": "text",
+   "text": "**dupes.hooks**\ndupes.hooks: nothing to install into a repo's settings; run the check.",
+   "x": 400,
+   "y": 180,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "checks/gate/gate.base",
    "type": "text",
    "text": "**gate.base**\nInstall the gate (check_gate.py): the commands in config/checks.txt must pass be",
    "x": 400,
-   "y": 180,
+   "y": 270,
    "width": 300,
    "height": 70
   },
@@ -77,7 +86,7 @@
    "type": "text",
    "text": "**rebuild.island**\nInstall the island check (island_check.py): new code that uses nothing the repo ",
    "x": 400,
-   "y": 270,
+   "y": 360,
    "width": 300,
    "height": 70
   },
@@ -86,7 +95,7 @@
    "type": "text",
    "text": "**rebuild.judge**\nInstall the judge (judge_check.py): a small model says whether a new code file r",
    "x": 400,
-   "y": 360,
+   "y": 450,
    "width": 300,
    "height": 70
   },
@@ -95,7 +104,7 @@
    "type": "text",
    "text": "**sweep.project**\nInstall the stray-file check (stray_check.py): no new file outside the layout wh",
    "x": 400,
-   "y": 450,
+   "y": 540,
    "width": 300,
    "height": 70
   },
@@ -178,7 +187,7 @@
    "x": 1180,
    "y": -60,
    "width": 340,
-   "height": 8520
+   "height": 8610
   },
   {
    "id": "kits/bisect/bisect.gallop",
@@ -820,11 +829,20 @@
    "height": 70
   },
   {
+   "id": "kits/shutdown/shutdown.stub+ask",
+   "type": "text",
+   "text": "**shutdown.stub+ask**\nshutdown.stub, plus one question at Stop: name what is open before leaving work ",
+   "x": 1200,
+   "y": 6390,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/skills/skills.base",
    "type": "text",
    "text": "**skills.base**\nConnect a repo to the skill library GithubMaster holds: the skills its work need",
    "x": 1200,
-   "y": 6390,
+   "y": 6480,
    "width": 300,
    "height": 70
   },
@@ -833,7 +851,7 @@
    "type": "text",
    "text": "**skills.cap**\nA check that a repo's skills stay small enough to be read whole, and name no too",
    "x": 1200,
-   "y": 6480,
+   "y": 6570,
    "width": 300,
    "height": 70
   },
@@ -842,7 +860,7 @@
    "type": "text",
    "text": "**skills.forced**\nMax's saving languages made constant in a repo: a hook applies them, Claude does",
    "x": 1200,
-   "y": 6570,
+   "y": 6660,
    "width": 300,
    "height": 70
   },
@@ -851,7 +869,7 @@
    "type": "text",
    "text": "**skills.harness**\nOne harness (standing orders in a file) put on a workspace so that it costs noth",
    "x": 1200,
-   "y": 6660,
+   "y": 6750,
    "width": 300,
    "height": 70
   },
@@ -860,7 +878,7 @@
    "type": "text",
    "text": "**skills.lang**\nMax's saving languages become skills of a repo: any session there can use one by",
    "x": 1200,
-   "y": 6750,
+   "y": 6840,
    "width": 300,
    "height": 70
   },
@@ -869,7 +887,7 @@
    "type": "text",
    "text": "**skills.shelf**\nTake the skills this repo's own sessions are listed and never use out of the lis",
    "x": 1200,
-   "y": 6840,
+   "y": 6930,
    "width": 300,
    "height": 70
   },
@@ -878,7 +896,7 @@
    "type": "text",
    "text": "**skills.skeleton**\nGive a repo's sessions the Skeleton output style: the long built-in coding instr",
    "x": 1200,
-   "y": 6930,
+   "y": 7020,
    "width": 300,
    "height": 70
   },
@@ -887,7 +905,7 @@
    "type": "text",
    "text": "**stop.decider**\nWhen a session's checks pass, tell it once that it may be done, so no turns go t",
    "x": 1200,
-   "y": 7020,
+   "y": 7110,
    "width": 300,
    "height": 70
   },
@@ -896,7 +914,7 @@
    "type": "text",
    "text": "**subagents.base**\nTell every subagent what the session was told at its start: the rules, what exis",
    "x": 1200,
-   "y": 7110,
+   "y": 7200,
    "width": 300,
    "height": 70
   },
@@ -905,7 +923,7 @@
    "type": "text",
    "text": "**subagents.lean**\nsubagents.lean: two helper types that start small, because a helper's start is m",
    "x": 1200,
-   "y": 7200,
+   "y": 7290,
    "width": 300,
    "height": 70
   },
@@ -914,7 +932,7 @@
    "type": "text",
    "text": "**templates.base**\nCopy the note templates (decision, finding, handoff, how-to, idea, prereg) into ",
    "x": 1200,
-   "y": 7290,
+   "y": 7380,
    "width": 300,
    "height": 70
   },
@@ -923,7 +941,7 @@
    "type": "text",
    "text": "**tests.autotest**\nRun a repo's tests after every .py edit and hand the session the short result, s",
    "x": 1200,
-   "y": 7380,
+   "y": 7470,
    "width": 300,
    "height": 70
   },
@@ -932,7 +950,7 @@
    "type": "text",
    "text": "**tests.prefetch**\nWhen a session starts with failing tests, hand it the failing lines and the repo",
    "x": 1200,
-   "y": 7470,
+   "y": 7560,
    "width": 300,
    "height": 70
   },
@@ -941,7 +959,7 @@
    "type": "text",
    "text": "**tools.connectors**\nKeep the connectors a repo never calls out of its sessions: their tool lists sto",
    "x": 1200,
-   "y": 7560,
+   "y": 7650,
    "width": 300,
    "height": 70
   },
@@ -950,7 +968,7 @@
    "type": "text",
    "text": "**tools.core**\nLeave a repo's sessions only the core tools: every other built-in tool is denied",
    "x": 1200,
-   "y": 7650,
+   "y": 7740,
    "width": 300,
    "height": 70
   },
@@ -959,7 +977,7 @@
    "type": "text",
    "text": "**tools.lean**\nTake out of a repo's sessions the built-in tools long coding work never calls, s",
    "x": 1200,
-   "y": 7740,
+   "y": 7830,
    "width": 300,
    "height": 70
   },
@@ -968,16 +986,16 @@
    "type": "text",
    "text": "**tools.unused**\nDeny the tools this repo's own sessions are offered and never call: the list com",
    "x": 1200,
-   "y": 7830,
+   "y": 7920,
    "width": 300,
    "height": 70
   },
   {
    "id": "kits/trim/trim.checkline",
    "type": "text",
-   "text": "**trim.checkline**\nA check line for compressed notes: code counts three facts of a note and a later",
+   "text": "**trim.checkline**\nA check line for compressed notes: code takes four facts from a note and a later",
    "x": 1200,
-   "y": 7920,
+   "y": 8010,
    "width": 300,
    "height": 70
   },
@@ -986,7 +1004,7 @@
    "type": "text",
    "text": "**trim.diff**\nA file read again after it changed re-enters the session as its diff, not whole.",
    "x": 1200,
-   "y": 8010,
+   "y": 8100,
    "width": 300,
    "height": 70
   },
@@ -995,7 +1013,7 @@
    "type": "text",
    "text": "**trim.pointer**\nKeep a long shell output out of the session: head, tail and a path instead of th",
    "x": 1200,
-   "y": 8100,
+   "y": 8190,
    "width": 300,
    "height": 70
   },
@@ -1004,7 +1022,7 @@
    "type": "text",
    "text": "**trim.quiet**\nThe repo's own checks, tests and lint print one line when they pass; a failure's",
    "x": 1200,
-   "y": 8190,
+   "y": 8280,
    "width": 300,
    "height": 70
   },
@@ -1013,7 +1031,7 @@
    "type": "text",
    "text": "**trim.same**\nA shell command that prints again exactly what it printed last time gives the se",
    "x": 1200,
-   "y": 8280,
+   "y": 8370,
    "width": 300,
    "height": 70
   },
@@ -1022,7 +1040,7 @@
    "type": "text",
    "text": "**trim.shell**\nA whole big file printed through the shell (`cat`, a whole `sed -n`) reaches the",
    "x": 1200,
-   "y": 8370,
+   "y": 8460,
    "width": 300,
    "height": 70
   }
@@ -1051,79 +1069,51 @@
   },
   {
    "id": "arrow3",
-   "fromNode": "guards/dupes/dupes.graph",
-   "fromSide": "right",
-   "toNode": "kits/index/index.defs",
-   "toSide": "left"
-  },
-  {
-   "id": "arrow4",
    "fromNode": "guards/layout/layout.project",
    "fromSide": "right",
    "toNode": "checks/sweep/sweep.project",
    "toSide": "left"
   },
   {
-   "id": "arrow5",
+   "id": "arrow4",
    "fromNode": "kits/graphify/graphify.base",
    "fromSide": "right",
    "toNode": "guards/dupes/dupes.graph",
    "toSide": "left"
   },
   {
-   "id": "arrow6",
+   "id": "arrow5",
    "fromNode": "kits/graphify/graphify.base",
    "fromSide": "right",
    "toNode": "kits/graphify/graphify.base+repos",
    "toSide": "left"
   },
   {
-   "id": "arrow7",
+   "id": "arrow6",
    "fromNode": "kits/graphify/graphify.base+map",
    "fromSide": "right",
    "toNode": "kits/obsidian/obsidian.base+canvas",
    "toSide": "left"
   },
   {
-   "id": "arrow8",
+   "id": "arrow7",
    "fromNode": "kits/memory/memory.base",
    "fromSide": "right",
    "toNode": "kits/memory/memory.graph",
    "toSide": "left"
   },
   {
-   "id": "arrow9",
+   "id": "arrow8",
    "fromNode": "kits/obsidian/obsidian.base",
    "fromSide": "right",
    "toNode": "kits/obsidian/obsidian.base+canvas",
    "toSide": "left"
   },
   {
-   "id": "arrow10",
-   "fromNode": "kits/packet/packet.handbrief",
-   "fromSide": "right",
-   "toNode": "kits/compact/compact.seal",
-   "toSide": "left"
-  },
-  {
-   "id": "arrow11",
-   "fromNode": "kits/packet/packet.state",
-   "fromSide": "right",
-   "toNode": "kits/packet/packet.delta",
-   "toSide": "left"
-  },
-  {
-   "id": "arrow12",
+   "id": "arrow9",
    "fromNode": "kits/packet/packet.state",
    "fromSide": "right",
    "toNode": "kits/packet/packet.handbrief",
-   "toSide": "left"
-  },
-  {
-   "id": "arrow13",
-   "fromNode": "kits/packet/packet.state",
-   "fromSide": "right",
-   "toNode": "kits/packet/packet.receipts",
    "toSide": "left"
   }
  ]
