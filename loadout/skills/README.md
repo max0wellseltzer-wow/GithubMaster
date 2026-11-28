@@ -34,6 +34,8 @@ only) and `.shelve` (acts). Each version is a whole skill on its own.
 |---|---|
 | forge | making skills: check for duplicates, bet on a target, test the tests, judge, cost, rent, incidents |
 
+Every idea not built yet, and its theme: `BACKLOG.md`.
+
 ## The forge loop (how a new skill is made here)
 
 1. `skill-dupe-check-quick` / `-deep`: does one exist already? EXISTS, EXTEND, WRAP or NEW.
