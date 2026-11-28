@@ -666,3 +666,7 @@
 2026-11-27T18:33 | /home/user/GithubMaster/.claude/worktrees/headroom-task | haiku | 1/1 right | 0 no key | 0 no answer | 6,443,951 tokens | 1414 s | $0.27 | headroom-exam.toml d0d6ea331103 | arm bare
 2026-11-27T18:36 | /home/user/GithubMaster/.claude/worktrees/headroom-task | haiku | 1/1 right | 0 no key | 0 no answer | 6,793,562 tokens | 1593 s | $0.35 | headroom-exam.toml d0d6ea331103 | arm bare
 2026-11-27T18:40 | /home/user/GithubMaster/.claude/worktrees/headroom-task | haiku | 0/1 right | 0 no key | 0 no answer | 7,245,260 tokens | 1858 s | $0.39 | headroom-exam.toml d0d6ea331103 | arm bare
+2026-11-28T14:22 | /home/user/GithubMaster/.claude/worktrees/w-sheets | haiku | 45/48 right | 0 no key | 0 no answer | 5,916,549 tokens | 531 s | $0.18 | sheets-githubmaster.toml 6dbc47775979 | arm bare
+2026-11-28T14:49 | /home/user/GithubMaster/.claude/worktrees/w-sheets | haiku | 46/48 right | 0 no key | 0 no answer | 6,603,073 tokens | 445 s | $0.19 | sheets-githubmaster.toml e676966fea32 | arm bare
+2026-11-28T14:52 | /home/user/GithubMaster/.claude/worktrees/w-sheets | sonnet | 6/7 right | 0 no key | 0 no answer | 941,245 tokens | 66 s | $0.46 | sheets-githubmaster-subset.toml d3698852804d | arm bare
+2026-11-28T15:10 | /home/user/GithubMaster/.claude/worktrees/w-sheets | haiku | 48/48 right | 0 no key | 0 no answer | 6,471,385 tokens | 431 s | $0.19 | sheets-githubmaster.toml d3c94d3ef0e5 | arm bare
