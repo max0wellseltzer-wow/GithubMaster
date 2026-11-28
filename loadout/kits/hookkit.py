@@ -50,13 +50,11 @@ def run(reply) -> None:
     sys.exit(0)
 
 
-PLACE = ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_PREFIX", "GIT_OBJECT_DIRECTORY")
-
-
-def git(top, *args: str) -> str:
-    """git run in `top`. The variables git exports to its own hooks (a gate run from pre-commit has GIT_INDEX_FILE)
-    are dropped, so the folder alone decides which repo is meant and a selftest's sandbox never reaches the real one."""
-    env = {k: v for k, v in os.environ.items() if k not in PLACE}
+def git(top, *args: str, given: dict | None = None) -> str:
+    """git run in `top`. Every GIT_* variable is dropped: git exports its index, folder, author and date to its own
+    hooks, so from pre-commit a selftest's sandbox would reach the real repo. The folder alone decides. `given`
+    adds variables on purpose (a selftest's dated commit: {"GIT_AUTHOR_DATE": ...})."""
+    env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, **(given or {})}
     try:
         return subprocess.run(["git", *args], cwd=str(top), capture_output=True, text=True, encoding="utf-8",
                               errors="replace", timeout=60, env=env).stdout
