@@ -1,28 +1,36 @@
-## 2.1.332 2026-11-27 /opt/claude-code/bin/claude
+## 2.1.332 2026-11-28 /opt/claude-code/bin/claude
 env	ANTHROPIC_API_KEY	219	
 env	BASH_MAX_OUTPUT_LENGTH	10	
 env	CLAUDE_AUTOCOMPACT_PCT_OVERRIDE	21	
 env	CLAUDE_CODE_AUTO_COMPACT_WINDOW	21	
 env	CLAUDE_CODE_DISABLE_CLAUDE_MDS	12	
+env	CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS	34	
 env	CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS	4	
 env	CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS	3	
+env	CLAUDE_CODE_DISABLE_THINKING	6	
 env	CLAUDE_CODE_EFFORT_LEVEL	23	
 env	CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION	10	
+env	CLAUDE_CODE_ENTRYPOINT	133	
 env	CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS	4	
 env	CLAUDE_CODE_GOAL_CHECKIN_MINUTES	3	
 env	CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS	5	
 env	CLAUDE_CODE_MAX_OUTPUT_TOKENS	16	
 env	CLAUDE_CODE_PROMPT_CACHE_TTL	7	
+env	CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST	73	
+env	CLAUDE_CODE_SESSION_ID	15	
+env	CLAUDE_CODE_SESSION_KIND	78	
 env	CLAUDE_CODE_SUBAGENT_EFFORT	8	
 env	CLAUDE_CODE_SUBAGENT_MODEL	20	
 env	CLAUDE_CODE_SUBAGENT_MODEL_FORCE	31	
 env	CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL	6	
 env	CLAUDE_CONFIG_DIR	123	
 env	CLAUDE_MD_BUDGET	0	
+env	CLAUDE_PID	13	
 env	CLAUDE_PROJECT_DIR	64	
 env	ENABLE_TOOL_SEARCH	29	
 env	MAX_FILES	2	
 env	MAX_MCP_OUTPUT_TOKENS	7	
+env	MAX_THINKING_TOKENS	15	
 event	ConfigChange	55	When configuration files change during a session
 event	CwdChanged	24	After the working directory changes
 event	DirectoryAdded	28	After a working directory is added mid-session
@@ -77,6 +85,7 @@ setting	precomputeCompactionEnabled	16	Precompute the compaction summary in the 
 setting	promptCacheTtl	7	Prompt cache TTL for the main conversation (interactive, -p and SDK turns, plus the helpers that run inline with it): "5m" or "1h". Unset = automatic: 1 hour on a Claude subscription within its usage limits, 5 minutes on an API key, Bedrock, Vertex or Foundry. 1-hour cache writes are billed at a hig
 setting	skillListingBudgetFraction	6	Fraction of the context window (in characters) reserved for the skill listing sent to Claude (default: 0.01 = 1%). When the listing exceeds this, descriptions are shortened to fit. Raise to opt in to higher per-turn context cost.
 setting	skillListingMaxDescChars	5	Per-skill description character cap in the skill listing sent to Claude (default: 1536). Descriptions longer than this are truncated. Raise to opt in to higher per-turn context cost.
+setting	skillOverrides	58	Per-skill listing overrides keyed by skill name. "name-only" lists the skill without its description; "user-invocable-only" hides it from the model but keeps /name; "off" hides it from both. Absent = on.
 setting	subagentPromptCacheTtl	5	Prompt cache TTL for everything outside the main conversation \u2014 subagents, workflows, background and helper requests:
 
 ## 2.1.331 2026-11-27 /tmp/claude-0/-home-user-GithubMaster/30078c92-704d-55ef-8573-f27be13e789d/scratchpad/probe-r25-cli-probe-settings/strings.txt
