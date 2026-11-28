@@ -81,10 +81,28 @@ def undo(repo: Path) -> bool:
     return True
 
 
+def number(rest: list[str], flag: str, default: int) -> int:
+    """The integer after `flag`; a missing or non-integer value stops with a message, not a traceback."""
+    if flag not in rest:
+        return default
+    at = rest.index(flag) + 1
+    value = rest[at] if at < len(rest) else ""
+    if not value.isdigit():
+        sys.exit(f"{flag} needs a whole number, e.g. {flag} {default}. Nothing was written.")
+    return int(value)
+
+
 def selftest() -> int:
     import os
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
+    for flag, args in [("--days", ["--days"]), ("--min", ["--min", "x"])]:
+        try:
+            number(args, flag, DAYS)
+            bad += [f"{flag} with no whole number was accepted"]
+        except SystemExit:
+            pass
+    bad += ["a valid --days was not read"] * (number(["--days", "30"], "--days", DAYS) != 30)
     git = lambda *a, when=None: subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True,  # noqa: E731
                                                env={**os.environ, **({"GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when} if when else {})})
     git("init", "-q"), git("config", "user.email", "t@t"), git("config", "user.name", "t")
@@ -125,8 +143,8 @@ if __name__ == "__main__":
     if "--undo" in rest:
         print("index.cold block taken out of .ignore" if undo(repo) else "no index.cold block in .ignore")
         sys.exit(0)
-    days = int(rest[rest.index("--days") + 1]) if "--days" in rest else DAYS
-    least = int(rest[rest.index("--min") + 1]) if "--min" in rest else MIN
+    days = number(rest, "--days", DAYS)
+    least = number(rest, "--min", MIN)
     rows = cold(repo, days, least)
     for name, count, when in rows:
         print(f"{name}/  {count} files, last commit {time.strftime('%Y-%m-%d', time.localtime(when))}")
