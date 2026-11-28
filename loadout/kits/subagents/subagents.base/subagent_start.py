@@ -37,7 +37,17 @@ HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)   # copied, or where it lives
 CAP = 4_000
 EACH = 1_600
-TTL = float(os.environ.get("GHM_SUBAGENT_CACHE", "60") or 0)   # seconds the heard parts are kept; 0 runs the hooks every time
+
+
+def ttl() -> float:
+    """GHM_SUBAGENT_CACHE in seconds (default 60, 0 for none); a value that is not a number keeps the default."""
+    try:
+        return float(os.environ.get("GHM_SUBAGENT_CACHE", "60") or 0)
+    except ValueError:
+        return 60.0
+
+
+TTL = ttl()   # seconds the heard parts are kept; 0 runs the hooks every time
 ORDER = ["preset", "cards", "packet", "other"]   # in order of worth: what is cut at CAP is the least of it
 FOR_TYPE = {"reader": {"cards"}, "Explore": {"cards"}}   # agent types that look things up get the card index only
 MAIN_ONLY = ("RTK is on:", "doctorGHM:", "The code graph was rebuilt", "The code graph is rebuilding",
@@ -113,9 +123,9 @@ def heard(settings: dict, event: dict) -> list[tuple[str, str, str]]:
         if not matches(group):
             continue
         for hook in group.get("hooks", []):
-            command = str(hook.get("command") or "")
+            command = str(hook.get("command") or "").strip()
             key = key_of(command)
-            if not command or "subagent_start.py" in command or key in ran:
+            if not command or not key or "subagent_start.py" in command or key in ran:
                 continue                          # a hook registered twice (two copies of one script) runs once
             ran.add(key)
             try:
@@ -142,7 +152,8 @@ def cached(settings_file: Path, settings: dict, event: dict) -> list:
     if TTL <= 0:
         return heard(settings, event)
     stamp = str(settings_file.stat().st_mtime_ns)
-    spot = Path(tempfile.gettempdir()) / ("ghm-subagent-" + hashlib.sha1(ROOT.as_posix().encode()).hexdigest()[:12] + ".json")
+    where = ROOT.as_posix() + "\n" + str(event.get("cwd") or "")   # a subagent in a worktree hears that worktree's card
+    spot = Path(tempfile.gettempdir()) / ("ghm-subagent-" + hashlib.sha1(where.encode()).hexdigest()[:12] + ".json")
     try:
         kept = json.loads(spot.read_text(encoding="utf-8"))
         if kept.get("mtime") == stamp and time.time() - float(kept.get("at", 0)) < TTL:
@@ -184,6 +195,7 @@ def selftest() -> int:
         (ROOT / ".claude/settings.json").write_text(json.dumps({"hooks": {"SessionStart": [
             say("RULE ONE"), say("x" * 5000), {"hooks": [{"type": "command", "command": "no-such-program-here"}]},
             {"hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_start.py"'}]},
+            {"hooks": [{"type": "command", "command": "   "}]},
         ]}}), encoding="utf-8")
         text = told({"agent_type": "lean-worker"})
         if "RULE ONE" not in text:
@@ -232,6 +244,13 @@ def selftest() -> int:
         told({}), told({})
         if (hooks / "ran.txt").read_text() != "1":
             problems.append("two subagents within the cache time ran the hooks twice")
+        told({"cwd": "/elsewhere"})
+        if (hooks / "ran.txt").read_text() != "11":
+            problems.append("a subagent in another folder was given the parts heard for this one")
+        os.environ["GHM_SUBAGENT_CACHE"] = "not a number"
+        if ttl() != 60.0:
+            problems.append("a GHM_SUBAGENT_CACHE that is not a number did not keep the default")
+        del os.environ["GHM_SUBAGENT_CACHE"]
         TTL = 0
         (ROOT / ".claude/settings.json").unlink()
         if told({}) != "":
