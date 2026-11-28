@@ -5,9 +5,10 @@ Reads usage.txt; writes only changes.txt. No session, no tokens.
     python -B workshop/bench/evolveGHM.py diff <sheet> <arm> --why <q> one question's rows: how each run went, its transcript
     python -B workshop/bench/evolveGHM.py bet <sheet> <arm> --piece <kind/thing/variant> --level <level>
               --failed "<evidence>" --cause "<why it failed>" --fix "<what the edit does>"
-              --fixes q1,q2 --risks q3,q4 [--cheaper]
+              --fixes q1,q2 --risks q3,q4 [--cheaper] [--transfer <second sheet>]
     python -B workshop/bench/evolveGHM.py settle                      judge every open bet that has new rows
     python -B workshop/bench/evolveGHM.py show                        every bet, its verdict, and the receipt it gives
+    python -S -B workshop/bench/evolveGHM.py audit                    changes.txt intact: locks match, ids once (the gate)
     python -B workshop/bench/evolveGHM.py --selftest
 
 The loop, taken from Agentic Harness Engineering (brain/harnesses/agentic-harness-engineering) and run on this bench.
@@ -18,6 +19,10 @@ How each AHE idea maps onto GithubMaster: workshop/research/2026-11-28_ahe-hybri
   4. edit    change the piece; its pieces_sha changes    rows with the old sha are the before, the new sha the after
   5. bench   the same sheet, arm and model again
   6. settle  settle                                      EFFECTIVE, PARTLY, MIXED, HARMFUL or NO EFFECT, and what to do
+  7. bless   bench the arm on the --transfer sheet too   an EFFECTIVE bet that held there is a receipt blessGHM checks
+
+Incidents are a sheet too: benchGHM.py --incidents writes a row per replay (arm incidents:<where>, sheet
+incidents.txt, question = the id in INCIDENTS.md), so a guard edit is bet on and settled like a piece on an exam.
 
 Why a bet is written first: a prediction told after the result fits any result (21-syn.md, bench.lock). A bet is
 hashed when made; settle counts only rows of a new sha run after the bet on the bet's model, and names the rest.
@@ -191,7 +196,7 @@ def make_bet(rows: list, sheet: str, arm: str, fields: dict, sha_now: str, bets:
     row = {"type": "bet", "id": f"chg-{1 + sum(b['type'] == 'bet' for b in bets)}", "t": fields["t"], "sheet": sheet,
            "arm": arm, "model": Counter(r.get("model") for r in latest).most_common(1)[0][0], "before_sha": sha_now,
            "git": fields.get("git", ""), **{k: fields[k] for k in ("piece", "level", "failed", "cause", "fix", "fixes", "risks")},
-           "cheaper": bool(fields.get("cheaper"))}
+           "cheaper": bool(fields.get("cheaper")), "transfer": fields.get("transfer") or ""}
     row["lock"] = hashlib.sha256(json.dumps(row, sort_keys=True).encode()).hexdigest()[:12]
     return row
 
@@ -273,7 +278,56 @@ def settle_lines(bets: list, rows: list, write=None, root: Path = LOADOUT) -> li
     return lines or ["no bets yet: evolveGHM.py bet ..."]
 
 
-def show_lines(bets: list) -> list[str]:
+def transfer_state(bet: dict, settled: dict, rows: list) -> tuple[bool | None, str]:
+    """Did the edit hold on a second sheet (AHE's transfer test)? (True, why), (False, why), or (None, why) while the
+    second sheet has no rows of both the before and the after version on the bet's model."""
+    if not bet.get("transfer"):
+        return None, "no --transfer sheet was named in the bet"
+    vs = dict(versions(rows, bet["transfer"], bet["arm"], bet.get("model", "")))
+    before, after = vs.get(bet["before_sha"]), vs.get(settled.get("after_sha"))
+    if not before or not after:
+        return None, f"bench {bet['arm']} on {bet['transfer']} under both versions ({bet['before_sha']}, {settled.get('after_sha')})"
+    broke = moved(before, after)["regressed"]
+    return (False, "regressed there: " + ", ".join(broke)) if broke else (True, f"held on {bet['transfer']}")
+
+
+def receipt_holds(bet_id: str, bets: list, rows: list) -> tuple[bool, str]:
+    """A receipt is true when the bet's lock is intact, it settled EFFECTIVE, and it held on its transfer sheet."""
+    bet = next((b for b in bets if b["type"] == "bet" and b["id"] == bet_id), None)
+    settled = next((b for b in bets if b["type"] == "settled" and b["id"] == bet_id), None)
+    if bet is None:
+        return False, f"{bet_id} is no bet in changes.txt"
+    if lock_of(bet) != bet.get("lock"):
+        return False, f"{bet_id}'s lock does not match its fields: changed after it was made"
+    if not settled or settled["verdict"] != "EFFECTIVE":
+        return False, f"{bet_id} is {settled['verdict'] if settled else 'not settled'}, not EFFECTIVE"
+    held, why = transfer_state(bet, settled, rows)
+    return bool(held), why
+
+
+def receipt_faults(text: str, bets: list, rows: list) -> list[str]:
+    """Every chg-N a receipt text names that does not hold (blessGHM asks this of each blessing). Prose: none."""
+    return [f"{bet_id}: {why}" for bet_id in re.findall(r"\bchg-\d+\b", text)
+            for held, why in [receipt_holds(bet_id, bets, rows)] if not held]
+
+
+def lock_of(bet: dict) -> str:
+    return hashlib.sha256(json.dumps({k: v for k, v in bet.items() if k != "lock"}, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def audit_lines(bets: list) -> list[str]:
+    """Faults in changes.txt: a lock that does not match, an id twice, a settlement of no bet or settled twice."""
+    ids = [b["id"] for b in bets if b["type"] == "bet"]
+    out = [f"{b['id']}: lock {b.get('lock')} does not match its fields ({lock_of(b)}): edited after it was made"
+           for b in bets if b["type"] == "bet" and lock_of(b) != b.get("lock")]
+    out += [f"{i}: two bets have this id" for i in sorted({i for i in ids if ids.count(i) > 1})]
+    sets = [b["id"] for b in bets if b["type"] == "settled"]
+    out += [f"{i}: settled, but no bet has this id" for i in sorted(set(sets) - set(ids))]
+    out += [f"{i}: settled twice" for i in sorted({i for i in sets if sets.count(i) > 1})]
+    return out
+
+
+def show_lines(bets: list, rows: list) -> list[str]:
     settled = {b["id"]: b for b in bets if b["type"] == "settled"}
     out = []
     for b in (b for b in bets if b["type"] == "bet"):
@@ -281,7 +335,9 @@ def show_lines(bets: list) -> list[str]:
         out.append(f"{b['id']} {verdict:9} {b['arm']} | {b['piece']} ({b.get('level', '?')}) | fixes {','.join(b['fixes'])} | "
                    f"risks {','.join(b['risks'])} | {b['fix'][:60]}")
         if verdict == "EFFECTIVE":
-            out.append(f"  receipt: workshop/bench/changes.txt {b['id']} EFFECTIVE (lock {b['lock']}): a blessing may cite it")
+            held, why = receipt_holds(b["id"], bets, rows)
+            out.append(f"  receipt: workshop/bench/changes.txt {b['id']} EFFECTIVE (lock {b['lock']}): a blessing may cite it"
+                       if held else f"  no receipt yet: {why}")
     return out or ["no bets yet"]
 
 
@@ -333,7 +389,18 @@ def selftest() -> bool:
         said = settle_lines(bets, rows + [row("5", "newer", "a", "WRONG")], root=root)
         assert any(x.startswith("PIVOT a: 2 bets at level hook") for x in said), said
         assert any("FITTED" in x for x in said), said
-    assert any("receipt:" in x for x in show_lines([bet, {"type": "settled", "id": "chg-1", "verdict": "EFFECTIVE"}]))
+    won = {"type": "settled", "id": "chg-1", "verdict": "EFFECTIVE", "after_sha": "new"}
+    assert any("no receipt yet: no --transfer" in x for x in show_lines([bet, won], rows))       # no second sheet named
+    far = make_bet(rows, "s abc", "p", {**fields, "transfer": "s2 def"}, "old", [])
+    two = [{**r, "sheet": "s2 def"} for r in (row("1", "old", "z", "RIGHT"), row("3", "new", "z", "RIGHT"))]
+    assert receipt_holds("chg-1", [far, won], rows) == (False, receipt_holds("chg-1", [far, won], rows)[1])  # not benched there
+    assert receipt_holds("chg-1", [far, won], rows + two)[0] and any("receipt:" in x for x in show_lines([far, won], rows + two))
+    lost = two[:1] + [{**two[1], "verdict": "WRONG"}]
+    assert "regressed there: z" in receipt_holds("chg-1", [far, won], rows + lost)[1]
+    assert receipt_faults("prose only", [far, won], rows) == [] and receipt_faults("see chg-9", [far, won], rows)
+    forged = {**far, "fixes": ["b"]}
+    assert not receipt_holds("chg-1", [forged, won], rows + two)[0] and audit_lines([forged, won])
+    assert audit_lines([far, won]) == [] and audit_lines([far, far, won, won]) and audit_lines([won])
     print("evolveGHM selftest OK")
     return True
 
@@ -353,6 +420,10 @@ def main(argv: list[str]) -> int:
     if not words:
         print(__doc__)
         return 0
+    if words[0] == "audit":
+        faults = audit_lines(read_changes())
+        print("\n".join(faults + [f"changes.txt {'FAULTS' if faults else 'OK'} ({len(read_changes())} rows)"]))
+        return 1 if faults else 0
     rows = sibling("armsGHM").load()
     if words[0] == "diff" and len(words) == 3:
         print("\n".join(diff_lines(rows, pick_sheet(rows, words[1]), words[2], str(flags.get("why", "")))))
@@ -360,10 +431,12 @@ def main(argv: list[str]) -> int:
     if words[0] == "bet" and len(words) == 3:
         import time
         sheet, arm = pick_sheet(rows, words[1]), words[2]
-        sha_now = sibling("benchGHM").pieces_sha(arm.split("~")[0])
+        bench = sibling("benchGHM")
+        sha_now = bench.incident_sha(arm.split(":", 1)[1]) if arm.startswith("incidents:") else bench.pieces_sha(arm.split("~")[0])
         split = lambda k: [q for q in (flags[k] if isinstance(flags.get(k), str) else "").split(",") if q]  # noqa: E731
         fields = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "git": git_head(), "cheaper": flags.get("cheaper"),
-                  **{k: flags.get(k) for k in ("piece", "level", "failed", "cause", "fix")}, "fixes": split("fixes"), "risks": split("risks")}
+                  **{k: flags.get(k) for k in ("piece", "level", "failed", "cause", "fix")}, "fixes": split("fixes"), "risks": split("risks"),
+                  "transfer": pick_sheet(rows, flags["transfer"]) if isinstance(flags.get("transfer"), str) else ""}
         bet = make_bet(rows, sheet, arm, fields, sha_now, read_changes())
         record(bet)
         print(f"{bet['id']} locked {bet['lock']}: edit {bet['piece']}, then bench {arm} on {sheet} with {bet['model']}, then settle")
@@ -372,7 +445,7 @@ def main(argv: list[str]) -> int:
         print("\n".join(settle_lines(read_changes(), rows, write=record)))
         return 0
     if words[0] == "show":
-        print("\n".join(show_lines(read_changes())))
+        print("\n".join(show_lines(read_changes(), rows)))
         return 0
     print(__doc__)
     return 1
