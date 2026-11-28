@@ -1,0 +1,9 @@
+.vscode/**
+test/**
+node_modules/**
+**/*.vsix
+.gitignore
+.vscodeignore
+package-lock.json
+src/README.md
+media/README.md
