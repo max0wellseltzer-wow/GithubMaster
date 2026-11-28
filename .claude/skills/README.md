@@ -20,6 +20,7 @@ Everything else stays in the brain repo (`skill-library/`, ~2,580 skills) and is
 | beginner-steps | click-by-click "how do I" steps | brain |
 | decision-menu | laying out decisions only Max can make | brain |
 | finish-everything | checking every ask is done before the last reply | brain |
+| prove-then-fix | fixing bugs or acting on idea lists: repro first, a test that fails then passes, a receipt; fan-out across builders | this repo (2026-11-28) |
 | open-steps-sweep | listing what is left, from the transcript | brain |
 
 Changed from the source copies: `librarian` and `skill-shelf` paths point here (not `C:/...`), and
