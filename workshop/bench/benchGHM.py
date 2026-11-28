@@ -1069,6 +1069,8 @@ def exam_talk(repo: Path, steps: list[dict], model: str, sources: str = "project
                     why = "cut refused"                     # a cut that was not made is no cut: the rest would read as recall
                     got["usage"].update({"stop": why, "error": True})
                 opened = got["usage"].get("first_request") or {}
+                if step.get("role") == "compact" and not opened:     # /compact's one request has no first_request: its
+                    opened = {k: got["usage"].get(k) or 0 for k in ("in", "cache_read", "cache_write")}  # own row is it
                 if idle and opened:          # the first request after the idle time: what a return costs, at both write prices
                     units = lambda write: round(opened["in"] + opened["cache_write"] * write + opened["cache_read"] * read_price(model))  # noqa: E731
                     got["usage"]["after_gap"], idle = {"idle_s": idle, **opened, "input_units_5m": units(1.25), "input_units_1h": units(2.0)}, 0
@@ -1435,6 +1437,9 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             hidden = {Path(p).resolve() for p in [sheet.get("_dir") or tmp, *((repo / h) for h in sheet.get("hide", []))]}
             shutil.copytree(repo, copy, ignore=lambda folder, names: {
                 n for n in names if n in COPY_SKIP or (Path(folder) / n).resolve() in hidden})
+            for name, body in (q.get("files") or {}).items():      # a planted question's folder (memory_plant)
+                (copy / name).parent.mkdir(parents=True, exist_ok=True)
+                (copy / name).write_text(body, encoding="utf-8")
             if (copy / ".git").is_file():      # a worktree's pointer: left in, an installer wrote into the real repo's .git
                 (copy / ".git").unlink()
                 subprocess.run(["git", "init", "-q"], cwd=copy, check=True)
@@ -3315,7 +3320,8 @@ def main() -> int:
                     "part (skills, MCP, user settings, hooks, tools, per-machine sections); rows to usage.txt. Costs tokens")
     ap.add_argument("--rounds", type=int, metavar="N", help="with --exam and --arm: sit every arm once per round, N rounds, "
                     "each round in its own random order, a few arms side by side; rows carry exp, round, pos and seed")
-    ap.add_argument("--seed", type=int, default=0, help="with --rounds: the seed of the orders (the same seed, the same orders)")
+    ap.add_argument("--seed", type=int, default=0, help="with --rounds: the seed of the orders (the same seed, the same orders); "
+                    "with a sheet of `plant = true` questions: the memory_plant seed (default: the sheet's first)")
     ap.add_argument("--budget", type=float, metavar="USD", help="with --rounds or --meter-arm: start no new round once this much is spent (list)")
     ap.add_argument("--max-budget-usd", type=float, metavar="USD", help="with --exam: the most one session may spend (the CLI's own stop)")
     ap.add_argument("--effort", help="with --exam: passed to every session as --effort, and kept in its rows")
@@ -3432,6 +3438,9 @@ def main() -> int:
             return 1
         # a .json sheet too: `memory_plant.py sheet --seed N` prints the memory exam filled for one seed as JSON
         loaded = {**(json.loads(text) if sheet.suffix == ".json" else tomllib.loads(text)), "_dir": str(sheet.parent)}
+        if any(q.get("plant") for q in loaded.get("q") or []):      # memory_plant fills `plant = true` for one seed
+            seed = a.seed or (loaded.get("seeds") or [1])[0]
+            loaded, label = {**side_tool("memory_plant").plant_sheet(loaded, seed), "_seed": seed}, f"{label} seed {seed}"
         if a.keep:
             held = keep(repo, loaded)
             print("\n".join(held + [f"KEEP {'FAILED' if held else 'OK'} ({sheet.name}: {len(held)} faults)"]))
@@ -3447,7 +3456,7 @@ def main() -> int:
         def sit(arm, way, tags: dict | None = None) -> tuple[int, float]:
             """One arm, one way. Each has its own line at the end of the system prompt when the run is an idle one or
             a round, so no sibling running beside it keeps its cache prefix warm."""
-            apart = {"more": ("--append-system-prompt", f"Bench run {arm} {way} {(tags or {}).get('exp', '')}.")} if a.idle or tags else {}
+            apart = {"more": ("--append-system-prompt", f"Bench run {arm} {way} {(tags or {}).get('exp', '')} {loaded.get('_seed', '')}.")} if a.idle or tags else {}
             ledger: list = []
             code = exam(repo, loaded, a.model, EXAMS, label=label, arm=arm, tags=tags, ledger=ledger, meter=plan_read if arm else None,
                         over={**over, **apart, **({"between": way} if way else {})})
