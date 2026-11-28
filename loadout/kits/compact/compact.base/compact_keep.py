@@ -26,7 +26,8 @@ Code wrote (compact_summary), its trigger (auto or manual), the size before and 
 compact_boundary row; seen live on 2.1.332 that row is written after PostCompact runs, so the size before is the
 last request's usage, which equalled the boundary's pre_tokens in both runs, and the size after reads "not known";
 the stream-json compact_boundary event has it), and which of the owner's typed prompts and
-which edited file names since the last compaction the summary does not hold verbatim. So each real
+which edited file names since the last compaction the summary does not hold verbatim (its <summary> part, what
+the session is given: seen live, compact_summary also holds an <analysis> that is dropped). So each real
 compaction is also a recall measurement. The file goes where it is never committed by default: the folder
 GHM_COMPACT_DIR names; else `compactions/` in GHM_HANDOFF_DIR when that folder lies outside the repo (beside
 the handoffs); else `ghm-compactions/` in the repo's git folder. A prompt is shown by its first 120 characters.
@@ -176,13 +177,33 @@ def boundary(entry: dict) -> bool:
     return entry.get("type") == "system" and entry.get("subtype") == "compact_boundary"
 
 
-def since_boundary(entries: list[dict]) -> tuple[list[dict], dict]:
-    """The rows this compaction summarized, and its boundary row ({} when not written yet). A boundary with
-    no conversation row after it is this compaction's own; else this one's is still to come."""
+def kept_part(summary: str) -> str:
+    """What the continued session is given: the <summary> body. Seen live on 2.1.332, compact_summary also holds
+    the model's <analysis>, which is dropped, so a prompt quoted only there is not kept."""
+    found = re.search(r"<summary>(.*?)(?:</summary>|$)", summary, re.S)
+    return found.group(1).strip() if found else re.sub(r"<analysis>.*?</analysis>", "", summary, flags=re.S).strip()
+
+
+def text_of(entry: dict) -> str:
+    content = (entry.get("message") or {}).get("content") if isinstance(entry.get("message"), dict) else None
+    if isinstance(content, list):
+        return "\n".join(str(b.get("text") or "") for b in content if isinstance(b, dict))
+    return content if isinstance(content, str) else ""
+
+
+def since_boundary(entries: list[dict], summary: str = "") -> tuple[list[dict], dict]:
+    """The rows this compaction summarized, and its boundary row ({} when not written yet). The last boundary is
+    this compaction's own when the summary row after it holds this summary; with no summary to compare, when no
+    conversation row follows it. Else this one's is still to come (seen live: it is written after PostCompact),
+    and an earlier compaction's boundary must not lend this one its rows or sizes (two /compact in a row)."""
     cuts = [i for i, e in enumerate(entries) if boundary(e)]
     strict = marked(entries)                                # the /compact command rows after a boundary are not talk
     talk = lambda e: e.get("type") == "assistant" or bool(typed(e, strict))   # noqa: E731
-    if cuts and not any(talk(e) for e in entries[cuts[-1] + 1:]):
+    body = squash(kept_part(summary))[:200]
+    told = next((e for e in entries[cuts[-1] + 1:] if e.get("isCompactSummary")), None) if cuts else None
+    own = body in squash(text_of(told)) if body and told is not None else \
+        not any(talk(e) for e in entries[cuts[-1] + 1:]) if cuts else False
+    if cuts and own:
         start = cuts[-2] + 1 if len(cuts) > 1 else 0
         return entries[start:cuts[-1]], entries[cuts[-1]]
     return entries[cuts[-1] + 1:] if cuts else entries, {}
@@ -258,11 +279,11 @@ def file_note(event: dict, now: str | None = None) -> tuple[Path, str]:
     import time
     summary = str(event.get("compact_summary") or "")
     entries = lines_of(Path(str(event.get("transcript_path") or "")))
-    rows, cut = since_boundary(entries)
+    rows, cut = since_boundary(entries, summary)
     strict = marked(entries)
     prompts = [t for t in (typed(e, strict) for e in rows) if t]
     paths = files_edited(rows)
-    lost_prompts, lost_files = not_verbatim(summary, prompts, paths, Path(str(event.get("cwd") or ROOT)))
+    lost_prompts, lost_files = not_verbatim(kept_part(summary), prompts, paths, Path(str(event.get("cwd") or ROOT)))
     pre, post = boundary_sizes(rows, cut)
     session = str(event.get("session_id") or "session")
     tag = "".join(c for c in session if c.isalnum())[:8] or "session"
@@ -271,7 +292,7 @@ def file_note(event: dict, now: str | None = None) -> tuple[Path, str]:
     kept = (f"{len(prompts) - len(lost_prompts)} of {len(prompts)} typed prompts, "
             f"{len(paths) - len(lost_files)} of {len(paths)} edited files")
     head = [f"compaction {stamp}  session {session}  trigger {event.get('trigger') or 'not known'}",
-            f"tokens before {show(pre)}  after {show(post)}  summary {len(summary):,} characters",
+            f"tokens before {show(pre)}  after {show(post)}  summary {len(kept_part(summary)):,} characters kept of {len(summary):,} written",
             f"kept verbatim: {kept}", "not found verbatim:"]
     head += [f"  prompt: {squash(p)[:SHOWN]}" for p in lost_prompts] + [f"  file: {p}" for p in lost_files]
     head += ["  (nothing)"] * (not lost_prompts and not lost_files)
@@ -346,17 +367,17 @@ def selftest() -> int:
                                    "content": [{"type": "tool_use", "name": name, "input": {"file_path": path}}]}}
         said = lambda text: {"type": "user", "origin": {"kind": "human"}, "message": {"content": text}}  # noqa: E731
         old_cut = {"type": "system", "subtype": "compact_boundary", "compactMetadata": {"trigger": "auto", "preTokens": 5}}
+        summary = "The owner said: set the gate to 8. Rule: never push without asking. Edited kept.py."
         rows = [said("before the first compaction"), tool("Edit", str(ROOT / "early.py")), old_cut,
                 {"type": "user", "isCompactSummary": True, "message": {"content": "first summary"}},
                 said("set the gate to 8"), said("never   push\nwithout asking"), said("a prompt the summary lost"),
                 tool("Edit", str(ROOT / "src" / "kept.py")), tool("Write", str(ROOT / "lost.py")), tool("Read", "/x/read.py"),
                 {"type": "system", "subtype": "compact_boundary",
                  "compactMetadata": {"trigger": "manual", "preTokens": 34748, "postTokens": 4784}},
-                {"type": "user", "isCompactSummary": True, "message": {"content": "second summary"}},
+                {"type": "user", "isCompactSummary": True, "message": {"content": "Summary:\n" + summary}},
                 {"type": "user", "origin": {"kind": "human"}, "message": {"content": "<command-name>/compact</command-name>"}}]
         long_talk = ROOT / "long.jsonl"
         long_talk.write_text("\n".join(json.dumps(x) for x in rows), encoding="utf-8")
-        summary = "The owner said: set the gate to 8. Rule: never push without asking. Edited kept.py."
         before = {k: os.environ.pop(k, None) for k in ("GHM_COMPACT_DIR", "GHM_HANDOFF_DIR")}
         event = {"session_id": "e0123ca7-aaaa", "transcript_path": str(long_talk), "cwd": str(ROOT),
                  "trigger": "manual", "compact_summary": summary}
@@ -375,6 +396,15 @@ def selftest() -> int:
         text = file_note(event, now="2026-11-27_101600")[0].read_text(encoding="utf-8")
         if "tokens before 910  after not known" not in text or "2 of 3 typed prompts" not in text:
             problems.append(f"without its boundary row the compaction's rows or size were not found:\n{text}")
+        long_talk.write_text("\n".join(json.dumps(x) for x in rows), encoding="utf-8")   # a second /compact at once
+        text = file_note(dict(event, compact_summary="<summary>nothing new</summary>"), now="2026-11-27_101650")[0].read_text(encoding="utf-8")
+        if "0 of 0 typed prompts, 0 of 0 edited files" not in text or "tokens before not known  after not known" not in text:
+            problems.append(f"a compaction right after another took the earlier one's rows or sizes:\n{text}")
+        long_talk.write_text("\n".join(json.dumps(x) for x in rows[:-3]), encoding="utf-8")
+        thought = "<analysis>The owner said: a prompt the summary lost</analysis>\n<summary>" + summary + "</summary>"
+        text = file_note(dict(event, compact_summary=thought), now="2026-11-27_101660")[0].read_text(encoding="utf-8")
+        if "prompt: a prompt the summary lost" not in text or f"summary {len(summary)} characters kept of" not in text:
+            problems.append(f"a prompt quoted only in the dropped <analysis> was counted as kept:\n{text}")
         os.environ["GHM_HANDOFF_DIR"] = str(ROOT / "handoffs")      # inside the repo: committed, so not used
         if note_home().name != "ghm-compactions":
             problems.append("a handoff folder inside the repo was used for compaction notes")
