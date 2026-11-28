@@ -4,8 +4,8 @@ The scripts that put GithubMaster's one command, `ghm`, on a computer. Each is s
 
 | File | For | Run it |
 |---|---|---|
-| `install.sh` | macOS, Linux, WSL, a cloud container | `curl -fsSL https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/main/install/install.sh \| sh` |
-| `install.ps1` | Windows 10 and 11 (PowerShell) | `irm https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/main/install/install.ps1 \| iex` |
+| `install.sh` | macOS, Linux, WSL, a cloud container | `curl -fsSL https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/install.sh \| sh` |
+| `install.ps1` | Windows 10 and 11 (PowerShell) | `irm https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/install.ps1 \| iex` |
 | `cloud-setup.sh` | a Claude Code cloud environment's setup script | paste the lines in "Cloud" below into the environment's setup script |
 | `README.md` | this page | |
 
@@ -21,14 +21,14 @@ Then: open a new terminal, and run `ghm init`.
 
 | Setting | Does |
 |---|---|
-| `GHM_SOURCE=<path or URL>` | installs from that wheel, folder or git URL instead of GitHub's `main` |
+| `GHM_SOURCE=<path or URL>` | installs from that wheel, folder or git URL instead of GitHub's default branch |
 | `GHM_TOOLS=1` | also installs the programs the pieces run (rtk, graphify...) |
 
 ## Cloud
 
 In claude.ai, open the environment's settings, then its setup script, and add:
 
-    curl -fsSL https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/main/install/cloud-setup.sh | sh
+    curl -fsSL https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/cloud-setup.sh | sh
 
 For each repository in the session it: installs `ghm`, tracks the repository, applies its preset
 (`.claude/preset.txt`, or `GHM_PRESET`) only into files git never sees, and installs the programs the pieces run.

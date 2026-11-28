@@ -1,6 +1,6 @@
 # GithubMaster's one-line installer for Windows (PowerShell 5.1 or 7).
 #
-#   irm https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/main/install/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/install.ps1 | iex
 #
 # What it does, in order. Each step is skipped when what it makes is already there, so running it again is safe
 # and is also how GithubMaster is repaired.
@@ -17,7 +17,7 @@
 # No administrator rights are needed.
 
 $ErrorActionPreference = "Stop"
-$Source = if ($env:GHM_SOURCE) { $env:GHM_SOURCE } else { "git+https://github.com/max0wellseltzer-wow/GithubMaster@main" }
+$Source = if ($env:GHM_SOURCE) { $env:GHM_SOURCE } else { "git+https://github.com/max0wellseltzer-wow/GithubMaster" }
 $Bin = Join-Path $HOME ".local\bin"
 
 function Say([string]$Text) { Write-Host "==> $Text" -ForegroundColor Cyan }
