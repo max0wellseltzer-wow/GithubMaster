@@ -32,6 +32,13 @@ Every command is run from the GithubMaster checkout (or a worktree of it). In Po
 | the gate is switched on in this clone | `git config core.hooksPath .githooks` |
 | rename something everywhere it is known (shows every place; `--do` changes them) | `python loadout/renameGHM.py <old> <new>` |
 
+## Making something new
+
+| To do | Run |
+|---|---|
+| start a new piece, stack, preset, map or ticket, and get the steps that finish it | `python -B workshop/build/makeGHM.py` (folder `workshop/build/`, its README first) |
+| lint one preset | `python -B workshop/build/makeGHM.py check-preset <preset>` |
+
 ## Settings and presets
 
 | To do | Run |
