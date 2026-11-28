@@ -489,6 +489,8 @@ Checks run on them here, each by a command, none from memory:
   ARMED here. As worded, the card dies. This session's reading, not Max's: the wording was wrong, not the piece. The
   two answer different questions (does the hook fire on its waste and hold its fire; does firing pay), and a saver
   can do the first and fail the second, which is what these rows show. Keep or cut is Max's.
+- 2026-11-28 (Max's ruling, wave-3 session, Part A): `--armer` is kept. Its kill test is now: "dies if it ever reads
+  ARMED for a hook that a live session shows not firing". The 2026-11-24 wording above stays as it was written.
 - `--paired` on the real rows (`lean-long` against `bare`, `race-all` against `bare`): TIE on every sheet, and it can
   be nothing else: every task of this map is ONE question, and no split of fewer than 6 questions that part two arms
   can be a WIN. So today no row can show that a piece raised or lowered quality. That is the same gap ticket 18
@@ -510,6 +512,15 @@ Wave 1 is built. Still owed on it:
 - the headroom task: a first candidate is built (2026-11-27, `headroom-task/`, its README has the numbers): six changes
   to `loadout/usageGHM.py`, one a turn, scored by `checks`; `--refs` and `--keep` both pass on it. It is not at 3 in 10:
   bare haiku was RIGHT in 6 of 10 sittings (45 of 60 checks), bare sonnet in 3 of 3. A harder sheet is still owed.
+
+- 2026-11-28 (wave-3 session, Part A; Max's rulings): card 007's floor is now Max's: "the published warm price is never
+  more than 10% above the input side the next request is billed" (the 5% floor above stays as written). `budget_meter.py
+  --check <transcript>` measures it: on this session's transcript (the only one on this machine, one model, fable-5-2)
+  381 pairs priced, 53 broke the 10% floor (13.9%), median ratio 0.92, worst 2.92. The floor is still not met on that
+  transcript; nothing was tuned to it. Card 004 (`--armer`) is kept with Max's kill test: "dies if it ever reads ARMED
+  for a hook that a live session shows not firing". The layer contract is built, first layer only: `budget.meter`
+  publishes `.claude/layers/price.json` (its state file stays), and `settings_merge.layer(repo, role)` is the shared
+  reader, with a selftest. Not built: the proof, night and codebook layers.
 
 ### Corrections to what is written above (2026-11-24, after a third second reading: 31 faults, 20 of 53 planted bugs missed)
 

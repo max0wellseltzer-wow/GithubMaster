@@ -1223,7 +1223,8 @@ def armer(cases: dict | None = None, repo: Path | None = None) -> list[str]:
     `hook_acted` says what counts as acting. ARMED, BLIND (a planted waste it let pass), BREACHED (it acted where
     there was no waste) or CRASHED. No session, no tokens. It proves the mechanism fires and holds its fire; what
     the saver then costs or saves is the bench's question (`--rent`), not this one's. It does not prove the matcher
-    in the settings is right: the hook file is run directly. Savers with no case are counted in the last line."""
+    in the settings is right: the hook file is run directly. Savers with no case are counted in the last line.
+    Kill test (Max, 2026-11-28): it dies if it ever reads ARMED for a hook that a live session shows not firing."""
     lines = []
     with tempfile.TemporaryDirectory(prefix="armer-", ignore_cleanup_errors=True) as tmp:
         repo, state = repo or Path(tmp) / "repo", Path(tmp) / "state"
