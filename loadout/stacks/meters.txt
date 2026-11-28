@@ -6,14 +6,14 @@
 # checks that a cited number says what its row says (10/10 planted wrong numbers caught) and that every arm
 # started equally warm; compact.probe plants facts and asks after a compaction or /clear; the counts are
 # Anthropic's own (an estimate is refused: worst miss 30.45%).
-kits/budget/budget.bill
-kits/budget/budget.meter
-kits/budget/budget.cap
-kits/budget/budget.count
-kits/index/index.count
-kits/cache/cache.probe
-kits/cache/cache.lint
-kits/ledger/ledger.record
-kits/ledger/ledger.cite
-kits/ledger/ledger.warm
-kits/compact/compact.probe
+kits/limit/budget/budget.bill
+kits/limit/budget/budget.meter
+kits/limit/budget/budget.cap
+kits/limit/budget/budget.count
+kits/find/index/index.count
+kits/limit/cache/cache.probe
+kits/limit/cache/cache.lint
+kits/test/ledger/ledger.record
+kits/test/ledger/ledger.cite
+kits/test/ledger/ledger.warm
+kits/remember/compact/compact.probe

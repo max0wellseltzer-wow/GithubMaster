@@ -90,12 +90,12 @@ One command each (each needs a choice from whoever installs it):
 
 | Piece | Command |
 |---|---|
-| graphify.cloud (the graph's MCP server on Linux and in cloud sessions) | `python loadout/kits/graphify/graphify.cloud/install.py <repo>` |
-| tools.connectors (connectors never called: 0 calls in 1,660 transcripts) | `python loadout/kits/tools/tools.connectors/install.py <repo> --deny <server>` or `--all-claude-ai` |
-| skills.harness (standing orders in a file, read only when needed) | `python loadout/kits/skills/skills.harness/install.py <repo> --harness <file>` |
-| recall.focus | `python loadout/kits/recall/recall.focus/install.py <repo>` once `memory/` has a note |
-| recall.situate (each section carries where it sits: 16 misses vs 19 on 72 blind questions) | `python loadout/kits/recall/recall.situate/install.py <repo>` once `memory/` has a note |
-| recall.sugram (terse notes found by the definitions of their coined words: 26 vs 24 of 72) | `python loadout/kits/recall/recall.sugram/install.py <repo> --glossary <file>` |
+| graphify.cloud (the graph's MCP server on Linux and in cloud sessions) | `python loadout/kits/find/graphify/graphify.cloud/install.py <repo>` |
+| tools.connectors (connectors never called: 0 calls in 1,660 transcripts) | `python loadout/kits/limit/tools/tools.connectors/install.py <repo> --deny <server>` or `--all-claude-ai` |
+| skills.harness (standing orders in a file, read only when needed) | `python loadout/kits/limit/skills/skills.harness/install.py <repo> --harness <file>` |
+| recall.focus | `python loadout/kits/find/recall/recall.focus/install.py <repo>` once `memory/` has a note |
+| recall.situate (each section carries where it sits: 16 misses vs 19 on 72 blind questions) | `python loadout/kits/find/recall/recall.situate/install.py <repo>` once `memory/` has a note |
+| recall.sugram (terse notes found by the definitions of their coined words: 26 vs 24 of 72) | `python loadout/kits/find/recall/recall.sugram/install.py <repo> --glossary <file>` |
 
 ## 4. Rejected: measured to cost more
 

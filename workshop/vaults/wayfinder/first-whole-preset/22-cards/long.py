@@ -11,9 +11,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import arms
 
-BIG = ["loadout/settings_merge.py", "loadout/kits/trim/trim.pointer/trim_pointer.py", "loadout/kits/budget/budget.bill/bill.py",
-       "loadout/kits/budget/budget.fresh/install.py", "loadout/kits/packet/packet.receipts/install.py",
-       "loadout/kits/budget/budget.meter/install.py", "loadout/kits/tools/tools.lean/install.py"]
+BIG = ["loadout/settings_merge.py", "loadout/kits/shrink/trim/trim.pointer/trim_pointer.py", "loadout/kits/limit/budget/budget.bill/bill.py",
+       "loadout/kits/limit/budget/budget.fresh/install.py", "loadout/kits/remember/packet/packet.receipts/install.py",
+       "loadout/kits/limit/budget/budget.meter/install.py", "loadout/kits/limit/tools/tools.lean/install.py"]
 QS = [l.split(": ", 1)[1] for l in arms.Q.splitlines()[1:]]
 
 def session(w, name, i, model, truth):
