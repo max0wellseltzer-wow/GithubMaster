@@ -12,6 +12,16 @@ write_lifetime is 5m or 1h, the cache write the session last made in that read; 
 the dearer, and says "1h (no write seen)". "turn" counts the user messages in that read that are neither tool
 results nor meta events. At UserPromptSubmit, and only once the context has passed GHM_PRICE_THRESHOLD tokens
 (150000 when unset or not a whole number), it prints one line into context.
+The same JSON is also written to .claude/layers/price.json: the price layer, the one file of the layer contract
+(ticket 19, "Waiting on Max"; the layer reader is settings_merge.layer). Only this piece writes it. The state file
+stays, so a reader of .claude/state/price.json keeps working.
+
+Quality floor (Max, 2026-11-28; it replaces the 5% floor the card first wrote, which was not met): the published
+warm price is never more than 10% above the input side the next request is billed. The input side is that request's
+input, cache-read and cache-written tokens priced at the same list prices. `--check <transcript>` runs the floor over
+a whole transcript: for each pair of consecutive main-thread requests it prices the warm price the first one
+publishes against what the second one bills, and counts the next requests that break the floor. It reads and
+writes nothing, and says how many pairs it could not price (a model not listed, or a /compact between them).
 Prices are the list prices in prices.json beside this file (budget.bill's table, copied here by the installer; a
 checkout reads it from budget.bill). A model id it does not list (exactly, or with a date after it) gets "unknown-model"
 for both prices, never a guessed number. Where no price can be given the file holds a "fault" saying why: no request in
@@ -116,15 +126,85 @@ def measure(path: str | None, prices: dict) -> dict:
             "next_turn_usd_cold": round(context * write / 1e6, 6), "write_lifetime": life, "turn": turn}
 
 
+FLOOR = 1.10          # the warm price may be at most this many times the input side the next request is billed
+
+
+def requests(path: str) -> list:
+    """Every main-thread request in a whole transcript, in order: its tokens by kind, its model and its answer. A
+    /compact is marked on the request after it, because the size before it is no longer the context."""
+    out, compacted = [], False
+    with Path(path).open("rb") as handle:
+        text = handle.read().decode("utf-8", "replace")
+    for line in text.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(event, dict) or event.get("isSidechain"):
+            continue
+        if event.get("type") == "system" and event.get("subtype") == "compact_boundary":
+            compacted = True
+            continue
+        usage = (event.get("message") or {}).get("usage") if event.get("type") == "assistant" else None
+        if not isinstance(usage, dict) or not any(usage.get(part) for part in PARTS):
+            continue
+        five = int((usage.get("cache_creation") or {}).get("ephemeral_5m_input_tokens") or 0)
+        out.append({"model": str(event["message"].get("model") or ""), "input": int(usage.get("input_tokens") or 0),
+                    "read": int(usage.get("cache_read_input_tokens") or 0), "five": five,
+                    "hour": int(usage.get("cache_creation_input_tokens") or 0) - five,
+                    "out": int(usage.get("output_tokens") or 0), "after_compact": compacted})
+        compacted = False
+    return out
+
+
+def check(path: str, prices: dict) -> dict:
+    """The quality floor over a transcript: how many next requests have a warm price more than FLOOR times what they
+    bill on their input side. Unpriced pairs are counted, not guessed."""
+    try:
+        seen = requests(path)
+    except OSError as error:
+        return {"fault": f"the transcript cannot be read: {error}"}
+    models, write5, write1 = prices["models"], prices["write_5m_times_input"], prices["write_1h_times_input"]
+    pairs, breaks, unpriced, ratios = 0, [], 0, []
+    for prev, nxt in zip(seen, seen[1:]):
+        if nxt["after_compact"]:
+            unpriced += 1
+            continue
+        tokens = prev["input"] + prev["read"] + prev["five"] + prev["hour"]
+        rate_prev = rate_of(prev["model"], models, tokens + prev["out"])
+        rate_next = rate_of(nxt["model"], models, nxt["input"] + nxt["read"] + nxt["five"] + nxt["hour"] + nxt["out"])
+        if rate_prev is None or rate_next is None:
+            unpriced += 1
+            continue
+        lifetime_5m = prev["five"] > prev["hour"] if (prev["five"] or prev["hour"]) else False
+        write = rate_prev["in"] * (write5 if lifetime_5m else write1)
+        warm = (tokens * rate_prev["read"] + prev["out"] * write) / 1e6
+        billed = (nxt["input"] * rate_next["in"] + nxt["read"] * rate_next["read"] + nxt["five"] * rate_next["in"] * write5
+                  + nxt["hour"] * rate_next["in"] * write1) / 1e6
+        pairs += 1
+        if billed <= 0:
+            breaks.append(round(warm, 6))
+            continue
+        ratios.append(warm / billed)
+        if warm > FLOOR * billed:
+            breaks.append(round(warm / billed, 3))
+    ratios.sort()
+    return {"requests": len(seen), "pairs_priced": pairs, "unpriced": unpriced, "floor": FLOOR, "broke": len(breaks),
+            "worst_ratio": ratios[-1] if ratios else None,
+            "median_ratio": ratios[len(ratios) // 2] if ratios else None}
+
+
 def reply(told: dict, threshold: int = DEFAULT) -> str:
-    """Write price.json; return the line for the context, or "" when there is nothing to say."""
+    """Write price.json (the state file and the price layer); return the line for the context, or "" when there is
+    nothing to say."""
     try:
         found = measure(told.get("transcript_path"), table())
     except (OSError, ValueError) as error:
         found = {"turn": 0, "fault": f"prices.json cannot be read: {type(error).__name__}: {error}"}
-    state = Path(os.environ.get("CLAUDE_PROJECT_DIR") or told.get("cwd") or ".") / ".claude" / "state"
-    state.mkdir(parents=True, exist_ok=True)
-    (state / "price.json").write_text(json.dumps(found) + "\n", encoding="utf-8")
+    root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or told.get("cwd") or ".") / ".claude"
+    for folder, body in ((root / "state", found), (root / "layers", dict(found, layer="price"))):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "price.json").write_text(json.dumps(body) + "\n", encoding="utf-8")
     if told.get("hook_event_name") != "UserPromptSubmit" or "context_tokens" not in found or found["context_tokens"] <= threshold:
         return ""
     cost = found["next_turn_usd_at_read_price"]
@@ -135,6 +215,9 @@ def reply(told: dict, threshold: int = DEFAULT) -> str:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--check":      # the quality floor over one transcript; writes nothing
+        print(json.dumps(check(sys.argv[2], table())))
+        sys.exit(0)
     try:
         told = json.loads(sys.stdin.buffer.read().decode("utf-8-sig", "replace") or "{}")
         line = reply(told, limit(os.environ.get("GHM_PRICE_THRESHOLD")))
