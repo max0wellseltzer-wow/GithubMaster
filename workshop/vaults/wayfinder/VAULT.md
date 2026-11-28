@@ -17,3 +17,4 @@ A finished map leaves this folder for the downloadable GithubMaster, beside the 
 | Map | Ends at |
 |---|---|
 | `first-whole-preset/` | the spec of one whole workflow preset, with the usage it saves measured |
+| `around-ghm/` | every idea for a tool beside GithubMaster, marked built or not |
