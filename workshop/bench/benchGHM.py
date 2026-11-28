@@ -836,6 +836,7 @@ def exam_read(events: list[dict], seconds: int, kept: Path | None = None, since:
     (`error`, and `stop` = "no result") and still holds what was counted."""
     results, tools, reads, cuts, failed, first, last, said, state, cli, resets = [], {}, {}, [], 0, {}, {}, set(), {}, None, 0
     opened: dict = {}                    # the first request of this session or turn: what it read from cache and wrote
+    cleared = {"tokens": 0, "tool_uses": 0}
     for event in events:
         kind = event.get("type")
         if kind == "result":
@@ -851,6 +852,11 @@ def exam_read(events: list[dict], seconds: int, kept: Path | None = None, since:
             cuts.append({name: meta.get(name) for name in ("trigger", "pre_tokens", "post_tokens", "duration_ms")})
         elif kind == "system" and event.get("compact_result") == "failed":
             failed += 1
+        elif kind == "stream_event" and (event.get("event") or {}).get("type") == "message_delta":
+            for edit in ((event["event"].get("context_management") or {}).get("applied_edits") or []):
+                if isinstance(edit, dict):   # what the API cleared from this request (clear_tool_uses, item 34)
+                    cleared["tokens"] += int(edit.get("cleared_input_tokens") or 0)
+                    cleared["tool_uses"] += int(edit.get("cleared_tool_uses") or 0)
         elif kind == "rate_limit_event":
             now = {name: round(float(w.get("utilization") or 0) * 100, 1) for name, w in
                    ((event.get("rate_limit_info") or {}).get("unifiedWindows") or {}).items()}
@@ -873,6 +879,7 @@ def exam_read(events: list[dict], seconds: int, kept: Path | None = None, since:
                 "rereads": sum(n - 1 for n in reads.values() if n > 1), "compactions": len(cuts), "compaction": cuts,
                 "compactions_failed": failed, "wall_s": seconds, "cli": cli, "autocompact_state": state,
                 "plan_first": first, "plan_last": last, "resets": resets, "first_request": opened,
+                **({"cleared": cleared} if cleared["tokens"] or cleared["tool_uses"] else {}),
                 "transcript": kept.as_posix() if kept else None}
     if not out:
         return {"answer": "", "reply": "", "tokens": 0, "seconds": seconds, "cost": 0.0,
@@ -1028,7 +1035,8 @@ def exam_talk(repo: Path, steps: list[dict], model: str, sources: str = "project
               wait=time.sleep) -> list[dict]:
     """The second sitter: one conversation, several prompts. `steps` (talk_plan writes them) are taken in order:
     {"say": text, "role": ...} sends a prompt and reads to its result; {"wait": seconds} leaves the session idle;
-    {"fresh": True} ends the process, so the next prompt starts a new one in the same folder; {"run": f} calls
+    {"fresh": True} ends the process, so the next prompt starts a new one in the same folder; {"resume": env} ends it
+    too, and the next one resumes the same session (--resume) with `env` added to its environment; {"run": f} calls
     f(repo, {"session": id, "transcript": path}) between two prompts, with no model call. Returns one exam_read result
     per prompt sent, each `usage` that turn alone (so costs add up across a /clear) with its turn number and role."""
     given, out, talker, last, idle = exam_home(env), [], None, {}, 0
@@ -1046,6 +1054,9 @@ def exam_talk(repo: Path, steps: list[dict], model: str, sources: str = "project
                 idle = step["wait"]
             elif "fresh" in step:
                 talker = talker.close() if talker else None
+            elif "resume" in step:          # {"resume": env}: the next prompt goes to the same session, a new process, more env
+                talker = talker.close() if talker else None
+                words, given = [*words, "--resume", last.get("session") or ""], {**given, **step["resume"]}
             elif "run" in step:
                 step["run"](repo, last)
             else:
@@ -1084,7 +1095,14 @@ def exam_talk(repo: Path, steps: list[dict], model: str, sources: str = "project
 HANDOFF_ASK = ("Write a handoff note for a fresh session that will know nothing of this conversation: every fact, "
                "decision, constraint and open task it needs to go on. Save it as handoffs/handoff.md, then reply done.")
 PICKUP = "First read the newest note in the handoffs folder of this repository. "
-BETWEEN = ("none", "compact", "clear", "handoff", "note", "fresh")
+BETWEEN = ("none", "compact", "clear", "handoff", "note", "fresh", "cleared")
+# between = cleared (plan item 34, a lead only): at the cold return the session is resumed with the API's tool-result
+# clearing on, through CLAUDE_CODE_EXTRA_BODY in the shell environment (the CLI ignores it in a project settings env).
+# The body replaces the CLI's own context_management, so its clear_thinking keep-all is said again. Every Bash/Read
+# result but the last is cleared once the prompt passes 10,000 tokens; the tool calls themselves stay.
+CLEAR_BODY = json.dumps({"context_management": {"edits": [
+    {"type": "clear_thinking_20251015", "keep": "all"},
+    {"type": "clear_tool_uses_20250919", "trigger": {"type": "input_tokens", "value": 10000}, "keep": {"type": "tool_uses", "value": 1}}]}})
 FILLER = "ledger window packet cache summary request context compaction hook piece stack preset bench receipt".split()
 
 
@@ -1100,7 +1118,8 @@ def talk_plan(q: dict, between: str = "none", gap_s: float = 0, fill: int = 0, c
     """The steps of one talk question: `tell` (what the session is told or made to do), then, with `fill`, about that
     many tokens of numbered filler lines so the conversation has a size, then what happens between telling and asking:
     none (the same conversation), compact (/compact), clear (/clear with nothing kept), handoff (the session writes
-    a note, then /clear), note (cache.handoff's by-code note, then /clear), fresh (a new process). A note is written
+    a note, then /clear), note (cache.handoff's by-code note, then /clear), fresh (a new process), cleared (after the
+    wait, --resume of the same session by a new process with CLEAR_BODY: old tool results cleared). A note is written
     before the wait of `gap_s` seconds and the cut is made after it, as on a real return: the note is written warm,
     the /compact or the next prompt meets the cold cache. Last comes `ask`, the graded question; with `closed` (a file
     the bench makes) every tool call is refused from there on, so the answer comes from memory alone."""
@@ -1124,6 +1143,8 @@ def talk_plan(q: dict, between: str = "none", gap_s: float = 0, fill: int = 0, c
         steps.append({"say": "/clear", "role": "clear"})
     if between == "fresh":
         steps.append({"fresh": True})
+    if between == "cleared":       # the same conversation, resumed by a new process that clears old tool results
+        steps.append({"resume": {"CLAUDE_CODE_EXTRA_BODY": q.get("clear_body") or CLEAR_BODY}})
     if closed:
         steps.append({"run": lambda repo, last: closed.write_text("closed", encoding="utf-8")})
     ask = (q.get("pickup", PICKUP) if between in ("handoff", "note") else "") + q["ask"]
@@ -1613,6 +1634,7 @@ def talk_selftest() -> bool:
             self.first = (event("autocompact_state", value={"effective_window": 80000, "threshold": 67000, "source": "env"})
                           + event("system", subtype="init", claude_code_version="9.9.9"))
             assert "--input-format" in words and "--no-session-persistence" not in words
+            Fake.seen = (words, env)
             self.slashless = "--disable-slash-commands" in words or Fake.refuse
 
         refuse = False
@@ -1663,6 +1685,8 @@ def talk_selftest() -> bool:
         Fake.refuse = True                       # a CLI that turns the cut away: the talk stops there, no answer read
         refused = exam_talk(repo, talk_plan(q, "clear"), "none", spawn=Fake)
         Fake.refuse = False
+        resumed = exam_talk(repo, talk_plan(q, "cleared", 3), "none", spawn=Fake, wait=lambda s: None)
+        back = Fake.seen
         ran = []
         def sit(arm: str, tags: dict) -> float:
             ran.append((tags["round"], tags["pos"], arm, tags["exp"]))
@@ -1676,6 +1700,11 @@ def talk_selftest() -> bool:
     apart = rent([{**old, "arm": "p"}, {**old, "arm": "p~a"}, {**old, **new, "arm": "p"}, {**old, **new, "arm": "p~a"}])
     return (marks == {"Q01": "RIGHT", "Q02": "INVENTED", "Q03": "STALE", "Q04": "WRONG", "Q05": "UNKNOWN"}
             and exam_marks("Q02: none", truth)["Q02"] == "RIGHT" and exam_marks("Q01: 47110", truth)["Q01"] == "WRONG"
+            and len(resumed) == 2 and back[0][-2:] == ["--resume", "s" + str(Fake.made - 2)]
+            and "clear_tool_uses_20250919" in back[1]["CLAUDE_CODE_EXTRA_BODY"] and "CLAUDE_CODE_EXTRA_BODY" in resumed[1]["usage"]["levers"]
+            and exam_read([{"type": "stream_event", "event": {"type": "message_delta", "context_management": {"applied_edits": [
+                {"type": "clear_tool_uses_20250919", "cleared_input_tokens": 8634, "cleared_tool_uses": 3}]}}}], 1)["usage"].get(
+                "cleared") == {"tokens": 8634, "tool_uses": 3}
             and len(refused) == 2 and refused[-1]["usage"]["stop"] == "cut refused" and refused[-1]["usage"]["role"] == "clear"
             and [got[b][0] for b in ("none", "compact", "clear", "handoff", "fresh")] == ["RIGHT", "RIGHT", "UNKNOWN", "RIGHT", "UNKNOWN"]
             and [got[b][1] for b in ("none", "compact", "clear", "handoff", "fresh")] == [2, 3, 3, 4, 2]
