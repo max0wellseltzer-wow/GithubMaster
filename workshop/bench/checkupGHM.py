@@ -265,8 +265,13 @@ def incidents() -> list:
     """Every real mistake in incidents.txt was replayed, and none is open."""
     cases = [line for line in read("workshop/bench/incidents.txt").splitlines() if line.strip() and line[0] != "#"]
     rows = [line for line in read("workshop/bench/INCIDENTS.md").splitlines() if line.startswith(("| ✓", "| ✗"))]
+    typed = [line.split("|", 4)[3].strip() for line in cases]           # the `typed` column of incidents.txt
+    replayed = [row.split("|")[6].strip().strip("`") for row in rows]   # ...and of INCIDENTS.md, backticked
     return ([f"{len(cases)} incidents are written down and {len(rows)} were replayed: run the bench with --incidents"]
-            if len(cases) != len(rows) else []) + [f"an incident is open: {row[:90]}" for row in rows if "OPEN" in row]
+            if len(cases) != len(rows) else []) + \
+           [f"incident `{text}` is written down and not replayed as typed: run the bench with --incidents"
+            for text in dict.fromkeys(typed) if typed.count(text) > replayed.count(text)] + \
+           [f"an incident is open: {row[:90]}" for row in rows if "OPEN" in row]
 
 
 def kinds() -> list:
@@ -448,7 +453,26 @@ def faults() -> list[str]:
     return out
 
 
+def selftest() -> bool:
+    """An edited incident with the same count is caught, and the real files pass."""
+    global read
+    real = read
+    lines = real("workshop/bench/incidents.txt").splitlines()
+    i = next(n for n, line in enumerate(lines) if line.strip() and line[0] != "#")
+    edited = "\n".join(lines[:i] + [lines[i].replace("git commit -m probe", "git status")] + lines[i + 1:]) + "\n"
+    try:
+        read = lambda name: edited if name.endswith("incidents.txt") else real(name)
+        stale = incidents()
+    finally:
+        read = real
+    return bool(stale) and not any("not replayed" in line for line in incidents())
+
+
 if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        ok = selftest()
+        print("ok" if ok else "FAIL")
+        sys.exit(0 if ok else 1)
     sys.stdout.reconfigure(encoding="utf-8")
     found = faults()
     print("".join(line + "\n" for line in found) + f"{len(CHECKS)} checks, {len(found)} faults")
