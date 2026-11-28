@@ -1,0 +1,89 @@
+"""An edited file is paired with the files that usually change with it in the last 300 commits.
+
+    PostToolUse hook (Edit|Write|MultiEdit):  python -S -B .claude/hooks/coupling_git.py
+    python coupling_git.py --selftest
+
+Says "[coupling] a.py usually changes with b.py (7/9 commits)" for up to 3 files that changed in the same
+commit as the edited one in at least 3 commits and at least half of its commits. Commits touching more than 30
+files are ignored. Once per file per session. The commit table is kept in the git folder (coupling-git.json) and
+rebuilt when HEAD changes. Silent when there is no history, no partner, or the file was already named.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+import hookkit as kit  # noqa: E402
+
+TABLE, SEEN = "coupling-git.json", "coupling-seen.json"
+COMMITS, WIDE, NEED, SHARE, NAMED = 300, 30, 3, 0.5, 3
+
+
+def table(top: Path, head: str) -> list:
+    have = kit.load(top, TABLE)
+    if have.get("head") == head and "commits" in have:
+        return have["commits"]
+    out = kit.git(top, "log", f"-{COMMITS}", "--name-only", "--no-renames", "--format=%x00")
+    commits = [c for c in ([x for x in block.splitlines() if x] for block in out.split("\0")) if 0 < len(c) <= WIDE]
+    kit.save(top, TABLE, {"head": head, "commits": commits})
+    return commits
+
+
+def partners(commits: list, path: str) -> tuple:
+    mine = [c for c in commits if path in c]
+    count = {}
+    for c in mine:
+        for f in c:
+            count[f] = count.get(f, 0) + 1
+    count.pop(path, None)
+    best = sorted(((n, f) for f, n in count.items() if n >= NEED and n >= SHARE * len(mine)), key=lambda r: (-r[0], r[1]))
+    return len(mine), best[:NAMED]
+
+
+def reply(ev: dict) -> dict | None:
+    ask = ev.get("tool_input")
+    given = ask.get("file_path") if isinstance(ask, dict) else None
+    top = kit.root(ev)
+    head = kit.git(top, "rev-parse", "HEAD").strip()
+    if not given or not head:
+        return None
+    try:
+        path = Path(given).resolve().relative_to(top).as_posix()
+    except ValueError:
+        return None
+    seen = kit.load(top, SEEN)
+    mine = seen.setdefault(str(ev.get("session_id") or "-"), [])
+    if path in mine:
+        return None
+    mine.append(path)
+    kit.save(top, SEEN, dict(list(seen.items())[-20:]))
+    total, best = partners(table(top, head), path)
+    if not best:
+        return None
+    return kit.context("PostToolUse", "\n".join(
+        f"[coupling] {path} usually changes with {f} ({n}/{total} commits)" for n, f in best))
+
+
+def selftest() -> int:
+    top = kit.sandbox()
+    for i in range(4):
+        for name in ("a.py", "b.py", "c.py") if i < 3 else ("a.py",):
+            (top / name).write_text(f"{i}\n", encoding="utf-8")
+            kit.git(top, "add", name)
+        kit.git(top, "commit", "-q", "--no-verify", "-m", f"c{i}")
+    ev = {"cwd": str(top), "session_id": "s1", "tool_input": {"file_path": str(top / "a.py")}}
+    text = (reply(ev) or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
+    bad = ["pair not named"] * ("a.py usually changes with b.py (3/4 commits)" not in text)
+    bad += ["second pair not named"] * ("c.py (3/4" not in text)
+    bad += ["named twice in one session"] * (reply(ev) is not None)
+    bad += ["silent for new session failed"] * (reply({**ev, "session_id": "s2"}) is None)
+    bad += ["spoke for a file without history"] * (reply({**ev, "session_id": "s3", "tool_input": {
+        "file_path": str(top / "README.md")}}) is not None)
+    return kit.report("COUPLING GIT", bad)
+
+
+if __name__ == "__main__":
+    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else kit.run(reply)

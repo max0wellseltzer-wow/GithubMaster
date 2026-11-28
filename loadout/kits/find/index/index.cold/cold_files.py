@@ -1,0 +1,138 @@
+"""Folders no commit has touched in a year, kept out of a session's searches until someone needs them.
+
+    python cold_files.py <repo> [--days N] [--min M]      the plan: each cold folder, its files and its last commit
+    python cold_files.py <repo> --write                    put them in the repo's .ignore, in one block of its own
+    python cold_files.py <repo> --undo                     take that block out again
+    python cold_files.py --selftest
+
+A Grep or a Glob over a repo that holds old vendored code, a frozen archive or last year's experiments returns their
+hits too: lines a session reads, does not need, and pays for on every later turn. Claude Code's Glob and Grep run
+ripgrep, and ripgrep skips what a `.ignore` file names (it is ripgrep's own file; git never reads it, so nothing
+leaves the repo). This tool finds the folders where every file git tracks was last committed more than N days ago
+(default 365) and that hold at least M files (default 5), keeps only the highest such folder of each branch, and
+with --write puts them between two marker lines in <repo>/.ignore; --undo removes exactly that block and nothing
+else. A hidden folder is still there: Read opens any file in it, and `rg -uu` or the shell see it. The block's first
+line says so, for whoever opens .ignore. A repo that is no git repo, or has no cold folder, gets nothing written.
+nearest: graphify's graph and index.trigram (what exists, by word); delta: this one decides what a search should not
+see, by age. Cost every session: none (a file, no hook); fewer search hits wherever it acts. Standard library only.
+"""
+
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+DAYS, MIN = 365, 5
+START, END = "# >>> index.cold: folders untouched in a long time; Read still opens them, `rg -uu` still sees them", "# <<< index.cold"
+
+
+def ages(repo: Path) -> dict[str, float]:
+    """Every tracked file and the time of the last commit that touched it, from one git log."""
+    done = subprocess.run(["git", "-C", str(repo), "log", "--format=@%ct", "--name-only", "--no-renames"],
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
+    tracked = set(subprocess.run(["git", "-C", str(repo), "ls-files"], capture_output=True, text=True,
+                                 encoding="utf-8", errors="replace").stdout.splitlines())
+    out, when = {}, 0.0
+    for line in done.stdout.splitlines():
+        if line.startswith("@"):
+            when = float(line[1:])
+        elif line and line in tracked and line not in out:
+            out[line] = when
+    return out
+
+
+def cold(repo: Path, days: int = DAYS, least: int = MIN, now: float | None = None) -> list[tuple[str, int, float]]:
+    """(folder, files, newest commit) for each highest folder whose files are all older than `days`."""
+    edge, files = (now or time.time()) - days * 86400, ages(repo)
+    folders: dict[str, list[float]] = {}
+    for path, when in files.items():
+        parts = path.split("/")[:-1]
+        for depth in range(1, len(parts) + 1):
+            folders.setdefault("/".join(parts[:depth]), []).append(when)
+    found = sorted(name for name, times in folders.items() if len(times) >= least and max(times) < edge)
+    top = [name for name in found if not any(name.startswith(other + "/") for other in found)]
+    return [(name, len(folders[name]), max(folders[name])) for name in top]
+
+
+def block(text: str) -> tuple[str, str, str]:
+    if START in text and END in text:
+        head, rest = text.split(START, 1)
+        return head, rest.split(END, 1)[0], rest.split(END, 1)[1]
+    return text, "", ""
+
+
+def write(repo: Path, names: list[str]) -> Path:
+    path = repo / ".ignore"
+    head, _, tail = block(path.read_text(encoding="utf-8") if path.is_file() else "")
+    lines = [START, *(f"/{name}/" for name in names), END]
+    path.write_text(head.rstrip("\n") + ("\n" if head.strip() else "") + "\n".join(lines) + "\n" + tail.lstrip("\n"), encoding="utf-8")
+    return path
+
+
+def undo(repo: Path) -> bool:
+    path = repo / ".ignore"
+    if not path.is_file():
+        return False
+    head, inside, tail = block(path.read_text(encoding="utf-8"))
+    if not inside and START not in path.read_text(encoding="utf-8"):
+        return False
+    rest = (head.rstrip("\n") + "\n" + tail.lstrip("\n")).strip("\n")
+    path.write_text(rest + "\n", encoding="utf-8") if rest else path.unlink()
+    return True
+
+
+def selftest() -> int:
+    import os
+    import tempfile
+    bad, repo = [], Path(tempfile.mkdtemp())
+    git = lambda *a, when=None: subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True,  # noqa: E731
+                                               env={**os.environ, **({"GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when} if when else {})})
+    git("init", "-q"), git("config", "user.email", "t@t"), git("config", "user.name", "t")
+    for name in [f"vendor/old/lib{n}.py" for n in range(6)] + [f"vendor/old/deep/x{n}.py" for n in range(6)] + ["src/a.py"] * 1:
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text("x = 1\n", encoding="utf-8")
+    for n in range(6):
+        (repo / f"src/b{n}.py").write_text("y = 2\n", encoding="utf-8")
+    git("add", "vendor"), git("commit", "-qm", "old", when="2020-01-01T00:00:00")
+    git("add", "src"), git("commit", "-qm", "new")
+    found = [row[0] for row in cold(repo)]
+    bad += ["the cold folder was not found"] * ("vendor" not in found)
+    bad += ["a folder inside a cold one was listed too"] * ("vendor/old" in found or "vendor/old/deep" in found)
+    bad += ["a folder with new commits was called cold"] * ("src" in found)
+    (repo / ".ignore").write_text("node_modules/\n", encoding="utf-8")
+    write(repo, found)
+    write(repo, found)
+    text = (repo / ".ignore").read_text(encoding="utf-8")
+    bad += ["the block was written twice"] * (text.count(START) != 1)
+    bad += ["the owner's own line was lost"] * ("node_modules/" not in text)
+    bad += ["the folder was not written"] * ("/vendor/" not in text)
+    undo(repo)
+    bad += ["--undo left the block or took the owner's line"] * ((repo / ".ignore").read_text(encoding="utf-8") != "node_modules/\n")
+    for item in bad:
+        print("  " + item)
+    print("INDEX COLD FAILED" if bad else "INDEX COLD OK")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--selftest"]:
+        sys.exit(selftest())
+    if not sys.argv[1:] or sys.argv[1].startswith("--"):
+        sys.exit(__doc__)
+    repo, rest = Path(sys.argv[1]).resolve(), sys.argv[2:]
+    if not (repo / ".git").exists():
+        sys.exit(f"REFUSED: {repo} is no git repo. Nothing was written.")
+    if "--undo" in rest:
+        print("index.cold block taken out of .ignore" if undo(repo) else "no index.cold block in .ignore")
+        sys.exit(0)
+    days = int(rest[rest.index("--days") + 1]) if "--days" in rest else DAYS
+    least = int(rest[rest.index("--min") + 1]) if "--min" in rest else MIN
+    rows = cold(repo, days, least)
+    for name, count, when in rows:
+        print(f"{name}/  {count} files, last commit {time.strftime('%Y-%m-%d', time.localtime(when))}")
+    if not rows:
+        print(f"No folder of {least} or more files is untouched in {days} days. Nothing written.")
+    elif "--write" in rest:
+        print(f"written to {write(repo, [row[0] for row in rows])}")
+    else:
+        print(f"{len(rows)} cold folders. --write puts them in .ignore; --undo takes them out.")

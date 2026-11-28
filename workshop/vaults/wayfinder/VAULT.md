@@ -14,6 +14,9 @@ unclaimed ticket whose blockers are all closed.
 A finished map leaves this folder for the downloadable GithubMaster, beside the preset it led to (Max,
 2026-11-22). `workshop/maps/` is a different thing: the generated page of every piece.
 
+Make a map, its tickets and see its frontier with `python -B workshop/build/makeGHM.py map|ticket|frontier|close`
+(recipe: `workshop/build/recipes/wayfinder-map.md`).
+
 | Map | Ends at |
 |---|---|
 | `first-whole-preset/` | the spec of one whole workflow preset, with the usage it saves measured |
