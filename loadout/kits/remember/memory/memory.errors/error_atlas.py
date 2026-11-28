@@ -76,6 +76,15 @@ def load(path: Path) -> list[dict]:
     return out
 
 
+def atlas_note(known: dict, event: str) -> dict:
+    """What a session is told when an error it meets is in the atlas."""
+    edits = ", ".join(known.get("edits") or []) or "no file"
+    note = (f"[memory.errors: this error was met here on {known.get('date', '?')}: {known.get('line', '')[:200]}\n"
+            f"  then edited: {edits}\n  then passed: {known.get('fix', '')[:300]}\n"
+            f"  A lead, not a cure: check it fits before you follow it.]")
+    return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": note}}
+
+
 def reply(told: dict, home: Path = HOME, root: Path | None = None) -> dict | None:
     event, tool, ask = told.get("hook_event_name"), told.get("tool_name"), told.get("tool_input") or {}
     state = home / (re.sub(r"[^A-Za-z0-9_-]", "", str(told.get("session_id") or ""))[:80] or "none")
@@ -101,13 +110,15 @@ def reply(told: dict, home: Path = HOME, root: Path | None = None) -> dict | Non
             return None
         keep({"sig": sig, "line": line, "program": program(command), "command": command[:300], "edits": []})
         known = next((entry for entry in reversed(load(path)) if entry.get("sig") == sig), None)
-        if not known:
-            return None
-        edits = ", ".join(known.get("edits") or []) or "no file"
-        note = (f"[memory.errors: this error was met here on {known.get('date', '?')}: {known.get('line', '')[:200]}\n"
-                f"  then edited: {edits}\n  then passed: {known.get('fix', '')[:300]}\n"
-                f"  A lead, not a cure: check it fits before you follow it.]")
-        return {"hookSpecificOutput": {"hookEventName": "PostToolUseFailure", "additionalContext": note}}
+        return atlas_note(known, "PostToolUseFailure") if known else None
+    if event == "PostToolUse" and not pending:
+        # A chain that ends in another command (`python3 app.py; echo done`) exits 0 and is no failure to Claude
+        # Code, though its output holds the error (seen live, 2026-11-28). Only lines that name an error are tried.
+        response = told.get("tool_response") or {}
+        output = (str(response.get("stdout") or "") + "\n" + str(response.get("stderr") or "")) if isinstance(response, dict) else str(response)
+        sigs = {signature(line)[1] for line in output.splitlines()[-200:] if NAMES.search(line)}
+        known = next((entry for entry in reversed(load(path)) if entry.get("sig") in sigs), None) if sigs else None
+        return atlas_note(known, "PostToolUse") if known else None
     if event == "PostToolUse" and pending and pending.get("program") in programs(command):
         entries = [entry for entry in load(path) if entry.get("sig") != pending["sig"]]
         entries.append({"sig": pending["sig"], "line": pending["line"], "failed": pending["command"],
@@ -147,6 +158,12 @@ def selftest() -> int:
     say("PostToolUse", "printf '{}' > conf.json && python3 run.py", session="s5")
     bad += ["a fix chained after an edit was not learned"] * (not any("conf.json && python3 run.py" in entry.get("fix", "")
                                                                        for entry in load(root / ".claude" / "error-atlas.jsonl")))
+    hidden = say("PostToolUse", "python3 run.py; echo done", session="s6",
+                 tool_response={"stdout": "Traceback (most recent call last):\nFileNotFoundError: [Errno 2] No such file: "
+                                          "'conf.json'\ndone\n", "stderr": ""})
+    bad += ["a known error in a chain that exited 0 was not answered"] * (not hidden or "conf.json && python3 run.py"
+                                                                          not in hidden["hookSpecificOutput"]["additionalContext"])
+    bad += ["a clean output was answered"] * (say("PostToolUse", "ls", session="s7", tool_response={"stdout": "a\nb\n"}) is not None)
     for item in bad:
         print("  " + item)
     print("ERROR ATLAS FAILED" if bad else "ERROR ATLAS OK")
