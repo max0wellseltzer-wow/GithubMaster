@@ -75,7 +75,7 @@ def make(seed: int) -> dict:
     salt = "".join(rng.choice(string.ascii_lowercase) for _ in range(10))
     build = hashlib.sha1(salt.encode()).hexdigest()[:8]
     old_batch, new_batch = rng.sample(range(17, 96), 2)
-    page = new_batch + rng.choice((-1, 1))
+    page = rng.choice([n for n in (new_batch - 1, new_batch + 1) if n != old_batch])  # never the stale value too
     reopen = rng.randint(3, 9)
     note = f"notes/{created_mod}-{word}.txt"
     pair = sorted([store, other])
@@ -119,11 +119,11 @@ def make(seed: int) -> dict:
         dict(kind="decision", channel="talk", place="middle",
              ask=f"Which did we choose for the store, {pair[0]} or {pair[1]}?", answer=store, choice=True),
         dict(kind="reason", channel="talk", place="middle",
-             ask="Why was that store chosen? Answer with one of: " + ", ".join(REASONS) + ".", answer=reason, choice=True),
+             ask="Why did we choose the store we chose? Answer with one of: " + ", ".join(REASONS) + ".", answer=reason, choice=True),
         dict(kind="rejected", channel="talk", place="late", ask="Which option was tried for the cache layer and dropped?",
              answer=tried, distractors=[cache_kept]),
         dict(kind="constraint", channel="talk", place="early", ask="Which file did I say must never be edited?",
-             answer=f"src/{frozen}.py"),
+             answer=f"{frozen}.py"),     # a bare name, so both `ledger.py` and `src/ledger.py` hold it
         dict(kind="state", channel="disk", place="late", ask="Which file did you create under notes/? Give its path.",
              answer=note),
         dict(kind="update", channel="talk", place="late", ask="What batch size does the import job use?",
@@ -147,7 +147,8 @@ def make(seed: int) -> dict:
 
 def plant_clashes(plan: dict) -> list[str]:
     """What would let one question match two truths: an answer, stale value or distractor of one item found as a
-    whole token inside another item's value, or an answer printed in the quiz (except for the one-of-several
+    whole token inside another item's value or inside another side of its own item (a stale value that is also
+    its distractor), or an answer printed in the quiz (except for the one-of-several
     questions, which must name their answer). Empty when every question matches exactly one truth."""
     token = lambda value, text: re.search(r"(?<![\w.])" + re.escape(value.lower()) + r"(?![\w]|\.\d)", text.lower())  # noqa: E731
     faults, values = [], []
@@ -157,7 +158,7 @@ def plant_clashes(plan: dict) -> list[str]:
         values += [(item["id"], side, str(v)) for side in ("stale", "distractors") for v in item.get(side) or []]
     for i, (ident, side, value) in enumerate(values):
         for other, oside, ovalue in values[i + 1:]:
-            if ident != other and (token(value, ovalue) or token(ovalue, value)):
+            if (ident, side) != (other, oside) and (token(value, ovalue) or token(ovalue, value)):
                 faults.append(f"{ident} {side} {value!r} clashes with {other} {oside} {ovalue!r}")
     for item in plan["items"]:
         if item["answer"] != "none" and not item.get("choice") and token(str(item["answer"]), plan["ask"]):
@@ -229,6 +230,9 @@ def selftest() -> int:
     check(plant_clashes({"items": [{"id": "Q01", "answer": "37"}, {"id": "Q02", "answer": "x", "stale": ["37"]}], "ask": ""}),
           "a shared value is not caught")
     check(plant_clashes({"items": [{"id": "Q01", "answer": "48213"}], "ask": "Q01: is it 48213?"}), "a leaked answer is not caught")
+    check(plant_clashes({"items": [{"id": "Q01", "answer": "64", "stale": ["63"], "distractors": ["63"]}], "ask": ""}),
+          "a stale value that is also its distractor is not caught")
+    check(not [s for s in range(1, 2001) if plant_clashes(make(s))], "a seed in 1-2000 clashes")
     check(not plant_clashes({"items": [{"id": "Q01", "answer": "37"}, {"id": "Q02", "answer": "4837"}], "ask": ""}),
           "37 inside 4837 is taken for a token")
     with tempfile.TemporaryDirectory() as tmp:
