@@ -28,4 +28,17 @@ lead $0.060 + helper ~$0.022 vs $0.206 alone, and the helper's cost was counted 
 
 ## Results
 
-TODO: filled from usage.txt after the runs.
+### Round 0, 2026-11-28 18:00-18:19: VOID (the grade was broken)
+
+9 runs (bare 3, lead-helpers 3, lean-long 3), all WRONG, $0.29-$0.55 each. Not a result: hidden_test_wide.py read
+`loadout/presets/*.json`, and presets have lived in use/ and experiments/ since 2026-11-27, so it found none and
+failed every session whatever it did. `--keep` would have said so before the round was paid for (it also found the
+reference patch no longer applied). Fixed: the test reads rglob; the reference was redone on today's repo; the sheet
+names it, so `--keep` checks it; KEEP OK. The same stale glob was in 5 answer keys of 3 long-task sheets: fixed.
+What round 0 still shows, since it does not depend on the grade: lead-helpers started no helper in any of its 3
+runs (helpers_usd absent; no fractal_helper.py call). The preset's steps reached the session (its SessionStart
+output holds them; the card index builds in 0.3 s), and sonnet did the work itself.
+
+### Round 1
+
+TODO.
