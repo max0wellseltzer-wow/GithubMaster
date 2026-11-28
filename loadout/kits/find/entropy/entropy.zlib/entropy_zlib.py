@@ -1,0 +1,69 @@
+"""Ranks tracked text files by zlib compression ratio and line length, flagging blobs a session should not read whole.
+
+    python -S -B .claude/hooks/entropy_zlib.py [repo]
+    python entropy_zlib.py --selftest
+
+A file is flagged when its compressed size is under 15% of its size (generated, repetitive data), its average line
+is over 300 characters, or one line is over 5000 (minified code, embedded data). Prints the flagged files, worst
+first, and the lines to add to .claudeignore or a reads fence (reads.fence) so a session reads a slice, not the whole.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import zlib
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+import hookkit as kit  # noqa: E402
+
+MIN = 2000                  # bytes: smaller files cost little however they compress
+
+
+def flagged(top: Path) -> list:
+    rows = []
+    for f in kit.git(top, "ls-files").splitlines():
+        try:
+            raw = (top / f).read_bytes()
+        except OSError:
+            continue
+        if len(raw) < MIN or b"\0" in raw[:4096]:
+            continue
+        lines = raw.decode("utf-8", errors="replace").splitlines() or [""]
+        ratio = len(zlib.compress(raw)) / len(raw)
+        mean, longest = len(raw) / len(lines), max(map(len, lines))
+        why = [w for w, hit in (("ratio %.2f" % ratio, ratio < 0.15), ("avg line %d" % mean, mean > 300),
+                                ("longest line %d" % longest, longest > 5000)) if hit]
+        if why:
+            rows.append((ratio, f, len(raw), ", ".join(why)))
+    return sorted(rows)
+
+
+def selftest() -> int:
+    top = kit.sandbox()
+    (top / "data.json").write_text('{"a": 1, "b": 2}, ' * 3000, encoding="utf-8")
+    (top / "min.js").write_text("var a=" + ",".join(str(i * 7919 % 1013) for i in range(3000)) + ";", encoding="utf-8")
+    (top / "code.py").write_text("".join(f"def f{i}(x):\n    return x * {i * 31 % 17} + {i}\n\n" for i in range(80)),
+                                 encoding="utf-8")
+    kit.git(top, "add", ".")
+    got = {f: why for _, f, _, why in flagged(top)}
+    bad = ["repetitive data not flagged"] * ("data.json" not in got)
+    bad += ["minified line not flagged"] * ("min.js" not in got)
+    bad += ["normal code flagged"] * ("code.py" in got)
+    return kit.report("ENTROPY ZLIB", bad)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--selftest"]:
+        sys.exit(selftest())
+    ask = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ask.add_argument("repo", nargs="?", default=".")
+    rows = flagged(Path(ask.parse_args().repo).resolve())
+    print(f"[entropy] {len(rows)} file(s) likely generated, minified or data; do not read whole:")
+    for _, f, size, why in rows:
+        print(f"  {f}  {size // 1024} KB  ({why})")
+    if rows:
+        print("add to .claudeignore or a reads fence:")
+        print("\n".join("  " + f for _, f, _, _ in rows))
