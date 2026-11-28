@@ -1,0 +1,4 @@
+# Build output and dependencies: never commit these.
+node_modules/
+src-tauri/target/
+src-tauri/gen/

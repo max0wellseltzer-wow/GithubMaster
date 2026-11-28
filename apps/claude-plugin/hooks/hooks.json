@@ -1,0 +1,17 @@
+{
+  "description": "At a session start: silent when ghm is installed; when it is not, the owner is shown the one-line install command for their system.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v ghm >/dev/null 2>&1 || command -v ghm.exe >/dev/null 2>&1 || { case \"$(uname -s 2>/dev/null)\" in MINGW*|MSYS*|CYGWIN*) l='irm https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/main/install/install.ps1 | iex';; *) l='curl -fsSL https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/main/install/install.sh | sh';; esac; printf '{\"systemMessage\":\"GithubMaster plugin: the ghm command is not installed, so its slash commands cannot run. Install it with: %s  (or run /githubmaster:install)\"}\\n' \"$l\"; }",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
