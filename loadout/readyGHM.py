@@ -184,6 +184,25 @@ def order(gaps: dict) -> list[str]:
     return out
 
 
+def fresh_path() -> None:
+    """On Windows, this process's PATH made what the registry now says. winget adds a program's folder to the
+    user's PATH in the registry only, so the pieces installed next, in this same run, could not find what it had
+    just installed ("Open a new terminal"). Elsewhere the installers put programs in folders already on PATH."""
+    if os.name != "nt":
+        return
+    import winreg
+    parts = []
+    for root, key in ((winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
+                      (winreg.HKEY_CURRENT_USER, "Environment")):
+        try:
+            with winreg.OpenKey(root, key) as opened:
+                parts += os.path.expandvars(winreg.QueryValueEx(opened, "Path")[0]).split(os.pathsep)
+        except OSError:
+            pass
+    known = os.environ.get("PATH", "").split(os.pathsep)
+    os.environ["PATH"] = os.pathsep.join(known + [p for p in parts if p and p not in known])
+
+
 def install(gaps: dict, run=subprocess.run) -> list[str]:
     """Run each missing program's command, in order(). Returns a line per program to show."""
     said, names = [], order(gaps)
@@ -197,6 +216,8 @@ def install(gaps: dict, run=subprocess.run) -> list[str]:
         else:
             print(f"installing {name}: {PROGRAMS[name][0]}", flush=True)
             done = run([found or words[0], *words[1:]])
+            if done.returncode == 0:
+                fresh_path()
             said.append(f"  {name}: " + ("ready" if there(name) else
                                          "installed. Open a new terminal: this one's PATH is older" if done.returncode == 0 else
                                          f"the command failed (exit {done.returncode})"))
