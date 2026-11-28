@@ -11,7 +11,7 @@ import json, os, re, subprocess, sys, concurrent.futures as cf
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-TRIM = HERE.parents[3] / "loadout/kits/trim/trim.pointer/trim_pointer.py"
+TRIM = HERE.parents[3] / "loadout/kits/shrink/trim/trim.pointer/trim_pointer.py"
 DENY = ["Artifact", "Workflow", "ScheduleWakeup", "ReportFindings", "SendUserFile", "ShowOnboardingRolePicker",
         "ListAgents", "ReadNotifications", "Agent", "Write", "Edit"]
 LEAN = ("Work lean: batch independent commands into one Bash call; answer with grep/wc/find pipelines, never read a "
@@ -22,13 +22,13 @@ Q2: how many files named install.py are under loadout/kits?
 Q3: which folder directly under loadout/kits has the most subfolders (just its name)?
 Q4: how many .py files under loadout contain "def selftest"?
 Q5: how many lines of loadout/settings_merge.py start with "def "?
-Q6: in loadout/kits/trim/trim.pointer/trim_pointer.py, what number is LIMIT set to?
-Q7: in loadout/kits/budget/budget.bill/, which file holds the list prices (file name only)?"""
+Q6: in loadout/kits/shrink/trim/trim.pointer/trim_pointer.py, what number is LIMIT set to?
+Q7: in loadout/kits/limit/budget/budget.bill/, which file holds the list prices (file name only)?"""
 
 def truths(w):
     sh = lambda c: subprocess.run(c, shell=True, cwd=w, capture_output=True, text=True).stdout.strip()
     fam = max((len([p for p in d.iterdir() if p.is_dir()]), d.name) for d in (Path(w) / "loadout/kits").iterdir() if d.is_dir())
-    lim = re.search(r"^LIMIT, KEEP, WIDE = (\d+)", (Path(w) / "loadout/kits/trim/trim.pointer/trim_pointer.py").read_text(), re.M)
+    lim = re.search(r"^LIMIT, KEEP, WIDE = (\d+)", (Path(w) / "loadout/kits/shrink/trim/trim.pointer/trim_pointer.py").read_text(), re.M)
     return [sh("grep -rE '\\bmerge\\(' --include=*.py loadout | grep -v 'def merge' | wc -l"),
             sh("find loadout/kits -name install.py | wc -l"), fam[1],
             sh("grep -rl 'def selftest' --include=*.py loadout | wc -l"), sh("grep -c '^def ' loadout/settings_merge.py"),

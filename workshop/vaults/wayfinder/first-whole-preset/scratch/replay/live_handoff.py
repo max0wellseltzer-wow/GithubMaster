@@ -18,7 +18,7 @@ repo = Path(__file__).parent / "live-handoff"
 shutil.rmtree(repo, ignore_errors=True)
 repo.mkdir()
 subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-subprocess.run([sys.executable, "-B", str(loadout / "kits/cache/cache.handoff/install.py"), str(repo)], check=True)
+subprocess.run([sys.executable, "-B", str(loadout / "kits/limit/cache/cache.handoff/install.py"), str(repo)], check=True)
 done = subprocess.run(
     [shutil.which("claude"), "-p", "My ask for this session: use the Write tool to make a file named probe.txt holding the word ok, then reply with the single word ready.", "--model", model, "--setting-sources", "project",
      "--allowedTools", "Write", "Bash(mkdir*)", "--output-format", "stream-json", "--verbose", "--max-turns", "30",
