@@ -100,7 +100,9 @@ def shorten(text: str, where: str) -> str:
 
 
 COUNTED = r"\d+ (?:passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?|rerun)"
-TALLY = re.compile(rf"^\s*=*\s*({COUNTED}(?:, {COUNTED})* in \d+(?:\.\d+)?s\b[^=]*?)\s*=*\s*$")
+TALLY = re.compile(rf"^\s*=*\s*({COUNTED}(?:, {COUNTED})* in \d+(?:\.\d+)?s(?: \(\d+:\d\d:\d\d\))?)\s*=*\s*$")
+# pytest's only text after the seconds is " (0:02:03)" on a long run; anything else (a `cat` of last-test.txt,
+# whose line ends in "(<command>)") is not a test run (seen live 2026-11-28: such a cat was squeezed)
 EVIDENCE = re.compile(r"^(E |FAILED |ERROR |_{3,} .+ _{3,}$|={3,} .+ ={3,}$|\S+\.py:\d+:|>\s)")
 
 
@@ -341,6 +343,9 @@ def selftest() -> int:
     last.unlink()
     ask(source)
     bad += ["source code that holds a tally's words was taken for a test run"] * last.is_file()
+    ask("noise\n" * 300 + "1 failed, 41 passed in 2.1s  (python -m pytest -v)\n")       # a cat of last-test.txt
+    bad += ["last-test.txt's own line was taken for a test run"] * last.is_file()
+    bad += ["a long run's tally with its clock was not taken"] * (test_run("== 1 passed in 125.10s (0:02:05) ==") != "1 passed in 125.10s (0:02:05)")
     bad += ["source code that holds a tally's words was squeezed"] * (
         "pytest cut" in str((ask(source) or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")))
 
