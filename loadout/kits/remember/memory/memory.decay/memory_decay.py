@@ -2,6 +2,8 @@
 
     PostToolUse hook for Read:  python -S -B .claude/hooks/memory_decay.py
     python .claude/hooks/memory_decay.py cold [<repo>] [--days N]     the notes not read in N days (default 60)
+    python .claude/hooks/memory_decay.py archive [<repo>] [--days N]  move those notes out of every loaded place
+    python .claude/hooks/memory_decay.py unarchive [<repo>]           put every archived note back where it was
     python memory_decay.py --selftest
 
 A memory that only grows costs more every session: the tiers loaded at start, the passages recall.focus searches,
@@ -9,8 +11,12 @@ the list a session scans. Notes are never edited (memory.base), and a note no se
 dead weight, but nothing says which. This hook says: each Read of a file under a memory folder (the folders in
 config/memory-types.txt, else memory/) adds one to that note's count and sets its last read date, in
 .claude/memory-reads.json. `cold` lists the notes whose last read is older than N days, or that were never read and
-are older than N days by their file date, least read first, with their counts. It moves and deletes nothing: what to
-let go is Max's call, through memory.base (`add --replaces`) or by hand. Not counted: a note loaded at start by
+are older than N days by their file date, least read first, with their counts. `cold` moves and deletes nothing.
+`archive` is the step after, run by hand when Max says so: it moves those notes to .claude/memory-archive/, under the
+same path they had, and lists each move in .claude/memory-archive/moves.json. Not inside the memory folder: recall.focus
+reads every file of a folder .claude/recall.json names, and memory.base lists every note under a memory folder, so a
+note kept there would still be loaded. Nothing is deleted; `unarchive` moves every listed note back (a note whose old
+place holds a file again stays where it is, and is said). Not counted: a note loaded at start by
 memory.tiers, a passage recall.focus hands over, a note printed through the shell; so a tier can look cold and be in
 use. nearest: memory.base `sweep` (a note past its own stale-after date); delta: here cold is measured by use, not
 by a date the writer guessed. Cost every session: none; one hook process after every Read. Standard library only.
@@ -75,6 +81,51 @@ def cold(root: Path, days: int = DAYS, now: float | None = None) -> list[tuple[s
     return sorted(out, key=lambda row: (row[1], row[2]))
 
 
+ARCHIVE = Path(".claude") / "memory-archive"
+
+
+def archive(root: Path, days: int = DAYS, now: float | None = None) -> list[str]:
+    """Move every cold note to .claude/memory-archive/<its path>; list the moves. Returns the notes moved."""
+    store = root / ARCHIVE / "moves.json"
+    try:
+        moves = json.loads(store.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        moves = []
+    moved = []
+    for note, _reads, _last in cold(root, days, now):
+        to = root / ARCHIVE / note
+        to.parent.mkdir(parents=True, exist_ok=True)
+        (root / note).replace(to)
+        moves.append({"note": note, "moved": time.strftime("%Y-%m-%d")})
+        moved.append(note)
+    if moved:
+        store.write_text(json.dumps(moves, indent=1), encoding="utf-8")
+    return moved
+
+
+def unarchive(root: Path) -> tuple[list[str], list[str]]:
+    """Move every archived note back. Returns (put back, left because its old place holds a file again)."""
+    store = root / ARCHIVE / "moves.json"
+    try:
+        moves = json.loads(store.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return [], []
+    back, left, keep = [], [], []
+    for move in moves:
+        at, home = root / ARCHIVE / move["note"], root / move["note"]
+        if not at.is_file():
+            continue
+        if home.exists():
+            left.append(move["note"])
+            keep.append(move)
+            continue
+        home.parent.mkdir(parents=True, exist_ok=True)
+        at.replace(home)
+        back.append(move["note"])
+    store.write_text(json.dumps(keep, indent=1), encoding="utf-8")
+    return back, left
+
+
 def selftest() -> int:
     import tempfile
     bad, root = [], Path(tempfile.mkdtemp())
@@ -100,6 +151,18 @@ def selftest() -> int:
     bad += ["a note read today was called cold"] * ("2020-01-03_old-read-today.md" in found)
     bad += ["a new note was called cold"] * any(name.endswith("_new.md") for name in found)
     bad += ["the least read did not come first"] * (found[:1] != ["2020-01-01_old-unread.md"])
+    moved = archive(root)
+    bad += ["archive did not move every cold note"] * (len(moved) != len(found))
+    bad += ["an archived note is still in the memory folder"] * any((root / note).exists() for note in moved)
+    bad += ["an archived note is not in .claude/memory-archive"] * (not all((root / ARCHIVE / n).is_file() for n in moved))
+    bad += ["a note read today was archived"] * (not (notes / "2020-01-03_old-read-today.md").is_file())
+    bad += ["cold still names an archived note"] * bool(cold(root))
+    (notes / "2020-01-01_old-unread.md").write_text("a new note in the old place\n", encoding="utf-8")
+    back, left = unarchive(root)
+    bad += ["unarchive did not put a note back"] * ((notes / "2020-01-02_old-read-long-ago.md").is_file() is False)
+    bad += ["unarchive overwrote a file in a note's old place"] * (
+        (notes / "2020-01-01_old-unread.md").read_text(encoding="utf-8") != "a new note in the old place\n")
+    bad += ["a note left in the archive was not said"] * (left != ["memory/decisions/2020-01-01_old-unread.md"])
     for item in bad:
         print("  " + item)
     print("MEMORY DECAY FAILED" if bad else "MEMORY DECAY OK")
@@ -117,6 +180,24 @@ if __name__ == "__main__":
         for note, reads, last in rows:
             print(f"{reads:>4} reads  last {last:<10}  {note}")
         print(f"{len(rows)} notes not read in {days} days." if rows else f"Every note was read in the last {days} days.")
+        sys.exit(0)
+    if sys.argv[1:2] in (["archive"], ["unarchive"]):
+        rest = sys.argv[2:]
+        days = int(rest[rest.index("--days") + 1]) if "--days" in rest else DAYS
+        repo = Path(next((a for a in rest if not a.startswith("--") and not a.isdigit()),
+                         os.environ.get("CLAUDE_PROJECT_DIR") or ".")).resolve()
+        if sys.argv[1] == "archive":
+            moved = archive(repo, days)
+            for note in moved:
+                print(f"archived  {note}")
+            print(f"{len(moved)} notes moved to {ARCHIVE.as_posix()}/; `unarchive` puts them back.")
+        else:
+            back, left = unarchive(repo)
+            for note in back:
+                print(f"put back  {note}")
+            for note in left:
+                print(f"left      {note}  (its old place holds a file again)")
+            print(f"{len(back)} notes put back.")
         sys.exit(0)
     try:
         reply(json.loads(sys.stdin.read() or "{}"))
