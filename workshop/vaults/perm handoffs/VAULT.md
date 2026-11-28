@@ -4,8 +4,10 @@ Handoff notes that must outlive a session, each with the working files it points
 2026-11-18: "make one called perm handoffs on your own in githubmaster".
 
 One note per session at the top, named `YYYY-MM-DD_HHMM_<session>_<slug>.md`, and beside it a folder of
-the same name holding that session's working files. Nothing here is read at session start and nothing is
-wired to it.
+the same name holding that session's working files. Since 2026-11-27 (Max: "all in one place") this is
+GithubMaster's one handoff folder: `cache.handoff` writes here (`GHM_HANDOFF_DIR` in `.claude/settings.json`),
+and `packet.state` names the newest dated note at session start. A note `cache.handoff` started and nobody
+filled ends in `_handoff.md`.
 
 | Note | Its folder holds |
 |---|---|
@@ -23,6 +25,9 @@ wired to it.
 | `2026-11-25_0221_012R3Cnc_skills-and-plugins-on-long-sessions.md` | no folder. Written in the vault. Ticket 20: every skill and plugin Max named, listed and forced, on the long task; what was built, the finals, Max's open choice on lean-long, the traps |
 | `2026-11-25_0445_c9817064_deep-work-pieces-and-the-open-scan.md` | no folder. Written in the vault, because `cache.handoff`'s copy in the main checkout's `handoffs/` cannot be edited there. The Deep Work report's four pieces (merged in pull request 5), what of the report is still open, the hooksPath trap, the scan to run first |
 | `2026-11-25_0453_012R3CnbQ_rescue-of-the-lost-branches.md` | no folder. Written in the vault. The session that merged every open line of work into master (pull requests 21 and 22), stopped GithubMaster's hooks running twice, and what is left: sweet-curie, STACKS.md on the PC |
+| `2026-11-25_0506_012R3Cnc_deep-scan-deep-mine-and-the-broken-grades.md` | no folder. Written in the vault. The same session's next round: the grades master had broken (fixed), one keeper, tools.lean --more, the deep mine, the runs still going, the open list and whose |
+| `2026-11-24_0959_30078c92_handoff.md` | no folder. Written by `cache.handoff` in `handoffs/` at the root and filled there; moved here on 2026-11-27. Both lines merged, GithubMaster on its own preset in any clone, the idle timer seen at its real 50 minutes |
+| `2026-11-25_0445_c9817064_handoff.md` | no folder. `cache.handoff`'s note for the Deep Work session: its block by code (Max's 12 messages, the commits, the files edited), the sections left empty. Kept on Max's word, 2026-11-27. The filled note is `2026-11-25_0445_c9817064_deep-work-pieces-and-the-open-scan.md` |
 
 It sits under `workshop/vaults/` because GithubMaster's layout allows a new page only there. A folder at the
 root needs a line in `config/allowed-new.txt`, which is Max's to add.

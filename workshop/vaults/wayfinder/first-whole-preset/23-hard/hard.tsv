@@ -1,0 +1,30 @@
+base	1	71	1	10	16	35268	429441	19778	0.02124	0
+cuts	1	71	1	3	6	20757	25484	17563	0.01319	0
+cuts+low	1	71	1	3	6	17302	25500	14064	0.01075	0
+cuts+nothink	1	71	1	4	8	18668	50591	14884	0.01168	0
+cuts+low+nothink	1	71	1	3	6	19087	25524	15884	0.01202	0
+cuts+low+nothink+esc	1	71	1	3	6	14532	25533	11426	0.00888	0
+base	2	71	1	7	8	34621	179220	21663	0.01955	0
+cuts	2	71	1	3	6	20197	25488	17159	0.01287	0
+cuts+low	2	71	1	4	8	16908	48959	13347	0.01055	0
+cuts+nothink	2	71	1	5	10	19347	73970	15583	0.0124	0
+cuts+low+nothink	2	71	1	5	8	15732	47728	12360	0.0098	0
+cuts+low+nothink+esc	2	71	1	3	6	13882	25533	10621	0.00834	0
+base	3	71	1	10	20	40779	582772	24997	0.02648	0
+cuts	3	71	1	5	8	17903	49876	14325	0.01124	0	rescored: hidden tests were moved during scoring; work folder re-scored after
+cuts+low	3	71	1	3	6	17881	25504	14627	0.01115	0	rescored: hidden tests were moved during scoring; work folder re-scored after
+cuts+nothink	3	71	1	4	8	19108	51186	15532	0.0121	0
+cuts+low+nothink	3	71	1	4	8	14785	45678	11485	0.00916	0	rescored: hidden tests were moved during scoring; work folder re-scored after
+cuts+low+nothink+esc	3	71	1	4	8	14697	46258	11506	0.00916	0
+cuts+nothink	4	71	1	3	6	20839	25514	17653	0.01325	0
+cuts+low+nothink	4	71	1	3	6	17295	25528	14013	0.01072	0
+cuts+low+nothink+esc	4	71	1	3	6	15804	25527	12574	0.0097	0
+base	5	71	1	11	14	39203	377220	25773	0.0245	0
+cuts	5	71	1	3	6	20636	25498	17294	0.01303	0
+cuts+low	5	71	1	3	6	20954	25496	17716	0.0133	0
+cuts+nothink	5	71	1	4	8	16905	47958	13734	0.01073	0
+cuts+low+nothink	5	71	1	3	6	18003	25518	14657	0.01118	0
+cuts+low+nothink+esc	5	71	1	3	6	15184	25535	11859	0.00922	0
+cuts	4	71	1	3	4	3414	14978	15188	0.00843	0	rerun: first try started without calc.py
+cuts+low	4	71	1	3	4	3419	14981	10260	0.00596	0	rerun: first try started without calc.py
+base	4	71	1	10	16	62113	378154	17931	0.02517	0	rerun: first try started without calc.py; second got no reply

@@ -31,7 +31,12 @@ contest decided Nov 24 2026 on clean copies (82 runs, 36 arms, sonnet, wide task
 [why] bare compacted 5 of 5; no entry under $0.36 compacted; heir-start-small (2 pieces) alone = -28%
 [levers] saves: tool search + no git text -0.069, 5-minute cache -0.062, tools.lean -0.054, output caps -0.042 (82 runs; pairs share credit); 22 levers not told apart from zero
 [applied] Nov 27: lean-short = lean-long + 5-minute cache, for work nobody pauses; selftest keeps it lean-long's twin; race-indra, race-resume, race-helper, race-rtk deleted by rule 6; cloud start stays lean-talk (a person is in it); see ticket 17 end
-[next] lean-short not run as it is now; tasks with headroom still not written (3 tries were passed by haiku); long work unproven for all but lean-long
+[headroom] wide-resume on haiku, sheet 783ddb2e9482: bare right 6 of 10 (in the band 3-7 of 10), $0.06-0.12 a run; wide-four on haiku 1 of 5; --keep passes on both sheets; hidden test's name in 0 of 25 transcripts; Nov 27; was: no task with headroom (3 tries passed by haiku)
+[void-2] wide-resume rows on label fd814c2aa64f (haiku, 0 of 30 right) and the 9 wide-four rows from scratch copy x-preset = void for right/wrong; because a copy made from a worktree had no tracked files, so 3 selftests failed whatever the session did; costs stand as leads
+[hazard-resume] 1 of 10 resume runs searched ~/.claude/projects for session 1's brief instead of the handoff (graded WRONG); not fixed; check each resume transcript for `.claude/projects`
+[applied] contest results in use: cloud start = lean-long/lean-talk; lean-short = the winner as a named preset (another session, on master); each contest preset's `for` states its clean-contest result (Nov 27); 4 losers retired on master (race-helper, race-indra, race-resume, race-rtk)
+[playbook] ticket 23: 80% is a routing result, not a trimming one; one model + lean setup floors at -40%; sonnet+lean-long vs opus bare = -80% on the wide task (1 clean opus run: lead)
+[next] ticket 23 build steps 2-7 (route.model first, floor = the headroom task); long work unproven for all but lean-long
 [other-session] session 012R3Cndw8 re-runs the read-saver arms on the fixed bench (opus, 5 runs an arm), branch claude/bold-mccarthy-bjymxy, a draft PR against this branch; do not re-run them here (src: its message Nov 24 08:34)
 [caveat-r2] round 2 runs on a repo with 14 more presets than round 1 (same sheet label a0e042b033ff); the grade was re-proven on it with the reference solution before the round
 index: rounds grades machines
@@ -39,6 +44,7 @@ index: rounds grades machines
 ## L2 bhashya
 
 ### [rounds] date|round|sheet label|machine|model|task|arms x runs|right|result
+2026-11-27|headroom check|783ddb2e9482 (resume), c8fc1f123a30 (wide)|cloud|haiku|wide-resume, wide-four|bare x10, bare x5|6/10, 1/5|see [headroom], [hazard-resume]
 2026-11-24|clean contest|c8fc1f123a30|cloud|sonnet|wide|36 arms, 82 runs (5 each for 8 arms)|81/82|see [winner], [out], [why], [levers]; no transcript holds the hidden test's name
 2026-11-23|PC rounds (before this map's cloud work)|several|PC|sonnet|long task, resume|see ticket 15|all|lean-long median 0.213 vs bare 0.399; tools.lean carries most; 5 runs an arm
 2026-11-24|pilots|b3d04fd9397b|cloud|sonnet, opus|wide|bare x1 each|2/2|sonnet 0.43 with 0 Read; opus 1.98 with 11 Read
@@ -48,6 +54,9 @@ index: rounds grades machines
 2026-11-24|helper test (not a bench row)|none|cloud|sonnet + haiku|29 installers question|2 leads x1|answers agree 29/29|see [helper]
 
 ### [grades] date|grade|change|reason
+2026-11-27|bench exam copy from a worktree|its files are committed in the copy (same fix landed on master 2026-11-25)|with nothing tracked, index.hash and compact.probe selftests failed and every run was graded WRONG
+2026-11-27|wide-four.reference.patch; wide-resume-exam.toml|patch refreshed for today's code; the resume sheet names it (`reference`), label fd814c2aa64f -> 783ddb2e9482|the old patch no longer applied; --keep had no reference for the resume sheet
+2026-11-27|presetGHM.py --selftest (lean-short equals lean-long)|lean-short given lean-long's steps|master's selftests failed after lean-long changed, so every wide-task grade failed
 2026-11-24|bench exam copy; both wide sheets (`hide`)|the answer key and the pages about the task are left out of every copy|7 of 43 sessions had opened the hidden test
 2026-11-24|hidden_test_wide.py, hidden_test_rent_csv.py|7 fixes: only the named check runs, rent order, uneven run counts, seed refusals, Windows cleanup and sort order, selftests|a review found false passes and Windows traps (commit dc3a97c)
 2026-11-24|wide-exam.toml, wide-resume-exam.toml (the ask)|a name with a `+` is a piece of its own|the contest's preset race-map made `graphify.base+map` ambiguous; a fair reading was graded WRONG (commit 114e610)

@@ -1,7 +1,9 @@
 PRESET lean-long (whole; slower is allowed, more usage is not)
-1. Locate with cards: `fractal.py find`, then `open` one card down. Read by line range, never a whole big file.
-2. Fewer turns: batch independent reads and commands into one message. Every turn re-reads the whole prefix.
-3. Wide reading goes to a subagent (haiku) that returns a card, not the files. Library docs through context7.
-4. Tests: `pytest -q`; a failing run comes cut to its evidence with a path to the rest. Do not rerun to see more: grep the file.
-5. Task changes: /clear. The state packet brings the work back. No model or effort switch mid-task.
-6. End: three lines (RESULT / FILES / OPEN).
+TOLL = all billed units + REPAY (paid again when a session forgets). Cut TOLL; avoid REPAY.
+1. Locate: `fractal.py find`, then `open` one card down. Read line ranges, never a whole big file.
+2. Fewer turns: batch independent calls in one message; each turn re-reads the prefix.
+3. Wide reading: subagent lean-reader (edits: lean-worker) returns a card; general-purpose: web/MCP only. Side question: `python .claude/bin/leanp.py --read "<q>"`.
+4. Tests: `pytest -q`; a failure comes cut to evidence + a path. Don't rerun: grep the file.
+5. New task: /clear; the state packet restores the work. No model/effort switch mid-task.
+6. Skills aren't listed: `python3 brain/skill-library/librarian/find.py <words>` (PC: C:/brain); read the SKILL.md named. Never install one: +136 tokens a request.
+7. End: three lines (RESULT / FILES / OPEN).

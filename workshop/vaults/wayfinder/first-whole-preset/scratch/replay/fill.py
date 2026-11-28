@@ -6,7 +6,7 @@ repo = Path(sys.argv[1])
 sys.path.insert(0, str(repo / "loadout"))
 import settings_merge  # noqa: E402
 
-hook = settings_merge.piece(repo / "loadout/kits/cache/cache.handoff/idle_handoff.py")
+hook = settings_merge.piece(repo / "loadout/kits/limit/cache/cache.handoff/idle_handoff.py")
 have = hook.note("86ff0984-860c-411c-834e-b76bff2f5fc5")
 path = repo / have["file"] if not Path(have["file"]).is_absolute() else Path(have["file"])
 text = path.read_text(encoding="utf-8")
@@ -21,7 +21,7 @@ FILL = [
     # Read first
     "1. The block by code above: his 16 prompts, in his words. Nothing below outranks them.\n"
     "2. `workshop/vaults/wayfinder/first-whole-preset/10-where-the-cost-goes.md`: 14 findings, each marked for how it is known.\n"
-    "3. The docstring of `loadout/kits/cache/cache.handoff/idle_handoff.py`: what the new hook does and what is not proven.",
+    "3. The docstring of `loadout/kits/limit/cache/cache.handoff/idle_handoff.py`: what the new hook does and what is not proven.",
     # Where the work stands
     "- `cache.handoff`, size trigger and closing check: **seen live** (haiku, headless). Code started the note with the prompt verbatim; "
     "the session filled 15 sections, 7,228 bytes, none left empty.\n"
@@ -40,12 +40,12 @@ FILL = [
     "- Branch on GitHub: **seen** equal to local at `30d0b33`. What came after is in the block by code under Uncommitted.",
     # What landed
     "| What | Where | The check that was run |\n|---|---|---|\n"
-    "| Both tool cuts as stackables | `loadout/kits/tools/tools.lean`, `loadout/kits/deny/deny.tools` | installed in both orders: 16 deny rules, none twice |\n"
-    "| trim.pointer covers PowerShell | `loadout/kits/trim/trim.pointer/` | selftest; an upgrade leaves one hook entry |\n"
+    "| Both tool cuts as stackables | `loadout/kits/limit/tools/tools.lean`, `loadout/kits/limit/deny/deny.tools` | installed in both orders: 16 deny rules, none twice |\n"
+    "| trim.pointer covers PowerShell | `loadout/kits/shrink/trim/trim.pointer/` | selftest; an upgrade leaves one hook entry |\n"
     "| reads.once cut | commit `83faefa` | 7 of 8,862 real reads qualified |\n"
-    "| `compact.window` | `loadout/kits/compact/compact.window/` | the live pair of runs above |\n"
-    "| `cache.handoff` | `loadout/kits/cache/cache.handoff/` | selftest; the live headless run above |\n"
-    "| State packet names the newest handoff | `loadout/kits/packet/packet.state/state_packet.py` | run by hand on a repo holding one |\n"
+    "| `compact.window` | `loadout/kits/remember/compact/compact.window/` | the live pair of runs above |\n"
+    "| `cache.handoff` | `loadout/kits/limit/cache/cache.handoff/` | selftest; the live headless run above |\n"
+    "| State packet names the newest handoff | `loadout/kits/remember/packet/packet.state/state_packet.py` | run by hand on a repo holding one |\n"
     "| Stack `handoff` | `loadout/stacks/handoff.txt` | applied twice |\n"
     "| Tickets 06 and 10 | `workshop/vaults/wayfinder/first-whole-preset/` | every figure computed by a script in `scratch/replay/` beside them |",
     # What was wrong
@@ -111,7 +111,7 @@ FILL = [
     # First commands
     "    cd C:\\GithubMaster\\.claude\\worktrees\\tool-cutting-stacks-org-456e45\n"
     "    git status --short\n    git log --oneline -8\n"
-    "    python -B loadout/kits/cache/cache.handoff/idle_handoff.py --selftest\n\n"
+    "    python -B loadout/kits/limit/cache/cache.handoff/idle_handoff.py --selftest\n\n"
     "Then the idle test, in a terminal of its own (the stack is installed there with a 2-minute timer):\n\n"
     f"    cd {SCRATCH}\\idle-test\n"
     "    claude --model haiku \"Reply with the single word ready.\"\n\n"
