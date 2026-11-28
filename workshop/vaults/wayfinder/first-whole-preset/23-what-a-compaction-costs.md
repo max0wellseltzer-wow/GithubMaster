@@ -18,6 +18,9 @@ The CLI that runs is the ELF `/opt/claude-code/bin/claude`; the npm `cli.js` und
   2,031 input, 779 output, 34,482 cache read, 112 cache write (5-minute bucket), $0.00095 at list price
   (total_cost_usd 0.00733 before, 0.00828 after; it does not restart at /compact). It shrank the
   conversation from 34,634 to 4,555 tokens in 3,830 ms. num_turns 0: no model turn is counted, but tokens are.
+  Seen again 2026-11-28, CLI 2.1.332, haiku, a second throwaway folder (the verify run of this page): 45,080 to
+  4,882 tokens in 6,777 ms, 3,853 input, 1,435 output, 42,759 cache read, 458 cache write (5-minute bucket),
+  $0.00159 at list price (total_cost_usd 0.00525 before, 0.00683 after), num_turns 0. Two runs: a lead, not a range.
 - Seen live 2026-11-24, CLI 2.1.331 (research note r06, F11): the same on a 35,635-token conversation: 35.6K
   read from cache, 2,206 input, 917 output, on the main model, not the subagent model.
 - Read (docs, prompt-caching and costs pages, 2026-11-24): with the cache warm the summary request reads the
@@ -32,10 +35,12 @@ compact.window stays in lean-long beside the handoff is an open gate (plan item 
 
 ## When compaction fires
 
-- Threshold = (window - 20,000) x CLAUDE_AUTOCOMPACT_PCT_OVERRIDE/100; this host sets 92. Seen live 2026-11-28,
-  CLI 2.1.332, from the stream's `autocompact_state` event: window 300,000 gives effective_window 280,000 and
-  threshold 257,600; with the override at 70, threshold 196,000. By the formula (not run): 400,000 gives 349,600,
-  and a 100,000 window gives 73,600 (the floor of 67,000 named in the build plan was not checked here).
+- Threshold = (window - 20,000) x CLAUDE_AUTOCOMPACT_PCT_OVERRIDE/100 for large windows; this host sets 92. Seen
+  live 2026-11-28, CLI 2.1.332, from the stream's `autocompact_state` event: window 300,000 gives effective_window
+  280,000 and threshold 257,600; with the override at 70, threshold 196,000; window 400,000 gives 380,000 and
+  349,600. A small window does not follow the formula: window 100,000 gives effective_window 80,000 and threshold
+  67,000, not 73,600 (seen live 2026-11-28, CLI 2.1.332). All four points fit threshold = min(effective x PCT,
+  effective - 13,000) (inferred from the four points; not read in the binary).
 - So at window 300,000 compaction comes 42,400 tokens under the window, and about 12,400 under the cache.handoff
   size trigger of 270,000: the handoff's size check is nearly dead beside compact.window (research note r06 F10;
   read in code, not seen live).
