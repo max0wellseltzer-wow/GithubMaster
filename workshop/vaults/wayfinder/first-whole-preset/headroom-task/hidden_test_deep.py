@@ -1,5 +1,6 @@
 """The hidden grade of headroom-deep-exam.toml: parts 7 to 12, one a check, for the six changes that come after
 the six of headroom-exam.toml. Each crosses the earlier ones. Run from the copy's root: `python -B hidden_test_deep.py 7`.
+Part 8m is part 8 for headroom-mid-exam.toml, which has no `--tz` turn.
 The fixtures and the readers are hidden_test_headroom.py's, which the sheet puts beside this file."""
 from __future__ import annotations
 
@@ -57,7 +58,7 @@ def part_zone() -> None:
     assert done.returncode == 0, "the selftest no longer passes: " + done.stdout[-200:] + done.stderr[-400:]
 
 
-def part_prices() -> None:
+def part_prices(zone: bool = True) -> None:
     close = lambda got, want: abs(got - want) < 1e-9  # noqa: E731
     utc = timezone.utc
     million = {"input_tokens": 1_000_000}
@@ -90,7 +91,8 @@ def part_prices() -> None:
     assert re.fullmatch(r"\s*list price:\s+\$13\.03", last), last
     by_day = lambda *flags: [(row["when"], row["cost"]) for row in parsed(repo.out("--day", *flags))]  # noqa: E731
     assert by_day() == [("2026-11-30", "$7.90"), ("2026-12-02", "$0.13"), ("undated", "$5.00")], by_day()
-    assert by_day("--tz", "+03:00") == [("2026-12-01", "$7.90"), ("2026-12-02", "$0.13"), ("undated", "$5.00")], "--tz moves days, not prices"
+    if zone:       # headroom-mid-exam.toml has no --tz turn: its part is 8m
+        assert by_day("--tz", "+03:00") == [("2026-12-01", "$7.90"), ("2026-12-02", "$0.13"), ("undated", "$5.00")], "--tz moves days, not prices"
     models = parsed(repo.out("--by-model"))
     assert [(row["model"], row["calls"], row["cost"]) for row in models] == [(OPUS, "5", "$12.90"), (HAIKU, "3", "$0.13"), (SONNET, "1", "$0.00")], models
     found = {row["model"]: row["cost"] for row in json.loads(repo.out("--by-model", "--json"))}
@@ -280,7 +282,8 @@ def part_top() -> None:
     assert done.returncode == 0, "the selftest no longer passes: " + done.stdout[-200:] + done.stderr[-400:]
 
 
-PARTS = {"7": part_zone, "8": part_prices, "9": part_least, "10": part_rates, "11": part_csv, "12": part_top}
+PARTS = {"7": part_zone, "8": part_prices, "9": part_least, "10": part_rates, "11": part_csv, "12": part_top,
+         "8m": lambda: part_prices(zone=False)}
 
 if __name__ == "__main__":
     PARTS[sys.argv[1]]()
