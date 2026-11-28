@@ -31,4 +31,5 @@ change can be undone by hand.
 - Never apply without a yes in this conversation, and never with a spec the owner has not seen.
 - Append-only: this skill never removes a rule or a hook. To remove one, the owner edits the file by hand.
 - A hook that already exists under the same script is replaced in place, not doubled. Say so if it appears.
+- The plan can add lines the spec did not list: a PowerShell form of each `Bash(...)` deny or ask rule, and the env line `GHM_OWNER`. Show them with the `+` lines and say the merge tool adds them, so the owner is not asked to approve lines they cannot place.
 - Refused keys (anything but hooks, deny, ask) mean the spec is wrong. Fix the spec and plan again.
