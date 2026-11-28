@@ -75,10 +75,17 @@ EVIDENCE = re.compile(r"^(E |FAILED |ERROR |_{3,} .+ _{3,}$|={3,} .+ ={3,}$|\S+\
 TEST_LIMIT = 1500
 
 
+SUMMARY = re.compile(r"^=*\s*\d+ (passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?)"
+                     r"(, \d+ \w+)*\s+in \d+(\.\d+)?s\b.*?=*\s*$")
+
+
 def test_run(text: str) -> str | None:
-    """pytest's last tally line ("2 failed, 40 passed in 3.1s"), or None when this is not a pytest run."""
-    tallies = [line.strip(" =") for line in text.splitlines() if TALLY.search(line)]
-    return tallies[-1] if tallies and ("FAILED" in text or "passed" in tallies[-1] or "failed" in tallies[-1]) else None
+    """pytest's tally line ("2 failed, 40 passed in 3.1s"), or None when this is not a pytest run. The whole line
+    must be pytest's summary and stand among the last three lines: a protocol or a source file printed with cat
+    that mentions "FAILED" or "3 passed" is not a test run (2026-11-25, a handoff cut to nothing)."""
+    tail = [line for line in text.splitlines() if line.strip()][-3:]
+    tallies = [line.strip(" =") for line in tail if SUMMARY.match(line.strip()) and TALLY.search(line)]
+    return tallies[-1] if tallies else None
 
 
 def squeeze_tests(text: str, where: str) -> str:
@@ -106,7 +113,7 @@ def reply(told: dict) -> dict | None:
         folder.mkdir(parents=True, exist_ok=True)
         command = str((told.get("tool_input") or {}).get("command") or "")[:120]
         (folder / "last-test.txt").write_text(f"{tally}  ({command})", encoding="utf-8", errors="replace")
-    failing = bool(tally and "FAILED" in out["stdout"])
+    failing = bool(tally and re.search(r"^(FAILED|ERROR) ", out["stdout"], re.M))
     new = dict(out)
     for key, file in (("stdout", f"{name}.txt"), ("stderr", f"{name}.err.txt")):
         text, squeeze = out.get(key), failing and key == "stdout"
@@ -182,6 +189,13 @@ def selftest() -> int:
     bad += ["frame bodies were kept"] * ("frame 30 body" in told)
     last = Path(tmp) / "scratch" / "out" / "last-test.txt"
     bad += ["the last test run was not recorded"] * (not last.is_file() or "1 failed, 41 passed" not in last.read_text(encoding="utf-8"))
+    prose = ("# Protocol\n\n" + "\n".join(f"Step {i}: if the run FAILED, say so; 3 passed means go on." for i in range(200))
+             + "\nFAILED tests/x.py::t - an example in a doc\nOnce a run said 2 failed, 40 passed in 3.1s.\n## End\nmore prose\n")
+    doc = (ask(prose) or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
+    bad += ["a markdown file naming FAILED and passed was taken for a pytest run"] * (
+        "pytest cut" in doc or "Step 0:" not in doc or "more prose" not in doc)
+    bad += ["a markdown file was recorded as the last test run"] * ("Protocol" in last.read_text(encoding="utf-8")
+                                                                     or "2 failed, 40" in last.read_text(encoding="utf-8"))
     bad += ["a short passing run was changed"] * (ask("..........\n10 passed in 0.5s\n") is not None)
     for item in bad:
         print("  " + item)
