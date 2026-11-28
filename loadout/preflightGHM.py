@@ -35,6 +35,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -199,7 +200,7 @@ def selftest() -> int:
     import tempfile
     keep = dupes_guard.ROOT, layout.ROOT, layout.MASTER
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        root = Path(tmp).resolve()
+        root = Path(tmp).resolve() / "repo"      # the draft lies beside it, inside tmp, so nothing is left behind
         bind(root)
         layout.MASTER = True
         filler = "".join(f"    total_{i} = value + {i}\n" for i in range(170))
@@ -209,7 +210,7 @@ def selftest() -> int:
         (root / "loadout/kits/price/price.base/list.txt").write_text("x\n", encoding="utf-8")
         for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
             subprocess.run(["git", *args], cwd=root, capture_output=True)
-        draft = root.parent / (root.name + "-draft.py")
+        draft = root.parent / "draft.py"
         draft.write_text("def other_name(item):\n" + filler.replace("value", "item") * 2 + "    return item\n", encoding="utf-8")
         piece = "loadout/kits/memo/memo.base/"
 
@@ -270,6 +271,10 @@ def main() -> int:
     top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
     if top and (Path(top) / "loadout").is_dir():
         bind(Path(top))
+    outside = [spec.split(",")[0] for spec in specs if not Path(os.path.abspath(dupes_guard.ROOT / spec.split(",")[0])).is_relative_to(dupes_guard.ROOT)]
+    if outside:
+        print(f"NO   not in this checkout ({dupes_guard.ROOT.as_posix()}): {', '.join(outside)}")
+        return 2
     return report(answers(specs, names))
 
 
