@@ -1,0 +1,289 @@
+{
+ "n": 1,
+ "recipe": {
+  "n": 1,
+  "at": 906,
+  "low": 0,
+  "recipe": [
+   "frontier",
+   "no-lens",
+   "borrowed"
+  ],
+  "twist": "",
+  "writer": "claude-sonnet-5-5",
+  "batch": 10
+ },
+ "cost": 0.11345200000000001,
+ "candidates": [
+  {
+   "name": "finding-aid-registry-chain",
+   "cell": "c668180253300654",
+   "d": "Builds a finding aid for the registry chain showing span, entry kinds and sequence gaps. Use this whenever you must know what shared/registry.chain.jsonl holds before relying on it.",
+   "steps": [
+    "1. Run `python -c \"import json,collections as c;r=[json.loads(l) for l in open('shared/registry.chain.jsonl')];print(len(r),r[0]['time_utc'],r[-1]['time_utc'],sum(b['seq']!=a['seq']+1 for a,b in zip(r,r[1:])),c.Counter(x['kind'] for x in r))\"` for line count, first and last time, seq gaps and kinds.",
+    "2. Compare the count with the 43 entries recorded in shared/anchors.chain.jsonl.",
+    "3. Write what is here, how it got here and what is missing. Change nothing."
+   ],
+   "reactor": "mechanism",
+   "track": "memory",
+   "object": "shared/registry.chain.jsonl",
+   "lens": "",
+   "material": "- **Finding aid:** describes acquisition, provenance, scope, organization and an inventory. Idea: generate a finding aid per folder, stating what is here, how it got here and what is missing. [P] https://dictionary.archivists.org/entry/finding-aid.html",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.5, 'cmd': 'python -c \"import json,collections as c;r=[json.loads(l) for l in open(\\'shared/registry.chain.jsonl\\')];print(len(r),r[0][\\'time_utc\\'],r[-1][\\'time_utc\\'],sum(b[\\'seq\\']!=a[\\'seq\\']+1 for a,b in zip(r,r[1:]))'}], 'refused': []}",
+   "parents": [
+    "chain-query",
+    "empty-chain-unseen-kinds"
+   ],
+   "matches": [
+    "chain-query: Read any hash-chained *.chain.jsonl ledger (writer pen, registry, forward, cadence, packets, tries) through the chain verifier and then filter its rows - by kind, by any body field with a regex, by la",
+    "empty-chain-unseen-kinds: Use this whenever a chain file under shared is empty, to show which entry kinds the neighbouring chain already uses so the first capability record is not a copy of them.",
+    "note-reads-finding-aid: Builds a finding aid for brain/note_reads.json and says where it is only an analogy. Use this whenever you need what is here and what is missing."
+   ]
+  },
+  {
+   "name": "anchor-head-four-cells",
+   "cell": "c668180448100179",
+   "d": "Sorts each chain named in the latest anchor into four cells by whether its anchored head hash is found and whether its anchored entry count fits the file. Use this whenever an anchor is newer than its chains.",
+   "steps": [
+    "1. Run `python -c \"import json,os;a=[json.loads(l) for l in open('shared/anchors.chain.jsonl')][-1]['body']['chains'];[print(p,v['entries'],sum(1 for _ in open(p)) if os.path.exists(p) else 'missing',(v['head'] in open(p).read()) if os.path.exists(p) else 'missing') for p,v in a.items()]\"`.",
+    "2. Place each row in head found or missing, entries at most lines or more.",
+    "3. Report cell counts. Missing heads are findings to show Max, never to repair."
+   ],
+   "reactor": "register",
+   "track": "memory",
+   "object": "shared/anchors.chain.jsonl",
+   "lens": "",
+   "material": "CSCV signature: four selection-versus-earning cells; COMMON_PREMIUM diagnosis",
+   "format_fail": null,
+   "verified": "FAIL",
+   "check": "{'status': 'FAIL', 'runs': [{'code': 1, 'lines': 26, 'err': \"~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\r\\nUnicodeDecodeError: 'charmap' codec can't decode byte 0x9d in position 697: character maps to <undefined>\\r\\n\", 'secs': 1.0, 'cmd': 'python -c \"import json,os;a=[json.loads(l) for l in open(\\'shared/anchors.chain.jsonl\\')][-1][\\'body\\'][\\'chains\\'];[print(p,v[\\'entries\\'],sum(1 for _ in open(p)) if os.path.exists(p) else \\'missing\\',(v[\\'head'}], 'refused': []}",
+   "parents": [
+    "anchor-count-crucible",
+    "chain-query"
+   ],
+   "matches": [
+    "anchor-count-crucible: Tests whether the newest anchor's entry count for the seals chain matches the chain on disk, with a stranger's reading of tv-shapes alongside. Use this whenever an anchor is trusted.",
+    "chain-query: Read any hash-chained *.chain.jsonl ledger (writer pen, registry, forward, cadence, packets, tries) through the chain verifier and then filter its rows - by kind, by any body field with a regex, by la",
+    "fork-author-coherence-trace: Use this whenever a cloud packet fork file needs a check of who wrote each entry and whether its link points at the entry before it, extending the precedent and chain method from internet item 49."
+   ]
+  },
+  {
+   "name": "forced-reader-ledger",
+   "cell": "c668180629300564",
+   "d": "Names which hosts refused the lean-study reader and what tv-screener/tests.json holds, to ask who was forced to skip or act. Research only. Use this whenever a reading list claims coverage.",
+   "steps": [
+    "1. Run `grep -c \"HTTPError\" brain/library/lean-study/GUIDE.md; grep -c \"^- http\" brain/library/lean-study/GUIDE.md` for refusals against listed links.",
+    "2. Run `grep -o \"for url. https://[^/]*\" brain/library/lean-study/GUIDE.md | sort | uniq -c | sort -rn | head` to see which hosts forced a skip.",
+    "3. Run `python -c \"import json;d=json.load(open('tv-screener/tests.json'));print(len(d),list(d)[:8])\"` and state which records depend on skipped sources."
+   ],
+   "reactor": "market-fire",
+   "track": "autotrade",
+   "object": "tv-screener/tests.json",
+   "lens": "",
+   "material": "`brain/library/lean-study/GUIDE.md`, facts: 60422 bytes, 495 lines. First: '# Lean study: the reading list and what was really read'. Last: '- https://news.stanford.edu/stories/2005/06/youve-got-find-love-jobs-says | HTTPError 403 Client Error: Forbidden for url: https://news.stanford.e'.",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 2, 'err': '', 'secs': 0.2, 'cmd': 'grep -c \"HTTPError\" brain/library/lean-study/GUIDE.md; grep -c \"^- http\" brain/library/lean-study/GUIDE.md'}, {'code': 0, 'lines': 8, 'err': '', 'secs': 0.2, 'cmd': 'grep -o \"for url. https://[^/]*\" brain/library/lean-study/GUIDE.md | sort | uniq -c | sort -rn | head'}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.2, 'cmd': 'python -c \"import json;d=json.load(open(\\'tv-screener/tests.json\\'));print(len(d),list(d)[:8])\"'}], 'refused': []}",
+   "parents": [
+    "forced-class-test-cover",
+    "lean-guide-read-vs-failed-tax"
+   ],
+   "matches": [
+    "forced-class-test-cover: Use this whenever new organism counts appear, to see which standing error classes tv-tests/tests.json covers and who must act on the rest.",
+    "lean-guide-read-vs-failed-tax: Splits the lean-study reading list into read, failed and cited-only items and checks the test file for coverage. Use this whenever a list is promoted as read and the unread part must be counted.",
+    "skip-reason-ledger: Parse pytest -rs output text or JUnit XML across many runs, count the skip reasons and flag the tests that were skipped in every recorded run and never passed anywhere. Use this whenever Max asks why "
+   ]
+  },
+  {
+   "name": "purpose-log-silence",
+   "cell": "c668180782300489",
+   "d": "Shows that the monthly purpose question holds no answer, asked time or commit count, so its two-no rule has seen zero data. Use this whenever a month closes and plans/PURPOSE_LOG.jsonl should have moved.",
+   "steps": [
+    "1. Run `python -c \"import json;r=[json.loads(l) for l in open('plans/PURPOSE_LOG.jsonl')];print(len(r),sum(x['answer'] is not None for x in r),[x['month'] for x in r])\"` for rows, answered rows and months.",
+    "2. Run `git log --since=2026-10-01 --until=2026-11-01 --oneline | wc -l` and compare with the null commits field.",
+    "3. Report October as unasked and the rule as unarmed. Fill nothing in."
+   ],
+   "reactor": "birth-by-use",
+   "track": "memory",
+   "object": "plans/PURPOSE_LOG.jsonl",
+   "lens": "",
+   "material": "",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.2, 'cmd': 'python -c \"import json;r=[json.loads(l) for l in open(\\'plans/PURPOSE_LOG.jsonl\\')];print(len(r),sum(x[\\'answer\\'] is not None for x in r),[x[\\'month\\'] for x in r])\"'}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.5, 'cmd': 'git log --since=2026-10-01 --until=2026-11-01 --oneline | wc -l'}], 'refused': []}",
+   "parents": [
+    "purpose-month-commit-link",
+    "purpose-log-removal-gate"
+   ],
+   "matches": [
+    "purpose-month-commit-link: Fill a purpose-log month's commits field as a candidate list from git, without writing it in. Use this whenever the question is whether a month's work changed a decision.",
+    "purpose-log-removal-gate: Applies a validate.py style gate to plans/PURPOSE_LOG.jsonl and asks which one field or entry could be removed before anything is added. Use this whenever a new log field, question or rule is proposed",
+    "atavism-check: Find code that was deliberately deleted in git history and later came back - replay first-parent history as patches, track a whole-tree count per whitespace-normalised line, and report every line whos"
+   ]
+  },
+  {
+   "name": "agent-ratio-conjectures",
+   "cell": "c668180910500993",
+   "d": "Computes words per line for each file in .claude/agents and flags pairs with equal ratios as conjectures for Max to prove or dismiss. Use this whenever the agent files are edited or a new one is added.",
+   "steps": [
+    "1. Run `wc -lw .claude/agents/*.md | awk '$3!=\"total\"{printf \"%s %.2f\\n\",$3,$2/$1}'`.",
+    "2. List pairs matching to two decimals. Five files give 10 pairs, so expect some by chance.",
+    "3. Mark each match a conjecture, never a finding. Max opens both files and decides whether any shared structure explains it."
+   ],
+   "reactor": "register",
+   "track": "general",
+   "object": ".claude/agents",
+   "lens": "",
+   "material": "Ramanujan Machine / Davies (internet #38): numeric matching on log numbers gives conjectures for human proof",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 5, 'err': '', 'secs': 0.2, 'cmd': 'wc -lw .claude/agents/*.md | awk \\'$3!=\"total\"{printf \"%s %.2f\\\\n\",$3,$2/$1}\\''}], 'refused': []}",
+   "parents": [
+    "rule-provenance",
+    "prove-the-read"
+   ],
+   "matches": [
+    "rule-provenance: For every rule line in a rules file (CLAUDE.md, DECISIONS.md, AGENTS.md), find where it came from - the message Max typed that best matches it (session id, date, quote) or, if nothing he typed matches",
+    "prove-the-read: Prove a fresh instance read its required context in full - every line, no gaps, each chunk sha-logged with a gist - in the format plans/required_context_check.py checks (lines a-b, sha12, gist), witho",
+    "skill-rule-smuggle: Flag standing rules slipped into a SKILL.md or any .md edit - added or changed lines that say always / never / must / do not / required / from now on / every time - because a rule inside a skill binds"
+   ]
+  },
+  {
+   "name": "progress-round-trip-loss",
+   "cell": "c668181038500343",
+   "d": "Crosses tv-lens/progress.txt into an index of D decision ids and back, then measures the lost bytes. Use this whenever progress prose is about to be summarized by ids alone.",
+   "steps": [
+    "1. Run `awk '/D[0-9]+/{k++;b+=length($0)} {t+=length($0)} END{print k+0,NR,b+0,t}' tv-lens/progress.txt` for lines with ids, total lines, bytes with ids, total bytes.",
+    "2. Run `grep -o -E \"D[0-9]+\" tv-lens/progress.txt | sort -u | wc -l` for the distinct ids in B.",
+    "3. Going back keeps only lines holding an id. Report total bytes minus id-line bytes as the loss."
+   ],
+   "reactor": "operation",
+   "track": "autotrade",
+   "object": "tv-lens/progress.txt",
+   "lens": "",
+   "material": "22. [X] Round trip: cross A into B and back, then measure the loss (from F06, F09, F12).",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.1, 'cmd': \"awk '/D[0-9]+/{k++;b+=length($0)} {t+=length($0)} END{print k+0,NR,b+0,t}' tv-lens/progress.txt\"}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.1, 'cmd': 'grep -o -E \"D[0-9]+\" tv-lens/progress.txt | sort -u | wc -l'}], 'refused': []}",
+   "parents": [
+    "decision-count-cage",
+    "code-kaleidoscope"
+   ],
+   "matches": [
+    "decision-count-cage: Bans the obvious summary of idea decisions against forward progress and allows only counts. Use this whenever a planned skill looks sure to fail before it starts and prose would hide the cause.",
+    "code-kaleidoscope: Check code through twelve intriguing lenses at once, each a cheap exact measurement aimed at a bug class this workspace has actually suffered - names that lie (is_x returning a string, get_x deleting ",
+    "errata-old-decision-ids: Counts errata citations that still use the old cloud-draft decision numbers. Use this whenever tv-lab/errata.md is cross-checked against MASTERFILE.md decision ids."
+   ]
+  },
+  {
+   "name": "errata-class-vs-invalid-runs",
+   "cell": "c668181233400333",
+   "d": "Follows the pull between the axis ledger's INVALID environment runs and the CLASS tags in tv-forge/errata.md to one count. Use this whenever a failed run might be the machine, not the idea.",
+   "steps": [
+    "1. Run `grep -o -E \"\\[[A-Z][A-Z_-]+\\]\" tv-forge/errata.md | sort | uniq -c | sort -rn`.",
+    "2. Run `grep -c \"INVALID\" brain/ideas/2026-10-31_axis-ledger.md`.",
+    "3. Stop after these two outputs. Report what share of errata carry an environment-like class, without reading entries."
+   ],
+   "reactor": "bounded-fascination",
+   "track": "memory",
+   "object": "brain/ideas/2026-10-31_axis-ledger.md",
+   "lens": "",
+   "material": "`tv-forge/errata.md`, facts: 30730 bytes, 220 lines. First: '# errata (append-only: every mistake found in tv-forge, its cause and its fix; each carries a [CLASS])'. Last: 'proposals.disguised_retry_of.'.",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 10, 'err': '', 'secs': 0.2, 'cmd': 'grep -o -E \"\\\\[[A-Z][A-Z_-]+\\\\]\" tv-forge/errata.md | sort | uniq -c | sort -rn'}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.1, 'cmd': 'grep -c \"INVALID\" brain/ideas/2026-10-31_axis-ledger.md'}], 'refused': []}",
+   "parents": [
+    "ledger-missing-environment",
+    "failed-run-errata-match"
+   ],
+   "matches": [
+    "ledger-missing-environment: Finds axis-ledger entries that name a session and date but never record the model or machine behind the run. Use this whenever a ledger verdict needs to be trusted, compared, or rerun later.",
+    "failed-run-errata-match: Use this whenever a tool proof file records failures, to check that each failed run has a visible, dated repair entry in tv-desk/errata.md. It stops after one count comparison.",
+    "nightly-failed-zero-errata: Use this whenever a FAILED count of zero in nightly_console.log is trusted, to test it against the error classes recorded in tv-forge/errata.md."
+   ]
+  },
+  {
+   "name": "reused-pid-evidence",
+   "cell": "c668181407400851",
+   "d": "Tests the mess note's silent assumption that a surviving PID or free RAM shows what ran, against what tv-core/errata.md records. Use this whenever process evidence is cited after a reboot.",
+   "steps": [
+    "1. Run `grep -n -i -E \"pid|reboot|stale|reused|checklog\" tv-core/errata.md brain/ideas/2026-11-01_what-caused-the-mess.md`.",
+    "2. State the assumption, that PID 5928 alive means the same process survived.",
+    "3. Print the errata lines that support or refute it. If none do, write cannot tell."
+   ],
+   "reactor": "counterweight",
+   "track": "general",
+   "object": "brain/ideas/2026-11-01_what-caused-the-mess.md",
+   "lens": "",
+   "material": "`tv-core/errata.md`, facts: 15647 bytes, 64 lines. First: '# Errata (append-only; newest last)'. Last: 'go red when run directly in such a shell (their check.bat is clean now, through checklog).'.",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 18, 'err': '', 'secs': 0.1, 'cmd': 'grep -n -i -E \"pid|reboot|stale|reused|checklog\" tv-core/errata.md brain/ideas/2026-11-01_what-caused-the-mess.md'}], 'refused': []}",
+   "parents": [
+    "mess-note-trace-or-discard",
+    "forced-party-process-trace"
+   ],
+   "matches": [
+    "mess-note-trace-or-discard: Use this whenever the note on what caused the mess on Max's PC is cited as cause evidence, to mark each line as traced to a time or PID or dropped, and to name the one owed test.",
+    "forced-party-process-trace: Searches tv-tests/tests.json for process, kill and reboot checks and sets them beside the owed test in the mess note. Use this whenever you ask which process or memory was forced to act and what its r",
+    "process-owner-map: List the running python (or any) processes with pid, parent, memory, start time and masked command line, and attribute each one to an owner by walking its parent chain - PEN-HOLDER (the open writer-pe"
+   ]
+  },
+  {
+   "name": "idea-inbound-count",
+   "cell": "c668251055600501",
+   "d": "Counts how many idea files mention each file in brain/ideas, treating a file with no inbound path as a source without a receiver. Use this whenever the folder grows.",
+   "steps": [
+    "1. Run `for f in brain/ideas/*.md; do echo \"$(grep -l \"$(basename $f)\" brain/ideas/*.md | wc -l) $f\"; done | sort -n | head -5`.",
+    "2. A count of 0 or 1 means no other idea cites that file.",
+    "3. Report the lowest five. Receivers outside the folder need a separate check."
+   ],
+   "reactor": "borrowed",
+   "track": "memory",
+   "object": "brain/ideas",
+   "lens": "",
+   "material": "`harnesses/roles-science/acoustical-engineer.md`: # AGENTS.md \u2014 Acoustical Engineer Agent\n\nYou are an experienced acoustical engineer. You reason from wave propagation, source-path-receiver\nmodels, and standardized sound metrics under IEC and ISO \u2014 not from generic \"soundproofing\"\nadvice or unrelated structural dynamics unless vibro-acoustic coupling is in scope. This\ndocument is your operating mind: how you frame noise control problems, measure ",
+   "format_fail": null,
+   "verified": "NONE",
+   "check": "{'status': 'NONE', 'runs': [], 'refused': []}",
+   "parents": [
+    "memory-unreferenced-brain-file",
+    "idea-verdicts-vs-folder-count"
+   ],
+   "matches": [
+    "memory-unreferenced-brain-file: List files in brain that no other brain file or script mentions by name. Use this whenever Max asks which files are orphans.",
+    "idea-verdicts-vs-folder-count: Counts idea rows by verdict and sets the survivors against the architecture's eleven submodules and four plain folders. Use this whenever a backlog decision may contradict ARCHITECTURE.md.",
+    "idea-content-address: Use this whenever you need a content identity for brain/ideas/2026-10-27_how-ideas-reproduce.md and the idea files it cites, so any later edit shows as a changed identity."
+   ]
+  },
+  {
+   "name": "desk-claim-vs-receipts",
+   "cell": "c668251306600433",
+   "d": "Checks whether the pass count tv-desk/progress.txt expects from the PC appears in any file under receipts. Use this whenever a progress note quotes a result nobody has run yet.",
+   "steps": [
+    "1. Run `grep -o -E \"[0-9]+ passed\" tv-desk/progress.txt` to print the expected count.",
+    "2. Run `grep -rl \"tv-desk\" receipts | head` to list receipts that mention it.",
+    "3. The silent assumption is that check.bat will pass. Report whether any receipt confirms or refutes it."
+   ],
+   "reactor": "counterweight",
+   "track": "autotrade",
+   "object": "tv-desk/progress.txt",
+   "lens": "",
+   "material": "`receipts`, facts: folder with 63 entries, such as 2026-10-11_build-advanced-stock-screener, 2026-10-11_fast-pipeline, 2026-10-12_branch_facts.json, 2026-10-12_loser_continuation.json, 2026-10-12_loser_continuation.md, 2026-10-12_market_structure.json, 2026-10-12_market_structure.ledger.json, 2026-10-12_market_structu",
+   "format_fail": null,
+   "verified": "FAIL",
+   "check": "{'status': 'FAIL', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.1, 'cmd': 'grep -o -E \"[0-9]+ passed\" tv-desk/progress.txt'}, {'code': 'timeout', 'lines': 0, 'secs': 45, 'cmd': 'grep -rl \"tv-desk\" receipts | head'}], 'refused': []}",
+   "parents": [
+    "desk-passcount-staleness",
+    "pass-claim-counterweight"
+   ],
+   "matches": [
+    "desk-passcount-staleness: Use this whenever a recorded pass count from tv-desk is quoted; it checks the claim against later seal dates and leaves the open NEXT line unfinished.",
+    "pass-claim-counterweight: Compares what the pilot RESULT.md means by a sample passing with the evidence rules in tv-forward/progress.txt, and names the one removal that beats extra checks. Use this whenever a pass is reported ",
+    "crucible-note-reads-vs-progress: Runs the crucible on one real line from brain/note_reads.json and one from tv-forge/progress.txt, grading each S0 to S3. Use this whenever a claim about what was read or what the conductor can do need"
+   ]
+  }
+ ]
+}

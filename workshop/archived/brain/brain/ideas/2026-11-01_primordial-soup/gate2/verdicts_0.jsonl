@@ -1,0 +1,90 @@
+{"id":1,"verdict":"DUPLICATE","of":"blind-grader-design","useful":1,"fascinating":0,"generic":false,"why":"same blind fresh-chat outside-family grading protocol"}
+{"id":2,"verdict":"DUPLICATE","of":"calibration-spread-report","useful":1,"fascinating":0,"generic":false,"why":"same pk.py calib spread readout"}
+{"id":3,"verdict":"KEEP","of":"","useful":2,"fascinating":1,"generic":false,"why":"compute before writing sentences; checkable order"}
+{"id":4,"verdict":"DUPLICATE","of":"memory-number-ban","useful":1,"fascinating":0,"generic":false,"why":"same numcheck on draft against sources"}
+{"id":5,"verdict":"DUPLICATE","of":"script-input-domain-audit","useful":1,"fascinating":0,"generic":false,"why":"edge-input testing of a script, same result"}
+{"id":6,"verdict":"KEEP","of":"","useful":2,"fascinating":1,"generic":false,"why":"revert fix in worktree, test must fail"}
+{"id":7,"verdict":"KEEP","of":"","useful":2,"fascinating":1,"generic":false,"why":"commit message carries claim, check, result"}
+{"id":8,"verdict":"KEEP","of":"","useful":1,"fascinating":0,"generic":false,"why":"graded claims bug report; modest"}
+{"id":9,"verdict":"KEEP","of":"","useful":2,"fascinating":1,"generic":false,"why":"name owner CODE/TEST/ENV before editing red test"}
+{"id":10,"verdict":"KEEP","of":"","useful":2,"fascinating":0,"generic":false,"why":"k failures of n flaky test loop"}
+{"id":11,"verdict":"DUPLICATE","of":"test-expectation-oracle","useful":1,"fascinating":0,"generic":false,"why":"independent expected values, same job"}
+{"id":12,"verdict":"DUPLICATE","of":"tests-json-registrar","useful":1,"fascinating":0,"generic":false,"why":"registrar already lists stale and missing ids"}
+{"id":13,"verdict":"KEEP","of":"","useful":2,"fascinating":0,"generic":false,"why":"report all pytest counts, collected vs passed"}
+{"id":14,"verdict":"DUPLICATE","of":"selftest-real-data","useful":1,"fascinating":0,"generic":false,"why":"run on real data not only fixtures"}
+{"id":15,"verdict":"KEEP","of":"","useful":1,"fascinating":0,"generic":false,"why":"grep hardcoded paths; simple"}
+{"id":16,"verdict":"DUPLICATE","of":"git-commit-message-vs-diff","useful":1,"fascinating":0,"generic":false,"why":"message versus diff check"}
+{"id":17,"verdict":"DUPLICATE","of":"peer-verify","useful":1,"fascinating":0,"generic":false,"why":"rerun peer's green command"}
+{"id":18,"verdict":"DUPLICATE","of":"informal-paper-claim-extraction","useful":1,"fascinating":0,"generic":false,"why":"claims with paper's own definitions"}
+{"id":19,"verdict":"DUPLICATE","of":"gate-order-check","useful":1,"fascinating":0,"generic":false,"why":"identical pk.py gates verify-before-novelty"}
+{"id":20,"verdict":"KEEP","of":"","useful":1,"fascinating":0,"generic":true,"why":"follow citation to source; generic"}
+{"id":21,"verdict":"DUPLICATE","of":"an-scoreboard","useful":1,"fascinating":0,"generic":false,"why":"MEASURED/STATED_ONLY/NOT_MEASURABLE scoreboard"}
+{"id":22,"verdict":"KEEP","of":"","useful":2,"fascinating":1,"generic":false,"why":"reproduce paper number before variation"}
+{"id":23,"verdict":"DUPLICATE","of":"claims-dependency-tree","useful":1,"fascinating":0,"generic":false,"why":"same pk.py spof on claims"}
+{"id":24,"verdict":"DUPLICATE","of":"cost-myth-test","useful":1,"fascinating":0,"generic":false,"why":"measure token claims before repeating"}
+{"id":25,"verdict":"DUPLICATE","of":"tool-bill-reader","useful":1,"fascinating":0,"generic":false,"why":"per-tool returned text ranking"}
+{"id":26,"verdict":"DUPLICATE","of":"kills-per-find-yield","useful":1,"fascinating":0,"generic":false,"why":"same pk.py kill/tally"}
+{"id":27,"verdict":"KEEP","of":"","useful":1,"fascinating":0,"generic":false,"why":"one-line verified/read/not-run counts"}
+{"id":28,"verdict":"KEEP","of":"","useful":1,"fascinating":0,"generic":false,"why":"mark untested until recorded run"}
+{"id":29,"verdict":"KEEP","of":"","useful":1,"fascinating":1,"generic":false,"why":"exponent-band precision check, distinct method"}
+{"id":30,"verdict":"KEEP","of":"","useful":1,"fascinating":1,"generic":false,"why":"attack hidden hypotheses of no-go proofs"}
+{"id":31,"verdict":"KEEP","of":"","useful":1,"fascinating":1,"generic":false,"why":"strip aesthetic words, grade remaining evidence"}
+{"id":32,"verdict":"DUPLICATE","of":"kills-per-find-yield","useful":1,"fascinating":0,"generic":false,"why":"same kill/tally ratio"}
+{"id":33,"verdict":"KEEP","of":"","useful":1,"fascinating":1,"generic":false,"why":"choose step that can be wrong"}
+{"id":34,"verdict":"KEEP","of":"","useful":1,"fascinating":1,"generic":false,"why":"exact recurrence fit with holdout; off-project"}
+{"id":35,"verdict":"KEEP","of":"","useful":0,"fascinating":0,"generic":false,"why":"physics check unrelated to repo"}
+{"id":36,"verdict":"KEEP","of":"","useful":0,"fascinating":1,"generic":false,"why":"kT noise floor check; off-project"}
+{"id":37,"verdict":"KEEP","of":"","useful":0,"fascinating":0,"generic":false,"why":"Kepler geometry check; off-project"}
+{"id":38,"verdict":"KEEP","of":"","useful":0,"fascinating":0,"generic":false,"why":"Bragg consistency; off-project"}
+{"id":39,"verdict":"KEEP","of":"","useful":0,"fascinating":0,"generic":false,"why":"acoustics regime check; off-project"}
+{"id":40,"verdict":"KEEP","of":"","useful":1,"fascinating":0,"generic":false,"why":"cheapest decider per open claim"}
+{"id":41,"verdict":"KEEP","of":"","useful":1,"fascinating":1,"generic":false,"why":"rank protocol rules by benefit per byte"}
+{"id":42,"verdict":"KEEP","of":"","useful":1,"fascinating":0,"generic":false,"why":"numcheck sweep; overlaps others outside matches"}
+{"id":43,"verdict":"DUPLICATE","of":"seed-spread-report","useful":1,"fascinating":0,"generic":false,"why":"rerun under many seeds, report spread"}
+{"id":44,"verdict":"KEEP","of":"","useful":1,"fascinating":0,"generic":false,"why":"formula against known table"}
+{"id":45,"verdict":"DUPLICATE","of":"claim-status-labels","useful":1,"fascinating":0,"generic":false,"why":"status must not outrun evidence"}
+{"id":46,"verdict":"KEEP","of":"","useful":1,"fascinating":0,"generic":false,"why":"audit branch ledger statuses against files"}
+{"id":47,"verdict":"DUPLICATE","of":"receipt-report","useful":1,"fascinating":0,"generic":false,"why":"done/running/blocked ledger with receipts"}
+{"id":48,"verdict":"DUPLICATE","of":"handoff-claim-vs-git","useful":1,"fascinating":0,"generic":false,"why":"verify handoff claims with git"}
+{"id":49,"verdict":"KEEP","of":"","useful":2,"fascinating":1,"generic":false,"why":"undefined terms in handoff for cold reader"}
+{"id":50,"verdict":"DUPLICATE","of":"handoff-folder-census","useful":1,"fascinating":0,"generic":false,"why":"superseded handoffs classification"}
+{"id":51,"verdict":"DUPLICATE","of":"handoff-open-item-carry","useful":1,"fascinating":0,"generic":false,"why":"items carried across handoffs"}
+{"id":52,"verdict":"KEEP","of":"","useful":1,"fascinating":0,"generic":false,"why":"RAN/READ/RECALLED grading of mailbox claims"}
+{"id":53,"verdict":"KEEP","of":"","useful":1,"fascinating":0,"generic":false,"why":"gates before posting finding; composite"}
+{"id":54,"verdict":"DUPLICATE","of":"mimicry-trust-guard","useful":1,"fascinating":0,"generic":false,"why":"borrowed authority check on posts"}
+{"id":55,"verdict":"DUPLICATE","of":"plans-in-use-file-liveness","useful":1,"fascinating":0,"generic":false,"why":"same exists and touched check"}
+{"id":56,"verdict":"DUPLICATE","of":"plan-vs-git","useful":1,"fascinating":0,"generic":false,"why":"card landed status from git"}
+{"id":57,"verdict":"DUPLICATE","of":"idea-ingestion-gate","useful":1,"fascinating":0,"generic":false,"why":"novelty search before idea note"}
+{"id":58,"verdict":"KEEP","of":"","useful":1,"fascinating":1,"generic":false,"why":"failures section first in handoff"}
+{"id":59,"verdict":"DUPLICATE","of":"internal-agreement-audit","useful":1,"fascinating":0,"generic":false,"why":"shared-source agreement is not evidence"}
+{"id":60,"verdict":"KEEP","of":"","useful":1,"fascinating":0,"generic":false,"why":"OPEN vs NULL by whether decider ran"}
+{"id":61,"verdict":"KEEP","of":"","useful":2,"fascinating":1,"generic":false,"why":"fresh real questions probe ask.py misses"}
+{"id":62,"verdict":"KEEP","of":"","useful":1,"fascinating":0,"generic":false,"why":"find notes absent from lineage"}
+{"id":63,"verdict":"DUPLICATE","of":"retire-a-rule","useful":1,"fascinating":0,"generic":false,"why":"list references to retired rule"}
+{"id":64,"verdict":"DUPLICATE","of":"rule-conflict","useful":1,"fascinating":0,"generic":false,"why":"rule file collisions"}
+{"id":65,"verdict":"KEEP","of":"","useful":1,"fascinating":0,"generic":false,"why":"transcript check of steering over gates"}
+{"id":66,"verdict":"DUPLICATE","of":"spread-overlap-readout","useful":1,"fascinating":0,"generic":false,"why":"same pk.py calib summary"}
+{"id":67,"verdict":"DUPLICATE","of":"script-undeclared-assumptions","useful":1,"fascinating":0,"generic":false,"why":"unstated script assumptions"}
+{"id":68,"verdict":"DUPLICATE","of":"no-rescue-edit","useful":1,"fascinating":0,"generic":false,"why":"repairs beside failure, not editing"}
+{"id":69,"verdict":"DUPLICATE","of":"pre-registered-residual-chase","useful":1,"fascinating":0,"generic":false,"why":"predict then chase largest residual"}
+{"id":70,"verdict":"DUPLICATE","of":"forget-the-name","useful":1,"fascinating":0,"generic":false,"why":"mask proper nouns to test claims"}
+{"id":71,"verdict":"DUPLICATE","of":"fog-of-war","useful":1,"fascinating":0,"generic":false,"why":"fresh vs stale by last-seen time"}
+{"id":72,"verdict":"DUPLICATE","of":"max-inbox","useful":1,"fascinating":0,"generic":false,"why":"harvest items waiting on Max"}
+{"id":73,"verdict":"KEEP","of":"","useful":2,"fascinating":0,"generic":false,"why":"grep prior answers before asking again"}
+{"id":74,"verdict":"KEEP","of":"","useful":1,"fascinating":0,"generic":false,"why":"intersect changed files across sessions"}
+{"id":75,"verdict":"DUPLICATE","of":"handoff-sealed-by-hash","useful":1,"fascinating":0,"generic":false,"why":"sha256 seal and verify handoffs"}
+{"id":76,"verdict":"DUPLICATE","of":"snapshot-restore-dry-run","useful":1,"fascinating":0,"generic":false,"why":"restore snapshot and compare hashes"}
+{"id":77,"verdict":"DUPLICATE","of":"lineage-line-appended-only","useful":1,"fascinating":0,"generic":false,"why":"git log -p check for removed lines"}
+{"id":78,"verdict":"DUPLICATE","of":"blockchain-decisions","useful":1,"fascinating":0,"generic":false,"why":"row hash seal of decisions"}
+{"id":79,"verdict":"KEEP","of":"","useful":1,"fascinating":0,"generic":false,"why":"question set with known answers for brain"}
+{"id":80,"verdict":"KEEP","of":"","useful":1,"fascinating":1,"generic":false,"why":"ids changing meaning across versions"}
+{"id":81,"verdict":"KEEP","of":"","useful":1,"fascinating":1,"generic":false,"why":"ablate definitions to find decisive one"}
+{"id":82,"verdict":"DUPLICATE","of":"ceiling-exam-guard","useful":1,"fascinating":0,"generic":false,"why":"ceiling exam cannot rank"}
+{"id":83,"verdict":"DUPLICATE","of":"punish-the-win-audit","useful":1,"fascinating":0,"generic":false,"why":"selection rewarding approval check"}
+{"id":84,"verdict":"DUPLICATE","of":"numbers-pass","useful":1,"fascinating":0,"generic":false,"why":"trace numbers to command output"}
+{"id":85,"verdict":"KEEP","of":"","useful":1,"fascinating":0,"generic":false,"why":"simulate interrupted note write"}
+{"id":86,"verdict":"KEEP","of":"","useful":1,"fascinating":0,"generic":false,"why":"diff mailbox keys against handoffs"}
+{"id":87,"verdict":"KEEP","of":"","useful":1,"fascinating":0,"generic":false,"why":"plan status versus handoff conflict"}
+{"id":88,"verdict":"KEEP","of":"","useful":2,"fascinating":1,"generic":false,"why":"co-change pairs from git log, checkable"}
+{"id":89,"verdict":"DUPLICATE","of":"ideas-folder-reuse-age","useful":1,"fascinating":0,"generic":false,"why":"measures whether notes are reused"}
+{"id":90,"verdict":"DUPLICATE","of":"detector-not-the-drift","useful":1,"fascinating":0,"generic":false,"why":"cap detector cost share of turns"}

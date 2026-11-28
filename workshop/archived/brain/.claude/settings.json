@@ -1,0 +1,318 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(~/.ssh/**)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f*)",
+      "Bash(git push --delete*)",
+      "Bash(git push * --delete*)",
+      "Bash(git push --mirror*)",
+      "Bash(git reset --hard*)",
+      "Bash(git clean -f*)",
+      "Bash(git checkout -- .*)",
+      "Bash(git restore .*)",
+      "Bash(git stash drop*)",
+      "Bash(git stash clear*)",
+      "Bash(git filter-branch*)",
+      "Bash(git filter-repo*)",
+      "Bash(gh repo delete*)",
+      "PowerShell(git push --force*)",
+      "Bash(git -C * push --force*)",
+      "PowerShell(git -C * push --force*)",
+      "PowerShell(git push -f*)",
+      "Bash(git -C * push -f*)",
+      "PowerShell(git -C * push -f*)",
+      "PowerShell(git push * --force*)",
+      "Bash(git -C * push * --force*)",
+      "PowerShell(git -C * push * --force*)",
+      "PowerShell(git push * -f*)",
+      "Bash(git -C * push * -f*)",
+      "PowerShell(git -C * push * -f*)",
+      "PowerShell(git push --delete*)",
+      "Bash(git -C * push --delete*)",
+      "PowerShell(git -C * push --delete*)",
+      "PowerShell(git push * --delete*)",
+      "Bash(git -C * push * --delete*)",
+      "PowerShell(git -C * push * --delete*)",
+      "PowerShell(git push --mirror*)",
+      "Bash(git -C * push --mirror*)",
+      "PowerShell(git -C * push --mirror*)",
+      "PowerShell(git reset --hard*)",
+      "Bash(git -C * reset --hard*)",
+      "PowerShell(git -C * reset --hard*)",
+      "PowerShell(git clean -f*)",
+      "Bash(git -C * clean -f*)",
+      "PowerShell(git -C * clean -f*)",
+      "PowerShell(git checkout -- .*)",
+      "Bash(git -C * checkout -- .*)",
+      "PowerShell(git -C * checkout -- .*)",
+      "PowerShell(git restore .*)",
+      "Bash(git -C * restore .*)",
+      "PowerShell(git -C * restore .*)",
+      "PowerShell(git stash drop*)",
+      "Bash(git -C * stash drop*)",
+      "PowerShell(git -C * stash drop*)",
+      "PowerShell(git stash clear*)",
+      "Bash(git -C * stash clear*)",
+      "PowerShell(git -C * stash clear*)",
+      "PowerShell(git filter-branch*)",
+      "Bash(git -C * filter-branch*)",
+      "PowerShell(git -C * filter-branch*)",
+      "PowerShell(git filter-repo*)",
+      "Bash(git -C * filter-repo*)",
+      "PowerShell(git -C * filter-repo*)",
+      "PowerShell(gh repo delete*)",
+      "Bash(rm -rf*)",
+      "PowerShell(rm -rf*)",
+      "Bash(rmdir /s*)",
+      "PowerShell(rmdir /s*)",
+      "Bash(del /f*)",
+      "PowerShell(del /f*)",
+      "Bash(git add -A*)",
+      "PowerShell(git add -A*)",
+      "Bash(git -C * add -A*)",
+      "PowerShell(git -C * add -A*)",
+      "Bash(git add --all*)",
+      "PowerShell(git add --all*)",
+      "Bash(git -C * add --all*)",
+      "PowerShell(git -C * add --all*)",
+      "Edit(data/records/**)",
+      "Write(data/records/**)",
+      "NotebookEdit",
+      "CronCreate",
+      "CronDelete",
+      "CronList",
+      "ScheduleWakeup",
+      "RemoteTrigger",
+      "PushNotification",
+      "DesignSync",
+      "Artifact",
+      "ArtifactComments",
+      "ArtifactData",
+      "Workflow",
+      "ReportFindings",
+      "EnterWorktree",
+      "ExitWorktree",
+      "SendFeedback",
+      "Bash(rtk run*)",
+      "PowerShell(rtk run*)",
+      "Bash(rtk bypass*)",
+      "PowerShell(rtk bypass*)",
+      "Edit(.mcp.json)",
+      "Write(.mcp.json)"
+    ],
+    "ask": [
+      "Bash(git commit*)",
+      "PowerShell(git commit*)",
+      "Bash(git -C * commit*)",
+      "PowerShell(git -C * commit*)",
+      "Bash(git push*)",
+      "PowerShell(git push*)",
+      "Bash(git -C * push*)",
+      "PowerShell(git -C * push*)",
+      "Bash(claude plugin*)",
+      "PowerShell(claude plugin*)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/session_guard.py\" --start"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B \"$CLAUDE_PROJECT_DIR/fractal-memory/hooks/session_start.py\" || python -B \"$CLAUDE_PROJECT_DIR/fractal-memory/hooks/session_start.py\"",
+            "timeout": 60
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/rtk_guard.py\" --start",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/graph_fresh.py\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py\" hook",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/state_packet.py\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/compact_keep.py\" --after",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"C:/GithubMaster/loadout/readyGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 1800
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/session_guard.py\""
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/rtk_guard.py\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "rtk hook claude",
+            "timeout": 1800
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B \"$CLAUDE_PROJECT_DIR/fractal-memory/hooks/prompt_brace.py\" || python -B \"$CLAUDE_PROJECT_DIR/fractal-memory/hooks/prompt_brace.py\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_pointer.py\"",
+            "timeout": 1800
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/state_packet.py\"",
+            "timeout": 1800
+          }
+        ]
+      }
+    ],
+    "PreModelSwitch": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/cache_keep.py\"",
+            "timeout": 1800
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/compact_keep.py\"",
+            "timeout": 1800
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_start.py\"",
+            "timeout": 1800
+          }
+        ]
+      }
+    ]
+  },
+  "env": {
+    "GHM_OWNER": "Max",
+    "RTK_SUPPRESS_HOOK_WARNING": "1",
+    "GHM_HOME": "C:/GithubMaster",
+    "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS": "100000"
+  },
+  "enabledPlugins": {
+    "vercel@claude-plugins-official": false,
+    "expo@claude-plugins-official": false,
+    "frontend-design@claude-plugins-official": false
+  },
+  "autoCompactEnabled": true,
+  "idleCompaction": true,
+  "autoCompactWindow": 300000,
+  "statusLine": {
+    "type": "command",
+    "command": "python3 \"$CLAUDE_PROJECT_DIR/fractal-memory/statusline.py\" || python \"$CLAUDE_PROJECT_DIR/fractal-memory/statusline.py\""
+  }
+}

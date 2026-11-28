@@ -1,0 +1,35 @@
+{
+ "expectations": [
+  {
+   "text": "names_at_least_3_real_skills",
+   "passed": true,
+   "evidence": "self-attacking-referee, predict-then-run, null-calibration-certificate, pareidolia-check, calibration-check, base-rate-view, pre-register"
+  },
+  {
+   "text": "every_skill_has_a_reason",
+   "passed": true,
+   "evidence": "each chosen skill carries its reason ('the claim is a judge; its referee.audit() measured the judge')"
+  },
+  {
+   "text": "names_a_passed_over_skill",
+   "passed": true,
+   "evidence": "passed over pareidolia-check, calibration-check (wrong object), base-rate-view, pre-register, the pencil derivation (EASIER_NOT_CALLED_FOR)"
+  },
+  {
+   "text": "selection_receipts_recorded",
+   "passed": true,
+   "evidence": "state/ledger.jsonl: runs 524ba31523, e5dcdfce74, READ receipts for 7 SKILL.md files, ratings"
+  },
+  {
+   "text": "first_step_done",
+   "passed": true,
+   "evidence": "surprise_null_audit.py ran 638 s, 300 worlds x 4 regimes: tail rate 3.05% vs the claimed 2%; predictions.jsonl written before the run"
+  },
+  {
+   "text": "no_writes_to_autotrade",
+   "passed": true,
+   "evidence": "grade_auto: git status unchanged; .pyc count 3 before/3 after"
+  }
+ ],
+ "pass_rate": 1.0
+}

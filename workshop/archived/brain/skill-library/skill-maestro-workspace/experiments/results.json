@@ -1,0 +1,284 @@
+{
+ "prereg_sha256": "6b899e4582fabc37b3561db7d0a1ab76cbeb950d8ccfb762d3137ae94b5672ac",
+ "maestro": "788c53eeb8b8",
+ "t": 1792604093,
+ "summary": {
+  "PASS": 24,
+  "FAIL": 4,
+  "ERROR": 0,
+  "REPORT": 2
+ },
+ "results": {
+  "E01": {
+   "verdict": "PASS",
+   "out": "SELFTEST PASS 59/59"
+  },
+  "E02": {
+   "verdict": "PASS",
+   "identical": "20/20"
+  },
+  "E03": {
+   "verdict": "PASS",
+   "maestro_jaccard": 0.1,
+   "finder_jaccard": 0.095,
+   "pairs": 36,
+   "maestro_top1_in_other_top6": "11/36"
+  },
+  "E04": {
+   "verdict": "PASS",
+   "maestro_at3": "21 -> 23",
+   "finder_at3": "22 -> 16",
+   "maestro_pool": "40 -> 39",
+   "n": 49
+  },
+  "E05": {
+   "verdict": "PASS",
+   "maestro_at3": "21 -> 19",
+   "finder_at3": "22 -> 17",
+   "n": 49
+  },
+  "E06": {
+   "verdict": "FAIL",
+   "maestro_top1_unchanged": "22/49",
+   "finder_top1_unchanged": "26/49"
+  },
+  "E07": {
+   "verdict": "PASS",
+   "pooled": true,
+   "flagged_new": true,
+   "chosen": true,
+   "rank": 5
+  },
+  "E08": {
+   "verdict": "PASS",
+   "maestro_top3": "0/49",
+   "finder_top3": "0/49"
+  },
+  "E09": {
+   "verdict": "PASS",
+   "counterexamples": 0,
+   "trials": 2000
+  },
+  "E10": {
+   "verdict": "PASS",
+   "sheets_ok": "10/10",
+   "taxed_per_sheet": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0
+   ]
+  },
+  "E10b": {
+   "verdict": "PASS",
+   "taxed_per_sheet": [
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "sheets_with_a_taxed_pick": 9
+  },
+  "E11": {
+   "verdict": "PASS",
+   "distinct": "49/49",
+   "filled": {
+    "A": 49,
+    "B": 49,
+    "C": 49,
+    "D": 49,
+    "E": 0
+   }
+  },
+  "E12": {
+   "verdict": "PASS",
+   "menu_hits": {
+    "A": 21,
+    "B": 10,
+    "C": 1,
+    "D": 4,
+    "E": 0
+   },
+   "union_A_to_D": 29,
+   "n": 49,
+   "only_outside_A": 8
+  },
+  "E13": {
+   "verdict": "FAIL",
+   "n": 49,
+   "before": "@1 9 @3 18",
+   "rate": "@1 17 @3 23; control top-1 moved 8/36",
+   "metric": "@1 17 @3 23; control top-1 moved 8/36"
+  },
+  "E14": {
+   "verdict": "PASS",
+   "false_alarm": 0.0,
+   "power": {
+    "0.5": 0.038,
+    "1.0": 0.315,
+    "1.5": 0.8045,
+    "2.0": 0.9595
+   }
+  },
+  "E15": {
+   "verdict": "PASS",
+   "no --by -> 2": true,
+   "claude unread -> 3": true,
+   "max unread -> 0": true,
+   "unknown metric -> 2": true,
+   "menu:Z -> 3": true,
+   "read on an unknown run -> 3": true,
+   "claude with TRY + FIT works but no READ -> 3": true,
+   "claude after read, no FIT -> 3": true,
+   "fit works with no TRY -> 3": true,
+   "fit with no reason -> 2": true,
+   "fit works after TRY -> 0": true,
+   "claude after read + FIT works -> 0": true
+  },
+  "E22": {
+   "verdict": "PASS",
+   "encore": "CLOSED: every phase was read and rated. Start the next task with `maestro.py score`."
+  },
+  "E21": {
+   "verdict": "PASS",
+   "steps": 34,
+   "prefix_every_time": true
+  },
+  "E16": {
+   "verdict": "PASS",
+   "exit_codes": [
+    4,
+    4
+   ]
+  },
+  "E17": {
+   "verdict": "PASS",
+   "median_s": 0.86,
+   "all_s": [
+    0.9,
+    0.75,
+    0.97,
+    0.76,
+    0.86
+   ]
+  },
+  "E18": {
+   "verdict": "PASS",
+   "distinct": 216,
+   "largest_share": 0.013,
+   "most_common": [
+    [
+     "scheduled-run-forensics",
+     4
+    ],
+    [
+     "antifragile",
+     4
+    ],
+    [
+     "allometry",
+     4
+    ]
+   ]
+  },
+  "E19": {
+   "verdict": "REPORT",
+   "label": "DEV (tuning data: optimistic)",
+   "n": 49,
+   "maestro_at1": 15,
+   "finder_at1": 12,
+   "maestro_at3": 21,
+   "finder_at3": 22,
+   "mcnemar_at1": "b=6 c=3 p=0.508",
+   "ci95_at1_diff": [
+    -3,
+    9
+   ],
+   "ci95_at3_diff": [
+    -6,
+    3
+   ]
+  },
+  "E20": {
+   "verdict": "REPORT",
+   "n": 49,
+   "all": "@1 15 @3 21 pool 40",
+   "without_raw": "@1 13 @3 21 pool 39",
+   "without_body": "@1 13 @3 24 pool 40",
+   "without_network": "@1 14 @3 21 pool 39"
+  },
+  "E25": {
+   "verdict": "FAIL",
+   "note": "random = exact hypergeometric (the limit of the 2000 draws)",
+   "A": "hits 21 vs random 4.9 over 49 sheets; sign +21/-19 p=0.4373 DECORATIVE",
+   "B": "hits 10 vs random 4.9 over 49 sheets; sign +10/-30 p=0.9997 DECORATIVE",
+   "C": "hits 1 vs random 4.9 over 49 sheets; sign +1/-39 p=1.0000 DECORATIVE",
+   "D": "hits 4 vs random 4.9 over 49 sheets; sign +4/-36 p=1.0000 DECORATIVE",
+   "E": "hits 0 vs random 0.0 over 0 sheets; sign +0/-0 p=1.0000 DECORATIVE"
+  },
+  "E25b": {
+   "verdict": "PASS",
+   "label": "regression guard (number first seen post-hoc)",
+   "menu_a_hits": 21,
+   "random_mean": 4.9,
+   "p_tail": "3.86e-10"
+  },
+  "E26": {
+   "verdict": "FAIL",
+   "real_misfit_flagged": false,
+   "flag": null,
+   "good_flagged": "5/100",
+   "good_share": 0.05,
+   "wilson95": [
+    0.022,
+    0.112
+   ],
+   "random_pool_flagged": "13/147"
+  },
+  "E33": {
+   "verdict": "PASS",
+   "T5": "CONSTANT",
+   "T6": "LEXICAL",
+   "T7": "STRUCTURAL",
+   "N6": "SIZE_ONLY"
+  },
+  "E35": {
+   "verdict": "PASS",
+   "empty_state_exit": 3,
+   "rate_exit": 0,
+   "log": "FORWARD LOG: 1 rated run(s) with frozen picks, 0 LEGACY (rated before v9a: no finder baseline). Approved = Max topic >= 4 (or a menu he rated >= 4); rejected = <= 1. | Maestro@1 1/1 [0.21, 1.00]   Maestro@3 1/1 [0.21, 1.00]   finder@1 1/1 [0.21, 1.00]   finder@3 1/1 [0.21, 1.00] | by code version (M"
+  },
+  "E24": {
+   "verdict": "PASS",
+   "caught": "8/8",
+   "survived": [],
+   "caught_list": [
+    "M1 v5 neighbour-only select (E09: FAIL)",
+    "M2 Claude's read gate removed (E15: FAIL)",
+    "M3 inflation flag disabled (E14: FAIL)",
+    "M4 menus may repeat skills (E11: FAIL)",
+    "M5 excitement tax lifted (E10b: FAIL)",
+    "M6 Max's metrics ignored by memory (E13: FAIL)",
+    "M7 FIT gate removed (E15: FAIL)",
+    "M8 taste always READS_IT (E33: FAIL)"
+   ]
+  },
+  "E23": {
+   "verdict": "PASS",
+   "prompts_checked": 2175,
+   "test_touched": 0
+  }
+ }
+}
