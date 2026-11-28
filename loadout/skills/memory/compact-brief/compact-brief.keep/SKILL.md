@@ -10,10 +10,12 @@ the rule the summary must follow: the owner's own words, open questions, and unc
 
 ## Steps
 
-1. Print the keep rule and the facts the workspace can state exactly:
+1. Print the keep rule and the facts this repo can state exactly. Use the copy installed in this repo, which reads this repo's files:
    ```bash
-   echo '{}' | python -S -B {{GHM}}/loadout/kits/remember/compact/compact.base/compact_keep.py
+   test -f .claude/hooks/compact_keep.py || echo "compact_keep is not installed here"
+   echo '{}' | python -S -B .claude/hooks/compact_keep.py
    ```
+   If it is not installed, say so. The GithubMaster copy at `{{GHM}}/loadout/kits/remember/compact/compact.base/compact_keep.py` prints the same keep rule, but its facts lines describe GithubMaster, not this repo: mark them so.
 2. Read the printed KEEP block. It lists what is carried word for word and what may be dropped.
 3. If a summary already exists, check it against the KEEP block: each owner word, open question and uncommitted file
    must appear in it as written. List each one that does not.

@@ -1,6 +1,6 @@
 ---
 name: notes-md-write
-description: Update the task's NOTES.md at the repo root: what is decided, what is done, what is left, and the paths and line numbers that matter, in a few lines. Use after each step of a long task, before a compaction, or when the user asks to keep notes. Asks before it writes.
+description: Update the task's NOTES.md at the repo root - what is decided, what is done, what is left, and the paths and line numbers that matter, in a few lines. Use after each step of a long task, before a compaction, or when the user asks to keep notes. Asks before it writes.
 ---
 
 # NOTES.md (write)

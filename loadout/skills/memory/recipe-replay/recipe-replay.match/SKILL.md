@@ -1,6 +1,6 @@
 ---
 name: recipe-replay-match
-description: Find the past recipe for a task like the new one: the files a past session edited and the test that passed. Use at the start of a task that looks like one done before, or when the user says this was done before. Gives a lead, not an order. Reads only.
+description: Find the past recipe for a task like the new one - the files a past session edited and the test that passed. Use at the start of a task that looks like one done before, or when the user says this was done before. Gives a lead, not an order. Reads only.
 ---
 
 # Recipe replay (match)

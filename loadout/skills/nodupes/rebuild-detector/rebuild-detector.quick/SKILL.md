@@ -1,6 +1,6 @@
 ---
 name: rebuild-detector-quick
-description: Before writing new code, search the repo for a name that already does a similar job, and say whether to extend it or build new. Use before writing a new function, class, module or script, when a task says "add a helper for X", or when a session is about to build something the repo may already have. Free: names and files only, no model call.
+description: Before writing new code, search the repo for a name that already does a similar job, and say whether to extend it or build new. Use before writing a new function, class, module or script, when a task says "add a helper for X", or when a session is about to build something the repo may already have. Free - names and files only, no model call.
 ---
 
 # Rebuild detector (quick)

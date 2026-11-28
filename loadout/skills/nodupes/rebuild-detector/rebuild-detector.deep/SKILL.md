@@ -1,6 +1,6 @@
 ---
 name: rebuild-detector-deep
-description: Before new code is kept, find out whether it is a rebuild: run the name search, then the island check (new code that joins no existing code) and the model judge (new code that redoes an existing file's job under new names). Use when new code is about to be committed or a session is ending with a new module, or when a rebuild is suspected. Spends one small model call.
+description: Before new code is kept, find out whether it is a rebuild - run the name search, then the island check (new code that joins no existing code) and the model judge (new code that redoes an existing file's job under new names). Use when new code is about to be committed or a session is ending with a new module, or when a rebuild is suspected. Spends one small model call.
 ---
 
 # Rebuild detector (deep)

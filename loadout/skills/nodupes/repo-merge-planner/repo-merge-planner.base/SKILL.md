@@ -1,6 +1,6 @@
 ---
 name: repo-merge-planner
-description: Plan a merge of two repos as a decision menu: each file that differs, each same-job pair, each twin name, what comes over and what stays, with a choice for each item. Use before merging two repos or folders, or when someone asks what a merge would take. Writes a page to a file outside both folders; moves nothing.
+description: Plan a merge of two repos as a decision menu - each file that differs, each same-job pair, each twin name, what comes over and what stays, with a choice for each item. Use before merging two repos or folders, or when someone asks what a merge would take. Writes a page to a file outside both folders; moves nothing.
 ---
 
 # Repo merge planner

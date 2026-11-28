@@ -1,6 +1,6 @@
 ---
 name: shutdown-ritual-read
-description: Read the newest end-of-session stub of this checkout: what the last session left done, open and next. Use at the start of a session that continues earlier work, or when asked where the last session stopped. Reads only.
+description: Read the newest end-of-session stub of this checkout - what the last session left done, open and next. Use at the start of a session that continues earlier work, or when asked where the last session stopped. Reads only.
 ---
 
 # Shutdown ritual (read)

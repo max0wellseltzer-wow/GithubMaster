@@ -29,7 +29,10 @@ def queue(vault: Path) -> tuple[list[tuple], list[tuple]]:
         if fields.get("waiting_on") != "max":
             continue
         row = (note.relative_to(vault).as_posix(), fields.get("question", ""), fields.get("date", ""))
-        (answered if fields.get("answer") else open_).append(row + (fields.get("answer", ""),))
+        if fields.get("answer"):
+            answered.append(row + (fields["answer"],))
+        else:
+            open_.append(row)
     return open_, answered
 
 

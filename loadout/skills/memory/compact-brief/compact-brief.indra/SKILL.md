@@ -1,6 +1,6 @@
 ---
 name: compact-brief-indra
-description: Print the form a compaction summary should take: one core line, live decisions each with its reason, and details as pointers (file and line, or a command) instead of copied text. Use when writing or checking a summary of a long session, or when a summary is too long. Reads only.
+description: Print the form a compaction summary should take - one core line, live decisions each with its reason, and details as pointers (file and line, or a command) instead of copied text. Use when writing or checking a summary of a long session, or when a summary is too long. Reads only.
 ---
 
 # Compact brief (indra)

@@ -1,6 +1,6 @@
 ---
 name: twin-check-new
-description: Check for twins among the files a session just made: a copy named _v2, _new or old_, two names with the same words, or two functions with the same body. Use at the end of a session or before a commit, when new files appeared, or when someone asks "did this create a copy". Reports only pairs with a new side; old twins are not reopened.
+description: Check for twins among the files a session just made - a copy named _v2, _new or old_, two names with the same words, or two functions with the same body. Use at the end of a session or before a commit, when new files appeared, or when someone asks "did this create a copy". Reports only pairs with a new side; old twins are not reopened.
 ---
 
 # Twin check (new)

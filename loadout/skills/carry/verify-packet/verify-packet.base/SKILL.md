@@ -1,6 +1,6 @@
 ---
 name: verify-packet
-description: Check that a saved state packet still matches the repo: every line is made again from its source, and a stale or planted line is refused. Use before a new session trusts a packet, after a long gap, or when a packet looks wrong. Reads only.
+description: Check that a saved state packet still matches the repo - every line is made again from its source, and a stale or planted line is refused. Use before a new session trusts a packet, after a long gap, or when a packet looks wrong. Reads only.
 ---
 
 # Verify packet

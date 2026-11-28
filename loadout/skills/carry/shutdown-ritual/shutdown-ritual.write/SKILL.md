@@ -1,6 +1,6 @@
 ---
 name: shutdown-ritual-write
-description: Write the end-of-session stub: what is done, the proof, what is not done, what waits, and the next step, saved in the checkout's git folder for the next start. Use at the end of a session, before a /clear, or when the user says to stop for now. Asks before it writes.
+description: Write the end-of-session stub - what is done, the proof, what is not done, what waits, and the next step, saved in the checkout's git folder for the next start. Use at the end of a session, before a /clear, or when the user says to stop for now. Asks before it writes.
 ---
 
 # Shutdown ritual (write)
@@ -21,10 +21,12 @@ from a cold read. The stub holds facts read off git and the transcript, plus the
    ```
    The stub reads the `OPEN`, `Next` and `Not done` lines from the last reply.
 2. Show the user the stub's place and what it will hold. Ask: "Write the shutdown stub now? (yes or no)". Stop and wait for yes.
-3. On yes, run it with the session's facts. Use the session id and transcript path you have; leave out what you do not have:
+3. On yes, run it from the repo root. Use the copy installed in this repo: the stub is written into the git folder of the checkout the copy lives in. Use the session id and transcript path you have; leave out what you do not have:
    ```bash
-   echo '{"session_id": "<session id>", "transcript_path": "<transcript .jsonl>", "cwd": "<repo root>", "reason": "end"}' | python -S -B {{GHM}}/loadout/kits/remember/shutdown/shutdown.stub/shutdown_stub.py --end
+   test -f .claude/hooks/shutdown_stub.py || echo "shutdown_stub is not installed here: stop"
+   echo '{"session_id": "<session id>", "transcript_path": "<transcript .jsonl>", "reason": "end"}' | python -S -B .claude/hooks/shutdown_stub.py --end
    ```
+   If it is not installed, say so and write nothing: the shutdown kit's install puts the copy in place.
 4. Read the stub back from the folder `<git dir>/ghm-shutdown/` (newest file) and check the `OPEN` and `Next` lines came through.
 5. Give the report in this shape:
 

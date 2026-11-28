@@ -1,6 +1,6 @@
 ---
 name: subagent-briefing
-description: Show what a subagent is told at its start: the workspace's own session-start hooks, cut to a byte cap, so the subagent inherits the house rules without them being written twice. Use before starting a subagent, or when a subagent seems to lack the workspace rules. Reads only.
+description: Show what a subagent is told at its start - the workspace's own session-start hooks, cut to a byte cap, so the subagent inherits the house rules without them being written twice. Use before starting a subagent, or when a subagent seems to lack the workspace rules. Reads only.
 ---
 
 # Subagent briefing
@@ -11,13 +11,15 @@ briefing a subagent would get, so it can be checked before the subagent starts.
 
 ## Steps
 
-1. Print the briefing for a subagent type (use the type you plan to start, for example `helper`):
+1. Print the briefing for a subagent type (use the type you plan to start, for example `helper`). Use the copy installed in this repo, because it runs this repo's own session-start hooks:
    ```bash
-   echo '{"agent_type": "<subagent type>"}' | python -S -B {{GHM}}/loadout/kits/limit/subagents/subagents.base/subagent_start.py
+   test -f .claude/hooks/subagent_start.py || echo "subagent_start is not installed here"
+   echo '{"agent_type": "<subagent type>"}' | python -S -B .claude/hooks/subagent_start.py
    ```
+   If it is not installed, say so and stop: the subagents kit's install puts it in place.
 2. Read the JSON it prints. Its `additionalContext` is what the subagent is given. Measure it:
    ```bash
-   echo '{"agent_type": "<subagent type>"}' | python -S -B {{GHM}}/loadout/kits/limit/subagents/subagents.base/subagent_start.py | wc -c
+   echo '{"agent_type": "<subagent type>"}' | python -S -B .claude/hooks/subagent_start.py | wc -c
    ```
 3. Check the briefing holds the rule the subagent must follow. If a rule is missing, the fault is in the session-start hook, not here.
 4. Give the report in this shape:

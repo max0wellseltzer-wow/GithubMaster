@@ -1,6 +1,6 @@
 ---
 name: session-brief-write
-description: Write a forward brief for another session: the aim in the owner's words, what to read first, the task, what done looks like, what not to do, and the report shape. Use when handing work to a new session or helper with no shared memory. Asks before it writes.
+description: Write a forward brief for another session - the aim in the owner's words, what to read first, the task, what done looks like, what not to do, and the report shape. Use when handing work to a new session or helper with no shared memory. Asks before it writes.
 ---
 
 # Session brief (write)
