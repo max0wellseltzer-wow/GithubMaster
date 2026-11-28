@@ -63,7 +63,7 @@ selftest until every TODO is filled, so the commit gate stops a half-made piece.
 
 - Nothing twice. Search first (`recipes/find-before-build.md`); the dupes guard and the gate refuse copies.
 - `config/` is Max's. A session never edits it. A check line is added only by an installer.
-- A new kit group or family is Max's decision (eight families are pre-agreed: index, recall, route, budget, lab,
+- A new kit group or family is Max's decision (eight he agreed to in wayfinder ticket 19: index, recall, route, budget, lab,
   ledger, sleep, lift). makeGHM refuses a new family unless `--new-family` is given, after his yes.
 - Generated pages are never edited by hand: `workshop/maps/PIECES.md`, `workshop/bench/STACKS.md`,
   `usage.txt`, `changes.txt`, `exams.txt`.

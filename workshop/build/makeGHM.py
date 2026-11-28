@@ -1,5 +1,7 @@
 """makeGHM.py: start a new piece, stack, preset, map or ticket from a template, then print the exact steps that finish it.
-Writes only the one new file (or folder) it is asked for, refuses to overwrite anything, and needs no session or tokens.
+Refuses to overwrite anything and needs no session or tokens. piece, stack, preset and ticket write only new files;
+map also adds a row to wayfinder/VAULT.md; close edits the ticket and its MAP.md; promote moves a preset and adds
+its README.md row.
 
     python -B workshop/build/makeGHM.py                                   what can be made, one command each
     python -B workshop/build/makeGHM.py steps <kind>                      the checklist: piece stack preset map ticket promote workflow
@@ -113,11 +115,11 @@ STEPS = {
      python -B workshop/bench/armsGHM.py <sheet>                    ranks the arms; a cheap WRONG run is a loss
   6. It stays in experiments/ until a bench row shows it pays. Then: makeGHM.py steps promote""",
     "promote": """MOVE A PRESET FROM experiments/ TO use/ (only with a bench row that shows it pays in its situation):
-  1. git mv loadout/presets/experiments/<family>/<name>.json loadout/presets/use/<name>.json
-  2. Write the bench numbers into its `measured` (which sheet, which arms, cost against bare, all runs RIGHT).
-  3. Add its row to README.md's "Situation | Preset | Why" table: | <situation> | `<name>` | <its for + the number> |
-  4. python -B workshop/build/makeGHM.py check-preset <name>         a use/ preset must have a README row
-  5. python -B loadout/presets/presetGHM.py --selftest; the gate; commit.""",
+  1. Write the bench numbers into its `measured` (which sheet, which arms, cost against bare, all runs RIGHT).
+  2. python -B workshop/build/makeGHM.py promote <name> "<situation>"   moves it to use/ and adds its README row
+     (by hand only if promote cannot: move the file, add | <situation> | `<name>` | <why> | to README.md's table)
+  3. python -B workshop/build/makeGHM.py check-preset <name>         a use/ preset must have a README row
+  4. python -B loadout/presets/presetGHM.py --selftest; the gate; commit.""",
     "map": """A NEW WAYFINDER MAP (a question too big for one session, charted as tickets toward a preset or a decision):
   1. Open workshop/vaults/wayfinder/<slug>/MAP.md. Write the Destination: what is true when the map is done.
   2. Cut the work into tickets, one question each:  makeGHM.py ticket <slug> <ticket-slug> "<question>" --type <t>
@@ -169,20 +171,22 @@ def make_piece(where: str, says: str, new_family: bool = False, hook: str | None
     if not re.fullmatch(re.escape(thing) + r"\.[a-z0-9][a-z0-9+-]*", piece):
         raise SystemExit(f"REFUSED: the folder must be named {thing}.<variant> (lowercase), not {piece}.")
     loadout = ROOT / "loadout"
+    for part in parts[1:-1]:
+        check_name(part)
     if kits and not (loadout / "kits" / parts[1]).is_dir():
         groups = sorted(p.name for p in (loadout / "kits").iterdir() if p.is_dir())
         raise SystemExit(f"REFUSED: no kit group {parts[1]!r}. The groups: {', '.join(groups)}. A new group is Max's call.")
     family = loadout.joinpath(*parts[:-1])
     if not family.is_dir() and not new_family:
         raise SystemExit(f"REFUSED: {family.relative_to(ROOT).as_posix()} does not exist yet. A new family is Max's "
-                         "decision (eight are pre-agreed: index, recall, route, budget, lab, ledger, sleep, lift). "
+                         "decision (eight he agreed to in wayfinder ticket 19: index, recall, route, budget, lab, ledger, sleep, lift). "
                          "Ask him; with his yes, run again with --new-family.")
     try:
         found = settings_merge.find_piece(piece, loadout)
         raise SystemExit(f"REFUSED: a piece named {piece} exists: {found.relative_to(ROOT).as_posix()}. Names are unique.")
     except LookupError:
         pass
-    folder, says = loadout.joinpath(*parts), says.rstrip(".")
+    folder, says = loadout.joinpath(*parts), docstring_safe(says.rstrip("."))
     if hook is None:
         write_new(folder / "install.py", fill("install.py.tmpl", PIECE=piece, SAYS=says, DATE=today()))
         test = folder / "install.py"
@@ -224,9 +228,22 @@ def make_stack(name: str, says: str) -> int:
     return 0
 
 
-def make_preset(name: str, says: str, family: str = "drafts", start_from: str | None = None) -> int:
+def docstring_safe(says: str) -> str:
+    """A sentence goes into a generated file's docstring: a backslash or triple quote there breaks the file."""
+    if "\\" in says or '"""' in says:
+        raise SystemExit("REFUSED: the sentence may not hold a backslash or triple quotes (it goes into a docstring).")
+    return says
+
+
+def make_preset(name: str, says: str, family: str = "drafts", start_from: str | None = None,
+                new_family: bool = False) -> int:
     check_name(name)
+    check_name(family)
     root = ROOT / "loadout" / "presets"
+    if family != "drafts" and not (root / "experiments" / family).is_dir() and not new_family:   # drafts/: any new one
+        families = sorted(p.name for p in (root / "experiments").iterdir() if p.is_dir())
+        raise SystemExit(f"REFUSED: no preset family {family!r}. The families: {', '.join(families)}. "
+                         "A new one: run again with --new-family.")
     if list(root.rglob(f"{name}.json")):
         raise SystemExit(f"REFUSED: a preset named {name} exists. A preset's name is its file's stem, unique across "
                          "use/ and experiments/.")
@@ -240,7 +257,7 @@ def make_preset(name: str, says: str, family: str = "drafts", start_from: str | 
             preset["workflow"][0] = re.sub(r"PRESET \S+", f"PRESET {name}", preset["workflow"][0], count=1)
         text = json.dumps(preset, indent=2, ensure_ascii=False) + "\n"
     else:
-        text = fill("preset.json.tmpl", NAME=name, SAYS=says.replace('"', "'"), DATE=today())
+        text = fill("preset.json.tmpl", NAME=name, SAYS=json.dumps(says)[1:-1], DATE=today())
     write_new(root / "experiments" / family / f"{name}.json", text)
     print("\n" + STEPS["preset"].replace("<name>", name))
     return 0
@@ -277,8 +294,8 @@ def tickets(slug: str) -> dict[str, dict]:
     for path in sorted(folder.glob("[0-9][0-9]*-*.md")):
         if path.name.endswith(".findings.md"):
             continue
-        head = dict(re.findall(r"^(type|status|blocked-by):\s*(.*)$", "\n".join(
-            path.read_text(encoding="utf-8").splitlines()[:5]), re.M))
+        top = path.read_text(encoding="utf-8").split("\n## ", 1)[0]       # head lines sit above the first section
+        head = dict(re.findall(r"^(type|status|blocked-by):[ \t]*(.*)$", top, re.M))
         out[path.stem] = {**head, "path": path, "number": int(re.match(r"\d+", path.name).group())}
     return out
 
@@ -288,7 +305,9 @@ def is_closed(ticket: dict) -> bool:
 
 
 def blockers(ticket: dict) -> list[int]:
-    return [int(b) for b in re.findall(r"\d+", ticket.get("blocked-by", ""))]
+    """`4, 7` -> [4, 7]. Only numbers before any other words count: `4 (see 2024 pricing)` is [4], not [4, 2024]."""
+    lead = re.match(r"\s*\d+(?:\s*,\s*\d+)*", ticket.get("blocked-by", ""))
+    return [int(b) for b in re.findall(r"\d+", lead.group())] if lead else []
 
 
 def find_ticket(slug: str, ref: str) -> dict:
@@ -351,9 +370,8 @@ def close(slug: str, ref: str, decision: str) -> int:
     if not re.search(r"^status:", text, re.M):
         raise SystemExit(f"REFUSED: {path.name} has no `status:` line to close. Give it the three head lines first.")
     text = re.sub(r"^status:.*$", f"status: closed {today()}", text, count=1, flags=re.M)
-    path.write_text(text, encoding="utf-8", newline="\n")
     map_md = path.parent / "MAP.md"
-    lines = map_md.read_text(encoding="utf-8").splitlines()
+    lines = map_md.read_text(encoding="utf-8").splitlines()       # read both before writing either
     at = next((i for i, line in enumerate(lines) if line.strip() == "## Decisions so far"), None)
     entry = f"- [{path.stem}]({path.name}): {decision}"
     if at is None:
@@ -363,6 +381,7 @@ def close(slug: str, ref: str, decision: str) -> int:
         while end > at + 1 and not lines[end - 1].strip():
             end -= 1
         lines.insert(max(end, at + 2), entry)
+    path.write_text(text, encoding="utf-8", newline="\n")
     map_md.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     print(f"closed {path.name}; its decision is in MAP.md. Now: makeGHM.py frontier {slug}")
     return 0
@@ -400,7 +419,8 @@ def check_preset(path: Path, readme: Path | None = None) -> list[str]:
     bad += ["an `outside` entry is not {needs: plugin:/hand:..., how: ...}" for need in preset.get("outside", [])
             if not str(need.get("needs", "")).startswith(("plugin:", "hand:")) or not need.get("how")]
     bad += [f"`{key}` still says TODO" for key, value in preset.items() if TODO in json.dumps(value)]
-    if "use" in path.parts:
+    presets = ROOT / "loadout" / "presets"
+    if path.resolve().is_relative_to(presets.resolve()) and path.resolve().relative_to(presets.resolve()).parts[:1] == ("use",):
         bad += ["it is in use/ but `measured` is empty: a preset is moved to use/ only with a bench row"] * (not preset.get("measured"))
         readme = readme or ROOT / "README.md"
         bad += [f"it is in use/ but README.md's preset table has no `{path.stem}` row"] * (
@@ -454,9 +474,14 @@ def promote(name: str, situation: str) -> int:
         last += 1
     why = re.split(r"(?<=[.!?])\s", str(preset.get("for", "")).strip(), maxsplit=1)[0].replace("|", "/")
     target.parent.mkdir(parents=True, exist_ok=True)
-    source.rename(target)
+    before = readme.read_text(encoding="utf-8")
     lines.insert(last + 1, f"| {situation.replace('|', '/')} | `{name}` | {why} |")
-    readme.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    readme.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")   # the row first, then the move
+    try:
+        source.rename(target)
+    except OSError:
+        readme.write_text(before, encoding="utf-8", newline="\n")
+        raise
     print(f"moved to {target.relative_to(ROOT).as_posix()}; its row is in README.md under {PRESET_TABLE[4:]}")
     print(f"git sees a delete and a new file: git add {source.relative_to(ROOT).as_posix()} {target.relative_to(ROOT).as_posix()} README.md")
     return lint(str(target))
@@ -512,7 +537,7 @@ def main(args: list[str]) -> int:
         "steps": (1, steps),
         "piece": (2, lambda *a: make_piece(*a, new_family=new_family, hook=hook)),
         "stack": (2, make_stack),
-        "preset": (2, lambda *a: make_preset(*a, family=family, start_from=start_from)),
+        "preset": (2, lambda *a: make_preset(*a, family=family, start_from=start_from, new_family=new_family)),
         "map": (2, make_map),
         "ticket": (3, lambda *a: make_ticket(*a, kind=kind, blocked=blocked)),
         "frontier": (1, lambda *a: frontier(*a) and 0),
@@ -650,6 +675,36 @@ def selftest() -> int:
         bad += ["the session prompt does not say how to close"] * ("makeGHM.py close trial 02-second" not in said.getvalue())
         bad += ["a step list is missing"] * (not all(runs("steps", k) for k in STEPS))
         bad += ["a bad name was allowed"] * runs("stack", "Bad Name", "x")
+        bad += ["`..` in a piece path was allowed"] * runs("piece", "kits/../x/x.y", "x", "--new-family")
+        bad += ["`..` in a preset family was allowed"] * runs("preset", "fam-out", "x", "--family", "../../out")
+        bad += ["an unknown preset family was made without --new-family"] * runs("preset", "fam-new", "x", "--family", "zz")
+        bad += ["a backslash went into a docstring"] * runs("piece", "kits/find/reads/reads.esc", "Says \\N")
+        edge = vault / "edge"
+        edge.mkdir()
+        (edge / "MAP.md").write_text("# edge\n", encoding="utf-8")
+        (edge / "01-blank.md").write_text("type: task\nstatus:\nblocked-by: 2\n", encoding="utf-8")
+        (edge / "02-late.md").write_text("# Late\n\nSome words.\n\nmore\n\ntype: task\nstatus: open\nblocked-by: none\n"
+                                         "\n## Question\nstatus: not this\n", encoding="utf-8")
+        (edge / "03-year.md").write_text("type: task\nstatus: open\nblocked-by: 2 (see 2024 pricing)\n", encoding="utf-8")
+        known = tickets("edge")
+        bad += ["a blank status: swallowed the next line"] * (known["01-blank"].get("blocked-by") != "2")
+        bad += ["head lines after a title were not read"] * (known["02-late"].get("status") != "open")
+        bad += ["a year in blocked-by was read as a blocker"] * (blockers(known["03-year"]) != [2])
+        bad += ["frontier is wrong on the edge map"] * (frontier("edge", show=False) != ["02-late"])
+        (edge / "02-late.md").write_text((edge / "02-late.md").read_text() + "\n## Resolution\nx\n", encoding="utf-8")
+        (edge / "MAP.md").unlink()
+        (edge / "MAP.md").mkdir()                         # MAP.md unreadable: close must change nothing
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            try:
+                close("edge", "02", "x")
+            except (SystemExit, OSError):
+                pass
+        bad += ["close wrote the ticket when MAP.md could not be read"] * ("closed" in (edge / "02-late.md").read_text())
+        nested = ROOT / "use" / "loadout" / "presets" / "experiments" / "x" / "n.json"
+        nested.parent.mkdir(parents=True)
+        nested.write_text(json.dumps({"name": "n"}))
+        bad += ["an experiments/ preset under a folder named use was judged as use/"] * any(
+            "in use/" in f for f in check_preset(nested))
     finally:
         shutil.rmtree(ROOT, ignore_errors=True)
         ROOT = real
