@@ -561,7 +561,7 @@
   {
    "id": "kits/guide/guide/guide.terms",
    "type": "text",
-   "text": "**guide.terms**\nInstall guide_terms.py: words the README defines in its | Word | Means | tables ",
+   "text": "**guide.terms**\nInstall guide_terms.py: words the README defines in its `| Word | Means |` table",
    "x": 1200,
    "y": 3060,
    "width": 300,
