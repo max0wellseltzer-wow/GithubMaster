@@ -1,6 +1,6 @@
 ---
 name: indra-check-read
-description: Read an indra-form memory file in parts: the always-loaded core (L0 and L1), or one detail section by its id. Use when a memory must be read without loading all of it, or when a fact is needed from a long memory file. Reads only.
+description: Read an indra-form memory file in parts - the always-loaded core (L0 and L1), or one detail section by its id. Use when a memory must be read without loading all of it, or when a fact is needed from a long memory file. Reads only.
 ---
 
 # Indra check (read)

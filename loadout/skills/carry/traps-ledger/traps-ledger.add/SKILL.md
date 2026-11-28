@@ -1,6 +1,6 @@
 ---
 name: traps-ledger-add
-description: Record a trap the repo paid for: what went wrong, what it cost, and the one rule that stops the next session paying again. Use when a mistake cost real time or a revert, or when the user says never do that again. Asks before it writes.
+description: Record a trap the repo paid for - what went wrong, what it cost, and the one rule that stops the next session paying again. Use when a mistake cost real time or a revert, or when the user says never do that again. Asks before it writes.
 ---
 
 # Traps ledger (add)

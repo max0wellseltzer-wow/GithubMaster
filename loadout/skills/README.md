@@ -33,8 +33,19 @@ only) and `.shelve` (acts). Each version is a whole skill on its own.
 | Theme | For |
 |---|---|
 | forge | making skills: check for duplicates, bet on a target, test the tests, judge, cost, rent, incidents |
+| memory | recall and memory: error fixes, recipes, rejected ideas, memory checks, indra memory, recall probes, distill |
+| carry | handoff and continuity: state packet, shutdown stub, session brief, helpers, savepoints, NOTES.md, traps |
+| setup | starting a workspace: the wizard, stacks and presets, the three starts, caveman modes, settings and rules you add |
+| health | upkeep: doctor, blessings, checkup, selftests, graph freshness, hook twins and timing, stale docs, occupied folders |
+| reading | reading less: cards, outlines, cold folders, dead ends, focus packs, expectations |
+| cost | tokens, dollars and cache: bills, usage windows, cache advice, token counts, lean headless runs |
 | testing | catching breakage: the falsifier, the first bad commit, the tests that matter, the planted bugs, the attacks on a claim |
 | bench | the harness's own science: bets settled, arms and receipts, what each piece rents, odds, headroom, model routes |
+| discipline | thinking straight and honest: goal anchor, budget quote, one-target cycles, premises, evidence tiers, honest finders, receipts, owner practices, session ends |
+| vault | notes and knowledge in an Obsidian vault: owner question queue, provenance headers, stale notes, idea cards, wayfinder tickets, survey tables, exports |
+| meta | the skills about skills and notes: output-shape lints, skill and CLAUDE.md size, lead measures, dense tables |
+| guards | guards and safety: refusals and checks the owner can trust (deny rules tested, gate set up, tripwires, breakers, loop and package asks, refusal digest, safe renames) |
+| nodupes | no rebuilds, no duplicates: search before writing, twin and stray checks, merge planning, corrections turned into checks, sealed questions |
 
 Every idea not built yet, and its theme: `BACKLOG.md`.
 

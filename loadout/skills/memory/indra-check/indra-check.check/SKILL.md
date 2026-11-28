@@ -1,6 +1,6 @@
 ---
 name: indra-check-check
-description: Check that a memory file is in indra form: one-line L0, one current value per id, no two ids one character apart, no relative dates. Use before trusting or adding to a memory file, after a hand edit, or when the memory gate fails. Reads only.
+description: Check that a memory file is in indra form - one-line L0, one current value per id, no two ids one character apart, no relative dates. Use before trusting or adding to a memory file, after a hand edit, or when the memory gate fails. Reads only.
 ---
 
 # Indra check (check)

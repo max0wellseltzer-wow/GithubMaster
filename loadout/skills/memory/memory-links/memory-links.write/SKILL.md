@@ -13,10 +13,12 @@ so a session that touches the file gets the live notes about it. Each note is re
 1. Say what it will write before it runs: rule files under `.claude/rules/memory/` and memory nodes in
    `graph.json`. Show the user the number of notes and rules found by a dry look at the notes folder.
    Ask: "Write these memory links into the repo? (yes or no)". Stop and wait for yes.
-2. On yes, run from the repo root:
+2. On yes, run from the repo root with the copy installed in this repo, because the notes it reads are found from the copy's own place:
    ```bash
-   python -S -B {{GHM}}/loadout/kits/remember/memory/memory.graph/memory_links.py write .
+   test -f .claude/hooks/memory_links.py || echo "memory_links is not installed here: stop"
+   python -S -B .claude/hooks/memory_links.py write .
    ```
+   If it is not installed, say so and write nothing: the memory-links kit's install puts the copy in place.
 3. Read the line it prints (notes, rules, graph links). If it fails, say the exact error line.
 4. Give the report in this shape:
 

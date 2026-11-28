@@ -10,10 +10,12 @@ for one file or folder.
 
 ## Steps
 
-1. Run it with the path to the file or folder, from the repo root:
+1. Run it with the path to the file or folder, from the repo root, with the copy installed in this repo:
    ```bash
-   python -S -B {{GHM}}/loadout/kits/remember/memory/memory.graph/memory_links.py about <path> .
+   test -f .claude/hooks/memory_links.py || echo "memory_links is not installed here: stop"
+   python -S -B .claude/hooks/memory_links.py about <path> .
    ```
+   If it is not installed, say so; the GithubMaster copy would read GithubMaster's notes, not this repo's.
 2. Read each note the list names. Use what applies to the change; drop what is out of date, and say why.
 3. If the list is empty, say "no live notes name this file", and go on without inventing one.
 4. Give the report in this shape:

@@ -1,6 +1,6 @@
 ---
 name: state-packet
-description: Print where the work stands, written from git and the last session transcript: the task as last typed, the files edited, the branch, the status and the last test. Use after a /clear, at the start of a session that picks up old work, or when the user asks where things stand. Reads only.
+description: Print where the work stands, written from git and the last session transcript - the task as last typed, the files edited, the branch, the status and the last test. Use after a /clear, at the start of a session that picks up old work, or when the user asks where things stand. Reads only.
 ---
 
 # State packet

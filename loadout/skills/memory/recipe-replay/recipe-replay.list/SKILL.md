@@ -1,6 +1,6 @@
 ---
 name: recipe-replay-list
-description: List the workflow recipes this clone keeps: each task a session solved here, with the files it edited and the test that passed. Use when the user asks which tasks were done before, wants the recipe history, or wants to see what a past solve did. Reads only.
+description: List the workflow recipes this clone keeps - each task a session solved here, with the files it edited and the test that passed. Use when the user asks which tasks were done before, wants the recipe history, or wants to see what a past solve did. Reads only.
 ---
 
 # Recipe replay (list)

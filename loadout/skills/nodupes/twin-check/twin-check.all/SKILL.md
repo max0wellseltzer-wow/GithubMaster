@@ -1,6 +1,6 @@
 ---
 name: twin-check-all
-description: Check the whole repo for twins: every pair of files or names that are versions of each other (_v2, _new, old_), share their words, or hold the same function body. Use for a repo that must stay clean, before a merge, in an upkeep pass, or when Max or the owner asks for every twin. Reports all pairs, old ones included.
+description: Check the whole repo for twins - every pair of files or names that are versions of each other (_v2, _new, old_), share their words, or hold the same function body. Use for a repo that must stay clean, before a merge, in an upkeep pass, or when Max or the owner asks for every twin. Reports all pairs, old ones included.
 ---
 
 # Twin check (all)

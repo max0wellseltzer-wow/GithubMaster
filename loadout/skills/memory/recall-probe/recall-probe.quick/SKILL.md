@@ -1,6 +1,6 @@
 ---
 name: recall-probe-quick
-description: Test whether a session keeps the facts it read after a compaction, using a small planted probe: 4 files, 2 arms (no step, and compact). Use when a compaction or memory piece is in question and a cheap answer is enough. Costs model sessions; asks before it runs.
+description: Test whether a session keeps the facts it read after a compaction, using a small planted probe - 4 files, 2 arms (no step, and compact). Use when a compaction or memory piece is in question and a cheap answer is enough. Costs model sessions; asks before it runs.
 ---
 
 # Recall probe (quick)
