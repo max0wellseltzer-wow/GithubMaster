@@ -1,5 +1,5 @@
 type: experiment
-status: claimed by session_012R3CnZ (2026-11-28)
+status: claimed by session_012R3CnZ (2026-11-28); answered, waiting on Max's yes to move the preset
 blocked-by: none
 
 ## Question
@@ -39,6 +39,29 @@ What round 0 still shows, since it does not depend on the grade: lead-helpers st
 runs (helpers_usd absent; no fractal_helper.py call). The preset's steps reached the session (its SessionStart
 output holds them; the card index builds in 0.3 s), and sonnet did the work itself.
 
-### Round 1
+Round 0's 9 rows are in usage.txt under the sheet's old label (c8fc1f123a30), all WRONG; they say nothing about
+cost and must not be pooled with that label's earlier rows (usage.txt is never edited by hand, so this note says it).
 
-TODO.
+### Round 1, 2026-11-28 20:44-21:06 (sheet label 9447a9c52134, sonnet, cloud, interleaved, 3 streams at once)
+
+`python -B workshop/bench/armsGHM.py wide-exam`:
+
+| arm | right | mean | runs | turns | vs bare | helpers started |
+|---|---|---|---|---|---|---|
+| lean-long | 3/3 | $0.345 | 0.338, 0.361, 0.337 | 23 | -29% | - |
+| lead-helpers | 3/3 | $0.481 | 0.515, 0.457, 0.471 | 10 | -1% | 0 of 3 |
+| bare | 3/3 | $0.486 | 0.470, 0.443, 0.545 | 22 | 0 | - |
+
+- lead-helpers: NO RECEIPT. The cheapest bare run ($0.443) is under every lead-helpers run. The floor also fails:
+  no run started a helper (helpers_usd absent; one run called fractal.py once, none called fractal_helper.py).
+  Across both rounds: 0 helpers in 6 runs. As shipped, a sonnet lead reads the steps and does the work alone, so
+  what it costs is about bare's.
+- lean-long: every bare run costs more than every lean-long run: its receipt holds again (-29%; Nov 24: -33%).
+- Not shown: whether handing work to helpers pays when it happens. The only such figure is still Nov 24's one run
+  (lead $0.060 + helper ~$0.022 vs $0.206), where the lead was told to use a helper.
+
+## Resolution
+
+lead-helpers does not pay as shipped, on the one multi-folder task the bench has: -1% against bare, 3 runs a side,
+and its lead never starts a helper (0 of 6 runs). Per the outcome written before the runs, it leaves use/ for
+experiments/ with these numbers, and README's preset table loses its row: waiting on Max's yes.
