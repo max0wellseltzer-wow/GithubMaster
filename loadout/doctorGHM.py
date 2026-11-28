@@ -224,9 +224,11 @@ def levers(repo: Path, parsed: dict, entries: list, environ: dict | None = None,
                        f"agent a model in .claude/agents/<name>.md frontmatter (subagents.lean); Explore and Plan are "
                        f"model: inherit either way")
     preset = repo / ".claude" / "preset.txt"
-    name = preset.read_text(encoding="utf-8", errors="replace").strip() if preset.is_file() else ""
+    # the record's first line is the name (two JSON lines follow it); presets sit in folders under presets/
+    name = (preset.read_text(encoding="utf-8", errors="replace").splitlines() or [""])[0].strip() if preset.is_file() else ""
+    found = sorted((G / "presets").rglob(f"{name}.json")) if re.fullmatch(r"[\w.+-]+", name) else []
     try:
-        wants = json.loads((G / "presets" / f"{name}.json").read_text(encoding="utf-8")).get("env", {}) if name else {}
+        wants = json.loads(found[0].read_text(encoding="utf-8")).get("env", {}) if found else {}
     except (OSError, ValueError, AttributeError):
         wants = {}
     absent = sorted(key for key in (wants if isinstance(wants, dict) else {}) if key not in env)
@@ -299,13 +301,15 @@ def levers(repo: Path, parsed: dict, entries: list, environ: dict | None = None,
         out.append(f"folder      GHM_HANDOFF_DIR ({folder}) cannot be written: no handoff note can be written there")
     # idle timers that outlived their limit or their session, and old timer state
     if procs is None:
-        procs = []
+        procs, home = [], Path(os.path.realpath(repo))
         try:
             tick, boot = os.sysconf("SC_CLK_TCK"), time.time() - float(Path("/proc/uptime").read_text().split()[0])
             for cmd in Path("/proc").glob("[0-9]*/cmdline"):
                 try:
                     line = cmd.read_bytes().replace(b"\0", b" ").decode(errors="replace")
-                    if "idle_handoff.py" in line and "--wait" in line and Path(os.path.realpath(cmd.parent / "cwd")) in (repo, *repo.parents):
+                    where = Path(os.path.realpath(cmd.parent / "cwd"))       # this repo or a folder in it, not a worktree in it
+                    if "idle_handoff.py" in line and "--wait" in line and (where == home or (home in where.parents
+                                                                                              and home / ".claude" / "worktrees" not in (where, *where.parents))):
                         stat = (cmd.parent / "stat").read_text().rsplit(")", 1)[1].split()
                         procs.append((time.time() - boot - int(stat[19]) / tick, stat[1] == "1"))
                 except (OSError, ValueError, IndexError):
@@ -504,6 +508,17 @@ def selftest() -> int:
                   ("python missing from PATH is told", any("`python` is not on PATH" in line for line in levers(
                       ws, planted, [], environ={**hosted, "PATH": str(ws)}, start=dict(hosted), procs=[]))),
                   ("clean settings say nothing", levers(ws, {"hooks": {}}, [], environ=dict(hosted), start=dict(hosted), procs=[]) == [])]
+        # the record presetGHM writes: name, then two JSON lines; the preset itself sits in a folder under presets/
+        record = next(iter(sorted((G / "presets").rglob("*.json"))), None)
+        if record:
+            wanted = json.loads(record.read_text(encoding="utf-8")).get("env", {})
+            (ws / ".claude" / "preset.txt").write_text(record.stem + "\n" + json.dumps(sorted(wanted)) + "\n[]\n", encoding="utf-8")
+            told_preset = levers(ws, {"hooks": {}}, [], environ=dict(hosted), start=dict(hosted), procs=[])
+            held_preset = levers(ws, {"hooks": {}}, [], environ={**hosted, **{k: str(v) for k, v in wanted.items()}}, start=dict(hosted), procs=[])
+            (ws / ".claude" / "preset.txt").unlink()
+            cases += [("a recorded preset's env missing from the session is a lever fault",
+                       not wanted or any(line.startswith("lever") and f"preset {record.stem} " in line for line in told_preset)),
+                      ("a recorded preset whose env the session holds says nothing", held_preset == [])]
         problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)
