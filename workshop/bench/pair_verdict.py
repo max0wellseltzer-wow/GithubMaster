@@ -16,7 +16,8 @@ What is never pooled. Rows that differ in sheet (its label holds the hash of its
 compaction window, transcript_seen, usage_from, implements, between, gap_s or exp are different kinds of run: each
 kind gets its own line and its own test, and the line names what kept it apart. An arm measured in several versions
 of its pieces (`pieces_sha`) is judged in its newest one. A row that errored or did not stop `completed` is left out
-and counted (a rule stated before the runs, so dropping it is not choosing).
+and counted (a rule stated before the runs, so dropping it is not choosing); a /clear or /compact turn stops `clear`
+or `compact` (the CLI's local_command) and is kept, since what the cut costs is part of what the arm costs.
 
 The stopping rule (research note r24, section 4). Outcome per round: L = ln(cost B / cost A). Looks after rounds 5,
 10, 15 and 20 only; at a look the mean of L gets a t interval at the Pocock bound for four looks (2.361 on the
@@ -29,7 +30,8 @@ let 5.5% of false calls through (simulated, 2 x 20,000 trials), so the level use
     no call at 20 rounds             the interval is the answer; more runs are not bought
 Recall is a veto, not a trade: per round each arm's share of RIGHT; an exact sign test over the rounds that parted
 the arms, at the same per-look level. When B recalls less and the test says so, B is out whatever it saves. Fewer
-than 6 rounds that parted them can reach no verdict at 5% (5 of 5 is p = 0.0625), and the line says that too.
+than 6 rounds that parted them can reach no verdict at 5% (5 of 5 is p = 0.0625), and fewer than 8 none at the 1.4%
+the veto uses (7 of 7 is p = 0.0156); the line says so.
 """
 
 from __future__ import annotations
@@ -52,6 +54,8 @@ LEVEL = 0.014                                  # per-look two-sided level used (
 BAND = -math.log(0.90)                         # "no difference worth having": within 10% either way (0.90 .. 1.11)
 APART = ("sheet", "model", "effort", "cli", "window", "transcript_seen", "usage_from", "implements", "between", "gap_s", "exp")
 SCORED = ("RIGHT", "WRONG", "NO ANSWER")
+VETO_FEWEST = next(n for n in range(1, 64) if 2 * 0.5 ** n < LEVEL)   # 8: rounds that must all part one way to reach LEVEL
+DONE = ("completed", "clear", "compact")       # a /clear or /compact turn stops with its local_command, and its cost counts
 
 
 def beta_part(a: float, b: float, x: float) -> float:
@@ -215,7 +219,7 @@ def compare(a: str, b: str, rows: list[dict] | None = None, model: str = "", she
         if row.get("arm") not in (a, b) or (model and row.get("model") != model) or (sheet and sheet not in str(row.get("sheet"))):
             continue
         kind = kind_of(row)
-        if row.get("error") or (row.get("stop") is not None and row.get("stop") != "completed"):
+        if row.get("error") or (row.get("stop") is not None and row.get("stop") not in DONE):
             dropped[kind] = dropped.get(kind, 0) + 1
             continue
         cells.setdefault(kind, {}).setdefault(row["arm"], []).append(row)
@@ -278,7 +282,8 @@ def line(r: dict) -> str:
         recall = "recall: no scored answers"
     else:
         recall = (f"recall: {r['b']} better in {rc['better']} rounds, worse in {rc['worse']}, the same in {rc['same']}, sign test p = {rc['p']:.4f}"
-                  + (" (under 6 rounds parted them: no split of so few reaches 5%)" if rc["better"] + rc["worse"] < 6 else ""))
+                  + (f" (under {VETO_FEWEST} rounds parted them: no split of so few reaches the veto's {LEVEL:.1%}"
+                     + (", nor 5% under 6)" if rc["better"] + rc["worse"] < 6 else ")") if rc["better"] + rc["worse"] < VETO_FEWEST else ""))
     more = [f"paired by {r['paired_by']}"]
     more += [f"{r['left_out']} rows left out (errored or not completed)"] * bool(r["left_out"])
     more += [f"{n} older versions of {arm} left out" for arm, n in r["older"].items() if n]
@@ -356,11 +361,16 @@ def selftest() -> bool:
     broken = base + [dict(base[0], error=True)]
     short = [r for r in base if not (r["arm"] == "b" and r["round"] == 3 and r["q"] == "q1")]   # round 3 lacks a question of b
     veto = compare("a", "b", planted(random.Random(5), 10, 0.4, 0.1, right=(1.0, 0.0)))
+    cut = [dict(r, q="cut", stop="compact", verdict=None, cost_list_usd=r["cost_list_usd"] * 9) for r in base if r["q"] == "q0"]
+    with_cut = compare("a", "b", base + cut)                 # a /compact turn's cost is kept, not left out as unfinished
     paired = (len(one) == 1 and one[0]["call"] == "cheaper" and one[0]["rounds"] == 10 and one[0]["paired_by"] == "exp and round"
               and legacy[0]["paired_by"].startswith("time order") and legacy[0]["call"] == "cheaper"
               and len(apart) == 3 and "differ in cli" in apart[-1] and sum("cli=9.9" in x for x in apart) == 1
               and compare("a", "b", broken)[0]["left_out"] == 1 and compare("a", "b", short)[0]["rounds"] == 9
-              and veto[0]["call"] == "out: recall lower" and report("a", "a", base)[0].endswith("no comparison")
+              and veto[0]["call"] == "out: recall lower" and VETO_FEWEST == 8
+              and with_cut[0]["left_out"] == 0 and with_cut[0]["questions"] == 3 and with_cut[0]["rounds"] == 10
+              and "under 8 rounds parted them" in line(dict(one[0], recall=dict(one[0]["recall"], better=4, worse=3, scored=7)))
+              and report("a", "a", base)[0].endswith("no comparison")
               and report("a", "z", base)[0].startswith("no round") and "CHEAPER | b against a | s 1 (m) | 10 paired rounds" in line(one[0]))
     sim = random.Random(2026)
     false = sum(sequence([sim.gauss(0, 0.25) for _ in range(20)])["call"] in ("cheaper", "dearer") for _ in range(2000))
