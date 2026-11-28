@@ -1,0 +1,130 @@
+"""Tiny expression evaluator. Several users report wrong results and bad error messages: make it meet this spec.
+
+evaluate(expr: str, names: dict | None = None) -> int | float
+
+Grammar, lowest precedence first (Python's own semantics wherever this does not say otherwise):
+  cond  := orx ('if' orx 'else' cond)?   # x if c else y: c first, then ONLY the chosen branch is evaluated
+  orx   := andx ('or' andx)*             # returns an operand like Python: 0 or 5 == 5; stops at the first truthy
+  andx  := notx ('and' notx)*            # 3 and 4 == 4; stops at the first falsy: 0 and 1/0 == 0
+  notx  := 'not' notx | comp             # not 1 == 2 is True
+  comp  := expr (('<' | '<=' | '>' | '>=' | '==' | '!=') expr)*   # chained like Python: 1 < 2 < 3 is True, and
+                                         # 1 > 2 < 1/0 is False without evaluating 1/0
+  expr  := term (('+' | '-') term)*
+  term  := unary (('*' | '/' | '//' | '%') unary)*
+  unary := ('-' | '+') unary | power
+  power := atom ('**' unary)?          # right-assoc: 2**3**2 == 512; -2**2 == -4; 2**-1 == 0.5
+  atom  := NUMBER | NAME | NAME '(' cond (',' cond)* ')' | '(' cond ')'
+Branches that are not evaluated never raise ZeroDivisionError or NameError ("z if 0 else 1" == 1), but must still
+parse. Keywords if, else, and, or, not are whole words ("notx" is a name) and are never names.
+NUMBER: digits, optional '.' digits, optional exponent e/E [+-] digits. '_' allowed only between two digits
+  ("1_000"). A number with '.' or an exponent is a float ("1e3" == 1000.0), otherwise an int.
+NAME: [A-Za-z_][A-Za-z0-9_]*, looked up in `names`; unknown -> NameError(name).
+Functions: min(...), max(...) (one or more args), abs(x), round(x) / round(x, n) with Python's own round().
+Results keep Python's types and semantics: 7//2 == 3, -7//2 == -4, -7 % 3 == 2, 7/2 == 3.5, 6/3 == 2.0.
+Division by zero raises ZeroDivisionError. Whitespace is allowed between any tokens.
+Syntax errors raise ValueError whose message ends with "at <i>": i is the 0-based index of the first character
+that cannot be parsed (after skipping whitespace), or len(expr) if input ended early.
+  "1 if 2" -> at 6, "if" -> at 0, "1 = 1" -> at 2, "1+" -> at 2, "(1+2" -> at 4, "1 2" -> at 2, "3)" -> at 1, "" -> at 0, "1__0" -> at 1, "2 $ 3" -> at 2
+"""
+import re
+
+TOKEN = re.compile(r"\s*(?:(\d+\.?\d*)|([A-Za-z_]\w*)|(\*\*|[-+*/%(),]))")
+
+
+def tokenize(s):
+    out, i = [], 0
+    while i < len(s):
+        if s[i:].strip() == "":
+            break
+        m = TOKEN.match(s, i)
+        if not m:
+            raise ValueError(f"syntax error at {i}")
+        num, name, op = m.groups()
+        out.append((m.start(), num and ("num", float(num) if "." in num else int(num)) or name and ("name", name)
+                    or ("op", op)))
+        i = m.end()
+    return out
+
+
+class Parser:
+    def __init__(self, toks, names, n):
+        self.t, self.k, self.names, self.n = toks, 0, names or {}, n
+
+    def at(self):
+        return self.t[self.k][0] if self.k < len(self.t) else self.n
+
+    def look(self):
+        return self.t[self.k][1] if self.k < len(self.t) else (None, None)
+
+    def eat(self, op):
+        if self.look() == ("op", op):
+            self.k += 1
+            return True
+        return False
+
+    def expr(self):
+        v = self.term()
+        while True:
+            if self.eat("+"):
+                v += self.term()
+            elif self.eat("-"):
+                v -= self.term()
+            else:
+                return v
+
+    def term(self):
+        v = self.power()
+        while True:
+            if self.eat("*"):
+                v *= self.power()
+            elif self.eat("/"):
+                if self.eat("/"):
+                    v //= self.power()
+                else:
+                    v /= self.power()
+            elif self.eat("%"):
+                v %= self.power()
+            else:
+                return v
+
+    def power(self):
+        v = self.unary()
+        while self.eat("**"):
+            v = v ** self.unary()
+        return v
+
+    def unary(self):
+        if self.eat("-"):
+            return -self.unary()
+        if self.eat("+"):
+            return self.unary()
+        return self.atom()
+
+    def atom(self):
+        kind, val = self.look()
+        if kind == "num":
+            self.k += 1
+            return val
+        if kind == "name":
+            self.k += 1
+            if self.eat("("):
+                args = [self.expr()]
+                while self.eat(","):
+                    args.append(self.expr())
+                self.eat(")")
+                return {"min": min, "max": max, "abs": abs, "round": lambda x, n=0: round(x, n)}[val](*args)
+            return self.names[val]
+        if self.eat("("):
+            v = self.expr()
+            if not self.eat(")"):
+                raise ValueError(f"syntax error at {self.at() - 1}")
+            return v
+        raise ValueError(f"syntax error at {self.at()}")
+
+
+def evaluate(expr, names=None):
+    p = Parser(tokenize(expr), names, len(expr))
+    v = p.expr()
+    if p.k != len(p.t):
+        raise ValueError(f"syntax error at {p.at()}")
+    return v

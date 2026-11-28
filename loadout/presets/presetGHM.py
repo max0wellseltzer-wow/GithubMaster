@@ -36,6 +36,8 @@ sys.dont_write_bytecode = True     # it loads other tools, and must leave no cac
 
 HERE = Path(__file__).resolve().parent
 G = HERE.parent                                             # loadout/
+sys.path.insert(0, str(G))
+import settings_merge  # noqa: E402   find_piece: a piece by its name, at any depth
 
 
 def preset_path(name: str) -> Path:
@@ -53,17 +55,6 @@ def presets() -> dict:
     if len(stems) != len(set(stems)):
         raise SystemExit(f"two presets share a name under {HERE}: {sorted({s for s in stems if stems.count(s) > 1})}")
     return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in found}
-
-
-def find_piece(name: str, root: Path = G) -> Path:
-    """`rtk.base` -> loadout/kits/rtk/rtk.base. A name with a `+option` falls back to the piece without it."""
-    for want in dict.fromkeys([name, name.split("+")[0]]):
-        hits = [path.parent for path in root.glob(f"*/*/{want}/install.py")]
-        if len(hits) == 1:
-            return hits[0]
-        if len(hits) > 1:
-            raise LookupError(f"{name}: {len(hits)} pieces carry that name: " + ", ".join(h.relative_to(root).as_posix() for h in hits))
-    raise LookupError(f"{name}: no piece of that name under {root}")
 
 
 def outside(preset: dict, repo: Path | None = None, home: Path | None = None) -> list[str]:
@@ -98,7 +89,7 @@ def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) 
     found, missing = [], []
     for piece in preset["pieces"]:
         try:
-            found.append((find_piece(piece.split()[0], root), piece.split()[1:]))
+            found.append((settings_merge.find_piece(piece.split()[0], root), piece.split()[1:]))
         except LookupError as why:
             missing.append(str(why))
     if missing:
@@ -193,9 +184,21 @@ def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
         said = [line for line in apply(name, stage, root) if not line.startswith("outside")]
         local = repo / ".claude" / "settings.local.json"
         mine = json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}
+        from doctorGHM import hook_keys                      # one key for a hook: event, matcher, script by name
+        shared = repo / ".claude" / "settings.json"          # the repo's own, committed: its hooks already run
+        committed = hook_keys(json.loads(shared.read_text(encoding="utf-8-sig"))) if shared.is_file() else set()
         for source in ("settings.json", "settings.local.json"):
             for key, value in json.loads((stage / ".claude" / source).read_text(encoding="utf-8")).items():
-                if key in ("hooks", "permissions"):          # lists by event or by kind: add what is not there yet
+                if key == "hooks":                           # a script settings.json already runs is not wired again:
+                    for event, groups in value.items():      # by another path both copies run (22-mine.md, tested)
+                        have = mine.setdefault(key, {}).setdefault(event, [])
+                        for group in groups:
+                            group = {**group, "hooks": [h for h in group.get("hooks", [])
+                                                        if not hook_keys({"hooks": {event: [{**group, "hooks": [h]}]}}) & committed]}
+                            if group["hooks"] and group not in have:
+                                have.append(group)
+                    mine[key] = {event: groups for event, groups in mine[key].items() if groups}
+                elif key == "permissions":                   # lists by kind: add what is not there yet
                     for part, items in value.items():
                         have = mine.setdefault(key, {}).setdefault(part, [])
                         have.extend(item for item in items if item not in have)
@@ -203,6 +206,15 @@ def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
                     mine["env"] = {**value, **mine.get("env", {})}
                 elif key != "$schema":
                     mine.setdefault(key, value)
+        if committed and mine.get("hooks"):                  # a twin an older apply left here runs twice too: drop it
+            for event, groups in list(mine["hooks"].items()):
+                kept = [{**g, "hooks": [h for h in g.get("hooks", [])
+                                        if not hook_keys({"hooks": {event: [{**g, "hooks": [h]}]}}) & committed]}
+                        for g in groups]
+                mine["hooks"][event] = [g for g in kept if g["hooks"]]
+            mine["hooks"] = {event: groups for event, groups in mine["hooks"].items() if groups}
+            if not mine["hooks"]:
+                del mine["hooks"]
         carried = [".claude/settings.local.json"]
         for item in sorted(p for p in (stage / ".claude").rglob("*") if p.is_file() and not p.name.startswith("settings")):
             target = repo / item.relative_to(stage)
@@ -279,6 +291,14 @@ def selftest() -> int:
     bad += ["a local apply run twice wired a hook twice"] * any(
         len(groups) != len({json.dumps(group, sort_keys=True) for group in groups}) for groups in carried.get("hooks", {}).values())
     bad += ["a piece's own file was carried into the repo"] * (kept / "got-kits-a.base").exists()
+    shared = tmp / "shared"                               # a repo whose committed settings.json already runs readyGHM
+    (shared / ".claude").mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", str(shared)], check=True)
+    (shared / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command",
+        "command": 'python -B "$CLAUDE_PROJECT_DIR/loadout/readyGHM.py" --start "$CLAUDE_PROJECT_DIR"'}]}]}}), encoding="utf-8")
+    apply_local("one", shared, root)
+    wired = json.dumps(json.loads((shared / ".claude" / "settings.local.json").read_text(encoding="utf-8")).get("hooks", {}))
+    bad += ["a local apply wired again, by another path, a script the repo's settings.json already runs"] * ("readyGHM.py" in wired)
     try:
         apply_local("one", tmp / "home-not-a-repo-yet", root)
         bad.append("a local apply accepted a folder that is no git repository")
@@ -307,7 +327,7 @@ def selftest() -> int:
                 if need.get("needs", "").split(":")[0] not in ("plugin", "hand") or not need.get("how")]
         for piece in preset.get("pieces", []):              # a piece cut from loadout must not leave a preset unappliable
             try:
-                find_piece(piece.split()[0])
+                settings_merge.find_piece(piece.split()[0])
             except LookupError as why:
                 bad.append(f"{name}: {why}")
     # lean-short is lean-long with a 5-minute cache (ticket 17). A change to lean-long must reach it, or it stops being that.
