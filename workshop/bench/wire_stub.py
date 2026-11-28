@@ -117,10 +117,11 @@ def block_diff(first: dict, other: dict, limit: int = 40) -> list[str]:
     """The changed lines of the first block that differs between two main requests, at most `limit` of them."""
     import difflib
 
-    for where, text in first.get("_blocks", {}).items():
-        then = other.get("_blocks", {}).get(where)
+    mine, theirs = first.get("_blocks", {}), other.get("_blocks", {})
+    for where in list(mine) + [w for w in theirs if w not in mine]:   # a block only the other run has counts too
+        text, then = mine.get(where), theirs.get(where)
         if then != text:
-            changed = [l for l in difflib.unified_diff(text.splitlines(), (then or "").splitlines(), lineterm="", n=0)
+            changed = [l for l in difflib.unified_diff((text or "").splitlines(), (then or "").splitlines(), lineterm="", n=0)
                        if not l.startswith(("---", "+++"))]
             return [f"  first changed block: {where}"] + ["    " + l[:200] for l in changed[:limit]] + \
                 ([f"    ... {len(changed) - limit} more lines"] if len(changed) > limit else [])
@@ -346,6 +347,7 @@ def selftest() -> bool:
         "compare differs": "system[1]" in compare_runs([{"main": a}, {"main": d}]),
         "diff names the clock": any("12:00:01" in l for l in block_diff(a, d)) and "system[1]" in block_diff(a, d)[0],
         "diff hides session": "s-123" not in "".join(block_diff(e, a)),
+        "diff sees an added block": "system[9]" in block_diff(a, {"_blocks": {**a["_blocks"], "system[9]": "new"}})[0],
         "no cli": wire_capture(Path(tempfile.gettempdir()), claude="no-such-claude-binary", timeout=5)["main"] is None,
     }
     with tempfile.TemporaryDirectory(prefix="wire-") as tmp:
@@ -379,10 +381,15 @@ def main(argv: list | None = None) -> int:
         ok = selftest()
         print("wire_stub selftest: " + ("ok" if ok else "FAILED"))
         return 0 if ok else 1
+    bad = [item for item in args.env if "=" not in item or item.startswith("=")]
+    if bad:
+        ap.error(f"--env takes K=V, not {bad[0]!r}")
     env = dict(item.split("=", 1) for item in args.env)
     tmp = None
     if args.folder:
         folder, what = Path(args.folder).resolve(), f"folder {args.folder} as it is"
+        if not folder.is_dir():
+            ap.error(f"--in {args.folder}: no such folder")
         if args.clock:
             raise SystemExit("wire_stub: --clock plants a hook, so it is not given with --in (the folder is left as it is)")
     else:
