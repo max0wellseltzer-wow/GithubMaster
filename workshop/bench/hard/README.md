@@ -1,7 +1,10 @@
 # workshop/bench/hard: the hard exam and the coordinator test
 
 Two questions from Max's 2026-11-27 list, answered by real headless runs through `leanp`
-(`loadout/kits/route/route.leanp/leanp.py`).
+(`loadout/kits/run/run.lean/leanp.py`, the repo's one leanp).
+
+The numbers below were measured on 2026-11-27 with an earlier leanp that appended a one-line rule to the default
+system prompt; run.lean's leanp replaces the system prompt with its own short one, so new runs are not exactly the same setup.
 
 | file | what it is |
 |---|---|
