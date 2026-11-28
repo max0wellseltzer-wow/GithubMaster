@@ -88,6 +88,7 @@ Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, writ
 | `stacks/` | names a list of pieces; `applyGHM.py <repo> <stack>` installs one and records it in the workspace |
 | `presets/` | a whole way of working in one `<preset>.json`: its pieces, limits and steps, fixed together. `presets/presetGHM.py list` shows them; `apply <preset> <repo>` installs one or changes nothing. `use/` holds the ways of working, `experiments/` the bench arms; the next table says which preset fits which situation |
 | `practices/` | Max's own words on ways of working no hook can enforce |
+| `skills/` | Claude skills, one `SKILL.md` each: `skills/<theme>/<skill>/<skill>.<form>/`; `skills/README.md` lists them |
 
 ### The kit groups
 

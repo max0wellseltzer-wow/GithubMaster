@@ -15,6 +15,9 @@ Measured on 2026-11-18 over every GithubMaster transcript (3,560 requests). Byte
 bytes / 3.6, an estimate.
 - The map rode in 2,282 requests: 18.4 MB, about 5.1M tokens read from cache, about 0.23% of the cost. It
   stays whole. Max doubled its cap to 16,000 bytes on 2026-11-19, so every code file fits.
+- Claude Code keeps a start hook's output whole only up to about 10,000 characters. Over that it saves the
+  text to a file and shows the session a 2 KB preview: on 2026-11-28 the 15.5 KB map reached a session as its
+  first 2 KB. So CAP went back under that limit (Max, 2026-11-28); the files that do not fit are counted.
 - Sent as an image (sutra-glyph, ceil(w/28)*ceil(h/28) tokens) the map costs more than as text at 13 px
   (about 3,159 against 2,957 tokens) and only saves at 8 to 10 px, where exact names are misread silently;
   and a SessionStart hook can give a session text only. So it stays text.
@@ -42,7 +45,8 @@ HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
 GRAPH = ROOT / "graphify-out" / "graph.json"
 HOME = GRAPH      # the graph of the checkout this file is in: a new git worktree is mapped from it until its own is built
-CAP = 16_000      # Max, 2026-11-19: "I am doubling the start maps budget"
+CAP = 9_500       # Max, 2026-11-19: "I am doubling the start maps budget" (16,000). Lowered by Max, 2026-11-28:
+                  # over about 10,000 characters Claude Code shows a start hook's output as a 2 KB preview only
 NAMES = 40        # functions and classes named per file. With the doubled CAP every telling name fits (10,645 B, 2026-11-19)
 COMMON = 3        # a name defined in this many files is in none of their lines
 SKIP = ("archived/", "graphify-out/", "scratch/", "node_modules/")
