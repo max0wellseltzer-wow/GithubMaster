@@ -674,3 +674,13 @@
 2026-11-28T15:41 | /home/user/GithubMaster/.claude/worktrees/headroom-sonnet | sonnet | 1/1 right | 0 no key | 0 no answer | 3,925,477 tokens | 706 s | $2.34 | headroom-deep-exam.toml 8237ba88eea8 | arm bare
 2026-11-28T15:42 | /home/user/GithubMaster/.claude/worktrees/headroom-sonnet | sonnet | 1/1 right | 0 no key | 0 no answer | 4,563,163 tokens | 745 s | $2.46 | headroom-deep-exam.toml 8237ba88eea8 | arm bare
 2026-11-28T15:46 | /home/user/GithubMaster/.claude/worktrees/headroom-sonnet | sonnet | 1/1 right | 0 no key | 0 no answer | 5,636,350 tokens | 988 s | $3.41 | headroom-deep-exam.toml 8237ba88eea8 | arm bare
+2026-11-28T16:22 | /home/user/GithubMaster/.claude/worktrees/headroom-sonnet | haiku | 0/1 right | 0 no key | 0 no answer | 10,319,661 tokens | 1972 s | $0.49 | headroom-deep-exam.toml 8237ba88eea8 | arm bare
+2026-11-28T16:31 | /home/user/GithubMaster/.claude/worktrees/headroom-sonnet | haiku | 0/1 right | 0 no key | 0 no answer | 9,392,012 tokens | 2520 s | $0.39 | headroom-deep-exam.toml 8237ba88eea8 | arm bare
+2026-11-28T16:39 | /home/user/GithubMaster/.claude/worktrees/headroom-sonnet | haiku | 0/1 right | 0 no key | 0 no answer | 10,755,513 tokens | 3004 s | $0.47 | headroom-deep-exam.toml 8237ba88eea8 | arm bare
+2026-11-28T16:41 | /home/user/GithubMaster/.claude/worktrees/headroom-sonnet | haiku | 0/1 right | 0 no key | 0 no answer | 12,376,925 tokens | 3038 s | $0.67 | headroom-deep-exam.toml 8237ba88eea8 | arm bare
+2026-11-28T16:46 | /home/user/GithubMaster/.claude/worktrees/headroom-sonnet | haiku | 0/1 right | 0 no key | 0 no answer | 13,071,916 tokens | 3352 s | $0.61 | headroom-deep-exam.toml 8237ba88eea8 | arm bare
+2026-11-28T16:46 | /home/user/GithubMaster/.claude/worktrees/headroom-sonnet | haiku | 0/1 right | 0 no key | 0 no answer | 12,221,556 tokens | 3460 s | $0.52 | headroom-deep-exam.toml 8237ba88eea8 | arm bare
+2026-11-28T16:48 | /home/user/GithubMaster/.claude/worktrees/headroom-sonnet | haiku | 1/1 right | 0 no key | 0 no answer | 12,897,854 tokens | 3513 s | $0.64 | headroom-deep-exam.toml 8237ba88eea8 | arm bare
+2026-11-28T16:50 | /home/user/GithubMaster/.claude/worktrees/headroom-sonnet | haiku | 0/1 right | 0 no key | 0 no answer | 14,967,928 tokens | 3633 s | $0.65 | headroom-deep-exam.toml 8237ba88eea8 | arm bare
+2026-11-28T16:56 | /home/user/GithubMaster/.claude/worktrees/headroom-sonnet | haiku | 0/1 right | 0 no key | 0 no answer | 12,718,304 tokens | 4036 s | $0.68 | headroom-deep-exam.toml 8237ba88eea8 | arm bare
+2026-11-28T16:57 | /home/user/GithubMaster/.claude/worktrees/headroom-sonnet | haiku | 0/1 right | 0 no key | 0 no answer | 13,270,181 tokens | 4028 s | $0.71 | headroom-deep-exam.toml 8237ba88eea8 | arm bare
