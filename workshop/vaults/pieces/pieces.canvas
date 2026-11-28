@@ -1051,51 +1051,79 @@
   },
   {
    "id": "arrow3",
+   "fromNode": "guards/dupes/dupes.graph",
+   "fromSide": "right",
+   "toNode": "kits/index/index.defs",
+   "toSide": "left"
+  },
+  {
+   "id": "arrow4",
    "fromNode": "guards/layout/layout.project",
    "fromSide": "right",
    "toNode": "checks/sweep/sweep.project",
    "toSide": "left"
   },
   {
-   "id": "arrow4",
+   "id": "arrow5",
    "fromNode": "kits/graphify/graphify.base",
    "fromSide": "right",
    "toNode": "guards/dupes/dupes.graph",
    "toSide": "left"
   },
   {
-   "id": "arrow5",
+   "id": "arrow6",
    "fromNode": "kits/graphify/graphify.base",
    "fromSide": "right",
    "toNode": "kits/graphify/graphify.base+repos",
    "toSide": "left"
   },
   {
-   "id": "arrow6",
+   "id": "arrow7",
    "fromNode": "kits/graphify/graphify.base+map",
    "fromSide": "right",
    "toNode": "kits/obsidian/obsidian.base+canvas",
    "toSide": "left"
   },
   {
-   "id": "arrow7",
+   "id": "arrow8",
    "fromNode": "kits/memory/memory.base",
    "fromSide": "right",
    "toNode": "kits/memory/memory.graph",
    "toSide": "left"
   },
   {
-   "id": "arrow8",
+   "id": "arrow9",
    "fromNode": "kits/obsidian/obsidian.base",
    "fromSide": "right",
    "toNode": "kits/obsidian/obsidian.base+canvas",
    "toSide": "left"
   },
   {
-   "id": "arrow9",
+   "id": "arrow10",
+   "fromNode": "kits/packet/packet.handbrief",
+   "fromSide": "right",
+   "toNode": "kits/compact/compact.seal",
+   "toSide": "left"
+  },
+  {
+   "id": "arrow11",
+   "fromNode": "kits/packet/packet.state",
+   "fromSide": "right",
+   "toNode": "kits/packet/packet.delta",
+   "toSide": "left"
+  },
+  {
+   "id": "arrow12",
    "fromNode": "kits/packet/packet.state",
    "fromSide": "right",
    "toNode": "kits/packet/packet.handbrief",
+   "toSide": "left"
+  },
+  {
+   "id": "arrow13",
+   "fromNode": "kits/packet/packet.state",
+   "fromSide": "right",
+   "toNode": "kits/packet/packet.receipts",
    "toSide": "left"
   }
  ]
