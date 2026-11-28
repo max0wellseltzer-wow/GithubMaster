@@ -240,7 +240,17 @@ def handoff_check() -> list:
         if not given_by_packet({"session_id": "s9"}) or given_by_packet({"session_id": "s1"}):
             problems.append("a note the packet offered this session is printed again, or one it did not is not")
         (git_dir / POINTER).unlink()
-        vault = Path(tempfile.mkdtemp(prefix="guard-vault-"))
+        hook = ROOT / ".claude" / "hooks" / "state_packet.py"
+        hook.parent.mkdir(parents=True)
+        hook.write_text("def handoff(repo):" + NL + "    return None" + NL, encoding="utf-8")
+        if given_by_packet(None, mine):
+            problems.append("a note the installed state packet does not give is left unprinted")
+        hook.write_text("from pathlib import Path" + NL + "def handoff(repo):" + NL + "    return Path(" + json.dumps(mine.as_posix())
+                        + "), {}" + NL, encoding="utf-8")
+        if not given_by_packet(None, mine):
+            problems.append("a note the installed state packet gives is printed a second time")
+        hook.unlink()
+        vault =Path(tempfile.mkdtemp(prefix="guard-vault-"))
         (vault / "2026-11-27_000000_dddddddd_handoff.md").write_text(
             "---" + NL + "repo: " + json.dumps(ROOT.as_posix()) + NL + "---" + NL + "# in the vault", encoding="utf-8")
         os.environ["GHM_HANDOFF_DIR"] = str(vault)
@@ -379,11 +389,25 @@ def clip(path) -> str:
     return text[:CAP] + "\n[cut at " + str(CAP) + " bytes; the rest is in " + path.name + "]"
 
 
-def given_by_packet(event) -> bool:
-    """The state packet hands this note over itself (its resume sections), or already offered it to this session."""
+def given_by_packet(event, note=None) -> bool:
+    """The state packet already offered the pointer's note to this session, or the installed state packet hands over
+    this same note itself (its resume sections). Asked of the packet, not assumed from its being installed: it takes
+    only a note naming this repo, under a week old, so a hand-written or older note would otherwise reach nobody."""
     named = handoff_pointer()
-    return (ROOT / ".claude" / "hooks" / "state_packet.py").is_file() or bool(
-        named.get("offered_to") and named.get("offered_to") == (event or {}).get("session_id"))
+    if named.get("offered_to") and named.get("offered_to") == (event or {}).get("session_id"):
+        return True
+    hook = ROOT / ".claude" / "hooks" / "state_packet.py"
+    if note is None or not hook.is_file():
+        return False
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("ghm_state_packet", hook)
+        packet = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(packet)
+        found = packet.handoff(ROOT)
+    except Exception:                                   # a packet that cannot say: print the note here
+        return False
+    return bool(found) and same_place(found[0], note)
 
 
 def startup_load(override=None) -> int:
@@ -394,7 +418,7 @@ def startup_load(override=None) -> int:
     readme = ROOT / "README.md"
     total += min(override.get("README.md", readme.stat().st_size if readme.is_file() else 0), CAP)
     note = newest_handoff()
-    if note is not None and not given_by_packet(None):
+    if note is not None and not given_by_packet(None, note):
         total += min(override.get(shown_name(note), note.stat().st_size), CAP)
     return total
 
@@ -405,7 +429,7 @@ def start(event=None) -> int:
     if readme.is_file():
         out.append("\n--- README.md ---\n" + clip(readme))
     note = newest_handoff()
-    if note is not None and given_by_packet(event):
+    if note is not None and given_by_packet(event, note):
         out.append("--- newest handoff: " + shown_name(note) + " (its resume sections come with the state packet) ---")
     elif note is not None:
         out.append("--- newest handoff: " + shown_name(note) + " ---\n" + clip(note))
