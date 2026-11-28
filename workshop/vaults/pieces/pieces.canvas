@@ -190,47 +190,11 @@
    "height": 10050
   },
   {
-   "id": "kits/budget/budget.price",
-   "type": "text",
-   "text": "**budget.price**\nA price tag on a task before it starts: what like tasks cost this repo's session",
-   "x": 1200,
-   "y": 0,
-   "width": 300,
-   "height": 70
-  },
-  {
-   "id": "kits/budget/budget.window",
-   "type": "text",
-   "text": "**budget.window**\nTell a session, once, when this PC's five-hour usage window is near its own larg",
-   "x": 1200,
-   "y": 90,
-   "width": 300,
-   "height": 70
-  },
-  {
-   "id": "kits/compact/compact.drop",
-   "type": "text",
-   "text": "**compact.drop**\nBefore a compaction, name the tool outputs nothing later referred to, so the sum",
-   "x": 1200,
-   "y": 180,
-   "width": 300,
-   "height": 70
-  },
-  {
-   "id": "kits/compact/compact.rejected",
-   "type": "text",
-   "text": "**compact.rejected**\nThe counterfactual ledger: approaches turned down, kept through compaction and /",
-   "x": 1200,
-   "y": 270,
-   "width": 300,
-   "height": 70
-  },
-  {
    "id": "kits/find/fractal/fractal.base",
    "type": "text",
    "text": "**fractal.base**\nGive a workspace the fractal recall: one small card per scale, the root card sho",
    "x": 1200,
-   "y": 360,
+   "y": 0,
    "width": 300,
    "height": 70
   },
@@ -239,7 +203,7 @@
    "type": "text",
    "text": "**fractal.herdr**\nLet a lead hand one subtree of the fractal to a herdr helper and read one card b",
    "x": 1200,
-   "y": 450,
+   "y": 90,
    "width": 300,
    "height": 70
   },
@@ -248,7 +212,7 @@
    "type": "text",
    "text": "**fractal.obsidian**\nShow the fractal in the workspace's Obsidian vault: notes for its folders and gr",
    "x": 1200,
-   "y": 540,
+   "y": 180,
    "width": 300,
    "height": 70
   },
@@ -257,7 +221,7 @@
    "type": "text",
    "text": "**fractal.rules**\nPut each top folder's card in front of a session when it first touches a file th",
    "x": 1200,
-   "y": 630,
+   "y": 270,
    "width": 300,
    "height": 70
   },
@@ -266,7 +230,7 @@
    "type": "text",
    "text": "**graphify.base**\nGive a repo graphify: the code graph, kept true by hooks so nobody runs graphify",
    "x": 1200,
-   "y": 720,
+   "y": 360,
    "width": 300,
    "height": 70
   },
@@ -275,7 +239,7 @@
    "type": "text",
    "text": "**graphify.base+map**\ngraphify.base, plus a map of what already exists printed at every session start.",
    "x": 1200,
-   "y": 810,
+   "y": 450,
    "width": 300,
    "height": 70
   },
@@ -284,7 +248,7 @@
    "type": "text",
    "text": "**graphify.base+repos**\ngraphify.base, plus one graph across repos: a session is told when another repo ",
    "x": 1200,
-   "y": 900,
+   "y": 540,
    "width": 300,
    "height": 70
   },
@@ -293,7 +257,7 @@
    "type": "text",
    "text": "**graphify.cloud**\ngraphify.cloud: graphify's MCP server (query_graph, get_neighbors, ...) working ",
    "x": 1200,
-   "y": 990,
+   "y": 630,
    "width": 300,
    "height": 70
   },
@@ -302,7 +266,7 @@
    "type": "text",
    "text": "**graphify.nomcp**\nKeep graphify's code graph and the hooks that keep it true, but take its MCP ser",
    "x": 1200,
-   "y": 1080,
+   "y": 720,
    "width": 300,
    "height": 70
   },
@@ -311,7 +275,7 @@
    "type": "text",
    "text": "**index.bloom**\nCount how much of what tools give a session it was already given: a Bloom filter",
    "x": 1200,
-   "y": 1170,
+   "y": 810,
    "width": 300,
    "height": 70
   },
@@ -320,7 +284,16 @@
    "type": "text",
    "text": "**index.chunk**\nStore a text once by content: cuts chosen by the content, each chunk kept once u",
    "x": 1200,
-   "y": 1260,
+   "y": 900,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/index/index.cold",
+   "type": "text",
+   "text": "**index.cold**\nFolders no commit has touched in a year, kept out of a session's Glob and Grep t",
+   "x": 1200,
+   "y": 990,
    "width": 300,
    "height": 70
   },
@@ -329,7 +302,7 @@
    "type": "text",
    "text": "**index.count**\nCount a text's real tokens, as the model's own side counts them; estimate only w",
    "x": 1200,
-   "y": 1350,
+   "y": 1080,
    "width": 300,
    "height": 70
   },
@@ -338,7 +311,7 @@
    "type": "text",
    "text": "**index.defs**\nA map of the definitions most referred to, cut to a token budget: what code is u",
    "x": 1200,
-   "y": 1440,
+   "y": 1170,
    "width": 300,
    "height": 70
   },
@@ -347,7 +320,7 @@
    "type": "text",
    "text": "**index.hash**\nSay which files changed since a named job last digested them, from content hashe",
    "x": 1200,
-   "y": 1530,
+   "y": 1260,
    "width": 300,
    "height": 70
   },
@@ -356,7 +329,7 @@
    "type": "text",
    "text": "**index.trigram**\nA trigram index of the workspace: \"which files hold this word\" answered as a few",
    "x": 1200,
-   "y": 1620,
+   "y": 1350,
    "width": 300,
    "height": 70
   },
@@ -365,7 +338,7 @@
    "type": "text",
    "text": "**reads.fence**\nDeny reads of what no session should spend context on: virtual environments, ins",
    "x": 1200,
-   "y": 1710,
+   "y": 1440,
    "width": 300,
    "height": 70
   },
@@ -374,7 +347,7 @@
    "type": "text",
    "text": "**reads.once**\nA file read again, unchanged, in the same context: one line instead of the whole",
    "x": 1200,
-   "y": 1800,
+   "y": 1530,
    "width": 300,
    "height": 70
   },
@@ -383,7 +356,25 @@
    "type": "text",
    "text": "**reads.outline**\nA whole read of a big file (over 400 lines) is answered with its outline and lin",
    "x": 1200,
-   "y": 1890,
+   "y": 1620,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/reads/reads.search",
+   "type": "text",
+   "text": "**reads.search**\nA Glob or Grep asked again, with the same answer, in the same context: one line ",
+   "x": 1200,
+   "y": 1710,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/recall/recall.absent",
+   "type": "text",
+   "text": "**recall.absent**\nNegative space: what sessions searched for here and did not find, told to the ne",
+   "x": 1200,
+   "y": 1800,
    "width": 300,
    "height": 70
   },
@@ -392,7 +383,7 @@
    "type": "text",
    "text": "**recall.focus**\nEach prompt gets the few memory passages that match it, verbatim, added after it",
    "x": 1200,
-   "y": 1980,
+   "y": 1890,
    "width": 300,
    "height": 70
   },
@@ -401,7 +392,7 @@
    "type": "text",
    "text": "**recall.ledger**\nAfter a compaction or a /clear, tell the session which files it already read and",
    "x": 1200,
-   "y": 2070,
+   "y": 1980,
    "width": 300,
    "height": 70
   },
@@ -410,7 +401,7 @@
    "type": "text",
    "text": "**recall.situate**\nrecall.focus with situated sections: each section is ranked with the line that s",
    "x": 1200,
-   "y": 2160,
+   "y": 2070,
    "width": 300,
    "height": 70
   },
@@ -419,7 +410,7 @@
    "type": "text",
    "text": "**recall.sugram**\nrecall.focus over notes kept short: a section is ranked with the definitions of ",
    "x": 1200,
-   "y": 2250,
+   "y": 2160,
    "width": 300,
    "height": 70
   },
@@ -428,16 +419,7 @@
    "type": "text",
    "text": "**route.allowance**\nA helper's allowance: every subagent is told how short its reply must be and whe",
    "x": 1200,
-   "y": 2340,
-   "width": 300,
-   "height": 70
-  },
-  {
-   "id": "kits/index/index.cold",
-   "type": "text",
-   "text": "**index.cold**\nFolders no commit has touched in a year, kept out of a session's Glob and Grep t",
-   "x": 1200,
-   "y": 2430,
+   "y": 2250,
    "width": 300,
    "height": 70
   },
@@ -446,7 +428,7 @@
    "type": "text",
    "text": "**budget.bill**\nPrice a finished session from its transcript: tokens by kind, the turn the conte",
    "x": 1200,
-   "y": 2520,
+   "y": 2340,
    "width": 300,
    "height": 70
   },
@@ -455,7 +437,7 @@
    "type": "text",
    "text": "**budget.cap**\nTell the owner, once, when a session's spend passes the limit set for it, and na",
    "x": 1200,
-   "y": 2610,
+   "y": 2430,
    "width": 300,
    "height": 70
   },
@@ -464,7 +446,7 @@
    "type": "text",
    "text": "**budget.count**\nReal token counts for a workspace: Anthropic's own counter asked once a text, th",
    "x": 1200,
-   "y": 2700,
+   "y": 2520,
    "width": 300,
    "height": 70
   },
@@ -473,7 +455,7 @@
    "type": "text",
    "text": "**budget.fresh**\nbudget.fresh: tell the owner, once, when a fresh session with a handoff has beco",
    "x": 1200,
-   "y": 2790,
+   "y": 2610,
    "width": 300,
    "height": 70
   },
@@ -482,7 +464,7 @@
    "type": "text",
    "text": "**budget.lean**\nMake every interactive session in a repo lean: the levers of ticket 22-cards tha",
    "x": 1200,
-   "y": 2880,
+   "y": 2700,
    "width": 300,
    "height": 70
   },
@@ -490,6 +472,24 @@
    "id": "kits/limit/budget/budget.meter",
    "type": "text",
    "text": "**budget.meter**\nA price meter: once a conversation is long, each prompt is told what the next tu",
+   "x": 1200,
+   "y": 2790,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/limit/budget/budget.price",
+   "type": "text",
+   "text": "**budget.price**\nA price tag on a task before it starts: what like tasks cost this repo's session",
+   "x": 1200,
+   "y": 2880,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/limit/budget/budget.window",
+   "type": "text",
+   "text": "**budget.window**\nTell a session, once, when this PC's five-hour usage window is near its own larg",
    "x": 1200,
    "y": 2970,
    "width": 300,
@@ -703,47 +703,20 @@
    "height": 70
   },
   {
-   "id": "kits/memory/memory.decay",
+   "id": "kits/remember/compact/compact.base",
    "type": "text",
-   "text": "**memory.decay**\nCount every Read of a memory note, so the notes nobody reads can be found and le",
+   "text": "**compact.base**\nMake a long session's summary keep what matters: the owner's rulings in their ow",
    "x": 1200,
    "y": 5130,
    "width": 300,
    "height": 70
   },
   {
-   "id": "kits/memory/memory.errors",
+   "id": "kits/remember/compact/compact.drop",
    "type": "text",
-   "text": "**memory.errors**\nThe error atlas: an error this repo's sessions already fixed comes back with wha",
+   "text": "**compact.drop**\nBefore a compaction, name the tool outputs nothing later referred to, so the sum",
    "x": 1200,
    "y": 5220,
-   "width": 300,
-   "height": 70
-  },
-  {
-   "id": "kits/reads/reads.search",
-   "type": "text",
-   "text": "**reads.search**\nA Glob or Grep asked again, with the same answer, in the same context: one line ",
-   "x": 1200,
-   "y": 5310,
-   "width": 300,
-   "height": 70
-  },
-  {
-   "id": "kits/recall/recall.absent",
-   "type": "text",
-   "text": "**recall.absent**\nNegative space: what sessions searched for here and did not find, told to the ne",
-   "x": 1200,
-   "y": 5400,
-   "width": 300,
-   "height": 70
-  },
-  {
-   "id": "kits/remember/compact/compact.base",
-   "type": "text",
-   "text": "**compact.base**\nMake a long session's summary keep what matters: the owner's rulings in their ow",
-   "x": 1200,
-   "y": 5490,
    "width": 300,
    "height": 70
   },
@@ -752,7 +725,7 @@
    "type": "text",
    "text": "**compact.indra**\nWrite a long session's compaction summary as an indra memory: a one-line core, d",
    "x": 1200,
-   "y": 5580,
+   "y": 5310,
    "width": 300,
    "height": 70
   },
@@ -761,7 +734,16 @@
    "type": "text",
    "text": "**compact.probe**\nMeasure what a session cannot recall after a summary: codes planted in real file",
    "x": 1200,
-   "y": 5670,
+   "y": 5400,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/remember/compact/compact.rejected",
+   "type": "text",
+   "text": "**compact.rejected**\nThe counterfactual ledger: approaches turned down, kept through compaction and /",
+   "x": 1200,
+   "y": 5490,
    "width": 300,
    "height": 70
   },
@@ -770,7 +752,7 @@
    "type": "text",
    "text": "**compact.seal**\nPast a mark of context, tell the owner in one line to /clear: the handbrief is w",
    "x": 1200,
-   "y": 5760,
+   "y": 5580,
    "width": 300,
    "height": 70
   },
@@ -779,7 +761,7 @@
    "type": "text",
    "text": "**compact.window**\nStop a long conversation from being sent whole again: compact it near 270,000 to",
    "x": 1200,
-   "y": 5850,
+   "y": 5670,
    "width": 300,
    "height": 70
   },
@@ -788,7 +770,7 @@
    "type": "text",
    "text": "**memory.base**\nGive a repo a long-term memory: dated notes sorted by type, added and replaced, ",
    "x": 1200,
-   "y": 5940,
+   "y": 5760,
    "width": 300,
    "height": 70
   },
@@ -797,7 +779,7 @@
    "type": "text",
    "text": "**memory.changelog**\nA memory file that code keeps: what is true now, every change with its reason, a",
    "x": 1200,
-   "y": 6030,
+   "y": 5850,
    "width": 300,
    "height": 70
   },
@@ -805,6 +787,24 @@
    "id": "kits/remember/memory/memory.clock",
    "type": "text",
    "text": "**memory.clock**\nA commit clock for memory files: a fact names the commit it was set at, and git ",
+   "x": 1200,
+   "y": 5940,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/remember/memory/memory.decay",
+   "type": "text",
+   "text": "**memory.decay**\nCount every Read of a memory note, so the notes nobody reads can be found and le",
+   "x": 1200,
+   "y": 6030,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/remember/memory/memory.errors",
+   "type": "text",
+   "text": "**memory.errors**\nThe error atlas: an error this repo's sessions already fixed comes back with wha",
    "x": 1200,
    "y": 6120,
    "width": 300,
@@ -991,11 +991,20 @@
    "height": 70
   },
   {
+   "id": "kits/shrink/trim/trim.blob",
+   "type": "text",
+   "text": "**trim.blob**\nLines no one reads (minified code, base64, hex, one-line JSON) reach the session",
+   "x": 1200,
+   "y": 8010,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/shrink/trim/trim.checkline",
    "type": "text",
    "text": "**trim.checkline**\nA check line for compressed notes: code takes four facts from a note and a later",
    "x": 1200,
-   "y": 8010,
+   "y": 8100,
    "width": 300,
    "height": 70
   },
@@ -1004,7 +1013,43 @@
    "type": "text",
    "text": "**trim.diff**\nA file read again after it changed re-enters the session as its diff, not whole.",
    "x": 1200,
-   "y": 8100,
+   "y": 8190,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/shrink/trim/trim.echo",
+   "type": "text",
+   "text": "**trim.echo**\nA shell output that only echoes the session's own command, or a file it just wro",
+   "x": 1200,
+   "y": 8280,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/shrink/trim/trim.install",
+   "type": "text",
+   "text": "**trim.install**\nA package install that worked gives the session one line and its warnings, not p",
+   "x": 1200,
+   "y": 8370,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/shrink/trim/trim.novel",
+   "type": "text",
+   "text": "**trim.novel**\nOnly the news: a shell output whose lines are almost all already in the context ",
+   "x": 1200,
+   "y": 8460,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/shrink/trim/trim.paths",
+   "type": "text",
+   "text": "**trim.paths**\nEvery path under the session's working folder shown relative to it, in shell, Gl",
+   "x": 1200,
+   "y": 8550,
    "width": 300,
    "height": 70
   },
@@ -1013,7 +1058,16 @@
    "type": "text",
    "text": "**trim.pointer**\nKeep a long shell output out of the session: head, tail and a path instead of th",
    "x": 1200,
-   "y": 8190,
+   "y": 8640,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/shrink/trim/trim.predict",
+   "type": "text",
+   "text": "**trim.predict**\nDead reckoning: a command ending in `# expect: <text>` that gets it reaches the ",
+   "x": 1200,
+   "y": 8730,
    "width": 300,
    "height": 70
   },
@@ -1022,7 +1076,7 @@
    "type": "text",
    "text": "**trim.quiet**\nThe repo's own checks, tests and lint print one line when they pass; a failure's",
    "x": 1200,
-   "y": 8280,
+   "y": 8820,
    "width": 300,
    "height": 70
   },
@@ -1031,7 +1085,7 @@
    "type": "text",
    "text": "**trim.same**\nA shell command that prints again exactly what it printed last time gives the se",
    "x": 1200,
-   "y": 8370,
+   "y": 8910,
    "width": 300,
    "height": 70
   },
@@ -1040,7 +1094,7 @@
    "type": "text",
    "text": "**trim.shell**\nA whole big file printed through the shell (`cat`, a whole `sed -n`) reaches the",
    "x": 1200,
-   "y": 8460,
+   "y": 9000,
    "width": 300,
    "height": 70
   },
@@ -1049,7 +1103,7 @@
    "type": "text",
    "text": "**bisect.gallop**\nGive a repo's sessions a tool that finds the commit that broke a command, by cod",
    "x": 1200,
-   "y": 8550,
+   "y": 9090,
    "width": 300,
    "height": 70
   },
@@ -1058,7 +1112,7 @@
    "type": "text",
    "text": "**ledger.cite**\nEvery number tied to its row: a number written with its row's name is recomputed",
    "x": 1200,
-   "y": 8640,
+   "y": 9180,
    "width": 300,
    "height": 70
   },
@@ -1067,7 +1121,7 @@
    "type": "text",
    "text": "**ledger.record**\nKeep every test run: one command records a run and what was decided from it, in ",
    "x": 1200,
-   "y": 8730,
+   "y": 9270,
    "width": 300,
    "height": 70
   },
@@ -1076,7 +1130,7 @@
    "type": "text",
    "text": "**ledger.warm**\nDid every arm start equally warm? Flags a bench row whose first request paid a c",
    "x": 1200,
-   "y": 8820,
+   "y": 9360,
    "width": 300,
    "height": 70
   },
@@ -1085,7 +1139,7 @@
    "type": "text",
    "text": "**lift.changed**\nBefore \"done\", the tests of the changed files are run: only the tests that impor",
    "x": 1200,
-   "y": 8910,
+   "y": 9450,
    "width": 300,
    "height": 70
   },
@@ -1094,7 +1148,7 @@
    "type": "text",
    "text": "**lift.decider**\nThe decider first: a session names the cheapest test that could prove its change",
    "x": 1200,
-   "y": 9000,
+   "y": 9540,
    "width": 300,
    "height": 70
   },
@@ -1103,7 +1157,7 @@
    "type": "text",
    "text": "**stop.decider**\nWhen a session's checks pass, tell it once that it may be done, so no turns go t",
    "x": 1200,
-   "y": 9090,
+   "y": 9630,
    "width": 300,
    "height": 70
   },
@@ -1112,7 +1166,7 @@
    "type": "text",
    "text": "**tests.autotest**\nRun a repo's tests after every .py edit and hand the session the short result, s",
    "x": 1200,
-   "y": 9180,
+   "y": 9720,
    "width": 300,
    "height": 70
   },
@@ -1121,68 +1175,14 @@
    "type": "text",
    "text": "**tests.prefetch**\nWhen a session starts with failing tests, hand it the failing lines and the repo",
    "x": 1200,
-   "y": 9270,
-   "width": 300,
-   "height": 70
-  },
-  {
-   "id": "kits/tests/tests.syntax",
-   "type": "text",
-   "text": "**tests.syntax**\nA file an edit left unparsable (Python, JSON, TOML, JavaScript, shell) is said i",
-   "x": 1200,
-   "y": 9360,
-   "width": 300,
-   "height": 70
-  },
-  {
-   "id": "kits/trim/trim.blob",
-   "type": "text",
-   "text": "**trim.blob**\nLines no one reads (minified code, base64, hex, one-line JSON) reach the session",
-   "x": 1200,
-   "y": 9450,
-   "width": 300,
-   "height": 70
-  },
-  {
-   "id": "kits/trim/trim.echo",
-   "type": "text",
-   "text": "**trim.echo**\nA shell output that only echoes the session's own command, or a file it just wro",
-   "x": 1200,
-   "y": 9540,
-   "width": 300,
-   "height": 70
-  },
-  {
-   "id": "kits/trim/trim.install",
-   "type": "text",
-   "text": "**trim.install**\nA package install that worked gives the session one line and its warnings, not p",
-   "x": 1200,
-   "y": 9630,
-   "width": 300,
-   "height": 70
-  },
-  {
-   "id": "kits/trim/trim.novel",
-   "type": "text",
-   "text": "**trim.novel**\nOnly the news: a shell output whose lines are almost all already in the context ",
-   "x": 1200,
-   "y": 9720,
-   "width": 300,
-   "height": 70
-  },
-  {
-   "id": "kits/trim/trim.paths",
-   "type": "text",
-   "text": "**trim.paths**\nEvery path under the session's working folder shown relative to it, in shell, Gl",
-   "x": 1200,
    "y": 9810,
    "width": 300,
    "height": 70
   },
   {
-   "id": "kits/trim/trim.predict",
+   "id": "kits/test/tests/tests.syntax",
    "type": "text",
-   "text": "**trim.predict**\nDead reckoning: a command ending in `# expect: <text>` that gets it reaches the ",
+   "text": "**tests.syntax**\nA file an edit left unparsable (Python, JSON, TOML, JavaScript, shell) is said i",
    "x": 1200,
    "y": 9900,
    "width": 300,
