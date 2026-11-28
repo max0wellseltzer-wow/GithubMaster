@@ -19,11 +19,11 @@
 
 ## The 3 built (each has `--selftest`, each was run on real data)
 
-1. **reads.outline, fat-line gate** (`loadout/kits/reads/reads.outline/read_outline.py`). A whole read of a file with at most 400 lines and more than 16,000 bytes (`GHM_OUTLINE_BYTES`) now gets an outline, or a byte map in blocks of at least 2 KB. Before this, only the line count was checked, so these files went through whole.
+1. **reads.outline, fat-line gate** (`loadout/kits/find/reads/reads.outline/read_outline.py`). A whole read of a file with at most 400 lines and more than 16,000 bytes (`GHM_OUTLINE_BYTES`) now gets an outline, or a byte map in blocks of at least 2 KB. Before this, only the line count was checked, so these files went through whole.
    Real data: 1,101 files in GithubMaster and brain fall in this gap. Read whole, they are 23,116,642 bytes; their maps are 1,032,264 bytes (4.5%). In GithubMaster alone: 32 files, 690,303 → 33,435.
    Selftest: `READ OUTLINE OK`.
    Caveat: the saving is real only if the next read takes less than the whole file. reads.outline already has this same unproven link.
-2. **skills.shelf** (`loadout/kits/skills/skills.shelf/install.py`, new). It finds skills that are listed and never used in the repo's own transcripts. Each one gets `skillOverrides: "user-invocable-only"`, so it leaves the listing but is still a /name away. No GithubMaster piece set this before (levers.tsv missed the setting).
+2. **skills.shelf** (`loadout/kits/limit/skills/skills.shelf/install.py`, new). It finds skills that are listed and never used in the repo's own transcripts. Each one gets `skillOverrides: "user-invocable-only"`, so it leaves the listing but is still a /name away. No GithubMaster piece set this before (levers.tsv missed the setting).
    Real data (claude -p haiku, one run an arm):
    - `--settings`: 39,298 → 38,168 (-1,130, 2.9%).
    - Project `.claude/settings.json`: 39,300 → 38,151 (-1,149).

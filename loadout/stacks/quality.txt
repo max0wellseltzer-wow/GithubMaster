@@ -6,7 +6,7 @@
 # command is found by code in one call. Quality floors are in each docstring; none has a bench row.
 guards/breaker/breaker.trip
 guards/loop/loop.cycle
-kits/savepoint/savepoint.prompt
-kits/lift/lift.decider
-kits/lift/lift.changed
-kits/bisect/bisect.gallop
+kits/remember/savepoint/savepoint.prompt
+kits/test/lift/lift.decider
+kits/test/lift/lift.changed
+kits/test/bisect/bisect.gallop
