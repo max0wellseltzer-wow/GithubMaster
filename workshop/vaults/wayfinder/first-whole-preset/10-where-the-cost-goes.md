@@ -37,13 +37,13 @@ made-up table before it was run on the real one. Scripts and result files: `scra
 
 ## Built from it
 
-- `compact.window` (kits/remember/compact), in lean-long: turns compaction and idle compaction on for the repo, window 300,000, idle floor 100,000. Automatic compaction seen live (row 14); idle compaction not: it fires only in an interactive session left for about an hour.
-- trim.pointer covers PowerShell; reads.once cut (ticket 06).
+- `compact.window` (kits/remember/compact), in lean-long: turns compaction and idle compaction on for the repo, window 300,000, idle floor 100,000. Automatic compaction seen live (row 14); idle compaction not. By the installed CLI's code (read 2026-11-24, CLI 2.1.331) it arms only in an attended session whose last request wrote a 1-hour cache, fires about 54 minutes after it, and is refused when the cache already lapsed (the timer is over 60 s late: a sleeping computer), when the context is under the floor (at least 100,000), when the prefix changed, and when the plan's limit status is not 'allowed' (near the limit). Headless `-p` never arms it. The threshold is (window - 20,000) x 0.92 on this host for large windows: 257,600 at a window of 300,000 (seen live 2026-11-28, CLI 2.1.332, the stream's autocompact_state event; a 100,000 window gives 67,000, not 73,600, see [what a compaction costs](23-what-a-compaction-costs.md)); the 271,080 of row 14 was the conversation's size when it fired, not the threshold (the check runs between requests, so one step can carry a conversation past it: inferred, not checked). See [what a compaction costs](23-what-a-compaction-costs.md).
+- trim.pointer covers PowerShell; reads.once cut (ticket 06). Row 9's trim.pointer figures were measured on the 40+40-line code; the trim package (branch ghm/trim, commit 27ab44e, not merged on 2026-11-28) changes it to a byte budget, so they describe that older code, not the new one.
 
 ## Next, best first
 
 1. Max's own settings file still has both switches off; only he changes it. It governs every folder no piece is installed in (`C--Users-Max` lost the most to idle returns).
-2. See idle compaction live: an interactive session of 100,000 tokens or more, left over an hour with the switches on. It needs the computer awake; the app keeps it awake only while a session works.
+2. See idle compaction live: an interactive session of 100,000 tokens or more on a 1-hour cache, left about 54 minutes with the switches on and the plan not near its limit. It needs the computer awake at that minute; the app keeps it awake only while a session works.
 3. Many real runs, not one: the live task of row 14 and the long task, at windows 200,000, 300,000 and 400,000 and with no compaction, several runs each, read on the plan's usage meter and on what the session recalls afterwards.
 4. The skill listing by plugin: which plugins to switch off (`plugins.lean` names three).
 5. trim.pointer with 20 lines of head and tail: how often the cut is read back.
