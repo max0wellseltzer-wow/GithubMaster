@@ -26,8 +26,8 @@ Per session:
     w%         the cache writes' share of what the cache cost: writes x1.25 (5 min) or x2 (1 h) against reads
                x0.1 (x0.05 on the 5.5 models). Prices: platform.claude.com prompt-caching page, read 2026-11-20
     helpers    helper sessions (subagents) and the tokens they used, all kinds together
-    goals      goals set with `goal:` (kits/goal/goal.line). More than one is a session that switched tasks
-    stub       a shutdown stub was written for it (kits/shutdown/shutdown.stub)
+    goals      goals set with `goal:` (kits/limit/goal/goal.line). More than one is a session that switched tasks
+    stub       a shutdown stub was written for it (kits/remember/shutdown/shutdown.stub)
     back       times a Stop hook sent the session back (the gate's checks failing)
     hooks / results   kilobytes of hook output and of tool results put into the session's context
     skills     skills the session invoked
