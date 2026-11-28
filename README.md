@@ -50,6 +50,7 @@ it: `workshop/vaults/wayfinder/first-whole-preset/23-every-saver-saved.md`.
 | `workshop/` | what serves GithubMaster itself: `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page), `vaults/` (the pieces as a picture; what was kept from sources; handoffs that must outlive a session; `upkeep/`, the commands to remember when updating GithubMaster; `wayfinder/`, maps being charted toward a preset; `languages/`, Max's saving languages, one page each, and which to use when), `archived/` |
 | `config/` | GithubMaster's own check list and allowed twins. Max's; sessions cannot edit them |
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
+| `.claude-plugin/` | the manifests that make this repo a Claude Code plugin marketplace (`ghm-lean`). Written by `loadout/plugins/pluginGHM.py build`; never edited by hand |
 
 A handoff note that must outlive its session goes in the `perm handoffs` vault under `workshop/vaults/`, named as its `VAULT.md`
 says; a file left in Windows Temp can be deleted by disk cleanup. It is GithubMaster's one handoff folder:
@@ -89,6 +90,7 @@ Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, writ
 | `stacks/` | names a list of pieces; `applyGHM.py <repo> <stack>` installs one and records it in the workspace |
 | `presets/` | a whole way of working in one `<preset>.json`: its pieces, limits and steps, fixed together. `presets/presetGHM.py list` shows them; `apply <preset> <repo>` installs one or changes nothing. `use/` holds the ways of working, `experiments/` the bench arms; the next table says which preset fits which situation |
 | `practices/` | Max's own words on ways of working no hook can enforce |
+| `plugins/` | pieces as a Claude Code plugin: hooks that run in any repo with no install step. `plugins/pluginGHM.py build` writes each plugin from its `pieces.txt`; `export <plugin> <folder>` makes the standalone copy for the public directory |
 
 ### The kit groups
 
@@ -138,6 +140,12 @@ A check that fails as a session ends sends it back, up to 8 times in one turn. I
 response is shut down there and Max is shown why.
 
 ## Installing
+
+The `ghm-lean` plugin (savers and the orbit checks as hooks; 0 tokens of model context) in any repo, from this private repo:
+
+    /plugin install ghm-lean --marketplace max0wellseltzer-wow/GithubMaster
+
+A repo that has a piece installed runs its own copy; the plugin's hook for it stands aside.
 
     python loadout/applyGHM.py                          # the guide: every start and stack, and what to type
     python loadout/applyGHM.py <repo> <stack> --plan    # each piece it would install and what it is; installs nothing
