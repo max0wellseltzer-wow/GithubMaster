@@ -8,7 +8,7 @@
 
 hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch"]
 
-session_env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW = "30000" }
+session_env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW = "100000", CLAUDE_AUTOCOMPACT_PCT_OVERRIDE = "45" }   # Claude Code clamps the window to 100,000 at least (iF=1e5 in its code); the percent moves the trigger
 
 [[q]]
 id = "long-cloud"
