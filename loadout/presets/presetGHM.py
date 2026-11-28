@@ -215,6 +215,15 @@ def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
                     mine["env"] = {**value, **mine.get("env", {})}
                 elif key != "$schema":
                     mine.setdefault(key, value)
+        if committed and mine.get("hooks"):                  # a twin an older apply left here runs twice too: drop it
+            for event, groups in list(mine["hooks"].items()):
+                kept = [{**g, "hooks": [h for h in g.get("hooks", [])
+                                        if not hook_keys({"hooks": {event: [{**g, "hooks": [h]}]}}) & committed]}
+                        for g in groups]
+                mine["hooks"][event] = [g for g in kept if g["hooks"]]
+            mine["hooks"] = {event: groups for event, groups in mine["hooks"].items() if groups}
+            if not mine["hooks"]:
+                del mine["hooks"]
         carried = [".claude/settings.local.json"]
         for item in sorted(p for p in (stage / ".claude").rglob("*") if p.is_file() and not p.name.startswith("settings")):
             target = repo / item.relative_to(stage)
