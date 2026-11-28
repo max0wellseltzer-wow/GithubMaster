@@ -32,6 +32,8 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `quality` | on top of any: the same failure three times refused, a file edited back and forth refused, a savepoint each prompt, the cheapest falsifying test first |
 | `memory-lab` | on top of any: dated memory notes held to a form, loaded in tiers, with as-of answers |
 | `toolbox` | on top of any: code that answers what a model would read for (definitions map, changed files, trigram and Bloom indexes, chunk store) |
+| `safe` | on top of any: secrets, huge files, a push to main and env dumps refused; conflict markers and an unbacked "tests pass" sent back; an undo ring for every edit |
+| `plain` | on top of any: plain words (numbered steps, coined words explained, a slower answer when stuck) and at start what arrived, where work stopped, what failed last |
 
 Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 
@@ -67,6 +69,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `workshop/bench/evolveGHM.py` | the loop that improves a piece: write a bet (what failed, why, the fix, which questions it fixes and risks) before the edit; the next bench run settles it as EFFECTIVE, PARTLY, MIXED, HARMFUL or NO EFFECT and says keep or roll back. Bets in `workshop/bench/changes.txt` |
 | `workshop/bench/checkupGHM.py` | 29 checks on GithubMaster's own parts and whole; the doctor runs them here |
 | `workshop/vaults/sources/distillGHM.py` | distills a transcript or article into a short note |
+| `loadout/mirrorGHM.py` | applyGHM turned around: `unapply` a piece (plan first, `--yes` to do it), `adopt` a hand-wired workspace, `diff` two, `explain` its hooks in plain words, `badge`, a preset's `card`, check a new piece's `name`, `catalog` every piece as JSON |
 
 ## The kinds in `loadout/`
 
@@ -93,11 +96,16 @@ A piece is found by its name alone (`rtk.base`), so a stack or workspace that re
 
 | Group | What it does | Kits |
 |---|---|---|
-| `kits/find/` | read less to find things | fractal, graphify, index, reads, recall, route |
-| `kits/shrink/` | shorter output and replies | rtk, trim, caveman |
-| `kits/remember/` | state across clears and sessions | memory, packet, savepoint, compact, shutdown, obsidian, templates |
-| `kits/limit/` | what a session may spend or use | budget, cache, deny, goal, plugins, tools, skills, subagents, run |
-| `kits/test/` | tests, bug hunting, run records | tests, lift, bisect, ledger, stop |
+| `kits/find/` | read less to find things | fractal, graphify, index, reads, recall, route, gravity, orphans, entropy, words, recent, firstlook, coupling |
+| `kits/shrink/` | shorter output and replies | rtk, trim, caveman, ansi, trace, json |
+| `kits/remember/` | state across clears and sessions | memory, packet, savepoint, compact, shutdown, obsidian, templates, capsule, prompts, decide, recipe, tombstone, undo |
+| `kits/limit/` | what a session may spend or use | budget, cache, deny, goal, plugins, tools, skills, subagents, run, dry, wip, scope, timebox, breath |
+| `kits/test/` | tests, bug hunting, run records | tests, lift, bisect, ledger, stop, mutate, twice, golden, chaos |
+| `kits/watch/` | the repo across time: what arrived, hotspots, age, rhythm, reverts, the week, the owner's mood | watch |
+| `kits/guide/` | plain words for the owner: steps, coined words, why a file exists | guide |
+| `kits/mirror/` | this workspace's rules shown to agents that are not Claude | mirror |
+
+Most small kits share `loadout/kits/hookkit.py` (read the event, find the checkout, answer); `settings_merge.kit()` installs one.
 
 ### Which preset for which situation
 
