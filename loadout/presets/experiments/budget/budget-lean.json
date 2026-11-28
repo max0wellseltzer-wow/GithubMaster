@@ -1,0 +1,13 @@
+{
+  "name": "budget-lean",
+  "for": "The lean stack of 22-cards in its interactive form, alone: the deny rules (Skill and four other tools), effort low, thinking off, the lean rule. Made 2026-11-28 to answer 22-cards' next decider: on the headroom task (hard coding, tests, bare haiku right 6 in 10), do effort low and no thinking cost right answers? If they do, the interactive piece keeps the tool cuts and drops those two levers.",
+  "pieces": [
+    "budget.lean"
+  ],
+  "env": {},
+  "settings": {},
+  "workflow": [
+    "PRESET budget-lean (an experiment: budget.lean's levers alone, no steps of its own)"
+  ],
+  "leaves_out": "every other saving piece: this preset measures budget.lean's own levers and nothing else"
+}
