@@ -210,6 +210,14 @@ same with the 5-minute cache. Run again, 3 each, sonnet, the long task:
 - The key's fix changes this sheet's label: from here on `long-cloud-exam.toml 43293319fe39`. Rows under
   `7f09ee25c74e` stay as they are and are not compared with rows under the new label.
 
+## Should cloud sessions default to lean-short? (Max, 2026-11-28: "yes absolutely"; measured first: no)
+
+`benchGHM.py --ttl` logic on this ticket's own cloud session (session 012R3Cnc, 468 API calls): 22 calls came
+after a gap over 5 minutes (waits on bench runs, and on Max). With a 5-minute cache each rebuilds the whole
+context: 21.4M input-price units against 18.3M with the 1-hour cache, so 5m would have cost **17% more**.
+A cloud session with a person or long background waits in it is interactive work: lean-long (1h).
+lean-short stays for runs nobody pauses (scheduled tasks, bench copies, headless `claude -p`), as README says.
+
 ## Not done (next, if wanted)
 
 - The 1-run leads inside lean-long's noise (scaffold-drill, stopwaste-drill-low, budget-meter, quiet-decider, all
