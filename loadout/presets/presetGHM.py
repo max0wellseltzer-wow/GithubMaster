@@ -494,6 +494,17 @@ def selftest() -> int:
             return copy
         bad += ["lean-short differs from lean-long in more than its cache: copy lean-long's change into it"] * (
             twin(real["lean-short"]) != twin(real["lean-long"]) or real["lean-short"]["settings"].get("promptCacheTtl") != "5m")
+    # lean-talk is lean-long plus the caveman plugin (ticket 22). It fell behind once (2026-11-28: no graphify.nomcp,
+    # so the cloud setup, which applies lean-talk, left graph_serve.py with nothing running it). A change to lean-long must reach it.
+    if "lean-talk" in real and "lean-long" in real:
+        talk, long_ = real["lean-talk"], real["lean-long"]
+        cave = "plugins.on --on caveman@caveman"
+        bad += ["lean-talk's pieces are not lean-long's plus plugins.on caveman: copy lean-long's change into it"] * (
+            talk["pieces"] != long_["pieces"] + [cave])
+        bad += ["lean-talk's env is not lean-long's plus CAVEMAN_DEFAULT_MODE"] * (
+            {k: v for k, v in talk["env"].items() if k != "CAVEMAN_DEFAULT_MODE"} != long_["env"])
+        bad += ["lean-talk's settings or steps differ from lean-long's"] * (
+            talk.get("settings") != long_.get("settings") or talk["workflow"][1:] != long_["workflow"][1:])
     for item in bad:
         print("  " + item)
     print("PRESETS FAILED" if bad else f"PRESETS OK ({len(real)} presets)")

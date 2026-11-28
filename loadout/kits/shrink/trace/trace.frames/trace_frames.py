@@ -1,0 +1,96 @@
+"""Cuts the library frames out of a Python traceback in a shell output; the checkout's own frames stay.
+
+    PostToolUse hook for Bash and PowerShell:  python -S -B .claude/hooks/trace_frames.py
+    python trace_frames.py --selftest
+
+A deep traceback through site-packages or the standard library is mostly frames nobody edits. Frames whose file
+is inside the checkout (or is a relative path) are kept with their code line; each run of other frames becomes
+one line, `  ... N library frames ...`. The exception line(s) after the frames stay whole. Only when the cut saves
+MIN bytes or more. A command ending ` # all`, an interrupted command and other tools pass untouched.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]   # installed, then in GithubMaster
+import hookkit as kit  # noqa: E402
+
+MIN = 1000          # bytes the cut must save
+FRAME = re.compile(r'^  File "([^"]*)", line \d+')
+
+
+def inside(path: str, top: Path) -> bool:
+    return not (Path(path).is_absolute() or re.match(r"[A-Za-z]:[\\/]", path)) or top in Path(path).parents
+
+
+def shorten(text: str, top: Path) -> str:
+    out, run, frames = [], 0, text.split("\n")
+    i = 0
+    while i < len(frames):
+        line = frames[i]
+        found = FRAME.match(line)
+        if not found:
+            if run:
+                out.append(f"  ... {run} library frames ...")
+                run = 0
+            out.append(line)
+            i += 1
+            continue
+        j = i + 1
+        while j < len(frames) and frames[j].startswith("    "):
+            j += 1                                    # the code line and the carets belong to the frame
+        if inside(found.group(1), top):
+            if run:
+                out.append(f"  ... {run} library frames ...")
+                run = 0
+            out += frames[i:j]
+        else:
+            run += 1
+        i = j
+    return "\n".join(out)
+
+
+def reply(ev: dict) -> dict | None:
+    out = ev.get("tool_response")
+    if (ev.get("tool_name") not in ("Bash", "PowerShell") or kit.command(ev).rstrip().endswith("# all")
+            or not isinstance(out, dict) or out.get("isImage") or out.get("interrupted")):
+        return None
+    for key in ("stdout", "stderr"):
+        text = out.get(key)
+        if isinstance(text, str) and "Traceback (most recent call last)" in text:
+            short = shorten(text, kit.root(ev))
+            if len(text.encode("utf-8", "replace")) - len(short.encode("utf-8", "replace")) >= MIN:
+                return {"hookSpecificOutput": {"hookEventName": "PostToolUse",
+                                               "updatedToolOutput": {**out, key: short}}}
+    return None
+
+
+def selftest() -> int:
+    top = kit.sandbox()
+    lib = "".join(f'  File "/usr/lib/python3/site-packages/pkg/mod{n}.py", line {n}, in run\n    return call_{n}(x, y, z, extra=1)\n'
+                  for n in range(14))
+    mine = f'  File "{top}/app/main.py", line 7, in main\n    run(config)\n'
+    trace = f"Traceback (most recent call last):\n{mine}{lib}  File \"util.py\", line 2, in f\n    g()\nValueError: bad\n  detail"
+
+    def hear(text, command="pytest", key="stdout", **more):
+        return reply({"cwd": str(top), "tool_name": "Bash", "tool_input": {"command": command},
+                      "tool_response": {"stdout": "", "stderr": "", key: text, **more}})
+    answer = hear(trace)
+    text = answer["hookSpecificOutput"]["updatedToolOutput"]["stdout"] if answer else ""
+    bad = ["library frames kept or note missing"] * (not answer or "  ... 14 library frames ..." not in text or "mod3.py" in text)
+    bad += ["own frame lost"] * ("app/main.py" not in text or "run(config)" not in text or 'File "util.py"' not in text)
+    bad += ["exception cut"] * (not text.endswith("ValueError: bad\n  detail"))
+    bad += ["stderr not handled"] * (hear(trace, key="stderr") is None)
+    bad += ["small saving cut"] * (hear(f"Traceback (most recent call last):\n{lib[:300]}ValueError: x") is not None)
+    bad += ["no traceback cut"] * (hear("plain\n" * 500) is not None)
+    bad += [" # all cut"] * (hear(trace, "pytest # all") is not None)
+    bad += ["interrupted cut"] * (hear(trace, interrupted=True) is not None)
+    return kit.report("TRACE FRAMES", bad)
+
+
+if __name__ == "__main__":
+    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else kit.run(reply)

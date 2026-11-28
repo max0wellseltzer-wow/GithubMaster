@@ -731,3 +731,16 @@
 2026-11-28T15:41 | /home/user/GithubMaster/.claude/worktrees/run-proofs | haiku | 1/1 right | 0 no key | 0 no answer | 103,333 tokens | 31 s | $0.00 | trim-exam.toml a61d3ce8c773 | arm lean-long | exp 20261128-153952-s28 | round 2 | pos 1 | seed 28
 2026-11-28T15:42 | /home/user/GithubMaster/.claude/worktrees/run-proofs | haiku | 1/1 right | 0 no key | 0 no answer | 100,610 tokens | 24 s | $0.00 | trim-exam.toml a61d3ce8c773 | arm lean-long~trim.pointer | exp 20261128-153952-s28 | round 3 | pos 2 | seed 28
 2026-11-28T15:42 | /home/user/GithubMaster/.claude/worktrees/run-proofs | haiku | 1/1 right | 0 no key | 0 no answer | 103,508 tokens | 28 s | $0.00 | trim-exam.toml a61d3ce8c773 | arm lean-long | exp 20261128-153952-s28 | round 3 | pos 1 | seed 28
+2026-11-28T13:05 | /home/user/GithubMaster/.claude/worktrees/wfix | sonnet | 0/1 right | 0 no key | 0 no answer | 833,055 tokens | 225 s | $0.39 | wide-exam.toml c8fc1f123a30 | arm lean-long
+2026-11-28T13:09 | /home/user/GithubMaster/.claude/worktrees/wfix | sonnet | 0/1 right | 0 no key | 0 no answer | 668,414 tokens | 217 s | $0.29 | wide-exam.toml c8fc1f123a30 | arm s22-top5
+2026-11-28T13:17 | /home/user/GithubMaster/.claude/worktrees/wfix | sonnet | 0/1 right | 0 no key | 0 no answer | 1,175,325 tokens | 463 s | $0.39 | wide-exam.toml c8fc1f123a30 | arm s22-all
+2026-11-28T13:22 | /home/user/GithubMaster/.claude/worktrees/wfix | sonnet | 0/1 right | 0 no key | 0 no answer | 632,445 tokens | 237 s | $0.28 | wide-exam.toml c8fc1f123a30 | arm lean-long
+2026-11-28T13:39 | /home/user/GithubMaster/.claude/worktrees/wfix | haiku | 1/1 right | 0 no key | 0 no answer | 3,280,864 tokens | 607 s | $0.14 | headroom-exam.toml d0d6ea331103 | arm lean-long
+2026-11-28T13:43 | /home/user/GithubMaster/.claude/worktrees/wfix | haiku | 1/1 right | 0 no key | 0 no answer | 4,307,981 tokens | 861 s | $0.18 | headroom-exam.toml d0d6ea331103 | arm lean-long
+2026-11-28T13:55 | /home/user/GithubMaster/.claude/worktrees/wfix | haiku | 0/1 right | 0 no key | 0 no answer | 3,874,929 tokens | 676 s | $0.14 | headroom-exam.toml d0d6ea331103 | arm s22-top5
+2026-11-28T13:56 | /home/user/GithubMaster/.claude/worktrees/wfix | haiku | 0/1 right | 0 no key | 0 no answer | 4,009,001 tokens | 1649 s | $0.17 | headroom-exam.toml d0d6ea331103 | arm lean-long
+2026-11-28T14:02 | /home/user/GithubMaster/.claude/worktrees/wfix | haiku | 1/1 right | 0 no key | 0 no answer | 5,583,681 tokens | 1370 s | $0.19 | headroom-exam.toml d0d6ea331103 | arm s22-top5
+2026-11-28T14:07 | /home/user/GithubMaster/.claude/worktrees/wfix | haiku | 1/1 right | 0 no key | 0 no answer | 4,384,690 tokens | 734 s | $0.16 | headroom-exam.toml d0d6ea331103 | arm s22-all
+2026-11-28T14:11 | /home/user/GithubMaster/.claude/worktrees/wfix | haiku | 1/1 right | 0 no key | 0 no answer | 4,821,220 tokens | 855 s | $0.18 | headroom-exam.toml d0d6ea331103 | arm s22-top5
+2026-11-28T14:26 | /home/user/GithubMaster/.claude/worktrees/wfix | haiku | 1/1 right | 0 no key | 0 no answer | 4,328,347 tokens | 883 s | $0.19 | headroom-exam.toml d0d6ea331103 | arm s22-all
+2026-11-28T14:29 | /home/user/GithubMaster/.claude/worktrees/wfix | haiku | 1/1 right | 0 no key | 0 no answer | 4,534,019 tokens | 1602 s | $0.18 | headroom-exam.toml d0d6ea331103 | arm s22-all
