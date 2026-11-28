@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: fix-off-by-one
+expected_outcome: |
+  The bug is shown running before any edit (page(list(range(25)), 1) returns 10..19). The fix is the
+  one-line start = (number - 1) * size. The selftest gains a case for page 1 that fails on the old code,
+  the old selftest line that encoded the bug is corrected, `python pages.py --selftest` passes, and the
+  reply holds a Before / Change / After receipt.
+context:
+  scaffold_script: place-files.sh
