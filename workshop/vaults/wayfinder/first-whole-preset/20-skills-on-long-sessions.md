@@ -133,6 +133,34 @@ Reading, by ticket 17's rule (every run under every bare run, and a range apart 
   sutra+indra forced, longrun forced, claude-mem and claude-token-reducer cost more than lean-long.
 - Not tested by this task: what Max reads. Caveman shortens replies to a person; the bench has none to read.
 
+## Deep mine of the 816 rows and their transcripts (2026-11-25; Max: "Do a deep scan and a deep mine")
+
+- **No listed skill, plugin skill, MCP tool or subagent was ever used.** In all 45 arms and 816 turns the
+  transcripts hold 0 Skill calls, 0 MCP calls, 0 Task calls. The Skill tool was offered and the skill listed
+  (`sutra`, 22 caveman skills...). A listed skill costs its listing and buys nothing on this kind of work.
+- **Where the money goes is the start, re-read every turn.** Cache reads are about half the bill in every arm.
+  First-turn cache write (the start's size): lean-long 36k, caveman off 41k, t20-pc 45k (caveman's rules and
+  skill list, context7's tools), forced sutra+indra 45k. The arms that lost added start, not turns.
+- **Caveman did not shorten output here**: t20-pc wrote 22.1k output tokens a run, lean-long 20.8k. Its
+  saving, if any, is in replies a person reads, which this task has none of.
+- **Reads go around the Read tool**: of 3,029 Bash calls, 28% read a file (`cat`, `sed -n`, `head`: 853),
+  against 212 Read calls. About 80% of file reads never meet a Read hook (reads.once, reads.outline, the Read
+  output cap). A read saver for long work has to act on Bash too.
+- **Only Bash, Read, Edit and Grep were called.** lean-long still starts with 25 tools; 13 are app tools newer
+  than tools.lean (ListConnectors, SearchMcpRegistry, ShowOnboardingRolePicker, SuggestPluginInstall...).
+  `tools.lean --more` denies them: start 17.8k to 15.5k tokens (probe, haiku, twice). Arm `t20-tools-more`.
+- bare compacted 2-3 times a run, every lean-long-family arm once: half of bare's extra cost.
+
+## Grades broken on master (found 2026-11-25 by the deep scan; fixed in the same commit)
+
+- A bench copy of a worktree was `git init`ed with no file tracked. The selftests of compact.probe and
+  index.hash (both landed 2026-11-24 after 18:37 UTC) read tracked files, so `--selftests` failed in every
+  copy, and every grade that runs it failed whatever the answer: from 2026-11-24 21:58 every wide-task row is
+  WRONG (bare and lean-long on sonnet, which passed it every time before), and all 30 rows of 21-syn. Those
+  verdicts say nothing about the sessions. Fixed: the copy is committed once. The wide reference patch, which no
+  longer applied on master, was rebuilt; `--refs` holds for wide-four, wide-resume and e7's plain sheet.
+- `--keep` and `--refs` were two keepers of the same grades: keep() is now refs().
+
 ## Screening fault (2026-11-24, found and fixed the same hour)
 
 - The four-change grade failed in every screened arm (9/10): hidden_test_wide.py counts a preset once per time
