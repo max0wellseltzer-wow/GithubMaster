@@ -10,7 +10,7 @@ soup's Kill reactors (brain's primordial soup: falsify, then stop). nearest: tri
 one line); delta: what to do next, not how much is shown; both can stand together. nearest: the `tests-once` rule
 (workshop/vaults/rules/); delta: code that sees the pass, against words the session must remember.
 Cost every session: nothing at start; one hook process after each shell command; one line when it acts.
-Stacks on anything. Safe to run again. Not yet measured on the bench (ticket 22).
+Stacks on anything. Safe to run again. Measured (ticket 23, long task, 1 run): a TIE with lean-long (-5%). A stackable, in no preset.
 """
 
 import shutil
