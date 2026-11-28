@@ -93,7 +93,7 @@ agrees on requests (62,611 against 62,624) and cache reads (0.014% apart). Scrip
 
 | piece | on real sessions | reading |
 |---|---|---|
-| trim.pointer | would have cut 2,903 of 32,811 Bash results by 18,308,510 bytes: 24.7% of all Bash result bytes, 10.4% of all tool-result byte-turns | a receipt in bytes; how often a session then reads back what was cut is not measured |
+| trim.pointer | would have cut 2,903 of 32,811 Bash results by 18,308,510 bytes: 24.7% of all Bash result bytes, 10.4% of all tool-result byte-turns | a receipt in bytes, measured on the 40+40-line code (the byte-budget rewrite on branch ghm/trim, 27ab44e, is not measured); how often a session then reads back what was cut is not measured |
 | trim.pointer, PowerShell | 264 of 5,930 results, 1,646,807 bytes (19.9% of PowerShell result bytes) it did not cover | covered since this commit; not seen live |
 | reads.once | 7 of 8,862 reads were the same file, range and bytes at 400 bytes or more: 9,459 bytes. 1,801 reads were of a file already read in that context, almost all by another range | no receipt, as in the bench (-0.196). Cut 2026-11-23 on Max's word ("Cut reads.once"): out of lean-long and out of `loadout/`; its last copy is in commit `3a45b46` |
 | tools.lean, deny.tools | the 16 tools were called 64 times in 86,764 calls, in the project folders `C--Users-Max` (37), `C--Autotrade` (22) and `C--Autotrade-tv-screener` (5); never in a GithubMaster or autotrade.2 folder | safe there; a repo that schedules or publishes artifacts wants its lines back |

@@ -19,7 +19,11 @@ take over without losing quality?
 - arXiv 2508.21433, The Complexity Trap: masking old observations was 52% cheaper than the raw agent, and as good
   as LLM summarisation. arXiv 2510.00615, ACON: peak tokens -26 to -54%.
 - Anthropic context editing (clear_tool_uses): clears old tool results past a threshold; invalidates the cache
-  prefix where it clears.
+  prefix where it clears. Reachable from Claude Code itself: `CLAUDE_CODE_EXTRA_BODY` from the shell
+  environment or a `--settings` file puts the edit in the request, and it replaces the CLI's own edits list
+  (seen live 2026-11-24, CLI 2.1.331, haiku, one run: 8,541 tokens cleared, cache read -14.6%, 3 of 6 codes
+  recalled against 6 of 6; probe note r18). With a warm cache it costs more than a compaction per token freed
+  (arithmetic, r18 part D); a lead for the cold return only.
 
 Measured here, haiku, one turn, 2026-11-23 (`benchGHM.py --startload` does this from now on):
 - GithubMaster as this PC starts it: 22,179 tokens. Skills and commands 4,714 of it, hooks 1,724, per-machine
