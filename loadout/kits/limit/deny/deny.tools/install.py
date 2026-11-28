@@ -7,8 +7,9 @@ tool is not offered, so its description is never sent. Measured 2026-11-23 on th
 own user deny list started with 21,895 tokens, one without it with 43,432 (sonnet, one turn each). A copy of
 GithubMaster downloaded elsewhere has none of Max's user settings, so the preset has to carry the list.
 
-Also turns on tool search (MCP tool schemas load when a session asks for one, not at start) and caps the
-skill listing at 3% of the context. Only tools a coding session in a repo does not need are denied: no
+Also turns on tool search (MCP tool schemas load when a session asks for one, not at start) and sets the
+skill listing's share of the context to 0.03: three times the CLI's default 0.01, so it gives the listing more
+room, not less (the value is Max's own, kept). Only tools a coding session in a repo does not need are denied: no
 reading, editing, shell or subagent tool is touched. A repo that needs one back deletes its line.
 Stacks on anything; merged with any deny rules already there. Safe to run again.
 """

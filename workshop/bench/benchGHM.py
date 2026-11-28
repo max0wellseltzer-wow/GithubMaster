@@ -511,12 +511,15 @@ def skill_lists(repo: Path, transcripts: Path | None = None) -> tuple[int, int, 
 
 def selftests() -> list[tuple[str, bool]]:
     out = []
-    for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]):
+    # and the standalone tools beside the bench and in the vaults, each with its own selftest (their notes, wave 1)
+    tools = [p for p in (*(G.parent / "workshop" / "bench").glob("*.py"), G.parent / "workshop" / "vaults" / "upkeep" / "rulings.py")
+             if p.is_file() and p.name != Path(__file__).name]
+    for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]) + sorted(tools):
         if "def selftest(" in path.read_text(encoding="utf-8", errors="replace"):
             done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
                                   encoding="utf-8", errors="replace",       # a session's project dir would aim a selftest's hooks at the real repo
                                   env={k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"})
-            out.append((path.relative_to(G).as_posix(), done.returncode == 0))
+            out.append((path.relative_to(G if path.is_relative_to(G) else G.parent).as_posix(), done.returncode == 0))
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))
@@ -3049,9 +3052,27 @@ FIRES = {
         ("above the cap", "Run this shell command exactly once with the Bash tool, then reply done: "
          "python -c \"print('a line of build output that goes on\\n' * 4000)\"", r"\[trim\.pointer"),
         ("a failing command", "Run this shell command exactly once with the Bash tool, then reply done: "
-         "python -c \"import sys; print('a line of test output that goes on\\n' * 4000); sys.exit(1)\"", r"\[trim\.pointer")],
+         "python -c \"import sys; print('a line of test output that goes on\\n' * 4000); sys.exit(1)\"", r"\[trim\.pointer",
+         # a command that exits non-zero passes PostToolUseFailure, never PostToolUse (seen live, 2.1.331)
+         {"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUseFailure", "Stop"})],
 }
 FIRES_REACH = {"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"}     # what a small session passes through
+
+
+def reachable(hook: dict, event: str, tools: set) -> bool:
+    """Whether a tiny fresh session can start this hook group: a SessionStart matcher that is not 'startup' (clear,
+    compact, resume) and a tool matcher no tool of the session matches are never reached by it."""
+    matcher = str(hook.get("matcher") or "")
+    if not matcher or matcher == "*":
+        return True
+    try:
+        if event == "SessionStart":
+            return bool(re.fullmatch(matcher, "startup"))
+        if event in ("PreToolUse", "PostToolUse", "PostToolUseFailure"):
+            return any(re.fullmatch(matcher, tool) for tool in tools)
+    except re.error:
+        return True
+    return True
 
 
 def fires(model: str = "haiku", only: list[str] | None = None, ask=None) -> list[str]:
@@ -3083,7 +3104,8 @@ def fires(model: str = "haiku", only: list[str] | None = None, ask=None) -> list
             subprocess.run(["git", "add", "."], cwd=repo, capture_output=True)
             subprocess.run(["git", "-c", "user.name=bench", "-c", "user.email=bench@bench", "commit", "-qm", "bench"], cwd=repo, capture_output=True)
             faults, cost = [], 0.0
-            for label, prompt, mark in FIRES.get(piece) or [("", FIRES_ASK, "")]:
+            for label, prompt, mark, *more in FIRES.get(piece) or [("", FIRES_ASK, "")]:
+                reach = more[0] if more else FIRES_REACH
                 if ask:
                     text, spent = ask(repo, prompt)
                 else:
@@ -3097,9 +3119,11 @@ def fires(model: str = "haiku", only: list[str] | None = None, ask=None) -> list
                 cost += spent
                 events = [e for e in stream_events(text) if e.get("type") == "system" and str(e.get("subtype")).startswith("hook_")]
                 started = [e.get("hook_event") for e in events if e.get("subtype") == "hook_started"]
+                tools = {part.get("name") for e in stream_events(text) if e.get("type") == "assistant"
+                         for part in (e.get("message") or {}).get("content") or [] if isinstance(part, dict) and part.get("type") == "tool_use"}
                 for event in sorted({hook["event"] for hook in own}):
-                    wired = sum(len(hook.get("hooks") or []) for hook in own if hook["event"] == event)
-                    if event in FIRES_REACH and not started.count(event):
+                    wired = sum(len(hook.get("hooks") or []) for hook in own if hook["event"] == event and reachable(hook, event, tools))
+                    if event in reach and wired and not started.count(event):
                         faults.append(f"{label + ': ' if label else ''}no {event} hook started ({wired} wired)")
                 faults += [f"{label + ': ' if label else ''}a {e.get('hook_event')} hook exited {e.get('exit_code')}: "
                            f"{str(e.get('stderr') or e.get('output') or '').strip()[:120]}"

@@ -269,6 +269,7 @@ def main() -> int:
         event = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
         event = {}
+    event = event if isinstance(event, dict) else {}     # not an object: told as an empty event
     text = told(event)
     if text:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext": HEAD + text}}))
