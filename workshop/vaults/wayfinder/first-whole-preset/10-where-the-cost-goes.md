@@ -37,8 +37,25 @@ made-up table before it was run on the real one. Scripts and result files: `scra
 
 ## Built from it
 
-- `compact.window` (kits/remember/compact), in lean-long: turns compaction and idle compaction on for the repo, window 300,000, idle floor 100,000. Automatic compaction seen live (row 14); idle compaction not. By the installed CLI's code (read 2026-11-24, CLI 2.1.331) it arms only in an attended session whose last request wrote a 1-hour cache, fires about 54 minutes after it, and is refused when the cache already lapsed (the timer is over 60 s late: a sleeping computer), when the context is under the floor (at least 100,000), when the prefix changed, and when the plan's limit status is not 'allowed' (near the limit). Headless `-p` never arms it. The threshold is (window - 20,000) x 0.92 on this host for large windows: 257,600 at a window of 300,000 (seen live 2026-11-28, CLI 2.1.332, the stream's autocompact_state event; a 100,000 window gives 67,000, not 73,600, see [what a compaction costs](23-what-a-compaction-costs.md)); the 271,080 of row 14 was the conversation's size when it fired, not the threshold (the check runs between requests, so one step can carry a conversation past it: inferred, not checked). See [what a compaction costs](23-what-a-compaction-costs.md).
-- trim.pointer covers PowerShell; reads.once cut (ticket 06). Row 9's trim.pointer figures were measured on the 40+40-line code; the trim package (branch ghm/trim, commit 27ab44e, not merged on 2026-11-28) changes it to a byte budget, so they describe that older code, not the new one.
+- `compact.window` (kits/remember/compact), in lean-long: turns compaction and idle compaction on for the repo, window 300,000, idle floor 100,000. Automatic compaction seen live (row 14); idle compaction not. By the installed CLI's code (read 2026-11-24, CLI 2.1.331) it arms only in an attended session whose last request wrote a 1-hour cache, fires about 54 minutes after it, and is refused when the cache already lapsed (the timer is over 60 s late: a sleeping computer), when the context is under the floor (at least 100,000), when the prefix changed, and when the plan's limit status is not 'allowed' (near the limit). Headless `-p` never arms it. The threshold is min(window - 33,000, (window - 20,000) x CLAUDE_AUTOCOMPACT_PCT_OVERRIDE): 257,600 at a window of 300,000 on this host, which sets 92, and 267,000 with no override; 67,000 at 100,000 either way (seen live 2026-11-28, CLI 2.1.332, the stream's autocompact_state event, six runs; see [what a compaction costs](23-what-a-compaction-costs.md)); the 271,080 of row 14 was the conversation's size when it fired, not the threshold (the check runs between requests, so one step can carry a conversation past it: inferred, not checked). See [what a compaction costs](23-what-a-compaction-costs.md).
+- trim.pointer covers PowerShell; reads.once cut (ticket 06). Row 9's trim.pointer figures were measured on the 40+40-line code; the trim package (branch ghm/trim, commit 27ab44e, merged in 7451d8c on 2026-11-28) changes it to a byte budget, so they describe that older code, not the new one. On the new code, 3 rounds on haiku of trim-exam.toml (exp 20261128-153952-s28, usage.txt on branch ghm/run-proofs, lines 3458-3463): Bash calls lean-long 3/3/3 against lean-long without trim.pointer 4/3/3, all 6 right, $0.0155 against $0.0151 at list price. A range, and no difference worth having: lean-long's BASH_MAX_OUTPUT_LENGTH=12000 cut the output before any hook saw it.
+
+## Re-seen 2026-11-28: a cold return staged in 7 minutes (finding 2)
+
+Finding 2 is the cost of a return after the cache lapsed. The RUNS package staged it on haiku (CLI 2.1.332): a
+conversation of about 100,000 tokens, CLAUDE_CODE_PROMPT_CACHE_TTL=5m, 400 s idle, 3 seeds per way, list price.
+Rows: workshop/bench/usage.txt on branch ghm/run-idle, lines 3458-3577 (t 14:37-15:11), and the last 16 lines of
+exams.txt there. Plan usage was not read (every row: plan_void "null meter").
+
+| way after the gap | first request after the gap: written to cache (plain input) | whole run | recall /15 |
+|---|---|---|---|
+| stay (no cut) | 100,179 cold; 71,883 and 72,294 with the 28,216-token prefix warm | $0.06-0.08 | 15, 15, 14 |
+| `/compact` | 1,913 (71,329 / 72,031 / 71,692 plain input) | $0.06 | 15, 14, 15 |
+| session-written handoff note, then /clear | 36,662 cold; 8,448 and 8,453 warm | $0.03 | 15, 15, 15 |
+| note written by code, then /clear | 36,667 cold; 8,452 and 8,446 warm | $0.02-0.03 | 12, 14, 13 |
+
+Three seeds are a range, not a measure. The seeds ran side by side, so only seed 1 started fully cold. A
+compaction after the gap does not save the cold cost: it sends the history as plain input instead.
 
 ## Next, best first
 
