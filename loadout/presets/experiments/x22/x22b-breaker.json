@@ -1,0 +1,71 @@
+{
+  "name": "x22b-breaker",
+  "for": "Ticket 22 wave 2 arm, on the long task: lean-long (as upgraded 2026-11-25) with breaker.trip (a command failing the same way three times is refused). Everything else is lean-long.",
+  "pieces": [
+    "deny.base",
+    "tools.lean",
+    "rtk.base",
+    "plugins.lean --off vercel@claude-plugins-official --off expo@claude-plugins-official --off frontend-design@claude-plugins-official --off caveman@caveman --off context7@claude-plugins-official",
+    "graphify.base",
+    "fractal.base",
+    "fractal.rules",
+    "trim.pointer",
+    "packet.state",
+    "compact.window",
+    "cache.keep",
+    "compact.base",
+    "compact.indra",
+    "subagents.base",
+    "breaker.trip"
+  ],
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "12000",
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+    "MAX_MCP_OUTPUT_TOKENS": "8000",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "haiku",
+    "CLAUDE_CODE_SUBAGENT_EFFORT": "medium",
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+    "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
+    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false",
+    "CAVEMAN_DEFAULT_MODE": "off"
+  },
+  "settings": {
+    "promptCacheTtl": "1h",
+    "outputStyle": "Concise",
+    "autoMemoryEnabled": false,
+    "awaySummaryEnabled": false,
+    "skillListingBudgetFraction": 0.03
+  },
+  "judged": {
+    "compact.base": "a compaction's summary is told what to keep (Max's rulings word for word, what is open), so less is read again after it",
+    "subagents.base": "every subagent pays up to 4,000 bytes; it is told the card index, so it reads less than it would by grepping",
+    "CLAUDE_CODE_SUBAGENT_EFFORT": "subagents do reading (step 3), not judgment",
+    "outputStyle": "shorter replies; corrections and error output keep their full length",
+    "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more)",
+    "left out: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70": "compacting earlier means more compactions, and each one rebuilds the cache, the largest cost line (51-62% in task 3)",
+    "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest",
+    "compact.indra": "the compaction summary in indra's form (one-line core, decisions with reasons, details by pointer); ticket 20 finals: median 2% under lean-long, ranges overlap: a tie, so in by judgment (Max, 2026-11-25: \"apply all upgrades\")"
+  },
+  "workflow": [
+    "PRESET x22b-breaker (ticket 22 wave 2 arm on lean-long)",
+    "TOLL = every unit Anthropic bills (input, output, cache writes and reads, thinking, subagents, plan-window use, context bytes) + REPAY (what we pay again when a session forgets). Cut the TOLL; avoid REPAY.",
+    "1. Locate with cards: `fractal.py find`, then `open` one card down. Read by line range, never a whole big file.",
+    "2. Fewer turns: batch independent reads and commands into one message. Every turn re-reads the whole prefix.",
+    "3. Wide reading goes to a subagent (haiku) that returns a card, not the files.",
+    "4. Tests: `pytest -q`; a failing run comes cut to its evidence with a path to the rest. Do not rerun to see more: grep the file.",
+    "5. Task changes: /clear. The state packet brings the work back. No model or effort switch mid-task.",
+    "6. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "outside": [
+    {
+      "needs": "hand:the graphify server",
+      "how": "the first session in the repo may ask whether to use the servers in .mcp.json: say yes"
+    },
+    {
+      "needs": "hand:a conversation that must carry over",
+      "how": "type /mattpocock-skills:handoff yourself before /clear or a new session: Claude may not start that skill"
+    }
+  ],
+  "leaves_out": "helpers, memory notes, the vault, the commit gate; graphify's map at start (cards do it)"
+}

@@ -1,0 +1,221 @@
+"""Reference solution for the hard task (never copied into the work folder). See task/calc.py for the spec."""
+import math
+
+
+KW = ("if", "else", "and", "or", "not")
+
+
+class _P:
+    def __init__(self, s, names):
+        self.s, self.i, self.names, self.live = s, 0, names or {}, True
+
+    def kw(self, w):
+        self.ws()
+        j = self.i + len(w)
+        if self.s.startswith(w, self.i) and (j >= len(self.s) or not (self.s[j].isalnum() or self.s[j] == "_")):
+            self.i = j
+            return True
+        return False
+
+    def dead(self, f):
+        was, self.live = self.live, False
+        try:
+            f()
+        finally:
+            self.live = was
+
+    def cond(self):
+        j, live = self.i, self.live
+        self.dead(self.orx)
+        if not self.kw("if"):
+            self.i = j
+            return self.orx()
+        c = self.orx()
+        if not self.kw("else"):
+            self.ws(); self.err()
+        k = self.i
+        if live and c:
+            self.dead(self.cond)
+            e = self.i
+            self.i = j
+            v = self.orx()
+            self.kw("if"); self.dead(self.orx); self.kw("else"); self.dead(self.cond)
+            return v
+        return self.cond()
+
+    def orx(self):
+        v = self.andx()
+        while self.kw("or"):
+            if self.live and v:
+                self.dead(self.andx)
+            else:
+                v = self.andx()
+        return v
+
+    def andx(self):
+        v = self.notx()
+        while self.kw("and"):
+            if self.live and not v:
+                self.dead(self.notx)
+            else:
+                v = self.notx()
+        return v
+
+    def notx(self):
+        if self.kw("not"):
+            v = self.notx()
+            return (not v) if self.live else None
+        return self.comp()
+
+    def comp(self):
+        a = self.expr()
+        res, first = True, True
+        while True:
+            op = next((o for o in ("<=", ">=", "==", "!=", "<", ">") if self.peek(o)), None)
+            if not op:
+                return a if first else res
+            self.take(op)
+            first = False
+            if self.live and res:
+                b = self.expr()
+                res = {"<": a < b, "<=": a <= b, ">": a > b, ">=": a >= b, "==": a == b, "!=": a != b}[op]
+                a = b
+            else:
+                self.dead(self.expr)
+                res = False if self.live else res
+
+    def ws(self):
+        while self.i < len(self.s) and self.s[self.i].isspace():
+            self.i += 1
+
+    def err(self, i=None):
+        raise ValueError(f"syntax error at {self.i if i is None else i}")
+
+    def peek(self, t):
+        self.ws()
+        return self.s.startswith(t, self.i)
+
+    def take(self, t):
+        if self.peek(t):
+            self.i += len(t)
+            return True
+        return False
+
+    def expr(self):
+        v = self.term()
+        while True:
+            if self.take("+"):
+                b = self.term(); v = v + b if self.live else None
+            elif self.take("-"):
+                b = self.term(); v = v - b if self.live else None
+            else:
+                return v
+
+    def term(self):
+        v = self.unary()
+        while True:
+            if self.peek("**"):
+                return v
+            if self.take("//"):
+                b = self.unary(); v = v // b if self.live else None
+            elif self.take("*"):
+                b = self.unary(); v = v * b if self.live else None
+            elif self.take("/"):
+                b = self.unary(); v = v / b if self.live else None
+            elif self.take("%"):
+                b = self.unary(); v = v % b if self.live else None
+            else:
+                return v
+
+    def unary(self):
+        if self.take("-"):
+            v = self.unary(); return -v if self.live else None
+        if self.take("+"):
+            v = self.unary(); return +v if self.live else None
+        return self.power()
+
+    def power(self):
+        b = self.atom()
+        if self.take("**"):
+            e = self.unary(); return b ** e if self.live else None
+        return b
+
+    def number(self):
+        s, j = self.s, self.i
+        def digits():
+            k = self.i
+            if self.i >= len(s) or not s[self.i].isdigit():
+                self.err()
+            while self.i < len(s) and (s[self.i].isdigit() or (s[self.i] == "_" and self.i + 1 < len(s) and s[self.i + 1].isdigit() and s[self.i - 1].isdigit())):
+                self.i += 1
+            return s[k:self.i]
+        digits()
+        isf = False
+        if self.i < len(s) and s[self.i] == ".":
+            self.i += 1
+            digits()
+            isf = True
+        if self.i < len(s) and s[self.i] in "eE":
+            self.i += 1
+            if self.i < len(s) and s[self.i] in "+-":
+                self.i += 1
+            digits()
+            isf = True
+        t = s[j:self.i].replace("_", "")
+        return float(t) if isf else int(t)
+
+    def atom(self):
+        self.ws()
+        s = self.s
+        if self.i >= len(s):
+            self.err()
+        c = s[self.i]
+        if c.isdigit():
+            return self.number()
+        if c.isalpha() or c == "_":
+            j = self.i
+            if any(self.kw(w) for w in KW):
+                self.err(j)
+            while self.i < len(s) and (s[self.i].isalnum() or s[self.i] == "_"):
+                self.i += 1
+            name = s[j:self.i]
+            if self.take("("):
+                args = [self.cond()]
+                while self.take(","):
+                    args.append(self.cond())
+                if not self.take(")"):
+                    self.ws(); self.err()
+                return self.call(name, args, j) if self.live else None
+            if not self.live:
+                return None
+            if name not in self.names:
+                raise NameError(name)
+            return self.names[name]
+        if self.take("("):
+            v = self.cond()
+            if not self.take(")"):
+                self.ws(); self.err()
+            return v
+        self.err()
+
+    def call(self, name, args, j):
+        if name == "min":
+            return min(args)
+        if name == "max":
+            return max(args)
+        if name == "abs" and len(args) == 1:
+            return abs(args[0])
+        if name == "round" and len(args) in (1, 2):
+            return round(*args) if len(args) == 2 else round(args[0])
+        if name in ("min", "max", "abs", "round"):
+            raise TypeError(name)
+        raise NameError(name)
+
+
+def evaluate(expr, names=None):
+    p = _P(expr, names)
+    v = p.cond()
+    p.ws()
+    if p.i != len(expr):
+        p.err()
+    return v

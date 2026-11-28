@@ -4,7 +4,7 @@ never edit it by hand.
     python <GithubMaster>/workshop/bench/benchGHM.py              # every pair, the named stacks, the selftests
     python <GithubMaster>/workshop/bench/benchGHM.py --stacks     # only the named stacks and their measurements (fast)
     python <GithubMaster>/workshop/bench/benchGHM.py --selftests  # only every piece's own --selftest (seconds)
-    python <GithubMaster>/workshop/bench/benchGHM.py --stack starts/seed/seed.base kits/deny/deny.base ...
+    python <GithubMaster>/workshop/bench/benchGHM.py --stack starts/seed/seed.base kits/limit/deny/deny.base ...
                                                        # install these in order, say whether the stack holds
     python <GithubMaster>/workshop/bench/benchGHM.py --incidents  # type every real mistake in incidents.txt into
                                                        # a real session; about a cent and 20 seconds each
@@ -95,12 +95,12 @@ STARTS = {
 VAULT = ["--templates", "docs/00-templates", "--new-notes", "docs/70-research/ideas"]
 ARGS = {
     "checks/gate/gate.base": ["--check", "python -c pass"],
-    "kits/templates/templates.base": ["--dest", "docs/00-templates"],
-    "kits/obsidian/obsidian.base": VAULT,
-    "kits/obsidian/obsidian.base+dash": VAULT,
-    "kits/graphify/graphify.base": ["--no-graph"],
-    "kits/graphify/graphify.base+map": ["--no-graph"],
-    "kits/plugins/plugins.on": ["--on", "caveman@caveman"],      # for the pair grid, where no stack file names a plugin for it
+    "kits/remember/templates/templates.base": ["--dest", "docs/00-templates"],
+    "kits/remember/obsidian/obsidian.base": VAULT,
+    "kits/remember/obsidian/obsidian.base+dash": VAULT,
+    "kits/find/graphify/graphify.base": ["--no-graph"],
+    "kits/find/graphify/graphify.base+map": ["--no-graph"],
+    "kits/limit/plugins/plugins.on": ["--on", "caveman@caveman"],      # for the pair grid, where no stack file names a plugin for it
 }
 REASONS = [
     (r"already has a layout guard", "duplicate-guard"),
@@ -111,24 +111,24 @@ REASONS = [
 EXPECT = {
     ("starts/seed/seed.base", "guards/layout/layout.project"): "duplicate-guard",
     ("starts/seed/seed.base", "guards/rules/rules.base"): "ok",
-    ("starts/seed/seed.base", "kits/deny/deny.base"): "ok",
-    ("starts/seed/seed.base", "kits/templates/templates.base"): "ok",
-    ("starts/seed/seed.base", "kits/obsidian/obsidian.base"): "ok",
-    ("starts/seed/seed.base", "kits/graphify/graphify.base"): "ok",
+    ("starts/seed/seed.base", "kits/limit/deny/deny.base"): "ok",
+    ("starts/seed/seed.base", "kits/remember/templates/templates.base"): "ok",
+    ("starts/seed/seed.base", "kits/remember/obsidian/obsidian.base"): "ok",
+    ("starts/seed/seed.base", "kits/find/graphify/graphify.base"): "ok",
     ("guards/layout/layout.project", "checks/sweep/sweep.project"): "ok",
-    ("kits/deny/deny.base", "checks/sweep/sweep.project"): "needs-layout.project",
-    ("kits/deny/deny.base", "checks/gate/gate.base"): "ok",
-    ("kits/deny/deny.base", "checks/dupes/dupes.clones"): "needs-dupes.graph",
-    ("kits/deny/deny.base", "checks/rebuild/rebuild.island"): "needs-dupes.graph",
-    ("kits/deny/deny.base", "checks/rebuild/rebuild.judge"): "needs-dupes.graph",
-    ("kits/deny/deny.base", "kits/obsidian/obsidian.base+canvas"): "needs-graphify.base+map",
-    ("kits/graphify/graphify.base+map", "kits/obsidian/obsidian.base+canvas"): "needs-obsidian.base",
+    ("kits/limit/deny/deny.base", "checks/sweep/sweep.project"): "needs-layout.project",
+    ("kits/limit/deny/deny.base", "checks/gate/gate.base"): "ok",
+    ("kits/limit/deny/deny.base", "checks/dupes/dupes.clones"): "needs-dupes.graph",
+    ("kits/limit/deny/deny.base", "checks/rebuild/rebuild.island"): "needs-dupes.graph",
+    ("kits/limit/deny/deny.base", "checks/rebuild/rebuild.judge"): "needs-dupes.graph",
+    ("kits/limit/deny/deny.base", "kits/remember/obsidian/obsidian.base+canvas"): "needs-graphify.base+map",
+    ("kits/find/graphify/graphify.base+map", "kits/remember/obsidian/obsidian.base+canvas"): "needs-obsidian.base",
     ("guards/dupes/dupes.graph", "checks/dupes/dupes.clones"): "first:needs-graphify.base",
-    ("kits/deny/deny.base", "guards/dupes/dupes.graph"): "needs-graphify.base",
-    ("kits/graphify/graphify.base", "guards/dupes/dupes.graph"): "ok",
-    ("kits/graphify/graphify.base+map", "guards/dupes/dupes.graph"): "ok",
-    ("kits/deny/deny.base", "kits/memory/memory.graph"): "needs-memory.base",
-    ("kits/memory/memory.base", "kits/memory/memory.graph"): "ok",
+    ("kits/limit/deny/deny.base", "guards/dupes/dupes.graph"): "needs-graphify.base",
+    ("kits/find/graphify/graphify.base", "guards/dupes/dupes.graph"): "ok",
+    ("kits/find/graphify/graphify.base+map", "guards/dupes/dupes.graph"): "ok",
+    ("kits/limit/deny/deny.base", "kits/remember/memory/memory.graph"): "needs-memory.base",
+    ("kits/remember/memory/memory.base", "kits/remember/memory/memory.graph"): "ok",
 }
 
 
@@ -160,9 +160,18 @@ def pieces_sha(name: str) -> str | None:
     tool = preset_tool()
     digest = hashlib.sha256(tool.preset_path(name).read_bytes())
     for piece in tool.presets()[name]["pieces"]:
-        for path in sorted(p for p in tool.find_piece(piece.split()[0], G).rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+        for path in sorted(p for p in tool.settings_merge.find_piece(piece.split()[0], G).rglob("*") if p.is_file() and "__pycache__" not in p.parts):
             digest.update(path.name.encode() + path.read_bytes())
     return digest.hexdigest()[:12]
+
+
+def evolve_tool():
+    """workshop/bench/evolveGHM.py, loaded by its path: an exam run on an arm may settle a bet written before it."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("evolve_loop", Path(__file__).resolve().parent / "evolveGHM.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def preset_tool():
@@ -199,7 +208,7 @@ def stack_args(name: str) -> dict[str, list]:
 # tool at once. The stack files themselves are proven below them. "project alone" goes through applyGHM.py itself.
 STACKS = {
     "seed alone": ["starts/seed/seed.base"],
-    "lean": ["starts/seed/seed.base", "kits/deny/deny.base", "kits/rtk/rtk.base", "kits/plugins/plugins.lean",
+    "lean": ["starts/seed/seed.base", "kits/limit/deny/deny.base", "kits/shrink/rtk/rtk.base", "kits/limit/plugins/plugins.lean",
              "guards/herdr/herdr.verbs"],
     "knowing": ["starts/seed/seed.base", *stack_file("knowing")],
     "project alone": ["starts/project/project.base"],
@@ -366,10 +375,13 @@ def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, 
         count = size = refused = 0
         began = time.perf_counter()
         for group in settings.get("hooks", {}).get(event, []):
-            if tool and group.get("matcher") and not re.fullmatch(group["matcher"], tool):
+            if tool and group.get("matcher") not in (None, "", "*") and not re.fullmatch(group["matcher"], tool):  # "*": every tool
                 continue
             for hook in group.get("hooks", []):
-                command = shlex.split(hook["command"].replace("$CLAUDE_PROJECT_DIR", repo.as_posix()))
+                line = hook["command"].replace("$CLAUDE_PROJECT_DIR", repo.as_posix())
+                # Claude Code runs a hook through a shell: a line with ; && || (budget.fresh's guard) needs one here too
+                shell = re.search(r";|&&|\|\|", line) and shutil.which("bash")
+                command = [shell, "-c", line] if shell else shlex.split(line)
                 done = subprocess.run(command, input=json.dumps(payload), capture_output=True, text=True, cwd=repo,
                                       env=env, encoding="utf-8", errors="replace")
                 count, size, refused = count + 1, size + len(done.stdout.encode()), refused + (done.returncode == 2)
@@ -415,7 +427,7 @@ def meter(repo: Path, runs: int = 5) -> list[str]:
             for event, tool in METERED:
                 payload = json.dumps(event_payload(work, event, tool))
                 for group in settings.get("hooks", {}).get(event, []):
-                    if tool and group.get("matcher") and not re.fullmatch(group["matcher"], tool):
+                    if tool and group.get("matcher") not in (None, "", "*") and not re.fullmatch(group["matcher"], tool):  # "*": every tool
                         continue
                     for hook in group.get("hooks", []):
                         command = hook.get("command", "").replace("$CLAUDE_PROJECT_DIR", work.as_posix())
@@ -550,9 +562,16 @@ def worktree() -> tuple[int, list[str]]:
         nonlocal count
         with open(repo / ".git" / "info" / "exclude", "a", encoding="utf-8") as handle:
             handle.write(".claude/worktrees/\ngraphify-out/\n")       # as in a checkout the desktop app made worktrees in
-        for args in (["add", "."], ["-c", "user.name=bench", "-c", "user.email=bench@bench", "commit", "-qm", "bench"],
+        # --no-verify: this commit only gives the worktree a HEAD. The copy's own pre-commit gate (GithubMaster's
+        # runs config/checks.txt, the selftests too) is not what is asked here, and when it failed (Windows,
+        # 2026-11-27) no commit was made, no worktree either, and every hook was asked about a folder that did not exist.
+        for args in (["add", "."], ["-c", "user.name=bench", "-c", "user.email=bench@bench", "commit", "--no-verify", "-qm", "bench"],
                      ["worktree", "add", "-q", WORK, "-b", "bench-worktree"]):
-            subprocess.run(["git", *args], cwd=repo, capture_output=True)
+            done = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if done.returncode:
+                found.append(f"{where}: no worktree could be made, so nothing was asked: `git {' '.join(args)}` said "
+                             f"{(done.stderr or done.stdout).strip()[-300:]!r}")
+                return
         work, beside, stem = repo / WORK, Path(code).parent.as_posix(), Path(code).stem
         twin = f"def {name}2(value):\n    return value\n"
         write = lambda rel, text="note\n": lambda base: {"file_path": str(base / rel), "content": text}      # noqa: E731
@@ -615,7 +634,7 @@ def worktree() -> tuple[int, list[str]]:
         for rel in listed.splitlines():                       # this checkout's files as they stand, not its last commit
             if (G.parent / rel).is_file():
                 (repo / rel).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(G.parent / rel, repo / rel)
+                shutil.copy(G.parent / rel, repo / rel)      # with its mode: a hook that runs on Windows runs here too
         subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
         subprocess.run(["git", "config", "core.hooksPath", ".githooks"], cwd=repo, check=True)
         prove("GithubMaster itself", repo, "loadout/applyGHM.py", "read_stack", [])
@@ -641,7 +660,7 @@ def live_secret(repo: Path, tool: str) -> str:
                                "--strict-mcp-config"], cwd=repo, timeout=900, stdin=subprocess.DEVNULL,
                               capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
 
-    for piece in ("kits/subagents/subagents.base", "kits/compact/compact.base"):
+    for piece in ("kits/limit/subagents/subagents.base", "kits/remember/compact/compact.base"):
         install(piece, repo)
     if tool == "Subagent":
         (repo / ".claude/hooks/password_probe.py").write_text(
@@ -873,10 +892,11 @@ def late_turn(said: dict, before: dict) -> dict:
 
 
 def kit(path: str):
-    """A piece's own script under loadout/kits/, loaded by its path (`budget/budget.fresh/fresh_start.py`)."""
+    """A piece's own script under loadout/kits/, loaded by its piece and file (`budget/budget.fresh/fresh_start.py`:
+    the folder before the piece is not read, so the piece is found wherever its group put it)."""
     import importlib.util
 
-    spec = importlib.util.spec_from_file_location(Path(path).stem, G / "kits" / path)
+    spec = importlib.util.spec_from_file_location(Path(path).stem, APPLY.settings_merge.find_piece(Path(path).parent.name) / Path(path).name)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -1060,6 +1080,12 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             f"${spent['cost']:.2f} | {label}" + (f" | arm {arm}" if arm else ""))
     if not quiet:
         print("\n".join(rows + [line]))
+        loop = evolve_tool()
+        bets = loop.read_changes()
+        waiting = [b["id"] for b in bets if b["type"] == "bet" and b["arm"] == arm and b["sheet"] == label
+                   and not any(s["id"] == b["id"] for s in bets if s["type"] == "settled")]
+        if waiting and record is not None:
+            print(f"open bets on {arm} here: {', '.join(waiting)}. Run: python -B workshop/bench/evolveGHM.py settle")
     if record is not None:
         old = record.read_text(encoding="utf-8") if record.is_file() else (
             "# Every memory exam, one line a run, appended by benchGHM.py --exam. Never edited by hand.\n")
@@ -1160,11 +1186,11 @@ def armer_cases(repo: Path) -> dict[str, tuple[str, list, list]]:
     ask = lambda path, **how: {"hook_event_name": "PreToolUse", "session_id": "armer", "tool_name": "Read",  # noqa: E731
                                "tool_input": {"file_path": str(path), **how}}
     return {
-        "kits/trim/trim.pointer": ("trim_pointer.py", [[shell("a line of output\n" * 3000)]], [[shell("ok\n")], [shell("a line\n" * 100)]]),
-        "kits/reads/reads.once": ("read_once.py", [[read("armer-a", "a.py", body), read("armer-a", "a.py", body)]],
+        "kits/shrink/trim/trim.pointer": ("trim_pointer.py", [[shell("a line of output\n" * 3000)]], [[shell("ok\n")], [shell("a line\n" * 100)]]),
+        "kits/find/reads/reads.once": ("read_once.py", [[read("armer-a", "a.py", body), read("armer-a", "a.py", body)]],
                                   [[read("armer-b", "a.py", body)], [read("armer-c", "a.py", body), read("armer-c", "a.py", other)],
                                    [read("armer-d", "a.py", body), read("armer-d", "b.py", body)]]),
-        "kits/reads/reads.outline": ("read_outline.py", [[ask(big)]], [[ask(big, offset=1, limit=50)], [ask(small)]]),
+        "kits/find/reads/reads.outline": ("read_outline.py", [[ask(big)]], [[ask(big, offset=1, limit=50)], [ask(small)]]),
     }
 
 
@@ -1758,8 +1784,8 @@ def ttl(paths: list[Path], write_1h: float = 2.0, write_5m: float = 1.25, read: 
 
 # The hooks that answer from what a tool call was given and what it returned, and so can be asked again about calls
 # already made. Each has reply(told, ...): the function its own hook runs.
-HINDSIGHT = {"trim.same": "kits/trim/trim.same/trim_same.py", "trim.pointer": "kits/trim/trim.pointer/trim_pointer.py",
-             "reads.once": "kits/reads/reads.once/read_once.py", "breaker.trip": "guards/breaker/breaker.trip/breaker_trip.py",
+HINDSIGHT = {"trim.same": "kits/shrink/trim/trim.same/trim_same.py", "trim.pointer": "kits/shrink/trim/trim.pointer/trim_pointer.py",
+             "reads.once": "kits/find/reads/reads.once/read_once.py", "breaker.trip": "guards/breaker/breaker.trip/breaker_trip.py",
              "loop.cycle": "guards/loop/loop.cycle/loop_cycle.py"}
 
 
@@ -2110,7 +2136,7 @@ def write_map(names: list[str], cells: dict[tuple[str, str], str], check: bool =
     (workshop/vaults/pieces/pieces.canvas): every piece, what its own docstring says it is, what it refuses
     to go without, and the stacks that hold it. Both are written from a grid, never by hand. With check=True
     nothing is written: it returns the pages that would change, which is how a stale map fails a commit."""
-    sys.path.insert(0, str(G / "kits" / "obsidian" / "obsidian.base+canvas"))
+    sys.path.insert(0, str(APPLY.settings_merge.find_piece("obsidian.base+canvas")))
     import canvas_map
 
     stacks = {path.stem: stack_file(path.stem) for path in sorted((G / "stacks").glob("*.txt"))}
