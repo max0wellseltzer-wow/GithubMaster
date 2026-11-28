@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[3]))
+sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))   # loadout/, at any depth
 import settings_merge  # noqa: E402
 
 HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/trim_blob.py"'
@@ -20,7 +20,7 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/trim_blob.py"'
 
 def install(repo: Path) -> None:
     settings_merge.place(HERE, repo, "trim_blob.py")
-    settings_merge.ignore(repo, ["scratch/"], "kits/trim/trim.blob")
+    settings_merge.ignore(repo, ["scratch/"], "kits/shrink/trim/trim.blob")
     settings_merge.merge(Path(repo).resolve(), {
         "PostToolUse": [{"matcher": "Bash|PowerShell", "hooks": [{"type": "command", "command": HOOK}]}],
     })
