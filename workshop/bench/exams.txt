@@ -677,3 +677,11 @@
 2026-11-28T15:42 | /home/user/GithubMaster/.claude/worktrees/w-longtask | fable | 1/1 right | 0 no key | 0 no answer | 2,759,303 tokens | 1070 s | $5.75 | long-cloud-exam.toml 41c490ca1cc6 | arm lean-long
 2026-11-28T16:01 | /home/user/GithubMaster/.claude/worktrees/w-longtask | fable | 1/1 right | 0 no key | 0 no answer | 4,000,104 tokens | 1075 s | $5.93 | long-cloud-exam.toml 41c490ca1cc6 | arm bare
 2026-11-28T16:26 | /home/user/GithubMaster/.claude/worktrees/w-longtask | fable | 1/1 right | 0 no key | 0 no answer | 2,836,476 tokens | 1357 s | $6.06 | long-cloud-exam.toml 41c490ca1cc6 | arm lean-long
+2026-11-28T17:13 | /home/user/GithubMaster/.claude/worktrees/w-harder | haiku | 0/1 right | 0 no key | 0 no answer | 3,168,167 tokens | 712 s | $0.09 | hard-cloud-exam.toml 02fa21e8c612 | arm bare
+2026-11-28T17:35 | /home/user/GithubMaster/.claude/worktrees/w-harder | haiku | 1/1 right | 0 no key | 0 no answer | 2,941,920 tokens | 682 s | $0.10 | hard-cloud-exam.toml ca5f63e5374a | arm bare
+2026-11-28T17:48 | /home/user/GithubMaster/.claude/worktrees/w-harder | haiku | 0/1 right | 0 no key | 0 no answer | 3,251,998 tokens | 625 s | $0.10 | hard-cloud-exam.toml 47c875940bde | arm bare
+2026-11-28T18:13 | /home/user/GithubMaster/.claude/worktrees/w-harder | haiku | 0/1 right | 0 no key | 0 no answer | 4,433,252 tokens | 1038 s | $0.12 | hard-cloud-exam.toml a7f7a5158129 | arm bare
+2026-11-28T18:32 | /home/user/GithubMaster/.claude/worktrees/w-harder | fable | 1/1 right | 0 no key | 0 no answer | 2,814,078 tokens | 995 s | $4.36 | hard-cloud-exam.toml a7f7a5158129 | arm bare
+2026-11-28T19:01 | /home/user/GithubMaster/.claude/worktrees/w-harder | haiku | 1/1 right | 0 no key | 0 no answer | 5,068,507 tokens | 1180 s | $0.14 | hard-cloud-exam.toml 8e71d8ac994f | arm bare
+2026-11-28T19:41 | /home/user/GithubMaster/.claude/worktrees/w-harder | haiku | 0/1 right | 0 no key | 0 no answer | 5,958,639 tokens | 1747 s | $0.22 | hard-cloud-exam.toml b5fe6efdc853 | arm bare
+2026-11-28T20:11 | /home/user/GithubMaster/.claude/worktrees/w-harder | fable | 1/1 right | 0 no key | 0 no answer | 3,367,167 tokens | 1660 s | $8.53 | hard-cloud-exam.toml b5fe6efdc853 | arm bare
