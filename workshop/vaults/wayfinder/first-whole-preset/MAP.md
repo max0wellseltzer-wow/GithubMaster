@@ -52,6 +52,7 @@ settings, by more than one measure.
 - [Cross-bred stacks across a /clear](21-syn.md): on sonnet no cross beats lean-long; lean-long 44% under bare.
 - [Caveman by hook](22-caveman-by-hook.md): the plugin wins only on long talks (lean-talk); ties on build work.
 - [TOLL and REPAY](23-toll-and-repay.md): 77 arms; only the 5-minute cache wins, on runs nobody pauses: lean-short, 19% under lean-long.
+- [REPAY under compaction](24-repay-under-compaction.md): a task that compacts 5-9 times; compact.indra saves 19%; the read ledger costs (its recall feeds the next compaction).
 
 ## Not yet specified
 

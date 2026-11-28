@@ -11,7 +11,8 @@ compaction keeps only a summary of them. nearest: packet.state (a state packet o
 by code at Stop and PreCompact); delta: the reads, file by file with their ranges, which no packet holds. nearest:
 compact.base (what the summary must keep, and the uncommitted files); delta: what was read, not only what changed.
 Cost every session: nothing at a fresh start; one hook process after each read or edit; after a compaction at most
-40 lines. Stacks on anything. Safe to run again. Not yet measured on the bench (ticket 22).
+40 lines. Stacks on anything. Safe to run again. Measured (ticket 24, a task compacting 5-9 times): COSTS, +35% median on lean-long; what it gives back fills the
+context, so the next compaction comes sooner. A stackable, in no preset.
 """
 
 import shutil
