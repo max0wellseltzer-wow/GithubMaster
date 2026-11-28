@@ -50,10 +50,16 @@ def run(reply) -> None:
     sys.exit(0)
 
 
+PLACE = ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_PREFIX", "GIT_OBJECT_DIRECTORY")
+
+
 def git(top, *args: str) -> str:
+    """git run in `top`. The variables git exports to its own hooks (a gate run from pre-commit has GIT_INDEX_FILE)
+    are dropped, so the folder alone decides which repo is meant and a selftest's sandbox never reaches the real one."""
+    env = {k: v for k, v in os.environ.items() if k not in PLACE}
     try:
         return subprocess.run(["git", *args], cwd=str(top), capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=60).stdout
+                              errors="replace", timeout=60, env=env).stdout
     except (OSError, subprocess.SubprocessError):
         return ""
 
@@ -140,6 +146,9 @@ def selftest() -> int:
     bad += ["deny lost its reason"] * (deny("x")["hookSpecificOutput"]["permissionDecisionReason"] != "x")
     bad += ["replace lost stderr"] * (replace({"stderr": "e"}, "n")["hookSpecificOutput"]["updatedToolOutput"]
                                       != {"stderr": "e", "stdout": "n"})
+    os.environ["GIT_INDEX_FILE"] = str(top / "elsewhere")
+    bad += ["a hook's GIT_INDEX_FILE reached the sandbox"] * ("README.md" not in git(top, "ls-files"))
+    del os.environ["GIT_INDEX_FILE"]
     bad += ["command not read"] * (command({"tool_input": {"command": "ls"}}) != "ls")
     return report("HOOKKIT", bad)
 
