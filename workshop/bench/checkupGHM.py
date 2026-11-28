@@ -150,6 +150,8 @@ def in_place() -> list:
 
 PROJECT = {     # hook files that serve the repository and not one checkout of it, and why: these do not turn to a worktree
     "rtk_guard.py": "reads the permission rules in force, which are the main checkout's",
+    "read_ledger.py": "keeps one file a session, named by its session_id, under the main checkout's .claude/ledger/: it judges no checkout",
+    "stop_decider.py": "keeps one flag a session, named by its session_id, under the main checkout's .claude/ledger/: it judges no checkout",
     "subagent_start.py": "runs the main checkout's SessionStart hooks and hands each the event, so each turns for itself",
     "skills_start.py": "prints the repo's list of skills, which is the owner's and the same in every checkout",
     "forced_rules.py": "prints the repo's forced languages (.claude/forced/), which are the owner's and the same in every checkout",

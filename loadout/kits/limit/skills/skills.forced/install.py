@@ -1,6 +1,7 @@
 """Max's saving languages made constant in a repo: a hook applies them, Claude does not choose them.
 
     python <GithubMaster>/loadout/kits/limit/skills/skills.forced/install.py <repo> --skill <name> [--skill <name> ...]
+    python <GithubMaster>/loadout/kits/limit/skills/skills.forced/install.py <repo> --rule <name> [--rule <name> ...]
     python install.py --selftest
 
 skills.lang lists a language; a listed skill is used only when Claude picks it (race-indra, listed: +2% against
@@ -11,6 +12,8 @@ language must be named: forcing all eight at once is never the default. Cost: th
 (sutra about 3,600; longrun about 14,900, cut to 6,000). One hook for any number of languages, so it stacks
 with itself and with skills.lang. A name the vault does not have is refused before anything is written. Safe to
 run again: a page that changed in the vault replaces the copy. Not yet measured on the bench (ticket 20).
+--rule forces a page of workshop/vaults/rules/ the same way (ticket 22): one rule a file, written for a cost the
+deep mine found, or a copy of one of Max's harnesses. --skill and --rule may be given together.
 """
 
 import re
@@ -25,6 +28,11 @@ import settings_merge  # noqa: E402
 
 LANG = settings_merge.piece(settings_merge.find_piece("skills.lang") / "install.py")   # one list of languages
 VAULT, languages = LANG.VAULT, LANG.languages
+RULES = VAULT.parent / "rules"
+
+
+def rules() -> list[str]:
+    return sorted(page.stem for page in RULES.glob("*.md") if page.name != "VAULT.md")
 HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/forced_rules.py"'
 
 
@@ -33,22 +41,24 @@ def body(page: Path) -> str:
     return re.sub(r"\A---\n.*?\n---\n+", "", page.read_text(encoding="utf-8"), flags=re.S)
 
 
-def install(repo: Path, skills: list[str]) -> list[str]:
-    if not skills:
-        raise SystemExit("REFUSED: name each language to force with --skill; forcing all is never the default.")
-    missing = [name for name in skills if name not in languages()]
+def install(repo: Path, skills: list[str], rules_named: list[str] | None = None) -> list[str]:
+    rules_named = rules_named or []
+    if not skills and not rules_named:
+        raise SystemExit("REFUSED: name each language to force with --skill (or a rule with --rule); forcing all is never the default.")
+    missing = [name for name in skills if name not in languages()] + [f"rule {name}" for name in rules_named if name not in rules()]
     if missing:
-        raise SystemExit(f"REFUSED: not in {VAULT}: {', '.join(missing)}. It has: {', '.join(languages())}.")
+        raise SystemExit(f"REFUSED: not in {VAULT} or {RULES}: {', '.join(missing)}. Languages: {', '.join(languages())}. "
+                         f"Rules: {', '.join(rules())}.")
     repo = Path(repo).resolve()
-    for name in skills:
+    for name, page in [(n, VAULT / f"{n}.md") for n in skills] + [(f"rule-{n}", RULES / f"{n}.md") for n in rules_named]:
         target = repo / ".claude" / "forced" / f"{name}.md"
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(body(VAULT / f"{name}.md"), encoding="utf-8", newline="\n")
+        target.write_text(body(page), encoding="utf-8", newline="\n")
     dest = repo / ".claude" / "hooks" / "forced_rules.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "forced_rules.py", dest)
     settings_merge.merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": HOOK}]}]})
-    return skills
+    return skills + [f"rule {n}" for n in rules_named]
 
 
 def selftest() -> int:
@@ -74,6 +84,13 @@ def selftest() -> int:
                           capture_output=True, text=True, encoding="utf-8").stdout
     context = json.loads(said)["hookSpecificOutput"]["additionalContext"] if said.strip() else ""
     bad += ["the hook does not give both languages"] * ("## sutra (forced)" not in context or "## indra (forced)" not in context)
+    install(repo, [], ["batch"])
+    bad += ["a rule was not forced"] * (not (repo / ".claude" / "forced" / "rule-batch.md").is_file())
+    try:
+        install(repo, [], ["no-such-rule"])
+        bad.append("a rule the folder does not have was accepted")
+    except SystemExit:
+        pass
     bad += ["the hook script's own test fails"] * subprocess.run(
         [sys.executable, "-S", "-B", str(HERE / "forced_rules.py"), "--selftest"], capture_output=True).returncode
     for item in bad:
@@ -87,10 +104,11 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("repo", nargs="?", type=Path)
     ap.add_argument("--skill", action="append", default=[], metavar="NAME", help="one language to force; again for more")
+    ap.add_argument("--rule", action="append", default=[], metavar="NAME", help="one rule of workshop/vaults/rules to force")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
         sys.exit(selftest())
     if a.repo is None:
         ap.error("a repo is required (or --selftest)")
-    print("skills.forced: " + ", ".join(install(a.repo, a.skill)))
+    print("skills.forced: " + ", ".join(install(a.repo, a.skill, a.rule)))

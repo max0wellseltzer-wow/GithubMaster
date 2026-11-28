@@ -27,8 +27,16 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `max` | a laid-out project should get every tool at its fullest: `full`, plus the fractal cards, the vault as a canvas, one graph across repos, memory notes tied to the files they name, the library skills, the doctor, short output and a kept prompt cache |
 | `judged` | rebuilds have happened there: `guarded` plus the small-model judge. It spends tokens |
 | `project` | never by hand: `project.base` applies it |
+| `rhythm` | on top of any stack or preset: one goal per session, a shutdown note, a fresh start when it is cheaper, /clear at a mark |
+| `meters` | on top of any: what sessions cost and whether a number is true (bill, meter, cap, counts, cache probe and lint, ledger) |
+| `quality` | on top of any: the same failure three times refused, a file edited back and forth refused, a savepoint each prompt, the cheapest falsifying test first |
+| `memory-lab` | on top of any: dated memory notes held to a form, loaded in tiers, with as-of answers |
+| `toolbox` | on top of any: code that answers what a model would read for (definitions map, changed files, trigram and Bloom indexes, chunk store) |
 
 Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
+
+Every usage, memory and quality technique past sessions found, what it measured and the command that installs
+it: `workshop/vaults/wayfinder/first-whole-preset/23-every-saver-saved.md`.
 
 ## What is where
 
@@ -40,7 +48,8 @@ Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
 
 A handoff note that must outlive its session goes in the `perm handoffs` vault under `workshop/vaults/`, named as its `VAULT.md`
-says; a file left in Windows Temp can be deleted by disk cleanup. Nothing there is read at session start.
+says; a file left in Windows Temp can be deleted by disk cleanup. It is GithubMaster's one handoff folder:
+`cache.handoff` writes there, and `packet.state` names the newest dated note at session start.
 Max's rulings on how to work here are in `loadout/practices/README.md`.
 
 A file whose name ends in `GHM` is a tool of GithubMaster itself, so it is never mistaken for a tool of the
@@ -86,13 +95,13 @@ A piece is found by its name alone (`rtk.base`), so a stack or workspace that re
 | `kits/find/` | read less to find things | fractal, graphify, index, reads, recall, route |
 | `kits/shrink/` | shorter output and replies | rtk, trim, caveman |
 | `kits/remember/` | state across clears and sessions | memory, packet, savepoint, compact, shutdown, obsidian, templates |
-| `kits/limit/` | what a session may spend or use | budget, cache, deny, goal, plugins, tools, skills, subagents |
-| `kits/test/` | tests, bug hunting, run records | tests, lift, bisect, ledger |
+| `kits/limit/` | what a session may spend or use | budget, cache, deny, goal, plugins, tools, skills, subagents, run |
+| `kits/test/` | tests, bug hunting, run records | tests, lift, bisect, ledger, stop |
 
 ### Which preset for which situation
 
 A saving is not universal: what pays on a long session can cost more on a two-prompt one.
-`loadout/presets/use/` holds these; `loadout/presets/experiments/<family>/` holds bench arms (race, cross, heir, syn,
+`loadout/presets/use/` holds these; `loadout/presets/experiments/<family>/` holds bench arms (race, cross, heir, syn, x, x22, lean-max,
 t20, t22), each testing one idea against a `use/` preset. A preset is named by its file name alone, in any folder.
 
 | Situation | Preset | Why (its own `for`) |
@@ -223,8 +232,9 @@ Newport's Deep Work (one task per block, a shutdown ritual) and what models meas
 |---|---|
 | `goal.line` | a message starting `goal: <one line> \| done: <command>` fences the session: said back once, said again after a compaction, kept by the summary. A second goal in one session is named as one |
 | `shutdown.stub` | at session end and at `/clear`, writes facts to resume from (goal, commits, uncommitted files, the last reply's OPEN lines) into the checkout's git folder; the next fresh session is shown it once |
+| `shutdown.stub+ask` | the same, and at Stop sends a session back once when it leaves files uncommitted and its last reply has no RESULT / FILES / OPEN / Next line, so the stub carries the session's own words on what is left |
 
-Both are in `full`, and so in `knowing`. Numbers come before any rule built on them: `loadout/usageGHM.py` and `benchGHM.py --meter` measure; the owner sets the lines.
+Both are in the `rhythm` stack, not in `full`: whether they join `full` is the owner's call (merge 6152384). Numbers come before any rule built on them: `loadout/usageGHM.py` and `benchGHM.py --meter` measure; the owner sets the lines.
 
 ## The doctor
 
