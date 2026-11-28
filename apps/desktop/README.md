@@ -65,18 +65,17 @@ Keyring or KWallet); without one, Keys shows the keychain's error.
 
 ## Updates: one-time setup before the first release
 
-The updater is wired but not active. Until the steps below are done, "Check for updates" says the check is not set up
-yet and nothing crashes.
+The public key is in `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`). Its private key is not in this
+repository: it goes in two GitHub secrets, `TAURI_SIGNING_PRIVATE_KEY` (the key file's text) and
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (its password). Never commit the private key.
 
-1. Make the signing keys: `npx @tauri-apps/cli signer generate -w ~/.tauri/githubmaster.key`.
-2. Replace the placeholder `plugins.updater.pubkey` in `src-tauri/tauri.conf.json` with the public key the command prints.
-3. Save the private key file's contents as the GitHub secret `TAURI_SIGNING_PRIVATE_KEY` (and the password, if one was set,
-   as `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`). Never commit the private key.
-4. Set `bundle.createUpdaterArtifacts` to `true` in `src-tauri/tauri.conf.json`. It is `false` now so that `npm run build`
-   works without the key. With it `true`, the build signs each installer.
-5. Publish a release whose assets include `latest.json` at
-   `https://github.com/max0wellseltzer-wow/GithubMaster/releases/latest/download/latest.json`. The `tauri-apps/tauri-action`
-   GitHub Action does this when it runs on a tag, with the secret above in its environment.
+`npm run build` here makes unsigned installers and needs no key. The release (`.github/workflows/release.yml`, on a
+`v*` tag) adds `src-tauri/tauri.release.conf.json`, which turns on `bundle.createUpdaterArtifacts`: each installer is
+signed with the secrets, and `latest.json` is published at
+`https://github.com/max0wellseltzer-wow/GithubMaster/releases/latest/download/latest.json`, where the app looks.
+
+A lost private key cannot be recovered: make a new pair (`npx @tauri-apps/cli signer generate -w <file>`), put the new
+public key in `tauri.conf.json` and the new secrets on GitHub. Apps already installed then need one manual reinstall.
 
 ## Icons
 
