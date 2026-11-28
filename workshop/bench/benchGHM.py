@@ -517,6 +517,13 @@ def selftests() -> list[tuple[str, bool]]:
                                   encoding="utf-8", errors="replace",       # a session's project dir would aim a selftest's hooks at the real repo
                                   env={k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"})
             out.append((path.relative_to(G).as_posix(), done.returncode == 0))
+    for name in ("pair_verdict", *(tool for _, tool, _ in SIDE)):     # the tools beside this file, each by its own --selftest
+        path = Path(__file__).with_name(name + ".py")
+        if path.is_file():
+            done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace",
+                                  env={k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"})
+            out.append(("bench " + name, done.returncode == 0))
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))

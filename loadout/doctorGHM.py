@@ -298,10 +298,14 @@ def levers(repo: Path, parsed: dict, entries: list, environ: dict | None = None,
     window = merged.get("autoCompactWindow") or env.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW")
     pct = env.get("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE") or (start or {}).get("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE")
     size = env.get("GHM_HANDOFF_SIZE", "270000")
-    if handoff and merged.get("autoCompactEnabled") is not False and str(window).isdigit() and str(pct).isdigit() and size.isdigit():
-        threshold = (int(window) - 20000) * int(pct) // 100
+    if handoff and merged.get("autoCompactEnabled") is not False and str(window).isdigit() and size.isdigit():
+        # the CLI's own rule, read off its autocompact_state event 2026-11-28 (2.1.332): the window less 20,000, then
+        # 13,000 under that, or that times the override where it is lower (100,000 -> 67,000; 300,000 -> 267,000, at 92% 257,600)
+        whole = int(window) - 20000
+        threshold = min(whole - 13000, whole * int(pct) // 100) if str(pct).isdigit() else whole - 13000
+        how = f"x {pct}%" if str(pct).isdigit() and threshold < whole - 13000 else "less 13,000"
         if threshold < int(size):
-            out.append(f"clash       compaction comes at {threshold:,} tokens ((autoCompactWindow {int(window):,} - 20,000) x {pct}%), "
+            out.append(f"clash       compaction comes at {threshold:,} tokens ((autoCompactWindow {int(window):,} - 20,000) {how}), "
                        f"before cache.handoff's size check at {int(size):,} (GHM_HANDOFF_SIZE): the handoff never speaks "
                        f"for size. Lower GHM_HANDOFF_SIZE or raise the window")
     fraction = merged.get("skillListingBudgetFraction")
@@ -583,6 +587,8 @@ def selftest() -> int:
                   ("a limit other than the installer's is told", has("limit", "timeout 90")),
                   ("idleCompaction beside the idle handoff is a clash", has("clash", "idleCompaction")),
                   ("257,600 under 270,000 is a clash", has("clash", "257,600")),
+                  ("with no override the CLI's own 267,000 is a clash", any(line.startswith("clash") and "267,000" in line for line in levers(
+                      ws, planted, [], environ={HOSTED: "1", "PATH": os.environ.get("PATH", "")}, start={HOSTED: "1"}, procs=[]))),
                   ("a 0.03 listing fraction is not a cap", has("setting", "no cap")),
                   ("ENABLE_TOOL_SEARCH=false is told", has("setting", "ENABLE_TOOL_SEARCH")),
                   ("a handoff folder that is not there is told", has("folder", "/proc/nope")),
