@@ -1,8 +1,15 @@
 diff --git a/loadout/usageGHM.py b/loadout/usageGHM.py
-index 4a8ba0f..473187c 100644
+index 4a8ba0f..a97c5d8 100644
 --- a/loadout/usageGHM.py
 +++ b/loadout/usageGHM.py
-@@ -41,7 +41,8 @@ import os
+@@ -36,12 +36,15 @@ Per session:
+ from __future__ import annotations
+ 
+ import argparse
++import csv
++import io
+ import json
+ import os
  import re
  import subprocess
  import sys
@@ -12,19 +19,21 @@ index 4a8ba0f..473187c 100644
  from pathlib import Path
  
  sys.dont_write_bytecode = True     # it loads other tools, and must leave no cache among the code, even when run without -B
-@@ -52,6 +53,11 @@ FLOOR = 20_000          # a cold call smaller than this is not worth naming (cac
+@@ -52,6 +55,13 @@ FLOOR = 20_000          # a cold call smaller than this is not worth naming (cac
  TTL_1H, TTL_5M = 3600, 300
  WRITE_5M, WRITE_1H = 1.25, 2.0
  GOAL = re.compile(r"\A\s*goal\s*:", re.I)
 +PRICES = {"opus": (5, 25), "sonnet": (3, 15), "haiku": (1, 5)}    # dollars per million tokens: in, out
 +PRICES_FROM = {date(2026, 12, 1): {"opus": (4, 20), "sonnet": (3, 15), "haiku": (0.8, 4)}}   # from that UTC day on
++RATES = (125, 200, 10)        # hundredths of the input price: a 5-minute cache write, a 1-hour one, a cache read
++RATES_FROM = {date(2027, 1, 1): (125, 180, 8)}      # from that UTC day on
 +ZONE = re.compile(r"([+-])(\d{2}):(\d{2})\Z")
 +AMOUNT = re.compile(r"\d+(\.\d{1,9})?\Z")
 +DAY = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
  
  
  def project_dirs(repo: Path) -> list[Path]:
-@@ -115,29 +121,79 @@ def message_text(content) -> str:
+@@ -115,29 +125,82 @@ def message_text(content) -> str:
      return ""
  
  
@@ -70,8 +79,11 @@ index 4a8ba0f..473187c 100644
 +        return 0
 +    wrote, hour = written(usage)
 +    tenths = [round(10 * each) for each in price]
-+    return (tenths[0] * (100 * whole(usage, "input_tokens") + 125 * (wrote - hour) + 200 * hour
-+                         + 10 * whole(usage, "cache_read_input_tokens")) + tenths[1] * 100 * whole(usage, "output_tokens"))
++    day = utc_day(at)
++    later = [start for start in RATES_FROM if day is not None and start <= day]
++    short, long, read = RATES_FROM[max(later)] if later else RATES
++    return (tenths[0] * (100 * whole(usage, "input_tokens") + short * (wrote - hour) + long * hour
++                         + read * whole(usage, "cache_read_input_tokens")) + tenths[1] * 100 * whole(usage, "output_tokens"))
 +
 +
 +def cost_of(usage: dict, model: str, at: datetime | None = None) -> float:
@@ -116,7 +128,7 @@ index 4a8ba0f..473187c 100644
          row["began"] = row["began"] or at
      for item in lines:
          kind, message = item.get("type"), item.get("message") if isinstance(item.get("message"), dict) else {}
-@@ -158,11 +214,15 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
+@@ -158,11 +221,15 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
              said = item["attachment"]
              if str(said.get("type", "")).startswith("hook"):
                  row["hooks"] += len(str(said.get("content") or said.get("stdout") or ""))
@@ -135,7 +147,7 @@ index 4a8ba0f..473187c 100644
      return row
  
  
-@@ -182,34 +242,123 @@ def share(row: dict) -> str:
+@@ -182,34 +249,135 @@ def share(row: dict) -> str:
      return f"{100 * row['weight_write'] / spent:.0f}%" if spent else "-"
  
  
@@ -199,7 +211,7 @@ index 4a8ba0f..473187c 100644
  
 -def by_week(rows: list[dict]) -> list[dict]:
 -    weeks: dict[str, dict] = {}
-+def by_span(rows: list[dict], span: str, tz: tzinfo = timezone.utc) -> list[dict]:
++def by_span(rows: list[dict], span: str, tz: tzinfo = timezone.utc, first: str = "mon") -> list[dict]:
 +    """One row per day or per week (it starts on Monday) of UTC or of `tz`, oldest first, the undated one last."""
 +    spans: dict[str, dict] = {}
      for row in rows:
@@ -208,7 +220,7 @@ index 4a8ba0f..473187c 100644
 -        week = weeks.setdefault(label, {key: 0 for key in row} | {"label": label, "session": "", "began": began})
 +        day = utc_day(row["began"], tz)
 +        label = ("undated" if day is None else day.strftime("%Y-%m-%d") if span == "day"
-+                 else (day - timedelta(days=day.weekday())).strftime("week of %Y-%m-%d"))
++                 else (day - timedelta(days=(day.weekday() + (first == "sun")) % 7)).strftime("week of %Y-%m-%d"))
 +        one = spans.setdefault(label, {key: 0 for key in row} | {"label": label, "session": "", "began": row["began"]})
          for key, value in row.items():
              if isinstance(value, (int, float)) and key != "began":
@@ -270,10 +282,22 @@ index 4a8ba0f..473187c 100644
 +                    "stub": bool(row["stub"]) if label == "session" else int(row["stub"]), "back": row["back"],
 +                    "hooks": row["hooks"], "results": row["results"], "skills": row["skills"]})
 +    return out
++
++
++def as_csv(found: list[dict], columns: list[str]) -> str:
++    """Rows of --json as CSV: a header, then a line a row; nothing for null, 1 or 0 for true or false, cost with 4 decimals."""
++    def cell(key: str, value) -> str:
++        return ("" if value is None else f"{value:.4f}" if key == "cost" else str(int(value)) if isinstance(value, bool)
++                else f"{value['count']}:{value['tokens']}" if isinstance(value, dict) else str(value))
++    held = io.StringIO()
++    put = csv.writer(held, lineterminator="\n")
++    put.writerow(columns)
++    put.writerows([cell(key, row[key]) for key in columns] for row in found)
++    return held.getvalue().rstrip("\n")
  
  
  def scoreboard(rows: list[dict]) -> list[str]:
-@@ -221,6 +370,7 @@ def scoreboard(rows: list[dict]) -> list[str]:
+@@ -221,6 +389,7 @@ def scoreboard(rows: list[dict]) -> list[str]:
      many = sum(1 for row in rows if row["goals"] > 1)
      stubbed = sum(1 for row in rows if row["stub"])
      spent = total["weight_write"] + total["weight_read"]
@@ -281,7 +305,7 @@ index 4a8ba0f..473187c 100644
      return [f"Scoreboard over {len(rows)} sessions (lead measures; {settings_merge.owner()} sets any line to hold them to):",
              f"  one goal (a fenced block):       {100 * one // n}% of sessions; more than one goal: {100 * many // n}%",
              f"  ended with a shutdown stub:      {100 * stubbed // n}%",
-@@ -229,7 +379,9 @@ def scoreboard(rows: list[dict]) -> list[str]:
+@@ -229,7 +398,9 @@ def scoreboard(rows: list[dict]) -> list[str]:
              "  cache writes' share of cache:    -",
              f"  sent back by a Stop hook:        {total['back']}",
              f"  helpers:                         {total['helpers']}, {k(total['helper_tokens'])} tokens",
@@ -292,7 +316,7 @@ index 4a8ba0f..473187c 100644
  
  
  def selftest() -> int:
-@@ -263,7 +415,7 @@ def selftest() -> int:
+@@ -263,7 +434,7 @@ def selftest() -> int:
          if share(row) != "99%":          # writes 123,000 x2 against reads 30,000 x0.05 = 1,500
              problems.append(f"the cache writes' share came out {share(row)}, not 99%")
          rendered = "\n".join(table([row], "session") + table(by_week([row]), "week") + scoreboard([row]))
@@ -301,7 +325,7 @@ index 4a8ba0f..473187c 100644
              if want not in rendered:
                  problems.append(f"the report does not say {want!r}")
      for line in problems:
-@@ -280,18 +432,82 @@ def main() -> int:
+@@ -280,18 +451,92 @@ def main() -> int:
      ap.add_argument("repo")
      ap.add_argument("--last", type=int, default=15, help="sessions shown (default 15)")
      ap.add_argument("--week", action="store_true", help="one row per week")
@@ -315,6 +339,9 @@ index 4a8ba0f..473187c 100644
 +    ap.add_argument("--tz", help="days, weeks and shown times go by this offset (+HH:MM or -HH:MM) instead of UTC")
 +    ap.add_argument("--min-cost", help="only sessions that cost at least this many dollars")
 +    ap.add_argument("--sort", choices=("when", "cost", "calls"), default="when", help="the order of the rows")
++    ap.add_argument("--week-start", choices=("mon", "sun"), help="with --week: the day a week starts on")
++    ap.add_argument("--csv", action="store_true", help="the rows as CSV")
++    ap.add_argument("--top", help="only the first N rows, after --sort")
 +    words = sys.argv[1:]
 +    for at in [n for n, word in enumerate(words[:-1]) if word == "--tz"][::-1]:      # `--tz -05:00`: argparse reads a flag there
 +        words[at:at + 2] = ["--tz=" + words[at + 1]]
@@ -339,7 +366,10 @@ index 4a8ba0f..473187c 100644
 +               f"--since {a.since} is after --until {a.until}" if days["since"] and days["until"] and days["since"] > days["until"] else
 +               "--day and --week are two tables: give one" if a.day and a.week else
 +               "--by-model goes with none of --week, --day, --cold" if a.by_model and (a.week or a.day or a.cold) else
-+               "--sort goes with neither --cold nor --by-model" if a.sort != "when" and (a.cold or a.by_model) else "")
++               "--sort goes with neither --cold nor --by-model" if a.sort != "when" and (a.cold or a.by_model) else
++               "--week-start goes with --week only" if a.week_start and not a.week else
++               "--csv and --json are two forms: give one" if a.csv and a.json else
++               f"--top {a.top} is not a whole number of 0 or more" if a.top is not None and not re.fullmatch(r"\d+", a.top) else "")
 +    if refusal:
 +        print("REFUSED: " + refusal, file=sys.stderr)
 +        return 2
@@ -356,22 +386,26 @@ index 4a8ba0f..473187c 100644
 +        rows = costing(rows, Decimal(a.min_cost))
 +    shown = rows[-a.last:] if a.last else []
 +    seen = None if a.tz is None else tz
-+    spans = ordered(by_span(rows, "week" if a.week else "day", tz), a.sort) if a.week or a.day else []
++    top = None if a.top is None else int(a.top)
++    spans = ordered(by_span(rows, "week" if a.week else "day", tz, a.week_start or "mon"), a.sort)[:top] if a.week or a.day else []
++    listed = ordered(shown, a.sort)[:top]
 +    span = "week" if a.week else "day" if a.day else ""
 +    if a.cold:
-+        found = colds(shown)
-+        if a.json:
-+            print(json.dumps([{"session": call["session"], "at": stamp(call["at"]), "gap_s": call["gap_s"],
-+                               "wrote": call["wrote"], "life": call["life"]} for call in found]))
++        found = colds(shown)[:top]
++        if a.json or a.csv:
++            said = [{"session": call["session"], "at": stamp(call["at"]), "gap_s": call["gap_s"],
++                     "wrote": call["wrote"], "life": call["life"]} for call in found]
++            print(json.dumps(said) if a.json else as_csv(said, ["session", "at", "gap_s", "wrote", "life"]))
 +        else:
 +            print("\n".join([f"{call['session']} {shown_at(call['at'], seen)} gap {call['gap_s'] // 60} min wrote "
 +                             f"{k(call['wrote'])} life {'1h' if call['life'] == TTL_1H else '5m'}" for call in found]
 +                            + [f"{len(found)} cold calls, {k(sum(call['wrote'] for call in found))} written again"]))
 +        return 0
-+    models = by_model(rows) if a.by_model else []
-+    if a.json:
-+        print(json.dumps([{key: round(row[key], 4) if key == "cost" else row[key] for key in MODEL_COLUMNS} for row in models] if a.by_model
-+                         else as_json(spans, span) if span else as_json(ordered(shown, a.sort), "session")))
++    models = by_model(rows)[:top] if a.by_model else []
++    if a.json or a.csv:
++        said = ([{key: round(row[key], 4) if key == "cost" else row[key] for key in MODEL_COLUMNS} for row in models] if a.by_model
++                else as_json(spans, span) if span else as_json(listed, "session"))
++        print(json.dumps(said) if a.json else as_csv(said, MODEL_COLUMNS if a.by_model else COLUMNS))
 +        if unread:
 +            print(f"{unread} transcript lines could not be read (the format may have changed); they are left out.", file=sys.stderr)
 +        return 0
@@ -380,7 +414,7 @@ index 4a8ba0f..473187c 100644
 +            "| " + " | ".join([row["model"], str(row["calls"]), k(row["in"]), k(row["write"]), k(row["read"]), k(row["out"]),
 +                               dollars(row["nano"]), str(row["cold"])]) + " |" for row in models]))
 +    else:
-+        print("\n".join(table(spans, span) if span else table(ordered(shown, a.sort), "session", seen)))
++        print("\n".join(table(spans, span) if span else table(listed, "session", seen)))
      if unread:
          print(f"\n{unread} transcript lines could not be read (the format may have changed); they are left out.")
 -    print("\n" + "\n".join(scoreboard(rows if a.week else shown)))

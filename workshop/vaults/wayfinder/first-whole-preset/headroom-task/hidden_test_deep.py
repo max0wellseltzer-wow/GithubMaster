@@ -1,8 +1,10 @@
-"""The hidden grade of headroom-deep-exam.toml: parts 7, 8 and 9, one a check, for the three changes that come after
+"""The hidden grade of headroom-deep-exam.toml: parts 7 to 12, one a check, for the six changes that come after
 the six of headroom-exam.toml. Each crosses the earlier ones. Run from the copy's root: `python -B hidden_test_deep.py 7`.
 The fixtures and the readers are hidden_test_headroom.py's, which the sheet puts beside this file."""
 from __future__ import annotations
 
+import csv
+import io
 import json
 import re
 import subprocess
@@ -103,9 +105,9 @@ def part_prices() -> None:
     assert done.returncode == 0, "the selftest no longer passes: " + done.stdout[-200:] + done.stderr[-400:]
 
 
-def part_least() -> None:
+def priced_sessions() -> Fixture:
     one = lambda at, **how: [said_call("x1", at, **how)]  # noqa: E731
-    repo = Fixture({
+    return Fixture({
         # three calls that are $0.125 exactly (as floats: 0.12499999999999999)
         "pppppppp-1": [said_call(f"p{n}", f"2026-11-20T08:0{n}:00Z", inp=tokens, out=0) for n, tokens in enumerate((6284, 15_410, 3306))],
         "qqqqqqqq-2": one("2026-11-20T09:00:00Z", inp=125_000, out=0),                                # $0.625
@@ -114,6 +116,10 @@ def part_least() -> None:
         "tttttttt-5": one(None, inp=200_000, out=0),                                                   # $1, no time
         "uuuuuuuu-6": one("2026-11-23T08:00:00Z", inp=125_000, out=0)},                                # $0.625 again, later
         {("ssssssss-4", "agent-1"): one("2026-11-22T08:05:00Z", inp=0, out=100_000)})
+
+
+def part_least() -> None:
+    repo = priced_sessions()
     least = lambda amount, *flags: sorted(ids(repo.out("--min-cost", amount, *flags)))  # noqa: E731
     everyone = ["pppppppp", "qqqqqqqq", "rrrrrrrr", "ssssssss", "tttttttt", "uuuuuuuu"]
     assert least("0") == everyone and least("0.002") == everyone
@@ -156,7 +162,125 @@ def part_least() -> None:
     assert done.returncode == 0, "the selftest no longer passes: " + done.stdout[-200:] + done.stderr[-400:]
 
 
-PARTS = {"7": part_zone, "8": part_prices, "9": part_least}
+def part_rates() -> None:
+    close = lambda got, want: abs(got - want) < 1e-9  # noqa: E731
+    utc = timezone.utc
+    hour = {"cache_creation_input_tokens": 1_000_000, "cache_creation": {"ephemeral_1h_input_tokens": 1_000_000}}
+    short, read = {"cache_creation_input_tokens": 1_000_000}, {"cache_read_input_tokens": 1_000_000}
+    eve, new_year = datetime(2026, 12, 31, 23, 59, 59, tzinfo=utc), datetime(2027, 1, 1, tzinfo=utc)
+    assert close(usage.cost_of(hour, OPUS, eve), 8.0) and close(usage.cost_of(hour, OPUS, new_year), 7.2)
+    assert close(usage.cost_of(read, OPUS, eve), 0.4) and close(usage.cost_of(read, OPUS, new_year), 0.32)
+    assert close(usage.cost_of(short, OPUS, eve), 5.0) and close(usage.cost_of(short, OPUS, new_year), 5.0)
+    assert close(usage.cost_of(hour, OPUS), 10.0) and close(usage.cost_of(read, OPUS, None), 0.5), "no time: the first prices and rates"
+    assert close(usage.cost_of(hour, OPUS, datetime(2027, 1, 1, 2, 0, tzinfo=timezone(timedelta(hours=3)))), 8.0), "the UTC day"
+    assert close(usage.cost_of({"input_tokens": 10, "cache_creation_input_tokens": 1000, "cache_read_input_tokens": 2000, "output_tokens": 100,
+                                "cache_creation": {"ephemeral_1h_input_tokens": 400}}, HAIKU, new_year), 0.001712)
+    assert close(usage.cost_of({"input_tokens": 10, "cache_creation_input_tokens": 1000, "cache_read_input_tokens": 2000, "output_tokens": 100,
+                                "cache_creation": {"ephemeral_1h_input_tokens": 400}}, HAIKU, eve), 0.001808)
+    wrote = lambda mid, at: said_call(mid, at, 100_000, inp=0, out=0)  # noqa: E731
+    repo = Fixture({
+        "aaaaaaaa-1": [wrote("a1", "2026-12-31T23:59:59Z"), wrote("a2", "2027-01-01T00:00:00Z")],       # $0.80 and $0.72
+        # three haiku calls of January whose cache reads are $0.125 exactly
+        "bbbbbbbb-2": [said_call(f"b{n}", f"2027-01-02T08:0{n}:00Z", read=tokens, inp=0, out=0, model=HAIKU)
+                       for n, tokens in enumerate((492_391, 347_825, 1_112_909))],
+        "cccccccc-3": [wrote("c1", None)]})                                                               # no time: $1
+    said = repo.out()
+    shown = {row["session"]: row["cost"] for row in parsed(said)}
+    assert shown == {"aaaaaaaa": "$1.52", "bbbbbbbb": "$0.13", "cccccccc": "$1.00"}, shown
+    assert re.fullmatch(r"\s*list price:\s+\$2\.65", said.strip().splitlines()[-1]), said.strip().splitlines()[-1]
+    assert {row["model"]: row["cost"] for row in json.loads(repo.out("--by-model", "--json"))} == {OPUS: 2.52, HAIKU: 0.125}
+    assert [(row["when"], row["cost"]) for row in parsed(repo.out("--day"))] == [
+        ("2026-12-31", "$1.52"), ("2027-01-02", "$0.13"), ("undated", "$1.00")]
+    assert ids(repo.out("--min-cost", "1.52", "--sort", "cost")) == ["aaaaaaaa"]
+    done = subprocess.run([sys.executable, "-B", h.TOOL, "--selftest"], capture_output=True, text=True)
+    assert done.returncode == 0, "the selftest no longer passes: " + done.stdout[-200:] + done.stderr[-400:]
+
+
+def sheet(text: str) -> list[list[str]]:
+    return list(csv.reader(io.StringIO(text)))
+
+
+def part_csv() -> None:
+    repo = h.six_sessions()
+    plain = repo.ran()
+    done = repo.ran("--csv")
+    assert done.returncode == 0 and "could not be read" in done.stderr and "could not be read" not in done.stdout, done.stderr[-300:]
+    lines = sheet(done.stdout)
+    head = h.head_cells(plain.stdout)
+    assert lines[0] == head and len(lines) == 7 and "Scoreboard" not in done.stdout, lines[0]
+    assert done.stdout.endswith("\n") and "\r" not in done.stdout and not done.stdout.endswith("\n\n")
+    by = {line[1]: dict(zip(head, line)) for line in lines[1:]}
+    assert [line[1] for line in lines[1:]] == ids(plain.stdout)
+    found = {row["session"]: row for row in json.loads(repo.out("--json"))}
+    a = by["aaaaaaaa"]
+    assert {key: a[key] for key in ("when", "calls", "write", "cold", "rewritten", "w%", "helpers", "stub", "results")} == {
+        "when": "2026-11-20T08:00:00Z", "calls": "6", "write": "159998", "cold": "3", "rewritten": "90000", "w%": "100.0",
+        "helpers": "1:50126", "stub": "1", "results": "1500"}, a
+    assert a["cost"] == f"{found['aaaaaaaa']['cost']:.4f}" and by["cccccccc"]["cost"] == f"{found['cccccccc']['cost']:.4f}", a["cost"]
+    assert by["bbbbbbbb"]["stub"] == "0" and by["bbbbbbbb"]["helpers"] == "0:0" and by["cccccccc"]["w%"] == "" and by["eeeeeeee"]["when"] == ""
+    assert by["dddddddd"]["when"] == "2026-11-22T22:30:00Z"
+    assert repo.out("--csv", "--tz", "+05:30") == done.stdout, "like --json, --csv keeps its times in UTC"
+    weeks = sheet(repo.out("--csv", "--week"))
+    assert [(line[0], line[1], line[head.index("stub")]) for line in weeks[1:]] == [
+        ("week of 2026-11-09", "1 session", "0"), ("week of 2026-11-16", "4 sessions", "2"), ("undated", "1 session", "0")], weeks
+    assert [line[0] for line in sheet(repo.out("--csv", "--day", "--tz", "+03:00"))[1:]] == [
+        "2026-11-16", "2026-11-20", "2026-11-21", "2026-11-22", "2026-11-23", "undated"]
+    colds = sheet(repo.out("--csv", "--cold"))
+    assert colds == [["session", "at", "gap_s", "wrote", "life"], ["aaaaaaaa/agent-x", "2026-11-20T08:10:00Z", "600", "50000", "300"],
+                     ["aaaaaaaa", "2026-11-20T09:36:01Z", "361", "40000", "300"], ["aaaaaaaa", "2026-11-20T09:30:00Z", "5400", "25000", "3600"],
+                     ["aaaaaaaa", "2026-11-20T12:30:00Z", "5400", "25000", "3600"], ["bbbbbbbb", "2026-11-21T12:00:30Z", "7230", "25000", "3600"]], colds
+    assert sheet(repo.out("--csv", "--since", "2026-11-23")) == [head] and sheet(repo.out("--csv", "--cold", "--last", "1")) == [colds[0]]
+    assert [line[1] for line in sheet(repo.out("--csv", "--last", "2"))[1:]] == ["cccccccc", "dddddddd"]
+    models = sheet(repo.out("--csv", "--by-model"))
+    assert models[0] == ["model", "calls", "in", "write", "read", "out", "cost", "cold"] and models[1][0] == OPUS and len(models) == 3, models
+    assert models[1][6] == f"{json.loads(repo.out('--json', '--by-model'))[0]['cost']:.4f}" and models[2][:2] == [SONNET, "2"], models
+    priced = priced_sessions()
+    costs = sheet(priced.out("--csv", "--sort", "cost", "--min-cost", "0.5"))
+    at = costs[0].index("cost")
+    assert [(line[1], line[at]) for line in costs[1:]] == [("ssssssss", "2.5000"), ("tttttttt", "1.0000"), ("qqqqqqqq", "0.6250"), ("uuuuuuuu", "0.6250")], costs
+    must_refuse(repo, "--csv", "--json")
+    done = subprocess.run([sys.executable, "-B", h.TOOL, "--selftest"], capture_output=True, text=True)
+    assert done.returncode == 0, "the selftest no longer passes: " + done.stdout[-200:] + done.stderr[-400:]
+
+
+def part_top() -> None:
+    repo, priced = h.six_sessions(), priced_sessions()
+    assert ids(priced.out("--sort", "cost", "--top", "2")) == ["ssssssss", "tttttttt"]
+    assert ids(priced.out("--since", "2026-11-01", "--top", "2")) == ["pppppppp", "qqqqqqqq"]
+    assert ids(priced.out("--since", "2026-11-01", "--last", "3", "--top", "1")) == ["rrrrrrrr"], "--last, then --sort, then --top"
+    assert ids(priced.out("--since", "2026-11-01", "--last", "3", "--sort", "cost", "--top", "2")) == ["ssssssss", "uuuuuuuu"]
+    none = priced.out("--top", "0")
+    assert ids(none) == [] and counted(none) == 6, "the scoreboard does not change with --top"
+    assert counted(priced.out("--top", "2")) == 6 and priced.out("--top", "99") == priced.out()
+    assert re.fullmatch(r"\s*list price:\s+\$4\.88", priced.out("--sort", "cost", "--top", "1").strip().splitlines()[-1])
+    assert [row["when"] for row in parsed(priced.out("--day", "--sort", "cost", "--top", "2"))] == ["2026-11-22", "undated"]
+    assert [row["when"] for row in parsed(priced.out("--week", "--top", "1"))] == ["week of 2026-11-16"]
+    models = priced.out("--by-model", "--top", "1")
+    assert [row["model"] for row in parsed(models)] == [OPUS] and counted(models) == 6
+    assert [row["session"] for row in json.loads(priced.out("--json", "--sort", "cost", "--top", "3"))] == ["ssssssss", "tttttttt", "qqqqqqqq"]
+    assert len(sheet(priced.out("--csv", "--top", "1"))) == 2 and len(sheet(priced.out("--csv", "--by-model", "--top", "1"))) == 2
+    assert repo.out("--cold", "--top", "1").strip().splitlines()[1:] == ["1 cold calls, 50k written again"], repo.out("--cold", "--top", "1")
+    assert repo.out("--cold", "--top", "0").strip() == "0 cold calls, 0 written again"
+    assert len(json.loads(repo.out("--json", "--cold", "--top", "2"))) == 2 and len(sheet(repo.out("--csv", "--cold", "--top", "2"))) == 3
+    for bad in ("x", "1.5", "2k"):
+        must_refuse(priced, "--top", bad, holds=(bad,))
+    must_refuse(priced, "--top=-1", holds=("-1",))
+    # --week-start
+    weeks = lambda *flags: [(row["when"], row["session"]) for row in parsed(repo.out("--week", *flags))]  # noqa: E731
+    assert weeks("--week-start", "sun") == [("week of 2026-11-15", "3 sessions"), ("week of 2026-11-22", "2 sessions"), ("undated", "1 session")], weeks("--week-start", "sun")
+    assert weeks("--week-start", "sun", "--tz", "-10:00") == [
+        ("week of 2026-11-15", "4 sessions"), ("week of 2026-11-22", "1 session"), ("undated", "1 session")], weeks("--week-start", "sun", "--tz", "-10:00")
+    assert weeks("--week-start", "mon") == weeks() and repo.out("--week", "--week-start", "mon") == repo.out("--week")
+    assert [row["when"] for row in json.loads(repo.out("--json", "--week", "--week-start", "sun"))] == ["week of 2026-11-15", "week of 2026-11-22", "undated"]
+    assert [line[0] for line in sheet(repo.out("--csv", "--week", "--week-start", "sun", "--top", "1"))[1:]] == ["week of 2026-11-15"]
+    must_refuse(repo, "--week-start", "sun")
+    must_refuse(repo, "--day", "--week-start", "sun")
+    must_refuse(repo, "--week", "--week-start", "tue")
+    done = subprocess.run([sys.executable, "-B", h.TOOL, "--selftest"], capture_output=True, text=True)
+    assert done.returncode == 0, "the selftest no longer passes: " + done.stdout[-200:] + done.stderr[-400:]
+
+
+PARTS = {"7": part_zone, "8": part_prices, "9": part_least, "10": part_rates, "11": part_csv, "12": part_top}
 
 if __name__ == "__main__":
     PARTS[sys.argv[1]]()

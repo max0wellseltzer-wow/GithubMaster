@@ -1,12 +1,13 @@
 # The deeper headroom task (ticket 19, "Before wave 1: Tasks with headroom"): headroom-exam.toml's six changes, then
-# three more that cross them. Made because bare sonnet passed the six every time (README.md beside this file).
-# One session, nine changes to loadout/usageGHM.py, one a turn. Turns 1 to 6 are headroom-exam.toml's, but for the
-# count of changes they announce. Turns 7 to 9: a time zone for days and shown times, prices that change on a date,
-# and a least cost with an order of rows. Each has to hold in every view the first six made, and leave those as they were.
-# RIGHT only when all nine pass; each usage row says how many passed (`checks`, such as 7/9): that is the score.
+# six more that cross them. Made because bare sonnet passed the six every time (README.md beside this file).
+# One session, twelve changes to loadout/usageGHM.py, one a turn. Turns 1 to 6 are headroom-exam.toml's, but for the
+# count of changes they announce. Turns 7 to 12: a time zone for days and shown times, prices that change on a date,
+# a least cost with an order of rows, cache rates that change on a date, CSV, and a cut to the first rows with a
+# choice of the week's first day. Each has to hold in every view the first six made, and leave those as they were.
+# RIGHT only when all twelve pass; each usage row says how many passed (`checks`, such as 9/12): that is the score.
 #   python workshop/bench/benchGHM.py --exam . --questions <this file> --model sonnet --arm bare --arm <preset>
-# Graded by hidden_test_headroom.py (parts 1 to 6) and hidden_test_deep.py (parts 7 to 9), put into the copy only
-# after the session ends. The reference solution is reference/deep.patch (all nine changes; --refs finds it by the
+# Graded by hidden_test_headroom.py (parts 1 to 6) and hidden_test_deep.py (parts 7 to 12), put into the copy only
+# after the session ends. The reference solution is reference/deep.patch (all twelve changes; --refs finds it by the
 # question's id). `--refs <this file>` and `--exam . --questions <this file> --keep` prove the grade with no session.
 
 hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch"]
@@ -19,14 +20,14 @@ build = true
 key = "python -B hidden_test_headroom.py 1"
 reference = "reference/deep.patch"
 tests = { "hidden_test_headroom.py" = "hidden_test_headroom.py", "hidden_test_deep.py" = "hidden_test_deep.py" }
-ask = """Nine changes to loadout/usageGHM.py are coming, one a message. This is the first. Follow the repo's README, reuse
+ask = """Twelve changes to loadout/usageGHM.py are coming, one a message. This is the first. Follow the repo's README, reuse
 what the file has, and keep `python -B loadout/usageGHM.py --selftest` passing after every one of them. A later change never undoes an earlier one: whatever a message does not name stays as it was.
 
 Add `cold_calls(lines) -> list[dict]`: one dict for each cold call among a transcript's lines, by the rule session_row
 has today, in the order the calls were made. Keys: `at` (the call's datetime), `gap_s` (the seconds since the call
 before it, a whole number, rounded down), `wrote` (the tokens the call wrote to the cache), `life` (the cache life it
 outlasted: 3600 or 300). The rule lives in one place: session_row gets its `cold` and `rewritten` from cold_calls.
-`rows_for(repo)` stays the way to a repo's session rows, through all nine changes.
+`rows_for(repo)` stays the way to a repo's session rows, through all twelve changes.
 
 Nothing in a transcript may crash the tool or be guessed at. Only a JSON whole number of 0 or more is a token count.
 Anything else where a count belongs (a string, even "12"; a negative number; 2.5; null; a list) counts as 0, in
@@ -178,7 +179,8 @@ per million tokens:
     opus    input 4     output 20
     sonnet  input 3     output 15
     haiku   input 0.8   output 4
-The cache rates stay as they are. A call is priced by the prices of the UTC day it was made on: its own time, not its
+The cache rates stay as they are (x 1.25, x 2, x 0.1), and they multiply the input price of the call's day: a haiku token
+read from the cache on 2 December costs 0.8 x 0.1 dollars per million. A call is priced by the prices of the UTC day it was made on: its own time, not its
 session's, so a session that runs over that midnight has calls at both prices, and a helper's call goes by the
 helper's call's time. `--tz` does not move this: prices go by the UTC day whatever the offset. A call with no time
 has the prices of before.
@@ -193,7 +195,7 @@ id = "least"
 build = true
 key = "python -B hidden_test_deep.py 9"
 tests = { "hidden_test_headroom.py" = "hidden_test_headroom.py", "hidden_test_deep.py" = "hidden_test_deep.py" }
-ask = """The ninth and last change to loadout/usageGHM.py. Two flags.
+ask = """The ninth change to loadout/usageGHM.py. Two flags.
 
 `--min-cost D`: only the sessions that cost at least D dollars count, a session's cost being what its row shows
 before rounding (its helpers' calls included). The comparison is exact: a session of exactly $0.125 counts for
@@ -207,3 +209,49 @@ D is digits, with or without a point and 1 to 9 more digits (`3`, `0.5`, `2.50`)
 by the exact cost and by the row's `calls`; rows that are equal stay in the order they had. `--last` picks the
 sessions first, then `--sort` orders them. The scoreboard does not change with it. With `--cold` or `--by-model`
 it is refused when it is `cost` or `calls`, and any other word is refused: a line on stderr, nothing on stdout, exit 2."""
+
+[[q.then]]
+id = "rates"
+build = true
+key = "python -B hidden_test_deep.py 10"
+tests = { "hidden_test_headroom.py" = "hidden_test_headroom.py", "hidden_test_deep.py" = "hidden_test_deep.py" }
+ask = """The tenth change to loadout/usageGHM.py. Two cache rates change on 1 January 2027. From that day on a token
+written to the 1-hour cache costs the input price x 1.8 (it was x 2), and a token read from the cache costs the input
+price x 0.08 (it was x 0.1). The 5-minute rate stays x 1.25, and the prices stay those of 1 December 2026. Like the
+prices, the rates go by the UTC day of the call's own time, whatever `--tz` says; a call with no time has the first
+prices and the first rates. `cost_of(usage, model, at=None)` follows this, and so does every amount the tool shows.
+Money shown is still exact."""
+
+[[q.then]]
+id = "csv"
+build = true
+key = "python -B hidden_test_deep.py 11"
+tests = { "hidden_test_headroom.py" = "hidden_test_headroom.py", "hidden_test_deep.py" = "hidden_test_deep.py" }
+ask = """The eleventh change to loadout/usageGHM.py. Add `--csv`: what `--json` gives, as CSV on stdout and nothing else
+there (no scoreboard; the line about transcript lines that could not be read goes to stderr). The first line is the
+names `--json` uses for its keys, in that order; then one line for each object, in the same order. It holds for every
+view `--json` has: the session table, `--day`, `--week`, `--cold` and `--by-model`, with every filter, `--sort`
+and `--tz` counting as they do for `--json`. With no row, the first line is the only one. Lines end with a newline
+(`\\n`, no `\\r`), the last one too, and nothing comes after it.
+
+A cell is what `--json` holds, written plainly: a number as it is; `cost` always with 4 decimals (`0.1250`,
+`17.5000`); null as an empty cell; true as `1` and false as `0`; `helpers` as `<count>:<tokens>` (`1:50126`).
+`--csv` with `--json` is refused: a line on stderr, nothing on stdout, exit 2."""
+
+[[q.then]]
+id = "top"
+build = true
+key = "python -B hidden_test_deep.py 12"
+tests = { "hidden_test_headroom.py" = "hidden_test_headroom.py", "hidden_test_deep.py" = "hidden_test_deep.py" }
+ask = """The twelfth and last change to loadout/usageGHM.py. Two flags.
+
+`--top N`: only the first N rows of the view are printed, after `--sort` has ordered them. So the order of things is:
+the date filter, `--min-cost`, `--last`, `--sort`, `--top`. It holds for every view: the session table, `--day`,
+`--week`, `--by-model` (its rows are already in order) and `--cold` (the first N lines; the last line still counts
+the lines printed), with `--json` and `--csv` too. The scoreboard does not change with it: it is over the sessions
+it would be over without `--top`. N is a whole number of 0 or more, digits only; `--top 0` prints no row. Anything
+else (`x`, `1.5`, `2k`, `-1`): a line on stderr that holds the value, nothing on stdout, exit 2.
+
+`--week-start mon|sun`: with `--week`, the day a week starts on; `mon` is what happens without it. With `sun` a week
+runs from Sunday to Saturday and its label is still `week of <its first day>`. `--tz` counts as before. Without
+`--week`, or with any other word, it is refused: a line on stderr, nothing on stdout, exit 2."""
