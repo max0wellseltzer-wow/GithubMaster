@@ -1,0 +1,23 @@
+filters:
+  and:
+    - 'waiting_on == "max"'
+views:
+  - type: table
+    name: "Open questions"
+    filters:
+      and:
+        - '!answer'
+    order:
+      - file.name
+      - note.question
+      - note.date
+      - file.folder
+  - type: table
+    name: "Answered"
+    filters:
+      and:
+        - answer
+    order:
+      - file.name
+      - note.question
+      - note.answer
