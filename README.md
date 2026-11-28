@@ -32,6 +32,16 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `quality` | on top of any: the same failure three times refused, a file edited back and forth refused, a savepoint each prompt, the cheapest falsifying test first |
 | `memory-lab` | on top of any: dated memory notes held to a form, loaded in tiers, with as-of answers |
 | `toolbox` | on top of any: code that answers what a model would read for (definitions map, changed files, trigram and Bloom indexes, chunk store) |
+| `recall` | one session in one repo should find its way by cards, not by reading: `lean`, plus the code graph, the fractal cards over it and long output cut to a pointer |
+| `swarm` | a lead in herdr with helpers on subtrees: `recall`, plus the guard that keeps herdr-core inside the rules and the brief that sends a subtree out and folds its answer back |
+| `talk` | one long talk, many questions in one session: `lean`, plus the caveman plugin on in the repo |
+| `handoff` | on top of any: long work carried by a note the session writes (idle 50 minutes, or near the size it would compact at) and /clear, in place of compaction |
+| `compaction` | on top of any: long work carried by automatic compaction near 257,600 tokens and while idle, with the summary told what to keep. The other way to `handoff`: pick one |
+| `long` | for the bench: `lean-long`'s pieces (graphify.nomcp aside) with `cache.handoff` added, so the handoff rhythm can be an arm beside the preset |
+| `readers` | on top of any: subagents told the card index once, and the two small helper types (lean-reader, lean-worker) that return a card |
+| `toolcut` | on top of any: the tools a coding repo never calls denied, with tool search on (solo-recall's cut; `lean-long` cuts with tools.lean instead) |
+| `savers` | on top of any, no graph or herdr needed: long output cut to a pointer, a repeated output cut to one line, a warning before a warm cache is thrown away |
+| `languages` | on top of any: Max's eight saving languages as skills of the repo (`workshop/vaults/languages/VAULT.md` says which is for what) |
 
 Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 
@@ -65,7 +75,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/usageGHM.py` | what a workspace's sessions spent, read from Claude Code's transcripts: tokens, cold resumes, goals, stubs, helpers, and a scoreboard. On command; writes nothing |
 | `workshop/bench/benchGHM.py` | proves every pair of pieces and every stack, and measures what a stack costs |
 | `workshop/bench/evolveGHM.py` | the loop that improves a piece: write a bet (what failed, why, the fix, which questions it fixes and risks) before the edit; the next bench run settles it as EFFECTIVE, PARTLY, MIXED, HARMFUL or NO EFFECT and says keep or roll back. Bets in `workshop/bench/changes.txt` |
-| `workshop/bench/checkupGHM.py` | 29 checks on GithubMaster's own parts and whole; the doctor runs them here |
+| `workshop/bench/checkupGHM.py` | 33 checks on GithubMaster's own parts and whole; the doctor runs them here |
 | `workshop/vaults/sources/distillGHM.py` | distills a transcript or article into a short note |
 
 ## The kinds in `loadout/`

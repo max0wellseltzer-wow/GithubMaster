@@ -169,6 +169,8 @@ def main() -> int:
         event = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
         return 0
+    if not isinstance(event, dict):                      # not a hook's input: nothing to guard
+        return 0
     command = str((event.get("tool_input") or {}).get("command") or "")
     if event.get("tool_name") != "Bash" or not command:
         return 0

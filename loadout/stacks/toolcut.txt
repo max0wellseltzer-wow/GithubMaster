@@ -1,0 +1,3 @@
+# The tools a coding repo never calls, denied, so their schemas leave every request (solo-recall's cut), with tool
+# search on. lean-long cuts with tools.lean instead (in long.txt): use one of the two, not both.
+kits/limit/deny/deny.tools

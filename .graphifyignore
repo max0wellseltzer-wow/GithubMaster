@@ -2,3 +2,5 @@
 archived/
 archive/
 90-archive/
+# installed copies of hooks (plan item 23): the graph keeps the pieces under loadout/, not each copy
+.claude/hooks/

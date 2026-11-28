@@ -1,0 +1,6 @@
+# What carries long work by automatic compaction: the conversation is compacted near 257,600 tokens and while it
+# sits idle, the summary is told what to keep, and the state packet gives the work back after it. The other way is
+# handoff.txt (a note the session writes, then /clear); pick one of the two for a workspace.
+kits/remember/packet/packet.state
+kits/remember/compact/compact.window
+kits/remember/compact/compact.base
