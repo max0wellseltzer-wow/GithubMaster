@@ -4,7 +4,7 @@ never edit it by hand.
     python <GithubMaster>/workshop/bench/benchGHM.py              # every pair, the named stacks, the selftests
     python <GithubMaster>/workshop/bench/benchGHM.py --stacks     # only the named stacks and their measurements (fast)
     python <GithubMaster>/workshop/bench/benchGHM.py --selftests  # only every piece's own --selftest (seconds)
-    python <GithubMaster>/workshop/bench/benchGHM.py --stack starts/seed/seed.base kits/deny/deny.base ...
+    python <GithubMaster>/workshop/bench/benchGHM.py --stack starts/seed/seed.base kits/limit/deny/deny.base ...
                                                        # install these in order, say whether the stack holds
     python <GithubMaster>/workshop/bench/benchGHM.py --incidents  # type every real mistake in incidents.txt into
                                                        # a real session; about a cent and 20 seconds each
@@ -16,6 +16,14 @@ never edit it by hand.
     python <GithubMaster>/workshop/bench/benchGHM.py --exam <repo> --questions FILE --arm bare --arm <preset>
                                                        # the usage harness: the same questions under each arm, hooks
                                                        # on; one JSON row per question per arm appended to usage.txt
+    python <GithubMaster>/workshop/bench/benchGHM.py --odds      # usage.txt's savings, each with the chance it is nothing:
+                                                       # every question a piece was tried on, judged together
+    python <GithubMaster>/workshop/bench/benchGHM.py --hindsight [N]
+                                                       # every tool call in this PC's transcripts (the newest N) asked
+                                                       # again of the hooks that can answer it: what each would have
+                                                       # replaced, kept out and refused. No session, no tokens
+    python <GithubMaster>/workshop/bench/benchGHM.py --meter <repo>   # the hook meter: each hook a real workspace has,
+                                                       # timed on its own in a throwaway worktree; prints, writes nothing
 
 A piece is any folder under guards/, checks/ or kits/ with an install.py, plus each start. A new piece shows up
 in the grid on the next run; give it a line in ARGS only if its install.py needs arguments.
@@ -43,6 +51,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import shlex
@@ -54,6 +63,7 @@ import time
 import tomllib
 from pathlib import Path
 
+sys.dont_write_bytecode = True      # the pieces it loads leave no __pycache__, even when run without -B
 G = Path(__file__).resolve().parents[2] / "loadout"
 OUT = Path(__file__).resolve().parent / "STACKS.md"
 # Files more than one install adds to. Their entries are compared one by one (entries()), not as a whole.
@@ -85,11 +95,12 @@ STARTS = {
 VAULT = ["--templates", "docs/00-templates", "--new-notes", "docs/70-research/ideas"]
 ARGS = {
     "checks/gate/gate.base": ["--check", "python -c pass"],
-    "kits/templates/templates.base": ["--dest", "docs/00-templates"],
-    "kits/obsidian/obsidian.base": VAULT,
-    "kits/obsidian/obsidian.base+dash": VAULT,
-    "kits/graphify/graphify.base": ["--no-graph"],
-    "kits/graphify/graphify.base+map": ["--no-graph"],
+    "kits/remember/templates/templates.base": ["--dest", "docs/00-templates"],
+    "kits/remember/obsidian/obsidian.base": VAULT,
+    "kits/remember/obsidian/obsidian.base+dash": VAULT,
+    "kits/find/graphify/graphify.base": ["--no-graph"],
+    "kits/find/graphify/graphify.base+map": ["--no-graph"],
+    "kits/limit/plugins/plugins.on": ["--on", "caveman@caveman"],      # for the pair grid, where no stack file names a plugin for it
 }
 REASONS = [
     (r"already has a layout guard", "duplicate-guard"),
@@ -100,24 +111,24 @@ REASONS = [
 EXPECT = {
     ("starts/seed/seed.base", "guards/layout/layout.project"): "duplicate-guard",
     ("starts/seed/seed.base", "guards/rules/rules.base"): "ok",
-    ("starts/seed/seed.base", "kits/deny/deny.base"): "ok",
-    ("starts/seed/seed.base", "kits/templates/templates.base"): "ok",
-    ("starts/seed/seed.base", "kits/obsidian/obsidian.base"): "ok",
-    ("starts/seed/seed.base", "kits/graphify/graphify.base"): "ok",
+    ("starts/seed/seed.base", "kits/limit/deny/deny.base"): "ok",
+    ("starts/seed/seed.base", "kits/remember/templates/templates.base"): "ok",
+    ("starts/seed/seed.base", "kits/remember/obsidian/obsidian.base"): "ok",
+    ("starts/seed/seed.base", "kits/find/graphify/graphify.base"): "ok",
     ("guards/layout/layout.project", "checks/sweep/sweep.project"): "ok",
-    ("kits/deny/deny.base", "checks/sweep/sweep.project"): "needs-layout.project",
-    ("kits/deny/deny.base", "checks/gate/gate.base"): "ok",
-    ("kits/deny/deny.base", "checks/dupes/dupes.clones"): "needs-dupes.graph",
-    ("kits/deny/deny.base", "checks/rebuild/rebuild.island"): "needs-dupes.graph",
-    ("kits/deny/deny.base", "checks/rebuild/rebuild.judge"): "needs-dupes.graph",
-    ("kits/deny/deny.base", "kits/obsidian/obsidian.base+canvas"): "needs-graphify.base+map",
-    ("kits/graphify/graphify.base+map", "kits/obsidian/obsidian.base+canvas"): "needs-obsidian.base",
+    ("kits/limit/deny/deny.base", "checks/sweep/sweep.project"): "needs-layout.project",
+    ("kits/limit/deny/deny.base", "checks/gate/gate.base"): "ok",
+    ("kits/limit/deny/deny.base", "checks/dupes/dupes.clones"): "needs-dupes.graph",
+    ("kits/limit/deny/deny.base", "checks/rebuild/rebuild.island"): "needs-dupes.graph",
+    ("kits/limit/deny/deny.base", "checks/rebuild/rebuild.judge"): "needs-dupes.graph",
+    ("kits/limit/deny/deny.base", "kits/remember/obsidian/obsidian.base+canvas"): "needs-graphify.base+map",
+    ("kits/find/graphify/graphify.base+map", "kits/remember/obsidian/obsidian.base+canvas"): "needs-obsidian.base",
     ("guards/dupes/dupes.graph", "checks/dupes/dupes.clones"): "first:needs-graphify.base",
-    ("kits/deny/deny.base", "guards/dupes/dupes.graph"): "needs-graphify.base",
-    ("kits/graphify/graphify.base", "guards/dupes/dupes.graph"): "ok",
-    ("kits/graphify/graphify.base+map", "guards/dupes/dupes.graph"): "ok",
-    ("kits/deny/deny.base", "kits/memory/memory.graph"): "needs-memory.base",
-    ("kits/memory/memory.base", "kits/memory/memory.graph"): "ok",
+    ("kits/limit/deny/deny.base", "guards/dupes/dupes.graph"): "needs-graphify.base",
+    ("kits/find/graphify/graphify.base", "guards/dupes/dupes.graph"): "ok",
+    ("kits/find/graphify/graphify.base+map", "guards/dupes/dupes.graph"): "ok",
+    ("kits/limit/deny/deny.base", "kits/remember/memory/memory.graph"): "needs-memory.base",
+    ("kits/remember/memory/memory.base", "kits/remember/memory/memory.graph"): "ok",
 }
 
 
@@ -147,11 +158,20 @@ def pieces_sha(name: str) -> str | None:
     if name == "bare":
         return None
     tool = preset_tool()
-    digest = hashlib.sha256((G / "presets" / f"{name}.json").read_bytes())
+    digest = hashlib.sha256(tool.preset_path(name).read_bytes())
     for piece in tool.presets()[name]["pieces"]:
-        for path in sorted(p for p in tool.find_piece(piece.split()[0], G).rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+        for path in sorted(p for p in tool.settings_merge.find_piece(piece.split()[0], G).rglob("*") if p.is_file() and "__pycache__" not in p.parts):
             digest.update(path.name.encode() + path.read_bytes())
     return digest.hexdigest()[:12]
+
+
+def evolve_tool():
+    """workshop/bench/evolveGHM.py, loaded by its path: an exam run on an arm may settle a bet written before it."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("evolve_loop", Path(__file__).resolve().parent / "evolveGHM.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def preset_tool():
@@ -165,8 +185,22 @@ def preset_tool():
 
 
 def stack_file(name: str) -> list[str]:
-    """The pieces loadout/stacks/<name>.txt names, so every stack that can be applied is also proven here."""
-    return [piece for piece, _ in APPLY.read_stack(name)]
+    """The pieces loadout/stacks/<name>.txt names, so every stack that can be applied is also proven here.
+    A piece the stack gives arguments (plugins.on --on caveman@caveman) is installed with them, unless ARGS has its own."""
+    named = APPLY.read_stack(name)
+    for piece, args in named:
+        if args:
+            ARGS.setdefault(piece, list(args))
+    return [piece for piece, _ in named]
+
+
+def stack_args(name: str) -> dict[str, list]:
+    """The arguments loadout/stacks/<name>.txt gives its pieces ({} for a name that is no stack file), so a stack is
+    proven as applyGHM.py applies it. Until 2026-11-27 the bench dropped them, and a piece that refuses without its
+    argument (plugins.on with no --on, in stacks/talk.txt) made its whole stack an error. ARGS still wins where it
+    names a piece: those are the bench's own stand-ins (no graph built, a vault laid out for a temp folder)."""
+    known = (G / "stacks" / (name + ".txt")).is_file()
+    return {piece: given for piece, given in APPLY.read_stack(name) if given} if known else {}
 
 
 # Whole stacks, each proven on the start it is for and then measured. The first ones are copies of a stack
@@ -174,7 +208,7 @@ def stack_file(name: str) -> list[str]:
 # tool at once. The stack files themselves are proven below them. "project alone" goes through applyGHM.py itself.
 STACKS = {
     "seed alone": ["starts/seed/seed.base"],
-    "lean": ["starts/seed/seed.base", "kits/deny/deny.base", "kits/rtk/rtk.base", "kits/plugins/plugins.lean",
+    "lean": ["starts/seed/seed.base", "kits/limit/deny/deny.base", "kits/shrink/rtk/rtk.base", "kits/limit/plugins/plugins.lean",
              "guards/herdr/herdr.verbs"],
     "knowing": ["starts/seed/seed.base", *stack_file("knowing")],
     "project alone": ["starts/project/project.base"],
@@ -193,14 +227,14 @@ def short(piece: str) -> str:
     return piece.rsplit("/", 1)[-1]
 
 
-def install(piece: str, repo: Path) -> str:
-    """Install one piece. Returns 'ok' or the reason word."""
+def install(piece: str, repo: Path, given: dict | None = None) -> str:
+    """Install one piece, with ARGS's arguments for it or else those `given` (stack_args). Returns 'ok' or the reason word."""
     if piece in STARTS:
         args = [str(G / piece / STARTS[piece][0][0])] + [a.replace("{repo}", str(repo)) for a in STARTS[piece][0][1:]]
     else:
         if not (repo / ".git").exists():
             subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-        args = [str(G / piece / "install.py"), str(repo), *ARGS.get(piece, [])]
+        args = [str(G / piece / "install.py"), str(repo), *(ARGS.get(piece) or (given or {}).get(piece, []))]
     done = subprocess.run([sys.executable, "-B", *args], capture_output=True, text=True, encoding="utf-8",
                           errors="replace")
     if done.returncode == 0:
@@ -254,7 +288,7 @@ def check(start: str, repo: Path) -> bool:
     return done.returncode == 0
 
 
-def stack(order: list[str], prepared: Path | None = None, probe=None):
+def stack(order: list[str], prepared: Path | None = None, probe=None, given: dict | None = None):
     """Install the pieces in order in one temp folder. Returns (verdict, the piece it stopped at, probe result).
     `prepared` is a folder where order[0] is already installed: it is copied instead of installed again."""
     with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
@@ -265,7 +299,7 @@ def stack(order: list[str], prepared: Path | None = None, probe=None):
             repo.mkdir()
         for piece in order[1:] if prepared else order:
             before_files, before_entries = files(repo), entries(repo)
-            verdict = install(piece, repo)
+            verdict = install(piece, repo, given)
             if verdict != "ok":
                 return verdict, piece, None
             if before_entries - entries(repo):
@@ -277,7 +311,7 @@ def stack(order: list[str], prepared: Path | None = None, probe=None):
                 return "overwrites", piece, None
         settled = files(repo)
         for piece in order:
-            if piece not in STARTS and install(piece, repo) != "ok":
+            if piece not in STARTS and install(piece, repo, given) != "ok":
                 return "not-idempotent", piece, None
         if files(repo) != settled:
             return "not-idempotent", order[-1], None
@@ -316,6 +350,15 @@ def grid(names: list[str]) -> dict[tuple[str, str], str]:
 LONG_OUTPUT = "".join(f"{n:>5} a line of build or test output, as a shell command prints it\n" for n in range(500))
 
 
+def event_payload(repo: Path, event: str, tool: str = "") -> dict:
+    """What Claude Code hands a hook for one event: a fresh start, a plain message, git status, an edit of README.md."""
+    return {"hook_event_name": event, "session_id": "bench", "cwd": repo.as_posix(), "source": "startup",
+            "stop_hook_active": False, "tool_name": tool, "prompt": "go on", "reason": "other", "trigger": "manual",
+            "tool_input": {"command": "git status"} if tool == "Bash" else
+            {"file_path": str(repo / "meter_probe.py"), "content": "x = 1\n"} if tool == "Write" else
+            {"file_path": str(repo / "README.md"), "old_string": "a", "new_string": "b"}}
+
+
 def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, int]:
     """Run the workspace's hooks for one event the way Claude Code would.
     Returns (hooks run, bytes printed, milliseconds, how many refused)."""
@@ -332,10 +375,13 @@ def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, 
         count = size = refused = 0
         began = time.perf_counter()
         for group in settings.get("hooks", {}).get(event, []):
-            if tool and group.get("matcher") and not re.fullmatch(group["matcher"], tool):
+            if tool and group.get("matcher") not in (None, "", "*") and not re.fullmatch(group["matcher"], tool):  # "*": every tool
                 continue
             for hook in group.get("hooks", []):
-                command = shlex.split(hook["command"].replace("$CLAUDE_PROJECT_DIR", repo.as_posix()))
+                line = hook["command"].replace("$CLAUDE_PROJECT_DIR", repo.as_posix())
+                # Claude Code runs a hook through a shell: a line with ; && || (budget.fresh's guard) needs one here too
+                shell = re.search(r";|&&|\|\|", line) and shutil.which("bash")
+                command = [shell, "-c", line] if shell else shlex.split(line)
                 done = subprocess.run(command, input=json.dumps(payload), capture_output=True, text=True, cwd=repo,
                                       env=env, encoding="utf-8", errors="replace")
                 count, size, refused = count + 1, size + len(done.stdout.encode()), refused + (done.returncode == 2)
@@ -344,6 +390,73 @@ def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, 
         if took > 2000:                      # a slow event (a Stop gate running every check) is measured once:
             break                            # three times over, the bench outlasted the session running it
     return best
+
+
+METERED = (("SessionStart", ""), ("UserPromptSubmit", ""), ("PreToolUse", "Bash"), ("PreToolUse", "Edit"),
+           ("PreToolUse", "Write"), ("PreToolUse", "Read"), ("PostToolUse", "Bash"), ("Stop", ""), ("PreCompact", ""),
+           ("SessionEnd", ""))
+
+
+def meter(repo: Path, runs: int = 5) -> list[str]:
+    """The hook meter: every hook a real workspace has, timed on its own. STACKS.md times whole events in throwaway
+    folders, and a transcript's durationMs is not a hook's own run time (perm handoff 2026-11-17). So each hook is run
+    `runs` times per event it answers, in a throwaway git worktree of the workspace (a hook that rebuilds or writes
+    does it there), and its median milliseconds and the bytes it prints are reported. A hook slower than two seconds
+    is run once; an async hook is listed and not run, since no turn waits for it. Nothing is written: the table is
+    printed. Returns its lines."""
+    import statistics
+
+    repo = Path(repo).resolve()
+    out = [f"Hook meter for {repo.as_posix()}: each hook's own median of {runs} runs, in a throwaway worktree.", "",
+           "| event | hook | median ms | bytes printed | exit |", "|---|---|---|---|---|"]
+    with tempfile.TemporaryDirectory(prefix="meter-", ignore_cleanup_errors=True) as tmp:
+        work = Path(tmp) / "meter"
+        added = subprocess.run(["git", "-C", str(repo), "worktree", "add", "--detach", str(work)], capture_output=True, text=True)
+        if added.returncode:
+            return [f"REFUSED: no worktree could be made of {repo.as_posix()} (is it a git repo with a commit?): {added.stderr.strip()[:200]}"]
+        try:
+            for name in (".claude/settings.json", ".claude/settings.local.json"):   # a workspace that does not commit them
+                if (repo / name).is_file() and not (work / name).is_file():
+                    (work / name).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(repo / name, work / name)
+            if (repo / ".claude/hooks").is_dir():
+                shutil.copytree(repo / ".claude/hooks", work / ".claude/hooks", dirs_exist_ok=True)
+            settings = json.loads((work / ".claude/settings.json").read_text(encoding="utf-8-sig"))
+            env = dict(os.environ, CLAUDE_PROJECT_DIR=work.as_posix())
+            total = 0.0
+            for event, tool in METERED:
+                payload = json.dumps(event_payload(work, event, tool))
+                for group in settings.get("hooks", {}).get(event, []):
+                    if tool and group.get("matcher") not in (None, "", "*") and not re.fullmatch(group["matcher"], tool):  # "*": every tool
+                        continue
+                    for hook in group.get("hooks", []):
+                        command = hook.get("command", "").replace("$CLAUDE_PROJECT_DIR", work.as_posix())
+                        words = shlex.split(command) if command.count('"') % 2 == 0 else command.split()
+                        at = next((i for i, word in enumerate(words) if word.endswith(".py")), None)
+                        name = command if at is None else " ".join(   # the script, and its flags without a path
+                            [Path(words[at]).name] + [word for word in words[at + 1:] if "/" not in word])
+                        if hook.get("async"):                      # Claude Code runs it in the background: no turn waits
+                            out.append(f"| {event}{' ' + tool if tool else ''} | `{name[:60]}` | async, not timed | - | - |")
+                            continue
+                        times, size, code = [], 0, ""
+                        for _ in range(runs):
+                            began = time.perf_counter()
+                            try:
+                                done = subprocess.run(shlex.split(command), input=payload, capture_output=True, text=True,
+                                                      cwd=work, env=env, encoding="utf-8", errors="replace", timeout=300)
+                                size, code = len((done.stdout + done.stderr).encode()), str(done.returncode)
+                            except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+                                code = type(error).__name__
+                            times.append((time.perf_counter() - began) * 1000)
+                            if times[-1] > 2000:
+                                break
+                        median = statistics.median(times)
+                        total += median
+                        out.append(f"| {event}{' ' + tool if tool else ''} | `{name[:60]}` | {median:.0f} | {size} | {code} |")
+            out += ["", f"Sum of the medians: {total:.0f} ms. A tool call pays only its own event's rows."]
+        finally:
+            subprocess.run(["git", "-C", str(repo), "worktree", "remove", "--force", str(work)], capture_output=True)
+    return out
 
 
 def measure(repo: Path) -> dict:
@@ -388,11 +501,18 @@ def selftests() -> list[tuple[str, bool]]:
     for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]):
         if "def selftest(" in path.read_text(encoding="utf-8", errors="replace"):
             done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
-                                  encoding="utf-8", errors="replace")
+                                  encoding="utf-8", errors="replace",       # a session's project dir would aim a selftest's hooks at the real repo
+                                  env={k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"})
             out.append((path.relative_to(G).as_posix(), done.returncode == 0))
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))
+    out.append(("bench --hindsight", hindsight_selftest()))
+    out.append(("bench --odds", odds_selftest()))
+    out.append(("bench --refs", refs_selftest()))
+    out.append(("bench --armer", armer_selftest()))
+    out.append(("bench --paired", paired_selftest()))
+    out.append(("bench --startgate", startgate_selftest()))
     return out
 
 
@@ -442,9 +562,16 @@ def worktree() -> tuple[int, list[str]]:
         nonlocal count
         with open(repo / ".git" / "info" / "exclude", "a", encoding="utf-8") as handle:
             handle.write(".claude/worktrees/\ngraphify-out/\n")       # as in a checkout the desktop app made worktrees in
-        for args in (["add", "."], ["-c", "user.name=bench", "-c", "user.email=bench@bench", "commit", "-qm", "bench"],
+        # --no-verify: this commit only gives the worktree a HEAD. The copy's own pre-commit gate (GithubMaster's
+        # runs config/checks.txt, the selftests too) is not what is asked here, and when it failed (Windows,
+        # 2026-11-27) no commit was made, no worktree either, and every hook was asked about a folder that did not exist.
+        for args in (["add", "."], ["-c", "user.name=bench", "-c", "user.email=bench@bench", "commit", "--no-verify", "-qm", "bench"],
                      ["worktree", "add", "-q", WORK, "-b", "bench-worktree"]):
-            subprocess.run(["git", *args], cwd=repo, capture_output=True)
+            done = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if done.returncode:
+                found.append(f"{where}: no worktree could be made, so nothing was asked: `git {' '.join(args)}` said "
+                             f"{(done.stderr or done.stdout).strip()[-300:]!r}")
+                return
         work, beside, stem = repo / WORK, Path(code).parent.as_posix(), Path(code).stem
         twin = f"def {name}2(value):\n    return value\n"
         write = lambda rel, text="note\n": lambda base: {"file_path": str(base / rel), "content": text}      # noqa: E731
@@ -507,7 +634,7 @@ def worktree() -> tuple[int, list[str]]:
         for rel in listed.splitlines():                       # this checkout's files as they stand, not its last commit
             if (G.parent / rel).is_file():
                 (repo / rel).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(G.parent / rel, repo / rel)
+                shutil.copy(G.parent / rel, repo / rel)      # with its mode: a hook that runs on Windows runs here too
         subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
         subprocess.run(["git", "config", "core.hooksPath", ".githooks"], cwd=repo, check=True)
         prove("GithubMaster itself", repo, "loadout/applyGHM.py", "read_stack", [])
@@ -533,7 +660,7 @@ def live_secret(repo: Path, tool: str) -> str:
                                "--strict-mcp-config"], cwd=repo, timeout=900, stdin=subprocess.DEVNULL,
                               capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
 
-    for piece in ("kits/subagents/subagents.base", "kits/compact/compact.base"):
+    for piece in ("kits/limit/subagents/subagents.base", "kits/remember/compact/compact.base"):
         install(piece, repo)
     if tool == "Subagent":
         (repo / ".claude/hooks/password_probe.py").write_text(
@@ -635,7 +762,8 @@ def incidents() -> int:
 
 
 def exam_ask(repo: Path, question: str, model: str, sources: str = "project", build: bool = False,
-             settings: dict | None = None, env: dict | None = None, implements: bool = False) -> dict:
+             settings: dict | None = None, env: dict | None = None, implements: bool = False,
+             session: str | None = None, persist: bool = False) -> dict:
     """One fresh headless session in `repo`, with the repo's own settings only (`sources`: which of them). Its last
     line is its answer. `usage` holds every measure the run reports that code can read: the four kinds of token,
     turns, each tool called, files read more than once, refusals, subagents, compactions, wall and model time, hook
@@ -645,7 +773,10 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
     `settings` (`--settings`) and `env` go to every arm alike, such as CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000 (the
     documented floor; a smaller autoCompactWindow never compacted) so a long task compacts. With `implements` the
     session keeps its skills and commands and the MCP servers in the repo's own .mcp.json, which a preset may add;
-    without it (every row before 2026-11-23) it had none of them, so a preset was measured without its own tools."""
+    without it (every row before 2026-11-23) it had none of them, so a preset was measured without its own tools.
+    With `persist` the session is kept on disk and its id comes back as `session`; with `session` the ask is a
+    later turn of that kept session (`--resume`), not a fresh one: a question asked late, with everything before
+    it still in the context or in its compaction summary (ticket 19, the long task)."""
     prompt = (question + ("\n\nDo the work in this repository. Stop when it is done and its own tests pass." if build else
               "\n\nFind the answer in this repository: its files, its records and its own commands. "
               "Do not guess. End with one line that holds only the answer."))
@@ -654,7 +785,8 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
     done = subprocess.run(
         [shutil.which("claude"), "-p", prompt, "--model", model, "--setting-sources", sources, "--allowedTools",
          *tools, "--output-format", "stream-json", "--verbose", "--max-turns", "200" if build else "20",
-         "--no-session-persistence", "--strict-mcp-config",
+         *([] if persist or session else ["--no-session-persistence"]), *(["--resume", session] if session else []),
+         "--strict-mcp-config",
          *(([] if not (repo / ".mcp.json").is_file() else ["--mcp-config", str(repo / ".mcp.json")]) if implements
            else ["--disable-slash-commands"]),
          *(["--settings", json.dumps(settings)] if settings else [])], cwd=repo,
@@ -713,7 +845,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         "transcript": kept.as_posix()})
     lines = [line.strip() for line in str(out.get("result") or "").splitlines() if line.strip()]
     return {"answer": lines[-1] if lines else "", "seconds": seconds, "cost": float(out.get("total_cost_usd") or 0),
-            "tokens": sum(measures[name] for name in kinds), "usage": measures}
+            "tokens": sum(measures[name] for name in kinds), "usage": measures, "session": out.get("session_id")}
 
 
 def exam_truth(repo: Path, q: dict, env: dict) -> str | None:
@@ -744,6 +876,66 @@ def exam_grade(answer: str, truth: str, tolerance: float = 0.0) -> bool:
     return said == true
 
 
+SO_FAR = ("in", "out", "cache_read", "cache_write", "cache_write_1h", "cost_list_usd")
+
+
+def late_turn(said: dict, before: dict) -> dict:
+    """One late turn's own share. `claude -p --resume` reports cost and tokens for the whole session so far
+    (seen 2026-11-24: six rows of one bare run summed to $3.16; the session's own last total was $0.57), so the
+    turn is what it reports less what the session had reported before it."""
+    use, was = dict(said.get("usage") or {}), before.get("usage") or {}
+    for name in SO_FAR:
+        if name in use:
+            use[name] = round((use[name] or 0) - (was.get(name) or 0), 7)
+    return {**said, "usage": use, "cost": said["cost"] - before["cost"], "tokens": said["tokens"] - before["tokens"],
+            "so_far": said}
+
+
+def kit(path: str):
+    """A piece's own script under loadout/kits/, loaded by its piece and file (`budget/budget.fresh/fresh_start.py`:
+    the folder before the piece is not read, so the piece is found wherever its group put it)."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(Path(path).stem, APPLY.settings_merge.find_piece(Path(path).parent.name) / Path(path).name)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def fresh_says(streams: list) -> tuple:
+    """budget.fresh's own verdict() on a kept session so far: the context of each of the lead's billed requests
+    (deduped by message id, a helper's messages left out), from the streams of its turns, priced at its real cache
+    tier. What its Stop hook would say at the end of the last turn (ticket 22, the race). Returns (speaks, rent/buy,
+    requests read): the ratio is written on the row, so a check that stayed silent is a record, not an absence
+    (a skeptic's point, 22-race.md); 0 requests means no stream was found."""
+    tool, seen, ctx, tiers = kit("budget/budget.fresh/fresh_start.py"), set(), [], {"1h": 0, "5m": 0}
+    for path in streams:
+        for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines() if path else []:
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            msg = event.get("message") if isinstance(event, dict) else None
+            if not isinstance(msg, dict):
+                continue
+            use, mid = msg.get("usage"), msg.get("id")
+            if event.get("type") != "assistant" or event.get("parent_tool_use_id") or not use or mid in seen:
+                continue
+            seen.add(mid)
+            cc = use.get("cache_creation") or {}
+            tiers["1h"] += cc.get("ephemeral_1h_input_tokens", 0)
+            tiers["5m"] += cc.get("ephemeral_5m_input_tokens", 0)
+            ctx.append(use.get("input_tokens", 0) + use.get("cache_creation_input_tokens", 0) + use.get("cache_read_input_tokens", 0))
+    cw = tool.CW1H if tiers["1h"] > tiers["5m"] else tool.CW5
+    speaks = tool.verdict(ctx, cw=cw)[0]
+    if len(ctx) < 2:
+        return speaks, 0.0, len(ctx)
+    start = max([i for i in range(1, len(ctx)) if ctx[i] < 0.7 * ctx[i - 1]], default=0)   # verdict()'s own rule
+    fresh = ctx[0] + 3000 + 15000                                                        # its default handoff + reread
+    ratio = sum(tool.CR * max(c - fresh, 0) for c in ctx[start:]) / ((cw - tool.CR) * fresh)
+    return speaks, round(ratio, 3), len(ctx)
+
+
 def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask, label: str = "",
          quiet: bool = False, arm: str | None = None) -> int:
     """The memory exam. Each question is put to a fresh session in its own copy of `repo`, hooks off (the stacks
@@ -759,7 +951,11 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     (beside the sheet, mapped to where they go in the copy) are put in and `key` is run. RIGHT when it exits 0.
     The sheet's `settings` and `session_env` tables are given to every build session in every arm. With `resume`,
     a second fresh session is put to the same copy after the first ends, as after /clear: the first is told to stop
-    partway and leave a handoff, the second is given only `resume`. One usage row per session, `phase` 1 and 2."""
+    partway and leave a handoff, the second is given only `resume`. One usage row per session, `phase` 1 and 2.
+    With `then` (a list of questions, each with `id`, `ask`, `key` and `pick`), each is asked after the work, as a
+    later turn of the same session, and graded at once by its key in the copy as it is then. One usage row a turn,
+    with `late_q` and `late_verdict`. The question is RIGHT only when the work passes and every late answer is
+    right; `checks` on each row says how many of them passed (ticket 19: a score by checks passed)."""
     env = {name: str(value) for name, value in (sheet.get("env") or {}).items()}
     rows, verdicts, spent = [], [], {"tokens": 0, "seconds": 0, "cost": 0.0}
     with tempfile.TemporaryDirectory(prefix="exam-", ignore_cleanup_errors=True) as tmp:
@@ -774,6 +970,11 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             if (copy / ".git").is_file():      # a worktree's pointer: left in, an installer wrote into the real repo's .git
                 (copy / ".git").unlink()
                 subprocess.run(["git", "init", "-q"], cwd=copy, check=True)
+                # and one commit of it all: a repo with no commit failed three git selftests (index.hash,
+                # compact.probe), so from a worktree the wide task's grade failed even its reference (2026-11-25)
+                subprocess.run(["git", "add", "-A"], cwd=copy, check=True, capture_output=True)
+                subprocess.run(["git", "-c", "user.name=exam", "-c", "user.email=exam@localhost", "commit", "-q",
+                                "--no-verify", "-m", "the copy"], cwd=copy, check=True, capture_output=True)
             settings = copy / ".claude" / "settings.json"
             if arm:
                 shutil.rmtree(copy / ".claude", ignore_errors=True)
@@ -784,19 +985,70 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 settings.write_text(json.dumps({**json.loads(settings.read_text(encoding="utf-8")),
                                                 "disableAllHooks": True}), encoding="utf-8")
             if q.get("build"):        # work to do: graded after, by tests the session never saw
-                phases = [ask(copy, text, model, "project,local" if arm else "project", build=True,
-                              settings=sheet.get("settings"), env=sheet.get("session_env"),
-                              **({"implements": True} if arm else {}))
-                          for text in [q["ask"]] + ([q["resume"]] if q.get("resume") else [])]
+                how = {"settings": sheet.get("settings"), "env": sheet.get("session_env"),
+                       **({"implements": True} if arm else {})}
+                sources = "project,local" if arm else "project"
+                later = q.get("then") or []      # questions asked late, into the same session (the long task)
+                phases = [ask(copy, q["ask"], model, sources, build=True, **how, **({"persist": True} if later else {}))]
+                late = []                         # (id, verdict) of each late question, graded the moment it is answered
+                upto = dict(phases[0])            # a resumed session reports the whole session so far, not its turn
+                session, streams = phases[0].get("session") or None, [(phases[0].get("usage") or {}).get("transcript")]
+                for item in later:       # a question is graded now; more work (`build`) after the session, by its tests
+                    lead = ""
+                    # `fresh = "budget"`: budget.fresh honoured. When its verdict speaks, the session finishes a handoff
+                    # cache.handoff has started (its own tool), and the next ask goes to a new session pointed at it.
+                    check = fresh_says(streams) if q.get("fresh") == "budget" and session else None
+                    if check:
+                        phases[-1]["fresh_check"] = {"speaks": check[0], "rent_buy": check[1], "requests": check[2]}
+                    if check and check[0]:
+                        os.environ["GHM_HANDOFF_DIR"] = str(copy / "scratch")
+                        text = kit("cache/cache.handoff/idle_handoff.py").ask(
+                            {"session_id": session, "transcript_path": streams[-1], "cwd": str(copy)},
+                            "budget.fresh says a fresh session is now cheaper than going on.")
+                        note = re.search(r"started at (\S+), before", text).group(1)
+                        said = ask(copy, text, model, sources, session=session, persist=True, build=True, **how)
+                        said = late_turn(said, upto)
+                        said["hop"] = True
+                        phases.append(said)
+                        session, streams, upto = None, [], {"cost": 0.0, "tokens": 0, "usage": {}}
+                        lead = (f"A session before you worked in this repository and left a handoff at "
+                                f"{Path(note).relative_to(copy).as_posix()}. Read it first, then do this:\n\n")
+                    said = ask(copy, lead + item["ask"], model, sources, session=session,
+                               persist=True, **how, **({"build": True} if item.get("build") else {}))
+                    session = said.get("session") or session
+                    streams.append((said.get("usage") or {}).get("transcript"))
+                    said, upto = late_turn(said, upto), said
+                    if item.get("build"):
+                        said["late"] = [item["id"], "WORK"]
+                    else:
+                        seen = exam_truth(copy, item, env)
+                        said["late"] = [item["id"], "NO KEY" if seen is None else "NO ANSWER" if not said["answer"]
+                                        else "RIGHT" if exam_grade(said["answer"], seen, float(item.get("tolerance", 0)))
+                                        else "WRONG"]
+                    late.append(said["late"])
+                    phases.append(said)
+                if q.get("resume"):
+                    phases.append(ask(copy, q["resume"], model, sources, build=True, **how))
                 got = {**phases[-1], **{name: sum(p[name] for p in phases) for name in spent}}
-                for source, target in (q.get("tests") or {}).items():
-                    (copy / target).parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(Path(sheet["_dir"]) / source, copy / target)
-                words = shlex.split(q["key"])
-                words[0] = sys.executable if words[0] == "python" else words[0]
-                passed = subprocess.run(words, cwd=copy, env={**os.environ, **env}, timeout=1800, capture_output=True,
-                                        stdin=subprocess.DEVNULL).returncode == 0
+                works = [q] + [item for item in later if item.get("build")]
+                for work in works:       # every hidden test goes in only now, so no turn of the session could open one
+                    for source, target in (work.get("tests") or {}).items():
+                        (copy / target).parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copyfile(Path(sheet["_dir"]) / source, copy / target)
+                def holds(work: dict) -> bool:
+                    words = shlex.split(work["key"])
+                    words[0] = sys.executable if words[0] == "python" else words[0]
+                    return subprocess.run(words, cwd=copy, env={**os.environ, **env}, timeout=1800, capture_output=True,
+                                          stdin=subprocess.DEVNULL).returncode == 0
+                passed = holds(q)
+                for mark in late:
+                    if mark[1] == "WORK":
+                        mark[1] = "RIGHT" if holds(next(i for i in later if i["id"] == mark[0])) else "WRONG"
                 truth, verdict = "tests pass", "RIGHT" if passed else "WRONG"
+                if later:     # RIGHT only when all the work passes and every late question is right; the checks count apart
+                    checks = [passed] + [v == "RIGHT" for _, v in late]
+                    verdict = "RIGHT" if all(checks) else "WRONG"
+                    truth = f"tests pass and {len(late)} late turns ({sum(checks)}/{len(checks)} checks passed)"
                 got["answer"] = got["answer"] or "(work)"
             else:
                 truth = exam_truth(copy, q, env)
@@ -811,7 +1063,12 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 row = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(), "arm": arm, "model": model,
                        "sheet": label, "q": q["id"], "verdict": verdict, "implements": True,
                        "pieces_sha": pieces_sha(arm.split("~")[0]),
-                       **({"phase": number} if len(phases) > 1 else {}), **phase.get("usage", {})}
+                       **({"phase": number} if len(phases) > 1 else {}),
+                       **({"fresh_hop": True} if phase.get("hop") else {}),
+                       **({"fresh_check": phase["fresh_check"]} if phase.get("fresh_check") else {}),
+                       **({"late_q": phase["late"][0], "late_verdict": phase["late"][1]} if phase.get("late") else {}),
+                       **({"checks": truth.split("(")[1].split(" checks")[0]} if "checks passed" in truth else {}),
+                       **phase.get("usage", {})}
                 with USAGE.open("a", encoding="utf-8", newline="\n") as rows_file:
                     rows_file.write(json.dumps(row) + "\n")
             rows.append(f"{verdict:9} {q['id']:18} truth {truth!r}  said {got['answer'][:80]!r}  "
@@ -823,6 +1080,12 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             f"${spent['cost']:.2f} | {label}" + (f" | arm {arm}" if arm else ""))
     if not quiet:
         print("\n".join(rows + [line]))
+        loop = evolve_tool()
+        bets = loop.read_changes()
+        waiting = [b["id"] for b in bets if b["type"] == "bet" and b["arm"] == arm and b["sheet"] == label
+                   and not any(s["id"] == b["id"] for s in bets if s["type"] == "settled")]
+        if waiting and record is not None:
+            print(f"open bets on {arm} here: {', '.join(waiting)}. Run: python -B workshop/bench/evolveGHM.py settle")
     if record is not None:
         old = record.read_text(encoding="utf-8") if record.is_file() else (
             "# Every memory exam, one line a run, appended by benchGHM.py --exam. Never edited by hand.\n")
@@ -830,11 +1093,377 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     return 0 if proven else 1
 
 
-def rent(rows: list[dict] | None = None) -> list[str]:
-    """Max's rent ledger (PROTOCOL_RENT_LEDGER: "every order billed against evidence"), for pieces: each
-    `<preset>~<piece>` arm against `<preset>` on the same sheet, question, phase, model and implements. A piece's
-    receipt is what its absence cost: more list cost, cache written and turns, or fewer right. A piece with no
-    receipt is a candidate to merge or cut. One run each side is a lead, and the line says how many runs it rests on."""
+def refs(repo: Path, sheet: dict) -> list[str]:
+    """Grades kept like code (ticket 19, card 003). For every `build` question of a sheet: the grade must FAIL on the
+    repo as it stands in its folder (uncommitted edits included: it is what a session's copy would hold) and PASS once the question's reference solution is applied, in the same copy `exam` makes for
+    a session and by the same key. The reference is `reference/<question id>.patch` beside the sheet (the sheet's
+    folder is never in a copy, so no session sees it), applied with `git apply -C1`: one line of context is enough to
+    place a hunk, so an edit a few lines away does not make the reference stale, and a hunk placed wrongly shows as a
+    grade that fails. Where two questions are the same
+    work (a task and its stop-and-resume form), `reference/same.txt` says so in a line, `<id> = <the id whose patch
+    it uses>`, so no patch is kept twice. Returns one line a fault:
+    no reference, a reference that no longer applies (the repo the task runs on has changed: the grade is not
+    proven for it), a grade the committed repo passes (it cannot fail), a grade the reference fails. No session,
+    no tokens. A reference is a solution, not the only one: this proves the grade can pass and can fail, not that
+    every right answer passes."""
+    faults, folder = [], Path(sheet["_dir"]).resolve() / "reference"
+    same = dict(re.split(r"\s*=\s*", line.strip(), maxsplit=1) for line in (folder / "same.txt").read_text(encoding="utf-8").splitlines()
+                if "=" in line and not line.startswith("#")) if (folder / "same.txt").is_file() else {}
+    for q in sheet.get("q") or []:
+        if not q.get("build"):
+            continue
+        patch = folder / f"{same.get(q['id'], q['id'])}.patch"
+        if not patch.is_file():
+            faults.append(f"{q['id']}: no reference solution ({patch.name} is not in the sheet's reference/ folder)")
+            continue
+        applied = []
+        def solve(copy: Path, text: str, model: str, sources: str, **how) -> dict:
+            if not applied:                                   # a resumed question is one piece of work: applied once
+                done = subprocess.run(["git", "apply", "-C1", "--whitespace=nowarn", str(patch)], cwd=copy, capture_output=True, text=True)
+                applied.append(done.returncode == 0 or done.stderr.strip()[-300:])
+            return {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}
+        idle = lambda copy, text, model, sources, **how: {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}  # noqa: E731
+        verdicts = []
+        try:
+            for ask in (idle, solve):
+                with tempfile.TemporaryDirectory(prefix="refs-", ignore_cleanup_errors=True) as tmp:
+                    record = Path(tmp) / "exams.txt"
+                    exam(repo, {**sheet, "q": [q]}, "none", record, ask=ask, quiet=True)
+                    verdicts.append("| 1/1 right |" in record.read_text(encoding="utf-8").splitlines()[-1])
+        except OSError as error:              # a `tests` file that is not beside the sheet, a key whose program is not there
+            faults.append(f"{q['id']}: the grade could not be run: {type(error).__name__}: {error}")
+            continue
+        if applied[0] is not True:
+            faults.append(f"{q['id']}: the reference no longer applies, so the grade is not proven for this repo: {applied[0]}")
+        elif verdicts[0]:
+            faults.append(f"{q['id']}: the grade passes on the repo as committed: it cannot fail")
+        elif not verdicts[1]:
+            faults.append(f"{q['id']}: the grade fails with the reference solution applied")
+    return faults
+
+
+def refs_selftest() -> bool:
+    """A sound grade with its reference passes; each of the four faults is named. On a made-up repo and sheet."""
+    with tempfile.TemporaryDirectory(prefix="refs-test-", ignore_cleanup_errors=True) as tmp:
+        repo, sheets = Path(tmp) / "repo", Path(tmp) / "sheets"
+        (repo / ".claude").mkdir(parents=True)
+        (repo / ".claude" / "settings.json").write_text('{"hooks": {}}', encoding="utf-8")
+        (repo / "tool.py").write_text("VALUE = 1\n", encoding="utf-8")
+        (sheets / "reference").mkdir(parents=True)
+        fix = "--- a/tool.py\n+++ b/tool.py\n@@ -1 +1 @@\n-VALUE = 1\n+VALUE = 2\n"
+        for name, body in (("sound", fix), ("cannot-fail", fix), ("fails", fix), ("stale", fix.replace("-VALUE = 1", "-VALUE = 0"))):
+            (sheets / "reference" / f"{name}.patch").write_text(body, encoding="utf-8")
+        (sheets / "reference" / "same.txt").write_text("# two questions, one piece of work\nsound-again = sound\n", encoding="utf-8")
+        key = lambda want: f"python -c \"import tool; raise SystemExit(tool.VALUE not in {want})\""  # noqa: E731
+        q = lambda name, want: {"id": name, "build": True, "ask": "set VALUE to 2", "key": key(want)}  # noqa: E731
+        sheet = {"_dir": str(sheets), "q": [q("sound", (2,)), q("sound-again", (2,)), q("cannot-fail", (1, 2)), q("fails", (3,)), q("stale", (2,)),
+                                            q("none", (2,)), {"id": "a-question", "ask": "?", "key": "python -c pass"}]}
+        (sheets / "reference" / "no-test.patch").write_text(fix, encoding="utf-8")
+        lost = refs(repo, {"_dir": str(sheets), "q": [{**q("no-test", (2,)), "tests": {"missing_test.py": "missing_test.py"}}]})
+        found = refs(repo, sheet)
+        resumed = refs(repo, {"_dir": str(sheets), "q": [{**q("sound", (2,)), "resume": "go on"}]})
+    said = lambda name, words: any(line.startswith(name + ":") and words in line for line in found)  # noqa: E731
+    return (len(found) == 4 and not any(line.startswith(("sound:", "sound-again:", "a-question:")) for line in found) and resumed == []
+            and len(lost) == 1 and "could not be run" in lost[0]
+            and said("cannot-fail", "cannot fail") and said("fails", "fails with the reference") and said("stale", "no longer applies")
+            and said("none", "no reference solution"))
+
+
+def armer_cases(repo: Path) -> dict[str, tuple[str, list, list]]:
+    """For each saver that has a case: (its hook file, planted wastes, quiet cases). A case is the hook inputs of
+    one made-up session, in order; the saver is judged on the last. A planted waste is the very thing the saver's
+    docstring says it fixes; a quiet case is a near miss it must leave alone."""
+    big, small = repo / "armer_big.py", repo / "armer_small.py"
+    big.write_text("".join(f"def f{i}():\n    return {i}\n\n" for i in range(200)), encoding="utf-8")
+    small.write_text("VALUE = 1\n", encoding="utf-8")
+    body, other = "x = 1\n" * 200, "y = 2\n" * 200
+    shell = lambda out: {"hook_event_name": "PostToolUse", "session_id": "armer", "cwd": repo.as_posix(), "tool_name": "Bash",  # noqa: E731
+                         "tool_use_id": "armer", "tool_input": {"command": "make"},
+                         "tool_response": {"stdout": out, "stderr": "", "interrupted": False, "isImage": False}}
+    read = lambda session, path, content: {"hook_event_name": "PostToolUse", "session_id": session, "tool_name": "Read",  # noqa: E731
+                                           "tool_input": {"file_path": path},
+                                           "tool_response": {"type": "text", "file": {"filePath": path, "content": content, "numLines": 200}}}
+    ask = lambda path, **how: {"hook_event_name": "PreToolUse", "session_id": "armer", "tool_name": "Read",  # noqa: E731
+                               "tool_input": {"file_path": str(path), **how}}
+    return {
+        "kits/shrink/trim/trim.pointer": ("trim_pointer.py", [[shell("a line of output\n" * 3000)]], [[shell("ok\n")], [shell("a line\n" * 100)]]),
+        "kits/find/reads/reads.once": ("read_once.py", [[read("armer-a", "a.py", body), read("armer-a", "a.py", body)]],
+                                  [[read("armer-b", "a.py", body)], [read("armer-c", "a.py", body), read("armer-c", "a.py", other)],
+                                   [read("armer-d", "a.py", body), read("armer-d", "b.py", body)]]),
+        "kits/find/reads/reads.outline": ("read_outline.py", [[ask(big)]], [[ask(big, offset=1, limit=50)], [ask(small)]]),
+    }
+
+
+ACTS = ("updatedToolOutput", "updatedInput", "additionalContext", "permissionDecision")
+
+
+def hook_acted(done: subprocess.CompletedProcess) -> bool | None:
+    """Did a hook act, as Claude Code reads its answer? True: exit 2 (it refuses), or exit 0 with a JSON object that
+    changes something (a `hookSpecificOutput` holding one of ACTS, or `"decision": "block"`). False: exit 0 with
+    nothing, or with text that changes nothing (a warning on stdout is not acting). None: it crashed (any other
+    exit code), which is neither."""
+    if done.returncode == 2:
+        return True
+    if done.returncode != 0:
+        return None
+    try:
+        said = json.loads(done.stdout)
+    except ValueError:
+        return False
+    return isinstance(said, dict) and (said.get("decision") == "block" or any(
+        key in (said.get("hookSpecificOutput") or {}) for key in ACTS))
+
+
+def armer(cases: dict | None = None, repo: Path | None = None) -> list[str]:
+    """Armed and starved (ticket 19, card 004; Max's fascination-forge and the EVO harness's run on noise): a saver is
+    believed only if its hook acts on a planted waste of the kind it claims to fix and stays quiet where there is
+    none. Each saver that has a case is installed in a throwaway repo, the repo's settings must name its hook file
+    (else NOT WIRED), and the hook is handed made-up sessions, with the system's temp folder pointed into the
+    throwaway repo so what a hook keeps between calls is not left on the machine nor found by the next run.
+    `hook_acted` says what counts as acting. ARMED, BLIND (a planted waste it let pass), BREACHED (it acted where
+    there was no waste) or CRASHED. No session, no tokens. It proves the mechanism fires and holds its fire; what
+    the saver then costs or saves is the bench's question (`--rent`), not this one's. It does not prove the matcher
+    in the settings is right: the hook file is run directly. Savers with no case are counted in the last line."""
+    lines = []
+    with tempfile.TemporaryDirectory(prefix="armer-", ignore_cleanup_errors=True) as tmp:
+        repo, state = repo or Path(tmp) / "repo", Path(tmp) / "state"
+        repo.mkdir(exist_ok=True)
+        state.mkdir()
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=repo.as_posix(), TMPDIR=str(state), TEMP=str(state), TMP=str(state))
+        todo = cases or armer_cases(repo)
+        for piece, (hook, armed, quiet) in todo.items():
+            if cases is None and install(piece, repo) != "ok":
+                lines.append(f"{short(piece):16} COULD NOT INSTALL")
+                continue
+            wired = repo / ".claude" / "settings.json"
+            if cases is None and hook not in (wired.read_text(encoding="utf-8") if wired.is_file() else ""):
+                lines.append(f"{short(piece):16} NOT WIRED: the repo's settings do not name {hook}")
+                continue
+            def judged(case: list) -> bool | None:
+                answers = [hook_acted(subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / hook)], input=json.dumps(told),
+                                                     capture_output=True, text=True, cwd=repo, encoding="utf-8", errors="replace", env=env,
+                                                     timeout=120)) for told in case]
+                return None if None in answers else answers[-1]
+            on_waste, on_quiet = [judged(case) for case in armed], [judged(case) for case in quiet]
+            crashed, fired, missed = (on_waste + on_quiet).count(None), on_quiet.count(True), on_waste.count(False)
+            lines.append(f"{short(piece):16} " + (f"CRASHED on {crashed} of {len(armed) + len(quiet)} cases" if crashed else
+                                                  f"BREACHED: acted on {fired} of {len(quiet)} quiet cases" if fired else
+                                                  f"BLIND: let {missed} of {len(armed)} planted wastes pass" if missed else
+                                                  f"ARMED: acted on {len(armed)} of {len(armed)} planted wastes, quiet on {len(quiet)} of {len(quiet)}"))
+    if cases is None:
+        others = [p for p in pieces() if p.startswith("kits/") and len(list((G / p).glob("*.py"))) > 1 and p not in todo]
+        lines.append(f"{len(lines)} savers have a case; {len(others)} other kits that install a script have none, so nothing here says "
+                     "they fire or hold their fire")
+    return lines
+
+
+def armer_selftest() -> bool:
+    """Six made-up hooks, one a kind: acts only on waste; acts on everything; never acts; refuses with exit 2; prints a
+    warning that changes nothing; crashes on a quiet case. And a hook that keeps state is ARMED twice running."""
+    with tempfile.TemporaryDirectory(prefix="armer-test-", ignore_cleanup_errors=True) as tmp:
+        hooks = Path(tmp) / ".claude" / "hooks"
+        hooks.mkdir(parents=True)
+        read = "import json, sys, tempfile, pathlib\nbig = len(json.load(sys.stdin)['text']) > 10\n"
+        act = "print(json.dumps({'hookSpecificOutput': {'updatedToolOutput': 'cut'}}))"
+        bodies = {"good": read + f"{act} if big else None", "eager": read + act, "asleep": read, "refuses": read + "sys.exit(2 if big else 0)",
+                  "talker": read + "print('DeprecationWarning: x') if big else None", "crasher": read + f"{act} if big else 1 / 0",
+                  "keeper": read + "seen = pathlib.Path(tempfile.gettempdir()) / 'keeper-seen'\n" + f"{act} if big and not seen.exists() else None\nseen.touch()"}
+        for name, body in bodies.items():
+            (hooks / f"{name}.py").write_text(body + "\n", encoding="utf-8")
+        waste, calm = [[{"text": "short"}, {"text": "x" * 50}]], [[{"text": "short"}], [{"text": "x" * 50}, {"text": "tiny"}]]
+        found = dict(zip(bodies, armer({name: (name + ".py", waste, calm) for name in bodies if name != "keeper"}, Path(tmp))))
+        twice = [armer({"keeper": ("keeper.py", [[{"text": "x" * 50}]], [[{"text": "short"}]])}, Path(tmp))[0] for _ in range(2)]
+        left = (Path(tempfile.gettempdir()) / "keeper-seen").exists()
+    return ("ARMED: acted on 1 of 1 planted wastes, quiet on 2 of 2" in found["good"] and "BREACHED: acted on 2 of 2" in found["eager"]
+            and "BLIND: let 1 of 1" in found["asleep"] and "ARMED" in found["refuses"] and "BLIND" in found["talker"]
+            and "CRASHED on 3 of 3" in found["crasher"] and all("ARMED" in line for line in twice) and not left)
+
+
+def start_bytes(repo: Path) -> dict:
+    """What a workspace's own files put in front of every session, in bytes, counted with no session: what its
+    SessionStart hooks print, the name and description line of each of its skills, its rules that have no `paths:`
+    (those load at every start), and its CLAUDE.md. NOT in it, because only a real start shows them: the tool
+    definitions (the largest part: `--startload` read 32,998 start tokens against 16,027 with the tool cut, ticket
+    16), the system prompt, plugins and connectors."""
+    hooks = run_hooks(repo, "SessionStart")[1]
+    skills = 0
+    for page in sorted((repo / ".claude" / "skills").glob("*/SKILL.md")):
+        head = re.match(r"\A\ufeff?---\n(.*?)\n---", page.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"), re.S)
+        skills += sum(len(line.encode()) for line in (head.group(1).splitlines() if head else []) if line.startswith(("name:", "description:")))
+    rules = sum(len(page.read_bytes()) for page in sorted((repo / ".claude" / "rules").glob("*.md"))
+                if not re.match(rb"\A(\xef\xbb\xbf)?---\r?\n(.*?\n)?paths:", page.read_bytes(), re.S))
+    claude = sum(len(page.read_bytes()) for page in (repo / "CLAUDE.md", repo / ".claude" / "CLAUDE.md") if page.is_file())
+    return {"hooks": hooks, "skills": skills, "rules": rules, "claude_md": claude, "total": hooks + skills + rules + claude}
+
+
+def startgate(names: list[str] | None = None, apply=None, known: dict | None = None) -> tuple[list[str], list[str]]:
+    """(lines, faults): each preset applied to a throwaway repo and its `start_bytes` set against the budget its json
+    names (`"start_bytes": N`; ticket 19, card 011). A preset over its budget is a fault; one with no budget is
+    listed with what it measures, so a budget can be written from a number. No session, no tokens."""
+    tool = preset_tool()
+    apply, known = apply or tool.apply, tool.presets() if known is None else known
+    lines, faults = [], []
+    for name in names or sorted(known):
+        if name not in known:
+            faults.append(f"{name}: no such preset (bare is no preset: it adds nothing)")
+            continue
+        with tempfile.TemporaryDirectory(prefix="startgate-", ignore_cleanup_errors=True) as tmp:
+            repo = Path(tmp)
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+            sys.stdout.flush()
+            kept, quiet = os.dup(1), os.open(os.devnull, os.O_WRONLY)      # the installers are programs of their own: their
+            os.dup2(quiet, 1)                                              # chatter is silenced at the file descriptor
+            try:
+                apply(name, repo)
+            except SystemExit as stop:
+                lines.append(f"{name:22} could not be applied here: {(str(stop).splitlines() or ['?'])[0][:80]}")
+                continue
+            finally:
+                sys.stdout.flush()
+                os.dup2(kept, 1)
+                os.close(kept)
+                os.close(quiet)
+            parts, budget = start_bytes(repo), known.get(name, {}).get("start_bytes")
+        said = f"{name:22} {parts['total']:>7,} bytes (hooks {parts['hooks']:,}, skills {parts['skills']:,}, rules {parts['rules']:,}, CLAUDE.md {parts['claude_md']:,})"
+        if budget is None:
+            lines.append(said + " | no budget set")
+        elif parts["total"] > budget:
+            lines.append(said + f" | OVER its budget of {budget:,} by {parts['total'] - budget:,}")
+            faults.append(f"{name}: {parts['total']:,} start bytes, {parts['total'] - budget:,} over its budget of {budget:,}")
+        else:
+            lines.append(said + f" | within its budget of {budget:,}")
+    return lines, faults
+
+
+def startgate_selftest() -> bool:
+    """A made-up repo whose every part has a known size; a preset over, one within and one without a budget."""
+    with tempfile.TemporaryDirectory(prefix="startgate-test-", ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp)
+        for path, text in ((".claude/hooks/say.py", "print('x' * 99)"), (".claude/skills/a/SKILL.md", '---\nname: "a"\ndescription: "twelve chars"\nother: 1\n---\nbody ' * 1 + "y" * 500),
+                           (".claude/rules/always.md", "z" * 40), (".claude/rules/scoped.md", '---\npaths:\n  - "src/**"\n---\n' + "w" * 400), ("CLAUDE.md", "q" * 7)):
+            (repo / path).parent.mkdir(parents=True, exist_ok=True)
+            (repo / path).write_text(text, encoding="utf-8")
+        (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
+            {"type": "command", "command": f'"{Path(sys.executable).as_posix()}" -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/say.py"'}]}]}}), encoding="utf-8")
+        parts = start_bytes(repo)
+    made = lambda name, repo: (repo / "CLAUDE.md").write_text("q" * 300, encoding="utf-8")  # noqa: E731
+    lines, faults = startgate(["over", "within", "open"], apply=made, known={"over": {"start_bytes": 299}, "within": {"start_bytes": 300}, "open": {}})
+    return (parts == {"hooks": 100, "skills": 9 + 27, "rules": 40, "claude_md": 7, "total": 183}
+            and len(faults) == 1 and faults[0].startswith("over: 300 start bytes, 1 over its budget of 299")
+            and "within its budget of 300" in lines[1] and "no budget set" in lines[2])
+
+
+ALPHA = 0.05     # a paired difference this unlikely under "no difference" is called a WIN or a LOSS; anything else is a TIE
+
+
+def sign_test(wins: int, losses: int) -> float:
+    """The exact two-sided sign test: how likely a split at least this uneven is when each question that parted the
+    two arms was a coin toss. Questions on which the arms did the same say nothing and are left out."""
+    n, k = wins + losses, min(wins, losses)
+    return min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n) if n else 1.0
+
+
+def paired(one: str, other: str, rows: list[dict] | None = None, model: str = "", sheet: str = "") -> list[str]:
+    """Did arm `one` answer better than arm `other`, or is it a tie (ticket 19, card 005; ticket 18, finding 12: most
+    "matches or beats" headlines of the map contest were ties)? Only what is paired counts: the same sheet (its label
+    holds the hash of its text, so the questions are frozen), the same model, the same kind of session (`implements`),
+    and the same question and phase (the two sessions of a resumed task are two questions), asked of both arms.
+
+    An arm that was run in several versions of its pieces (`pieces_sha`) is judged in its newest version only, and
+    the line says how many older ones were left out: an old version's answers are another arm's. A session that
+    errored is no answer about the arm and is left out. For each question both arms are cut to the same number of
+    runs, the earliest of each: with unequal counts a share of RIGHT differs by chance far more often for the arm
+    with fewer runs (two identical arms, 1 run against 3: a second reader measured 25% false verdicts), and the test
+    below would no longer be a coin toss under "no difference".
+
+    A question parts the arms when their shares of RIGHT over those runs differ. WIN or LOSS only when the exact
+    sign test over the questions that parted them is under ALPHA; else TIE, with the counts. Each sheet and model is
+    its own line and its own test: several lines are several chances of a false verdict, and nothing here corrects
+    for that. It says nothing of cost (`--rent` does), nothing of rows from different machines (it pools them), and
+    it cannot know who wrote the questions."""
+    if one == other:
+        return [f"{one} against itself is no comparison"]
+    if rows is None:
+        rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()] if USAGE.is_file() else []
+    groups: dict = {}
+    for row in rows:
+        if row.get("arm") in (one, other) and row.get("verdict") in ("RIGHT", "WRONG", "NO ANSWER") and not row.get("error") \
+                and (not model or row.get("model") == model) and (not sheet or sheet in str(row.get("sheet"))):
+            groups.setdefault((row.get("sheet"), row.get("model"), bool(row.get("implements"))), {}).setdefault(
+                row["arm"], {}).setdefault(str(row.get("pieces_sha") or ""), []).append(row)
+    lines = []
+    for (label, used, _kind), arms in sorted(groups.items(), key=str):
+        if one not in arms or other not in arms:
+            continue
+        newest, left_out = {}, []
+        for arm in (one, other):
+            version = max(arms[arm], key=lambda v: max(str(r.get("t") or "") for r in arms[arm][v]))
+            newest[arm] = sorted(arms[arm][version], key=lambda r: str(r.get("t") or ""))
+            left_out += [f"{len(arms[arm]) - 1} older versions of {arm} left out"] * (len(arms[arm]) > 1)
+        by_q = {arm: {} for arm in newest}
+        for arm, runs in newest.items():
+            for row in runs:
+                by_q[arm].setdefault((row.get("q"), row.get("phase")), []).append(row["verdict"] == "RIGHT")
+        both = sorted(set(by_q[one]) & set(by_q[other]), key=str)
+        if not both:
+            continue
+        cut_to = {q: min(len(by_q[one][q]), len(by_q[other][q])) for q in both}
+        share = lambda q, arm: sum(by_q[arm][q][:cut_to[q]]) / cut_to[q]  # noqa: E731
+        wins, losses = sum(share(q, one) > share(q, other) for q in both), sum(share(q, one) < share(q, other) for q in both)
+        p = sign_test(wins, losses)
+        verdict = "TIE" if p >= ALPHA else "WIN" if wins > losses else "LOSS"
+        right = lambda arm: f"{sum(sum(by_q[arm][q][:cut_to[q]]) for q in both)}/{sum(cut_to.values())}"  # noqa: E731
+        lines.append(f"{verdict} | {one} against {other} | {label} ({used}) | {len(both)} questions asked of both | {one} better on {wins}, "
+                     f"{other} better on {losses}, the same on {len(both) - wins - losses} | right: {right(one)} against {right(other)} | "
+                     f"sign test p = {p:.4f}" + (" | under 6 questions parted them: no split of so few can be a WIN" if wins + losses < 6 else "")
+                     + "".join(" | " + note for note in left_out))
+    return lines or [f"no question was asked of both {one} and {other} on one sheet and model"]
+
+
+def paired_selftest() -> bool:
+    """The sign test against values worked by hand; the three verdicts at ALPHA's edge; what is paired and what is
+    left out; and the rate of false verdicts between two arms that are the same, with equal and with unequal runs."""
+    import random
+    row = lambda arm, q, right, sheet="s 1", model="m", **more: {"arm": arm, "q": q, "verdict": "RIGHT" if right else "WRONG",  # noqa: E731
+                                                                "sheet": sheet, "model": model, **more}
+    def split(a_only: int, b_only: int, same: int = 3) -> str:        # a contest where a alone is right on a_only questions, b alone on b_only
+        n = a_only + b_only + same
+        return paired("a", "b", [row("a", f"q{i}", i < a_only or i >= a_only + b_only) for i in range(n)]
+                      + [row("b", f"q{i}", i >= a_only) for i in range(n)])[0]
+    hand = (abs(sign_test(8, 0) - 0.0078125) < 1e-12 and abs(sign_test(6, 1) - 0.125) < 1e-12 and sign_test(0, 0) == 1.0
+            and abs(sign_test(5, 5) - 1.0) < 1e-12 and abs(sign_test(0, 5) - 0.0625) < 1e-12 and abs(sign_test(13, 4) - 6428 / 131072) < 1e-12)
+    edge = (split(13, 4).startswith("WIN |") and "p = 0.0490" in split(13, 4)          # 0.0490: a WIN at 0.05, not at 0.04
+            and split(5, 0).startswith("TIE |") and "no split of so few" in split(5, 0)  # 0.0625: a TIE at 0.05, a WIN at 0.10
+            and split(6, 0).startswith("WIN |") and "so few" not in split(6, 0) and split(4, 13).startswith("LOSS |")
+            and "a better on 13, b better on 4, the same on 3" in split(13, 4) and "right: 16/20 against 7/20" in split(13, 4))
+    base = [row("a", f"q{i}", True) for i in range(8)] + [row("b", f"q{i}", False) for i in range(8)]
+    kept = (paired("a", "b", base)[0].startswith("WIN |")
+            and paired("a", "b", base + [row("a", f"q{i}", False, sheet="s 2") for i in range(8)])[0].count("8 questions") == 1      # another sheet is not pooled
+            and len(paired("a", "b", base + [row(arm, "q0", True, model="n") for arm in "ab"])) == 2                                  # nor another model
+            and paired("a", "b", base, model="n")[0].startswith("no question") and paired("a", "b", base, sheet="s 9")[0].startswith("no question")
+            and "right: 8/8 against 0/8" in paired("a", "b", base + [row("a", "q0", False, verdict_note=1) | {"verdict": "NO KEY"}])[0]  # NO KEY is no score
+            and "right: 7/8 against 0/8" in paired("a", "b", base[1:] + [row("a", "q0", False) | {"verdict": "NO ANSWER"}])[0]          # NO ANSWER is wrong
+            and "right: 8/8 against 0/8" in paired("a", "b", base + [row("a", "q0", False, error=True)])[0]                             # an errored session is left out
+            and paired("a", "a", base)[0].endswith("no comparison"))
+    old = [row("a", f"q{i}", True, pieces_sha="old", t="2026-11-01") for i in range(8)] + [row("a", f"q{i}", False, pieces_sha="new", t="2026-11-20") for i in range(8)]
+    versions = paired("a", "b", old + [row("b", f"q{i}", False) for i in range(8)])[0]
+    phases = paired("a", "b", [row("a", "q", True, phase=1), row("a", "q", True, phase=2), row("b", "q", False, phase=1), row("b", "q", False, phase=2)])[0]
+    uneven = paired("a", "b", [row("a", "q", False, t="1"), row("a", "q", True, t="2"), row("a", "q", True, t="3"), row("b", "q", False, t="1")])[0]
+    apart = (versions.startswith("TIE |") and "right: 0/8 against 0/8" in versions and "1 older versions of a left out" in versions
+             and "2 questions asked of both" in phases and "right: 0/1 against 0/1" in uneven and "the same on 1" in uneven)
+    rng, false_even, false_uneven = random.Random(7), 0, 0
+    for _ in range(1000):
+        even = [row(arm, f"q{n}", rng.random() < 0.6) for arm in "ab" for n in range(36)]
+        false_even += not paired("a", "b", even)[0].startswith("TIE")
+        lop = [row("a", f"q{n}", rng.random() < 0.9, t=str(k)) for n in range(40) for k in range(3)] + [row("b", f"q{n}", rng.random() < 0.9) for n in range(40)]
+        false_uneven += not paired("a", "b", lop)[0].startswith("TIE")
+    return hand and edge and kept and apart and false_even <= 1000 * ALPHA and false_uneven <= 1000 * ALPHA
+
+
+def rent_sides(rows: list[dict] | None = None) -> list[tuple]:
+    """The two sides of every comparison usage.txt holds: (sheet, question, phase, model, implements) and, under it,
+    (arm, the runs with the piece, the runs without it). A `<preset>~<piece>` arm stands against `<preset>` of the same
+    pieces_sha; a whole preset stands against `bare`. rent() judges each comparison alone; odds() judges them together."""
     if rows is None:
         rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()] if USAGE.is_file() else []
     groups: dict = {}
@@ -843,20 +1472,8 @@ def rent(rows: list[dict] | None = None) -> list[str]:
         version = row.get("pieces_sha") or "before pieces_sha"
         arm = row.get("arm") if not row.get("arm") or row.get("arm") == "bare" else f"{row['arm']}@{version}"
         groups.setdefault(key, {}).setdefault(arm, []).append(row)
-    mean = lambda runs, k: sum(float(r.get(k) or 0) for r in runs) / len(runs)  # noqa: E731
-    right = lambda runs: f"{sum(r.get('verdict') == 'RIGHT' for r in runs)}/{len(runs)}"  # noqa: E731
-    span = lambda runs: [float(r.get("cost_list_usd") or 0) for r in runs]  # noqa: E731
-    def verdict(whole: list, without: list) -> str:
-        """RECEIPT only when every run without the piece cost more than every run with it; COSTS the other way round;
-        else the ranges overlap and a mean difference is noise until more runs part them (one arm ran 2.0x and
-        2.6x apart on the same task, 2026-11-23)."""
-        a, b = span(whole), span(without)
-        if len(a) < 3 or len(b) < 3:
-            return "too few runs"
-        return "RECEIPT" if min(b) > max(a) else "COSTS" if max(b) < min(a) else "no receipt yet"
-    lines = ["| piece | preset | question | runs (with/without) | its absence costs $ | $ with | $ without | cache write | turns | "
-             "right with / without | verdict |", "|---|---|---|---|---|---|---|---|---|---|---|"]
-    for (sheet, q, phase, model, _), arms in sorted(groups.items(), key=str):
+    out = []
+    for key, arms in sorted(groups.items(), key=str):
         def whole_of(arm: str) -> str:                          # "p~a@v" -> "p@v"
             name, _, version = arm.partition("@")
             return f"{name.split('~')[0]}@{version}"
@@ -864,15 +1481,162 @@ def rent(rows: list[dict] | None = None) -> list[str]:
                  if arm and "~" in arm.partition("@")[0] and whole_of(arm) in arms]
         pairs += [(arm.replace("@", "~(whole preset, against bare)@", 1), runs, arms["bare"]) for arm, runs in arms.items()
                   if "bare" in arms and arm and arm != "bare" and "~" not in arm.partition("@")[0]]
-        for arm, whole, without in sorted(pairs, key=lambda p: str(p[0])):
+        out.append((key, sorted(pairs, key=lambda p: str(p[0]))))
+    return out
+
+
+ODDS_SHUFFLES, ODDS_RATE = 20000, 0.10      # shuffles when every relabelling is too many to try; the share of wrong calls allowed
+ODDS_ONE = 0.05     # one comparison alone: a receipt when chance makes it at most 1 time in 20, which is what three runs a
+                    # side, fully parted, always were (1 deal in 20). Max, 2026-11-27, on the older rule: "Yes replace that rule"
+
+
+def dealt_apart(strata: list) -> float:
+    """How far the two sides stand apart: each question's own (without - with) / mean, summed, so a dear question
+    does not outvote a cheap one. `strata` is [(costs with, costs without)], one pair per question."""
+    return sum((sum(b) / len(b) - sum(a) / len(a)) / ((sum(a) + sum(b)) / (len(a) + len(b)) or 1) for a, b in strata)
+
+
+def dealt_chance(strata: list) -> tuple[float, float, int]:
+    """Fisher's exact test by relabelling (1935), stratified: within each question the runs of the two sides are dealt
+    out again in every possible way (ODDS_SHUFFLES random ways, from one fixed seed, when there are too many). Returns
+    (the chance a saving this large comes from nothing, the chance a cost this large does, the number of possible
+    deals). It assumes nothing about the noise, is exact at any number of runs, and grows stronger with every run."""
+    import itertools
+    import random
+    real, deals = dealt_apart(strata), math.prod(math.comb(len(a) + len(b), len(a)) for a, b in strata)
+    if deals <= ODDS_SHUFFLES:
+        each = [[([pool[i] for i in pick], [pool[i] for i in range(len(pool)) if i not in pick])
+                 for pick in map(set, itertools.combinations(range(len(pool)), len(a)))] for a, b in strata for pool in [a + b]]
+        dealt, extra = [dealt_apart(list(deal)) for deal in itertools.product(*each)], 0
+    else:
+        rng, dealt, extra = random.Random(0), [], 1
+        for _ in range(ODDS_SHUFFLES):
+            deal = []
+            for a, b in strata:
+                pool = a + b
+                rng.shuffle(pool)
+                deal.append((pool[:len(a)], pool[len(a):]))
+            dealt.append(dealt_apart(deal))
+    return ((extra + sum(d >= real - 1e-12 for d in dealt)) / (extra + len(dealt)),
+            (extra + sum(d <= real + 1e-12 for d in dealt)) / (extra + len(dealt)), deals)
+
+
+def odds(rows: list[dict] | None = None) -> list[str]:
+    """How likely each saving in usage.txt is to be chance, with every question a piece was tried on counted together.
+
+    rent() judges one question at a time, so a piece tried once on ten questions is "too few runs" ten times. Here the
+    same exact test (dealt_chance) takes all of a piece's questions as strata of one test. Because many pieces are
+    asked at once, the calls are made by Benjamini and Hochberg's rule (1995): of the pieces called, about ODDS_RATE
+    are expected to be wrong, whatever their number. Versions of a preset are counted as one preset.
+    What it cannot mend: presets judged against the same bare runs are not separate proofs (the first line says how
+    many distinct bare samples the whole presets rest on), and cost is not correctness, so the right column stays."""
+    cost = lambda runs: [float(r.get("cost_list_usd") or 0) for r in runs]  # noqa: E731
+    pieces, bares, sides = {}, set(), rent_sides(rows)
+    for key, pairs in sides:
+        for arm, whole, without in pairs:
+            pieces.setdefault(arm.partition("@")[0], []).append((key, whole, without))
+            if "(whole preset" in arm:
+                bares.add((key, tuple(sorted(cost(without)))))
+    found = []
+    for name, tried in pieces.items():
+        strata = [(cost(whole), cost(without)) for _, whole, without in tried]
+        saves, costs, _ = dealt_chance(strata)
+        right = lambda side: f"{sum(r.get('verdict') == 'RIGHT' for t in tried for r in t[side])}/{sum(len(t[side]) for t in tried)}"  # noqa: E731
+        found.append((min(1.0, 2 * min(saves, costs)), name, len(tried), sum(len(a) for a, _ in strata), sum(len(b) for _, b in strata),
+                      dealt_apart(strata) / len(strata), saves <= costs, right(1), right(2)))
+    found.sort(key=lambda f: (f[0], f[1]))
+    passed = max([i for i, f in enumerate(found, 1) if f[0] <= ODDS_RATE * i / len(found)], default=0)
+    if not found:
+        return ["no comparisons yet: run --exam with --arm bare --arm <preset>, or --arm <preset> --arm <preset>~<piece>"]
+    lines = [f"{sum(len(p) for _, p in sides)} comparisons of {len(found)} pieces and presets; the whole presets stand against "
+             f"{len(bares)} distinct bare samples.",
+             f"All questions together. Of the {passed} called, about {passed * ODDS_RATE:.0f} are expected to be wrong.", "",
+             "| piece | preset | questions | runs with / without | its absence costs | chance it is nothing | right with / without | call |",
+             "|---|---|---|---|---|---|---|---|"]
+    for i, (p_value, name, strata, with_, without, size, saving, right_with, right_without) in enumerate(found, 1):
+        call = ("SAVES" if saving else "COSTS") if i <= passed else "not shown yet"
+        lines.append(f"| {' + '.join(name.split('~')[1:])} | {name.split('~')[0]} | {strata} | {with_} / {without} | {size:+.0%} | "
+                     f"{p_value:.4f} | {right_with} / {right_without} | {call} |")
+    return lines
+
+
+def odds_selftest() -> bool:
+    """Made-up runs on eight questions of eight prices: a saving of a fifth and a cost of a quarter whose ranges overlap
+    bare's on every question (four a side: the rule rent had until 2026-11-27 could call none of them), and a preset with
+    bare's own costs; the same rows give the same lines; three a side fully parted is 1 deal in 20, and overlapped is not."""
+    rows, base = [], [0.85, 0.95, 1.05, 1.15]
+    for price, q in enumerate("abcdefgh", start=1):
+        for arm, factor in (("bare", 1.0), ("saver", 0.8), ("coster", 1.25), ("nothing", 1.0)):
+            rows += [{"sheet": "s", "q": q, "model": "m", "arm": arm, "cost_list_usd": price * factor * cost, "verdict": "RIGHT"}
+                     for cost in base]
+    lines = odds(rows)
+    row = {line.split(" | ")[1]: line.split(" | ") for line in lines[5:]}
+    one = [line for line in rent(rows) if "| saver " in line or "| coster " in line]    # ranges overlap on every question
+    return (lines == odds(rows) and row["saver"][-1].startswith("SAVES") and row["coster"][-1].startswith("COSTS")
+            and row["nothing"][-1].startswith("not shown yet") and row["nothing"][5] == "1.0000" and row["saver"][2] == "8"
+            and row["saver"][3] == "32 / 32" and row["saver"][4] == "+22%" and "Of the 2 called" in lines[1]
+            and len(one) == 16 and sum("| RECEIPT |" in line for line in one) == 8 and sum("| COSTS |" in line for line in one) == 8
+            and dealt_chance([([1.0, 1.1, 1.2], [1.3, 1.4, 1.5])])[::2] == (0.05, 20)
+            and dealt_chance([([1.0, 1.1, 1.35], [1.3, 1.4, 1.5])])[0] > ODDS_ONE and odds([])[0].startswith("no comparisons"))
+
+
+def rent(rows: list[dict] | None = None) -> list[str]:
+    """Max's rent ledger (PROTOCOL_RENT_LEDGER: "every order billed against evidence"), for pieces: each
+    `<preset>~<piece>` arm against `<preset>` on the same sheet, question, phase, model and implements. A piece's
+    receipt is what its absence cost: more list cost, cache written and turns, or fewer right. A piece with no
+    receipt is a candidate to merge or cut. One run each side is a lead, and the line says how many runs it rests on."""
+    mean = lambda runs, k: sum(float(r.get(k) or 0) for r in runs) / len(runs)  # noqa: E731
+    right = lambda runs: f"{sum(r.get('verdict') == 'RIGHT' for r in runs)}/{len(runs)}"  # noqa: E731
+    span = lambda runs: [float(r.get("cost_list_usd") or 0) for r in runs]  # noqa: E731
+    def verdict(whole: list, without: list) -> str:
+        """RECEIPT when dealing the runs of the two sides out again parts them this far at most ODDS_ONE of the time
+        (dealt_chance, on this one question); COSTS the same the other way; else "no receipt yet". "too few runs" when
+        the runs are so few that no outcome could reach ODDS_ONE: under 20 possible deals, so under three a side.
+        Until 2026-11-27 the rule was "every run without dearer than every run with". At three a side the two rules are
+        the same rule. Past that the old one lost strength with every run added (at usage.txt's own noise, a tenth of the
+        mean, and a true saving of a fifth it called 61 in 100 at three a side, 14 at eight, 1 at twenty), because one
+        unlucky run overlaps the ranges for good. Max, 2026-11-27: "Yes replace that rule"."""
+        saves, costs, deals = dealt_chance([(span(whole), span(without))])
+        if deals < 1 / ODDS_ONE:
+            return "too few runs"
+        return "RECEIPT" if saves <= ODDS_ONE else "COSTS" if costs <= ODDS_ONE else "no receipt yet"
+    def stale(whole: list, without: list) -> str:
+        """A verdict is marked, never changed, when its two sides are not one round (ticket 19, card 010): one side ran
+        on a Windows path and the other on a Linux one, or no run of one side is within CONTROL_DAYS of a run of the
+        other, so nothing of the control is of the same days. `t` is each machine's own local time with no zone, so a
+        gap can be off by the hours between two machines' zones. A row with no `repo` or no readable `t` is not used;
+        two Linux machines, or two Windows ones, cannot be told apart from their paths."""
+        from datetime import datetime
+        machine = lambda runs: {"windows" if re.match(r"[A-Za-z]:", str(r["repo"])) else "posix" for r in runs if r.get("repo")}  # noqa: E731
+        if machine(whole) and machine(without) and machine(whole) != machine(without):
+            return " (STALE: the two sides ran on different machines)"
+        def times(runs: list) -> list:
+            out = []
+            for r in runs:
+                try:
+                    out.append(datetime.fromisoformat(str(r.get("t"))).replace(tzinfo=None))
+                except ValueError:
+                    pass
+            return out
+        a, b = times(whole), times(without)
+        nearest = min((abs((x - y).total_seconds()) for x in a for y in b), default=0.0)
+        return f" (STALE: no run of one side is within {CONTROL_DAYS} days of the other; the nearest are {nearest / 86400:.1f} days apart)" \
+            if nearest > CONTROL_DAYS * 86400 else ""
+    lines = ["| piece | preset | question | runs (with/without) | its absence costs $ | $ with | $ without | cache write | turns | "
+             "right with / without | verdict |", "|---|---|---|---|---|---|---|---|---|---|---|"]
+    for (sheet, q, phase, model, _), pairs in rent_sides(rows):
+        for arm, whole, without in pairs:
             name, _, version = arm.partition("@")
             lines.append(f"| {' + '.join(name.split('~')[1:])} | {name.split('~')[0]} {version} | {q}{f' phase {phase}' if phase else ''} ({model}) | "
                          f"{len(whole)}/{len(without)} | {mean(without, 'cost_list_usd') - mean(whole, 'cost_list_usd'):+.3f} | "
                          f"{min(span(whole)):.2f}-{max(span(whole)):.2f} | {min(span(without)):.2f}-{max(span(without)):.2f} | "
                          f"{mean(without, 'cache_write') - mean(whole, 'cache_write'):+,.0f} | "
                          f"{mean(without, 'turns') - mean(whole, 'turns'):+.1f} | {right(whole)} / {right(without)} | "
-                         f"{verdict(whole, without)} |")
+                         f"{verdict(whole, without)}{stale(whole, without)} |")
     return lines if len(lines) > 2 else ["no leave-one-out rows yet: run --exam with --arm <preset> --arm <preset>~<piece>"]
+
+
+CONTROL_DAYS = 7     # a control older than this against its other side is not today's control
 
 
 START_PARTS = {      # one switch each; the "full" row is the session as this PC starts it
@@ -1018,6 +1782,139 @@ def ttl(paths: list[Path], write_1h: float = 2.0, write_5m: float = 1.25, read: 
     return out
 
 
+# The hooks that answer from what a tool call was given and what it returned, and so can be asked again about calls
+# already made. Each has reply(told, ...): the function its own hook runs.
+HINDSIGHT = {"trim.same": "kits/shrink/trim/trim.same/trim_same.py", "trim.pointer": "kits/shrink/trim/trim.pointer/trim_pointer.py",
+             "reads.once": "kits/find/reads/reads.once/read_once.py", "breaker.trip": "guards/breaker/breaker.trip/breaker_trip.py",
+             "loop.cycle": "guards/loop/loop.cycle/loop_cycle.py"}
+
+
+def hindsight(paths: list[Path]) -> list[str]:
+    """What each hook in HINDSIGHT would have done in sessions that already happened: the trace-driven simulation a
+    cache design is judged by before it is built (Mattson et al., 1970), with transcripts as the trace. Every tool call
+    in `paths` is given, in order, to each hook's own reply(), with its real input and its real result, and what the
+    hook answers is counted: outputs it would have replaced, the bytes that would not have entered the context, and
+    calls it would have refused. No session is run and no token is spent.
+
+    Bytes alone undercount: what enters the context is read back from the prompt cache on every later call until a
+    compaction. So each saved byte is also multiplied by the API calls that followed it in that context ("carried").
+    Each hook is asked alone, as if it were the only one installed. A refusal changes nothing downstream here: the
+    session goes on as the transcript says it did, so a count of refusals is a floor on turns saved, not a measure.
+    An edit is replayed on a copy of the file the transcript recorded, in a temp folder."""
+    import importlib.util
+    import inspect
+    hooks = {}
+    for name, where in HINDSIGHT.items():
+        spec = importlib.util.spec_from_file_location("hindsight_" + Path(where).stem, G / where)
+        hooks[name] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hooks[name])
+    after_edit = hooks["loop.cycle"].after
+    tally = {name: {"acted": 0, "refused": 0, "bytes": 0, "carried": 0} for name in hooks}
+    calls = given = 0
+    size = lambda thing: len(json.dumps(thing, ensure_ascii=False).encode("utf-8", "replace"))        # noqa: E731
+    for number, path in enumerate(paths):
+        events = []
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                events.append(json.loads(line))
+            except ValueError:
+                continue
+        events = [e for e in events if isinstance(e, dict)]
+        cut = lambda e: bool(e.get("isCompactSummary")) or e.get("subtype") == "compact_boundary"       # noqa: E731
+        later, count, ids = [0] * len(events), 0, set()                 # API calls after each line, in the same context
+        for i in range(len(events) - 1, -1, -1):
+            later[i] = count
+            message = events[i].get("message") or {}
+            if cut(events[i]):
+                count, ids = 0, set()
+            elif events[i].get("type") == "assistant" and isinstance(message, dict) and message.get("usage") and message.get("id") not in ids:
+                ids.add(message.get("id"))
+                count += 1
+        with tempfile.TemporaryDirectory(prefix="hindsight-", ignore_cleanup_errors=True) as tmp:
+            uses, base = {}, {"session_id": f"t{number}", "cwd": tmp}
+            def ask(name: str, told: dict):
+                wants = inspect.signature(hooks[name].reply).parameters
+                try:
+                    return hooks[name].reply(told, **({"home": Path(tmp) / name} if "home" in wants else {}))
+                except Exception:                                # a hook that cannot take a call leaves it alone, as when live
+                    return None
+            for i, event in enumerate(events):
+                content = (event.get("message") or {}).get("content") if isinstance(event.get("message"), dict) else None
+                blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
+                uses.update({b.get("id"): b for b in blocks if b.get("type") == "tool_use"})
+                if cut(event):
+                    for name in hooks:
+                        ask(name, {**base, "hook_event_name": "PreCompact"})
+                done = next((b for b in blocks if b.get("type") == "tool_result" and b.get("tool_use_id") in uses), None)
+                if not done or "toolUseResult" not in event:
+                    continue
+                use, result = uses[done["tool_use_id"]], event["toolUseResult"]
+                tool, asked = str(use.get("name")), dict(use.get("input") or {})
+                edit = tool in ("Edit", "Write", "MultiEdit") and isinstance(result, dict) and asked.get("file_path")
+                if edit:                                         # the file as it was, where loop.cycle can read it
+                    copy = Path(tmp) / "files" / hashlib.sha256(str(asked["file_path"]).encode()).hexdigest()[:16]
+                    copy.parent.mkdir(exist_ok=True)
+                    was = result.get("originalFile") if isinstance(result.get("originalFile"), str) else ""
+                    copy.write_text(was, encoding="utf-8", errors="replace", newline="")
+                    asked["file_path"] = str(copy)
+                told = {**base, "tool_name": tool, "tool_input": asked, "tool_use_id": done["tool_use_id"],
+                        **({"agent_id": event["agentId"]} if event.get("agentId") else {})}
+                calls += 1
+                given += size(result) if tool in ("Bash", "PowerShell", "Read") else 0
+                for name in hooks:
+                    said = ask(name, {**told, "hook_event_name": "PreToolUse"}) or {}
+                    tally[name]["refused"] += said.get("hookSpecificOutput", {}).get("permissionDecision") == "deny"
+                if edit:
+                    now = after_edit(tool, asked, was)
+                    copy.write_text(was if now is None else now, encoding="utf-8", errors="replace", newline="")
+                for name in hooks:
+                    if done.get("is_error"):
+                        ask(name, {**told, "hook_event_name": "PostToolUseFailure", "error": str(result)})
+                        continue
+                    said = ask(name, {**told, "hook_event_name": "PostToolUse", "tool_response": result}) or {}
+                    short = said.get("hookSpecificOutput", {}).get("updatedToolOutput")
+                    if short is not None and size(short) < size(result):
+                        tally[name]["acted"] += 1
+                        tally[name]["bytes"] += size(result) - size(short)
+                        tally[name]["carried"] += (size(result) - size(short)) * later[i]
+    lines = [f"{len(paths)} transcripts, {calls} tool calls asked again; shell and Read results came to {given:,} bytes (~{given // 4:,} tokens).",
+             "Each hook alone, on what already happened. carried = tokens kept out x the API calls that would have read them back.", "",
+             "| hook | outputs replaced | bytes kept out | of all shell and Read bytes | tokens kept out | carried (token-calls) | calls refused |",
+             "|---|---|---|---|---|---|---|"]
+    for name, got in tally.items():
+        lines.append(f"| {name} | {got['acted']} | {got['bytes']:,} | {got['bytes'] / max(given, 1):.1%} | ~{got['bytes'] // 4:,} | "
+                     f"~{got['carried'] // 4:,} | {got['refused']} |")
+    return lines
+
+
+def hindsight_selftest() -> bool:
+    """One made-up transcript: a repeated shell output with two API calls after it, the same again after a compaction,
+    a command that fails four times, and a file written back and forth."""
+    folder, rows = Path(tempfile.mkdtemp()), []
+    def call(n: int, tool: str, asked: dict, result, error: bool = False) -> None:
+        rows.append({"type": "assistant", "message": {"id": f"m{n}", "usage": {"input_tokens": 1},
+                                                      "content": [{"type": "tool_use", "id": f"u{n}", "name": tool, "input": asked}]}})
+        rows.append({"type": "user", "toolUseResult": result,
+                     "message": {"content": [{"type": "tool_result", "tool_use_id": f"u{n}", "is_error": error}]}})
+    shell = lambda text: {"stdout": text, "stderr": "", "interrupted": False, "isImage": False}        # noqa: E731
+    call(1, "Bash", {"command": "git status"}, shell("x" * 1000))
+    call(2, "Bash", {"command": "git status"}, shell("x" * 1000))          # replaced; m3 and m4 would read it back
+    call(3, "Bash", {"command": "ls"}, shell("a"))
+    call(4, "Bash", {"command": "pwd"}, shell("b"))
+    rows.append({"type": "system", "subtype": "compact_boundary"})
+    call(5, "Bash", {"command": "git status"}, shell("x" * 1000))          # the first copy left with the compaction
+    for n in range(6, 10):
+        call(n, "Bash", {"command": "make"}, "Error: Exit code 2", error=True)      # the fourth is refused
+    for n, (was, now) in enumerate([("A", "B"), ("B", "A"), ("A", "B"), ("B", "A")], start=10):
+        call(n, "Write", {"file_path": "/r/f.py", "content": now}, {"type": "update", "filePath": "/r/f.py", "content": now, "originalFile": was})
+    (folder / "a.jsonl").write_text("\n".join(json.dumps(row) for row in rows) + "\nnot json\n", encoding="utf-8")
+    row = {line.split(" | ")[0].strip("| "): [cell.strip(" |~") for cell in line.split(" | ")[1:]] for line in hindsight([folder / "a.jsonl"])[5:]}
+    saved = int(row["trim.same"][1].replace(",", "")) if row.get("trim.same") else 0
+    return (row["trim.same"][0] == "1" and 700 < saved < 1000 and row["trim.same"][4] == f"{saved * 2 // 4:,}"
+            and row["breaker.trip"][5] == "1" and row["loop.cycle"][5] == "1" and row["trim.pointer"][0] == "0"
+            and row["reads.once"][5] == "0")
+
+
 def ttl_selftest() -> bool:
     import tempfile
     folder = Path(tempfile.mkdtemp())
@@ -1041,7 +1938,26 @@ def rent_selftest() -> bool:
             and any(l.startswith("| b | p ") and "-0.100" in l and "1/1 / 0/1" in l and "too few runs" in l for l in lines)
             and "RECEIPT" in rent([row("p", c, 1) for c in (0.3, 0.35, 0.4)] + [row("p~a", c, 1) for c in (0.5, 0.6, 0.7)])[2]
             and "no receipt yet" in rent([row("p", c, 1) for c in (0.3, 0.5, 0.6)] + [row("p~a", c, 1) for c in (0.4, 0.6, 0.7)])[2]
+            and rent_stale_selftest(row)
             and unused_selftest() and ttl_selftest() and len(lines) == 5 and len(faked) == len(START_PARTS) and "(-100)" in faked[1])
+
+
+def rent_stale_selftest(row) -> bool:
+    """A verdict is marked STALE when its control ran on another machine or no run of it is within CONTROL_DAYS, to
+    the second, and only then; a time that cannot be read, or one with a zone beside one without, breaks nothing."""
+    def last(with_times: list, without_times: list, repo_with: str = "/home/x", repo_without: str = "/home/x") -> str:
+        on = lambda arm, times, repo: [dict(row(arm, c, 1), t=when, repo=repo)  # noqa: E731
+                                       for when, c in zip(times, (0.3, 0.35, 0.4) if arm == "p" else (0.5, 0.6, 0.7))]
+        return rent(on("p", with_times, repo_with) + on("p~a", without_times, repo_without))[2]
+    day20 = ["2026-11-20T00:00:00", "2026-11-20T01:00:00", "2026-11-20T02:00:00"]
+    at = lambda stamp: [stamp, "2026-11-01T00:00:00", "2026-11-02T00:00:00"]  # noqa: E731
+    return ("RECEIPT |" in last(day20, day20) and "RECEIPT |" in last(day20, at("2026-11-13T00:00:00"))          # 7 days to the second: one round
+            and "RECEIPT (STALE: no run of one side is within 7 days" in last(day20, at("2026-11-12T23:59:59"))   # one second more
+            and "STALE" in last(at("2026-11-12T23:59:59"), day20)
+            and "STALE" not in last(day20, ["2026-11-01T00:00:00", "2026-11-19T00:00:00", "2026-12-25T00:00:00"])  # one fresh run of the control
+            and "different machines" in last(day20, day20, "C:/GithubMaster", "/home/user/GithubMaster")
+            and "RECEIPT |" in last(day20, ["2026-11-20T00:00:00Z", "not a time", "2026-11-20T03:00:00+02:00"])
+            and "STALE" not in rent([row("p", c, 1) for c in (0.3, 0.35, 0.4)] + [row("p~a", c, 1) for c in (0.5, 0.6, 0.7)])[2])
 
 
 def exam_selftest() -> bool:
@@ -1071,8 +1987,32 @@ def exam_selftest() -> bool:
         exam(repo, {"q": [{"id": "r", "build": True, "ask": "one", "resume": "two", "key": both}]}, "none", record,
              ask=work, quiet=True)
         resumed = record.read_text(encoding="utf-8").splitlines()[-1]
+        asked = []           # the late questions: each must reach the session the work kept, and be graded on its own
+        def kept(copy: Path, text: str, model: str, sources: str, session=None, persist=False, **how) -> dict:
+            asked.append((text, session, persist))
+            if text in ("one", "two"):
+                (copy / text).write_text("done", encoding="utf-8")
+            return {"answer": {"one": "", "two": "", "seven": "7", "eight": "9"}[text], "seconds": 0, "cost": 0.0,
+                    "tokens": {"one": 1, "seven": 3, "eight": 6, "two": 10}[text], "session": "s1"}   # so far, as --resume says
+        seven = "python -c \"print('n 7')\""
+        late = {"id": "l", "build": True, "ask": "one", "key": "python -c \"import os; raise SystemExit(not os.path.isfile('one'))\"",
+                "then": [{"id": "a", "ask": "seven", "key": seven, "pick": r"^n (\d+)"},
+                         {"id": "b", "ask": "eight", "key": "python -c \"print('n 8')\"", "pick": r"^n (\d+)"}]}
+        exam(repo, {"q": [late]}, "none", record, ask=kept, quiet=True)
+        lated = record.read_text(encoding="utf-8").splitlines()[-1]
+        exam(repo, {"q": [{**late, "then": late["then"][:1]}]}, "none", record, ask=kept, quiet=True)
+        good = record.read_text(encoding="utf-8").splitlines()[-1]
+        made = "python -c \"import os; raise SystemExit(not os.path.isfile('{}'))\""   # later work, graded at the end
+        exam(repo, {"q": [{**late, "then": late["then"][:1] + [{"id": "w", "build": True, "ask": "two", "key": made.format("two")}]}]},
+             "none", record, ask=kept, quiet=True)
+        worked = record.read_text(encoding="utf-8").splitlines()[-1]
+        exam(repo, {"q": [{**late, "then": late["then"][:1] + [{"id": "w", "build": True, "ask": "two", "key": made.format("three")}]}]},
+             "none", record, ask=kept, quiet=True)
+        unworked = record.read_text(encoding="utf-8").splitlines()[-1]
     return (code == 0 and len(lines) == 2 and "| 4/5 right | 1 no key | 0 no answer |" in lines[1]
-            and "| 1/1 right |" in resumed and "| 2 tokens |" in resumed)
+            and "| 1/1 right |" in resumed and "| 2 tokens |" in resumed
+            and "| 0/1 right |" in lated and "| 6 tokens |" in lated and "| 1/1 right |" in good and "| 1/1 right |" in worked and "| 0/1 right |" in unworked
+            and asked[:3] == [("one", None, True), ("seven", "s1", True), ("eight", "s1", True)])
 
 
 def keep(repo: Path, sheet: dict) -> list[str]:
@@ -1087,18 +2027,25 @@ def keep(repo: Path, sheet: dict) -> list[str]:
         return {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}
     found = []
     for q in [q for q in sheet.get("q") or [] if q.get("build")]:
-        patch = (Path(sheet["_dir"]) / f"{q['id']}.reference.patch").resolve()
+        # `reference` names another question's patch when the work is the same, so the patch is never copied (a twin)
+        named = q.get("reference") or f"{q['id']}.reference.patch"
+        patches = [(Path(sheet["_dir"]) / name).resolve() for name in ([named] if isinstance(named, str) else named)]
+        patch = next((p for p in patches if not p.is_file()), patches[0])
         if not patch.is_file():
             found.append(f"{q['id']}: no reference solution is kept beside the sheet ({patch.name})")
             continue
-        def solve(copy: Path, *said, **how) -> dict:
-            subprocess.run(["git", "apply", "--whitespace=nowarn", str(patch)], cwd=copy, capture_output=True)
+        def solve(copy: Path, *said, **how) -> dict:       # every patch, once: the first turn applies them all
+            if not (copy / ".keep-applied").exists():
+                for one in patches:
+                    subprocess.run(["git", "apply", "--whitespace=nowarn", str(one)], cwd=copy, capture_output=True)
+                (copy / ".keep-applied").write_text("", encoding="utf-8")
             return idle(copy)
         for ask, want, fault in ((idle, "| 0/1 right |", "the grade passes on the repo as committed"),
                                  (solve, "| 1/1 right |", f"the reference {patch.name} no longer applies, or no longer passes")):
             with tempfile.TemporaryDirectory(prefix="keep-", ignore_cleanup_errors=True) as tmp:
                 record = Path(tmp) / "record.txt"
-                exam(repo, {**sheet, "q": [{**q, "resume": ""}]}, "none", record, ask=ask, quiet=True)
+                exam(repo, {**sheet, "q": [{**q, "resume": "", "then": [i for i in q.get("then") or [] if i.get("build")]}]},
+                     "none", record, ask=ask, quiet=True)
                 found += [f"{q['id']}: {fault}"] * (want not in record.read_text(encoding="utf-8"))
     return found
 
@@ -1189,7 +2136,7 @@ def write_map(names: list[str], cells: dict[tuple[str, str], str], check: bool =
     (workshop/vaults/pieces/pieces.canvas): every piece, what its own docstring says it is, what it refuses
     to go without, and the stacks that hold it. Both are written from a grid, never by hand. With check=True
     nothing is written: it returns the pages that would change, which is how a stale map fails a commit."""
-    sys.path.insert(0, str(G / "kits" / "obsidian" / "obsidian.base+canvas"))
+    sys.path.insert(0, str(APPLY.settings_merge.find_piece("obsidian.base+canvas")))
     import canvas_map
 
     stacks = {path.stem: stack_file(path.stem) for path in sorted((G / "stacks").glob("*.txt"))}
@@ -1323,15 +2270,60 @@ def main() -> int:
     ap.add_argument("--arm", action="append", metavar="PRESET", help="with --exam: sit it once per arm, `bare` (no "
                     "preset), a preset's name, or `<preset>~<piece>` (the preset without that piece), hooks on; each "
                     "question's measures go to usage.txt. Costs tokens")
+    ap.add_argument("--refs", metavar="SHEET", nargs="+", help="grades kept like code: each build question's grade must "
+                    "fail on the repo as committed and pass with its reference solution (reference/<id>.patch beside "
+                    "the sheet). No session, no tokens")
+    ap.add_argument("--armer", action="store_true", help="armed and starved: each saver's hook is handed a planted waste of "
+                    "the kind it claims to fix and a quiet case; it must act on the first and not on the second. No tokens")
+    ap.add_argument("--startgate", nargs="*", metavar="PRESET", help="what each preset's own files put in front of every session, "
+                    "in bytes, against the budget its json names (`start_bytes`); every preset when none is named. No tokens")
+    ap.add_argument("--paired", nargs=2, metavar=("ARM", "OTHER"), help="did ARM answer better than OTHER on the same frozen "
+                    "questions, or is it a tie: WIN, LOSS or TIE by an exact sign test over the questions that parted them "
+                    "(usage.txt rows; --model narrows it)")
+    ap.add_argument("--odds", action="store_true", help="how likely each saving in usage.txt is to be chance: every question a "
+                    "piece was tried on together, by exact relabelling, with the calls held to one wrong in ten. No session, no tokens")
     ap.add_argument("--rent", action="store_true", help="what each piece of a preset bought: its leave-one-out arms "
                     "in usage.txt against the whole preset, per question. Reads only")
     ap.add_argument("--ttl", type=int, metavar="N", help="on the newest N transcripts: would a 5-minute prompt cache "
                     "(CLAUDE_CODE_PROMPT_CACHE_TTL=5m) cost less than the 1-hour one? Reads only")
+    ap.add_argument("--hindsight", type=int, nargs="?", const=0, metavar="N", help="what the hooks in HINDSIGHT would have "
+                    "done on the newest N transcripts on this PC (all of them without N): outputs replaced, bytes kept out, calls refused. No session, no tokens")
     ap.add_argument("--unused", metavar="REPO", help="what a session in REPO loads at start that no transcript on "
                     "this PC ever called: candidates to cut. One one-turn session, then reads only")
     ap.add_argument("--startload", metavar="REPO", help="what a session in REPO carries before anyone types, by "
                     "part (skills, MCP, user settings, hooks, tools, per-machine sections); rows to usage.txt. Costs tokens")
+    ap.add_argument("--meter", metavar="REPO", help="the hook meter: every hook REPO has, timed on its own in a "
+                    "throwaway worktree of it; prints a table, writes nothing")
     a = ap.parse_args()
+    if a.meter:
+        lines = meter(Path(a.meter))
+        print("\n".join(lines))
+        return 1 if lines[0].startswith("REFUSED") else 0
+    if a.refs:
+        faults = []
+        for name in a.refs:
+            path = Path(name).resolve()
+            if not path.is_file():
+                print(f"REFUSED: not a file: {path}")
+                return 2
+            found = refs(G.parent, {**tomllib.loads(path.read_text(encoding="utf-8")), "_dir": str(path.parent)})
+            faults += [f"{path.name}: {fault}" for fault in found]
+            print(f"{path.name}: " + ("the grade fails as committed and passes with its reference" if not found else f"{len(found)} faults"))
+        print("\n".join(faults))
+        return 1 if faults else 0
+    if a.startgate is not None:
+        lines, faults = startgate(a.startgate or None)
+        print("\n".join(lines + faults))
+        return 1 if faults else 0
+    if a.paired:
+        named = any(arg == "--model" or arg.startswith("--model=") for arg in sys.argv)      # --model has a default for --exam
+        lines = paired(*a.paired, model=a.model if named else "")
+        print("\n".join(lines))
+        return 0 if lines[0][:3] in ("WIN", "TIE", "LOS") else 1
+    if a.armer:
+        lines = armer()
+        print("\n".join(lines))
+        return 1 if any("ARMED" not in line for line in lines[:-1]) else 0
     if a.rent:
         print("\n".join(rent()))
         return 0
@@ -1340,6 +2332,13 @@ def main() -> int:
         got = ttl(paths)
         print(f"{len(paths)} transcripts, {got['calls']} calls; {got['late'] / max(got['calls'], 1):.1%} after a gap over 5 minutes; "
               f"cache cost with a 5-minute cache = {got['cost_5m'] / max(got['cost_1h'], 1):.3f} x the 1-hour cache's")
+        return 0
+    if a.odds:
+        print("\n".join(odds()))
+        return 0
+    if a.hindsight is not None:
+        found = sorted((Path.home() / ".claude" / "projects").rglob("*.jsonl"), key=lambda p: p.stat().st_mtime)
+        print("\n".join(hindsight(found[-a.hindsight:] if a.hindsight else found)))
         return 0
     if a.unused:
         print("\n".join(unused(Path(a.unused).resolve(), a.model)))
@@ -1399,7 +2398,7 @@ def main() -> int:
         return 0 if verdict == "ok" else 1
     results = {}
     for name, order in STACKS.items():
-        verdict, at, m = stack(order, probe=measure)
+        verdict, at, m = stack(order, probe=measure, given=stack_args(name.removeprefix("stack ")))
         results[name] = (order, verdict, at, m)
         print(f"stack {name:14} {verdict}" + (f" at {short(at)}" if at else ""), flush=True)
     tests = selftests()

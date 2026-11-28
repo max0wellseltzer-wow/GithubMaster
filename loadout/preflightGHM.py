@@ -234,7 +234,7 @@ def selftest() -> int:
              ("ok", "island", "1 file(s)") in got([piece + "memory.py,lines=100,defs=selftest"]), True),
             ("no lines=: the island question is not asked, and that is said",
              {row for row in got([piece + "memory.py"]) if row[1] == "island"}, {("note", "island", piece + "memory.py")}),
-            ("a page beside a piece is outside the layout", ("NO", "layout", piece + "README.md") in got([piece + "README.md"]), True),
+            ("a page beside a piece: new files may go anywhere in GithubMaster", ("ok", "layout", piece + "README.md") in got([piece + "README.md"]), True),
             ("a version of an existing file", said(["loadout/kits/memo/settings_merge_v2.py,lines=5"]).count("twin file:"), 1),
             ("an existing file's words reordered", said(["loadout/kits/memo/merge_settings.py,lines=5"]).count("twin file:"), 1),
             ("a folder that is a version of the one beside it", said(["loadout/kits/price-new/a/install.py,lines=5"]).count("twin folder:"), 1),

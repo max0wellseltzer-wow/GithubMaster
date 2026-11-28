@@ -80,7 +80,9 @@ def run_all() -> int:
         print(("ok      " if ok else "FAILED  ") + command)
         if not ok:
             failed += 1
-            print("\n".join("    " + line for line in said.splitlines()[-TAIL:]))
+            lines = said.splitlines()
+            hidden = [line for line in lines[:-TAIL] if "FAILED" in line]       # a failure above the tail is still named
+            print("\n".join("    " + line for line in hidden + lines[-TAIL:]))
     print(f"GATE {'FAILED' if failed else 'OK'} ({len(commands())} checks)")
     return 1 if failed else 0
 

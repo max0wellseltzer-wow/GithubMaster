@@ -11,8 +11,10 @@ typed it, what the session last said, the files it edited, git's branch, status 
 under a week old (cache.handoff has a session write one before its cache is lost). It goes in the git folder
 (ghm-packet.md), never in the tree. SessionStart gives it back after a /clear or a compaction, and at a fresh start only while the tree has
 uncommitted changes and the packet is under two hours old, so a new session finishes the work in flight without
-re-reading to find it. Under 2 KB, every line from code. Standard library only; copied alone into a repo, so it
-asks git for its folder itself rather than importing rule_guard's helper.
+re-reading to find it. A compaction's summary is a user line Max did not type, so it is never taken for the task:
+on the 10 real transcripts here with a /compact, read as they stood before the next prompt, the task was the
+summary in 10 of 10 until this was skipped, and is Max's last typed prompt in 10 of 10 now. Under 2 KB, every line from code. Standard library only; copied alone into a
+repo, so it asks git for its folder itself rather than importing rule_guard's helper.
 
 With GHM_PACKET=brief in the settings' env (the piece packet.handbrief sets it) the same facts are laid out as ops-lean's handbrief: L0, Now, Changed,
 Open, Files, Do not redo. Each part has its own byte allowance, so the last part is never the one cut off, and the
@@ -24,6 +26,7 @@ words were read right 14 times of 14 where "seal" and "refuse" were read right 1
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -50,7 +53,8 @@ def saved_at(repo: Path) -> Path | None:
 
 
 def transcript(path: str | None) -> tuple[str, str, list[str]]:
-    """The last prompt Max typed, the last thing the session said, and the files it edited, in order."""
+    """The last prompt Max typed, the last thing the session said, and the files it edited, in order.
+    A compaction's summary is a user line too (isCompactSummary); it is skipped, as Max did not type it."""
     asked, said, edited = "", "", []
     try:
         lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines() if path else []
@@ -60,6 +64,8 @@ def transcript(path: str | None) -> tuple[str, str, list[str]]:
         try:
             event = json.loads(line)
         except ValueError:
+            continue
+        if event.get("isCompactSummary"):
             continue
         message = event.get("message") or {}
         content = message.get("content")
@@ -94,21 +100,42 @@ def began(path: str | None) -> str:
     return ""
 
 
+def repos(repo: Path) -> list[Path]:
+    """The repos the packet speaks for: the repo itself, or, for a folder of repos with no commit of its own (a
+    session with several repos starts there: presetGHM apply --local), each repo in it."""
+    inner = sorted(c for c in repo.iterdir() if (c / ".git").exists()) if repo.is_dir() else []
+    return inner if inner and not git(repo, "log", "-1", "--format=%h") else [repo]
+
+
+def state(repo: Path, since: str = "") -> dict:
+    """Per repo: one line each for where it stands, what is uncommitted, what differs, what was closed."""
+    out = {"at": [], "open": [], "diff": [], "done": []}
+    for one in repos(repo):
+        name = f"{one.name}: " if one != repo else ""
+        status = git(one, "status", "--short").splitlines()
+        out["at"].append(f"{name}{git(one, 'branch', '--show-current') or '?'} at {git(one, 'log', '-1', '--format=%h %s')[:90]}")
+        out["open"].append(f"{name}uncommitted ({len(status)}): {'; '.join(status[:15])}{' …' if len(status) > 15 else ''}")
+        out["diff"].append(f"{name}{git(one, 'diff', '--shortstat') or 'none'}")
+        if since:
+            out["done"] += [name + line for line in git(one, "log", f"--since={since}", "--format=%h %s").splitlines()]
+    return out
+
+
 def brief(repo: Path, transcript_path: str | None = None) -> str:
     """The same facts as packet(), in the handbrief's six parts, each cut to its own allowance."""
     asked, said, edited = transcript(transcript_path)
     root = repo.resolve()
     names = [Path(p).resolve().relative_to(root).as_posix() if Path(p).resolve().is_relative_to(root) else p for p in edited]
-    status = git(repo, "status", "--short").splitlines()
-    since = began(transcript_path)
-    done = git(repo, "log", f"--since={since}", "--format=%h %s").splitlines() if since else []
+    now = state(repo, began(transcript_path))
+    done = now["done"]
     test = repo / "scratch" / "out" / "last-test.txt"
     tested = "; last test run: " + test.read_text(encoding="utf-8", errors="replace") if test.is_file() else ""
     said_parts = {
-        "L0": f"{root.name} on {git(repo, 'branch', '--show-current') or '?'} at {git(repo, 'log', '-1', '--format=%h %s')}",
+        "L0": f"{root.name} on " + " | ".join(now["at"]),
         "Now": f"task as last typed: {asked or '(none found)'} / last said: {said or '(none)'}",
-        "Changed": git(repo, "diff", "--shortstat") or "nothing uncommitted differs",
-        "Open": f"uncommitted ({len(status)}): {'; '.join(status) or 'none'}{tested}",
+        "Changed": " | ".join(now["diff"]).replace("none", "nothing uncommitted differs") if len(now["diff"]) == 1
+                   else " | ".join(now["diff"]),
+        "Open": " | ".join(now["open"]) + tested,
         "Files": f"{', '.join(names[-8:]) or 'none edited'} (the tree is the authority, not this note)",
         "Do not redo": ("closed, never do again: " + "; ".join(done)) if done else "nothing closed by a commit yet",
     }
@@ -124,16 +151,14 @@ def short(text: str, size: int) -> str:
 def packet(repo: Path, transcript_path: str | None = None) -> str:
     asked, said, edited = transcript(transcript_path)
     saved = saved_at(repo)
-    status = git(repo, "status", "--short").splitlines()
+    now = state(repo)
     root = repo.resolve()
     rel = lambda p: Path(p).resolve().relative_to(root).as_posix() if Path(p).resolve().is_relative_to(root) else p  # noqa: E731
     lines = [f"# State packet (by code, {time.strftime('%Y-%m-%d %H:%M')}; not a summary, nothing in it is a model's claim)",
-             f"task, as last typed: {short(asked, 500) or '(none found)'}",
+             f"task, as last typed: {short(asked, 1200) or '(none found)'}",  # 500 lost the task's later half (ticket 21-e1)
              f"last said: {short(said, 400) or '(none)'}",
              f"edited this session: {', '.join(rel(p) for p in edited[-15:]) or 'nothing'}",
-             f"git: {git(repo, 'branch', '--show-current') or '?'} at {git(repo, 'log', '-1', '--format=%h %s')[:90]}",
-             f"uncommitted ({len(status)}): {'; '.join(status[:15])}{' …' if len(status) > 15 else ''}",
-             f"diff: {git(repo, 'diff', '--shortstat') or 'none'}"]
+             *[f"git: {line}" for line in now["at"]], *now["open"], *[f"diff: {line}" for line in now["diff"]]]
     test = repo / "scratch" / "out" / "last-test.txt"
     if test and test.is_file():
         lines.append("last test run: " + short(test.read_text(encoding="utf-8", errors="replace"), 300))
@@ -143,8 +168,8 @@ def packet(repo: Path, transcript_path: str | None = None) -> str:
                       if l.strip().startswith("- [ ]")][:6]
         if open_items:
             lines.append("plan, open: " + " | ".join(short(i[5:], 90) for i in open_items))
-    places = [Path(os.environ["GHM_HANDOFF_DIR"])] if os.environ.get("GHM_HANDOFF_DIR") else [repo / known for known in HANDOFFS]
-    notes = next((found for found in (sorted(place.glob("*.md")) for place in places if place.is_dir()) if found), [])
+    places = [repo / os.environ["GHM_HANDOFF_DIR"]] if os.environ.get("GHM_HANDOFF_DIR") else [repo / known for known in HANDOFFS]
+    notes = next((found for found in (sorted(n for n in place.glob("*.md") if n.name[:1].isdigit()) for place in places if place.is_dir()) if found), [])
     if notes and time.time() - notes[-1].stat().st_mtime < WEEK:      # second line, so the cap never cuts it
         lines.insert(1, f"newest handoff ({int((time.time() - notes[-1].stat().st_mtime) // 3600)} h old): {notes[-1].as_posix()} ; read it first.")
     lines.append("Go on from here: check the files named above, not the whole repo.")
@@ -153,7 +178,8 @@ def packet(repo: Path, transcript_path: str | None = None) -> str:
 
 
 def reply(told: dict, as_brief: bool = False) -> dict | None:
-    repo = Path(told.get("cwd") or ".")
+    # The session's folder, not where a command last ran: a cd into one repo of several must not narrow the packet.
+    repo = Path(os.environ.get("CLAUDE_PROJECT_DIR") or told.get("cwd") or ".")
     saved = saved_at(repo)
     if saved is None:
         return None
@@ -163,7 +189,7 @@ def reply(told: dict, as_brief: bool = False) -> dict | None:
     if told.get("hook_event_name") != "SessionStart" or not saved.is_file():
         return None
     source = told.get("source")
-    fresh = time.time() - saved.stat().st_mtime < FRESH and git(repo, "status", "--short")
+    fresh = time.time() - saved.stat().st_mtime < FRESH and any(git(one, "status", "--short") for one in repos(repo))
     if source in ("clear", "compact") or (source == "startup" and fresh):
         return {"hookSpecificOutput": {"hookEventName": "SessionStart",
                                        "additionalContext": saved.read_text(encoding="utf-8", errors="replace")}}
@@ -173,6 +199,7 @@ def reply(told: dict, as_brief: bool = False) -> dict | None:
 def selftest() -> int:
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
+    session = os.environ.pop("CLAUDE_PROJECT_DIR", None)    # each case below names its own folder
     run = lambda *a: subprocess.run(["git", *a], cwd=repo, capture_output=True)  # noqa: E731
     run("init", "-q"); run("config", "user.email", "t@t"); run("config", "user.name", "t")
     (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
@@ -208,8 +235,19 @@ def selftest() -> int:
     bad += [f"the handbrief lacks its part {name}" for name in PARTS if f"\n{name}: " not in note]
     bad += ["a long task cut off the handbrief's last part"] * ("closed, never do again: " not in note or "done" not in note.splitlines()[-1])
     bad += ["a /clear did not get the handbrief"] * ("# Handbrief" not in json.dumps(given("clear")))
+    summary = {"type": "user", "isCompactSummary": True, "message": {"content": "This session is being continued"}}
+    log.write_text("\n".join(json.dumps(e) for e in events + [summary]), encoding="utf-8")
+    bad += ["after a compaction the task as typed was the summary"] * (not transcript(str(log))[0].startswith("Add rsi"))
     for item in bad:
         print("  " + item)
+    top = Path(tempfile.mkdtemp())                        # a folder of repos (a multi-repo session's folder)
+    subprocess.run(["git", "init", "-q", str(top)], capture_output=True)
+    shutil.move(str(repo), str(top / "one"))
+    many = packet(top)
+    bad += [f"a folder of repos did not name the repo inside: {many!r}"] * (
+        "git: one: " not in many or "one: uncommitted" not in many or "one:" not in brief(top))
+    if session is not None:
+        os.environ["CLAUDE_PROJECT_DIR"] = session
     print("STATE PACKET FAILED" if bad else f"STATE PACKET OK ({len(text)} bytes)")
     return 1 if bad else 0
 

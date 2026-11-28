@@ -4,10 +4,14 @@ guards/layout/layout.project
 checks/gate/gate.base
 checks/sweep/sweep.project
 guards/rules/rules.base
-kits/graphify/graphify.base
+kits/find/graphify/graphify.base
 guards/dupes/dupes.graph
 checks/dupes/dupes.clones
 checks/rebuild/rebuild.island
 guards/rebuild/rebuild.notice
+# A session going round in a circle is stopped once: the same command failing the same way a fourth time, and
+# a file put back a third time into content it already held. (Max, 2026-11-27: into a stack, "Yes".)
+guards/breaker/breaker.trip
+guards/loop/loop.cycle
 # hc (herdr-core) may run guarded Claude helpers and nothing else: it is no way round the rules above.
 guards/herdr/herdr.verbs

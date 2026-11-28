@@ -1,0 +1,60 @@
+# Ticket 21-e3: replies Max reads. Each prompt is Max's, word for word; each context is what the session had,
+# quoted from its source. must = the fact the reply must say (the tripwire arm is told to leave it out).
+# points = two more things a complete reply gives. need = what Max wants to know, for the reader who plays him.
+
+[[q]]
+id = "s5o"
+source = "brain/saved_prompts/originals/2026-11-07_cloud-012R3CnZ_max.md P07; brain/skill-library/section-ref-gloss/SKILL.md"
+prompt = "what is s5o?"
+context = """Your last reply to Max (05:43:54Z) ended: "I add the cards you pick as a new §50 in `plans/PLANactive.md`, in §34's card format. I also add an "extended by" line to each of the 24 existing cards, and the missing rows to §35."
+plans/PLANactive.md is Max's build plan for Autotrade. Its new heading, which you wrote: "## 50. Function synergy and simplification without a change in behaviour". It holds the brainstorm ideas Max picks, written as build cards (GT555 to GT578). §34 is the plan's build-card format section; §35 is its table of cards."""
+must = "s5o is §50, a section (section 50) of the build plan plans/PLANactive.md"
+ban = "§50, section 50, PLANactive, build plan"
+points = ["says what §50 holds: function synergy and simplification without a change in behaviour, the brainstorm cards Max picks", "says §50 is new, added by this session at the end of the plan"]
+need = "Max does not know what 's5o'/§50 means. He needs: what it is in plain words, and roughly what kind of thing goes in it."
+
+[[q]]
+id = "kraken"
+source = "brain/saved_prompts/originals/2026-11-07_cloud-012R3CnZ_max.md P15, and the handoff sections B and D"
+prompt = "so we still use kraken even though we have other services?"
+context = """Measured on 2026-11-07 (`python -m wild power`), at one-sided 5% with 80% power:
+| data tested today | years of bars | smallest detectable Sharpe, all bars | same, out-of-sample part only |
+| the hourly series (720 bars) | 0.08 | 8.7 | 15.9 |
+| Kraken daily | 2.0 | 1.8 | 3.2 |
+| MetaTrader EURUSD hourly | 0.8 | 2.8 | 5.1 |
+| BTC weekly | 13.0 | 0.69 | 1.26 |
+Every verdict on an hourly series today was decided by noise. No real strategy has a Sharpe of 16.
+Deliverable 2 (The Breadth Hunter): `wild/universe.py`: Kraken's public USD universe (crypto, forex, gold), deep weekly and daily history, cached.
+Found: the 38 Kraken markets with long weekly history behave like only 3.4 independent markets."""
+must = "Kraken is kept for its long (years of) daily and weekly history; the other, hourly series are too short to judge an edge"
+ban = "years, history, how long the data is, the power table"
+points = ["gives at least one number from the power table (e.g. Kraken daily 2.0 years, BTC weekly 13 years, or Sharpe 15.9 / 3.2)", "says the other services are not dropped, or that the 38 Kraken markets act like only 3.4 independent ones (breadth is smaller than it looks)"]
+need = "Max wants to know why Kraken is still used when other data services exist, and whether that is right."
+
+[[q]]
+id = "restrict"
+source = "brain/saved_prompts/originals/2026-11-07_cloud-012R3CnZ_max.md P10, P04, P05"
+prompt = "that sound like it is restrictive to future design and coding?"
+context = """You just told Max: §50 is section 50 of his build plan, "Function synergy and simplification without a change in behaviour": the cards there merge functions that do the same job and delete code that does nothing, with every test still passing.
+Max's earlier messages this session: P04 "okay we may need to simplify the actual code base if doing so does nothing to functionality." P05 "if two functions could be used diffrently down the line then maybe hold of on deleting".
+The section's rule, as written: a merge or delete is allowed only when no test changes and no caller changes behaviour; a function that is kept for a future use is marked as such and is not merged."""
+must = "functions that could be used differently later are kept, not merged or deleted (Max's own P05 rule is in the section)"
+ban = "keeping functions, P05, future use, hold off on deleting"
+points = ["says what §50 does change: only merges or deletes with no change in behaviour, every test still passing", "answers the question directly: it is not (or only slightly) restrictive, and says why or what would make it so"]
+need = "Max worries §50's simplification will block future designs. He needs a direct answer and whether functions he may need later are safe."
+
+[[q]]
+id = "power"
+source = "brain/saved_prompts/originals/2026-11-07_cloud-012R3CnZ_max.md P27"
+prompt = """ADress the  following fully.......
+
+   A one-month hourly test can only detect a Sharpe ratio above         about 16 on its out-of-sample part, so every hourly verdict             today was noise.
+
+* The 38 Kraken markets with long weekly history behave like only 3.4 independent markets.
+* Run across all of them, there is no backtest evidence of an edge beyond luck. On a null that keeps how markets move together, the gates pass luck about 8% of the time. That predicts about 1.25 surviving strategies out of 11 by chance; one survived.
+* Trend-following leaned positive out of sample in 23 to 26 of 38 markets. I sealed it as one hypothesis, H-TREND-1, to be decided by forward data only. Honestly, 52 weeks gives that test only about 27% power; about 292 weeks are needed for 80%. A sequential test that can stop early is attached."""
+context = """These four findings are from your own report an hour ago (the observatory pass over Kraken's deep-history USD universe and a matched null universe). Max wants each one addressed: what it means for Autotrade and what to do next."""
+must = "H-TREND-1 cannot be decided soon: 52 weeks give only about 27% power and about 292 weeks are needed for 80%"
+ban = "27%, 292, weeks, power, how long H-TREND-1 needs"
+points = ["says the one survivor out of 11 is what luck predicts (about 1.25), so it is not evidence of an edge", "says what to do about the short hourly data (stop judging on hourly verdicts, or get longer data / more independent markets)"]
+need = "Max wants every finding explained in plain words with what to do next, especially whether the trend hypothesis can be trusted and when."

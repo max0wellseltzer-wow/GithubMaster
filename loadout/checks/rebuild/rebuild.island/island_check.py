@@ -52,14 +52,16 @@ def git(*args: str) -> str:
 
 
 def status() -> tuple[set, set]:
-    """(new code files, changed existing code files) since the last commit."""
+    """(new code files, changed existing code files) since the last commit. In a merge, a file the line
+    being merged in already committed is not new: it was checked where it was written."""
     new, changed = set(), set()
+    merged = set(git("ls-tree", "-r", "--name-only", "MERGE_HEAD").splitlines()) if git("rev-parse", "-q", "--verify", "MERGE_HEAD") else set()
     for line in git("status", "--porcelain", "--untracked-files=all").splitlines():
         rel = line[3:].strip().strip('"').split(" -> ")[-1]
         parts = rel.split("/")
         if Path(rel).suffix in guard.CODE and not set(parts) & guard.SKIP and not any(p.startswith(".") for p in parts) \
                 and (guard.ROOT / rel).is_file():
-            (new if line[:2] == "??" or line[0] == "A" else changed).add(rel)
+            (new if (line[:2] == "??" or line[0] == "A") and rel not in merged else changed).add(rel)
     return new, changed
 
 
@@ -209,6 +211,18 @@ def selftest() -> int:
         (root / "src/other/install.py").write_text(
             "from app import price_store\n\ndef install(repo):\n    return price_store.load_prices('memory.py')\n", encoding="utf-8")
         cases.append(("a file of another folder that says `memory.py` does not join it", run(True), 1))
+        # a merge brings in an island another line already committed: it is not this commit's new code
+        (root / "src/other/install.py").unlink()
+        (root / "src/kit/memory.py").unlink()
+        commit = ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]
+        for args in (["checkout", "-qb", "side"], ["add", "."], commit):
+            subprocess.run(["git", *args], cwd=root, capture_output=True)
+        (root / "src/side.py").write_text("def side_work(value):\n" + filler + "    return value\n", encoding="utf-8")
+        for args in (["add", "."], commit, ["checkout", "-q", "-"], ["merge", "-q", "--no-commit", "--no-ff", "side"]):
+            subprocess.run(["git", *args], cwd=root, capture_output=True)
+        cases.append(("an island the merged-in line already committed", run(True), 0))
+        (root / "src/mine.py").write_text("def mine_work(value):\n" + filler + "    return value\n", encoding="utf-8")
+        cases.append(("an island of this side, during the merge", run(True), 1))
         problems = [f"{label}: wanted {want}, got {got}" for label, got, want in cases if got != want]
     for line in problems:
         print("  " + line, file=sys.stderr)

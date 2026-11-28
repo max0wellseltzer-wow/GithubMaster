@@ -80,7 +80,7 @@ LAYOUTS = {
     # and in the bench; a new page (.md) only where pages are kept: note templates, a start's skeleton, a vault.
     "master": (
         "loadout/*.py", "loadout/*.txt", "loadout/*.json", "loadout/*/.gitkeep", "loadout/*/.gitignore",
-        "loadout/kits/templates/**", "loadout/starts/*/*/skeleton/**",
+        "loadout/kits/remember/templates/**", "loadout/starts/*/*/skeleton/**",
         "workshop/bench/*.py", "workshop/bench/*.txt", "workshop/vaults/**", ".git/**",
     ),
 }
@@ -230,6 +230,11 @@ def matches(relative: str, pattern: str) -> bool:
 
 
 def inside_layout(relative: str) -> bool:
+    """In GithubMaster a new file may go anywhere (Max, 2026-11-27: he never asked for new files to be blocked here).
+    Seed and project workspaces keep their layouts. The other GithubMaster rules (big reads, protected paths,
+    startup growth) are unchanged."""
+    if PROFILE == "master":
+        return True
     return any(matches(relative, pattern) for pattern in layout())
 
 

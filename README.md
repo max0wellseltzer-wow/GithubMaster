@@ -21,14 +21,22 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | Stack | Pick it when |
 |---|---|
 | `lean` | the workspace should waste nothing and risk nothing: what cannot be taken back is denied, command output is shortened, the web plugins are off |
-| `full` | a workspace that has its folders should get every tool: the graph and its map, nothing built twice, memory, the vault with dashboards, short output, fewer plugins |
+| `full` | a workspace that has its folders should get every tool: the graph and its map, nothing built twice, memory, the vault with dashboards, short output, fewer plugins, one goal per session, a shutdown stub |
 | `knowing` | `seed.base` made the workspace: `full`, plus the deny rules and note templates a seed does not bring |
-| `guarded` | a laid-out project needs its layout held, its checks gated and nothing built twice, without the other tools |
+| `guarded` | a laid-out project needs its layout held, its checks gated, nothing built twice and a session going round in a circle stopped, without the other tools |
 | `max` | a laid-out project should get every tool at its fullest: `full`, plus the fractal cards, the vault as a canvas, one graph across repos, memory notes tied to the files they name, the library skills, the doctor, short output and a kept prompt cache |
 | `judged` | rebuilds have happened there: `guarded` plus the small-model judge. It spends tokens |
 | `project` | never by hand: `project.base` applies it |
+| `rhythm` | on top of any stack or preset: one goal per session, a shutdown note, a fresh start when it is cheaper, /clear at a mark |
+| `meters` | on top of any: what sessions cost and whether a number is true (bill, meter, cap, counts, cache probe and lint, ledger) |
+| `quality` | on top of any: the same failure three times refused, a file edited back and forth refused, a savepoint each prompt, the cheapest falsifying test first |
+| `memory-lab` | on top of any: dated memory notes held to a form, loaded in tiers, with as-of answers |
+| `toolbox` | on top of any: code that answers what a model would read for (definitions map, changed files, trigram and Bloom indexes, chunk store) |
 
 Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
+
+Every usage, memory and quality technique past sessions found, what it measured and the command that installs
+it: `workshop/vaults/wayfinder/first-whole-preset/23-every-saver-saved.md`.
 
 ## What is where
 
@@ -40,7 +48,8 @@ Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
 
 A handoff note that must outlive its session goes in the `perm handoffs` vault under `workshop/vaults/`, named as its `VAULT.md`
-says; a file left in Windows Temp can be deleted by disk cleanup. Nothing there is read at session start.
+says; a file left in Windows Temp can be deleted by disk cleanup. It is GithubMaster's one handoff folder:
+`cache.handoff` writes there, and `packet.state` names the newest dated note at session start.
 Max's rulings on how to work here are in `loadout/practices/README.md`.
 
 A file whose name ends in `GHM` is a tool of GithubMaster itself, so it is never mistaken for a tool of the
@@ -53,13 +62,15 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/readyGHM.py` | says whether the programs a workspace's pieces run are on this PC, warns in a banner when not, installs them |
 | `loadout/renameGHM.py` | changes a name in every place that knows it; shows every place first |
 | `loadout/mergeGHM.py` | says what merging two repos would take, before anything is moved; changes nothing |
+| `loadout/usageGHM.py` | what a workspace's sessions spent, read from Claude Code's transcripts: tokens, cold resumes, goals, stubs, helpers, and a scoreboard. On command; writes nothing |
 | `workshop/bench/benchGHM.py` | proves every pair of pieces and every stack, and measures what a stack costs |
+| `workshop/bench/evolveGHM.py` | the loop that improves a piece: write a bet (what failed, why, the fix, which questions it fixes and risks) before the edit; the next bench run settles it as EFFECTIVE, PARTLY, MIXED, HARMFUL or NO EFFECT and says keep or roll back. Bets in `workshop/bench/changes.txt` |
 | `workshop/bench/checkupGHM.py` | 29 checks on GithubMaster's own parts and whole; the doctor runs them here |
 | `workshop/vaults/sources/distillGHM.py` | distills a transcript or article into a short note |
 
 ## The kinds in `loadout/`
 
-A piece is `loadout/<kind>/<thing>/<thing>.<variant>/`, installed with `python <piece>/install.py <repo>`.
+A piece is `loadout/<kind>/<thing>/<thing>.<variant>/` (a kit: `loadout/kits/<group>/<thing>/...`), installed with `python <piece>/install.py <repo>`.
 A start is the one exception: it has no `install.py`, and is run by its own script on a new folder (first table).
 Each file's docstring is its documentation; there is no second page per piece.
 Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, written by the bench.
@@ -71,9 +82,45 @@ Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, writ
 | `checks/` | gives a verdict before a session ends |
 | `kits/` | adds a tool |
 | `stacks/` | names a list of pieces; `applyGHM.py <repo> <stack>` installs one and records it in the workspace |
-| `presets/` | a whole way of working in one `<preset>.json`: its pieces, limits and steps, fixed together. `presets/presetGHM.py list` shows them; `apply <preset> <repo>` installs one or changes nothing |
+| `presets/` | a whole way of working in one `<preset>.json`: its pieces, limits and steps, fixed together. `presets/presetGHM.py list` shows them; `apply <preset> <repo>` installs one or changes nothing. `use/` holds the ways of working, `experiments/` the bench arms; the next table says which preset fits which situation |
 | `practices/` | Max's own words on ways of working no hook can enforce |
-| `presets/` | a whole way of working in one command: `presetGHM.py apply <preset> <repo>` gives a workspace all of it, or changes nothing |
+
+### The kit groups
+
+A kit sits one folder deeper, in its group: `loadout/kits/<group>/<thing>/<thing>.<variant>/`.
+A piece is found by its name alone (`rtk.base`), so a stack or workspace that recorded the old path
+(the same path without its group folder) still works.
+
+| Group | What it does | Kits |
+|---|---|---|
+| `kits/find/` | read less to find things | fractal, graphify, index, reads, recall, route |
+| `kits/shrink/` | shorter output and replies | rtk, trim, caveman |
+| `kits/remember/` | state across clears and sessions | memory, packet, savepoint, compact, shutdown, obsidian, templates |
+| `kits/limit/` | what a session may spend or use | budget, cache, deny, goal, plugins, tools, skills, subagents, run |
+| `kits/test/` | tests, bug hunting, run records | tests, lift, bisect, ledger, stop |
+
+### Which preset for which situation
+
+A saving is not universal: what pays on a long session can cost more on a two-prompt one.
+`loadout/presets/use/` holds these; `loadout/presets/experiments/<family>/` holds bench arms (race, cross, heir, syn, x, x22, lean-max,
+t20, t22), each testing one idea against a `use/` preset. A preset is named by its file name alone, in any folder.
+
+| Situation | Preset | Why (its own `for`) |
+|---|---|---|
+| one session, one repo, everyday work | `solo-recall` | cheapest whole setup: cards before files, filtered output, capped reads |
+| long, context-heavy work; time cheap, usage not | `lean-long` | solo-recall plus tests cut to their evidence, /clear resumes from a packet |
+| long work nobody pauses (bench, scheduled jobs) | `lean-short` | lean-long with a 5-minute cache: -40% against bare, ticket 17, 82 runs |
+| long work, fewer turns (Skeleton output style), subagents kept | `lean-skeleton` | lean-long plus skills.skeleton: haiku -52%, sonnet edit -26% against the old lean-long |
+| long work, fewer turns, no subagents | `lean-bone` | lean-skeleton with tools.core --no-agents: haiku recall -51%, sonnet edit -41% |
+| one long talk, many questions | `lean-talk` | caveman on: -13% on 8 questions, +28% on a one-question session |
+| long work using Max's saving languages | `lean-lang` | lean-long plus sutra, longrun, ops-lean, indra as repo skills |
+| long work, trying read and memory savers under test | `lean-deep` | kept only if its arms beat lean-long |
+| a question over a big corpus of notes, no edits | `deep-read` | breadth over cards, depth by a helper |
+| work across several folders | `lead-helpers` | a lead hands subtrees to cheap helpers, one card back from each |
+| code that must land clean | `ship-guarded` | every guard and the gate |
+| long cloud work on sonnet or opus | `ultra-cloud` | lean-long plus code doing what a model would; apply with `--local` |
+
+A preset moves into `use/` only once a bench row shows it pays in its situation; add its row here.
 
 Checks are one protected list per workspace, `config/checks.txt`: one command per line, each must exit 0.
 Only an installer adds a line. `gate.base --commits` makes git run the same list before every commit.
@@ -144,7 +191,7 @@ Every word this repo coined, in one place. The six kinds are in the table above.
 | `checks/dupes/dupes.clones` | session end, commit | a twin that arrived by any other route; a copied function body |
 | `checks/rebuild/rebuild.island` | session end, commit | a block of new code that uses nothing the repo had and that nothing uses |
 | `checks/rebuild/rebuild.judge` | session end, commit | a new file that does an existing file's job under new names. One small-model call, only when there is new code. In no start: install it where rebuilds hurt |
-| `kits/graphify/graphify.base+repos` | session start, before a new file | building what another repo already has: the repos in `config/repos.txt` are kept as one graph, and a name another repo defines is pointed at |
+| `kits/find/graphify/graphify.base+repos` | session start, before a new file | building what another repo already has: the repos in `config/repos.txt` are kept as one graph, and a name another repo defines is pointed at |
 
 A deliberate twin or second build is Max's decision: one line in the workspace's `config/twins-allowed.txt`,
 or for a whole workspace in `C:/Program Files/ClaudeCode/sacred/rebuilds-allowed.txt`. That second file is not
@@ -175,6 +222,20 @@ A tool that somebody has to remember to run is a tool that is off. Each kit keep
 | every stack and preset | `readyGHM.py --start`: a banner to the owner while a program a piece runs is missing |
 
 Every hook an installer writes is allowed 1800 seconds, three times Claude Code's own limit (`settings_merge.LIMIT`).
+
+## Walls in time, not only in space
+
+The guards above decide where files go and what may run. Two kits give a session edges in time, after Cal
+Newport's Deep Work (one task per block, a shutdown ritual) and what models measurably do with crowded context
+(`workshop/vaults/sources/research/2026-11-20_deep-work-for-ai-workflows/REPORT.md`). Neither calls a model or refuses anything.
+
+| Kit | What it does |
+|---|---|
+| `goal.line` | a message starting `goal: <one line> \| done: <command>` fences the session: said back once, said again after a compaction, kept by the summary. A second goal in one session is named as one |
+| `shutdown.stub` | at session end and at `/clear`, writes facts to resume from (goal, commits, uncommitted files, the last reply's OPEN lines) into the checkout's git folder; the next fresh session is shown it once |
+| `shutdown.stub+ask` | the same, and at Stop sends a session back once when it leaves files uncommitted and its last reply has no RESULT / FILES / OPEN / Next line, so the stub carries the session's own words on what is left |
+
+Both are in the `rhythm` stack, not in `full`: whether they join `full` is the owner's call (merge 6152384). Numbers come before any rule built on them: `loadout/usageGHM.py` and `benchGHM.py --meter` measure; the owner sets the lines.
 
 ## The doctor
 
@@ -226,7 +287,13 @@ session's edit to any file git tracks in the main folder, and answers with the c
                                                    # each preset, hooks on; every measure per question in usage.txt
                                                    # `--arm <preset>~<piece>`: the preset without that piece
     python workshop/bench/benchGHM.py --rent       # what each piece bought: its leave-one-out arms against the preset
+    python workshop/bench/benchGHM.py --odds       # how likely each saving in usage.txt is to be chance: all the questions a
+                                                   # piece was tried on together, by exact relabelling. No session, no tokens
     python workshop/bench/benchGHM.py --startload <repo>   # what a session there carries before anyone types, by part
+    python workshop/bench/benchGHM.py --hindsight [N]  # every tool call in this PC's transcripts (the newest N) asked again
+                                                   # of the hooks that can answer it: what each would have replaced,
+                                                   # kept out of the context and refused. No session, no tokens
+    python workshop/bench/benchGHM.py --meter <repo>   # each hook a real workspace has, timed on its own; prints only
 
 Results: `workshop/bench/STACKS.md` and `INCIDENTS.md`, generated, never edited. A new mistake is one new
 line in `workshop/bench/incidents.txt`; it stays OPEN there until a guard answers it the way Max wants.

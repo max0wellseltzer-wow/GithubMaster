@@ -36,6 +36,7 @@ import time
 from pathlib import Path
 
 G = Path(__file__).resolve().parent        # loadout/
+sys.dont_write_bytecode = True     # it loads other tools, and must leave no cache among the code, even when run without -B
 sys.path.insert(0, str(G))
 import applyGHM as apply  # noqa: E402
 
@@ -70,7 +71,7 @@ def there(name: str) -> bool:
     if name == "obsidian":
         return bool(shutil.which("obsidian")) or any(Path(place).expanduser().exists() for place in PROGRAMS[name][2])
     if name == "graphify" and os.name == "nt":
-        server = apply.settings_merge.piece(G / "kits/graphify/graphify.base/install.py").GRAPHIFY_PY
+        server = apply.settings_merge.piece(apply.settings_merge.find_piece("graphify.base") / "install.py").GRAPHIFY_PY
         return bool(shutil.which("graphify")) and server.exists()
     return bool(shutil.which(name))
 
@@ -194,7 +195,7 @@ def selftest() -> int:
     short = [piece.rsplit("/", 1)[-1] for piece in apply.installable()]
     try:
         cases = [("lean needs git and rtk only", list(needs(lineup("lean"))) == ["git", "rtk"]),
-                 ("lean without rtk.base needs git only", list(needs(lineup("lean", ["kits/rtk/rtk.base"]))) == ["git"]),
+                 ("lean without rtk.base needs git only", list(needs(lineup("lean", ["kits/shrink/rtk/rtk.base"]))) == ["git"]),
                  ("swarm needs graphify through uv, and hc and claude for helpers",
                   {"uv", "graphify", "hc", "claude"} <= set(needs(lineup("swarm")))),
                  ("no pieces, no programs", needs([]) == {}),
@@ -206,7 +207,7 @@ def selftest() -> int:
                  ("every row of NEEDS names a piece that is there",
                   all(any(s == k or (k.endswith(".") and s.startswith(k)) for s in short) for k in NEEDS))]
         there = lambda name: name in ("git", "uv")      # noqa: E731
-        gaps = missing(["kits/rtk/rtk.base", "kits/graphify/graphify.base+map", "kits/fractal/fractal.herdr"])
+        gaps = missing(["kits/shrink/rtk/rtk.base", "kits/find/graphify/graphify.base+map", "kits/find/fractal/fractal.herdr"])
         text = banner(gaps, "C:/w")
         cases += [("the banner names what is missing, what it stops and its fix", all(s in text for s in
                    ("rtk", "rtk-ai.rtk", "graphify.base+map", "graphifyy", "hc", "by hand", "C:/w --install-tools"))),

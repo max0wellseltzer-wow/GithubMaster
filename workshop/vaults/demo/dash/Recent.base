@@ -1,0 +1,12 @@
+filters:
+  and:
+    - 'file.ext == "md"'
+    - 'file.mtime > now() - "1 week"'
+views:
+  - type: table
+    name: "Changed this week"
+    order:
+      - file.name
+      - note.type
+      - file.mtime
+      - file.folder

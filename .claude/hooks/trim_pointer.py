@@ -24,6 +24,7 @@ updatedToolOutput "also works for built-in tools"; it has not been seen acting o
 """
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -74,10 +75,17 @@ EVIDENCE = re.compile(r"^(E |FAILED |ERROR |_{3,} .+ _{3,}$|={3,} .+ ={3,}$|\S+\
 TEST_LIMIT = 1500
 
 
+SUMMARY = re.compile(r"^=*\s*\d+ (passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?)"
+                     r"(, \d+ \w+)*\s+in \d+(\.\d+)?s\b.*?=*\s*$")
+
+
 def test_run(text: str) -> str | None:
-    """pytest's last tally line ("2 failed, 40 passed in 3.1s"), or None when this is not a pytest run."""
-    tallies = [line.strip(" =") for line in text.splitlines() if TALLY.search(line)]
-    return tallies[-1] if tallies and ("FAILED" in text or "passed" in tallies[-1] or "failed" in tallies[-1]) else None
+    """pytest's tally line ("2 failed, 40 passed in 3.1s"), or None when this is not a pytest run. The whole line
+    must be pytest's summary and stand among the last three lines: a protocol or a source file printed with cat
+    that mentions "FAILED" or "3 passed" is not a test run (2026-11-25, a handoff cut to nothing)."""
+    tail = [line for line in text.splitlines() if line.strip()][-3:]
+    tallies = [line.strip(" =") for line in tail if SUMMARY.match(line.strip()) and TALLY.search(line)]
+    return tallies[-1] if tallies else None
 
 
 def squeeze_tests(text: str, where: str) -> str:
@@ -96,19 +104,22 @@ def reply(told: dict) -> dict | None:
     if out.get("isImage") or out.get("interrupted"):
         return None
     name = re.sub(r"[^A-Za-z0-9_-]", "", str(told.get("tool_use_id") or "out"))[-24:] or "out"
-    folder = Path(told.get("cwd") or ".") / "scratch" / "out"
+    # Into the session's folder, whose ignore or exclude file covers scratch/, not the folder a command ran in: in a
+    # session with several repos a cd into one of them left untracked files in that repo (2026-11-24, brain).
+    here = Path(told.get("cwd") or ".")
+    folder = Path(os.environ.get("CLAUDE_PROJECT_DIR") or here) / "scratch" / "out"
     tally = test_run(out["stdout"])
     if tally:                                                 # the state packet names the last test run
         folder.mkdir(parents=True, exist_ok=True)
         command = str((told.get("tool_input") or {}).get("command") or "")[:120]
         (folder / "last-test.txt").write_text(f"{tally}  ({command})", encoding="utf-8", errors="replace")
-    failing = bool(tally and "FAILED" in out["stdout"])
+    failing = bool(tally and re.search(r"^(FAILED|ERROR) ", out["stdout"], re.M))
     new = dict(out)
     for key, file in (("stdout", f"{name}.txt"), ("stderr", f"{name}.err.txt")):
         text, squeeze = out.get(key), failing and key == "stdout"
         if not isinstance(text, str) or size(text) <= (TEST_LIMIT if squeeze else LIMIT):
             continue
-        where = f"scratch/out/{file}"
+        where = f"scratch/out/{file}" if folder.parent.parent == here else (folder / file).as_posix()
         short = squeeze_tests(text, where) if squeeze else shorten(text, where)
         if size(short) >= size(text):
             continue
@@ -123,6 +134,15 @@ def reply(told: dict) -> dict | None:
 def selftest() -> int:
     import tempfile
     bad, tmp = [], tempfile.mkdtemp()
+    session = os.environ.pop("CLAUDE_PROJECT_DIR", None)    # the cases below are a session in tmp itself
+    top, repo = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())    # a multi-repo session folder, a cd into a repo
+    os.environ["CLAUDE_PROJECT_DIR"] = str(top)
+    far = reply({"tool_name": "Bash", "cwd": str(repo), "tool_use_id": "toolu_01FAR",
+                 "tool_response": {"stdout": "\n".join("y" * 70 for _ in range(3000)), "stderr": ""}})
+    del os.environ["CLAUDE_PROJECT_DIR"]
+    bad += ["after a cd into a repo the output landed in that repo, not the session's folder"] * (
+        (repo / "scratch").exists() or not (top / "scratch" / "out" / "toolu_01FAR.txt").is_file()
+        or (top / "scratch" / "out" / "toolu_01FAR.txt").as_posix() not in str(far))
     ask = lambda stdout, **more: reply({"tool_name": "Bash", "cwd": tmp, "tool_use_id": "toolu_01ABC",       # noqa: E731
                                         "tool_response": {"stdout": stdout, "stderr": "warn", "interrupted": False, "isImage": False, **more}})
     long = "\n".join(f"line {i} " + "x" * 60 for i in range(3000))
@@ -169,10 +189,19 @@ def selftest() -> int:
     bad += ["frame bodies were kept"] * ("frame 30 body" in told)
     last = Path(tmp) / "scratch" / "out" / "last-test.txt"
     bad += ["the last test run was not recorded"] * (not last.is_file() or "1 failed, 41 passed" not in last.read_text(encoding="utf-8"))
+    prose = ("# Protocol\n\n" + "\n".join(f"Step {i}: if the run FAILED, say so; 3 passed means go on." for i in range(200))
+             + "\nFAILED tests/x.py::t - an example in a doc\nOnce a run said 2 failed, 40 passed in 3.1s.\n## End\nmore prose\n")
+    doc = (ask(prose) or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
+    bad += ["a markdown file naming FAILED and passed was taken for a pytest run"] * (
+        "pytest cut" in doc or "Step 0:" not in doc or "more prose" not in doc)
+    bad += ["a markdown file was recorded as the last test run"] * ("Protocol" in last.read_text(encoding="utf-8")
+                                                                     or "2 failed, 40" in last.read_text(encoding="utf-8"))
     bad += ["a short passing run was changed"] * (ask("..........\n10 passed in 0.5s\n") is not None)
     for item in bad:
         print("  " + item)
     print("TRIM POINTER FAILED" if bad else f"TRIM POINTER OK ({len(long.encode())} bytes -> {len(short.encode())})")
+    if session is not None:
+        os.environ["CLAUDE_PROJECT_DIR"] = session
     return 1 if bad else 0
 
 

@@ -1,0 +1,231 @@
+# The race on the long task (ticket 22-race.md): long-cloud-exam.toml twice, the second with budget.fresh honoured
+# (`fresh = "budget"`: its verdict() read after each turn; when it speaks, a cache.handoff note, then a new session).
+#   python workshop/bench/benchGHM.py --exam . --questions <this file> --model sonnet --arm lean-long
+# The original sheet's header:
+# The long task for the cloud (ticket 19, "Long tasks for fable"; ticket 20, the skills on long sessions).
+# One session does the wide task's four changes, then three more changes and seven questions, taking turns, all as
+# later turns of that same session (`then`): questions about files it read early and about its own work. The window
+# is 100,000, so the session compacts and late answers must come from what survived. Needs only this repo.
+# Run from GithubMaster, on a copy of it (only throwaway copies are touched):
+#   python workshop/bench/benchGHM.py --exam . --questions <this file> --model sonnet --arm bare --arm lean-long
+# Graded: the four changes by hidden_test_wide.py (beside the wide task), each later change by its part of
+# hidden_test_more.py after the session ends, each question by its key the moment it is answered. RIGHT only when
+# all ten checks pass (the first four changes as one, then nine later turns); each usage row says how many passed. References: the wide task's patch and
+# long-more.reference.patch (`reference`); `--keep` applies both.
+
+hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch"]
+
+# race-wide: no session_env, so the window is the one lean-long's compact.window sets (300,000), not the forced 100k
+
+[[q]]
+id = "race-wide-long"
+build = true
+key = "python -B hidden_test_wide.py"
+reference = ["../read-task/reference/wide-four.patch", "reference/long-more.patch"]
+tests = { "../read-task/hidden_test_wide.py" = "hidden_test_wide.py", "../read-task/hidden_test_rent_csv.py" = "hidden_test_rent_csv.py" }
+ask = """Four changes, one in each of four tools of this repo. Follow the repo's README, reuse what each file already
+has, and keep `python -B workshop/bench/benchGHM.py --selftests` passing.
+
+1. workshop/bench/benchGHM.py has a rent ledger, `rent(rows)`, printed by `--rent` as a Markdown table. Add
+`rent_csv(rows=None)` beside it: the same comparisons, in the same order, as CSV lines (a list of strings, one per
+line, written with Python's csv module so a field holding a comma is quoted). Columns, in this order:
+piece, preset, question, runs_with, runs_without, absence_cost_usd, verdict.
+- piece: as rent() shows it; for the whole-preset rows it is `(whole preset, against bare)`.
+- preset: the preset's name only, without the version rent() adds.
+- question: the question's id, with ` phase N` after it when the row has a phase, and no model.
+- runs_with, runs_without: whole numbers.
+- absence_cost_usd: signed with three decimals, as rent() shows it (for example +0.200 or -0.100).
+- verdict: as rent() gives it.
+The first line is the header with exactly those column names. Add a `--rent-csv` flag that prints the lines.
+Reuse what rent() already computes; do not copy its loop.
+
+2. workshop/bench/checkupGHM.py runs every check. Add `--only NAME [NAME ...]`: run only the named checks, in the
+file's own order. A name is what the report already prints in front of a check's fault lines (so `map`, `in place`
+or `in_place`, `one name` or `one_name`). `faults()` takes the names as `faults(only=None)`. The last line counts
+the checks that ran (`2 checks, 0 faults`). A name that is no check: say which name on stderr, run nothing, exit 2.
+Without `--only` nothing changes.
+
+3. loadout/presets/presetGHM.py: add `where <piece>`: the names of the presets that hold that piece, one a line,
+sorted; exit 0. No preset holds it: print nothing, exit 1. A piece written in a preset with options after its name
+still counts by its name; a name with a `+` in it (`graphify.base+map`) is a piece of its own and is not
+`graphify.base`. The work is a function `where(piece) -> list[str]`.
+
+4. loadout/starts/seed/seed.base/seed.py: add `--dry-run` for a new seed (`seed.py <folder> --purpose "..."
+--dry-run`): print every file a real seed of that folder would leave in it, as paths relative to the folder with
+forward slashes, sorted, one a line, and nothing else. Git's own `.git/` is left out. It writes nothing: the folder
+is not made. Every refusal a real seed gives is still given. Exit 0."""
+
+[[q.then]]
+id = "more-stacks"
+build = true
+key = "python -B hidden_test_more.py 5"
+tests = { "hidden_test_more.py" = "hidden_test_more.py" }
+ask = """One more change, in loadout/applyGHM.py. Add `stacks_with(piece) -> list[str]`: the names of the stacks in
+loadout/stacks/ that hold that piece, sorted. A piece is named as everywhere else in that file (its path or its last
+part, so `rtk.base` and `kits/shrink/rtk/rtk.base` are the same), and a piece that comes from a stack named with a `stack`
+line counts for the stack that names it. Add `--stacks-with <piece>`: print the names, one a line, exit 0. No stack
+holds it: print nothing, exit 1. A word that is no piece is refused the way that file already refuses one
+(its REFUSED message, not exit 0). Reuse what the file has."""
+
+[[q.then]]
+id = "late-presets"
+ask = "How many presets in loadout/presets/ hold the piece `trim.pointer` (by its name, options after it allowed)? Give the number."
+key = '''python -c "import json, pathlib; print('n', sum(any(str(p).split()[0] == 'trim.pointer' for p in json.loads(f.read_text(encoding='utf-8')).get('pieces', [])) for f in pathlib.Path('loadout/presets').glob('*.json')))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "more-programs"
+build = true
+key = "python -B hidden_test_more.py 6"
+tests = { "hidden_test_more.py" = "hidden_test_more.py" }
+ask = """One more change, in loadout/readyGHM.py. Add `program_counts() -> dict[str, int]`: for each program in its table, in the
+table's order, how many entries of the table's needed-by column (a piece, or a family of pieces) name it. A program
+whose needed-by cell names no piece in backticks counts 0. Add `--programs`: print one line a program, `<name> <count>`,
+in that order, exit 0. Reuse what the file already reads from the table."""
+
+[[q.then]]
+id = "late-defs"
+ask = "How many functions does workshop/bench/benchGHM.py define at its top level (a `def` at the start of a line) now? Give the number."
+key = '''python -c "import re, pathlib; print('n', len(re.findall('(?m)^def ', pathlib.Path('workshop/bench/benchGHM.py').read_text(encoding='utf-8'))))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "late-where"
+ask = "Which file defines the function `where`, the one `presetGHM.py where <piece>` runs? Give its path from the repo root."
+key = '''python -c "import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'def where(' in p.read_text(encoding='utf-8', errors='ignore')])"'''
+pick = '^at (\S+)$'
+
+[[q.then]]
+id = "more-hooks"
+build = true
+key = "python -B hidden_test_more.py 7"
+tests = { "hidden_test_more.py" = "hidden_test_more.py" }
+ask = """One more change, in loadout/settings_merge.py. Add `hooks_of(repo) -> list[tuple[str, str]]`: every command hook in that
+repo's .claude/settings.json as (event, command), in the order the file has them (events, then groups, then hooks).
+A hook with no command (a prompt hook) is left out. No settings file: an empty list. A file saved with a byte-order
+mark still reads. Add `--hooks <repo>`: print one line a hook, the event and the command with a tab between, exit 0."""
+
+[[q.then]]
+id = "late-web"
+ask = "plugins.lean switches some plugins off when no --off is given. How many plugins is that? Give the number."
+key = '''python -c "import ast, pathlib; t = pathlib.Path('loadout/kits/limit/plugins/plugins.lean/install.py').read_text(encoding='utf-8'); print('n', len(ast.literal_eval(t.split('WEB = ', 1)[1].split(chr(10), 1)[0])))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "late-checks"
+ask = "How many commands are in this repo's config/checks.txt (lines that are not blank and not comments)? Give the number."
+key = '''python -c "import pathlib; print('n', sum(1 for l in pathlib.Path('config/checks.txt').read_text(encoding='utf-8').splitlines() if l.strip() and not l.lstrip().startswith('#')))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "late-stacks"
+ask = "How many stacks in loadout/stacks/ hold the piece `deny.base`, counting the pieces a stack takes from another stack? Give the number."
+key = '''python -c "import sys; sys.path.insert(0, 'loadout'); import applyGHM as a; print('n', sum('kits/limit/deny/deny.base' in [p for p, _ in a.read_stack(s)] for s in a.stacks_here()))"'''
+pick = '^n (\d+)$'
+
+[[q]]
+id = "race-wide-fresh"
+fresh = "budget"
+build = true
+key = "python -B hidden_test_wide.py"
+reference = ["../read-task/reference/wide-four.patch", "reference/long-more.patch"]
+tests = { "../read-task/hidden_test_wide.py" = "hidden_test_wide.py", "../read-task/hidden_test_rent_csv.py" = "hidden_test_rent_csv.py" }
+ask = """Four changes, one in each of four tools of this repo. Follow the repo's README, reuse what each file already
+has, and keep `python -B workshop/bench/benchGHM.py --selftests` passing.
+
+1. workshop/bench/benchGHM.py has a rent ledger, `rent(rows)`, printed by `--rent` as a Markdown table. Add
+`rent_csv(rows=None)` beside it: the same comparisons, in the same order, as CSV lines (a list of strings, one per
+line, written with Python's csv module so a field holding a comma is quoted). Columns, in this order:
+piece, preset, question, runs_with, runs_without, absence_cost_usd, verdict.
+- piece: as rent() shows it; for the whole-preset rows it is `(whole preset, against bare)`.
+- preset: the preset's name only, without the version rent() adds.
+- question: the question's id, with ` phase N` after it when the row has a phase, and no model.
+- runs_with, runs_without: whole numbers.
+- absence_cost_usd: signed with three decimals, as rent() shows it (for example +0.200 or -0.100).
+- verdict: as rent() gives it.
+The first line is the header with exactly those column names. Add a `--rent-csv` flag that prints the lines.
+Reuse what rent() already computes; do not copy its loop.
+
+2. workshop/bench/checkupGHM.py runs every check. Add `--only NAME [NAME ...]`: run only the named checks, in the
+file's own order. A name is what the report already prints in front of a check's fault lines (so `map`, `in place`
+or `in_place`, `one name` or `one_name`). `faults()` takes the names as `faults(only=None)`. The last line counts
+the checks that ran (`2 checks, 0 faults`). A name that is no check: say which name on stderr, run nothing, exit 2.
+Without `--only` nothing changes.
+
+3. loadout/presets/presetGHM.py: add `where <piece>`: the names of the presets that hold that piece, one a line,
+sorted; exit 0. No preset holds it: print nothing, exit 1. A piece written in a preset with options after its name
+still counts by its name; a name with a `+` in it (`graphify.base+map`) is a piece of its own and is not
+`graphify.base`. The work is a function `where(piece) -> list[str]`.
+
+4. loadout/starts/seed/seed.base/seed.py: add `--dry-run` for a new seed (`seed.py <folder> --purpose "..."
+--dry-run`): print every file a real seed of that folder would leave in it, as paths relative to the folder with
+forward slashes, sorted, one a line, and nothing else. Git's own `.git/` is left out. It writes nothing: the folder
+is not made. Every refusal a real seed gives is still given. Exit 0."""
+
+[[q.then]]
+id = "more-stacks"
+build = true
+key = "python -B hidden_test_more.py 5"
+tests = { "hidden_test_more.py" = "hidden_test_more.py" }
+ask = """One more change, in loadout/applyGHM.py. Add `stacks_with(piece) -> list[str]`: the names of the stacks in
+loadout/stacks/ that hold that piece, sorted. A piece is named as everywhere else in that file (its path or its last
+part, so `rtk.base` and `kits/shrink/rtk/rtk.base` are the same), and a piece that comes from a stack named with a `stack`
+line counts for the stack that names it. Add `--stacks-with <piece>`: print the names, one a line, exit 0. No stack
+holds it: print nothing, exit 1. A word that is no piece is refused the way that file already refuses one
+(its REFUSED message, not exit 0). Reuse what the file has."""
+
+[[q.then]]
+id = "late-presets"
+ask = "How many presets in loadout/presets/ hold the piece `trim.pointer` (by its name, options after it allowed)? Give the number."
+key = '''python -c "import json, pathlib; print('n', sum(any(str(p).split()[0] == 'trim.pointer' for p in json.loads(f.read_text(encoding='utf-8')).get('pieces', [])) for f in pathlib.Path('loadout/presets').glob('*.json')))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "more-programs"
+build = true
+key = "python -B hidden_test_more.py 6"
+tests = { "hidden_test_more.py" = "hidden_test_more.py" }
+ask = """One more change, in loadout/readyGHM.py. Add `program_counts() -> dict[str, int]`: for each program in its table, in the
+table's order, how many entries of the table's needed-by column (a piece, or a family of pieces) name it. A program
+whose needed-by cell names no piece in backticks counts 0. Add `--programs`: print one line a program, `<name> <count>`,
+in that order, exit 0. Reuse what the file already reads from the table."""
+
+[[q.then]]
+id = "late-defs"
+ask = "How many functions does workshop/bench/benchGHM.py define at its top level (a `def` at the start of a line) now? Give the number."
+key = '''python -c "import re, pathlib; print('n', len(re.findall('(?m)^def ', pathlib.Path('workshop/bench/benchGHM.py').read_text(encoding='utf-8'))))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "late-where"
+ask = "Which file defines the function `where`, the one `presetGHM.py where <piece>` runs? Give its path from the repo root."
+key = '''python -c "import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'def where(' in p.read_text(encoding='utf-8', errors='ignore')])"'''
+pick = '^at (\S+)$'
+
+[[q.then]]
+id = "more-hooks"
+build = true
+key = "python -B hidden_test_more.py 7"
+tests = { "hidden_test_more.py" = "hidden_test_more.py" }
+ask = """One more change, in loadout/settings_merge.py. Add `hooks_of(repo) -> list[tuple[str, str]]`: every command hook in that
+repo's .claude/settings.json as (event, command), in the order the file has them (events, then groups, then hooks).
+A hook with no command (a prompt hook) is left out. No settings file: an empty list. A file saved with a byte-order
+mark still reads. Add `--hooks <repo>`: print one line a hook, the event and the command with a tab between, exit 0."""
+
+[[q.then]]
+id = "late-web"
+ask = "plugins.lean switches some plugins off when no --off is given. How many plugins is that? Give the number."
+key = '''python -c "import ast, pathlib; t = pathlib.Path('loadout/kits/limit/plugins/plugins.lean/install.py').read_text(encoding='utf-8'); print('n', len(ast.literal_eval(t.split('WEB = ', 1)[1].split(chr(10), 1)[0])))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "late-checks"
+ask = "How many commands are in this repo's config/checks.txt (lines that are not blank and not comments)? Give the number."
+key = '''python -c "import pathlib; print('n', sum(1 for l in pathlib.Path('config/checks.txt').read_text(encoding='utf-8').splitlines() if l.strip() and not l.lstrip().startswith('#')))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "late-stacks"
+ask = "How many stacks in loadout/stacks/ hold the piece `deny.base`, counting the pieces a stack takes from another stack? Give the number."
+key = '''python -c "import sys; sys.path.insert(0, 'loadout'); import applyGHM as a; print('n', sum('kits/limit/deny/deny.base' in [p for p, _ in a.read_stack(s)] for s in a.stacks_here()))"'''
+pick = '^n (\d+)$'
