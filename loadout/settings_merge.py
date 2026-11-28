@@ -16,6 +16,8 @@ another's entries.
     unhook(repo, needle, matcher)  .claude/settings.json: a piece removes its own retired hook; with `matcher`,
                                    only the groups on exactly that matcher
     piece(path)                    another piece's install.py, imported by path
+    find_piece(name)               a piece's folder by its name (`rtk.base`), at any depth under loadout/; the old
+                                   path form (`kits/shrink/rtk/rtk.base`) a stack.txt records is read by its last part
     allow_new(repo, patterns)      config/allowed-new.txt: where a kit's files may go, which
                                    every layout guard reads, so a kit's files are never strays
     ignore(repo, lines)            .gitignore
@@ -170,6 +172,23 @@ def limits(repo: Path) -> int:
     if bare:
         save(target, settings)
     return len(bare)
+
+
+LOADOUT = Path(__file__).resolve().parent
+
+
+def find_piece(name: str, root: Path = LOADOUT) -> Path:
+    """`rtk.base` -> loadout/kits/<group>/rtk/rtk.base, found at any depth, so a piece can move to another folder.
+    A path (`kits/shrink/rtk/rtk.base`, as old stacks and workspaces record it) is read by its last part.
+    A name with a `+option` falls back to the piece without it. Names are unique: two hits are an error."""
+    name = name.replace("\\", "/").rstrip("/").split("/")[-1]
+    for want in dict.fromkeys([name, name.split("+")[0]]):
+        hits = sorted(path.parent for path in root.rglob(f"{want}/install.py") if "__pycache__" not in path.parts)
+        if len(hits) == 1:
+            return hits[0]
+        if len(hits) > 1:
+            raise LookupError(f"{name}: {len(hits)} pieces carry that name: " + ", ".join(h.relative_to(root).as_posix() for h in hits))
+    raise LookupError(f"{name}: no piece of that name under {root}")
 
 
 def piece(path: Path):

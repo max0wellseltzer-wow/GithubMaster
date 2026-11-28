@@ -26,7 +26,7 @@ G = Path(__file__).resolve().parent
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
-sys.path.insert(0, str(G / "kits/budget/budget.lean"))
+sys.path.insert(0, str(G / "kits/limit/budget/budget.lean"))
 sys.path.insert(0, str(G / "checks/dupes/dupes.hooks"))
 from lean_p import LEAN  # noqa: E402
 import dupes_hooks  # noqa: E402
@@ -77,7 +77,7 @@ def bench_envsafe(repo: Path) -> bool:
 
 
 def bill_right(repo: Path) -> bool:
-    bill = repo / "loadout/kits/budget/budget.bill/install.py"
+    bill = repo / "loadout/kits/limit/budget/budget.bill/install.py"
     return bill.is_file() and subprocess.run([sys.executable, "-B", str(bill), "--selftest"], capture_output=True).returncode == 0
 
 

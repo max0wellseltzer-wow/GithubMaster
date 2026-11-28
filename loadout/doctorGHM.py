@@ -62,7 +62,7 @@ G = Path(__file__).resolve().parent        # loadout/
 sys.path.insert(0, str(G))
 import applyGHM as apply  # noqa: E402
 import readyGHM as ready  # noqa: E402
-sys.path.insert(0, str(G / "kits" / "graphify" / "graphify.base"))
+sys.path.insert(0, str(apply.settings_merge.find_piece("graphify.base")))
 import graph_fresh as fresh  # noqa: E402
 
 BY_HAND = {"fractal_rules.py",      # copied to be run by a person (`fractal_rules.py write`), by no hook: fractal.rules says so
@@ -71,7 +71,7 @@ BY_HAND = {"fractal_rules.py",      # copied to be run by a person (`fractal_rul
            "digests.py", "recall_probe.py", "skill_cap.py", "trigram_index.py"}
 ELSEWHERE = {"first_bad.py": ".claude/skills/first-bad"}     # copied by its installer outside .claude/hooks/
 RENAMED = {"session_guard.py": "guards/layout/guard.py"}      # the one file an installer copies under another name
-SHIPPED = {path.name: path for path in G.glob("*/*/*/*.py")          # only files a piece's installer copies: a
+SHIPPED = {path.name: path for path in sorted(G.rglob("*.py"))     # only files a piece's installer copies, at any depth: a
            if path.name != "install.py" and (path.parent / "install.py").is_file()}  # workspace's own alive.py is not ours
 TOOLS = ("python", *ready.PROGRAMS)       # every program a piece runs: readyGHM.PROGRAMS is the one list
 TOLD = "doctor-told.json"     # in the repository's own git folder, which its worktrees share: each fault told, and when
