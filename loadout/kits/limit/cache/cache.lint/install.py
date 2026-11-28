@@ -135,10 +135,14 @@ def selftest() -> int:
     # (b) a hook that does not exit 0 is not judged, and a hook past the timeout is not judged
     code = _repo({"fails": "import json, sys\nprint('session', json.load(sys.stdin)['session_id'])\nsys.exit(1)\n",
                   "slow": "import time\ntime.sleep(2)\nprint('slow but steady')\n"})
-    _wire(code, [{"hooks": [{"type": "command", "command": _cmd("fails")}, {"type": "command", "command": _cmd("slow")}]}])
+    # each on its own: the short timeout is for "slow" only. A Python start on Windows can take
+    # longer than 0.5 s, so "fails" under it would be cut off before it exits 1.
+    _wire(code, [{"hooks": [{"type": "command", "command": _cmd("fails")}]}])
+    got = {_name(row): row for row in cache_lint.lint(code, wait=0.05)}
+    _wire(code, [{"hooks": [{"type": "command", "command": _cmd("slow")}]}])
     saved, cache_lint.TIMEOUT = cache_lint.TIMEOUT, 0.5
     try:
-        got = {_name(row): row for row in cache_lint.lint(code, wait=0.05)}
+        got.update({_name(row): row for row in cache_lint.lint(code, wait=0.05)})
     finally:
         cache_lint.TIMEOUT = saved
     bad += ["a hook that exits 1 was judged, or not counted as exit 1"] * bool(
