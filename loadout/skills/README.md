@@ -33,6 +33,8 @@ only) and `.shelve` (acts). Each version is a whole skill on its own.
 | Theme | For |
 |---|---|
 | forge | making skills: check for duplicates, bet on a target, test the tests, judge, cost, rent, incidents |
+| testing | catching breakage: the falsifier, the first bad commit, the tests that matter, the planted bugs, the attacks on a claim |
+| bench | the harness's own science: bets settled, arms and receipts, what each piece rents, odds, headroom, model routes |
 
 Every idea not built yet, and its theme: `BACKLOG.md`.
 
