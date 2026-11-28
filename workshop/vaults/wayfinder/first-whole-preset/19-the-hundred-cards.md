@@ -526,6 +526,13 @@ Wave 1 is built. Still owed on it:
   SAVES-KNOWN (`packet.handbrief`), card 23 COSTS (22-cards), card 87 UNMEASURABLE (its `cage.py` is not on this machine).
   Cards 7, 27 OPEN, not built. Cards 36, 37, 55, 71 built earlier, OPEN (no usage row). Card 62 SAVES-KNOWN. Tally in
   `24-cards-wave-3.md`.
+- 2026-11-28 (wave 4, tickets 33 and 34): 14 cards classed. Built: card 28 `route.card` (`loadout/kits/find/route/route.card/`),
+  card 39 `index.sessions` (`loadout/kits/find/index/index.sessions/`), card 56 `memory.cloud`
+  (`loadout/kits/remember/memory/memory.cloud/`); bench measure `workshop/bench/repeatsGHM.py` for card 63. Selftests of
+  cards 64 and 88 made harder. Cards 81, 82 not built: they need a `sleep` kit family (Max's decision). Tally:
+  SAVES-NEW 0, UNMEASURABLE 6 (9, 10, 56, 81, 82, 88), OPEN 8 (8, 28, 38, 39, 44, 45, 63, 64). No paid run.
+- 2026-11-28 (tickets 26, 27, 35): the long task on fable, bare against `lean-long`, 3 v 3: all right, ranges overlap
+  (a lead). A harder sheet of 112 checks: bare fable 112 of 112. Fable has no headroom on these tasks; haiku misses 4 to 9%.
 
 ### Corrections to what is written above (2026-11-24, after a third second reading: 31 faults, 20 of 53 planted bugs missed)
 
