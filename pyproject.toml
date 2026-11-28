@@ -12,7 +12,7 @@ name = "githubmaster"
 dynamic = ["version"]
 description = "Pieces that set up a workspace for Claude Code sessions, and the bench that proves they stack."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = []
 classifiers = [
     "Programming Language :: Python :: 3",

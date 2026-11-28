@@ -17,7 +17,7 @@ is shown and never guessed. "also found at" is where a program counts as install
 | program | needed by | install command | what it is | also found at |
 |---|---|---|---|---|
 | git | every piece | `winget install -e --id Git.Git` | every guard, check and hook asks git | |
-| python | every piece | `uv python install 3.12 --default` | every hook runs `python`: 3.10 or newer, a real one, not the Windows Store stub | |
+| python | every piece | `uv python install 3.12 --default` | every hook runs `python`: 3.11 or newer, a real one, not the Windows Store stub | |
 | uv | `graphify.*`, `fractal.base` | `winget install -e --id astral-sh.uv` | installs graphify, and runs its MCP server | |
 | graphify | `graphify.*`, `fractal.base` | `uv tool install graphifyy[mcp]` | the code graph: dupes, cards, map and the graph MCP tools | |
 | rtk | `rtk.base` | `winget install -e --id rtk-ai.rtk` | shortens command output | |

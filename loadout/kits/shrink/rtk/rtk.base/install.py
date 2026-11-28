@@ -29,7 +29,7 @@ GUARD = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/rtk_guard.py"'
 def install(repo: Path) -> None:
     repo = Path(repo).resolve()
     if not shutil.which("rtk"):
-        raise SystemExit("REFUSED: rtk.base needs rtk installed first (winget install rtk-ai.rtk).")
+        raise SystemExit("REFUSED: rtk.base needs rtk installed first. Install it: ghm ready <repo> --install-tools (or loadout/readyGHM.py; every system's command is in loadout/README.md).")
     dest = repo / ".claude" / "hooks" / "rtk_guard.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "rtk_guard.py", dest)

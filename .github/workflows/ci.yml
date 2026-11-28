@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        python: ["3.10", "3.11", "3.12", "3.13"]
+        python: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -69,7 +69,7 @@ jobs:
           $env:GHM_SOURCE = (Get-ChildItem dist\*.whl).FullName
           ./install/install.ps1
           Add-Content $env:GITHUB_PATH "$HOME\.local\bin"
-      - name: ghm sets up a workspace, checks it, takes itself out
+      - name: ghm installs the programs, sets up a workspace, checks it, takes itself out
         shell: bash
         run: |
           set -e
@@ -78,7 +78,7 @@ jobs:
           ghm where
           ws="$RUNNER_TEMP/ws"
           mkdir -p "$ws" && git -C "$ws" init -q
-          ghm init "$ws" --kind existing --stack lean --yes
+          ghm init "$ws" --kind existing --stack lean --install-tools --yes
           ghm api status "$ws"
           ghm doctor "$ws"
           ghm uninstall "$ws" --yes
