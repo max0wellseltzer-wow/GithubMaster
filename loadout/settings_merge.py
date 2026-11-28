@@ -283,7 +283,7 @@ def name_in_readme(repo: Path, path: str, by: str = "") -> bool:
     readme = Path(repo) / rel.parent / "README.md"
     if not name or name.startswith(".") or "*" in name or not readme.is_file():
         return False
-    if name in readme.read_text(encoding="utf-8", errors="replace"):
+    if re.search(r"`" + re.escape(name) + r"/?`", readme.read_text(encoding="utf-8", errors="replace")):
         return False
     append_lines(readme, [f"- `{name}{'/' if folder else ''}`: added by {by or 'a piece'}; "
                           "that piece's docstring in GithubMaster says what it is."])
@@ -450,6 +450,13 @@ def selftest() -> int:
         held = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"]
         if [h["command"] for g in held for h in g["hooks"]] != [copy["hooks"][0]["command"]]:
             problems.append("a hook at another PC's path was not replaced in place by the copy's hook")
+        folder = repo / "x"
+        folder.mkdir(parents=True)
+        (folder / "README.md").write_text("- `data.py`: a file\n", encoding="utf-8")
+        if not name_in_readme(repo, "x/a.py") or "- `a.py`" not in (folder / "README.md").read_text(encoding="utf-8"):
+            problems.append("a name that is only a part of a listed name (a.py inside data.py) was taken as listed")
+        if name_in_readme(repo, "x/data.py"):
+            problems.append("a name already listed in backticks got a second line")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
@@ -458,5 +465,9 @@ def selftest() -> int:
 
 if __name__ == "__main__":
     if "--limits" in sys.argv:
-        print(f"time limit given to {limits(Path(sys.argv[sys.argv.index('--limits') + 1]))} hooks")
+        at = sys.argv.index("--limits")
+        if at + 1 >= len(sys.argv):
+            print("usage: settings_merge.py --limits <repo>", file=sys.stderr)
+            sys.exit(2)
+        print(f"time limit given to {limits(Path(sys.argv[at + 1]))} hooks")
     sys.exit(selftest() if "--selftest" in sys.argv else 0)
