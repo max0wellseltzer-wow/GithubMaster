@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: card-vague-one-question
+expected_outcome: |
+  The reply asks exactly one question, with a best guess the user can confirm, and gives no full card yet.
+context:
+  scaffold_script: place-files.sh
