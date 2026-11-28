@@ -34,8 +34,8 @@ a claim: no piece here has shown it, and you report the score a blind test gives
 ## What a stackable is here (the form every one of yours must have)
 
 - One folder: `loadout/kits/<family>/<family>.<name>/` (or `guards/`, `checks/`), holding `install.py` and
-  whatever it copies into a workspace. Copy the shape of `loadout/kits/reads/reads.fence/install.py` (the
-  smallest) or `loadout/kits/skills/skills.lang/install.py` (options, a refusal, a selftest).
+  whatever it copies into a workspace. Copy the shape of `loadout/kits/find/reads/reads.fence/install.py` (the
+  smallest) or `loadout/kits/limit/skills/skills.lang/install.py` (options, a refusal, a selftest).
 - `install.py <repo>` only adds, is safe to run twice, and refuses before it writes when something it needs is
   missing. `install.py --selftest` proves it on a temp folder and exits 0.
 - Its docstring says what it does, why, what it costs every session (bytes read at start, hook runs), and its
@@ -58,7 +58,7 @@ Each row says where it is recorded, so it can be checked. Commits are on branch 
 | 1 | sonnet-5-5 never calls Read or Edit: one wide-task run was 20 Bash calls, 0 Read, 0 Edit (`sed -n` to read, scripts to edit). Opus calls Read 4 to 15 times a run. | ticket 17, rounds log, first table; rows of 05:21 and 05:29 in `workshop/bench/usage.txt` | A saver hooked to one tool is blind on a model that does not use that tool. State which tools a piece hooks and test it on the model it is for. |
 | 2 | On opus, three runs an arm: taking out `reads.fence` or `reads.once` made runs cheaper (bench verdict COSTS); `reads.outline` no receipt. | ticket 17, "the opus batch finished"; commit `d92eafd` | A piece that sounds like a saving can cost. Every piece gets a leave-one-out arm before it enters a preset. |
 | 3 | `lean-deep` read about 0.56 million fewer cached tokens than `bare` and compacted once where bare compacted twice, yet its dollar range (1.34-1.73) touched bare's (1.69-1.98): no receipt. | ticket 17, same section | Fewer tokens is not yet fewer dollars. Judge on the billed total over at least three runs. |
-| 4 | A lead that hands wide reading to one haiku helper: $0.060 plus about $0.022 for the helper, against $0.206 reading 29 installers itself; the same 29 answers. One run each. | commit `a00bc08`; `loadout/kits/fractal/fractal.herdr/fractal_helper.py`; the handoff note, "What was built" | Delegated reading with a one-card return is the largest single lead of the session. Build on it: routing, helper pools, card formats. |
+| 4 | A lead that hands wide reading to one haiku helper: $0.060 plus about $0.022 for the helper, against $0.206 reading 29 installers itself; the same 29 answers. One run each. | commit `a00bc08`; `loadout/kits/find/fractal/fractal.herdr/fractal_helper.py`; the handoff note, "What was built" | Delegated reading with a one-card return is the largest single lead of the session. Build on it: routing, helper pools, card formats. |
 | 5 | The helper's cost is outside the lead's bench row (it was measured on a separate rerun). | ticket 17, "Not measured by any row" | Any piece that starts another session must report that session's cost itself, or its saving is overstated. |
 | 6 | Adding the preset `race-map` (piece `graphify.base+map`) made the wide task's ask ambiguous; a bare run was graded WRONG for a fair reading. | ticket 17, "round 1 stopped after two runs"; commit `114e610` | Adding anything to the repo changes the repo the tasks run on. Re-check that each grade has one right answer after every batch. |
 | 7 | A stack whose only piece wires no hook crashed `benchGHM.py --stacks`: the bench assumed `.claude/settings.json` exists. | commit `529755d` (`run_hooks`) | New kinds of piece break old assumptions in the bench. Run `--stacks` on every new stack and fix the bench, not the piece, when the piece is right. |

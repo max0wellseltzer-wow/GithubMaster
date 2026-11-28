@@ -2,29 +2,29 @@
 # the graph and its map, nothing built twice, memory, the vault with dashboards, short output, fewer plugins,
 # subagents told what the session was told, and a summary that keeps the owner's rulings when a session is compacted.
 # The same pieces the bench measures as "full".
-kits/graphify/graphify.base+map
+kits/find/graphify/graphify.base+map
 guards/dupes/dupes.graph
 checks/dupes/dupes.clones
 checks/rebuild/rebuild.island
 guards/rebuild/rebuild.notice
-kits/memory/memory.base
-kits/obsidian/obsidian.base+dash --templates docs/00-templates --new-notes docs/70-research/ideas
-kits/rtk/rtk.base
-kits/plugins/plugins.lean
-kits/subagents/subagents.base
-kits/compact/compact.base
+kits/remember/memory/memory.base
+kits/remember/obsidian/obsidian.base+dash --templates docs/00-templates --new-notes docs/70-research/ideas
+kits/shrink/rtk/rtk.base
+kits/limit/plugins/plugins.lean
+kits/limit/subagents/subagents.base
+kits/remember/compact/compact.base
 # Walls in time (README): one goal per session, and the shutdown ritual run by a hook. Max's ruling,
 # 2026-11-20, said again 2026-11-27 after merge 6152384 had left them out.
-kits/goal/goal.line
-kits/shutdown/shutdown.stub
+kits/limit/goal/goal.line
+kits/remember/shutdown/shutdown.stub
 # hc (herdr-core) may run guarded Claude helpers and nothing else: it is no way round the guards above.
 guards/herdr/herdr.verbs
 # The fractal recall (one small card per scale, shown when a session reaches that scale), a long shell
 # output kept out of the session, and a question before a model switch empties a warm prompt cache. The
 # bench has measured these six as part of "full" since they were added; this file had not been given them.
-kits/fractal/fractal.base
-kits/fractal/fractal.rules
-kits/fractal/fractal.herdr
-kits/fractal/fractal.obsidian
-kits/trim/trim.pointer
-kits/cache/cache.keep
+kits/find/fractal/fractal.base
+kits/find/fractal/fractal.rules
+kits/find/fractal/fractal.herdr
+kits/find/fractal/fractal.obsidian
+kits/shrink/trim/trim.pointer
+kits/limit/cache/cache.keep

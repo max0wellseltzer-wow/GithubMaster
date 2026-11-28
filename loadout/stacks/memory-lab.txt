@@ -5,11 +5,11 @@
 # holds a memory file to indra form (11 planted faults fail) - its core alone lost facts (11 of 31), so it is
 # a form check here, not a replacement for the notes; memory.clock and memory.changelog say as of which commit
 # or date a fact became true (as-of right on 20 of 20 dated questions).
-kits/memory/memory.base
-kits/memory/memory.tiers
-kits/memory/memory.indra
-kits/memory/memory.clock
-kits/memory/memory.changelog
+kits/remember/memory/memory.base
+kits/remember/memory/memory.tiers
+kits/remember/memory/memory.indra
+kits/remember/memory/memory.clock
+kits/remember/memory/memory.changelog
 # recall.focus is not in this list because it refuses a repo with no memory yet (memory.base makes memory/
 # only when the first note is written). After the first note, run once:
-#   python <GithubMaster>/loadout/kits/recall/recall.focus/install.py <repo>
+#   python <GithubMaster>/loadout/kits/find/recall/recall.focus/install.py <repo>
