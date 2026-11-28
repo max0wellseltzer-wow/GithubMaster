@@ -29,9 +29,10 @@ NOT_USER = ("<", "[Request interrupted", "This session is being continued", "Bas
 
 
 def project_dir(cwd: Path | None = None) -> Path:
-    """Claude Code keeps a project's transcripts under ~/.claude/projects/<cwd with : \\ / replaced by ->."""
+    """Claude Code keeps a project's transcripts under ~/.claude/projects/<cwd with every character but A-Z a-z 0-9 replaced by ->
+    (a dot, underscore or space in the folder name too: the same rule skills.shelf and tools.unused use)."""
     cwd = (cwd or Path.cwd()).resolve()
-    return PROJECTS / re.sub(r"[:\\/]", "-", str(cwd))
+    return PROJECTS / re.sub(r"[^A-Za-z0-9]", "-", str(cwd))
 
 
 def find(cwd: Path | None = None) -> Path | None:
@@ -147,7 +148,8 @@ def _selftest() -> bool:
         f.write_text("- [x] a -- evidence: abc123\n- [x] b\n- [~] c -- waits on: Max\n- [ ] d\n- [~] e\n", encoding="utf-8")
         op, noev, wait = check(f)
         ok.append(len(op) == 1 and len(noev) == 2 and len(wait) == 1)
-        ok.append(re.sub(r"[:\\/]", "-", "X:\\Work\\proj") == "X--Work-proj")    # the projects-folder naming rule
+        ok.append(re.sub(r"[^A-Za-z0-9]", "-", "X:\\Work\\proj") == "X--Work-proj")    # the projects-folder naming rule
+        ok.append(re.sub(r"[^A-Za-z0-9]", "-", "/home/u/my.app_v2 b") == "-home-u-my-app-v2-b")    # v2: dot, underscore, space
     print(f"SELFTEST {'PASS' if all(ok) else 'FAIL'} {sum(ok)}/{len(ok)}")
     return all(ok)
 
