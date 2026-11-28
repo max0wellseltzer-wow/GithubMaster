@@ -1,6 +1,6 @@
 {
   "name": "lean-talk",
-  "for": "lean-long plus the caveman plugin switched on in the repo (ultracave), for long talks: many questions in one session. Ticket 22 (older piece list): on 8 questions in one session it cost 13% less than without, every run under every plain run (a WIN); on a build task it tied (+3%); on a one-question session it cost 28% more. Re-measured 2026-11-28 on the current piece list (chain_exam.py, sonnet, 6 v 6 against lean-long, rows in usage.txt): median $0.132 against $0.149 (-11%), output -17%, must-say 39/48 against 41/48; the runs overlap ($0.109-0.147 against $0.131-0.193), so by ticket 17's rule it is a TIE, not a WIN. Kept a copy of lean-long by presetGHM's selftest.",
+  "for": "lean-long plus the caveman plugin switched on in the repo (ultracave), for long talks: many questions in one session. Re-measured 2026-11-28 on the current piece list, sonnet, against lean-long (rows in usage.txt): 8 questions in one session (chain_exam.py, 12 v 12) median $0.127 against $0.144 (-12%), below lean-long's lowest run, so a WIN by ticket 17's rule, with must-say 80/96 against 85/96; one question a session (reader_exam.py, 24 v 24) +5%. Ticket 22 on the older piece list had -13% and +28%. Kept a copy of lean-long by presetGHM's selftest.",
   "pieces": [
     "deny.base",
     "tools.lean",
