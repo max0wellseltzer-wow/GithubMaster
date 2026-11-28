@@ -5,6 +5,7 @@ Writes only the one new file (or folder) it is asked for, refuses to overwrite a
     python -B workshop/build/makeGHM.py steps <kind>                      the checklist: piece stack preset map ticket promote workflow
     python -B workshop/build/makeGHM.py piece kits/<group>/<thing>/<thing>.<variant> "<what it does, one sentence>"
     python -B workshop/build/makeGHM.py piece guards/<thing>/<thing>.<variant> "<...>"     (or checks/...)
+    python -B workshop/build/makeGHM.py piece <...> "<...>" --hook UserPromptSubmit,SessionStart:startup   a hook on hookkit
     python -B workshop/build/makeGHM.py stack <name> "<pick it when ...>"
     python -B workshop/build/makeGHM.py preset <name> "<for ...>" [--family drafts] [--from <preset>]
     python -B workshop/build/makeGHM.py map <slug> "<where the map ends>"
@@ -12,6 +13,8 @@ Writes only the one new file (or folder) it is asked for, refuses to overwrite a
     python -B workshop/build/makeGHM.py frontier <map>                    the open tickets whose blockers are all closed
     python -B workshop/build/makeGHM.py close <map> <NN> "<one-line decision>"
     python -B workshop/build/makeGHM.py check-preset <preset>             lint one preset before it is benched
+    python -B workshop/build/makeGHM.py promote <preset> "<situation>"    experiments/ -> use/ + README row (needs `measured`)
+    python -B workshop/build/makeGHM.py prompt <map> <NN>                 the message that starts a new session on a ticket
     python -B workshop/build/makeGHM.py --selftest
 
 Why it exists: before it, every new piece, stack, preset and map was copied by hand from an old one, the steps that
@@ -72,10 +75,12 @@ def write_new(path: Path, text: str) -> None:
 
 STEPS = {
     "piece": """A NEW PIECE, finished (run every command from the GithubMaster folder):
-  1. Open the install.py just made. Fill every TODO: the docstring (what, why, cost per session, measured or
-     "not measured"), install(repo), selftest(). Copy moves from a real piece:
+  1. Open the file(s) just made. Fill every TODO: the docstring (what, why, cost per session, measured or
+     "not measured"), the work, selftest(). Two shapes: plain (install.py does it all) or --hook (a hook script on
+     loadout/kits/hookkit.py does the work; install.py is two lines). Copy moves from a real piece:
        smallest:   loadout/kits/find/reads/reads.fence/install.py
        options:    loadout/kits/limit/skills/skills.lang/install.py
+       a hook:     loadout/kits/remember/decide/decide.log/ (decide_log.py + a two-line install.py)
      Use loadout/settings_merge.py (merge, env, plugins, check, start_hook...), never write settings by hand.
      Hooks: standard library only. A program it needs (rtk, graphify) is NOT shipped: a row in loadout/README.md,
      and the piece refuses without it.
@@ -119,8 +124,11 @@ STEPS = {
      Types: research (read and report), prototype (build to learn), grilling (ask Max, record his words),
      task (do it), brief (instructions for another session), experiment (bench arms), spec (cards to build).
   3. makeGHM.py frontier <slug>           what can be worked now. Claim one: set its status to `claimed by <you>`.
+     Hand one to a new session:         makeGHM.py prompt <slug> <NN>   (paste what it prints)
   4. Answer under `## Resolution`, then  makeGHM.py close <slug> <NN> "<one-line decision>"
-  5. Finished: the map's preset goes into loadout/presets/, and the map moves beside it (Max, 2026-11-22).""",
+     Give each ticket its own number (makeGHM does): a number two tickets share must be typed as the file's stem.
+  5. Now and then: lookGHM.py map-check <slug>  (faults break frontier; notes make the map harder to read)
+  6. Finished: the map's preset goes into loadout/presets/, and the map moves beside it (Max, 2026-11-22).""",
     "ticket": """A NEW TICKET: open the file, write the Question sharply (one question; what would answer it).
   Keep the three top lines (type/status/blocked-by) exactly: frontier and close read them.
   Work it only when makeGHM.py frontier <map> lists it. Claim it first: status: claimed by <session>.
@@ -128,9 +136,10 @@ STEPS = {
     "workflow": """A WHOLE NEW WORKFLOW, from idea to something anyone can apply (the way lean-long was built):
   1. Chart it:   makeGHM.py map <slug> "<the preset this ends at>"          recipes/wayfinder-map.md
   2. Ask Max what he wants in his words:  a grilling ticket                recipes/grill-and-quote.md
-  3. Find what exists before building:   fractal.py find / graphify query  recipes/find-before-build.md
+  3. Find what exists before building:   lookGHM.py what / catalog / diff   recipes/find-before-build.md
   4. Missing parts become pieces:        makeGHM.py piece ...               (makeGHM.py steps piece)
   5. Group them:                         makeGHM.py stack ... or preset ... (steps stack / steps preset)
+     A variant of a preset that exists:  preset <new> --from <old>, then lookGHM.py diff <old> <new>
   6. Measure against bare:               benchGHM.py --exam ... --arm       recipes/bench-arms.md
   7. Change a piece only after a bet:    evolveGHM.py bet, then settle      recipes/bet-then-settle.md
   8. Promote what pays:                  makeGHM.py steps promote
@@ -148,7 +157,9 @@ def steps(kind: str) -> int:
 # ------------------------------------------------------------------ makers
 
 
-def make_piece(where: str, says: str, new_family: bool = False) -> int:
+def make_piece(where: str, says: str, new_family: bool = False, hook: str | None = None) -> int:
+    """Two shapes. Plain: install.py does the work and holds the selftest (reads.fence). With --hook: a hook script
+    on loadout/kits/hookkit.py holds the work and the selftest, and install.py is two lines (decide.log)."""
     parts = where.replace("\\", "/").strip("/").removeprefix("loadout/").split("/")
     kits = parts[:1] == ["kits"]
     if parts[0] not in KINDS or len(parts) != (4 if kits else 3):
@@ -171,10 +182,39 @@ def make_piece(where: str, says: str, new_family: bool = False) -> int:
         raise SystemExit(f"REFUSED: a piece named {piece} exists: {found.relative_to(ROOT).as_posix()}. Names are unique.")
     except LookupError:
         pass
-    write_new(loadout.joinpath(*parts) / "install.py",
-              fill("install.py.tmpl", PIECE=piece, SAYS=says.rstrip("."), DATE=today()))
-    print("\n" + STEPS["piece"].replace("<piece folder>", "loadout/" + "/".join(parts)).replace("<piece>", piece))
+    folder, says = loadout.joinpath(*parts), says.rstrip(".")
+    if hook is None:
+        write_new(folder / "install.py", fill("install.py.tmpl", PIECE=piece, SAYS=says, DATE=today()))
+        test = folder / "install.py"
+    else:
+        hooks = hook_events(hook)
+        script = re.sub(r"[.+-]", "_", piece) + ".py"
+        events = ", ".join(e + (f" ({m})" if m else "") for e, m in hooks.items())
+        values = dict(PIECE=piece, SAYS=says, DATE=today(), SCRIPT=script, EVENTS=events, HOOKS=repr(hooks))
+        write_new(folder / script, fill("hook.py.tmpl", **values))
+        write_new(folder / "install.py", fill("install_kit.py.tmpl", **values))
+        test = folder / script
+    print("\n" + STEPS["piece"].replace("<piece folder>/install.py", test.relative_to(ROOT).as_posix())
+          .replace("<piece>", piece))
     return 0
+
+
+HOOK_EVENTS = ("SessionStart", "SessionEnd", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SubagentStart",
+               "SubagentStop", "PreCompact", "Notification", "PreModelSwitch")
+
+
+def hook_events(spec: str) -> dict[str, str]:
+    """`UserPromptSubmit,SessionStart:startup|clear` -> {"UserPromptSubmit": "", "SessionStart": "startup|clear"}:
+    the shape settings_merge.kit() takes (event: matcher, "" for every one)."""
+    out = {}
+    for part in filter(None, (p.strip() for p in spec.split(","))):
+        event, _, matcher = part.partition(":")
+        if event not in HOOK_EVENTS:
+            raise SystemExit(f"REFUSED: {event!r} is no hook event. The events: {', '.join(HOOK_EVENTS)}.")
+        out[event] = matcher
+    if not out:
+        raise SystemExit("REFUSED: --hook needs at least one event, e.g. --hook UserPromptSubmit,SessionStart:startup")
+    return out
 
 
 def make_stack(name: str, says: str) -> int:
@@ -222,7 +262,14 @@ def make_map(slug: str, ends: str) -> int:
     return 0
 
 
-def tickets(slug: str) -> dict[int, dict]:
+CLOSED_WORDS = ("closed", "done")        # status words that mean finished; past sessions wrote both
+
+
+def tickets(slug: str) -> dict[str, dict]:
+    """Every ticket of a map by its file's stem (`10-where-the-cost-goes`), with its number and its three head lines.
+    Keyed by stem, not number: past sessions gave several tickets one number (21-e0 ... 21-syn), and keying by number
+    hid all but the first. A file with no head lines (a `# title` first) is listed with no status, so nothing reads
+    it as open. `.findings.md` files are a ticket's companions, not tickets."""
     folder = ROOT / "workshop" / "vaults" / "wayfinder" / slug
     if not (folder / "MAP.md").is_file():
         raise SystemExit(f"REFUSED: no map {slug!r} (no {folder.relative_to(ROOT).as_posix()}/MAP.md).")
@@ -230,21 +277,44 @@ def tickets(slug: str) -> dict[int, dict]:
     for path in sorted(folder.glob("[0-9][0-9]*-*.md")):
         if path.name.endswith(".findings.md"):
             continue
-        head = dict(re.findall(r"^(type|status|blocked-by):\s*(.*)$", path.read_text(encoding="utf-8")[:600], re.M))
-        number = int(re.match(r"\d+", path.name).group())
-        out.setdefault(number, {**head, "path": path})            # two files on one number: the first is the ticket
+        head = dict(re.findall(r"^(type|status|blocked-by):\s*(.*)$", "\n".join(
+            path.read_text(encoding="utf-8").splitlines()[:5]), re.M))
+        out[path.stem] = {**head, "path": path, "number": int(re.match(r"\d+", path.name).group())}
     return out
+
+
+def is_closed(ticket: dict) -> bool:
+    return ticket.get("status", "").lower().startswith(CLOSED_WORDS)
+
+
+def blockers(ticket: dict) -> list[int]:
+    return [int(b) for b in re.findall(r"\d+", ticket.get("blocked-by", ""))]
+
+
+def find_ticket(slug: str, ref: str) -> dict:
+    """A ticket by its number (`07`) or its stem (`07-the-preset-draft`). A number several tickets share is refused,
+    with their names, so the stem is typed instead."""
+    known = tickets(slug)
+    if ref in known:
+        return known[ref]
+    hits = [t for t in known.values() if ref.isdigit() and t["number"] == int(ref)]
+    if len(hits) == 1:
+        return hits[0]
+    if not hits:
+        raise SystemExit(f"REFUSED: map {slug} has no ticket {ref}.")
+    raise SystemExit(f"REFUSED: {len(hits)} tickets carry number {ref}: {', '.join(t['path'].stem for t in hits)}. "
+                     "Name one by its stem.")
 
 
 def make_ticket(slug: str, name: str, question: str, kind: str = "research", blocked: str = "none") -> int:
     check_name(name)
     if kind not in TICKET_TYPES:
         raise SystemExit(f"REFUSED: type {kind!r}. Types: {', '.join(TICKET_TYPES)}.")
-    known = tickets(slug)
+    numbers = {t["number"] for t in tickets(slug).values()}
     for number in re.findall(r"\d+", blocked):
-        if int(number) not in known:
+        if int(number) not in numbers:
             raise SystemExit(f"REFUSED: blocked-by {number}, but map {slug} has no ticket {number}.")
-    number = max(known, default=0) + 1
+    number = max(numbers, default=0) + 1
     template = "brief.md.tmpl" if kind == "brief" else "ticket.md.tmpl"
     path = ROOT / "workshop" / "vaults" / "wayfinder" / slug / f"{number:02d}-{name}.md"
     write_new(path, fill(template, TYPE=kind, BLOCKED=blocked if blocked.strip() else "none", QUESTION=question,
@@ -253,29 +323,33 @@ def make_ticket(slug: str, name: str, question: str, kind: str = "research", blo
     return 0
 
 
-def frontier(slug: str, show: bool = True) -> list[int]:
+def frontier(slug: str, show: bool = True) -> list[str]:
+    """The tickets that can be worked now: status open (not claimed) and every blocker number closed. A number
+    several tickets share counts as closed only when all of them are."""
     known = tickets(slug)
-    closed = {n for n, t in known.items() if t.get("status", "").startswith("closed")}
-    ready = [n for n, t in sorted(known.items())
-             if t.get("status", "").startswith("open")
-             and all(int(b) in closed for b in re.findall(r"\d+", t.get("blocked-by", "")))]
+    by_number: dict[int, list] = {}
+    for t in known.values():
+        by_number.setdefault(t["number"], []).append(t)
+    done = {n for n, group in by_number.items() if all(is_closed(t) for t in group)}
+    ready = [stem for stem, t in known.items()
+             if t.get("status", "").lower().startswith("open") and all(b in done for b in blockers(t))]
     if show:
-        print(f"map {slug}: {len(known)} tickets, {len(closed)} closed.")
-        for n, t in sorted(known.items()):
-            mark = "READY " if n in ready else "      "
-            print(f"  {mark}{n:02d}  {t.get('type', '?'):<10} {t.get('status', '?')[:40]:<40} {t['path'].name}")
-        print("frontier: " + (", ".join(f"{n:02d}" for n in ready) or "none (every open ticket waits on another)"))
+        closed = sum(map(is_closed, known.values()))
+        print(f"map {slug}: {len(known)} tickets, {closed} closed.")
+        for stem, t in known.items():
+            mark = "READY " if stem in ready else "      "
+            print(f"  {mark}{t.get('type', '(no head)')[:12]:<12} {t.get('status', '-')[:38]:<38} {stem}")
+        print("frontier: " + (", ".join(ready) or "none (every open ticket waits on another)"))
     return ready
 
 
-def close(slug: str, number: str, decision: str) -> int:
-    ticket = tickets(slug).get(int(number))
-    if not ticket:
-        raise SystemExit(f"REFUSED: map {slug} has no ticket {number}.")
-    path = ticket["path"]
+def close(slug: str, ref: str, decision: str) -> int:
+    path = find_ticket(slug, ref)["path"]
     text = path.read_text(encoding="utf-8")
     if "## Resolution" not in text:
         raise SystemExit(f"REFUSED: {path.name} has no ## Resolution. Write the answer (and where its proof is) first.")
+    if not re.search(r"^status:", text, re.M):
+        raise SystemExit(f"REFUSED: {path.name} has no `status:` line to close. Give it the three head lines first.")
     text = re.sub(r"^status:.*$", f"status: closed {today()}", text, count=1, flags=re.M)
     path.write_text(text, encoding="utf-8", newline="\n")
     map_md = path.parent / "MAP.md"
@@ -348,6 +422,59 @@ def lint(name: str) -> int:
     return 1 if bad else 0
 
 
+# ------------------------------------------------------------------ promote, prompt
+
+PRESET_TABLE = "### Which preset for which situation"
+
+
+def promote(name: str, situation: str) -> int:
+    """experiments/<family>/<name>.json -> use/<name>.json, with its README row; refused before anything moves
+    when it has no measured result, a use/ file of that name exists, or README.md has no preset table."""
+    root = ROOT / "loadout" / "presets"
+    hits = list((root / "experiments").rglob(f"{name}.json"))
+    if len(hits) != 1:
+        raise SystemExit(f"REFUSED: no single preset {name} under loadout/presets/experiments/.")
+    source, target = hits[0], root / "use" / f"{name}.json"
+    preset = json.loads(source.read_text(encoding="utf-8"))
+    measured = str(preset.get("measured", "")).strip()
+    if not measured or measured.lower().startswith("not measured"):
+        raise SystemExit(f"REFUSED: {name}'s `measured` is {measured or 'empty'!r}. A preset moves to use/ only with "
+                         "a bench row that shows it pays: write the sheet, arms and numbers there first "
+                         "(recipes/bench-arms.md).")
+    if target.exists():
+        raise SystemExit(f"REFUSED: {target.relative_to(ROOT).as_posix()} exists.")
+    readme = ROOT / "README.md"
+    lines = readme.read_text(encoding="utf-8").splitlines()
+    at = next((i for i, line in enumerate(lines) if line.strip() == PRESET_TABLE), None)
+    if at is None:
+        raise SystemExit(f"REFUSED: README.md has no {PRESET_TABLE!r} section to add the row to.")
+    rows = [i for i in range(at + 1, len(lines)) if lines[i].startswith("|")]
+    last = rows[0] if rows else at
+    while last + 1 < len(lines) and lines[last + 1].startswith("|"):
+        last += 1
+    why = re.split(r"(?<=[.!?])\s", str(preset.get("for", "")).strip(), maxsplit=1)[0].replace("|", "/")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    source.rename(target)
+    lines.insert(last + 1, f"| {situation.replace('|', '/')} | `{name}` | {why} |")
+    readme.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    print(f"moved to {target.relative_to(ROOT).as_posix()}; its row is in README.md under {PRESET_TABLE[4:]}")
+    print(f"git sees a delete and a new file: git add {source.relative_to(ROOT).as_posix()} {target.relative_to(ROOT).as_posix()} README.md")
+    return lint(str(target))
+
+
+def prompt(slug: str, ref: str) -> int:
+    """The message that starts a new session on one ticket, to paste into a new session (or send_message)."""
+    ticket = find_ticket(slug, ref)
+    nn, stem = f"{ticket['number']:02d}", ticket["path"].stem
+    if stem not in frontier(slug, show=False):
+        print(f"NOTE: {stem} is not on the frontier now (status {ticket.get('status', 'none')!r} or a blocker is "
+              "open). The session will stop at step 2 unless that changes.\n")
+    rel = lambda path: path.relative_to(ROOT).as_posix()
+    print(fill("prompt.txt.tmpl", TICKET=rel(ticket["path"]), MAPMD=rel(ticket["path"].parent / "MAP.md"),
+               MAP=slug, NN=stem))
+    return 0
+
+
 # ------------------------------------------------------------------ the menu
 
 
@@ -379,31 +506,27 @@ def main(args: list[str]) -> int:
     args = [a for a in args if a != "--new-family"]
     family, start_from = option(args, "--family", "drafts"), option(args, "--from")
     kind, blocked = option(args, "--type", "research"), option(args, "--blocked-by", "none")
+    hook = option(args, "--hook")
     verb, rest = args[0], args[1:]
-    need = {"steps": 1, "piece": 2, "stack": 2, "preset": 2, "map": 2, "ticket": 3, "frontier": 1, "close": 3,
-            "check-preset": 1}
-    if verb not in need:
+    commands = {
+        "steps": (1, steps),
+        "piece": (2, lambda *a: make_piece(*a, new_family=new_family, hook=hook)),
+        "stack": (2, make_stack),
+        "preset": (2, lambda *a: make_preset(*a, family=family, start_from=start_from)),
+        "map": (2, make_map),
+        "ticket": (3, lambda *a: make_ticket(*a, kind=kind, blocked=blocked)),
+        "frontier": (1, lambda *a: frontier(*a) and 0),
+        "close": (3, close),
+        "check-preset": (1, lint),
+        "promote": (2, promote),
+        "prompt": (2, prompt),
+    }
+    if verb not in commands:
         raise SystemExit(f"REFUSED: no command {verb!r}. Run makeGHM.py alone for the list.")
-    if len(rest) != need[verb]:
-        raise SystemExit(f"REFUSED: {verb} takes {need[verb]} argument(s); run makeGHM.py alone to see them.")
-    if verb == "steps":
-        return steps(*rest)
-    if verb == "piece":
-        return make_piece(*rest, new_family=new_family)
-    if verb == "stack":
-        return make_stack(*rest)
-    if verb == "preset":
-        return make_preset(*rest, family=family, start_from=start_from)
-    if verb == "map":
-        return make_map(*rest)
-    if verb == "ticket":
-        return make_ticket(*rest, kind=kind, blocked=blocked)
-    if verb == "frontier":
-        frontier(*rest)
-        return 0
-    if verb == "close":
-        return close(*rest)
-    return lint(*rest)
+    count, run = commands[verb]
+    if len(rest) != count:
+        raise SystemExit(f"REFUSED: {verb} takes {count} argument(s); run makeGHM.py alone to see them.")
+    return run(*rest) or 0
 
 
 ROOT = GM
@@ -425,7 +548,8 @@ def selftest() -> int:
         vault = ROOT / "workshop" / "vaults" / "wayfinder"
         vault.mkdir(parents=True)
         (vault / "VAULT.md").write_text("| Map | Ends at |\n|---|---|\n| `old/` | x |\n\nafter\n", encoding="utf-8")
-        (ROOT / "README.md").write_text("| Situation | Preset |\n|---|---|\n", encoding="utf-8")
+        (ROOT / "README.md").write_text(PRESET_TABLE + "\n\n| Situation | Preset | Why |\n|---|---|---|\n| a | `b` | c |\n"
+                                        "\nafter\n", encoding="utf-8")
 
         def runs(*argv) -> bool:
             with contextlib.redirect_stdout(io.StringIO()):
@@ -478,13 +602,52 @@ def selftest() -> int:
         bad += ["brief ticket was not made"] * (not runs("ticket", "trial", "hand-off", "Do it", "--type", "brief"))
         bad += ["a blocker that is no ticket was allowed"] * runs("ticket", "trial", "x", "?", "--blocked-by", "9")
         bad += ["a bad ticket type was allowed"] * runs("ticket", "trial", "x", "?", "--type", "wish")
-        bad += [f"frontier is {frontier('trial', False)}, not [1, 3]"] * (frontier("trial", False) != [1, 3])
+        want = ["01-first", "03-hand-off"]
+        bad += [f"frontier is {frontier('trial', False)}, not {want}"] * (frontier("trial", False) != want)
         bad += ["a ticket with no Resolution was closed"] * runs("close", "trial", "1", "done")
         first = vault / "trial" / "01-first.md"
         first.write_text(first.read_text() + "\n## Resolution\n\nYes.\n")
         bad += ["close failed"] * (not runs("close", "trial", "1", "Max said yes"))
-        bad += [f"after close, frontier is {frontier('trial', False)}, not [2, 3]"] * (frontier("trial", False) != [2, 3])
+        want = ["02-second", "03-hand-off"]
+        bad += [f"after close, frontier is {frontier('trial', False)}, not {want}"] * (frontier("trial", False) != want)
+        (vault / "trial" / "03-twin.md").write_text("type: task\nstatus: open\nblocked-by: none\n")
+        (vault / "trial" / "04-late.md").write_text("type: task\nstatus: open\nblocked-by: 3\n")
+        ready = frontier("trial", False)
+        bad += ["a second ticket on a shared number was hidden"] * ("03-twin" not in ready)
+        bad += ["a shared number counted as closed while one of its tickets is open"] * ("04-late" in ready)
+        bad += ["close took a number two tickets share"] * runs("close", "trial", "3", "x")
+        (vault / "trial" / "05-nohead.md").write_text("# 05 a page with no head lines\n")
+        bad += ["a ticket with no head lines was read as open"] * ("05-nohead" in frontier("trial", False))
         bad += ["the decision is not in MAP.md"] * ("Max said yes" not in (vault / "trial" / "MAP.md").read_text())
+        bad += ["hook piece was not made"] * (not runs("piece", "kits/find/reads/reads.hooked", "Says hi.",
+                                                        "--hook", "UserPromptSubmit,SessionStart:startup|clear"))
+        hooked = ROOT / "loadout/kits/find/reads/reads.hooked"
+        both = [hooked / "install.py", hooked / "reads_hooked.py"]
+        bad += ["a hook piece's two files are not both made and compiling"] * (not all(f.is_file() and _compiles(f) for f in both))
+        bad += ["the hook piece's install does not wire its events"] * (
+            both[0].is_file() and "{'UserPromptSubmit': '', 'SessionStart': 'startup|clear'}" not in both[0].read_text())
+        bad += ["the hook piece's selftest does not fail on TODO"] * (both[1].is_file() and "TODO" not in both[1].read_text())
+        bad += ["a made-up hook event was allowed"] * runs("piece", "kits/find/reads/reads.odd", "x", "--hook", "OnLunch")
+        bad += ["an unmeasured preset was promoted"] * runs("promote", "draft-one", "when testing")
+        moved = json.loads(draft.read_text())
+        moved.update(pieces=["reads.fence"], workflow=["ok"], measured="sheet s, arm draft-one: -20% against bare, 6/6 RIGHT",
+                     **{"for": "Testing it. More words."})
+        draft.write_text(json.dumps(moved))
+        with contextlib.redirect_stdout(io.StringIO()):
+            try:
+                promote("draft-one", "when testing")
+            except SystemExit as stop:
+                bad.append(f"promote refused a measured preset: {stop}")
+        readme = (ROOT / "README.md").read_text()
+        bad += ["promote did not move the file"] * (draft.exists() or not (ROOT / "loadout/presets/use/draft-one.json").is_file())
+        bad += ["promote's README row is not inside the table"] * (
+            "| a | `b` | c |\n| when testing | `draft-one` | Testing it. |\n" not in readme)
+        bad += ["a promoted preset was promoted again"] * runs("promote", "draft-one", "x")
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            prompt("trial", "2")
+        bad += ["the session prompt does not name its ticket"] * ("workshop/vaults/wayfinder/trial/02-second.md" not in said.getvalue())
+        bad += ["the session prompt does not say how to close"] * ("makeGHM.py close trial 02-second" not in said.getvalue())
         bad += ["a step list is missing"] * (not all(runs("steps", k) for k in STEPS))
         bad += ["a bad name was allowed"] * runs("stack", "Bad Name", "x")
     finally:
@@ -492,7 +655,7 @@ def selftest() -> int:
         ROOT = real
     for item in bad:
         print("  " + item)
-    print("MAKEGHM FAILED" if bad else f"MAKEGHM OK (piece, stack, preset, map, ticket, frontier, close, lint; {len(STEPS)} checklists)")
+    print("MAKEGHM FAILED" if bad else f"MAKEGHM OK (piece, hook piece, stack, preset, promote, map, ticket, frontier, close, prompt, lint; {len(STEPS)} checklists)")
     return 1 if bad else 0
 
 
