@@ -9,7 +9,10 @@ MIN_REPO lines of code, fails this check.
     new        code files that are not in the last commit
     joined     a new file names an existing module in an import, or uses a name of two words or more that
                existing code defines, or a changed existing file does the same to it. New files that name
-               each other are one block, and one joined file joins its whole block.
+               each other are one block, and one joined file joins its whole block. A new file names
+               another by its module on an import line, by a stem of two words or more anywhere, or by
+               the file's whole name (`memory.py`) anywhere in a file of the same folder: that is how an
+               install.py names the hook it copies, whatever the hook's stem.
 
     (no flag)   reports each island once, then lets the session end: whether new work is a rebuild is
                 Max's decision, and a session must not sit in a loop it cannot leave
@@ -49,14 +52,16 @@ def git(*args: str) -> str:
 
 
 def status() -> tuple[set, set]:
-    """(new code files, changed existing code files) since the last commit."""
+    """(new code files, changed existing code files) since the last commit. In a merge, a file the line
+    being merged in already committed is not new: it was checked where it was written."""
     new, changed = set(), set()
+    merged = set(git("ls-tree", "-r", "--name-only", "MERGE_HEAD").splitlines()) if git("rev-parse", "-q", "--verify", "MERGE_HEAD") else set()
     for line in git("status", "--porcelain", "--untracked-files=all").splitlines():
         rel = line[3:].strip().strip('"').split(" -> ")[-1]
         parts = rel.split("/")
         if Path(rel).suffix in guard.CODE and not set(parts) & guard.SKIP and not any(p.startswith(".") for p in parts) \
                 and (guard.ROOT / rel).is_file():
-            (new if line[:2] == "??" or line[0] == "A" else changed).add(rel)
+            (new if (line[:2] == "??" or line[0] == "A") and rel not in merged else changed).add(rel)
     return new, changed
 
 
@@ -87,7 +92,8 @@ def islands() -> list[tuple[int, list]]:
     old = [rel for rel in old if rel not in new]
     if sum(lines(guard.read(guard.ROOT / rel)) for rel in old) < MIN_REPO:
         return []
-    texts = {rel: named(guard.read(guard.ROOT / rel)) for rel in new | changed}
+    raw = {rel: guard.read(guard.ROOT / rel) for rel in new | changed}
+    texts = {rel: named(text) for rel, text in raw.items()}
     old_modules = {module(rel) for rel in old} | {part for rel in old for part in Path(rel).parent.parts}
     old_names = {name for name, files in guard.index().items() if len(guard.words(name)) > 1 and files - new}
 
@@ -102,9 +108,15 @@ def islands() -> list[tuple[int, list]]:
             rel = block[rel]
         return rel
 
+    def copies(rel: str, other: str) -> bool:
+        """`rel` says the whole file name of `other`, which lies in its own folder: `"memory.py"` in the
+        install.py beside it. A stem of one word is no name on its own; with its suffix, beside the file, it is."""
+        return Path(rel).parent == Path(other).parent and bool(
+            re.search(r"(?<![\w.])" + re.escape(Path(other).name) + r"(?!\w)", raw[rel]))
+
     for rel in new:
         for other in new:
-            if rel != other and uses(rel, {module(other)}, set()):
+            if rel != other and (uses(rel, {module(other)}, set()) or copies(rel, other)):
                 block[top(rel)] = top(other)
     joined = {top(rel) for rel in new if uses(rel, old_modules, old_names)}
     joined |= {top(rel) for rel in new if any(uses(file, {module(rel)}, set()) for file in changed)}
@@ -181,6 +193,36 @@ def selftest() -> int:
         (guard.ROOT / "src/fast").mkdir(parents=True)
         (guard.ROOT / "src/fast/engine.py").write_text("def fetch(value):\n" + filler + "    return value\n", encoding="utf-8")
         cases += [("an island in a git worktree", run(), 1), ("the same island there, already reported", run(), 0)]
+        # a piece whose hook has a one-word stem: its install.py names it only as a file, in a string
+        guard.ROOT = root
+        (root / "src/fast/engine.py").unlink()
+        (root / "src/kit").mkdir()
+        (root / "src/kit/memory.py").write_text("def recall(value):\n" + filler + "    return value\n", encoding="utf-8")
+        cases.append(("a new file with a one-word stem, alone", run(True), 1))
+        (root / "src/kit/install.py").write_text(
+            "import shutil\nfrom app import price_store\n\ndef install(repo):\n"
+            "    shutil.copyfile('memory.py', repo / 'memory.py')\n    return price_store.load_prices(1)\n", encoding="utf-8")
+        cases.append(("the same file, named as `memory.py` by the joined install.py beside it", run(True), 0))
+        (root / "src/kit/install.py").write_text(
+            "import shutil\n\ndef install(repo):\n    shutil.copyfile('memory.py', repo / 'memory.py')\n", encoding="utf-8")
+        cases.append(("the same pair when the install.py uses nothing either", run(True), 1))
+        (root / "src/kit/install.py").unlink()
+        (root / "src/other").mkdir()
+        (root / "src/other/install.py").write_text(
+            "from app import price_store\n\ndef install(repo):\n    return price_store.load_prices('memory.py')\n", encoding="utf-8")
+        cases.append(("a file of another folder that says `memory.py` does not join it", run(True), 1))
+        # a merge brings in an island another line already committed: it is not this commit's new code
+        (root / "src/other/install.py").unlink()
+        (root / "src/kit/memory.py").unlink()
+        commit = ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]
+        for args in (["checkout", "-qb", "side"], ["add", "."], commit):
+            subprocess.run(["git", *args], cwd=root, capture_output=True)
+        (root / "src/side.py").write_text("def side_work(value):\n" + filler + "    return value\n", encoding="utf-8")
+        for args in (["add", "."], commit, ["checkout", "-q", "-"], ["merge", "-q", "--no-commit", "--no-ff", "side"]):
+            subprocess.run(["git", *args], cwd=root, capture_output=True)
+        cases.append(("an island the merged-in line already committed", run(True), 0))
+        (root / "src/mine.py").write_text("def mine_work(value):\n" + filler + "    return value\n", encoding="utf-8")
+        cases.append(("an island of this side, during the merge", run(True), 1))
         problems = [f"{label}: wanted {want}, got {got}" for label, got, want in cases if got != want]
     for line in problems:
         print("  " + line, file=sys.stderr)
