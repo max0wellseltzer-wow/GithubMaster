@@ -198,7 +198,11 @@ def walk(path: Path, root: Path) -> dict:
                             res = {"stdout": seen, "stderr": "", "interrupted": False, "isImage": False}
                         out = res["stdout"]
                         cuts = notes(out, res.get("stderr") if isinstance(res.get("stderr"), str) else "", seen)
-                        if cuts:                                       # bytes saved: the whole outputs less what was shown
+                        # Cut, then the CLI put the cut text in a file anyway: the model saw a 2 KB preview, as it would
+                        # have of the whole output, so the cut saved nothing in context. Not a real cut (E6).
+                        if cuts and persisted:
+                            extra = {"persisted": True, "kept": sorted(cuts)[0], "cuts": cuts}
+                        elif cuts:                                     # bytes saved: the whole outputs less what was shown
                             extra = {"real": max(0, sum(cuts.values()) - size(seen)), "kept": sorted(cuts)[0], "cuts": cuts}
                         elif b.get("is_error"):
                             extra = {"error": True}                    # PostToolUse does not fire for a failing command

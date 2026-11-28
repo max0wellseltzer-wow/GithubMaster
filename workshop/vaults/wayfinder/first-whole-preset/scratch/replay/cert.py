@@ -113,7 +113,7 @@ def gave(rows_, tid, shown, res, error=False):
     block = {"type": "tool_result", "tool_use_id": tid, "content": shown}
     if error:
         block["is_error"] = True
-    row = {"type": "user", "message": {"content": [block]}}
+    row = {"type": "user", "uuid": f"u-{tid}", "message": {"content": [block]}}
     if res is not None:
         row["toolUseResult"] = res
     rows_.append(row)
@@ -125,6 +125,8 @@ wide_note = "[trim.pointer: 3 lines, 9000 bytes (~2250 tokens); long lines cut; 
 test_note = "E   assert 1 == 2\nFAILED t.py::x\n[trim.pointer: pytest cut to its failures; the whole 7000 bytes are in scratch/out/b3.txt]"
 quoted = "log.txt:4: [trim.pointer: 9 lines, 99999 bytes (~1 tokens); the middle is left out; the whole text is in scratch/out/old.txt."
 preview = "<persisted-output>\nOutput too large (12.0KB). Full output saved to: /x/tool-results/b7.txt\n\nPreview (first 2KB):\n" + "p" * 2000
+cut_kept = ("<persisted-output>\nOutput too large (9.0KB). Full output saved to: /x/tool-results/b8.txt\n\nPreview (first 2KB):\n"
+            + lines_note.replace("b1.txt", "b8.txt")[:2000])
 bash = lambda text: {"stdout": text, "stderr": "", "interrupted": False, "isImage": False}  # noqa: E731
 with tempfile.TemporaryDirectory() as tmp:
     root, WORK = Path(tmp) / "projects", Path(tmp) / "repo"
@@ -137,7 +139,8 @@ with tempfile.TemporaryDirectory() as tmp:
     for i, (tid, shown, res, err) in enumerate([("b1", lines_note, bash(lines_note), False), ("b2", wide_note, None, False),
                                                 ("b3", test_note, bash(test_note), False), ("b4", quoted, bash(quoted), False),
                                                 ("b5", big, bash(big), False), ("b6", big, None, True),
-                                                ("b7", preview, {**bash(""), "persistedOutputPath": "/x/b7.txt"}, False)]):
+                                                ("b7", preview, {**bash(""), "persistedOutputPath": "/x/b7.txt"}, False),
+                                                ("b8", cut_kept, None, False)]):
         said(t2, f"m{i}", i, (tid, "Bash"), cm={"applied_edits": [{"type": "clear_tool_uses_20250919", "cleared_input_tokens": 8541,
                                                                  "cleared_tool_uses": 3}]} if tid == "b4" else None)
         gave(t2, tid, shown, res, err)
@@ -158,7 +161,7 @@ with tempfile.TemporaryDirectory() as tmp:
     only = run(here / "table.py", loadout, Path(tmp) / "only.pkl", "--root", root, "--project", "x-*", "--skip", "none")
     main = next((c for c in table if c["where"] == "main"), {"items": [], "requests": [], "cwd": None})
     agent = next((c for c in table if c["where"] == "subagent"), {})
-    extra = {label_id: x[5] for label_id, x in zip(["b1", "b2", "b3", "b4", "b5", "b6", "b7"], [x for x in main["items"] if x[1] == "tool"])}
+    extra = {label_id: x[5] for label_id, x in zip(["b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8"], [x for x in main["items"] if x[1] == "tool"])}
     real = lambda tid: (extra.get(tid) or {}).get("real")  # noqa: E731
     check("trim note, head-and-tail form: bytes saved", real("b1"), 20000 - size(lines_note))
     check("trim note, long-lines form, a transcript with no toolUseResult", real("b2"), 9000 - size(wide_note))
@@ -170,6 +173,8 @@ with tempfile.TemporaryDirectory() as tmp:
     check("sweep at LIMIT 6000 KEEP 4000 saves what trim.pointer would", sweep.get((6000, 4000)), trim_gain("b5"))
     check("a failing command is not swept", extra.get("b6"), {"error": True})
     check("an output the CLI already persisted is not swept", extra.get("b7"), {"persisted": True})
+    check("a cut the CLI then persisted is not a real cut", extra.get("b8"),
+          {"persisted": True, "kept": "b8.txt", "cuts": {"b8.txt": 20000}, "readback": False})
     check("attachments in context: only the hook", [x[2] for x in main["items"] if x[1] == "att"], ["hook:SessionStart:hello there"])
     check("not counted, printed", "'prompt_snapshot': 1" in done.stdout and "'structured_output': 1" in done.stdout, True)
     check("applied edits read", [r.get("cleared") for r in main["requests"]][3:5], [(3, 8541), (0, 0)])
@@ -183,6 +188,11 @@ with tempfile.TemporaryDirectory() as tmp:
           and '"autoCompactWindow": 300000' in lab3.stdout, True)
     lab = run(here / "lab.py", pkl, Path(tmp) / "lab.json")
     check("lab.py exits 0 on a tiny table", lab.returncode, 0)
+    labbed = json.loads((Path(tmp) / "lab.json").read_text(encoding="utf-8")) if lab.returncode == 0 else {}
+    check("E6 real cuts leave out the persisted one", labbed.get("E6 real cuts: n, bytes saved, whole output read back later"),
+          [3, real("b1") + real("b2") + real("b3"), 0])
+    check("E6 cut then persisted, apart", labbed.get("E6 cuts the CLI then persisted anyway (the model saw a preview either way): n, whole bytes"),
+          [1, 20000])
     check("unknown model is a printed fault", "FAULT: model 'claude-new-9'" in lab.stderr, True)
     stub = Path(tmp) / "fit.json"
     stub.write_text(json.dumps({"E4 fit, all models": {"tokens per unit": {"user text bytes": 0.25, "tool result bytes": 0.3}}}), encoding="utf-8")
