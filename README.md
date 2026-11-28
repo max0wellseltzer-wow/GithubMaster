@@ -33,6 +33,12 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `memory-lab` | on top of any: dated memory notes held to a form, loaded in tiers, with as-of answers |
 | `toolbox` | on top of any: code that answers what a model would read for (definitions map, changed files, trigram and Bloom indexes, chunk store) |
 | `top5` | on top of any: Max's top 5 savers (unused tool schemas denied, a cache-breaking start hook named, a predicted output said in two words, tests and a syntax check after each edit, what searches did not find). Opt-in |
+| `handoff` | on top of any: long work carried across a lost cache, a full context and a new session, in place of automatic compaction |
+| `languages` | on top of any: Max's eight saving languages as skills of the repo (`sutra`, `indra`, `braid`, `receipt-cage` and four more) |
+| `recall` | one session in one repo that should find its way by cards, not by reading: `lean`, plus the code graph, the fractal cards and long output cut to a pointer |
+| `savers` | on top of any, with no graph and no herdr: long output cut to a pointer, a repeated output cut to one line, a warning before a warm prompt cache is thrown away |
+| `swarm` | a lead in herdr with helpers on subtrees: `recall`, plus the herdr guard and the brief that folds one helper's answer back into one card |
+| `talk` | a lean workspace for long talks (many questions in one session): `lean`, plus the caveman plugin; 13% cheaper over 8 replies, 28% more on a one-question session |
 
 Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 
@@ -47,6 +53,8 @@ it: `workshop/vaults/wayfinder/first-whole-preset/23-every-saver-saved.md`.
 | `workshop/` | what serves GithubMaster itself: `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page), `vaults/` (the pieces as a picture; what was kept from sources; handoffs that must outlive a session; `upkeep/`, the commands to remember when updating GithubMaster; `wayfinder/`, maps being charted toward a preset; `languages/`, Max's saving languages, one page each, and which to use when), `archived/` |
 | `config/` | GithubMaster's own check list and allowed twins. Max's; sessions cannot edit them |
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
+| `scratch/` | saved long tool output (`scratch/out/`, written by `trim_pointer.py`) and scratch notes; untracked (in `.git/info/exclude`), safe to delete |
+| `graphify-out/` | the code graph, rebuilt by `graph_fresh.py` (`graphify update . --force` by hand); untracked (`.gitignore`), safe to delete and rebuild |
 
 A handoff note that must outlive its session goes in the `perm handoffs` vault under `workshop/vaults/`, named as its `VAULT.md`
 says; a file left in Windows Temp can be deleted by disk cleanup. It is GithubMaster's one handoff folder:
@@ -63,8 +71,10 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/readyGHM.py` | says whether the programs a workspace's pieces run are on this PC, warns in a banner when not, installs them |
 | `loadout/renameGHM.py` | changes a name in every place that knows it; shows every place first |
 | `loadout/mergeGHM.py` | says what merging two repos would take, before anything is moved; changes nothing |
+| `loadout/blessGHM.py` | GithubMaster's blessings: the proven defaults it keeps for its own sessions, each with its receipt; HELD or MISSING, `--apply` fixes what it can |
 | `loadout/usageGHM.py` | what a workspace's sessions spent, read from Claude Code's transcripts: tokens, cold resumes, goals, stubs, helpers, and a scoreboard. On command; writes nothing |
 | `workshop/bench/benchGHM.py` | proves every pair of pieces and every stack, and measures what a stack costs |
+| `workshop/bench/armsGHM.py` | ranks bench arms by cost, from `usage.txt`: an arm wins only if every one of its runs was right; reads only |
 | `workshop/bench/evolveGHM.py` | the loop that improves a piece: write a bet (what failed, why, the fix, which questions it fixes and risks) before the edit; the next bench run settles it as EFFECTIVE, PARTLY, MIXED, HARMFUL or NO EFFECT and says keep or roll back. Bets in `workshop/bench/changes.txt` |
 | `workshop/bench/checkupGHM.py` | 29 checks on GithubMaster's own parts and whole; the doctor runs them here |
 | `workshop/vaults/sources/distillGHM.py` | distills a transcript or article into a short note |
@@ -160,7 +170,7 @@ some of them has no stack and gets the new file copied in instead.
 
 ## Words
 
-Every word this repo coined, in one place. The six kinds are in the table above.
+Every word this repo coined, in one place. The seven kinds are in the table above.
 
 | Word | Means |
 |---|---|
@@ -178,6 +188,11 @@ Every word this repo coined, in one place. The six kinds are in the table above.
 | rebuild | new code that does again a job existing code does |
 | island | a block of new code that uses nothing the repo had and that nothing uses: the mark of a rebuild |
 | judge | the one model call in the loadout: a small model says whether a new file redoes an existing file's job |
+| kit | a piece that adds a tool: `loadout/kits/<group>/<thing>/` |
+| start | a piece that makes a new workspace; it has no `install.py` and runs on a new folder |
+| guard | a piece that refuses an action before it happens |
+| check | a piece that gives a verdict before a session ends |
+| practice | Max's own words on a way of working that no hook can enforce, in `loadout/practices/` |
 | doctor | says whether a workspace's pieces are present, current and running |
 | checkup | the doctor's extra checks on GithubMaster itself |
 | ties | what GithubMaster needs outside its own folder: programs and paths |
