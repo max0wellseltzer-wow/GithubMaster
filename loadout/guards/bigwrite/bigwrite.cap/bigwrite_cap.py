@@ -1,0 +1,62 @@
+"""Refuses a Write of more than 1,000,000 bytes, or of content with NUL bytes, outside scratch/ and data/.
+
+    PreToolUse hook (Write):  python -S -B .claude/hooks/bigwrite_cap.py
+    python bigwrite_cap.py --selftest
+
+A model that writes a megabyte into a source file, or binary bytes into text, has gone wrong; the refusal says
+where such content belongs. Paths are judged relative to the checkout.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
+import hookkit as kit  # noqa: E402
+
+LIMIT = 1_000_000
+FREE = ("scratch", "data")
+
+
+def exempt(top: Path, path: str) -> bool:
+    try:
+        rel = (Path(path) if Path(path).is_absolute() else top / path).resolve().relative_to(top.resolve())
+    except (ValueError, OSError):
+        return False
+    return rel.parts[:1] in [(name,) for name in FREE]
+
+
+def reply(ev: dict) -> dict | None:
+    ask = ev.get("tool_input")
+    if not isinstance(ask, dict) or not isinstance(ask.get("content"), str):
+        return None
+    size = len(ask["content"].encode("utf-8", "replace"))
+    why = "over 1,000,000 bytes" if size > LIMIT else "with NUL bytes" if "\0" in ask["content"] else ""
+    if not why or exempt(kit.root(ev), str(ask.get("file_path") or "")):
+        return None
+    return kit.deny(f"[bigwrite.cap] Content {why} is not written into the repo's files. Put it in scratch/ or "
+                    "data/ (generate it with a script, or write a pointer).")
+
+
+def selftest() -> int:
+    top = kit.sandbox()
+    bad = []
+
+    def ask(path: str, content: str) -> dict | None:
+        return reply({"cwd": str(top), "tool_input": {"file_path": path, "content": content}})
+
+    bad += ["small write refused"] * (ask(str(top / "a.py"), "x = 1\n") is not None)
+    bad += ["big write passed"] * (ask(str(top / "a.py"), "x" * (LIMIT + 1)) is None)
+    bad += ["exactly the limit refused"] * (ask(str(top / "a.py"), "x" * LIMIT) is not None)
+    bad += ["NUL passed"] * (ask("a.bin", "a\0b") is None)
+    bad += ["scratch refused"] * (ask(str(top / "scratch" / "big.txt"), "x" * (LIMIT + 1)) is not None)
+    bad += ["data refused"] * (ask("data/blob", "a\0b") is not None)
+    bad += ["lookalike folder exempt"] * (ask(str(top / "data2" / "b"), "a\0b") is None)
+    bad += ["spoke on no input"] * (reply({}) is not None)
+    return kit.report("BIGWRITE.CAP", bad)
+
+
+if __name__ == "__main__":
+    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else kit.run(reply)
