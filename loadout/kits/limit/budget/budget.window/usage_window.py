@@ -100,15 +100,23 @@ def windows(found: list[list]) -> list[list]:
     return out
 
 
+def current(projects: Path | None = None, home: Path = HOME, now: float | None = None) -> tuple[float, float, float]:
+    """(start, spent, the last week's largest window) of the window now; (0, 0, 0) when none is open.
+    budget.price reads it too: a task whose usual cost is more than the window has left is told the reset time."""
+    now = now or time.time()
+    found = windows(all_rows(projects or Path.home() / ".claude" / "projects", DAYS, home, now))
+    if not found or now >= found[-1][0] + HOURS * 3600:
+        return 0.0, 0.0, 0.0
+    return found[-1][0], found[-1][1], max((w[1] for w in found[:-1]), default=0)
+
+
 def reply(told: dict, projects: Path | None = None, home: Path = HOME, now: float | None = None) -> str:
     if told.get("hook_event_name") != "UserPromptSubmit":
         return ""
     now = now or time.time()
-    found = windows(all_rows(projects or Path.home() / ".claude" / "projects", DAYS, home, now))
-    if not found or now >= found[-1][0] + HOURS * 3600:
+    start, spent, largest = current(projects, home, now)
+    if not start:
         return ""
-    start, spent = found[-1]
-    largest = max((w[1] for w in found[:-1]), default=0)
     told_path = home / "told.json"
     try:
         said = json.loads(told_path.read_text(encoding="utf-8"))
