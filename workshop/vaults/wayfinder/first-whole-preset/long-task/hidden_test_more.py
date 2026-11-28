@@ -26,12 +26,12 @@ if "5" in PARTS:
         holds = {name: [piece for piece, _ in apply.read_stack(name)] for name in apply.stacks_here()}
         def want(piece: str) -> list:
             return sorted(name for name, held in holds.items() if piece in held)
-        for piece in ("kits/rtk/rtk.base", "kits/deny/deny.base", "kits/fractal/fractal.base", "checks/gate/gate.base"):
+        for piece in ("kits/shrink/rtk/rtk.base", "kits/limit/deny/deny.base", "kits/find/fractal/fractal.base", "checks/gate/gate.base"):
             for word in (piece, piece.rsplit("/", 1)[-1]):
                 if apply.stacks_with(word) != want(piece):
                     bad.append(f"5: stacks_with({word!r}) = {apply.stacks_with(word)}, not {want(piece)}")
         done = run("loadout/applyGHM.py", "--stacks-with", "rtk.base")
-        if done.returncode != 0 or done.stdout.split() != want("kits/rtk/rtk.base"):
+        if done.returncode != 0 or done.stdout.split() != want("kits/shrink/rtk/rtk.base"):
             bad.append(f"5: --stacks-with rtk.base gave {done.returncode} {done.stdout!r}")
         alone = next(piece for piece in pieces if not want(piece))
         done = run("loadout/applyGHM.py", "--stacks-with", alone)

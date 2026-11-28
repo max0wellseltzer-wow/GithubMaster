@@ -36,6 +36,8 @@ sys.dont_write_bytecode = True     # it loads other tools, and must leave no cac
 
 HERE = Path(__file__).resolve().parent
 G = HERE.parent                                             # loadout/
+sys.path.insert(0, str(G))
+import settings_merge  # noqa: E402   find_piece: a piece by its name, at any depth
 
 
 def preset_path(name: str) -> Path:
@@ -53,17 +55,6 @@ def presets() -> dict:
     if len(stems) != len(set(stems)):
         raise SystemExit(f"two presets share a name under {HERE}: {sorted({s for s in stems if stems.count(s) > 1})}")
     return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in found}
-
-
-def find_piece(name: str, root: Path = G) -> Path:
-    """`rtk.base` -> loadout/kits/rtk/rtk.base. A name with a `+option` falls back to the piece without it."""
-    for want in dict.fromkeys([name, name.split("+")[0]]):
-        hits = [path.parent for path in root.glob(f"*/*/{want}/install.py")]
-        if len(hits) == 1:
-            return hits[0]
-        if len(hits) > 1:
-            raise LookupError(f"{name}: {len(hits)} pieces carry that name: " + ", ".join(h.relative_to(root).as_posix() for h in hits))
-    raise LookupError(f"{name}: no piece of that name under {root}")
 
 
 def outside(preset: dict, repo: Path | None = None, home: Path | None = None) -> list[str]:
@@ -98,7 +89,7 @@ def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) 
     found, missing = [], []
     for piece in preset["pieces"]:
         try:
-            found.append((find_piece(piece.split()[0], root), piece.split()[1:]))
+            found.append((settings_merge.find_piece(piece.split()[0], root), piece.split()[1:]))
         except LookupError as why:
             missing.append(str(why))
     if missing:
@@ -336,7 +327,7 @@ def selftest() -> int:
                 if need.get("needs", "").split(":")[0] not in ("plugin", "hand") or not need.get("how")]
         for piece in preset.get("pieces", []):              # a piece cut from loadout must not leave a preset unappliable
             try:
-                find_piece(piece.split()[0])
+                settings_merge.find_piece(piece.split()[0])
             except LookupError as why:
                 bad.append(f"{name}: {why}")
     # lean-short is lean-long with a 5-minute cache (ticket 17). A change to lean-long must reach it, or it stops being that.
