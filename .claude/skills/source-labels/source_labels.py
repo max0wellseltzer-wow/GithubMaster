@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 import sys
 
-TAG = re.compile(r"\[(REAL|IMAGINED|FABRICATED)(?::\s*([^\]]*))?\]\s*$")
+TAG = re.compile(r"\[(REAL|IMAGINED|FABRICATED)(?::\s*((?:[^\[\]]|\[[^\[\]]*\])*))?\]\s*$")   # a source may hold one [...] (arr[0])
 CLAIM = re.compile(r"^\s*(?:[-*]|\d+[.)])\s+(.+)$")                 # list items are the claims
 PREMISE = re.compile(r"\b(because|since|as shown|therefore|which proves)\b", re.I)
 
@@ -67,6 +67,9 @@ def _selftest() -> bool:
     laund = laund.replace("pulls the tides\n", "pulls the tides [IMAGINED]\n")
     ok["planted fabricated analogy used as a premise is caught"] = any("as a premise" in i for i in check(laund)["issues"])
     ok["prose outside list items is not treated as a claim"] = check("Intro paragraph with no tag.\n")["ok"]
+    nested = check("- The first cell is arr[0] [REAL: arr[0]]\n")
+    ok["a REAL source may hold one bracket pair ([REAL: arr[0]] is labelled, source arr[0])"] = (
+        nested["ok"] and nested["claims"][0]["source"] == "arr[0]" and nested["claims"][0]["claim"] == "The first cell is arr[0]")
     try:
         check(None)
         ok["planted bad input (not text) is rejected"] = False
