@@ -5,14 +5,14 @@
 # none missed); text stored once by content (42% reuse against 0% for fixed blocks); a repeated identical shell
 # output as one line; a check line under a compressed note; a skill body held small enough to read whole; a
 # helper told its reply cap. index.defs reads dupes.graph's index, so graphify.base and dupes.graph come first.
-kits/graphify/graphify.base
+kits/find/graphify/graphify.base
 guards/dupes/dupes.graph
-kits/index/index.defs
-kits/index/index.hash
-kits/index/index.trigram
-kits/index/index.bloom
-kits/index/index.chunk
-kits/trim/trim.same
-kits/trim/trim.checkline
-kits/skills/skills.cap
-kits/route/route.allowance
+kits/find/index/index.defs
+kits/find/index/index.hash
+kits/find/index/index.trigram
+kits/find/index/index.bloom
+kits/find/index/index.chunk
+kits/shrink/trim/trim.same
+kits/shrink/trim/trim.checkline
+kits/limit/skills/skills.cap
+kits/find/route/route.allowance
