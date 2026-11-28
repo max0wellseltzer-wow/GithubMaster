@@ -163,6 +163,7 @@ out["E4 prompts that shrank with no compaction: n, tokens"] = shrank
 
 # E5 what rides in context: byte-turns by label; E6 trim sweep; E7 reads -------------------------------------------
 rent, sweep, real, reads = defaultdict(lambda: [0, 0, 0]), defaultdict(lambda: [0, 0, 0]), [0, 0, 0], Counter()
+cut_persisted = [0, 0]
 read_sizes, all_turns = [], 0
 for c in table:
     rs, marks = c["requests"], sorted({n for n, _ in c["boundaries"]})
@@ -193,6 +194,9 @@ for c in table:
             real[0] += 1
             real[1] += extra["real"]
             real[2] += 1 if extra.get("readback") else 0
+        if extra.get("persisted") and "cuts" in extra:   # cut, then persisted by the CLI anyway: saved nothing in context
+            cut_persisted[0] += 1
+            cut_persisted[1] += sum(extra["cuts"].values())
         if "read" in extra:
             _, offset, limit, size, lines, total_lines = extra["read"]
             read_sizes.append((size, later))
@@ -208,6 +212,7 @@ out["E5 what rides in context, top by byte-turns (n, bytes, byte-turns, %)"] = {
 out["E6 trim.pointer sweep on Bash (LIMIT, KEEP): results cut, bytes, byte-turns"] = {
     str(cfg): v for cfg, v in sorted(sweep.items(), key=lambda kv: -kv[1][1])}
 out["E6 real cuts: n, bytes saved, whole output read back later"] = real
+out["E6 cuts the CLI then persisted anyway (the model saw a preview either way): n, whole bytes"] = cut_persisted
 out["E7 reads"] = dict(reads)
 
 # E8 subagents by type ---------------------------------------------------------------------------------------------
