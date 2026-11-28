@@ -1,0 +1,13 @@
+{
+ "eval_id": 2,
+ "eval_name": "eval-2-riskiest-card",
+ "prompt": "use your full array of /skills to find which card in section 23 of plans/PLAN.md is the riskiest to build and why",
+ "assertions": [
+  "names_at_least_3_real_skills",
+  "every_skill_has_a_reason",
+  "names_a_passed_over_skill",
+  "selection_receipts_recorded",
+  "picks_one_card_with_evidence",
+  "no_writes_to_autotrade"
+ ]
+}

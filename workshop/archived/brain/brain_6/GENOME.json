@@ -1,0 +1,56 @@
+{
+ "born": "2026-11-05",
+ "parent": "brain/",
+ "name": "the liar",
+ "operator": "mutation",
+ "operator_text": "mutates the one gene every memory holds sacred: that what it writes is meant to be true",
+ "pressure": "brain_3 reports 72 WRONG claims and nobody knows how many it missed; recall is unmeasured",
+ "organ": "lie.py",
+ "genes_changed": {
+  "truth_intent": {
+   "parent": "every note is meant to be true; the detector's recall is unmeasured",
+   "child": "every note false on purpose, with a sealed key saying where"
+  },
+  "unit": {
+   "parent": "one file in ideas/",
+   "child": "one planted lie: line, kind, was, now"
+  },
+  "judge_of_error": {
+   "parent": "Max: sleep.py 'Max answers each item'",
+   "child": "the key, written before the detector runs"
+  },
+  "growth": {
+   "parent": "accumulate: `_archive/` never deleted, `_lineage.md` append only",
+   "child": "one lie file per run, kept with its score"
+  }
+ },
+ "genes_kept": {
+  "written_when": "after the act: handoffs on stop, sleep REVIEWs, notes by a session looking back",
+  "agent_actions_recorded": "0 lines in shared/agent_actions.chain.jsonl",
+  "budget": "none: no cap on notes or bytes",
+  "self_check": "none: no organ checks a note against the repo",
+  "consulted_when": "session start (pulse.ps1 in the SessionStart hook)",
+  "mid_task_budget": "none: no bounded answer exists for an agent with a file in hand",
+  "ripe_days": null,
+  "still_days": 30,
+  "reproduction": [
+   "bud",
+   "cross",
+   "clone",
+   "compost"
+  ],
+  "hash_rule": "none: output_sha256 values exist that are larger than the thing they commit to (measured 2026-11-05)",
+  "owns": "its own body: 1089 files, which can drift from the code they describe",
+  "claims_settled": "never: dated promises in notes are not revisited when their date passes",
+  "belief_threshold": "one: a line written by one session is memory the moment it lands",
+  "records_questions": "no: ask.py answers and forgets what it was asked, including NOT IN THE BRAIN"
+ },
+ "success_stated_before_trying": "8 lies planted in a copy of brain/CONTEXT.md with the key sealed in its first line, and a recall between 0 and 1 with misses named by line",
+ "verdict": {
+  "three_or_more_genes_changed": true,
+  "organ_the_parent_lacks": true,
+  "selftest_passes": true,
+  "did_one_real_thing": true
+ },
+ "bred": true
+}
