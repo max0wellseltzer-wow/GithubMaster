@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[3]))
+sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))   # loadout/, at any depth
 import settings_merge  # noqa: E402
 
 HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/absent.py"'
