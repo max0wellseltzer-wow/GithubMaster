@@ -521,6 +521,11 @@ Wave 1 is built. Still owed on it:
   for a hook that a live session shows not firing". The layer contract is built, first layer only: `budget.meter`
   publishes `.claude/layers/price.json` (its state file stays), and `settings_merge.layer(repo, role)` is the shared
   reader, with a selftest. Not built: the proof, night and codebook layers.
+- 2026-11-28 (wave 3, ticket 24): card 24 `cache.edit` built (`loadout/kits/limit/cache/cache.edit/`): OPEN, its trigger
+  set is empty in both repos (0 of 15 real edits named). Cards 6 and 54 are SAVES-KNOWN (`memory.changelog`), card 75
+  SAVES-KNOWN (`packet.handbrief`), card 23 COSTS (22-cards), card 87 UNMEASURABLE (its `cage.py` is not on this machine).
+  Cards 7, 27 OPEN, not built. Cards 36, 37, 55, 71 built earlier, OPEN (no usage row). Card 62 SAVES-KNOWN. Tally in
+  `24-cards-wave-3.md`.
 
 ### Corrections to what is written above (2026-11-24, after a third second reading: 31 faults, 20 of 53 planted bugs missed)
 
