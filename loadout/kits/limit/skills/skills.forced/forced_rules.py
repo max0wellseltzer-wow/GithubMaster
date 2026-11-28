@@ -24,10 +24,21 @@ HEAD = ("Forced languages of this workspace (skills.forced): apply each one belo
         "asked, within the scope its own rules give. They stay on after a compaction or a /clear.\n")
 
 
+def cut(body: str, limit: int, rest: str) -> str:
+    """The body whole, or its lines up to limit characters, then a marker that says where the rest is."""
+    if len(body) <= limit:
+        return body
+    marker = f"\n(cut; the rest: {rest})\n"
+    head = body[:limit - len(marker)]
+    end = head.rfind("\n")
+    return (head[:end] if end > 0 else head) + marker
+
+
 def text(root: Path) -> str:
     pages = sorted((root / ".claude" / "forced").glob("*.md"))
-    parts = [f"\n## {page.stem} (forced)\n" + page.read_text(encoding="utf-8")[:EACH] for page in pages]
-    return (HEAD + "".join(parts))[:CAP] if parts else ""
+    parts = [f"\n## {page.stem} (forced)\n" + cut(page.read_text(encoding="utf-8"), EACH, f".claude/forced/{page.name}")
+             for page in pages]
+    return cut(HEAD + "".join(parts), CAP, ".claude/forced/") if parts else ""
 
 
 def selftest() -> int:
@@ -42,6 +53,13 @@ def selftest() -> int:
         bad += ["a language is missing"] * ("rule A" not in out or "rule B" not in out)
         bad += ["not in name order"] * (out.find("## a") > out.find("## b"))
         bad += ["one language was not cut at EACH"] * ("x" * EACH in out)
+        bad += ["a cut language ends mid-line, with no marker"] * ("rule A" + "x" * 10 + "\n" in out and "(cut; the rest: .claude/forced/a.md)" not in out)
+        bad += ["the whole was not cut at CAP"] * (len(out) > CAP)
+        for name in ("c", "d"):
+            (root / ".claude" / "forced" / f"{name}.md").write_text("".join(f"line {n}\n" for n in range(3_000)), encoding="utf-8")
+        out = text(root)
+        bad += ["the whole is over CAP"] * (len(out) > CAP)
+        bad += ["the whole cut at CAP has no marker at its end"] * (not out.endswith("(cut; the rest: .claude/forced/)\n"))
     for item in bad:
         print("  " + item)
     print("FORCED RULES FAILED" if bad else "FORCED RULES OK")
