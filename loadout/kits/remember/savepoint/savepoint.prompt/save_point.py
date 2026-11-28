@@ -90,8 +90,9 @@ def restore(repo: Path, number: int, paths: list[str]) -> list[str]:
     before = take(repo, f"before restoring savepoint {number}")
     changed = [row for row in differ(repo, number) if not paths or any(row[2:] == p or row[2:].startswith(p.rstrip("/") + "/") for p in paths)]
     back = [row[2:] for row in changed if row[0] != "A"]
+    top = Path(git(repo, "rev-parse", "--show-toplevel") or repo)   # differ's paths are root-relative: restore from the root
     for start in range(0, len(back), 200):
-        git(repo, "restore", f"--source={REFS}{number}", "--worktree", "--", *back[start:start + 200])
+        git(top, "restore", f"--source={REFS}{number}", "--worktree", "--", *back[start:start + 200])
     undo = f"Undo this with: restore {before}." if before else "The folder already matched its last savepoint, so nothing was lost."
     made = [row[2:] for row in changed if row[0] == "A"]
     return [f"restored {len(back)} file(s) to savepoint {number}. {undo}",
@@ -141,6 +142,12 @@ def selftest() -> int:
     bad += ["a restore of one path did not undo the restore there, or reached another file"] * (
         (repo / "a.py").read_text(encoding="utf-8") != "four, never saved\n" or not (repo / "new.txt").is_file())
     bad += ["a savepoint that does not exist was restored"] * (not restore(repo, 99, [])[0].startswith("REFUSED"))
+    (repo / "a.py").write_text("five\n", encoding="utf-8")
+    (repo / "sub").mkdir(exist_ok=True)
+    kept = take(repo, "before the subfolder restore")
+    (repo / "a.py").write_text("six\n", encoding="utf-8")
+    restore(repo / "sub", kept, [])                           # from a subfolder: the root-relative paths must still land
+    bad += ["a restore run from a subfolder did not put the file back"] * ((repo / "a.py").read_text(encoding="utf-8") != "five\n")
     for turn in range(6):
         (repo / "a.py").write_text(f"turn {turn}\n", encoding="utf-8")
         take(repo, f"turn {turn}", keep=3)

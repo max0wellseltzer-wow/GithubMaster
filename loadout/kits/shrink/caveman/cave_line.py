@@ -65,8 +65,10 @@ def prompts_so_far(transcript: str) -> int:
                     content = json.loads(line).get("message", {}).get("content")
                 except ValueError:
                     continue
-                count += isinstance(content, str) or (isinstance(content, list) and any(
-                    isinstance(c, dict) and c.get("type") == "text" for c in content))
+                if isinstance(content, list):
+                    content = "\n".join(c.get("text") or "" for c in content if isinstance(c, dict) and c.get("type") == "text")
+                # hook-injected text (system-reminder, task-notification) is not a prompt the person typed
+                count += isinstance(content, str) and bool(INJECTED.sub("", content).strip())
     except OSError:
         return 0
     return count
@@ -91,8 +93,10 @@ def later(given: dict, state: Path) -> str:
     rules = plugin_rules()
     head = "Reply style from now on (caveman.later: this session has grown long enough to pay for it). "
     return head + ("\n\n" + rules if rules else CORE)
-ASKS = re.compile(r"\?|^\s*(what|why|how|which|who|when|where|is|are|does|do|did|should|can|could|would|explain|"
-                  r"tell|describe|summari[sz]e|address|compare|walk me)\b", re.I | re.M)
+INJECTED = re.compile(r"<(system-reminder|command-[a-z]+|local-command-[a-z]+|task-notification|user-prompt-submit-hook)"
+                      r"\b[^>]*>.*?</\1>", re.S)             # as remember/compact.base's compact_keep.py: what the harness wraps
+ASKS = re.compile(r"\?|^\s*(what|why|how|which|who|when|where|explain|"
+                  r"tell|describe|summari[sz]e|address|compare|walk me)\b", re.I | re.M)   # yes/no verbs only with a "?": "Do the refactor" is an order
 
 
 def line(event: str, prompt: str = "", style: str | None = None) -> str:
@@ -120,6 +124,8 @@ def selftest() -> int:
     bad += ["a question got no line"] * (not line("--prompt", "what is s5o?", "terse"))
     bad += ["an explanation got no line"] * (not line("--prompt", "Explain the cache cost", "terse"))
     bad += ["a build order got a line"] * bool(line("--prompt", "Add rent_csv beside rent() and run the tests", "terse"))
+    bad += ["'Do the refactor' got a line"] * bool(line("--prompt", "Do the refactor in src/", "terse"))
+    bad += ["'Can you add' without a question mark got a line"] * bool(line("--prompt", "Can you add a test for rent()", "terse"))
     bad += ["the core is over 120 words"] * (len((CORE + GLOSS).split()) > 120)
     out = json.loads(answer("--sub", {}))["hookSpecificOutput"]
     bad += ["the subagent answer is not SubagentStart"] * (out["hookEventName"] != "SubagentStart")
@@ -139,6 +145,12 @@ def selftest() -> int:
     with open(talk, "a", encoding="utf-8") as more:
         more.write(json.dumps({"type": "system", "subtype": "compact_boundary"}) + "\n")
     bad += ["later did not give them again after a compaction"] * (not answer("--later", given, tmp / "st"))
+    mixed = tmp / "mixed.jsonl"                             # one typed prompt and two hook-injected turns count 1
+    mixed.write_text("".join(json.dumps(r) + "\n" for r in [
+        {"type": "user", "message": {"content": "why does it cost more?"}},
+        {"type": "user", "message": {"content": [{"type": "text", "text": "<system-reminder>x</system-reminder>"}]}},
+        {"type": "user", "message": {"content": "<task-notification>done</task-notification>"}}]), encoding="utf-8")
+    bad += ["injected turns were counted as prompts"] * (prompts_so_far(str(mixed)) != 1)
     bad += ["no plugin, no fallback"] * (plugin_rules(tmp / "none.json") != "")
     for item in bad:
         print("  " + item)
