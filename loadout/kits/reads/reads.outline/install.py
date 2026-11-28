@@ -95,6 +95,11 @@ if __name__ == "__main__":
         sys.exit(selftest())
     args = sys.argv[1:]
     mode = args[args.index("--mode") + 1] if "--mode" in args[:-1] else "deny"
+    if "--mode" in args:                                     # the mode flag and its value are not the repo
+        at = args.index("--mode")
+        args = args[:at] + args[at + 2:]
+    if len(args) != 1:
+        raise SystemExit("usage: install.py <repo> [--mode deny|page|reader]  |  install.py --selftest")
     where = Path(args[0])
     install(where, mode)
     print(f"reads.outline installed ({mode})")
