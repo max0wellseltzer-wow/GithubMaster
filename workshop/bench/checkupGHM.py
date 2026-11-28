@@ -369,12 +369,19 @@ def named(text: str) -> set:
 def paths() -> list:
     """A page or docstring names a file or folder of GithubMaster that is not there: a rename or a move nobody followed."""
     out = []
+    # the git folder every checkout shares: GM/.git in the main one; in a worktree .git is a file, the folder is the main one's
+    run = subprocess.run(["git", "-C", str(GM), "rev-parse", "--git-common-dir"], capture_output=True, text=True)
+    common = Path(run.stdout.strip()) if not run.returncode else GM / ".git"
+    common = common if common.is_absolute() else GM / common
     for page, text in pages().items():
         for word, rooted in sorted(named(text)):
             if not rooted and (word.startswith(ELSEWHERE) or word.split("/")[0] not in HERE):   # only a path written as here
                 continue
             if word.startswith(".claude/worktrees/"):     # a session's worktree is removed when its work is merged: a log names one that was
                 continue
+            if word.startswith(".git/"):                  # in a worktree .git is a file: .git/hooks/ is in the common git folder
+                if (common / word.removeprefix(".git/")).exists():
+                    continue
             if not any((base / word).exists() for base in (GM, G, GM / "workshop", (GM / page).parent)):
                 out.append(f"{page} names {word}, which is not there")
     return out

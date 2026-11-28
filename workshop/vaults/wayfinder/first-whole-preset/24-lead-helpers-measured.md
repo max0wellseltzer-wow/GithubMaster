@@ -1,12 +1,12 @@
 type: experiment
-status: claimed by session_012R3CnZ (2026-11-28); answered, waiting on Max's yes to move the preset
+status: closed 2026-11-28
 blocked-by: none
 
 ## Question
 
 Does lead-helpers cost less than bare on work across several folders, every run right, with its helpers' cost counted?
 
-Why now: `loadout/presets/use/lead-helpers.json` sits in use/ with no `measured`. Max, 2026-11-28: "measure it
+Why now: lead-helpers sat in `loadout/presets/use/` with no `measured`. Max, 2026-11-28: "measure it
 please do a good job this is important work". The only figure so far is one run each, Nov 24 (TESTS.md [helper]):
 lead $0.060 + helper ~$0.022 vs $0.206 alone, and the helper's cost was counted by hand, outside the lead's row.
 
@@ -64,4 +64,6 @@ cost and must not be pooled with that label's earlier rows (usage.txt is never e
 
 lead-helpers does not pay as shipped, on the one multi-folder task the bench has: -1% against bare, 3 runs a side,
 and its lead never starts a helper (0 of 6 runs). Per the outcome written before the runs, it leaves use/ for
-experiments/ with these numbers, and README's preset table loses its row: waiting on Max's yes.
+experiments/ with these numbers, and README's preset table loses its row. Max, 2026-11-28: "Yes move the
+lead-helpers into experiments if that improves GHM". Done: `loadout/presets/experiments/helpers/lead-helpers.json`
+(its `measured` holds the numbers); README's "work across several folders" row now names lean-long (-29% there).
