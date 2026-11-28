@@ -8,7 +8,7 @@
 
 hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch"]
 
-session_env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW = "45000" }
+session_env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW = "30000" }
 
 [[q]]
 id = "long-cloud"
