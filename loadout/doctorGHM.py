@@ -23,7 +23,7 @@ applyGHM.py brings a workspace up to date; this says whether it is. Installed is
                   settings.local.json (or ~/.claude/settings.json) run the same file, a copy and its kit
                   path. Both run (tested); an identical command runs once and is not told. What a start
                   hook prints then enters every request twice (22-mine.md: 6 of 13 local hooks here)
-    tool          rtk or graphify is not installed; the graph is older than the last commit; git no
+    tool          rtk or graphify is not installed; a commit newer than the graph changed code; git no
                   longer runs graphify's hooks; hc (herdr-core) is installed and nothing guards it
 A piece that ships no hook file (deny rules, templates, vault settings) cannot be judged from outside.
 
@@ -57,8 +57,14 @@ G = Path(__file__).resolve().parent        # loadout/
 sys.path.insert(0, str(G))
 import applyGHM as apply  # noqa: E402
 import readyGHM as ready  # noqa: E402
+sys.path.insert(0, str(G / "kits" / "graphify" / "graphify.base"))
+import graph_fresh as fresh  # noqa: E402
 
-BY_HAND = {"fractal_rules.py"}      # copied to be run by a person (`fractal_rules.py write`), by no hook: fractal.rules says so
+BY_HAND = {"fractal_rules.py",      # copied to be run by a person (`fractal_rules.py write`), by no hook: fractal.rules says so
+           # commands, by no hook: each installer's docstring names the command (stacks meters, memory-lab, toolbox)
+           "budget_count.py", "cache_lint.py", "changelog.py", "check_line.py", "chunk_store.py", "defs_map.py",
+           "digests.py", "recall_probe.py", "skill_cap.py", "trigram_index.py"}
+ELSEWHERE = {"first_bad.py": ".claude/skills/first-bad"}     # copied by its installer outside .claude/hooks/
 RENAMED = {"session_guard.py": "guards/layout/guard.py"}      # the one file an installer copies under another name
 SHIPPED = {path.name: path for path in G.glob("*/*/*/*.py")          # only files a piece's installer copies: a
            if path.name != "install.py" and (path.parent / "install.py").is_file()}  # workspace's own alive.py is not ours
@@ -117,7 +123,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
             for name in sorted(set(re.findall(r"\$CLAUDE_PROJECT_DIR/([^\"\\\s]+)", wired))) if not (repo / name).is_file()]
     for piece, _, source in apply.lineup(*apply.chosen(repo)):      # its stacks, less what it left out, plus what it added
         out += [f"missing     {path.name} ({piece}, {source})" for path in sorted((G / piece).glob("*.py"))
-                if path.name != "install.py" and not (hooks / path.name).is_file()]
+                if path.name != "install.py" and not (repo / ELSEWHERE.get(path.name, ".claude/hooks") / path.name).is_file()]
     entries = [hook for groups in parsed.get("hooks", {}).values() if isinstance(groups, list) for group in groups
                if isinstance(group, dict) and isinstance(group.get("hooks"), list) for hook in group["hooks"]]
     out += [f"broken      a hook in the settings is not a command: {str(hook)[:60]}" for hook in entries
@@ -141,13 +147,14 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
                    "unasked (guards/herdr/herdr.verbs)")
     graph = repo / "graphify-out" / "graph.json"
     if "graph_fresh.py" in wired or graph.is_file():
-        last, hooks_at = git(repo, ("log", "-1", "--format=%ct"), ("rev-parse", "--git-path", "hooks"))
+        built = int(graph.stat().st_mtime) if graph.is_file() else 0
+        names, hooks_at = git(repo, ("log", f"--since=@{built}", *fresh.CHANGED), ("rev-parse", "--git-path", "hooks"))
         if not shutil.which("graphify"):
             out.append("tool        graphify is not installed")
         elif starting and "graph_fresh.py" in wired:
             pass                       # that hook is rebuilding it at this same session start, and says so itself
-        elif not graph.is_file() or int(last or 0) > graph.stat().st_mtime:
-            out.append("tool        the code graph is missing or older than the last commit")
+        elif not graph.is_file() or fresh.code_in(names):
+            out.append("tool        the code graph is missing, or a commit newer than it changed code")
         hook = repo / (hooks_at or ".git/hooks") / "post-commit"
         if "graphify" not in (hook.read_text(encoding="utf-8", errors="replace") if hook.is_file() else ""):
             out.append("tool        git does not run graphify's rebuild after a commit")
