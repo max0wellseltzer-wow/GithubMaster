@@ -7,7 +7,7 @@ Install GithubMaster's `ghm` command.
 2. Show the user the one line for their system and what it does (installs git if missing, uv, python 3.12 as
    `python` when there is no good one, then ghm; nothing needs admin rights except git through the system's package
    manager):
-   - macOS, Linux, cloud: `curl -fsSL https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/main/install/install.sh | sh`
-   - Windows (PowerShell): `irm https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/main/install/install.ps1 | iex`
+   - macOS, Linux, cloud: `curl -fsSL https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/install.sh | sh`
+   - Windows (PowerShell): `irm https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/install.ps1 | iex`
 3. On macOS or Linux, after a yes, run it. On Windows, ask the user to paste it into PowerShell.
 4. Tell them to open a new terminal, then run /githubmaster:init.
