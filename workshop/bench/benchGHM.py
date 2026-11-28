@@ -524,6 +524,25 @@ def skill_lists(repo: Path) -> tuple[int, int]:
 
 
 def selftests() -> list[tuple[str, bool]]:
+    """Every piece's --selftest, then the bench's own, in one throwaway temp folder (in_scratch)."""
+    return in_scratch(selftests_in)
+
+
+def in_scratch(work):
+    """work() with TMPDIR (and tempfile's own default) aimed at one folder, removed after. Selftests and the bench's
+    throwaway repos are made with tempfile and most are never deleted: one --selftests run left ~237 folders in /tmp,
+    a full run ~110 a minute, and a cloud container had 19,000 (1.5 GB) by 2026-11-28 against a fixed disk allowance."""
+    held = (os.environ.get("TMPDIR"), tempfile.tempdir)
+    with tempfile.TemporaryDirectory(prefix="ghm-scratch-", ignore_cleanup_errors=True) as scratch:
+        os.environ["TMPDIR"], tempfile.tempdir = scratch, scratch
+        try:
+            return work()
+        finally:
+            tempfile.tempdir = held[1]
+            os.environ.pop("TMPDIR") if held[0] is None else os.environ.__setitem__("TMPDIR", held[0])
+
+
+def selftests_in() -> list[tuple[str, bool]]:
     out = []
     for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]):
         if "def selftest(" in path.read_text(encoding="utf-8", errors="replace"):
@@ -2573,4 +2592,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # an exam runs real claude sessions, which keep their own state under TMPDIR: it is left as it is
+    sys.exit(main() if "--exam" in sys.argv else in_scratch(main))
