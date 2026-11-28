@@ -1,0 +1,15 @@
+# Edges in time, to stack on any other stack (lean-long included: none of these changes what it fixes).
+# One goal per session kept through compaction; a resume note written by a hook at session end and /clear;
+# one line to the owner when a fresh session with a handoff has become cheaper than going on (the ski rule,
+# modelled -9%, -5% with helpers; 2026-11-25 skeptic re-price: -17% at a 5-minute cache, -7% at 1 hour);
+# one line to /clear at GHM_SEAL_AT tokens, with the handbrief brought back (early facts 20/20 at $0.0275
+# against $0.0742, 19-the-hundred-cards.md card 80). Kept out of "full" by the owner's call (merge 6152384);
+# this list is how to get them. No saving measured as a stack yet. compact.window comes
+# before the seal because the seal's mark is the window less 50,000 (300,000 - 50,000); lean-long has it too.
+kits/goal/goal.line
+kits/shutdown/shutdown.stub
+kits/budget/budget.fresh
+kits/packet/packet.state
+kits/packet/packet.handbrief
+kits/compact/compact.window
+kits/compact/compact.seal

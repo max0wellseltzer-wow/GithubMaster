@@ -1,5 +1,5 @@
 """UserPromptSubmit hook: when Max asks a one-line lookup question, the session is told leanp can answer it
-cheaply. Installed by route.leanp as .claude/hooks/leanp_suggest.py. Standard library only.
+cheaply. Installed by run.hint as .claude/hooks/leanp_suggest.py. Standard library only.
 
 A lookup: one line, at most LONG characters, that starts with a lookup word (where, which, what, how many, ...)
 or ends with `?`, and names no change (fix, add, build, ...). The hook only adds one line of context; the
@@ -20,7 +20,7 @@ CHANGE = re.compile(r"\b(fix|add|build|make|write|change|edit|remove|delete|rena
                     r"install|run|test|create|update|move)\b", re.I)
 TIP = ("leanp tip: this looks like a one-line lookup. A cheap separate session (haiku, effort low, thinking off) "
        "can answer it instead of reading files here: "
-       "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/leanp.py\" \"<the question>\" (prints one line). "
+       "python \"$CLAUDE_PROJECT_DIR/.claude/bin/leanp.py\" --read \"<the question>\" (prints the answer). "
        "Use it when the answer does not need this conversation's context.")
 
 
