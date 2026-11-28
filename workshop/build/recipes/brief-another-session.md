@@ -16,8 +16,9 @@ form of the output, and what not to do.
    - How it is proven (a command), and what number would mean failure.
    - Questions for Max, asked BEFORE the session starts. His answers go at the end of the brief.
 3. Commit and push the brief first: a new session starts from the repo, not from your worktree.
-4. Start it: a new session with the prompt `Do the brief workshop/vaults/wayfinder/<map>/<NN>-<slug>.md`.
-   From a cloud session: the `create_session` tool, then `send_message`.
+4. Start it: `python -B workshop/build/makeGHM.py prompt <map> <NN>` prints the whole first message (read, check
+   the frontier, claim, work in a worktree, resolve, close, gate, push, end with RESULT / FILES / OPEN). Paste it
+   into a new session. From a cloud session: the `create_session` tool with that text as its prompt.
 
 ## Real example
 

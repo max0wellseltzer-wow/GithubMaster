@@ -2145,7 +2145,6 @@ def write_map(names: list[str], cells: dict[tuple[str, str], str], check: bool =
     for piece in sorted(names, key=lambda name: (name not in STARTS, name)):
         script = G / piece / (STARTS[piece][0][0] if piece in STARTS else "install.py")
         says = APPLY.says(script)                             # its first sentence, as the plan and the guide show it
-        cell = re.sub(r"(?<!\\)\|", r"\\|", says)             # a `|` in it (guide.terms: "| Word | Means |") would split the row
         needs = sorted({cell.split("needs-")[1] for first in names      # refused on top of `first`, or refused first
                         for cell in ("" if cell_of(first, piece).startswith("first:") else cell_of(first, piece),
                                      cell_of(piece, first) if cell_of(piece, first).startswith("first:") else "")
@@ -2154,6 +2153,7 @@ def write_map(names: list[str], cells: dict[tuple[str, str], str], check: bool =
         asks = ", ".join("an empty folder" if need == "empty" else need for need in needs)   # "empty" alone reads as a piece
         if piece not in benched:
             asks = "not benched yet: run the full bench"
+        cell = says.replace("|", "\\|")                    # a docstring that quotes a table (guide.terms) stays one cell
         rows.append(f"| `{piece}` | {cell} | {asks} | {', '.join(held)} |")
         boxes.setdefault(piece.split("/")[0], []).append((piece, f"**{short(piece)}**\n{says[:80]}"))
         arrows += [(full[need], piece) for need in needs if need in full]
