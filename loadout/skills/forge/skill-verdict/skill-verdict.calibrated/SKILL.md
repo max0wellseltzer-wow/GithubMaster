@@ -15,14 +15,15 @@ This version measures your bench's noise before it trusts a verdict.
    `without_skill_2`, exactly as the first. Grade it with the same graders.
 2. **Noise verdict.** Judge baseline against baseline:
    ```bash
-   python {{GHM}}/loadout/skills/forge/skill-verdict/verdict.py <workspace>/iteration-N --a without_skill --b without_skill_2
+   python -B {{GHM}}/loadout/skills/forge/skill-verdict/verdict.py <workspace>/iteration-N --a without_skill --b without_skill_2
    ```
-   - If it says WIN or LOSS: the bench is too noisy. Stop. Next step: more runs per case (3 or more, in
+   - If it says WIN or LOSS: the bench is too noisy. Stop here: do not run steps 3 or 4, and do not print a WIN
+     or LOSS anywhere, not even marked "not trusted". Next step: more runs per case (3 or more, in
      `run-1/`, `run-2/`...) or stricter graders (`grade-the-grader-static`). Do not judge the skill yet.
    - Note how many cases parted the two baselines. That count is the noise.
-3. **Real verdict.**
+3. **Real verdict** (only when the bench is OK).
    ```bash
-   python {{GHM}}/loadout/skills/forge/skill-verdict/verdict.py <workspace>/iteration-N --a with_skill --b without_skill
+   python -B {{GHM}}/loadout/skills/forge/skill-verdict/verdict.py <workspace>/iteration-N --a with_skill --b without_skill
    ```
 4. **All-right rule** (from GithubMaster's `armsGHM.py`): the skill only counts as the winner if every one of
    its runs passed every assertion. Check each with-skill `grading.json`: any failed expectation means
@@ -34,6 +35,13 @@ This version measures your bench's noise before it trusts a verdict.
    ALL RIGHT: yes | no (<cases that failed>)
    COST:    <tokens per run, both sides>
    next:    <keep | more runs | stricter graders | improve | drop>
+   ```
+   If the bench is TOO NOISY, the report is only these two lines, and the VERDICT line reads
+   `VERDICT: none - bench too noisy to judge the skill`:
+   ```
+   NOISE:   baseline vs baseline parted <n> of <N> cases -> TOO NOISY
+   VERDICT: none - bench too noisy to judge the skill
+   next:    more runs | stricter graders
    ```
 
 ## Rules

@@ -15,7 +15,7 @@ For a version that first measures how noisy the runs are, use `skill-verdict-cal
    `grading.json` (or `run-*/grading.json`) for both configurations.
 2. Run:
    ```bash
-   python {{GHM}}/loadout/skills/forge/skill-verdict/verdict.py <workspace>/iteration-N
+   python -B {{GHM}}/loadout/skills/forge/skill-verdict/verdict.py <workspace>/iteration-N
    ```
    To compare other configurations: `--a with_skill --b old_skill`.
 3. Read the first line: `VERDICT: ... WIN | LOSS | TIE`.

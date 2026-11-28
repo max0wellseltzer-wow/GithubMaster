@@ -33,7 +33,9 @@ def measure(skill_md: Path, cap: int = skillsGHM.skill_cap.CAP) -> dict:
     text = skill_md.read_text(encoding="utf-8")
     listing = len(fields.get("name", "").encode()) + len(fields.get("description", "").encode())
     body = len(skillsGHM.skill_cap.body_of(text).encode())
-    _, problems = skillsGHM.skill_cap.judge(skill_md, cap)
+    size, problems = skillsGHM.skill_cap.judge(skill_md, cap)
+    if size > cap:  # the same cap skill_cap.py enforces: over it, the body must move to references/
+        problems = [f"body {size:,} B is {size - cap:,} B over the {cap:,} B cap"] + problems
     return {"name": fields.get("name", skill_md.parent.name), "listing": listing, "body": body,
             "faults": problems, "path": skill_md}
 
@@ -60,6 +62,10 @@ def selftest() -> int:
     row = measure(page)
     bad = [f"listing should be 4+12=16 bytes, got {row['listing']}"] * (row["listing"] != 16)
     bad += ["the demo skill is not in the report"] * (not any("demo" in line for line in report(repo)))
+    big = repo / ".claude" / "skills" / "bulky" / "SKILL.md"
+    big.parent.mkdir(parents=True)
+    big.write_text("---\nname: bulky\ndescription: Big body\n---\n\n" + "x" * 9000, encoding="utf-8")
+    bad += ["an 9,000-byte body is not reported as over the cap"] * (not any("over the 8,192 B cap" in line for line in report(repo, "bulky")))
     print("\n".join(bad) or "selftest: ok")
     return 1 if bad else 0
 
