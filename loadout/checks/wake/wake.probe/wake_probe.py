@@ -46,7 +46,10 @@ def parse_at(text: str) -> list[tuple[str, int]]:
     out = []
     for part in (p.strip() for p in text.split(",") if p.strip()):
         unit = part[-1] if part[-1] in "sm" else "s"
-        number = int(part.rstrip("sm"))
+        digits = part[:-1] if part[-1] in "sm" else part
+        if not digits.isdigit():
+            raise SystemExit(f"REFUSED: timer {part} is not seconds (20s) or minutes (2m).")
+        number = int(digits)
         if number <= 0:
             raise SystemExit(f"REFUSED: timer {part} is not above zero.")
         out.append((f"{number}{unit}", number * (60 if unit == "m" else 1)))
@@ -164,7 +167,12 @@ def verdicts(folder: Path, now: float | None = None) -> list[str]:
         fired = next((r for r in rows if r["what"] == "fired" and r["label"] == label), None)
         killed = next((r for r in rows if r["what"] == "signal" and r["label"] == label), None)
         if fired:
-            woke = next((s for s in stops if s["t"] >= fired["t"] and s.get("active")), None)
+            # The turn that answered this timer's own text; else the first woken turn after it that answered no
+            # other timer's text (a timer whose wake was dropped must not claim a later timer's turn).
+            after = [s for s in stops if s["t"] >= fired["t"] and s.get("active")]
+            mine = f"WOKE-{label}"
+            woke = next((s for s in after if mine in str(s.get("reply"))), None) or next(
+                (s for s in after if "WOKE-" not in str(s.get("reply"))), None)
             if woke:
                 out.append(f"timer {label}: WOKE the session. Fired at {minute(fired['t'] - armed['t'])} ({fired['at']}); "
                            f"the woken turn ended {round(woke['t'] - fired['t'])} s later"
@@ -249,6 +257,20 @@ def selftest() -> int:
         left = json.loads((folder / ".claude/settings.json").read_text())["hooks"]["Stop"]
         bad += ["remove took another piece's hook"] * (len(left) != 1)
         bad += ["an empty folder did not say so"] * (not verdicts(Path(tmp) / "none")[0].startswith("no log"))
+        dropped = Path(tmp) / "dropped"                   # 20m fired, its wake was lost; 55m woke later
+        (dropped / LOGS).mkdir(parents=True)
+        rows = [{"t": 0, "what": "armed", "label": "20m", "due": 1200}, {"t": 0, "what": "armed", "label": "55m", "due": 3300},
+                {"t": 1200, "what": "fired", "label": "20m"}, {"t": 3300, "what": "fired", "label": "55m"},
+                {"t": 3305, "what": "stop", "active": True, "reply": "WOKE-55m"}]
+        (dropped / LOGS / "log.jsonl").write_text("".join(json.dumps({"at": "-", **r}) + "\n" for r in rows))
+        said = verdicts(dropped, now=3400)
+        bad += [f"a dropped wake claimed another timer's turn: {said}"] * (
+            not any(s.startswith("timer 20m: FIRED") for s in said) or not any(s.startswith("timer 55m: WOKE") for s in said))
+    try:
+        parse_at("1h")
+        bad.append("an hour unit was taken")
+    except SystemExit as refused:
+        bad += ["a bad --at was not refused in words"] * (not str(refused).startswith("REFUSED"))
     for line in bad:
         print("FAIL", line)
     print("wake_probe selftest:", "ok" if not bad else f"{len(bad)} failed")
