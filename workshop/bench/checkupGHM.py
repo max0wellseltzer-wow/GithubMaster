@@ -30,7 +30,17 @@ import applyGHM  # noqa: E402
 KINDS = ("starts", "guards", "checks", "kits")
 CODE = [p for root in (G, GM / "workshop" / "bench", GM / "workshop" / "vaults") for p in sorted(root.rglob("*.py"))
         if "skeleton" not in p.parts]
-PIECES = sorted(p for kind in KINDS for p in (G / kind).glob("*/*") if p.is_dir())
+def piece_dirs(kind: str) -> list[Path]:
+    """A kind's piece folders: `<kind>/<thing>/<piece>`, or one group folder deeper (`kits/<group>/<thing>/<piece>`):
+    a folder holding folders named for it (`deny/deny.base`) is a thing folder, and its pieces are those."""
+    out = []
+    for p in sorted(q for q in (G / kind).glob("*/*") if q.is_dir()):
+        inner = [c for c in sorted(p.iterdir()) if c.is_dir() and c.name.split(".")[0].split("+")[0] == p.name]
+        out += inner or [p]
+    return out
+
+
+PIECES = sorted(p for kind in KINDS for p in piece_dirs(kind))
 HOOKS = sorted([p for piece in PIECES if (piece / "install.py").is_file() for p in piece.glob("*.py") if p.name != "install.py"]
                + [G / "guards" / "layout" / "guard.py"])       # the files installers copy into a workspace
 SHORT = {piece.name for piece in PIECES}
@@ -117,9 +127,12 @@ def docstring() -> list:
 
 
 def shape() -> list:
-    """A piece is <kind>/<thing>/<thing>.<variant>/."""
+    """A piece is <kind>/<thing>/<thing>.<variant>/, and a kit sits one folder deeper, in its group:
+    kits/<group>/<thing>/<thing>.<variant>/ (the groups: README, "The kit groups")."""
     return [f"{rel(piece)} is not named {piece.parent.name}.<variant>" for piece in PIECES
-            if not piece.name.startswith(piece.parent.name + ".")]
+            if not piece.name.startswith(piece.parent.name + ".")] + \
+           [f"{rel(piece)} is a kit outside a group: move its folder into loadout/kits/<group>/ (README, The kit groups)"
+            for piece in PIECES if piece.parents[1] == G / "kits" and (piece / "install.py").is_file()]
 
 
 def stdlib() -> list:
@@ -140,6 +153,8 @@ def in_place() -> list:
 
 PROJECT = {     # hook files that serve the repository and not one checkout of it, and why: these do not turn to a worktree
     "rtk_guard.py": "reads the permission rules in force, which are the main checkout's",
+    "read_ledger.py": "keeps one file a session, named by its session_id, under the main checkout's .claude/ledger/: it judges no checkout",
+    "stop_decider.py": "keeps one flag a session, named by its session_id, under the main checkout's .claude/ledger/: it judges no checkout",
     "subagent_start.py": "runs the main checkout's SessionStart hooks and hands each the event, so each turns for itself",
     "skills_start.py": "prints the repo's list of skills, which is the owner's and the same in every checkout",
     "forced_rules.py": "prints the repo's forced languages (.claude/forced/), which are the owner's and the same in every checkout",

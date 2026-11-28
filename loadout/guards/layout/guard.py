@@ -80,7 +80,7 @@ LAYOUTS = {
     # and in the bench; a new page (.md) only where pages are kept: note templates, a start's skeleton, a vault.
     "master": (
         "loadout/*.py", "loadout/*.txt", "loadout/*.json", "loadout/*/.gitkeep", "loadout/*/.gitignore",
-        "loadout/kits/templates/**", "loadout/starts/*/*/skeleton/**",
+        "loadout/kits/remember/templates/**", "loadout/starts/*/*/skeleton/**",
         "workshop/bench/*.py", "workshop/bench/*.txt", "workshop/vaults/**", ".git/**",
     ),
 }

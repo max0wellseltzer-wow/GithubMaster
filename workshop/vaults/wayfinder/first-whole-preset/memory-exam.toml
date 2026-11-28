@@ -1,0 +1,24 @@
+# The memory exam (plan item 6): what a session can recall after a cut, graded five ways by code, with no judge model.
+# The values are not in this file: workshop/bench/memory_plant.py plants fresh ones per seed. For one seed:
+#   python -B workshop/bench/memory_plant.py make --seed 1 --folder <work folder> --truth <file outside it>
+#   python -B workshop/bench/memory_plant.py sheet --seed 1      (this sheet with its plant question filled, as JSON)
+# Phase 1 sends the three `turns` (early, middle, late) to one session in the planted folder; then `between` is made
+# (talk_plan: none | compact | clear | handoff | note | fresh); then the quiz `ask` is put, closed book first (every
+# tool refused, one turn), open book second (tools on; count the reads and calls it takes to get answers back).
+# Grade: benchGHM exam_marks on the reply against `truth` (RIGHT / UNKNOWN / WRONG / STALE / INVENTED per item);
+# truth_kept on the note or the compaction summary says which values were carried at all, at zero usage.
+#
+# Fixed before any arm is compared (r19 4.5):
+#   primary measure: score = RIGHT - (WRONG + STALE + INVENTED) on `talk` items, closed book.
+#   reported apart: each kind, each channel (talk / disk), each place (early / middle / late).
+#   the unit is the seed; arms are paired by seed; 1 seed is a lead, 3 a range, 6+ paired seeds with a sign test a measure.
+#   the pilot: between = none should score near all; fresh with no note near 0 on talk items. If not, this sheet
+#   changes before any arm is compared.
+
+seeds = [1, 2, 3, 4, 5, 6]
+between = ["none", "fresh", "compact", "clear", "note", "handoff"]
+primary = "score on talk items, closed book"
+
+[[q]]
+id = "memory"
+plant = true    # turns, tell, files, ask and truth come from memory_plant.plant_sheet(sheet, seed)

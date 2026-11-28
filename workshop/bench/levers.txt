@@ -1,0 +1,160 @@
+## 2.1.332 2026-11-27 /opt/claude-code/bin/claude
+env	ANTHROPIC_API_KEY	219	
+env	BASH_MAX_OUTPUT_LENGTH	10	
+env	CLAUDE_AUTOCOMPACT_PCT_OVERRIDE	21	
+env	CLAUDE_CODE_AUTO_COMPACT_WINDOW	21	
+env	CLAUDE_CODE_DISABLE_CLAUDE_MDS	12	
+env	CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS	4	
+env	CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS	3	
+env	CLAUDE_CODE_EFFORT_LEVEL	23	
+env	CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION	10	
+env	CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS	4	
+env	CLAUDE_CODE_GOAL_CHECKIN_MINUTES	3	
+env	CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS	5	
+env	CLAUDE_CODE_MAX_OUTPUT_TOKENS	16	
+env	CLAUDE_CODE_PROMPT_CACHE_TTL	7	
+env	CLAUDE_CODE_SUBAGENT_EFFORT	8	
+env	CLAUDE_CODE_SUBAGENT_MODEL	20	
+env	CLAUDE_CODE_SUBAGENT_MODEL_FORCE	31	
+env	CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL	6	
+env	CLAUDE_CONFIG_DIR	123	
+env	CLAUDE_MD_BUDGET	0	
+env	CLAUDE_PROJECT_DIR	64	
+env	ENABLE_TOOL_SEARCH	29	
+env	MAX_FILES	2	
+env	MAX_MCP_OUTPUT_TOKENS	7	
+event	ConfigChange	55	When configuration files change during a session
+event	CwdChanged	24	After the working directory changes
+event	DirectoryAdded	28	After a working directory is added mid-session
+event	Elicitation	77	When an MCP server requests user input (elicitation)
+event	ElicitationResult	31	After a user responds to an MCP elicitation
+event	FileChanged	45	When a watched file changes
+event	InstructionsLoaded	19	When an instruction file (CLAUDE.md or rule) is loaded
+event	MessageDisplay	34	While assistant message text is displayed
+event	Notification	44	When notifications are sent
+event	PermissionDenied	42	After auto mode denies a tool call
+event	PermissionRequest	212	When a permission dialog is displayed
+event	PostCompact	24	After conversation compaction
+event	PostModelSwitch	34	After the session model changes (any cause)
+event	PostToolBatch	67	After a batch of tool calls resolves
+event	PostToolUse	262	After tool execution
+event	PostToolUseFailure	64	After tool execution fails
+event	PreCompact	48	Before conversation compaction
+event	PreModelSwitch	62	Before a requested model switch (/model, model picker, set_model)
+event	PreSkillShellCommand	42	Before a skill's inline shell command runs
+event	PreToolUse	425	Before tool execution
+event	SessionEnd	47	When a session is ending
+event	SessionStart	137	When a new session is started
+event	Setup	98	Repo setup hooks for init and maintenance
+event	Stop	436	Right before Claude concludes its response
+event	StopFailure	18	When the turn ends due to an API error
+event	SubagentStart	29	When a subagent (Agent tool call) is started
+event	SubagentStop	67	Right before a subagent (Agent tool call) concludes its response
+event	TaskCompleted	29	When a task is being marked as completed
+event	TaskCreated	17	When a task is being created
+event	TeammateIdle	28	When a teammate is about to go idle
+event	UserPromptExpansion	41	When a user-typed slash command expands into a prompt
+event	UserPromptSubmit	114	When the user submits a prompt
+event	WorktreeCreate	106	Create an isolated worktree for VCS-agnostic isolation
+event	WorktreeRemove	57	Remove a previously created worktree
+setting	asyncRewake	34	If true, hook runs in background and wakes the model on exit code 2 (blocking error). Implies async.
+setting	autoCompactEnabled	25	Automatically compact conversation when context fills
+setting	autoCompactWindow	151	Auto-compact window for this model, in tokens (at least 100000), or "auto" for the window tuned for the model. Within one settings file it replaces the top-level autoCompactWindow for the model. /autocompact saves here. The canonical model name as key also matches its dated, [1m], Bedrock and Vertex
+setting	autoMemoryEnabled	14	Enable auto-memory for this project. When false, Claude will not read from or write to the auto-memory directory.
+setting	awaySummaryEnabled	21	@internal When false, the session recap (shown when you return after being away for 5+ minutes) is disabled. When absent or true, recap is enabled. Hidden from public SDK types until external launch.
+setting	bashOutputMaxChars	5	How many characters of a successful Bash or PowerShell command's output Claude receives inline (default 30000; values clamp to 4000-128000). Output past this is saved to a file and Claude receives a short preview plus the path. When set, this also replaces BASH_MAX_OUTPUT_LENGTH, which on its own on
+setting	deniedMcpServers	79	Enterprise denylist of MCP servers that are explicitly blocked. If a server is on the denylist, it will be blocked across all scopes including enterprise. An entry found only in a project's .claude/settings.json or .claude/settings.local.json does not apply to a server the organization provides (man
+setting	disableBundledSkills	25	Disable the skills and workflows that ship with Claude Code: bundled skills and workflows are removed entirely; built-in slash commands stay typable but are hidden from the model. Plugins, .claude/skills/, and .claude/commands/ are unaffected. Equivalent to CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1.
+setting	disableClaudeAiConnectors	30	When true in any settings source, claude.ai MCP cloud connectors are not auto-fetched or connected, and a claudeai-proxy server passed explicitly (e.g. via --mcp-config or the SDK mcpServers option) does not connect either. Where a managed or served source sets it, the connectors that the desktop ap
+setting	enabledPlugins	280	Enabled plugins using plugin-id@marketplace-id format. Example: { "formatter@anthropic-tools": true }. Only true turns on a marketplace plugin: a list of versions is accepted but leaves it off. Settings precedence is user < project < local < flag < policy, so to disable a plugin that project setting
+setting	extraKnownMarketplaces	139	Additional marketplaces to make available for this repository. Typically used in repository .claude/settings.json to ensure team members have required plugin sources.
+setting	hooks	4110	List of hooks to execute when the matcher matches
+setting	idleCompaction	15	Set to false to stop Claude Code from compacting a long conversation while the session is idle. Defaults to true.
+setting	includeGitInstructions	11	Include built-in commit and PR workflow instructions in Claude's system prompt (default: true)
+setting	outputStyle	80	Controls the output style for assistant responses
+setting	permissions	1316	Tool usage permissions configuration
+setting	precomputeCompactionEnabled	16	Precompute the compaction summary in the background before it is needed. Only applies when auto-compact is on.
+setting	promptCacheTtl	7	Prompt cache TTL for the main conversation (interactive, -p and SDK turns, plus the helpers that run inline with it): "5m" or "1h". Unset = automatic: 1 hour on a Claude subscription within its usage limits, 5 minutes on an API key, Bedrock, Vertex or Foundry. 1-hour cache writes are billed at a hig
+setting	skillListingBudgetFraction	6	Fraction of the context window (in characters) reserved for the skill listing sent to Claude (default: 0.01 = 1%). When the listing exceeds this, descriptions are shortened to fit. Raise to opt in to higher per-turn context cost.
+setting	skillListingMaxDescChars	5	Per-skill description character cap in the skill listing sent to Claude (default: 1536). Descriptions longer than this are truncated. Raise to opt in to higher per-turn context cost.
+setting	subagentPromptCacheTtl	5	Prompt cache TTL for everything outside the main conversation \u2014 subagents, workflows, background and helper requests:
+
+## 2.1.331 2026-11-27 /tmp/claude-0/-home-user-GithubMaster/30078c92-704d-55ef-8573-f27be13e789d/scratchpad/probe-r25-cli-probe-settings/strings.txt
+env	ANTHROPIC_API_KEY	213	
+env	BASH_MAX_OUTPUT_LENGTH	10	
+env	CLAUDE_AUTOCOMPACT_PCT_OVERRIDE	21	
+env	CLAUDE_CODE_AUTO_COMPACT_WINDOW	20	
+env	CLAUDE_CODE_DISABLE_CLAUDE_MDS	12	
+env	CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS	4	
+env	CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS	3	
+env	CLAUDE_CODE_EFFORT_LEVEL	23	
+env	CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION	10	
+env	CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS	4	
+env	CLAUDE_CODE_GOAL_CHECKIN_MINUTES	3	
+env	CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS	5	
+env	CLAUDE_CODE_MAX_OUTPUT_TOKENS	15	
+env	CLAUDE_CODE_PROMPT_CACHE_TTL	6	
+env	CLAUDE_CODE_SUBAGENT_EFFORT	8	
+env	CLAUDE_CODE_SUBAGENT_MODEL	18	
+env	CLAUDE_CODE_SUBAGENT_MODEL_FORCE	28	
+env	CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL	6	
+env	CLAUDE_CONFIG_DIR	115	
+env	CLAUDE_MD_BUDGET	0	
+env	CLAUDE_PROJECT_DIR	64	
+env	ENABLE_TOOL_SEARCH	29	
+env	MAX_FILES	2	
+env	MAX_MCP_OUTPUT_TOKENS	7	
+event	ConfigChange	55	When configuration files change during a session
+event	CwdChanged	24	After the working directory changes
+event	DirectoryAdded	28	After a working directory is added mid-session
+event	Elicitation	77	When an MCP server requests user input (elicitation)
+event	ElicitationResult	31	After a user responds to an MCP elicitation
+event	FileChanged	45	When a watched file changes
+event	InstructionsLoaded	19	When an instruction file (CLAUDE.md or rule) is loaded
+event	MessageDisplay	31	While assistant message text is displayed
+event	Notification	44	When notifications are sent
+event	PermissionDenied	41	After auto mode denies a tool call
+event	PermissionRequest	202	When a permission dialog is displayed
+event	PostCompact	24	After conversation compaction
+event	PostModelSwitch	34	After the session model changes (any cause)
+event	PostToolBatch	67	After a batch of tool calls resolves
+event	PostToolUse	249	After tool execution
+event	PostToolUseFailure	64	After tool execution fails
+event	PreCompact	47	Before conversation compaction
+event	PreModelSwitch	62	Before a requested model switch (/model, model picker, set_model)
+event	PreToolUse	423	Before tool execution
+event	SessionEnd	47	When a session is ending
+event	SessionStart	137	When a new session is started
+event	Setup	84	Repo setup hooks for init and maintenance
+event	Stop	431	Right before Claude concludes its response
+event	StopFailure	18	When the turn ends due to an API error
+event	SubagentStart	29	When a subagent (Agent tool call) is started
+event	SubagentStop	66	Right before a subagent (Agent tool call) concludes its response
+event	TaskCompleted	29	When a task is being marked as completed
+event	TaskCreated	17	When a task is being created
+event	TeammateIdle	28	When a teammate is about to go idle
+event	UserPromptExpansion	41	When a user-typed slash command expands into a prompt
+event	UserPromptSubmit	112	When the user submits a prompt
+event	WorktreeCreate	106	Create an isolated worktree for VCS-agnostic isolation
+event	WorktreeRemove	57	Remove a previously created worktree
+setting	asyncRewake	32	If true, hook runs in background and wakes the model on exit code 2 (blocking error). Implies async.
+setting	autoCompactEnabled	25	Automatically compact conversation when context fills
+setting	autoCompactWindow	149	Auto-compact window for this model, in tokens (at least 100000), or "auto" for the window tuned for the model. Within one settings file it replaces the top-level autoCompactWindow for the model. /autocompact saves here. The canonical model name as key also matches its dated, [1m], Bedrock and Vertex
+setting	autoMemoryEnabled	14	Enable auto-memory for this project. When false, Claude will not read from or write to the auto-memory directory.
+setting	awaySummaryEnabled	21	@internal When false, the session recap (shown when you return after being away for 5+ minutes) is disabled. When absent or true, recap is enabled. Hidden from public SDK types until external launch.
+setting	bashOutputMaxChars	5	How many characters of a successful Bash or PowerShell command's output Claude receives inline (default 30000; values clamp to 4000-128000). Output past this is saved to a file and Claude receives a short preview plus the path. When set, this also replaces BASH_MAX_OUTPUT_LENGTH, which on its own on
+setting	deniedMcpServers	77	Enterprise denylist of MCP servers that are explicitly blocked. If a server is on the denylist, it will be blocked across all scopes including enterprise. An entry found only in a project's .claude/settings.json or .claude/settings.local.json does not apply to a server the organization provides (man
+setting	disableBundledSkills	25	Disable the skills and workflows that ship with Claude Code: bundled skills and workflows are removed entirely; built-in slash commands stay typable but are hidden from the model. Plugins, .claude/skills/, and .claude/commands/ are unaffected. Equivalent to CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1.
+setting	disableClaudeAiConnectors	30	When true in any settings source, claude.ai MCP cloud connectors are not auto-fetched or connected, and a claudeai-proxy server passed explicitly (e.g. via --mcp-config or the SDK mcpServers option) does not connect either. Where a managed or served source sets it, the connectors that the desktop ap
+setting	enabledPlugins	277	Enabled plugins using plugin-id@marketplace-id format. Example: { "formatter@anthropic-tools": true }. Only true turns on a marketplace plugin: a list of versions is accepted but leaves it off. Settings precedence is user < project < local < flag < policy, so to disable a plugin that project setting
+setting	extraKnownMarketplaces	137	Additional marketplaces to make available for this repository. Typically used in repository .claude/settings.json to ensure team members have required plugin sources.
+setting	hooks	4061	List of hooks to execute when the matcher matches
+setting	idleCompaction	15	Set to false to stop Claude Code from compacting a long conversation while the session is idle. Defaults to true.
+setting	includeGitInstructions	11	Include built-in commit and PR workflow instructions in Claude's system prompt (default: true)
+setting	outputStyle	79	Controls the output style for assistant responses
+setting	permissions	1301	Tool usage permissions configuration
+setting	precomputeCompactionEnabled	16	Precompute the compaction summary in the background before it is needed. Only applies when auto-compact is on.
+setting	promptCacheTtl	7	Prompt cache TTL for the main conversation (interactive, -p and SDK turns, plus the helpers that run inline with it): "5m" or "1h". Unset = automatic: 1 hour on a Claude subscription within its usage limits, 5 minutes on an API key, Bedrock, Vertex or Foundry. 1-hour cache writes are billed at a hig
+setting	skillListingBudgetFraction	6	Fraction of the context window (in characters) reserved for the skill listing sent to Claude (default: 0.01 = 1%). When the listing exceeds this, descriptions are shortened to fit. Raise to opt in to higher per-turn context cost.
+setting	skillListingMaxDescChars	5	Per-skill description character cap in the skill listing sent to Claude (default: 1536). Descriptions longer than this are truncated. Raise to opt in to higher per-turn context cost.
+setting	subagentPromptCacheTtl	5	Prompt cache TTL for everything outside the main conversation \u2014 subagents, workflows, background and helper requests:

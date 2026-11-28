@@ -53,6 +53,7 @@ settings, by more than one measure.
 - Proposed, not a rule until Max says (2026-11-28): one run is a lead, three runs a range, six or more paired rounds a measure; a page says which of the three it has.
 - [For Max](FOR-MAX.md): every decision the 2026-11-24 build plan leaves to him, the prepared settings diff and the 0.03 table.
 - [Where the cost goes](10-where-the-cost-goes.md): on Max's real transcripts, 10.4% of all cost (25.5% of the last 14 days) was conversations left an hour and written again, with compaction switched off in his settings; `compact.window` turns it on with a window of 300,000, seen live to fire with the conversation at 271,080 (the threshold there is 257,600: seen live 2026-11-28).
+- [Every saver saved](23-every-saver-saved.md): every technique from the handoffs and tickets 01-22 in one table, by verdict, with its install command; 34 pieces no command installed are in five new stacks (rhythm, meters, quality, memory-lab, toolbox).
 
 ## Not yet specified
 
