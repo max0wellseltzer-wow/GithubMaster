@@ -60,12 +60,14 @@ def presets() -> dict:
 def outside(preset: dict, repo: Path | None = None, home: Path | None = None) -> list[str]:
     """Check on this PC what the preset needs from outside the repo, programs aside (readyGHM checks those):
     `plugin:<name@marketplace>` switched on (the repo's own switch wins over Max's settings), `hand:` told."""
-    switches = {}
+    switches, said = {}, []
     for settings in [(home or Path.home()) / ".claude" / "settings.json"] + (
             [repo / ".claude" / "settings.json", repo / ".claude" / "settings.local.json"] if repo else []):
         if settings.is_file():
-            switches.update(json.loads(settings.read_text(encoding="utf-8-sig")).get("enabledPlugins", {}))
-    said = []
+            try:
+                switches.update(json.loads(settings.read_text(encoding="utf-8-sig")).get("enabledPlugins", {}))
+            except ValueError:          # one malformed file must not abort the apply: its switches are unknown
+                said.append(f"outside    {settings} is not valid JSON, plugin switches unknown")
     for need in preset.get("outside", []):
         kind, what = need["needs"].split(":", 1)
         if kind == "hand":                                  # no file can hold it: Max does it each time
@@ -318,6 +320,10 @@ def selftest() -> int:
                                    {"needs": "hand:type a skill", "how": "/x"}]}, repo, home)
     bad += ["`outside` judged a plugin or a step by hand wrongly: " + "; ".join(checked)] * (
         [line.split()[1] for line in checked] != ["ok", "MISSING", "BY"] or not checked[1].endswith("turn it on"))
+    (repo / ".claude" / "settings.local.json").write_text("{not json", encoding="utf-8")
+    broken = outside({"outside": [{"needs": "plugin:on@m", "how": "-"}]}, repo, home)
+    bad += ["`outside` stopped on a malformed settings file instead of saying so: " + "; ".join(broken)] * (
+        len(broken) != 2 or "not valid JSON" not in broken[0] or "ok" not in broken[1])
     for name, preset in real.items():
         size = len("\n".join(preset["workflow"]).encode())
         bad += [f"{name}: its steps are {size} bytes, over the 900 shown at start"] * (size > 900)
