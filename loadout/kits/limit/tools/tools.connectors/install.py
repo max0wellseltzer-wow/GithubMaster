@@ -3,6 +3,7 @@
     python <GithubMaster>/loadout/kits/limit/tools/tools.connectors/install.py <repo> --deny "<server name>" [...]
     python <GithubMaster>/loadout/kits/limit/tools/tools.connectors/install.py <repo> --all-claude-ai
     python <GithubMaster>/loadout/kits/limit/tools/tools.connectors/install.py <repo> --cloud-unused
+    python <GithubMaster>/loadout/kits/limit/tools/tools.connectors/install.py <repo> --unused
     python install.py --selftest
 
 Writes one or both of two documented settings into <repo>/.claude/settings.json (code.claude.com/docs/en/settings-reference
@@ -22,18 +23,26 @@ and /mcp, read 2026-11-24):
                       register_repo_root, subscribe/unsubscribe_pr_activity, get_session, get_environment,
                       create/update_environment, request_credential, confirm_repository_trust, list_repos, send_later.
                       On a PC these names do not exist, so the rules cost nothing there.
+    --unused          the repo's transcripts say which servers to cut: those whose tools its last WINDOW sessions
+                      (tools.unused's window and readers, worktrees and subagents too) were offered and never once
+                      called. Each is denied by the name Claude Code shows (`claude_ai_Gmail` in a tool's name is the
+                      connector "claude.ai Gmail") and also gets the permission rule `mcp__<server>`, which reaches a
+                      server the host hands a session itself, where `deniedMcpServers` may not. Never cut: a server
+                      with one call in the window, and KEEP_SERVERS (claude-code-remote, github), whose tools the
+                      cloud host's own rules call. No transcripts: nothing is cut.
 
 Both are settings of the repo, so they follow it to every machine and leave the user's other repos alone. A name is
 matched as the user labelled the server: this keeps tools out of the context, it is not a security control (the docs
 say so, and name `serverUrl` and `serverCommand` for that). Refused before anything is written: no --deny and no
---all-claude-ai; an empty name. Which connectors a repo never calls is not guessed here: `benchGHM.py --unused <repo>`
-reads the transcripts and lists them.
+--all-claude-ai and no --cloud-unused or --unused; an empty name. `benchGHM.py --unused <repo>` lists the same
+transcripts' unused connectors without writing anything.
 
 nearest: tools.lean (denies built-in tools nobody calls) and plugins.lean (switches plugins off for a repo); delta: the
 same cut for MCP servers and claude.ai connectors, which neither reaches.
 Cost every session: none; it only removes. No hook.
 Quality floor, written before testing (card 012 of ticket 19): "a connector with one call in the transcripts is
-never proposed." It proposes nothing: a name is denied only when it is typed.
+never proposed." Without --unused it proposes nothing: a name is denied only when it is typed. With it, a server
+with one call in the window is never cut (the selftest checks it).
 Measured (the selftest): the two settings written in the documented shape, merged with what the repo had, nothing
 doubled. NOT measured: that a start is smaller with it (the card's kill test, `--startload`, is a paid run not made
 here), and that Claude Code honours the keys as documented; no bench row. On Max's PC, ticket 16 counted 6
@@ -42,6 +51,7 @@ Safe to run again. To undo: delete the names from `deniedMcpServers`, or the `di
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -49,6 +59,8 @@ HERE = Path(__file__).resolve().parent
 G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any depth
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
+
+KEEP_SERVERS = {"claude-code-remote", "github"}   # the cloud host's own rules call these (docstring, --cloud-unused)
 
 CLOUD_UNUSED = [f"mcp__claude-code-remote__{name}" for name in (
     "create_trigger", "update_trigger", "delete_trigger", "fire_trigger", "get_trigger", "list_triggers",
@@ -58,12 +70,37 @@ CLOUD_UNUSED = [f"mcp__claude-code-remote__{name}" for name in (
     f"mcp__Claude_Docs__{name}" for name in ("batch", "guide", "update", "create", "delete", "export", "query", "read")]
 
 
-def install(repo: Path, deny: list | None = None, all_claude_ai: bool = False, cloud_unused: bool = False) -> dict:
+def shown(server: str) -> str:
+    """The name Claude Code shows for a server, from the one its tools carry: `claude_ai_Google_Drive` is the
+    connector "claude.ai Google Drive" (an underscore in a connector's tool name may have been a space or not; a
+    space is the guess, and the `mcp__` rule written beside it holds either way)."""
+    return "claude.ai " + server[len("claude_ai_"):].replace("_", " ") if server.startswith("claude_ai_") else server
+
+
+def unused_servers(repo: Path, projects: Path = Path.home() / ".claude" / "projects") -> dict:
+    """The MCP servers whose tools the last WINDOW sessions of `repo` were offered and never called (tools.unused's
+    window and readers). A server with one call is never in it, nor one in KEEP_SERVERS."""
+    unused = settings_merge.piece(settings_merge.find_piece("tools.unused") / "install.py")
+    window = unused.sessions(Path(repo).resolve(), Path(projects))
+    paths = [path for session in window for path in session]
+    servers = {name.split("__")[1] for name in unused.offered(paths) if name.startswith("mcp__") and name.count("__") >= 2}
+    called = set(unused.calls_made(paths)["mcp_servers"]) if paths else set()
+    cut = sorted(servers - called - KEEP_SERVERS)
+    return {"sessions": len(window), "offered": sorted(servers), "called": sorted(called & servers), "cut": cut}
+
+
+def install(repo: Path, deny: list | None = None, all_claude_ai: bool = False, cloud_unused: bool = False,
+            unused: bool = False, projects: Path = Path.home() / ".claude" / "projects") -> dict:
     repo, names = Path(repo).resolve(), [str(name).strip() for name in deny or []]
-    if not repo.is_dir() or not (names or all_claude_ai or cloud_unused) or "" in names:
-        raise SystemExit("REFUSED: give a repo that is a folder, and --deny with a server's name, --all-claude-ai or --cloud-unused. Nothing was written.")
+    if not repo.is_dir() or not (names or all_claude_ai or cloud_unused or unused) or "" in names:
+        raise SystemExit("REFUSED: give a repo that is a folder, and --deny with a server's name, --all-claude-ai, --cloud-unused or --unused. Nothing was written.")
     if cloud_unused:
         settings_merge.merge(repo, deny=CLOUD_UNUSED)
+    if unused:
+        cut = unused_servers(repo, projects)["cut"]
+        names += [shown(server) for server in cut]
+        if cut:                                              # reaches a server the host hands the session itself too
+            settings_merge.merge(repo, deny=[f"mcp__{server}" for server in cut])
     target = repo / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {"$schema": settings_merge.SCHEMA}
     held = settings.get("deniedMcpServers") or []
@@ -113,6 +150,25 @@ def selftest() -> int:
         bad.append("a repo that is no folder was installed into")
     except SystemExit:
         pass
+    lived, projects = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+    folder = projects / re.sub(r"[^A-Za-z0-9]", "-", str(lived.resolve()))
+    folder.mkdir()
+    offer = {"type": "attachment", "attachment": {"type": "deferred_tools_delta", "addedNames": [
+        "mcp__claude_ai_Gmail__search", "mcp__linear__list", "mcp__github__get_me", "mcp__Claude_Docs__read", "Read"]}}
+    call = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "mcp__linear__list", "input": {}}]}}
+    (folder / "s1.jsonl").write_text(json.dumps(offer) + "\n" + json.dumps(call) + "\n", encoding="utf-8")
+    found = unused_servers(lived, projects)
+    bad += [f"--unused cut {found['cut']}, not Claude_Docs and claude_ai_Gmail"] * (found["cut"] != ["Claude_Docs", "claude_ai_Gmail"])
+    install(lived, unused=True, projects=projects)
+    install(lived, unused=True, projects=projects)
+    now = json.loads((lived / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    by_name = [e.get("serverName") for e in now.get("deniedMcpServers", [])]
+    bad += [f"--unused denied {by_name} by name"] * (by_name != ["Claude_Docs", "claude.ai Gmail"])
+    rules = now.get("permissions", {}).get("deny", [])
+    bad += [f"--unused wrote the rules {rules}"] * (sorted(rules) != ["mcp__Claude_Docs", "mcp__claude_ai_Gmail"])
+    empty = Path(tempfile.mkdtemp())
+    install(empty, unused=True, projects=projects)
+    bad += ["--unused with no transcripts denied something"] * bool(json.loads((empty / ".claude" / "settings.json").read_text(encoding="utf-8")).get("deniedMcpServers"))
     for item in bad:
         print("  " + item)
     print("TOOLS CONNECTORS FAILED" if bad else "TOOLS CONNECTORS OK (two documented settings written, merged, nothing doubled)")
@@ -126,12 +182,13 @@ if __name__ == "__main__":
     ap.add_argument("--deny", nargs="+", metavar="NAME", help="an MCP server or claude.ai connector, by the name Claude Code shows")
     ap.add_argument("--all-claude-ai", action="store_true", help="no claude.ai connector loads in this repo")
     ap.add_argument("--cloud-unused", action="store_true", help="deny the cloud host's tools a coding session never calls")
+    ap.add_argument("--unused", action="store_true", help="deny the MCP servers this repo's last sessions were offered and never called")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
         sys.exit(selftest())
     if a.repo is None:
         ap.error("a repo is required (or --selftest)")
-    done = install(a.repo, a.deny, a.all_claude_ai, a.cloud_unused)
+    done = install(a.repo, a.deny, a.all_claude_ai, a.cloud_unused, a.unused)
     print("tools.connectors: denied " + (", ".join(e.get("serverName", "?") for e in done.get("deniedMcpServers", []) if "serverName" in e) or "none by name")
           + ("; every claude.ai connector off" if done.get("disableClaudeAiConnectors") else ""))
