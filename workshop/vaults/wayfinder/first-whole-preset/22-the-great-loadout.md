@@ -117,6 +117,25 @@ hermes-agent issue 535); repomix code-compress (repomix.com/guide/code-compress)
 "Maximizing the value of your Claude Code sessions"; LLMLingua (arxiv 2310.05736); Lost in the Middle (arxiv
 2307.03172); Anthropic "Effective context engineering for AI agents".
 
+## Wave 5 (2026-11-25): a helper's start is its tool list. subagents.lean, -85% 5 v 5
+Probe (a helper that only replies "ok", start tokens): cloud chat general-purpose 54,308, Explore 53,750,
+claude-code-guide (5 tools) 22,057. Headless: general-purpose 16,394, lean-reader (Read, Grep, Glob, Bash) 3,881.
+Race, headless haiku, task t3 (count loadout/ files calling settings_merge.merge(; truth 55), 5 v 5, the same lead
+calling both: lean-reader 5/5 right, median 3,515 units (1-hour writes 2x); general-purpose 5/5, median 22,708;
+-85%, ranges apart (3,492-6,003 vs 22,080-30,966). Bin: SAVES-NEW (Gate 2: Claude Code documents `tools:` in agent
+files; no GithubMaster piece set it). Built: `loadout/kits/limit/subagents/subagents.lean` (lean-reader, lean-worker),
+added to lean-long (pieces + workflow step 3). Single point of failure: one short read-only task; a task needing
+web or MCP must use general-purpose.
+
+Decider run (wave 6, 2026-11-25): wide reading (14 pieces of lean-long.json, read each install.py docstring, name
+the ones stating a measured %; truth N=14, tools.lean, compact.window, subagents.lean), sonnet lead, 5 v 5, order
+alternating. Both helper types ran on haiku (the lead named no model; the platform picked haiku for both).
+lean-reader 5/5 right, median 27k units (range 21k-36k); general-purpose 5/5, median 50k (41k-57k): -45%, no run
+overlapped. Reading: the saving is a fixed ~20k a helper start, so it shrinks as the helper reads more; still
+SAVES-NEW on both tasks. Seen in passing: the sonnet lead cost ~8x both helpers together ($0.063-0.067 v
+$0.006-0.009 a run), so the lead's own turns, not helpers, decide this kind of run. Scripts: scratchpad only
+(race.py, score.py; the scorer was first run on wave 5's runs and read them right).
+
 ## Open, next waves
 - w2 reverse-engineer: classify every catalogued skill's mechanism by reading (rule / check / format / script /
   workflow), bench one representative per class 5 v 5, log `reverse-log.tsv` (skill, mechanism, row, verdict,

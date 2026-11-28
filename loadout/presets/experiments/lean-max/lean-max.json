@@ -1,0 +1,113 @@
+{
+  "name": "lean-max",
+  "for": "lean-long with every tool but Bash, Read, Edit and Write taken out of the session (ticket 22-lean-max, 2026-11-25). Probe, haiku, no repo: 39,277 start tokens with every tool, 6,997 with these four (settings deny, the same cut as `claude --tools`); in a copy of GithubMaster, hooks on: bare 34,578, lean-long 19,869, lean-max 8,152 before the MCP resource tools were denied too. ToolSearch is denied too, so deferred tools would load whole: WebFetch and graphify's MCP tools are denied by name; graphify is asked through Bash. No subagents (Task denied): each helper starts at ~50k before it reads anything (handoff 2026-11-25).",
+  "pieces": [
+    "deny.base",
+    "tools.lean",
+    "rtk.base",
+    "plugins.lean",
+    "graphify.base",
+    "fractal.base",
+    "fractal.rules",
+    "trim.pointer",
+    "packet.state",
+    "compact.window",
+    "cache.keep",
+    "compact.base"
+  ],
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "12000",
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+    "MAX_MCP_OUTPUT_TOKENS": "8000",
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+    "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
+    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false",
+    "CAVEMAN_DEFAULT_MODE": "ultracave"
+  },
+  "settings": {
+    "promptCacheTtl": "1h",
+    "outputStyle": "Concise",
+    "autoMemoryEnabled": false,
+    "awaySummaryEnabled": false,
+    "skillListingBudgetFraction": 0.03,
+    "permissions": {
+      "deny": [
+        "Agent",
+        "Artifact",
+        "ArtifactComments",
+        "ArtifactData",
+        "CronCreate",
+        "CronDelete",
+        "CronList",
+        "DesignSync",
+        "EnterWorktree",
+        "ExitWorktree",
+        "ListAgents",
+        "ListConnectors",
+        "ListMcpResourcesTool",
+        "ListPlugins",
+        "ListSkills",
+        "McpTaskCheck",
+        "Monitor",
+        "NotebookEdit",
+        "PushNotification",
+        "ReadMcpResourceDirTool",
+        "ReadMcpResourceTool",
+        "ReadNotifications",
+        "ReportFindings",
+        "ScheduleWakeup",
+        "SearchMcpRegistry",
+        "SearchPlugins",
+        "SearchSkills",
+        "SendMessage",
+        "SendUserFile",
+        "ShowOnboardingRolePicker",
+        "Skill",
+        "SuggestConnectors",
+        "SuggestPluginInstall",
+        "SuggestSkills",
+        "Task",
+        "TaskStop",
+        "ToolSearch",
+        "WebFetch",
+        "WebSearch",
+        "Workflow",
+        "mcp__graphify"
+      ]
+    }
+  },
+  "judged": {
+    "compact.base": "a compaction's summary is told what to keep (Max's rulings word for word, what is open), so less is read again after it",
+    "CAVEMAN_DEFAULT_MODE": "shorter replies; the caveman rules exempt code, commands, commits and anything written to a file",
+    "outputStyle": "shorter replies; corrections and error output keep their full length",
+    "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more)",
+    "left out: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70": "compacting earlier means more compactions, and each one rebuilds the cache, the largest cost line (51-62% in task 3)",
+    "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest",
+    "permissions.deny": "a tool never called still costs its schema on every turn; the long task called only Bash, Read, Edit and Grep in 816 turns (ticket 20)"
+  },
+  "workflow": [
+    "PRESET lean-max (whole; slower is allowed, more usage is not)",
+    "1. Locate with cards: `fractal.py find`, then `open` one card down. Read by line range, never a whole big file.",
+    "2. Fewer turns: batch independent reads and commands into one message. Every turn re-reads the whole prefix.",
+    "3. Wide reading: one Bash command that prints only what is needed (fractal find, graphify query, rg -l). No subagents.",
+    "4. Tests: `pytest -q`; a failing run comes cut to its evidence with a path to the rest. Do not rerun to see more: grep the file.",
+    "5. Task changes: /clear. The state packet brings the work back. No model or effort switch mid-task.",
+    "6. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "outside": [
+    {
+      "needs": "plugin:caveman@caveman",
+      "how": "claude plugin marketplace add JuliusBrussee/caveman, then claude plugin install caveman@caveman"
+    },
+    {
+      "needs": "hand:the graphify server",
+      "how": "the first session in the repo may ask whether to use the servers in .mcp.json: say yes"
+    },
+    {
+      "needs": "hand:a conversation that must carry over",
+      "how": "type /mattpocock-skills:handoff yourself before /clear or a new session: Claude may not start that skill"
+    }
+  ],
+  "leaves_out": "helpers, memory notes, the vault, the commit gate; graphify's map at start (cards do it)"
+}
