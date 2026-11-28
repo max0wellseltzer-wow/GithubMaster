@@ -87,7 +87,7 @@ Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, writ
 ### Which preset for which situation
 
 A saving is not universal: what pays on a long session can cost more on a two-prompt one.
-`loadout/presets/use/` holds these; `loadout/presets/experiments/<family>/` holds bench arms (race, cross, heir, syn,
+`loadout/presets/use/` holds these; `loadout/presets/experiments/<family>/` holds bench arms (race, cross, heir, syn, x, x22, lean-max,
 t20, t22), each testing one idea against a `use/` preset. A preset is named by its file name alone, in any folder.
 
 | Situation | Preset | Why (its own `for`) |

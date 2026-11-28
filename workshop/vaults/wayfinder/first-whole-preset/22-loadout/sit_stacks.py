@@ -89,7 +89,7 @@ ARMS = {
 
 def bare_tools():
     """No pieces, only lean-max's deny list: the tool cut alone."""
-    p = json.loads((G / "loadout/presets/lean-max.json").read_text(encoding="utf-8"))
+    p = json.loads((G / "loadout/presets/experiments/lean-max/lean-max.json").read_text(encoding="utf-8"))
     return {"name": "bare-tools", "for": "lean-max's tool deny list alone", "pieces": [], "env": {},
             "settings": {"permissions": p["settings"]["permissions"]}, "workflow": ["PRESET bare-tools"]}
 
