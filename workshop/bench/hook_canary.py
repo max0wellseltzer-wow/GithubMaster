@@ -108,7 +108,8 @@ def prepare(folder: Path, names: list[str]) -> None:
     subprocess.run(["git", "init", "-q", str(folder)], capture_output=True)
     (folder / "a.txt").write_text("APPLE\n", encoding="utf-8")
     (folder / "b.txt").write_text("BANANA\n", encoding="utf-8")
-    hook = folder / ".claude" / "hooks" / "canary_hook.py"
+    (folder / "hooklog.jsonl").unlink(missing_ok=True)   # a reused --dir must not feed the last run's log into scene one
+    hook =folder / ".claude" / "hooks" / "canary_hook.py"
     hook.parent.mkdir(parents=True, exist_ok=True)
     hook.write_text(HOOK, encoding="utf-8")
     command = f'python3 -B "{hook}"'
@@ -169,10 +170,12 @@ def effects(scene: str, rows: list[dict], seen: list[dict]) -> dict[str, tuple[i
         return {"clear: SessionEnd:clear then SessionStart:clear": (int({"SessionEnd:clear", "SessionStart:clear"} <= labels), "")}
     if scene == "block":
         free = result.get("num_turns") == 0 and not result.get("total_cost_usd")
-        return {"block: no model call, cost 0": (int(free), f"turns {result.get('num_turns')} cost {result.get('total_cost_usd')}"),
-                "block: Stop not fired": (int(not any(l.startswith("Stop") for l in labels)), "")}
+        held = "UserPromptSubmit" in labels          # else "Stop not fired" would hold for a run that never started
+        return {"block: no model call, cost 0": (int(free and held), f"turns {result.get('num_turns')} cost {result.get('total_cost_usd')}"),
+                "block: Stop not fired": (int(held and not any(l.startswith("Stop") for l in labels)), "")}
     if scene == "deny":
-        denied = bool(result.get("permission_denials")) or "CANARY-DENY-77" in json.dumps(rows)
+        # a -p run can refuse Bash on its own (permission mode); only the hook's reason text proves the hook did it
+        denied = "CANARY-DENY-77" in json.dumps([r for r in rows if r.get("type") == "user"])
         return {"deny: the command is refused": (int(denied), f"denials {len(result.get('permission_denials') or [])}")}
     if scene == "rewrite":
         return {"rewrite: updatedInput reads the other file": (int("BANANA" in said.upper()), said[:40].replace("\t", " "))}
@@ -260,9 +263,12 @@ def selftest() -> int:
             elif prompt == "/clear":
                 fire += [{"hook_event_name": "SessionEnd", "reason": "clear"}, {"hook_event_name": "SessionStart", "source": "clear"}]
             elif "UserPromptSubmit" in resp:
+                fire.append({"hook_event_name": "UserPromptSubmit", "prompt": prompt})
                 rows.append({"type": "result", "num_turns": 0, "total_cost_usd": 0})
             elif "Bash" in prompt:
                 fire.append({"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {}})
+                why = json.dumps(resp.get("PreToolUse:Bash", {}).get("hookSpecificOutput", {}).get("permissionDecisionReason", "denied by mode"))
+                rows.append({"type": "user", "message": {"content": [{"type": "tool_result", "content": why}]}})
                 rows.append({"type": "result", "num_turns": 2, "total_cost_usd": 0.004, "permission_denials": [{}]})
             else:
                 rows.append({"type": "result", "num_turns": 1, "total_cost_usd": 0.003, "result": "BANANA" if "Read" in prompt else "OK"})
@@ -284,6 +290,13 @@ def selftest() -> int:
         bad += [f"a dropped cold field was not shown: {lines}"] * (not any("-context_tokens" in l for l in lines)
                                                                    or not any("cold fields: 1 -> 0" in l for l in lines))
         bad += ["hook-fields.txt does not hold both versions"] * (sorted(cli_levers.stored(store)) != ["9.0.1", "9.0.2"])
+        reused, _ = canary(tmp / "g", run=fake, names=["SessionStart"])
+        bad += ["a reused folder fed the last run's log into scene one"] * \
+            (reused != rows or hooklog(tmp / "g", 0)[1] != hooklog(tmp / "h", 0)[1])
+        mode = [{"type": "user", "message": {"content": [{"type": "tool_result", "content": "denied by mode"}]}},
+                {"type": "result", "permission_denials": [{}]}]
+        bad += ["a deny the hook did not give counted as the hook's"] * effects("deny", mode, [])["deny: the command is refused"][0]
+        bad += ["Stop not fired counted for a block run that never fired"] * effects("block", [], [])["block: Stop not fired"][0]
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     for item in bad:
