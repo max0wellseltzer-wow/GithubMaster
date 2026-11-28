@@ -33,6 +33,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve()      # the root, whether this was copied into .claude/hooks/ or runs where it lives
@@ -46,9 +47,10 @@ EDITING = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 GONE = "-"
 
 # Files coding agents read as standing instructions. Matched without case (Windows).
-RULE_NAMES = {"claude.md", "claude.local.md", "agents.md", "agent.md", "gemini.md", ".cursorrules",
-              ".windsurfrules", ".clinerules", "copilot-instructions.md"}
-RULE_DIRS = (".claude/rules/", ".cursor/rules/", ".github/instructions/", ".clinerules/")
+RULE_NAMES = {"claude.md", "claude.local.md", "agents.md", "agent.md", "agents.override.md", "gemini.md",
+              ".cursorrules", ".windsurfrules", ".clinerules", ".roorules", "copilot-instructions.md"}
+RULE_DIRS = (".claude/rules/", ".cursor/rules/", ".github/instructions/", ".clinerules/", ".windsurf/rules/",
+             ".kiro/steering/")
 
 
 def is_rule_file(rel: str) -> bool:
@@ -241,18 +243,53 @@ def wire(settings: dict) -> dict:
 def install(repo: Path) -> None:
     repo = repo.resolve()
     dest = repo / SELF
+    target = repo / ".claude/settings.json"
+    try:   # read it first: a file that does not parse (a BOM, a comment) is left alone, not crashed on or rewritten
+        settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    except ValueError:
+        raise SystemExit("REFUSED: .claude/settings.json does not parse, so nothing was installed or changed")
     dest.parent.mkdir(parents=True, exist_ok=True)
     if Path(__file__).resolve() != dest.resolve():
         shutil.copyfile(Path(__file__).resolve(), dest)
-    target = repo / ".claude/settings.json"
-    settings = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
     target.write_text(json.dumps(wire(settings), indent=2) + "\n", encoding="utf-8")
     (repo / ".git" / NOTE_DIR / "existing.txt").unlink(missing_ok=True)   # from an earlier version; no longer used
+
+
+def selftest() -> int:
+    bad, home = [], Path(tempfile.mkdtemp())
+    for name in ("agents.override.md", ".roorules", "AGENTS.md", ".windsurf/rules/a.md", ".kiro/steering/b.md"):
+        bad += ["a standing-instruction file was not treated as one: " + name] * (not is_rule_file(name))
+    bad += ["an ordinary file was treated as a rule file"] * is_rule_file("src/app.py")
+    (home / ".claude").mkdir()
+    settings = home / ".claude" / "settings.json"
+    settings.write_bytes(b'\xef\xbb\xbf{"permissions": {"allow": []}}')           # a BOM, as Windows editors write it
+    try:
+        install(home)
+        bad += ["a settings.json with a BOM was not wired"] * ("hooks" not in json.loads(settings.read_text(encoding="utf-8-sig")))
+    except Exception as crash:                                               # the traceback this used to die with
+        bad += ["a settings.json with a BOM crashed the installer: " + type(crash).__name__]
+    broken = b'{"permissions": {"allow": [  // not JSON'
+    settings.write_bytes(broken)
+    hook = home / SELF
+    hook.unlink(missing_ok=True)
+    try:
+        install(home)
+        bad += ["a settings.json that does not parse was installed over"]
+    except SystemExit as refused:
+        bad += ["a refused install changed settings.json"] * (settings.read_bytes() != broken)
+        bad += ["a refused install did not say why"] * ("does not parse" not in str(refused))
+        bad += ["a refused install still copied the hook"] * hook.exists()
+    for item in bad:
+        print("  " + item)
+    print("RULE GUARD FAILED" if bad else "RULE GUARD OK")
+    return 1 if bad else 0
 
 
 def main() -> int:
     global ROOT
     sys.stdout.reconfigure(encoding="utf-8")
+    if "--selftest" in sys.argv:
+        return selftest()
     if "--install" in sys.argv:
         install(Path(sys.argv[sys.argv.index("--install") + 1]))
         return 0
