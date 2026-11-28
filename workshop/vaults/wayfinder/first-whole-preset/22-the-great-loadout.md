@@ -182,6 +182,40 @@ $0.0039 for both runs. One run: proves the path works, not a saving.
 Not done: one runner. run.lean/leanp.py and budget.lean/lean_p.py overlap; leanp is cheaper (-81% v -57%) because
 it drops setting sources; one should call the other.
 
+## Wave 8 (2026-11-27): a long job, and what a start re-saves
+Start (item 2): a logging proxy (scratchpad w9/logproxy.py) and cache_probe --drift on two starts. Hook text lands in
+a system message after the user's first prompt, so it can never be read from cache across sessions; the start's
+first 10,729 tokens (tools, system prompt) are read, ~6,700 re-saved each new session (the prompt, the hook text,
+an environment block with a per-session scratchpad path). Found: RTK's line and the map printed twice at every start
+(presetGHM's local apply carried .claude/hooks copies of hooks settings.json already runs by kit path). Fixed
+(cdab797: a local apply skips a hook the repo runs by any path); re-saved at start 6,019 -> 5,702.
+Long job (item 1): 8 messages of one real job (build budget.tally: tally.py, its CLI, dedupe, install.py, two
+selftests) in a worktree of a throwaway clone, haiku, graded after by 12 hidden tests (verified: a reference passes
+12/12, an empty copy 0/12). Session cost = the last result's total_cost_usd (it is the session so far).
+First bench, one `claude -p --resume` process per message: hooks looked to cost +31%. Wrong: SessionStart hooks
+re-ran on every resume (15 times, 26.7k characters). Redone as one process fed 8 messages (stream-json), as a chat
+is. Medians of 3, all 36 sessions 12/12:
+
+| arm | $ | v stock | range |
+|---|---|---|---|
+| leanp (resume chain) | 0.0118 | -49% | 0.0112-0.0163 |
+| as-is, Stop check_gate off | 0.0159 | -31% | 0.0137-0.0168 |
+| as-is, hooks off | 0.0168 | -27% | 0.0163-0.0171 |
+| as-is (lean-long + repo settings) | 0.0181 | -22% | 0.0163-0.0201 |
+| stock (no setting sources) | 0.0231 | | 0.0226-0.0284 |
+
+Each other hook group off (SessionStart, idle_handoff, state_packet, trim_pointer, RTK, the edit guards): -1% to
+-10% v as-is, every range overlapping as-is. Heavy job (the same 8 plus 4 big-output messages: git log --stat,
+a repo-wide grep, a 22-function file, every selftest), 18 sessions 12/12: leanp -57%, as-is -34%, hooks off -35%,
+RTK off -35%, trim_pointer off -31% (it saves ~5%, ranges overlap), stock 0.0326.
+Mechanism: the saving is the settings (fewer tools, Skill denied, output caps such as BASH_MAX_OUTPUT_LENGTH, which
+already cut a big output before trim_pointer sees it). The hooks are neutral on tokens here and cost time: the Stop
+gate runs every selftest after each turn (as-is 515s a job, hooks off 62s).
+Bins: SAVES-NEW leanp on a long job (-49%, -57%; first arm past 50% on one). SAVES-KNOWN lean-long's settings (-22%,
+-34%). OPEN-WITH-DECIDER each hook group (n=3 cannot split a 5-10% effect; a job built for each hook's case is the
+decider: idle past an hour for idle_handoff, a compaction for compact_keep, a failing check for the gate).
+Single point of failure: one job, haiku, short outputs on the first; sonnet not run.
+
 ## Open, next waves
 - w2 reverse-engineer: classify every catalogued skill's mechanism by reading (rule / check / format / script /
   workflow), bench one representative per class 5 v 5, log `reverse-log.tsv` (skill, mechanism, row, verdict,
