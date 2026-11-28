@@ -679,3 +679,7 @@
 2026-11-28T14:11 | /home/user/GithubMaster/.claude/worktrees/wfix | haiku | 1/1 right | 0 no key | 0 no answer | 4,821,220 tokens | 855 s | $0.18 | headroom-exam.toml d0d6ea331103 | arm s22-top5
 2026-11-28T14:26 | /home/user/GithubMaster/.claude/worktrees/wfix | haiku | 1/1 right | 0 no key | 0 no answer | 4,328,347 tokens | 883 s | $0.19 | headroom-exam.toml d0d6ea331103 | arm s22-all
 2026-11-28T14:29 | /home/user/GithubMaster/.claude/worktrees/wfix | haiku | 1/1 right | 0 no key | 0 no answer | 4,534,019 tokens | 1602 s | $0.18 | headroom-exam.toml d0d6ea331103 | arm s22-all
+2026-11-28T17:21 | /home/user/GithubMaster | haiku | 4/5 right | 0 no key | 0 no answer | 951,413 tokens | 88 s | $0.03 | recall-exam.toml a26603da0168 | arm bare
+2026-11-28T17:23 | /home/user/GithubMaster | haiku | 4/5 right | 0 no key | 0 no answer | 800,039 tokens | 71 s | $0.03 | recall-exam.toml a26603da0168 | arm bare
+2026-11-28T17:24 | /home/user/GithubMaster | haiku | 5/5 right | 0 no key | 0 no answer | 334,486 tokens | 60 s | $0.01 | recall-exam.toml a26603da0168 | arm lean-bone
+2026-11-28T17:25 | /home/user/GithubMaster | haiku | 3/5 right | 0 no key | 0 no answer | 383,728 tokens | 80 s | $0.02 | recall-exam.toml a26603da0168 | arm x-apex
