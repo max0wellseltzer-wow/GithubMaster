@@ -40,11 +40,7 @@ FLOOR = {"CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS": "100000"}
 def install(repo: Path) -> dict:
     repo = Path(repo).resolve()
     settings_merge.env(repo, FLOOR)
-    target = repo / ".claude" / "settings.json"
-    settings = json.loads(target.read_text(encoding="utf-8-sig"))
-    settings.update({key: value for key, value in KEYS.items() if key not in settings})
-    settings_merge.save(target, settings)
-    return settings
+    return settings_merge.setting(repo, KEYS)            # a key the repo set itself is kept
 
 
 def selftest() -> int:

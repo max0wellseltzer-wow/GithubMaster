@@ -298,13 +298,20 @@ def levers(repo: Path, parsed: dict, entries: list, environ: dict | None = None,
     window = merged.get("autoCompactWindow") or env.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW")
     pct = env.get("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE") or (start or {}).get("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE")
     size = env.get("GHM_HANDOFF_SIZE", "270000")
-    if handoff and merged.get("autoCompactEnabled") is not False and str(window).isdigit() and str(pct).isdigit() and size.isdigit():
+    # a copy of idle_handoff.py with limit() holds the stop 40,000 under the window it reads, whatever GHM_HANDOFF_SIZE says
+    # (cache.handoff, wave 1): only an older copy, which holds it at GHM_HANDOFF_SIZE alone, can come after compaction
+    copy = Path(repo) / ".claude" / "hooks" / "idle_handoff.py"
+    adapts = copy.is_file() and "def limit(repo" in copy.read_text(encoding="utf-8", errors="replace")
+    if handoff and not adapts and merged.get("autoCompactEnabled") is not False and str(window).isdigit() and str(pct).isdigit() and size.isdigit():
         threshold = (int(window) - 20000) * int(pct) // 100
         if threshold < int(size):
             out.append(f"clash       compaction comes at {threshold:,} tokens ((autoCompactWindow {int(window):,} - 20,000) x {pct}%), "
                        f"before cache.handoff's size check at {int(size):,} (GHM_HANDOFF_SIZE): the handoff never speaks "
                        f"for size. Lower GHM_HANDOFF_SIZE or raise the window")
     fraction = merged.get("skillListingBudgetFraction")
+    if isinstance(fraction, (int, float)) and fraction <= 0:      # seen live 2026-11-28 (2.1.332): outputStyle, window, env all gone
+        out.append(f"setting     skillListingBudgetFraction is {fraction}: the CLI refuses it and drops the whole settings file that "
+                   f"holds it, every other key and limit with it (only a text-mode -p warns, on stderr; stream-json says nothing). Use 0.001 or leave the key out")
     if isinstance(fraction, (int, float)) and fraction > SKILLS:
         out.append(f"setting     skillListingBudgetFraction is {fraction}: that lets the skill listing grow to {fraction:.0%} of "
                    f"the context, {fraction / SKILLS:g} times the default {SKILLS}; it is no cap")
@@ -573,6 +580,10 @@ def selftest() -> int:
                        "Stop": [{"hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/idle_handoff.py"', "timeout": short}]}]}}
         hosted = {HOSTED: "1", "PATH": os.environ.get("PATH", ""), "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "92"}
         lines = levers(ws, planted, [], environ={**hosted, "GHM_HANDOFF_DIR": "/proc/nope"}, start=dict(hosted), procs=[(4000.0, False), (10.0, False)])
+        (ws / ".claude" / "hooks").mkdir(parents=True, exist_ok=True)
+        (ws / ".claude" / "hooks" / "idle_handoff.py").write_text("def limit(repo):\n    return 217600\n", encoding="utf-8")
+        adapted = levers(ws, planted, [], environ=dict(hosted), start=dict(hosted), procs=[])
+        (ws / ".claude" / "hooks" / "idle_handoff.py").unlink()
 
         def has(word: str, part: str) -> bool:
             return any(line.startswith(word) and part in line for line in lines)
@@ -583,7 +594,10 @@ def selftest() -> int:
                   ("a limit other than the installer's is told", has("limit", "timeout 90")),
                   ("idleCompaction beside the idle handoff is a clash", has("clash", "idleCompaction")),
                   ("257,600 under 270,000 is a clash", has("clash", "257,600")),
+                  ("a listing fraction of 0 drops its settings file", any(line.startswith("setting") and "drops the whole" in line
+                                                                          for line in levers(ws, {**planted, "skillListingBudgetFraction": 0}, [], environ=dict(hosted), start=dict(hosted), procs=[]))),
                   ("a 0.03 listing fraction is not a cap", has("setting", "no cap")),
+                  ("a handoff copy that holds 40,000 under the window is no clash", not any("257,600" in line for line in adapted)),
                   ("ENABLE_TOOL_SEARCH=false is told", has("setting", "ENABLE_TOOL_SEARCH")),
                   ("a handoff folder that is not there is told", has("folder", "/proc/nope")),
                   ("a timer past its limit is stray, a young one is not", has("stray", "1 idle timers")),
