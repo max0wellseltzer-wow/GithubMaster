@@ -1034,7 +1034,7 @@ def exam_talk(repo: Path, steps: list[dict], model: str, sources: str = "project
     {"fresh": True} ends the process, so the next prompt starts a new one in the same folder; {"run": f} calls
     f(repo, {"session": id, "transcript": path}) between two prompts, with no model call. Returns one exam_read result
     per prompt sent, each `usage` that turn alone (so costs add up across a /clear) with its turn number and role."""
-    given, out, talker, last, idle = exam_home(env), [], None, {}, 0
+    given, out, talker, last, idle, carry = exam_home(env), [], None, {}, 0, {}
     words = sitter(repo, model, sources, build, settings, implements, effort, budget, ("--input-format", "stream-json", *more))
     if any(str(step.get("say", "")).startswith("/") for step in steps):
         # --disable-slash-commands turns /compact and /clear away too ("isn't available in this environment", seen live
@@ -1049,8 +1049,8 @@ def exam_talk(repo: Path, steps: list[dict], model: str, sources: str = "project
                 idle = step["wait"]
             elif "fresh" in step:
                 talker = talker.close() if talker else None
-            elif "run" in step:
-                step["run"](repo, last)
+            elif "run" in step:                 # what a step says of itself (a carry's cost) goes in the next row
+                carry = {**carry, **(step["run"](repo, last) or {})}
             else:
                 talker, start = talker or spawn(words, repo, given), time.time()
                 text, why = talker.say(step["say"], 7200 if build else 1800)
@@ -1063,7 +1063,8 @@ def exam_talk(repo: Path, steps: list[dict], model: str, sources: str = "project
                 got["usage"].update({"turn": len(out) + 1, "role": step.get("role", "say"), "transcript_seen": True,
                                      "effort": effort, "config": "temp" if given.get("CLAUDE_CONFIG_DIR") == str(BENCH_HOME) else "home",
                                      "levers": {name: given[name] for name in LEVERS if name in given},
-                                     **({"stop": why, "error": True} if why else {})})
+                                     **carry, **({"stop": why, "error": True} if why else {})})
+                carry = {}
                 if step.get("role") in ("compact", "clear") and re.search(r"isn't available|not available|unknown (slash )?command", got["reply"], re.I):
                     why = "cut refused"                     # a cut that was not made is no cut: the rest would read as recall
                     got["usage"].update({"stop": why, "error": True})
@@ -1087,7 +1088,7 @@ def exam_talk(repo: Path, steps: list[dict], model: str, sources: str = "project
 HANDOFF_ASK = ("Write a handoff note for a fresh session that will know nothing of this conversation: every fact, "
                "decision, constraint and open task it needs to go on. Save it as handoffs/handoff.md, then reply done.")
 PICKUP = "First read the newest note in the handoffs folder of this repository. "
-BETWEEN = ("none", "compact", "clear", "handoff", "note", "fresh")
+BETWEEN = ("none", "compact", "clear", "handoff", "note", "fresh", "late")
 FILLER = "ledger window packet cache summary request context compaction hook piece stack preset bench receipt".split()
 
 
@@ -1097,6 +1098,27 @@ def code_note(repo: Path, last: dict) -> None:
     subprocess.run([sys.executable, "-S", "-B", str(APPLY.settings_merge.find_piece("cache.handoff") / "idle_handoff.py"), "start",
                     last.get("transcript") or "", str(repo)], cwd=repo, capture_output=True, timeout=300,
                    env={**os.environ, "GHM_HANDOFF_DIR": str(repo / "handoffs")})
+
+
+def late_note(repo: Path, last: dict) -> dict:
+    """cache.handoff's note for a session that ended without one (`idle_handoff.py finish`): code writes the block,
+    one headless haiku run fills the sections. Returns what that run cost and whether the note passed closing."""
+    (repo / "handoffs").mkdir(exist_ok=True)
+    done = subprocess.run([sys.executable, "-S", "-B", str(APPLY.settings_merge.find_piece("cache.handoff") / "idle_handoff.py"), "finish",
+                           last.get("transcript") or "", str(repo)], cwd=repo, capture_output=True, text=True, timeout=1200,
+                          env={**exam_home(None), "GHM_HANDOFF_DIR": str(repo / "handoffs")})
+    cost = re.search(r"cost \$([\d.]+)", done.stdout)
+    return {"carry_cost_usd": float(cost.group(1)) if cost else None, "carry_whole": done.returncode == 0}
+
+
+def drop_section(title: str):
+    """A step that cuts the section `## <title>` (to the next heading) out of every note in handoffs/: leave-one-out."""
+    def cut(repo: Path, last: dict) -> dict:
+        for note in (repo / "handoffs").glob("*.md"):
+            text = note.read_text(encoding="utf-8", errors="replace")
+            note.write_text(re.sub(r"(?ms)^## " + re.escape(title) + r"\s*$.*?(?=^## |\Z)", "", text), encoding="utf-8")
+        return {"dropped": title}
+    return cut
 
 
 def talk_plan(q: dict, between: str = "none", gap_s: float = 0, fill: int = 0, closed: Path | None = None) -> list[dict]:
@@ -1115,21 +1137,25 @@ def talk_plan(q: dict, between: str = "none", gap_s: float = 0, fill: int = 0, c
     for part in range(-(-fill // 9000) if fill else 0):          # a filler line is about 30 tokens
         lines = [f"{part:02d}-{n:04d} " + " ".join(rng.choice(FILLER) + str(rng.randint(0, 999)) for _ in range(9)) for n in range(300)]
         steps.append({"say": "Background log, part of the record. Reply with the single word OK.\n" + "\n".join(lines), "role": "fill"})
+    if between == "note" or (between == "handoff" and q.get("started")):   # `started`: the session fills cache.handoff's note
+        steps.append({"run": code_note})
     if between == "handoff":
         steps.append({"say": q.get("handoff", HANDOFF_ASK), "role": "handoff"})
-    if between == "note":
-        steps.append({"run": code_note})
+    if q.get("drop") and between in ("handoff", "note"):                     # leave-one-section-out, cut by code
+        steps.append({"run": drop_section(q["drop"])})
     if gap_s:
         steps.append({"wait": gap_s})
-    if between == "compact":
-        steps.append({"say": "/compact", "role": "compact"})
+    if between == "compact":                                                  # `compact`: the command with instructions
+        steps.append({"say": q.get("compact", "/compact"), "role": "compact"})
     if between in ("clear", "handoff", "note"):
         steps.append({"say": "/clear", "role": "clear"})
-    if between == "fresh":
+    if between in ("fresh", "late"):
         steps.append({"fresh": True})
+    if between == "late":                                                     # the note written afterwards, then a new process
+        steps.append({"run": late_note})
     if closed:
         steps.append({"run": lambda repo, last: closed.write_text("closed", encoding="utf-8")})
-    ask = (q.get("pickup", PICKUP) if between in ("handoff", "note") else "") + q["ask"]
+    ask = (q.get("pickup", PICKUP) if between in ("handoff", "note", "late") else "") + q["ask"]
     return steps + [{"say": ask + ("\n\nEnd with one line that holds only the answer." if q.get("pick") else ""), "role": "ask"}]
 
 
