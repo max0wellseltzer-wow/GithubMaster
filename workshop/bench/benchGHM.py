@@ -496,14 +496,27 @@ def skill_lists(repo: Path) -> tuple[int, int]:
     return len(names), size
 
 
-def selftests() -> list[tuple[str, bool]]:
+SELFTEST_LIMIT = 300      # seconds: one hung selftest must not stall the whole run, or its STACKS.md
+
+
+def piece_selftests(root: Path = G, limit: int = SELFTEST_LIMIT) -> list[tuple[str, bool]]:
     out = []
-    for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]):
+    for path in sorted([*root.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (root / kind).rglob("*.py"))]):
         if "def selftest(" in path.read_text(encoding="utf-8", errors="replace"):
-            done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
-                                  encoding="utf-8", errors="replace",       # a session's project dir would aim a selftest's hooks at the real repo
-                                  env={k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"})
-            out.append((path.relative_to(G).as_posix(), done.returncode == 0))
+            try:
+                done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
+                                      encoding="utf-8", errors="replace",       # a session's project dir would aim a selftest's hooks at the real repo
+                                      env={k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"},
+                                      timeout=limit)
+                passed = done.returncode == 0
+            except subprocess.TimeoutExpired:      # run() kills the child before raising: a hang counts as a failure
+                passed = False
+            out.append((path.relative_to(root).as_posix(), passed))
+    return out
+
+
+def selftests() -> list[tuple[str, bool]]:
+    out = piece_selftests()
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))
@@ -513,7 +526,17 @@ def selftests() -> list[tuple[str, bool]]:
     out.append(("bench --armer", armer_selftest()))
     out.append(("bench --paired", paired_selftest()))
     out.append(("bench --startgate", startgate_selftest()))
+    out.append(("bench --stall", stall_selftest()))
     return out
+
+
+def stall_selftest() -> bool:
+    """A selftest that hangs is listed as failed once SELFTEST_LIMIT passes, and the others still run."""
+    with tempfile.TemporaryDirectory(prefix="stall-test-", ignore_cleanup_errors=True) as tmp:
+        root = Path(tmp)
+        (root / "hang.py").write_text('import time\ndef selftest(): pass\nif __name__ == "__main__":\n    time.sleep(600)\n', encoding="utf-8")
+        (root / "fine.py").write_text('def selftest(): pass\nif __name__ == "__main__":\n    pass\n', encoding="utf-8")
+        return piece_selftests(root, limit=3) == [("fine.py", True), ("hang.py", False)]
 
 
 WORK = ".claude/worktrees/bench"      # where the desktop app puts a session's worktree: under the main checkout
@@ -871,7 +894,7 @@ def exam_grade(answer: str, truth: str, tolerance: float = 0.0) -> bool:
         return re.sub(r"\s+", " ", re.sub(r"^[`*\"'\s]+|[`*\"'\s.]+$", "", text)).lower()
     said, true = plain(answer), plain(truth)
     if re.fullmatch(r"-?\d+(\.\d+)?", true):
-        number = re.search(r"-?\d+(\.\d+)?", said)
+        number = re.search(r"-?\d+(\.\d+)?", re.sub(r"(?<=\d),(?=\d{3}\b)", "", said))     # "1,234" is one number
         return number is not None and abs(float(number.group()) - float(true)) <= tolerance
     return said == true
 
@@ -2009,7 +2032,7 @@ def exam_selftest() -> bool:
         exam(repo, {"q": [{**late, "then": late["then"][:1] + [{"id": "w", "build": True, "ask": "two", "key": made.format("three")}]}]},
              "none", record, ask=kept, quiet=True)
         unworked = record.read_text(encoding="utf-8").splitlines()[-1]
-    return (code == 0 and len(lines) == 2 and "| 4/5 right | 1 no key | 0 no answer |" in lines[1]
+    return (code == 0 and exam_grade("1,234", "1234") and exam_grade("Answer: 1,234.5", "1234.5") and len(lines) == 2 and "| 4/5 right | 1 no key | 0 no answer |" in lines[1]
             and "| 1/1 right |" in resumed and "| 2 tokens |" in resumed
             and "| 0/1 right |" in lated and "| 6 tokens |" in lated and "| 1/1 right |" in good and "| 1/1 right |" in worked and "| 0/1 right |" in unworked
             and asked[:3] == [("one", None, True), ("seven", "s1", True), ("eight", "s1", True)])
