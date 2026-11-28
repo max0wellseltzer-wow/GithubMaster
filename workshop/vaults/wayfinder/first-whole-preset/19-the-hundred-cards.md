@@ -218,7 +218,7 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | 89 | `lift.decider` | built 2026-11-24; 193 bytes a prompt; on 7 real transcripts 5 sessions that edited without a falsifier would be sent back once. Fixed: caches and ignored files are no change; backticked, bullet and bold falsifier forms read |
 | 88 | `lift.changed` | built 2026-11-24; brain skill-library copy: one test a changed module, median 0.7 s against 24.8 s for all 21. Fixed: commits not yet pushed and `from pkg import mod` are seen |
 | 50 | `recall.sugram` | built 2026-11-24; experiment 04's gain did not appear on real notes: right passage first 26 vs 24 plain (72 questions), 27 vs 26 (36 free); in context 28 vs 28 and 26 vs 28 |
-| 44 | `recall.focus` | built 2026-11-24; 28/36 vs 31/36 for the whole 79k-token memory (brain handoffs, sonnet judge): kill test met; contexts 1,086 to 1,206 tokens. Fixed: thread-safe, subfolder cwd, BOM and bad input exit 0 |
+| 44 | `recall.focus` | built 2026-11-24; 28/36 vs 31/36 for the whole 79k-token memory (brain handoffs, sonnet judge): 3 below, so the kill test FIRES (it dies at 2 or more below; "kill test met" here before 2026-11-28 was wrong, see ticket 33); contexts 1,086 to 1,206 tokens. Fixed: thread-safe, subfolder cwd, BOM and bad input exit 0 |
 | 46 | `recall.situate` | built 2026-11-24; 16 misses vs 19 bare on 72 blind questions; 5 one-way, not separable; on today's loadout/ 15 bare, 11 situated |
 | 45 | `recall.edges` | not built: experiment 03 found no support for the best passage at both ends |
 | 35 | `index.hash` | built 2026-11-24; its list equals `git diff --name-status` on brain and this repo; 0.16 s a check. Fixed: symlinks as links, the record never lists itself, root-anchored. Python only |
