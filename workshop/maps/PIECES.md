@@ -38,6 +38,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/index/index.count` | Count a text's real tokens, as the model's own side counts them; estimate only with a fit whose error is known. |  | meters |
 | `kits/find/index/index.defs` | A map of the definitions most referred to, cut to a token budget: what code is used most, found by code, no model. | not benched yet: run the full bench | toolbox |
 | `kits/find/index/index.hash` | Say which files changed since a named job last digested them, from content hashes kept in one file, with no model. | not benched yet: run the full bench | toolbox |
+| `kits/find/index/index.sessions` | Where did a past session see that line? A trigram index over kept transcripts, found exactly (ticket 19, card 39). | not benched yet: run the full bench |  |
 | `kits/find/index/index.trigram` | A trigram index of the workspace: "which files hold this word" answered as a few path lines from one SQLite file, instead of a Grep over the tree whose matching lines all enter the context. | not benched yet: run the full bench | toolbox |
 | `kits/find/reads/reads.fence` | Deny reads of what no session should spend context on: virtual environments, installed packages, caches, minified bundles and git's object store. |  |  |
 | `kits/find/reads/reads.once` | A file read again, unchanged, in the same context: one line instead of the whole file. |  |  |
@@ -49,6 +50,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/recall/recall.situate` | recall.focus with situated sections: each section is ranked with the line that says where it sits (its path, the heading chain above it, the def or class it is in), and is added under that line, so a passage that never names its own topic is still found by the words of its file and headings. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.sugram` | recall.focus over notes kept short: a section is ranked with the definitions of the coined terms it uses written after it, so a question that describes an idea in plain words finds the note that only names it; the passage added to the session stays as short as it was written. | not benched yet: run the full bench |  |
 | `kits/find/route/route.allowance` | A helper's allowance: every subagent is told how short its reply must be and when to stop, and every subagent that ends leaves one line. | not benched yet: run the full bench | toolbox |
+| `kits/find/route/route.card` | A helper's work that outlives its session: a patch to the fractal cards, checked before it is applied (card 28). | not benched yet: run the full bench |  |
 | `kits/limit/budget/budget.bill` | Price a finished session from its transcript: tokens by kind, the turn the context jumped, where the cache broke, what each hook put in, and what each model cost. |  | meters |
 | `kits/limit/budget/budget.cap` | Tell the owner, once, when a session's spend passes the limit set for it, and name the handbrief. | not benched yet: run the full bench | meters |
 | `kits/limit/budget/budget.count` | Real token counts for a workspace: Anthropic's own counter asked once a text, the answer kept, never an estimate. | not benched yet: run the full bench | meters |
@@ -93,6 +95,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/memory/memory.base` | Give a repo a long-term memory: dated notes sorted by type, added and replaced, never edited. |  | full, knowing, max, memory-lab |
 | `kits/remember/memory/memory.changelog` | A memory file that code keeps: what is true now, every change with its reason, and what was true on any date. | not benched yet: run the full bench | memory-lab |
 | `kits/remember/memory/memory.clock` | A commit clock for memory files: a fact names the commit it was set at, and git says what was believed when. | not benched yet: run the full bench | memory-lab |
+| `kits/remember/memory/memory.cloud` | Say at the end of each turn which memory notes a cloud session would lose: not committed, or not pushed. | not benched yet: run the full bench |  |
 | `kits/remember/memory/memory.decay` | Count every Read of a memory note, so the notes nobody reads can be found and let go. | not benched yet: run the full bench |  |
 | `kits/remember/memory/memory.errors` | The error atlas: an error this repo's sessions already fixed comes back with what fixed it. | not benched yet: run the full bench |  |
 | `kits/remember/memory/memory.graph` | memory.base, plus each note tied to the files it names: a session meets a file's notes when it touches it. | memory.base | max |
