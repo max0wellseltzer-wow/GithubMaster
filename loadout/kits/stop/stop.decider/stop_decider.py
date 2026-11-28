@@ -1,5 +1,5 @@
 """PostToolUse hook: when the checks just passed, say once that the work may be done, so no turn is spent re-proving it.
-Installed by stop.decider as .claude/hooks/decider.py. Standard library only.
+Installed by stop.decider as .claude/hooks/stop_decider.py. Standard library only.
 
 A session that has made its checks pass often goes on: it runs them again, re-reads what it changed, writes a recap.
 Each of those turns re-reads the whole context (TOLL, ticket 22). This hook watches each shell command: when it is a
