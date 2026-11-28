@@ -34,6 +34,7 @@ bytes / 3.6, an estimate.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -42,7 +43,11 @@ HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
 GRAPH = ROOT / "graphify-out" / "graph.json"
 HOME = GRAPH      # the graph of the checkout this file is in: a new git worktree is mapped from it until its own is built
-CAP = 16_000      # Max, 2026-11-19: "I am doubling the start maps budget"
+# Max, 2026-11-19: "I am doubling the start maps budget" (16,000). But Claude Code caps a hook's output at 10,000
+# characters: past that it saves the text to a file and shows the session a 2 KB preview (seen 2026-11-28: the
+# 15,871 B map reached the session as 2 KB). So 16,000 gave less map, not more. 9,500 is the most that arrives whole.
+# GRAPH_MAP_CAP (a preset's env) sets another cap for a bench arm.
+CAP = int(os.environ.get("GRAPH_MAP_CAP") or 9_500)
 NAMES = 40        # functions and classes named per file. With the doubled CAP every telling name fits (10,645 B, 2026-11-19)
 COMMON = 3        # a name defined in this many files is in none of their lines
 SKIP = ("archived/", "graphify-out/", "scratch/", "node_modules/")
