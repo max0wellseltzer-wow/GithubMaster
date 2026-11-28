@@ -36,6 +36,15 @@ HOME = GRAPH      # the graph of the checkout this file is in: what a new worktr
 WAIT, LONGEST, STUCK = 20, 1500, 1800
 SOURCE = {".py", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".java", ".kt", ".c", ".h", ".cpp", ".cs", ".rb",
           ".php", ".swift", ".sh", ".ps1", ".sql"}
+# git log asks for the files each commit changed; a merge counts what it brought in over its first parent.
+CHANGED = ("--diff-merges=first-parent", "--name-only", "--format=")
+
+
+def code_in(names: str) -> bool:
+    """Whether any of these file names, one per line, is code the graph reads. A commit of notes or settings
+    leaves the graph as it was: graphify finds nothing to change and does not touch the file, so a commit
+    newer than the graph says nothing on its own."""
+    return any(Path(name).suffix in SOURCE for name in names.splitlines())
 
 
 def aim(event: dict) -> Path:
@@ -90,8 +99,8 @@ def stale() -> str:
     if not mark:
         return "there was no graph"
     built = mark.stat().st_mtime
-    if int(git("log", "-1", "--format=%ct") or 0) > built:
-        return "a commit was newer than the graph"
+    if code_in(git("log", f"--since=@{int(built)}", *CHANGED)):
+        return "a commit newer than the graph changed code"
     ignore = ROOT / ".graphifyignore"
     if ignore.is_file() and ignore.stat().st_mtime > built:
         return "what the graph leaves out was changed"

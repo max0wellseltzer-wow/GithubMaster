@@ -56,6 +56,8 @@ Seen in that live session, not mine to fix (to-do):
   `benchGHM.py --selftests` to pass, and recall.sugram's selftest copies
   `workshop/vaults/wayfinder/first-whole-preset/18-the-stackable-brief.md`, which every copy hides. The reference
   patch (presetGHM.py hunk merged by hand) passes with the vault present and fails without it. Not these arms' work.
+  (2026-11-25: a second cause, found later: a bench copy of a worktree had no tracked files, so compact.probe's and
+  index.hash's selftests failed too. Fixed in the bench; see ticket 20, "Grades broken on master".)
 - Verdict, cost only: ultra-cloud COSTS: +107% on lean-long, +46% on bare, every run above every bare run.
   WHERE: twice the turns (38-47 against 20-23), output x2.4, thinking x2.5, cache read x1.9. That is the main loop's
   high effort (more turns and thinking); the added pieces start no extra work on a short task. Expectation (+5% to
