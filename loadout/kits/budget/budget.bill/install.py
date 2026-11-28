@@ -142,6 +142,13 @@ def selftest() -> int:
     bad += ["the planted bloat request was not named"] * ("largest growth: request 4 held 40,000" not in text)
     bad += ["the planted cache break was not named, or another was"] * ("cache broke at request: 6\n" not in text + "\n")
     bad += ["hook bytes are wrong"] * ("'fractal': 2 times, 200 bytes" not in text)
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:                 # a PreToolUse decision: JSON on stdout, nothing in the session
+        quiet = Path(t) / "q.jsonl"
+        quiet.write_text(json.dumps({"type": "attachment", "attachment": {"type": "hook_success", "hookName": "PreToolUse:Bash",
+            "command": "command hook 2", "content": "", "stdout": '{"hookSpecificOutput": {"permissionDecision": "allow"}}'}}) + "\n")
+        said = sum(size for _, size in bill.read(quiet)["hooks"].values())
+    bad += [f"a hook that put nothing in was billed {said} bytes"] * bool(said)
     bad += ["dollars were printed with no price given"] * ("$" in text)
     priced = "\n".join(bill.report(got, 1.0, 5.0))
     want = (92500 * 0.1 + 106700 * 2 + 800 * 1.25 + 2080 + 1010 * 5) / 1e6

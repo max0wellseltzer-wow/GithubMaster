@@ -1,0 +1,15 @@
+# Memory found by code, not read whole. memory.base gives the dated notes; recall.focus adds to each prompt the
+# few passages that match it (e2: 30 of 31 right at 2,675 tokens against 31 of 31 at 81,580 for all notes, -97%;
+# on Max's 22 brain handoffs 28 of 36 against 31 of 36: its own floor is NOT met there, so read its docstring
+# before trusting it on long notes); memory.tiers loads memory in a fixed order and byte budget; memory.indra
+# holds a memory file to indra form (11 planted faults fail) - its core alone lost facts (11 of 31), so it is
+# a form check here, not a replacement for the notes; memory.clock and memory.changelog say as of which commit
+# or date a fact became true (as-of right on 20 of 20 dated questions).
+kits/memory/memory.base
+kits/memory/memory.tiers
+kits/memory/memory.indra
+kits/memory/memory.clock
+kits/memory/memory.changelog
+# recall.focus is not in this list because it refuses a repo with no memory yet (memory.base makes memory/
+# only when the first note is written). After the first note, run once:
+#   python <GithubMaster>/loadout/kits/recall/recall.focus/install.py <repo>

@@ -15,10 +15,14 @@ last one already knew. A handoff note fixes that, but only when somebody remembe
                OPEN / Next / Not done block of its last reply, else its last lines). The newest KEEP stay.
   SessionStart (startup and clear only): print the newest stub once, at most CAP bytes, then never again.
                A resumed or compacted session already has the context, so it is told nothing.
+  Stop         (only with the variant shutdown.stub+ask): when files are left uncommitted and the reply that
+               ends the turn says nothing on what is left (no RESULT / FILES / OPEN / Next line), send the
+               session back once to say it. Once per session, never on a turn already sent back
+               (stop_hook_active), so it cannot loop. The stub then carries the session's own words.
 
-It prints nothing at the end of a session and nothing at a start with no new stub. It refuses nothing.
+It prints nothing at the end of a session and nothing at a start with no new stub. Only --ask refuses, once.
 
-    --end | --start      what Claude Code runs (install.py wires both)
+    --end | --start | --ask     what Claude Code runs (install.py wires the first two, +ask the third)
     --selftest
 """
 
@@ -40,6 +44,7 @@ KEEP = 10                   # stubs kept; older ones are deleted
 CAP = 1500                  # bytes printed at the next start
 FILES = 15                  # uncommitted files named; past this they are counted
 COMMITS = 10
+SAID_WORDS = re.compile(r"^\W*(result|files|open|next|not done|waiting on)\b", re.I)   # what +ask looks for
 OPEN_WORDS = re.compile(r"^\W*(open|next|not done|waiting on|left|todo|still to do)\b", re.I)
 
 
@@ -165,6 +170,29 @@ def start(event: dict) -> int:
     return 0
 
 
+def ask(event: dict) -> int:
+    """shutdown.stub+ask: send the session back once to name what is open before it leaves work uncommitted."""
+    folder = home()
+    if event.get("stop_hook_active") or not folder:
+        return 0
+    session = re.sub(r"\W", "", str(event.get("session_id") or "unknown"))[:8] or "unknown"
+    mark = folder / FOLDER / f"asked_{session}"
+    left = git("status", "--porcelain")
+    if mark.exists() or not left:
+        return 0
+    last = next((reply_text(item) for item in reversed(transcript_lines(event.get("transcript_path") or ""))
+                 if item.get("type") == "assistant" and not item.get("isSidechain") and reply_text(item).strip()), "")
+    if any(SAID_WORDS.match(line) for line in last.splitlines()):
+        return 0
+    mark.parent.mkdir(exist_ok=True)
+    mark.write_text(time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), encoding="utf-8")
+    print(json.dumps({"decision": "block", "reason":
+        f"shutdown.stub+ask (once per session): {len(left)} file(s) left uncommitted, and your last reply does not say "
+        "what is open. End it with an `OPEN:` line (what is left, and whose it is) and a `Next:` line (the first "
+        "step), or commit the work. The next session's stub is built from those lines."}))
+    return 0
+
+
 def selftest() -> int:
     import contextlib
     import io
@@ -225,6 +253,26 @@ def selftest() -> int:
             end({"session_id": "abc12345"})
         if len(list((home() / FOLDER).glob("*_*.md"))) != KEEP:
             problems.append("old stubs were not cut to KEEP")
+        bare = ROOT / "bare.jsonl"
+        bare.write_text(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "All set."}]}}),
+                        encoding="utf-8")
+        told = {"session_id": "ask1", "transcript_path": str(bare)}
+        for event, want, why in ((dict(told, stop_hook_active=True), False, "a turn already sent back was sent back again"),
+                                 ({"session_id": "ask0", "transcript_path": str(record)}, False,
+                                  "a reply that names what is open was sent back"),
+                                 (told, True, "uncommitted work and a reply silent on what is open was not sent back"),
+                                 (told, False, "+ask sent the same session back twice")):
+            with contextlib.redirect_stdout(io.StringIO()) as said_now:
+                ask(event)
+            if ('"block"' in said_now.getvalue()) != want:
+                problems.append(why)
+        subprocess.run(["git", "add", "."], cwd=ROOT, capture_output=True)
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "all in"], cwd=ROOT,
+                       capture_output=True)
+        with contextlib.redirect_stdout(io.StringIO()) as said_now:
+            ask({"session_id": "ask2", "transcript_path": str(bare)})
+        if said_now.getvalue():
+            problems.append("+ask sent back a session that left nothing uncommitted")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SHUTDOWN STUB " + ("FAILED" if problems else "OK"))
@@ -249,7 +297,7 @@ def main() -> int:
     ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
                                    for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
     try:
-        return start(event) if "--start" in sys.argv else end(event)
+        return start(event) if "--start" in sys.argv else ask(event) if "--ask" in sys.argv else end(event)
     except OSError:
         return 0       # a stub that cannot be written must never stop a session from ending or starting
 

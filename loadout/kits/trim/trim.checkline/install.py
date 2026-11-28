@@ -1,4 +1,4 @@
-"""A check line for compressed notes: code counts three facts of a note and a later reader can recount them.
+"""A check line for compressed notes: code takes four facts from a note and a later reader can take them again.
 
     python <GithubMaster>/loadout/kits/trim/trim.checkline/install.py <repo>
     python install.py --selftest
@@ -7,11 +7,14 @@ Copies check_line.py to .claude/hooks/ (its docstring gives the two commands, th
 and names it in that folder's README where there is one.
 Why: compressing a note removes the repetition that lets a reader notice a misreading; the owner's write-up
 reports a decision that was read back flipped. The line is made by code, so it costs no model
-output, and a note that lost a "not" or changed a digit fails verify with the field named. A flip that keeps
-every word and the sum (two numbers swapped) still passes; check_line.py lists what is not caught.
-Cost every session: nothing. No hook, nothing read at start; each checked note is one line (about 50 bytes) longer.
-Quality floor: on the selftest's notes, verify never passes a note with a changed digit or a removed negation
-word, never fails an untouched one, and never calls a note without a check line valid. Not measured on the bench.
+output, and a note that lost a "not", changed a digit or had a decision flipped fails verify with the field named.
+The line carries the decision words themselves, in order: a count of decisions does not change when one is flipped
+(2026-11-24, haiku readers, a count-only line: 0 of 5 flips caught, 5 of 5 changed digits). With the words
+(2026-11-27, haiku readers, 10 notes): 10 of 10 flips caught, 10 of 10 untouched notes passed; by code 10 of 10.
+A flip that keeps every word and the sum (two numbers swapped) still passes; check_line.py lists what is not caught.
+Cost every session: nothing. No hook, nothing read at start; each checked note is one line (about 50 to 90 bytes) longer.
+Quality floor: on the selftest's notes, verify never passes a note with a changed digit, a removed negation word
+or a flipped decision, never fails an untouched one, and never calls a note without a check line valid. Not measured on the bench.
 Refuses a folder that does not exist. Stacks on anything. Safe to run again.
 """
 
@@ -51,8 +54,8 @@ def selftest() -> int:
     note = repo / "note.md"
     text = ("cache: keep 5 min\nttl is not 60, not 90\nuse rtk\nnever raw logs\ndrop the old map\npick jq\n"
             "no retries without a log; none left\nit cannot wait, don't guess, won\u2019t retry\nbudget 12.5k\n")
-    counted = ("6", "335/2", "cannot:1,n't:2,never:1,no:1,none:1,not:2,without:1")
-    line = "check: decisions=%s sum=%s neg=%s\n" % counted
+    counted = ("6", "335/2", "cannot:1,n't:2,never:1,no:1,none:1,not:2,without:1", "keep,not,not,use,never,drop,pick")
+    line = "check: decisions=%s sum=%s neg=%s words=%s\n" % counted
 
     def run(command, body=None, path=note, isolated=("-I",), **env):
         if body is not None:
@@ -75,21 +78,27 @@ def selftest() -> int:
     code, out = run("verify", (text + line).replace(", not 90", ", 90", 1))
     bad += ["a removed not was not caught while another not remains"] * (
         code != 1 or "not:2,without:1, is now" not in out or "decisions" in out)
-    bad += ["the three fields were counted wrong"] * (check_line.fields(text) != counted)
+    bad += ["the four fields were taken wrong"] * (check_line.fields(text) != counted)
+    code, out = run("verify", (text + line).replace("keep 5 min", "drop 5 min", 1))
+    bad += ["a flipped decision was not caught (the count stays, the words must not)"] * (
+        code != 1 or "words was keep,not,not" not in out or "decisions was" in out)
+    code, out = run("verify", text + "check: decisions=6 sum=335/2 neg=%s\n" % counted[2])
+    bad += ["an older check line, with no words, passed as if it vouched for the decisions"] * (
+        code != 1 or "not recorded (an older check line)" not in out)
     run("add", text.replace("\n", "\r\n"))
     bad += ["a CRLF note did not keep its line ends or did not verify"] * (
         held() != (text + line).replace("\n", "\r\n") or run("verify")[0] != 0)
     for body, want in (("keep 5\n\n\n", "keep 5\n\n\n"), ("", ""), ("keep 5", "keep 5\n")):
         run("add", body)
         bad += [f"add changed the note {body!r} beyond its check line"] * (
-            held() != want + "check: decisions=%d sum=%d neg=-\n" % (bool(body), 5 * bool(body))
+            held() != want + "check: decisions=%d sum=%d neg=- words=%s\n" % (bool(body), 5 * bool(body), "keep" if body else "-")
             or run("verify")[0] != 0)
     code, out = run("verify", text + line + "drop 9\n")
     bad += ["text added after the check line was not reported as a change"] * (
         code != 1 or "decisions was 6, is now 7" not in out)
     run("add")
     bad += ["add after appended text left the old check line in the note"] * (
-        held() != text + "drop 9\n" + line.replace("=6 ", "=7 ").replace("335/2", "353/2"))
+        held() != text + "drop 9\n" + line.replace("=6 ", "=7 ").replace("335/2", "353/2").replace("pick\n", "pick,drop\n"))
     run("add", line + text + line)
     bad += ["of two check lines the first was renewed, not the last"] * (not held().startswith(line + text + "check"))
     long_run ="id " + "7" * 5000 + "\n"

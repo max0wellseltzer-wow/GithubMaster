@@ -1,17 +1,21 @@
-"""A check line for a compressed note: three facts code counted from the note, kept as its last line.
+"""A check line for a compressed note: four facts code took from the note, kept as its last line.
 
-    python check_line.py add <file>      # writes or renews the last line: check: decisions=3 sum=95/2 neg=never:1,not:2
+    python check_line.py add <file>      # writes or renews the last line: check: decisions=3 sum=95/2 neg=never:1,not:2 words=keep,not,pick
     python check_line.py verify <file>   # exit 0 the note still matches, 1 a field differs (named), 2 nothing was verified
 
-decisions  lines that hold one of the bare words pick, use, keep, drop, never, not
+decisions  lines that hold a decision word: pick, choose, use, keep, drop, avoid, skip, reject, add, remove, allow,
+           deny, enable, disable, always, never, not
 sum        every number in the note added up, exact (a fraction when it is not whole)
 neg        each negation word in the note and how often it stands there
+words      the decision words themselves, in the order they stand. A count does not change when a decision is
+           flipped (a test on 2026-11-24: 0 of 5 flips caught by the count); the words do (keep -> drop)
 
 The note is the whole file except its last check line, so text added after that line counts as a change.
 Exit 2 means no check line, a file that cannot be read, or the tool failed; it never means the note is valid.
 Not caught: two numbers swapped or changed so the sum stays (keep 5, not 60 -> keep 60, not 5), a sign or a
-unit suffix changed (-5 -> 5, 12k -> 12M), a decision word swapped for another (keep for drop), inflected
-decision words (dropped, kept, picked, using are not counted), a "not" moved to another line, words reordered.
+unit suffix changed (-5 -> 5, 12k -> 12M), inflected decision words (dropped, kept, picked, using are not
+counted), a decision flipped with a word not in the list (ship -> hold), what a decision is about (pick jq -> pick
+sed). A check line written before `words` existed says nothing about the words: verify reports it, add renews it.
 Standard library only; stands alone.
 """
 
@@ -23,22 +27,23 @@ import sys
 from fractions import Fraction
 from pathlib import Path
 
-DECIDES = re.compile(r"\b(?:pick|use|keep|drop|never|not)\b", re.I)
+DECIDES = re.compile(r"\b(?:pick|choose|use|keep|drop|avoid|skip|reject|add|remove|allow|deny|enable|disable|always|never|not)\b", re.I)
 NEGATES = re.compile(r"\b(?:not|never|no|none|without|cannot)\b|n['’]t\b", re.I)
 NUMBER = re.compile(r"\d+(?:\.\d+)?")
-LINE = re.compile(r"^check: decisions=(\S+) sum=(\S+) neg=(\S+)[ \t]*\r?(?:\n|\Z)", re.M)
-FIELDS = ("decisions", "sum", "neg")
+LINE = re.compile(r"^check: decisions=(\S+) sum=(\S+) neg=(\S+)(?: words=(\S+))?[ \t]*\r?(?:\n|\Z)", re.M)
+FIELDS = ("decisions", "sum", "neg", "words")
 
 
 def fields(note: str) -> tuple:
     words = [word.lower().replace("’", "'") for word in NEGATES.findall(note)]
     return (str(sum(1 for line in note.splitlines() if DECIDES.search(line))),
             str(sum(map(Fraction, NUMBER.findall(note)))),
-            ",".join(f"{word}:{words.count(word)}" for word in sorted(set(words))) or "-")
+            ",".join(f"{word}:{words.count(word)}" for word in sorted(set(words))) or "-",
+            ",".join(word.lower() for word in DECIDES.findall(note)) or "-")
 
 
 def split(text: str) -> tuple:
-    """(the note without its last check line, the three fields that line held or None)."""
+    """(the note without its last check line, the fields that line held or None; `words` is None in an older line)."""
     found = None
     for found in LINE.finditer(text):
         pass
@@ -74,7 +79,8 @@ def main() -> int:
     if held is None:
         print(f"UNCHECKED: {args.file} has no check line; nothing says it still reads as written")
         return 2
-    differs = [f"{name} was {was}, is now {value}" for name, was, value in zip(FIELDS, held, now) if was != value]
+    differs = [f"{name} was {was or 'not recorded (an older check line)'}, is now {value}"
+               for name, was, value in zip(FIELDS, held, now) if was != value]
     print(f"CHANGED: {args.file}: " + "; ".join(differs) if differs else f"OK: {args.file} matches its check line")
     return 1 if differs else 0
 
