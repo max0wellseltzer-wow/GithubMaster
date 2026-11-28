@@ -23,6 +23,10 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `guards/loop/loop.cycle` | Refuse, once, an edit that would put a file back a third time into content it already held: a session going in a circle. |  | guarded, judged, max, project, quality |
 | `guards/rebuild/rebuild.notice` | Make sure the owner knows: they are shown every refusal before their next message, and asked before a new package. |  | full, guarded, judged, knowing, max, project |
 | `guards/rules/rules.base` | Install rule_guard.py: sessions cannot write a CLAUDE.md-type file; protected files reported at Stop. |  | guarded, judged, project |
+| `kits/budget/budget.price` | A price tag on a task before it starts: what like tasks cost this repo's sessions before, when that was a lot. | not benched yet: run the full bench |  |
+| `kits/budget/budget.window` | Tell a session, once, when this PC's five-hour usage window is near its own largest, and when it resets. | not benched yet: run the full bench |  |
+| `kits/compact/compact.drop` | Before a compaction, name the tool outputs nothing later referred to, so the summary leaves them out. | not benched yet: run the full bench |  |
+| `kits/compact/compact.rejected` | The counterfactual ledger: approaches turned down, kept through compaction and /clear so they are not weighed again. | not benched yet: run the full bench |  |
 | `kits/find/fractal/fractal.base` | Give a workspace the fractal recall: one small card per scale, the root card shown at session start. |  | full, knowing, max, recall, swarm |
 | `kits/find/fractal/fractal.herdr` | Let a lead hand one subtree of the fractal to a herdr helper and read one card back. |  | full, knowing, max, swarm |
 | `kits/find/fractal/fractal.obsidian` | Show the fractal in the workspace's Obsidian vault: notes for its folders and groups, and one canvas. |  | full, knowing, max |
@@ -46,6 +50,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/recall/recall.situate` | recall.focus with situated sections: each section is ranked with the line that says where it sits (its path, the heading chain above it, the def or class it is in), and is added under that line, so a passage that never names its own topic is still found by the words of its file and headings. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.sugram` | recall.focus over notes kept short: a section is ranked with the definitions of the coined terms it uses written after it, so a question that describes an idea in plain words finds the note that only names it; the passage added to the session stays as short as it was written. | not benched yet: run the full bench |  |
 | `kits/find/route/route.allowance` | A helper's allowance: every subagent is told how short its reply must be and when to stop, and every subagent that ends leaves one line. | not benched yet: run the full bench | toolbox |
+| `kits/index/index.cold` | Folders no commit has touched in a year, kept out of a session's Glob and Grep through ripgrep's own .ignore. | not benched yet: run the full bench |  |
 | `kits/limit/budget/budget.bill` | Price a finished session from its transcript: tokens by kind, the turn the context jumped, where the cache broke, what each hook put in, and what each model cost. |  | meters |
 | `kits/limit/budget/budget.cap` | Tell the owner, once, when a session's spend passes the limit set for it, and name the handbrief. | not benched yet: run the full bench | meters |
 | `kits/limit/budget/budget.count` | Real token counts for a workspace: Anthropic's own counter asked once a text, the answer kept, never an estimate. | not benched yet: run the full bench | meters |
@@ -75,6 +80,10 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/tools/tools.core` | Leave a repo's sessions only the core tools: every other built-in tool is denied, so its definition stops riding along in every request. | not benched yet: run the full bench |  |
 | `kits/limit/tools/tools.lean` | Take out of a repo's sessions the built-in tools long coding work never calls, so their definitions stop riding along in every request. |  |  |
 | `kits/limit/tools/tools.unused` | Deny the tools this repo's own sessions are offered and never call: the list comes from its transcripts, not from a fixed list. | not benched yet: run the full bench |  |
+| `kits/memory/memory.decay` | Count every Read of a memory note, so the notes nobody reads can be found and let go. | not benched yet: run the full bench |  |
+| `kits/memory/memory.errors` | The error atlas: an error this repo's sessions already fixed comes back with what fixed it. | not benched yet: run the full bench |  |
+| `kits/reads/reads.search` | A Glob or Grep asked again, with the same answer, in the same context: one line instead of the list. | not benched yet: run the full bench |  |
+| `kits/recall/recall.absent` | Negative space: what sessions searched for here and did not find, told to the next one at its start. | not benched yet: run the full bench |  |
 | `kits/remember/compact/compact.base` | Make a long session's summary keep what matters: the owner's rulings in their own words, open questions, unfinished files. |  | full, knowing, max |
 | `kits/remember/compact/compact.indra` | Write a long session's compaction summary as an indra memory: a one-line core, decisions with reasons, details by pointer. | not benched yet: run the full bench |  |
 | `kits/remember/compact/compact.probe` | Measure what a session cannot recall after a summary: codes planted in real files, read early, asked after. | not benched yet: run the full bench | meters |
@@ -118,3 +127,10 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/test/stop/stop.decider` | When a session's checks pass, tell it once that it may be done, so no turns go to proving the same pass again. | not benched yet: run the full bench |  |
 | `kits/test/tests/tests.autotest` | Run a repo's tests after every .py edit and hand the session the short result, so it needs no turn of its own to run them. | not benched yet: run the full bench |  |
 | `kits/test/tests/tests.prefetch` | When a session starts with failing tests, hand it the failing lines and the repo files those tests import, so it reads those first instead of exploring. | not benched yet: run the full bench |  |
+| `kits/tests/tests.syntax` | A file an edit left unparsable (Python, JSON, TOML, JavaScript, shell) is said in the edit's own turn. | not benched yet: run the full bench |  |
+| `kits/trim/trim.blob` | Lines no one reads (minified code, base64, hex, one-line JSON) reach the session as tags and one path. | not benched yet: run the full bench |  |
+| `kits/trim/trim.echo` | A shell output that only echoes the session's own command, or a file it just wrote, gives it one line. | not benched yet: run the full bench |  |
+| `kits/trim/trim.install` | A package install that worked gives the session one line and its warnings, not pages of progress. | not benched yet: run the full bench |  |
+| `kits/trim/trim.novel` | Only the news: a shell output whose lines are almost all already in the context gives the session its new lines. | not benched yet: run the full bench |  |
+| `kits/trim/trim.paths` | Every path under the session's working folder shown relative to it, in shell, Glob and Grep output. | not benched yet: run the full bench |  |
+| `kits/trim/trim.predict` | Dead reckoning: a command ending in `# expect: <text>` that gets it reaches the session as "as predicted". | not benched yet: run the full bench |  |
