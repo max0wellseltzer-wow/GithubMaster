@@ -72,19 +72,12 @@ def blame(top, rel) -> list:
 
 def put(top, rel, text, msg, date=None, who=None) -> None:
     """Selftest helper: write a file and commit it, optionally dated ISO and by `who`."""
-    keep = dict(os.environ)
-    if date:
-        os.environ["GIT_AUTHOR_DATE"] = os.environ["GIT_COMMITTER_DATE"] = date
-    if who:
-        os.environ["GIT_AUTHOR_NAME"] = who
-    try:
-        (Path(top) / rel).parent.mkdir(parents=True, exist_ok=True)
-        (Path(top) / rel).write_text(text, encoding="utf-8")
-        kit.git(top, "add", rel)
-        kit.git(top, "commit", "-q", "--no-verify", "-m", msg)
-    finally:
-        os.environ.clear()
-        os.environ.update(keep)
+    given = {**({"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date} if date else {}),
+             **({"GIT_AUTHOR_NAME": who} if who else {})}
+    (Path(top) / rel).parent.mkdir(parents=True, exist_ok=True)
+    (Path(top) / rel).write_text(text, encoding="utf-8")
+    kit.git(top, "add", rel)
+    kit.git(top, "commit", "-q", "--no-verify", "-m", msg, given=given)
 
 
 def table(top, days) -> str:
