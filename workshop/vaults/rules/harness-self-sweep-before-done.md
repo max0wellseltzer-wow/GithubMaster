@@ -24,5 +24,5 @@ mid-turn messages, skipping agent hand-backs), plus your own promises in your re
 is not sufficent. Why pretend to rely so much on me?"
 
 **How to apply:** at every "what's left" moment and before every final report: sweep, write the steps to a file with
-evidence per tick (skill-maestro-workspace/OPEN_STEPS_*.md style), work it, re-sweep before saying done. Related:
-[[transcript-mid-turn-messages]], [[keep-working-chain-the-queue]], [[skill-maestro]].
+evidence per tick (skill-maestro-workspace/OPEN_STEPS_*.md style), work it, re-sweep before saying done. Related
+(no note of these names in this vault): transcript-mid-turn-messages, keep-working-chain-the-queue; skill: `.claude/skills/skill-maestro/`.

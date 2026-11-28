@@ -28,6 +28,9 @@ filled ends in `_handoff.md`.
 | `2026-11-25_0506_012R3Cnc_deep-scan-deep-mine-and-the-broken-grades.md` | no folder. Written in the vault. The same session's next round: the grades master had broken (fixed), one keeper, tools.lean --more, the deep mine, the runs still going, the open list and whose |
 | `2026-11-24_0959_30078c92_handoff.md` | no folder. Written by `cache.handoff` in `handoffs/` at the root and filled there; moved here on 2026-11-27. Both lines merged, GithubMaster on its own preset in any clone, the idle timer seen at its real 50 minutes |
 | `2026-11-25_0445_c9817064_handoff.md` | no folder. `cache.handoff`'s note for the Deep Work session: its block by code (Max's 12 messages, the commits, the files edited), the sections left empty. Kept on Max's word, 2026-11-27. The filled note is `2026-11-25_0445_c9817064_deep-work-pieces-and-the-open-scan.md` |
+| `2026-11-25_0450_012R3Cnd_great-loadout-waves-and-the-four-sessions.md` | no folder. Written in the vault. The second run of the 04:50 session: great loadout waves 1-4 and the four sessions; the ledger is `wayfinder/first-whole-preset/22-the-great-loadout.md` |
+| `2026-11-27_1825_012R3CnZ_kits-regroup.md` | no folder. Written in the vault. Max's ask: regroup the 28 kits in `loadout/kits/` into folders by job, after PR #45 sorted the presets |
+| `2026-11-28_0623_012R3CnZ_kits-regroup-done.md` | no folder. Written in the vault. The done note for the kits regroup: five groups, PR #58 |
 
 It sits under `workshop/vaults/` because GithubMaster's layout allows a new page only there. A folder at the
 root needs a line in `config/allowed-new.txt`, which is Max's to add.
