@@ -1191,17 +1191,115 @@ def armer_cases(repo: Path) -> dict[str, tuple[str, list, list]]:
                                   [[read("armer-b", "a.py", body)], [read("armer-c", "a.py", body), read("armer-c", "a.py", other)],
                                    [read("armer-d", "a.py", body), read("armer-d", "b.py", body)]]),
         "kits/find/reads/reads.outline": ("read_outline.py", [[ask(big)]], [[ask(big, offset=1, limit=50)], [ask(small)]]),
+        **armer_savers(repo),
+    }
+
+
+def armer_savers(repo: Path) -> dict[str, tuple[str, list, list]]:
+    """The cases of the savers added 2026-11-28 (the 22-idea brainstorm), one made-up waste and its near misses each,
+    built from each piece's own selftest. The ones that learn from transcripts are handed transcripts written here
+    (transcript_path points at them), so no real session of this PC is read."""
+    def told(tool, given, said=None, event="PostToolUse", session="armer", **more):
+        return {"hook_event_name": event, "session_id": session, "cwd": repo.as_posix(), "tool_name": tool,
+                "tool_input": given, **({"tool_response": said} if said is not None else {}), **more}
+    def shell(command, out, session="armer", **more):
+        return told("Bash", {"command": command}, {"stdout": out, "stderr": "", "interrupted": False, "isImage": False}, session=session, **more)
+    def found(tool, pattern, files, session="armer"):
+        return told(tool, {"pattern": pattern}, {"filenames": files, "numFiles": len(files), "durationMs": 7}
+                    | ({"mode": "files_with_matches"} if tool == "Grep" else {}), session=session)
+    def folder(name: str, sessions: dict[str, list[dict]]) -> Path:
+        where = repo / "armer-transcripts" / name
+        where.mkdir(parents=True, exist_ok=True)
+        for sid, rows in sessions.items():
+            (where / f"{sid}.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        return where
+    user = lambda content: {"type": "user", "timestamp": "2026-11-20T09:00:00Z", "message": {"role": "user", "content": content}}  # noqa: E731
+    said = lambda text: {"type": "assistant", "timestamp": "2026-11-20T09:01:00Z", "message": {"content": [{"type": "text", "text": text}]}}  # noqa: E731
+    body = "".join(f"line {n} of the file\n" for n in range(40))
+    log = "".join(f"2026-11-28 10:{n:02d} worker {n % 7} handled job {n * 13}\n" for n in range(60))
+    noise = "".join(f"Collecting package{n}==1.{n}\n  Downloading package{n}-1.{n}.whl (120 kB)\n" for n in range(40)) + "Successfully installed x\n"
+    deep = repo.as_posix() + "/src/billing/invoices/postgres"
+    bundle = "src/a.py:3:def init():\ndist/app.min.js:1:" + "function(a){return a+1};" * 300 + "\nsrc/b.py:9:    init()\n"
+    (repo / "armer_broken.py").write_text("def f(:\n    return 1\n", encoding="utf-8")
+    (repo / "armer_good.py").write_text("def f():\n    return 1\n", encoding="utf-8")
+    error = 'Traceback (most recent call last):\n  File "/r/app/main.py", line 12\nModuleNotFoundError: No module named \'yaml\''
+    fail = lambda command, text, session: told("Bash", {"command": command}, event="PostToolUseFailure", session=session, error=text)  # noqa: E731
+    gpath = "/home/someone/work/billing-service/src/invoices/postgres"
+    gcmd = "python -m pytest tests/integration/test_invoice_sync.py"
+    gloss = folder("glossary", {f"g{n}": [{"type": "user", "message": {"content": [{"type": "tool_result", "content": t}]}}
+                                         for t in (f"{gpath}/a.py\n{gpath}/b.py", f"ran {gcmd} ok", f"{gpath}/c.py {gcmd}")] for n in range(4)})
+    gstart = {"hook_event_name": "SessionStart", "source": "startup", "session_id": "gnow", "cwd": repo.as_posix(),
+              "transcript_path": str(gloss / "gnow.jsonl")}
+    gbig = "\n".join(f"{gpath}/file{n}.py passed" for n in range(20))
+    ask_again = "rotate the signing keys for the staging webhook service and update vault"
+    again = folder("again", {"old": [user(ask_again), said("Rotated: new key id k7.")], "other": [user("write a poem about autumn leaves"), said("A poem.")]})
+    prompt = lambda where, text, sid: {"hook_event_name": "UserPromptSubmit", "session_id": sid, "cwd": repo.as_posix(), "prompt": text,  # noqa: E731
+                                       "transcript_path": str(where / f"{sid}.jsonl")}
+    priced = folder("price", {f"old{n}": [user(f"refactor the billing module and migrate invoices to postgres {n}"),
+                                          {"type": "assistant", "timestamp": "2026-11-20T10:00:00Z",
+                                           "message": {"id": f"old{n}", "model": "claude-opus", "content": [],
+                                                       "usage": {"input_tokens": 4_000_000 + n}}}] for n in range(3)}
+                    | {"cheap": [user("fix the typo in README"), {"type": "assistant", "timestamp": "2026-11-20T10:00:00Z", "message": {
+                        "id": "cheap", "model": "claude-opus", "content": [], "usage": {"input_tokens": 10_000}}}]})
+    frozen = folder("freeze", {"old": [user("go")] * 5, "young": [user("go")]})
+    edit = lambda path, sid, where="old": told("Edit", {"file_path": path}, event="PreToolUse", session=sid,  # noqa: E731
+                                              transcript_path=str(frozen / f"{where}.jsonl"))
+    return {
+        "kits/shrink/trim/trim.echo": ("trim_echo.py", [[told("Write", {"file_path": f"{repo.as_posix()}/b.txt", "content": body}, {}, session="e1"),
+                                                         shell(f"cat {repo.as_posix()}/b.txt", body, "e1")]],
+                                       [[shell("make", body, "e2")], [shell("echo hi", "hi\n", "e3")]]),
+        "kits/shrink/trim/trim.install": ("trim_install.py", [[shell("pip install -r requirements.txt", noise)]],
+                                          [[shell("pip install x # all", noise)], [shell("python build.py", noise)], [shell("pip install x", "Successfully installed x\n")]]),
+        "kits/shrink/trim/trim.blob": ("trim_blob.py", [[shell("grep -rn init .", bundle)]],
+                                       [[shell("grep -rn init .", "".join(f"line {n}\n" for n in range(500)))], [shell("cat x # all", bundle)]]),
+        "kits/shrink/trim/trim.novel": ("trim_novel.py", [[shell("tail -n 60 app.log", log, "n1"), shell("tail -n 60 app.log", log + "a new line\n", "n1")]],
+                                        [[shell("tail -n 60 app.log", log, "n2")], [shell("tail -n 60 app.log", log, "n3"),
+                                                                                     shell("tail -n 60 other.log", log.replace("worker", "reaper").replace("job", "task"), "n3")]]),
+        "kits/shrink/trim/trim.paths": ("trim_paths.py", [[shell("find . -name '*.py'", "".join(f"{deep}/file{n}.py\n" for n in range(30)))]],
+                                        [[shell("find . -name '*.py'", "".join(f"./src/file{n}.py\n" for n in range(30)))]]),
+        "kits/shrink/trim/trim.predict": ("trim_predict.py", [[shell("pytest -q # expect: 42 passed", "." * 42 + "\n" + "collected\n" * 30 + "42 passed in 1.2s\n")]],
+                                          [[shell("pytest -q # expect: 42 passed", "." * 41 + "F\n" + "collected\n" * 30 + "1 failed, 41 passed in 1.2s\n")],
+                                           [shell("pytest -q", "." * 42 + "\n" + "collected\n" * 30 + "42 passed in 1.2s\n")]]),
+        "kits/find/reads/reads.search": ("read_search.py", [[found("Glob", "**/*.py", [f"src/m{n}.py" for n in range(40)], "r1"),
+                                                             found("Glob", "**/*.py", [f"src/m{n}.py" for n in range(40)], "r1")]],
+                                         [[found("Glob", "**/*.py", [f"src/m{n}.py" for n in range(40)], "r2")],
+                                          [found("Glob", "**/*.py", [f"src/m{n}.py" for n in range(40)], "r3"), found("Glob", "*.md", [f"d{n}.md" for n in range(40)], "r3")]]),
+        "kits/find/recall/recall.absent": ("absent.py", [[found("Glob", "**/settings.yaml", [], "a1"),
+                                                          {"hook_event_name": "SessionStart", "source": "startup", "session_id": "a2", "cwd": repo.as_posix()}]],
+                                           [[found("Glob", "**/*.py", ["a.py"], "a3")]]),
+        "kits/test/tests/tests.syntax": ("syntax_check.py", [[told("Edit", {"file_path": str(repo / "armer_broken.py")}, {})]],
+                                         [[told("Edit", {"file_path": str(repo / "armer_good.py")}, {})]]),
+        "kits/remember/memory/memory.errors": ("error_atlas.py", [[fail("python app/main.py", error, "m1"), shell("pip install pyyaml", "ok\n", "m1"),
+                                                                   told("Edit", {"file_path": "/r/requirements.txt"}, {}, session="m1"),
+                                                                   shell("python app/main.py --fast", "ok\n", "m1"),
+                                                                   fail("python tools/x.py", error.replace("/r/app/main.py", "/r/tools/x.py"), "m2")]],
+                                               [[fail("make", "make: *** No rule to make target 'zz'.  Stop.", "m3")]]),
+        "kits/shrink/glossary/glossary.compile": ("glossary.py", [[gstart, shell("pytest -q", gbig, "gnow")]],
+                                                  [[gstart, shell(f"cat {gpath}/a.py", gbig, "gnow")], [gstart, shell("pytest -q", "3 passed\n", "gnow")]]),
+        "kits/limit/cache/cache.freeze": ("cache_freeze.py", [[edit("CLAUDE.md", "f1")]],
+                                          [[edit("src/app.py", "f2")], [edit("CLAUDE.md", "f3", "young")]]),
+        "kits/find/recall/recall.again": ("again.py", [[prompt(again, "please " + ask_again, "now1")]],
+                                          [[prompt(again, "draw a lighthouse at night with heavy fog", "now2")],
+                                           [prompt(again, "rotate the tyres on the staging car", "now3")]]),
+        "kits/limit/budget/budget.price": ("price_tag.py", [[prompt(priced, "please migrate the billing invoices from mysql to postgres", "p1")]],
+                                           [[prompt(priced, "fix the typo in the README heading", "p2")],
+                                            [prompt(priced, "draw a picture of a lighthouse at night", "p3")]]),
     }
 
 
 ACTS = ("updatedToolOutput", "updatedInput", "additionalContext", "permissionDecision")
 
 
-def hook_acted(done: subprocess.CompletedProcess) -> bool | None:
+# The events whose plain stdout, at exit 0, Claude Code adds to what the session is told (hooks reference, "Exit
+# code 0": "stdout is added as context" for UserPromptSubmit and SessionStart). Elsewhere it changes nothing.
+TOLD_ON_STDOUT = ("SessionStart", "UserPromptSubmit")
+
+
+def hook_acted(done: subprocess.CompletedProcess, event: str = "") -> bool | None:
     """Did a hook act, as Claude Code reads its answer? True: exit 2 (it refuses), or exit 0 with a JSON object that
-    changes something (a `hookSpecificOutput` holding one of ACTS, or `"decision": "block"`). False: exit 0 with
-    nothing, or with text that changes nothing (a warning on stdout is not acting). None: it crashed (any other
-    exit code), which is neither."""
+    changes something (a `hookSpecificOutput` holding one of ACTS, or `"decision": "block"`), or, on an event in
+    TOLD_ON_STDOUT, exit 0 with any text. False: exit 0 with nothing, or with text that changes nothing (a warning on
+    stdout of a tool event is not acting). None: it crashed (any other exit code), which is neither."""
     if done.returncode == 2:
         return True
     if done.returncode != 0:
@@ -1209,7 +1307,7 @@ def hook_acted(done: subprocess.CompletedProcess) -> bool | None:
     try:
         said = json.loads(done.stdout)
     except ValueError:
-        return False
+        return event in TOLD_ON_STDOUT and bool(done.stdout.strip())
     return isinstance(said, dict) and (said.get("decision") == "block" or any(
         key in (said.get("hookSpecificOutput") or {}) for key in ACTS))
 
@@ -1242,7 +1340,7 @@ def armer(cases: dict | None = None, repo: Path | None = None) -> list[str]:
             def judged(case: list) -> bool | None:
                 answers = [hook_acted(subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / hook)], input=json.dumps(told),
                                                      capture_output=True, text=True, cwd=repo, encoding="utf-8", errors="replace", env=env,
-                                                     timeout=120)) for told in case]
+                                                     timeout=120), told.get("hook_event_name", "")) for told in case]
                 return None if None in answers else answers[-1]
             on_waste, on_quiet = [judged(case) for case in armed], [judged(case) for case in quiet]
             crashed, fired, missed = (on_waste + on_quiet).count(None), on_quiet.count(True), on_waste.count(False)
@@ -1786,7 +1884,14 @@ def ttl(paths: list[Path], write_1h: float = 2.0, write_5m: float = 1.25, read: 
 # already made. Each has reply(told, ...): the function its own hook runs.
 HINDSIGHT = {"trim.same": "kits/shrink/trim/trim.same/trim_same.py", "trim.pointer": "kits/shrink/trim/trim.pointer/trim_pointer.py",
              "reads.once": "kits/find/reads/reads.once/read_once.py", "breaker.trip": "guards/breaker/breaker.trip/breaker_trip.py",
-             "loop.cycle": "guards/loop/loop.cycle/loop_cycle.py"}
+             "loop.cycle": "guards/loop/loop.cycle/loop_cycle.py",
+             # 2026-11-28 savers whose PostToolUse reply needs only the call and its result. Left out, because the
+             # replay cannot give them what they need: trim.paths (the session's real cwd; the replay's is a temp
+             # folder), tests.syntax (the file on disk after the edit), memory.errors (PostToolUseFailure events),
+             # recall.absent and glossary.compile (they act at SessionStart), cache.freeze (needs the repo's files).
+             "trim.echo": "kits/shrink/trim/trim.echo/trim_echo.py", "trim.install": "kits/shrink/trim/trim.install/trim_install.py",
+             "trim.blob": "kits/shrink/trim/trim.blob/trim_blob.py", "trim.novel": "kits/shrink/trim/trim.novel/trim_novel.py",
+             "trim.predict": "kits/shrink/trim/trim.predict/trim_predict.py", "reads.search": "kits/find/reads/reads.search/read_search.py"}
 
 
 def hindsight(paths: list[Path]) -> list[str]:
