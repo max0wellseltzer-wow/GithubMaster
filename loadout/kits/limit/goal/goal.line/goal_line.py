@@ -74,8 +74,10 @@ def prompt(event: dict) -> int:
     text = event.get("prompt") if isinstance(event.get("prompt"), str) else ""
     first = text.strip().splitlines()[0] if text.strip() else ""
     hit = SET.match(first)
+    if not hit:                 # an ordinary prompt spawns no git
+        return 0
     path = goal_file(event)
-    if not hit or not path:
+    if not path:
         return 0
     new = {"goal": hit.group(1)[:LONGEST], "done": (hit.group(2) or "")[:LONGEST]}
     old = stored(event)
@@ -127,6 +129,14 @@ def selftest() -> int:
         if run(prompt, {"session_id": "s1", "prompt": "goal: x"}) or run(compact, {"session_id": "s1"}):
             problems.append("a folder that is not a git repo must store nothing and say nothing")
         subprocess.run(["git", "init", "-q"], cwd=ROOT, capture_output=True)
+        spawned, real_run = [], subprocess.run
+        subprocess.run = lambda *a, **k: (spawned.append(a), real_run(*a, **k))[1]
+        try:
+            run(prompt, {"session_id": "s1", "prompt": "an ordinary message"})
+        finally:
+            subprocess.run = real_run
+        if spawned:
+            problems.append("an ordinary prompt spawned git")
         if HOW not in run(start, {"session_id": "s1", "source": "startup"}):
             problems.append("a fresh start with no goal was not told how to set one")
         if run(prompt, {"session_id": "s1", "prompt": "please fix the parser"}):

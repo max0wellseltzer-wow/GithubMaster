@@ -150,6 +150,11 @@ def selftest() -> int:
     later = now + 6 * 3600
     bad += ["a window that is over was told"] * bool(reply(ask, projects, home, later))
     bad += ["another event was answered"] * bool(reply({"hook_event_name": "Stop"}, projects, home, now))
+    import subprocess
+    nobody = tempfile.mkdtemp()                              # `now` with no transcripts must say so, not print nothing
+    shown = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "now"], capture_output=True, text=True,
+                           env={**os.environ, "HOME": nobody, "USERPROFILE": nobody})
+    bad += ["now printed nothing with no transcripts"] * ("no transcripts" not in shown.stdout)
     for item in bad:
         print("  " + item)
     print("USAGE WINDOW FAILED" if bad else "USAGE WINDOW OK")
@@ -160,11 +165,16 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
     if sys.argv[1:2] == ["now"]:
-        found = windows(all_rows(Path.home() / ".claude" / "projects"))
+        projects = Path.home() / ".claude" / "projects"
+        found = windows(all_rows(projects))
+        if not found:                                        # say so: silence reads as broken
+            print(f"no transcripts under {projects} in the last {DAYS} days")
         for start, spent in found:
             print(f"{time.strftime('%a %H:%M', time.localtime(start))}  {spent / 1e6:8.2f}M")
         if found and time.time() < found[-1][0] + HOURS * 3600:
             print(f"now: {found[-1][1] / 1e6:.2f}M, resets {time.strftime('%H:%M', time.localtime(found[-1][0] + HOURS * 3600))}")
+        elif found:
+            print("no window open now")
         sys.exit(0)
     try:
         said = reply(json.loads(sys.stdin.read() or "{}"))
