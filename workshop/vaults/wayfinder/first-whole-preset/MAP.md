@@ -54,6 +54,7 @@ settings, by more than one measure.
 - [TOLL and REPAY](23-toll-and-repay.md): 77 arms; only the 5-minute cache wins, on runs nobody pauses: lean-short, 19% under lean-long.
 - [Every saver saved](23-every-saver-saved.md): every technique from the handoffs and tickets 01-22 in one table, by verdict, with its install command; 34 pieces no command installed are in five new stacks (rhythm, meters, quality, memory-lab, toolbox).
 - [24-lead-helpers-measured](24-lead-helpers-measured.md): lead-helpers does not pay as shipped (-1% vs bare, 0 helpers in 6 runs): moved to experiments/helpers/; several folders -> lean-long (-29%)
+- [REPAY under compaction](24-repay-under-compaction.md): a task that compacts 5-9 times; compact.indra saves 19%; the read ledger costs (its recall feeds the next compaction).
 
 - 22-cave (2026-11-27): caveman by hook (`cave.hook micro`), never the plugin always on: in `lean-long` itself
   (Max, option A) and stack `lean-cave`.

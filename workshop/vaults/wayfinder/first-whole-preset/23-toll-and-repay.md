@@ -220,6 +220,6 @@ lean-short stays for runs nobody pauses (scheduled tasks, bench copies, headless
 
 - The 1-run leads inside lean-long's noise (scaffold-drill, stopwaste-drill-low, budget-meter, quiet-decider, all
   -9% to -10%) were not run again; on their one run each they are inside the range a 3-run final would test.
-- REPAY needs its own task: one that compacts 3+ times. Only there can ledger, packet and indra show a saving.
+- REPAY needs its own task: one that compacts 3+ times. Done in ticket 24 (24-repay-under-compaction.md): compact.indra saves 19% there; the ledger costs.
 - Spend: about $90 list over the two days (every armed row on this sheet since 2026-11-25), 13 points of
   Max's week on 2026-11-27 (7% to 20%).
