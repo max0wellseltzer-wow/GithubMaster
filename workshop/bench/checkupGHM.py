@@ -127,9 +127,12 @@ def docstring() -> list:
 
 
 def shape() -> list:
-    """A piece is <kind>/<thing>/<thing>.<variant>/."""
+    """A piece is <kind>/<thing>/<thing>.<variant>/, and a kit sits one folder deeper, in its group:
+    kits/<group>/<thing>/<thing>.<variant>/ (the groups: README, "The kit groups")."""
     return [f"{rel(piece)} is not named {piece.parent.name}.<variant>" for piece in PIECES
-            if not piece.name.startswith(piece.parent.name + ".")]
+            if not piece.name.startswith(piece.parent.name + ".")] + \
+           [f"{rel(piece)} is a kit outside a group: move its folder into loadout/kits/<group>/ (README, The kit groups)"
+            for piece in PIECES if piece.parents[1] == G / "kits" and (piece / "install.py").is_file()]
 
 
 def stdlib() -> list:
