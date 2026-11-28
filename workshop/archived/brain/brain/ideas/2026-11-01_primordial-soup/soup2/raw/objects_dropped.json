@@ -1,0 +1,370 @@
+[
+{
+"path": "brain/_archive/skill_handoff_2026-11-02/library_copy/SKILL.md",
+"why": "byte-identical to brain/_archive/skill_handoff_2026-11-02/installed_copy/SKILL.md"
+},
+{
+"path": "brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900481-10616-acc69de590e8f05b8a8b78e751df0148-LqtEHD/xlsx/scripts/office/helpers/__init__.py",
+"why": "byte-identical to brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900396-10616-96944658f5528a28befde8fdc751e4a4-gxdDAa/pptx/scripts/office/helpers/__init__.py"
+},
+{
+"path": "brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900481-10616-acc69de590e8f05b8a8b78e751df0148-LqtEHD/xlsx/scripts/office/helpers/pptx_slide.py",
+"why": "byte-identical to brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900396-10616-96944658f5528a28befde8fdc751e4a4-gxdDAa/pptx/scripts/office/helpers/pptx_slide.py"
+},
+{
+"path": "brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900481-10616-acc69de590e8f05b8a8b78e751df0148-LqtEHD/xlsx/scripts/office/helpers/pptx_theme.py",
+"why": "byte-identical to brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900396-10616-96944658f5528a28befde8fdc751e4a4-gxdDAa/pptx/scripts/office/helpers/pptx_theme.py"
+},
+{
+"path": "brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900481-10616-acc69de590e8f05b8a8b78e751df0148-LqtEHD/xlsx/scripts/office/validate.py",
+"why": "byte-identical to brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900396-10616-96944658f5528a28befde8fdc751e4a4-gxdDAa/pptx/scripts/office/validate.py"
+},
+{
+"path": "brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900481-10616-acc69de590e8f05b8a8b78e751df0148-LqtEHD/xlsx/scripts/office/validators/__init__.py",
+"why": "byte-identical to brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900396-10616-96944658f5528a28befde8fdc751e4a4-gxdDAa/pptx/scripts/office/validators/__init__.py"
+},
+{
+"path": "brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900481-10616-acc69de590e8f05b8a8b78e751df0148-LqtEHD/xlsx/scripts/office/validators/docx.py",
+"why": "byte-identical to brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900396-10616-96944658f5528a28befde8fdc751e4a4-gxdDAa/pptx/scripts/office/validators/docx.py"
+},
+{
+"path": "brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900481-10616-acc69de590e8f05b8a8b78e751df0148-LqtEHD/xlsx/scripts/office/validators/pptx.py",
+"why": "byte-identical to brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900396-10616-96944658f5528a28befde8fdc751e4a4-gxdDAa/pptx/scripts/office/validators/pptx.py"
+},
+{
+"path": "brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900508-10616-e858d27226e052a7c7add24e0ac70736-1vishl/docx/scripts/__init__.py",
+"why": "byte-identical to claude_components/memory/MEMORY.md"
+},
+{
+"path": "brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900508-10616-e858d27226e052a7c7add24e0ac70736-1vishl/docx/scripts/office/helpers/pptx_slide.py",
+"why": "byte-identical to brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900396-10616-96944658f5528a28befde8fdc751e4a4-gxdDAa/pptx/scripts/office/helpers/pptx_slide.py"
+},
+{
+"path": "brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900508-10616-e858d27226e052a7c7add24e0ac70736-1vishl/docx/scripts/office/validate.py",
+"why": "byte-identical to brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900396-10616-96944658f5528a28befde8fdc751e4a4-gxdDAa/pptx/scripts/office/validate.py"
+},
+{
+"path": "brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900508-10616-e858d27226e052a7c7add24e0ac70736-1vishl/docx/scripts/office/validators/docx.py",
+"why": "byte-identical to brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900396-10616-96944658f5528a28befde8fdc751e4a4-gxdDAa/pptx/scripts/office/validators/docx.py"
+},
+{
+"path": "brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900523-10616-9e50a00f48cc180b26e581678d7d29dc-N3eTkx/computer-use/LICENSE.txt",
+"why": "byte-identical to brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346899921-10616-38adffee966c9e884728aded5513dd57-KoBJtf/pdf/LICENSE.txt"
+},
+{
+"path": "brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346900532-10616-9b3745fd48aa4cbc3788f7a0fce256f4-G7fIQh/built-in-browser/LICENSE.txt",
+"why": "byte-identical to brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346899921-10616-38adffee966c9e884728aded5513dd57-KoBJtf/pdf/LICENSE.txt"
+},
+{
+"path": "brain/handoffs/archive/2026-10-28_0047_2f93a15a.md",
+"why": "moved copy of brain/handoffs/2026-10-28_0047_2f93a15a.md"
+},
+{
+"path": "brain/handoffs/archive/2026-10-28_0119_3be599ca.md",
+"why": "moved copy of brain/handoffs/2026-10-28_0119_3be599ca.md"
+},
+{
+"path": "brain/handoffs/archive/2026-10-29_0350_a693ecbd.md",
+"why": "moved copy of brain/handoffs/2026-10-29_0350_a693ecbd.md"
+},
+{
+"path": "brain/handoffs/archive/2026-10-29_1452_29d4322f.md",
+"why": "moved copy of brain/handoffs/2026-10-29_1452_29d4322f.md"
+},
+{
+"path": "brain/handoffs/archive/2026-10-29_2147_f1a8053c.md",
+"why": "moved copy of brain/handoffs/2026-10-29_2147_f1a8053c.md"
+},
+{
+"path": "brain/handoffs/archive/2026-10-30_1210_8b63673c.md",
+"why": "moved copy of brain/handoffs/2026-10-30_1210_8b63673c.md"
+},
+{
+"path": "brain/handoffs/archive/2026-10-30_1453_ac5d97f1.md",
+"why": "moved copy of brain/handoffs/2026-10-30_1453_ac5d97f1.md"
+},
+{
+"path": "brain/handoffs/archive/2026-10-30_1454_17489ff3.md",
+"why": "moved copy of brain/handoffs/2026-10-30_1454_17489ff3.md"
+},
+{
+"path": "brain/handoffs/archive/2026-10-30_1624_1a81a199.md",
+"why": "moved copy of brain/handoffs/2026-10-30_1624_1a81a199.md"
+},
+{
+"path": "brain/handoffs/archive/2026-10-31_1151_b8d0643a.md",
+"why": "moved copy of brain/handoffs/2026-10-31_1151_b8d0643a.md"
+},
+{
+"path": "brain/handoffs/archive/2026-10-31_1152_0219dacf.md",
+"why": "moved copy of brain/handoffs/2026-10-31_1152_0219dacf.md"
+},
+{
+"path": "brain/handoffs/archive/2026-10-31_1821_b8ac0e3c.md",
+"why": "moved copy of brain/handoffs/2026-10-31_1821_b8ac0e3c.md"
+},
+{
+"path": "brain/handoffs/archive/2026-11-01_0052_946c83a1.md",
+"why": "moved copy of brain/handoffs/2026-11-01_0052_946c83a1.md"
+},
+{
+"path": "brain/handoffs/archive/2026-11-01_0249_0f77bdf2.md",
+"why": "moved copy of brain/handoffs/2026-11-01_0249_0f77bdf2.md"
+},
+{
+"path": "brain/handoffs/archive/2026-11-01_0256_db02b806.md",
+"why": "moved copy of brain/handoffs/2026-11-01_0256_db02b806.md"
+},
+{
+"path": "brain/handoffs/archive/2026-11-01_1645_da4dfb85.md",
+"why": "moved copy of brain/handoffs/2026-11-01_1645_da4dfb85.md"
+},
+{
+"path": "brain/handoffs/archive/2026-11-01_1648_db02b806.md",
+"why": "moved copy of brain/handoffs/2026-11-01_1648_db02b806.md"
+},
+{
+"path": "brain/handoffs/archive/2026-11-01_1700_5a7400e9.md",
+"why": "moved copy of brain/handoffs/2026-11-01_1700_5a7400e9.md"
+},
+{
+"path": "brain/handoffs/archive/2026-11-02_1042_29165e98.md",
+"why": "moved copy of brain/handoffs/2026-11-02_1042_29165e98.md"
+},
+{
+"path": "brain/ideas/2026-11-01_ladder/opus_trap/exam.json",
+"why": "byte-identical to brain/ideas/2026-11-01_ladder/breed/exam.json"
+},
+{
+"path": "brain/ideas/2026-11-01_ladder/real/exam.json",
+"why": "byte-identical to brain/ideas/2026-11-01_ladder/breed/exam.json"
+},
+{
+"path": "brain/ideas/2026-11-01_protocol-skills/made_round1.json",
+"why": "byte-identical to brain/ideas/2026-11-01_protocol-skills/made.json"
+},
+{
+"path": "living_prompts/LP-001/layouts.toml",
+"why": "byte-identical to receipts/2026-10-11_build-advanced-stock-screener/layout_sets/max_example.toml"
+},
+{
+"path": "living_prompts/LP-003/layouts.toml",
+"why": "byte-identical to receipts/2026-10-11_build-advanced-stock-screener/layout_sets/max_example.toml"
+},
+{
+"path": "tv-forge/CLAUDE.md",
+"why": "byte-identical to brain/_me/projects/tv-forge-CLAUDE.md"
+},
+{
+"path": "tv-lens/CLAUDE.md",
+"why": "byte-identical to brain/_me/projects/tv-lens-CLAUDE.md"
+},
+{
+"path": "tv-lens/tests/test_tests_json.py",
+"why": "byte-identical to tv-forge/tests/test_tests_json.py"
+},
+{
+"path": "tv-desk/CLAUDE.md",
+"why": "byte-identical to brain/_me/projects/tv-desk-CLAUDE.md"
+},
+{
+"path": "tv-exec/init.sh",
+"why": "byte-identical to tv-lens/init.sh"
+},
+{
+"path": "brace/tools/registered_tests.py",
+"why": "byte-identical to fleet/tools/registered_tests.py"
+},
+{
+"path": "tools/token_backtest.py",
+"why": "byte-identical to brain/library/lean-study/pipeline/token_backtest.py"
+},
+{
+"path": "plans/eager_cray_anti_2026-10-13/ANTI_PLAN.md",
+"why": "byte-identical to plans/beyond_the_plan_2026-10-13/ANTI_PLAN.md"
+},
+{
+"path": "plans/from_cloud_branches/intelligent-gates-l4kpv5__reports__Self limiting meta harness design.md",
+"why": "byte-identical to reports/Self limiting meta harness design.md"
+},
+{
+"path": "plans/from_cloud_branches/intelligent-gates-l4kpv5__tv-lens__prompts__BUILD.md",
+"why": "byte-identical to tv-lens/prompts/BUILD.md"
+},
+{
+"path": "plans/from_cloud_branches/tv-desk__tv-desk__prompts__FORECAST_BUILD.md",
+"why": "byte-identical to tv-desk/prompts/FORECAST_BUILD.md"
+},
+{
+"path": "plans/tools_session/ANSWERS_1572695.md",
+"why": "byte-identical to plans/beyond_the_plan_2026-10-13/ANSWERS.md"
+},
+{
+"path": "ideas/algo-lab-complete-v15/algo-lab/docs/spec/02_macro_engine_v2.md",
+"why": "byte-identical to living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-macro-engine-v2.md"
+},
+{
+"path": "ideas/algo-lab-complete-v15/algo-lab/docs/spec/04_operations_v1.md",
+"why": "byte-identical to living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-operations-v1.md"
+},
+{
+"path": "ideas/algo-lab-complete-v15/algo-lab/docs/spec/12_discovery_campaigns_v1.md",
+"why": "byte-identical to living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-discovery-campaigns-v1.md"
+},
+{
+"path": "ideas/algo-lab-complete-v15/algo-lab/docs/spec/history/00_kickoff_v6.md",
+"why": "byte-identical to living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v6.md"
+},
+{
+"path": "ideas/algo-lab-complete-v15/algo-lab/feed/incoming/ACTIVATION_PACKET_ALGO_LAB_003.md",
+"why": "byte-identical to living_prompts/prompts_zip/2_earlier_prompts/claude-code-activation-packet-algo-lab-003.md"
+},
+{
+"path": "ideas/algo-lab-complete-v15/algo-lab/feed/project/claude/claude-code-MASTER-kickoff-v4.md",
+"why": "byte-identical to living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v4.md"
+},
+{
+"path": "ideas/algo-lab-complete-v15/algo-lab/feed/project/claude/claude-code-MASTER-kickoff-v7.md",
+"why": "byte-identical to living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v7.md"
+},
+{
+"path": "ideas/algo-lab-complete-v15/algo-lab/feed/project/claude/claude-code-prompt-adjacent-modules-v1.md",
+"why": "byte-identical to living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-adjacent-modules-v1.md"
+},
+{
+"path": "ideas/algo-lab-complete-v15/algo-lab/feed/project/claude/claude-code-prompt-evolution-engine-v2.md",
+"why": "byte-identical to living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-evolution-engine-v2.md"
+},
+{
+"path": "ideas/algo-lab-complete-v15/algo-lab/feed/project/claude/claude-code-prompt-expansion-modules-2-v1.md",
+"why": "byte-identical to living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-expansion-modules-2-v1.md"
+},
+{
+"path": "ideas/algo-lab-complete-v15/algo-lab/feed/project/claude/claude-code-prompt-indicator-discovery-v1.md",
+"why": "byte-identical to ideas/algo-lab-complete-v15/algo-lab/docs/spec/08_indicator_discovery_v1.md"
+},
+{
+"path": "ideas/algo-lab-complete-v15/algo-lab/feed/project/claude/claude-code-prompt-operations-v1.md",
+"why": "byte-identical to living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-operations-v1.md"
+},
+{
+"path": "ideas/algo-lab-everything-in-order/algo-lab-everything-in-order/03_2026-10-06_1247_claude-code-prompt-evolution-engine-v3.md",
+"why": "byte-identical to living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-evolution-engine-v3.md"
+},
+{
+"path": "ideas/algo-lab-everything-in-order/algo-lab-everything-in-order/10_2026-10-06_1337_claude-code-prompt-adjacent-modules-v1.md",
+"why": "byte-identical to living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-adjacent-modules-v1.md"
+},
+{
+"path": "ideas/algo-lab-everything-in-order/algo-lab-everything-in-order/14_2026-10-06_1353_claude-code-MASTER-kickoff-v2.md",
+"why": "byte-identical to living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v2.md"
+},
+{
+"path": "ideas/algo-lab-everything-in-order/algo-lab-everything-in-order/18_2026-10-06_1406_claude-code-MASTER-kickoff-v3.md",
+"why": "byte-identical to living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v3.md"
+},
+{
+"path": "ideas/algo-lab-everything-in-order/algo-lab-everything-in-order/21_2026-10-06_1438_claude-code-prompt-expansion-modules-3-v1.md",
+"why": "byte-identical to living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-expansion-modules-3-v1.md"
+},
+{
+"path": "ideas/algo-lab-everything-in-order/algo-lab-everything-in-order/28_2026-10-06_1526_claude-code-MASTER-kickoff-v7.md",
+"why": "byte-identical to living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v7.md"
+},
+{
+"path": "ideas/algo-lab-everything-in-order/algo-lab-everything-in-order/37_2026-10-06_1650_session_stream_2026-10-06.md",
+"why": "byte-identical to ideas/algo-lab-complete-v15/algo-lab/feed/session/session_stream_2026-10-06.md"
+},
+{
+"path": "ideas/algo-lab-everything-in-order/algo-lab-everything-in-order/52_2026-10-07_0718_ACTIVATION_PACKET_ALGO_LAB_003.md",
+"why": "byte-identical to living_prompts/prompts_zip/2_earlier_prompts/claude-code-activation-packet-algo-lab-003.md"
+},
+{
+"path": "ideas/algo-lab-everything-in-order/algo-lab-everything-in-order/57_2026-10-07_0843_ACTIVATION_PACKET_ALGO_LAB_005.md",
+"why": "byte-identical to living_prompts/prompts_zip/2_earlier_prompts/claude-code-activation-packet-algo-lab-005.md"
+},
+{
+"path": "ideas/ingested/ACTIVATION_PACKET_ALGO_LAB_005.md",
+"why": "byte-identical to living_prompts/prompts_zip/2_earlier_prompts/claude-code-activation-packet-algo-lab-005.md"
+},
+{
+"path": "ideas/ingested/SUPPLEMENT_01_gaps_and_context.md",
+"why": "byte-identical to living_prompts/prompts_zip/2_earlier_prompts/claude-code-supplement-01-gaps-and-context.md"
+},
+{
+"path": "ALL_PLANS_2026-10-28/transcript_plans/eager-cray_archive_tag/GIT_UNPUSHED.txt",
+"why": "byte-identical to claude_components/memory/MEMORY.md"
+},
+{
+"path": "ALL_PLANS_2026-10-28/versions/Autotrade/SLOPplans/local/proposals/GUARDS_AND_PRINCIPLES_2026-10-11.md/001_2026-10-12_cef9584_681a5b9.md",
+"why": "byte-identical to plans/proposals/GUARDS_AND_PRINCIPLES_2026-10-11.md"
+},
+{
+"path": "ALL_PLANS_2026-10-28/versions/Autotrade/ideas/algo-lab-everything-in-order/algo-lab-everything-in-order/11_2026-10-06_1345_claude-code-prompt-operations-v1.md/001_2026-10-08_5dc2cd1_c56fbe9.md",
+"why": "byte-identical to living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-operations-v1.md"
+},
+{
+"path": "ALL_PLANS_2026-10-28/versions/Autotrade/receipts/2026-10-11_build-advanced-stock-screener/real_data/max_screens_readable.txt/001_2026-10-12_797cca9_65e66de.txt",
+"why": "byte-identical to receipts/2026-10-11_build-advanced-stock-screener/real_data/max_screens_readable.txt"
+},
+{
+"path": "ALL_PLANS_2026-10-28/zips/Autotrade__ideas__algo-lab-complete-v11.zip__db5ce67/algo-lab/feed/project/claude/evolution-engine-v4-worklog-3.md",
+"why": "byte-identical to ideas/algo-lab-complete-v15/algo-lab/feed/project/claude/evolution-engine-v4-worklog-3.md"
+},
+{
+"path": "SLOPplans/github/claude__intelligent-gates-l4kpv5/SESSION_DUMPS/02_DECISIONS_D84_D129.md",
+"why": "byte-identical to SESSION_DUMPS/02_DECISIONS_D84_D129.md"
+},
+{
+"path": "SLOPplans/local/from_cloud_branches/intelligent-gates-l4kpv5__reports__Self limiting meta harness design.md",
+"why": "byte-identical to reports/Self limiting meta harness design.md"
+},
+{
+"path": "SLOPplans/local/from_conversations/_index.csv",
+"why": "byte-identical to plans/from_conversations/_index.csv"
+},
+{
+"path": "SLOPplans/local/from_scratchpads/fc6abd15__sec3_queue.md",
+"why": "byte-identical to plans/from_scratchpads/fc6abd15__sec3_queue.md"
+},
+{
+"path": "SLOPplans/local/ideas/ingested/algo-lab-complete-v15/algo-lab/feed/project/STATE_PACKET_001_CURRENT.md",
+"why": "byte-identical to ideas/algo-lab-complete-v15/algo-lab/feed/project/STATE_PACKET_001_CURRENT.md"
+},
+{
+"path": "SLOPplans/local/nodules/README.md",
+"why": "byte-identical to nodules/README.md"
+},
+{
+"path": "SLOPplans/local/plans/from_conversations/085faced-8dfd-45cc-835a-204df9b7a37a_6.md",
+"why": "byte-identical to plans/from_conversations/085faced-8dfd-45cc-835a-204df9b7a37a_6.md"
+},
+{
+"path": "ANTI_PLAN.md",
+"why": "byte-identical to plans/beyond_the_plan_2026-10-13/ANTI_PLAN.md"
+},
+{
+"path": "FUTURE_NEEDS_2026-10-07.md",
+"why": "byte-identical to SLOPplans/local/FUTURE_NEEDS_2026-10-07.md"
+},
+{
+"path": "PLANS_AND_GOALS_2026-10-09.md",
+"why": "byte-identical to ALL_PLANS_2026-10-28/versions/Autotrade/SLOPplans/local/PLANS_AND_GOALS_2026-10-09.md/001_2026-10-12_cef9584_bfde586.md"
+},
+{
+"path": "YOUR_TASKS_2026-10-07.md",
+"why": "byte-identical to SLOPplans/local/YOUR_TASKS_2026-10-07.md"
+},
+{
+"path": "claude_components/memory/max-working-style.md",
+"why": "byte-identical to ALL_PLANS_2026-10-28/versions/Autotrade/claude_components/memory/max-working-style.md/001_2026-10-11_cc62e15_ec33ca4.md"
+},
+{
+"path": ".claude/skills/librarian/SKILL.md",
+"why": "byte-identical to brain/_me/archive/startup_2026-11-03/project-skills/librarian/SKILL.md"
+},
+{
+"path": "skills-archive/lysogen-guard/lysogen.py",
+"why": "byte-identical to skill-library/lysogen-guard/lysogen.py"
+}
+]

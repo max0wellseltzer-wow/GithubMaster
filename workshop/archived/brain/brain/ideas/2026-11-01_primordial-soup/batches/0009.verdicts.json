@@ -1,0 +1,38 @@
+{
+ "recorded-without-source": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 0,
+  "why": "printed nothing, and name matching only shows a table agrees with its generator"
+ },
+ "silent-deaths-in-runner": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 1,
+  "why": "points at runner.py:312, where a symbol short of history leaves the plan with no record; the roots.tsv step is padding"
+ },
+ "row-count-gates-in-fit": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 2,
+  "why": "asks whether fits act on raw rows when repeats may inflate them, a real error class in trading code; needs reading upstream"
+ },
+ "literal-docstring-crucible": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 1,
+  "why": "tests a safety claim in dsl.py against the code and it held; Crucible does real work here, though the canary half is weak"
+ },
+ "citable-forecast-rows": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 0,
+  "why": "six rows, and a one-time finding"
+ },
+ "what-the-store-tolerates": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 1,
+  "why": "flags ordinary IF NOT EXISTS lines, mostly noise"
+ }
+}
