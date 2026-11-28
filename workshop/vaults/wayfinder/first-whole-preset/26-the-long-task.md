@@ -94,3 +94,19 @@ making it unfair. Then run three a side on fable again, and check the rent verdi
 
 Latency per answer, the quality of the answer wording, and any cost on other models beyond the three named here.
 Not measured: a compaction-window sweep, and whether the /clear resume costs more than staying in one session.
+
+## 5 v 5 (2026-11-28, added by the integrating session)
+
+Two more runs a side, same commit (efa48870), same sheet label `41c490ca1cc6`, model `fable`, `--arm bare` and `--arm lean-long`.
+Every figure below is summed from this worktree's rows in `workshop/bench/usage.txt` (11 rows a run).
+
+| Side | List dollars, five runs | Mean | Tokens (in + out + cache read + cache write), five runs | Mean | Right |
+|---|---|---|---|---|---|
+| bare | 5.93, 7.03, 7.12, 7.33, 7.56 | 6.99 | 3,586,086; 3,788,429; 3,840,838; 4,000,104; 4,278,172 | 3,898,726 | 5 of 5 |
+| lean-long | 5.75, 5.87, 6.06, 6.31, 6.45 | 6.09 | 2,683,919; 2,759,303; 2,836,476; 3,095,841; 3,344,915 | 2,944,091 | 5 of 5 |
+
+- Tokens: every bare run is above every lean-long run (lowest bare 3,586,086, highest lean-long 3,344,915). By the receipt rule that is a RECEIPT, 5 v 5: -24.5% of tokens. Most of these tokens are cache reads, the cheapest kind.
+- List dollars: -12.9% in the mean, and NOT a receipt: the bare run at 5.93 is under three lean-long runs (22 of 25 pairs have bare dearer).
+- The goal anchor asks for more than 50%. Neither figure reaches it.
+- Not usable, not counted: two runs made without `--arm` (22:19 and 22:57 in `exams.txt`, $6.11 and $6.71). Without the flag the exam runs in the repo folder itself and writes no usage rows, so they are not the bare arm. $12.82 spent for nothing; the integrator's mistake.
+- Not verified: quality headroom (all ten runs are at the ceiling, ticket 35); the first six runs and the last four are about seven hours apart.
