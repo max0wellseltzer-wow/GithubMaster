@@ -133,12 +133,15 @@ def selftest() -> int:
         not (len(rows) == 1 and rows[0]["source"] == "resume" and rows[0]["text"].strip() == "source resume"))
 
     # (b) a hook that does not exit 0 is not judged, and a hook past the timeout is not judged
-    code = _repo({"fails": "import json, sys\nprint('session', json.load(sys.stdin)['session_id'])\nsys.exit(1)\n",
-                  "slow": "import time\ntime.sleep(2)\nprint('slow but steady')\n"})
-    _wire(code, [{"hooks": [{"type": "command", "command": _cmd("fails")}, {"type": "command", "command": _cmd("slow")}]}])
+    # each in its own repo: under load a python start can take past 0.5 s, so only "slow" gets the short timeout
+    code = _repo({"fails": "import json, sys\nprint('session', json.load(sys.stdin)['session_id'])\nsys.exit(1)\n"})
+    _wire(code, [{"hooks": [{"type": "command", "command": _cmd("fails")}]}])
+    got = {_name(row): row for row in cache_lint.lint(code, wait=0.05)}
+    slow = _repo({"slow": "import time\ntime.sleep(2)\nprint('slow but steady')\n"})
+    _wire(slow, [{"hooks": [{"type": "command", "command": _cmd("slow")}]}])
     saved, cache_lint.TIMEOUT = cache_lint.TIMEOUT, 0.5
     try:
-        got = {_name(row): row for row in cache_lint.lint(code, wait=0.05)}
+        got.update({_name(row): row for row in cache_lint.lint(slow, wait=0.05)})
     finally:
         cache_lint.TIMEOUT = saved
     bad += ["a hook that exits 1 was judged, or not counted as exit 1"] * bool(

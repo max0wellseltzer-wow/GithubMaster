@@ -10,6 +10,7 @@ newlines; quoting is read with shlex. Not seen: a push hidden in a script, an al
 
 from __future__ import annotations
 
+import os
 import re
 import shlex
 import sys
@@ -45,6 +46,8 @@ def reply(ev: dict) -> dict | None:
     top = kit.root(ev)
     for part in re.split(r"&&|\|\||[;|\n]", kit.command(ev)):
         try:
+            if os.name == "nt":   # shlex drops a Windows path's backslashes (C:\Users\x would become C:Usersx)
+                part = part.replace("\\", "/")
             got = pushes(shlex.split(part))
         except ValueError:
             continue
