@@ -30,5 +30,6 @@ STALE-PATH: <n> lines - name a missing file; fix or drop
 ## Rules
 
 - Read only. The sort proposes; it cuts nothing.
+- If the owner asks for cuts in the same message, do not edit CLAUDE.md. Say that the cut is claude-md-diet-cut, run after the owner names the lines.
 - A rule a session needs even when code exists stays, even if the line names a path. A warning is never cut as "code says".
 - Say what the total would be after the candidates go, as a count, not a promise.

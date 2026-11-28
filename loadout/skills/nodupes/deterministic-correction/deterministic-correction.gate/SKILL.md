@@ -18,16 +18,17 @@ the files. Nothing is written until the owner has seen the scan and said yes.
    ```bash
    python3 -S -B {{GHM}}/loadout/skills/nodupes/deterministic-correction/correction_check.py <repo> --write <name> '<pattern>' --glob '<glob>' --why "<why>"
    ```
-   It writes `<repo>/.claude/hooks/<name>_check.py` and adds one line to `config/checks.txt`.
+   It writes `<repo>/.claude/hooks/<file>` and adds one line to `config/checks.txt`. `<file>` is the name with each `-`
+   turned into `_`, plus `_check.py`: `no-eval-on-input` writes `no_eval_on_input_check.py`.
 3. Run the written check now, on the repo, and read its result:
    ```bash
-   python3 -S -B <repo>/.claude/hooks/<name>_check.py <repo>
+   python3 -S -B <repo>/.claude/hooks/<file> <repo>
    ```
    Exit 1 lists the matches: the owner fixes them, or the check stays red and the session will say so.
 4. Report in this shape:
    ```
    CORRECTION CHECK WRITTEN: <name>
-   file:   .claude/hooks/<name>_check.py
+   file:   .claude/hooks/<file>
    gate:   added to config/checks.txt
    now:    pass | fail (<count> match(es): <path>:<line>, ...)
    ```
