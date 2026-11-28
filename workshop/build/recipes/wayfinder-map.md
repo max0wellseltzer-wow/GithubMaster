@@ -24,7 +24,10 @@ picked the next ready ticket instead of re-deciding the plan.
    Claim one first: edit its `status:` line to `claimed by <session>`.
 5. Write the answer under `## Resolution`, with where its proof is. Then
    `makeGHM.py close <slug> <NN> "<one-line decision>"`: status goes to closed, the line goes to Decisions so far.
-6. Done: the preset goes into `loadout/presets/`; the map moves beside it (Max, 2026-11-22).
+6. Check the map now and then: `python -B workshop/build/lookGHM.py map-check <slug>`. A FAULT breaks frontier
+   (a blocker that is no ticket, a loop); a note makes the map harder to read (two tickets on one number, a
+   status word frontier does not read, a page with no head lines).
+7. Done: the preset goes into `loadout/presets/`; the map moves beside it (Max, 2026-11-22).
 
 ## Real example
 

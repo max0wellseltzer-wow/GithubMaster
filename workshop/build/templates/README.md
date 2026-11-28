@@ -5,6 +5,8 @@ Do not copy these by hand: run makeGHM.py, which also refuses a taken name and p
 
 | File | Becomes | Made by |
 |---|---|---|
+| `install_kit.py.tmpl` + `hook.py.tmpl` | a hook piece: a two-line install.py and `<thing>_<variant>.py` on `loadout/kits/hookkit.py` | `makeGHM.py piece ... --hook <events>` |
+| `prompt.txt.tmpl` | printed, not written: the message that starts a new session on one ticket | `makeGHM.py prompt` |
 | `install.py.tmpl` | `loadout/<kind>/.../<thing>.<variant>/install.py`: a piece that refuses until filled in | `makeGHM.py piece` |
 | `stack.txt.tmpl` | `loadout/stacks/<name>.txt` | `makeGHM.py stack` |
 | `preset.json.tmpl` | `loadout/presets/experiments/<family>/<name>.json` | `makeGHM.py preset` |
