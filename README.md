@@ -15,6 +15,7 @@ Every command is run from this folder.
 | more pieces on a workspace that exists | `python loadout/applyGHM.py <repo> <stack>` |
 | to know whether a workspace's pieces work | `python loadout/doctorGHM.py <repo>` |
 | the programs a workspace's pieces run (rtk, graphify, Obsidian...) installed | `python loadout/readyGHM.py <repo> --install-tools` |
+| a fresh cloud container ready (the environment's setup script runs this) | `python3 -B GithubMaster/loadout/cloudGHM.py .` |
 
 A start needs a folder that is new or empty. No start commits or pushes.
 
@@ -60,6 +61,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/applyGHM.py` | the way in: run alone it is the guide. Installs a stack in a workspace, or brings one up to date |
 | `loadout/doctorGHM.py` | says whether a workspace's pieces are present, current and running |
 | `loadout/readyGHM.py` | says whether the programs a workspace's pieces run are on this PC, warns in a banner when not, installs them |
+| `loadout/cloudGHM.py` | the cloud environment's setup, kept in git: tools, git hooks, the preset `.claude/preset.txt` names (`--local`), graphify's server. The environment's own setup script is one line that runs it |
 | `loadout/renameGHM.py` | changes a name in every place that knows it; shows every place first |
 | `loadout/mergeGHM.py` | says what merging two repos would take, before anything is moved; changes nothing |
 | `loadout/usageGHM.py` | what a workspace's sessions spent, read from Claude Code's transcripts: tokens, cold resumes, goals, stubs, helpers, and a scoreboard. On command; writes nothing |
@@ -233,6 +235,9 @@ Installed is not the same as working. `loadout/doctorGHM.py` says which it is, a
 A fault is told once: to the first session that starts or resumes after it appears, with the order to tell
 the owner. The next sessions get one line that says faults are known and how to list them, a resumed
 session nothing, and a fault still there a day later is told again, once.
+At a session start it also mends two things it can mend safely: a hook copy git does not track that is older
+than GithubMaster's is put back, and a hook the local settings file (`settings.local.json`, never in git) runs that `.claude/settings.json` already
+runs (a twin: both run, every time) is taken out, the old file kept as `settings.local.json.bak`.
 GithubMaster is not independent of the PC it is on: `--ties` reads the code and lists every program it runs
 and every outside path it names. A workspace it set up keeps working without it; only updating one, and
 the doctor itself, need GithubMaster.
