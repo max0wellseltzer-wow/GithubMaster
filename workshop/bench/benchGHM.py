@@ -3380,7 +3380,8 @@ def main() -> int:
         if unknown:
             print("REFUSED: no preset named " + ", ".join(unknown), file=sys.stderr)
             return 1
-        loaded = {**tomllib.loads(text), "_dir": str(sheet.parent)}
+        # a .json sheet too: `memory_plant.py sheet --seed N` prints the memory exam filled for one seed as JSON
+        loaded = {**(json.loads(text) if sheet.suffix == ".json" else tomllib.loads(text)), "_dir": str(sheet.parent)}
         if a.keep:
             held = keep(repo, loaded)
             print("\n".join(held + [f"KEEP {'FAILED' if held else 'OK'} ({sheet.name}: {len(held)} faults)"]))
