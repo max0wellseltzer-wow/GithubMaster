@@ -1,4 +1,4 @@
-## 2.1.332 2026-11-27 haiku, 7 runs, $0.0116
+## 2.1.332 2026-11-28 haiku, 7 runs, $0.0279
 effect	block: Stop not fired	1	
 effect	block: no model call, cost 0	1	turns 0 cost 0
 effect	clear: SessionEnd:clear then SessionStart:clear	1	

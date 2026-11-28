@@ -302,10 +302,14 @@ def levers(repo: Path, parsed: dict, entries: list, environ: dict | None = None,
     # (cache.handoff, wave 1): only an older copy, which holds it at GHM_HANDOFF_SIZE alone, can come after compaction
     copy = Path(repo) / ".claude" / "hooks" / "idle_handoff.py"
     adapts = copy.is_file() and "def limit(repo" in copy.read_text(encoding="utf-8", errors="replace")
-    if handoff and not adapts and merged.get("autoCompactEnabled") is not False and str(window).isdigit() and str(pct).isdigit() and size.isdigit():
-        threshold = (int(window) - 20000) * int(pct) // 100
+    if handoff and not adapts and merged.get("autoCompactEnabled") is not False and str(window).isdigit() and size.isdigit():
+        # the CLI's own rule, read off its autocompact_state event 2026-11-28 (2.1.332): the window less 20,000, then
+        # 13,000 under that, or that times the override where it is lower (100,000 -> 67,000; 300,000 -> 267,000, at 92% 257,600)
+        whole = int(window) - 20000
+        threshold = min(whole - 13000, whole * int(pct) // 100) if str(pct).isdigit() else whole - 13000
+        how = f"x {pct}%" if str(pct).isdigit() and threshold < whole - 13000 else "less 13,000"
         if threshold < int(size):
-            out.append(f"clash       compaction comes at {threshold:,} tokens ((autoCompactWindow {int(window):,} - 20,000) x {pct}%), "
+            out.append(f"clash       compaction comes at {threshold:,} tokens ((autoCompactWindow {int(window):,} - 20,000) {how}), "
                        f"before cache.handoff's size check at {int(size):,} (GHM_HANDOFF_SIZE): the handoff never speaks "
                        f"for size. Lower GHM_HANDOFF_SIZE or raise the window")
     fraction = merged.get("skillListingBudgetFraction")
@@ -596,6 +600,8 @@ def selftest() -> int:
                   ("257,600 under 270,000 is a clash", has("clash", "257,600")),
                   ("a listing fraction of 0 drops its settings file", any(line.startswith("setting") and "drops the whole" in line
                                                                           for line in levers(ws, {**planted, "skillListingBudgetFraction": 0}, [], environ=dict(hosted), start=dict(hosted), procs=[]))),
+                  ("with no override the CLI's own 267,000 is a clash", any(line.startswith("clash") and "267,000" in line for line in levers(
+                      ws, planted, [], environ={HOSTED: "1", "PATH": os.environ.get("PATH", "")}, start={HOSTED: "1"}, procs=[]))),
                   ("a 0.03 listing fraction is not a cap", has("setting", "no cap")),
                   ("a handoff copy that holds 40,000 under the window is no clash", not any("257,600" in line for line in adapted)),
                   ("ENABLE_TOOL_SEARCH=false is told", has("setting", "ENABLE_TOOL_SEARCH")),
