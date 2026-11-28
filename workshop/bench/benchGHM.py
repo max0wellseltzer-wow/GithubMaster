@@ -165,6 +165,15 @@ def pieces_sha(name: str) -> str | None:
     return digest.hexdigest()[:12]
 
 
+def evolve_tool():
+    """workshop/bench/evolveGHM.py, loaded by its path: an exam run on an arm may settle a bet written before it."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("evolve_loop", Path(__file__).resolve().parent / "evolveGHM.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def preset_tool():
     """loadout/presets/presetGHM.py, loaded by its path, so the usage harness applies a preset the way a user does."""
     import importlib.util
@@ -1070,6 +1079,12 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             f"${spent['cost']:.2f} | {label}" + (f" | arm {arm}" if arm else ""))
     if not quiet:
         print("\n".join(rows + [line]))
+        loop = evolve_tool()
+        bets = loop.read_changes()
+        waiting = [b["id"] for b in bets if b["type"] == "bet" and b["arm"] == arm and b["sheet"] == label
+                   and not any(s["id"] == b["id"] for s in bets if s["type"] == "settled")]
+        if waiting and record is not None:
+            print(f"open bets on {arm} here: {', '.join(waiting)}. Run: python -B workshop/bench/evolveGHM.py settle")
     if record is not None:
         old = record.read_text(encoding="utf-8") if record.is_file() else (
             "# Every memory exam, one line a run, appended by benchGHM.py --exam. Never edited by hand.\n")
