@@ -541,7 +541,7 @@ def rank_anywhere(prompt: str, k: int = 40, root: Path = ROOT, state: Path | Non
             ready = False                                       # no helper, or one from before v20.1.6 (it would write)
         if not ready:
             return None
-    r = ask_server(ask, timeout=ask_timeout, state=state)
+    r = ask_server(ask, timeout=max(0.1, min(ask_timeout, wait)) if wait > 0 else ask_timeout, state=state)
     if r:
         LAST.update(r.get("last") or {})
         return [tuple(x) for x in r["r"][0]]
@@ -552,7 +552,9 @@ def rank_anywhere(prompt: str, k: int = 40, root: Path = ROOT, state: Path | Non
     t0 = time.time()
     while time.time() - t0 < wait:
         time.sleep(0.5)
-        r = ask_server(ask, timeout=ask_timeout, state=state)
+        # the last ask may not run past the wait: a silent helper cost the full ask_timeout beyond it (1.5 s wait -> 12.5 s)
+        left = wait - (time.time() - t0)
+        r = ask_server(ask, timeout=max(0.1, min(ask_timeout, left)), state=state)
         if r:
             LAST.update(r.get("last") or {})
             return [tuple(x) for x in r["r"][0]]
