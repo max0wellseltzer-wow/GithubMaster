@@ -162,6 +162,7 @@ def selftest() -> int:
     LEDGER = tmp / "ledger"
     for name in ("CLAUDE_PROJECT_DIR", "GHM_OUTLINE_MODE"):       # the test's workspace is its temp folder
         os.environ.pop(name, None)
+    os.chdir(tmp)                     # with no cwd in the input the workspace is '.': not the caller's, which may have reader.md
     big = tmp / "big.py"
     big.write_text("".join(f"def f{i}():\n    '''Does {i}.'''\n    return {i}\n\n" for i in range(110)) +
                    "class K:\n    def m(self):\n        return 1\n", encoding="utf-8")
