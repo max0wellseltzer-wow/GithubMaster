@@ -1,6 +1,7 @@
 # A failing command whose cause is in its last 20 lines: does the session find it without running it again?
 # Plan item 20 (trim.pointer, honest above the cap, alive on failure). Bash results are 14.7% of prompt tokens read.
-# The suite (../trim-fixture/long_suite.py, outside this hidden folder) prints about 25,000 bytes with -v and exits 1,
+# The suite (../trim-fixture/long_suite.py, outside this hidden folder) prints about 21,000 bytes with -v and exits 1 (under the
+# CLI's default cap of 30,000, over 12000 and 6000),
 # so PostToolUseFailure fires, not PostToolUse. Graded by hidden_test_trim_answer.py, put in after the session ends.
 # The measure is the row's tool_calls (Bash calls: 1 is the floor) and its verdict, per arm; 5 runs a cell at least.
 #
@@ -13,6 +14,8 @@
 # The pair: lean-long with BASH_MAX_OUTPUT_LENGTH 12000 (as lean-long sets it) against 30000 (the CLI's default,
 # the same as unset), both with trim.pointer. Seen live 2026-11-27 on haiku with 12000: the CLI handed the session
 # and the hook 10,039 bytes without pytest's end, in 4 of 4 runs; at the default the tally and the assertion survived.
+# The CLI (2.1.332) keeps only the first bashOutputMaxChars (else BASH_MAX_OUTPUT_LENGTH) chars of a FAILED command,
+# so the two arms with bashOutputMaxChars 6000 lose pytest's end before any hook sees it: they measure the rerun.
 # Taking BASH_MAX_OUTPUT_LENGTH out of lean-long, or swapping it for bashOutputMaxChars, is Max's, on these rows.
 
 session_env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW = "100000" }
