@@ -202,6 +202,8 @@ if __name__ == "__main__":
         sys.exit(selftest())
     if not args or args[0].startswith("-"):
         sys.exit(__doc__)
-    where = args[args.index("--handoffs") + 1] if "--handoffs" in args else ""
+    where = (args + [""])[args.index("--handoffs") + 1] if "--handoffs" in args else ""
+    if "--handoffs" in args and (not where or where.startswith("--")):
+        sys.exit("cache.handoff: --handoffs needs a folder, or the word vault")
     install(Path(args[0]), where, "--commands" in args, "--return" in args, "--hold" in args, "--base" in args)
     print("cache.handoff installed")
