@@ -7,7 +7,7 @@
 # and is also how GithubMaster is repaired.
 #   1. git            needed by every piece; installed with the system's package manager when missing
 #   2. uv             the Python installer that does the rest (https://astral.sh/uv)
-#   3. python         every hook runs `python`; when that is not a python 3.10 or newer, uv installs 3.12 as `python`
+#   3. python         every hook runs `python`; when that is not a python 3.11 or newer, uv installs 3.12 as `python`
 #   4. ghm            the GithubMaster command, as a uv tool (`uv tool install`), on PATH
 #   5. ghm setup      GithubMaster kept in ~/.githubmaster/home, where hooks can find it across updates
 #
@@ -50,7 +50,7 @@ if ! have uv; then
 fi
 
 say "3/5 python"
-python_ok() { have python && python -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; }
+python_ok() { have python && python -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; }
 if ! python_ok; then
   uv python install 3.12 --default
   python_ok || fail "uv installed python 3.12, but \`python\` is still not it. Put ${BIN} first on PATH and run this again."

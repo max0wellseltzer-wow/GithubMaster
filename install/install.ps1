@@ -6,7 +6,7 @@
 # and is also how GithubMaster is repaired.
 #   1. git            needed by every piece; installed with winget when missing
 #   2. uv             the Python installer that does the rest (https://astral.sh/uv)
-#   3. python         every hook runs `python`; when that is not a real python 3.10 or newer (Windows ships a
+#   3. python         every hook runs `python`; when that is not a real python 3.11 or newer (Windows ships a
 #                     Store stub of that name), uv installs 3.12 as `python`
 #   4. ghm            the GithubMaster command, as a uv tool (`uv tool install`), on PATH
 #   5. ghm setup      GithubMaster kept in %USERPROFILE%\.githubmaster\home, where hooks can find it across updates
@@ -33,7 +33,7 @@ function Python-Ok {
     # The Store stub is python.exe in WindowsApps; it opens the Store instead of running, so it is not counted.
     $found = Get-Command python -ErrorAction SilentlyContinue
     if (-not $found -or $found.Source -like "*\WindowsApps\*") { return $false }
-    & python -c "import sys; sys.exit(sys.version_info < (3, 10))" 2>$null
+    & python -c "import sys; sys.exit(sys.version_info < (3, 11))" 2>$null
     return $LASTEXITCODE -eq 0
 }
 
