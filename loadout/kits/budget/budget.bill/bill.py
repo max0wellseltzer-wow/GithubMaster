@@ -144,7 +144,9 @@ def read(path: Path, nested: bool = False, billed: set | None = None) -> dict:
             continue
         note = event.get("attachment") or {}
         if str(note.get("type", "")).startswith("hook_") and "error" not in note["type"]:
-            said = note.get("content") or note.get("stdout") or ""
+            # what entered the session is `content`; a PreToolUse decision is JSON on stdout with content "" and enters
+            # nothing (seen 2026-11-25: 10 such hooks were billed 3,596 bytes they never added)
+            said = note["content"] if "content" in note else (note.get("stdout") or "")
             said = "\n".join(said) if isinstance(said, list) else str(said)
             key = (note.get("hookName", "?"), note.get("command", ""), said.split(":")[0][:30].strip())
             count, size = hooks.get(key, (0, 0))
