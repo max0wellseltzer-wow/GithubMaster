@@ -1,6 +1,7 @@
 {
   "name": "lean-talk",
   "for": "lean-long plus the caveman plugin switched on in the repo (ultracave), for long talks: many questions in one session. Ticket 22: on 8 questions in one session it cost 13% less than without (every run under every plain run); on a build task it tied (+3%); on a one-question session it cost 28% more. lean-long is unchanged (changing it needs Max's yes).",
+  "start_bytes": 1600,
   "pieces": [
     "deny.base",
     "tools.lean",

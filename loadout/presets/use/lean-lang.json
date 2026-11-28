@@ -1,6 +1,7 @@
 {
   "name": "lean-lang",
   "for": "lean-long plus Max's saving languages as skills of the repo (Max, 2026-11-24: \"I need all my best token saving /skills to be made into awesome, presets, maps, and stackables/stacks for githubmaster.\"). The four that save are in: sutra for what Claude writes for Claude, longrun for a long session, ops-lean for handoffs, indra for memory. Not yet measured: kept only if its arms beat lean-long (ticket 13).",
+  "start_bytes": 3400,
   "pieces": [
     "deny.base",
     "tools.lean",
