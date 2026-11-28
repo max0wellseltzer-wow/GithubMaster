@@ -1,7 +1,7 @@
 #!/bin/sh
 # GithubMaster's one-line installer for macOS, Linux and cloud containers (Claude Code on the web, Codespaces).
 #
-#   curl -fsSL https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/main/install/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/install.sh | sh
 #
 # What it does, in order. Each step is skipped when what it makes is already there, so running it again is safe
 # and is also how GithubMaster is repaired.
@@ -18,7 +18,7 @@
 
 set -eu
 
-SOURCE="${GHM_SOURCE:-git+https://github.com/max0wellseltzer-wow/GithubMaster@main}"
+SOURCE="${GHM_SOURCE:-git+https://github.com/max0wellseltzer-wow/GithubMaster}"
 BIN="${HOME}/.local/bin"
 
 say() { printf '\033[1m==> %s\033[0m\n' "$*"; }

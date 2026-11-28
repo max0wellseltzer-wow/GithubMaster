@@ -1,8 +1,8 @@
 // Small pure helpers for text the extension shows or types into a terminal: shell quoting, the one-line
 // installer for each system, the status bar words, and plain plurals and numbers. No vscode import.
 
-const INSTALL_PS1 = 'https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/main/install/install.ps1';
-const INSTALL_SH = 'https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/main/install/install.sh';
+const INSTALL_PS1 = 'https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/install.ps1';
+const INSTALL_SH = 'https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/install.sh';
 
 // The one-line installer for a system: PowerShell on Windows, curl and sh everywhere else.
 function vscOneLineInstall(platform) {

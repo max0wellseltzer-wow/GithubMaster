@@ -5,7 +5,7 @@
 # session's title bar, then Edit, then Setup script). Change PRESET if you want one; leave it empty for none.
 #
 #   PRESET=""
-#   curl -fsSL https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/main/install/cloud-setup.sh \
+#   curl -fsSL https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/cloud-setup.sh \
 #     | GHM_PRESET="$PRESET" sh
 #
 # The setup script runs as root in a fresh container, after the session's repositories are cloned, in the folder
@@ -22,8 +22,8 @@
 # A failing step is said and skipped: a setup script that fails stops the whole session from starting.
 
 set -u
-SOURCE="${GHM_SOURCE:-git+https://github.com/max0wellseltzer-wow/GithubMaster@main}"
-INSTALLER="${GHM_INSTALLER:-https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/main/install/install.sh}"
+SOURCE="${GHM_SOURCE:-git+https://github.com/max0wellseltzer-wow/GithubMaster}"
+INSTALLER="${GHM_INSTALLER:-https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/install.sh}"
 export PATH="${HOME}/.local/bin:${PATH}"
 
 if [ -f "${INSTALLER}" ]; then GHM_SOURCE="$SOURCE" sh "${INSTALLER}" || echo "GithubMaster: install failed (above); sessions start without it"

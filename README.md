@@ -9,8 +9,8 @@ One line installs `ghm`, GithubMaster's one command, with what it needs (git, uv
 
 | Computer | Paste this into a terminal |
 |---|---|
-| macOS, Linux, WSL, a cloud container | `curl -fsSL https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/main/install/install.sh \| sh` |
-| Windows (PowerShell) | `irm https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/main/install/install.ps1 \| iex` |
+| macOS, Linux, WSL, a cloud container | `curl -fsSL https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/install.sh \| sh` |
+| Windows (PowerShell) | `irm https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/install.ps1 \| iex` |
 | a Claude Code cloud environment | the setup-script line in `install/README.md` |
 | Claude Code (the plugin) | `/plugin marketplace add max0wellseltzer-wow/GithubMaster`, then `/plugin install githubmaster@githubmaster` |
 

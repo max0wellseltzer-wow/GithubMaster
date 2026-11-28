@@ -231,11 +231,11 @@ test('usage: an empty or odd document gives an empty model', () => {
 test('one-line install: PowerShell on Windows, curl and sh elsewhere', () => {
   assert.equal(
     vscOneLineInstall('win32'),
-    'irm https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/main/install/install.ps1 | iex',
+    'irm https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/install.ps1 | iex',
   );
   assert.equal(
     vscOneLineInstall('darwin'),
-    'curl -fsSL https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/main/install/install.sh | sh',
+    'curl -fsSL https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/install.sh | sh',
   );
   assert.equal(vscOneLineInstall('linux'), vscOneLineInstall('darwin'));
 });
