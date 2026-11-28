@@ -425,7 +425,8 @@ def reply(told: dict, as_brief: bool = False) -> dict | None:
     if saved is None:
         return None
     keep = saved.with_name(READER)
-    write = lambda: saved.write_text((brief if as_brief else packet)(repo, told.get("transcript_path"), keep), encoding="utf-8")  # noqa: E731
+    write = lambda: saved.write_text((brief if as_brief else packet)(repo, told.get("transcript_path"), keep), encoding="utf-8",
+                                         errors="replace")  # noqa: E731   a lone surrogate typed is written as '?', not lost with the rest
     event, source = told.get("hook_event_name"), told.get("source")
     if event == "Stop":
         write()

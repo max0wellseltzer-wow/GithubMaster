@@ -65,6 +65,8 @@ if __name__ == "__main__":
         event = json.loads(sys.stdin.read() or "{}")
     except ValueError:
         sys.exit(0)
+    if not isinstance(event, dict):            # not a hook's input: nothing to decide
+        sys.exit(0)
     said = verdict(event, ROOT / ".claude" / "ledger" / f"decider-{re.sub(r'[^A-Za-z0-9_-]', '_', event.get('session_id') or 's')}.txt")
     if said:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": said}}))
