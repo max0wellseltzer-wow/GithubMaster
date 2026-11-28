@@ -42,7 +42,9 @@ OWNER = os.environ.get("GHM_OWNER") or "the owner"
 
 def blur(error: str) -> str:
     """A fingerprint of an error without what differs from run to run (times, ports, ids, addresses)."""
-    return hashlib.sha256(re.sub(r"0x[0-9a-f]+|\d+", "#", error.lower()).encode("utf-8", "replace")).hexdigest()[:16]
+    # temp paths and long hex ids (a tmp dir, a pytest tmp_path, an object id) differ on every run too
+    text = re.sub(r"/tmp/\S+|tmp\.\w+|[0-9a-f]{8,}", "#", error.lower())
+    return hashlib.sha256(re.sub(r"0x[0-9a-f]+|\d+", "#", text).encode("utf-8", "replace")).hexdigest()[:16]
 
 
 def reply(told: dict, after: int = TRIP, home: Path = HOME) -> dict | None:
@@ -111,6 +113,13 @@ def selftest() -> int:
     say("PostToolUse", "x", tool="Write")
     fail(), fail(), fail(is_interrupt=True)
     bad += ["an interrupted command was counted as a failure"] * (say("PreToolUse") is not None)
+    say("PostToolUse", "x", tool="Write")
+    fail("FileNotFoundError: /tmp/tmp.Xk3Fq9/out"), fail("FileNotFoundError: /tmp/tmp.Ab12Cd/out"), \
+        fail("FileNotFoundError: /tmp/pytest-7/tmp_q9/out")
+    bad += ["errors that differ only in a temp path were not the same error"] * (not refused(say("PreToolUse")))
+    say("PostToolUse", "x", tool="Write")
+    fail("object 4a7f9c2e1b9d failed"), fail("object 9d3e1f0a2c77 failed"), fail("object 1c5b8e7d0a44 failed")
+    bad += ["errors that differ only in a hex id were not the same error"] * (not refused(say("PreToolUse")))
     say("PostToolUse", "x", tool="Write")
     fail(), fail()
     bad += ["a limit of 2 did not refuse after two"] * (not refused(reply(
