@@ -84,10 +84,23 @@ def write(repo: Path, transcript: str | None) -> dict | None:
     rel = lambda p: Path(p).resolve().relative_to(root).as_posix() if Path(p).resolve().is_relative_to(root) else p  # noqa: E731
     recipe = {"t": time.strftime("%Y-%m-%d"), "asked": got["asked"][:600], "edited": [rel(p) for p in got["edited"]][:20],
               "commands": [c[:160] for c in got["commands"] if not TESTS.search(c)][:10], "test": got["tests"][-1][0][:160]}
-    old = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()] if path.is_file() else []
+    old = read_rows(path)
     kept = [r for r in old if words(r["asked"]) != words(recipe["asked"])][-(KEEP - 1):] + [recipe]
     path.write_text("".join(json.dumps(r) + "\n" for r in kept), encoding="utf-8")
     return recipe
+
+
+def read_rows(path: Path) -> list[dict]:
+    """The recipes that parse; a half-written line after a crash is skipped, not allowed to switch the piece off."""
+    rows = []
+    for line in (path.read_text(encoding="utf-8").splitlines() if path.is_file() else []):
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and "asked" in row:
+            rows.append(row)
+    return rows
 
 
 def offer(repo: Path, prompt: str) -> str | None:
@@ -95,8 +108,7 @@ def offer(repo: Path, prompt: str) -> str | None:
     if path is None or not path.is_file() or len(mine) < 3:
         return None
     best, score = None, 0.0
-    for line in path.read_text(encoding="utf-8").splitlines():
-        recipe = json.loads(line)
+    for recipe in read_rows(path):
         theirs = words(recipe["asked"])
         overlap = len(mine & theirs) / len(mine | theirs) if theirs else 0.0
         if overlap > score:
@@ -149,6 +161,9 @@ def selftest() -> int:
     given = (told or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
     bad += ["a like prompt was not given the recipe"] * ("src/bars.py" not in given or "a lead, not an order" not in given)
     bad += ["the recipe given is over its size"] * (len(given) > SIZE)
+    with open(store(repo), "a", encoding="utf-8") as torn:          # a crash left half a line at the end
+        torn.write('{"t": "2026-11-0')
+    bad += ["one corrupt line turned the recipes off"] * ("src/bars.py" not in (offer(repo, "add a MACD feature to the market bars and a condition group") or ""))
     bad += ["an unlike prompt was given a recipe"] * (reply({"hook_event_name": "UserPromptSubmit", "cwd": str(repo),
                                                              "prompt": "write the release notes for the docs site"}) is not None)
     bad += ["outside git it did something"] * (reply({"hook_event_name": "UserPromptSubmit", "cwd": tempfile.mkdtemp(),
