@@ -25,6 +25,8 @@ another's entries.
     start_hook(repo, program)      SessionStart: one of GithubMaster's own tools, by a path that holds on any PC
     plugins(repo, switches)        .claude/settings.json: enabledPlugins, a switch already set is kept
     env(repo, values)              .claude/settings.json: env, a variable already set is kept
+    setting(repo, values)          .claude/settings.json (or settings.local.json): top-level keys such as
+                                   autoCompactWindow or agent, a key already set is kept unless replace=True
     owner()                        what this PC's owner is called, for every message and note a piece writes.
                                    merge() also writes it into the workspace's settings as GHM_OWNER, where
                                    the hooks read it: a hook is copied byte for byte and holds no name
@@ -50,7 +52,10 @@ PYTHON_FLAGS = re.compile(r"^python(\s+-[A-Za-z]+)*\s+")
 SCRIPT_FOLDER = re.compile(r'"?[^"\s]*[\\/]([\w.+-]+\.py)"?')      # "<any folder>/x.py" -> x.py
 # A hook's `timeout`, in seconds. Claude Code gives a command hook 600, and 30 on UserPromptSubmit
 # (code.claude.com/docs/en/hooks, read 2026-11-17). Every hook an installer writes gets three times that;
-# a timeout already written on a hook is kept. Running an installer again stamps a workspace made before this.
+# a timeout already written on a hook is kept, unless it is one this file would have written itself (WRITTEN) and the
+# hook's limit is now another: then it was never chosen by hand, and the true limit replaces it (a workspace given
+# cache.handoff before its timer got LONGER kept 1800 on a 3000-second wait). Running an installer again stamps a
+# workspace made before this.
 LIMIT, LIMITS = 1800, {"UserPromptSubmit": 90}
 # One hook is allowed longer: cache.handoff's idle timer waits 50 minutes before it may speak, so it gets an hour
 # (Max, 2026-11-24: "THe rule gets a exception for that hook."). Keyed by a part of the hook's command.
@@ -60,6 +65,16 @@ LONGER = {'idle_handoff.py" --wait': 3600}
 def limit(event: str, hook: dict) -> int:
     """The time limit a hook gets: its own where LONGER names its command, else its event's, else LIMIT."""
     return next((seconds for part, seconds in LONGER.items() if part in hook.get("command", "")), LIMITS.get(event, LIMIT))
+
+
+def stamp(event: str, hook: dict, old: dict | None = None) -> None:
+    """Give `hook` its time limit. The limit `old` (the same hook as it stands in the settings) carries is kept when
+    someone chose it; one this file wrote itself (WRITTEN) that is no longer the hook's limit is replaced."""
+    had = (old or {}).get("timeout", hook.get("timeout"))
+    hook["timeout"] = limit(event, hook) if had is None or (had in WRITTEN and had != limit(event, hook)) else had
+
+
+WRITTEN = {LIMIT, *LIMITS.values(), *LONGER.values()}
 
 
 # What this PC's owner is called. One line in a file in the home folder, so it is the same for every clone and
@@ -141,15 +156,15 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: 
     for event, groups in (hooks or {}).items():
         have = settings.setdefault("hooks", {}).setdefault(event, [])
         for group in groups:
-            for hook in group.get("hooks", []):          # Max, 2026-11-17: three times the time a hook is allowed
-                hook.setdefault("timeout", limit(event, hook))
+            # a copy: an installer may hand the same dict for two events, and each event has its own limit
+            group = json.loads(json.dumps(group))
             same = [i for i, old in enumerate(have) if script(old) == script(group)]
             if same and runs_where_it_lives(have[same[0]]) and not runs_where_it_lives(group):
                 continue                                      # it already runs where it lives: no copy beside it
+            olds = have[same[0]].get("hooks", []) if same else []
+            for at, hook in enumerate(group.get("hooks", [])):   # Max, 2026-11-17: three times the time a hook is allowed
+                stamp(event, hook, olds[at] if at < len(olds) else None)
             if same:
-                for new, old in zip(group.get("hooks", []), have[same[0]].get("hooks", [])):
-                    if "timeout" in old:
-                        new["timeout"] = old["timeout"]       # a limit already written on the hook is kept
                 have[same[0]] = group
             else:
                 have.append(group)
@@ -161,14 +176,15 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: 
 
 
 def limits(repo: Path) -> int:
-    """Give every hook already in the settings the time limit. For a workspace wired by hand, whose hooks
+    """Give every hook already in the settings the time limit, as merge() does: a bare hook gets one, and one
+    this file wrote that is no longer the hook's limit is put right. For a workspace wired by hand, whose hooks
     no installer writes (`python settings_merge.py --limits <repo>`). Returns how many hooks got one."""
     target = Path(repo) / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     bare = [(event, hook) for event, groups in settings.get("hooks", {}).items() for group in groups
-            for hook in group.get("hooks", []) if "timeout" not in hook]
+            for hook in group.get("hooks", []) if hook.get("timeout") in (None, *WRITTEN) and hook.get("timeout") != limit(event, hook)]
     for event, hook in bare:
-        hook["timeout"] = limit(event, hook)
+        stamp(event, hook)
     if bare:
         save(target, settings)
     return len(bare)
@@ -315,7 +331,7 @@ def mcp_server(repo: Path, name: str, spec: dict) -> None:
     target = Path(repo) / ".mcp.json"
     config = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     config.setdefault("mcpServers", {})[name] = spec
-    target.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+    save(target, config)                       # whole beside it, then swapped in, as every settings file
 
 
 def plugins(repo: Path, switches: dict) -> dict:
@@ -343,6 +359,19 @@ def env(repo: Path, values: dict, replace: bool = False) -> dict:
     target.parent.mkdir(parents=True, exist_ok=True)
     save(target, settings)
     return have
+
+
+def setting(repo: Path, values: dict, replace: bool = False, local: bool = False) -> dict:
+    """Set top-level settings keys (autoCompactWindow, agent, ...) that the workspace's settings do not set yet,
+    in .claude/settings.json, or with local=True in .claude/settings.local.json (this clone's own, not in git).
+    replace=True is for a key the installer owns and must keep true. Returns the whole settings written."""
+    target = Path(repo) / ".claude" / ("settings.local.json" if local else "settings.json")
+    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    settings.setdefault("$schema", SCHEMA)
+    for key, value in values.items():
+        settings[key] = value if replace else settings.get(key, value)
+    save(target, settings)
+    return settings
 
 
 def selftest() -> int:
@@ -399,14 +428,46 @@ def selftest() -> int:
             problems.append("deny is not the union in order: " + str(out["permissions"]["deny"]))
         if [g["hooks"][0]["command"] for g in out["hooks"]["Stop"]] != ["a", "b"]:
             problems.append("an existing Stop hook was dropped, or a group was added twice")
-        if out["hooks"]["SessionStart"] != [b]:
+        if [g["hooks"][0]["command"] for g in out["hooks"]["SessionStart"]] != ["b"]:
             problems.append("a new event was not added")
-        if b["hooks"][0].get("timeout") != LIMIT or "timeout" in out["hooks"]["Stop"][0]["hooks"][0]:
+        if out["hooks"]["SessionStart"][0]["hooks"][0].get("timeout") != LIMIT or "timeout" in out["hooks"]["Stop"][0]["hooks"][0]:
             problems.append("a hook it wrote has no time limit, or one it did not write was given one")
+        if "timeout" in b["hooks"][0]:
+            problems.append("the installer's own hook dict was stamped in place")
+        shared = {"hooks": [{"type": "command", "command": "python -B recipes.py"}]}   # memory.recipes: one dict, two events
+        both = merge(repo, {"SessionStart": [shared], "UserPromptSubmit": [shared]})["hooks"]
+        if (both["SessionStart"][-1]["hooks"][0]["timeout"], both["UserPromptSubmit"][-1]["hooks"][0]["timeout"]) != (LIMIT, 90):
+            problems.append("one hook dict given for two events did not get each event's own limit")
+        wait = lambda t: {"hooks": [{"type": "command", "command": 'python -S -B "x/idle_handoff.py" --wait', **t}]}  # noqa: E731
+        merge(repo, {"Stop": [wait({"timeout": 1800})]})          # an old install: the limit before LONGER
+        if merge(repo, {"Stop": [wait({})]})["hooks"]["Stop"][-1]["hooks"][0]["timeout"] != 3600:
+            problems.append("a limit merge wrote itself, now too short, was kept on re-install")
+        settings = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))
+        settings["hooks"]["Stop"][-1]["hooks"][0]["timeout"] = 1234            # one chosen by hand
+        save(repo / ".claude/settings.json", settings)
+        if merge(repo, {"Stop": [wait({})]})["hooks"]["Stop"][-1]["hooks"][0]["timeout"] != 1234:
+            problems.append("a limit chosen by hand was replaced")
+        settings["hooks"]["Stop"][-1]["hooks"][0]["timeout"] = 1800
+        settings["hooks"]["UserPromptSubmit"][-1]["hooks"][0]["timeout"] = 1800
+        save(repo / ".claude/settings.json", settings)
+        fixed = limits(repo)
+        settings = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))
+        if fixed != 3 or settings["hooks"]["Stop"][-1]["hooks"][0]["timeout"] != 3600 or \
+                settings["hooks"]["UserPromptSubmit"][-1]["hooks"][0]["timeout"] != 90 or settings["hooks"]["Stop"][0]["hooks"][0].get("timeout") != LIMIT:
+            problems.append(f"--limits did not put written limits right ({fixed} changed)")
+        setting(repo, {"autoCompactWindow": 300000, "agent": "lead"})
+        got = setting(repo, {"autoCompactWindow": 400000})
+        if got.get("autoCompactWindow") != 300000 or got.get("agent") != "lead" or not got.get("hooks"):
+            problems.append("setting changed a key already set, or lost another key")
+        if setting(repo, {"agent": "x"}, replace=True).get("agent") != "x":
+            problems.append("setting with replace=True did not replace")
+        if setting(repo, {"idleCompaction": False}, local=True) != {"$schema": SCHEMA, "idleCompaction": False} \
+                or "idleCompaction" in json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8")):
+            problems.append("setting with local=True did not write settings.local.json alone")
         old, new = ({"matcher": "Bash", "hooks": [{"type": "command", "command": f"python {flags}x.py --stop"}]}
                     for flags in ("-B ", "-S -B "))
         merge(repo, {"PreToolUse": [old, b]})
-        if merge(repo, {"PreToolUse": [new]})["hooks"]["PreToolUse"] != [new, b]:
+        if [g["hooks"][0]["command"] for g in merge(repo, {"PreToolUse": [new]})["hooks"]["PreToolUse"]] != [new["hooks"][0]["command"], "b"]:
             problems.append("a hook given new python flags was doubled or moved")
         check(repo, ["python t.py"], "kit")
         check(repo, ["python t.py", "python u.py"], "kit")
