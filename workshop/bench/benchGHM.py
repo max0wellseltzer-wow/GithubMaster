@@ -101,7 +101,25 @@ ARGS = {
     "kits/find/graphify/graphify.base": ["--no-graph"],
     "kits/find/graphify/graphify.base+map": ["--no-graph"],
     "kits/limit/plugins/plugins.on": ["--on", "caveman@caveman"],      # for the pair grid, where no stack file names a plugin for it
+    "kits/find/recall/recall.focus": ["--path", "memory"],
+    "kits/find/recall/recall.situate": ["--path", "memory"],
+    "kits/find/recall/recall.sugram": ["--glossary", "memory/glossary.md", "--path", "memory"],
+    "kits/limit/skills/skills.forced": ["--rule", "batch"],
+    "kits/limit/skills/skills.harness": ["--harness", "{repo}/harness/spark.md", "--skill"],
 }
+# Files a piece needs in the repo before it installs (its install refuses without them), written only where missing
+# and added to git. Until 2026-11-28 these six were not given them, and a full grid run read every pair of them "error".
+PLANT = {
+    "kits/find/recall/recall.focus": {"memory/note.md": "# a note\nA fact.\n"},
+    "kits/find/recall/recall.situate": {"memory/note.md": "# a note\nA fact.\n"},
+    "kits/find/recall/recall.sugram": {"memory/note.md": "# a note\nA fact.\n", "memory/glossary.md": "| term | meaning |\n|---|---|\n| GHM | GithubMaster |\n"},
+    "kits/limit/skills/skills.harness": {"harness/spark.md": "---\nname: SPARK\nwhen: A minimal seed\n---\nEvery number is computed or cited.\n"},
+    "kits/find/graphify/graphify.cloud": {"README.md": "# bench repo\n"},
+}
+# Pieces whose install writes the user's own files (graphify.cloud: ~/.claude.json, local scope). The first full grid
+# run with it (2026-11-28) left 247 /tmp/bench-* projects in the real ~/.claude.json, and two runs at once raced on
+# its temp file. They are installed with HOME set to a folder beside the throwaway repo.
+OWN_HOME = {"kits/find/graphify/graphify.cloud"}
 REASONS = [
     (r"already has a layout guard", "duplicate-guard"),
     (r"needs (\S+) installed first", r"needs-\1"),
@@ -234,9 +252,18 @@ def install(piece: str, repo: Path, given: dict | None = None) -> str:
     else:
         if not (repo / ".git").exists():
             subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-        args = [str(G / piece / "install.py"), str(repo), *(ARGS.get(piece) or (given or {}).get(piece, []))]
+        for rel, text in PLANT.get(piece, {}).items():
+            if not (repo / rel).exists():
+                (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+                (repo / rel).write_text(text, encoding="utf-8")
+            subprocess.run(["git", "add", rel], cwd=repo, capture_output=True)
+        args = [str(G / piece / "install.py"), str(repo), *(a.replace("{repo}", str(repo)) for a in ARGS.get(piece) or (given or {}).get(piece, []))]
+    env = None
+    if piece in OWN_HOME:      # it writes the user's own files: give it a home of its own beside the repo
+        (repo.parent / "home").mkdir(exist_ok=True)
+        env = dict(os.environ, HOME=str(repo.parent / "home"), USERPROFILE=str(repo.parent / "home"))
     done = subprocess.run([sys.executable, "-B", *args], capture_output=True, text=True, encoding="utf-8",
-                          errors="replace")
+                          errors="replace", env=env)
     if done.returncode == 0:
         return "ok"
     text = done.stderr + done.stdout
