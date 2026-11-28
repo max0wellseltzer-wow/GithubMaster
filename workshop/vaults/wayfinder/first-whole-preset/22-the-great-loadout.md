@@ -52,7 +52,7 @@ Read: the account's 7 + ~128 from 16 directory searches (description + tools). S
 (below), claude-code-remote (parallel bench sessions). To test: Parallel Search, Exa, Lacuna Research / alphaXiv,
 Notion or Drive only if Max's notes live there. Context7 already COSTS (ticket 17). The rest: no task here.
 
-graphify in the cloud, fixed (piece `loadout/kits/graphify/graphify.cloud`): two causes, `.mcp.json` names
+graphify in the cloud, fixed (piece `loadout/kits/find/graphify/graphify.cloud`): two causes, `.mcp.json` names
 Max's Windows python and the cloud graphify had no `mcp` extra. The piece registers one server per repo in local
 scope (~/.claude.json: no approval prompt; project `.mcp.json` servers stayed "pending approval" even when
 `enabledMcpjsonServers` named them). `claude mcp list`: graphify-githubmaster and graphify-brain Connected; a live
@@ -96,7 +96,7 @@ takes `--helpers`): ski rule -9% lead only, -5% with helpers; 46k smaller start 
 (was -38%). Helpers were 39% of this session's whole spend (3.13M of 8.0M units): agent count is a lever as big
 as the prefix (Max's mined rule, trailofbits row).
 
-Crossbreed 1 built: `loadout/kits/budget/budget.fresh` (ski rental from the web, D201 + token_usage_guide from
+Crossbreed 1 built: `loadout/kits/limit/budget/budget.fresh` (ski rental from the web, D201 + token_usage_guide from
 Max, split.py from this session): a Stop hook tells the owner once when a fresh session has become cheaper.
 Selftest ok; installed in this session's folder; replayed it would have spoken at turn 60 (152k context).
 A second skeptic found 4 defects, all fixed: a missing hook file made python exit 2 (a Stop hook's "block"; the
@@ -123,7 +123,7 @@ claude-code-guide (5 tools) 22,057. Headless: general-purpose 16,394, lean-reade
 Race, headless haiku, task t3 (count loadout/ files calling settings_merge.merge(; truth 55), 5 v 5, the same lead
 calling both: lean-reader 5/5 right, median 3,515 units (1-hour writes 2x); general-purpose 5/5, median 22,708;
 -85%, ranges apart (3,492-6,003 vs 22,080-30,966). Bin: SAVES-NEW (Gate 2: Claude Code documents `tools:` in agent
-files; no GithubMaster piece set it). Built: `loadout/kits/subagents/subagents.lean` (lean-reader, lean-worker),
+files; no GithubMaster piece set it). Built: `loadout/kits/limit/subagents/subagents.lean` (lean-reader, lean-worker),
 added to lean-long (pieces + workflow step 3). Single point of failure: one short read-only task; a task needing
 web or MCP must use general-purpose.
 

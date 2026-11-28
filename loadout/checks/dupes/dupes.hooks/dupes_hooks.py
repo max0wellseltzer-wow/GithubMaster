@@ -5,7 +5,7 @@
     python dupes_hooks.py --selftest
 
 Two hooks are twins when they run on the same event and matcher and their commands are equal once the script's
-folder is dropped: `.claude/hooks/fractal.py hook` and `loadout/kits/fractal/fractal.base/fractal.py hook` are one
+folder is dropped: `.claude/hooks/fractal.py hook` and `loadout/kits/find/fractal/fractal.base/fractal.py hook` are one
 hook. Claude Code runs both (it merges identical command strings only), so a SessionStart twin puts its whole
 output into every start twice and a PreToolUse twin runs on every call twice. Found 2026-11-25 in GithubMaster:
 an older install's settings.local.json still held 9 of the shared file's hooks under .claude/hooks/ paths.

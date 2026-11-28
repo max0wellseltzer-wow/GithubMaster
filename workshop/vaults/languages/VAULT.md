@@ -29,7 +29,7 @@ once from the account.
 
 | What | Where | Command |
 |---|---|---|
-| The stackable | `loadout/kits/skills/skills.lang` | `python loadout/kits/skills/skills.lang/install.py <repo> [--skill <name> ...]` |
+| The stackable | `loadout/kits/limit/skills/skills.lang` | `python loadout/kits/limit/skills/skills.lang/install.py <repo> [--skill <name> ...]` |
 | The stack (all eight on top of any stack) | `loadout/stacks/languages.txt` | `python loadout/applyGHM.py <repo> languages` |
 | The preset (lean-long plus the four that save) | `loadout/presets/use/lean-lang.json` | `python loadout/presets/presetGHM.py apply lean-lang <repo>` |
 
