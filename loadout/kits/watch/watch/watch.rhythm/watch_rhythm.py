@@ -1,0 +1,59 @@
+"""Commit rhythm: a 7 by 24 heat grid of when commits happen (weekday by hour, the committer's local time).
+
+    python .claude/hooks/watch_rhythm.py [repo]
+    python watch_rhythm.py --selftest
+
+Darker is busier (. : - = + * # @). Names the busiest hour and the busiest day.
+"""
+
+from __future__ import annotations
+
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "watch.churn")] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+import hookkit as kit  # noqa: E402
+import watch_churn as churn  # noqa: E402
+
+from datetime import datetime  # noqa: E402
+
+DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+SHADE = " .:-=+*#@"
+
+
+def grid(top) -> list:
+    cells = [[0] * 24 for _ in DAYS]
+    for c in churn.history(top):
+        at = datetime.fromisoformat(c["iso"])
+        cells[at.weekday()][at.hour] += 1
+    return cells
+
+
+def render(cells) -> str:
+    top = max(max(r) for r in cells)
+    if not top:
+        return "[watch.rhythm] no commits"
+    hours = [sum(r[h] for r in cells) for h in range(24)]
+    days = [sum(r) for r in cells]
+    out = ["[watch.rhythm] commits by weekday and hour", "      " + "".join(str(h % 10) for h in range(24))]
+    out += [f"  {d} " + "".join(SHADE[-(-n * 8 // top)] for n in row) for d, row in zip(DAYS, cells)]
+    return "\n".join(out + [f"busiest hour: {hours.index(max(hours)):02d}:00 ({max(hours)})   "
+                            f"busiest day: {DAYS[days.index(max(days))]} ({max(days)})"])
+
+
+def selftest() -> int:
+    top = kit.sandbox()
+    for i, when in enumerate(["2024-01-01T09:10:00", "2024-01-01T09:40:00", "2024-01-02T14:00:00"]):
+        churn.put(top, f"f{i}.txt", "x\n", f"c{i}", date=when)
+    text = render(grid(top))
+    bad = ["busiest hour wrong"] * ("busiest hour: 09:00 (2)" not in text)
+    bad += ["busiest day wrong"] * ("busiest day: Mon" not in text)
+    bad += ["grid not 7 rows"] * (len([r for r in text.splitlines() if r[2:5] in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")]) != 7)
+    bad += ["empty not said"] * ("no commits" not in render([[0] * 24] * 7))
+    return kit.report("WATCH RHYTHM", bad)
+
+
+if __name__ == "__main__":
+    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else print(render(grid(churn.cli()[0])))
