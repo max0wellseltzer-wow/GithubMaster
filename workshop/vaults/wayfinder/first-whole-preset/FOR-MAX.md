@@ -3,6 +3,14 @@
 Written 2026-11-28 by the DOCS finisher (branch ghm/docs-end, on ghm/integration 3de8caf).
 Nothing on this page is applied. Each decision waits for your word.
 
+**Update, 2026-11-28, lead session (after this page was written):**
+- Question 1 is answered: you said "merge gate". GATE is merged (f701537). Its skip of unchanged checks was seen
+  live by the wave 1 verifier (run B: second stop, the check did not run again).
+- Question 2 is done: all five wave 3 branches and this page are merged (bb9c586, be17a25, df46628, 959aaf5),
+  then master again (0efaf05). The gate passed after each. So where this page says "not merged", read "merged",
+  and the usage.txt line numbers below have moved: find a row by its time (`t`) and its sheet.
+- Questions 3 to 13 still wait on you.
+
 ## How to read this page
 
 - Every number names its row or its run. A row is one line of `workshop/bench/usage.txt`.
