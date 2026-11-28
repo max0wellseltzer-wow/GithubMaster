@@ -221,6 +221,19 @@ def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(item, target)
             carried.append(item.relative_to(stage).as_posix())
+        # Carrying only adds. A hook file one piece ships and a later piece of the preset takes out (graphify.nomcp takes
+        # graph_serve.py) is not in the stage, but an earlier apply's copy stayed in the repo with nothing running it
+        # (doctor "not run", 2026-11-28). It goes when it is still GithubMaster's copy byte for byte and git does not track it.
+        for piece in presets()[name]["pieces"]:
+            for source in sorted(settings_merge.find_piece(piece.split()[0], root).glob("*.py")):
+                old = repo / ".claude" / "hooks" / source.name
+                if source.name == "install.py" or (stage / ".claude" / "hooks" / source.name).exists() or not old.is_file():
+                    continue
+                if old.read_bytes() == source.read_bytes() and subprocess.run(
+                        ["git", "-C", str(repo), "ls-files", "--error-unmatch", old.relative_to(repo).as_posix()],
+                        capture_output=True).returncode:
+                    old.unlink()
+                    said.append(f"removed    .claude/hooks/{source.name}: a piece of {name} takes it out, an earlier apply left it")
         left = sorted({p.relative_to(stage).parts[0] + ("/" if p.is_dir() else "") for p in stage.iterdir()
                        if p.name not in (".claude", ".git")})
         text = json.dumps(mine, indent=2) + "\n"
@@ -291,7 +304,18 @@ def selftest() -> int:
     bad += ["a local apply run twice wired a hook twice"] * any(
         len(groups) != len({json.dumps(group, sort_keys=True) for group in groups}) for groups in carried.get("hooks", {}).values())
     bad += ["a piece's own file was carried into the repo"] * (kept / "got-kits-a.base").exists()
-    shared = tmp / "shared"                               # a repo whose committed settings.json already runs readyGHM
+    # a hook file a piece ships but the stage lacks (a later piece took it out): an earlier apply's untouched copy goes,
+    # one edited by hand stays (graph_serve.py, 2026-11-28)
+    (root / "kits" / "a" / "a.base" / "left.py").write_text("# a.base ships it\n", encoding="utf-8")
+    (root / "kits" / "a" / "a.base" / "edited.py").write_text("# a.base ships it\n", encoding="utf-8")
+    (kept / ".claude" / "hooks").mkdir(parents=True, exist_ok=True)
+    (kept / ".claude" / "hooks" / "left.py").write_text("# a.base ships it\n", encoding="utf-8")
+    (kept / ".claude" / "hooks" / "edited.py").write_text("# changed by hand\n", encoding="utf-8")
+    apply_local("one", kept, root)
+    bad += ["a local apply kept a hook file its preset takes out"] * (kept / ".claude" / "hooks" / "left.py").exists()
+    bad += ["a local apply removed a hook file that was edited by hand"] * (not (kept / ".claude" / "hooks" / "edited.py").exists())
+    (kept / ".claude" / "hooks" / "edited.py").unlink(missing_ok=True)      # not carried, so git would see it below
+    shared = tmp / "shared"                              # a repo whose committed settings.json already runs readyGHM
     (shared / ".claude").mkdir(parents=True)
     subprocess.run(["git", "init", "-q", str(shared)], check=True)
     (shared / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command",
@@ -342,6 +366,20 @@ def selftest() -> int:
             return copy
         bad += ["lean-short differs from lean-long in more than its cache: copy lean-long's change into it"] * (
             twin(real["lean-short"]) != twin(real["lean-long"]) or real["lean-short"]["settings"].get("promptCacheTtl") != "5m")
+    # lean-talk is lean-long plus the caveman plugin (ticket 22). It fell behind once (2026-11-28: no graphify.nomcp,
+    # so the cloud setup, which applies lean-talk, left graph_serve.py with nothing running it). A change to lean-long must reach it.
+    if "lean-talk" in real and "lean-long" in real:
+        talk, long_ = real["lean-talk"], real["lean-long"]
+        cave = "plugins.on --on caveman@caveman"
+        # plugins.on keeps a switch already written, so lean-long's `--off caveman@caveman` must not be in lean-talk,
+        # or caveman ends switched off (found 2026-11-28, applying lean-talk to a test repo before a re-measure)
+        unoff = [p.replace(" --off caveman@caveman", "") if p.startswith("plugins.lean") else p for p in long_["pieces"]]
+        bad += ["lean-talk's pieces are not lean-long's (less --off caveman) plus plugins.on caveman: copy lean-long's change into it"] * (
+            talk["pieces"] != unoff + [cave])
+        bad += ["lean-talk's env is not lean-long's plus CAVEMAN_DEFAULT_MODE"] * (
+            {k: v for k, v in talk["env"].items() if k != "CAVEMAN_DEFAULT_MODE"} != long_["env"])
+        bad += ["lean-talk's settings or steps differ from lean-long's"] * (
+            talk.get("settings") != long_.get("settings") or talk["workflow"][1:] != long_["workflow"][1:])
     for item in bad:
         print("  " + item)
     print("PRESETS FAILED" if bad else f"PRESETS OK ({len(real)} presets)")

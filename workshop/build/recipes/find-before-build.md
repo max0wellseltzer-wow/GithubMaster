@@ -7,6 +7,8 @@ gate (`dupes.clones`, `rebuild.island`) refuses the rest at commit. Finding firs
 
 ## Steps
 
+0. One screen of everything: `python -B workshop/build/lookGHM.py catalog`. One thing, with what uses it:
+   `python -B workshop/build/lookGHM.py what <name>` (a piece, stack, preset, map or recipe).
 1. Cards, cheapest first:
    `python -S -B loadout/kits/find/fractal/fractal.base/fractal.py find "<words>"`, then `fractal.py open "<id>"`.
 2. The code graph: `graphify query "<words>" --budget 600`, `graphify explain <name>`, `graphify affected <name>`.
