@@ -1,0 +1,147 @@
+[
+{
+"file": "brain/ideas/2026-10-27_consolidating-memory.md",
+"title": "Consolidating memory in the brain: a brainstorm (experimental, 2026-10-27)",
+"first": "Asked by Max: look at our skills (archived ones too), our own protocols, computer science and at least 40 coding and"
+},
+{
+"file": "brain/ideas/2026-10-27_how-ideas-reproduce.md",
+"title": "How an idea in the brain reproduces (experimental, 2026-10-27)",
+"first": "A seed is one file in `ideas/`. `pulse.ps1` calls it RIPE after 14 days without a change. A ripe seed has four"
+},
+{
+"file": "brain/ideas/2026-10-27_next-five-solo-jobs.md",
+"title": "Next five solo jobs (Max, 2026-10-27: \"keep the 5 things in mind for when we have more memory\")",
+"first": "Work that Claude can do without Max. Do them one at a time, because this PC can run only one heavy job at once."
+},
+{
+"file": "brain/ideas/2026-10-27_slop-protocols-for-the-brain.md",
+"title": "What the slop protocols could give the brain (experimental, 2026-10-27)",
+"first": "Asked by Max: \"consider more overall process attributes and /skills and all the slop protocols we should be adding"
+},
+{
+"file": "brain/ideas/2026-10-27_token-economy-from-videos.md",
+"title": "Token economy: tips from two videos, checked against our setup (Max, 2026-10-27: \"A B D yes\")",
+"first": "Sources: YouTube 9ToOfgZ4qqQ (context-bloat audit) and V0XbuApxlhg (Chase AI, prompt caching). Both transcripts were"
+},
+{
+"file": "brain/ideas/2026-10-28_nineteen-ways-combined-prompt.md",
+"title": "Nineteen ways through one prompt made of Max's own words (PC session max-d8, 2026-10-27/28)",
+"first": "Max asked for a prompt made from his earlier prompts, word for word, run in the 19 most productive ways,"
+},
+{
+"file": "brain/ideas/2026-10-29_token-cuts.md",
+"title": "Token cuts (Max, 2026-10-29)",
+"first": "Plan: C:\\Users\\Max\\.claude\\plans\\memoized-sauteeing-scone.md. Max: \"be somewhat ruthless but make sure what you cut"
+},
+{
+"file": "brain/ideas/2026-10-30_button-inspirations.md",
+"title": "Button inspirations for max-buttons (experimental, 2026-10-30)",
+"first": "Max asked for \"new inspiration and inspirations\" on the mode buttons. Parent: the brainstorm in"
+},
+{
+"file": "brain/ideas/2026-10-31_axis-ledger.md",
+"title": "Axis ledger: the quit test (Max, 2026-10-31)",
+"first": "Max: before stopping, ask whether token use is saved on every axis, dimension and conceptual pivot point; if not, do not quit."
+},
+{
+"file": "brain/ideas/2026-10-31_final-touch-prompt.md",
+"title": "The final touch-up prompt (Max, 2026-10-31)",
+"first": "## First third: Max's words"
+},
+{
+"file": "brain/ideas/2026-10-31_lean-experiments.md",
+"title": "Lean experiments: what was tried, and what happened (Max, 2026-10-31)",
+"first": "Running log, newest evidence in `../library/lean-study/evidence/`. Companion to `2026-10-31_lean-protocol.md`. \"Dead\" means tested and dropped."
+},
+{
+"file": "brain/ideas/2026-10-31_lean-protocol.md",
+"title": "What really uses our tokens, and what would cut it (Max, 2026-10-31)",
+"first": "Max: \"tests are the only thing valid.\" So every number here is either a billed token count from our own transcripts, or"
+},
+{
+"file": "brain/ideas/2026-10-31_open-tasks.md",
+"title": "Every open task from session b8ac0e3c (2026-10-31). Nothing here is done unless marked.",
+"first": "Read with: `2026-10-31_final-touch-prompt.md` (THE main job), `2026-10-31_lean-protocol.md`, `2026-10-31_lean-experiments.md`."
+},
+{
+"file": "brain/ideas/2026-10-31_usage-atlas.md",
+"title": "Usage atlas (2026-10-31, session b8d0643a)",
+"first": "Max asked for \"multitudes of fascinating and helpful information regarding our usage\", backed by \"huge\" web research."
+},
+{
+"file": "brain/ideas/2026-10-31_what-forgetting-costs.md",
+"title": "What forgetting costs (2026-10-31, session b8d0643a)",
+"first": "Max told me to brainstorm on whatever fascinates me most, once everything else was done. Experimental, untested."
+},
+{
+"file": "brain/ideas/2026-11-01_handoff-backlog.md",
+"title": "Handoff backlog audit, 2026-11-01",
+"first": "17 notes had `Status: OPEN`. 8 closed today (evidence below), 9 stay OPEN (8 audited plus the live 0858_0f77bdf2, untouched). Evidence = commit, file, or a later note. Who: C = Claude can do it, M = needs Max."
+},
+{
+"file": "brain/ideas/2026-11-01_model-routing.md",
+"title": "Model routing: Sonnet for almost everything, Opus main (2026-11-01)",
+"first": "Labels: MEASURED (transcripts/bench), READ (type file or settings), TESTED (run today), EST (my arithmetic), UNTESTED."
+},
+{
+"file": "brain/ideas/2026-11-01_payback-audit.md",
+"title": "Payback audit, 2026-11-01 (read-only; nothing was changed, committed or deleted)",
+"first": "Max: \"make sure we do not keep a single thing that can never ever manage to pay for itself.\""
+},
+{
+"file": "brain/ideas/2026-11-01_remaining.md",
+"title": "Everything still owed on Max's token job, 2026-11-01 (session da4dfb85)",
+"first": "Source: the 0f77bdf2 handoff, this session's asks, 2026-10-31_open-tasks.md, handoff-backlog, ten-picks-tests, open_items_2026-11-01.md. Mark a row with its result when closed; do not delete it. State: NOW = Claude can d"
+},
+{
+"file": "brain/ideas/2026-11-01_ten-picks-tests.md",
+"title": "Ten picks: claims worth testing against our receipts (2026-11-01)",
+"first": "Sources: final-touch prompt, lean-experiments.md (\"LE\"), GUIDE, digests d02, d08, d09, d10, d12, d13, d14, d15, d16. Digest text is secondhand: a reader agent summarised each source, I did not see the raw texts. Savings "
+},
+{
+"file": "brain/ideas/2026-11-01_token-board.md",
+"title": "Token board (Max, 2026-11-01): every session on this PC reads and updates this",
+"first": "Max: \"literally every perspective\" and \"everything that might possibly save us on context and token usage to be executed.\""
+},
+{
+"file": "brain/ideas/2026-11-01_token-floor.md",
+"title": "Token floor: how low can a real task go (2026-11-01)",
+"first": "Question (Max): how far do the limits of computer science take token efficiency? This note measures it on our own"
+},
+{
+"file": "brain/ideas/2026-11-01_what-caused-the-mess.md",
+"title": "What caused the mess on Max's PC (asked 2026-10-31). Evidence so far; one test still owed.",
+"first": "Peak: 25 claude.exe, about 2 GB of 3.9 GB in Claude, 3.2 GB swap, 93-140 MB free."
+},
+{
+"file": "brain/ideas/2026-11-02_evo-plan-approved.md",
+"title": "Plan: put what we learned to work, through the EVO protocol",
+"first": "## Context"
+},
+{
+"file": "brain/ideas/2026-11-02_idea-decisions.md",
+"title": "Idea backlog decisions (EVO run 3, 2026-11-02)",
+"first": "Population: pool 1 = 356 (39 kept soup ideas, 308 unmined `REACTOR_REGISTER.md` rows, 9 corpus findings); pool 2 = 377 more, listed by extractors from the 16 `brain/library/memory-vein/reports/` and the id-less notes in "
+},
+{
+"file": "brain/ideas/2026-11-02_long-session-best.md",
+"title": "Every tested way we save usage, by scenario (2026-11-02, session f9cfed9b)",
+"first": "Max: \"INCLUDE EVERY POSSIBLE TESTED SUGGESTION THAT SAVES US USAGE IN ALL TYPES OF WAYS AND SCENARIOS. FINISH YOUR TESTS.\""
+},
+{
+"file": "brain/ideas/2026-11-02_low-effort-situations.md",
+"title": "Situations that need less effort, and the cheapest setting that passed (2026-11-02, session f9cfed9b)",
+"first": "Max asked for \"dozens of situations that need less effort\". Each row names a kind of job, the cheapest setting with evidence, and the"
+},
+{
+"file": "brain/ideas/2026-11-02_session-f9cfed9b-asks.md",
+"title": "Every ask in session f9cfed9b (2026-11-01..02), with status. Checked before every reply; nothing is DONE without evidence.",
+"first": "| # | Max's ask | Status | Evidence or what is left |"
+},
+{
+"file": "brain/ideas/2026-11-02_slop-mining-decisions.md",
+"title": "Decisions on the mined SLOP ideas (2026-11-02)",
+"first": "Population: the 1304 ideas in `brain/ideas/2026-11-02_slop-mining/ideas.jsonl` (commit 7e3233da). Judged blind on Sonnet (D199) in two passes over differently shuffled batches; the judges saw the idea text only. Score = "
+}
+]

@@ -1,0 +1,701 @@
+[
+{
+"card": {
+"assumes": [
+"the mutant set represents the bugs you care about; a zero-credit test may guard something the mutants miss",
+"for --build, every test passes on the unmutated temp copy (a red baseline exits 2)"
+],
+"cost": "minutes",
+"input": {
+"kind": "TABLE",
+"shape": "a kill matrix JSON {mutant: [tests that kill it]} or a build spec (tests as commands, mutants as {file, old, new}) with a repo root"
+},
+"name": "shapley-tests",
+"not_for": "deciding to delete tests outright - zero credit is relative to this mutant set only",
+"output": "per test Shapley value, unique kills, and a greedy covering subset (smoke-suite candidate)",
+"probe": "python {skill_dir}/shapley_tests.py {subject}",
+"questions": [
+"MEASURE",
+"CHOOSE"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\shapley-tests\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"key shapes match the known patterns (OpenAI, Anthropic, GitHub, AWS, Slack, broker ids); other key formats are missed",
+"live keys are in the process or user environment to hash-match (--user-env on Windows)",
+"without --transcripts first_seen is NOT-CHECKED, so a pasted key may only read UNKNOWN"
+],
+"cost": "seconds",
+"input": {
+"kind": "CODE",
+"shape": "files or folders a secret scanner flagged; optionally the transcripts projects folder"
+},
+"name": "key-hit-triage",
+"not_for": "finding secrets in the first place (staged-secret-scan) or rotating a key (Max's job)",
+"output": "per distinct hit (key never printed) env_match, user_paste, first_seen, fixture_signs -> REAL / UNKNOWN-TREAT-AS-REAL / FIXTURE; exit 0 all fixture, 1 real/unknown",
+"probe": "python {skill_dir}/key_triage.py {subject} --user-env",
+"questions": [
+"GUARD",
+"VERIFY_CLAIM"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\key-hit-triage\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"the question is whether the endpoints carry the result; outliers inside the middle are not tested",
+"the 50% endpoint-share threshold is a fixed rule of thumb with no p-value",
+"the trim fraction (default 0.15) suits the series length"
+],
+"cost": "seconds",
+"input": {
+"kind": "SERIES",
+"shape": "a numeric series such as an equity curve or price path behind a trend or return claim"
+},
+"name": "tilt-shift",
+"not_for": "uncertainty intervals (bootstrap-ci) or a series with no trend claim",
+"output": "slope and mean with ends trimmed or blurred vs whole, flips, end share and ENDPOINT-DEPENDENT or robust",
+"probe": "python {skill_dir}/tilt_shift.py {subject}",
+"questions": [
+"VERIFY_CLAIM"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\tilt-shift\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"it runs inside the C:\\Autotrade workspace with gh access to issue #41 and tools/status.py present",
+"DECISIONS.md rows carry D-numbers the parser can read; mailbox posts use the FROM/TO/TOPIC/NEEDS header",
+"the ritual text is current (it still cites DESIGN_RULES_v2 and D75 while v3/D158+ are in force)"
+],
+"cost": "minutes",
+"input": {
+"kind": "LOG",
+"shape": "the workspace's DECISIONS.md, the issue #41 comments saved to a text file, or a draft mailbox post"
+},
+"name": "autotrade-start",
+"not_for": "a project's own CLAUDE.md ritual or a non-Autotrade repo - it reads this workspace's records only",
+"output": "a few plain lines: rules, briefing, NEEDS: Max items, last decision rows with the next free number and duplicate ids (exit 1), one-writer status",
+"probe": "python {skill_dir}/start_brief.py decisions {subject} 8",
+"questions": [
+"EXPLAIN"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\autotrade-start\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"edges mean 'depends on' and the graph is acyclic, or the cycle is reported via CycleError with every stuck task",
+"the critical path assumes unlimited parallel workers and fixed durations (missing duration = 1)"
+],
+"cost": "seconds",
+"input": {
+"kind": "GRAPH",
+"shape": "a JSON dependency graph {task: [dependencies]} with optional per-task durations"
+},
+"name": "topo-sort",
+"not_for": "a prose plan with no explicit dependencies - write the {task: [deps]} graph first (birds-eye guesses one)",
+"output": "a topological order, parallel waves, the critical path with total duration, or the exact cycle and stuck tasks",
+"probe": "python {skill_dir}/topo_sort.py {subject}",
+"questions": [
+"ORDER"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\topo-sort\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"each label's forward horizon h is known and fixed; gap is set to at least h",
+"samples are equally spaced and time-ordered by index (it works on indices only)",
+"the embargo is long enough for the serial correlation that bleeds past a test fold"
+],
+"cost": "seconds",
+"input": {
+"kind": "SERIES",
+"shape": "n time-ordered samples whose labels look h bars forward"
+},
+"name": "walk-forward-split",
+"not_for": "fixing over-search (deflated-sharpe, pbo-overfit)",
+"output": "train/test index splits (walk-forward rolling or expanding, purged k-fold, reverse); check_leakage [] when no training label reaches into its test fold",
+"probe": null,
+"questions": [
+"BUILD",
+"VERIFY_CLAIM"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\walk-forward-split\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"the rule, window and threshold were pre-registered before the run",
+"event times use fixed UTC proxies (CME hours move with US daylight saving; CME crypto went 24/7 in 2026, so pass --until)",
+"controls are matched on the right covariate; an unmatched confound (hour-of-day volatility) can still masquerade as the effect"
+],
+"cost": "seconds",
+"input": {
+"kind": "SERIES",
+"shape": "a Binance-style hourly bar folder (or bars plus event times and an outcome function) covering the folklore's era"
+},
+"name": "folklore-event-test",
+"not_for": "a rule chosen after looking at the same data (the p-value then means nothing)",
+"output": "event hit rate vs matched-control null hit rate with one- and two-sided permutation p",
+"probe": "python {skill_dir}/folklore_test.py --binance {subject} --rule cme-gap --since 2018-01-01 --until 2026-01-01",
+"questions": [
+"VERIFY_CLAIM"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\folklore-event-test\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"only filtered_probs is used for a signal; Viterbi uses the future",
+"parameters fit on the whole sample are still look-ahead: a clean backtest refits on data up to each point",
+"regimes are Gaussian in the returns and k is small (more regimes always fit better in-sample)"
+],
+"cost": "seconds",
+"input": {
+"kind": "SERIES",
+"shape": "a return series (Python list) and a regime count k, usually 2 or 3"
+},
+"name": "hmm-regimes",
+"not_for": "a backtest signal built from the Viterbi path (fake by look-ahead)",
+"output": "{means, vars, trans, start, loglik_history}; filtered (causal) regime probabilities; a Viterbi descriptive path",
+"probe": null,
+"questions": [
+"EXPLAIN",
+"FORECAST"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\hmm-regimes\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"the ledger marks finished asks with DONE-style words so open ones can be told apart",
+"COMMANDS.md lists command families in the form the tool parses, and the transcript is a Claude Code .jsonl with tool_use commands",
+"the 30 unknowns rows are filled by a person or AI afterwards; the tool fills one per finding only"
+],
+"cost": "seconds",
+"input": {
+"kind": "LOG",
+"shape": "a session ledger markdown plus optional touched folders, COMMANDS.md, this session's transcript .jsonl and a sources registry"
+},
+"name": "blind-spot-sweep",
+"not_for": "a plan document (use plan-closure) or a codebase review; it audits one session's coverage",
+"output": "five sections: open asks, loose ends (TODO/parked/UNVERIFIED with file:line), unrun command families, untouched sources, 30 unknowns with probes; exit 0 none, 1 findings, 2 bad args",
+"probe": "python {skill_dir}/blindspots.py --ledger {subject} --commands C:/Autotrade/COMMANDS.md",
+"questions": [
+"FIND_GAPS"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\blind-spot-sweep\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"round-in-log classes (lines at 3.16x each power of ten) are a fair blur; numbers near a line flip class easily",
+"the numbers being compared share a unit and sign convention",
+"vanishing at this resolution is read as 'maybe noise', not 'does not matter' (a 2x fee is real)"
+],
+"cost": "seconds",
+"input": {
+"kind": "TABLE",
+"shape": "items.json (each numeric column on its own), a series, or a text whose numbers are compared"
+},
+"name": "order-of-magnitude",
+"not_for": "deciding a difference is unimportant (a 2x difference stays in one class)",
+"output": "how many pairwise distinctions vanish at power-of-ten resolution, which items merge into one class, and which distinctions survive",
+"probe": "python {skill_dir}/order_of_magnitude.py {subject}",
+"questions": [
+"SIMPLIFY",
+"MEASURE"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\order-of-magnitude\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"a holdout fitness on data the training fitness never saw is supplied; without it the overfit guard cannot fire",
+"the parameters are a numeric vector where Gaussian steps of size sigma make sense",
+"fitness is cheap enough to call hundreds of times"
+],
+"cost": "minutes",
+"input": {
+"kind": "CODE",
+"shape": "a starting parameter vector plus a Python fitness function (vector -> score, higher is better) and a holdout fitness function"
+},
+"name": "mutation-forge",
+"not_for": "a search with no holdout data (a p-hacking machine), or discrete config choices that cannot be mutated as a vector",
+"output": "{best, fitness, improved, holdout_fitness, overfit_flag}; overfit_flag True when training improved but the holdout did not",
+"probe": null,
+"questions": [
+"CHOOSE",
+"VERIFY_CLAIM"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\mutation-forge\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"classes come from fixed word patterns; will as a noun or a quoted never is misread",
+"field coverage is plain word overlap with the --opt fields list",
+"unobservable means no data answers it now; a forward record can still score a FUTURE claim later"
+],
+"cost": "seconds",
+"input": {
+"kind": "PLAN",
+"shape": "a research question, plan or note with sentences or steps; optionally a list of available data fields"
+},
+"name": "unobservables",
+"not_for": "deciding whether an observable claim is true",
+"output": "each sentence or step classed FUTURE / MIND / COUNTERFACTUAL / UNIVERSAL / PRIVATE or observable, uncovered fields, counts",
+"probe": "python {skill_dir}/unobservables.py {subject} --opt fields=close,volume",
+"questions": [
+"FIND_GAPS"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\unobservables\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"versions are integers that only rise",
+"payloads compare as exact sorted JSON (0.1 vs 0.10000000001 is a CONFLICT)",
+"the first file is the primary and a timestamp column exists for lag seconds"
+],
+"cost": "seconds",
+"input": {
+"kind": "LOG",
+"shape": "a primary JSONL truth store plus one or more replica copies; rows carry a key, an integer version and a timestamp"
+},
+"name": "db-replication-ledger",
+"not_for": "an append-only log without per-key versions (use uncommitted-record-sentinel or backup-witness)",
+"output": "per key SAME / LAGGING / CONFLICT / AHEAD / MISSING / ORPHAN / SELF-CONFLICT; per replica FRESH / STALE / DIVERGED; exit 0 / 1 / 2",
+"probe": "python {skill_dir}/replica_ledger.py {subject} <replica.jsonl> --key <key> --version <v> --ts <ts>",
+"questions": [
+"FIND_CONFLICTS",
+"VERIFY_CLAIM"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\db-replication-ledger\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"the reasons are in this text and use explicit causal markers",
+"each reason restates the link with overlapping content words, else the chain stops UNSUPPORTED"
+],
+"cost": "seconds",
+"input": {
+"kind": "TEXT",
+"shape": "a text with a central causal claim and its own because / since / due to clauses"
+},
+"name": "child-why-chain",
+"not_for": "an argument whose reasons are implicit or live in another document",
+"output": "a why-chain up to 5 deep with its stop reason: CIRCULAR, UNSUPPORTED or five whys reached",
+"probe": "python {skill_dir}/child_why_chain.py {subject} --json",
+"questions": [
+"EXPLAIN",
+"FIND_GAPS"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\child-why-chain\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"the votes are independent (three readings of one source are one vote)",
+"the threshold is set for the cost of a wrong action",
+"weights reflect real trust in each source"
+],
+"cost": "seconds",
+"input": {
+"kind": "NONE",
+"shape": "a list of votes (or (vote, weight) pairs) and a threshold, passed in code"
+},
+"name": "quorum-sense",
+"not_for": "correlated sources counted as separate voices, or a decision that needs a measured probability rather than a vote",
+"output": "decision (act or abstain), yes count, n, fraction and quorum_met; an empty vote never acts",
+"probe": null,
+"questions": [
+"GUARD"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\quorum-sense\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"the loader declares its allowed keys as a set literal that ast can read (or keys are passed with --keys); without a key set it exits 2",
+"tests can be told apart as planted-fire vs quiet-on-noise from their source text",
+"a calibration claim needs enough alert outcomes per group (--min-n, default 50) or it reports UNDERPOWERED"
+],
+"cost": "seconds",
+"input": {
+"kind": "RULES",
+"shape": "an alert rules TOML plus the loader .py that holds its allowed-keys set literal and the alert test file(s); optionally an alerts JSONL with outcomes"
+},
+"name": "alert-forge",
+"not_for": "an alert config for a different loader whose allowed keys are not a set literal, or judging whether an alert's signal has an edge",
+"output": "UNKNOWN_KEY / NO_COOLDOWN / NO_BUDGET / NO_PLANTED_FIRE / NO_QUIET_NOISE lines, test counts and VERDICT SHIP or HOLD; exit 0 SHIP, 1 HOLD, 2 bad args",
+"probe": "python {skill_dir}/alert_forge.py {subject} --keys-from C:/Autotrade/tv-screener/screener/intraday/alerts.py --tests C:/Autotrade/tv-screener/tests/test_intraday_alerts.py",
+"questions": [
+"GUARD",
+"VERIFY_CLAIM"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\alert-forge\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"the root sits inside the temp folder or $CLAUDE_JOB_DIR and the targets are strictly inside it (resolved through links)",
+"the targets were made by this session; a folder you did not make gets --dry-run first",
+"a REFUSED line is final - never retried another way"
+],
+"cost": "seconds",
+"input": {
+"kind": "NONE",
+"shape": "a scratch root folder inside the system temp (or $CLAUDE_JOB_DIR) and paths the session made inside it"
+},
+"name": "scratch-clean",
+"not_for": "deleting anything in the repo or C:\\Autotrade - outside the scratch root it is Max's to delete",
+"output": "removed <path>: files, dirs, links counts per target, or REFUSED with the reason; exit 1 when anything refused",
+"probe": "python {skill_dir}/scratch_clean.py --root {subject} __pycache__ --dry-run",
+"questions": [
+"GUARD",
+"SIMPLIFY"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\scratch-clean\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"relevance fades exponentially with one constant half-life",
+"the half-life is chosen from the real timescale on which the thing goes stale"
+],
+"cost": "seconds",
+"input": {
+"kind": "NONE",
+"shape": "ages, values and a half-life (or (time, value) points with now) passed to the library functions"
+},
+"name": "half-life",
+"not_for": "decay that stops or jumps (a hard expiry, a regime change)",
+"output": "decay_weight, remaining value, time_to_floor, recency weighted_mean",
+"probe": null,
+"questions": [
+"MEASURE",
+"TRANSFORM"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\half-life\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"one turn per line (long multi-paragraph turns must be pre-split)",
+"one thread is named by one word; synonyms (vpn/tunnel) split the topic",
+"a done word in a turn closes every topic in that turn, even unrelated ones"
+],
+"cost": "seconds",
+"input": {
+"kind": "LOG",
+"shape": "a session transcript as text, one turn per line"
+},
+"name": "attention-residue",
+"not_for": "a raw Claude Code .jsonl transcript with huge multi-line turns (units are lines)",
+"output": "topics that returned after a gap of more than `gap` units with no done word, ranked by re-mentions, with unit positions",
+"probe": "python {skill_dir}/attention_residue.py {subject}",
+"questions": [
+"FIND_GAPS"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\attention-residue\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"one global threshold fraction fits every node",
+"the neighbor graph is known and complete; directions and weights are ignored"
+],
+"cost": "seconds",
+"input": {
+"kind": "GRAPH",
+"shape": "an undirected adjacency dict {node: set(neighbors)}, seed nodes and a fractional threshold"
+},
+"name": "cascade",
+"not_for": "plain connectivity questions with no resistance (use union-find percolate)",
+"output": "activated set, size, fraction, swept flag at the fixpoint",
+"probe": null,
+"questions": [
+"FORECAST",
+"MEASURE"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\cascade\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"there are at least two documents; one document cannot dream",
+"terms are single words of 4+ letters, so code files contribute identifiers and noise",
+"pairs are graded by co-occurrence, not meaning; a dream is a seed graded awake, never a finding"
+],
+"cost": "seconds",
+"input": {
+"kind": "TEXT",
+"shape": "a folder or list of many past documents (transcript digests, notes, findings files), at least two documents, capped by --max-mb"
+},
+"name": "dream-recombination",
+"not_for": "recombining sentences inside one text (dream-logic) or crossing two chosen things (cross-breed)",
+"output": "seeded ranked term pairs from different documents, labelled BRIDGED (with bridge terms) or WILD, with their source documents; KNOWN pairs dropped",
+"probe": "python {skill_dir}/dream_pairs.py {subject} --top 20 --max-mb 2",
+"questions": [
+"GENERATE"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\dream-recombination\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"actions use one of about 80 common work verbs followed by a content word; unusual verbs are missed",
+"a rule covers an action only when one rule sentence names both its verb and object; paraphrased rules do not match",
+"without a rules file every repeated action is reported as unwritten"
+],
+"cost": "seconds",
+"input": {
+"kind": "LOG",
+"shape": "a session log or text with one action per line, plus an optional rules file to compare against"
+},
+"name": "tacit-knowledge",
+"not_for": "mining rules from Max's prompts (rule-miner) or a log of tool JSON with no plain-language action lines",
+"output": "TACIT lines: 'verb object' repeated N times with line numbers and no rule mentioning it, ranked by count",
+"probe": "python {skill_dir}/tacit_knowledge.py {subject}",
+"questions": [
+"FIND_GAPS"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\tacit-knowledge\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"prior_trials counts every variant already looked at",
+"every variant's z is reported, including the boring ones",
+"the family file is committed before any variant runs"
+],
+"cost": "seconds",
+"input": {
+"kind": "CLAIM",
+"shape": "a template JSON: play, base params, axes to sweep, alpha, prior_trials"
+},
+"name": "seed-crystal-playbook",
+"not_for": "a single hypothesis (pre-register)",
+"output": "family file with variant ids, spec hashes, Bonferroni bar, expected best noise z and family hash; judge: pass / REFUSED / UNREPORTED",
+"probe": "python {skill_dir}/seed_crystal.py grow {subject} --out family.json",
+"questions": [
+"RECORD",
+"VERIFY_CLAIM"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\seed-crystal-playbook\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"the reference class is the right class",
+"3 or more reference outcomes exist",
+"outcomes are roughly normal - fat tails make the shrink too generous"
+],
+"cost": "seconds",
+"input": {
+"kind": "TABLE",
+"shape": "a reference class of 3+ past outcomes (ideally predicted and actual columns) plus one case estimate"
+},
+"name": "outside-view",
+"not_for": "a case with no comparable history",
+"output": "shrunk estimate, base rate, r used or measured, case percentile, shrinkage share",
+"probe": "python {skill_dir}/outside_view.py {subject} --opt estimate=2.0",
+"questions": [
+"VERIFY_CLAIM"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\outside-view\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"valleys (local minima) are the meaningful dividers; there is no smoothing, so noise makes many tiny basins",
+"the series is in order and evenly spaced",
+"a monotone series is one basin by design"
+],
+"cost": "seconds",
+"input": {
+"kind": "SERIES",
+"shape": "an ordered numeric series passed to segments() in code"
+},
+"name": "watershed",
+"not_for": "a noisy raw series without smoothing, or a shift in mean level (changepoint)",
+"output": "segments as (start, end) tiling the series, the valley positions and n_basins",
+"probe": null,
+"questions": [
+"EXPLAIN"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\watershed\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"a linear ridge model captures the relation; nonlinear or interaction-only features look unimportant",
+"substitute features split importance; low MDA does not mean useless",
+"--horizon is set to the label length so purging removes overlaps"
+],
+"cost": "seconds",
+"input": {
+"kind": "TABLE",
+"shape": "CSV of feature columns and a target column in time order, n at least 10 x folds, no NaN"
+},
+"name": "mda-importance",
+"not_for": "selecting features and then backtesting on the same data (still selection; use a holdout)",
+"output": "per feature mean OOS R2 drop, fold std, CI, Bonferroni CI, beats_probes, in-sample rank vs MDA rank; base OOS R2",
+"probe": "python {skill_dir}/mda_importance.py {subject} --target <y_col> --horizon 1",
+"questions": [
+"VERIFY_CLAIM",
+"CHOOSE"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\mda-importance\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"prompts appear as user lines, queue-operation enqueue lines or queued_command attachments; all three are read and de-duplicated by text",
+"earlier archive entries are unchanged, or append is refused (sha per entry)",
+"credentials in prompts match the redaction patterns before anything is committed"
+],
+"cost": "minutes",
+"input": {
+"kind": "LOG",
+"shape": "a Claude Code session transcript .jsonl and the MAX_PROMPTS_<date>.md archive it appends to"
+},
+"name": "session-ledger",
+"not_for": "summarising what the session did (the ledger's produced/soft-work parts are written by hand)",
+"output": "prompt counts by kind, new prompts not yet archived, appended entries with sha256; verify reports tampered entries",
+"probe": "python {skill_dir}/prompts_from_transcript.py {subject} --count",
+"questions": [
+"RECORD"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\session-ledger\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"the printed fractions are k/n of one common sample and carry 3+ digits",
+"precision survives parsing (0.30 read as 0.3 lowers the detected precision)",
+"in code, inputs appear as literal calls (open, read_csv, getenv, environ.get, argv)"
+],
+"cost": "seconds",
+"input": {
+"kind": "TABLE",
+"shape": "a printed result table of rates or fractions (also a report, series or code file)"
+},
+"name": "camera-obscura",
+"not_for": "values that are not ratios of counts (Sharpe, returns) - an implied n there is meaningless",
+"output": "reconstructions of unseen inputs: implied sample size n (a lower bound), implied tick and precision, input range, file and env reads",
+"probe": "python {skill_dir}/camera_obscura.py {subject}",
+"questions": [
+"EXPLAIN"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\camera-obscura\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"the shape of interest survives mean-bucketing to the terminal width; spikes inside a bucket are hidden",
+"a min-max (not zero-based) y axis is acceptable for the reading"
+],
+"cost": "seconds",
+"input": {
+"kind": "SERIES",
+"shape": "a numeric series file (one column of values, e.g. close.csv)"
+},
+"name": "ascii-sketch",
+"not_for": "any measurement or verdict - it draws shape only and measures nothing",
+"output": "an 8-level ASCII sparkline and a fixed-height ASCII line chart with min, max and last marked",
+"probe": "python {skill_dir}/ascii_sketch.py {subject}",
+"questions": [
+"EXPLAIN"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\ascii-sketch\\SKILL.md"
+},
+{
+"card": {
+"assumes": [
+"timestamps sorted and inside [0, T], one stream (no buy/sell cross-excitation)",
+"constant baseline mu: intraday seasonality or a regime shift must be removed first or it inflates n",
+"an exponential kernel fits the memory shape"
+],
+"cost": "seconds",
+"input": {
+"kind": "SERIES",
+"shape": "sorted event timestamps, one per line, all inside [0, T]"
+},
+"name": "hawkes",
+"not_for": "a price or return series (it needs event times, not values)",
+"output": "mu, alpha, beta, branching ratio n, stationary rate, loglik, time-rescaling KS D and p",
+"probe": "python {skill_dir}/hawkes.py --times {subject} --T <horizon>",
+"questions": [
+"MEASURE",
+"FORECAST"
+],
+"tool": true
+},
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\hawkes\\SKILL.md"
+}
+]

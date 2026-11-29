@@ -1,0 +1,138 @@
+{
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "30000",
+    "PYTEST_ADDOPTS": "-q --tb=short",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet",
+    "CLAUDE_CODE_SUBAGENT_EFFORT": "medium",
+    "CLAUDE_CODE_DISABLE_TERMINAL_TITLE": "1"
+  },
+  "permissions": {
+    "deny": [
+      "Read(~/Private/**)",
+      "Read(//c/Users/Max/Private/**)",
+      "Read(/quality-kit/.venv/**)",
+      "Agent(Plan)",
+      "Agent(statusline-setup)",
+      "Artifact",
+      "ArtifactData",
+      "ArtifactComments",
+      "Workflow",
+      "ScheduleWakeup",
+      "SendUserFile",
+      "ShowOnboardingRolePicker"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/tools/hooks/no_test_weakening.py\"",
+            "timeout": 60,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/tools/hooks/rule_gate.py\"",
+            "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/factory/hooks/gate.py\"",
+            "timeout": 60
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/tools/hooks/judge_bash_guard.py\"",
+            "timeout": 20
+          },
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/factory/hooks/gate.py\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/tools/hooks/after_compact.py\"",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/tools/hooks/required_context_pointer.py\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "agentic-sdlc@synced": false,
+    "design-dev-bridge@synced": false,
+    "design-system-by-blue@synced": false,
+    "research-integrity@synced": false,
+    "superdesign@synced": false,
+    "blackrock-advisor-center-plugin@synced": false,
+    "desktop-commander@synced": false,
+    "claude-for-financial-advisors@synced": false,
+    "coding-standards@synced": false,
+    "noibu@synced": false,
+    "design-superpowers@synced": false,
+    "common-room@synced": false,
+    "coding-skills@synced": false,
+    "b12-claude-plugin@synced": false,
+    "design-drift@synced": false,
+    "enterprise-search@synced": false,
+    "data@synced": false,
+    "airwallex-agentos@synced": false,
+    "qdrant@synced": false,
+    "lseg@synced": false,
+    "sp-global@synced": false,
+    "daloopa@synced": false,
+    "bigdata-com@synced": false,
+    "carta-cap-table@synced": false,
+    "engineering@synced": false,
+    "design@synced": false,
+    "product-management@synced": false,
+    "finance@synced": false,
+    "carta-investors@synced": false,
+    "productivity@synced": false,
+    "marketing@synced": false,
+    "cowork-plugin-management@synced": false,
+    "postiz@synced": false,
+    "plugin-dev@claude-plugins-official": false,
+    "math-proof@claude-plugins-official": false,
+    "math-olympiad@claude-plugins-official": false,
+    "session-report@claude-plugins-official": false,
+    "skill-creator@claude-plugins-official": false,
+    "claude-md-management@claude-plugins-official": false
+  },
+  "model": "sonnet",
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "awaySummaryEnabled": false,
+  "idleCompaction": false,
+  "precomputeCompactionEnabled": false
+}

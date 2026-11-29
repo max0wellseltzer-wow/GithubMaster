@@ -1,0 +1,77 @@
+{
+  "note": "The soup's registered tests (first entry 2026-11-07, gate review of PR #107). Never delete entries; removing or editing a test is unacceptable. Each one runs from this folder with the command in `run`.",
+  "checks": [
+    {
+      "id": "test_recipes",
+      "test": "test_recipes.py",
+      "run": "python -I -B test_recipes.py",
+      "expect": "SELFTEST PASS",
+      "status": "passing",
+      "added": "2026-11-07",
+      "why": "parallel recipes (cb54a861, Max 2026-11-06: \"we need multiple recipes do we not?\"): 10 checks, registered nowhere"
+    },
+    {
+      "id": "test_living_judge",
+      "test": "test_living_judge.py",
+      "run": "python -I -B test_living_judge.py",
+      "expect": "SELFTEST PASS",
+      "status": "passing",
+      "added": "2026-11-07",
+      "why": "issue #74 (limit 0): with fossil_2026-11-02/ missing, living_judge.py status printed 're-judge queue 0 of 0' with no warning; now it prints MISSING and exits 2. Red against origin/main's living_judge.py (3 FAIL), green after"
+    },
+    {
+      "id": "pulse_selftest",
+      "test": "pulse.py",
+      "run": "python -I -B pulse.py selftest",
+      "expect": "SELFTEST PASS",
+      "status": "passing",
+      "added": "2026-11-13",
+      "why": "10 checks: planted worlds for the decline detector (false alarms at most alpha + 3 s.e., a 10-point fall found at 80% power), vitals, resets at shuffles and judge changes but not at a recipe add"
+    },
+    {
+      "id": "ecology_selftest",
+      "test": "ecology.py",
+      "run": "python -I -B ecology.py selftest",
+      "expect": "SELFTEST PASS",
+      "status": "passing",
+      "added": "2026-11-13",
+      "why": "11 checks: object weights fall with use, Thompson sampling prefers the keeping reactor, the floor keeps a losing reactor alive and its absence starves it, posteriors are windowed and per judge"
+    },
+    {
+      "id": "exapt_selftest",
+      "test": "exapt.py",
+      "run": "python -I -B exapt.py selftest",
+      "expect": "SELFTEST PASS",
+      "status": "passing",
+      "added": "2026-11-13",
+      "why": "13 checks: families on disk, path swap, PASS/EMPTY/FAIL/REFUSED on real read-only commands, verdict kinds, a resumable sweep"
+    },
+    {
+      "id": "sentinels_selftest",
+      "test": "sentinels.py",
+      "run": "python -I -B sentinels.py selftest",
+      "expect": "SELFTEST PASS",
+      "status": "passing",
+      "added": "2026-11-13",
+      "why": "11 checks: twins keep the body or move to a sibling, the mixed queue carries no mark, a judge who keeps a twin scores 0, the clean verdict file holds no twin"
+    },
+    {
+      "id": "emergent_selftest",
+      "test": "emergent.py",
+      "run": "python -I -B emergent.py selftest",
+      "expect": "SELFTEST PASS",
+      "status": "passing",
+      "added": "2026-11-13",
+      "why": "4 checks on the study's statistics (two-proportion z, Spearman, re-rolled pairs, crowding); the study's numbers come from this file"
+    },
+    {
+      "id": "test_twins",
+      "test": "test_twins.py",
+      "run": "python -I -B test_twins.py",
+      "expect": "SELFTEST PASS",
+      "status": "passing",
+      "added": "2026-11-15",
+      "why": "Max, 2026-11-15: mix the sentinels into the next living batch. 11 checks: an armed set rides a batch dressed and unmarked, rule() scores the judge and keeps every twin out of the library, the ledger and the verdicts"
+    }
+  ]
+}

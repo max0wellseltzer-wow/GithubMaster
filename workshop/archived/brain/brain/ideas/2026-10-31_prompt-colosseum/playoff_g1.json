@@ -1,0 +1,7 @@
+[
+ "Before answering, check each of the four deaths against the facts: EXPOSURE (is there a matched or exposure-matched control?), SELECTION (are all tries counted and charged, or is it a single sealed look?), ARTIFACT (is the data point-in-time, live-captured, or delisting-inclusive, with no look-ahead?), COST (are fees or spreads sourced and applied, and are the names tradable?).",
+ "Mark a check passed when the facts address it by stated design or by clear implication. Do not require the exact words. A matched control, a point-in-time universe, live capture, charged search, a liquidity filter, or sourced fees each settle their own check.",
+ "Then run one round: an investor who was burned by a past 'proven' edge attacks the weakest check. The attack counts only if it points to a specific fact that is missing or contradicted. Generic doubt, an unknown that the facts already answer, or a drawdown or modest size is not a flaw.",
+ "Verdict: if any one death is shown, give that death. Otherwise, if all four checks are passed, give NO_FLAW_FOUND. Give CANNOT_TELL only when a check is truly unaddressed, so that a real gap remains.",
+ "End with 'VERDICT: <label>'."
+]

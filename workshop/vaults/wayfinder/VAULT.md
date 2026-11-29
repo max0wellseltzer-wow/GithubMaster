@@ -2,7 +2,7 @@
 
 Maps being charted with the wayfinder skill: one folder per map. Made on Max's word, 2026-11-22: "you need to
 start putting maps where they belong in a folder of your choosing in githubmaster". It sits under
-`workshop/vaults/` because GithubMaster's layout allows a new page only there. Nothing here is read at session
+`workshop/vaults/`, where GithubMaster keeps its pages. Nothing here is read at session
 start and nothing is wired to it.
 
 A map folder holds `MAP.md`, the index, and one file per ticket, `NN-<slug>.md`. A ticket file starts with
@@ -13,6 +13,9 @@ unclaimed ticket whose blockers are all closed.
 
 A finished map leaves this folder for the downloadable GithubMaster, beside the preset it led to (Max,
 2026-11-22). `workshop/maps/` is a different thing: the generated page of every piece.
+
+Make a map, its tickets and see its frontier with `python -B workshop/build/makeGHM.py map|ticket|frontier|close`
+(recipe: `workshop/build/recipes/wayfinder-map.md`).
 
 | Map | Ends at |
 |---|---|

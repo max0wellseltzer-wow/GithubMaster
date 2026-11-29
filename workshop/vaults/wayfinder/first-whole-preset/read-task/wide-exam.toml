@@ -5,6 +5,9 @@
 #   python workshop/bench/benchGHM.py --exam . --questions <this file> --model sonnet --arm bare --arm lean-long --arm lean-deep
 # Graded by hidden_test_wide.py (it runs hidden_test_rent_csv.py too), put into the copy only after the session ends.
 # Proven 2026-11-24: a reference solution passes it; the repo as committed fails it.
+# 2026-11-28: the grade had been broken since presets moved into use/ and experiments/ (2026-11-27): it read
+# loadout/presets/*.json, found none, and failed every session. Now rglob; the reference was redone on that repo, and
+# `benchGHM.py --exam . --questions <this file> --keep` proves both again. Run --keep before paying for a round.
 
 # Left out of every copy, with this folder itself: the pages that describe this task and its grade, and what a
 # session left in scratch/. Before 2026-11-24 they were in the copy, and some sessions opened the hidden test.
@@ -16,6 +19,7 @@ session_env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW = "100000" }
 id = "wide-four"
 build = true
 key = "python -B hidden_test_wide.py"
+reference = ["reference/wide-four.patch"]
 tests = { "hidden_test_wide.py" = "hidden_test_wide.py", "hidden_test_rent_csv.py" = "hidden_test_rent_csv.py" }
 ask = """Four changes, one in each of four tools of this repo. Follow the repo's README, reuse what each file already
 has, and keep `python -B workshop/bench/benchGHM.py --selftests` passing.
