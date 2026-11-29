@@ -6,3 +6,7 @@
 #   old/path -> new/path       a move or rename
 #   old/path -> (deleted)      a delete
 # A listed folder covers what is under it (old/dir -> new/dir covers old/dir/x -> new/dir/x).
+# 2026-11-29, Max: "archive losing arms: yes"
+loadout/presets/use/lean-talk.json -> loadout/presets/archive/use/lean-talk.json
+loadout/presets/use/ultra-cloud.json -> loadout/presets/archive/use/ultra-cloud.json
+loadout/presets/experiments/t20/t20-plug-madhan-reducer.json -> loadout/presets/archive/t20/t20-plug-madhan-reducer.json
