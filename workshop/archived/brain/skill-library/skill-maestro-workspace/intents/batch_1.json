@@ -1,0 +1,577 @@
+[
+{
+"name": "ablation-ladder",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\ablation-ladder\\SKILL.md",
+"desc": "Removes plan steps one rung at a time and keeps each removal that leaves the goal reachable through its needs, reporting the minimal plan and the removable steps. Use this whenever Max writes a multi-step plan and wants to know which steps the goal truly needs. Pairs with minimal-genome, means-ends-swap, upstream-view and pov-core."
+},
+{
+"name": "adversary-eye",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\adversary-eye\\SKILL.md",
+"desc": "List per plan step what an adversary controls and could tamper with, the check that would catch it, and the first unverified input. Use this whenever Max has a pipeline or landing plan that pulls outside data, runs code or pushes changes. Pairs with staged-secret-scan, fake-secret-sentinels and omniscient-narrator."
+},
+{
+"name": "an-scoreboard",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\an-scoreboard\\SKILL.md",
+"desc": "Turn competitor or vendor claims into an honest scoreboard - each row labelled MEASURED, STATED_ONLY or NOT_MEASURABLE with its source, refusing a STATED_ONLY claim written as measured, a MEASURED row with no measured value or receipt, a numeric claim with no timing method and a number on an unmeasurable claim, and setting a target 1.8x better than the claim (divided for lower-is-better metrics, f"
+},
+{
+"name": "aperture-sweep",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\aperture-sweep\\SKILL.md",
+"desc": "Sweep a rolling window size continuously over a series and report where a statistic's conclusion (mean return sign, trend vs reversion) flips. Use this whenever Max picks a lookback window and wants to know whether the verdict depends on it. Pairs with pinhole, zoom-ladder and deflated-sharpe."
+},
+{
+"name": "ascii-sketch",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\ascii-sketch\\SKILL.md",
+"desc": "Renders a series as an ASCII sparkline and a fixed-height ASCII line chart with min, max and last marked. Use this whenever Max wants to see a series's shape in the terminal without opening a chart. Pairs with sonify, small-multiples, cumulative-view and pov-core."
+},
+{
+"name": "autotrade-start",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\autotrade-start\\SKILL.md",
+"desc": "Start-of-session ritual for any Claude instance working on Autotrade (PC or cloud). Use at the start of every session in C:\\Autotrade, whenever Max says start, restart, catch up, what's going on, status, or resume, and before touching code after a long gap. Gets a fresh instance current in about a minute from files, not from Max's memory. Pairs with tree-status, writer-pen, receipt-report and read"
+},
+{
+"name": "batch-branch-merge",
+"skill_md": "C:\\Autotrade\\.claude\\skills\\batch-branch-merge\\SKILL.md",
+"desc": "Land many branches in one pass - take a read-only census of every remote branch (ahead/behind, already merged, contained in another branch, DO-NOT-LAND or NEEDS_MAX in its messages, an in-memory trial merge with conflicts sorted into chain / decisions / ledger / doc / code), set a policy per branch BEFORE merging (skip, ask, merge, union the ledgers, newest-wins for add/add docs, review code), the"
+},
+{
+"name": "birds-eye",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\birds-eye\\SKILL.md",
+"desc": "Draw the dependency map of a plan or python code from above with roots, sinks, hubs and cycles. Use this whenever Max wants the overhead layout of a module or multi-step plan before changing it. Pairs with topo-sort, worms-eye and keystone-find."
+},
+{
+"name": "blind-men-elephant",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\blind-men-elephant\\SKILL.md",
+"desc": "Merges several partial descriptions of one thing into the union of their parts and lists, for each source, the parts only it saw and the parts it alone misses. Use this whenever Max has several sessions or reports that each describe part of the same system. Pairs with rashomon, second-source, crossmatch and pov-core."
+},
+{
+"name": "bootstrap-ci",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\bootstrap-ci\\SKILL.md",
+"desc": "Put a confidence interval on ANY statistic (mean, median, Sharpe, win rate, drawdown) by resampling - percentile bootstrap for independent data and a circular-block bootstrap for autocorrelated series like returns, where plain resampling understates uncertainty. Use this whenever Max asks how sure we are about a number, wants error bars or a range instead of a point estimate, or needs to know whet"
+},
+{
+"name": "broadcast-spawn",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\broadcast-spawn\\SKILL.md",
+"desc": "Generate many candidates at once and keep only the ones that pass a fertilization gate, reporting the survival rate - quantity plus a brutal filter, where a low rate is information (strict gate or poor candidates) rather than a failure. Use this whenever Max wants to try many options and keep the few that work, fan out a search, mass-generate then filter, screen a big candidate set against a crite"
+},
+{
+"name": "calibration-check",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\calibration-check\\SKILL.md",
+"desc": "Decide whether a set of probabilistic forecasts (prediction-market prices, model probabilities, crowd odds) is trustworthy or mispriced, with falsifiable numbers - reliability curve, calibration slope, favorite-longshot slope, and Brier skill vs climatology, each costed and liquidity-gated before anything is called tradable. Use whenever Max says calibration, favorite-longshot, \"are the odds effic"
+},
+{
+"name": "caricature",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\caricature\\SKILL.md",
+"desc": "Exaggerates each item's distinguishing z-scores to name its signature features and measures how far the caricature pulls it from its nearest neighbour. Use this whenever Max compares a handful of strategies or skills and wants to know what makes each one itself. Pairs with per-capita, speciation and pov-core."
+},
+{
+"name": "chain-reaction-fissile",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\chain-reaction-fissile\\SKILL.md",
+"desc": "Measure how a planted fault spreads through a graph of checks - a JSON spec lists checks and the checks each one triggers when it fails; every FAILING check queues its triggers for the next generation, each runs once, and control rods (max runs, generations, children) moderate the cascade; reports per generation the failed and DARK checks (the fault never reached them), the multiplication factor k"
+},
+{
+"name": "chimera",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\chimera\\SKILL.md",
+"desc": "Deliberately fuse three or more parents and find where the combination BREAKS - report clashing invariants (one part wants paper-mode, another live-mode) and requirements no part satisfies, so impossible combinations are caught before you build them. Use this whenever Max wants to combine several components/configs/services and check compatibility, stress-test whether N things can coexist, find th"
+},
+{
+"name": "code-cage",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\code-cage\\SKILL.md",
+"desc": "Self-imposed restrictions that force excellent code - CAGEWRIGHT (KILL / ANCHOR / LOCK / DOOR / SPARK) applied to programming. Before writing, name the obvious implementation and its three most obvious moves, outlaw them with at most three \"bars\" (one walk, net-negative diff, pure core, table not tree, illegal states unrepresentable, name the mutant...), prove a legal excellent design still exists"
+},
+{
+"name": "command-tour",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\command-tour\\SKILL.md",
+"desc": "Usability tour of a command-line tool - run dozens of real invocations of its CLI against the real data in one recorded pass (fun asks, every flag, typos, empty and huge inputs), log each friction a person would hit - a confusing message, a slow command, a crash, a wrong default - and turn each into a fixed function. Use when Max says \"test some fun commands out\", \"try many dozens of commands\", \"s"
+},
+{
+"name": "confabulation-check",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\confabulation-check\\SKILL.md",
+"desc": "Finds because and so explanations in a text and flags each one that has no linked evidence such as a number, a file path, a link or a named test. Use this whenever Max reads an explanation of why a job failed or a result moved and wants the unsupported stories flagged. Pairs with swap-cause-effect, source-labels, prove-the-read and pov-core."
+},
+{
+"name": "content-store",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\content-store\\SKILL.md",
+"desc": "Store bytes on disk by their sha256 - put returns the hash, identical content is stored once, blobs are sharded into objects/ab/..., every get re-hashes and raises on bit-rot or tampering, verify-all scans the whole store, named refs (ref -> hash) update atomically via temp file + os.replace, and gc deletes blobs no ref points at (with a dry run). Use this whenever Max caches downloaded data snaps"
+},
+{
+"name": "core-skill-pin",
+"skill_md": "C:\\Autotrade\\.claude\\skills\\core-skill-pin\\SKILL.md",
+"desc": "Make the skill router find the CORE ritual skills (land-a-change, guard-respect, receipt-report, tree-status, long-job, mailbox-post...) - a trigger table (core_triggers.json, skill -> exact phrases such as \"PreToolUse hook error\", \"ready to commit\", \"status\") that boosts skill-finder's score when all of a phrase's words are in the ask, an audit that splits route-audit into core vs library and lis"
+},
+{
+"name": "cov-shrinkage",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\cov-shrinkage\\SKILL.md",
+"desc": "Build a covariance matrix that is stable and invertible from short histories - Ledoit-Wolf (2004) shrinkage of the sample covariance toward a scaled identity, with the analytic optimal intensity delta, plus a positive-definiteness check. Use this whenever Max computes a covariance or correlation matrix for portfolio weights (min-variance, risk-parity, mean-variance), has many assets and few observ"
+},
+{
+"name": "cross-date",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\cross-date\\SKILL.md",
+"desc": "Date an undated stretch of a series against a dated master series the way dendrochronologists date a timber beam against a ring-width chronology - slide the segment's first differences (or log returns) along the master's, score every offset by correlation, report the best offset as real start and end times, the runner-up outside a guard band and the margin, and a shuffled-segment null p-value over"
+},
+{
+"name": "daisyworld",
+"skill_md": "C:\\Autotrade\\.claude\\skills\\daisyworld\\SKILL.md",
+"desc": "Run Watson and Lovelock's 1983 Daisyworld (black and white daisies, albedo-driven local temperatures, growth peaked at 22.5 C) as a luminosity sweep up and down, reporting the range over which planetary temperature stays regulated versus the lifeless baseline, plus a generic rein-control version where N agent types each push one shared variable in their own direction with growth peaked at a prefer"
+},
+{
+"name": "dead-lane-check",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\dead-lane-check\\SKILL.md",
+"desc": "Before running any experiment or test on a trading idea, look the lane up in the verdict record (memory notes, GRAVEYARD.md, receipts, kill logs, DECISIONS, PREREG files) and state its standing verdict - DEAD / OPEN / ALIVE, the newest dated line winning and a CORRECTED or SUPERSEDED line beating its own date - with every source line printed; refuse to re-run a DEAD lane unless the new run names w"
+},
+{
+"name": "default-mode-wander",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\default-mode-wander\\SKILL.md",
+"desc": "Random-walks a keyword-similarity graph of Max's past prompts from the node nearest a subject and surfaces the most-visited old ideas least related to it, with the bridge path. Use this whenever Max wants a mind-wandering jump to forgotten old ideas from a current topic. Pairs with free-association, levy-flight, intrusive-thought and pov-core."
+},
+{
+"name": "depth-of-field",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\depth-of-field\\SKILL.md",
+"desc": "Sort every sentence of a text into in-focus, foreground and background by its word overlap with the stated ask (first line or given ask). Use this whenever Max wants to see which parts of a reply actually answer the question asked. Pairs with scope-creep-check, read-as-human and rack-focus."
+},
+{
+"name": "distance-ladder",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\distance-ladder\\SKILL.md",
+"desc": "Propagate uncertainty through a chain of estimates where each step's output feeds the next and adds its own error, the cosmic-distance-ladder method - linearised (delta-method) error propagation with numeric derivatives plus a seeded Monte Carlo cross-check, reporting the final value and band, each source's share of the error budget, a NONLINEAR flag when the two disagree, and AMPLIFIED rungs whos"
+},
+{
+"name": "dream-logic",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\dream-logic\\SKILL.md",
+"desc": "Recombines the subjects and predicates of a text's sentences into new dream sentences and keeps only those that a co-occurrence bridge elsewhere in the text makes plausible. Use this whenever Max wants unstated but plausible hypotheses hidden inside his own notes. Pairs with word-sex, cross-breed, free-association and pov-core."
+},
+{
+"name": "egg-lay",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\egg-lay\\SKILL.md",
+"desc": "Lay a dormant offspring that hatches only when its conditions are met - freeze the spec of a thing NOW (its genome, hashed so tampering shows), attach an explicit hatch condition, and build it LATER when the environment is ready. Use this whenever Max wants to defer work until a trigger (free memory, a dependency landing, market hours, a date), capture an idea's full spec before building it, queue"
+},
+{
+"name": "epigenetic-switch",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\epigenetic-switch\\SKILL.md",
+"desc": "Change behavior without changing the underlying code/config - keep a frozen base ('genome') and a separate overlay of environment-set marks that switch features on/off, where the base is never mutated, a child inherits the parent's marks, and clearing the marks reverts exactly to the base. Use this whenever Max wants feature flags, environment-specific overrides, per-run toggles, A/B variants, or "
+},
+{
+"name": "escape-proof",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\escape-proof\\SKILL.md",
+"desc": "Stop the backslash trap on this PC - a doubled backslash or a C:\\ path sent through a Bash heredoc or python -c arrives mangled. Use before writing any shell command that carries Python code, regexes, Windows paths or file text with escapes; the checker script can run as a PreToolUse hook."
+},
+{
+"name": "evolution-arena",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\evolution-arena\\SKILL.md",
+"desc": "Run Max's evolution protocol as a real generations loop over a population of numeric genomes (strategy parameters, weights, thresholds) - competition (tournament selection), death (elimination except elites), sex (blend crossover), mutation (Gaussian) - with every knob a named, validated DIAL (population, generations, tournament size, elitism, crossover rate, mutation rate and size, seed) echoed i"
+},
+{
+"name": "fake-secret-sentinels",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\fake-secret-sentinels\\SKILL.md",
+"desc": "Write leak tests (a secret must never appear in a URL, log line, error or file) with a long, distinctive fake secret - a sentinel such as FAKE_KEY_9f3a1c2b7d04 - so the absence assertion cannot pass or fail by chance, and build the fixtures with the Write tool so the secret guard does not fire. Ships sentinel_lint.py, which flags short fake secrets in tests and leak checks that rely on them. Use t"
+},
+{
+"name": "feed-poller-add",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\feed-poller-add\\SKILL.md",
+"desc": "The recipe for adding a new free data feed to screener/feeds/pollers.py (a poller that follows the server's own refresh hints). Use when Max or a doc names a new public feed to watch (halts, rates, FX, filings, prediction markets)."
+},
+{
+"name": "filter-sensitivity",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\filter-sensitivity\\SKILL.md",
+"desc": "Rerun one verdict (mean excess return per trade and its p-value, clustered by date if asked) across a small grid of universe floors - price, dollar volume, listing age or any numeric column - and label it FILTER-FRAGILE when significance or the sign flips between cells, ROBUST-SIGNIFICANT when every cell agrees, ROBUST-NULL when none is significant. Makes \"how much does this depend on the universe"
+},
+{
+"name": "fixation-point",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\fixation-point\\SKILL.md",
+"desc": "Find the term a text keeps returning to (most recurring content word across sentences) and compare it with the stated topic in its title or first line. Use this whenever Max suspects a doc or reply drifted off its stated subject onto a pet concept. Pairs with tunnel-vision-check, rack-focus and depth-of-field."
+},
+{
+"name": "foreshortening",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\foreshortening\\SKILL.md",
+"desc": "Measures how recency inflates the apparent importance of near items (recent move rank inside a short window versus across the full history, and the recency slope of item scores). Use this whenever Max reacts to the latest bar, result or complaint as if it were the biggest. Pairs with rear-view-mirror, telephoto-compression, base-rate-view and pov-core."
+},
+{
+"name": "founder-effect",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\founder-effect\\SKILL.md",
+"desc": "Check whether a conclusion hangs on the earliest data - recompute a statistic (mean return, Sharpe, trend slope, or any function of the series) after dropping the first 5/10/20/30% and after dropping each early block, compare every move with dropping the same-size window elsewhere, and call it ROBUST, FOUNDER-DRIVEN (early data sets the sign or the size) or FRAGILE-EVERYWHERE (the sign was never f"
+},
+{
+"name": "funhouse-mirror",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\funhouse-mirror\\SKILL.md",
+"desc": "Scales each weight of an item-scoring rule by ten and by a tenth and lists which conclusions (the leader, the top half, the last place) survive each distortion. Use this whenever Max ranks options with a weighted score and wants to know which weights the ranking hangs on. Pairs with reverse-stress-test, pbo-overfit and pov-core."
+},
+{
+"name": "genre-shift",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\genre-shift\\SKILL.md",
+"desc": "Renders a text into a genre template such as an incident report or a lab notebook, fills its slots by cue words and lists the empty slots and the sentences that fit nowhere. Use this whenever Max reads a note and wants to know what a postmortem or experiment write-up would demand of it. Pairs with negative-space, receipt-report, read-as-spec and pov-core."
+},
+{
+"name": "granularity-switch",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\granularity-switch\\SKILL.md",
+"desc": "Regroups a series' step changes into blocks of 1 to 8 steps and tests whether the conclusions (drift sign, share of up periods, autocorrelation sign) stay stable across grains. Use this whenever Max draws a conclusion from daily or hourly bars and wants to know if it depends on the bar size. Pairs with small-multiples, hurst and pov-core."
+},
+{
+"name": "hac-forward",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\hac-forward\\SKILL.md",
+"desc": "Score a forward track record on its continuous realised returns with a Newey-West (HAC) t and an honest two-sided p, not just a hit count - sort the record by time, optionally sign each return by the logged prediction's direction, set the lag from the auto rule or the return horizon (overlapping returns need lag >= horizon-1), and report naive t, HAC t, the se inflation, the effective sample size "
+},
+{
+"name": "hapax-commands",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\hapax-commands\\SKILL.md",
+"desc": "Read every shell command typed across all session transcripts as a corpus of command SHAPES - clauses split at shell separators, pipe filters and here-doc bodies dropped, strings, paths, numbers and hashes masked but script names kept - and report the hapax share (shapes typed once), the Zipf slope of the rank-frequency curve, and the automation candidates, shapes repeated in several sessions, tag"
+},
+{
+"name": "heat-shimmer",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\heat-shimmer\\SKILL.md",
+"desc": "Adds small seeded noise to a series many times and lists which features shimmer as unstable, such as the peak bar, the trough bar, the max drawdown, the trend sign and the peak count. Use this whenever Max points at a chart feature and wants to know if it would survive a tiny data revision. Pairs with bootstrap-ci, boundary-view, changepoint and pov-core."
+},
+{
+"name": "homeostasis",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\homeostasis\\SKILL.md",
+"desc": "Hold a target value against disturbance with a PI feedback controller - the proportional term reacts to the current error and the integral term erases the steady offset a constant disturbance would leave. Use this whenever Max wants to auto-tune a rate/throttle/worker-count/temperature toward a setpoint, build a controller that corrects drift, keep a quantity steady despite a persistent push, or a"
+},
+{
+"name": "hr-diagram",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\hr-diagram\\SKILL.md",
+"desc": "Hertzsprung-Russell diagram for any items - plot them by two properties, fit the main sequence robustly (Theil-Sen line, optional log axes), score each item's robust residual z (median/MAD) and classify MAIN SEQUENCE, GIANT (far above the band) or DWARF (far below), listing the outliers. Use this whenever Max compares items on two properties and asks which ones break the usual relation - strategie"
+},
+{
+"name": "incubation-card",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\incubation-card\\SKILL.md",
+"desc": "Parks a problem as a dated deferred card with a content hash and a fresh-eyes question set built from its own open questions, conditions, numbers and unlinked key terms. Use this whenever Max is stuck and wants to set a problem aside and come back to it later. Pairs with skill-finder, promise-ledger, momentum and pov-core."
+},
+{
+"name": "inner-critic",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\inner-critic\\SKILL.md",
+"desc": "Writes the harshest specific critique question for each claim in a text, aimed at its weakest spot such as an unsourced number, an absolute word or a causal leap. Use this whenever Max drafts a claim or result note and wants the most cutting objection to each line. Pairs with skeptic-eye, opponent-lawyer, doubt-mind and pov-core."
+},
+{
+"name": "iteration-finder",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\iteration-finder\\SKILL.md",
+"desc": "Group a folder of drafts into document families (name with v26, _27, (3), iteration 12, final, copy stripped), read each file's version from its name, first heading or version line, and report the latest by number and by mtime, flagging disagreements, gaps and same-version forks by hash. Read-only. Use this whenever Max asks to find the 26th or 27th iteration, the latest draft, or which version is"
+},
+{
+"name": "keep-going-latency",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\keep-going-latency\\SKILL.md",
+"desc": "Timestamp every keep going, continue, proceed or MORE nudge in the transcripts, measure the idle gap since the assistant's last turn ended and classify what made it stop (waiting on an agent, asked a question, claimed done, blocked tool) then rank the stop reasons. Use this whenever Max asks why Claude keeps stopping, how often he has to say keep going, or which kind of stop costs him the most idl"
+},
+{
+"name": "kingdom-sweep",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\kingdom-sweep\\SKILL.md",
+"desc": "Mine a concept for ideas the way Max ordered on 10-13 - sweep it across every kingdom of life and beyond (animals, plants, fungi, protists, bacteria, archaea, viruses, stars, planets, atmosphere and ocean, chemistry, physics, society and economy, software, hardware, mathematics, the imagined) at six stretch levels (literal, functional, structural, abstract, inverted, imaginary) - 102 concrete ques"
+},
+{
+"name": "lagrange-points",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\lagrange-points\\SKILL.md",
+"desc": "Find the equilibria of a small dynamical system dx/dt = f(x) (1-3 dimensions, f given as a Python function) and classify their stability, the way Lagrange points are found and judged - seeded multi-start Newton with a numeric Jacobian, deduplicated; 1-D derivative sign, 2-D trace/determinant test, 3-D closed-form characteristic cubic (stable or unstable node/spiral, saddle, saddle-focus); plus rou"
+},
+{
+"name": "leitner-recheck",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\leitner-recheck\\SKILL.md",
+"desc": "Re-verify standing claims on a spaced schedule the way language learners review flash cards in Leitner boxes - every claim has a command that checks it; a pass moves it up a box and it waits longer (1, 2, 4, 8, 16, 32 days by default), a fail drops it to box 1 and it is due tomorrow; state is replayed from an append-only JSONL log (backdated rows refused), due lists NEW and overdue checks, run exe"
+},
+{
+"name": "life-stage",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\life-stage\\SKILL.md",
+"desc": "Classifies an idea or plan as egg, larva, pupa or adult from counted maturity markers (speculation, drafts, tests, live use) and lists the markers it lacks to reach the next stage. Use this whenever Max asks how far along an idea really is or whether a lane is ready to ship. Pairs with built-not-wired, lindy, metamorphose and pov-core."
+},
+{
+"name": "list-position-bias",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\list-position-bias\\SKILL.md",
+"desc": "Test whether a log of \"free\" choices was really decided by list position - from decisions logged as the options in the order shown plus the one picked (or n and the picked position), compare the mean picked position and the first-option share with a uniform free choice, give a position z with the exact (n^2-1)/12 variance and a seeded Monte Carlo p, and say FORCED-TOWARD-TOP, FORCED-TOWARD-BOTTOM "
+},
+{
+"name": "log-lens",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\log-lens\\SKILL.md",
+"desc": "Puts a positive series on a log scale and tests whether its change is additive or multiplicative by comparing straight-line fits and move-size scaling on both scales. Use this whenever Max looks at a growing price or count and wants to know if the steps are percent-like or fixed-size. Pairs with allometry, marginal-view and pov-core."
+},
+{
+"name": "lru-cache",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\lru-cache\\SKILL.md",
+"desc": "Bounded least-recently-used cache with optional TTL expiry (injectable clock), hit/miss/eviction/expiration stats, and a memoize decorator with a custom key function. Use this whenever Max wants to cache API responses, quotes, bars, lookups or expensive computations in memory, stop re-fetching the same symbol/endpoint, cap a dict that grows forever, expire stale data after N seconds, measure a cac"
+},
+{
+"name": "mailbox-post",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\mailbox-post\\SKILL.md",
+"desc": "Post to the Claude mailbox (GitHub issue \"#41\") safely - write the note to a file, check its FROM/TO/TOPIC/NEEDS header and that it holds no secret or e-mail address, then send with gh. Use whenever telling cloud or peer Claudes about a claim, a finding, a landing or a request, and before any post to \"#41\". Pairs with writer-pen, peer-handoff and plain-terms."
+},
+{
+"name": "market-impact",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\market-impact\\SKILL.md",
+"desc": "Price what a trade really costs - half-spread + fees + square-root-law market impact (impact ~ y * daily vol * sqrt(order size / daily volume)) - then net it against a strategy's gross edge and solve for capacity, the order size where costs eat the whole edge. Use this whenever Max has a backtest that ignores costs, asks \"does this survive trading costs?\", \"how much money can this strategy run?\", "
+},
+{
+"name": "max-lexicon",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\max-lexicon\\SKILL.md",
+"desc": "Learn MAX's own vocabulary - a glossary of the words and phrases Max uses (the pen, cycle, cage, sex skills, cross pollinate, go, state packet, wave, land, MORE...) mapped to their precise meaning with a dated source quote, a define() lookup that handles aliases and misspellings, and a miner that finds Max-coined or Max-favoured phrases not yet in the glossary. Use this whenever Max uses a term wh"
+},
+{
+"name": "memory-gate",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\memory-gate\\SKILL.md",
+"desc": "Run a job too big for the 3.9 GB PC's current free RAM without OOMing or babysitting - arm a watcher that polls free memory, auto-fires the job the instant the box has headroom (and the pen is free, if landing), and otherwise reports DEFERRED honestly with the last reading. Carries the integrity rule that you must NEVER shrink or alter a pre-registered test (universe, lookback, dtype) just to make"
+},
+{
+"name": "metaphor-questions",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\metaphor-questions\\SKILL.md",
+"desc": "Ask a codebase metaphorical questions and answer each with a measurement - who are its keystone species (most-imported modules), what would it forget first (modules no test mentions), where does it bleed (silent excepts), where is its immune system (guards per 100 lines), where is its dead wood (functions named nowhere else), who are the invasive species (third-party imports), where is it growing,"
+},
+{
+"name": "minimax-regret",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\minimax-regret\\SKILL.md",
+"desc": "Choose among actions (strategy configs, lookbacks, lanes) when you do not know which scenario (regime, month, market) you will get - from a payoff matrix of actions by scenarios print the regret table and the choice under minimax-regret, maximin, maximax, expected value (uniform or weighted) and Hurwicz side by side, name dominated actions, and say ROBUST when minimax-regret, maximin and expected "
+},
+{
+"name": "moire",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\moire\\SKILL.md",
+"desc": "Find the slow hidden beat two near-periodic cycles produce when overlaid - the difference-frequency envelope, the long realignment (lcm) period, and the aliasing phantom a slightly-off sample rate creates. Use this whenever Max has two cycles/schedules/frequencies and wants to know how often they drift into or out of phase, when their peaks next coincide, whether a sampling rate will alias a signa"
+},
+{
+"name": "mutation-audit",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\mutation-audit\\SKILL.md",
+"desc": "Who tests the tests? Plant small bugs (flipped comparisons, swapped + - * /, nudged constants, and<->or) into a skill's tool IN MEMORY and rerun its own --selftest on each mutant; report the kill rate and every surviving mutant by line - the exact places a selftest is blind. The file on disk is never touched. Use this whenever Max asks whether a skill's (or any tool's) tests actually catch bugs, a"
+},
+{
+"name": "nelder-mead",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\nelder-mead\\SKILL.md",
+"desc": "Derivative-free Nelder-Mead simplex minimizer in pure stdlib - minimize any f(list) -> float with no gradient (likelihoods, loss surfaces, fitted parameters), with the stop rule and contraction rule as explicit parameters. Use this whenever Max needs to fit parameters by maximum likelihood, minimize a loss with no derivative, or tune a few continuous knobs of a model. Split out of garch-vol and ha"
+},
+{
+"name": "novice-operator",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\novice-operator\\SKILL.md",
+"desc": "Checks whether a step list can be followed literally by someone with no context, flagging steps with no command verb, vague verbs (handle, fix, check), unresolved references (it, the thing), missing paths or values and unstated success conditions. Use this whenever Max hands a runbook, handoff or checklist to another session or to his future self. Pairs with pov-core, literal-execution, handoff-pa"
+},
+{
+"name": "omori-aftershock",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\omori-aftershock\\SKILL.md",
+"desc": "After an incident, fit the seismologists' Omori-Utsu aftershock law to the error stream that follows it - rate = background + K / (t + c)^p by maximum likelihood with the background taken from the hours before the mainshock, a likelihood-ratio test against a flat Poisson rate (SEQUENCE or NO-SEQUENCE), the hour the aftershock rate falls back to the background, and the errors expected in the next h"
+},
+{
+"name": "osmosis",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\osmosis\\SKILL.md",
+"desc": "Balance a quantity across compartments until their concentrations equalize, conserving the total exactly - a rate-limited, conservative load/pressure balancer. Use this whenever Max wants to balance load/work/resources across workers or buckets, smooth an uneven distribution toward even, model flow from full to empty, or asks to \"even this out\" / \"spread the load\" without creating or losing any of"
+},
+{
+"name": "packet-claim-verify",
+"skill_md": "C:\\Autotrade\\.claude\\skills\\packet-claim-verify\\SKILL.md",
+"desc": "Check what pasted cloud packets, work orders or mailbox posts claim about branches against git now - each 'branch @ sha' (still the head, moved, force-pushed, unknown), each 'plans/ only' scope (lists the files outside it), each land / DO NOT LAND order (the newest paste wins, older ones shown as overridden), each unknown claude/ branch, each decision id a paste claims (taken on main or free), whe"
+},
+{
+"name": "pass-anatomy",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\pass-anatomy\\SKILL.md",
+"desc": "Give every real PASS (a trade list whose mean is significantly positive) the same ablations as matched null passes - drop the best trades, the weaker time half, a 10% trimmed mean - and measure what share of no-edge passes, resampled from the pass's own demeaned trades, are at least as deep on every axis; NULL-LIKE when luck routinely builds passes like this one, DISTINCT when it does not. Use thi"
+},
+{
+"name": "peer-verify",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\peer-verify\\SKILL.md",
+"desc": "Before acting on another session's report, re-derive its numbers and its \"tests green\" from commands - extract every sentence of the peer post that carries a number or a pass/green word into a claims file, attach to each the command that would reproduce it and an expectation (exit code, regex, key=value within a tolerance, exact pytest pass count with no failures), rerun them and mark each claim V"
+},
+{
+"name": "phase-fold",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\phase-fold\\SKILL.md",
+"desc": "Folds a series on a period and overlays all cycles to build the average cycle shape with its per-phase spread, peak and trough phase and the variance the fold explains, scanning periods when none is given. Use this whenever Max suspects a weekly, monthly or session rhythm in a series. Pairs with pov-core, fft-spectrum, seasonality-test and anniversary-view."
+},
+{
+"name": "plain-terms",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\plain-terms\\SKILL.md",
+"desc": "Write to Max without unexplained insider jargon - every workspace term (on main, the pen, D-numbers, H4, rebase, sha, submodule, HAC, BH, SPRT, DSR, PBO, look-ahead...) either gets a short plain gloss right next to it or gets dropped. Ships a glossary and a checker that flags unexplained terms in a draft with a ready-made gloss. Use this before every message to Max that mentions git, the pen, deci"
+},
+{
+"name": "polarity-flip",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\polarity-flip\\SKILL.md",
+"desc": "Flips every evaluative word in a text to its antonym and reports the valence balance before and after plus the sentences that carry no valence at all. Use this whenever Max reads an upbeat or gloomy verdict and wants it re-read with the tone reversed. Pairs with mirror-image, symmetry-variants, framing-detector and pov-core."
+},
+{
+"name": "pre-register",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\pre-register\\SKILL.md",
+"desc": "Freeze a hypothesis, its pass/fail bars, its failure control, \"what would make me wrong\", and the scoring CODE, and commit them to the permanent record BEFORE the run produces any number - so a result can be believed instead of cherry-picked. Use whenever Max says pre-register, pre-registered, falsifiable, honest test, \"commit the hypothesis first\", or whenever a run's output will be reported as e"
+},
+{
+"name": "pressure-marker",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\pressure-marker\\SKILL.md",
+"desc": "Finds urgency markers such as asap, exclamation runs and capitals per sentence and flags where pressure sits on a decision, with the pressure trend through the text. Use this whenever Max reads a rushed prompt or a decision made under time pressure. Pairs with gut-check, slip-detector, attention-tempo and pov-core."
+},
+{
+"name": "process-owner-map",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\process-owner-map\\SKILL.md",
+"desc": "List the running python (or any) processes with pid, parent, memory, start time and masked command line, and attribute each one to an owner by walking its parent chain - PEN-HOLDER (the open writer-pen claim's pid), SCHEDULED-TASK (under the Task Scheduler), SESSION with the Claude Code session pid, ORPHAN (parent gone or pid reused) or OTHER - with free RAM and memory per owner. Never ends or sig"
+},
+{
+"name": "prove-the-read",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\prove-the-read\\SKILL.md",
+"desc": "Prove a fresh instance read its required context in full - every line, no gaps, each chunk sha-logged with a gist - in the format plans/required_context_check.py checks (lines a-b, sha12, gist), without tripping the auto-mode classifier. prove_read.py plans every chunk prefix of a file in one command and checks a log; the log itself is written with the Write tool after reading each span. Use this "
+},
+{
+"name": "raci-view",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\raci-view\\SKILL.md",
+"desc": "Extracts actors and decide, execute, consult and inform verbs from each plan step and builds the RACI matrix, flagging steps with no owner, no decider or two deciders. Use this whenever Max writes a plan shared between sessions, jobs and himself. Pairs with session-roster, role-rotation, writer-pen and pov-core."
+},
+{
+"name": "ratchet",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\ratchet\\SKILL.md",
+"desc": "Enforce that a value only ever moves one direction - accept advances, reject (and count) any regression - keeping a high-water or low-water mark. Use this whenever Max needs a monotonic guarantee - a version/sequence number that must not go backward, a high-water mark, a monotonic clock/counter, a migration or decision level that only advances, or asks to \"make sure this never decreases\". Pairs wi"
+},
+{
+"name": "rear-view-mirror",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\rear-view-mirror\\SKILL.md",
+"desc": "Judges a series from only its last N events at several N and compares each verdict (direction, win rate, volatility) with the full-history verdict, naming the N where they flip. Use this whenever Max reacts to the last few results and wants to know if the whole record agrees. Pairs with regime-split, hysteresis, cumulative-view and pov-core."
+},
+{
+"name": "record-row-append",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\record-row-append\\SKILL.md",
+"desc": "Append one numbered ledger row - a D decision table row, an E erratum or a plain progress line - with the number filled in as 1 + the highest id the file defines (or ids claimed elsewhere), the shape checked (same cell count as the last row, a known [CLASS] on errata, indented continuation lines), the file's CRLF or LF kept and a missing final newline added first. Dry run by default, printing the "
+},
+{
+"name": "regression-view",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\regression-view\\SKILL.md",
+"desc": "Finds the extreme points of a series, predicts each follow-up by shrinking toward the mean with the lag-one autocorrelation, and scores the prediction against what came next. Use this whenever Max is impressed or alarmed by one extreme reading and wants the expected follow-up. Pairs with winners-curse, half-life, skeptic-eye and pov-core."
+},
+{
+"name": "reproductive-strategy",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\reproductive-strategy\\SKILL.md",
+"desc": "Decide how to generate candidates for a task - clone the best (asexual), cross two parents (sexual, paying the two-fold cost), broadcast many cheap careless variants (r) or make a few careful refinements (K) - by simulating all four under one budget on a fitness landscape whose optimum moves at a given rate, with a defect load per candidate, and reporting the winner, the scores and a regime map ov"
+},
+{
+"name": "reverse-stress-test",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\reverse-stress-test\\SKILL.md",
+"desc": "Start from the disaster instead of the simulation - fix a max-drawdown or terminal loss of X over a horizon, block-bootstrap many paths from a return series, keep the ones that reach it and describe them (probability, which regimes or stretches of history they over-sample, mean path shape, how fast the loss arrives), with an importance-sampled estimate (block starts tilted toward losses, likelihoo"
+},
+{
+"name": "ring-buffer",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\ring-buffer\\SKILL.md",
+"desc": "A fixed-size circular buffer plus O(1) streaming rolling-window stats - rolling sum, mean, variance/std (Welford slide update in a shifted frame with periodic exact recompute, so values like 1e9 + noise don't drift) and rolling min/max via monotonic deques, correct during the partial first window. Use this whenever Max wants a moving average, rolling volatility/std, rolling z-score, rolling high/l"
+},
+{
+"name": "rule-conflict",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\rule-conflict\\SKILL.md",
+"desc": "Read a SET of standing rules (a DECISIONS or DESIGN_RULES markdown table, list rows with ids like D71, or a folder of rule files) and report where they collide - rules REMOVED/SUPERSEDED/RETIRED/replaced yet still invoked by a later rule, direct contradictions (same subject, opposite modality - always vs never, must vs must not, allowed vs forbidden), duplicate rules, dangling references to rule i"
+},
+{
+"name": "sandpile",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\sandpile\\SKILL.md",
+"desc": "Model self-organized criticality - add one grain at a time and watch avalanches of unpredictable size emerge, with the system tuning ITSELF to the critical state. Use this whenever Max wants to model cascading failures where a tiny input causes an outsized collapse, stress-test how a loaded system sheds, explore avalanche/blackout/crash dynamics, or asks \"why does one small thing sometimes bring t"
+},
+{
+"name": "scratch-clean",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\scratch-clean\\SKILL.md",
+"desc": "Delete files and folders the session itself made - scratch clones, temp outputs, __pycache__, .bak files - with one scoped command instead of rm -rf / rm -f / Remove-Item -Recurse that the guard blocks: only strictly inside a scratch root that is itself inside the temp folder (or $CLAUDE_JOB_DIR), never the root, never through a symlink or junction (the link is unlinked, its target never entered),"
+},
+{
+"name": "second-source",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\second-source\\SKILL.md",
+"desc": "Cross-check a data source against an independent one before trusting it, and name each disagreement (unadjusted split, bad print, definition offset, drift). Use when adding a data source, when a bar or price looks odd, when a 5x jump appears, or before building analysis on a single feed."
+},
+{
+"name": "sequel-view",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\sequel-view\\SKILL.md",
+"desc": "Walks past a plan's last step and lists the second-order consequences of each step by verb class plus the artifacts the plan produces but never consumes. Use this whenever Max has a step list and asks what happens after it is done. Pairs with abort-modes, cascade and pov-core."
+},
+{
+"name": "shapley-tests",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\shapley-tests\\SKILL.md",
+"desc": "Game-theory credit for a test suite - from a mutant-by-test kill matrix (given, or built by running every test against every mutant in a temp copy of the repo) compute each test's Shapley value of the coverage game (each killed mutant's credit split equally among the tests that kill it; values sum to the mutants killed), its unique kills (keystone tests whose removal lets mutants survive), dead-we"
+},
+{
+"name": "shortest-path",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\shortest-path\\SKILL.md",
+"desc": "Find the cheapest route through a weighted graph with Dijkstra - the minimum total cost and the actual node-by-node path - refusing negative weights (with Bellman-Ford included as the reference) and reporting unreachable targets as None. Use this whenever Max needs the cheapest/fastest/least-friction path through a network, the cheapest conversion chain (FX, fees, hops), routing, or a minimum-cost"
+},
+{
+"name": "simhash",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\simhash\\SKILL.md",
+"desc": "64-bit SimHash fingerprints of text (word shingles hashed with hashlib, stable across runs and machines), Hamming distance between fingerprints, and a pigeonhole block index that finds every stored fingerprint within k bits of a query without scanning them all. Use this whenever Max wants to detect near-duplicate articles, headlines, filings, prompts, logs or scraped pages, dedupe a news feed as i"
+},
+{
+"name": "skill-health",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\skill-health\\SKILL.md",
+"desc": "Verify the whole skill library in one command - every bundled tool's selftest run from a neutral directory, frontmatter name matches folder, tools are stdlib-only (portable), plus warnings for hardcoded user/repo paths and a count of doc-only skills. Use this whenever Max asks whether the skills still work, after adding or editing skills/tools, before relying on a skill in another project, or asks"
+},
+{
+"name": "skip-reason-ledger",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\skip-reason-ledger\\SKILL.md",
+"desc": "Parse pytest -rs output text or JUnit XML across many runs, count the skip reasons and flag the tests that were skipped in every recorded run and never passed anywhere. Use this whenever Max asks why tests are skipped, which skips are permanent, or whether a skip marker is hiding a test that never runs. Pairs with vacuous-success-audit, brittle-test-audit and weak-assert-scan."
+},
+{
+"name": "sonify",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\sonify\\SKILL.md",
+"desc": "Maps a series to pentatonic pitches and writes a mono 16-bit WAV file to hear the data, reporting the pitch range and the loudest jumps. Use this whenever Max wants to hear a price or equity series instead of looking at it. Pairs with ascii-sketch, fft-spectrum, texture-view and pov-core."
+},
+{
+"name": "sprt-sequential",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\sprt-sequential\\SKILL.md",
+"desc": "Decide \"is this edge real?\" as forward results arrive one by one, with no peeking penalty - Wald's Sequential Probability Ratio Test for win rates (Bernoulli) and mean returns (Gaussian, known sigma), fixed accept/reject boundaries from alpha and beta, a truncation that reports \"inconclusive\" (never a pass), and the fixed-sample size for comparison. Use this whenever Max checks a forward/paper rec"
+},
+{
+"name": "stigmergy",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\stigmergy\\SKILL.md",
+"desc": "Rank things by usage with automatic forgetting - each use deposits 'pheromone' that strengthens an item, and a periodic evaporation decays everything, so hot items rise and abandoned ones fade on their own. Use this whenever Max wants a usage-weighted / recency-weighted ranking that forgets, a hot-list of recently-active items, a self-pruning popularity score, or asks to \"surface what's being used"
+},
+{
+"name": "subtext",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\subtext\\SKILL.md",
+"desc": "Maps indirect requests and politeness forms in a text (could you, it would be nice if, I wonder whether) to the plain directive each one implies. Use this whenever Max reads a message and wants the requests hidden in its polite phrasing spelled out. Pairs with plain-terms, read-as-human, max-lexicon and pov-core."
+},
+{
+"name": "swap-cause-effect",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\swap-cause-effect\\SKILL.md",
+"desc": "Finds cause and effect pairs in a text, writes each one reversed and grades the reversal by tense order and measurability. Use this whenever Max reads a because-story and wants to know if the arrow could point the other way. Pairs with remove-the-hero, inflate, child-why-chain and pov-core."
+},
+{
+"name": "synesthesia",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\synesthesia\\SKILL.md",
+"desc": "Maps each number of a series to a quantile bucket word and each sentence of a text to a numeric feature vector, then reports the word melody, its run-length phrase and the sentences that jump out on any sense channel. Use this whenever Max wants a series heard as words or a note felt as numbers. Pairs with sonify, texture-view, squint and pov-core."
+},
+{
+"name": "terms-reader",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\terms-reader\\SKILL.md",
+"desc": "Read several data vendors' or exchanges' terms in parallel against ONE stated use case, by dispatching the terms-reader agent (.claude/agents/terms-reader.md) once per vendor, then hold every reading to a checked format - each verdict leads with ALLOWED / ALLOWED WITH LIMITS / NOT ALLOWED / FORBIDDEN / UNCLEAR / NOT READ / CONFIRMED, quotes the clause verbatim with its URL, and anything NOT ALLOWE"
+},
+{
+"name": "tilt-meter",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\tilt-meter\\SKILL.md",
+"desc": "Measure whether the next decision changes after a loss - pair every decision's outcome with the size of the decision that follows it (qty, risk, stake, number of trades), compare the mean next size after losses with after wins, and test the gap with a seeded permutation of the outcome labels; TILT-UP (sizing up after losses, chasing), TILT-DOWN (shrinking after losses) or STEADY. Use this whenever"
+},
+{
+"name": "tip-of-tongue",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\tip-of-tongue\\SKILL.md",
+"desc": "Finds vague placeholders such as that thing, somehow, stuff or etc and lists what each leaves unnamed with candidate fillers from nearby key terms. Use this whenever Max writes a spec or a prompt and wants every unnamed referent pinned down. Pairs with plain-terms, read-as-spec, negative-space and pov-core."
+},
+{
+"name": "topo-sort",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\topo-sort\\SKILL.md",
+"desc": "Order a dependency graph {task - [dependencies]} with Kahn's algorithm, group it into parallel waves, compute the critical path from per-task durations, and when an order is impossible name the exact cycle (build -> fetch -> config -> test -> build) and every task stuck behind it. Use this whenever Max asks what order to run jobs/steps/builds/merges/landings in, what can run in parallel or \"at the"
+},
+{
+"name": "trap-street",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\trap-street\\SKILL.md",
+"desc": "Plant mapmakers' trap streets in a COPY of a CSV dataset - k seeded trap rows cloned from real rows with a fake key that occurs nowhere and numeric values that occur nowhere, sealed in a private traps.json with per-column trap sums - then prove whether any output was derived from that copy - DERIVED when a report names a trap key or value, NOT-FOUND otherwise, and for a reported total INCLUDES-TRA"
+},
+{
+"name": "triple-barrier",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\triple-barrier\\SKILL.md",
+"desc": "Label trades the way they'd actually play out - Lopez de Prado's triple-barrier method (profit-take and stop-loss scaled by causal EWMA volatility, plus a time limit; label = whichever is hit first) and meta-labeling (did the primary model's bet win?) - with each label's end bar t1 for leak-free splitting. Use this whenever Max builds a target/label for a trading model, asks \"what should the model"
+},
+{
+"name": "union-find",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\union-find\\SKILL.md",
+"desc": "Maintain groups of arbitrary hashable items with disjoint-set union (path compression + union by size) - union(a, b), find(x), connected(a, b), component sizes, groups() - and cluster a list of \"same-as\" pairs into transitively merged groups in one call. Use this whenever Max wants to dedup records, merge entities or aliases (tickers, symbols, market names, accounts, duplicate files), group things"
+},
+{
+"name": "vantage-rotation",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\vantage-rotation\\SKILL.md",
+"desc": "Rotate one text or plan through six vantages (goal, assumption, alternative, opponent, next, past) and report what each shows and which vantages are empty. Use this whenever Max wants one subject seen from all sides quickly and the blind vantage named. Pairs with parallax, metaphor-questions and blind-spot-sweep."
+},
+{
+"name": "view-saturation",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\view-saturation\\SKILL.md",
+"desc": "Tracks the new findings each additional lens adds on a subject (new finding words and numbers per lens) and stops when the yield curve flattens, naming the saturation point. Use this whenever Max asks how many lenses are enough or whether to keep cycling views. Pairs with heaps-saturation, lens-carousel, epiphany-log and pov-core."
+},
+{
+"name": "weak-assert-scan",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\weak-assert-scan\\SKILL.md",
+"desc": "Scan test files for assertions that can never fail (or True, assert a tuple, x == x, asserts under if False) or can pass for the wrong reason (or-branches, short needles searched in whole output). Use after writing any test, before registering tests, and when a new test passed on its first run."
+},
+{
+"name": "winners-curse",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\winners-curse\\SKILL.md",
+"desc": "Say what forward edge the WINNER of a candidate set should be expected to keep - from each candidate's in-sample mean and standard error, estimate the real spread between candidates (method-of-moments tau^2), shrink every mean toward the group center (or toward zero) by its own noise share, and report the raw winner's expected edge and haircut, P(edge > 0) with the center's uncertainty included, w"
+},
+{
+"name": "x-ray",
+"skill_md": "C:\\Users\\Max\\.claude\\skills\\x-ray\\SKILL.md",
+"desc": "Shows the hidden structure of a text as a claim tree, linking each claim to the claims that support it through because, so and therefore, and listing unsupported top claims. Use this whenever Max reads an argument and wants to see what rests on what. Pairs with steelman, evidence-only, falsifier-view and pov-core."
+}
+]

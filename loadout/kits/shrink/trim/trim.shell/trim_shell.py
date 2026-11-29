@@ -14,6 +14,7 @@ The bytes are one call away: the same command with ` # all` on the end passes wh
 
 import json
 import re
+import os
 import shlex
 import sys
 from pathlib import Path
@@ -36,6 +37,8 @@ def printed(command: str, cwd: str) -> Path | None:
     if re.search(r"[|;&<>`#\n]|\$\(", rest.replace("1,$p", "")):
         return None
     try:
+        if os.name == "nt":   # shlex drops a Windows path's backslashes (C:\Users\x.py would become C:Usersx.py)
+            rest = rest.replace("\\", "/")
         words = shlex.split(rest)
         where = Path(cwd) if cwd else Path(shlex.split(lead.group(1))[0] if lead else ".")  # Claude Code's cwd already has the cd
     except ValueError:
@@ -85,7 +88,7 @@ def selftest() -> int:
     ask = lambda command, stdout=body, **more: reply({"tool_name": "Bash", "cwd": str(tmp), "tool_input": {"command": command},  # noqa: E731
                                                        "tool_response": {"stdout": stdout, "stderr": "", "interrupted": False, **more}})
     for command in ("cat big.py", "cat -n big.py", f"cd {tmp} && cat big.py", "sed -n '1,$p' big.py", "sed -n p big.py",
-                    "sed -n 1,900p big.py", f"cat {shlex.quote(str(big))}"):
+                    "sed -n 1,900p big.py", f"cat {big}"):
         got = ask(command)
         told = (got or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
         bad += [f"{command!r} was passed whole"] * ("1-3  def f0  - Does 0." not in told or "sed -n 'A,Bp' big.py" not in told)

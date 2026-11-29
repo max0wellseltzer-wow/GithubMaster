@@ -1,0 +1,1048 @@
+"""SKILL Maestro: pick and use the best skills for a task, with receipts, without cutting corners.
+
+Stages (Max's verbs): CONSIDER a wide pool -> WEIGH each on fit, usefulness, fascination and favour -> SELECT under
+the no-corner-cutting rule -> UNDERSTAND (read receipts) -> CONSTITUTE an agenda -> USE, then RATE so the next
+choice is better. It reuses the library instead of re-implementing it: skill-finder (TF-IDF search + core pins),
+skills-index (families), skill-graph (neighbours, optional), max-lexicon (Max's own words), and keeps a registry so
+new skills are never missed. Design notes and the evidence behind v2: references/brainstorm_2026-10-18.md.
+
+    python maestro.py score "the task in plain words" [--top 6] [--pool] [--graph] [--json] [--project DIR]
+                                                                [--quick] [--budget LINES]
+    python maestro.py read <run_id> <skill> [<skill> ...]       # UNDERSTAND: record that each SKILL.md was read
+    python maestro.py rate <run_id> <skill> useful|fascinating|favourite|unused|wrong
+    python maestro.py new                                       # NEW / CHANGED / REMOVED skills since the last look
+    python maestro.py eval [--probes FILE] [--plain]            # selection quality on held-out Max prompts
+    python maestro.py trend                                     # every past eval with the code hash it ran on
+    python maestro.py selfcheck                                 # the reviewer skills as one skill-compose pipeline
+    python maestro.py reflect                                   # useful, traps, wallflowers, duets: the Maestro looks back
+    python maestro.py encore [RUN]                              # the next move of a run, phase by phase, until CLOSED
+    python maestro.py --selftest
+
+State (append-only ledger, registry, favourites, caches) lives in ~/.claude/skill-maestro-state, shared by every
+copy of the skill (user library and project mirrors), or --state DIR. It never lives inside a skill folder.
+"""
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import re
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+STATE = Path.home() / ".claude" / "skill-maestro-state"
+DIALS = HERE / "maestro_dials.md"
+LOCKED = {"margin": "0.15", "book_ratings": "useful", "fascination_picks_max": "1", "rate_needs_read": "yes",
+          "debt_shown": "yes", "ranking_label": "ORGANIZED", "bonuses_capped": "yes"}   # the spine maestro.py was tested with
+BOOK_RATINGS = ("useful",)
+FASC_PICKS_MAX = 1
+
+
+class DialError(ValueError):
+    pass
+
+
+def load_dials(path: Path = DIALS) -> tuple[dict[str, str], str]:
+    """Read the dial panel: rows `| Mnn | name | value | locked | meaning |`. Halts (DialError) when the rows do not
+    number EXPECTED_DIALS or a LOCKED dial differs from the value maestro.py was tested with."""
+    if not path.is_file():
+        return {}, "no-panel"
+    txt = path.read_text(encoding="utf-8")
+    m = re.search(r"^EXPECTED_DIALS:\s*(\d+)", txt, re.M)
+    rows = re.findall(r"^\| (M\d+) \| ([a-z_]+) \| ([^|]+?) \| (yes|no) \|", txt, re.M)
+    if not m or int(m.group(1)) != len(rows):
+        raise DialError(f"DIAL_COUNT: header says {m.group(1) if m else '?'}, panel has {len(rows)} rows")
+    dials = {name: val.strip() for _, name, val, _ in rows}
+    for _, name, val, locked in rows:
+        if locked == "yes" and name in LOCKED and val.strip() != LOCKED[name]:
+            raise DialError(f"LOCKED_DIAL_CHANGED: {name} = {val.strip()} (tested value {LOCKED[name]})")
+    return dials, hashlib.sha256(txt.encode()).hexdigest()[:12]
+
+
+def apply_dials(d: dict[str, str]) -> None:
+    global MARGIN, POOL, W_USE, W_FASC, W_FAV, RRF_K, MEMORY_SIM, FAMILY_CAP
+    num = lambda k, cur, f=float: f(d[k]) if k in d else cur  # noqa: E731
+    MARGIN, POOL = num("margin", MARGIN), num("pool", POOL, int)
+    W_USE, W_FASC, W_FAV = num("w_use", W_USE), num("w_fasc", W_FASC), num("w_fav", W_FAV)
+    RRF_K, MEMORY_SIM, FAMILY_CAP = num("rrf_k", RRF_K, int), num("memory_sim", MEMORY_SIM), num("family_cap", FAMILY_CAP, int)
+    for k in ("raw", "body", "network", "intents"):
+        if f"weight_{k}" in d:
+            WEIGHTS[k] = float(d[f"weight_{k}"])
+MARGIN = 0.15          # a candidate may outrank one with better fit only if its fit is within this (fit is 0..1)
+POOL = 40              # CONSIDER: candidates taken before weighing
+W_USE, W_FASC, W_FAV = 0.25, 0.15, 0.15
+RATINGS = ("useful", "fascinating", "favourite", "unused", "wrong")
+RRF_K = 60             # reciprocal rank fusion constant (Cormack et al. 2009)
+PRF_TOP, PRF_WORDS = 5, 12   # pseudo-relevance feedback: words taken from the top hits' descriptions
+MEMORY_SIM = 0.25      # word-Jaccard at which a past rated task counts as similar (immune memory, opening book)
+NET_ALPHA, NET_SEEDS = 0.5, 8   # network reading: walk-on probability and how many top hits seed it
+BM25_K1, BM25_B = 1.2, 0.75    # full-text reading (Robertson and Zaragoza 2009)
+WEIGHTS = {"raw": 1.0, "lexicon": 0.0, "feedback": 0.0, "network": 0.5, "body": 1.0, "intents": 0.0}   # chosen on DEV (49 prompts), opened once on TEST: see SKILL.md
+DIAL_SHA = "defaults"
+FAMILY_CAP = 2         # diversity: a third skill of one family is replaced by a near-tie from another family
+# Words that describe the asking, not the task: "use your full array of skills" pulls library-housekeeping skills
+# (both GT175 test runs on 2026-10-18 needed them removed by hand).
+META = {"use", "using", "your", "our", "full", "array", "skill", "skills", "consider", "considering", "please", "make",
+        "sure", "best", "most", "fascinating", "inspiring", "enjoyable", "favorite", "favourite", "approach", "show",
+        "tell", "let", "know", "which", "should", "would", "could", "every", "entire", "really", "actually", "just",
+        "help", "want", "need", "way", "things", "thing", "stuff", "all", "any", "maestro", "optimal", "useful"}
+CHECKER = re.compile(r"\b(test|tests|check|checks|audit|verify|verifies|lint|plant|falsif\w*|proof|prove|proves|"
+                     r"refut\w*|replicat\w*|referee|mutation|red-team|adversar\w*)\b", re.I)
+ROLES = {   # the work's own phases; a skill's role is read from its name and the first sentence of its description
+    "UNDERSTAND": re.compile(r"\b(read|reads|map|lens|view|eye|explain|survey|index|find|finds|inventor\w*|presuppos\w*|"
+                             r"assum\w*|context|catalog\w*|browse|trace|search)\b", re.I),
+    "BUILD": re.compile(r"\b(build|builds|compose|composes|forge|scaffold|write|writes|generat\w*|create|creates|design|"
+                        r"implement\w*|sketch|draft|breed|splice|add)\b", re.I),
+    "VERIFY": CHECKER,
+    "LAND": re.compile(r"\b(land|landing|pen|commit|merge|push|branch|handoff|hand-off|report|receipt|ledger|publish|"
+                       r"mailbox|release|archive)\b", re.I),
+}
+PHASE_ORDER = ("UNDERSTAND", "BUILD", "VERIFY", "LAND")
+SCOPE = re.compile(r"[^.;!?\n]*\b(?:do not|don't|dont|never|only|without|not yet|no more than|stop)\b[^.;!?\n]*", re.I)
+
+
+def _load(path: Path, name: str):
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise ImportError(path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class Library:
+    """The skill library (or several: the user library plus a project's .claude/skills) seen through its own tools.
+    The tools load from the first root; a skill present in two roots is taken from the first."""
+
+    def __init__(self, root: Path, extra: tuple[Path, ...] = ()) -> None:
+        self.root = Path(root)
+        self.roots = [self.root] + [Path(e) for e in extra if Path(e).is_dir() and Path(e) != self.root]
+        self.fs = _load(self.root / "skill-finder" / "find_skill.py", "find_skill")
+        self.pin = _load(self.root / "skill-finder" / "core_pin.py", "core_pin")
+        trig = self.root / "skill-finder" / "core_triggers.json"
+        self.triggers = self.pin.load_triggers(trig) if trig.is_file() else {}
+        seen: set[str] = set()
+        self.skills = []
+        for r in self.roots:
+            for s in self.fs.load(r):
+                if s["name"] not in seen:
+                    seen.add(s["name"])
+                    self.skills.append(s)
+        self.desc = {s["name"]: s["desc"] for s in self.skills}
+        idx = self.root / "skills-index" / "build_index.py"
+        self.index = _load(idx, "build_index") if idx.is_file() else None
+        self._body = None
+        gl = self.root / "max-lexicon" / "glossary.json"
+        self.glossary = json.loads(gl.read_text(encoding="utf-8")) if gl.is_file() else {}
+
+    def search(self, task: str, top: int) -> list[dict]:
+        return self.pin.pinned_search(self.fs, self.skills, task, self.triggers, top=top)
+
+    def family(self, name: str) -> str:
+        return self.index._family(name, self.desc.get(name, "")) if self.index else "?"
+
+    def skill_md(self, name: str) -> Path:
+        for r in self.roots:
+            if (r / name / "SKILL.md").is_file():
+                return r / name / "SKILL.md"
+        return self.root / name / "SKILL.md"
+
+    def snapshot(self) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for r in self.roots:
+            for d in sorted(q for q in r.iterdir() if q.is_dir() and (q / "SKILL.md").is_file()):
+                out.setdefault(d.name, hashlib.sha256((d / "SKILL.md").read_bytes()).hexdigest()[:16])
+        return out
+
+    # --- CONSIDER: several readings of the task, fused -------------------------------------------------------------
+    def variants(self, task: str) -> dict[str, str]:
+        """The task read three ways and fused: as written; with Max's own terms expanded to their meaning
+        (max-lexicon); with the top hits' description words added (pseudo-relevance feedback). Ablation on the probe
+        sets (2026-10-18, workspace ablate.py, 12 subsets): this trio was the only one that kept held-out pool recall
+        (40/58) while raising top-3 (14 -> 16/58) and training pool recall (18 -> 19/20). A fourth reading without the
+        asking-words is kept apart (_plain): fused, it lowered held-out recall to 38-39/58."""
+        words = re.findall(r"[A-Za-z0-9][A-Za-z0-9'-]*", task)
+        plain = " ".join(w for w in words if w.lower() not in META) or task
+        low = " " + task.lower() + " "
+        lex = [e.get("meaning", "") for k, e in self.glossary.items()
+               if any(f" {a.lower()} " in low for a in [k, *e.get("aliases", [])])]
+        out = {"raw": task}
+        if lex:
+            out["lexicon"] = task + " " + " ".join(lex)
+        top = self.search(task, PRF_TOP)
+        fb: list[str] = []
+        for r in top:
+            fb += [w for w in self.fs._tokens(self.desc.get(r["name"], ""))[:PRF_WORDS] if w not in fb]
+        if fb:
+            out["feedback"] = task + " " + " ".join(fb)
+        out["_plain"] = plain                      # not fused (it lowered held-out recall 40 -> 38); shown separately
+        return out
+
+    cache_dir: Path | None = None
+
+    def _cache(self, kind: str):
+        if self.cache_dir is None:
+            return None, None
+        key = hashlib.sha256(json.dumps(self.snapshot(), sort_keys=True).encode()).hexdigest()[:16]
+        f = self.cache_dir / f"cache_{kind}_{key}.json"
+        return f, (json.loads(f.read_text(encoding="utf-8")) if f.is_file() else None)
+
+    def _save(self, f, data) -> None:
+        if f is not None:
+            for old in f.parent.glob(f.name.rsplit("_", 1)[0] + "_*.json"):
+                old.unlink()                         # one cache per kind: the current library only
+            f.write_text(json.dumps(data), encoding="utf-8")
+
+    def graph(self) -> dict[str, set[str]]:
+        """The library as a network: skills joined by their own "Pairs with" lines and imports (skill-graph)."""
+        if not hasattr(self, "_adj"):
+            f, cached = self._cache("graph")
+            if cached is None:
+                g = self.root / "skill-graph" / "skill_graph.py"
+                built = _load(g, "skill_graph").build(self.root).get("adj", {}) if g.is_file() else {}
+                cached = {k: sorted(v) for k, v in built.items()}
+                self._save(f, cached)
+            self._adj = {k: set(v) for k, v in cached.items()}
+        return self._adj
+
+    duets: dict[str, set[str]] = {}
+
+    def network(self, seeds: list[tuple[str, float]], steps: int = 20) -> list[str]:
+        """Personalized PageRank: activation starts on the top hits (weighted by score) and flows along the
+        network, so a skill the leaders all pair with rises even when the task's words never name it."""
+        adj = {k: set(v) for k, v in self.graph().items()}
+        for a, bs in self.duets.items():                 # learned from use: rated useful together in one run
+            if a in adj:
+                adj[a] |= {b for b in bs if b in adj}
+        tot = sum(s for _, s in seeds) or 1.0
+        p0 = {n: s / tot for n, s in seeds if n in adj}
+        if not p0:
+            return []
+        p = dict(p0)
+        for _ in range(steps):
+            nxt = {k: (1 - NET_ALPHA) * v for k, v in p0.items()}
+            for n, v in p.items():
+                nb = adj.get(n, ())
+                for m in nb:
+                    nxt[m] = nxt.get(m, 0.0) + NET_ALPHA * v / len(nb)
+            p = nxt
+        return [n for n, _ in sorted(p.items(), key=lambda x: (-x[1], x[0]))]
+
+    def body(self, task: str, top: int) -> list[str]:
+        """BM25 over each skill's whole SKILL.md (the finder reads only name and description)."""
+        import math
+        if self._body is None:
+            f, cached = self._cache("body")
+            if cached is not None:
+                self._body = (cached["tf"], cached["ln"], cached["df"], cached["avg"], cached["N"])
+        if self._body is None:
+            docs = {}
+            for s in self.skills:
+                md = self.skill_md(s["name"])
+                txt = md.read_text(encoding="utf-8", errors="replace")[:20000] if md.is_file() else s["desc"]
+                docs[s["name"]] = self.fs._tokens(s["name"] + " " + s["desc"] + " " + txt)
+            df: dict[str, int] = {}
+            for toks in docs.values():
+                for w in set(toks):
+                    df[w] = df.get(w, 0) + 1
+            avg = sum(len(v) for v in docs.values()) / max(1, len(docs))
+            tf = {n: {} for n in docs}
+            for n, toks in docs.items():
+                for w in toks:
+                    tf[n][w] = tf[n].get(w, 0) + 1
+            self._body = (tf, {n: len(v) for n, v in docs.items()}, df, avg, len(docs))
+            self._save(f, {"tf": tf, "ln": self._body[1], "df": df, "avg": avg, "N": len(docs)})
+        tf, ln, df, avg, N = self._body
+        q = set(self.fs._tokens(task))
+        sc = {}
+        for n, d in tf.items():
+            s = 0.0
+            for w in q & d.keys():
+                idf = math.log(1 + (N - df[w] + 0.5) / (df[w] + 0.5))
+                f = d[w]
+                s += idf * f * (BM25_K1 + 1) / (f + BM25_K1 * (1 - BM25_B + BM25_B * ln[n] / avg))
+            if s > 0:
+                sc[n] = s
+        return [n for n, _ in sorted(sc.items(), key=lambda x: (-x[1], x[0]))[:top]]
+
+    quick = False
+    _intents = None
+
+    def examples(self) -> dict[str, str]:
+        """One synthetic user query per skill (the first kept one), shown in the pool so the judge sees what each
+        skill is FOR in a user's words. Not a ranking signal: as a fused reading it lowered DEV top-1 (19 -> 14)."""
+        f = HERE / "intents" / "intents.json"
+        if not f.is_file():
+            return {}
+        return {n: qs[0] for n, qs in json.loads(f.read_text(encoding="utf-8")).items() if qs}
+
+    def intents(self, task: str, top: int) -> list[str]:
+        """BM25 over each skill's synthetic queries (intents/intents.json beside the tool). A query matches when its
+        words meet the task's; a skill scores by its best-matching queries."""
+        import math
+        if self._intents is None:
+            f = HERE / "intents" / "intents.json"
+            data = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
+            docs = {n: self.fs._tokens(" ".join(qs)) for n, qs in data.items() if n in self.desc}
+            df: dict[str, int] = {}
+            for toks in docs.values():
+                for w in set(toks):
+                    df[w] = df.get(w, 0) + 1
+            avg = sum(len(v) for v in docs.values()) / max(1, len(docs))
+            tf = {n: {} for n in docs}
+            for n, toks in docs.items():
+                for w in toks:
+                    tf[n][w] = tf[n].get(w, 0) + 1
+            self._intents = (tf, {n: len(v) for n, v in docs.items()}, df, avg, len(docs))
+        tf, ln, df, avg, N = self._intents
+        if not N:
+            return []
+        q = set(self.fs._tokens(task))
+        sc = {}
+        for n, d in tf.items():
+            s = 0.0
+            for w in q & d.keys():
+                idf = math.log(1 + (N - df[w] + 0.5) / (df[w] + 0.5))
+                f_ = d[w]
+                s += idf * f_ * (BM25_K1 + 1) / (f_ + BM25_K1 * (1 - BM25_B + BM25_B * ln[n] / avg))
+            if s > 0:
+                sc[n] = s
+        return [n for n, _ in sorted(sc.items(), key=lambda x: (-x[1], x[0]))[:top]]
+
+    def fused(self, task: str, depth: int = 120) -> list[dict]:
+        if self.quick:                               # the finder's own ranking (steelman s2: no worse at @1, 6x faster)
+            return self.search(task, depth)
+        """Reciprocal rank fusion of every variant's ranking; fit is the fused score scaled to the best."""
+        scores: dict[str, float] = {}
+        rows: dict[str, dict] = {}
+        byname = {s["name"]: s for s in self.skills}
+
+        def add(vname: str, names: list[str]) -> None:
+            w = WEIGHTS.get(vname, 1.0)
+            if not w:
+                return
+            for rank, n in enumerate(names, 1):
+                if n not in byname:
+                    continue
+                scores[n] = scores.get(n, 0.0) + w / (RRF_K + rank)
+                rows.setdefault(n, {"name": n, "score": 0.0, "tool": byname[n]["tool"],
+                                    "when": byname[n]["desc"].split(". ")[0][:160], "via_q": []})["via_q"].append(vname)
+
+        for vname, q in self.variants(task).items():
+            if vname.startswith("_"):
+                continue
+            hits = self.search(q, depth)
+            add(vname, [r["name"] for r in hits])
+            for r in hits:
+                if r.get("pin") and r["name"] in rows:
+                    rows[r["name"]]["pin"] = r["pin"]
+        if WEIGHTS.get("body"):
+            add("body", self.body(task, depth))
+        if WEIGHTS.get("intents"):
+            add("intents", self.intents(task, depth))
+        if WEIGHTS.get("network") and scores:
+            seeds = sorted(scores.items(), key=lambda x: (-x[1], x[0]))[:NET_SEEDS]
+            add("network", self.network(seeds)[:depth])
+        ranked = sorted(rows.values(), key=lambda r: (-scores[r["name"]], r["name"]))
+        for r in ranked:
+            r["score"] = round(scores[r["name"]] * 1000, 4)
+        return ranked
+
+
+class State:
+    """Append-only ledger, the registry snapshot, Max's favourites."""
+
+    def __init__(self, d: Path) -> None:
+        self.d = Path(d)
+        self.d.mkdir(parents=True, exist_ok=True)
+        self.ledger = self.d / "ledger.jsonl"
+        self.registry = self.d / "registry.json"
+        self.fav = self.d / "favourites.json"
+
+    def append(self, row: dict) -> None:
+        with self.ledger.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(row, sort_keys=True) + "\n")
+
+    def rows(self) -> list[dict]:
+        if not self.ledger.is_file():
+            return []
+        return [json.loads(x) for x in self.ledger.read_text(encoding="utf-8").splitlines() if x.strip()]
+
+    def favourites(self) -> set[str]:
+        return set(json.loads(self.fav.read_text(encoding="utf-8"))) if self.fav.is_file() else set()
+
+    def stats(self) -> dict[str, dict[str, int]]:
+        s: dict[str, dict[str, int]] = {}
+        for r in self.rows():
+            if r.get("kind") == "SCORE":
+                for n in r.get("chosen", []):
+                    s.setdefault(n, {}).setdefault("chosen", 0)
+                    s[n]["chosen"] += 1
+            elif r.get("kind") == "RATE":
+                s.setdefault(r["skill"], {}).setdefault(r["rating"], 0)
+                s[r["skill"]][r["rating"]] += 1
+        return s
+
+    def memory(self) -> list[tuple[set[str], str, str]]:
+        """(task words, skill, rating) for every rating whose run stored its task words."""
+        words = {r["run"]: set(r["words"]) for r in self.rows() if r.get("kind") == "SCORE" and r.get("words")}
+        return [(words[r["run"]], r["skill"], r["rating"]) for r in self.rows()
+                if r.get("kind") == "RATE" and r.get("run") in words]
+
+
+def diff_registry(old: dict[str, str], new: dict[str, str]) -> dict[str, list[str]]:
+    return {"NEW": sorted(set(new) - set(old)), "REMOVED": sorted(set(old) - set(new)),
+            "CHANGED": sorted(k for k in set(old) & set(new) if old[k] != new[k])}
+
+
+def jaccard(a: set[str], b: set[str]) -> float:
+    return len(a & b) / len(a | b) if a | b else 0.0
+
+
+def recall(memory: list, words: set[str]) -> tuple[dict[str, float], dict[str, float]]:
+    """Immune memory and opening book: for each skill, the strongest similarity of a past task where it was rated
+    good (book) or wrong (antibody)."""
+    book: dict[str, float] = {}
+    anti: dict[str, float] = {}
+    for w, skill, rating in memory:
+        sim = jaccard(w, words)
+        if sim < MEMORY_SIM:
+            continue
+        if rating == "wrong":
+            anti[skill] = max(anti.get(skill, 0.0), sim)
+        elif rating in BOOK_RATINGS:                     # fascination and favour are never evidence (excitement tax)
+            book[skill] = max(book.get(skill, 0.0), sim)
+    return book, anti
+
+
+def weigh(cands: list[dict], stats: dict, favs: set[str]) -> list[dict]:
+    """Fit is the fused score scaled to the best candidate. The other axes multiply fit, so nothing lifts a skill
+    that does not fit; ease never earns points."""
+    top = max((c["score"] for c in cands), default=0.0) or 1.0
+    out = []
+    for c in cands:
+        st = stats.get(c["name"], {})
+        good, bad = st.get("useful", 0) + st.get("favourite", 0), st.get("wrong", 0) + st.get("unused", 0)
+        use = 0.5 * bool(c.get("tool")) + 0.5 * (good + 1) / (good + bad + 2)         # tool + Laplace-rated record
+        fasc = 0.5 / (1 + st.get("chosen", 0)) + 0.5 * min(1.0, st.get("fascinating", 0) / 2)   # novelty + ratings
+        fav = 1.0 if (c["name"] in favs or st.get("favourite", 0) > 0) else 0.0
+        fit = c["score"] / top
+        out.append({**c, "fit": round(fit, 3), "use": round(use, 3), "fasc": round(fasc, 3), "fav": fav,
+                    "total": round(fit * (1 + W_USE * use + W_FASC * fasc + W_FAV * fav), 4)})
+    return sorted(out, key=lambda r: (-r["total"], r["name"]))
+
+
+def select(weighed: list[dict], top: int, family=None) -> tuple[list[dict], list[dict]]:
+    """The no-corner-cutting rule: a skill ranked above another by its bonuses keeps that place only when its fit is
+    within MARGIN of the other's; otherwise the better-fitting skill goes first and the swap is recorded. Then
+    diversity: a third skill from one family yields to a near-tie (fit within MARGIN) from a family not yet chosen."""
+    order = list(weighed)
+    notes: list[dict] = []
+    changed = True
+    while changed:
+        changed = False
+        for i in range(len(order) - 1):
+            a, b = order[i], order[i + 1]
+            if b["fit"] - a["fit"] > MARGIN:
+                cheaper = (not a.get("tool")) and bool(b.get("tool"))
+                notes.append({"demoted": a["name"], "for": b["name"], "fit_gap": round(b["fit"] - a["fit"], 3),
+                              "why": "EASIER_NOT_CALLED_FOR" if cheaper else "BONUS_NOT_CALLED_FOR"})
+                order[i], order[i + 1] = b, a
+                changed = True
+    chosen: list[dict] = []
+    rest = list(order)
+    while rest and len(chosen) < top:
+        c = rest.pop(0)
+        if family:
+            fam = family(c["name"])
+            if sum(family(x["name"]) == fam for x in chosen) >= FAMILY_CAP:
+                have = {family(x["name"]) for x in chosen}
+                alt = next((r for r in rest if c["fit"] - r["fit"] <= MARGIN and family(r["name"]) not in have), None)
+                if alt is not None:
+                    rest.remove(alt)
+                    rest.insert(0, c)
+                    notes.append({"demoted": c["name"], "for": alt["name"], "fit_gap": round(c["fit"] - alt["fit"], 3),
+                                  "why": "DIVERSITY (third of one family; a near-tie from another family)"})
+                    c = alt
+        chosen.append(c)
+    for r in chosen:
+        better = [o for o in order if o["fit"] > r["fit"]]
+        if better and r.get("tool") is False and any(o.get("tool") for o in better):
+            r["kept_because"] = "EASIER_BUT_CALLED_FOR (fit within margin; record or favour higher)"
+    return chosen, notes
+
+
+def is_checker(name: str, desc: str) -> bool:
+    return bool(CHECKER.search(name.replace("-", " ") + " " + desc[:200]))
+
+
+def first_command(md: Path) -> str | None:
+    """Mise en place: the first runnable line of the skill's own instructions (a fenced `python ...` line)."""
+    if not md.is_file():
+        return None
+    inside = False
+    for line in md.read_text(encoding="utf-8", errors="replace").splitlines():
+        if line.strip().startswith("```"):
+            inside = not inside
+            continue
+        s = line.strip()
+        if inside and re.match(r"(python|py|\.\\|bash|pwsh|node)\b", s) and "--selftest" not in s:
+            return s[:140]
+    return None
+
+
+def roles_of(name: str, desc: str) -> list[str]:
+    text = name.replace("-", " ") + " " + desc.split(". ")[0]
+    return [r for r in PHASE_ORDER if ROLES[r].search(text)]
+
+
+def agenda(chosen: list[dict], pool: list[dict], desc: dict) -> list[tuple[str, str, str]]:
+    """The work in phases: for each phase the best chosen skill that serves it, else the best pooled one (marked)."""
+    out = []
+    used: set[str] = set()
+    for ph in PHASE_ORDER:
+        pick = next((c["name"] for c in chosen if ph in roles_of(c["name"], desc.get(c["name"], "")) and c["name"] not in used), None)
+        src = "chosen"
+        if pick is None:
+            pick = next((c["name"] for c in pool if ph in roles_of(c["name"], desc.get(c["name"], "")) and c["name"] not in used), None)
+            src = "from the pool"
+        if pick:
+            used.add(pick)
+            out.append((ph, pick, src))
+        else:
+            out.append((ph, "-", "no skill in the pool serves this phase: do it by hand and say so"))
+    return out
+
+
+def context(task_words: set[str], tokens) -> list[str]:
+    """The contextualizer: when the working folder holds a phased plan (plans/PLAN.md with §0 and
+    plans/phase_check.py), say where the project stands and which cards the task touches, with their phases."""
+    cwd = Path.cwd()
+    plan, chk = cwd / "plans" / "PLAN.md", cwd / "plans" / "phase_check.py"
+    if not plan.is_file():
+        return []
+    out = []
+    if chk.is_file():
+        try:
+            pc = _load(chk, "phase_check")
+            rows = pc.table(cwd)
+            first_open = next((r for r in rows if r[1] == "OPEN"), None)      # the first phase WORK can move
+            waiting = [r[0].split()[0] for r in rows if r[1] == "NEEDS_MAX"]
+            out.append("project phases: " + "; ".join(f"{r[0].split()[0]} {r[1]}" for r in rows))
+            if first_open:
+                out.append(f"first phase work can move: {first_open[0]} ({first_open[2][:90]})")
+            if waiting:
+                out.append(f"phases waiting on Max: {', '.join(waiting)}")
+        except Exception as exc:                     # noqa: BLE001 - context is a courtesy, never a blocker
+            out.append(f"phase map unreadable ({type(exc).__name__})")
+    text = plan.read_text(encoding="utf-8", errors="replace")
+    phase_of: dict[str, str] = {}
+    if "## 0. " in text and "## 1. " in text:
+        s0 = text[text.index("## 0. "):text.index("## 1. ")]
+        for line in s0.splitlines():
+            mm = re.match(r"^\| (\d) [^|]+\| ([^|]*) \|", line)
+            if mm and mm.group(1) != "6":
+                span = mm.group(2)
+                ids = set(re.findall(r"GT\d+", span))
+                for a, b in re.findall(r"GT(\d+)-GT(\d+)", span):
+                    ids |= {f"GT{i}" for i in range(int(a), int(b) + 1)}
+                for c in ids:
+                    phase_of[c] = mm.group(1)
+    cards = []
+    for mm in re.finditer(r"^### (GT\d+): ([^\n]+)", text, re.M):
+        w = set(tokens(mm.group(2)))
+        hit = len(w & task_words)
+        if hit:
+            cards.append((hit / (len(w) ** 0.5), mm.group(1), mm.group(2)[:70]))
+    named = set(re.findall(r"GT\d+", " ".join(task_words).upper()))
+    for c in named:
+        mm = re.search(rf"^### {c}: ([^\n]+)", text, re.M)
+        if mm:
+            cards.append((99.0, c, mm.group(1)[:70]))
+    best: dict[str, tuple] = {}
+    for sc, c, title in cards:
+        if c not in best or sc > best[c][0]:
+            best[c] = (sc, c, title)
+    for _, c, title in sorted(best.values(), reverse=True)[:3]:
+        out.append(f"plan card {c} (phase {phase_of.get(c, '6')}): {title}")
+    return out
+
+
+def water_fill(need: dict[str, int], budget: int) -> dict[str, int]:
+    """Share `budget` reading lines across skills the way osmosis evens a quantity out while conserving it: every
+    skill gets an equal level, a skill that needs less than the level is read whole and gives the rest back, and
+    the shares sum to min(budget, total need)."""
+    left, out = budget, {}
+    todo = sorted(need, key=lambda n: need[n])
+    while todo:
+        level = left // len(todo)
+        n = todo[0]
+        if need[n] <= level:
+            out[n] = need[n]
+            left -= need[n]
+            todo.pop(0)
+        else:
+            for m in todo:
+                out[m] = level
+            left -= level * len(todo)
+            for m in todo[:left]:
+                out[m] += 1                          # hand out the remainder so the total is conserved exactly
+            break
+    return out
+
+
+def learned_duets(rows: list[dict]) -> dict[str, set[str]]:
+    """Two skills rated useful in the same run are a duet; duets join the network as edges."""
+    by_run: dict[str, set[str]] = {}
+    for r in rows:
+        if r.get("kind") == "RATE" and r.get("rating") == "useful":
+            by_run.setdefault(r["run"], set()).add(r["skill"])
+    out: dict[str, set[str]] = {}
+    for names in by_run.values():
+        for a in names:
+            out.setdefault(a, set()).update(names - {a})
+    return out
+
+
+def purpose(ctx: list[str]) -> str | None:
+    """Motivation as focus: tie the task to the first phase work can move (OPEN; a phase waiting on Max cannot be
+    moved by work), or say plainly that it does not advance it."""
+    open_line = next((c for c in ctx if c.startswith("first phase work can move:")), None)
+    if not open_line:
+        return None
+    phase = open_line.split(":", 1)[1].strip().split(" (")[0]
+    num = phase.split()[0] if phase else "?"
+    serving = [c for c in ctx if c.startswith("plan card ") and f"(phase {num})" in c]
+    if serving:
+        return f"PURPOSE: this serves phase {phase} through {serving[0][10:16].strip()}; that is the work that moves the project."
+    return (f"PURPOSE: the first phase work can move is {phase}; this task does not touch its cards. Say in one line "
+            "why it is worth doing now, or turn to that phase.")
+
+
+def reflect(rows: list[dict], top: int = 8) -> list[str]:
+    """The Maestro looks back: proved useful, traps learned (wrong with reasons), wallflowers (pooled often, chosen
+    never: the curiosity queue), duets."""
+    from collections import Counter
+    useful = Counter(r["skill"] for r in rows if r.get("kind") == "RATE" and r.get("rating") == "useful")
+    wrong = [(r["skill"], r.get("why", "")) for r in rows if r.get("kind") == "RATE" and r.get("rating") == "wrong"]
+    pooled = Counter(n for r in rows if r.get("kind") == "SCORE" for n in r.get("pool_names", []))
+    chosen = {n for r in rows if r.get("kind") == "SCORE" for n in r.get("chosen", [])}
+    wall = [(n, c) for n, c in pooled.most_common() if n not in chosen and c >= 2][:top]
+    L = [f"REFLECT over {sum(1 for r in rows if r.get('kind') == 'SCORE')} runs, "
+         f"{sum(1 for r in rows if r.get('kind') == 'RATE')} ratings, {sum(1 for r in rows if r.get('kind') == 'READ')} reads"]
+    L.append("proved useful: " + (", ".join(f"{n} x{c}" for n, c in useful.most_common(top)) or "nothing rated useful yet"))
+    L.append("traps learned (antibodies): " + ("; ".join(f"{n} ({w[:60]})" if w else n for n, w in wrong) or "none yet"))
+    L.append("wallflowers (in the pool again and again, never chosen; try one): "
+             + (", ".join(f"{n} x{c}" for n, c in wall) or "none yet (pools are recorded from v5 on)"))
+    d = learned_duets(rows)
+    pairs = sorted({tuple(sorted((a, b))) for a, bs in d.items() for b in bs})
+    L.append("duets learned (rated useful together; now network edges): " + (", ".join(f"{a}+{b}" for a, b in pairs[:top]) or "none yet"))
+    return L
+
+
+def encore(rows: list[dict], run: str | None = None) -> list[str]:
+    """The next move of a run: phases done (skill read and rated in the run), the next phase and its command, one
+    wallflower as the curiosity pick, or CLOSED."""
+    scores = [r for r in rows if r.get("kind") == "SCORE" and r.get("agenda")]
+    if not scores:
+        return ["ENCORE: no run with an agenda yet (runs record their agenda from v5 on)"]
+    s = next((r for r in scores if r["run"] == run), None) if run else scores[-1]
+    if s is None:
+        return [f"ENCORE: run {run} not found"]
+    read = {r["skill"] for r in rows if r.get("kind") == "READ" and r.get("run") == s["run"]}
+    rated = {r["skill"]: r["rating"] for r in rows if r.get("kind") == "RATE" and r.get("run") == s["run"]}
+    L = [f"ENCORE for run {s['run']}"]
+    nxt = None
+    for ph, name in s["agenda"]:
+        if name == "-":
+            L.append(f"  {ph:<10} -  (no skill served it; done by hand)")
+        elif name in read and name in rated:
+            L.append(f"  {ph:<10} {name}: done ({rated[name]})")
+        else:
+            state = "read, not yet rated" if name in read else "not yet read"
+            L.append(f"  {ph:<10} {name}: {state}")
+            nxt = nxt or (ph, name)
+    if nxt is None:
+        L.append("CLOSED: every phase was read and rated. Start the next task with `maestro.py score`.")
+        return L
+    cmd = (s.get("first_cmds") or {}).get(nxt[1])
+    L.append(f"NEXT: {nxt[0]} with {nxt[1]}" + (f": run `{cmd}`" if cmd else ": open its SKILL.md") +
+             f"; then `maestro.py read {s['run']} {nxt[1]}` and `maestro.py rate {s['run']} {nxt[1]} <rating>`")
+    chosen_ever = {n for r in rows if r.get("kind") == "SCORE" for n in r.get("chosen", [])}
+    on_agenda = {name for _, name in s["agenda"]}
+    wall = [n for n in s.get("pool_names", []) if n not in chosen_ever and n not in on_agenda]
+    if wall:
+        L.append(f"CURIOSITY (one, taxed: one extra check before trusting it): {wall[0]} sat in this run's pool and has "
+                 "never been chosen")
+    return L
+
+
+def stay_inside(task: str) -> list[str]:
+    return [m.group(0).strip()[:160] for m in SCOPE.finditer(task)][:4]
+
+
+def score(lib: Library, st: State, task: str, top: int = 6, graph: bool = False) -> dict:
+    snap = lib.snapshot()
+    old = json.loads(st.registry.read_text(encoding="utf-8")) if st.registry.is_file() else {}
+    news = diff_registry(old, snap) if old else {"NEW": [], "REMOVED": [], "CHANGED": []}
+    ranked = lib.fused(task)
+    allr = {r["name"]: r for r in ranked}
+    var = lib.variants(task)
+    words = set(lib.fs._tokens(var["_plain"]))
+    book, anti = recall(st.memory(), words)
+    pool = ranked[:POOL]
+    names = {c["name"] for c in pool}
+    for n in news["NEW"]:                                   # a new skill that matches at all is always considered
+        if n in allr and n not in names:
+            pool.append({**allr[n], "new": True})
+            names.add(n)
+    for n, sim in sorted(book.items(), key=lambda x: -x[1]):   # opening book: a similar past task's good picks
+        if n not in names and n in lib.desc:
+            base = allr.get(n, {"name": n, "score": 0.0, "tool": any(s["tool"] for s in lib.skills if s["name"] == n),
+                                "when": lib.desc[n].split(". ")[0][:160]})
+            pool.append({**base, "score": max(base["score"], min(r["score"] for r in pool) if pool else 0.0),
+                         "via": f"opening book (similar past task, sim {sim:.2f})"})
+            names.add(n)
+    if graph and pool:
+        g = _load(lib.root / "skill-graph" / "skill_graph.py", "skill_graph").build(lib.root)
+        for c in list(pool[:3]):
+            for nb in sorted(g.get("adj", {}).get(c["name"], ())):
+                if nb not in names and nb in allr:
+                    pool.append({**allr[nb], "via": f"graph neighbour of {c['name']}"})
+                    names.add(nb)
+    blocked = [c for c in pool if c["name"] in anti]       # immune memory: wrong on a similar task before
+    pool = [c for c in pool if c["name"] not in anti]
+    chosen, notes = select(weigh(pool, st.stats(), st.favourites()), top, lib.family)
+    for c in blocked:
+        notes.append({"demoted": c["name"], "for": "-", "fit_gap": 0,
+                      "why": f"ANTIBODY (rated wrong on a similar task, sim {anti[c['name']]:.2f})"})
+    if chosen and not any(is_checker(c["name"], lib.desc.get(c["name"], "")) for c in chosen):
+        chk = next((c for c in weigh(pool, st.stats(), st.favourites())
+                    if is_checker(c["name"], lib.desc.get(c["name"], "")) and c not in chosen), None)
+        if chk is not None:
+            chosen.append({**chk, "role_added": "verify"})
+            notes.append({"demoted": "-", "for": chk["name"], "fit_gap": 0,
+                          "why": "ROLE_ADDED: no chosen skill can make the work fail a check; this one can"})
+    fit_order = sorted(pool, key=lambda r: (-r["score"], r["name"]))
+    fit_top = {r["name"] for r in fit_order[:top]}
+    weighed_all = {r["name"]: r for r in weigh(pool, st.stats(), st.favourites())}
+    taxed = 0
+    for i, c in enumerate(list(chosen)):
+        w = weighed_all.get(c["name"], c)
+        if c["name"] not in fit_top and not c.get("role_added") and (w.get("fasc", 0) or w.get("fav", 0)):
+            if taxed < FASC_PICKS_MAX:
+                c["taxed"] = "FASCINATION PICK: its place is owed to the fascination/favour bonus; run one extra check before using it"
+                taxed += 1
+            else:
+                alt = next((r for r in fit_order if r["name"] not in {x["name"] for x in chosen}), None)
+                if alt is not None:
+                    notes.append({"demoted": c["name"], "for": alt["name"], "fit_gap": 0,
+                                  "why": "EXCITEMENT_TAX (a second pick owed only to fascination/favour)"})
+                    chosen[i] = {**weighed_all.get(alt["name"], alt)}
+    reads = {(r["skill"], r.get("sha")) for r in st.rows() if r.get("kind") == "READ"}
+    for c in chosen:
+        c["family"] = lib.family(c["name"])
+        md = lib.skill_md(c["name"])
+        c["skill_md"] = str(md)
+        c["sha"] = hashlib.sha256(md.read_bytes()).hexdigest()[:16] if md.is_file() else None
+        c["lines"] = len(md.read_text(encoding="utf-8", errors="replace").splitlines()) if md.is_file() else 0
+        c["first_cmd"] = first_command(md)
+        c["grade"] = "S1" if c["name"] in book else ("S2" if (c["name"], c["sha"]) in reads else "S3")
+    plan_ctx = context(words | {w.upper() for w in re.findall(r"gt\d+", task.lower())}, lib.fs._tokens)
+    phased = agenda(chosen, weigh(pool, st.stats(), st.favourites()), lib.desc)
+    rated = {(r.get("run"), r.get("skill")) for r in st.rows() if r.get("kind") == "RATE"}
+    debt = [r["run"] for r in st.rows() if r.get("kind") == "SCORE" and r.get("chosen")
+            and not any((r["run"], n) in rated for n in r["chosen"])]
+    run_id = hashlib.sha256(f"{task}|{time.time()}".encode()).hexdigest()[:10]
+    st.append({"kind": "SCORE", "dials": DIAL_SHA, "pool_names": [c["name"] for c in pool[:POOL]],
+               "agenda": [[ph, name] for ph, name, _ in phased],
+               "first_cmds": {c["name"]: c.get("first_cmd") for c in chosen}, "run": run_id, "t": int(time.time()), "task_sha": hashlib.sha256(task.encode()).hexdigest()[:16],
+               "words": sorted(words), "chosen": [c["name"] for c in chosen], "notes": notes, "pool": len(pool)})
+    st.registry.write_text(json.dumps(snap, indent=0, sort_keys=True), encoding="utf-8")
+    ex = lib.examples()
+    pool_lines = [f"{r['name']} [{'T' if r.get('tool') else 'D'}] {lib.desc.get(r['name'], '')[:110]}"
+                  + (f"  | e.g. '{ex[r['name']][:90]}'" if r["name"] in ex else "") for r in pool]
+    return {"run": run_id, "task": task, "pool": len(pool), "pool_lines": pool_lines, "chosen": chosen, "notes": notes,
+            "library": news, "families": sorted({c["family"] for c in chosen}), "stay_inside": stay_inside(task),
+            "readings": [k for k in [*var, "body", "intents", "network"] if not k.startswith("_") and WEIGHTS.get(k, 1.0) > 0
+                         and (k in var or k in ("body", "intents", "network"))],
+            "context": plan_ctx, "agenda": phased, "debt": debt, "purpose": purpose(plan_ctx),
+            "plain_adds": [r["name"] for r in lib.search(var["_plain"], 12) if r["name"] not in names][:6]}
+
+
+def render(sheet: dict) -> str:
+    L = [f"MAESTRO run {sheet['run']}: {sheet['pool']} considered (task read {len(sheet['readings'])} ways: "
+         f"{', '.join(sheet['readings'])}), {len(sheet['chosen'])} chosen, families {', '.join(sheet['families'])}"]
+    if sheet.get("debt"):
+        L.insert(0, f"AUDIT DEBT: {len(sheet['debt'])} earlier run(s) chose skills that were never rated "
+                    f"(latest {', '.join(sheet['debt'][-3:])}); rate them or say they went unused")
+    L[-1] = L[-1] + "  [ranking ORGANIZED, not VERIFIED: S1 useful on a similar task, S2 read at this version, S3 unread]"
+    for line in sheet.get("context", []):
+        L.append("CONTEXT " + line)
+    lib = sheet["library"]
+    if any(lib.values()):
+        L.append(f"library since last look: NEW {lib['NEW'][:8]} CHANGED {len(lib['CHANGED'])} REMOVED {lib['REMOVED'][:8]}")
+    if sheet.get("purpose"):
+        L.append(sheet["purpose"])
+    if sheet.get("plain_adds"):
+        L.append("PLAIN READING ADDS (the task without its asking-words finds these too; judge them with the pool): "
+                 + ", ".join(sheet["plain_adds"]))
+    if sheet.get("stay_inside"):
+        L.append("STAY INSIDE (the task's own limits): " + " | ".join(sheet["stay_inside"]))
+    L.append("rank skill                          total  fit   use   fasc  fav  [T/D] lines grade why")
+    for i, c in enumerate(sheet["chosen"], 1):
+        why = (c.get("role_added") and "VERIFY role, added") or (c.get("pin") and f"pinned by {c['pin']}") \
+            or c.get("via") or ("NEW skill" if c.get("new") else c["when"][:56])
+        L.append(f"{i:>4} {c['name']:<30} {c['total']:<6} {c['fit']:<5} {c['use']:<5} {c['fasc']:<5} {c['fav']:<4} "
+                 f"[{'T' if c.get('tool') else 'D'}] {c.get('lines', 0):>4}  {c.get('grade', 'S3')}    {why}")
+        if c.get("taxed"):
+            L.append(f"       {c['taxed']}")
+        if c.get("kept_because"):
+            L.append(f"       {c['kept_because']}")
+    for n in sheet["notes"]:
+        L.append(f"SELECT {n['why']}: {n['demoted']} -> {n['for']}" + (f" (fit gap {n['fit_gap']})" if n["fit_gap"] else ""))
+    if sheet.get("show_pool"):
+        L.append("POOL (judge these yourself; the ranking above is keyword evidence, not the verdict):")
+        L += [f"  {x}" for x in sheet["pool_lines"]]
+    if sheet.get("agenda"):
+        L.append("AGENDA by phase: " + "  ->  ".join(f"{i}. {ph} {name}" + ("" if src == "chosen" else f" ({src})")
+                                                     for i, (ph, name, src) in enumerate(sheet["agenda"], 1)))
+    total = sum(c.get("lines", 0) for c in sheet["chosen"])
+    plan = sheet.get("reading") or {}
+    L.append(f"UNDERSTAND ({total} lines" + (f", budget {sheet['budget']}" if plan else "") +
+             f"): read each SKILL.md, then `maestro.py read {sheet['run']} <skills>`; a choice is not used until it is read.")
+    for c in sheet["chosen"]:
+        share = plan.get(c["name"])
+        how = "" if share is None else ("  read whole" if share >= c.get("lines", 0) else
+                                         f"  read the first {share} lines and its tool section")
+        L.append(f"  {c['skill_md']}  sha {c['sha']}{how}")
+    if sheet["chosen"]:
+        c = sheet["chosen"][0]
+        cmd = c.get("first_cmd")
+        L.append(f"FIRST MOVE (minutes, not hours): {('run `' + cmd + '`') if cmd else 'open ' + c['skill_md']} "
+                 f"on the task; afterwards `maestro.py rate {sheet['run']} {c['name']} useful|fascinating|favourite|unused|wrong`")
+    return "\n".join(L)
+
+
+def read_receipt(lib: Library, st: State, run: str, names: list[str]) -> list[str]:
+    out = []
+    for n in names:
+        md = lib.skill_md(n)
+        if not md.is_file():
+            out.append(f"NO_SKILL {n}")
+            continue
+        sha = hashlib.sha256(md.read_bytes()).hexdigest()[:16]
+        st.append({"kind": "READ", "run": run, "skill": n, "sha": sha, "t": int(time.time())})
+        out.append(f"READ {n} sha {sha}")
+    return out
+
+
+def evaluate(lib: Library, st: State, probes: Path, fused: bool = True) -> dict:
+    rows = [ln.split("\t") for ln in probes.read_text(encoding="utf-8").splitlines()
+            if ln.strip() and not ln.startswith("#") and "\t" in ln]
+    hits = {"finder@1": 0, "finder@3": 0, "finder_pool@40": 0, "maestro@1": 0, "maestro@3": 0, f"pool@{POOL}": 0}
+    stats, favs = st.stats(), st.favourites()
+    for prompt, ok in rows:
+        good = {x.strip() for x in ok.split(",")}
+        f = lib.search(prompt, POOL)
+        pool = lib.fused(prompt)[:POOL] if fused else f
+        m = [r["name"] for r in select(weigh(pool, stats, favs), 3, lib.family)[0]]
+        hits["finder@1"] += bool(f[:1] and f[0]["name"] in good)
+        hits["finder@3"] += bool(good & {r["name"] for r in f[:3]})
+        hits["finder_pool@40"] += bool(good & {r["name"] for r in f})
+        hits["maestro@1"] += bool(m[:1] and m[0] in good)
+        hits["maestro@3"] += bool(good & set(m))
+        hits[f"pool@{POOL}"] += bool(good & {r["name"] for r in pool})
+    return {"n": len(rows), "probes": probes.name, **{k: f"{v}/{len(rows)}" for k, v in hits.items()}}
+
+
+def _selftest() -> bool:
+    ok = []
+    cands = [{"name": "deep", "score": 10.0, "tool": True}, {"name": "easy", "score": 7.0, "tool": False},
+             {"name": "near", "score": 9.5, "tool": False}]
+    stats = {"easy": {"favourite": 5, "useful": 9}, "near": {"useful": 3}}
+    w = weigh(cands, stats, {"easy"})
+    chosen, notes = select(w, 3)
+    ok.append(chosen[0]["name"] in ("deep", "near"))                       # easy (fit 0.7) never leads
+    ok.append(all(n["demoted"] != "deep" for n in notes))
+    ok.append([c["name"] for c in chosen].index("easy") == 2)              # fit gap 0.3 > MARGIN: easy demoted
+    w2 = weigh([{"name": "a", "score": 10.0, "tool": True}, {"name": "b", "score": 9.7, "tool": False}],
+               {"b": {"favourite": 3}}, {"b"})
+    ok.append(select(w2, 2)[0][0]["name"] == "b")                          # within margin: favour may win
+    ok.append(diff_registry({"x": "1", "y": "2"}, {"y": "3", "z": "4"}) ==
+              {"NEW": ["z"], "REMOVED": ["x"], "CHANGED": ["y"]})
+    ok.append(all(r["total"] <= r["fit"] * (1 + W_USE + W_FASC + W_FAV) + 1e-9 for r in w))   # bonuses bounded
+    # diversity: two of family A at the top, a near-tie from B -> the third pick is B, not a third A
+    fam = {"a1": "A", "a2": "A", "a3": "A", "b1": "B"}.get
+    w3 = weigh([{"name": "a1", "score": 10}, {"name": "a2", "score": 9.9}, {"name": "a3", "score": 9.8},
+                {"name": "b1", "score": 9.0}], {}, set())
+    ok.append([c["name"] for c in select(w3, 3, fam)[0]] == ["a1", "a2", "b1"])
+    # immune memory: wrong on "review the concept cards" blocks concept-card for a similar task, not a distant one
+    mem = [({"review", "plan", "card", "risk"}, "concept-card", "wrong"), ({"review", "plan", "card"}, "gradable", "useful")]
+    book, anti = recall(mem, {"review", "plan", "card", "riskiest"})
+    ok.append("concept-card" in anti and "gradable" in book)
+    ok.append(recall(mem, {"lint", "concept", "definition", "formal"}) == ({}, {}))
+    # scope clauses and checker role
+    ok.append(any("do not start" in s.lower() for s in stay_inside("Do not start the plan, just perfect it. Then stop.")))
+    ok.append(is_checker("plant-the-bug", "") and not is_checker("trie-search", "prefix trie for autocomplete"))
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        good = DIALS.read_text(encoding="utf-8") if DIALS.is_file() else ""
+        fp = Path(td) / "d.md"
+        fp.write_text(good.replace("EXPECTED_DIALS: 18", "EXPECTED_DIALS: 17"), encoding="utf-8")
+        try:
+            load_dials(fp)
+            bad_count = False
+        except DialError:
+            bad_count = True
+        fp.write_text(good.replace("| M01 | margin | 0.15 | yes |", "| M01 | margin | 0.5 | yes |"), encoding="utf-8")
+        try:
+            load_dials(fp)
+            bad_lock = False
+        except DialError:
+            bad_lock = True
+        ok.append(bad_count and bad_lock and load_dials()[0].get("margin") == "0.15")
+    b2, _ = recall([({"a", "b", "c"}, "shiny", "fascinating"), ({"a", "b", "c"}, "solid", "useful")], {"a", "b", "c"})
+    ok.append("solid" in b2 and "shiny" not in b2)
+    led = [{"kind": "RATE", "run": "r1", "skill": "a", "rating": "useful"},
+           {"kind": "RATE", "run": "r1", "skill": "b", "rating": "useful"},
+           {"kind": "RATE", "run": "r2", "skill": "c", "rating": "wrong", "why": "trap"},
+           {"kind": "SCORE", "run": "r1", "chosen": ["a"], "pool_names": ["a", "w", "x"]},
+           {"kind": "SCORE", "run": "r2", "chosen": ["c"], "pool_names": ["c", "w"]}]
+    ok.append(learned_duets(led) == {"a": {"b"}, "b": {"a"}})
+    rf = "\n".join(reflect(led))
+    ok.append("w x2" in rf and "c (trap)" in rf and "a+b" in rf)
+    ok.append(purpose(["first phase work can move: 3 Honest testing (x)", "plan card GT175 (phase 3): y"]).startswith(
+        "PURPOSE: this serves phase 3") and "does not touch" in purpose(["first phase work can move: 3 Honest testing (x)"]))
+    er = [{"kind": "SCORE", "run": "z", "chosen": ["u", "b"], "pool_names": ["u", "b", "shy"],
+           "agenda": [["UNDERSTAND", "u"], ["BUILD", "b"]], "first_cmds": {"b": "python b.py go"}},
+          {"kind": "READ", "run": "z", "skill": "u"}, {"kind": "RATE", "run": "z", "skill": "u", "rating": "useful"}]
+    e1 = "\n".join(encore(er))
+    er += [{"kind": "READ", "run": "z", "skill": "b"}, {"kind": "RATE", "run": "z", "skill": "b", "rating": "unused"}]
+    ok.append("NEXT: BUILD with b: run `python b.py go`" in e1 and "CURIOSITY" in e1 and "shy" in e1
+              and "CLOSED" in "\n".join(encore(er)))
+    wf = water_fill({"a": 30, "b": 200, "c": 120}, 240)
+    ok.append(wf == {"a": 30, "b": 105, "c": 105} and sum(wf.values()) == 240
+              and water_fill({"a": 10, "b": 20}, 999) == {"a": 10, "b": 20})
+    d = {"skill-finder": "Describe a need and find the best skills", "plant-the-bug": "Prove a test can fail by planting bugs",
+         "land-a-change": "The exact landing ritual for a change", "skill-foundry": "Build a new skill through every gate"}
+    ag = agenda([{"name": "plant-the-bug"}], [{"name": n} for n in d], d)
+    ok.append([a[0] for a in ag] == list(PHASE_ORDER) and ag[2][1] == "plant-the-bug" and ag[3][1] == "land-a-change"
+              and ag[0][2] == "from the pool")
+    print(f"SELFTEST {'PASS' if all(ok) else 'FAIL'} {sum(ok)}/{len(ok)}")
+    return all(ok)
+
+
+VALUED = ("--root", "--state", "--top", "--probes", "--project", "--budget")
+FLAGS = ("--graph", "--pool", "--json", "--plain", "--quick")
+
+
+def _opt(argv: list[str], flag: str, default=None):
+    return argv[argv.index(flag) + 1] if flag in argv and argv.index(flag) + 1 < len(argv) else default
+
+
+def _positional(argv: list[str]) -> list[str]:
+    """The words that are not options or option values, in order; options may appear anywhere."""
+    out, skip = [], False
+    for a in argv:
+        if skip:
+            skip = False
+        elif a in VALUED:
+            skip = True
+        elif a not in FLAGS:
+            out.append(a)
+    return out
+
+
+def main(argv: list[str]) -> int:
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    if "--selftest" in argv:
+        return 0 if _selftest() else 1
+    global DIAL_SHA
+    try:
+        dials, DIAL_SHA = load_dials()
+        apply_dials(dials)
+    except DialError as exc:
+        print(f"HALT {exc}  ({DIALS})")
+        return 4
+    root = Path(_opt(argv, "--root", ROOT))
+    st = State(Path(_opt(argv, "--state", STATE)))
+    top, probes_opt = int(_opt(argv, "--top", 6)), _opt(argv, "--probes")
+    flags = {a for a in argv if a in FLAGS}
+    pos = _positional(argv)
+    cmd = pos[0] if pos else ""
+    extra = [Path(_opt(argv, '--project'))] if _opt(argv, '--project') else []
+    if not extra and (Path.cwd() / '.claude' / 'skills').is_dir():
+        extra = [Path.cwd() / '.claude' / 'skills']     # the project library of the folder you work in
+    lib = Library(root, tuple(extra))
+    lib.cache_dir = st.d
+    lib.duets = learned_duets(st.rows())
+    lib.quick = "--quick" in flags
+    if cmd == "score" and len(pos) > 1:
+        sheet = score(lib, st, " ".join(pos[1:]), top, "--graph" in flags)
+        sheet["show_pool"] = "--pool" in flags
+        if _opt(argv, "--budget"):
+            sheet["budget"] = int(_opt(argv, "--budget"))
+            sheet["reading"] = water_fill({c["name"]: c.get("lines", 0) for c in sheet["chosen"]}, sheet["budget"])
+        print(json.dumps(sheet, indent=1, default=list) if "--json" in flags else render(sheet))
+    elif cmd == "read" and len(pos) > 2:
+        print("\n".join(read_receipt(lib, st, pos[1], pos[2:])))
+    elif cmd == "rate" and len(pos) > 3 and pos[3] in RATINGS:
+        read = any(r.get("kind") == "READ" and r.get("run") == pos[1] and r.get("skill") == pos[2] for r in st.rows())
+        if pos[3] in ("useful", "fascinating", "favourite") and not read:
+            print(f"RATE_REFUSED: {pos[2]} has no READ receipt in run {pos[1]}; read it (`maestro.py read {pos[1]} {pos[2]}`) "
+                  "before calling it useful")
+            return 3
+        st.append({"kind": "RATE", "run": pos[1], "skill": pos[2], "rating": pos[3], "t": int(time.time()),
+                   "why": " ".join(pos[4:])[:300]})
+        print(f"RATED {pos[2]} {pos[3]}" + (f" ({' '.join(pos[4:])})" if pos[4:] else ""))
+    elif cmd == "new":
+        snap = lib.snapshot()
+        old = json.loads(st.registry.read_text(encoding="utf-8")) if st.registry.is_file() else {}
+        d = diff_registry(old, snap)
+        print("FIRST_SNAPSHOT" if not old else "", {k: v[:20] for k, v in d.items()}, f"total {len(snap)}")
+        st.registry.write_text(json.dumps(snap, indent=0, sort_keys=True), encoding="utf-8")
+    elif cmd == "eval":
+        probes = Path(probes_opt) if probes_opt else root / "skill-finder" / "probes_heldout.tsv"
+        res = evaluate(lib, st, probes, fused="--plain" not in flags)
+        code = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:12]
+        st.append({"kind": "EVAL", "t": int(time.time()), "code": code, "fused": "--plain" not in flags, **res})
+        print(json.dumps({**res, "code": code}))
+    elif cmd == "encore":
+        print("\n".join(encore(st.rows(), pos[1] if len(pos) > 1 else None)))
+    elif cmd == "reflect":
+        print("\n".join(reflect(st.rows())))
+    elif cmd == "selfcheck":
+        sc = HERE / "selfcheck"
+        comp = root / "skill-compose" / "skill_compose.py"
+        import subprocess
+        mods = json.loads((sc / "modules.json").read_text(encoding="utf-8"))
+        pipe = json.loads((sc / "pipeline.json").read_text(encoding="utf-8"))
+        pipe["inputs"] = {"skills": str(root), "maestro": str(HERE / "maestro.py"), "project": str(Path.cwd()),
+                          "state": str(st.d)}
+        work = st.d / "selfcheck"
+        work.mkdir(exist_ok=True)
+        (work / "modules.json").write_text(json.dumps(mods), encoding="utf-8")
+        (work / "pipeline.json").write_text(json.dumps(pipe), encoding="utf-8")
+        r = subprocess.run([sys.executable, str(comp), "run", str(work / "modules.json"), str(work / "pipeline.json"),
+                            "--receipt", str(work / "receipt.json")], cwd=str(work))
+        return r.returncode
+    elif cmd == "trend":
+        for r in st.rows():
+            if r.get("kind") == "EVAL":
+                print(time.strftime("%Y-%m-%d %H:%M", time.gmtime(r["t"])), r["code"], r["probes"],
+                      "fused" if r.get("fused") else "plain",
+                      {k: v for k, v in r.items() if "@" in k})
+    else:
+        print(__doc__)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
