@@ -122,6 +122,16 @@ REFUSE_SHELL = (
     ("second segment", "git status && touch NOTES.md", "NOTES.md"),
     ("newline separated", "git status" + NL + "touch NOTES.md", "NOTES.md"),
     ("traversal out of scratch", "echo hi > scratch/../NOTES.md", "NOTES.md"),
+    ("both streams, spaced", "echo hi &> junk.txt", "junk.txt"),
+    ("both streams, appended", "echo hi &>> NOTES.md", "NOTES.md"),
+    ("both streams, attached", "echo hi &>junk.txt", "junk.txt"),
+    ("cp -t names the folder before the source", "cp -t junk x", "junk"),
+    ("cp -rt, folder attached to -t", "cp -rtjunk x", "junk"),
+    ("cp --target-directory=", "cp --target-directory=junk x", "junk"),
+    ("mv -t names the folder first", "mv -t junk x", "junk"),
+    ("install -t names the folder first", "install -t junk x", "junk"),
+    ("unzip -d after the archive", "unzip a.zip -d junk", "junk"),
+    ("ln to a new name", "ln -s src/x.py junk/link", "junk/link"),
 )
 ALLOW_SHELL = (
     ("ordinary work", "git status --porcelain"),
@@ -132,6 +142,7 @@ ALLOW_SHELL = (
     ("a heredoc body naming makers",
      "git commit -F - <<'MSG'" + NL + "fix: mkdir junk, touch X" + NL + "MSG"),
     ("sed on a file", "sed -i 's|a|b|' README.md"),
+    ("both streams to /dev/null", "python tools/check.py &> /dev/null"),
 )
 OPAQUE_SHELL = (("patch", "patch -p1 < x.patch"), ("git apply", "git apply x.patch"))
 # A relative path lands under the folder the shell is in, and a `cd` in the command moves it. Judged from the
@@ -298,7 +309,7 @@ def start() -> int:
 HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?")
 SPLIT = re.compile(r"\|\||&&|[;|\n]")
 MAKERS = {"touch", "tee", "mkdir", "cp", "mv", "install", "unzip", "curl", "wget", "dd"}
-TAKES_LAST = {"cp", "mv", "install"}
+TAKES_LAST = {"cp", "mv", "install", "ln"}
 DOWNLOAD_FLAGS = {"-o", "-O", "--output", "--output-document"}
 # Writers whose target cannot be known from the command text. Refused outright: use the
 # editing tools, which the guard can see. The alternative is pretending to check them.
@@ -341,17 +352,35 @@ def tokens(segment: str) -> list:
 
 
 def redirect_targets(words: list) -> list:
-    """Targets of > >> >| . Only an operator token counts, never a quoted sentence."""
+    """Targets of > >> >| &> &>> . Only an operator token counts, never a quoted sentence."""
     found = []
     for index, word in enumerate(words):
-        if word in (">", ">>", ">|"):
+        if word in (">", ">>", ">|", "&>", "&>>"):
             if index + 1 < len(words):
                 found.append(words[index + 1])
-        elif re.fullmatch(r"\d?>>?\|?", word) and index + 1 < len(words):
+        elif re.fullmatch(r"(\d?|&)>>?\|?", word) and index + 1 < len(words):
             found.append(words[index + 1])
-        elif re.match(r"^\d?>>?\|?[^>|]", word):
-            found.append(re.sub(r"^\d?>>?\|?", "", word))
+        elif re.match(r"^(\d?|&)>>?\|?[^>|]", word):
+            found.append(re.sub(r"^(\d?|&)>>?\|?", "", word))
     return [target for target in found if target not in NOWHERE]
+
+
+def folder_option(words: list, letter: str, long: str = "") -> list:
+    """Folders a short option names (`-t DIR`, `-tDIR`, `-rt DIR`) or a long one (`--target-directory DIR`,
+    `--target-directory=DIR`). cp, mv, install and ln take the folder this way, and it can come before the
+    sources, so the last word is not always the target. unzip's `-d DIR` is the same shape."""
+    found = []
+    for index, word in enumerate(words):
+        attached = re.fullmatch(r"-[A-Za-z]*" + letter + r"(.+)", word)
+        if long and word == long and index + 1 < len(words):
+            found.append(words[index + 1])
+        elif long and word.startswith(long + "="):
+            found.append(word[len(long) + 1:])
+        elif re.fullmatch(r"-[A-Za-z]*" + letter, word) and index + 1 < len(words):
+            found.append(words[index + 1])
+        elif attached:
+            found.append(attached.group(1))
+    return found
 
 
 def place(target: str, base):
@@ -393,10 +422,14 @@ def shell_targets(command: str, cwd=None) -> list:
             made.extend(word[3:] for word in words if word.startswith("of="))
         elif name in TAKES_LAST:
             made.extend(plain[-1:] if len(plain) >= 2 else [])
+            made.extend(folder_option(words, "t", "--target-directory"))    # cp -t DIR SRC: DIR is the target
         elif name in ("curl", "wget"):
             made.extend(value for flag, value in zip(words[1:], words[2:]) if flag in DOWNLOAD_FLAGS)
         elif name in ("touch", "mkdir"):
             made.extend(plain)
+        elif name == "unzip":
+            made.extend(plain[:1])                                         # the archive, as before
+            made.extend(folder_option(words, "d"))                         # unzip a.zip -d DIR: DIR is written
         elif name in MAKERS:
             made.extend(plain[:1])
         found.extend(place(target, base) for target in made)

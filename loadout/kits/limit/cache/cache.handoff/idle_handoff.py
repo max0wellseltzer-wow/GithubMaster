@@ -154,8 +154,9 @@ def note(session: str, **facts) -> dict:
 def start(told: dict, why: str) -> Path:
     """Start the note: the block by code, then every section empty. Returns its path."""
     repo = Path(told.get("cwd") or ".")
-    where = repo / (os.environ.get("GHM_HANDOFF_DIR") or next((repo / k for k in KNOWN if (repo / k).is_dir()), repo / KNOWN[-1]))
-    session = re.sub(r"[^0-9a-f]", "", str(told.get("session_id") or "").lower())[:8] or "session"
+    folder = os.environ.get("GHM_HANDOFF_DIR") or next((k for k in KNOWN if (repo / k).is_dir()), KNOWN[-1])
+    where = repo / folder                                  # joined once: a relative cwd must not repeat itself
+    session = re.sub(r"[^0-9a-z]", "", str(told.get("session_id") or "").lower())[:8] or "session"   # ids are not only hex
     path = where / f"{time.strftime('%Y-%m-%d_%H%M')}_{session}_handoff.md"
     typed, edited, began = session_facts(told.get("transcript_path"))
     facts = repo_facts(repo, began)
@@ -338,6 +339,14 @@ def selftest() -> int:
     log.write_text(asked + row("a", 300000) + json.dumps({"type": "user", "uuid": "v", "message": {"content": "now the blue one"}}) + "\n" + row("d", 300000), encoding="utf-8")
     bad += ["an idle session where Max spoke again was not woken"] * (when_idle(told, 60, lambda s: None) is None)
     said(told["session_id"]).unlink(missing_ok=True)
+    here = os.getcwd()                                       # a relative cwd: the folder must be joined once
+    os.chdir(tmp.parent)
+    try:
+        named = start({"session_id": "012R3Cnab4fVap", "transcript_path": str(log), "cwd": tmp.name}, "x").resolve()
+    finally:
+        os.chdir(here)
+    bad += ["a relative cwd doubled the handoff folder"] * (named.resolve().parent != (tmp / "docs" / "80-sessions" / "handoffs").resolve())
+    bad += ["the session id lost its letters"] * ("_012r3cna_" not in named.name)
     for item in bad:
         print("  " + item)
     print("CACHE HANDOFF FAILED" if bad else f"CACHE HANDOFF OK (idle after {WAIT} s over {FLOOR:,} tokens; held at {SIZE:,}; {len(SECTIONS)} sections)")

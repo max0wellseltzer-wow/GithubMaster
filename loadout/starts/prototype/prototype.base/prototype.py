@@ -59,7 +59,10 @@ def start(folder: Path, purpose: str, name: str = "") -> str:
     if twin:
         return (f"{folder.name} is a version of {twin}, which is already beside it. Work in {twin}. A rebuild is "
                 f"{settings_merge.owner()}'s decision: they add `{folder.name}` to {dupes_guard.MACHINE_ALLOWED}.")
+    derived = not name
     name = name or re.sub(r"\W", "_", folder.name.lower())
+    if derived and name[:1].isdigit():         # a legal folder name such as 2024-app: a package name cannot start with a digit
+        name = "p_" + name
     if not re.fullmatch(r"[a-z_][a-z0-9_]*", name):
         return f"{name!r} is not a Python module name; pass --name."
     folder.mkdir(parents=True, exist_ok=True)
@@ -84,6 +87,8 @@ def selftest() -> int:
             problems.append("a folder that is not empty was not refused")
         if "version of" not in start(Path(tmp) / "idea.2", "a rebuild"):
             problems.append("a version of the folder beside it was not refused")
+        if start(Path(tmp) / "2024-app", "a digit folder") or not (Path(tmp) / "2024-app" / "p_2024_app.py").is_file():
+            problems.append("a folder whose name starts with a digit was refused, or not named with the p_ prefix")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("PROTOTYPE " + ("FAILED" if problems else "OK"))

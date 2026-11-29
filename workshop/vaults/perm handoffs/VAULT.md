@@ -31,6 +31,8 @@ filled ends in `_handoff.md`.
 | `2026-11-28_1500_012R3CnZ_build-the-88-ideas.md` | `BRIEF.md`: the brief every builder helper reads. The order to build the 88 unbuilt ideas in `wayfinder/around-ghm/01-every-idea.md` at once, the way PR 78 built 54, and the traps met |
 | `2026-11-28_1500_012R3Cnb_convenience-upgrades-plan.md` | no folder. Saved on Max's word. The eleven convenience upgrades (installers, `ghm`, apps, CI), where each one is, what was proven and what only Max can do |
 | `2026-11-27_1825_012R3CnZ_kits-regroup.md` | no folder. How to regroup the 28 kits in `loadout/kits/` into folders by job. Written in the root `handoffs/` folder; moved here 2026-11-27 on Max's word |
+| `2026-11-25_0450_012R3Cnd_great-loadout-waves-and-the-four-sessions.md` | no folder. Written in the vault. The second run of the 04:50 session: great loadout waves 1-4 and the four sessions; the ledger is `wayfinder/first-whole-preset/22-the-great-loadout.md` |
+| `2026-11-28_0623_012R3CnZ_kits-regroup-done.md` | no folder. Written in the vault. The done note for the kits regroup: five groups, PR #58 |
 
 It sits under `workshop/vaults/` because GithubMaster's layout allows a new page only there. A folder at the
 root needs a line in `config/allowed-new.txt`, which is Max's to add.
