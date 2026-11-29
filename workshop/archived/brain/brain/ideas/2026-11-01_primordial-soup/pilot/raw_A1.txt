@@ -1,0 +1,458 @@
+=== settled-reopen-trigger-check
+C: brain/_sleep/settled.tsv
+D: Test each settled row's "reopen when" condition against the repo as it is now. Use this whenever a settled.tsv answer is about to be relied on or a settled question looks asked again.
+P: retire-a-rule (list every place a ruling lives) x consent-scope (compare what was approved with what is touched) x HONESTY name the decider and run it
+1. Read brain/_sleep/settled.tsv; for each row copy the "reopen when" text into a one-line checkable test.
+2. Run grep -rn on the named thing (for example "design-rules" in skill-library and brain/CONTEXT.md) and record the hit count.
+3. Mark each row STILL-SETTLED, TRIGGER-MET or CANT-TELL; an unrun test stays a debt, not a pass.
+4. Send TRIGGER-MET rows to Max; never reopen one yourself.
+
+=== settled-id-source-trace
+C: brain/_sleep/settled.tsv
+D: Trace each settled.tsv id and note back to the message or file that produced it. Use this whenever a settled row has an id nobody can explain or its note quotes Max without a source.
+P: extractor-coverage (find lines the extractor skipped) x rule-provenance (match a rule to Max's typed message) x P2 grep the corpus before accusing
+1. List the id column of brain/_sleep/settled.tsv and grep each id under brain/ and plans/ with grep -rln.
+2. For rows quoting Max, search plans/MAX_QUOTES.json for the quoted words and note the session id found.
+3. Report rows as TRACED, QUOTE-ONLY or ORPHAN with the grep command beside each.
+4. Do not edit the file; list proposed fixes separately.
+
+=== settled-vs-rulings-clash
+C: brain/_sleep/settled.tsv
+D: Look for a settled.tsv answer that contradicts a later DECISIONS.md ruling or the reverse. Use this whenever Max rules on something that a settled row may already cover.
+P: cross-cutting-check (a row may cite only what is defined above it) x blockchain-decisions (seal a table without editing it) x TRIAGE no rescue edits
+1. Take each settled date and keyword, then run grep -n for the keyword in DECISIONS.md.
+2. For every D row dated after the settled date, say whether it agrees, overrides or is silent.
+3. File each clash as FAILED beside the settled row, with both lines quoted and both dates.
+4. DECISIONS.md wins; do not repair either file.
+
+=== ask-twice-guard
+C: brain/_sleep/settled.tsv
+D: Before asking Max a question, search settled answers and this session for his earlier reply. Use this whenever a question to Max is about to be sent.
+P: open-steps-sweep (sweep what is pending before a turn ends) x max-inbox (collect items waiting on Max) x DRIFT one-real-thing test
+1. Write the question as one sentence and pick its two rarest words.
+2. Run grep -in with those words on brain/_sleep/settled.tsv and brain/_decisions.md.
+3. Search the current session text for the same words.
+4. If a hit answers it, quote the line and its date and do not ask; if none, send the question once.
+
+=== tsv-shape-lint
+C: brain/_sleep/settled.tsv
+D: Check that a tab-separated memory table keeps its header, column count and ISO dates. Use this whenever a .tsv under brain/_sleep was edited by a script or by hand.
+P: concept-card (lint typed records field by field) x doc-truth (check the stated shape matches reality) x VERIFY cheapest falsifier first
+1. Run awk -F'\t' '{print NF}' on brain/_sleep/settled.tsv and compare against the header's field count.
+2. Grep the date column for anything not matching YYYY-MM-DD.
+3. Check the answer column holds only values the header allows.
+4. Print every bad line with its number; write nothing back.
+
+=== manifest-hash-recheck
+C: brain/_sleep/manifest.tsv
+D: Recompute the sha12 and byte size of every file the sleep manifest lists and report which drifted. Use this whenever the manifest is quoted as proof a file is unchanged.
+P: receipt-vault (sha256 and size of exact inputs) x numbers-pass (every number must appear in its source output) x VERIFY second independent route
+1. Read brain/_sleep/manifest.tsv; take a sample of 30 rows, skipping DECISIONS.md-size files if slow.
+2. For each path run sha256sum and wc -c, cut to 12 hex characters.
+3. Compare to columns sha12 and bytes; list MATCH, CHANGED, MISSING.
+4. Report the sample size; a sample is not the whole manifest.
+
+=== manifest-tier-load-audit
+C: brain/_sleep/manifest.tsv
+D: Add up the bytes in each tier of the sleep manifest and judge whether the always-loaded tier is too heavy. Use this whenever the L1 or L2 set is being reconsidered.
+P: rules-binding-audit (who each rule file binds and what enforces it) x skills-index (grouped catalog) x LOADOUT never over 3 law files, flat near 6 KB
+1. Sum the bytes column per tier with awk -F'\t' on brain/_sleep/manifest.tsv.
+2. Run python skill-library/protocol-kit/scripts/pk.py loadout on the L1 paths.
+3. Report law-file count and total bytes against the 6 KB and 50 KB marks.
+4. Suggest, never apply, which L1 file could move down a tier.
+
+=== manifest-unlisted-files
+C: brain/_sleep/manifest.tsv
+D: Compare files that exist under brain/ with the paths the sleep manifest lists, in both directions. Use this whenever the brain has grown and someone claims the manifest covers it.
+P: extractor-coverage (find what an extractor silently skipped) x db-replication-ledger (check two copies key by key) x P2 grep the corpus first
+1. Build the path list from brain/_sleep/manifest.tsv, column 1.
+2. Build the disk list with git ls-files brain (not a root Glob).
+3. Use comm to print files only on disk and rows only in the manifest.
+4. Report both counts and five examples each; note that unlisted may be intended.
+
+=== manifest-modified-staleness
+C: brain/_sleep/manifest.tsv
+D: Date the manifest rows by their modified column and mark the ones older than a stated horizon. Use this whenever a stale memory file may still be treated as current.
+P: fog-of-war (fresh versus stale versus never seen) x historian-eye (flag claims older than a horizon) x GRADES S2 name its cheap decider
+1. Fix a horizon in days and write it first.
+2. Compute each row's age from brain/_sleep/manifest.tsv column 5 against today's date.
+3. Cross-check five stale rows with git log -1 --format=%cs on the path, since the column may lag.
+4. List FRESH, STALE, DISAGREES-WITH-GIT counts; do not move or archive anything.
+
+=== manifest-size-spread
+C: brain/_sleep/manifest.tsv
+D: Describe how file sizes in the manifest spread, using quantiles and a power-law fit of bytes against tier count. Use this whenever someone wants to know where the memory weight sits.
+P: stream-quantiles (running quantiles of a column) x allometry (read the scaling exponent) x S7 classical questions of a new object
+1. Extract column 4 of brain/_sleep/manifest.tsv with cut and sort -n.
+2. Compute median, p90 and max, and the share held by the top five files.
+3. Run the allometry fit of bytes against rank and report the exponent with its residual.
+4. Say which claim is S2 at best; a shape from one snapshot is not a law.
+
+=== unread-note-finder
+C: brain/note_reads.json
+D: List the notes and globs that note_reads.json shows were read zero or one times. Use this whenever deciding what the brain could forget.
+P: pulse-census (liveness table for things that rot quietly) x hapax-commands (once-only shapes in a corpus) x HONESTY organization is not verification
+1. Parse brain/note_reads.json with python -I and sort keys by count.
+2. Separate counts 0 and 1, and mark keys that are globs rather than real files.
+3. Run git ls-files brain for real notes not appearing as any key.
+4. Output a read-only review list; count is a use signal, not proof of value.
+
+=== note-reads-key-validity
+C: brain/note_reads.json
+D: Check that every key in note_reads.json names a path or glob that still matches something. Use this whenever read counts are cited for a note that may have moved.
+P: map-vs-territory (compare claims with what the code measures) x doc-truth (check shown names still exist) x VERIFY instrument validity domain
+1. Load keys from brain/note_reads.json.
+2. For each key run a glob match under brain/ with git ls-files or python pathlib.
+3. Report keys with zero matches, such as archived or renamed notes.
+4. State that a dead key still holds real past counts and should be flagged, not deleted.
+
+=== read-share-concentration
+C: brain/note_reads.json
+D: Measure how much of all note reads fall on the top few keys and whether new kinds of keys still appear. Use this whenever a few notes are said to carry the memory.
+P: heaps-saturation (are new kinds still arriving) x allometry (power-law exponent) x S7 counting function
+1. Sum counts in brain/note_reads.json and compute the share of the top 3 and top 10 keys.
+2. Fit count against rank on log axes; print exponent and residual.
+3. Note that CLAUDE.md and CONTEXT.md reads may be forced by the loader, which would inflate them.
+4. Report as S2 with the decider being a per-session read log.
+
+=== read-counts-delta
+C: brain/note_reads.json
+D: Compare note_reads.json between two git commits and report which keys rose, fell or vanished. Use this whenever someone asks what the brain actually read lately.
+P: ship-of-theseus (carry origins through git history) x diff-patch (unified diff of two texts) x VERIFY write check, run, read, then prose
+1. Pick two commits with git log --format='%h %cs' -- brain/note_reads.json.
+2. Extract both versions with git show and compare keys in python -I.
+3. Print rises, falls and removals with the numeric difference.
+4. A fall means the file was rewritten, not unread; say so in the report.
+
+=== read-count-vs-transcripts
+C: brain/note_reads.json
+D: Check a few note_reads.json counts against real Read calls found in session transcripts. Use this whenever the counts are used as evidence of what Claude actually opened.
+P: transcript-grep (regex search of tool inputs) x demand-scan (count per item from real asks) x HONESTY internal agreement is not external evidence
+1. Choose three keys from brain/note_reads.json, one high and two low.
+2. Use transcript-grep on the key's file name for Read tool inputs and count hits.
+3. Compare the counts and note the transcript date range covered.
+4. Report agreement, gap or CANT-TELL; do not tune the file to match.
+
+=== lineage-path-exists
+C: brain/_lineage.md
+D: Verify that each folder or file named in a lineage line still exists in the tree. Use this whenever the lineage map is cited to locate a bud.
+P: plan-vs-git (check each claimed item against git) x doc-truth (named things must still be real) x P2 grep before accusing
+1. Extract backticked paths from brain/_lineage.md with grep -o.
+2. Test each with ls or git ls-files under brain.
+3. Report FOUND, MOVED (name found elsewhere under brain/_archive) or GONE.
+4. A moved item is not an error because the brain may reorganize itself; list it only.
+
+=== lineage-append-only-check
+C: brain/_lineage.md
+D: Confirm that the lineage file only grew at the top and no old line was altered. Use this whenever the file is described as append only.
+P: additions-only-splice (add without changing an existing line) x chain-fork-guard (find append-only records two sides touched) x VERIFY cheapest falsifier first
+1. Run git log --format=%h -- brain/_lineage.md and take each consecutive pair.
+2. Run git diff on each pair and flag any removed or changed line.
+3. Check the date order newest on top by sorting the dates in the file.
+4. Report clean pairs and offending commits with sha.
+
+=== lineage-two-ledgers-cross
+C: brain/_lineage.md
+D: Compare the brain's idea lineage with the skill ledger and list items present in one and missing from the other. Use this whenever a new skill or idea batch should leave a birth record.
+P: lineage-ledger (one append-only birth record per skill) x iteration-finder (group drafts into families) x P2 grep the corpus
+1. Pull the names after "budded from" or "bred from" in brain/_lineage.md.
+2. Grep each name in skill-library/lineage-ledger/LINEAGE.jsonl.
+3. Print names only in one place; they are different scopes, so a gap is a question, not a failure.
+4. Send gaps to Max as a short list.
+
+=== loved-claim-sourcing
+C: brain/_lineage.md
+D: Tag each lineage line that says Max loved or asked for something with whether a quote backs it. Use this whenever the file credits Max for a choice.
+P: source-labels (REAL, IMAGINED, FABRICATED tags) x promise-ledger (grade statements against evidence) x HONESTY credit honestly
+1. Grep -n "loved\|Max:" brain/_lineage.md.
+2. For each hit search plans/MAX_QUOTES.json and brain/_decisions.md for matching words.
+3. Label REAL-quote, REAL-ruling or UNSOURCED.
+4. List unsourced credits for Max to confirm; do not rewrite the line.
+
+=== bud-versus-copy-overlap
+C: brain/_lineage.md
+D: Measure how much a budded child folder copies its parent, given Max said build on it and not copy. Use this whenever a lineage line says X budded from Y.
+P: petrie-seriation (compare files by distinct lines) x ship-of-theseus (how many parent lines survive in the child) x TRIAGE no verification theater
+1. Pick one line in brain/_lineage.md and resolve the child and parent folders.
+2. Hash every non-blank line of each file and count shared lines with sort and comm.
+3. Report shared share per file and the child lines that are new.
+4. High overlap is a hypothesis of copying, not a finding; decide with Max.
+
+=== decision-quote-trace
+C: brain/_decisions.md
+D: Match each dated row of brain/_decisions.md to a typed Max message or a DECISIONS.md D row. Use this whenever the brain's decision list is cited as Max's ruling.
+P: rule-provenance (find the message a rule came from) x transcript-grep (search tool inputs and results) x P2 grep the corpus first
+1. Read brain/_decisions.md; take the quoted text after "Max:" in each row.
+2. Search plans/MAX_QUOTES.json and DECISIONS.md with grep -n for its rarest words.
+3. Label each row QUOTED, RULED-IN-D or UNMATCHED with the line numbers.
+4. Never edit either file; send unmatched rows to Max.
+
+=== decision-row-shape-lint
+C: brain/_decisions.md
+D: Check that each decision row is one line, dated, newest on top and says who decided. Use this whenever a row is added to the brain's decision list.
+P: record-row-append (one numbered ledger row, number computed) x decision-renumber (land rows without losing or duplicating) x HONESTY fail-first
+1. Run grep -c '^- 20' brain/_decisions.md and compare with the number of nonblank body lines.
+2. Check dates descend with sort -c -r on the date prefix.
+3. Flag rows with no decider name and rows spanning two lines.
+4. Report line numbers only; changes to this file need Max's consent.
+
+=== decision-copy-drift
+C: brain/_decisions.md
+D: Compare the brain's own decision list against the root DECISIONS.md for the same topic and report disagreement. Use this whenever the two lists might say different things.
+P: map-vs-territory (a claim versus what is measured) x chain-fork-guard (two records touching the same fact) x TRIAGE DECISIONS.md wins
+1. For each row of brain/_decisions.md choose its topic word, such as "third memory".
+2. Run grep -n on that word in DECISIONS.md and in the global CLAUDE.md copy under brain/.
+3. Mark AGREES, DIFFERS or ABSENT and quote both lines.
+4. Where they differ DECISIONS.md is the source; report, do not edit.
+
+=== decision-claim-checks
+C: brain/_decisions.md
+D: Turn the factual statements inside a decision row into checks, such as committed, located at a path, on GitHub. Use this whenever a row says something exists or is done.
+P: status-honesty (flag done words with no receipt) x card-truth-check (run a card against today's code) x VERIFY write check, run, read
+1. Pick factual claims in brain/_decisions.md, for example the brain is committed and lives at C:\Autotrade\brain.
+2. Test each with git ls-files brain and git log -1 -- brain.
+3. Record the command output beside the claim.
+4. Claims with no available check are UNVERIFIABLE-AS-STATED, not true.
+
+=== unwritten-ruling-hunt
+C: brain/_decisions.md
+D: Find choices made in recent brain files that have no row in the brain's decision list. Use this whenever the brain restructures itself and nobody wrote the reason down.
+P: tacit-knowledge (repeated actions no rule mentions) x burn-the-map (separate what the log shows done from what was planned) x DRIFT honest ledger
+1. List recent changes with git log --since=7.days --name-status -- brain.
+2. For each moved or new top-level brain folder, grep brain/_decisions.md and brain/CLAUDE.md for its name.
+3. List structural changes with no matching row.
+4. These are candidate rows for Max; do not add them.
+
+=== catalog-head-schema
+C: brain/library/catalog.jsonl
+D: Learn the field layout of a very large JSONL catalog from a head sample only, with key frequency and empty rates. Use this whenever the 44 MB catalog must be described without reading it all.
+P: heaps-saturation (do new kinds still appear) x stream-quantiles (summaries without storing the stream) x VERIFY state the instrument validity domain
+1. Take head -n 2000 of brain/library/catalog.jsonl into the scratchpad.
+2. Count keys and empty values per key with python -I.
+3. Add a second sample from the middle using sed -n or tail to check the head is typical.
+4. Report both samples separately; the whole file is not claimed.
+
+=== catalog-url-twins
+C: brain/library/catalog.jsonl
+D: Group catalog rows that share a url or title into duplicate families, using a streaming pass. Use this whenever the catalog is counted or ranked and repeats could inflate it.
+P: union-find (disjoint sets with path compression) x iteration-finder (group drafts into families) x S4 cheap decider first
+1. Stream brain/library/catalog.jsonl line by line in python -I, keeping only url and title.
+2. Union rows sharing a normalised url or lower-cased title.
+3. Print family count, largest family and three examples.
+4. Memory is 3.9 GB, so keep only hashes, not rows.
+
+=== catalog-score-cutoff-flips
+C: brain/library/catalog.jsonl
+D: Measure how many catalog items enter or leave a selection when the score cutoff moves a little. Use this whenever a score threshold picks catalog items for reading.
+P: boundary-view (items in a band around a threshold) x cartogram (area by weight instead of count) x S1 hunt the mismatch
+1. Sample scores from brain/library/catalog.jsonl with a streaming pass and write them to the scratchpad.
+2. Pick a cutoff and a band of plus and minus a few score points.
+3. Count items inside the band and the share of selected items they form.
+4. Report flips; the score is the catalog's own number, not a quality measure.
+
+=== catalog-empty-field-share
+C: brain/library/catalog.jsonl
+D: Report how often license, authors and free_text_url are empty by source in the catalog. Use this whenever a use of catalog items depends on those fields being filled.
+P: extractor-coverage (what the extractor skipped) x evidence-only (keep the part carrying evidence, show the unsupported share) x P3 single point of failure
+1. Stream brain/library/catalog.jsonl in python -I and tally empty fields per source value.
+2. Print a table of source, rows, empty-license share and empty-authors share.
+3. State that an empty license means unknown, not free to use.
+4. Name the one field everything downstream relies on.
+
+=== catalog-year-age-bins
+C: brain/library/catalog.jsonl
+D: Bin catalog items by year in geometric age bins and show where the collection is thin or old. Use this whenever the catalog is said to be current or broad.
+P: historian-eye (date claims and flag staleness) x telephoto-compression (geometric age bins from now) x S7 counting function
+1. Stream the year field from brain/library/catalog.jsonl into a counter.
+2. Make bins by age 0-1, 1-2, 2-4, 4-8, 8-16, 16+ from 2026.
+3. Print count per bin and the count of missing years.
+4. Note items of type audio and text may date differently.
+
+=== quote-source-resolves
+C: plans/MAX_QUOTES.json
+D: Check whether each session and message id in the quote file can still be found in a transcript or commit on this PC. Use this whenever a quoted Max sentence is leaned on as a ruling.
+P: transcript-miner (read past transcripts through digests) x receipt-vault (seal exact inputs with hashes) x P2 grep the corpus first
+1. Load plans/MAX_QUOTES.json read-only and list session and message ids.
+2. Use transcript-grep on each id and on the quote's rarest words.
+3. Label FOUND-EXACT, FOUND-PARAPHRASE or NOT-ON-THIS-PC.
+4. Do not edit the file; it holds Max's words.
+
+=== quote-no-message-gap
+C: plans/MAX_QUOTES.json
+D: List quotes whose message id is empty or whose source is only a commit subject, and grade how much weight each can bear. Use this whenever a quote with weak provenance is cited.
+P: claim-status-labels (RAN, READ, RECALLED, NOT-ACCESSED labels) x status-honesty (flag status words without receipts) x GRADES a derived claim inherits its weakest input
+1. Parse plans/MAX_QUOTES.json and select entries with message equal to empty.
+2. Run git show on any commit sha named in source to see the subject.
+3. Label each entry READ-FROM-COMMIT or RECALLED.
+4. Grade any claim built on them no higher than the weakest label.
+
+=== quote-ruling-crosswalk
+C: plans/MAX_QUOTES.json
+D: Map each quote to the DECISIONS.md rows that cite it or are based on it, and list quotes that back no ruling. Use this whenever you need Max's exact words for a rule.
+P: decision-renumber (keep rows and numbers straight) x transcript-miner (rewrite rules from what Max wrote) x TRIAGE dependency tree
+1. Take the rarest words in each quote of plans/MAX_QUOTES.json.
+2. Run grep -n in DECISIONS.md for those words, and for the quote's date.
+3. List quote to D-number pairs and unpaired quotes.
+4. Pairing by words is a guess; mark the weak ones.
+
+=== quote-clock-order
+C: plans/MAX_QUOTES.json
+D: Check the quote timestamps for order, time zone sanity and agreement with the session dates they cite. Use this whenever a quote is used to date a ruling.
+P: cross-date (date a stretch against a dated master series) x historian-eye (date every claim and flag odd ones) x VERIFY instrument validity domain
+1. Extract timestamps from plans/MAX_QUOTES.json and test they parse as UTC ISO.
+2. Sort and list any pair out of order within one session.
+3. Compare with the dates of the matching commits via git log --format=%cI.
+4. Report offsets over a day as DISAGREES; a missing timestamp is OPEN.
+
+=== quote-scope-reading
+C: plans/MAX_QUOTES.json
+D: Read a short Max quote literally and list what the words could and could not authorise, before acting on it. Use this whenever a quote such as "delete the whole thing" is cited for an action.
+P: consent-scope (approved list versus the exact targets) x clean-slate (mask the solution, restate the requirement) x HONESTY credit honestly
+1. Copy the quote from plans/MAX_QUOTES.json and its surrounding commit message.
+2. Write what "the whole thing" refers to using only the source's own words.
+3. List the targets of the planned action and mark in-scope, out-of-scope, unclear.
+4. If two readings change the action, ask Max once.
+
+=== purpose-log-open-questions
+C: plans/PURPOSE_LOG.jsonl
+D: List purpose-log months whose answer is still null and say what each is waiting for. Use this whenever the monthly purpose check is due or a re-plan is considered.
+P: open-steps-sweep (sweep what remains before saying done) x max-inbox (items waiting on Max) x DRIFT honest ledger
+1. Parse plans/PURPOSE_LOG.jsonl with python -I.
+2. Print month, question and whether answer and asked_utc are null.
+3. Compare the latest month with today's date.
+4. Put null answers on Max's list; never fill an answer for him.
+
+=== purpose-two-no-trigger
+C: plans/PURPOSE_LOG.jsonl
+D: Test the log's stated rule that two no months in a row trigger a re-plan, and report whether it has fired. Use this whenever the purpose log gains a row.
+P: promise-ledger (grade a commitment against evidence) x pulse-census (liveness of rules that rot quietly) x GRADES name the decider and run it
+1. Read answers in order from plans/PURPOSE_LOG.jsonl.
+2. Scan for two consecutive "no" values and print the months.
+3. If rows are null, the rule cannot be tested; report CANT-TELL with the count.
+4. Any re-plan is chosen by Max, so only report.
+
+=== purpose-month-commit-link
+C: plans/PURPOSE_LOG.jsonl
+D: Fill a purpose-log month's commits field as a candidate list from git, without writing it in. Use this whenever the question is whether a month's work changed a decision.
+P: linkage-map (mine git history for coupled changes) x receipt-report (files are ground truth, answer first) x S4 cheap decider first
+1. Take the month from plans/PURPOSE_LOG.jsonl, for example 2026-10.
+2. Run git log --since and --until --oneline -- DECISIONS.md plans.
+3. Count D rows added using git diff on DECISIONS.md at the month's ends.
+4. Report shas and counts as a candidate for Max's answer.
+
+=== purpose-source-path-check
+C: plans/PURPOSE_LOG.jsonl
+D: Check that the source path named in each purpose-log row exists and says what the row claims. Use this whenever a log row points to a copied answer file.
+P: access-check (read-only probe of what is reachable) x card-truth-check (test a claim against today's files) x P2 grep before accusing
+1. Read the source field from plans/PURPOSE_LOG.jsonl.
+2. Strip the path from the parenthetical and test it with ls under plans/tools_session.
+3. If found, grep the question words in it.
+4. Report FOUND-MATCH, FOUND-DIFFERENT or MISSING; the raw branch head may be unfetched.
+
+=== purpose-vs-work-drift
+C: plans/PURPOSE_LOG.jsonl
+D: Tag a month's commits as OBJECT or META against the purpose-log question and print the drift ratio. Use this whenever the log asks whether the work served its purpose.
+P: over-the-shoulder (read as a stranger) x session-undertaker (judge from the tail only) x DRIFT tag turns and alarm at 3 META in a row
+1. Pin the goal with python skill-library/protocol-kit/scripts/pk.py anchor LOG "goal" using the month's question as the object.
+2. Tag each commit subject from git log with pk.py tag.
+3. Run pk.py ledger LOG and read the ratio and alarms.
+4. Tagging is judgment; report the tagger and do not self-score.
+
+=== lineage-parent-resolves
+C: skill-library/lineage-ledger/LINEAGE.jsonl
+D: Check that every parent named in the skill lineage ledger exists as a skill folder or an earlier ledger row. Use this whenever the ledger is used to explain where a skill came from.
+P: lineage-ledger (birth records with parents) x union-find (connect items into groups) x VERIFY second independent route
+1. Run python skill-library/lineage-ledger/lineage.py with its check command if present, else load LINEAGE.jsonl with python -I.
+2. Collect parents and test each against ls skill-library.
+3. Build components with union-find and list roots with no parent.
+4. Report missing parents with row counts; do not append to the ledger.
+
+=== lineage-operator-mix
+C: skill-library/lineage-ledger/LINEAGE.jsonl
+D: Count how skills were made by operator and test whether new operators still appear. Use this whenever someone claims one creation method works best.
+P: heaps-saturation (new kinds still arriving) x hapax-commands (shapes seen once) x S7 counting function
+1. Parse the operator field from skill-library/lineage-ledger/LINEAGE.jsonl.
+2. Normalise to the text before the first parenthesis and count.
+3. Run the saturation count by row order and list single-use operators.
+4. Counts show use, not quality; quality needs a blind test.
+
+=== lineage-never-used-descendants
+C: skill-library/lineage-ledger/LINEAGE.jsonl
+D: List ledger skills with no use in the transcripts, grouped by operator and parent. Use this whenever the question is which creation routes yield skills nobody calls.
+P: pulse-census (last use per skill) x demand-scan (which skills real asks would serve) x S1 hunt the mismatch
+1. Take skill names from skill-library/lineage-ledger/LINEAGE.jsonl.
+2. For each count Skill calls or typed slash names with transcript-grep.
+3. Group zero-use skills by operator and by parent.
+4. The transcript window is finite; state its dates and report only rates.
+
+=== lineage-chooser-split
+C: skill-library/lineage-ledger/LINEAGE.jsonl
+D: Compare skills chosen by Max with those chosen by Claude, and ask whether the two groups differ in later use. Use this whenever the chooser field is read as a quality signal.
+P: egregore-mailbox (collective belief with grades) x isotonic-calibration (honest outcome rates) x BLIND CALIBRATION spread plus overlap, two points are not a rate
+1. Count the chooser field in skill-library/lineage-ledger/LINEAGE.jsonl.
+2. Compute use rates per chooser group from transcripts.
+3. Print both rates, group sizes and the overlap of a bootstrap range.
+4. If groups are small, report OPEN; the chooser is not blind.
+
+=== lineage-date-order-check
+C: skill-library/lineage-ledger/LINEAGE.jsonl
+D: Check that no skill is born before a parent and that ledger dates run in order. Use this whenever a ledger row seems to cite a parent from the future.
+P: cross-cutting-check (a row may cite only what is defined above it) x topo-sort (order a dependency graph) x VERIFY cheapest falsifier first
+1. Load skill-library/lineage-ledger/LINEAGE.jsonl with python -I into skill to parents and date.
+2. Run Kahn ordering and report cycles.
+3. Report rows whose date is earlier than a parent's date.
+4. Print row numbers only; a backfilled row is explained, not fixed.
+
+=== ledger-tamper-seal
+C: skill-library/lineage-ledger/LINEAGE.jsonl
+D: Prove the lineage ledger was only appended to, using git history and a hash of each earlier prefix. Use this whenever the ledger is cited as an unbroken record.
+P: blockchain-decisions (tamper evidence for a table) x write-ahead-log (append-only records with checksums) x VERIFY second independent route
+1. List commits with git log --format=%h -- skill-library/lineage-ledger/LINEAGE.jsonl.
+2. For each consecutive pair, check the older file is a byte prefix of the newer using git show and cmp.
+3. Report any pair that fails with sha.
+4. A pass shows append only for committed states, not for edits between commits.
+
+=== graveyard-cause-tally
+C: GRAVEYARD.md
+D: Tally how many killed ideas each of the four named deaths accounts for, with every count taken from the file. Use this whenever the graveyard is summarised or a new kill is classified.
+P: immune-memory (remember seen failures so repeats are known) x intrusive-thought (phrases recurring across sections) x TRIAGE all counts always reported
+1. Read the headings in GRAVEYARD.md with grep -n '^#'.
+2. Count bullets or rows under each death using grep -c on line ranges.
+3. Run python skill-library/protocol-kit/scripts/pk.py tally on a kill log if one exists.
+4. Report counts with line numbers; do not add new graves.
+
+=== graveyard-repeat-idea-check
+C: GRAVEYARD.md
+D: Compare a new idea against the graveyard before work starts and report any buried twin. Use this whenever a new strategy or study idea is proposed.
+P: immune-memory (known versus alien) x atavism-check (what was deleted and came back) x P1 search the standard name, not your phrasing
+1. Write the idea in the standard names of its method, not your own words.
+2. Grep -in each name and its synonyms in GRAVEYARD.md and plans/PLAN.md via plans/PLAN_TOC.md.
+3. Compare the death cause given with the new idea's conditions.
+4. Report TWIN, NEAR or NONE; Max decides whether to reopen.
+
+=== graveyard-number-trace
+C: GRAVEYARD.md
+D: Check that each number in the graveyard has a file or run named beside it and that the source says the same. Use this whenever a graveyard figure is quoted in a report.
+P: numbers-pass (numbers must appear in their source output) x receipt-vault (seal inputs and re-run command) x HONESTY no numbers from memory
+1. Run python skill-library/protocol-kit/scripts/pk.py numcheck GRAVEYARD.md on the named source files.
+2. List numbers found in no source, with line numbers.
+3. For a few, open the named file slice and read the figure.
+4. Report TRACED, UNTRACED and MISMATCH counts; do not fix the file.
+
+=== graveyard-reopen-evidence
+C: GRAVEYARD.md
+D: Ask for each grave whether the data or rule that killed it has changed since, and mark ones worth a new look. Use this whenever the data sources change or Max reopens a research line.
+P: fog-of-war (stale versus freshly observed) x plan-vs-git (check each claimed state against git) x S4 cheap-decider first
+1. Note each grave's date and data source from GRAVEYARD.md.
+2. Compare with git log -1 on LIVE_DATA_STATUS.md and the named data files.
+3. Mark UNCHANGED, DATA-CHANGED or RULE-CHANGED.
+4. Changed ones become OPEN-WITH-DECIDER for Max; nothing gets resurrected here.
+
+=== graveyard-wording-gate
+C: GRAVEYARD.md
+D: Scan the graveyard and new grave entries for wording that claims profit or tradability or says a result is new or proven. Use this whenever a grave entry is written or edited.
+P: status-honesty (flag status words with no receipt) x evidence-only (keep what carries evidence) x HONESTY beauty is not evidence
+1. Run python skill-library/protocol-kit/scripts/pk.py overclaim GRAVEYARD.md.
+2. Grep -in "profitable\|tradable\|proven\|new" GRAVEYARD.md for other hits.
+3. For each hit show whether a source sits on the same line.
+4. Propose neutral wording separately; do not edit the file.

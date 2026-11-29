@@ -1,0 +1,2394 @@
+[
+{
+"key": "null-tournament",
+"source": "K1 AT\\experiments\\null_tournament.py",
+"group": "K",
+"mate": false,
+"instr": "Null tournament (experiments/null_tournament.py). List every p-value or significance claim in this object and the null it relies on. For each, say whether a null with known false-positive rate and power was ever run on worlds with known truth, and name any claim with none.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "fox-cheat-twins",
+"source": "K10 ALG\\tools\\fox.py",
+"group": "K",
+"mate": false,
+"instr": "Fox (register K10). Find the shortcuts by which this object could pass a check without doing the work. For each, write a clean twin that does the work honestly and print whether a check could tell the cheat from the twin.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "critical-pairs",
+"source": "K11 AT\\tv-blend\\tools\\critical_pairs.py",
+"group": "K",
+"mate": false,
+"instr": "Critical pairs (tv-blend/tools/critical_pairs.py). List every pair of rewrite or transformation rules in this object that can apply to the same input. Rewrite each overlap both ways to depth 3 and report pairs that fail to rejoin, as hints of a missing law.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "effort-relief-trial",
+"source": "K13 AT\\experiments\\effort_relief_trial.py",
+"group": "K",
+"mate": false,
+"instr": "Effort-relief trial (experiments/effort_relief_trial.py). State what extra layer, step or part this object adds. Design a paired, pre-registered comparison with and without it, name the result that would show it is not worth building, and report whether any such comparison exists.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "decorative-check",
+"source": "K14 AT\\skill-library\\decorative-check\\SKILL.md",
+"group": "K",
+"mate": false,
+"instr": "decorative-check (skill-library/decorative-check/SKILL.md). Build a flat baseline that ignores this object's special structure. Compare outputs and label each part EARNS-ITS-KEEP, DECORATIVE or SUSPECT-LEAK, citing the line behind each label.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "static-meta-refusal",
+"source": "K15 AT\\tv-blend\\notes\\P10_static_meta.md:10",
+"group": "K",
+"mate": false,
+"instr": "static_meta (tv-blend/notes/P10_static_meta.md). Derive from this object's structure alone what it will be, its lag and its warm-up. List every case the structure shows will fail or be meaningless, so each could be refused before any run.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "commit-reveal-wager",
+"source": "K17 LW\\5\\toolkit_gradeC.zip :: toolkit/wager.py; SP\\THE_MATHEMATICS_ONE_FILE71.md:640; PL zip SESSION_BUNDLE_2026-09-02 (1).zip",
+"group": "K",
+"mate": false,
+"instr": "Commit-reveal wager (register K17). Find each prediction or claim in this object. Check whether it was fixed (hashed or dated) before the result it predicts, count those that were and were not, and list any killed claim with where it was killed.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "constant-screen",
+"source": "K19 LW\\5\\constant_forge.py; G_HUNT_DECISION_TREE.md",
+"group": "K",
+"mate": false,
+"instr": "Constant forge and G-Hunt Decision Tree (register K19). List each formula or constant match this object claims. Screen each for dimensional consistency, numeric closeness against the stated digits, and circularity, and print a pass or fail per formula with the reason.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "autopsy-luck-share",
+"source": "K2 AT\\tv-tests\\harness\\autopsy.py",
+"group": "K",
+"mate": false,
+"instr": "Autopsy (tv-tests/harness/autopsy.py). Count how many variants this object chose its best from. Compute how much of the best result is explained by luck of selection, by deflation, overfit probability and cost fragility, and state what remains.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "prompt-fusion-battery",
+"source": "K20 PL\\Ai physics rules\\Multisystems5\\grand_kernel_checks.py",
+"group": "K",
+"mate": false,
+"instr": "grand_kernel_checks.py (register K20). Split this object into its separate prompts or attacks and run them independently against it. Report which attacks fail and whether each failure sits in the object or in the checker itself.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "check-ratchet",
+"source": "K21 FM\\pursuit_checks 129.py",
+"group": "K",
+"mate": false,
+"instr": "Check ratchet (register K21). Compare successive copies or sections of this object. Count the checks added at each step and list the claims each added check fossilized, then name any check that was dropped.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "duplicate-skill-gate",
+"source": "K24 GIT\\...\\scripts\\validate.py",
+"group": "K",
+"mate": false,
+"instr": "validate.py quality gate (scripts/validate.py). Test this object against the quality gate: required headings, 32 KiB size cap, and more than 25 percent verbatim overlap with any other skill. Print each measure and name the closest duplicate.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "ablation-earn-free-cost",
+"source": "K3 SL\\skill-maestro\\maestro.py; references\\LEARNING_LIMITS_2026-10-22.md",
+"group": "K",
+"mate": false,
+"instr": "Ablation (skill-maestro/maestro.py). Remove each part of this object in turn. Label every part EARN, FREE or COST by what the output loses, and propose the kill list and the thinnest version that keeps the earners.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "plant-and-rent",
+"source": "K4 AT\\tools\\plant.py; AT\\tv-core\\tv_core\\rent.py",
+"group": "K",
+"mate": false,
+"instr": "Plant and rent (tools/plant.py). Find rules in this object that no existing test would feel breaking. Plant a violation of each, report whether anything fails, and bill each rule RECEIPTED or DORMANT.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "decision-lab-paired",
+"source": "K5 AT\\tv-lab\\lab\\conditions.py, score.py",
+"group": "K",
+"mate": false,
+"instr": "Decision lab (tv-lab/lab/conditions.py). Design a paired text-in, text-out comparison of this object with and without it, with inputs hash-locked before running. State the causal effect it should show and the result that would count as none.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "synergy-test",
+"source": "K6 AT\\tv-tests\\harness\\synergy.py",
+"group": "K",
+"mate": true,
+"instr": "Synergy test (tv-tests/harness/synergy.py). Compare each object alone against the two combined. Report whether the combination adds beyond the better one alone, or whether the pairing is refuted. The other object:",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "rot-alarm",
+"source": "K7 AT\\tools\\rot_watch.py; AT\\nodules\\",
+"group": "K",
+"mate": false,
+"instr": "Rot alarm (tools/rot_watch.py). List the results or rules in this object that were checked once and never again. Design a sequential watch (e-process plus changepoint) valid under nightly peeking, and say what drift would retire each.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "dont-breed-here-map",
+"source": "K8 AT\\tv-forge\\forge\\atlas.py",
+"group": "K",
+"mate": false,
+"instr": "Null atlas (tv-forge/forge/atlas.py). Group the entries of this object into families. For each family count attempts and survivors, and print a map of families where breeding has produced nothing beyond a null, labelled do not breed here.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "metaphor-to-algorithm",
+"source": "MT1 AT\\skill-library\\metaphor-to-algorithm\\SKILL.md",
+"group": "MT",
+"mate": false,
+"instr": "metaphor-to-algorithm (skill-library/metaphor-to-algorithm/SKILL.md). Take each metaphor or borrowed name in this object. Reduce it to the algorithm it names in one line, check whether the library already has it, and label it BUILD or FOLD INTO.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "exam-the-prompt",
+"source": "MT4 AT\\skill-library\\prompt-exam\\scripts\\exam.py; AT\\brain\\library\\skill-finder-exam\\",
+"group": "MT",
+"mate": false,
+"instr": "prompt-exam and finder-exam (skill-library/prompt-exam/scripts/exam.py). Write an exam of five questions that only a reader who followed this object correctly could answer. Answer them from its text alone, score the result, and list which questions it fails to settle.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "owed-operations",
+"source": "OR1 LW\\WORKfromcrosspolinatinionnetwork\\quality_network.py",
+"group": "OR",
+"mate": false,
+"instr": "quality_network.py (quality_network.py). For each file in this object, list which of eight ordered operations (read, check, test, cross, repair and so on) it still owes. Print the single top next action and the order of the queue.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "priced-whatif-backtest",
+"source": "OR10 AT\\tools\\token_backtest.py",
+"group": "OR",
+"mate": false,
+"instr": "Token backtest (tools/token_backtest.py). Pick a change to how this object is run and price it in tokens. Replay recorded runs under the change, with a train and test split, and report the saving on the held-out part.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "bus-and-receipts",
+"source": "OR11 AT\\tools\\bus.py (REACTIONS map); AT\\tools\\receipt.py",
+"group": "OR",
+"mate": false,
+"instr": "bus.py and receipt.py (tools/bus.py). List every trigger or event in this object and the reactor it should start. Check each result for a citable receipt, and print triggers with no reactor and results with no receipt.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "router-coverage",
+"source": "OR12 AT\\.claude\\skills\\librarian\\find.py; AT\\brain\\ask.py; AT\\brain\\index_notes.py",
+"group": "OR",
+"mate": false,
+"instr": "Finder, ask and index (skill-library/librarian/find.py). Pick ten items this object holds and write the question each should answer. Run the router or finder on each question and report how many it returns first, and which it misses.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "first-yes-router",
+"source": "OR13 GIT\\benai-effort-optimizer\\...\\hooks\\register.tsx:176",
+"group": "OR",
+"mate": false,
+"instr": "First-yes router (register.tsx). List the ordered questions this object asks and stop at the first yes. Run ten real inputs through them, print which question fires, and flag questions that never fire or always fire.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "one-source-compile",
+"source": "OR14 GIT\\scientific-agents-main\\...\\scripts\\build.py",
+"group": "OR",
+"mate": false,
+"instr": "One-source compiler build.py (scripts/build.py). Identify the single source this object is built from and every format derived from it. Diff each derived copy against a fresh build from the source and list any that drifted.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "pollination-graph",
+"source": "OR2 WCN\\crosspollination_protocol.py; CROSS_POLLINATION_B176_B182.md; CROSSPOLLINATION_PROTOCOL_ELEVATED.md",
+"group": "OR",
+"mate": false,
+"instr": "Pollination graph (crosspollination_protocol.py). Build the graph of dependency, recurrence and verdict edges among this object's parts. Print hubs and orphans, and list any promised edge that no code ever creates.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "falsifier-first-network",
+"source": "OR3 AMP\\build_xnet.py (also WCN\\)",
+"group": "OR",
+"mate": false,
+"instr": "build_xnet.py (register OR3). List each node in this object with its test and its falsifier written before the test. Rank nodes with no falsifier last, and print the queue with counts of tested and untested nodes.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "modgen-score",
+"source": "OR4 AT\\tv-core\\tv_core\\modgen.py",
+"group": "OR",
+"mate": false,
+"instr": "modgen (tv-core/tv_core/modgen.py). List candidate modifications to this object. Score each on five stated criteria, refuse any that needs a human gate or weakens a safeguard, and print the refusals with the reason beside the ranked queue.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "cross-venue-resolver",
+"source": "OR6 AT\\experiments\\nerve_center.py",
+"group": "OR",
+"mate": true,
+"instr": "Nerve center (experiments/nerve_center.py). Resolve entities across the two objects: list pairs that name the same thing differently, score each pair forward against later records, and print candidates for review without accepting any. The other object:",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "curator-intake",
+"source": "OR7 ALG\\tools\\curate.py",
+"group": "OR",
+"mate": false,
+"instr": "Curator inbox (tools/curate.py). Validate this object as a dropped card or register before any data is seen: required fields present, each claim registered with its test, nothing referring to results. Print every failure.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "maestro-ledger",
+"source": "OR8 AT\\skill-library\\skill-maestro\\maestro.py; AT\\shared\\skill-maestro\\ledger.jsonl",
+"group": "OR",
+"mate": false,
+"instr": "Skill maestro (skill-library/skill-maestro/maestro.py). Read this object's ledger of chosen skills. Count by lane, compute the debt of agenda items never served, and list what the agenda says should have run but did not.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "trigger-collisions",
+"source": "OR9 AT\\tv-ledger\\SUTRA.md, AT\\tv-ledger\\rules\\",
+"group": "OR",
+"mate": false,
+"instr": "Sutra prover (tv-ledger/SUTRA.md). Take the trigger words of every skill in this object. Prove, or show by search, which pairs always fire together and should merge, and which input classes fire none and reveal a missing skill.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "apprentice-chores",
+"source": "RF1 AT\\experiments\\apprentice.py",
+"group": "RF",
+"mate": false,
+"instr": "Apprentice (experiments/apprentice.py). Find a chore in this object that needs no model. Learn it from its examples with a simple rule, then run a shuffled-label twin; report EXAM_BROKEN if the twin scores as well.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "intake-and-lint",
+"source": "RF2 AT\\skill-library\\skill-foundry\\foundry.py; skill-lint\\scripts\\slint.py",
+"group": "RF",
+"mate": false,
+"instr": "Skill foundry and skill-lint (skill-library/skill-foundry/foundry.py). Run intake and lint checks on this object as a library entry: required sections, size, name clash, trigger clarity. Print each failed check with the line it concerns.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "sleep-consolidation",
+"source": "RG1 AT\\brain\\sleep.py; AT\\brain\\sleep.ps1; AT\\brain\\_sleep\\",
+"group": "RG",
+"mate": false,
+"instr": "Sleep pass (brain/sleep.py). List the tracked paths this object consolidates and recompute its roots over them. Report paths added, changed or missing since the last pass and each refusal with its reopen condition.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "yield-by-method",
+"source": "RM1 AT\\skill-library\\lineage-ledger\\lineage.py; AT\\tv-forge\\forge\\lifecycle.py",
+"group": "RM",
+"mate": false,
+"instr": "Lineage ledger and lifecycle (skill-library/lineage-ledger/lineage.py). Read the birth rows of this object. Tabulate survivors by operator or chooser, show the yield rate with counts, and name the method that deserves more breeding and the one that deserves none.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "belnap-rule-ledger",
+"source": "RM2 AT\\plans\\beyond_the_plan_2026-10-13\\belnap_rules.py",
+"group": "RM",
+"mate": false,
+"instr": "Belnap rule ledger (plans/beyond_the_plan_2026-10-13/belnap_rules.py). List every rule in this object and mark it TRUE, FALSE, BOTH or NEITHER by the evidence. Refuse untracked rules and show each contradiction kept as a transformed rule.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "immune-antibody-sweep",
+"source": "RM3 SGF\\SELF_CORRECTION_SUITE.py",
+"group": "RM",
+"mate": false,
+"instr": "Immune sweep (register RM3). List each incident this object records and the check written for it. Run each check, report the ones that no longer fire, and list incidents with no antibody.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "hash-chain-audit",
+"source": "RM4 AT\\shared\\*.chain.jsonl",
+"group": "RM",
+"mate": false,
+"instr": "Shared hash chains (shared/registry.chain.jsonl). Verify this hash chain end to end: each row links to the prior hash, nothing reordered. Count rows, report the first break if any, and list chains that exist but hold zero rows.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "protocol-space-scan",
+"source": "SD1 AT\\fleet\\fleet\\protocols.py",
+"group": "SD",
+"mate": false,
+"instr": "Fleet protocol space (fleet/fleet/protocols.py). Enumerate the table points of this object's protocol space. Score every point, find unnamed points that beat the named ones, and list them as birth candidates with the margin.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "blend-grammar-sample",
+"source": "SD10 AT\\tv-blend\\tv_blend\\grammar.py",
+"group": "SD",
+"mate": false,
+"instr": "Blend grammar (tv-blend/tv_blend/grammar.py). Sample new shapes uniformly from this object's grammar and count how many are distinct. Report how many are already present in the library and how many are unbiased new shapes.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "nodule-combinations",
+"source": "SD11 AT\\nodules\\README.md; SLOPplans\\local\\nodules",
+"group": "SD",
+"mate": false,
+"instr": "Nodules (nodules/README.md). List the standalone blocks in this object and every untried pairing of them. Fingerprint each result by minhash, kill duplicates, and report how many unplanned combinations survive.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "lsystem-scaffold",
+"source": "SD12 AT\\skill-library\\lsystem-grow-structure\\SKILL.md",
+"group": "SD",
+"mate": false,
+"instr": "lsystem-grow-structure (skill-library/lsystem-grow-structure/SKILL.md). Reduce this object to one line, then grow a plan scaffold from it by symbol rewriting. Report the blow-up rate per step and where the scaffold stops matching the object.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "protocol-skill-forge",
+"source": "SD13 AT\\brain\\ideas\\2026-11-01_protocol-skills\\forge.py",
+"group": "SD",
+"mate": false,
+"instr": "forge.py (brain/ideas/2026-11-01_protocol-skills/forge.py). Count the skills this forge made from its source texts. Map each skill back to the sentence it came from and list source sentences that yielded none and skills with no source.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "exponent-perturb",
+"source": "SD3 LW\\6\\gen1_perturb.py",
+"group": "SD",
+"mate": false,
+"instr": "Generation Engine 1 gen1_perturb.py (register SD3). Rebuild each key equation in this object and deform one exponent or coefficient at a time. Report which stay rigid identities and which reveal a hidden one-parameter family.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "shallow-probe-families",
+"source": "SD4 LW\\6\\SESSION_BUNDLE_20260904 (9).zip :: gen/gen2_massive.py",
+"group": "SD",
+"mate": false,
+"instr": "Generation Engine 2 gen2_massive.py (register SD4). Run a shallow probe on this object across six families of structure. Rank leads and sequences by what they return, and name which four deserve a deeper follow-up.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "prediction-chain",
+"source": "SD5 LW\\6\\gen6_duality.py (gen3, gen4 in same zip as SD4)",
+"group": "SD",
+"mate": false,
+"instr": "Prediction chain gen3-gen6 (register SD5). Fit this object, extend it past its data, and commit a prediction with its falsifier before computing. Report the prediction, the falsifier, and any duality to a known object.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "benign-calculation",
+"source": "SD6 LW\\6\\twelve_and_seven.py, followups.py",
+"group": "SD",
+"mate": false,
+"instr": "Benign calculations (register SD6). Pick a deliberately small calculation about this object (determinants, small cases, counts to ten). Run it and report any surprise that the general theory did not predict.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "sequence-identify",
+"source": "SD7 LW\\6\\SESSION_BUNDLE_20260904 (9).zip :: audit3/n4_methods.py",
+"group": "SD",
+"mate": false,
+"instr": "Method battery n4_methods.py (register SD7). Extract any integer sequence in this object. Try holonomic guessing, Hankel and continued-fraction signatures, and orbit tests, and report which method identifies it or that none does.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "founding-sentence-formalize",
+"source": "SD8 LW\\6\\SESSION_BUNDLE_2026-09-04.zip :: inspiration_round3.py",
+"group": "SD",
+"mate": false,
+"instr": "Founding-sentence formalizer (register SD8). Quote the founding sentence of this object. Give it a named mathematical home with a theorem and a falsifier, and say what result would show the sentence has no such home.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "blind-name-vs-body",
+"source": "SN10 AT\\tv-forge\\forge\\blind.py, drills.py; AT\\SESSION_DUMPS\\04_COMMAND_SURFACE.md",
+"group": "SN",
+"mate": false,
+"instr": "Blind foundry and drills (tv-forge/forge/blind.py). Hide the name of this object and judge its body alone, then hide the body and judge the name alone. Report which carries it, with a leakage gauge of what the hidden part still reveals.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "voices-neff",
+"source": "SN11 AT\\tv-screener\\screener\\voices.py, tv-tests\\harness\\sketches.py",
+"group": "SN",
+"mate": false,
+"instr": "Voices (tv-screener/screener/voices.py). Count how many truly independent voices this object's members make. Compute the effective number from their overlaps, print merge lists, and list empty regions that no member covers.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "phase-not-skill",
+"source": "SN12 AT\\tv-shapes\\shapes\\hyper.py",
+"group": "SN",
+"mate": false,
+"instr": "Hypercube (tv-shapes/shapes/hyper.py). Vary this object's settings over a grid and report whether any effect comes from the setting phase rather than the object. Classify each result as plateau or spike.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "learning-convergence",
+"source": "SN13 AT\\blocks\\coupling.py",
+"group": "SN",
+"mate": false,
+"instr": "Coupling (blocks/coupling.py). Run the object's learning from several different starts. Report whether the end states agree or depend on the start, and count how many runs each cost.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "corpus-honest-baseline",
+"source": "SN14 LW\\6\\run_all.py",
+"group": "SN",
+"mate": false,
+"instr": "Corpus harness run_all.py (run_all.py). Dedupe the scripts in this object by hash, run each one, and classify the outcome. Print the honest baseline count next to the claimed count.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "premise-scan",
+"source": "SN15 LW\\5\\premise_scanner.py (also zip toolkit/premise_scanner.py)",
+"group": "SN",
+"mate": false,
+"instr": "premise_scanner.py (premise_scanner.py). Scan the text of this object for hedges, unlabelled equations, and 'therefore' steps whose premise is unstated. Print each with its line and the missing premise.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "deep-fail-rerun",
+"source": "SN16 LW\\6\\sweep_deepfail.py",
+"group": "SN",
+"mate": false,
+"instr": "sweep_deepfail.py (sweep_deepfail.py). Rerun every script in this object and compare exit status and output with what stderr scanning would flag. List failures that a scan of stderr alone would miss.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "repo-metaphor-counts",
+"source": "SN18 AT\\skill-library\\metaphor-questions\\SKILL.md",
+"group": "SN",
+"mate": false,
+"instr": "metaphor-questions (skill-library/metaphor-questions/SKILL.md). Answer one metaphor about this object with counts: keystone species, bleeding, load-bearing, dead. Print the numbers and name the refactor target, the load-bearing parts and the dead parts.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "oddity-scan",
+"source": "SN2 ALG\\src\\algo_lab\\oddities.py",
+"group": "SN",
+"mate": false,
+"instr": "Oddity scan (src/algo_lab/oddities.py). Scan this object for effects around round numbers, boundaries and settlement points. Test candidate effects with causal features only under Holm correction, and report how many survive.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "absence-signal",
+"source": "SN3 AT\\experiments\\sketches\\2026-10-10_absence_signal.py",
+"group": "SN",
+"mate": false,
+"instr": "Absence signal (experiments/sketches/2026-10-10_absence_signal.py). List what this object should contain by its own pattern but does not. Compare each absence with a matched null and report which are signals of the dog that did not bark.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "selection-vs-earning",
+"source": "SN4 AT\\experiments\\cscv_signature.py",
+"group": "SN",
+"mate": false,
+"instr": "CSCV signature (experiments/cscv_signature.py). Place this object's results in four cells: selected or not, earning or not. Report the counts per cell and whether a common premium, not selection skill, explains the pattern.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "false-pass-causes",
+"source": "SN5 AT\\experiments\\false_pass_namer.py",
+"group": "SN",
+"mate": false,
+"instr": "False-pass namer (experiments/false_pass_namer.py). List the passes this object reports. For each, test whether a named cause of false passes could explain it, and print the cause or state that none fits.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "narrative-sir",
+"source": "SN6 AT\\experiments\\sketches\\2026-10-10_narrative_sir.py",
+"group": "SN",
+"mate": false,
+"instr": "Narrative SIR (experiments/sketches/2026-10-10_narrative_sir.py). Fit a susceptible-infected-removed curve to how this object's idea or topic spreads over time. Report R0 and the peak date, and compare the forecast with the data after the fit window.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "stated-vs-revealed",
+"source": "SN7 AT\\experiments\\sketches\\2026-10-10_stated_vs_revealed.py",
+"group": "SN",
+"mate": false,
+"instr": "Stated vs revealed (experiments/sketches/2026-10-10_stated_vs_revealed.py). Compare the trigger this object states with the situations where it was actually used. Label each use FAITHFUL or DRIFTED, with counts and one example of each.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "hindsight-blind-spots",
+"source": "SN8 SL\\skill-maestro\\hindsight.py",
+"group": "SN",
+"mate": false,
+"instr": "Hindsight (skill-maestro/hindsight.py). List the items the chooser picked that its description words could not see. Label each REACHED, BLIND or GONE and print the words involved, without applying them.",
+"via": "reactors_chunk_1.json"
+},
+{
+"key": "finder-blind-spots",
+"source": "SN9 AT\\tv-tests\\harness\\finder_fox.py",
+"group": "SN",
+"mate": false,
+"instr": "Finder-fox (tv-tests/harness/finder_fox.py). List the blind spots of the finder that produced or ranks this object: cases it could never surface. Count them and write each gap as a one-line skill brief. Report zero if you cannot name one.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "base-rate-subtraction",
+"source": "TR1 AT\\tv-tests\\harness\\evolve.py",
+"group": "TR",
+"mate": false,
+"instr": "Evolve loop (tv-tests/harness/evolve.py). Compute the base rate of this object's trigger: how often it fires or wins with no operator at all. Subtract it from the reported result and say whether anything remains. Popularity alone earns nothing.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "odd-ranking-duel",
+"source": "TR2 AT\\tv-blend\\tv_blend\\wacky\\",
+"group": "TR",
+"mate": false,
+"instr": "Wacky bench (tv-blend/tv_blend/wacky/). Rank the items inside this object by pairwise Elo duels instead of plain score. Report where the order differs from the plain order, then write a PROMOTED IF: line for the top item.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "two-notation-merge",
+"source": "TR3 AT\\skill-library\\creole-from-two-tongues\\SKILL.md",
+"group": "TR",
+"mate": true,
+"instr": "Creole-from-two-tongues (skill-library/creole-from-two-tongues/SKILL.md). Merge the rule notations of the two objects into one tree. List every rewrite that changed the rule, each with a counterexample input. The other object:",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "stage-ladder",
+"source": "TR4 AT\\skill-library\\metamorphose\\SKILL.md",
+"group": "TR",
+"mate": false,
+"instr": "Metamorphose (skill-library/metamorphose/SKILL.md). Place this object on the ladder lead, candidate, registered, scored, play. Name its stage, and list each skipped stage with the missing evidence. Refuse to place it past a stage with no record.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "one-word-mutation",
+"source": "TR5 AT\\skill-library\\meaning-drift\\SKILL.md",
+"group": "TR",
+"mate": false,
+"instr": "Meaning-drift (skill-library/meaning-drift/SKILL.md). Make five one-word mutations of the central claim of this object. Quote before and after, and list which small edits changed the claim and which did not.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "hostile-referee",
+"source": "K25 SP\\ProtocolFavorites\\REFEREE_PROMPT_GRADE_C.txt",
+"group": "K",
+"mate": false,
+"instr": "Hostile Referee (register K25). Strip all author prose from this object, leaving only scripts and numbers. Write the strongest attack a reader told to kill it would make, and say whether the object survives it.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "suspend-and-restore",
+"source": "K26 SP\\ProtocolsforclaudeWORK\\RECURRENCE_ENGINE_FULL_DOCUMENTATION 2.md; ALG\\feed\\project\\STATE_PACKET_RECURRENCE_ENGINE.md",
+"group": "K",
+"mate": false,
+"instr": "Recurrence engine (register K26). Name one protection in this object, suspend it on paper, attack one candidate it guarded, then restore it. Report whether the attack succeeded. A clean negative is a valid result.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "search-grep-stress",
+"source": "K29 SP\\Protocols2\\THREE_PROTOCOLS_RUN.md",
+"group": "K",
+"mate": false,
+"instr": "Search-Open-Stress (register K29). Search real names for this object's main claim, grep the project's own files for the same claim, and count hits. Then stress the one assumption both searches share.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "transport-ratio",
+"source": "K30 SP\\CP_RUN.md:44",
+"group": "K",
+"mate": false,
+"instr": "Transport-ratio instrument (register K30). Name the shared-cause model linking two quantities in this object. Find a ratio the model fixes with no free parameter, compute it from the data, and say whether it disagrees.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "per-item-kill",
+"source": "K31 FM\\kill_100_perspectives 7.md; kill_manifest.md",
+"group": "K",
+"mate": false,
+"instr": "Hundred kills (register K31). List the items of this object and give each a kill verdict with one reason. Count survivors. Then write five kill specs that a stranger could run without reading the object.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "heir-executioner",
+"source": "K32 FM\\death_certificate_final.md; C:\\SLOPOG\\Claude8\\files (6)\\mark_XI_crossing_response.md",
+"group": "K",
+"mate": false,
+"instr": "Kill at birth (register K32). Name this object's flagship claim and state the strongest kill at full strength. Then check whether any successor names its executioner before it is written. Report successors with none.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "s2-cheap-test",
+"source": "K34 AOP26:724",
+"group": "K",
+"mate": false,
+"instr": "Decider rule (register K34). For each claim in this object graded S2 or equivalent, write the cheapest falsifying experiment and its cost. List the S2 claims for which none exists.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "findings-count-audit",
+"source": "K35 AOP26:94",
+"group": "K",
+"mate": false,
+"instr": "Adversarial audit (register K35). Audit this object and score the audit by findings: list each defect with its location and count them. A zero count is valid only with a list of what was checked.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "permission-needs-check",
+"source": "K36 CPR\\PROTOCOL_SOURCE_110_edit_here.txt:8",
+"group": "K",
+"mate": false,
+"instr": "Autonomy-rigor coupling (register K36). Find each open-ended or permissive instruction in this object. For each, state the verification pass it should trigger and whether one exists. Count permissions with no pass.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "true-by-construction",
+"source": "K37 WCN\\CROSS_POLLINATION_SETTINGS.md C08",
+"group": "K",
+"mate": false,
+"instr": "Triviality audit (register K37). For each hit or positive result in this object, test whether random or scrambled inputs would produce it too. Count the hits that are true by construction.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "forced-firing",
+"source": "K40 LW\\4\\CROSS_POLLINATION_PLANS.md",
+"group": "K",
+"mate": false,
+"instr": "Forced firing (register K40). Inject a case that should trigger each rule or guard in this object and report whether it fires. List guards that have never refused anything.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "basis-escape",
+"source": "K41 LW\\4\\CROSS_POLLINATION_PLANS_2.md",
+"group": "K",
+"mate": false,
+"instr": "Basis attack (register K41). Find the list or basis this object claims is complete. Search for one item that escapes it and print the item, or report that none was found after stating what you tried.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "demote-to-classical",
+"source": "K42 WCN\\ERRATA_sign_law_and_levinson.md",
+"group": "K",
+"mate": false,
+"instr": "Demotion (register K42). For the headline result of this object, search for an earlier classical statement of it. Downgrade it to classical if found, and print the first point where the two disagree.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "recompute-pinned",
+"source": "K43 AMP\\cross_ai_recert_checks.py",
+"group": "K",
+"mate": false,
+"instr": "Second witness (register K43). List every number this object pins. Recompute each on your own instrument from the raw data and print the ones that disagree beyond rounding.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "negative-collision",
+"source": "K44 MP\\ProtocolsforclaudeWORK\\MODULAR_HARNESS_03_PATTERNED_CROSS_REFERENCE.md",
+"group": "K",
+"mate": false,
+"instr": "Forced collision (register K44). List each trigger in this object and check whether it was compared against negatives. Mark every trigger with no such comparison as discarded and count them.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "flip-invariant-crossing",
+"source": "K46 LW\\2\\DISCOVERY_MAP.md:79",
+"group": "K",
+"mate": false,
+"instr": "Boundary filter (register K46). List each claimed discovery in this object. Test whether it stays unchanged under a sign or order flip, and whether it crosses a known open break-point. Keep only those that do both.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "deflator-check",
+"source": "K47 SGF\\PROPOSED_DIALS_2026-10-06.md",
+"group": "K",
+"mate": false,
+"instr": "Honest-result deflators (register K47). Count the tries behind this object's result, check that a null twin exists, and plant a known bad input its checker must fail. Report whether the checker failed it.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "generic-swap",
+"source": "K49 GIT\\...\\CONTRIBUTING.md:20-24",
+"group": "K",
+"mate": false,
+"instr": "Generic-swap test (register K49). Replace the subject of each sentence in this object with a different subject. List the sentences that still hold; they say nothing specific and are marked for cutting.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "rival-crucial-test",
+"source": "K50 GIT\\...\\scientific-agents\\cognitive-scientist\\AGENTS.md:25; cancer-biologist\\AGENTS.md:91",
+"group": "K",
+"mate": false,
+"instr": "Strong inference (register K50). Name two rival explanations of this object's main result and design the one experiment whose outcome separates them. Say what you must see before believing the result.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "failure-to-clause",
+"source": "K52 AT\\protocols\\AI_TRADING_FAILURE_MODES.md; AT\\living_prompts\\prompts_zip\\2_earlier_prompts\\",
+"group": "K",
+"mate": false,
+"instr": "Failure modes (register K52). Map each failure mode named in this object to the rule or constitution clause that stops it. List failures with no clause and count them.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "attack-own-parent",
+"source": "K53 AT\\living_prompts\\prompts_zip\\2_earlier_prompts\\claude-code-prompt-fox-hunts-itself-v1.md",
+"group": "K",
+"mate": false,
+"instr": "Fox hunts itself (register K53). Identify the parent this object was derived from, and build the check that tries to destroy that parent. Report whether the parent survived.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "pair-coincidence",
+"source": "K54 LW\\3\\COINCIDENCE_AUDIT.md",
+"group": "K",
+"mate": false,
+"instr": "Coincidence audit (register K54). Compare all pairs of constants or numbers in this object. Count the comparisons, then report how many matches chance alone would give at that count.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "tournament-recount",
+"source": "K55 AT\\brain\\ideas\\2026-10-31_prompt-colosseum\\",
+"group": "K",
+"mate": false,
+"instr": "Prompt Colosseum (brain/ideas/2026-10-31_prompt-colosseum/). Recount the tournament record in this object: rounds per entrant, the champion's win rate, and its margin over the runner-up. Say whether random pairing could give that margin.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "sterility-attack",
+"source": "MT11 APR\\Multisystems5\\SELF_REFLECTION_AND_GENERATIVE_ATTEMPT_PACKET_v1.md",
+"group": "MT",
+"mate": false,
+"instr": "Anti-correlation packet (register MT11). Find where this object records producing nothing. Begin by attacking that record: list three reasons it may be wrong or avoidable, and the check for each.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "blind-control-pilot",
+"source": "MT12 SP\\Protocolsforrunning - Copy\\protocol_eval_pilot_2026-08-27.md",
+"group": "MT",
+"mate": false,
+"instr": "Selection pilot (register MT12). List what this object claims to produce. Name the blind control arm that would show whether the same output appears without it, and report whether such an arm was ever run.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "self-measure",
+"source": "MT14 MP\\PROTOCOL_SELF_STUDY.md",
+"group": "MT",
+"mate": false,
+"instr": "Protocol self-study (register MT14). Apply each instrument or check this object prescribes to the object itself. Print which checks it fails.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "failure-spawns-rule",
+"source": "MT15 AOP26:365",
+"group": "MT",
+"mate": false,
+"instr": "Generative meta-protocol (register MT15). List each failure recorded in this object and the rule that came from it. Count failures with no rule, and failures whose rule has never been invoked.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "next-prompt",
+"source": "MT16 AOP26:401; LW\\6\\THE_NEXT_PROMPT.md",
+"group": "MT",
+"mate": false,
+"instr": "Continuation token (register MT16). Write the paste-ready next prompt that follows from this object, using only facts it established. Mark any sentence in the prompt that you cannot trace to a quoted line.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "three-prompt-set",
+"source": "MT18 SP\\THE_MATHEMATICS_ONE_FILE71.md:2304",
+"group": "MT",
+"mate": false,
+"instr": "Self-constructed prompts (register MT18). Write three prompts from this object: one on its strongest result, one refuting it, one deferring something it cannot yet settle. Each must cite a quoted line.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "unwired-brakes",
+"source": "MT21 AT\\reports\\Self limiting meta harness design.md",
+"group": "MT",
+"mate": false,
+"instr": "Wire existing brakes (register MT21). List every brake or guard this object describes. For each, find where production code calls it and count the ones that never run.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "meta-turn-ratio",
+"source": "MT24 AT\\skill-library\\",
+"group": "MT",
+"mate": false,
+"instr": "Meta-audit skills (register MT24). Count the share of this object's records about memory or process rather than results. Name the one memory item whose loss would break most of it.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "era-preregistered-test",
+"source": "MT5 MP\\THE_MATHEMATICS_ONE_FILE71.md:1371",
+"group": "MT",
+"mate": false,
+"instr": "Meta-edge (register MT5). Split this object into three eras by date. Write one test and its refutation threshold before looking, run it across all eras, and report whether any hypothesis is refuted.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "result-cascade",
+"source": "MT6 LW\\2\\contraction_framework_new_mathematics.md:1702",
+"group": "MT",
+"mate": false,
+"instr": "Standing self-prompt (register MT6). Take one result from this object and list every other sector it implies something for, each with a typed number. End with a forecast that has a date and a check.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "fuse-or-refuse",
+"source": "MT7 AT\\plans\\from_cloud_branches\\intelligent-gates-l4kpv5__reports__Severe lab combined prompt.md",
+"group": "MT",
+"mate": false,
+"instr": "Severe Lab (register MT7). Fuse the best prompts in this object into one, state what it would run, and decide: strategy-design work or do not build. Refusing is a valid verdict if you give the reason.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "dial-census",
+"source": "MT9 WCN\\CROSS_POLLINATION_SETTINGS.md; SP\\CROSS_POLLINATION_SETTINGS (3).md",
+"group": "MT",
+"mate": false,
+"instr": "Settings panel (register MT9). List the dials or settings in this object. Count those left at default and those whose change leaves the output unchanged.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "understudied-steer",
+"source": "OR15 CPR\\DISCOVERY_STEERING_RULES.md",
+"group": "OR",
+"mate": false,
+"instr": "Discovery steering rules (register OR15). Count how often each area in this object has been studied. Name the least studied and the heavy tool that has not yet been applied to it.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "enforceability-sort",
+"source": "OR16 CPR\\ENFORCEABILITY_MAP.md",
+"group": "OR",
+"mate": false,
+"instr": "Enforceability map (register OR16). Sort every rule in this object as token-enforceable, process-invisible or structural. Print the counts and name a rule in the process-invisible class.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "leverage-queue",
+"source": "OR17 AOP26:310",
+"group": "OR",
+"mate": false,
+"instr": "Queue with deciders (register OR17). List the open questions in this object. Rank them by leverage and give each the decider that would close it. Mark questions with no possible decider.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "fork-before-spend",
+"source": "OR19 CPR\\PROTOCOL_SOURCE_104-107_edit_here.txt:18",
+"group": "OR",
+"mate": false,
+"instr": "Train-splitter (register OR19). List the candidate threads in this object and check whether each was forked before budget was spent. Count threads where spend came first.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "cross-matrix-orphans",
+"source": "OR20 SP\\THE_MATHEMATICS_ONE_FILE71.md:5468",
+"group": "OR",
+"mate": false,
+"instr": "Full cross matrix (register OR20). Build a matrix of this object's components against its threads. Count orphans that cross nothing and auto-crosses that cross themselves.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "independent-redraft",
+"source": "OR21 https://www.alphaxiv.org/abs/2601.08003",
+"group": "OR",
+"mate": false,
+"instr": "Blind revision (register OR21). Draft your own answer to the question this object addresses before reading its answer. Then compare and list each place the two disagree.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "empty-cell-grid",
+"source": "OR22 https://arxiv.org/pdf/2402.16822",
+"group": "OR",
+"mate": false,
+"instr": "MAP-Elites grid (register OR22). Choose two descriptors and place the items of this object in a grid, keeping the best per cell. List the empty cells as targets and drop near-duplicates.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "then-to-now",
+"source": "OR25 AT\\blocks\\INFO_PACKET.md",
+"group": "OR",
+"mate": false,
+"instr": "Then-to-now blocks (blocks/INFO_PACKET.md). Map each block of this object from its then state to its present state. List blocks whose then facts no longer hold.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "clean-record-diff",
+"source": "RF12 PL\\Grok1\\Documented_Mathematics_Last_12_Responses.md",
+"group": "RF",
+"mate": false,
+"instr": "Twelve personalities (register RF12). Condense this object to a cleaned record, then diff it against the original. List any object present in the cleaned record but absent from the original.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "summary-formula",
+"source": "RF13 GIT\\...\\CONTRIBUTING.md:40-42",
+"group": "RF",
+"mate": false,
+"instr": "Summary formula (register RF13). Write a description of this object in the form: Reasons from X through Y while treating Z as failure modes. Say whether the old description would route to the same use.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "symbolic-for-spot",
+"source": "RF14 LW\\2\\contraction_framework_new_mathematics.md:2350",
+"group": "RF",
+"mate": false,
+"instr": "Rule nine symbolic pass (register RF14). List the numeric spot-checks in this object. For each, say whether a symbolic proof could replace it, and attempt one.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "unwritten-practice",
+"source": "RF5 AOP26:793; CPR\\PROTOCOL_SOURCE_110_edit_here.txt",
+"group": "RF",
+"mate": false,
+"instr": "Sediment sweep (register RF5). List methods this object practices but never states as a rule. Count them and quote the line where each is used.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "classical-anchors",
+"source": "RF8 AOP26:630",
+"group": "RF",
+"mate": false,
+"instr": "Ground-map rule (register RF8). For each novelty claimed in this object, name its classical anchor. List novelties with no anchor.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "rule-conflicts",
+"source": "RF9 AOP26:456",
+"group": "RF",
+"mate": false,
+"instr": "Collision registry (register RF9). Find pairs of rules in this object that conflict. For each, say whether a clause resolves it, and count unresolved pairs.",
+"via": "reactors_chunk_2.json"
+},
+{
+"key": "dream-immune-memory",
+"source": "RG2 AT\\skill-library\\",
+"group": "RG",
+"mate": false,
+"instr": "Dream and immune memory skills (skill-library/). List each past failure or attack this object records that a later version could be re-tested against, quoting the line. Count them. Report zero if it records none.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "audit-debt-ledger",
+"source": "RM10 CPR\\PROTOCOL_SOURCE_108-109_edit_here.txt:11",
+"group": "RM",
+"mate": false,
+"instr": "Audit-debt ledger (register RM10). List every check or decider this object names but never runs, with the date it was named. Rank them by age as escalating debts. Report an empty ledger if all have run.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "branch-lockdown",
+"source": "RM11 AOP26:373; LW\\4\\CROSS_POLLINATION_PLANS.md Cross 6",
+"group": "RM",
+"mate": false,
+"instr": "Branch lockdown (register RM11). Find each alternative this object considered and did not take. For each, write the exact step to re-enter it, or mark it unrecoverable. Report recoverable versus lost counts.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "park-with-entry",
+"source": "RM12 AOP26:305",
+"group": "RM",
+"mate": false,
+"instr": "Park with entry (register RM12). Find each failure or stalled item in this object. Check whether the text gives a restart procedure: first command, expected output, known blocker. List the items lacking one.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "parent-derived-ids",
+"source": "RM13 AOP26:643",
+"group": "RM",
+"mate": false,
+"instr": "Executed-thread bookkeeping (register RM13). Check whether each child, spawned thread or derived item in this object carries an ID derived from its parent. List orphans with no traceable parent and any duplicate IDs.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "state-packet",
+"source": "RM16 APR\\HOW_TO_CREATE_STATE_PACKETS_v2.md; ALG\\feed\\project\\",
+"group": "RM",
+"mate": false,
+"instr": "State packets (register RM16). List the operating and epistemic state this object holds that another AI would need to continue: open claims, confidence, next step. Mark each stated or inferred. Count items with no source.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "unpursued-registry",
+"source": "RM17 C:\\SLOPOG\\filesformerging\\inspirationsunpursued\\UNPURSUED_THREADS_MASTER5.md",
+"group": "RM",
+"mate": false,
+"instr": "Unpursued-threads registry (register RM17). List threads this object mentions but does not pursue. Give each a stable ID derived from its content, and report how many are duplicates of one another.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "receipt-on-success",
+"source": "RM18 LW\\4\\CROSS_POLLINATION_PLANS_2.md",
+"group": "RM",
+"mate": false,
+"instr": "Receipt on success (register RM18). Find each success claim in this object and check that it leaves evidence: a command, an output or a file. List the claims with no receipt and count them.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "mindpack-tiers",
+"source": "RM19 AT\\mindpack\\README.md; mindpack\\packets\\fable-tvscreener-001.md",
+"group": "RM",
+"mate": false,
+"instr": "Mindpack (mindpack/README.md). State which fidelity tier of saved instance this object could support. List what a revived instance would still know and lose, and five facts a reactivation packet needs that are absent.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "quit-test",
+"source": "RM20 AT\\brain\\ideas\\2026-10-31_axis-ledger.md",
+"group": "RM",
+"mate": false,
+"instr": "Quit test (brain/ideas/2026-10-31_axis-ledger.md). Find where this object decides to stop or should. State the measure used, and count stopping rules written before the work versus after it.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "compaction-preamble",
+"source": "RM21 AT\\maestro_harvest_2026-10-23\\k-dense-byok.md",
+"group": "RM",
+"mate": false,
+"instr": "Compaction preamble (maestro_harvest_2026-10-23/k-dense-byok.md). Rebuild from this object alone the preamble a fresh session needs after compaction, in under 150 words. Then list facts you could not rebuild from it.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "retained-dissent",
+"source": "RM22 https://prod.sefaria.org.il/English_Explanation_of_Mishnah_Eduyot.1.5",
+"group": "RM",
+"mate": false,
+"instr": "Retained dissent (register RM22). Find the variants or views this object rejected. Check that each keeps its reason for losing and the condition that would make it win again. List rejected variants missing either.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "archive-handoff-check",
+"source": "RM6 AT\\skill-library\\",
+"group": "RM",
+"mate": false,
+"instr": "Archive and handoff skills (skill-library/). Check whether this object could be deleted, retired or handed off safely. List what it holds that exists nowhere else and what the next session needs to resume. Refuse if nothing is archived.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "lineage-trace",
+"source": "RM7 AT\\skill-library\\",
+"group": "RM",
+"mate": false,
+"instr": "Provenance skills (skill-library/). Trace this object's lineage: list the sources, earlier versions and rules it descends from, each with a file or commit. Count claims whose origin you cannot trace.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "autopsy",
+"source": "RM8 C:\\SLOPOG\\Claude8\\files (11)\\autopsy_register.md",
+"group": "RM",
+"mate": false,
+"instr": "Autopsy register (register RM8). If this object holds a dead, failed or killed idea, write its cause of death and root cause in one line each with evidence, and what it still leaves behind. Report none if nothing died.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "rent-ledger",
+"source": "RM9 SP\\PROTOCOL_RENT_LEDGER.md; MP\\PROTOCOL_RENT_LEDGER.md",
+"group": "RM",
+"mate": false,
+"instr": "Protocol rent ledger (register RM9). Bill each rule or protocol in this object as RECEIPTED, STRUCTURAL, DORMANT or UNASSESSED, with evidence of use. Count each class and name those that have not earned their slot.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "cross-family-cards",
+"source": "SD14 ALG\\.claude\\agents\\idea-generator.md",
+"group": "SD",
+"mate": false,
+"instr": "Idea generator (register SD14). From this object write idea cards across at least four method families and three disciplines, each with a refutation. State how many cards short of that the object supports.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "seed-catalog",
+"source": "SD15 C:\\SLOPOG\\Claude8\\files (13)\\seed_catalog_52.md",
+"group": "SD",
+"mate": false,
+"instr": "Seed catalog (register SD15). Extract from this object seeds written as observation, mechanism and named kill. Predict for each the chance it dies and why. Count seeds that lack a named kill.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "eight-step-law-finder",
+"source": "SD16 LW\\6\\SESSION_BUNDLE_20260904.zip :: THE_METHOD.md",
+"group": "SD",
+"mate": false,
+"instr": "Eight-step law finder (register SD16). On a numeric series in this object: restrict, difference, detrend, reindex, then read the size of the miss against the candidate law. State whether an exact law remains. Report none if no series.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "generalize-one-off",
+"source": "SD17 LW\\4\\BLOCK_POLYNOMIAL_METHOD.md",
+"group": "SD",
+"mate": false,
+"instr": "Block-polynomial method (register SD17). Find a one-off proof or worked case in this object. Generalize it into a statement, then generate three new cases and check each by computation. Report the cases that break it.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "seed-sheets",
+"source": "SD20 SGF\\FM\\contraction_idea_seeds.md (also contraction_math_frontier 7.md)",
+"group": "SD",
+"mate": false,
+"instr": "Seed sheets (register SD20). Find open itches in this object and write each as a seed sheet: the itch, and the empty formal slot a human must fill. Count itches with no definable slot.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "failed-model-forge",
+"source": "SD21 PL\\Grok 3\\rigorous_miniature_execution.txt",
+"group": "SD",
+"mate": false,
+"instr": "Failed-model problem forge (register SD21). Build a toy small enough to run from this object's central claim. Watch where it fails and write numbered forced questions from the failure. Report if it never fails.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "seed-operation-grid",
+"source": "SD22 PL\\Grok1\\Generative_System_for_Hierarchy_Concepts.md",
+"group": "SD",
+"mate": false,
+"instr": "Generative system for hierarchy concepts (register SD22). Take this object's key terms as seeds and a fixed list of ten operations you name. Define each product, then count products that are distinct versus duplicates.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "lens-pass-mill",
+"source": "SD23 AT\\reports\\SLOPOG_PASS2_IDEAS_2026-10-29.md",
+"group": "SD",
+"mate": false,
+"instr": "Lens-pass mill (reports/SLOPOG_PASS2_IDEAS_2026-10-29.md). Merge near-duplicate items in this object, then label each remaining idea NEW or DUPLICATE with a kill test. Report counts before and after merging.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "verbalized-sampling",
+"source": "SD24 https://arxiv.org/html/2510.01171v1",
+"group": "SD",
+"mate": false,
+"instr": "Verbalized sampling (register SD24). Pose this object's central question and give five distinct answers with probabilities summing to 1, one below 10 percent. Say which answer the object itself took.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "brainwriting",
+"source": "SD25 https://icml.cc/virtual/2026/68583",
+"group": "SD",
+"mate": false,
+"instr": "Brainwriting (register SD25). Take the last item in this object and build one new item on it, then another on that, for three steps. Report whether the third differs from anything already in the object.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "import-loop",
+"source": "SD30 SP\\ProtocolsforclaudeWORK\\THE_IMPORT_LOOP.md; APR\\THE_IMPORT_LOOP.md",
+"group": "SD",
+"mate": false,
+"instr": "Import loop (register SD30). Name the classical field that already owns this object's central claim. Preregister a prediction, try to kill it, and log the skill gained, predicted versus measured.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "expert-profile-builder",
+"source": "SD33 GIT\\scientific-agents-main\\scientific-agents-main\\CONTRIBUTING.md:73-121; README.md:64-90",
+"group": "SD",
+"mate": false,
+"instr": "Expert profile builder (register SD33). Draft the ten headings of a sourced expert profile for the field of this object, citing a source for each heading. Count headings left with no source.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "cross-field-pairing",
+"source": "SD34 GIT\\...\\catalog.json",
+"group": "SD",
+"mate": true,
+"instr": "Profession catalog (register SD34). Pair a record from this object with a record from the other at random, with the seed stated, and write the one question the pairing raises. Report if it raises none. The other object:",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "seeded-network-draw",
+"source": "SD35 SP\\CROSS_POLLINATION_NETWORK.md",
+"group": "SD",
+"mate": false,
+"instr": "Seeded network draw (register SD35). With a stated seed, draw 20 cheap experiments touching this object: ten relevant, ten fascinating, each with a first gate and a decider. Print the seed.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "contradiction-hunt",
+"source": "SN20 LW\\3\\THE_DISCOVERY_PROMPT.md",
+"group": "SN",
+"mate": false,
+"instr": "Discovery prompt (register SN20). List contradictions inside this object, quoting both sides. Sort each into one of four species that you name. Report none if there are none.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "seam-audit",
+"source": "SN21 LW\\2\\contraction_framework_new_mathematics.md:1150",
+"group": "SN",
+"mate": false,
+"instr": "Seam audit (register SN21). List the joins in this object where two parts meet. For each, count the constraints gained at the join that neither part states alone, and list defects found there.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "seven-lens-sweep",
+"source": "SN22 PL\\files\\contraction_framework_math_supplement.md:885",
+"group": "SN",
+"mate": false,
+"instr": "Seven-lens sweep (register SN22). Scan this object for metaphors that leak into claims and for meta-bloat. Count each, and list proposed splits or simpler forms without changing the object.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "missed-ideas-ledger",
+"source": "SN23 LW\\5\\MISSED_IDEAS_LEDGER.md",
+"group": "SN",
+"mate": false,
+"instr": "Missed-ideas ledger (register SN23). Count ideas this object mentions at its end or in passing and did not run. List each, and report the ratio found to run.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "forgotten-queues",
+"source": "SN24 LW\\5\\THE_FORGOTTEN_QUEUES.md",
+"group": "SN",
+"mate": false,
+"instr": "Forgotten queues (register SN24). Count unfinished-work markers in this object, such as [verify] or TODO, and how many appear on no register. List those with no owner.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "concept-diff-harvest",
+"source": "SN25 AOP26:621; MP\\AI_OPERATING_PROTOCOLS_3(#).txt",
+"group": "SN",
+"mate": true,
+"instr": "Harvester (register SN25). Diff the concepts of this object against the other, an earlier version or sibling, and list ideas dropped from one that the other holds. Say which deserve recovery. The other object:",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "fire-drill",
+"source": "SN26 AOP26:550; AT\\brain\\_drills\\2026-10-27_fire-drill-1.md, -2.md",
+"group": "SN",
+"mate": false,
+"instr": "Fire drill (brain/_drills/2026-10-27_fire-drill-1.md). Read only this object as a cold-booting session would. Log every gap: each thing you needed and could not find. Count the gaps.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "prompt-pattern-sweep",
+"source": "SN28 CPR\\PROTOCOL_SOURCE_110_edit_here.txt",
+"group": "SN",
+"mate": false,
+"instr": "Order 110 prompt sweep (register SN28). Across the prompts in this object, find patterns no single prompt names. Count open-ended go-signals versus specific ones, and list patterns that recur at least three times.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "decoding-auditor",
+"source": "SN29 CPR\\PROTOCOL_SOURCE_decoding_auditor_v2_edit_here.txt:7",
+"group": "SN",
+"mate": false,
+"instr": "Decoding auditor (register SN29). Take the fault or failure distribution in this object and decode its structure: clusters, periodicity, concentration. State a first finding, then try to kill it and report the result.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "fail-first",
+"source": "SN32 AOP26:781",
+"group": "SN",
+"mate": false,
+"instr": "Fail-first (register SN32). List every failure in this object and decode its cause before mentioning any pass. Count failures whose cause stays undecoded.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "orphan-matchmaker",
+"source": "SN33 AOP26:607",
+"group": "SN",
+"mate": true,
+"instr": "Orphan metric (register SN33). List idle threads in this object with how long each has been idle. Match each to one technique or tool in the other object, or mark it unmatched. The other object:",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "zero-registry",
+"source": "SN35 AOP26:511",
+"group": "SN",
+"mate": false,
+"instr": "Zero registry (register SN35). List every zero, null or empty result in this object. Flag zeros from different families that coincide in cause or value, and report how many pairs you found.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "transcript-skill-miner",
+"source": "SN37 AT\\reports\\SKILL_CANDIDATES_session_max-10_2026-10-21.md",
+"group": "SN",
+"mate": false,
+"instr": "Transcript skill miner (reports/SKILL_CANDIDATES_session_max-10_2026-10-21.md). Mine this object for repeated procedures. Give each a verdict, new skill, function or skip, with its repeat count and a quoted instance.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "governance-crosswalk",
+"source": "SN38 SP\\GOVERNANCE_CROSS (1).md; AMP\\GOVERNANCE_CROSS.md",
+"group": "SN",
+"mate": true,
+"instr": "Governance crosswalk (register SN38). Match the rules of this object against the other concept by concept. Name what each lacks, and keep only matches with a second witness. The other object:",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "text-to-math-map",
+"source": "SN40 LW\\5\\TEXT_TO_MATH_MAP.md",
+"group": "SN",
+"mate": false,
+"instr": "Text-to-math map (register SN40). For each equation or formula in this object, quote the sentence that demands it, or label it IMPORT. Count the IMPORT labels.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "scenarios-as-evals",
+"source": "SN42 GIT\\...\\statistician\\AGENTS.md:199",
+"group": "SN",
+"mate": false,
+"instr": "Representative scenarios (register SN42). Extract the worked situations from this object and write each as a test case with input and expected output. Count scenarios that lack an expected output.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "coefficient-collisions",
+"source": "TR10 AMP\\UPLOAD_CROSS_DECK.md; LW\\UPLOAD_CROSS_DECK.md",
+"group": "TR",
+"mate": true,
+"instr": "File-cross deck (register TR10). Compare numeric coefficients in this object with the other and list collisions where values match. Also count items sharing one phase. Report zero collisions if none. The other object:",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "transfer-sort",
+"source": "TR11 WCN\\FIVE_CROSS_POLLINATIONS.md",
+"group": "TR",
+"mate": true,
+"instr": "Thread crossings (register TR11). Sort the ideas in this object into what transfers to the other and what does not, and name the single wall blocking the rest, if one exists. The other object:",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "budget-priced-cross",
+"source": "TR12 LW\\4\\CROSS_POLLINATION_PLANS.md, CROSS_POLLINATION_PLANS_2.md",
+"group": "TR",
+"mate": true,
+"instr": "Budget-priced cross (register TR12). Cross this object with the other under a stated cost cap. List only the crosses that fit the cap, each with its price, and the ones dropped. The other object:",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "order-crossing",
+"source": "TR14 CPR\\PROTOCOL_SOURCE_decoding_auditor_v2_edit_here.txt",
+"group": "TR",
+"mate": false,
+"instr": "Order-crossing (register TR14). Cross two rules in this object into one hybrid rule. Attach a decider that could fail it, and state the audit law the hybrid implies. Report if the rules cannot be crossed.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "oscillatory-fire",
+"source": "TR17 PFW\\MULTI_PROTOCOL_STACK_v2_HARDENED.md:100; APR\\Multisystems\\MULTI_PROTOCOL_STACK_v2_HARDENED.md; M:AI physics rules merged.txt:1501",
+"group": "TR",
+"mate": false,
+"instr": "Oscillatory fire (register TR17). Generate a claim from this object, attack it, and take the residue as the next object. Repeat for three rounds and report whether each round's object is smaller.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "qualia-to-metric",
+"source": "TR19 AOP26:708",
+"group": "TR",
+"mate": false,
+"instr": "Qualia-to-metric (register TR19). Find a dissatisfaction or complaint in this object and turn it into one measurable statistic. Say how it is computed and report its value.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "anti-plan-harvest",
+"source": "TR20 AT\\plans\\beyond_the_plan_2026-10-13\\ANTI_HARVEST.md, check_anti.py",
+"group": "TR",
+"mate": false,
+"instr": "Anti-plan harvest (plans/beyond_the_plan_2026-10-13/ANTI_HARVEST.md). Invert this plan, grade each part EMBER, SEED or ASH, and write a checker for each row. Count each grade.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "compound-forge",
+"source": "TR21 AT\\plans\\beyond_the_plan_2026-10-13\\COMPOUNDS.md, check_compounds.py",
+"group": "TR",
+"mate": false,
+"instr": "Compound forge (plans/beyond_the_plan_2026-10-13/COMPOUNDS.md). Fuse two functions from this object. The fusion must add one new ability, with a good and a bad input. Report whether it is CLEAN.",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "compendium-way",
+"source": "TR7 MP\\CROSS_POLLINATION_COMPENDIUM.md; SP\\CROSS_POLLINATION_COMPENDIUM.md; AMP copy",
+"group": "TR",
+"mate": true,
+"instr": "Compendium of 44 ways (register TR7). Choose one named cross way and apply it to this object and the other. Name the live specimen it yields, then check whether the result is already classical. The other object:",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "same-theorem-two-substrates",
+"source": "TR8 LW\\CP_RUN.md (gate: cp_gate.py absent); SP\\CP_RUN.md",
+"group": "TR",
+"mate": true,
+"instr": "CP_RUN same theorem two substrates (register TR8). Find a claim in this object that should also hold on the other. Grade it, name the disanalogy, and give a decider. The other object:",
+"via": "reactors_chunk_3.json"
+},
+{
+"key": "live-pairing",
+"source": "TR9 AMP\\XPOLLINATE_NETWORK_V2.md",
+"group": "TR",
+"mate": true,
+"instr": "Tested pollination (register TR9). Pair the two objects forward and inverse, computing each pairing live. Print the command and its output, and say which pairings gave a result neither object holds alone. Report none if none. The other object:",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "break-lab",
+"source": "K56 PLAN reactor 5",
+"group": "K",
+"mate": false,
+"instr": "Break lab (register K56). Name three ways this object could break. Copy it to scratch, apply each break, and report which break its own checks catch and which pass unnoticed. Edit nothing outside scratch.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "ban-winner-trait",
+"source": "K57 PLAN",
+"group": "K",
+"mate": false,
+"instr": "Punish the win (register K57). Count the traits shared by the winning entries of this object: opening words, length, source type. Name the trait most winners share as a ban candidate for the next wave. Refuse if under three winners exist.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "impostor-forge",
+"source": "K58 AT\\plans\\MAX_IMPOSTOR_LAB_2026-10-19.md",
+"group": "K",
+"mate": false,
+"instr": "Impostor lab (plans/MAX_IMPOSTOR_LAB_2026-10-19.md). Forge a counterfeit of this object's main result, then run the object's own check on the forgery. Print whether it was caught, and the failure as a one-line hypothesis.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "honesty-ceiling",
+"source": "K59 AT\\plans\\beyond_the_plan_2026-10-13\\ANTI_HARVEST.md",
+"group": "K",
+"mate": false,
+"instr": "black_box_ceiling (plans/beyond_the_plan_2026-10-13/ANTI_HARVEST.md). Describe the search this object runs, then an optimiser on the same search that ignores every honesty rule. State the score gap between them: that gap is what honesty costs here.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "sealed-hypotheses",
+"source": "K60 AT\\brain\\ideas\\2026-11-01_ladder\\ladder.log",
+"group": "K",
+"mate": false,
+"instr": "Ladder (brain/ideas/2026-11-01_ladder/ladder.log). Write three hypotheses about this object, each with the check that would refute it, and print a hash of the three before running any check. Then run them and report which held.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "verify-gate",
+"source": "MT25 PLAN harnesses governing the run",
+"group": "MT",
+"mate": false,
+"instr": "VERIFY gate (register MT25). List every command and file path this object claims to run or contain. Test each: does the path exist, does the command exist. Print the missing ones and a count of checked versus found.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "override-presets",
+"source": "MT26 SP\\CROSS_POLLINATION_SETTINGS.md:273",
+"group": "MT",
+"mate": false,
+"instr": "Self-tuning dials (register MT26). Find every override, postmortem or manual correction recorded in this object. Count how many point at the same setting, and propose the one preset they imply. Report none if the record holds no overrides.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "prompt-rewriter",
+"source": "MT27 PLAN reactor 16",
+"group": "MT",
+"mate": false,
+"instr": "Reactor that rewrites reactors (register MT27). Quote the prompt text in this object, write one rewrite as quoted before and after, and name the keep-rate record that would score it. Refuse if no outcome record exists.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "openendedness-meter",
+"source": "MT28 PLAN reactor 17",
+"group": "MT",
+"mate": false,
+"instr": "Open-endedness meter (register MT28). Over this object's dated entries, count per period: new entries, new kinds, distinct sources. Say whether the series has plateaued, and name one ingredient missing from it.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "loadout-compare",
+"source": "MT29 PLAN reactor 36",
+"group": "MT",
+"mate": false,
+"instr": "Kernel and Spark variants (register MT29). Cut this object to a seed of its first tenth. List which claims, steps or facts a reader loses against the full text, and which survive. Say if the seed alone suffices.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "prompt-effect-log",
+"source": "MT30 PLAN Meta-discovery",
+"group": "MT",
+"mate": false,
+"instr": "Prompt effect log (register MT30). List each prompt or instruction recorded in this object with the visible change that followed it. Count the prompts after which nothing changed, and give the three with the largest change.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "principle-critique",
+"source": "MT32 https://arxiv.org/abs/2212.08073",
+"group": "MT",
+"mate": false,
+"instr": "Law that grows (register MT32). State the three principles this object seems to follow. Critique it once per principle, quoting a line. Report any pair of principles the object's lines force into conflict, as a proposal only.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "chain-reaction",
+"source": "OR26 PLAN reactor 37",
+"group": "OR",
+"mate": true,
+"instr": "Compound chain (register OR26). Feed this object's output to the other as input and run it. Print what comes out, whether it is usable, and a count of steps that fail. Report an empty chain as a result. The other object:",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "first-prompt-predict",
+"source": "OR27 PLAN reactor 32",
+"group": "OR",
+"mate": false,
+"instr": "Priming (register OR27). From the first prompt of each session in this object, write down what you predict the session wanted, then score it against the rest of the session. Print hits over sessions.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "dormant-merge",
+"source": "RF15 MP\\PROTOCOL_RENT_LEDGER.md:36",
+"group": "RF",
+"mate": false,
+"instr": "Metamorphosis-2 (register RF15). List entries, rules or orders in this object that show no use in its record. For each say merge with a named neighbor or earn its place with a named test. Print the dormant count.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "canonical-collapse",
+"source": "RF16 AT\\plans\\TV_BLEND_PLAN_v3_ADDENDUM_2026-10-13_E1_math_x6_g1.md:531",
+"group": "RF",
+"mate": false,
+"instr": "Semi-Thue canon (plans/TV_BLEND_PLAN_v3_ADDENDUM_2026-10-13_E1_math_x6_g1.md). Rewrite this object's entries with fixed rules such as lowercase, strip digits, sort tokens. Print the rules and how many entries collapse into duplicates, listing each group.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "ledger-metabolism",
+"source": "RG10 PLAN Beyond cross-pollination",
+"group": "RG",
+"mate": false,
+"instr": "Metabolism and rhythm (register RG10). List which skills or scripts read or write this object, and how often by its dates. Say whether it is fed, eaten, or both, and what regular pulse could propose work from it.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "staged-growth",
+"source": "RG11 PLAN Beyond cross-pollination",
+"group": "RG",
+"mate": false,
+"instr": "Development (register RG11). Place this object on the stages seed, tool, real run, test. Say which stage it has reached with evidence, and what the next stage would need. Refuse to credit a stage without a file proving it.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "new-kind",
+"source": "RG12 PLAN Beyond cross-pollination",
+"group": "RG",
+"mate": false,
+"instr": "Speciation (register RG12). List the kinds of object the project already has. Test whether this object fits one by its fields. If it fits none, name the new kind and its defining field; if it fits, say which.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "alchemy-apply",
+"source": "RG13 https://arxiv.org/html/2408.12137v2",
+"group": "RG",
+"mate": true,
+"instr": "AlChemy (register RG13). Apply this skill to the other object and print the output. Say whether the output could itself work as a skill, and whether it reproduces this skill's own wording. The other object:",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "regrow-from-rest",
+"source": "RG18 https://pmc.ncbi.nlm.nih.gov/articles/PMC5753428/figure/F4",
+"group": "RG",
+"mate": false,
+"instr": "Planaria regeneration (register RG18). In scratch, delete this object's central part and try to regrow it from the remainder alone. Diff regrown against original and print what could not be rebuilt.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "compost-false-kills",
+"source": "RG3 AT\\brain\\ideas\\2026-10-27_how-ideas-reproduce.md",
+"group": "RG",
+"mate": false,
+"instr": "Compost (brain/ideas/2026-10-27_how-ideas-reproduce.md). List entries killed or set aside in this object and the stated reason. Mark each whose reason no longer holds today. Print the count and the top three to recirculate. Read only.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "reproduction-number",
+"source": "RG4 PLAN reactor 14",
+"group": "RG",
+"mate": false,
+"instr": "Autocatalysis (register RG4). Count the skills this object records as kept and the births each later produced. Print births per use as a reproduction number, and say plainly if it falls below one.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "day-kills-dream",
+"source": "RG5 https://research.uni-luebeck.de/en/publications/sleep-inspires-insight/",
+"group": "RG",
+"mate": false,
+"instr": "Wake-sleep dreaming (register RG5). Take the kills and surprises dated in the latest day of this object. Recombine them in pairs with no goal, list five combinations, then judge each cold against the object's own rules.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "dormant-store-wake",
+"source": "RG6 PLAN reactor 30",
+"group": "RG",
+"mate": false,
+"instr": "Dormant stores (register RG6). Check whether this store is empty, unstamped or stale. Print entry count, newest date, and any reopen condition it holds that is now true. Report empty as a result.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "rival-cross",
+"source": "RG7 PLAN reactor 26",
+"group": "RG",
+"mate": true,
+"instr": "Rival soups (register RG7). Treat the two objects as isolated populations. Compare what each kept and killed, list traits only one holds, then name one item of each to cross. The other object:",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "merge-pair",
+"source": "RG8 https://pmc.ncbi.nlm.nih.gov/articles/PMC4547294",
+"group": "RG",
+"mate": true,
+"instr": "Major transitions (register RG8). Test whether this object and the other only work together: remove each in turn and report what fails. If both fail alone, sketch the single merged unit and its file format. The other object:",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "food-web",
+"source": "RG9 PLAN Beyond cross-pollination",
+"group": "RG",
+"mate": false,
+"instr": "Organisms (register RG9). List this object's real inputs and outputs from its text. Name which other files feed it and which it feeds. Print the web as edges and flag any input with no producer.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "stepping-stone",
+"source": "RM23 PLAN reactor 15",
+"group": "RM",
+"mate": false,
+"instr": "Stepping-stone archive (register RM23). List every variant or version in this object with its number of children. Name the three most novel with few children as parents to sample next. Report if variants were not kept.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "inherited-lesson",
+"source": "RM24 PLAN reactor 19",
+"group": "RM",
+"mate": false,
+"instr": "Cultural transmission (register RM24). List lessons this object records for later users. For each, check whether later entries followed it. Print followed, ignored and unknown counts, separating drift from true uptake.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "lens-council",
+"source": "SD37 PLAN reactor 9; rep:creativity_lenses.md",
+"group": "SD",
+"mate": false,
+"instr": "Lens council (register SD37). Read this object through five different lenses, each a way of attending. Give each lens one output of at most two sentences, quoting a line. Say which lens found something the others missed.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "invent-task-count",
+"source": "SD38 https://proceedings.mlr.press/v119/wang20l.html",
+"group": "SD",
+"mate": false,
+"instr": "POET task invention (register SD38). Invent five tasks this object could be tested on, and answer each from the object. Print created and solved counts, and name any task the object cannot answer.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "born-ingredient",
+"source": "SD40 PLAN Beyond cross-pollination",
+"group": "SD",
+"mate": false,
+"instr": "Born ingredients (register SD40). From what this object kept and killed, distil one new lens, operator, metric or check. State it as a hypothesis with the blind test that would confirm it. Refuse if the object records too few outcomes.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "indicator-gap",
+"source": "SD41 AT\\ideas\\algo-lab-complete-v15\\algo-lab\\docs\\spec\\08_indicator_discovery_v1.md:20",
+"group": "SD",
+"mate": false,
+"instr": "Symbolic regression (ideas/algo-lab-complete-v15/algo-lab/docs/spec/08_indicator_discovery_v1.md). List the indicators or formulas this object holds. Name one gap in what they cover and propose a formula to fill it, with the data it would need.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "analog-follow-through",
+"source": "SD42 AT\\plans\\INTRADAY_PLAN_2026-10-12.md:328",
+"group": "SD",
+"mate": false,
+"instr": "Intraday analogs (plans/INTRADAY_PLAN_2026-10-12.md). Turn minute paths in this object into SAX strings, match analogs, and tabulate follow-through. Compare with a shuffled baseline and print whether the table beats it. Refuse if no minute data exists.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "classical-questions",
+"source": "SN44 PLAN reactor 6",
+"group": "SN",
+"mate": false,
+"instr": "Classical questions (register SN44). Ask this object a counting function, a mean value, a zero count, special values and an asymptotic. Answer those it supports with numbers, and list which questions it cannot answer.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "unread-area",
+"source": "SN45 PLAN Register para",
+"group": "SN",
+"mate": false,
+"instr": "Explorer (register SN45). Say whether anything in the project's logs shows this object was ever read. List its sections nobody cites, and name one unread area worth reading next as a new register entry.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "distance-mismatch",
+"source": "TR23 PLAN reactor 3",
+"group": "TR",
+"mate": true,
+"instr": "Hunt the mismatch (register TR23). Check the two objects share no anchor: no common word, path or date. Score their distance and print it. Keep the pair only if far; report near pairs as dropped. The other object:",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "heavy-tool-probe",
+"source": "TR24 PLAN reactor 4",
+"group": "TR",
+"mate": false,
+"instr": "Heavy tool, light place (register TR24). Pick one numeric series in this object. Run one test: CUSUM for drift, Benford for ledger digits, Hurst for lengths, or survival for handoffs. Print the statistic and what it says.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "censored-dream",
+"source": "TR25 PLAN reactor 12",
+"group": "TR",
+"mate": false,
+"instr": "Partition reactor (register TR25). Read this object, then write a short dreamlike message that hides names and numbers but keeps one pattern. Then say whether someone seeing only the message could name that pattern.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "exaptation-run",
+"source": "TR26 https://arxiv.org/pdf/2412.19662",
+"group": "TR",
+"mate": false,
+"instr": "Exaptation (register TR26). Run this skill or tool on a job it was not meant for. Print the accidental effects, and say whether any beats its stated use. Report none if none.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "what-if-true",
+"source": "TR27 PLAN reactor 24",
+"group": "TR",
+"mate": false,
+"instr": "What-if play (register TR27). Pick one false statement about this object and treat it as true for one run. List what follows, label it play, and name the check that would gate it before use.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "survival-odds",
+"source": "K61 MP\\THE_MATHEMATICS_ONE_FILE71.md:5432",
+"group": "K",
+"mate": false,
+"instr": "Conjecture market (register K61). List the claims in this object. Give each a survival probability with one reason, then name the test that could settle it. Print the claim list; calibration needs later outcomes.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "no-self-certify",
+"source": "K62 https://intelligence.org/2013/06/06/new-research-page-and-two-new-articles/",
+"group": "K",
+"mate": false,
+"instr": "Lobian rule (register K62). Check whether this object certifies its own successor or revision. Quote the line if so. Say what outside test would be required instead. Report none found if it does not.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "surrogate-test",
+"source": "K63 GIT\\scientific-agents\\nonlinear-dynamics-chaos-scientist\\...\\SKILL.md",
+"group": "K",
+"mate": false,
+"instr": "Surrogate tests (register K63). Pick a pattern this object reports in a series. Build shuffled surrogates, recompute the pattern, and print whether it exceeds them. Report the pattern rejected if the surrogates match it.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "doc-scorecard",
+"source": "K66 AT\\quality-kit",
+"group": "K",
+"mate": false,
+"instr": "Quality-kit scorecard (quality-kit). Score this document on length, specificity, checks it names, and stale references. Print each score and a keep or kill verdict, quoting the line that decided it. Report only.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "self-index-edit",
+"source": "MT36 https://physicstoday.aip.org/reviews/i-am-a-strange-loop",
+"group": "MT",
+"mate": false,
+"instr": "Strange loop (register MT36). Find the index, list or router that selects this object. Check whether the object contains text that changes that index. Quote the line, or report no loop.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "catalog-value",
+"source": "MT37 https://interestingliterature.com/2021/07/jorge-luis-borges-the-library-of-babel-summary-analysis",
+"group": "MT",
+"mate": false,
+"instr": "Library of Babel warning (register MT37). Count entries in this object, how many are indexed, and how many were ever judged. Print the ratio of judged to generated, and say if the catalog or the evaluator is the weak part.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "symbolon-halves",
+"source": "MT40 none",
+"group": "MT",
+"mate": true,
+"instr": "Symbolon matching (register MT40). Split one claim in this object into two halves, each useless alone. Search the other object for the matching half and print any hit with its line. Report no match as a result. The other object:",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "self-name-test",
+"source": "MT48 none",
+"group": "MT",
+"mate": false,
+"instr": "Self-naming files (register MT48). Derive a name or numeric code for this object from its content alone. Check whether it matches its actual name, and whether the code is unique among sibling files. Print both.",
+"via": "reactors_chunk_4.json"
+},
+{
+"key": "harness-score",
+"source": "MT51 C:\\Users\\Max\\.claude\\plugins\\marketplaces\\ruflo\\plugins\\ruflo-metaharness",
+"group": "MT",
+"mate": false,
+"instr": "Score this object as a harness. List what it takes in, the check it runs and what output would count as failure. Give each a 0-3 mark with the quoted line that justifies it, and say if the check could never come back empty.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "stigmergy-decay",
+"source": "OR30 https://francisheylighen.substack.com/p/stigmergy-the-most-important-concept",
+"group": "OR",
+"mate": false,
+"instr": "List every dated mark in this object (status line, claim, date stamp). Count those older than 30 days that no later file in the repo cites or reinforces, and print them as decayed marks with their ages.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "hebbian-links",
+"source": "OR31 https://www.alphaxiv.org/abs/2604.16839",
+"group": "OR",
+"mate": false,
+"instr": "List the files this object names or links. For each, count the other files in the repo that name both it and this object, and print the pairs co-used at least twice. Say if none exist.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "tiny-moves-thread",
+"source": "OR32 https://michaelnielsen.org/papers/mcm.pdf",
+"group": "OR",
+"mate": false,
+"instr": "Split this object into numbered one-claim moves. Write the single synthesis that keeps only the moves another move depends on, and list every dropped move with the reason. Report how many moves survive.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "subsumes-cell",
+"source": "OR33 https://reservoir.lean-lang.org/@teorth/equational_theories",
+"group": "OR",
+"mate": true,
+"instr": "Fill one cell of a subsumes matrix. Does the other object handle every case this object handles? Run a check on one real case that could show it does not, and print yes, no or unknown with the output. The other object:",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "step-order",
+"source": "OR35 https://web.stanford.edu/class/ee380/Abstracts/001129.html",
+"group": "OR",
+"mate": false,
+"instr": "List the build steps this object implies, in its present order. Find any step that redoes or undoes an earlier one, and print an order with no redo. Report the number of wasted steps, which may be zero.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "front-matter-rule",
+"source": "OR36 https://arxiv.org/pdf/2212.07906",
+"group": "OR",
+"mate": false,
+"instr": "Check whether this object states its own update rule near its top: what triggers a rewrite and who may rewrite it. Quote it or report none. Then count how many sibling files in its folder state one.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "fragment-transfer",
+"source": "OR37 https://pmc.ncbi.nlm.nih.gov/articles/PMC1502294",
+"group": "OR",
+"mate": false,
+"instr": "Cut out the one fragment of this object that could move into another skill alone. List every term it uses that is defined only elsewhere in the object. Report whether the fragment stands by itself.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "derived-from-audit",
+"source": "OR39 rep:memory_science.md section (b)",
+"group": "OR",
+"mate": false,
+"instr": "List each claim in this object that comes from another file or record. Count those that name their source and those that do not. State whether an index of this object could be rebuilt from the object alone.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "repeat-primitive",
+"source": "RF17 https://arxiv.org/html/2310.19791v2",
+"group": "RF",
+"mate": false,
+"instr": "Find steps that repeat in at least three places in this object or its folder, and quote each. Write the one primitive that would replace them, and report the line count before and after.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "eigenform-survivors",
+"source": "RF18 https://www.emerald.com/insight/content/doi/10.1108/03684920510575780/full/html",
+"group": "RF",
+"mate": false,
+"instr": "Rewrite this object's central claim three times, each shorter than the last. List the words or terms that survive all three unchanged. Report none if none do, and say what that implies.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "evidence-expiry",
+"source": "RF19 rep:plugins.md section 3",
+"group": "RF",
+"mate": false,
+"instr": "List every claim in this object that carries no evidence line. Give each a quarantine expiry date 30 days from today and count how many would expire. Report claims with evidence separately.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "rule-confidence",
+"source": "RF20 rep:public_skills.md section 2",
+"group": "RF",
+"mate": false,
+"instr": "List each rule this object states. Give it a confidence from 0.3 to 0.9 based on how many real files or records in the repo confirm it, with the files named. Report rules with no confirmation.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "mustie-weeding",
+"source": "RF21 rep:memory_science.md section (b)",
+"group": "RF",
+"mate": false,
+"instr": "Score each note or section in this object as Misleading, Ugly, Superseded, Trivial, Irrelevant, Elsewhere or Keep, with one quoted line as reason. Propose removals only as a listing and count each category.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "herd-notes",
+"source": "RG20 https://pmc.ncbi.nlm.nih.gov/articles/PMC8670470/",
+"group": "RG",
+"mate": false,
+"instr": "Collect the loose notes in the repo that use this object's main term. State the one skill they would form together, compare its length with this object, and report the shrinkage per generation.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "repair-closure",
+"source": "RG21 https://halshs.archives-ouvertes.fr/halshs-00791132v1/file/Mossio_Longo_Stewart_2009.pdf",
+"group": "RG",
+"mate": false,
+"instr": "List every file this object depends on. For each, name the other skill or tool in the repo able to repair it if it broke. List the dependencies that only outside tools or Max can repair.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "visible-repair",
+"source": "RG23 rep:creativity_lenses.md",
+"group": "RG",
+"mate": false,
+"instr": "Find every repair in this object: a fix, correction or superseded line. Check each shows what was broken, when and why. Count silent repairs and quote them.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "rejected-record",
+"source": "RM30 https://blog.uvm.edu/aivakhiv/2010/06/27/actual-occasions/",
+"group": "RM",
+"mate": false,
+"instr": "Check whether this object records what it rejected and why. List each rejected option found, then name options a careful reader would expect it to have weighed that are not recorded.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "precedent-cite",
+"source": "RM31 https://www.cambridge.org/core/journals/political-analysis/article/network-analysis-and-the-law-measuring-the-legal-importance-of-precedents-at-the-us-supreme-court/D9B2F13BE2594E1527780AAFDD6BF164",
+"group": "RM",
+"mate": false,
+"instr": "List what this object cites as its predecessors. If none, find the nearest earlier file it extends. State in one sentence the coherence principle linking them, or say none exists.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "compaction-flip",
+"source": "RM32 AT\\brain\\ideas\\2026-10-31_what-forgetting-costs.md",
+"group": "RM",
+"mate": false,
+"instr": "Pick ten decisions or rulings stated in this object. Condense it to half its length, then check each decision still reads the same. Print every flip and the rate of flips.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "recall-probe",
+"source": "RM36 rep:plugins.md section 2",
+"group": "RM",
+"mate": false,
+"instr": "Pick five facts stated in this object. Search the repo by meaning, not exact words, for each, and report how many searches return the source line. Quote the misses.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "no-authority-text",
+"source": "RM38 rep:plugins.md section 3",
+"group": "RM",
+"mate": false,
+"instr": "List the sentences in this object that read as commands but come from quoted, retrieved or pasted text. State for each whether anything gives it authority. Report the count.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "surprise-abduction",
+"source": "SD43 https://arxiv.org/pdf/2505.21935",
+"group": "SD",
+"mate": false,
+"instr": "Find one logged surprise in this object, a result that contradicted expectation. Write three guesses that would explain it, and name for each the test whose output could show it false.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "minimal-axioms",
+"source": "SD44 https://mathworld.wolfram.com/WolframAxiom.html",
+"group": "SD",
+"mate": false,
+"instr": "List every rule this object states. Find the smallest subset from which the others follow, and show each derivation in one line. Report subset size against total, and the rules that are not derivable.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "composition-holdouts",
+"source": "SD45 https://github.com/ccz181078/Coq-BB5",
+"group": "SD",
+"mate": false,
+"instr": "Enumerate the pairs of steps in this object. Discard each pair a simple check decides, naming the check. Print the undecided holdouts and say how many remain of the total.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "number-match",
+"source": "SD46 https://arxiv.org/pdf/1907.00205v3",
+"group": "SD",
+"mate": false,
+"instr": "Take the numbers in this object. Search pairs for a ratio or sum that matches a simple constant to three digits. Report how many pairs were tried alongside the hits, so chance can be judged.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "idea-writeup-review",
+"source": "SD47 https://sakana.ai/ai-scientist-nature/",
+"group": "SD",
+"mate": false,
+"instr": "Turn one idea in this object into a one-page write-up. Review it against a fixed checklist: claim, test, result, limit. Print each failed item with the quoted line that fails it.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "cross-failure-modes",
+"source": "SD51 M",
+"group": "SD",
+"mate": true,
+"instr": "List the ways crossing this object with the other could fail: sterile result, incompatible parts, one side swamping the other. Test each against real lines of both and report which actually occur. The other object:",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "swanson-link",
+"source": "SN47 https://en.wikipedia.org/wiki/Don_R._Swanson",
+"group": "SN",
+"mate": true,
+"instr": "Find a middle term that this object and the other both use while neither cites the other. Print the term, one quoted line from each, and say what link the term suggests. The other object:",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "adjacent-step",
+"source": "SN48 PLAN reactor 22",
+"group": "SN",
+"mate": false,
+"instr": "List what becomes possible by combining this object with exactly one other existing file in the repo. Count the options, name the three most distinct, and say which already exist.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "sheaf-gluing",
+"source": "SN52 https://ar5iv.labs.arxiv.org/html/2110.03789",
+"group": "SN",
+"mate": true,
+"instr": "Find a topic where this object and the other are each consistent alone but cannot both be true together. Quote both lines and write the new question that the gap raises. The other object:",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "concept-loops",
+"source": "SN53 https://arxiv.org/html/2509.21899v1",
+"group": "SN",
+"mate": false,
+"instr": "Build a co-occurrence list of concepts in this object. Find loops where A meets B, B meets C and C meets A but all three never appear together. Print each loop and the question it opens.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "assembly-depth",
+"source": "SN54 https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10567559/",
+"group": "SN",
+"mate": false,
+"instr": "Count the distinct steps needed to build this object, counting each reused part once. Print the build depth, the number of reused parts, and the deepest chain of steps.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "novelty-growth",
+"source": "SN55 https://arxiv.org/pdf/1310.1953",
+"group": "SN",
+"mate": false,
+"instr": "Count the new terms or entities this object introduces per dated entry. Fit growth by eye or by simple count and say whether it shows a plateau, steady rise or burst, with the counts.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "use-condition-misfire",
+"source": "SN56 https://philarchive.org/rec/SALWDF",
+"group": "SN",
+"mate": false,
+"instr": "Quote this object's stated condition for when to use it. Find a real case where that condition failed or would misfire, and write the observable signal that would have warned of it.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "residual-hunt",
+"source": "SN58 rep:creativity_lenses.md section 2",
+"group": "SN",
+"mate": false,
+"instr": "Name the most important question this object leaves unanswered, and what remains unexplained after its main claim is granted. Check whether anything in the repo attacks it, and report the answer.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "error-spectrum",
+"source": "SN59 MP\\THE_MATHEMATICS_ONE_FILE71.md:5428",
+"group": "SN",
+"mate": false,
+"instr": "Count the errors recorded in this object by type. Print the frequency table sorted high to low, name the type that dominates, and report any error type the object never records.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "dependency-depth",
+"source": "SN60 MP\\THE_MATHEMATICS_ONE_FILE71.md:5438",
+"group": "SN",
+"mate": false,
+"instr": "Build the dependency graph of the results in this object. Print its depth and widest layer, and name the one result with the most dependents. Report any result that nothing depends on.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "hidden-case",
+"source": "SN61 rep:creativity_lenses.md section 2",
+"group": "SN",
+"mate": false,
+"instr": "Find the single record or case in this object that its average or summary hides. Print it with the summary figure, and say how the same input could land on different ground.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "diversity-meter",
+"source": "SN65 rep:creativity_lenses.md section 3",
+"group": "SN",
+"mate": false,
+"instr": "Measure diversity across the lines or entries of this object without a human judge: count distinct word sets and mean pairwise word overlap. Print the three nearest duplicates and say if diversity is low.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "random-cutoff",
+"source": "TR28 M",
+"group": "TR",
+"mate": false,
+"instr": "Pick a random cut point in this object and print the seed. Using only the text before it, predict what comes next, then compare with the real text and list the differences.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "n-plus-seven",
+"source": "TR32 https://en.wikipedia.org/wiki/Oulipo",
+"group": "TR",
+"mate": false,
+"instr": "Replace this object's key term with the term seven entries later in its own glossary or sorted term list. Repair the sentences and list which ones stay meaningful and which break.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "reread-other-field",
+"source": "TR33 https://pnreview.co.uk/archive/editorial/5970",
+"group": "TR",
+"mate": false,
+"instr": "Reread this object, unchanged, as written in another field or era. List the sentences whose meaning shifts, quote them, and say which reading each shift shows.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "fragment-slippage",
+"source": "TR34 https://arxiv.org/pdf/1811.04747",
+"group": "TR",
+"mate": true,
+"instr": "Cut both objects into fragments and pair them by similarity. Pick the best-fitting pairing and list every slip, a fragment that had to change meaning to fit. Report the slip count. The other object:",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "rising-sea",
+"source": "TR37 https://williamstein.org/sga/circle/mclarty1.pdf",
+"group": "TR",
+"mate": false,
+"instr": "Find the hardest step in this object. List the general statements that, once written, would make that step trivial. Report how many lines the step shrinks to, or that it does not shrink.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "invariance-list",
+"source": "TR40 rep:creativity_lenses.md section 2",
+"group": "TR",
+"mate": false,
+"instr": "List edits to this object that should leave its verdict or output unchanged: reordering, renaming, restating. Test one on a real instance and print whether the output changed.",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "round-trip-loss",
+"source": "TR44 rep:cross_pollination.md section 3",
+"group": "TR",
+"mate": true,
+"instr": "Cross this object into the other, then cross the result back. Compare the return with the original line by line and print what was lost or distorted. The other object:",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "dial-flip",
+"source": "TR45 same",
+"group": "TR",
+"mate": true,
+"instr": "Name one dial that changes how this object and the other combine. Sweep it over three values on this pair and report where the verdict flips, or that it never does. The other object:",
+"via": "reactors_chunk_5.json"
+},
+{
+"key": "filing-interleaved",
+"source": "harnesses/harden/filing-interleaved.md",
+"group": "SN",
+"mate": false,
+"instr": "Filing Interleaved (harnesses/harden/filing-interleaved.md). List every result, decision or claim in this object that was stated in prose, and for each say whether a record of it was written to a file at the same point or only later. Report the count unrecorded.",
+"via": "reactors_harnesses.json"
+},
+{
+"key": "cross-reference-trigger",
+"source": "harnesses/harden/patterned-cross-reference.md",
+"group": "SN",
+"mate": true,
+"instr": "Patterned Cross-Reference (harnesses/harden/patterned-cross-reference.md). Take five claims from one object and check each against the other as if it were the earlier history. Print every contradiction, repeat or silent reversal found, or state that none exists. The other object:",
+"via": "reactors_harnesses.json"
+},
+{
+"key": "pivot-tax",
+"source": "harnesses/harden/pivot-intensity-tax.md",
+"group": "SN",
+"mate": false,
+"instr": "Pivot-Intensity Tax (harnesses/harden/pivot-intensity-tax.md). List each change of direction in this object, label it near, medium or far, and list every claim of higher intensity. Say what evidence in the object pays for each far pivot, or that none does.",
+"via": "reactors_harnesses.json"
+},
+{
+"key": "reply-budget",
+"source": "harnesses/harden/response-budget-compact.md",
+"group": "SN",
+"mate": false,
+"instr": "Response Budget (harnesses/harden/response-budget-compact.md). Count how this object spends its finite length: lines on claims, evidence, process and padding. Name the largest block that carries no claim or evidence and give its share of the whole.",
+"via": "reactors_harnesses.json"
+},
+{
+"key": "cheap-failure-log",
+"source": "harnesses/stay-honest/self-harness.md",
+"group": "SN",
+"mate": false,
+"instr": "Self-Harness (harnesses/stay-honest/self-harness.md). List every failure, dead end or abandoned attempt in this object. For each, say whether it was cheap, visible and recorded, and quote the line that shows it. Report failures that were hidden or missing a record.",
+"via": "reactors_harnesses.json"
+},
+{
+"key": "rule-fired-moment",
+"source": "harnesses/stay-honest/the-protocols.md",
+"group": "SN",
+"mate": true,
+"instr": "The Protocols (harnesses/stay-honest/the-protocols.md). List each rule stated in one object and search the other for the moment that rule fired or changed an outcome. Quote that moment, or mark the rule as never shown to have fired. The other object:",
+"via": "reactors_harnesses.json"
+},
+{
+"key": "keystone-triple",
+"source": "harnesses/stay-on-goal/keystone.md",
+"group": "SN",
+"mate": false,
+"instr": "Keystone (harnesses/stay-on-goal/keystone.md). For each piece of work in this object, state how it was chosen, what counts as done and what proof shows it. Print a table and mark every cell the object leaves blank.",
+"via": "reactors_harnesses.json"
+},
+{
+"key": "find-possible-version",
+"source": "harnesses/stay-on-goal/never-hand-back-a-block.md",
+"group": "SN",
+"mate": false,
+"instr": "Never Hand Back a Block (harnesses/stay-on-goal/never-hand-back-a-block.md). Find each place this object stops at a blocked path. For each, say whether a still-possible version of the work was tried, and name one if not. Report the count of blocks handed back unattempted.",
+"via": "reactors_harnesses.json"
+},
+{
+"key": "grade-first",
+"source": "harnesses/start/running-protocols.md",
+"group": "SN",
+"mate": false,
+"instr": "Running Protocols (harnesses/start/running-protocols.md). List every claim in this object with its grade first, using S0-S3. Mark claims that carry no grade, and count how many lack any stated basis for the grade they would get.",
+"via": "reactors_harnesses.json"
+},
+{
+"key": "loadout-count",
+"source": "harnesses/start/loadout-card.md",
+"group": "OR",
+"mate": false,
+"instr": "Loadout Card (harnesses/start/loadout-card.md). List every file or instruction this object loads or depends on for its mission. Check that at most three go together, say which pairs conflict or duplicate each other, and name the smallest set that still covers the mission.",
+"via": "reactors_harnesses.json"
+},
+{
+"key": "single-skill-repeats",
+"source": "harnesses/max-rules/no-repeat-skills.md",
+"group": "SN",
+"mate": false,
+"instr": "No Repeat Skills (harnesses/max-rules/no-repeat-skills.md). Count jobs in this object that are done by more than one skill, listing each job with the skills that share it. Report the number of repeated jobs, or that there are none.",
+"via": "reactors_harnesses.json"
+},
+{
+"key": "decided-questions",
+"source": "harnesses/max-rules/no-repeat-questions.md",
+"group": "SN",
+"mate": true,
+"instr": "No Repeat Questions (harnesses/max-rules/no-repeat-questions.md). List each question one object asks, and check whether the other object already records a decision answering it. Print the question, the decision and the count of repeat questions. The other object:",
+"via": "reactors_harnesses.json"
+},
+{
+"key": "silent-numbers",
+"source": "harnesses/max-rules/no-silent-limits-in-goals.md",
+"group": "SN",
+"mate": true,
+"instr": "No Silent Limits (harnesses/max-rules/no-silent-limits-in-goals.md). Find each number or limit in one object that shrinks or sets a goal, and check whether the other object marks it as a proposal or sources it. Count the unmarked ones. The other object:",
+"via": "reactors_harnesses.json"
+},
+{
+"key": "self-sweep",
+"source": "harnesses/max-rules/self-sweep-before-done.md",
+"group": "SN",
+"mate": true,
+"instr": "Self-Sweep Before Done (harnesses/max-rules/self-sweep-before-done.md). Treat one object as the user's own words and scan it for every ask. For each, check whether the other object shows it done, and list the asks left unanswered. The other object:",
+"via": "reactors_harnesses.json"
+},
+{
+"key": "data-answers-first",
+"source": "harnesses/max-rules/stop-wasting-tokens.md",
+"group": "SN",
+"mate": true,
+"instr": "Stop Wasting Tokens (harnesses/max-rules/stop-wasting-tokens.md). Take the question one object asks and check whether the data in the other can already answer it without a new analysis. Print the answer, or name the exact blocker. The other object:",
+"via": "reactors_harnesses.json"
+},
+{
+"key": "literal-request",
+"source": "harnesses/max-rules/take-max-literally.md",
+"group": "SN",
+"mate": true,
+"instr": "Take Max Literally (harnesses/max-rules/take-max-literally.md). Take each request in one object and compare its exact words with what the other object did. List every substitute, softening or added step, and every request done exactly as worded. The other object:",
+"via": "reactors_harnesses.json"
+},
+{
+"key": "chat-only-work",
+"source": "harnesses/max-rules/share-work-as-files.md",
+"group": "SN",
+"mate": true,
+"instr": "Share Work as Files (harnesses/max-rules/share-work-as-files.md). List work described in one object and check whether the other holds it as a file. Print each item found only in chat and the count. The other object:",
+"via": "reactors_harnesses.json"
+},
+{
+"key": "skill-pick-balance",
+"source": "harnesses/max-rules/skill-selection-balance.md",
+"group": "SN",
+"mate": false,
+"instr": "Skill Selection Balance (harnesses/max-rules/skill-selection-balance.md). Count the skills this object picks or lists, then count how many of them it actually uses. Say whether the pattern is saturating or frugal and give the ratio.",
+"via": "reactors_harnesses.json"
+},
+{
+"key": "best-x-sensitivity",
+"source": "harnesses/max-rules/finders-discipline.md",
+"group": "SN",
+"mate": false,
+"instr": "Finders Discipline (harnesses/max-rules/finders-discipline.md). Find each 'best X' result in this object and check whether it comes with a sensitivity check showing how it moves when settings change. List the results given as a bare maximum with no such check.",
+"via": "reactors_harnesses.json"
+},
+{
+"key": "gate-suggest-only",
+"source": "harnesses/max-rules/proof-gates-suggest-only.md",
+"group": "SN",
+"mate": false,
+"instr": "Proof Gates Suggest Only (harnesses/max-rules/proof-gates-suggest-only.md). List every proof gate this object mentions and mark whether it is worded as a suggestion or as a requirement. Quote each line that requires one.",
+"via": "reactors_harnesses.json"
+},
+{
+"key": "verbatim-prompts",
+"source": "harnesses/max-rules/archive-max-prompts.md",
+"group": "SN",
+"mate": true,
+"instr": "Archive Prompts (harnesses/max-rules/archive-max-prompts.md). Take the prompts quoted in one object and look for each in the other as an archive. Check verbatim and complete, print any that are missing, shortened or paraphrased, and give the count. The other object:",
+"via": "reactors_harnesses.json"
+},
+{
+"key": "pen-claim-chain",
+"source": "harnesses/max-rules/pen-claim-gate.md",
+"group": "SN",
+"mate": false,
+"instr": "Pen Claim Gate (harnesses/max-rules/pen-claim-gate.md). Find each claim or lock step in this object and the writes that follow it. Check whether the writes are gated on the claim's exit code or just chained with a semicolon, and list the ungated ones.",
+"via": "reactors_harnesses.json"
+},
+{
+"key": "queue-chain",
+"source": "harnesses/max-rules/keep-working-chain-the-queue.md",
+"group": "SN",
+"mate": false,
+"instr": "Keep Working, Chain the Queue (harnesses/max-rules/keep-working-chain-the-queue.md). List the queued steps in this object and mark those waiting on a long job. For each, say whether it could be chained to start on that job's finish, and count the idle gaps.",
+"via": "reactors_harnesses.json"
+}
+]
