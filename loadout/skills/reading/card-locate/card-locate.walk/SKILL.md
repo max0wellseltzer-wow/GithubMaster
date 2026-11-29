@@ -16,12 +16,16 @@ For the one-call version, use `card-locate-find`.
    ```bash
    python3 -S -B {{GHM}}/loadout/kits/find/fractal/fractal.base/fractal.py root <repo>
    ```
-3. Pick the one `>` child whose gist fits the question. Open it:
+3. Pick the one `>` child whose gist fits the question. A `>` line is `> <id> <TAB> <weight> <TAB> <gist>`:
+   the id is the text between `> ` and the first tab. Open it:
    ```bash
    python3 -S -B {{GHM}}/loadout/kits/find/fractal/fractal.base/fractal.py open "<child id>" <repo>
    ```
-4. Repeat step 3 on the card you opened. A `>` line can be a group (named first..last): open it the same way.
-5. Stop at a file card or a symbol card. Read only its line range.
+4. Repeat step 3 on the card you opened. A `>` line can be a group, an id like `<folder>/#<first>..<last>`
+   (named after its first and last child): open it the same way. The `@` line of each card says its kind.
+5. Stop at a file card or a symbol card. A file card's `>` children are its symbols, ids like
+   `<path>#<name>()@L<line>`. A symbol card has a `src <path>:<line>  (Read with offset=..., limit=60)` line:
+   read only that range.
 6. If six steps pass with no file card, stop and run `card-locate-find` with the question's words. Say that you
    switched.
 
