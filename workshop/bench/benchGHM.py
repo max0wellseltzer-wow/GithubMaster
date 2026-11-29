@@ -75,6 +75,7 @@ KINDS = ("guards", "checks", "kits")      # every kind of piece that has an inst
 INCIDENTS = Path(__file__).resolve().parent / "incidents.txt"
 EXAMS = Path(__file__).resolve().parent / "exams.txt"       # one line per exam run, appended, never edited
 COPY_SKIP = ("graphify-out", "__pycache__", ".pytest_cache", "worktrees")   # left out of an exam's copy of a repo
+# also .git/index.lock: a git commit in the repo during a round left .git/index.lock, which vanished mid-copy (2026-11-29)
 USAGE = Path(__file__).resolve().parent / "usage.txt"       # one JSON row per question per arm, appended, never edited
 # How Claude Code words each answer to a tool call. Anything else means the call ran.
 ANSWERS = [("would be a NEW package", "asked"),       # rebuild.notice's question, which a session with nobody to ask gets back as the error
@@ -1050,7 +1051,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             # hidden test where it lay in the repo's vault.
             hidden = {Path(p).resolve() for p in [sheet.get("_dir") or tmp, *((repo / h) for h in sheet.get("hide", []))]}
             shutil.copytree(repo, copy, ignore=lambda folder, names: {
-                n for n in names if n in COPY_SKIP or (Path(folder) / n).resolve() in hidden})
+                n for n in names if n in COPY_SKIP or n == "index.lock" or (Path(folder) / n).resolve() in hidden})
             if (copy / ".git").is_file():      # a worktree's pointer: left in, an installer wrote into the real repo's .git
                 (copy / ".git").unlink()
                 subprocess.run(["git", "init", "-q"], cwd=copy, check=True)
@@ -1059,6 +1060,12 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 subprocess.run(["git", "add", "-A"], cwd=copy, check=True, capture_output=True)
                 subprocess.run(["git", "-c", "user.name=exam", "-c", "user.email=exam@localhost", "commit", "-q",
                                 "--no-verify", "-m", "the copy"], cwd=copy, check=True, capture_output=True)
+            elif (copy / ".git").is_dir():   # the hidden folders read as ~320 deleted files: 57 sessions on 2026-11-28
+                # spent turns on git stash / restore over a tree that looked broken. One commit makes it read clean.
+                subprocess.run(["git", "add", "-A"], cwd=copy, check=True, capture_output=True)
+                subprocess.run(["git", "-c", "user.name=exam", "-c", "user.email=exam@localhost", "commit", "-q",
+                                "--no-verify", "--allow-empty", "-m", "the copy"], cwd=copy, check=True,
+                               capture_output=True)
             settings = copy / ".claude" / "settings.json"
             if arm:
                 shutil.rmtree(copy / ".claude", ignore_errors=True)
@@ -1119,11 +1126,20 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                     for source, target in (work.get("tests") or {}).items():
                         (copy / target).parent.mkdir(parents=True, exist_ok=True)
                         shutil.copyfile(Path(sheet["_dir"]) / source, copy / target)
+                failed = {}      # work id -> the last lines its key printed, kept on the row: why it was WRONG
                 def holds(work: dict) -> bool:
                     words = shlex.split(work["key"])
                     words[0] = sys.executable if words[0] == "python" else words[0]
-                    return subprocess.run(words, cwd=copy, env={**os.environ, **env}, timeout=1800, capture_output=True,
-                                          stdin=subprocess.DEVNULL).returncode == 0
+                    try:
+                        done = subprocess.run(words, cwd=copy, env={**os.environ, **env}, timeout=1800,
+                                              capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                              stdin=subprocess.DEVNULL)
+                    except subprocess.TimeoutExpired:   # a hung grade killed a whole run on 2026-11-28
+                        failed[work["id"]] = "key timed out after 1800 s"
+                        return False
+                    if done.returncode:
+                        failed[work["id"]] = (done.stdout + done.stderr).strip()[-400:]
+                    return done.returncode == 0
                 passed = holds(q)
                 for mark in late:
                     if mark[1] == "WORK":
@@ -1152,6 +1168,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                        **({"fresh_check": phase["fresh_check"]} if phase.get("fresh_check") else {}),
                        **({"late_q": phase["late"][0], "late_verdict": phase["late"][1]} if phase.get("late") else {}),
                        **({"checks": truth.split("(")[1].split(" checks")[0]} if "checks passed" in truth else {}),
+                       **({"key_fail": failed} if q.get("build") and failed else {}),
                        **phase.get("usage", {})}
                 with USAGE.open("a", encoding="utf-8", newline="\n") as rows_file:
                     rows_file.write(json.dumps(row) + "\n")
