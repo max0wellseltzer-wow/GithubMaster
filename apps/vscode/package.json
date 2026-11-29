@@ -4,7 +4,7 @@
   "description": "Sets up and checks the workspace that Claude Code sessions work in: stacks, faults, missing tools and usage.",
   "version": "0.1.0",
   "publisher": "githubmaster",
-  "license": "SEE LICENSE IN README.md",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/max0wellseltzer-wow/GithubMaster.git",
