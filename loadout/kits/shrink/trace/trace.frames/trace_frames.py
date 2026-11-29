@@ -24,8 +24,15 @@ FRAME = re.compile(r'^  File "([^"]*)", line \d+')
 
 
 def inside(path: str, top: Path) -> bool:
+    """A frame's file is the repo's own: relative, or under the repo as written or once both are resolved (on macOS
+    /var is /private/var; on Windows a temp folder can be the short RUNNER~1; a traceback names files as invoked)."""
     rooted = Path(path).is_absolute() or re.match(r"[A-Za-z]:[\\/]|[\\/]", path)   # /usr/... is not absolute to Windows
-    return not rooted or top in Path(path).parents
+    if not rooted or top in Path(path).parents:
+        return True
+    try:
+        return top.resolve() in Path(path).resolve().parents
+    except OSError:
+        return False
 
 
 def shorten(text: str, top: Path) -> str:
