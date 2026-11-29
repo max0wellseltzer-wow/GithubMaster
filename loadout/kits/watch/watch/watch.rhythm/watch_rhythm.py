@@ -47,7 +47,11 @@ def selftest() -> int:
     top = kit.sandbox()
     for i, when in enumerate(["2024-01-01T09:10:00", "2024-01-01T09:40:00", "2024-01-02T14:00:00"]):
         churn.put(top, f"f{i}.txt", "x\n", f"c{i}", date=when)
-    text = render(grid(top))
+    cells = grid(top)
+    # the sandbox's own first commit is dated now: taken out, or the test fails whenever it runs between 09:00 and 10:00
+    first = datetime.fromisoformat(next(c["iso"] for c in churn.history(top) if c["subject"] == "first"))
+    cells[first.weekday()][first.hour] -= 1
+    text = render(cells)
     bad = ["busiest hour wrong"] * ("busiest hour: 09:00 (2)" not in text)
     bad += ["busiest day wrong"] * ("busiest day: Mon" not in text)
     bad += ["grid not 7 rows"] * (len([r for r in text.splitlines() if r[2:5] in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")]) != 7)
