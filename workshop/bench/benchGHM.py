@@ -565,10 +565,14 @@ def skill_lists(repo: Path) -> tuple[int, int]:
 
 
 SELFTEST_LIMIT = 300      # seconds: one hung selftest must not stall the whole run, or its STACKS.md
+SESSION_LENDS = ("CLAUDE_PROJECT_DIR", "GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX")   # a session's or a git hook's
 
 
 def selftests() -> list[tuple[str, bool]]:
-    """Every piece's --selftest, then the bench's own, in one throwaway temp folder (in_scratch)."""
+    """Every piece's --selftest, then the bench's own, in one throwaway temp folder (in_scratch). Each piece's test runs
+    without what the calling session or git hook lends (SESSION_LENDS): inside a session CLAUDE_PROJECT_DIR made
+    packet.receipts' test read the session's repo and fail, so the gate failed and a Stop hook looped (ticket 22).
+    Then CLAUDE_PROJECT_DIR is set to this repo's root, as the Stop gate sets it (piece_selftests)."""
     return in_scratch(selftests_in)
 
 
@@ -591,7 +595,8 @@ def piece_selftests(root: Path = G, limit: int = SELFTEST_LIMIT) -> list[tuple[s
     # started: on 2026-11-25 two selftests passed at the shell and in pre-commit but failed under the Stop gate,
     # which sent every session back up to 8 times (a headless "say ok" ran 26 requests). Same env, same answer.
     # The session's own value never leaks in: it is replaced, or dropped for a root that is not this repo's.
-    hook_env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"} | (
+    # SESSION_LENDS (a git hook's GIT_INDEX_FILE and the rest) are dropped first.
+    hook_env = {k: v for k, v in os.environ.items() if k not in SESSION_LENDS} | (
         {"CLAUDE_PROJECT_DIR": str(G.parent)} if root == G else {})
     out = []
     for path in sorted([*root.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (root / kind).rglob("*.py"))]):
@@ -615,6 +620,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     out = piece_selftests()
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
+    out.append(("bench --exam --plan-stop", plan_held_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))
     out.append(("bench --hindsight", hindsight_selftest()))
     out.append(("bench --odds", odds_selftest()))
@@ -968,10 +974,72 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         "wall_s": seconds, "api_ms": out.get("duration_api_ms"),
         "hooks_ms": (out.get("time_to_request_phases_ms") or {}).get("input_hooks"),
         "cost_list_usd": out.get("total_cost_usd"), "plan_used": plan, "stop": out.get("terminal_reason"),
+        **({"api_error": out.get("api_error")} if out.get("api_error") else {}),
         "transcript": kept.as_posix(), **helper_cost(repo, there, out.get("session_id"))})
     lines = [line.strip() for line in str(out.get("result") or "").splitlines() if line.strip()]
     return {"answer": lines[-1] if lines else "", "seconds": seconds, "cost": float(out.get("total_cost_usd") or 0),
             "tokens": sum(measures[name] for name in kinds), "usage": measures, "session": out.get("session_id")}
+
+
+def plan_probe() -> dict:
+    """The plan's windows now, from one smallest session (haiku, one turn, no tools): what its rate-limit events say."""
+    done = subprocess.run([shutil.which("claude") or "claude", "-p", "ok", "--model", "haiku", "--max-turns", "1", "--output-format",
+                           "stream-json", "--verbose", "--no-session-persistence", "--setting-sources", "project",
+                           "--strict-mcp-config", "--disable-slash-commands", "--tools", ""], capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=300, cwd=tempfile.gettempdir())
+    plan = {}
+    for line in done.stdout.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if event.get("type") == "rate_limit_event":
+            plan.update({name: w.get("utilization") for name, w in ((event.get("rate_limit_info") or {}).get("unifiedWindows") or {}).items()})
+        if event.get("type") == "result" and event.get("api_error") == "usage_limit_reached":
+            plan["limit"] = 1.0
+    return plan
+
+
+def plan_held(share: float, usage: Path | None = None, probe: bool = True) -> str:
+    """Why no more arms may start, or "". On 2026-11-25 a round of runs took Max's seven-day window from 0.92 to 1 and
+    607 sessions after it failed at once ("You've hit your weekly limit"): the rows held plan_used and nothing read it.
+    The newest row with a reading decides, whichever process wrote it: rows are shared by every bench run at once."""
+    usage = usage or USAGE
+    newest = None
+    for line in usage.read_text(encoding="utf-8").splitlines()[-400:] if usage.is_file() else []:
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if row.get("plan_used") or row.get("api_error"):
+            newest = row if newest is None or str(row.get("t")) >= str(newest.get("t")) else newest
+    from datetime import datetime, timedelta
+    try:
+        stale = newest is None or datetime.now() - datetime.fromisoformat(str(newest["t"])) > timedelta(hours=1)
+    except (KeyError, ValueError):
+        stale = True
+    if stale and probe:                  # a reading older than an hour may be from before the window reset: ask now
+        newest = {"t": time.strftime("%Y-%m-%dT%H:%M:%S") + " (probe)", "plan_used": plan_probe()}
+    if newest is None:
+        return ""
+    if newest.get("api_error") == "usage_limit_reached":
+        return f"STOPPED: the newest run ({newest.get('t')}) hit the plan's usage limit; no arm started"
+    over = {name: used for name, used in (newest.get("plan_used") or {}).items() if float(used or 0) >= share}
+    return (f"STOPPED: the plan's window is at {', '.join(f'{n} {u:.0%}' for n, u in over.items())} ({newest.get('t')}), at or "
+            f"over --plan-stop {share:.0%}; no arm started" if over else "")
+
+
+def plan_held_selftest() -> bool:
+    with tempfile.TemporaryDirectory(prefix="plan-test-", ignore_cleanup_errors=True) as tmp:
+        usage = Path(tmp) / "usage.txt"
+        write = lambda rows: usage.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")  # noqa: E731
+        write([{"t": "1", "plan_used": {"seven_day": 0.5}}, {"t": "2", "plan_used": {"seven_day": 0.6}}])
+        low = plan_held(0.7, usage, probe=False)
+        write([{"t": "1", "plan_used": {"seven_day": 0.5}}, {"t": "2", "plan_used": {"seven_day": 0.75}}])
+        high = plan_held(0.7, usage, probe=False)
+        write([{"t": "1", "plan_used": {"seven_day": 0.1}}, {"t": "2", "api_error": "usage_limit_reached"}])
+        limit = plan_held(0.7, usage, probe=False)
+    return low == "" and "seven_day 75%" in high and "usage limit" in limit
 
 
 def exam_truth(repo: Path, q: dict, env: dict) -> str | None:
@@ -2591,6 +2659,9 @@ def main() -> int:
     ap.add_argument("--keep", action="store_true", help="with --exam: start no session; grade each build question "
                     "untouched (must be WRONG) and with <id>.reference.patch from beside the sheet (must be RIGHT)")
     ap.add_argument("--model", default="haiku", help="with --exam: the model that sits it")
+    ap.add_argument("--plan-stop", type=float, default=0.7, metavar="SHARE", help="with --exam: start no arm once the "
+                    "plan's own window (seven-day or five-hour, read from the newest usage row) is at this share or over, "
+                    "or the newest row hit the usage limit; default 0.7, so 30%% is left for the owner; 1.01 never stops")
     ap.add_argument("--arm", action="append", metavar="PRESET", help="with --exam: sit it once per arm, `bare` (no "
                     "preset), a preset's name, or `<preset>~<piece>` (the preset without that piece), hooks on; each "
                     "question's measures go to usage.txt. Costs tokens")
@@ -2689,7 +2760,14 @@ def main() -> int:
             held = keep(repo, loaded)
             print("\n".join(held + [f"KEEP {'FAILED' if held else 'OK'} ({sheet.name}: {len(held)} faults)"]))
             return 1 if held else 0
-        return max(exam(repo, loaded, a.model, EXAMS, label=label, arm=arm) for arm in a.arm or [None])
+        codes = []
+        for arm in a.arm or [None]:       # the plan window is TOLL too: the bench stops before it spends the owner's week
+            held = plan_held(a.plan_stop)
+            if held:
+                print(held)
+                return 3
+            codes.append(exam(repo, loaded, a.model, EXAMS, label=label, arm=arm))
+        return max(codes)
     if a.map or a.map_check:
         behind = write_map(pieces(), saved_grid(), check=a.map_check)
         if a.map_check and behind:

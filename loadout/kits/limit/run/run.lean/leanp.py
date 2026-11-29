@@ -190,10 +190,8 @@ def selftest() -> int:
         assert [x["task"] for x in fan(["x", "y", "z"], jobs=3, repo=repo, run=fake)] == ["x", "y", "z"]
         calls = []
 
-        def fake2(cmd, **k):
-            calls.append(cmd)
-            body = {"result": "DONE", "total_cost_usd": 0.01, "num_turns": 1, "session_id": "sid"}
-            return subprocess.CompletedProcess(cmd, 0, json.dumps(body), "")
+        body = {"result": "DONE", "total_cost_usd": 0.01, "num_turns": 1, "session_id": "sid"}
+        fake2 = lambda cmd, **k: calls.append(cmd) or subprocess.CompletedProcess(cmd, 0, json.dumps(body), "")  # noqa: E731
         assert run("q", repo, tools="edit", check="false", run=fake2) == 1 and len(calls) == 2    # escalated once
         assert calls[1][-4:] == ["--effort", "high", "--resume", "sid"] and "--resume" not in calls[0]
         calls.clear()
