@@ -85,7 +85,7 @@ def selftest() -> int:
     ask = lambda command, stdout=body, **more: reply({"tool_name": "Bash", "cwd": str(tmp), "tool_input": {"command": command},  # noqa: E731
                                                        "tool_response": {"stdout": stdout, "stderr": "", "interrupted": False, **more}})
     for command in ("cat big.py", "cat -n big.py", f"cd {tmp} && cat big.py", "sed -n '1,$p' big.py", "sed -n p big.py",
-                    "sed -n 1,900p big.py", f"cat {big}"):
+                    "sed -n 1,900p big.py", f"cat {shlex.quote(str(big))}"):
         got = ask(command)
         told = (got or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
         bad += [f"{command!r} was passed whole"] * ("1-3  def f0  - Does 0." not in told or "sed -n 'A,Bp' big.py" not in told)

@@ -68,7 +68,7 @@ def selftest() -> int:
 
     for cmd in ("git push origin main", "git push origin HEAD:main", "git push origin x:refs/heads/master", "git push",
                 "git push origin", "git push -u origin +main", "git status && git push origin HEAD",
-                f"git -C {top} push", "git -c a=b push origin master"):
+                f"git -C {shlex.quote(str(top))} push", "git -c a=b push origin master"):
         bad += [f"passed: {cmd}"] * (not asks(cmd))
     kit.git(top, "checkout", "-q", "-b", "feat")
     for cmd in ("git push", "git push origin feat", "git push -u origin HEAD", "git pull origin main", "git log main",

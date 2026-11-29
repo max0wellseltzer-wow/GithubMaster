@@ -776,6 +776,8 @@ def main(argv: list | None = None) -> int:
             return 1
     passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "preset": "presets/presetGHM.py"}
     if word in passing:
+        if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
+            own_tools()[2].fresh_path()                      # in the registry only, until a new terminal
         code = run_tool(passing[word], *(rest or ([str(Path.cwd())] if word == "doctor" else [])))
         if word == "apply" and not code and rest and not rest[0].startswith("-") and "--plan" not in rest:
             track(Path(rest[0]))

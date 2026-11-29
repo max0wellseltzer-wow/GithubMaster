@@ -94,7 +94,7 @@ def install(repo: Path, harness: Path, paths: list | None = None, skill: bool = 
 
 def selftest() -> int:
     import tempfile
-    bad, repo, lib = [], Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+    bad, repo, lib = [], Path(tempfile.mkdtemp()).resolve(), Path(tempfile.mkdtemp()).resolve()   # macOS /var is /private/var, Windows RUNNER~1 a short name
     rule = lib / "Clean Code.md"
     rule.write_text('---\nname: Clean Code\npurpose: code-rules\nwhen: Rules for "clean" code\nsource: C:/x/clean-code.mdc\n---\n'
                     '---\ndescription: Guidelines\nglobs: ["src/**/*.py", "tests/**"]\nalwaysApply: false\n---\n# Clean Code\n\nName things.\n', encoding="utf-8")
