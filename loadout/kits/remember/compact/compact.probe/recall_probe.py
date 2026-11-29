@@ -126,7 +126,7 @@ def selftest() -> int:
     answer = f"part01 {codes[1]}\npart02 unknown\npart03 12345\npart04: {codes[4]}"
     bad += [f"scored {score(answer, codes)}, not (2, 1, 1)"] * (score(answer, codes) != (2, 1, 1))
     piece = top / "piece.py"                                     # an arm's piece: a Stop hook, and an env the hook needs
-    hook = f"{sys.executable} -c \"import os; open('seen', 'w').write(os.environ.get('GHM_T', '') + ' ' + os.environ['CLAUDE_PROJECT_DIR'])\""
+    hook = f"\"{sys.executable}\" -c \"import os; open('seen', 'w').write(os.environ.get('GHM_T', '') + ' ' + os.environ['CLAUDE_PROJECT_DIR'])\""
     piece.write_text("import json, pathlib, sys\nd = pathlib.Path(sys.argv[1], '.claude'); d.mkdir(parents=True)\n(d / 'settings.json').write_text("
                      f"json.dumps({{'env': {{'GHM_T': 'brief'}}, 'hooks': {{'Stop': [{{'hooks': [{{'type': 'command', 'command': {hook!r}}}]}}]}}}}))\n",
                      encoding="utf-8")

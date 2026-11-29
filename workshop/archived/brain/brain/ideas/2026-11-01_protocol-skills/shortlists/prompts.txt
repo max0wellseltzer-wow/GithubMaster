@@ -1,0 +1,168 @@
+prompt-master: Generates optimized prompts for AI tools. Activates only when the user explicitly asks to write, fix, improve, or adapt a prompt for a specific AI tool (LLM, Cursor, Midj
+living-prompt: Turn a request into a LIVING PROMPT - a file Max can read, edit and restrict before, during and after it runs - then execute it several ways at once, let each run rewrite
+loomwright: Build or change skills, prompts and the agent harness - code that shapes how Claude works - by checking the library first and folding into an existing skill when it is th
+prompt-genealogy: Trace a theme through Max's own prompts - give keywords or a regex and get a dated timeline (earliest first) of every real Max prompt across all session transcripts that 
+finish-everything: Never quit early and never stop with an ask unfinished - before the final reply, list every ask and question in Max's prompt (via literal-execution), attach evidence that
+controlled-fire: Run Max's CONTROLLED FIRE protocol (v2.1) - declare the controlled objects and ONE finite gate, grade every claim S0 to S3 with a residual-uncertainty sentence on S1/S2, 
+quota-prompt: Deliver Max's "N of each" prompts exactly - "2 of your favorite tasks, 2 of your favorite specifications, 2 of your favorite remodelings...", "44 favorite next steps", "n
+rule-miner: Mine the standing rules hidden in Max's prompts - extract rule-shaped sentences (always/never/must/stop/don't/I need you to/make sure/from now on/be upfront/literally) fr
+writer-pen: The one-writer coordination lock for a repo several Claude sessions share (tv_core.writer claim/release/status) - how to claim it, gate landings on the claim exit code, r
+transform-fed-prompts: Turn a document Max feeds in (an idea list, a pasted article, a cross-pollination catalogue, a transcript digest) into ranked, competing candidates - split it into bullet
+code-cage: Self-imposed restrictions that force excellent code - CAGEWRIGHT (KILL / ANCHOR / LOCK / DOOR / SPARK) applied to programming. Before writing, name the obvious implementa
+api-probe: Before building on any outside API, spend five minutes probing it for real - name mapping, all-or-nothing rejections, feed/plan differences, premium endpoints that refuse
+geotechnical-engineer: Think and work like an expert Geotechnical Engineer. Use when a task calls for Geotechnical Engineer judgment. Reasons from effective stress and LRFD/EC7 limit states thr
+effort-relief: Max's effort-relief prompt library, made runnable against Autotrade - 23 design, red-team, algorithm and "beyond the system" prompts plus a living design state. Use it wh
+skill-maestro: SKILL Maestro - pick and actually use the best skills from whatever skills you have (even just Claude Code's built-in ones), fairly and at a known cost. It triages first 
+skill-finder: Describe a need in plain words and get the best-matching skills ranked (the fast one-line lookup; for a real task worth a cycle - choosing several skills, checking each w
+skill-retire: Take one skill out of the library safely by folding it into a host skill - archive the old folder, move its tool files into the host under the same names (refusing on any
+skill-move-parity: Before moving, renaming, trimming, folding or hiding anything in the skill library, snapshot what skill-finder and SKILL Maestro answer on a fixed probe set, make the cha
+skill-foundry: Take a seed skill idea (a name plus the mechanism it computes) through every library gate in order - YAML-safe description, metaphor-to-algorithm BUILD vs FOLD, skill-fin
+skill-sync-audit: Compare the skill libraries (user ~/.claude/skills, C:\Autotrade\.claude\skills, any repo copy) by name and content hash - list skills missing from a root, copies that dr
+metaphor-to-algorithm: Before building a metaphor-named skill (biology, physics, chemistry names), reduce it to the plain algorithm it names and check whether the library already has it - a cur
+route-audit: Test the skill router against itself - ask skill-finder about each skill's own body pitch (text it never indexed, with the skill's name words removed) and report top-1 / 
+peacock-tail: Honest-advertising audit of the skill library - for each tool-backed skill, extract what its SKILL.md claims (functions named in code spans and from-imports, claimed self
+skill-graph: Use this whenever Max asks which skills the library leans on, what breaks if a skill is removed or merged, which skills nothing connects to, or whether "Pairs with" lists
+foreign-skill-compare: Compare skills found outside (a GitHub repo's skill list, an awesome-list, a search result, a colleague's folder) against our own library and grade each COVERED / PARTIAL
+skill-health: Verify the whole skill library in one command - every bundled tool's selftest run from a neutral directory, frontmatter name matches folder, tools are stdlib-only (portab
+novelty-meter: Measure whether a generator has run dry - for an ordered list of generated candidates (name + description) compute each one's max similarity to everything before it (and 
+skill-shelf: Find and use a skill that is hidden from Claude's skill listing, or hide and show skills to save tokens. Hidden skills (skillOverrides "user-invocable-only") are still on
+read-as-brief: The in-between mode nearer human - read the prompt as a creative brief - lead with what Max is after, keep every hard limit he wrote (numbers, "don't", "only after", pape
+cold-replication: Replicate a result from its recipe alone, blind to the claimed numbers - seal splits it into a public packet (BRIEF.md with the command, input hashes and the names of the
+subagent-preamble: Give every subagent the session's learned rules before its task - one standard block (write code with the Write tool, never a heredoc with backslashes; write only under t
+handback-rescue: Recover a subagent's final report when its report file was never written - stream the session transcript .jsonl (100+ MB is fine, line by line) plus the sibling subagents
+cold-reader-round: The acceptance test for "another instance can execute this plan" - run a round of fresh cold readers over a plan (cards, sections), each given ONLY a brief naming what it
+blink-comparator: Flip between two versions of a report, receipt, README, memory file or brief the way astronomers blinked two photographic plates to find what moved - every sentence with 
+citogenesis-check: Walk a claim citation graph (JSONL or "claim <- cite, cite" lines) down to primary evidence - nodes marked primary or cited files that exist, such as receipts and logs - 
+report-replay: Inward check on what my subagents tell me - parse a subagent's report for tool paths, per-tool N/N selftest counts, 0 FAIL / 0 WARN skill-health claims, no __pycache__ cl
+question-not-ruling: Before recording anything Max said as a decision, rule or memory, label each clause - RULING (do X), QUESTION (why/would/should...?), PREFERENCE (I like / maybe), DELEGAT
+priming-detector: Takes the concepts a text mentions first and measures how far they carry into later sentences against a same-frequency baseline, naming the primes that shape what follows
+plan-closure: Prove a plan file is self-contained - every section pointer has a heading, every item id has a card, every code is in the glossary, and every backticked path and line cit
+reading-dial: Let Max choose how literally each prompt is read - four modes from most literal to most interpretive (#code, "#spec" default, "#brief", "#human", or "#dial 1-4", or "read
+mark-recapture: Estimate how many findings exist that NO finder caught, the way ecologists count fish they never saw - from two or more independent finders' lists (reviewers, miners, sca
+token-usage-guide: Price a planned model switch, a /clear or /compact, a subagent on a cheaper model or a lower effort against staying put, from the claude-api price table, the cache write 
+context-audit: > Audit your Claude Code setup for token waste and context bloat. Use when the user says "audit my context", "check my settings", "why is Claude so slow", "token optimiza
+hook-cost-ledger: Price every hook in context tokens from the real transcripts - hook_ledger.py reads the hook_success, hook_additional_context, hook_system_message, hook_non_blocking_erro
+feed-harvest: Use this whenever Max builds or tests a poller, downloader or feed harvester that must be polite (rate-limited), resilient (retry only real transients, circuit breaker), 
+squash: Compresses a text to a word budget by keeping the highest-weight content words and reports which sentences survive, which are lost and which numbers vanish. Use this when
+replay-recorder: Record-and-replay cassettes for deterministic offline tests of code that calls external things - wrap an HTTP fetcher, API client, clock or random source; "record" calls 
+token-thrift: Spend nothing that doesn't serve the ask - answer first, keep replies short, check that the data can answer a question before analysing it, and drop any planned action th
+content-store: Store bytes on disk by their sha256 - put returns the hash, identical content is stored once, blobs are sharded into objects/ab/..., every get re-hashes and raises on bit
+token-bucket: Rate-limit calls with a token bucket (steady rate + burst capacity) or an exact sliding-window log, per endpoint or API key, with try_acquire(n), an exact wait_time(n) th
+bioprocess-microbiologist: Think and work like an expert Bioprocess Microbiologist. Use when a task calls for Bioprocess Microbiologist judgment. Reasons from kLa/OTR–OUR balance, fed-batch μ contr
+branch-harvester: For every branch not merged into main, blob-match each file it added or changed against main - ON_MAIN (same content at main's tip, or MOVED to another path), IN_HISTORY 
+amnesia: Strips the reader's prior context from a text by flagging dangling pronouns, back-references, unexplained IDs and first-mention definite phrases and reports a stand-alone
+clutter-price: Put a price on keeping a skill, a branch or a file before anyone calls it free or calls it clutter - skill = its own line in the newest session-start listing (chars/4) x 
+energy-storage-battery-scientist: Think and work like an expert Energy Storage / Battery Scientist. Use when a task calls for Energy Storage / Battery Scientist judgment. Reasons from interfacial thermody
+dark-matter: Infer the factor a model is MISSING from what it cannot explain - principal components of a residual panel (assets x time) with each eigenvalue tested against the Marchen
+computer-vision-scientist: Think and work like an expert Computer Vision Scientist. Use when a task calls for Computer Vision Scientist judgment. Reasons from image formation, projective geometry (
+swiss-pairing: Run a chess-style Swiss tournament over many candidates (strategy variants, prompts, models) when a full round robin of head-to-head comparisons is too expensive - pair e
+triangle-taste: The sensory-science triangle test as a distribution-free "can anything tell these apart?" check - two samples of numbers (returns of variants A and B, latencies, scores) 
+biomaterials-scientist: Think and work like an expert Biomaterials Scientist. Use when a task calls for Biomaterials Scientist judgment. Reasons from material-biology interfaces, degradation-pro
+conservation-biologist: Think and work like an expert Conservation Biologist. Use when a task calls for Conservation Biologist judgment. Reasons from IUCN Red List A–E and Green Status recovery 
+carbon-cycle-scientist: Think and work like an expert Carbon Cycle Scientist. Use when a task calls for Carbon Cycle Scientist judgment. Reasons from carbon mass balance across reservoirs and ti
+natural-language-processing-scientist: Think and work like an expert Natural Language Processing Scientist. Use when a task calls for Natural Language Processing Scientist judgment. Reasons from tokenization, 
+doubt-mind: The thinking style that caught today's real bugs - suspect your own result first, test a number's magnitude against the world, narrow a disagreement one variable at a tim
+scikit-learn: Supports machine learning in Python with scikit-learn. Applies when working with supervised learning (classification, regression), unsupervised learning (clustering, dime
+ai-researcher: Think and work like an expert AI Researcher. Use when a task calls for AI Researcher judgment. Reasons from data generating processes, inductive biases, and compute-data-
+mathematical-modeler: Think and work like an expert Mathematical Modeler. Use when a task calls for Mathematical Modeler judgment. Reasons from nondimensionalization, conservation/positivity l
+structural-engineer: Think and work like an expert Structural Engineer. Use when a task calls for Structural Engineer judgment. Reasons from equilibrium, load-path continuity, ductility, and 
+chess-ladder: Put many strategies, models, signals or skills on ONE rating scale from head-to-head results - each period every pair plays a game (higher return or lower loss wins, ties
+cryptography-engineer: Think and work like an expert Cryptography Engineer. Use when a task calls for Cryptography Engineer judgment. Reasons from explicit threat models, vetted primitives, key
+read-as-spec: The default reading mode, one notch off pure code - every explicit constraint (verbs, objects, numbers, "only after", "don't", "all") is binding to the letter, intent is 
+read-as-human: Read Max's prompt the way a good colleague reads a message - the purpose behind the words first ("I want / I'm trying to / I need"), praise as "do more of this", frustrat
+prove-the-read: Prove a fresh instance read its required context in full - every line, no gaps, each chunk sha-logged with a gist - in the format plans/required_context_check.py checks (
+read-as-code: Read Max's prompt from a coding perspective instead of a human one - like a compiler reads source - every clause a statement (verb, object, arguments), numbers and scope 
+max-lexicon: Learn MAX's own vocabulary - a glossary of the words and phrases Max uses (the pen, cycle, cage, sex skills, cross pollinate, go, state packet, wave, land, MORE...) mappe
+machine-eye: Read a text the way a parser does, with token counts, sentence-split disagreements, ambiguous pronouns and quantifiers taken literally. Use this whenever Max writes a pro
+scope-creep-check: Look back at what was DONE versus what was ASKED - parse the prompt's asks and its explicit don't/never/stop/no negations, read an action log (verb + object lines, JSON, 
+tip-of-tongue: Finds vague placeholders such as that thing, somehow, stuff or etc and lists what each leaves unnamed with candidate fillers from nearby key terms. Use this whenever Max 
+terms-reader: Read several data vendors' or exchanges' terms in parallel against ONE stated use case, by dispatching the terms-reader agent (.claude/agents/terms-reader.md) once per ve
+paste-receipt: When Max pastes text or drops a file in the inbox, the first line of the reply says exactly what arrived - characters, lines, first and last line, a short hash - and any 
+code-types: The front door of the CODE types family - coding split by PURPOSE into 16 kinds (Keelwright strategic foundations, Quind quick finished code, Rootmend bug fixing, Whetsto
+balance-scale: Weighs the pros against the cons of a text or plan in a two-sided ledger with weights from intensity words and numbers and reports the net tilt. Use this whenever Max is 
+mailbox-read: Read the issue-41 mailbox (or any GitHub issue's comments) from Windows without the gh quoting traps - mailbox_read.py calls `gh api --paginate --slurp` from Python with 
+approval-ledger: List every time Max answered yes, "yes but" or no in the transcripts, each paired with the assistant question or suggestion it answered - YES, PARTIAL (a yes with a limit
+rack-focus: Re-read the same sentences with focus shifted from subject A to subject B and list which claims stay, which drop out and which appear. Use this whenever Max wants to comp
+agronomist: Think and work like an expert Agronomist. Use when a task calls for Agronomist judgment. Reasons from 4R stewardship and G×E×M through MRTN economic N, calibrated soil-te
+practice-drift: Compare what a rule file tells sessions to type with what they actually typed - every backticked template with a <placeholder> in CLAUDE.md, DECISIONS.md or any rule file
+lace-cycle: The Autotrade build cycle - code from inspiration under self-forged restrictions, so each cycle turns the workspace's records, scars and Max's asks into one proven, conne
+fixation-point: Find the term a text keeps returning to (most recurring content word across sentences) and compare it with the stated topic in its title or first line. Use this whenever 
+meaning-drift: Applies seeded one-word mutations to a text in sequence and tracks lexical drift against meaning flips from negations and changed numbers. Use this whenever Max edits a r
+attention-tempo: Splits a transcript into turns, tags each turn with its topic and measures words, turns, runs and returns per topic plus an attention Gini. Use this whenever Max asks whe
+ablation-ladder: Removes plan steps one rung at a time and keeps each removal that leaves the goal reachable through its needs, reporting the minimal plan and the removable steps. Use thi
+brain-computer-interface-engineer: Think and work like an expert Brain–Computer Interface Engineer. Use when a task calls for Brain–Computer Interface Engineer judgment. Reasons from modality–paradigm fit 
+session-roster: List the Claude Code sessions on this PC - session id, name (custom title, agent name or AI title), working folder, last activity (ACTIVE / RECENT / IDLE, judged by the l
+session-ledger: How to keep Max's prompts, what each produced, the soft work, and a resume-here page so a long session survives compaction, a new window or a second Claude. Use at the st
+past-self: Compares a current statement with an older one on the same subject and measures stance drift - shared topics whose polarity, certainty or numbers changed, dropped topics 
+session-inspiration-packet: Turn a finished session into a packet of N distilled ideas for future projects - each idea tied to the real moment it came from (commit, file or D/E row), the lesson, a s
+mullers-ratchet: Muller's ratchet made runnable - a Wright-Fisher simulation showing asexual lineages irreversibly lose their least-loaded class (ratchet clicks) while recombination rebui
+hook-preflight: Check a Claude Code .claude/settings.json hook BEFORE it goes live on this Windows PC - the interpreter resolves on PATH (python, never python3), the matcher is a regex i
+gray-goo-guard: A replication cap and kill switch for code that copies itself - scan a skill library or repo (read-only) for SELF-COPY (a copy or write call naming the file's own path), 
+hook-unwire: Take a hook out of a Claude Code settings.json cleanly when Max says remove, unwire or turn off a hook - finds every hook command containing a pattern across all events (
+guard-respect: Find the honest, allowed equivalent when tv-guard (the PreToolUse hook) or the Claude Code auto-mode classifier blocks a command or write - never a disguised copy of the 
+settings-health: One numbered checkup of the Claude Code settings - a hybrid of hook-cost-ledger (hooks that cost context and never block), permission-rot (allow rules that conflict, repe
+running-guard: Every replace, stop, disable or remove of a scheduled task, service or long-running process first checks whether it is RUNNING and refuses (unless -Force) - because re-re
+wardsmith: Build safety code that blocks bad actions - hooks, guards, permission gates, money and secret boundaries - by listing how the guard could be bypassed (other shells, sed o
+built-not-wired: For every built component - hook script, scheduled job, CLI, skill - print BUILT / INSTALLED / SCHEDULED / RAN with the proof (the settings.json hook command, the schtask
+settings-probe: Prove what a permission rule actually does - run one throwaway `claude -p --model haiku` session in a chosen folder, ask it to use one tool on one target, and read the JS
+cloud-port-audit: Find the Linux-only failures in tools written on a Windows PC before a cloud session hits them - Path.is_file on a long sentence raises File name too long, a git hook wri
+own-writes-guard: Build test-isolation guards that record only THIS test process's writes at the single write chokepoint (wrap the one method every write passes, e.g. tv_core Chain._write_
+probe-denial-audit: Check whether the permission checker, not the thing being tested, made headless probe runs differ - groups `claude -p` transcripts by their first prompt, counts each run'
+lysogen-guard: Plant dormant checks beside a pipeline that stay quiet until their trigger appears and then go red - a JSON guard file lists prophages (stale = the newest row of a feed i
+windows-gotchas: Hard-won facts about running this project on Max's Windows PC (4 GB RAM, Claude Code, Git Bash and PowerShell) - reserved device names like PRN as file names, backslashes
+hydrologist: Think and work like an expert Hydrologist. Use when a task calls for Hydrologist judgment. Reasons from hydrologic-cycle closure (P = ET + Q + ΔS + I), runoff-generation 
+pollinator-routing: Pick which two skills to cross next by complementarity - for every pair (or a candidate subset) score = (1 - description similarity, so different jobs) x log2(1 + shared 
+chronobiologist: Think and work like an expert Chronobiologist. Use when a task calls for Chronobiologist judgment. Reasons from TTFL molecular clocks, SCN–peripheral coupling, and zeitge
+ecologist: Think and work like an expert Ecologist. Use when a task calls for Ecologist judgment. Reasons from Preston/Fisher SADs and Hutchinson fundamental vs realized niches; des
+astrochemist: Think and work like an expert Astrochemist. Use when a task calls for Astrochemist judgment. Reasons from gas-grain reaction networks, H₂ ortho/para and CR ionization rat
+astrodynamicist: Think and work like an expert Astrodynamicist. Use when a task calls for Astrodynamicist judgment. Reasons from two-body plus perturbation force models through Cowell/Enc
+applied-mathematician: Think and work like an expert Applied Mathematician. Use when a task calls for Applied Mathematician judgment. Reasons from formulation-first modeling, Buckingham scaling
+algorithms-researcher: Think and work like an expert Algorithms Researcher. Use when a task calls for Algorithms Researcher judgment. Reasons from separating problem, model, and cost model (com
+biogeochemist: Think and work like an expert Biogeochemist. Use when a task calls for Biogeochemist judgment. Reasons from coupled C/N/P/S redox cycles through TEAP zonation, porewater 
+environmental-scientist: Think and work like an expert Environmental Scientist. Use when a task calls for Environmental Scientist judgment. Reasons from source-pathway-receptor linkages, multimed
+crop-scientist: Think and work like an expert Crop Scientist. Use when a task calls for Crop Scientist judgment. Reasons from genotype-by-environment-by-management interaction, yield-com
+neurologist: Think and work like an expert Neurologist. Use when a task calls for Neurologist judgment. Reasons from anatomic localization, time course, and phenomenology through NIHS
+network-engineer: Think and work like an expert Network Engineer. Use when a task calls for Network Engineer judgment. Reasons from OSI layering, control vs. data plane, and path symmetry 
+animal-nutritionist: Think and work like an expert Animal Nutritionist. Use when a task calls for Animal Nutritionist judgment. Reasons from NASEM/AAFCO requirements, SID amino acids and idea
+install-rescue: Find every install a past session attempted (pip install, npm install, npx, claude plugin install, git clone, winget install) in the transcripts' Bash and PowerShell call
+high-energy-astrophysicist: Think and work like an expert High-Energy Astrophysicist. Use when a task calls for High-Energy Astrophysicist judgment. Reasons from Compton/synchrotron radiative proces
+rule-edit-gate: A PreToolUse hook script (rule_gate.py) that holds an Edit, Write or MultiEdit adding a rule-like line ("never ...", "always ...", "must", "from now on ...") to a rules .
+small-multiples: Splits a series into many consecutive panels and measures how many panels agree with the whole-sample slope sign and mean sign. Use this whenever Max sees one result on t
+accelerator-physicist: Think and work like an expert Accelerator Physicist. Use when a task calls for Accelerator Physicist judgment. Reasons from beam optics, RF cavities, emittance budgets, a
+autotrade-start: Start-of-session ritual for any Claude instance working on Autotrade (PC or cloud). Use at the start of every session in C:\Autotrade, whenever Max says start, restart, c
+construction-engineer: Think and work like an expert Construction Engineer. Use when a task calls for Construction Engineer judgment. Reasons from design intent versus means-and-methods through
+genomicist: Think and work like an expert Genomicist. Use when a task calls for Genomicist judgment. Reasons from reference-relative coordinates, haplotypes, variant classes, and seq
+foreign-advice-triage: Sort another AI's pasted advice (a Gemini or ChatGPT toolkit, a "pip install these", a table of free data sources, a repo template) into ALREADY HAVE / BLOCKED / MIXED / 
+ascii-sketch: Renders a series as an ASCII sparkline and a fixed-height ASCII line chart with min, max and last marked. Use this whenever Max wants to see a series's shape in the termi
+astronautical-engineer: Think and work like an expert Astronautical Engineer. Use when a task calls for Astronautical Engineer judgment. Reasons from the rocket equation, staging, and mass–power
+geodesist: Think and work like an expert Geodesist. Use when a task calls for Geodesist judgment. Reasons from coordinates as four-dimensional objects with epoch, velocity, and fram
+astrophysicist: Think and work like an expert Astrophysicist. Use when a task calls for Astrophysicist judgment. Reasons like a senior astrophysicist across observational, computational,
+mineralogist: Think and work like an expert Mineralogist. Use when a task calls for Mineralogist judgment. Reasons from crystal chemistry, Pauling coordination, and converging optics–X
+dial-sweep: Reads a response curve from a parameter sweep and classifies its shape (rising, falling, peak, valley, plateau, flat or jagged), with the best setting, whether it sits on
+restriction-matrix: The interpretation lock. Before acting on ANY prompt from Max, rank its readings by the real work each one needs, burn the cheap ones, and build the most productive, usef
+epigenetic-switch: Change behavior without changing the underlying code/config - keep a frozen base ('genome') and a separate overlay of environment-set marks that switch features on/off, w
+beginners-eye: Grade each sentence's reading level and list the jargon, acronyms and domain terms a newcomer would need defined, in order of first use. Use this whenever Max writes some
+base-rate-view: Combines a base rate with a test's hit rate and false-alarm rate by Bayes rule into a posterior and reports how far the naive reading overshoots it. Use this whenever Max
+apoptosis: Retire a component gracefully once it fails health checks for several checks in a row - tolerating a transient blip (a recovery resets the clock) and removing only sustai
+kalman-filter: Estimate a hidden value (or a level plus trend) from noisy measurements with a Kalman filter - an optimal running estimate that blends each new reading by how uncertain y
+gradable-acceptance: Lint a plan's per-item cards so every acceptance line is something a script can decide - each assertion is OK (it carries a hook - inline code, a comparison, CHK/RED<FIX/
+evolution-arena: Run Max's evolution protocol as a real generations loop over a population of numeric genomes (strategy parameters, weights, thresholds) - competition (tournament selectio
+automotive-engineer: Think and work like an expert Automotive Engineer. Use when a task calls for Automotive Engineer judgment. Reasons from vehicle-level requirements, regulatory limits, ene
+hl9-rules: Lint a report to Max or a plan item against the fifteen mechanical rules of HL9 (R1-R15) and print all fifteen rows, so no rule is skipped silently - the text-decidable o
+metabolomics-scientist: Think and work like an expert Metabolomics Scientist. Use when a task calls for Metabolomics Scientist judgment. Reasons from MSI annotation levels, pooled-QC RSD and D-r
+novice-operator: Checks whether a step list can be followed literally by someone with no context, flagging steps with no command verb, vague verbs (handle, fix, check), unresolved referen
+alert-forge: Decide whether an alert rule set may ship - audit the rules TOML against the loader's allowed keys (read from its set literal with ast, nothing imported), require a posit
+animal-geneticist-breeder: Think and work like an expert Animal Geneticist & Breeder. Use when a task calls for Animal Geneticist & Breeder judgment. Reasons from additive genetic variance, respons
+plant-breeder: Think and work like an expert Plant Breeder. Use when a task calls for Plant Breeder judgment. Reasons from genetic variance, selection response (R = h²S), and breeding v
+evolutionary-biologist: Think and work like an expert Evolutionary Biologist. Use when a task calls for Evolutionary Biologist judgment. Reasons from coalescent demography, MSC gene-tree discord
+cross-breed: Breed two (or more) things - skills, plans, prompts, words, numbers, signals, datasets, anything - into a useful offspring by choosing the REPRODUCTION OPERATOR that fits
+blast-radius-mutation: Rank SURVIVING mutants by what they let happen instead of counting them - each mutant runs in a temp copy of the repo, and every one the tests miss is replayed against co
+reassort: Generate every combination of two variants by swapping whole interchangeable modules/segments, and pick the best under a score - principled A/B/.../N composition over par
+mutation-audit: Who tests the tests? Plant small bugs (flipped comparisons, swapped + - * /, nudged constants, and<->or) into a skill's tool IN MEMORY and rerun its own --selftest on eac
+symmetry-variants: Generates the subject-object swap, the polarity flip and the tense shift of each sentence and reports which sentences are invariant under the swap and which turn into a d
+cancer-biologist: Think and work like an expert Cancer Biologist. Use when a task calls for Cancer Biologist judgment. Reasons from hallmark capabilities, clonal evolution, and TME context
+chimera: Deliberately fuse three or more parents and find where the combination BREAKS - report clashing invariants (one part wants paper-mode, another live-mode) and requirements
+add-a-dimension: Conditions every pairwise slope in a table on each extra attribute and reports Simpson reversals where the pooled sign disagrees with every within-group sign. Use this wh
+dream-recombination: A seeded "dream pass" over many past documents (transcripts, notes, prompt archives, findings files) - keep each document's most salient terms by TF-IDF, draw pairs of te
+clone-check: Prove a copy is a faithful clone of its source - fingerprint both over a set of probes (same outputs for a function, same bytes for a file) so a drifted, stale, or incomp
+hematologist: Think and work like an expert Hematologist. Use when a task calls for Hematologist judgment. Reasons from hematopoietic hierarchy, clonal evolution, and hemostatic balanc

@@ -1,0 +1,8 @@
+[
+ "Check each death against the facts: EXPOSURE, SELECTION, ARTIFACT, COST. For each, ask whether the facts show the flaw, show a pass, or say nothing.",
+ "A control counts as a pass only if the result survives it. Read the control's outcome, not just that it exists. If a matched or exposure-matched control reproduces the result, or the gap to it is about zero or its CI spans zero, the edge is exposure, not timing. Give EXPOSURE. The same logic applies to any control, charge or test: a failed check is a shown death.",
+ "Mark a check passed when the facts address it by stated design or clear implication, without exact words. Data checks, point-in-time or live data, charged search, a sealed single look, a liquidity filter, and sourced fees each settle their own check.",
+ "Then run one round: a burned investor attacks the weakest check. The attack counts only if it names a specific missing or contradicted fact. Generic doubt, an unknown the facts already answer, drawdown, or modest size is not a flaw.",
+ "Verdict: if any death is shown, whether by a failed control or another fact, give it, even if other checks are unaddressed. Otherwise give NO_FLAW_FOUND if all four passed. Give CANNOT_TELL only if no death is shown and a check is truly unaddressed.",
+ "End with 'VERDICT: <label>'."
+]

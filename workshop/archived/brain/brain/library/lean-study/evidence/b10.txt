@@ -1,0 +1,28 @@
+A. SHELL START, ms (median, min of 5)
+  no profile, no rc          (1070, 464)
+  -c true                    (544, 382)
+  -lc true (login)           (2756, 1115)
+  -lc with PS1 block off     (1665, 599)
+B. PROFILE PIECES, ms to source each alone (median of 3)
+  /etc/profile.d/aliases.sh          195
+  /etc/profile.d/bash_profile.sh     1025
+  /etc/profile.d/env.sh              1964
+  /etc/profile.d/git-prompt.sh       2260
+  /etc/profile.d/lang.sh             1233
+  /etc/profile.d/perlbin.sh          874
+C. SNAPSHOT: what Claude Code sources
+  newest snapshot-bash-1793472593352-3eujrc.sh 2491 bytes; lines 44
+  source it, ms: (233, 166)
+D. REAL OVERHEAD FLOOR: seconds from tool_use to tool_result, 10th and 50th percentile, last 12 hours, main sessions
+  Bash       n   153  p10   5.0s  p50  31.3s
+  Edit       n    92  p10   7.6s  p50  39.3s
+  Agent      n    73  p10   1.4s  p50   8.4s
+  Write      n    70  p10   1.7s  p50   6.3s
+  Read       n    58  p10   5.2s  p50  18.0s
+  Grep       n    17  p10   9.6s  p50  15.9s
+E. DOC LINES on the shell
+   | CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR | Return to the original working directory after each Bash or PowerShell command in the main session | 
+   | CLAUDE_CODE_SHELL | Set the shell Claude Code uses to run Bash tool commands. Accepts a path to a bash or zsh binary, for example /opt/homebrew/bin/bash. Other shells such as fish are not supported. If the value is not a working bash or z
+   | CLAUDE_CODE_SHELL_PREFIX | Command prefix that wraps shell commands Claude Code spawns: Bash tool calls, hook commands, status line commands, and stdio MCP server startup commands. PowerShell hooks and exec-form hooks run without the pref
+   | CLAUDE_ENV_FILE | Path to a shell script whose contents Claude Code runs before each Bash command in the same shell process, so exports in the file are visible to the command. Use to persist virtualenv or conda activation across commands.
+Binary file (standard input) matches

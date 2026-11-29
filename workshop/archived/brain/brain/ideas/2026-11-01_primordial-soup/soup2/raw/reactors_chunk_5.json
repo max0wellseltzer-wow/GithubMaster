@@ -1,0 +1,475 @@
+[
+{
+"key": "harness-score",
+"source": "MT51 C:\\Users\\Max\\.claude\\plugins\\marketplaces\\ruflo\\plugins\\ruflo-metaharness",
+"group": "MT",
+"mate": false,
+"instr": "Score this object as a harness. List what it takes in, the check it runs and what output would count as failure. Give each a 0-3 mark with the quoted line that justifies it, and say if the check could never come back empty."
+},
+{
+"key": "stigmergy-decay",
+"source": "OR30 https://francisheylighen.substack.com/p/stigmergy-the-most-important-concept",
+"group": "OR",
+"mate": false,
+"instr": "List every dated mark in this object (status line, claim, date stamp). Count those older than 30 days that no later file in the repo cites or reinforces, and print them as decayed marks with their ages."
+},
+{
+"key": "hebbian-links",
+"source": "OR31 https://www.alphaxiv.org/abs/2604.16839",
+"group": "OR",
+"mate": false,
+"instr": "List the files this object names or links. For each, count the other files in the repo that name both it and this object, and print the pairs co-used at least twice. Say if none exist."
+},
+{
+"key": "tiny-moves-thread",
+"source": "OR32 https://michaelnielsen.org/papers/mcm.pdf",
+"group": "OR",
+"mate": false,
+"instr": "Split this object into numbered one-claim moves. Write the single synthesis that keeps only the moves another move depends on, and list every dropped move with the reason. Report how many moves survive."
+},
+{
+"key": "subsumes-cell",
+"source": "OR33 https://reservoir.lean-lang.org/@teorth/equational_theories",
+"group": "OR",
+"mate": true,
+"instr": "Fill one cell of a subsumes matrix. Does the other object handle every case this object handles? Run a check on one real case that could show it does not, and print yes, no or unknown with the output. The other object:"
+},
+{
+"key": "open-problem-ledger",
+"source": "OR34 https://the-decoder.com/gpt-5-2-pro-solves-another-erdos-problem-while-a-new-database-reveals-most-attempts-still-fail/",
+"group": "OR",
+"mate": false,
+"instr": "List every open question this object leaves. Grade each 0-3 by how testable it is now, and log any earlier failed attempt on it found in the repo. Report the count of attempts against the count of successes."
+},
+{
+"key": "step-order",
+"source": "OR35 https://web.stanford.edu/class/ee380/Abstracts/001129.html",
+"group": "OR",
+"mate": false,
+"instr": "List the build steps this object implies, in its present order. Find any step that redoes or undoes an earlier one, and print an order with no redo. Report the number of wasted steps, which may be zero."
+},
+{
+"key": "front-matter-rule",
+"source": "OR36 https://arxiv.org/pdf/2212.07906",
+"group": "OR",
+"mate": false,
+"instr": "Check whether this object states its own update rule near its top: what triggers a rewrite and who may rewrite it. Quote it or report none. Then count how many sibling files in its folder state one."
+},
+{
+"key": "fragment-transfer",
+"source": "OR37 https://pmc.ncbi.nlm.nih.gov/articles/PMC1502294",
+"group": "OR",
+"mate": false,
+"instr": "Cut out the one fragment of this object that could move into another skill alone. List every term it uses that is defined only elsewhere in the object. Report whether the fragment stands by itself."
+},
+{
+"skip": "OR38",
+"why": "too vague"
+},
+{
+"key": "derived-from-audit",
+"source": "OR39 rep:memory_science.md section (b)",
+"group": "OR",
+"mate": false,
+"instr": "List each claim in this object that comes from another file or record. Count those that name their source and those that do not. State whether an index of this object could be rebuilt from the object alone."
+},
+{
+"key": "repeat-primitive",
+"source": "RF17 https://arxiv.org/html/2310.19791v2",
+"group": "RF",
+"mate": false,
+"instr": "Find steps that repeat in at least three places in this object or its folder, and quote each. Write the one primitive that would replace them, and report the line count before and after."
+},
+{
+"key": "eigenform-survivors",
+"source": "RF18 https://www.emerald.com/insight/content/doi/10.1108/03684920510575780/full/html",
+"group": "RF",
+"mate": false,
+"instr": "Rewrite this object's central claim three times, each shorter than the last. List the words or terms that survive all three unchanged. Report none if none do, and say what that implies."
+},
+{
+"key": "evidence-expiry",
+"source": "RF19 rep:plugins.md section 3",
+"group": "RF",
+"mate": false,
+"instr": "List every claim in this object that carries no evidence line. Give each a quarantine expiry date 30 days from today and count how many would expire. Report claims with evidence separately."
+},
+{
+"key": "rule-confidence",
+"source": "RF20 rep:public_skills.md section 2",
+"group": "RF",
+"mate": false,
+"instr": "List each rule this object states. Give it a confidence from 0.3 to 0.9 based on how many real files or records in the repo confirm it, with the files named. Report rules with no confirmation."
+},
+{
+"key": "mustie-weeding",
+"source": "RF21 rep:memory_science.md section (b)",
+"group": "RF",
+"mate": false,
+"instr": "Score each note or section in this object as Misleading, Ugly, Superseded, Trivial, Irrelevant, Elsewhere or Keep, with one quoted line as reason. Propose removals only as a listing and count each category."
+},
+{
+"key": "herd-notes",
+"source": "RG20 https://pmc.ncbi.nlm.nih.gov/articles/PMC8670470/",
+"group": "RG",
+"mate": false,
+"instr": "Collect the loose notes in the repo that use this object's main term. State the one skill they would form together, compare its length with this object, and report the shrinkage per generation."
+},
+{
+"key": "repair-closure",
+"source": "RG21 https://halshs.archives-ouvertes.fr/halshs-00791132v1/file/Mossio_Longo_Stewart_2009.pdf",
+"group": "RG",
+"mate": false,
+"instr": "List every file this object depends on. For each, name the other skill or tool in the repo able to repair it if it broke. List the dependencies that only outside tools or Max can repair."
+},
+{
+"key": "visible-repair",
+"source": "RG23 rep:creativity_lenses.md",
+"group": "RG",
+"mate": false,
+"instr": "Find every repair in this object: a fix, correction or superseded line. Check each shows what was broken, when and why. Count silent repairs and quote them."
+},
+{
+"skip": "RG22",
+"why": "too vague"
+},
+{
+"skip": "RM26",
+"why": "same operation as existing key mechanism"
+},
+{
+"skip": "RM27",
+"why": "same operation as existing key mechanism"
+},
+{
+"skip": "RM28",
+"why": "same operation as existing key mechanism"
+},
+{
+"skip": "RM29",
+"why": "same operation as existing key mechanism"
+},
+{
+"key": "rejected-record",
+"source": "RM30 https://blog.uvm.edu/aivakhiv/2010/06/27/actual-occasions/",
+"group": "RM",
+"mate": false,
+"instr": "Check whether this object records what it rejected and why. List each rejected option found, then name options a careful reader would expect it to have weighed that are not recorded."
+},
+{
+"key": "precedent-cite",
+"source": "RM31 https://www.cambridge.org/core/journals/political-analysis/article/network-analysis-and-the-law-measuring-the-legal-importance-of-precedents-at-the-us-supreme-court/D9B2F13BE2594E1527780AAFDD6BF164",
+"group": "RM",
+"mate": false,
+"instr": "List what this object cites as its predecessors. If none, find the nearest earlier file it extends. State in one sentence the coherence principle linking them, or say none exists."
+},
+{
+"key": "compaction-flip",
+"source": "RM32 AT\\brain\\ideas\\2026-10-31_what-forgetting-costs.md",
+"group": "RM",
+"mate": false,
+"instr": "Pick ten decisions or rulings stated in this object. Condense it to half its length, then check each decision still reads the same. Print every flip and the rate of flips."
+},
+{
+"skip": "RM33",
+"why": "too vague"
+},
+{
+"skip": "RM34",
+"why": "too vague"
+},
+{
+"skip": "RM35",
+"why": "too vague"
+},
+{
+"key": "recall-probe",
+"source": "RM36 rep:plugins.md section 2",
+"group": "RM",
+"mate": false,
+"instr": "Pick five facts stated in this object. Search the repo by meaning, not exact words, for each, and report how many searches return the source line. Quote the misses."
+},
+{
+"skip": "RM37",
+"why": "same operation as RM30"
+},
+{
+"key": "no-authority-text",
+"source": "RM38 rep:plugins.md section 3",
+"group": "RM",
+"mate": false,
+"instr": "List the sentences in this object that read as commands but come from quoted, retrieved or pasted text. State for each whether anything gives it authority. Report the count."
+},
+{
+"key": "surprise-abduction",
+"source": "SD43 https://arxiv.org/pdf/2505.21935",
+"group": "SD",
+"mate": false,
+"instr": "Find one logged surprise in this object, a result that contradicted expectation. Write three guesses that would explain it, and name for each the test whose output could show it false."
+},
+{
+"key": "minimal-axioms",
+"source": "SD44 https://mathworld.wolfram.com/WolframAxiom.html",
+"group": "SD",
+"mate": false,
+"instr": "List every rule this object states. Find the smallest subset from which the others follow, and show each derivation in one line. Report subset size against total, and the rules that are not derivable."
+},
+{
+"key": "composition-holdouts",
+"source": "SD45 https://github.com/ccz181078/Coq-BB5",
+"group": "SD",
+"mate": false,
+"instr": "Enumerate the pairs of steps in this object. Discard each pair a simple check decides, naming the check. Print the undecided holdouts and say how many remain of the total."
+},
+{
+"key": "number-match",
+"source": "SD46 https://arxiv.org/pdf/1907.00205v3",
+"group": "SD",
+"mate": false,
+"instr": "Take the numbers in this object. Search pairs for a ratio or sum that matches a simple constant to three digits. Report how many pairs were tried alongside the hits, so chance can be judged."
+},
+{
+"key": "idea-writeup-review",
+"source": "SD47 https://sakana.ai/ai-scientist-nature/",
+"group": "SD",
+"mate": false,
+"instr": "Turn one idea in this object into a one-page write-up. Review it against a fixed checklist: claim, test, result, limit. Print each failed item with the quoted line that fails it."
+},
+{
+"skip": "SD48",
+"why": "same operation as existing key breed"
+},
+{
+"skip": "SD49",
+"why": "same operation as existing key borrowed"
+},
+{
+"skip": "SD50",
+"why": "same operation as existing key chimera"
+},
+{
+"key": "cross-failure-modes",
+"source": "SD51 M",
+"group": "SD",
+"mate": true,
+"instr": "List the ways crossing this object with the other could fail: sterile result, incompatible parts, one side swamping the other. Test each against real lines of both and report which actually occur. The other object:"
+},
+{
+"key": "swanson-link",
+"source": "SN47 https://en.wikipedia.org/wiki/Don_R._Swanson",
+"group": "SN",
+"mate": true,
+"instr": "Find a middle term that this object and the other both use while neither cites the other. Print the term, one quoted line from each, and say what link the term suggests. The other object:"
+},
+{
+"key": "adjacent-step",
+"source": "SN48 PLAN reactor 22",
+"group": "SN",
+"mate": false,
+"instr": "List what becomes possible by combining this object with exactly one other existing file in the repo. Count the options, name the three most distinct, and say which already exist."
+},
+{
+"skip": "SN49",
+"why": "same operation as existing key empty-job"
+},
+{
+"skip": "SN50",
+"why": "same operation as existing key empty-job"
+},
+{
+"skip": "SN51",
+"why": "same operation as existing key empty-job"
+},
+{
+"key": "sheaf-gluing",
+"source": "SN52 https://ar5iv.labs.arxiv.org/html/2110.03789",
+"group": "SN",
+"mate": true,
+"instr": "Find a topic where this object and the other are each consistent alone but cannot both be true together. Quote both lines and write the new question that the gap raises. The other object:"
+},
+{
+"key": "concept-loops",
+"source": "SN53 https://arxiv.org/html/2509.21899v1",
+"group": "SN",
+"mate": false,
+"instr": "Build a co-occurrence list of concepts in this object. Find loops where A meets B, B meets C and C meets A but all three never appear together. Print each loop and the question it opens."
+},
+{
+"key": "assembly-depth",
+"source": "SN54 https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10567559/",
+"group": "SN",
+"mate": false,
+"instr": "Count the distinct steps needed to build this object, counting each reused part once. Print the build depth, the number of reused parts, and the deepest chain of steps."
+},
+{
+"key": "novelty-growth",
+"source": "SN55 https://arxiv.org/pdf/1310.1953",
+"group": "SN",
+"mate": false,
+"instr": "Count the new terms or entities this object introduces per dated entry. Fit growth by eye or by simple count and say whether it shows a plateau, steady rise or burst, with the counts."
+},
+{
+"key": "use-condition-misfire",
+"source": "SN56 https://philarchive.org/rec/SALWDF",
+"group": "SN",
+"mate": false,
+"instr": "Quote this object's stated condition for when to use it. Find a real case where that condition failed or would misfire, and write the observable signal that would have warned of it."
+},
+{
+"key": "zwicky-grid",
+"source": "SN57 rep:creativity_lenses.md lens 11",
+"group": "SN",
+"mate": false,
+"instr": "Pick the two or three dimensions along which this object varies and list the options of each. Build the grid and mark which cells the repo already tries. Print the untried cells."
+},
+{
+"key": "residual-hunt",
+"source": "SN58 rep:creativity_lenses.md section 2",
+"group": "SN",
+"mate": false,
+"instr": "Name the most important question this object leaves unanswered, and what remains unexplained after its main claim is granted. Check whether anything in the repo attacks it, and report the answer."
+},
+{
+"key": "error-spectrum",
+"source": "SN59 MP\\THE_MATHEMATICS_ONE_FILE71.md:5428",
+"group": "SN",
+"mate": false,
+"instr": "Count the errors recorded in this object by type. Print the frequency table sorted high to low, name the type that dominates, and report any error type the object never records."
+},
+{
+"key": "dependency-depth",
+"source": "SN60 MP\\THE_MATHEMATICS_ONE_FILE71.md:5438",
+"group": "SN",
+"mate": false,
+"instr": "Build the dependency graph of the results in this object. Print its depth and widest layer, and name the one result with the most dependents. Report any result that nothing depends on."
+},
+{
+"key": "hidden-case",
+"source": "SN61 rep:creativity_lenses.md section 2",
+"group": "SN",
+"mate": false,
+"instr": "Find the single record or case in this object that its average or summary hides. Print it with the summary figure, and say how the same input could land on different ground."
+},
+{
+"skip": "SN62",
+"why": "too vague"
+},
+{
+"skip": "SN63",
+"why": "same operation as SN58"
+},
+{
+"skip": "SN64",
+"why": "too vague"
+},
+{
+"key": "diversity-meter",
+"source": "SN65 rep:creativity_lenses.md section 3",
+"group": "SN",
+"mate": false,
+"instr": "Measure diversity across the lines or entries of this object without a human judge: count distinct word sets and mean pairwise word overlap. Print the three nearest duplicates and say if diversity is low."
+},
+{
+"skip": "SN66",
+"why": "too vague"
+},
+{
+"key": "random-cutoff",
+"source": "TR28 M",
+"group": "TR",
+"mate": false,
+"instr": "Pick a random cut point in this object and print the seed. Using only the text before it, predict what comes next, then compare with the real text and list the differences."
+},
+{
+"skip": "TR29",
+"why": "too vague"
+},
+{
+"skip": "TR30",
+"why": "too vague"
+},
+{
+"key": "symbiont-interface",
+"source": "TR31 https://gonzoml.substack.com/p/what-is-life",
+"group": "TR",
+"mate": true,
+"instr": "State the one interface (inputs and outputs) behind which this object and the other could nest. Check on one real case whether either loses a capability, and print the result. The other object:"
+},
+{
+"key": "n-plus-seven",
+"source": "TR32 https://en.wikipedia.org/wiki/Oulipo",
+"group": "TR",
+"mate": false,
+"instr": "Replace this object's key term with the term seven entries later in its own glossary or sorted term list. Repair the sentences and list which ones stay meaningful and which break."
+},
+{
+"key": "reread-other-field",
+"source": "TR33 https://pnreview.co.uk/archive/editorial/5970",
+"group": "TR",
+"mate": false,
+"instr": "Reread this object, unchanged, as written in another field or era. List the sentences whose meaning shifts, quote them, and say which reading each shift shows."
+},
+{
+"key": "fragment-slippage",
+"source": "TR34 https://arxiv.org/pdf/1811.04747",
+"group": "TR",
+"mate": true,
+"instr": "Cut both objects into fragments and pair them by similarity. Pick the best-fitting pairing and list every slip, a fragment that had to change meaning to fit. Report the slip count. The other object:"
+},
+{
+"skip": "TR35",
+"why": "same operation as existing key evo"
+},
+{
+"skip": "TR36",
+"why": "same operation as existing key evo"
+},
+{
+"key": "rising-sea",
+"source": "TR37 https://williamstein.org/sga/circle/mclarty1.pdf",
+"group": "TR",
+"mate": false,
+"instr": "Find the hardest step in this object. List the general statements that, once written, would make that step trivial. Report how many lines the step shrinks to, or that it does not shrink."
+},
+{
+"skip": "TR38",
+"why": "too vague"
+},
+{
+"skip": "TR39",
+"why": "too vague"
+},
+{
+"key": "invariance-list",
+"source": "TR40 rep:creativity_lenses.md section 2",
+"group": "TR",
+"mate": false,
+"instr": "List edits to this object that should leave its verdict or output unchanged: reordering, renaming, restating. Test one on a real instance and print whether the output changed."
+},
+{
+"skip": "TR41",
+"why": "too vague"
+},
+{
+"skip": "TR42",
+"why": "too vague"
+},
+{
+"skip": "TR43",
+"why": "too vague"
+},
+{
+"key": "round-trip-loss",
+"source": "TR44 rep:cross_pollination.md section 3",
+"group": "TR",
+"mate": true,
+"instr": "Cross this object into the other, then cross the result back. Compare the return with the original line by line and print what was lost or distorted. The other object:"
+},
+{
+"key": "dial-flip",
+"source": "TR45 same",
+"group": "TR",
+"mate": true,
+"instr": "Name one dial that changes how this object and the other combine. Sweep it over three values on this pair and report where the verdict flips, or that it never does. The other object:"
+}
+]

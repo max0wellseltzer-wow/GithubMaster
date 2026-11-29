@@ -1,0 +1,294 @@
+{
+ "n": 4,
+ "recipe": {
+  "n": 2,
+  "at": 995,
+  "low": 0,
+  "recipe": [
+   "breed",
+   "new-objects"
+  ],
+  "twist": "Change the method: first imagine the single output line that would surprise Max most, then build the skill whose command can print it.",
+  "writer": "claude-opus-5-5",
+  "batch": 10,
+  "files": [],
+  "objects": []
+ },
+ "cost": 0.337008,
+ "candidates": [
+  {
+   "name": "protocol-kit-payback-gap",
+   "cell": "c41932344740038",
+   "d": "Checks whether the payback audit ever priced the protocol-kit commands that review-no-praise silently relies on. Use this whenever a no-praise review is about to be trusted or its running cost is questioned.",
+   "steps": [
+    "1. Run `grep -c -i 'protocol-kit' skill-library/review-no-praise/SKILL.md brain/ideas/2026-11-01_payback-audit.md` to compare mentions.",
+    "2. A zero on the audit file means the assumption that this tooling pays back has no evidence there. Report that.",
+    "3. Run `grep -n -i -E 'protocol-kit|[0-9] fires' brain/ideas/2026-11-01_payback-audit.md | cut -c1-160` and report the largest fire count as the audited downside, saying plainly if no cap appears."
+   ],
+   "reactor": "counterweight",
+   "track": "autotrade",
+   "object": "skill-library/review-no-praise/SKILL.md",
+   "lens": "Convexity | asymmetric payoffs | Does volatility hurt or help this, and is the downside capped?",
+   "material": "`brain/ideas/2026-11-01_payback-audit.md`, facts: 15135 bytes, 83 lines. First: '# Payback audit, 2026-11-01 (read-only; nothing was changed, committed or deleted)'. Last: '- Items already removed this week and not counted: ruflo plugin hooks (740 fires at 2.7-3.7 s), maestro whisper, compact_warn, moment_whisper, pulse.ps1.'.",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 2, 'err': '', 'secs': 0.1, 'cmd': \"grep -c -i 'protocol-kit' skill-library/review-no-praise/SKILL.md brain/ideas/2026-11-01_payback-audit.md\"}, {'code': 0, 'lines': 3, 'err': '', 'secs': 0.1, 'cmd': \"grep -n -i -E 'protocol-kit|[0-9] fires' brain/ideas/2026-11-01_payback-audit.md | cut -c1-160\"}], 'refused': []}",
+   "parents": [
+    "payback-audit-tail-gap",
+    "audit-action-without-when"
+   ],
+   "matches": [
+    "payback-audit-tail-gap: Use this whenever the payback audit is used to remove a hook or tool; it checks whether the audit records worst cases and catches or only typical cost.",
+    "audit-action-without-when: Finds action bullets in the payback audit that say what to remove but not when, so each can be rewritten with a trigger and a check. Use this whenever the audit is used to decide cuts.",
+    "protocol-kit: The working commands behind Max's discovery, triage, goal-drift, loadout, calibration and referee protocols - turn tagging with a drift alarm, grade inheritance, kill-logs, the five-bin map, grader sp"
+   ]
+  },
+  {
+   "name": "unprovable-cause-keeper",
+   "cell": "c419326263100158",
+   "d": "Sets the cause story in the mess note against the concurrency mistakes in the tv-lens errata and keeps every cannot-tell line as evidence. Use this whenever a PC cleanup is credited with fixing something.",
+   "steps": [
+    "1. Run `grep -c -E 'CONCURRENCY|another process' tv-lens/errata.md brain/ideas/2026-11-01_what-caused-the-mess.md` to see whether both files consider another process.",
+    "2. Run `grep -n -i -E 'cannot tell|may be|reused' brain/ideas/2026-11-01_what-caused-the-mess.md tv-lens/errata.md | cut -c1-170` to print the unresolved lines.",
+    "3. Report whether the note silently assumes one process caused the mess. Keep unresolved lines listed, because they stop a false cause being recorded."
+   ],
+   "reactor": "counterweight",
+   "track": "general",
+   "object": "brain/ideas/2026-11-01_what-caused-the-mess.md",
+   "lens": "Zhuangzi's useless tree | survival by not being used | What is valuable here precisely because it fails our usefulness test?",
+   "material": "`tv-lens/errata.md`, facts: 9844 bytes, 65 lines. First: '# errata (append-only: every mistake found in tv-lens, its cause and its fix; each carries a [CLASS])'. Last: \"- E24 [CONCURRENCY] (2026-10-19) The session guard `_shared_chains_untouched` compared the shared chains' bytes before and after the run, so another process's ",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 2, 'err': '', 'secs': 0.1, 'cmd': \"grep -c -E 'CONCURRENCY|another process' tv-lens/errata.md brain/ideas/2026-11-01_what-caused-the-mess.md\"}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.1, 'cmd': \"grep -n -i -E 'cannot tell|may be|reused' brain/ideas/2026-11-01_what-caused-the-mess.md tv-lens/errata.md | cut -c1-170\"}], 'refused': []}",
+   "parents": [
+    "mess-note-trace-or-discard",
+    "undated-evidence-lines"
+   ],
+   "matches": [
+    "mess-note-trace-or-discard: Use this whenever the note on what caused the mess on Max's PC is cited as cause evidence, to mark each line as traced to a time or PID or dropped, and to name the one owed test.",
+    "undated-evidence-lines: Lists lines in the mess note with no clock time. Use this whenever a cause is argued from notes that cannot order the 23:07 reboot against the stop line.",
+    "shared-cause-kill-errata: Use this whenever a shared cause is proposed for several tv-lens mistakes, to list which errata entries would refute it, and report them without editing the errata file."
+   ]
+  },
+  {
+   "name": "handoff-leftover-paths",
+   "cell": "c419336660600631",
+   "d": "Lists which paths named in the live-data handoff prompt are absent from this checkout and reads what its closing word binds. Use this whenever the unfinished PC to cloud prompt is reopened or considered for reuse.",
+   "steps": [
+    "1. Run `awk '{while(match($0,/[A-Za-z0-9_.\\/-]+\\.(py|md|jsonl|json|csv|txt|bat|ps1)/)){p=substr($0,RSTART,RLENGTH);$0=substr($0,RSTART+RLENGTH);if(!(p in s)){s[p]=1;n++;if((getline x < p)>=0)ok++;else print p}}} END{print ok+0,n+0}' plans/PC_PROMPT_LIVE_DATA_2026-10-13.md` to print absent paths, then found and total.",
+    "2. Run `tail -n 4 plans/PC_PROMPT_LIVE_DATA_2026-10-13.md` to read what must travel together.",
+    "3. Report absent paths as open parts, not faults. Grade the finding S0-S3 per harnesses/audit/crucible.md."
+   ],
+   "reactor": "birth-by-use",
+   "track": "memory",
+   "object": "plans/PC_PROMPT_LIVE_DATA_2026-10-13.md",
+   "lens": "Wabi-sabi | the imperfect, impermanent, incomplete | What is good here because it is unfinished?",
+   "material": "",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 10, 'err': '', 'secs': 0.2, 'cmd': \"awk '{while(match($0,/[A-Za-z0-9_.\\\\/-]+\\\\.(py|md|jsonl|json|csv|txt|bat|ps1)/)){p=substr($0,RSTART,RLENGTH);$0=substr($0,RSTART+RLENGTH);if(!(p in s)){s[p]=1;n++;if((getline x < p)>=0)ok++;else print p\"}, {'code': 0, 'lines': 4, 'err': '', 'secs': 0.1, 'cmd': 'tail -n 4 plans/PC_PROMPT_LIVE_DATA_2026-10-13.md'}], 'refused': []}",
+   "parents": [
+    "session-undertaker",
+    "live-preflight"
+   ],
+   "matches": [
+    "session-undertaker: Decide whether a Claude Code session is finished by reading only the tail of its transcript - the last three messages Max typed, the last reply, open promises in it (\"I'll\", \"next I\", \"not yet\", \"rema",
+    "live-preflight: The read-only go-live checklist for tv-exec before broker = \"alpaca-live\" (D191: real money is two steps, Max's live keys on this PC and the code lock lifted on his explicit word) - every money limit ",
+    "skill-maestro: SKILL Maestro - choose and actually use the best skills from Max's 669-skill library for the task in front of you, without cutting corners. Use this whenever Max says \"use /skills\", \"use your skills\","
+   ]
+  },
+  {
+   "name": "prereg-skeleton-after-deletion",
+   "cell": "c419351977800417",
+   "d": "Deletes the market vocabulary from a pre-registration labelled EXPLORE and prints which numeric or rejection lines survive. Use this whenever the calibration plan's method is proposed for reuse on another question.",
+   "steps": [
+    "1. Run `awk 'NF{t++;l=tolower($0);if(l !~ /market|favorite|longshot|prediction|calibrat|contract|price/){k++;if(l ~ /[0-9]|reject|kill|two-sided/)print FNR,$0}} END{print k+0,t+0}' plans/PREREG_prediction_market_calibration_2026-10-12.md` to print surviving relations, then surviving and total lines.",
+    "2. Run `grep -n 'EXPLORE' plans/PREREG_prediction_market_calibration_2026-10-12.md` to see the label's reach.",
+    "3. Report whether a stop condition survives deletion. Following harnesses/create/cagewright.md, do not read any results."
+   ],
+   "reactor": "birth-by-use",
+   "track": "memory",
+   "object": "plans/PREREG_prediction_market_calibration_2026-10-12.md",
+   "lens": "Gentner structure mapping | shared relations, not shared looks | Which relations carry over once all surface features are deleted?",
+   "material": "",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 15, 'err': '', 'secs': 0.1, 'cmd': \"awk 'NF{t++;l=tolower($0);if(l !~ /market|favorite|longshot|prediction|calibrat|contract|price/){k++;if(l ~ /[0-9]|reject|kill|two-sided/)print FNR,$0}} END{print k+0,t+0}' plans/PREREG_prediction_mar\"}, {'code': 0, 'lines': 2, 'err': '', 'secs': 0.1, 'cmd': \"grep -n 'EXPLORE' plans/PREREG_prediction_market_calibration_2026-10-12.md\"}], 'refused': []}",
+   "parents": [
+    "forgery-plan",
+    "prereg-everywhere"
+   ],
+   "matches": [
+    "forgery-plan: Take the faker's side of a claimed result - from a few fields (kind backtest / forward record / test pass / model metric / data finding, variants tried, data period, pre-registered, out-of-sample, cod",
+    "prereg-everywhere: Put a pre-registration gate IN FRONT of every scoring run in any lane (backtest-verdict, test-a-condition, a stock scan, an experiment script) - a wrapper refuses to start the command unless a pre-reg",
+    "lock-preflight: Before any action that cannot be undone - locking a CONFIRM card, pushing a pre-registration, appending to a chain, enabling a scheduled task - print what it will cause and where every parameter came "
+   ]
+  },
+  {
+   "name": "leak-claim-height-tally",
+   "cell": "c420691214000400",
+   "d": "Records a prediction, then tags each premarket leak claim by height and shows whether any names the venue or data supplier it rests on. Use this whenever the leak check's PASS is cited beyond its own bars.",
+   "steps": [
+    "1. First write your predicted count for each height in your reply.",
+    "2. Run `awk 'NR>1&&NF{l=tolower($0);h=(l ~ /yahoo|nyse|nasdaq|vendor|venue|exchange|utc|timezone/)?3:((l ~ /rule|gate|must|never|fail|pass/)?2:((l ~ /bar|open|close|premarket/)?1:0));c[h]++} END{for(h=0;h<4;h++)print h,c[h]+0}' skill-library/premarket-bar-leak-check/SKILL.md`. Heights are 3 place, 2 rule, 1 bar, 0 untagged.",
+    "3. Report misses against your prediction.",
+    "4. A zero at height 3 means no venue or supplier is named, so no agreement is recorded."
+   ],
+   "reactor": "split",
+   "track": "general",
+   "object": "skill-library/premarket-bar-leak-check/SKILL.md",
+   "lens": "Territory-based knowing | knowledge tied to place and community | Whose place and people does this claim rest on, and did they agree?",
+   "material": "Tags each learning claim by intervention height and records a prediction before reading the evidence. Use this whenever the take-away candidate in the learning limits file needs checking against the claims around it.",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 4, 'err': '', 'secs': 0.1, 'cmd': \"awk 'NR>1&&NF{l=tolower($0);h=(l ~ /yahoo|nyse|nasdaq|vendor|venue|exchange|utc|timezone/)?3:((l ~ /rule|gate|must|never|fail|pass/)?2:((l ~ /bar|open|close|premarket/)?1:0));c[h]++} END{for(h=0;h<4;h\"}], 'refused': []}",
+   "parents": [
+    "premarket-bar-leak-check",
+    "predict-then-run"
+   ],
+   "matches": [
+    "premarket-bar-leak-check: Checks that regular-hours statistics do not include premarket or after-hours minutes from sources that mix them. Use this whenever minute data comes from Yahoo.",
+    "predict-then-run: Inward calibration of my own expectations - before running a selftest, a command, a data check or stating a claim, write down what I expect, my probability, and the expected seconds or count, then run",
+    "predictive-topic-retrieval: Use this whenever brain/library/topics.txt needs a check of whether its predictive processing lines match any fetched record. Reports matches only and changes nothing."
+   ]
+  },
+  {
+   "name": "undated-task-skill-kill-sheet",
+   "cell": "c421351578800302",
+   "d": "Gives every line of the missing-dates skill a verdict and asks whether the skill dates itself. Use this whenever open-tasks-missing-dates is cited, trimmed, or handed to an outsider to attack.",
+   "steps": [
+    "1. Run `grep -c -E '20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]' skill-library/open-tasks-missing-dates/SKILL.md` to count its own dates.",
+    "2. Run `awk 'NF{d=($0 ~ /20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]/);c=($0 ~ /grep|awk|find|python|sed/);print FNR,((d||c)?\"keep\":\"kill-spec\"),substr($0,1,70)}' skill-library/open-tasks-missing-dates/SKILL.md` for per-line verdicts.",
+    "3. For each kill-spec line, state why it was probably added, then one test an outsider could run to show it does nothing. Remove nothing."
+   ],
+   "reactor": "register",
+   "track": "autotrade",
+   "object": "skill-library/open-tasks-missing-dates/SKILL.md",
+   "lens": "Chesterton's fence | reasons behind old structures | Why was this put here, before anyone removes it?",
+   "material": "Hundred kills: per-item verdicts; 50 kill specs for outsiders",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.1, 'cmd': \"grep -c -E '20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]' skill-library/open-tasks-missing-dates/SKILL.md\"}, {'code': 0, 'lines': 10, 'err': '', 'secs': 0.1, 'cmd': 'awk \\'NF{d=($0 ~ /20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]/);c=($0 ~ /grep|awk|find|python|sed/);print FNR,((d||c)?\"keep\":\"kill-spec\"),substr($0,1,70)}\\' skill-library/open-tasks-missing-dates/SKILL.md'}], 'refused': []}",
+   "parents": [
+    "skill-maestro",
+    "open-tasks-missing-dates"
+   ],
+   "matches": [
+    "skill-maestro: SKILL Maestro - choose and actually use the best skills from Max's 669-skill library for the task in front of you, without cutting corners. Use this whenever Max says \"use /skills\", \"use your skills\",",
+    "open-tasks-missing-dates: Use this whenever you must judge what open-tasks.md never records, such as when a task opened, who owns it, or what proof closes it, and compare what shows with what hides.",
+    "open-task-two-clock-check: Checks whether bi-temporal stamps would do real work on the open tasks file, separating true-since from learned-on, and says plainly where it is only analogy. Use this whenever an old open task is act"
+   ]
+  },
+  {
+   "name": "manifest-update-reason-tally",
+   "cell": "c421351806200502",
+   "d": "Tallies which update kinds fill the stock manifest and how many carry an empty why, beside the reasons given in the token cuts note. Use this whenever appended manifest rows are explained or treated as understood.",
+   "steps": [
+    "1. Do not estimate token cost of reading the manifest. That obvious skill is banned under harnesses/create/cagewright.md.",
+    "2. Run `grep -o '\"update\": \"[A-Z_]*\", \"bars\": [0-9]*, \"why\": \"[^\"]*\"' data/stocks/MANIFEST.jsonl | cut -d, -f1,3 | sort | uniq -c | sort -rn | head -n 10` to rank kinds.",
+    "3. Run `grep -c -i -E 'holds|depends on' brain/ideas/2026-10-29_token-cuts.md` to count reasoned cut lines.",
+    "4. Report the dominant update kind and its empty-why count."
+   ],
+   "reactor": "cagewright",
+   "track": "general",
+   "object": "brain/ideas/2026-10-29_token-cuts.md",
+   "lens": "Clonal selection | diversity made before the need | What varied repertoire exists in advance, and what amplifies the fit?",
+   "material": "`data/stocks/MANIFEST.jsonl`, facts: 8107916 bytes, 67002 lines. First: '{\"symbol\": \"AAAP\", \"yahoo\": \"AAAP\", \"bars\": 77, \"first\": \"2026-06-23\", \"last\": \"2026-10-09\", \"sha256\": \"f505fed0e601014ff714e0e91ef9185ba6dbfb3ced6fbc2a8c02a9889fb25eca\"}'. Last: '{\"symbol\": \"ZYME\", \"update\": \"APPENDED\", \"bars\": 2, \"why\": \"\", \"utc\": \"2026-10-21T05",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 10, 'err': '', 'secs': 0.5, 'cmd': 'grep -o \\'\"update\": \"[A-Z_]*\", \"bars\": [0-9]*, \"why\": \"[^\"]*\"\\' data/stocks/MANIFEST.jsonl | cut -d, -f1,3 | sort | uniq -c | sort -rn | head -n 10'}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.1, 'cmd': \"grep -c -i -E 'holds|depends on' brain/ideas/2026-10-29_token-cuts.md\"}], 'refused': []}",
+   "parents": [
+    "manifest-update-reason-grid",
+    "manifest-rare-update-census"
+   ],
+   "matches": [
+    "manifest-update-reason-grid: Builds a grid of MANIFEST.jsonl update kinds against whether the why field is filled, showing empty cells. Use this whenever you trust an appended bar count or ask why a symbol's data was changed.",
+    "manifest-rare-update-census: Counts the rarest update kinds in the stock MANIFEST and checks them against the forked packet chain. Use this whenever an odd event needs an owner before any Market Fire claim.",
+    "manifest-update-assumption: Use this whenever a MANIFEST.jsonl sha256 row is read as current, to check what appended update rows and the axis ledger say about that."
+   ]
+  },
+  {
+   "name": "postmortem-skeptic-unique-words",
+   "cell": "c421995542100814",
+   "d": "Prints the words that postmortem-skeptic alone holds across the skill library, showing what survives if every shared phrase is swapped out. Use this whenever a postmortem skill seems to duplicate another skill.",
+   "steps": [
+    "1. Run `awk '{n=split(tolower($0),w,/[^a-z0-9-]+/);for(i=1;i<=n;i++)if(length(w[i])>3){if(FILENAME ~ /postmortem-skeptic/)m[w[i]]=1;else o[w[i]]=1}} END{for(k in m){t++;if(!(k in o)){u++;print k}}print u+0,t+0}' skill-library/*/SKILL.md` to print unique words, then unique and total.",
+    "2. Mark each unique word as a check or only a label.",
+    "3. Report whether any check is conserved. Stop there, as harnesses/harden/bounded-fascination.md asks."
+   ],
+   "reactor": "free-play",
+   "track": "memory",
+   "object": "skill-library/postmortem-skeptic/SKILL.md",
+   "lens": "Noether | symmetry and what it conserves | What can be transformed with nothing changing, so what must stay constant?",
+   "material": "",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 2, 'err': '', 'secs': 13.1, 'cmd': \"awk '{n=split(tolower($0),w,/[^a-z0-9-]+/);for(i=1;i<=n;i++)if(length(w[i])>3){if(FILENAME ~ /postmortem-skeptic/)m[w[i]]=1;else o[w[i]]=1}} END{for(k in m){t++;if(!(k in o)){u++;print k}}print u+0,t+\"}], 'refused': []}",
+   "parents": [
+    "skill-maestro",
+    "skill-to-plugin"
+   ],
+   "matches": [
+    "skill-maestro: SKILL Maestro - pick and actually use the best skills from whatever skills you have (even just Claude Code's built-in ones), fairly and at a known cost. It triages first (SKIP when a plan card already",
+    "skill-to-plugin: Package one skill folder as an installable Claude Code plugin - writes .claude-plugin/marketplace.json, plugin.json, README.md and skills/<name>/..., leaves out state/, ledgers, chains, __pycache__, H",
+    "skill-retire: Take one skill out of the library safely by folding it into a host skill - archive the old folder, move its tool files into the host under the same names (refusing on any name collision), append a \"##"
+   ]
+  },
+  {
+   "name": "shape-roster-prefix-count",
+   "cell": "c422646707900474",
+   "d": "Counts how many filename families the tv-shapes files collapse into, reading the roster contraction skill's own criterion first. Use this whenever the number of shapes is treated as the number of distinct kinds.",
+   "steps": [
+    "1. Run `grep -n -i -E 'roster|contract|agent' skill-library/agent-roster-contraction/SKILL.md | cut -c1-160` to read the contraction criterion.",
+    "2. Run `find tv-shapes/shapes -type f | sed 's|.*/||' | cut -d_ -f1 | sort | uniq -c | sort -rn | head -n 15` to count files per prefix.",
+    "3. Report singleton prefixes as candidate irreducible kinds and larger families as candidates for one kind with varying properties.",
+    "4. Stop at this count. Open no shape file."
+   ],
+   "reactor": "bounded-fascination",
+   "track": "memory",
+   "object": "skill-library/agent-roster-contraction/SKILL.md",
+   "lens": "Vaisheshika | categories of what exists | What are the irreducible kinds here, and which properties belong to each?",
+   "material": "`tv-shapes`, facts: folder with 12 entries, such as .git, .gitattributes, .gitignore, .mypy_cache, .ruff_cache, CLAUDE.md, check.bat, progress.txt, pyproject.toml, shapes, tests, tests.json",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 6, 'err': '', 'secs': 0.5, 'cmd': \"grep -n -i -E 'roster|contract|agent' skill-library/agent-roster-contraction/SKILL.md | cut -c1-160\"}, {'code': 0, 'lines': 12, 'err': '', 'secs': 0.7, 'cmd': \"find tv-shapes/shapes -type f | sed 's|.*/||' | cut -d_ -f1 | sort | uniq -c | sort -rn | head -n 15\"}], 'refused': []}",
+   "parents": [
+    "skill-maestro",
+    "agent-roster-contraction"
+   ],
+   "matches": [
+    "skill-maestro: SKILL Maestro - choose and actually use the best skills from Max's 669-skill library for the task in front of you, without cutting corners. Use this whenever Max says \"use /skills\", \"use your skills\",",
+    "agent-roster-contraction: Use this whenever the .claude/agents roster needs its byte cost compared against its shared text so a new role can be added by contracting repeated passages, with proposals only and no edits to the fi",
+    "finder-tries-counter: Count every configuration a finder evaluated across all its result files (a glob plus the keys that make a config's identity), then deflate the reported best Sharpe against the whole family of tries v"
+   ]
+  },
+  {
+   "name": "soup-autotrade-offspring-crucible",
+   "cell": "c422646856700393",
+   "d": "Tests the idea reproduction note by counting brain notes where soup and autotrade actually meet, and counts every top-level part of the test registry. Use this whenever idea crossing is claimed to be happening.",
+   "steps": [
+    "1. Claim A is the line \"# How an idea in the brain reproduces (experimental, 2026-10-27)\". Claim B is the \"{\" opening tv-tests/tests.json, read as one complete object.",
+    "2. Run `awk '{l=tolower($0);if(l ~ /soup/)s[FILENAME]=1;if(l ~ /autotrade/)a[FILENAME]=1} END{for(f in a)u++;for(f in s){t++;if(f in a){b++;print f}}print t+0,u+0,b+0}' brain/ideas/*.md`, printing soup, autotrade and both.",
+    "3. Run `python -c \"import json;d=json.load(open('tv-tests/tests.json',encoding='utf-8'));print(type(d).__name__,len(d),list(d)[:20])\"`.",
+    "4. Both above zero keeps A, zero restricts it, and no soup notes discards it. A non-object discards B. Grade S0-S3 per harnesses/audit/crucible.md. A null is a full success."
+   ],
+   "reactor": "crucible",
+   "track": "general",
+   "object": "brain/ideas/2026-10-27_how-ideas-reproduce.md",
+   "lens": "Samkhya | enumerating components of reality | What is the complete count of parts, with nothing left uncounted?",
+   "material": "`tv-tests/tests.json`, facts: 166471 bytes, 3901 lines. First: '{'. Last: '}'.",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 4, 'err': '', 'secs': 0.2, 'cmd': \"awk '{l=tolower($0);if(l ~ /soup/)s[FILENAME]=1;if(l ~ /autotrade/)a[FILENAME]=1} END{for(f in a)u++;for(f in s){t++;if(f in a){b++;print f}}print t+0,u+0,b+0}' brain/ideas/*.md\"}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.3, 'cmd': 'python -c \"import json;d=json.load(open(\\'tv-tests/tests.json\\',encoding=\\'utf-8\\'));print(type(d).__name__,len(d),list(d)[:20])\"'}], 'refused': []}",
+   "parents": [
+    "idea-offspring-citation-check",
+    "crucible-note-reads-vs-progress"
+   ],
+   "matches": [
+    "idea-offspring-citation-check: Finds which brain files cite the idea reproduction note, since it records no offspring. Use this whenever asking whether an experimental brain idea actually led anywhere.",
+    "crucible-note-reads-vs-progress: Runs the crucible on one real line from brain/note_reads.json and one from tv-forge/progress.txt, grading each S0 to S3. Use this whenever a claim about what was read or what the conductor can do need",
+    "lineage-claim-versus-tests: Takes the silent assumption in brain/_lineage.md that the brain sits beside Autotrade, and checks whether tv-tests/tests.json watches that boundary at all. Use this whenever a separation claim needs a"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,56 @@
+{
+ "dev": {
+  "old": {
+   "n": 23,
+   "top1": 6,
+   "top5": 6,
+   "top8": 8,
+   "mrr": 0.288,
+   "per_skill_top8": 0.173
+  },
+  "bm25": {
+   "n": 23,
+   "top1": 5,
+   "top5": 9,
+   "top8": 9,
+   "mrr": 0.299,
+   "per_skill_top8": 0.317
+  }
+ },
+ "holdout": {
+  "old": {
+   "n": 22,
+   "top1": 4,
+   "top5": 5,
+   "top8": 6,
+   "mrr": 0.221,
+   "per_skill_top8": 0.354
+  },
+  "bm25": {
+   "n": 22,
+   "top1": 2,
+   "top5": 4,
+   "top8": 4,
+   "mrr": 0.149,
+   "per_skill_top8": 0.188
+  }
+ },
+ "no_maestro": {
+  "old": {
+   "n": 29,
+   "top1": 3,
+   "top5": 4,
+   "top8": 6,
+   "mrr": 0.142,
+   "per_skill_top8": 0.238
+  },
+  "bm25": {
+   "n": 29,
+   "top1": 2,
+   "top5": 6,
+   "top8": 6,
+   "mrr": 0.136,
+   "per_skill_top8": 0.262
+  }
+ }
+}
