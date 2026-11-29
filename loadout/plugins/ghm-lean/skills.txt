@@ -1,0 +1,2 @@
+# Skills the ghm-lean plugin carries. None: each skill in a plugin costs ~50 tokens in every session
+# (claude plugin details), even typed-only ones. bet-first and triangulate stay in .claude/skills/ here.

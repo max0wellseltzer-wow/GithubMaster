@@ -1,0 +1,89 @@
+"""Stop hook: a session that says it created or changed a file that does not exist is sent back once.
+
+    Stop hook:  python -S -B .claude/hooks/claims_files.py
+    python claims_files.py --selftest
+
+claims.tests' twin: that one checks "tests pass", this one checks "I created `x`". The last assistant text is
+searched for created / wrote / added / saved / updated / edited / changed / made followed by a path in backticks
+(`src/a.py`, `notes/x.md`). A path is judged when it has a / or a file extension; it is looked up from the
+event's cwd and from the checkout's top. Any named file that is in neither place: sent back with the names.
+Silent when the event says stop_hook_active (never blocks twice in a row) or the transcript cannot be read.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
+import hookkit as kit  # noqa: E402
+
+CLAIM = re.compile(r"\b(?:created|wrote|added|saved|updated|edited|changed|made)\b[^`\n]{0,40}`([^`\s]+)`", re.I)
+PATHY = re.compile(r"/|\.[A-Za-z0-9]{1,6}$")
+
+
+def last_text(lines: list) -> str:
+    text = ""
+    for line in lines:
+        try:
+            msg = json.loads(line).get("message") or {}
+        except (ValueError, AttributeError):
+            continue
+        parts = msg.get("content") if msg.get("role") == "assistant" else None
+        for part in parts if isinstance(parts, list) else []:
+            if isinstance(part, dict) and part.get("type") == "text" and str(part.get("text") or "").strip():
+                text = str(part.get("text"))
+    return text
+
+
+def missing(text: str, places: list) -> list:
+    names = [n.split(":")[0].rstrip(".,;") for n in CLAIM.findall(text)]
+    names = [n for n in dict.fromkeys(names) if PATHY.search(n) and "*" not in n and not n.startswith("-")]
+    return [n for n in names if not any((base / n.lstrip("/") if not Path(n).is_absolute() else Path(n)).exists()
+                                        for base in places)]
+
+
+def reply(ev: dict) -> dict | None:
+    if ev.get("stop_hook_active"):
+        return None
+    try:
+        lines = Path(str(ev.get("transcript_path"))).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    here = Path(str(ev.get("cwd") or ".")).resolve()
+    gone = missing(last_text(lines), [here, kit.root(ev)])
+    if gone:
+        return kit.block(f"[claims.files] You said you created or changed {', '.join(gone[:5])}, but no such file "
+                         "exists. Make it, or correct what you said.")
+    return None
+
+
+def selftest() -> int:
+    top, bad = kit.sandbox(), []
+    say = lambda t: json.dumps({"message": {"role": "assistant", "content": [{"type": "text", "text": t}]}})  # noqa
+    (top / "src").mkdir()
+    (top / "src" / "a.py").write_text("x = 1\n", encoding="utf-8")
+    cases = {"real file": ("I created `src/a.py`.", False),
+             "missing file": ("I created `src/b.py` and updated `README.md`.", True),
+             "line suffix": ("Edited `src/a.py:12`.", False),
+             "not a path": ("I added `--verbose` and changed `foo`.", False),
+             "no claim": ("See `src/zzz.py` later.", False)}
+    for name, (text, blocked) in cases.items():
+        path = top / "t.jsonl"
+        path.write_text(say(text), encoding="utf-8")
+        got = reply({"transcript_path": str(path), "cwd": str(top)})
+        bad += [f"{name}: blocked={got is not None}"] * ((got is not None) != blocked)
+        bad += [f"{name}: blocked twice"] * (reply({"transcript_path": str(path), "cwd": str(top),
+                                                    "stop_hook_active": True}) is not None)
+    path.write_text(say("I created `src/b.py`."), encoding="utf-8")
+    got = str(reply({"transcript_path": str(path), "cwd": str(top)}))
+    bad += ["missing name not said"] * ("src/b.py" not in got)
+    bad += ["no transcript spoke"] * (reply({}) is not None)
+    return kit.report("CLAIMS.FILES", bad)
+
+
+if __name__ == "__main__":
+    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else kit.run(reply)

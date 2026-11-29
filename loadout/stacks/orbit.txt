@@ -1,0 +1,8 @@
+# On top of any stack: the pieces built around 7 existing ones (opposite, adjacent, perpendicular, parallel).
+# Swallowed hook errors named at start; a session that keeps apologizing sent back; a claimed file that does not
+# exist sent back; the way back said after a command that throws work away; why some lines exist, on demand.
+kits/watch/watch/watch.swallowed
+kits/watch/watch/watch.selfmood
+checks/claims/claims.files
+kits/remember/rescue/rescue.reflog
+kits/guide/guide/guide.whyline
