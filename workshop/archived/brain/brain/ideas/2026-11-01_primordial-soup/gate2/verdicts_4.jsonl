@@ -1,0 +1,90 @@
+{"id": 361, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Greps Pine lookahead; distinct from planted-bar test"}
+{"id": 362, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Finds barstate repaint with last-bar diff"}
+{"id": 363, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Seed comparison differs from warmup measure"}
+{"id": 364, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "NA hole trace through ported indicator"}
+{"id": 365, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Gap-through stop fill test is checkable"}
+{"id": 366, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Touch versus trade-through fill rule test"}
+{"id": 367, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Fee tier edge repricing, needs fee page"}
+{"id": 368, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Maker fill probability sweep to sign flip"}
+{"id": 369, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Rounding error at the 50 dollar cap"}
+{"id": 370, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 0, "generic": false, "why": "Crossed-quote input test on book.py"}
+{"id": 371, "verdict": "DUPLICATE", "of": "light-cone", "useful": 1, "fascinating": 1, "generic": false, "why": "Truncated-versus-full recompute is light-cone probe"}
+{"id": 372, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 0, "generic": false, "why": "Chain sequence and time reversal check"}
+{"id": 373, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Sealed-segment join check, narrow"}
+{"id": 374, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "As-of versus bar close, with planted-catch rule"}
+{"id": 375, "verdict": "DUPLICATE", "of": "hac-forward", "useful": 1, "fascinating": 0, "generic": false, "why": "HAC lag=horizon already covered"}
+{"id": 376, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Panel membership drift behind hit rate"}
+{"id": 377, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 0, "generic": false, "why": "Missing forward days versus holidays"}
+{"id": 378, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Changepoint at halts, small n"}
+{"id": 379, "verdict": "DUPLICATE", "of": "rule-signal-sequence-oracle", "useful": 1, "fascinating": 1, "generic": false, "why": "Same pk.py oeis on run lengths"}
+{"id": 380, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Run-length decay versus geometric, stock signs"}
+{"id": 381, "verdict": "DUPLICATE", "of": "benford", "useful": 1, "fascinating": 1, "generic": false, "why": "Benford applied to volume column"}
+{"id": 382, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Adds round-size share on Kraken tape"}
+{"id": 383, "verdict": "DUPLICATE", "of": "changepoint", "useful": 1, "fascinating": 0, "generic": false, "why": "Changepoint on spread proxy"}
+{"id": 384, "verdict": "DUPLICATE", "of": "transit-search", "useful": 1, "fascinating": 1, "generic": false, "why": "BLS dip search on volume"}
+{"id": 385, "verdict": "DUPLICATE", "of": "hurst", "useful": 1, "fascinating": 0, "generic": false, "why": "Hurst on funding series"}
+{"id": 386, "verdict": "DUPLICATE", "of": "cointegration", "useful": 1, "fascinating": 0, "generic": false, "why": "Engle-Granger on spot/perp"}
+{"id": 387, "verdict": "DUPLICATE", "of": "copula-dependence", "useful": 1, "fascinating": 0, "generic": false, "why": "Tail co-exceedance already there"}
+{"id": 388, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Hour-of-day entropy of tape trades"}
+{"id": 389, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Cross-stock halt overlap flags feed outage"}
+{"id": 390, "verdict": "DUPLICATE", "of": "erosion", "useful": 1, "fascinating": 0, "generic": false, "why": "Mann-Kendall on yearly counts"}
+{"id": 391, "verdict": "DUPLICATE", "of": "autocatalysis", "useful": 1, "fascinating": 0, "generic": false, "why": "Growth classification on volume"}
+{"id": 392, "verdict": "DUPLICATE", "of": "slow-motion", "useful": 1, "fascinating": 0, "generic": false, "why": "Same onset/trough/recovery split"}
+{"id": 393, "verdict": "DUPLICATE", "of": "rewind", "useful": 1, "fascinating": 0, "generic": false, "why": "Same forward/reversed skew test"}
+{"id": 394, "verdict": "DUPLICATE", "of": "model-confidence-set", "useful": 1, "fascinating": 0, "generic": false, "why": "MCS on cost-scenario columns"}
+{"id": 395, "verdict": "DUPLICATE", "of": "almgren-chriss", "useful": 1, "fascinating": 0, "generic": false, "why": "Impact trajectory slicing"}
+{"id": 396, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "365 versus 252 annualization check on crypto"}
+{"id": 397, "verdict": "DUPLICATE", "of": "event-time-matched-controls", "useful": 1, "fascinating": 0, "generic": false, "why": "Matched controls plus permutation p"}
+{"id": 398, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Orders split, halt, reopen across three files"}
+{"id": 399, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Lists witness disputes with third source"}
+{"id": 400, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Mirror manifest rehash, narrow"}
+{"id": 401, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 0, "generic": false, "why": "Parquet to CSV exact cell round trip"}
+{"id": 402, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Tape segment seam silence measure"}
+{"id": 403, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Coverage versus claimed span"}
+{"id": 404, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 0, "generic": false, "why": "Trade id gap detection for lost messages"}
+{"id": 405, "verdict": "DUPLICATE", "of": "two-feed-consensus-gap", "useful": 1, "fascinating": 0, "generic": false, "why": "Same MAD gap between two feeds"}
+{"id": 406, "verdict": "DUPLICATE", "of": "feed-revision-rate", "useful": 1, "fascinating": 0, "generic": false, "why": "Revision by bar age from snapshots"}
+{"id": 407, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Hit date clustering with top-date drop"}
+{"id": 408, "verdict": "DUPLICATE", "of": "warmup-sufficiency", "useful": 1, "fascinating": 0, "generic": false, "why": "Truncated-history stability, same method"}
+{"id": 409, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Analog neighbor lookahead with planted bar"}
+{"id": 410, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Reproduce saved layout hit list"}
+{"id": 411, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Sentinel incomplete HTF bar test"}
+{"id": 412, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Minute cache file seam jumps"}
+{"id": 413, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 0, "generic": false, "why": "Inventory versus file set differences"}
+{"id": 414, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Replay versus live bar diff"}
+{"id": 415, "verdict": "DUPLICATE", "of": "lookahead-shift-probe", "useful": 1, "fascinating": 0, "generic": false, "why": "Same shift lead/lag leak test"}
+{"id": 416, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Decision id collision check"}
+{"id": 417, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Refusal family trend shows rules binding"}
+{"id": 418, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Limit fraction comparison paper versus live"}
+{"id": 419, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 0, "generic": false, "why": "Paper trade count versus power rule"}
+{"id": 420, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 2, "generic": false, "why": "Mutation test reveals certificate fields that stay green"}
+{"id": 421, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Plan intents versus refusing limits table"}
+{"id": 422, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 0, "generic": false, "why": "Adapter refusal parity on bad orders"}
+{"id": 423, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Stablecoin versus fiat volume share"}
+{"id": 424, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Delisted crypto candidates list"}
+{"id": 425, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "New listing 30-day return with control"}
+{"id": 426, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Queue position range from tape volume"}
+{"id": 427, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Event-day-only parameter surface compare"}
+{"id": 428, "verdict": "DUPLICATE", "of": "protocol-kit", "useful": 1, "fascinating": 0, "generic": false, "why": "Just pk.py grade and spof"}
+{"id": 429, "verdict": "DUPLICATE", "of": "unrun-decider-debt", "useful": 1, "fascinating": 0, "generic": false, "why": "Same unrun decider list"}
+{"id": 430, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Kraken pace versus D182 reminder"}
+{"id": 431, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Sources.toml stale date scan"}
+{"id": 432, "verdict": "DUPLICATE", "of": "cheapest-falsifier-first", "useful": 1, "fascinating": 0, "generic": false, "why": "Rank ideas by cost to falsify"}
+{"id": 433, "verdict": "DUPLICATE", "of": "rank-lens", "useful": 1, "fascinating": 0, "generic": false, "why": "Rank replace sign check"}
+{"id": 434, "verdict": "DUPLICATE", "of": "sprt-sequential", "useful": 1, "fascinating": 0, "generic": false, "why": "SPRT with frozen bounds"}
+{"id": 435, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Vol decay after weekend gaps"}
+{"id": 436, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Causal HMM warning test before depeg"}
+{"id": 437, "verdict": "DUPLICATE", "of": "seed-spread-report", "useful": 1, "fascinating": 0, "generic": false, "why": "Rerun under seeds, report spread"}
+{"id": 438, "verdict": "DUPLICATE", "of": "blind-grader-calibration-trading", "useful": 1, "fascinating": 0, "generic": false, "why": "Cross-family grader requirement"}
+{"id": 439, "verdict": "DUPLICATE", "of": "blind-session-calib", "useful": 1, "fascinating": 0, "generic": false, "why": "Self-rate versus blind graders"}
+{"id": 440, "verdict": "DUPLICATE", "of": "grader-chosen-moments", "useful": 1, "fascinating": 0, "generic": false, "why": "Graders pick moments"}
+{"id": 441, "verdict": "DUPLICATE", "of": "rubric-steer-check", "useful": 1, "fascinating": 0, "generic": false, "why": "Grade with two rubrics, count flips"}
+{"id": 442, "verdict": "DUPLICATE", "of": "two-points-rate-guard", "useful": 1, "fascinating": 0, "generic": false, "why": "Refuse rate from few points"}
+{"id": 443, "verdict": "DUPLICATE", "of": "fresh-chat-grader-pack", "useful": 1, "fascinating": 0, "generic": false, "why": "Minimal grader brief"}
+{"id": 444, "verdict": "DUPLICATE", "of": "repeated-lapse-finder", "useful": 1, "fascinating": 0, "generic": false, "why": "Repeated lapses by rule"}
+{"id": 445, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "CANT-TELL share as rule checkability"}
+{"id": 446, "verdict": "DUPLICATE", "of": "near-ceiling-exam-guard", "useful": 1, "fascinating": 0, "generic": false, "why": "Ceiling exam cannot rank"}
+{"id": 447, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Grader flips between runs, niche"}
+{"id": 448, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": true, "why": "Attach evidence per sentence, fairly generic"}
+{"id": 449, "verdict": "DUPLICATE", "of": "credit-ledger", "useful": 1, "fascinating": 0, "generic": false, "why": "Asked versus initiative labels"}
+{"id": 450, "verdict": "DUPLICATE", "of": "overclaim-line-scan", "useful": 1, "fascinating": 0, "generic": false, "why": "Same pk.py overclaim run"}

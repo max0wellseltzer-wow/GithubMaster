@@ -1,0 +1,1 @@
+﻿source: https://github.com/K-Dense-AI/scientific-agents (MIT), local copy C:\SLOPGITREPOS_andOtherpeoplesFormats\scientific-agents-main, installed 2026-10-27

@@ -1,0 +1,7 @@
+sessions 162, requests 12927, input tokens carried 3,199,915,599
+past 100,000: 48 sessions, requests after 11451 (mean 239), tokens carried after 3,101,757,017 (96.9% of all), of which still above the size 2,857,447,761
+past 150,000: 25 sessions, requests after 6416 (mean 257), tokens carried after 2,612,747,101 (81.7% of all), of which still above the size 2,548,527,996
+past 180,000: 23 sessions, requests after 6151 (mean 267), tokens carried after 2,568,937,576 (80.3% of all), of which still above the size 2,467,354,031
+past 200,000: 22 sessions, requests after 5944 (mean 270), tokens carried after 2,529,053,665 (79.0% of all), of which still above the size 2,395,729,821
+past 300,000: 16 sessions, requests after 5052 (mean 316), tokens carried after 2,321,883,735 (72.6% of all), of which still above the size 2,089,630,661
+of 48 sessions past 100k, 23 also pass 180k

@@ -1,0 +1,10 @@
+﻿subject: C:\Users\the user\AppData\Local\Temp\claude\C--Users-the user\b0f113f4-8280-497c-ae48-f641504b732b\scratchpad\pressure\btc_daily.csv  rows: 400
+series        spec              lags        t  crit 5%  crit 1%  verdict
+log close     const only           1   -0.839    -2.86    -3.43  cannot reject unit root -> random walk
+log close     const only           2   -0.818    -2.86    -3.43  cannot reject unit root -> random walk
+log close     const+trend          1   -1.603    -3.41    -3.96  cannot reject unit root -> random walk
+log close     const+trend          2   -1.437    -3.41    -3.96  cannot reject unit root -> random walk
+log return    const only           1  -15.084    -2.86    -3.43  REJECT unit root -> mean-reverting level
+log return    const only           2  -11.295    -2.86    -3.43  REJECT unit root -> mean-reverting level
+log return    const+trend          1  -15.070    -3.41    -3.96  REJECT unit root -> mean-reverting level
+log return    const+trend          2  -11.286    -3.41    -3.96  REJECT unit root -> mean-reverting level
