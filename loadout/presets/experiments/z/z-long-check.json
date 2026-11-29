@@ -37,7 +37,7 @@
     "outputStyle": "Concise",
     "autoMemoryEnabled": false,
     "awaySummaryEnabled": false,
-    "skillListingBudgetFraction": 0
+    "skillListingBudgetFraction": 0.001
   },
   "judged": {
     "compact.base": "a compaction's summary is told what to keep (Max's rulings word for word, what is open), so less is read again after it",

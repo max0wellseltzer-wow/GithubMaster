@@ -15,7 +15,9 @@ cloud session ran lean-long without a word. A step here changes with the code it
 Steps, in order. Each one is told `ok` or `FAILED`; no step stops the next, and the script always exits 0, because a
 failing setup script stops the session from starting at all.
   1. tools: graphify with its MCP extra (uv), rtk (cargo, only if missing)
-  2. the caveman plugin's files, switched off at user level (a preset that wants it switches it on in its repos)
+  2. the caveman plugins' files, switched off at user level (a preset that wants one switches it on in its repos):
+     caveman@githubmaster (apps/caveman-plugin, from this checkout; lean-talk's) and the third-party caveman@caveman
+     (bench arms only)
   3. GithubMaster's git: its hooks folder (.githooks, made runnable), file modes ignored, generated folders
      in .git/info/exclude (each line added once: the old script added them again at every build)
   4. the preset: the one .claude/preset.txt names (the repo's record, in git). A name no preset file has is told
@@ -51,6 +53,14 @@ EXCLUDE = ("graphify-out/", "__pycache__/", ".claude/worktrees/")
 CAVEMAN = [["claude", "plugin", "marketplace", "add", "JuliusBrussee/caveman"],
            ["claude", "plugin", "install", "caveman@caveman"],
            ["claude", "plugin", "disable", "caveman@caveman", "--scope", "user"]]
+
+
+def own_caveman(ghm: Path) -> list[list[str]]:
+    """GithubMaster's own caveman plugin, from this checkout's marketplace (.claude-plugin/marketplace.json), so a
+    session runs the plugin of the commit it is on, not one fetched from GitHub."""
+    return [["claude", "plugin", "marketplace", "add", str(ghm)],
+            ["claude", "plugin", "install", "caveman@githubmaster"],
+            ["claude", "plugin", "disable", "caveman@githubmaster", "--scope", "user"]]
 
 
 def preset_of(repo: Path) -> tuple[str, str]:
@@ -95,7 +105,7 @@ def steps(folder: Path) -> list[tuple[str, object]]:
     ]
     if not shutil.which("rtk"):
         out.append(("rtk (cargo)", ["cargo", "install", "--git", "https://github.com/rtk-ai/rtk", "--locked", "rtk"]))
-    out += [(f"caveman plugin: {' '.join(cmd[2:4])}", cmd) for cmd in CAVEMAN]
+    out += [(f"caveman plugin: {' '.join(cmd[2:4])}", cmd) for cmd in CAVEMAN + own_caveman(ghm)]
     out += [("git hooks folder", ["git", "-C", str(ghm), "config", "core.hooksPath", ".githooks"]),
             ("git hooks runnable", lambda: [os.chmod(p, 0o755) for p in (ghm / ".githooks").glob("*") if p.is_file()]),
             ("git ignores file modes", ["git", "-C", str(ghm), "config", "core.fileMode", "false"]),
@@ -185,6 +195,11 @@ def selftest() -> int:
         bad += ["the preset is not applied to the folder and to GithubMaster"] * (sum(w.startswith("preset ") and "--local" in w for w in listed) != 2)
         bad += ["graphify is not registered for GithubMaster itself"] * (not any(w == f"graphify MCP for {ROOT.name}" for w in listed))
         bad += ["the twins are not taken out last"] * (listed[-1] != "twin hooks out of settings.local.json")
+        cmds = [do for _, do in steps(Path(tmp)) if isinstance(do, list)]
+        own = [i for i, c in enumerate(cmds) if c[:3] == ["claude", "plugin", "install"] and c[3] == "caveman@githubmaster"]
+        added = [c for c in cmds if c[:4] == ["claude", "plugin", "marketplace", "add"] and Path(c[4]) == ROOT]
+        bad += ["GithubMaster's own caveman plugin is not installed from this checkout"] * (not own or not added)
+        bad += ["this checkout's marketplace does not list caveman"] * ('"./apps/caveman-plugin"' not in (ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
         ran = [arg for _, do in steps(Path(tmp)) if isinstance(do, list) for arg in do if arg.endswith(".py")]
         bad += [f"a step runs a file that is not there: {arg}" for arg in ran if not Path(arg).is_file()]
         bad += ["no step runs a GithubMaster file (the check above checked nothing)"] * (not ran)

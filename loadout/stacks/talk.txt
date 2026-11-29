@@ -1,10 +1,9 @@
-# A lean workspace for long talks (many questions in one session): lean, plus the caveman plugin on in the repo.
-# Ticket 22-E2: 13% cheaper over 8 replies; ties on build work; costs 28% more on a one-question session.
-# caveman.steps: a prompt that asks how gets numbered literal steps, which the plugin's terse rules would cut.
+# A lean workspace for long talks (many questions in one session): lean, plus GithubMaster's caveman plugin (apps/caveman-plugin) on in the repo.
+# Ticket 22-E2 (measured with the third-party caveman@caveman): 13% cheaper over 8 replies; ties on build work; 28% more on a one-question session.
+# The plugin's own prompt hook gives the steps line that caveman.steps gave, so caveman.steps is not stacked here.
 # The hook-only caveman pieces (kits/shrink/caveman/caveman.core, .gate, .sub, .later) stay stackable: each TIED.
 kits/limit/deny/deny.base
 kits/shrink/rtk/rtk.base
 kits/limit/plugins/plugins.lean
-kits/limit/plugins/plugins.on --on caveman@caveman
-kits/shrink/caveman/caveman.steps
+kits/limit/plugins/plugins.on --on caveman@githubmaster
 guards/herdr/herdr.verbs
