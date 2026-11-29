@@ -1,0 +1,99 @@
+331 commits touched brain/ between 2026-10-27 and 2026-11-05
+day | commits | files | bytes | handoffs | ideas | library | _archive   (the tree at that day's last commit)
+2026-10-27 | 17 | 58 | 329,161 | 0 | 22,471 | 0 | 9,833
+2026-10-28 | 7 | 63 | 348,373 | 10,884 | 28,760 | 0 | 9,833
+2026-10-29 | 10 | 75 | 44,515,711 | 17,554 | 28,760 | 44,159,107 | 9,833
+2026-10-30 | 40 | 131 | 46,182,493 | 41,715 | 38,244 | 44,700,712 | 596,322
+2026-10-31 | 43 | 310 | 50,813,578 | 55,669 | 843,106 | 48,169,856 | 901,880
+2026-11-01 | 90 | 694 | 64,284,432 | 329,327 | 5,638,063 | 48,911,791 | 8,109,085
+2026-11-02 | 112 | 834 | 69,839,349 | 986,485 | 8,808,740 | 50,611,926 | 8,113,456
+2026-11-03 | 4 | 1083 | 74,364,968 | 986,485 | 8,808,740 | 50,760,166 | 9,082,162
+2026-11-04 | 4 | 1084 | 83,352,984 | 994,577 | 8,808,740 | 59,740,054 | 9,082,162
+2026-11-05 | 4 | 1087 | 83,402,297 | 1,043,890 | 8,808,740 | 59,740,054 | 9,082,162
+
+most rewritten brain files (commits that changed the file):
+  32  brain/ideas/2026-11-01_token-board.md
+  23  brain/_me/global-CLAUDE.md
+  21  brain/_me/mods/max-buttons/hooks/tools.tsx
+  20  brain/ideas/2026-11-01_remaining.md
+  17  brain/CLAUDE.md
+  16  brain/ideas/2026-10-29_token-cuts.md
+  15  brain/_the-move/move-log.md
+  15  brain/library/lean-study/evidence/bench_fair_2026-11-02.jsonl
+  14  brain/_me/autotrade-now.md
+  13  brain/ideas/2026-11-01_primordial-soup/ledger.jsonl
+  13  brain/ideas/2026-10-31_open-tasks.md
+  12  brain/CONTEXT.md
+  12  brain/_me/root-CLAUDE.md
+  12  brain/_me/mods/max-buttons/hooks/tools.test.tsx
+  11  brain/ideas/2026-11-01_primordial-soup/forge2.py
+
+CLAUDE.md: 49 commits (newest first; size of the file after each)
+  3d02ba80 2026-11-03 Empty both CLAUDE.md stubs  -> 0 bytes
+  fc749b0f 2026-11-03 Archive all session-start context (CLAUDE.md, start hooks, plugins, skills, commands)  -> 231 bytes
+  dded0de1 2026-11-02 D202 spread: global line, short root line, savings notes, four library skills; sonnet-low   -> 2,642 bytes
+  3a11d3aa 2026-11-02 D202: frugal, not careless  -> 2,745 bytes
+  ba08e89a 2026-11-02 CLAUDE.md: pointer for online sessions to the savings note  -> 2,454 bytes
+  013f7f6f 2026-11-02 D201: remove what does not pay; Tokens line in root CLAUDE.md; compaction helpers off; PC   -> 2,380 bytes
+  58fcff5d 2026-11-02 D200: a dropped task is marked with 🛑; rule in root CLAUDE.md and the global CLAUDE.md cop  -> 2,114 bytes
+  9f1137b3 2026-11-01 Search ignore list for bulk data; board mining and live test scripts; item 42 count  -> 1,910 bytes
+  27a4414b 2026-11-01 CLAUDE.md cut hard on Max's word, 2026-11-01; /handoff now clears the asking session throu  -> 1,768 bytes
+  f36c1962 2026-11-01 Rule batch approved by Max 11-01: Read hook wording, cut repeats; record his answers and t  -> 4,739 bytes
+  34c2bbb0 2026-10-31 D198: Max's word on the open list; locked cards amended, no lock or gate changed  -> 4,920 bytes
+  45b5927f 2026-10-31 D197: Max's rulings on the seven costly rules (one #41 post per job, savings notes folder,  -> 4,877 bytes
+  df76a5b7 2026-10-31 Bash replaces the PowerShell tool in the rules (Max's go); token note: real prices and wha  -> 4,559 bytes
+  2a10d16b 2026-10-30 CLAUDE.md: drop the two keep-outputs-short instructions, the output cap enforces them (Max  -> 4,582 bytes
+
+brain/CLAUDE.md: 17 commits (newest first; size of the file after each)
+  9b0fb30e 2026-11-02 Brain research applied: four reports, checks, hotspot map, nearest-skill writers  -> 481 bytes
+  27a4414b 2026-11-01 CLAUDE.md cut hard on Max's word, 2026-11-01; /handoff now clears the asking session throu  -> 349 bytes
+  46c539e1 2026-10-31 Token study: what really uses our tokens, tested (brain/ideas/2026-10-31_lean-protocol.md)  -> 2,819 bytes
+  45b5927f 2026-10-31 D197: Max's rulings on the seven costly rules (one #41 post per job, savings notes folder,  -> 2,664 bytes
+  916f51f9 2026-10-30 brain: session-start hook in Python, same lines as pulse.ps1 -Brief, 0.1 s instead of 0.8   -> 2,551 bytes
+  6a986859 2026-10-30 brain/snapshot.ps1: keep the max-buttons mod backup current, dated zip when it changed  -> 2,442 bytes
+  919f97ec 2026-10-30 brain/_me/mods: back up the max-buttons terminal mod (prompts button, 561 found prompts, s  -> 2,346 bytes
+  49ce4785 2026-10-30 brain/atlas: Skill Atlas v2 (build, page, db_sync, tests); ATLAS line in snapshot and puls  -> 2,128 bytes
+  5ecfba4e 2026-10-29 brain: media library catalog, 80,017 items over 237 topics  -> 2,092 bytes
+  3b66b368 2026-10-29 WIP plans in use: richer PLANS_IN_USE.md, MAX_ONLY 2026-10-29 menu (16-25), indexes, every  -> 1,976 bytes
+  689b79d0 2026-10-27 brain: close fire drill 1's blocking gaps (Autotrade copies, landing steps, now-file); fir  -> 1,875 bytes
+  1067d12f 2026-10-27 brain: Max's answers recorded, sleep --replay run, fire drill 1 (PARTLY ENOUGH, 12 gaps)  -> 1,639 bytes
+  ed439b73 2026-10-27 brain: sleep.ps1 drafts a nightly REVIEW of the memory (said twice, dead pointers, orphans  -> 1,536 bytes
+  67465ff1 2026-10-27 ﻿brain: a pulse, a lineage and how ideas reproduce (LP-004)  -> 1,195 bytes
+
+brain/CONTEXT.md: 12 commits (newest first; size of the file after each)
+  9b3ff245 2026-11-04 Rename the active build plan to plans/PLANactive.md (Max, 2026-11-04)  -> 4,079 bytes
+  d8eb37a4 2026-11-02 Approved EVO plan copied into the repo; handoff lists every plan, file and folder; CONTEXT  -> 4,067 bytes
+  07efbf89 2026-10-29 WIP plans in use: table, RESTART v8 + capsule, RULES_CARD note, banners, phase_check p7, b  -> 3,799 bytes
+  eac99078 2026-10-27 nightly_seal: witness every seal's sha256 on shared/layout_seals.chain.jsonl; LP-002 marke  -> 3,438 bytes
+  1d70e3aa 2026-10-27 nightly: seal-layouts step (LP-003.3); first layout seal 2026-10-26  -> 3,181 bytes
+  5c2ecf63 2026-10-27 brain + rules: close every open subject  -> 2,718 bytes
+  689b79d0 2026-10-27 brain: close fire drill 1's blocking gaps (Autotrade copies, landing steps, now-file); fir  -> 2,176 bytes
+  1067d12f 2026-10-27 brain: Max's answers recorded, sleep --replay run, fire drill 1 (PARTLY ENOUGH, 12 gaps)  -> 1,378 bytes
+  ed439b73 2026-10-27 brain: sleep.ps1 drafts a nightly REVIEW of the memory (said twice, dead pointers, orphans  -> 882 bytes
+  67465ff1 2026-10-27 ﻿brain: a pulse, a lineage and how ideas reproduce (LP-004)  -> 554 bytes
+  8c4311df 2026-10-27 brain: back up the global CLAUDE.md; log the setup  -> 317 bytes
+  1bb62e50 2026-10-27 brain: add the blank second-brain folder  -> 47 bytes
+
+brain/_me/global-CLAUDE.md: 24 commits (newest first; size of the file after each)
+  3d02ba80 2026-11-03 Empty both CLAUDE.md stubs  -> 0 bytes
+  fc749b0f 2026-11-03 Archive all session-start context (CLAUDE.md, start hooks, plugins, skills, commands)  -> 231 bytes
+  dded0de1 2026-11-02 D202 spread: global line, short root line, savings notes, four library skills; sonnet-low   -> 2,445 bytes
+  0abfed02 2026-11-02 Merge cloud session f9cfed9b: D199-D201, thin settings, savings doc, bench evidence  -> 2,262 bytes
+  8d613af0 2026-11-02 Notes: Alpaca key and MT5 demo checked, A1 marked done, free resources policy, library han  -> 2,065 bytes
+  58fcff5d 2026-11-02 D200: a dropped task is marked with 🛑; rule in root CLAUDE.md and the global CLAUDE.md cop  -> 2,173 bytes
+  6401ff54 2026-11-01 Rules cut on Max's word: 'once' on proofs, forward-slash paths in heredocs, librarian befo  -> 1,951 bytes
+  27a4414b 2026-11-01 CLAUDE.md cut hard on Max's word, 2026-11-01; /handoff now clears the asking session throu  -> 1,976 bytes
+  f36c1962 2026-11-01 Rule batch approved by Max 11-01: Read hook wording, cut repeats; record his answers and t  -> 4,989 bytes
+  936850e4 2026-10-31 Token diet, get-it-done phase: three rules, helpers off, statusline meters, PLAN index, ca  -> 5,145 bytes
+  45b5927f 2026-10-31 D197: Max's rulings on the seven costly rules (one #41 post per job, savings notes folder,  -> 4,629 bytes
+  e1fba039 2026-10-31 brain: snapshot after Max's three token rules (lean-worker default, build only what he ask  -> 4,470 bytes
+  df76a5b7 2026-10-31 Bash replaces the PowerShell tool in the rules (Max's go); token note: real prices and wha  -> 4,063 bytes
+  2a10d16b 2026-10-30 CLAUDE.md: drop the two keep-outputs-short instructions, the output cap enforces them (Max  -> 3,936 bytes
+
+brain/_lineage.md: 6 commits (newest first; size of the file after each)
+  5c301271 2026-10-31 brain: Colosseum trap exam results, findings and ladder  -> 2,453 bytes
+  49ce4785 2026-10-30 brain/atlas: Skill Atlas v2 (build, page, db_sync, tests); ATLAS line in snapshot and puls  -> 2,216 bytes
+  ead8eabb 2026-10-28 brain: handoffs organ, pulse HANDOFFS, sleep L3, LP-005 (Max 2026-10-28)  -> 1,870 bytes
+  1067d12f 2026-10-27 brain: Max's answers recorded, sleep --replay run, fire drill 1 (PARTLY ENOUGH, 12 gaps)  -> 1,429 bytes
+  ed439b73 2026-10-27 brain: sleep.ps1 drafts a nightly REVIEW of the memory (said twice, dead pointers, orphans  -> 1,209 bytes
+  67465ff1 2026-10-27 ﻿brain: a pulse, a lineage and how ideas reproduce (LP-004)  -> 819 bytes

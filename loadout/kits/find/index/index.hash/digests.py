@@ -89,7 +89,11 @@ def mark(repo: Path, job: str, names: list | None = None) -> int:
     kept = every.setdefault(job, {})
     now = listed(repo)
     if names:
-        wanted = {Path(os.path.relpath(os.path.abspath(repo / name), repo)).as_posix() for name in names}
+        # the folders resolved, not the file (a link git lists stays itself): on macOS /var is /private/var, and on
+        # Windows RUNNER~1 is a short name, so a name and its repo given two ways still meet
+        top = Path(repo).resolve()
+        wanted = {Path(os.path.relpath(Path(os.path.abspath(repo / name)).parent.resolve() / Path(name).name, top)).as_posix()
+                  for name in names}
         unknown = sorted(rel for rel in wanted - set(now) if rel not in kept)
         if unknown:
             print(f"digests: not a file git lists in {repo} (names are read from its top folder): {', '.join(unknown)}", file=sys.stderr)

@@ -1,0 +1,571 @@
+
+=== HANDOFF 2026-10-29_0350_a693ecbd.md (5641 chars)
+# Handoff a693ecbd: Skill Atlas v2 (every idea) and 4 SLOP folders to GitHub
+Status: OPEN
+
+Session a693ecbd, Opus 5.5 on the PC, 2026-10-29. Task A authority: C:\Users\Max\.claude\plans\virtual-strolling-rain.md (read it with offset/limit).
+Old scratchpad (SP below): C:\Users\Max\AppData\Local\Temp\claude\C--Users-Max\a693ecbd-772d-4143-a5ab-01f0277bd069\scratchpad
+Design notes that are not in the plan: SP\atlas_taxonomy_seed.md (classes, v1 look, module line numbers, gotchas).
+Transcript: C:\Users\Max\.claude\projects\C--Users-Max\a693ecbd-772d-4143-a5ab-01f0277bd069.jsonl (python -B SP\user_msgs2.py lists Max's messages).
+
+## Max's asks
+1. "skills" - DONE: Skill Atlas v1 is live and private at https://claude.ai/artifact/B2C2oE3xDL2Km69ZVL5NsK
+2. "your buttons do not work" - DONE (transcript L115): my numbered options were plain text; I switched to a real menu.
+3. Brainstorm upgrades once finished - DONE (L156): 27 ideas plus extras.
+4. /plan, "I am picking literally all the numbers and more" - OPEN: plan approved; step 1 of 14 done.
+5. "when we are done run a litney of tests" - OPEN: it is the plan's 14-check Test battery (steps 8 and 12).
+6. "we can not spend more then what we will likely save" - STANDING: keep every run cheap; one heavy job at a time.
+7. "let me know when you are done and the buttons are perfect" - OPEN.
+8. Push C:\SLOPtrading, C:\SLOPprotocols, C:\SLOPOG and C:\SLOPGITREPOS_andOtherpeoplesFormats to GitHub - OPEN: checks clean, script written, not run.
+9. "Do not stop until the buttons ... work better ... I need the links to the git repos" - OPEN.
+10. "refrence our previous skill descriptions" - OPEN: read as all three of (a)-(c) below unless Max says otherwise.
+11. "so our buttons are almost done ?" - ANSWERED at 03:55: no, v2 is at step 2 of 14.
+
+## Current state
+- Task A: step 1 done. SP holds the baselines (sleep_baseline.txt, baseline_stats.json; python -B SP\baseline.py compare is battery item 7) and the v1 sources (ext.py, gen.py, tpl.html, skills.json). C:\Autotrade\brain\atlas and C:\Users\Max\.claude\skill-atlas-state\out and \cache exist and are EMPTY.
+- Task B: SP\slop_push.py is written (DIR NAME [--lfs REL...] [--budget-mb N]) and needs the 4 fixes below. Pre-checks are clean: no nested .git, symlinks or long paths; no LFS lines; the scans found EMAIL hits only (paper authors, Max's own address) and no K- codes (cf4_groups.tsv:78 is a VizieR units row). gh is logged in as max0wellseltzer-wow; all 4 repo names are free.
+- Sizes: SLOPprotocols 212 files, 11 MB. SLOPGITREPOS 3048 files, 41 MB (one nested .gitignore in scientific-agents-main: report what it ignores). SLOPOG 3669 files, 1340 MB; C:\SLOPOG\Mergeddocuments\Merged8-27-26\merged.txt is 109 MB and goes to LFS. SLOPtrading holds only an empty folder: create the repo empty and tell Max.
+- Root C:\Autotrade main is ahead 2 (nightly records backup and anchor, 03:49 and 03:52) and behind 43, with 20 dirty files from others, including a 1-line change in C:\Autotrade\brain\CLAUDE.md that is not ours. That is why this note is not committed.
+
+## Changes to the plan agreed this session
+- The pulse.ps1 ATLAS block prints nothing when the page is current; it prints only the STALE, built-not-republished and not-built lines. Tests and README match.
+- Chrome E2E (battery item 11) clicks every button.
+- The _lineage.md line is dated 2026-10-29, not 10-28. Tell Max.
+- Previous skill descriptions: (a) a panel section "Previously described as", from one cached git log -p pass over each SKILL.md under C:\Autotrade\.claude\skills; (b) reuse what we already wrote (maestro cards `does`, tested asks, v1 SP\skills.json) instead of inventing card text; (c) archived skills' descriptions (~/.claude/skills_archive) as extinct ancestors in Tree and Retire. Tell Max this reading.
+
+## Exact next step
+1. Fix SP\slop_push.py: default --budget-mb 150 (staged_scan holds a whole batch in memory); parse scan codes per line with ^.+?:\d+: (K-[A-Z]+|EMAIL)\b; make creation resumable (gh repo view; if missing, gh repo create max0wellseltzer-wow/NAME --private with no --source, then save state "created"; git remote add origin with the https github URL for NAME plus .git if missing; git push -u origin main); report the ignored-file count (git status --porcelain --ignored). Any K-* code: stop and report. An EMAIL-only exit 1 is the reviewed set for a private repo: go on and report the counts.
+2. Run it as ONE background job: SLOPprotocols, then SLOPGITREPOS_andOtherpeoplesFormats, then SLOPOG with --lfs and merged.txt's path relative to C:\SLOPOG in forward slashes (fallback: leave the file out and tell Max), then gh repo create max0wellseltzer-wow/SLOPtrading --private. Links: https://github.com/max0wellseltzer-wow/NAME
+3. While it runs, write the Task A step 2 files (plan step 2; seed in SP\atlas_taxonomy_seed.md). Once the push job ends, run build.py in C:\Autotrade\brain\atlas with --no-usage alone and tune the classes once. Then do plan steps 3-14.
+4. Landing: the root is diverged, so land with the land-a-change skill (land.py from a scratch clone) and keep the foreign CLAUDE.md line out of our commit. Then post the #41 note. Re-check every count in the new session before reporting it.
+
+## Files and commits
+- No commits this session. Published: v1 artifact (URL above). Created: the empty atlas and state folders, the SP files above and this note.
+
+## Only Max can do
+- Nothing blocks the work. Optional: say which meaning of "previous skill descriptions" he meant, if not all three.
+- Later, in the final decision menu: whether to sync the 4 DRIFTED skills (2 repo-newer, 2 home-newer).
+
+
+=== HANDOFF 2026-10-29_1452_29d4322f.md (2615 chars)
+# Handoff: brain media library (session 29d4322f)
+Status: OPEN
+
+## Max's asks this session
+1. Collect 10,000+ articles, books, media, videos on AI, consciousness, thought, coding, logic, language, meaning,
+   symbols, trading, finance, fear and greed, psychology, history, anthropology... OPEN, partly done: first harvest
+   pass finished with 44,869 items (INDEX.md: book 21412, paper 8503, audio 8100, video 6854; 12,014 have a free
+   full text URL). Max chose (AskUserQuestion): catalog + legally free texts, kept inside the brain.
+2. Add CS, math, design, engineering, STEM, science + "a dozen other college classes": DONE in topics.txt (first 112 topics).
+3. Add "literally every college class that is computer intensive": DONE in topics.txt (86 lines); NOT yet harvested.
+4. Mine what Claude is fascinated by: DONE in topics.txt (39 lines) + fascinations.md; NOT yet harvested.
+5. Kill the 5-minute "🧳 watch" popup but keep a message at every handoff: DONE. handoff_watch.py quiet ticks now
+   block with an empty reason + suppressOutput; auto-handoff restored (my first edit wrongly removed it; Max was angry).
+   Timer job c03e5c65 recreated. Unverified: whether the "blocked by hook" line is now fully invisible.
+
+## Current state
+- C:\Autotrade\brain\library\: topics.txt (237 topics), harvest.py, fetch_texts.py, README.md, fascinations.md,
+  .gitignore (_cache/, texts/, logs), catalog.jsonl + INDEX.md (from pass 1). brain\CLAUDE.md map has a library line.
+- _cache has 439 files; some topics are missing answers because of HTTP 429s (failed requests aren't cached, so a rerun fills them).
+- Nothing in library/ is committed yet. Not yet posted on #41.
+- ~/.claude/hooks/handoff_watch.py edited (outside the repo; the skills-folder rule doesn't apply).
+
+## Exact next step
+1. `cd C:\Autotrade\brain\library; python -I harvest.py *> harvest.log` (run_in_background; about 1.5 h; fetches
+   only the 125 new topics + the 429 gaps). Consider raising PAUSE to 2 s for archive.org if 429s repeat.
+2. Check INDEX.md totals; spot-check a few catalog lines.
+3. Commit by name at C:\Autotrade (never `git add -A`): brain/CLAUDE.md, brain/library/{.gitignore,README.md,
+   topics.txt,harvest.py,fetch_texts.py,fascinations.md,INDEX.md,catalog.jsonl}; push; short note on issue #41.
+4. Run `brain\snapshot.ps1` is NOT needed (global CLAUDE.md unchanged).
+5. Optional, heavy job, run alone: `python -I fetch_texts.py --cap-gb 3` (C: has ~22 GB free).
+6. Report the totals to Max in plain words.
+
+## Only Max can do
+- Decide later whether to raise the 3 GB text cap, and whether to add YouTube (needs an API key).
+
+
+=== HANDOFF 2026-10-29_2147_f1a8053c.md (2917 chars)
+# Handoff: Skill Atlas buttons + SLOP repos push (session f1a8053c)
+Status: OPEN
+
+## Asks from Max this session
+- "pick up from there" (handoff 2026-10-29_0350_a693ecbd.md): DONE for the push part; atlas plan continues (below).
+- Push SLOP folders to private GitHub repos: DONE. gh repo view shows all 4 PRIVATE:
+  SLOPprotocols, SLOPGITREPOS_andOtherpeoplesFormats, SLOPOG (331 MB on disk, merged.txt in LFS), SLOPtrading (empty).
+- "make the buttons work" / "work better then either of us had been envisioning": DONE.
+  Live: https://claude.ai/artifact/B2C2oE3xDL2Km69ZVL5NsK Version 3.
+  Clicks tested on a localhost copy: OR chips (85+94=179), tag click (19), Copy (clipboard held
+  /agricultural-entomologist), search with live counts, Clear. Fixed an inverted name-first sort.
+- "start atlas step 2": OPEN. Nothing written yet (brain/atlas and ~/.claude/skill-atlas-state are empty).
+
+## Current state
+- Atlas source is in the session scratchpad: gen2.py, tpl2.html, skill-atlas.html
+  (C:\Users\Max\AppData\Local\Temp\claude\C--Users-Max\f1a8053c-192e-4946-b482-9b2647c936d5\scratchpad).
+  Rebuild: python -B gen2.py, then publish the same skill-atlas.html path. If it is lost, read the artifact.
+- The plan is C:\Users\Max\.claude\plans\virtual-strolling-rain.md (Skill Atlas v2, 14 steps). Step 1 is done.
+- Known misfits: Trading holds audience-switch, capillary, cascade; "Science: other" has 72 skills.
+- Not pushed: SLOPOG folder "ZETA_PRIME_SHADOW_RESULT1 (1)/", skipped by C:\SLOPOG\.git\info\exclude
+  (cause not pinned down). The SLOPGITREPOS effort-optimizer.log changed during the push.
+- The root C:\Autotrade has diverged (ahead 2, behind 43, with files other sessions left dirty).
+  Older handoff 2026-10-29_0350_a693ecbd.md is still OPEN.
+
+## Files and commits touched
+- No Autotrade code commits. Scratchpad files only, plus this note.
+
+## Exact next step
+2026-10-30 (session a2131b9a): all 14 Atlas steps are done except the Chrome E2E (battery item 11). Landed as root main
+49ce4785 (#41 issuecomment-6517678066). Step 9 DONE: Atlas v2 build b81ebe0b28c7 is live as Version 4 of
+https://claude.ai/artifact/B2C2oE3xDL2Km69ZVL5NsK (capabilities db, user, sample, downloads; private), and
+`build.py --published` printed PUBLISHED. Battery item 12 PASS: fixes, stars, notes and classes are all empty, and
+db_sync.py on them printed NO CHANGES. Left: item 11, only in a session that has the Chrome extension or a local
+Chrome or Edge (neither was here).
+
+## Only Max can do
+- Decide whether to upload the excluded ZETA folder (he must run the upload; the classifier blocks it).
+- Decide whether the Artifact denies stay off. 2026-10-30 a2131b9a: on Max's "lift it" the token-diet denies on
+  Artifact/ArtifactComments/ArtifactData were removed from ~/.claude/settings.json (backup:
+  settings.json.bak-artifact-2026-10-30). The skills are in sync (0 DRIFTED); the handoff hook test passes 17/17.
+
+
+=== HANDOFF 2026-10-30_1210_8b63673c.md (1335 chars)
+# Handoff: /handoff button repaired (session 8b63673c)
+Status: OPEN
+
+## Max's asks this session
+1. "Where is the handoff?": answered. Three notes say Status: OPEN (2026-10-29_0350_a693ecbd, 2026-10-29_1452_29d4322f,
+   2026-10-29_2147_f1a8053c); the SessionStart pulse counts only 1.
+2. "Make the handoff button work how I told you": DONE. Cause: commit 03a3a846 moved handoff/SKILL.md from
+   .claude/skills into skill-library/ and the global copy at ~\.claude\skills\handoff was gone, so /handoff stopped
+   writing ~\.claude\last_handoff.txt and the desktop button kept copying 2026-10-29_2145_8c15aa78.md.
+   Fix: copied skill-library\handoff\SKILL.md back to C:\Users\Max\.claude\skills\handoff\SKILL.md (hash matches).
+   Test: this note was written by the /handoff steps, then Copy handoff.lnk was launched.
+
+## Current state
+- ~\.claude\skills\handoff\SKILL.md is outside the repo (not committed). No repo code changed.
+- This note is uncommitted.
+
+## Exact next step
+1. Commit this note by name: `git add brain/handoffs/2026-10-30_1210_8b63673c.md; git commit -m "brain/handoffs: 8b63673c"; git push`
+2. Fix the pulse's OPEN count (pulse.ps1 reports 1 open; three files say OPEN) or close the two stale notes if Max agrees.
+
+## Only Max can do
+- Say whether 2026-10-29_0350_a693ecbd and 2026-10-29_1452_29d4322f are finished.
+
+
+=== HANDOFF 2026-10-30_1305_8b63673c.md (2055 chars)
+# Handoff: /handoff now clears, pastes and sends automatically (session 8b63673c)
+Status: OPEN
+
+## Max's asks this session
+1. "Where is the handoff?": answered. Three notes say Status: OPEN (2026-10-29_0350_a693ecbd, 2026-10-29_1452_29d4322f,
+   2026-10-29_2147_f1a8053c); the SessionStart pulse counts only 1.
+2. "Make the handoff button work how I told you": DONE. Commit 03a3a846 had moved the handoff skill into skill-library/
+   and the installed copy was gone, so /handoff no longer ran. Reinstalled at C:\Users\Max\.claude\skills\handoff\SKILL.md
+   (an exception to "skills are not installed"; Max not yet asked about it). Note bb885410.
+3. "/handoff clears and then pastes the current session's handoff" + "send it thru for me, make everything automatic":
+   DONE in code, NOT yet seen working live. brain\copy_handoff.ps1 now: copies the note named in
+   ~\.claude\last_handoff.txt, waits -Delay seconds, AppActivate('Claude Code') (Windows Terminal), types /clear + Enter,
+   waits 4 s, Ctrl+V, waits 1 s, Enter. skill-library\handoff\SKILL.md step 3 starts it with -Delay 8 as the last
+   tool call; the installed copy matches. The desktop "Copy handoff.lnk" runs the same script (no delay).
+
+## Current state
+- Committed and pushed with this note: brain/copy_handoff.ps1, skill-library/handoff/SKILL.md, this note
+  (sha in the #41 post). ~\.claude\skills\handoff and last_handoff.txt are outside the repo.
+- If you are reading this as a pasted message in a fresh session, the automatic clear + paste + send worked.
+
+## Exact next step
+1. Tell Max the clear/paste/send ran (or what failed). If it failed: run
+   `powershell -NoProfile -ExecutionPolicy Bypass -File C:\Autotrade\brain\copy_handoff.ps1` and watch the window.
+2. If Max agrees: close the stale OPEN notes and fix the pulse's open count (pulse.ps1 says 1, three files say OPEN).
+
+## Only Max can do
+- Say whether 2026-10-29_0350_a693ecbd and 2026-10-29_1452_29d4322f are finished.
+- Say whether /handoff may stay installed as the one exception to "skills live in skill-library".
+
+
+=== HANDOFF 2026-10-30_1453_ac5d97f1.md (2917 chars)
+# Handoff: token diet, skill library, repo cleanup (session ac5d97f1)
+Status: OPEN
+
+## Max's asks this session
+1. Research and a plan to cut token usage; access to all custom skills without installing them. DONE: skills live
+   in `skill-library/` (1,273), found by the one installed `librarian` skill; the skill list loaded at startup is
+   ~800 tokens (was ~7,099). Commits 03a3a846, b5195872, 1c881b11.
+2. "Do literally all that is not done yet" (7 items + 1). DONE in 7597b2b8: `tools/usage_meter.py` (baseline
+   2026-10-14..29: 49.14M weighted tokens a day, 68% cache reads), `brain/pulse.ps1` slimmed,
+   `PYTEST_ADDOPTS=-q --tb=short`, synced claude.ai skills off, 13 bundled skills user-invocable-only, duplicate
+   rule_gate hook removed, topic_switch from 80K. Table: `brain/ideas/2026-10-29_token-cuts.md`.
+3. "Update the git". DONE: 25cfff07 (records backup), f626b0b4 (PC sync).
+4. "Should we have more skills installed?" ANSWERED no: since 10-14, skill-maestro was used in 14% of sessions,
+   autotrade-start 5%, all others 3% or less; installing pays off above ~15%.
+5. Delete the skill backups. DONE by Max (rm -rf); the maestro state is kept in
+   `~/.claude/skill-maestro-state.bak-2026-10-30` (65 files).
+6. A skill inspired by the session. DONE: `skill-library/skill-usage-audit/` (746ab0b5), not installed; the
+   librarian ranks it first for "should we install more skills" and "16 day usage check".
+7. Ignore `.claude-flow/` and `.claude/*.bak-*`, and commit proven-config. DONE a9603d16.
+8. Take ownership of the 4 orphaned items. DONE: tv-forward 6c52795 (seals; 77,585 entries verified),
+   tv-screener eef1d4d, root 2b810444 (handoff_on_stop.ps1, brain/library/fetched.tsv, pointers). Posted on #41.
+
+## Current state
+- Root main is pushed through 2b810444, plus this note. landing_guard PASSED on every commit.
+- #41 posts: ...6517902396, ...6529019127, ...6529747221, ...6529893718, ...6530125225, ...6531009435.
+- Uncommitted: job churn only (`shared/registry.chain.jsonl`, `shared/writer.chain.jsonl`,
+  `data/logs/bar-snapshots.log`, `brain/_me/autotrade-now.md`); the next sync or records backup takes them.
+- PC-only, not in git: the user settings changes in `~/.claude/settings.json` (backups `.bak-builtins-2026-10-30`,
+  `.bak-dedupe-2026-10-30`) and `~/.claude/hooks/topic_switch.py` (backup `.bak-2026-10-30`).
+- `brain/handoff_on_stop.ps1` is committed but no settings file runs it as a Stop hook.
+
+## Exact next step
+Nothing is due now. Later:
+1. On or after 2026-11-15, the 16-day check: `python .claude/skills/librarian/find.py "16 day usage check"`, then
+   follow `skill-library/skill-usage-audit/SKILL.md` (window 2026-10-30..2026-11-14).
+2. Only if Max asks: wire `brain/handoff_on_stop.ps1` as a Stop hook.
+
+## Only Max can do
+- Decide whether `handoff_on_stop.ps1` should run as a Stop hook.
+- Run /usage if he wants plan-limit figures beside the transcript numbers.
+
+
+=== HANDOFF 2026-10-30_1530_ac5d97f1.md (2962 chars)
+# Handoff: fix all the buttons (session ac5d97f1)
+Status: OPEN
+
+## Max's asks this session
+1. Use fewer tokens, keep all custom skills without installing them. DONE: results in brain/ideas/2026-10-29_token-cuts.md.
+2. Git update, skill-usage-audit skill, .gitignore and proven-config, ownership of 4 orphans. DONE: see brain/handoffs/2026-10-30_1453_ac5d97f1.md.
+3. Fix the handoff button. DONE, not proven live: brain/copy_handoff.ps1 (7b80d3bc); only its dry run has been run. This handoff is its first real run from a /handoff.
+4. Line in the global CLAUDE.md: fixing broken buttons is a suggestion, usually followed. DONE: f8ca2249.
+5. "fix literlly all of the buttons starting with getting the next prompt button working." Code DONE, live click OPEN: ae014a03, #41 comment 6531519074.
+   - Prev and Next prompt: tracks the current prompt, handles repeated texts. Tested with a simulated scroll only.
+   - Skills pane: shelf.py list includes skill-library (1,271 rows, was 2). Library skills fill "Read and follow <dir>/SKILL.md".
+   - Mod's Handoff button: no longer clears; the /handoff skill's copy_handoff.ps1 is the one path.
+   - New tests for Model, Files, Skills, Handoff. claude plugin test: 17 pass.
+6. "are we good to go? Or do we have more we can cut?" DONE: answered stop cutting until the /usage check on 2026-11-15.
+
+## Current state
+- The mod is at C:\Users\Max\.claude\mods\max-buttons, backed up to brain/_me/mods/max-buttons by brain\snapshot.ps1. It is outside any repo, so change it there and run the snapshot.
+- Everything of this session is pushed. Still changing and not committed: data/logs/bar-snapshots.log, shared/registry.chain.jsonl, shared/writer.chain.jsonl, brain/_me/autotrade-now.md, tv-forward/data/forward.chain.jsonl (left alone).
+- No test presses the Lite or the cap on/off button.
+- `shelf.py find "land a change"` returns "no skill matches". No button uses it; the librarian uses find.py. Not fixed.
+- No settings file sets effortLevel; the token notes say Opus is on high. Current value not visible from here.
+
+## Exact next step
+1. Tell Max whether this clear, paste and send arrived (he will see it did if this note was sent for him).
+2. If Max reports a button failing, fix it in the mod, then from the mod folder run: claude plugin test .
+3. Then run: powershell -NoProfile -ExecutionPolicy Bypass -File C:\Autotrade\brain\snapshot.ps1
+   Commit the changed brain/_me/mods/max-buttons files by name, push, post on #41.
+4. A "Can't scroll: ..." message on Prev or Next means the engine refused because the click no longer counts as Max's own input; jump() in hooks/register.tsx awaits session.messages before scrolling, so try reading the messages earlier.
+5. On 2026-11-15: compare /usage for 2026-10-30..2026-11-14 with the baseline in brain/ideas/2026-10-29_token-cuts.md.
+
+## Only Max can do
+- Click Next prompt, Prev prompt, Skills and Handoff in this new session.
+- Run /effort and check that it says high.
+
+=== HANDOFF 2026-10-30_1624_1a81a199.md (3110 chars)
+# Handoff: max-buttons cap modes built; mode-button ideas waiting on Max (session 1a81a199)
+Status: OPEN
+
+## Max's asks this session
+1. Explain what cap on / cap off does. DONE (answered in chat).
+2. Improve the cap button and add more modes. DONE: commit `e4edd117`, #41 comment 6532100170.
+3. Pick the default mode we always start in. DONE: auto (reset in session.start and session.end).
+4. Make the 3 recommended changes, without stopping until done. DONE: commit `816982db`, #41 comment 6532684326.
+   - The meter warns while errors mode is on.
+   - auto keeps subagents on cap on, because ctxTok measures only the main chat. A mode chosen by hand still applies to them.
+   - The three old `.bak` files were archived to `brain/_archive/2026-10-30_max-buttons-bak/`, checked against origin/main, then deleted from the live mod.
+5. Brainstorm other buttons that change which modes are active. DONE as ideas only, nothing built:
+   Profile (with Defaults as its first choice), Budget guard, Helpers, Look only, Effort, Next reply only; Plan mode skipped.
+   Recommended build order: Profile, then Budget guard, then Helpers. Max has not chosen any.
+
+## Current state
+- Live mod: `C:\Users\Max\.claude\mods\max-buttons`. Backup: `brain/_me/mods/max-buttons` (made by `brain\snapshot.ps1`).
+- The `✂` button in `hooks/tools.tsx` cycles auto -> on -> tight -> errors -> off (1 reply) -> auto.
+- auto = cap on below 100,000 main-chat tokens, tight at or above.
+- Limits: on 400 lines/20,000 chars; tight 100/5,000; errors 100/8,000, no head, last 20 lines.
+- `claude plugin test .` in the mod folder: 28 pass, 0 fail, after the deletes.
+- HEAD and origin/main are both `816982db`.
+- Uncommitted, not this work, left alone: brain/_me/autotrade-now.md, brain/_me/mods/max-buttons/store.json,
+  brain/_the-move/move-log.md, data/logs/bar-snapshots.log, shared/registry.chain.jsonl, shared/writer.chain.jsonl,
+  tv-forward pointer.
+- Untracked snapshot zips, not committed: brain/_archive/2026-10-30_1548_max-buttons.zip, brain/_archive/2026-10-30_1620_max-buttons.zip.
+
+Unproven:
+- No live click yet of the cap button, last-cut pane, Next/Prev prompt, Skills or Handoff.
+- The real /clear reset is only tested with a simulated session end.
+- Unknown whether the running session has loaded the new code.
+- Thresholds are guesses until the 2026-11-15 /usage check.
+- Helpers, Look only and Effort have not been tried against the engine.
+
+## Exact next step
+1. Tell Max this note arrived, in one line. Nothing is due now.
+2. If Max picks a button idea, build it in `hooks/tools.tsx` and test with `claude plugin test .` from the mod folder. Run `brain\snapshot.ps1`, commit by name, push and post on #41.
+3. On 2026-11-15, compare /usage to the baseline in `brain/ideas/2026-10-29_token-cuts.md`, and read `C:\Users\Max\.claude\mods-data\max-buttons\cap_stats.json`.
+
+## Only Max can do
+- Press the buttons once to confirm them live. Restart Claude Code if the label still says the old `cap on` / `cap off` after a press.
+- Run `/effort` for the still open effort check.
+- Choose which button ideas, if any, get built.
+
+
+=== HANDOFF 2026-10-30_1810_436b9a9d.md (2677 chars)
+﻿# Handoff: clipboard-free handoff, new buttons, token check (session 436b9a9d)
+Status: OPEN
+
+## Max's asks this session
+1. Handoff exactly as it is, but leaving the clipboard alone: DONE, not proven live. Commit 9bb2dd45. `brain/copy_handoff.ps1` no longer calls Set-Clipboard; it writes `~/.claude/handoff_send`, types /clear + Enter and waits 4 s. The mod's `session.end` hook sends the note 1 s later. If the mod does not take it, the script types `Read and continue from <path>` + Enter.
+2. New buttons: DONE, not pressed live. Commit 9bb2dd45. Profile, Budget guard, Helpers, Look only, Effort, 1x next reply. `claude plugin test .` 39 pass, 0 fail.
+3. Use every relevant skill and command to check token and usage rate and ways to save: DONE and reported to Max. Commit 82dcb9f2; figures in `brain/ideas/2026-10-29_token-cuts.md`, "Spot check". No settings changed.
+
+## Current state
+- Commits 9bb2dd45 and 82dcb9f2 are on main, pushed and posted on #41.
+- Live mod: `C:\Users\Max\.claude\mods\max-buttons`. Claude Code may need a restart to load it.
+- Uncommitted, not from this work: brain/_me/autotrade-now.md, brain/_me/mods/max-buttons/store.json, brain/_the-move/move-log.md, data/logs/bar-snapshots.log, shared/registry.chain.jsonl, shared/writer.chain.jsonl, dated brain/_archive/*_max-buttons.zip.
+- Usage at 2026-10-30 16:50 New York: week 20% used, about 19% of the week gone, resets Nov 5 09:00. Rough ceiling about 23.5 M weighted a day (estimate).
+- Found and not fixed: tv-guard `pre.py` failed to start at least once (uv_spawn, cause unconfirmed); PostToolUse hooks reported errors 273 times in two days (cause unknown); a "carta-investors" block was injected at session start twice (source not found); interactive sessions start at 36-40k against 18.6k in bare `claude -p` (why unknown); `maestro.py cost --listing` reports ~186k against a real 1.4k.
+- Untested: real /clear, any button press, `max` effort and Sonnet-on-spawn on the real engine. `cap_stats.json` does not exist yet, so the output cap's savings are unmeasured.
+
+## Exact next step
+1. Tell Max in one line how this note arrived: as the full note (the mod took it) or as the one-line `Read and continue from <path>` (fallback; Claude Code needs a restart to load the mod).
+2. Nothing else is due now. On 2026-11-15, run the 16-day compare: `python tools/usage_meter.py --since 2026-10-30 --until 2026-11-14`, and read `C:\Users\Max\.claude\mods-data\max-buttons\cap_stats.json`.
+
+## Only Max can do
+- Press the new buttons to prove them live.
+- Decide on the suggested savings that change his habits or hooks: /handoff when switching tasks, trimming the topic-switch nudge and heartbeat.
+
+
+=== HANDOFF 2026-10-31_1151_b8d0643a.md (3862 chars)
+# Handoff: usage atlas, token findings (session b8d0643a)
+Status: OPEN
+
+## Max's asks this session
+1. "Multitudes of fascinating and helpful information regarding our usage" for token saving: DONE. Private page
+   https://claude.ai/artifact/Qp5j3H8uCxCSfAqTUNWWyo (Version 1). Numbers audited by numbers-auditor; flagged ones fixed.
+2. "Huge gigantic amounts of research on the internet": DONE. Five research agents; notes in
+   `brain/ideas/2026-10-31_usage-atlas/research_1..5_*.md`.
+3. Brainstorm on what fascinates me most, only after everything else: DONE.
+   `brain/ideas/2026-10-31_what-forgetting-costs.md` (decision-flip test on past compactions, not run).
+
+## Current state
+- Commits, pushed to main: e09a5eb2 (atlas, tools/limit_fit.py, research, audit scripts), f5d9b750 (the idea). Posted on
+  issue #41: issuecomment-6540271143. Nothing of this session is uncommitted except this note.
+- Findings: `brain/ideas/2026-10-31_usage-atlas.md`.
+- Outside the repo: `~/.claude/statusline.py` appends to `~/.claude/mods-data/limit_log.jsonl` when a plan percentage moves
+  (backup `~/.claude/statusline.py.bak-limitlog-2026-10-31`). 107 lines so far; latest reading 35% of the week, 2% of 5h.
+- This week: 35% at about 11:50 New York on 10-31. It was 29% at 02:18. The week resets 11-05 at 9 am New York.
+- `brain/ideas/2026-10-29_token-cuts.md` had 26 uncommitted lines from another session when I looked, so I did not touch
+  it. It still says cache reads are the main drain and gives a ceiling of about 165 M a week; the atlas note corrects both.
+- `brain/copy_handoff.ps1` fixed after its keys landed inside Max's typing: it now waits for 4 s of quiet, aborts if a key
+  is pressed while it types, and shows a message instead of typing a second line when /clear does not go through. Still
+  open: a draft left sitting in the input box can't be seen from outside, so `/clear` would join it.
+- Page source: `brain/ideas/2026-10-31_usage-atlas/usage_atlas.html` (copied from the scratchpad on Max's "clean up").
+
+## Later in the same session (after this note was written)
+Max's rulings (Opus high, Sonnet high-effort subagents, auto-compact off) and the get-it-done phase: six rules in the
+global CLAUDE.md Tokens section, four background helpers off, statusline meters, `tools/plan_toc.py`,
+`tools/cache_keepalive.py`, the mod's tight cap one notch looser (82 tests pass). All committed (`f54a80fa`, `e1fba039`,
+`936850e4`) and posted on #41. The list with evidence: `brain/ideas/2026-10-31_usage-atlas.md`, section "Built on Max's
+get it done". Lessons: `brain/savings/2026-10-31_usage-atlas-lessons.md`. Session ended on Fable 5.1 at about 346k context.
+
+## Exact next step
+Nothing is due now. Later:
+1. About 2026-11-07: `python tools/limit_fit.py` (it reads the log; one heavy job, run nothing else heavy beside it), then add
+   the result to `brain/ideas/2026-10-31_usage-atlas.md`.
+2. To update the page from a new session: `Artifact` action `read` with the URL above, then publish with `url`.
+
+## Only Max can do
+- Decide Opus default effort: xhigh or high (`modelSettings.claude-opus-5-5.effortLevel`). Measured: 3,001 against 709 output
+  a reply since 10-29, about 17% of cost in that window, confounded by xhigh getting the hardest work.
+- Decide subagent defaults: `CLAUDE_CODE_SUBAGENT_MODEL=sonnet`, `CLAUDE_CODE_SUBAGENT_EFFORT=high` (the second needs
+  v2.1.316; the PC had 2.1.314). Estimated 6% to 12%.
+- Auto-compact stays as Max set it (off since 01:05 on 10-31). Plate 5 of the page has the break-even card for compacting by
+  hand. Run `/compact` or `/handoff` before leaving a large session for over an hour.
+- Say whether to run the decision-flip test (a few dollars, under 1% of a week).
+- Unsolved, no decision needed: Glob at the workspace root times out; `CLAUDE_CODE_GLOB_NO_IGNORE=false` did not fix it. Pass
+  a subfolder.
+
+
+=== HANDOFF 2026-10-31_1152_0219dacf.md (2790 chars)
+# Handoff: token and context cuts on the PC (session 0219dacf)
+Status: OPEN
+
+## Max's asks this session
+1. "Wouldn't we be leaner if we got rid of most of this?" (the /context list) - DONE. Measured per tool with
+   `MSYS_NO_PATHCONV=1 claude -p "/context all" --no-session-persistence --disallowedTools X`; the Claude Docs connector
+   was switched off (D196). Numbers: brain/ideas/2026-10-29_token-cuts.md, section "Context audit (2026-10-31)".
+2. "Go with what you recommended" - DONE. PowerShell tool denied, four built-in skill listings `user-invocable-only`,
+   Artifact kept. Max approved the one rule line the gate held (`./check.bat`) in the question box.
+3. "Make any of this run leaner without hurting our functions" - DONE. `CLAUDE_CODE_SUBAGENT_MODEL=sonnet`,
+   `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false`. Headless start 13.6k (was 18.6k). Test subagent ran on Sonnet.
+4. "You did not overlook anything, did you?" - DONE as a written answer: the five bigger levers (model, context length
+   with auto-compact off, effort, fan-out jobs, open sessions) are in the same note; no setting changed for them.
+5. handoff - this note.
+
+## Current state
+- Commits on main, all pushed: 64ea682b, 1ff8728e, df76a5b7, f592679b, cf39c9e4, 66ed2298. Posted on #41 three times
+  (last: issuecomment-6540271135).
+- ~/.claude/settings.json holds the changes; copy from before the second pass: settings.json.bak-lean-2026-10-31.
+  `autoCompactEnabled: false` and Opus effort `xhigh` are Max's settings; left alone. The file changed again on disk
+  after my edits (the /model switch to Fable, most likely); not re-read.
+- Both CLAUDE.md files now say Bash, not PowerShell. brain/snapshot.ps1 was run (archive copy committed).
+- Git Bash rewrites a leading `/` argument: `claude -p "/usage"` needs `MSYS_NO_PATHCONV=1` or it becomes a paid prompt.
+- Uncommitted, not mine: brain/_me/autotrade-now.md, brain/_me/mods/max-buttons/store.json, data/logs/*, shared/*.jsonl,
+  brain/Planvibes/, plans/MAX_CARD_SCAN_2026-10-31.md, older max-buttons zips in brain/_archive.
+- Open (not done): `check_all` was not run after the rule change (3 hours); only tv-shapes `./check.bat` passed from Bash.
+
+## Exact next step
+Nothing is due. If Max asks to continue the token work:
+1. `MSYS_NO_PATHCONV=1 claude -p "/usage" --no-session-persistence < /dev/null` and compare with the 10-30 spot check
+   (week 20% with 19% gone; on 10-31 it was 28% with 24% gone).
+2. `python tools/usage_meter.py --since 2026-10-31` on 2026-11-15 (the 16-day window in the note).
+
+## Only Max can do
+- Pick the model per session (/model); Fable 5.1 is 2.5x Opus.
+- `/effort high` if he wants the 10-29 decision back; `/clear` between jobs now that auto-compact is off.
+- Close idle sessions (four claude.exe were alive at once).
+
+
+=== HANDOFF 2026-10-31_1652_0219dacf.md (4267 chars)
+# Handoff: token cuts, lean-main, D197 rule rulings (session 0219dacf)
+Status: OPEN
+
+## Max's asks this session
+1. Leaner /context - DONE. Measured per tool; Claude Docs connector off (D196). brain/ideas/2026-10-29_token-cuts.md.
+2. Go with the recommendations - DONE. PowerShell tool denied, four built-in skills `user-invocable-only`;
+   `CLAUDE_CODE_SUBAGENT_MODEL=sonnet`, `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false`. Headless start 18.6k -> 13.6k.
+3. "Did you overlook anything?" - DONE as text: five bigger levers (model, context length, effort, fan-out, idle
+   sessions) in the token note. No setting changed for them.
+4. Handoff at 11:52 - CANCELLED on Max's word ("cancel the handoff!"); script killed, pointer moved to
+   ~/.claude/last_handoff.cancelled-2026-10-31.txt. The note stays as a record.
+5. "Clean up our artifact" - DONE. `Artifact` denied in ~/.claude/settings.json (replaces his 10-30 KEEP).
+6. Test lean-main - DONE on an identical copy (the .claude/agents/lean-main.md file vanished at 12:14 mid-test; copy
+   removed afterwards). -4k a reply; no web, plan mode, Monitor, TaskStop, SendMessage; CLAUDE.md, hooks, Skill,
+   subagents work. Does not make Artifact available on demand. Numbers in the token note.
+7. Rules that block savings - DONE: seven listed, ELI5 given, Max ruled -> D197 (commit 45b5927f): one #41 post per
+   job; "never answer from memory" lines removed; sessions may lower subagent models and effort; brain/savings/ (gate
+   does not cover it); RULES_CARD v3 (75 -> 32 lines); archive transcripts when slow. Rule 5 (auto-memory) untouched.
+8. handoff - this note.
+
+## Current state
+- All my commits are pushed; main is now at e36f9bc7 (D198, another session). Verified 16:52: CLAUDE.md and
+  DECISIONS.md carry D197, global CLAUDE.md has brain/savings and no "never answer from memory", RULES_CARD is 32 lines.
+  NOTE for the successor: a resumed session may get OLD copies of the CLAUDE.md files injected; trust the disk.
+- Settings backups: ~/.claude/settings.json.bak-lean-2026-10-31 (before PowerShell/subagent/suggestion changes).
+  Deny list now includes PowerShell and Artifact. autoCompactEnabled false and Opus xhigh are Max's; untouched.
+- Posted on #41 (last: issuecomment-6546590803). usage_meter.py unchanged (weighs reads x0.1; list is x0.05).
+- Untracked, not mine: brain/Planvibes/, brain/_archive/*max-buttons.zip, plans/MAX_CARD_SCAN_2026-10-31.md,
+  .claude/agents/lean-reader.md, lean-worker.md (another session's).
+- Not run: check_all after the `./check.bat` wording change (3 h); only tv-shapes ./check.bat passed from Bash.
+- Git Bash: `claude -p "/usage"` needs `MSYS_NO_PATHCONV=1` or it becomes a paid prompt.
+
+## Exact next step
+Max (16:5x): "if we have more to pursue you need to pursue all of it". Still open, in order:
+1. `unset NoDefaultCurrentDirectoryInExePath; ./check_all.bat` (3 h, one heavy job at a time): not started on 10-31
+   because 16 claude.exe processes were alive (three interactive sessions plus six `plugin test` runs at 17:05).
+   Run it when the PC is quiet; it proves the `./check.bat` wording for every project.
+2. Two unexplained gaps in the token note: /context shows 31.8k while the first reply cost 40.6k; my 8-day count was
+   227 M against usage_meter's 244 M. Find the cause or record that it does not matter.
+3. tools/usage_meter.py weighs cache reads x0.1; list price is x0.05 for Opus/Sonnet 5.5. Left for the baseline; a
+   `--list-price` flag would show both.
+4. Transcript archive: ~/.claude/projects is about 1.1 GB; /usage's "Scanning local sessions" is the first thing it
+   slows. Archive (move, never delete) files older than 14 days when Max says it is slow.
+5. Lever 5 is live: three interactive sessions from 10-30/31 were still open at 16:55 (0.4 GB each). Only Max closes them.
+If Max continues the token work:
+1. `MSYS_NO_PATHCONV=1 claude -p "/usage" --no-session-persistence < /dev/null` and compare with 10-31 (week 28%, 24% gone).
+2. 2026-11-15: `python tools/usage_meter.py --since 2026-10-31`; add a line to the token note.
+
+## Only Max can do
+- Model per session (/model; Fable is 2.5x Opus), `/effort high` if wanted, `/clear` between jobs (auto-compact off).
+- Un-deny Artifact when a page must be published. Close idle sessions.
+
+
+=== HANDOFF 2026-10-31_1821_b8ac0e3c.md (3035 chars)
+# Handoff: lean token study, every undone task (session b8ac0e3c)
+Status: OPEN
+
+## Max's asks this session
+1. Find about 100 articles, 100 transcripts, 100 books around six videos and prompting; study them. PARTLY: 135 articles, 110 transcripts, 104 books listed. 90 videos blocked, no long book read whole. GUIDE: brain/library/lean-study/GUIDE.md.
+2. Leaner setup, protocols, novel ideas, own prompt addition, 22 strategies. DONE as a note: brain/ideas/2026-10-31_lean-protocol.md. Its section 7 and 8 need the updates in open-tasks item 20.
+3. Coordinate with other instances; share knowledge. Two #41 posts plus 46c539e1 post made. Final post OPEN (item 19).
+4. Halt memory users and restart them. DONE: harvest paused, resumed by timer, nightly exit 0.
+5. Understand costs utterly by tests. DONE: tools/cost_truth.py, evidence folder. Open questions: items 22, 23.
+6. Hard-coded leanest Claude and terminal; every test; execute what is proven; do not claim done. OPEN. Applied so far: see brain/ideas/2026-10-31_lean-experiments.md.
+7. Address all of the pasted report; workarounds; use skills; record experiments. PARTLY. 75 skills read: evidence/skill_ideas.md, untested ones in item 31.
+8. Block needless blocks. PARTLY: timeout raised, Read guard slices, noise line stripped, ListAgents allowed, WINELOADERNOEXEC set. Stray process refused twice: item 38.
+9. Final touch-up prompt: 10 picks, study, plan, fully execute. OPEN, the main job: brain/ideas/2026-10-31_final-touch-prompt.md.
+10. Do every task assigned this session; none lost. OPEN: brain/ideas/2026-10-31_open-tasks.md lists all 51 items, including open items already in the brain (item 40).
+
+Binding answers from Max: no lost tasks; no spend limit; proven changes go live with backup and report; rule text asked in one batch. His model default stands.
+
+## Current state
+Pushed: be14fc45 (root, results and rigs), b2f9577 (tv-core chain), d17189fe (Read guard), 6c4107d4 (skills), 017f9451 (auto_note), 46c539e1, 19354627. This note and the open-tasks addition are committed with it. Background benchmark runs die with this session; bench skips what its log holds. Live, not in a repo: ~/.claude/settings.json, statusline.py, hooks/auto_handoff.py, mods/max-buttons (gate, noise strip). Backup: statusline.py.bak-lean-2026-10-31.
+
+## Exact next step
+1. Do item 41 first. Read brain/ideas/2026-10-31_open-tasks.md whole, then brain/ideas/2026-10-31_final-touch-prompt.md.
+2. Do item 40 (sweep the brain), and item 17: powershell.exe -NoProfile -ExecutionPolicy Bypass -File brain/snapshot.ps1
+3. Restart item 2 from brain/library/lean-study/pipeline/bench.py with BENCH_SET=real, using trees in brain/library/texts/lean-study/real_trees and log brain/library/lean-study/evidence/bench_real.jsonl. Check bench_real.py's paths first.
+4. Work through every item. Say done only with evidence.
+
+## Only Max can do
+Items 22 (did he use claude.ai or cloud on 10-29 and 10-30), 38 (stray process line), 39 (main model after the benchmark), and the rule batch in section D.
+
+
+=== CONTEXT.md
+What is true right now, and what happens next.
+
+- 2026-10-27: installed blank. `_me/global-CLAUDE.md` backs up C:\Users\Max\.claude\CLAUDE.md (the only copy was on the PC); `snapshot.ps1` refreshes it.
+- 2026-10-27: LP-004 (living_prompts/) gave the brain a pulse (`pulse.ps1`), a lineage (`_lineage.md`) and a first seed on how ideas reproduce.
+- 2026-10-27: `sleep.ps1` first ran: 272 memory files read, root cec92113c471, 5 items in `_sleep/REVIEW-2026-10-27-0521.md`. `-Replay` (rent) not run yet. A seed on what the slop protocols could add: `ideas/2026-10-27_slop-protocols-for-the-brain.md`.
+- 2026-10-27 (Max's answers): the dials repeat and design-rules-v2 are settled as no (design hints replaced design rules). The living_prompts README now lists LP-002 to LP-004. The two leftover auto-memory files stay. pulse.ps1 runs at every session start (a SessionStart hook in ~/.claude/settings.json); sleep runs by hand. NEAR 0.6 and STILL 30 days are kept.
+- 2026-10-27 10:58: `sleep --replay` ran: 273 files, root 76f89978a256, 30 items (676 transcripts, 139.5 s). 0 orphans now. 3 live prompts (LP-001 to LP-003) were never opened by any session.
+- 2026-10-27: fire drill 1 (`_drills/2026-10-27_fire-drill-1.md`): PARTLY ENOUGH, with 4 BLOCKS gaps.
+- 2026-10-27 (Max: "close the blocking gaps"): `snapshot.ps1` now also copies DECISIONS.md, the root and project CLAUDE.md files, the land-a-change skill and the newest RESTART into `_me/`. New: `_me/autotrade.md` (what Autotrade is), `_me/landing.md` (how to land a change).
+- Autotrade right now: read `_me/autotrade-now.md` (branch, last commits, project heads; written by snapshot.ps1), then the newest comments on issue #41 (`gh issue view 41 --comments`). Autotrade's own next step is in those comments. `_me/RESTART-newest.md` (v4, 2026-10-15) is older than code landed since (D192, 10-26), so where it disagrees with #41 or DECISIONS.md, they win; ask Max if unsure.
+- 2026-10-27 17:06: sleep ran (7 items). Fire drill 2: PARTLY ENOUGH; drill 1's 4 BLOCKS gaps now have answers (`_drills/2026-10-27_fire-drill-2.md`).
+- 2026-10-27 night: all open subjects closed. Max's texts live in `plans/MAX_*.md` and `living_prompts/prompts_zip/`
+  (the old `prompts\` path never existed; both CLAUDE.md files now name the real one). LP-001's seal scored (realized
+  C,D,A,B,E; replay_history 0.9 best). Writer-pen and the tv-core check rule (D161) are in `_me/landing.md`; the #41
+  header is in `_me/autotrade.md`; `_me/who-max-is.md` is new; sleep's `file:14-22` false positive is fixed.
+- Latest sleep: see pulse's SLEPT line or `_sleep/roots.tsv` (this file is not rewritten by sleep).
+- 2026-10-28: LP-001.3 / LP-003.3 are live. `tools/nightly.py` runs `seal-layouts` (living_prompts/tools/nightly_seal.py)
+  every night. First seal: `living_prompts/nightly/max_ae/seal_2026-10-26.json` (D > B > A > C > E). Its score comes once
+  5 trading days after 2026-10-26 exist (about 2026-11-03); a verdict on LP-003 needs 20 scored seals (about a month).
+  The nightly does not commit the new seal files; a session commits them by name.
+- 2026-10-28: LP-002 is DONE (its six "open" questions all had receipts; the status line was stale). Each seal file's
+  sha256 is now witnessed on `shared/layout_seals.chain.jsonl`, which the nightly backup commits to GitHub.
+- Next: whatever Max asks. Waiting on time only: LP-003's first score (about 2026-11-03) and its verdict (20 scored seals).
+- 2026-10-29: which plan is used for what: root `PLANS_IN_USE.md` (the build plan is plans/PLAN.md; the big older plans
+  are inspiration, still open; Max's new use cases and design ideas go in as that file says). The newest RESTART is v8,
+  and `snapshot.ps1` now picks it by the version in its name, so `_me/RESTART-newest.md` stops being v4 at the next run.
+
+IDEA 2026-10-27_token-economy-from-videos.md:55: - A note starts "Status: OPEN" and has a "## Exact next step". At session start, `pulse.ps1` lists open notes from the
+IDEA 2026-10-31_open-tasks.md:69: 40. Sweep and list them all, then do or carry each: every handoff with `Status: OPEN` in brain/handoffs (8 at this session's start, plus 0219dacf and b8d0643a), brain/CONTEXT.md "what happens next", r
+
+=== newest sleep REVIEW of 4
+REVIEW-2026-10-27-1737.md
+# Sleep review 2026-10-27 17:37
+
+Root `0db25796b238` over 279 memory files (L1 16, L2 32, L3 231). Last sleep: 2026-10-27 17:06, root 3a3079fc962e.
+Nothing was moved, merged or deleted. Tick an item for a session to act on it with Max. To say no, add a line
+to `_sleep/settled.tsv` (id, date, no, reopen when, note) and the next sleep will not ask again.
+
+## Dead pointers (5)
+A live memory file names a path that is not there.
+- [ ] `b8ff404f68` brain/_me/who-max-is.md:8 names `C:\Autotrade\plans\MAX_`, which is not there
+- [ ] `86173ad48e` brain/_drills/2026-10-27_fire-drill-1.md:33 names `C:\Autotrade\prompts\`, which is not there
+- [ ] `01adac829d` ~/.claude/CLAUDE.md:17 names `C:\Autotrade\plans\MAX_`, which is not there
+- [ ] `a4890f67c4` ~/.claude/CLAUDE.md:18 names `C:\Autotrade\prompts\`, which is not there
+- [ ] `13cb68642d` brain/ideas/2026-10-27_slop-protocols-for-the-brain.md:60 names `brain/_protocols/`, which is not there
+
+## Counts only
+- Since the last sleep: 3 new, 8 changed, 0 gone (changed: CLAUDE.md, brain/CLAUDE.md, brain/CONTEXT.md, brain/_me/autotrade.md, brain/_me/landing.md, brain/_the-move/move-log.md, living_prompts/LP-001_will-the-volume-order-hold.md, ~/.claude/CLAUDE.md)
+- L1 size: 31953 bytes (was 31411); CLAUDE.md 4155, ~/.claude/CLAUDE.md 3329, tv-screener/CLAUDE.md 2481, tv-ledger/CLAUDE.md 2283
+- Blocks compared: 2432 (near-duplicates at word 3-gram Jaccard 0.6, proposed)
+- Live facts also in the archive: 0; live text that cites a history file: 0; said twice inside one live file: 1; map lines that point to the file they match: 2; one archived note filed in several folders: 500
+- Still (unchanged 30+ days): 0
+- Pointers under ~/Private, never checked: 3
+- Settled items hidden: 2
+- Rent: UNASSESSED (run with --replay to count what sessions read)
+- Archive health (memory-prune): claude_components/memory: 72 memories; dangling-link 7, missing-path 2, near-duplicate 1, same-topic 3, superseded 4, unindexed-file 2
+- Archive health (memory-prune): ~/.claude/memory-archive-2026-10-24/C--Autotrade: 70 memories; dangling-link 6, missing-path 2, same-topic 2, superseded 4, unindexed-file 1
+- Archive health (memory-prune): ~/.claude/memory-archive-2026-10-24/C--Users-Max: 82 memories; dangling-link 7, missing-path 3, same-topic 3, superseded 4
+- Archive health (memory-prune): ~/.claude/projects/C--Users-Max/memory: 1 memories; unindexed-file 1

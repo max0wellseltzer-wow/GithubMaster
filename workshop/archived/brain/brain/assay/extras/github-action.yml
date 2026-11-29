@@ -1,0 +1,31 @@
+# Assay on every pull request: did this change break something a file had always done?
+# A template. Copy to .github/workflows/assay.yml in a repo that holds native.py and shells.py under tools/assay/.
+# Nothing has to be mined or committed first: the laws are learned from the base branch inside the job.
+# Nothing here installs itself.
+name: assay
+on:
+  pull_request:
+permissions:
+  contents: read
+  security-events: write        # only for the code-scanning upload; remove that step and this line together
+jobs:
+  laws:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # Assay reads history; a shallow clone has none
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Annotate the pull request
+        run: python tools/assay/shells.py ci "origin/${{ github.base_ref }}" HEAD --format github
+      - name: Write the review comment and the code-scanning report
+        run: |
+          python tools/assay/shells.py ci "origin/${{ github.base_ref }}" HEAD --format markdown >> "$GITHUB_STEP_SUMMARY"
+          python tools/assay/shells.py ci "origin/${{ github.base_ref }}" HEAD --format sarif > assay.sarif
+      - uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: assay.sarif
+      - name: Fail when a law broke (delete this step to keep Assay advisory)
+        run: python tools/assay/shells.py ci "origin/${{ github.base_ref }}" HEAD --strict

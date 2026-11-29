@@ -1,0 +1,301 @@
+{
+ "n": 7,
+ "recipe": {
+  "n": 5,
+  "at": 995,
+  "low": 0,
+  "recipe": [
+   "fascination",
+   "borrowed",
+   "new-objects"
+  ],
+  "twist": "Change the method: every skill must be able to come back empty, and say what an empty result would mean.",
+  "writer": "claude-sonnet-5-5",
+  "batch": 10,
+  "files": [],
+  "objects": []
+ },
+ "cost": 0.14606000000000002,
+ "candidates": [
+  {
+   "name": "false-line-flip-test",
+   "cell": "c984003544200751",
+   "d": "Use this whenever a restart plan needs a labelled what-if run, to flip one absolute line of RESTART v2 into its false opposite and count which other lines lean on it, reporting only.",
+   "steps": [
+    "1. Run `grep -n -i -E \"supersede|never|always|must|only\" plans/RESTART_2026-10-13_v2.md` to list the absolute claims.",
+    "2. Pick one line and write its false opposite labelled PLAY in your reply, never in the file.",
+    "3. Count the other lines sharing its key noun with grep -c. Each hit is a line the false claim would move.",
+    "4. If step 1 prints nothing or the count is 0, the result is empty. No absolute claim carries weight, so this provocation moves nothing here."
+   ],
+   "reactor": "register",
+   "track": "memory",
+   "object": "plans/RESTART_2026-10-13_v2.md",
+   "lens": "De Bono provocation | ruts in habitual thinking | What deliberately false statement would move us somewhere useful?",
+   "material": "What-if-as-if play (plan 24): pretend a false thing true for one run; labelled play until gated",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 3, 'err': '', 'secs': 0.2, 'cmd': 'grep -n -i -E \"supersede|never|always|must|only\" plans/RESTART_2026-10-13_v2.md'}], 'refused': []}",
+   "parents": [
+    "cold-reader-round",
+    "stop-line-contrary-count"
+   ],
+   "matches": [
+    "cold-reader-round: The acceptance test for \"another instance can execute this plan\" - run a round of fresh cold readers over a plan (cards, sections), each given ONLY a brief naming what it may read (the plan, its appen",
+    "stop-line-contrary-count: Follows the pull between the signed loss limits and the mess note to one count, then records the fact that opposes it. Use this whenever a halt is credited with a result.",
+    "false-premise-test-sweep: Use this whenever tv-screener/tests.json needs a hard look. It states a deliberately false claim that most of its 7821 lines repeat each other, then measures which part of the claim survives."
+   ]
+  },
+  {
+   "name": "packet-part-census",
+   "cell": "c984003608600718",
+   "d": "Use this whenever a forked packet file arrives from a cloud branch, to count its lines, entries, kinds and hash links so no part stays uncounted before any existing brake is wired to it.",
+   "steps": [
+    "1. Run `python -c \"import json;r=[json.loads(l) for l in open('plans/from_cloud_branches/intelligent-gates_packets_chain_fork_2026-10-10.jsonl.txt',encoding='utf-8') if l.startswith('{')];print(len(r),sorted({e['kind'] for e in r}),sum(a['hash']==b['prev'] for a,b in zip(r,r[1:])))\"`.",
+    "2. Compare the entry count with the 8 lines in the file. Any gap is an uncounted line.",
+    "3. For each kind, state whether a running brake reads it. Kinds nobody reads are the uncounted parts.",
+    "4. A link count below entries minus one means the fork breaks inside the file."
+   ],
+   "reactor": "register",
+   "track": "memory",
+   "object": "plans/from_cloud_branches/intelligent-gates_packets_chain_fork_2026-10-10.jsonl.txt",
+   "lens": "Samkhya | enumerating components of reality | What is the complete count of parts, with nothing left uncounted?",
+   "material": "Wire existing brakes (no new harness): only four of the organs bite in production",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.6, 'cmd': 'python -c \"import json;r=[json.loads(l) for l in open(\\'plans/from_cloud_branches/intelligent-gates_packets_chain_fork_2026-10-10.jsonl.txt\\',encoding=\\'utf-8\\') if l.startswith(\\'{\\')];print(len(r),sorted('}], 'refused': []}",
+   "parents": [
+    "manifest-rare-update-census",
+    "branch-file-copy"
+   ],
+   "matches": [
+    "manifest-rare-update-census: Counts the rarest update kinds in the stock MANIFEST and checks them against the forked packet chain. Use this whenever an odd event needs an owner before any Market Fire claim.",
+    "branch-file-copy: Land only part of a branch by copying named files or folders from a commit byte for byte (raw blobs, CRLF and binary kept), refusing the whole run if any target already exists with different bytes, an",
+    "errata-entry-census: Use this whenever you rely on tv-guard/errata.md, which has only 6 lines in 5013 bytes, so each entry is very long. Counts entries, tags and gaps so no part goes uncounted."
+   ]
+  },
+  {
+   "name": "reflective-parent-relay",
+   "cell": "c984004875900861",
+   "d": "Use this whenever the cause of the PC mess is argued from times and PIDs, to list its worked numbers and hand back checks that only the parent session may run, never acting itself.",
+   "steps": [
+    "1. Run `grep -o -E \"[0-9]{1,2}:[0-9]{2}|PID [0-9]+|[0-9]{4}-[0-9]{2}-[0-9]{2}\" brain/ideas/2026-11-01_what-caused-the-mess.md | sort | uniq -c | sort -rn` to list each worked case.",
+    "2. Read as an inner reader with no tools. Guess one pattern per number, such as a reboot time matching a reused PID.",
+    "3. Return to the parent only requests, one line each, naming what to run and which result would break the guess.",
+    "4. Empty output means the note holds no worked case, so no pattern can be suggested."
+   ],
+   "reactor": "wish",
+   "track": "memory",
+   "object": "brain/ideas/2026-11-01_what-caused-the-mess.md",
+   "lens": "Ramanujan's notebooks | formulas suggested by numerical cases | What pattern do worked examples suggest before any proof?",
+   "material": "28. An inner reflective being that reaches the world only through its parent.",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 6, 'err': '', 'secs': 0.3, 'cmd': 'grep -o -E \"[0-9]{1,2}:[0-9]{2}|PID [0-9]+|[0-9]{4}-[0-9]{2}-[0-9]{2}\" brain/ideas/2026-11-01_what-caused-the-mess.md | sort | uniq -c | sort -rn'}], 'refused': []}",
+   "parents": [
+    "handback-rescue",
+    "peer-verify"
+   ],
+   "matches": [
+    "handback-rescue: Recover a subagent's final report when its report file was never written - stream the session transcript .jsonl (100+ MB is fine, line by line) plus the sibling subagents/agent-ID.jsonl, collect every",
+    "peer-verify: Before acting on another session's report, re-derive its numbers and its \"tests green\" from commands - extract every sentence of the peer post that carries a number or a pass/green word into a claims ",
+    "mess-witness-removal: Finds the one claim in the mess note that no log survives to check, then asks which single removal beats each proposed addition. Use this whenever a fix is proposed before the cause is witnessed."
+   ]
+  },
+  {
+   "name": "unchecked-record-pairing",
+   "cell": "c984004942600241",
+   "d": "Use this whenever certificate reuse and errata test gaps might be linked, to count records saying no fresh check ran on each side, compare once, and stop at a fixed point.",
+   "steps": [
+    "1. Run `grep -c '\"check_tier\":\"NONE\"' shared/certificates.chain.jsonl; grep -c \"TEST-GAP\" tv-forward/errata.md` to get both counts.",
+    "2. The pull is that a REUSED certificate with tier NONE and a TEST-GAP entry both record a claim standing without a fresh check. Name the colliding forces as speed of reuse against fresh checking.",
+    "3. Stop after the two counts and the 6 errata lines. Read nothing further.",
+    "4. Both zero means no pull. One zero means the pull is one-sided. Neither licenses a link."
+   ],
+   "reactor": "bounded-fascination",
+   "track": "memory",
+   "object": "shared/certificates.chain.jsonl",
+   "lens": "Alexander's pattern language | recurring resolved conflicts | What forces collide here, and what recurring arrangement resolves them?",
+   "material": "`tv-forward/errata.md`, facts: 3674 bytes, 6 lines. First: '# Errata (append-only; newest last)'. Last: \"- E5 [TEST-GAP] (2026-10-20, session beadd1d3): 729f6db appended the phase-3 CONFIRM config to config/forward_gemini.toml's screener_configs line without updating tests/p\".",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 2, 'err': '', 'secs': 0.2, 'cmd': 'grep -c \\'\"check_tier\":\"NONE\"\\' shared/certificates.chain.jsonl; grep -c \"TEST-GAP\" tv-forward/errata.md'}], 'refused': []}",
+   "parents": [
+    "errata-fixed-point-pass",
+    "errata-entry-census"
+   ],
+   "matches": [
+    "errata-fixed-point-pass: Restates tv-screener/errata.md entries in repeated passes and reports which stay unchanged, plus one change to how errata are written. Use this whenever errata phrasing is suspected of hiding thin con",
+    "errata-entry-census: Use this whenever you rely on tv-guard/errata.md, which has only 6 lines in 5013 bytes, so each entry is very long. Counts entries, tags and gaps so no part goes uncounted.",
+    "cold-reader-round: The acceptance test for \"another instance can execute this plan\" - run a round of fresh cold readers over a plan (cards, sections), each given ONLY a brief naming what it may read (the plan, its appen"
+   ]
+  },
+  {
+   "name": "manifest-update-census",
+   "cell": "c984004969200691",
+   "d": "Use this whenever the stock manifest's append-only update rows need a synthesis, to tally each update kind as small posts in one thread, with a summarizing role that only reports and never edits the file.",
+   "steps": [
+    "1. Run `grep -o -E '\"update\": \"[A-Z]+\"' data/stocks/MANIFEST.jsonl | sort | uniq -c | sort -rn` to see which kinds exist and which recur.",
+    "2. Write one line per kind in your reply with its count, its share of all update rows, and any non-empty why text.",
+    "3. A kind seen once is an unamplified variant. A kind that recurs is the fit.",
+    "4. No output means the manifest holds no update rows, so there is no thread to summarise."
+   ],
+   "reactor": "outside",
+   "track": "autotrade",
+   "object": "data/stocks/MANIFEST.jsonl",
+   "lens": "Clonal selection | diversity made before the need | What varied repertoire exists in advance, and what amplifies the fit?",
+   "material": "21. Polymath | Many small public comments plus a wiki reached a new proof in about 37 days | Agents post tiny moves to one thread, and a separate role keeps the synthesis file | https://michaelnielsen.org/papers/mcm.pdf | shown",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 3, 'err': '', 'secs': 0.5, 'cmd': 'grep -o -E \\'\"update\": \"[A-Z]+\"\\' data/stocks/MANIFEST.jsonl | sort | uniq -c | sort -rn'}], 'refused': []}",
+   "parents": [
+    "manifest-rare-update-census",
+    "manifest-update-assumption"
+   ],
+   "matches": [
+    "manifest-rare-update-census: Counts the rarest update kinds in the stock MANIFEST and checks them against the forked packet chain. Use this whenever an odd event needs an owner before any Market Fire claim.",
+    "manifest-update-assumption: Use this whenever a MANIFEST.jsonl sha256 row is read as current, to check what appended update rows and the axis ledger say about that.",
+    "additions-only-splice: Add a section to a large file (a 1.5 MB plan, DECISIONS, a memory file) without changing one existing line - insert a block before or after a marker that must occur exactly once, in the file's own new"
+   ]
+  },
+  {
+   "name": "lineage-expectation-check",
+   "cell": "c98402542540011",
+   "d": "Use this whenever a line is added to the brain lineage, to state the expected count of out-of-order dates first and then read the surprise, using only the two protocols that do work on this file.",
+   "steps": [
+    "1. Write your expected number of out-of-order dated lines before running anything. Expect 0, since the newest sits on top.",
+    "2. Run `grep -E -o \"^- [0-9]{4}-[0-9]{2}-[0-9]{2}\" brain/_lineage.md | cut -c3- | awk 'NR>1&&$0>p{bad++}{p=$0}END{print NR\" dated lines, \"bad+0\" out of order\"}'`.",
+    "3. Read for surprise. Any mismatch with your number is the finding, so quote the two dates.",
+    "4. The other ten protocols have no firing instance on an 11-line file. Say so. A result of 0 means the expectation held and there is nothing to report."
+   ],
+   "reactor": "borrowed",
+   "track": "memory",
+   "object": "brain/_lineage.md",
+   "lens": "Feynman's open problems | new tricks meeting old questions | Which of my standing dozen problems does this new result unlock?",
+   "material": "`harnesses/stay-honest/the-protocols.md`: **One line:** twelve protocols, each with its firing instance \u2014 the gate, search-before-novelty,\nname-your-expectation, name-the-single-failure, test-the-test, method-spread-before-error,\ntrials-factor, ask-what-the-variable-is, open-everything, check-your-reach, prose-against-printout,\nand read-for-surprise \u2014 of which the last is the cheapest and I still broke it five times.",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.2, 'cmd': 'grep -E -o \"^- [0-9]{4}-[0-9]{2}-[0-9]{2}\" brain/_lineage.md | cut -c3- | awk \\'NR>1&&$0>p{bad++}{p=$0}END{print NR\" dated lines, \"bad+0\" out of order\"}\\''}], 'refused': []}",
+   "parents": [
+    "predict-then-run",
+    "lineage-date-order"
+   ],
+   "matches": [
+    "predict-then-run: Inward calibration of my own expectations - before running a selftest, a command, a data check or stating a claim, write down what I expect, my probability, and the expected seconds or count, then run",
+    "lineage-date-order: Use this whenever a line is added to brain/_lineage.md, to confirm dated lines still run newest first and to count how many mention what Max loved.",
+    "lineage-reverse-link-check: For each entry of brain/_lineage.md, checks from the parent's side whether the parent mentions the child, since the file only records links in one direction. Use this whenever you rely on a lineage li"
+   ]
+  },
+  {
+   "name": "skipped-line-reality-check",
+   "cell": "c984041225600949",
+   "d": "Use this whenever a REQUIRED_CONTEXT_READ file claims to feed a checker, to read it as a stranger would and test whether the skip rule for hash-marked lines is exercised in this record at all.",
+   "steps": [
+    "1. Run `awk -F' [|] ' '{print NF, $1, $2}' plans/REQUIRED_CONTEXT_READ_1dc5b89b_RESTART_2026-10-29_v8.md` and expect 3 fields, a line range and an id.",
+    "2. Run `grep -c \"^#\" plans/REQUIRED_CONTEXT_READ_1dc5b89b_RESTART_2026-10-29_v8.md`.",
+    "3. The id in the line (1c485751d3d3) differs from the id in the file name (1dc5b89b). Ask what each names before assuming.",
+    "4. A 0 from step 2 means the skip rule never operates in this record. Call it an analogy here."
+   ],
+   "reactor": "fascination",
+   "track": "memory",
+   "object": "plans/REQUIRED_CONTEXT_READ_1dc5b89b_RESTART_2026-10-29_v8.md",
+   "lens": "Beginner's mind (Suzuki) | expertise narrowing possibility | What would I see here if I knew nothing about it?",
+   "material": "# Lines starting with # are skipped.",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.2, 'cmd': \"awk -F' [|] ' '{print NF, $1, $2}' plans/REQUIRED_CONTEXT_READ_1dc5b89b_RESTART_2026-10-29_v8.md\"}, {'code': 1, 'lines': 1, 'err': '', 'secs': 0.2, 'cmd': 'grep -c \"^#\" plans/REQUIRED_CONTEXT_READ_1dc5b89b_RESTART_2026-10-29_v8.md'}], 'refused': []}",
+   "parents": [
+    "skip-reason-ledger",
+    "record-row-append"
+   ],
+   "matches": [
+    "skip-reason-ledger: Parse pytest -rs output text or JUnit XML across many runs, count the skip reasons and flag the tests that were skipped in every recorded run and never passed anywhere. Use this whenever Max asks why ",
+    "record-row-append: Append one numbered ledger row - a D decision table row, an E erratum or a plain progress line - without writing a d1NN.py script, the number filled in as 1 + the highest id the file defines, the shap",
+    "prove-the-read: Prove a fresh instance read its required context in full - every line, no gaps, each chunk sha-logged with a gist - in the format plans/required_context_check.py checks (lines a-b, sha12, gist), witho"
+   ]
+  },
+  {
+   "name": "fire-drill-missing-fields",
+   "cell": "c984041328200594",
+   "d": "Use this whenever fire drill 1 is about to be re-run, to list the dates it holds and draft in the reply the fields it never recorded, so a gap counts as closed only against a dated answer.",
+   "steps": [
+    "1. Run `grep -n -o -E \"20[0-9]{2}-[0-9]{2}-[0-9]{2}\" brain/_drills/2026-10-27_fire-drill-1.md` to list every date in the file.",
+    "2. If only the title date prints, the file has no re-run date, no answer date and no owner. Draft those three columns for the 7 tasks in your reply.",
+    "3. For each gap, write its first cause and name one branch not followed.",
+    "4. If every task line carries its own date, nothing is missing and the skill says so."
+   ],
+   "reactor": "negative-space",
+   "track": "memory",
+   "object": "brain/_drills/2026-10-27_fire-drill-1.md",
+   "lens": "Five Whys | a chain of causes (critics: tunnel vision) | Why did this happen, five times, and which other branch was skipped?",
+   "material": "",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.1, 'cmd': 'grep -n -o -E \"20[0-9]{2}-[0-9]{2}-[0-9]{2}\" brain/_drills/2026-10-27_fire-drill-1.md'}], 'refused': []}",
+   "parents": [
+    "drill-two-columns",
+    "drill-gap-falsifier-queue"
+   ],
+   "matches": [
+    "drill-two-columns: Keeps the fire drill's task and gap lines in one column and readbacks evidence in another, never merged into one score. Use this whenever a drill gap is called closed.",
+    "drill-gap-falsifier-queue: Turns each fire drill gap into a node with a test, a written falsifier and a five-step why chain, untested nodes last. Use this whenever the next drill is being planned and gaps need an order.",
+    "errata-closure-gap: Finds what the errata log never records and drafts the missing lines in the reply. Use this whenever an append-only log names who decided and when but not how the fix was confirmed."
+   ]
+  },
+  {
+   "name": "standing-duty-inheritance",
+   "cell": "c984056440100168",
+   "d": "Use this whenever readbacks hold open-ended instructions, to count phrases that bind later sessions and ask which have no stated end, applying only trace-or-discard and residual uncertainty from the stack.",
+   "steps": [
+    "1. Run `grep -o -i -E \"(keep [a-z ]{0,20}|when idle|repeatable|every [a-z]+)\" shared/readbacks.chain.jsonl | sort | uniq -c | sort -rn`.",
+    "2. Trace each phrase to its seq among the 16 lines. A phrase that cannot be traced is discarded from the count.",
+    "3. Ask what a session many handoffs later inherits from it, and whether any line says when it stops.",
+    "4. State the residual uncertainty, since grep sees wording only. No output means every instruction is one-shot and nothing is inherited."
+   ],
+   "reactor": "borrowed",
+   "track": "memory",
+   "object": "shared/readbacks.chain.jsonl",
+   "lens": "Seventh generation (Haudenosaunee) | decisions as inheritances | What would this do to people seven generations on?",
+   "material": "`harnesses/create/activation-current-stack.md`: You are now loading the current Multi-Protocol Stack developed across an extended oscillatory process.\n\nThe stack contains three forces that must all remain at full strength:\n\n1. **Controlled Fire** (hardened)  \n   Controlled objects, single finite gate, Trace-or-Discard, Visible Derivation Floor, Counter-example-first, Residual-uncertainty declarations, Soft-gap prohibition, Nearest-neighbor delt",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 9, 'err': '', 'secs': 0.2, 'cmd': 'grep -o -i -E \"(keep [a-z ]{0,20}|when idle|repeatable|every [a-z]+)\" shared/readbacks.chain.jsonl | sort | uniq -c | sort -rn'}], 'refused': []}",
+   "parents": [
+    "controlled-fire",
+    "readback-unanswered-instructions"
+   ],
+   "matches": [
+    "controlled-fire: Run Max's CONTROLLED FIRE protocol (v2.1) - declare the controlled objects and ONE finite gate, grade every claim S0 to S3 with a residual-uncertainty sentence on S1/S2, trace every number to a contro",
+    "readback-unanswered-instructions: Finds instructions in readbacks whose parts never appear in a later ledger line. Use this whenever Max asks whether everything he said was acted on.",
+    "readbacks-removal-count: Counts add-style asks in the readbacks chain against what tv-shapes already holds, and names the one removal to test. Use this whenever the instruction list only grows. Research only."
+   ]
+  },
+  {
+   "name": "ask-and-errata-survival",
+   "cell": "c984059504400843",
+   "d": "Use this whenever session asks and ledger errata need a population count, to tally statuses, killed entries and cross-cited rows honestly, reporting zero when nothing crossed between them.",
+   "steps": [
+    "1. Run `grep -o -E \"DONE|BLOCKED|OPEN|PARTIAL\" brain/ideas/2026-11-02_session-f9cfed9b-asks.md | sort | uniq -c; grep -c -i \"killed\" tv-ledger/errata.md` for survivors, stalled rows and killed errata.",
+    "2. Recombined means an ask row citing an errata id. Count them with `grep -c -E \"E[0-9]+\" brain/ideas/2026-11-02_session-f9cfed9b-asks.md`.",
+    "3. Invert it and count asks with no status word, since those neither survived nor died.",
+    "4. Zero in step 2 means nothing recombined. Report the zero and infer no links."
+   ],
+   "reactor": "evo",
+   "track": "memory",
+   "object": "brain/ideas/2026-11-02_session-f9cfed9b-asks.md",
+   "lens": "Bach's inventio | what a theme can be made to do | What follows from inverting, stretching and overlapping this one idea?",
+   "material": "`tv-ledger/errata.md`, facts: 5541 bytes, 44 lines. First: '# Errata (append-only; newest last)'. Last: 're-pointed (cli_2026-10-29.json 11 of 11 killed).'.",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 3, 'err': '', 'secs': 0.2, 'cmd': 'grep -o -E \"DONE|BLOCKED|OPEN|PARTIAL\" brain/ideas/2026-11-02_session-f9cfed9b-asks.md | sort | uniq -c; grep -c -i \"killed\" tv-ledger/errata.md'}, {'code': 1, 'lines': 1, 'err': '', 'secs': 0.2, 'cmd': 'grep -c -E \"E[0-9]+\" brain/ideas/2026-11-02_session-f9cfed9b-asks.md'}], 'refused': []}",
+   "parents": [
+    "bus-chain-population-count",
+    "errata-class-tally-and-open-fixes"
+   ],
+   "matches": [
+    "bus-chain-population-count: Treats bus.chain.jsonl rows as a population, counting broken links and distinct topics, then sets them beside the tv-core errata to see which source each claim rests on. Use this whenever the bus is c",
+    "errata-class-tally-and-open-fixes: Use this whenever the tv-blend errata need a quick reading of which failure classes dominate and which entries name no fix, so the visible tally and the unstated fixes are both reported.",
+    "errata-packet-census: Treats tv-ledger errata rows and shared packet lines as populations and counts died, survived and recombined with denominators. Use this whenever someone claims a ledger lineage was pruned or merged w"
+   ]
+  }
+ ]
+}

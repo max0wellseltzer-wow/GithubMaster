@@ -1,0 +1,8 @@
+turns 8 usd 0.1675
+  Read   {}                         result chars    284  starts 'PreToolUse:Read hook error: [python C:/Autotrade/skill-library/token-t'
+  Read   {'limit': 2000}            result chars  18986  starts '1\tline 0 of the note, with some words in it\n2\tline 1 of the note, with'
+  Read   {'limit': 2000}            result chars    186  starts '<tool_use_error>Not sent again: these lines have not changed since you'
+  Read   {'limit': 2000}            result chars  18986  starts '1\tline 0 of the note, with some words in it\n2\tline 1 of the note, with'
+  Read   {'offset': 1, 'limit': 5}  result chars    186  starts '<tool_use_error>Not sent again: these lines have not changed since you'
+  Edit   {}                         result chars    156  starts 'The file C:\\Users\\Max\\AppData\\Local\\Temp\\claude\\C--Autotrade\\b8ac0e
+  Read   {'limit': 2000}            result chars  18986  starts '1\tline 0 of the note, with some words in it\n2\tline 1 of the note, with'

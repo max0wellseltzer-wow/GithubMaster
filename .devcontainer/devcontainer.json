@@ -1,0 +1,17 @@
+{
+  "//": "GitHub Codespaces and VS Code dev containers: a container with GithubMaster ready. postCreateCommand runs the one-line installer from this checkout (install/install.sh), then links ghm to this clone, so the bench and every tool run from here.",
+  "name": "GithubMaster",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+  },
+  "postCreateCommand": "GHM_SOURCE=\"$PWD\" sh install/install.sh && python loadout/ghmGHM.py setup --link && git config core.hooksPath .githooks",
+  "customizations": {
+    "vscode": {
+      "extensions": ["anthropic.claude-code"]
+    }
+  },
+  "remoteEnv": {
+    "PATH": "${containerEnv:HOME}/.local/bin:${containerEnv:PATH}"
+  }
+}
