@@ -1,0 +1,29 @@
+== auto: 113s
+  result OK usd 0.034 turns 6 {'claude-sonnet-5-5': 0.034}
+  claude-sonnet-5-5       msgs   2 tools  10 body   46969 in      2 w   4204 r   8923 out    49 200 sys: '[4351 chars] x-anthropic-billing-header: cc_version=2.1.316.895; cc_entry'
+  claude-sonnet-5-5       msgs   4 tools  10 body   47972 in      2 w    144 r  13127 out   124 200 sys: '[4351 chars] x-anthropic-billing-header: cc_version=2.1.316.895; cc_entry'
+  claude-sonnet-5-5       msgs   6 tools  10 body   48381 in      2 w    137 r  13271 out   174 200 sys: '[4351 chars] x-anthropic-billing-header: cc_version=2.1.316.895; cc_entry'
+  claude-sonnet-5-5       msgs   8 tools  10 body   49054 in      2 w    283 r  13408 out   144 200 sys: '[4351 chars] x-anthropic-billing-header: cc_version=2.1.316.895; cc_entry'
+  claude-sonnet-5-5       msgs  10 tools  10 body   49690 in      2 w    249 r  13691 out    57 200 sys: '[4351 chars] x-anthropic-billing-header: cc_version=2.1.316.895; cc_entry'
+  claude-sonnet-5-5       msgs  13 tools  10 body   50796 in      2 w    176 r  13940 out     4 200 sys: '[4351 chars] x-anthropic-billing-header: cc_version=2.1.316.895; cc_entry'
+== acceptEdits: 120s
+  result OK
+
+All five steps ran in order:
+1. `python --vers usd 0.0159 turns 6 {'claude-sonnet-5-5': 0.0159}
+  claude-sonnet-5-5       msgs   2 tools  10 body   36916 in      2 w      0 r  13127 out    49 200 sys: '[4351 chars] x-anthropic-billing-header: cc_version=2.1.316.895; cc_entry'
+  claude-sonnet-5-5       msgs   4 tools  10 body   37394 in      2 w      0 r  13271 out   124 200 sys: '[4351 chars] x-anthropic-billing-header: cc_version=2.1.316.895; cc_entry'
+  claude-sonnet-5-5       msgs   6 tools  10 body   37803 in      2 w      0 r  13408 out   174 200 sys: '[4351 chars] x-anthropic-billing-header: cc_version=2.1.316.895; cc_entry'
+  claude-sonnet-5-5       msgs   8 tools  10 body   38476 in      2 w      0 r  13691 out   144 200 sys: '[4351 chars] x-anthropic-billing-header: cc_version=2.1.316.895; cc_entry'
+  claude-sonnet-5-5       msgs  10 tools  10 body   39122 in      2 w    106 r  13837 out    57 200 sys: '[4351 chars] x-anthropic-billing-header: cc_version=2.1.316.895; cc_entry'
+  claude-sonnet-5-5       msgs  13 tools  10 body   39726 in      2 w    176 r  13943 out   115 200 sys: '[4351 chars] x-anthropic-billing-header: cc_version=2.1.316.895; cc_entry'
+== bypassish: allow list: 124s
+  result OK. All five steps ran in order:
+
+1. `python --ver usd 0.0148 turns 6 {'claude-sonnet-5-5': 0.0148}
+  claude-sonnet-5-5       msgs   2 tools  10 body   36916 in      2 w      0 r  13127 out    49 200 sys: '[4351 chars] x-anthropic-billing-header: cc_version=2.1.316.895; cc_entry'
+  claude-sonnet-5-5       msgs   4 tools  10 body   37394 in      2 w      0 r  13271 out   124 200 sys: '[4351 chars] x-anthropic-billing-header: cc_version=2.1.316.895; cc_entry'
+  claude-sonnet-5-5       msgs   6 tools  10 body   37803 in      2 w      0 r  13408 out   174 200 sys: '[4351 chars] x-anthropic-billing-header: cc_version=2.1.316.895; cc_entry'
+  claude-sonnet-5-5       msgs   8 tools  10 body   38476 in      2 w      0 r  13691 out   144 200 sys: '[4351 chars] x-anthropic-billing-header: cc_version=2.1.316.895; cc_entry'
+  claude-sonnet-5-5       msgs  10 tools  10 body   39122 in      2 w      0 r  13943 out    57 200 sys: '[4351 chars] x-anthropic-billing-header: cc_version=2.1.316.895; cc_entry'
+  claude-sonnet-5-5       msgs  13 tools  10 body   39726 in      2 w      0 r  14119 out   115 200 sys: '[4351 chars] x-anthropic-billing-header: cc_version=2.1.316.895; cc_entry'

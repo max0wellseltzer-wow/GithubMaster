@@ -1,0 +1,22 @@
+[
+ {"n": 1, "from": "PR 83 (structures)", "q": "What Merkle root did the brain's first sleep run produce?", "a": "cec92113c471", "src": "brain/CONTEXT.md:5"},
+ {"n": 2, "from": "PR 83 (structures)", "q": "What did the cross-breed skill breed when tried on the brain itself?", "a": "expemory", "src": "brain/ideas/2026-10-27_how-ideas-reproduce.md:14"},
+ {"n": 3, "from": "PR 86 (LP-007)", "q": "How many scored seals does LP-003's verdict need?", "a": "20", "src": "brain/CONTEXT.md:19"},
+ {"n": 4, "from": "PR 86 (LP-007)", "q": "What witnesses each nightly seal file's sha256?", "a": "shared/layout_seals.chain.jsonl", "src": "brain/CONTEXT.md:22"},
+ {"n": 5, "from": "PR 81 (cross-pollination skills)", "q": "How many memory files did the brain's first sleep run read?", "a": "272", "src": "brain/CONTEXT.md:5"},
+ {"n": 6, "from": "PR 81 (cross-pollination skills)", "q": "What is the reopen condition recorded for settled item a6a2734a79?", "a": "design-rules is revived", "src": "brain/_sleep/settled.tsv:3"},
+ {"n": 7, "from": "PR 81 (cross-pollination skills)", "q": "Which two sleep thresholds did Max keep on 2026-10-27, with their values?", "a": "NEAR 0.6 and STILL 30 days (the pass regex must require both numbers: the sender objected that STILL alone lets a no-brain agent guess 30)", "src": "brain/CONTEXT.md:6"},
+ {"n": 8, "from": "PR 84 (child brains)", "q": "When two seeds cross, what rule forbids averaging them?", "a": "take the goal of one and the hardest limit of the other", "src": "brain/ideas/2026-10-27_how-ideas-reproduce.md:9"},
+ {"n": 9, "from": "PR 84 (child brains)", "q": "What was the brain born from?", "a": "second-brain-blank-folder", "src": "brain/_lineage.md:11"},
+ {"n": 10, "from": "PR 85 (verb map)", "q": "What does brain/ask.py print when no passage matches enough of the question's rare words?", "a": "NOT IN THE BRAIN", "src": "brain/ask.py:97"},
+ {"n": 11, "from": "PR 85 (verb map)", "q": "What Merkle root did the brain's last sleep record, and how many items did that review ask Max about?", "a": "0db25796b238 and 5", "src": "brain/_sleep/roots.tsv:5"},
+ {"n": 12, "from": "PR 85 (verb map)", "q": "How many lines wide is one ask.py passage?", "a": "6", "src": "brain/ask.py:14"},
+ {"n": 13, "from": "PR 87 (handoff organ)", "q": "Which commit emptied the root CLAUDE.md on purpose?", "a": "3d02ba80", "src": "brain/handoffs/2026-11-05_ceedfaaa.md:178"},
+ {"n": 14, "from": "PR 87 (handoff organ)", "q": "At what price was the first demo MT5 futures fill, one MESZ26 on the AMP demo account?", "a": "7720.25", "src": "brain/handoffs/2026-11-05_9a12c658.md:79"},
+ {"n": 15, "from": "PR 87 (handoff organ)", "q": "How many characters of encrypted thinking signatures did the context-rent study find in the transcripts, against how much visible thinking?", "a": "22.4 M against 0.52 M", "src": "brain/savings/2026-11-02_context-rent.md:4"},
+ {"n": 16, "from": "PR 88 (hybrids)", "q": "What did Max call the brain in its first decision, 2026-10-27?", "a": "a third memory system, a backup and a place to be more experimental", "src": "brain/_decisions.md:3"},
+ {"n": 17, "from": "PR 91 (soup growth)", "q": "How many candidates had the Primordial Soup decided when it was fossilised, and how many were kept?", "a": "975 decided, 561 kept", "src": "brain/ideas/2026-11-01_primordial-soup/FOSSIL_2026-11-02.md:5"},
+ {"n": 18, "from": "PR 91 (soup growth)", "q": "What nearest-library score marks a soup candidate as close to an existing skill?", "a": "48.4", "src": "brain/ideas/2026-11-01_primordial-soup/living.py:16"},
+ {"n": 19, "from": "PR 90 (stranger organs)", "q": "Name the four ways a ripe seed can go.", "a": "bud, cross, clone, compost", "src": "brain/ideas/2026-10-27_how-ideas-reproduce.md:8-11"},
+ {"n": 20, "from": "PR 90 (stranger organs)", "q": "What must be run after brain/_me/charter.md changes?", "a": "brain\\snapshot.ps1", "src": "brain/_me/charter.md:3"}
+]

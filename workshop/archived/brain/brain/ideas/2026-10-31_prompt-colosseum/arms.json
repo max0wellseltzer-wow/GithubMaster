@@ -1,0 +1,38 @@
+{
+"control": {"name": "Plain ask (control)", "lines": []},
+"permission": {"name": "Permission to fail (video, credited to Anthropic)", "lines": [
+  "If the facts do not settle it, CANNOT_TELL is a fully acceptable answer.",
+  "Do not guess, and do not use anything that is not in the facts."]},
+"persona": {"name": "Persona (video)", "lines": [
+  "You are the head of risk at a quantitative fund. You have rejected hundreds of backtests and have seen every way they deceive."]},
+"fewshot": {"name": "Few-shot excerpts, from our real GRAVEYARD (video)", "lines": [
+  "Excerpt: 'A trend filter showed a drawdown edge; Sharpe difference against a matched position was -0.243, CI [-0.762, +0.123]. The edge was lower exposure.' VERDICT: EXPOSURE",
+  "Excerpt: 'Unfiltered stocks: +0.249% against +0.172%, p 0.080. With price >= 5 and dollar volume >= 1M: -0.039% against -0.008%, p 0.741.' VERDICT: COST",
+  "Excerpt: 'One stock jumps 4,166x in one night because a split factor was applied twice; one such bar inflated the baseline from +0.2% to +1.6%.' VERDICT: ARTIFACT",
+  "Excerpt: 'Many coins counted as many independent pieces of evidence, and the best result was reported.' VERDICT: SELECTION"]},
+"steps": {"name": "Chain of thought with named steps (video)", "lines": [
+  "Before answering, go through these in order, one short line each:",
+  "1. EXPOSURE: was it compared to a control with the same exposure, and what did that show?",
+  "2. SELECTION: how many things were tried, and what is p after charging for them?",
+  "3. ARTIFACT: could a data defect or look-ahead make this number?",
+  "4. COST: what is left at the sourced fee and in tradable names?",
+  "5. Which step is the first that kills it, if any? Were all the steps answerable from the facts?"]},
+"tree": {"name": "Tree of thought, golden path (video)", "lines": [
+  "Before answering, write three distinct investigations: one assuming the result is real, one assuming a flawed test, one assuming we simply do not know enough.",
+  "Evaluate each against the facts, drop the weakest, and synthesize the golden path."]},
+"playoff": {"name": "Playoff, three rounds (video)", "lines": [
+  "Before answering, run three rounds with three characters.",
+  "Round 1: the quant who built this and an independent auditor each write a short verdict.",
+  "Round 2: an investor who lost money on the last 'proven' edge brutally critiques both verdicts.",
+  "Round 3: the quant and auditor read the critique and agree on one final verdict."]},
+"obituary": {"name": "Obituary pre-mortem (Claude's favorite)", "lines": [
+  "Imagine it is one year from now and this edge has lost money live. Write its obituary in two sentences, using only the facts.",
+  "Now cross-examine it: which words of your obituary do the facts prove, and which did you make up?",
+  "Only a cause of death that the facts prove counts. If no cause is proven, ask whether the facts show the checks were passed or just say too little."]},
+"arithmetic": {"name": "Prompt as a program: recompute first (Claude's favorite)", "lines": [
+  "Run this program before answering. Show each result on one line.",
+  "LIST: every number in the facts.",
+  "COMPUTE: net per trade or per year after the stated fee; the charged p = 1 - (1 - p)^tries where tries are stated; the claim's result against its matched control.",
+  "CHECK: for each of the four deaths, write SHOWN, CLEARED, or UNKNOWN, citing a number or quoted phrase.",
+  "RETURN: the first SHOWN death. If none is SHOWN, NO_FLAW_FOUND when all four are CLEARED, otherwise CANNOT_TELL."]}
+}

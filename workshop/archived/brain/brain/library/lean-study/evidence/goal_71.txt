@@ -1,0 +1,39 @@
+goal 71 Max's own budget (window 2026-10-18..2026-11-01; rule-based, false-positive rate from hand sample below)
+typed messages 702 (plus 14 that are exactly 'handoff', excluded as possibly mod-sent); sessions 160
+week bucket (0=10-18..24, 1=10-25..31, 2=11-01 only): typed / repeats / corrections / handoff-lines
+  week 0: [259, 3, 14, 0]
+  week 1: [399, 3, 20, 9]
+  week 2: [44, 0, 5, 5]
+same text sent to another session within 1 hour (fan-out, not counted as repeat): 22
+harness-scripted prompts excluded: 7
+repeats flagged 6, corrections flagged 39
+assistant final replies 1336; mean words per final reply 176; median 126
+  week 0: n 603 mean 164
+  week 1: n 598 mean 196
+  week 2: n 135 mean 135
+
+SAMPLE of 6 flagged rep (to read by hand):
+  [0] FALSE-POS 22b0013f | same-session | yes add the tag to the branch rule  ==MATCHED== 6. yes add the word tag
+  [1] TRUE 22b0013f | same-session | use crosspollination /skills to cross pollinate multiple sections of this session in pairs to inspire even mor  ==MATCHED== cross pollinate multiple sections of this session in pairs to inspire even more fascinating skills
+  [2] TRUE 29d4322f | same-session | wtdfwtf is wrong with you? I didn't say ruin our work I said get rid of it I did not mean to make that happen.  ==MATCHED== get rid of it I did not mean to make that happen. I want a message everytime there is a hand off to start a ne
+  [3] FALSE-POS b1ea0fc8 | cross-session | so we can bring this session to a close?  ==MATCHED== so we can bring this to a close?
+  [4] TRUE beadd1d3 | same-session | keep going until zero blockers  ==MATCHED== keep going until zero blockers
+  [5] FALSE-POS 4f317ced | cross-session | bring this to a close and complete all remaining tasks  ==MATCHED== close any remaining gaps and complete all remaining tasks
+  false-positive rate for rep: 3/6
+SAMPLE of 15 flagged cor (to read by hand):
+  [0] TRUE 612018fd | I do not have a list of 790 skills that get sent with every message I told you absolutly not to do that so you removed it. Why do we have a hook that is running on every prompt? Why did that happen an
+  [1] TRUE 1758d721 | wtf are you still talking to me like I know half the shit you talk about?
+  [2] TRUE beadd1d3 | I told you more then 5 times now
+  [3] TRUE 1758d721 | your fuckin lost dude don't just decide what we are working on and what is irrelivent that is my job. What is wrong with you?
+  [4] TRUE 4dfa077b | top 3 I told you to make /skill maestro 1- to 22 skills what is the problem??????
+  [5] TRUE 8b63673c | Make the handoff button work HOW I TOLD YOU TO MAKE IT WORK
+  [6] TRUE 0f77bdf2 | so did you try everything I asked? so did you try everything I asked?
+  [7] FALSE-POS 1758d721 | okay every bit of deep research info you gathered needs to be saved. I need other instances to know and recognize where we are at on accsessing live data and I may need the info you gathered today aga
+  [8] TRUE 4dfa077b | fuck you mean by "rebuild after skill changes" stop being so vague. Rebuild what? We got to test our skill maestro on both indexed skills and non index skills. skill maestro has to be useable in both 
+  [9] TRUE 2f93a15a | what is a handof and what does me being "away" for more then a hour entail? Also how tf is this the first time you told me the history deletes in a hour. seriously what is wrong with you?
+  [10] TRUE d93e976c | why did you stop? Complete my tasks or keep working. What is wrong with you?
+  [11] FALSE-POS 1758d721 | ok its not letting me  search for much of anything, maybe I am searching in the wrong search bar? Any way close the open case if the other instance has not settled it already. Last there is no open ac
+  [12] TRUE 29d4322f | wtdfwtf is wrong with you? I didn't say ruin our work I said get rid of it I did not mean to make that happen. I want a message everytime there is a hand off to start a new session with and that is ab
+  [13] TRUE 946c83a1 | no clearly its my fault for you to still not be anywhere close to fullfilling my true wishes. I mean there is no way your actually that retarted or lazy right? Its got to be my fault.
+  [14] FALSE-POS 2e4d3cf5 | I need you to scan every instance from the past 50 hours that is not currently open on my computer. We are looking for the ones that seem incomplete in there tasks and are not open now.
+  false-positive rate for cor: 3/15

@@ -1,0 +1,328 @@
+import { atom, read, update } from 'claude-code'
+
+// Everything here runs in software: nothing is added to Claude's prompt, so a new session pays no tokens for it.
+
+const OUT_DIR = 'C:/Users/Max/.claude/mods-data/max-buttons/out'
+// Max's handoff hook counts on a 60-minute prompt cache (~/.claude/hooks/handoff_watch.py).
+const CACHE_MIN = 60
+export const PROMPTS = 'max-prompts'
+
+const ctxTok = atom({ plugin: 'max-buttons', key: 'ctxTok' } as const, 0)
+const ctxWin = atom({ plugin: 'max-buttons', key: 'ctxWin' } as const, 0)
+const limits = atom({ plugin: 'max-buttons', key: 'limits' } as const, '')
+const limitPct = atom({ plugin: 'max-buttons', key: 'limitPct' } as const, 0)
+const usd = atom({ plugin: 'max-buttons', key: 'usd' } as const, -1)
+const lastDone = atom({ plugin: 'max-buttons', key: 'lastDone' } as const, 0)
+const busy = atom({ plugin: 'max-buttons', key: 'busy' } as const, false)
+const now = atom({ plugin: 'max-buttons', key: 'now' } as const, 0)
+const cutSaved = atom({ plugin: 'max-buttons', key: 'cutSaved' } as const, 0)
+const capOn = atom({ plugin: 'max-buttons', key: 'capOn' } as const, true)
+// 'full' | 'lite' (same model, low effort) | 'cheap' (Sonnet, low effort); `once` returns to full after one reply.
+const mode = atom({ plugin: 'max-buttons', key: 'mode' } as const, 'full')
+const once = atom({ plugin: 'max-buttons', key: 'once' } as const, false)
+// Which question the band is asking: '' | 'compact' | 'mode:<lite|cheap>' .
+export const ask = atom({ plugin: 'max-buttons', key: 'ask' } as const, '')
+const prDel = atom({ plugin: 'max-buttons', key: 'prDel' } as const, '')
+const prTick = atom({ plugin: 'max-buttons', key: 'prTick' } as const, 0)
+
+// Plain variables: thresholds already warned about, and the size before a compaction.
+const warned = new Set<string>()
+let beforeCompact = 0
+
+const k = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : `${n}`)
+const short = (kind: string) => kind.replace('five_hour', '5h').replace('seven_day_opus', '7d Opus')
+  .replace('seven_day_sonnet', '7d Sonnet').replace('seven_day', '7d')
+const clockTime = (iso?: string) => {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return isNaN(d.getTime()) ? '' : ` resets ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+}
+
+// ---------- 2. Output cap ----------
+const MAX_LINES = 400
+const MAX_CHARS = 20000
+const HEAD = 60
+const TAIL = 60
+const SIGNAL = /error|fail|exception|traceback|warn|assert|panic|denied|not found|refused|fatal|✗|exit code [1-9]/i
+
+type Cut = { text: string; cut: number }
+// Keeps the head, the tail and up to 40 lines from the middle that look like errors or a verdict.
+function trim(text: string, path: string): Cut {
+  const lines = text.split('\n')
+  if (lines.length <= MAX_LINES && text.length <= MAX_CHARS) return { text, cut: 0 }
+  const head = lines.slice(0, HEAD)
+  const tail = lines.slice(-TAIL)
+  const middle = lines.slice(HEAD, -TAIL)
+  const signals = middle.filter(l => SIGNAL.test(l)).slice(0, 40).map(l => (l.length > 300 ? l.slice(0, 300) + '…' : l))
+  const kept = [...head, ...tail, ...signals].join('\n').length
+  const note = `[max-buttons cut ${middle.length - signals.length} of ${lines.length} lines (~${k(Math.round((text.length - kept) / 4))} tokens).`
+    + ` Full output: ${path} - Grep or Read it with an offset, or rerun with NOCAP in the command.]`
+  const body = [...head, note, ...(signals.length ? ['[lines from the cut part that look like errors or results:]', ...signals] : []), '[last lines:]', ...tail]
+  // A line over 300 characters can still blow the budget: cut by characters as a last resort.
+  let out = body.join('\n')
+  if (out.length > MAX_CHARS) out = out.slice(0, MAX_CHARS / 2) + `\n${note}\n` + out.slice(-MAX_CHARS / 2)
+  return { text: out, cut: text.length - out.length }
+}
+
+// ---------- hooks ----------
+export function registerTools(on: any) {
+  on('session.start', async ($: any, e: any, next: any) => {
+    const r = await next(e)
+    const stored = await $.store.get('capOn')
+    if (typeof stored === 'boolean') await update($, capOn, () => stored)
+    // Redraws the cache countdown twice a minute; reading the clock costs no tokens.
+    $.clock.every(30000, () => { void $.clock.now().then((t: number) => update($, now, () => t)) })
+    const u = await $.session.usage().catch(() => null)
+    if (u?.context) await measureInto($, u.context, u.rateLimits ?? [], u.cost)
+    return r
+  })
+
+  on('session.measure', async ($: any, e: any, next: any) => {
+    await measureInto($, e.context, e.rateLimits, e.cost)
+    return next(e)
+  })
+
+  on('turn.start', async ($: any, e: any, next: any) => {
+    if (e.agentId !== undefined) return next(e)
+    await update($, busy, () => true)
+    // Safety: say when this message pays full price for a big chat because the cache ran out.
+    const done = await read($, lastDone)
+    const tok = await read($, ctxTok)
+    if (done && tok >= 50000 && (await $.clock.now()) - done > CACHE_MIN * 60000) {
+      $.ui.toast(`🧊 Cache had expired: this message rereads ~${k(tok)} tokens at full price. 📦 Handoff is cheaper for a long break.`)
+    }
+    return next(e)
+  })
+
+
+  // 5. Cheaper replies: the request goes out on another model or effort; the session's own setting is untouched.
+  on('turn.step', async function* ($: any, e: any, next: any) {
+    const m = await read($, mode)
+    if (e.agentId !== undefined || m === 'full') return yield* next(e)
+    return yield* next({ ...e, model: m === 'cheap' ? 'sonnet' : e.model, ...(e.effort !== undefined ? { effort: 'low' } : {}) })
+  })
+
+  for (const tool of ['Bash', 'PowerShell']) {
+    on('tool.call', { tool }, async ($: any, e: any, next: any) => {
+      const r = await next(e)
+      const res = r?.result
+      if (!res || typeof res.stdout !== 'string' || res.isImage) return r
+      if (!(await read($, capOn)) || String(e.command ?? '').includes('NOCAP')) return r
+      const whole = res.stdout + (res.stderr ? `\n[stderr]\n${res.stderr}` : '')
+      if (whole.split('\n').length <= MAX_LINES && whole.length <= MAX_CHARS) return r
+      // The engine can't delete files, so 50 numbered slots are reused: the folder never grows past 50.
+      const slot = (((await $.store.get('outSlot')) as number) ?? 0) % 50
+      await $.store.set('outSlot', slot + 1)
+      const path = `${OUT_DIR}/out-${String(slot).padStart(2, '0')}.txt`
+      // Safety: if the full output can't be saved, Claude gets all of it rather than lose a line.
+      try { await $.fs.write(path, `$ ${e.command ?? ''}\n\n${whole}`) } catch { return r }
+      const out = trim(res.stdout, path)
+      const err = trim(res.stderr ?? '', path)
+      if (out.cut + err.cut <= 0) return r
+      await update($, cutSaved, n => n + Math.round((out.cut + err.cut) / 4))
+      return { result: { ...res, stdout: out.text, stderr: err.text } }
+    })
+  }
+
+  // 3. Saved prompts.
+  on('ui.render', { component: 'Pane', requestId: PROMPTS }, async ($: any, e: any) => {
+    const { Box, Text, Button } = $.ui.resolve(e)
+    await read($, prTick)
+    const del = await read($, prDel)
+    const list = await prompts($)
+    const sorted = [...list].sort((a, b) => b.uses - a.uses)
+    return (
+      <Box flexDirection="column">
+        <Text dimColor>▶ sends it · ✎ puts it in the box to edit · {'{box}'} is replaced by what you typed in the box</Text>
+        <Button key="pr-add" label="＋ Save what is in the prompt box" onPress={async () => {
+          const { text } = await $.prompt.read()
+          const t = text.trim()
+          if (!t) return $.ui.toast('The prompt box is empty: type the prompt first, then save it')
+          if (list.some(p => p.text === t)) return $.ui.toast('Already saved')
+          await savePrompts($, [...list, { text: t, uses: 0 }])
+          $.ui.toast('Saved')
+        }} />
+        {sorted.map((p, i) => (
+          <Box key={`pr-${i}`} flexDirection="row" gap={1}>
+            <Button key={`pr-s-${i}`} label="▶" onPress={() => usePrompt($, list, p.text, true)} />
+            <Button key={`pr-e-${i}`} label="✎" onPress={() => usePrompt($, list, p.text, false)} />
+            {del === p.text
+              ? <Button key={`pr-d-${i}`} label="really delete?" onPress={async () => {
+                await savePrompts($, list.filter(x => x.text !== p.text))
+                await update($, prDel, () => '')
+              }} />
+              : <Button key={`pr-d-${i}`} label="🗑" onPress={() => update($, prDel, () => p.text)} />}
+            <Text wrap="truncate-end">{p.text}{p.uses ? `  (${p.uses}×)` : ''}</Text>
+          </Box>
+        ))}
+      </Box>
+    )
+  })
+}
+
+// Called from register.tsx's only turn.complete hook, for the main agent's replies.
+export async function turnDone($: any) {
+  const t = await $.clock.now()
+  await update($, busy, () => false)
+  await update($, lastDone, () => t)
+  await update($, now, () => t)
+  if (await read($, once)) {
+    await update($, once, () => false)
+    await update($, mode, () => 'full')
+    $.ui.toast('⚡ One cheap reply done: back to the full model')
+  }
+}
+
+async function measureInto($: any, context: any, rateLimits: any[], cost: any) {
+  const tokens = context?.tokens ?? 0
+  const win = context?.window ?? 0
+  await update($, ctxTok, () => tokens)
+  await update($, ctxWin, () => win)
+  const worst = Math.max(0, ...rateLimits.map(r => r.percentUsed ?? 0))
+  await update($, limitPct, () => worst)
+  await update($, limits, () => rateLimits.map(r => `${short(r.kind)} ${Math.round(r.percentUsed)}%${clockTime(r.resetsAt)}`).join(' · '))
+  if (cost && typeof cost.usd === 'number') await update($, usd, () => cost.usd)
+  const pct = win ? (tokens / win) * 100 : 0
+  if (pct >= 80 && !warned.has('ctx80')) {
+    warned.add('ctx80')
+    $.ui.toast(`🧠 This chat is ${Math.round(pct)}% full: 📦 Handoff or 🗜 Compact soon`)
+  }
+  if (worst >= 90 && !warned.has('rl90')) {
+    warned.add('rl90')
+    $.ui.toast(`⏳ ${Math.round(worst)}% of a usage limit is used: ⚡ Lite or Cheap saves the rest`)
+  }
+  if (worst >= 95 && !warned.has('rl95')) {
+    warned.add('rl95')
+    $.ui.toast(`⛔ ${Math.round(worst)}% of a usage limit is used: finish the current step and hand off`)
+  }
+  if (beforeCompact && tokens && tokens < beforeCompact * 0.8) {
+    $.ui.toast(`🗜 Compacted: ${k(beforeCompact)} → ${k(tokens)} tokens`)
+    beforeCompact = 0
+  }
+}
+
+type Saved = { text: string; uses: number }
+const SEEDS: Saved[] = [
+  { text: "what's left? list every ask I made this session as DONE with evidence or OPEN", uses: 0 },
+  { text: 'commit and push what changed (files by name), bump the root pointer, post the shas on #41', uses: 0 },
+  { text: 'run only the tests this change touches and keep the output short', uses: 0 },
+  { text: "explain like I've never done it, numbered click-by-click steps: {box}", uses: 0 },
+  { text: 'use your skills: {box}', uses: 0 },
+]
+async function prompts($: any): Promise<Saved[]> {
+  const v = await $.store.get('prompts')
+  return Array.isArray(v) ? (v as Saved[]) : SEEDS
+}
+async function savePrompts($: any, list: Saved[]) {
+  await $.store.set('prompts', list)
+  await update($, prTick, n => n + 1)
+}
+async function usePrompt($: any, list: Saved[], text: string, send: boolean) {
+  let t = text
+  if (t.includes('{box}')) {
+    const box = (await $.prompt.read()).text.trim()
+    if (!box && send) return $.ui.toast('This prompt uses {box}: type something in the prompt box first')
+    t = t.replace('{box}', box)
+  }
+  await savePrompts($, list.map(p => (p.text === text ? { ...p, uses: p.uses + 1 } : p)))
+  if (send) await $.prompt.submit({ text: t, asUser: true })
+  else await $.prompt.fill({ text: t, mode: 'replace' })
+}
+
+// ---------- the band's second row and its questions ----------
+const COMPACT_KEEP = {
+  tasks: "Keep every ask Max made, verbatim, with DONE (evidence) or OPEN; decisions and why; file paths and commit shas; the exact next step. Drop tool output and finished detail.",
+  code: 'Keep file paths, function names, what the current change is for, test commands and their results, open bugs and the exact next step. Drop chatter and finished detail.',
+}
+
+// Returns the question row when the band is asking one, else undefined.
+export async function question($: any, els: any) {
+  const { Box, Text, Button } = els
+  const q = await read($, ask)
+  if (!q) return undefined
+  const tok = await read($, ctxTok)
+  const win = await read($, ctxWin)
+  const pct = win ? Math.round((tok / win) * 100) : 0
+  const no = <Button key="q-no" label="Cancel" onPress={() => update($, ask, () => '')} />
+  if (q === 'compact') {
+    const go = (how: 'tasks' | 'code') => async () => {
+      await update($, ask, () => '')
+      beforeCompact = tok
+      await $.command.run({ command: 'compact', args: COMPACT_KEEP[how] })
+    }
+    return (
+      <Box flexDirection="row" gap={1} flexWrap="wrap">
+        <Text>{pct < 30
+          ? `🗜 The chat is only ${pct}% full, so compacting saves little and Claude forgets detail. Compact anyway?`
+          : `🗜 Squash this chat (${k(tok)} tokens) into a summary? Claude keeps working but forgets detail.`}</Text>
+        <Button key="q-tasks" label="Keep tasks & decisions" onPress={go('tasks')} />
+        <Button key="q-code" label="Keep code details" onPress={go('code')} />
+        {no}
+      </Box>
+    )
+  }
+  const to = q.slice(5)
+  const set = (one: boolean) => async () => {
+    await update($, ask, () => '')
+    await update($, mode, () => to)
+    await update($, once, () => one)
+  }
+  return (
+    <Box flexDirection="row" gap={1} flexWrap="wrap">
+      <Text>{to === 'cheap'
+        ? `⚡ Cheap: Sonnet at low effort. Switching models makes the next message reread the chat (${k(tok)} tokens) without the cache discount, so it pays off most in a new or short chat.`
+        : `⚡ Lite: same model, low effort: shorter thinking on easy jobs. Hard jobs may come out worse.`}</Text>
+      <Button key="q-once" label="Just the next reply" onPress={set(true)} />
+      <Button key="q-on" label="Until I switch back" onPress={set(false)} />
+      {no}
+    </Box>
+  )
+}
+
+export async function toolButtons($: any, els: any) {
+  const { Button } = els
+  const m = await read($, mode)
+  const one = await read($, once)
+  const cap = await read($, capOn)
+  const next = m === 'full' ? 'lite' : m === 'lite' ? 'cheap' : 'full'
+  const label = m === 'full' ? '⚡ Full' : `⚡ ${m === 'lite' ? 'Lite' : 'Cheap'}${one ? ' (1 reply)' : ''}`
+  return [
+    <Button key="prompts" label="💬 Prompts" onPress={() => $.ui.open({ id: PROMPTS, title: 'Saved prompts' })} />,
+    <Button key="compact" label="🗜 Compact" onPress={() => update($, ask, () => 'compact')} />,
+    <Button key="mode" label={label} onPress={() => (next === 'full'
+      ? update($, mode, () => 'full').then(() => update($, once, () => false))
+      : update($, ask, () => `mode:${next}`))} />,
+    <Button key="cap" label={cap ? '✂ cap on' : '✂ cap off'} onPress={async () => {
+      await update($, capOn, x => !x)
+      await $.store.set('capOn', !cap)
+    }} />,
+  ]
+}
+
+export async function meter($: any, els: any) {
+  const { Box, Text } = els
+  const tok = await read($, ctxTok)
+  const win = await read($, ctxWin)
+  const lim = await read($, limits)
+  const worst = await read($, limitPct)
+  const cost = await read($, usd)
+  const done = await read($, lastDone)
+  const b = await read($, busy)
+  const t = await read($, now)
+  const saved = await read($, cutSaved)
+  const m = await read($, mode)
+  const pct = win ? Math.round((tok / win) * 100) : 0
+  const left = done ? CACHE_MIN - Math.floor((t - done) / 60000) : CACHE_MIN
+  const cache = b ? '🧊 cache: working' : done === 0 ? '' : left > 0 ? `🧊 cache ${left} min left` : `🧊 cache expired: next message rereads ~${k(tok)}`
+  return (
+    <Box flexDirection="row" gap={2} flexWrap="wrap">
+      {win > 0 && <Text color={pct >= 85 ? 'error' : pct >= 70 ? 'warning' : 'success'}>
+        🧠 {pct}% full ({k(tok)}/{k(win)}){pct >= 85 ? ' - 📦 hand off now' : ''}</Text>}
+      {lim !== '' && <Text color={worst >= 90 ? 'error' : worst >= 70 ? 'warning' : undefined}>⏳ {lim}</Text>}
+      {cost >= 0 && <Text dimColor>${cost.toFixed(2)}</Text>}
+      {cache !== '' && <Text color={!b && left <= 0 ? 'error' : !b && left <= 10 ? 'warning' : undefined} dimColor={b || left > 10}>{cache}</Text>}
+      {saved > 0 && <Text dimColor>✂ saved ~{k(saved)}</Text>}
+      {m !== 'full' && <Text color="warning">⚡ {m} mode on</Text>}
+    </Box>
+  )
+}

@@ -85,6 +85,7 @@ def export(repo: Path, vault: Path, depth: int = 3) -> dict:
             nodes.append(node)
         x += 420
     (vault / "fractal.canvas").write_text(json.dumps({"nodes": nodes, "edges": edges}, indent=1), encoding="utf-8")
+    db.close()                                               # on Windows an open index cannot be swapped by the next build
     return {"notes": len(done), "canvas_nodes": len(nodes), "says": len(said)}
 
 
@@ -108,7 +109,9 @@ def selftest() -> int:
     third = export(tmp, vault, 3)
     bad += ["a regenerated note lost what Max typed"] * ("say: the billing code" not in note.read_text(encoding="utf-8"))
     fractal.build(tmp)
-    bad += ["what Max typed is not on the card"] * ("= the billing code · " not in fractal.card(fractal.connect(tmp), "pkg03/"))
+    db = fractal.connect(tmp)
+    bad += ["what Max typed is not on the card"] * ("= the billing code · " not in fractal.card(db, "pkg03/"))
+    db.close()
     second = export(tmp, vault, 1)
     names = {p.name for p in vault.glob("*.md")}
     root = (vault / "_repo.md").read_text(encoding="utf-8")
