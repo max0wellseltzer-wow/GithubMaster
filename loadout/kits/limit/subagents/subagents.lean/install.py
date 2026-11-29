@@ -1,6 +1,7 @@
 """subagents.lean: two helper types that start small, because a helper's start is mostly its tool list.
 
     python <GithubMaster>/loadout/kits/limit/subagents/subagents.lean/install.py <repo>
+    python <GithubMaster>/loadout/kits/limit/subagents/subagents.lean/install.py <repo> --with-lean   # also lean-reader/-worker
     python install.py --selftest
 
 Copies lean-reader.md (Read, Grep, Glob, Bash; haiku) and lean-worker.md (+ Edit, Write; sonnet) into
@@ -12,7 +13,9 @@ median 3,515 units (1-hour cache writes 2x) against general-purpose 22,708, -85%
 (lean 3,492-6,003, general 22,080-30,966). Start 3,881 vs 16,394 tokens. Wide reading (14 files, sonnet lead,
 both helpers on haiku), 5 v 5: 5/5 each, median 27k v 50k units, -45%, no overlap. Not measured: a task that needs a tool
 the lean types lack (they cannot fetch the web or use MCP: pick general-purpose for those).
-Also apex-reader.md (haiku) and apex-worker.md (sonnet): the same tool lists with x-apex's steps, the default
+Since 2026-11-29 it installs only apex-reader.md (haiku) and apex-worker.md (sonnet) unless --with-lean is given:
+the lean pair did the same jobs and their descriptions cost ~80 tokens in every request. The bench arms that name
+lean-reader in their steps pass --with-lean. apex-reader.md and apex-worker.md: the same tool lists with x-apex's steps, the default
 helpers since 2026-11-29 (Max: "use x-apex for all subagents that do not need to do specific tasks a different
 workflow would be better at"). x-apex was cheapest per right answer on the 2026-11-28/29 bench as a whole preset;
 as a helper it is not yet measured on its own.
@@ -26,14 +29,16 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-AGENTS = ("lean-reader.md", "lean-worker.md", "apex-reader.md", "apex-worker.md")
+APEX = ("apex-reader.md", "apex-worker.md")
+LEAN = ("lean-reader.md", "lean-worker.md")
+AGENTS = APEX + LEAN
 
 
-def install(repo: Path) -> list:
+def install(repo: Path, with_lean: bool = False) -> list:
     dest = Path(repo).resolve() / ".claude" / "agents"
     dest.mkdir(parents=True, exist_ok=True)
     said = []
-    for name in AGENTS:
+    for name in APEX + (LEAN if with_lean else ()):
         target, source = dest / name, HERE / name
         if target.is_file() and target.read_text(encoding="utf-8") != source.read_text(encoding="utf-8"):
             said.append(f"kept       {target} (it differs from this piece's; not overwritten)")
@@ -53,9 +58,12 @@ def selftest() -> int:
     with tempfile.TemporaryDirectory() as t:
         repo = Path(t)
         install(repo)
+        assert all((repo / ".claude" / "agents" / n).is_file() for n in APEX)
+        assert not any((repo / ".claude" / "agents" / n).exists() for n in LEAN)     # lean pair only on --with-lean
+        install(repo, with_lean=True)
         assert all((repo / ".claude" / "agents" / n).is_file() for n in AGENTS)
         (repo / ".claude" / "agents" / "lean-reader.md").write_text("mine")
-        said = install(repo)
+        said = install(repo, with_lean=True)
         assert (repo / ".claude" / "agents" / "lean-reader.md").read_text() == "mine"   # never overwrite theirs
         assert any(line.startswith("kept") for line in said)
     print("selftest ok")
@@ -66,7 +74,7 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a == ["--selftest"]:
         sys.exit(selftest())
-    if not a or a[0].startswith("--"):
+    if not a or a[0].startswith("--") or set(a[1:]) - {"--with-lean"}:
         sys.exit(__doc__)
-    for line in install(Path(a[0])):
+    for line in install(Path(a[0]), with_lean="--with-lean" in a[1:]):
         print(line)
