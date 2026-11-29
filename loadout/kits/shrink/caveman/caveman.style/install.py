@@ -13,7 +13,12 @@ do everything step by step"). caveman.steps and then caveman@githubmaster (apps/
 hooks. An output style is one text in the system prompt, cached once, that replaces Concise instead of stacking
 on it, so nothing is left for it to disagree with. nearest: skills.skeleton (an output style for the fewest tool
 calls); delta: this one is about the reply a person reads, and keeps the coding instructions.
-Measured: see workshop/bench/usage.txt rows with arm "style-max" (chain exam with the steps sheet).
+Measured 2026-11-29 (chain_exam.py, sonnet, 11 replies in one session: reader-exam, reader-exam-2 and
+reader-exam-steps; 6 sessions per arm; rows in usage.txt, arm "style-max", repos in arms-style2): median $0.184
+($0.175-0.227) against lean-long's $0.164 ($0.153-0.173), +12%, every run but none under lean-long's dearest: a
+LOSS. Must-say 59/66 against 61/66; the three steps questions 16/18 against 18/18. In the same runs the
+third-party caveman (ultra) cost $0.152 (-7%, ranges overlap: a TIE, must-say 59/66, steps 18/18) and
+caveman@githubmaster $0.200 (+22%, a LOSS, must-say 53/66, steps 14/18). No preset uses this piece.
 Safe to run again.
 """
 
