@@ -1,0 +1,20 @@
+[
+ {
+  "gen": 1,
+  "child": "playoff_g1",
+  "parent": "playoff",
+  "parent_correct": 16,
+  "child_correct": 17,
+  "of": 18,
+  "kept": true
+ },
+ {
+  "gen": 2,
+  "child": "playoff_g2",
+  "parent": "playoff_g1",
+  "parent_correct": 17,
+  "child_correct": 18,
+  "of": 18,
+  "kept": true
+ }
+]

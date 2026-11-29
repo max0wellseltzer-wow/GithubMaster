@@ -1,0 +1,105 @@
+# stance|title|author|year|free legal text url, or - when only a description can be had
+prompt|Prompt Engineering for LLMs|John Berryman, Albert Ziegler|2024|-
+prompt|Prompt Engineering for Generative AI|James Phoenix, Mike Taylor|2024|-
+prompt|The Art of Prompt Engineering with ChatGPT|Nathan Hunter|2023|-
+prompt|Foundations of Large Language Models|Tong Xiao, Jingbo Zhu|2025|https://arxiv.org/abs/2501.09223
+prompt|Co-Intelligence|Ethan Mollick|2024|-
+same|AI Engineering|Chip Huyen|2024|-
+same|Designing Machine Learning Systems|Chip Huyen|2022|-
+same|Hands-On Large Language Models|Jay Alammar, Maarten Grootendorst|2024|-
+same|Build a Large Language Model (From Scratch)|Sebastian Raschka|2024|-
+same|LLM Engineer's Handbook|Paul Iusztin, Maxime Labonne|2024|-
+same|Building Applications with AI Agents|Michael Albada|2025|-
+same|AI Agents in Action|Micheal Lanham|2025|-
+same|Generative AI Design Patterns|Valliappa Lakshmanan, Hannes Hapke|2025|-
+same|Vibe Coding|Gene Kim, Steve Yegge|2025|-
+adjacent|Speech and Language Processing|Daniel Jurafsky, James Martin|2025|https://web.stanford.edu/~jurafsky/slp3/
+adjacent|Dive into Deep Learning|Aston Zhang et al.|2023|https://d2l.ai/chapter_attention-mechanisms-and-transformers/index.html
+adjacent|The Little Book of Deep Learning|Francois Fleuret|2023|https://fleuret.org/public/lbdl.pdf
+adjacent|Deep Learning|Ian Goodfellow, Yoshua Bengio, Aaron Courville|2016|-
+adjacent|Understanding Deep Learning|Simon Prince|2023|-
+adjacent|Reinforcement Learning: An Introduction|Richard Sutton, Andrew Barto|2018|-
+adjacent|Artificial Intelligence: A Modern Approach|Stuart Russell, Peter Norvig|2020|-
+adjacent|Information Theory, Inference, and Learning Algorithms|David MacKay|2003|https://www.inference.org.uk/itprnn/book.pdf
+adjacent|A Mathematical Theory of Communication|Claude Shannon|1948|https://people.math.harvard.edu/~ctm/home/text/others/shannon/entropy/entropy.pdf
+adjacent|Elements of Information Theory|Thomas Cover, Joy Thomas|2006|-
+adjacent|An Introduction to Kolmogorov Complexity and Its Applications|Ming Li, Paul Vitanyi|2019|-
+adjacent|The Information|James Gleick|2011|-
+adjacent|Data Compression Explained|Matt Mahoney|2013|https://mattmahoney.net/dc/dce.html
+adjacent|Operating Systems: Three Easy Pieces|Remzi and Andrea Arpaci-Dusseau|2018|https://pages.cs.wisc.edu/~remzi/OSTEP/vm-beyondphys-policy.pdf
+adjacent|Computer Systems: A Programmer's Perspective|Randal Bryant, David O'Hallaron|2015|-
+adjacent|Computer Architecture: A Quantitative Approach|John Hennessy, David Patterson|2017|-
+adjacent|Designing Data-Intensive Applications|Martin Kleppmann|2017|-
+adjacent|Systems Performance|Brendan Gregg|2020|-
+adjacent|Site Reliability Engineering|Betsy Beyer et al.|2016|https://sre.google/sre-book/eliminating-toil/
+adjacent|High Performance Browser Networking|Ilya Grigorik|2013|https://hpbn.co/primer-on-latency-and-bandwidth/
+adjacent|Programming as Theory Building|Peter Naur|1985|https://pages.cs.wisc.edu/~remzi/Naur.pdf
+adjacent|The Locality Principle|Peter Denning|2005|https://denninginstitute.com/pjd/PUBS/CACMcols/cacmJul05.pdf
+spirit|The Art of Unix Programming|Eric Raymond|2003|http://www.catb.org/~esr/writings/taoup/html/ch01s06.html
+spirit|The Unix Programming Environment|Brian Kernighan, Rob Pike|1984|-
+spirit|The Practice of Programming|Brian Kernighan, Rob Pike|1999|-
+spirit|Programming Pearls|Jon Bentley|1999|-
+spirit|A Philosophy of Software Design|John Ousterhout|2018|-
+spirit|The Pragmatic Programmer|David Thomas, Andrew Hunt|2019|-
+opposite|The Mythical Man-Month|Frederick Brooks|1995|https://www.cs.unc.edu/techreports/86-020.pdf
+spirit|Working Effectively with Legacy Code|Michael Feathers|2004|-
+spirit|Thinking Forth|Leo Brodie|1984|http://thinking-forth.sourceforge.net/thinking-forth-ans.pdf
+spirit|Shape Up|Ryan Singer|2019|https://basecamp.com/shapeup/0.3-chapter-01
+spirit|Getting Real|37signals|2006|https://basecamp.com/gettingreal/01.1-what-is-getting-real
+spirit|Structure and Interpretation of Computer Programs|Harold Abelson, Gerald Sussman|1996|-
+adjacent|Algorithms to Live By|Brian Christian, Tom Griffiths|2016|-
+adjacent|How to Solve It|George Polya|1945|-
+adjacent|Thinking, Fast and Slow|Daniel Kahneman|2011|-
+adjacent|The Sciences of the Artificial|Herbert Simon|1969|-
+adjacent|Administrative Behavior|Herbert Simon|1947|-
+adjacent|Thinking in Systems|Donella Meadows|2008|-
+adjacent|The Goal|Eliyahu Goldratt|1984|-
+adjacent|The Principles of Product Development Flow|Donald Reinertsen|2009|-
+adjacent|Toyota Production System|Taiichi Ohno|1988|-
+adjacent|Lean Thinking|James Womack, Daniel Jones|1996|-
+adjacent|Out of the Crisis|W. Edwards Deming|1982|-
+opposite|The Principles of Scientific Management|Frederick Taylor|1911|https://www.gutenberg.org/cache/epub/6435/pg6435.txt
+opposite|The Coal Question|William Stanley Jevons|1865|https://www.econlib.org/library/YPDBooks/Jevons/jvnCQ.html
+opposite|Parkinson's Law|C. Northcote Parkinson|1957|-
+spirit|Subtract: The Untapped Science of Less|Leidy Klotz|2021|-
+spirit|The Laws of Simplicity|John Maeda|2006|-
+spirit|Essentialism|Greg McKeown|2014|-
+spirit|Deep Work|Cal Newport|2016|-
+spirit|Four Thousand Weeks|Oliver Burkeman|2021|-
+spirit|Walden|Henry David Thoreau|1854|https://www.gutenberg.org/cache/epub/205/pg205.txt
+spirit|Small Is Beautiful|E. F. Schumacher|1973|-
+spirit|Tao Te Ching|Laozi, trans. James Legge|1891|https://www.gutenberg.org/cache/epub/216/pg216.txt
+spirit|Meditations|Marcus Aurelius|180|https://www.gutenberg.org/cache/epub/2680/pg2680.txt
+spirit|The Art of War|Sun Tzu, trans. Lionel Giles|1910|https://www.gutenberg.org/cache/epub/132/pg132.txt
+spirit|Discourse on the Method|Rene Descartes|1637|https://www.gutenberg.org/cache/epub/59/pg59.txt
+opposite|Phaedrus|Plato, trans. Benjamin Jowett|1892|https://www.gutenberg.org/cache/epub/1636/pg1636.txt
+spirit|The Enchiridion|Epictetus|135|https://www.gutenberg.org/cache/epub/45109/pg45109.txt
+spirit|The Elements of Style|William Strunk|1918|https://www.gutenberg.org/cache/epub/37134/pg37134.txt
+spirit|On Writing Well|William Zinsser|1976|-
+spirit|Style: Lessons in Clarity and Grace|Joseph Williams|1981|-
+spirit|Simple and Direct|Jacques Barzun|1975|-
+spirit|Several Short Sentences About Writing|Verlyn Klinkenborg|2012|-
+spirit|The Visual Display of Quantitative Information|Edward Tufte|1983|-
+spirit|Don't Make Me Think|Steve Krug|2000|-
+adjacent|How to Read a Book|Mortimer Adler, Charles Van Doren|1940|-
+adjacent|Make It Stick|Peter Brown, Henry Roediger, Mark McDaniel|2014|-
+adjacent|Peak|Anders Ericsson, Robert Pool|2016|-
+adjacent|Mastery|George Leonard|1991|-
+adjacent|The Art of Learning|Josh Waitzkin|2007|-
+adjacent|Ultralearning|Scott Young|2019|-
+adjacent|The Art of Doing Science and Engineering|Richard Hamming|1997|-
+spirit|Zen and the Art of Motorcycle Maintenance|Robert Pirsig|1974|-
+spirit|Godel, Escher, Bach|Douglas Hofstadter|1979|-
+spirit|The Society of Mind|Marvin Minsky|1986|-
+spirit|Surfaces and Essences|Douglas Hofstadter, Emmanuel Sander|2013|-
+opposite|Antifragile|Nassim Taleb|2012|-
+opposite|Fooled by Randomness|Nassim Taleb|2001|-
+opposite|The Logic of Scientific Discovery|Karl Popper|1934|-
+adjacent|Superforecasting|Philip Tetlock, Dan Gardner|2015|-
+opposite|The Scout Mindset|Julia Galef|2021|-
+opposite|Human Compatible|Stuart Russell|2019|-
+opposite|The Alignment Problem|Brian Christian|2020|-
+opposite|The Shallows|Nicholas Carr|2010|-
+opposite|Bullshit Jobs|David Graeber|2018|-
+adjacent|Cybernetics|Norbert Wiener|1948|-
+adjacent|The Beginning of Infinity|David Deutsch|2011|-

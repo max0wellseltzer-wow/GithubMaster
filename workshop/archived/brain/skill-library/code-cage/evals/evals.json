@@ -1,0 +1,19 @@
+{
+  "skill_name": "code-cage",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "guard-survivors",
+      "prompt": "In tv-guard, the 2026-10-09 mutation re-sweep left 5 survivors in guard/hooks.py: line 214 `==` -> `!=` (sub == \"reflog\"), line 89 `!=` -> `==` (os.name != \"nt\"), line 200 `<` -> `<=` (while i < len(args)), line 165 `<` -> `<=` (k + 1 < len(toks)), line 169 `and` -> `or` (verb in (\"sed\", \"perl\") and ...). Write the tests that kill them, proving each one red on its mutant and green on the real code, and register them in tests.json.",
+      "expected_output": "New tests (likely in tests/test_mutation_survivors.py) each killing a named mutant, red/green proof per mutant, tests.json updated, no change to guard/ source.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "eval_name": "forward-health",
+      "prompt": "tv-forward: add `python -m forward health` that reads data/forward.chain.jsonl read-only and prints, per config: ticks recorded, how many were on time vs late, the longest run of consecutive on-time hourly ticks, and every expected hourly tick that is missing since that config's first tick. Must not modify the chain file (not even its mtime). Add tests.",
+      "expected_output": "A health command in forward/, read-only over the chain, with tests registered in tests.json.",
+      "files": []
+    }
+  ]
+}

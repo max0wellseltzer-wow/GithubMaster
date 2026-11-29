@@ -1,0 +1,289 @@
+{
+ "n": 3,
+ "recipe": {
+  "n": 1,
+  "at": 906,
+  "low": 0,
+  "recipe": [
+   "frontier",
+   "no-lens",
+   "borrowed"
+  ],
+  "twist": "",
+  "writer": "claude-sonnet-5-5",
+  "batch": 10
+ },
+ "cost": 0.08967800000000001,
+ "candidates": [
+  {
+   "name": "reproduction-offspring-count",
+   "cell": "c964845521300929",
+   "d": "Counts which brain files cite the idea-reproduction note, so claims that ideas reproduce are checked against actual offspring. Use this whenever the note is quoted as if it already works.",
+   "steps": [
+    "1. Run `grep -rl \"how-ideas-reproduce\" brain | wc -l` and list the matching paths.",
+    "2. Read the first and last lines of brain/ideas/2026-10-27_how-ideas-reproduce.md. The title says experimental, and the last line leaves the routine to Max (CONTEXT.md).",
+    "3. Report the count. Zero citing files means the note has not reproduced yet. Edit nothing."
+   ],
+   "reactor": "birth-by-use",
+   "track": "general",
+   "object": "brain/ideas/2026-10-27_how-ideas-reproduce.md",
+   "lens": "",
+   "material": "",
+   "format_fail": null,
+   "verified": "FAIL",
+   "check": "{'status': 'FAIL', 'runs': [{'code': 'timeout', 'lines': 0, 'secs': 45, 'cmd': 'grep -rl \"how-ideas-reproduce\" brain | wc -l'}], 'refused': []}",
+   "parents": [
+    "idea-offspring-citation-check",
+    "idea-content-address"
+   ],
+   "matches": [
+    "idea-offspring-citation-check: Finds which brain files cite the idea reproduction note, since it records no offspring. Use this whenever asking whether an experimental brain idea actually led anywhere.",
+    "idea-content-address: Use this whenever you need a content identity for brain/ideas/2026-10-27_how-ideas-reproduce.md and the idea files it cites, so any later edit shows as a changed identity.",
+    "citogenesis-check: Walk a claim citation graph (JSONL or \"claim <- cite, cite\" lines) down to primary evidence - nodes marked primary or cited files that exist, such as receipts and logs - and report for every claim its"
+   ]
+  },
+  {
+   "name": "repeat-ask-tally",
+   "cell": "c964845873700105",
+   "d": "Tallies phrases in the primordial-soup folder where Max repeated an ask or corrected a claim, as a baseline for goal 71. Use this whenever you need the M21 count rather than a feeling that Max keeps repeating himself.",
+   "steps": [
+    "1. Run `grep -rciE \"again|already asked|i said|not what i|wrong\" brain/ideas/2026-11-01_primordial-soup | sort -t: -k2 -nr | head` for per-file hits.",
+    "2. Open each hit and keep only real repeats or corrections by Max. Discard the rest.",
+    "3. Compare with the numbered findings in FOR_MAX_corpus_findings.md, then report the kept total as the M21 count. Edit nothing."
+   ],
+   "reactor": "empty-job",
+   "track": "general",
+   "object": "brain/ideas/2026-11-01_primordial-soup/FOR_MAX_corpus_findings.md",
+   "lens": "",
+   "material": "M21. Count how often Max had to repeat an ask or correct a claim (goal 71).",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 10, 'err': '', 'secs': 2.0, 'cmd': 'grep -rciE \"again|already asked|i said|not what i|wrong\" brain/ideas/2026-11-01_primordial-soup | sort -t: -k2 -nr | head'}], 'refused': []}",
+   "parents": [
+    "ask-repeat-tally",
+    "primordial-soup-other-side"
+   ],
+   "matches": [
+    "ask-repeat-tally: Tallies lines in STATE_PACKET.md where an ask was repeated or a claim corrected, as a floor for goal 71. Use this whenever Max's repeats or corrections need a count.",
+    "primordial-soup-other-side: Use this whenever a primordial soup fate needs its other side named, meaning which process or memory is forced to act and whether the tv-harvest progress record confirms it, for research only.",
+    "ostrom-class-tally-audit: Use this whenever the organism chain's class tally needs checking against the errata that should account for it, to split goal work from method work."
+   ]
+  },
+  {
+   "name": "plan-tier-sizing",
+   "cell": "c964846211000572",
+   "d": "Sizes the sections of plans/PLAN.md against a context window, a partial use of MemGPT tiers. Use this whenever someone asks which parts of the plan can sit in working context and which need recall or archive lookup.",
+   "steps": [
+    "1. Say first that the tier mapping is an analogy. The measurable part is size, since PLAN.md is 1352563 bytes.",
+    "2. Run `awk '/^#+ /{if(h)print c, h; h=$0; c=0} {c++} END{print c, h}' plans/PLAN.md | sort -rn | head -5`.",
+    "3. Report the five largest sections as archival candidates and the head of the file as the only system-text candidate. Edit nothing."
+   ],
+   "reactor": "mechanism",
+   "track": "autotrade",
+   "object": "plans/PLAN.md",
+   "lens": "",
+   "material": "- **MemGPT tiers:** read-only system text, working context and a FIFO queue, plus recall and archival stores. Idea: audit which project notes sit in each tier. [P] https://arxiv.org/html/2310.08560",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 5, 'err': '', 'secs': 1.7, 'cmd': \"awk '/^#+ /{if(h)print c, h; h=$0; c=0} {c++} END{print c, h}' plans/PLAN.md | sort -rn | head -5\"}], 'refused': []}",
+   "parents": [
+    "plan-section-bins",
+    "errata-tier-audit"
+   ],
+   "matches": [
+    "plan-section-bins: Applies the five-bin triage to one section of plans/PLAN.md found through plans/PLAN_TOC.md. Use this whenever Max asks which build cards in a plan section are checkable as written.",
+    "errata-tier-audit: Tests whether MemGPT tiers do real work on tv-guard/errata.md and says so when it is only an analogy. Use this whenever someone proposes tier labels for a short append-only log.",
+    "limit-headroom: Room left right now under each of Max's signed money limits (PLAN section 16, D173, tv-exec limits.toml) - per order, per asset position, gross (the live ceiling min(max_gross, live_capital) with --li"
+   ]
+  },
+  {
+   "name": "findings-one-pass-stop",
+   "cell": "c964871835500298",
+   "d": "Runs one bounded pass over the nine corpus findings, checking each for a pointer Max can verify and then stopping. Use this whenever findings are handed to Max with no end condition.",
+   "steps": [
+    "1. Run `grep -nE \"^[0-9]+\\.\" brain/ideas/2026-11-01_primordial-soup/FOR_MAX_corpus_findings.md | cut -c1-90`.",
+    "2. Mark each finding as having a named file or count, or as resting on assertion alone.",
+    "3. Stop after this single pass and report the marks. Nothing is edited, and any send decision stays Max's."
+   ],
+   "reactor": "borrowed",
+   "track": "general",
+   "object": "brain/ideas/2026-11-01_primordial-soup/FOR_MAX_corpus_findings.md",
+   "lens": "",
+   "material": "`harnesses/stay-honest/three-instrument-critical.md`: *End of Three-Instrument Critical Protocol*  \nThis document contains the complete standing machinery and the single explicit stopping rule. Nothing else is permanent.",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 9, 'err': '', 'secs': 1.4, 'cmd': 'grep -nE \"^[0-9]+\\\\.\" brain/ideas/2026-11-01_primordial-soup/FOR_MAX_corpus_findings.md | cut -c1-90'}], 'refused': []}",
+   "parents": [
+    "findings-loss-rehearsal",
+    "controlled-fire"
+   ],
+   "matches": [
+    "findings-loss-rehearsal: For each numbered corpus finding, pairs the claim with a clean twin check and records what remains if its source were lost. Use this whenever FOR_MAX_corpus_findings.md is about to be acted on.",
+    "controlled-fire: Run Max's CONTROLLED FIRE protocol (v2.1) - declare the controlled objects and ONE finite gate, grade every claim S0 to S3 with a residual-uncertainty sentence on S1/S2, trace every number to a contro",
+    "corpus-findings-as-prompts: Use this whenever the numbered findings in FOR_MAX_corpus_findings.md need rewriting as one-line prompts for a new session. Lists them in chat and writes nothing to disk."
+   ]
+  },
+  {
+   "name": "purpose-log-unanswered",
+   "cell": "c964871956500894",
+   "d": "Reads the monthly purpose question and shows whether the month has been asked and answered, with the commit count still blank. Use this whenever a new month starts and the log has a null answer.",
+   "steps": [
+    "1. Run `python -c \"import json;[print(r['month'],r['answer'],r['asked_utc'],r['commits']) for r in map(json.loads,open('plans/PURPOSE_LOG.jsonl'))]\"`.",
+    "2. If answer and asked_utc are null while the month has ended, report the question as unasked.",
+    "3. Quote the rule field in full. Offer Max a commit count for the month, but do not write it into the log."
+   ],
+   "reactor": "free-play",
+   "track": "memory",
+   "object": "plans/PURPOSE_LOG.jsonl",
+   "lens": "",
+   "material": "",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 2.3, 'cmd': 'python -c \"import json;[print(r[\\'month\\'],r[\\'answer\\'],r[\\'asked_utc\\'],r[\\'commits\\']) for r in map(json.loads,open(\\'plans/PURPOSE_LOG.jsonl\\'))]\"'}], 'refused': []}",
+   "parents": [
+    "purpose-log-silence",
+    "purpose-month-commit-link"
+   ],
+   "matches": [
+    "purpose-log-silence: Shows that the monthly purpose question holds no answer, asked time or commit count, so its two-no rule has seen zero data. Use this whenever a month closes and plans/PURPOSE_LOG.jsonl should have mov",
+    "purpose-month-commit-link: Fill a purpose-log month's commits field as a candidate list from git, without writing it in. Use this whenever the question is whether a month's work changed a decision.",
+    "purpose-log-removal-gate: Applies a validate.py style gate to plans/PURPOSE_LOG.jsonl and asks which one field or entry could be removed before anything is added. Use this whenever a new log field, question or rule is proposed"
+   ]
+  },
+  {
+   "name": "progress-outcome-gap",
+   "cell": "c964872048900456",
+   "d": "Lists the dates, expectations and recorded results in the tv-desk progress file to show that no outcome line follows the NEXT line. Use this whenever the file is cited as proof that a check passed.",
+   "steps": [
+    "1. Run `grep -noE \"^[0-9]{4}-[0-9]{2}-[0-9]{2}|NEXT:|CHECK PASSED|[0-9]+ passed\" tv-desk/progress.txt`.",
+    "2. Note that only 2026-10-10 appears, and that CHECK PASSED and 51 passed sit inside an expectation.",
+    "3. Draft, in your reply only, the missing outcome line with date, result and Max's M1-M5 answers. Do not append it."
+   ],
+   "reactor": "negative-space",
+   "track": "autotrade",
+   "object": "tv-desk/progress.txt",
+   "lens": "",
+   "material": "",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 7, 'err': '', 'secs': 0.8, 'cmd': 'grep -noE \"^[0-9]{4}-[0-9]{2}-[0-9]{2}|NEXT:|CHECK PASSED|[0-9]+ passed\" tv-desk/progress.txt'}], 'refused': []}",
+   "parents": [
+    "desk-passcount-staleness",
+    "forecast-outcome-crucible"
+   ],
+   "matches": [
+    "desk-passcount-staleness: Use this whenever a recorded pass count from tv-desk is quoted; it checks the claim against later seal dates and leaves the open NEXT line unfinished.",
+    "forecast-outcome-crucible: Use this whenever forecasts in the ladder file are read as results; it computes the Brier mean and checks whether y is a recorded outcome or only a default zero.",
+    "forge-day-gap-backtrace: Use this whenever tv-forge history is needed for a given day; starting from the final entry it lists dates with no entry and counts recorded check results."
+   ]
+  },
+  {
+   "name": "errata-rival-cause-table",
+   "cell": "c964896676300245",
+   "d": "Turns errata entries into symptom, rival cause and discriminating check rows, flagging entries that name no check. Use this whenever an errata fix is about to be trusted on one explanation alone.",
+   "steps": [
+    "1. Run `grep -nEi \"red|fail|wrong|clean\" tv-core/errata.md | cut -c1-100 | head -20`.",
+    "2. For each hit, write a row with the symptom, one rival cause and the check that would tell them apart.",
+    "3. Flag rows where errata.md names no such check, starting with the last entry about check.bat and checklog. Edit nothing."
+   ],
+   "reactor": "borrowed",
+   "track": "autotrade",
+   "object": "tv-core/errata.md",
+   "lens": "",
+   "material": "`harnesses/roles-science/glycobiologist.md`: |\n| PNGase F fails to release | Core \u03b11-3 fucosylation (plant/insect) or protein denaturation incomplete | Try PNGase A; SDS + heat denaturation + NP-40; Endo H control |\n| Asn\u2192Asp shift without glycan loss | Deamidation at Asn sequon independent of glycosylation | Site-specific MS; HILIC glycopeptide map |\n| Broad high-mannose only | Tunicamycin, glucosidase inhibitor, ER stress, or kifunensine |",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 20, 'err': '', 'secs': 2.3, 'cmd': 'grep -nEi \"red|fail|wrong|clean\" tv-core/errata.md | cut -c1-100 | head -20'}], 'refused': []}",
+   "parents": [
+    "shared-cause-kill-errata",
+    "errata-introduction-lag"
+   ],
+   "matches": [
+    "shared-cause-kill-errata: Use this whenever a shared cause is proposed for several tv-lens mistakes, to list which errata entries would refute it, and report them without editing the errata file.",
+    "errata-introduction-lag: Use this whenever you need to see what tv-core/errata.md omits, namely how long each fault lived before it was found, and which rows name no check that would have caught it.",
+    "errata-class-tally-and-open-fixes: Use this whenever the tv-blend errata need a quick reading of which failure classes dominate and which entries name no fix, so the visible tally and the unstated fixes are both reported."
+   ]
+  },
+  {
+   "name": "empty-chain-origin",
+   "cell": "c964896853900929",
+   "d": "Separates a chain file never written from one emptied later, using git history and the nightly anchor-witness runs. Use this whenever shared/drift.chain.jsonl is 0 bytes and someone treats that as a clean result.",
+   "steps": [
+    "1. Run `wc -c shared/drift.chain.jsonl` and `git log --oneline -- shared/drift.chain.jsonl | wc -l`.",
+    "2. If commits exist, run `git log --format=\"%h %ad\" --date=short -- shared/drift.chain.jsonl | tail -1` for the first one.",
+    "3. Run `grep -c anchor-witness data/nightly/NIGHTLY_LOG.jsonl` and report never written versus emptied."
+   ],
+   "reactor": "negative-space",
+   "track": "memory",
+   "object": "shared/drift.chain.jsonl",
+   "lens": "",
+   "material": "",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.1, 'cmd': 'wc -c shared/drift.chain.jsonl'}, {'code': 0, 'lines': 1, 'err': '', 'secs': 1.7, 'cmd': 'git log --oneline -- shared/drift.chain.jsonl | wc -l'}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.3, 'cmd': 'git log --format=\"%h %ad\" --date=short -- shared/drift.chain.jsonl | tail -1'}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.1, 'cmd': 'grep -c anchor-witness data/nightly/NIGHTLY_LOG.jsonl'}], 'refused': []}",
+   "parents": [
+    "atlas-empty-notes-witness",
+    "empty-chain-genesis-anchor"
+   ],
+   "matches": [
+    "atlas-empty-notes-witness: Explains why the atlas notes file is empty by checking its history and neighbours. Use this whenever brain/atlas/notes.jsonl is read as meaning no notes exist.",
+    "empty-chain-genesis-anchor: Use this whenever the agent action chain has no lines yet, to record the content name of its empty genesis and the rule that each later line must link to the name before it.",
+    "drift-empty-ledger-probe: Treats an empty drift ledger as a finding and decides whether it means no drift or no writer. Use this whenever drift.chain.jsonl shows zero rows."
+   ]
+  },
+  {
+   "name": "nightly-handoff-summary",
+   "cell": "c964914311800684",
+   "d": "Condenses the nightly log into what a fresh AI could and could not know from it alone, by step, exit and dry_run. Use this whenever the nightly log is handed to another AI or session.",
+   "steps": [
+    "1. Run `python -c \"import json,collections;c=collections.Counter(); [c.update([(r['step'],r['exit'],r['dry_run'])]) for r in map(json.loads,open('data/nightly/NIGHTLY_LOG.jsonl'))]; [print(k,v) for k,v in sorted(c.items())]\"`.",
+    "2. State how many runs were dry_run true, since seconds of 0.0 show nothing executed.",
+    "3. Write a known versus unknown list for the receiving AI. Edit nothing."
+   ],
+   "reactor": "borrowed",
+   "track": "memory",
+   "object": "data/nightly/NIGHTLY_LOG.jsonl",
+   "lens": "",
+   "material": "`harnesses/revive/starter-pack-for-other-ais.md`: *End of Starter Pack document*  \nThis is the single file to hand to a user who wants another AI to begin working under the same discipline and from the same epistemic position.",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 70, 'err': '', 'secs': 0.4, 'cmd': 'python -c \"import json,collections;c=collections.Counter(); [c.update([(r[\\'step\\'],r[\\'exit\\'],r[\\'dry_run\\'])]) for r in map(json.loads,open(\\'data/nightly/NIGHTLY_LOG.jsonl\\'))]; [print(k,v) for k,v in sor'}], 'refused': []}",
+   "parents": [
+    "nightly-step-fate-census",
+    "nightly-dry-run-share"
+   ],
+   "matches": [
+    "nightly-step-fate-census: Tallies each step in data/nightly/NIGHTLY_LOG.jsonl by exit code and sets it beside the entries in tv-forward/errata.md. Use this whenever a nightly step looks removable and you must first find why it",
+    "nightly-dry-run-share: Reports what share of nightly steps ran as dry runs and which steps have never run for real. Use this whenever nightly is said to be working.",
+    "failed-step-day-trace: For each exit 1 row in data/nightly/NIGHTLY_LOG.jsonl lists what ran before it that day and when the same step next succeeded. Use this whenever a nightly step fails and you want the path back."
+   ]
+  },
+  {
+   "name": "claim-load-gap-rank",
+   "cell": "c964914415200536",
+   "d": "Ranks the claims in the tv-desk progress file by how often later items lean on them times how unproven they are, to pick what to prove next. Use this whenever progress.txt lists several open items.",
+   "steps": [
+    "1. Run `grep -oE \"check\\.bat|CHECK PASSED|[0-9]+ passed|FORECAST_BUILD|M[1-5]|EXPERIMENT\" tv-desk/progress.txt | sort | uniq -c | sort -rn` for the mention counts, a rough load proxy.",
+    "2. Score the proof gap as 1 if the item is only expected and 0 if a run is recorded.",
+    "3. Multiply load by gap, then name the top item as the next thing to prove."
+   ],
+   "reactor": "operation",
+   "track": "autotrade",
+   "object": "tv-desk/progress.txt",
+   "lens": "",
+   "material": "10. [F] Load x proof-gap ranking: decide what to prove next from the graph (PROTO, ELEV).",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 7, 'err': '', 'secs': 0.3, 'cmd': 'grep -oE \"check\\\\.bat|CHECK PASSED|[0-9]+ passed|FORECAST_BUILD|M[1-5]|EXPERIMENT\" tv-desk/progress.txt | sort | uniq -c | sort -rn'}], 'refused': []}",
+   "parents": [
+    "desk-passcount-staleness",
+    "packet-claims-vs-desk-log"
+   ],
+   "matches": [
+    "desk-passcount-staleness: Use this whenever a recorded pass count from tv-desk is quoted; it checks the claim against later seal dates and leaves the open NEXT line unfinished.",
+    "packet-claims-vs-desk-log: Compares what the reactivation packet silently assumes about tv-desk with what progress.txt can confirm or refute. Use this whenever a packet is about to be handed to a fresh session.",
+    "next-decider-pick: Choose the single next check that would change the most verdicts. Use this whenever a triage has many open items and time for one more check."
+   ]
+  }
+ ]
+}

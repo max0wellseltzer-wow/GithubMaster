@@ -1,0 +1,23 @@
+{
+ "t": 1792606127,
+ "configs": {
+  "final": {
+   "every/heldout": "7 13 40",
+   "every/dev": "9 13 18",
+   "every/creative": "10 12 14",
+   "custom/heldout": "8 13 45",
+   "thin_top6": 6,
+   "thin_ranks": {
+    "simplify": 1,
+    "code-review": 2,
+    "dataviz": 13,
+    "security-review": 1,
+    "init": 24,
+    "loop": 4,
+    "keybindings-help": 1,
+    "update-config": 1
+   },
+   "F4_with_word": 0.226
+  }
+ }
+}
