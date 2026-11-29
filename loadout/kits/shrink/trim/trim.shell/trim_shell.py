@@ -14,6 +14,7 @@ The bytes are one call away: the same command with ` # all` on the end passes wh
 
 import json
 import re
+import os
 import shlex
 import sys
 from pathlib import Path
@@ -36,6 +37,8 @@ def printed(command: str, cwd: str) -> Path | None:
     if re.search(r"[|;&<>`#\n]|\$\(", rest.replace("1,$p", "")):
         return None
     try:
+        if os.name == "nt":   # shlex drops a Windows path's backslashes (C:\Users\x.py would become C:Usersx.py)
+            rest = rest.replace("\\", "/")
         words = shlex.split(rest)
         where = Path(cwd) if cwd else Path(shlex.split(lead.group(1))[0] if lead else ".")  # Claude Code's cwd already has the cd
     except ValueError:

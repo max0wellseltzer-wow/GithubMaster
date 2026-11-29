@@ -1,0 +1,39 @@
+day, sessions, median first request, min, max
+2026-10-05 4 68174 45263 73596
+2026-10-07 2 54771 54349 55194
+2026-10-09 3 55035 54176 60918
+2026-10-11 2 62110 61812 62409
+2026-10-12 1 61004 61004 61004
+2026-10-13 1 64038 64038 64038
+2026-10-17 2 107683 66804 148562
+2026-10-19 3 87028 82510 88571
+2026-10-20 1 81371 81371 81371
+2026-10-21 1 80512 80512 80512
+2026-10-22 4 77520 75446 79006
+2026-10-23 7 80347 65032 100587
+2026-10-24 7 56396 0 61872
+2026-10-25 5 53554 39555 56628
+2026-10-26 44 35155 35007 53958
+2026-10-27 12 49706 35510 64312
+2026-10-28 4 46984 43963 63534
+2026-10-29 5 50093 49805 50344
+2026-10-30 19 37056 23523 56119
+2026-10-31 7 18738 16484 40647
+2026-11-01 4 16800 12252 19302
+
+newest 15: day, time, session, tokens, first-user chars, model, biggest opening attachments in characters
+2026-10-30 20:24 436b9a9d 40073 217 claude-opus-5-5 [('prompt_snapshot', 11422), ('instructions', 8935), ('skill_listing', 4570), ('agent_listing_delta', 4013), ('deferred_tools_delta', 3392)]
+2026-10-30 20:29 0f4cbdd9 37056 200 claude-opus-5-5 [('instructions', 8935), ('prompt_snapshot', 7048), ('skill_listing', 4570), ('agent_listing_delta', 4013), ('deferred_tools_delta', 3316)]
+2026-10-30 20:44 d0de2dda 37152 217 claude-opus-5-5 [('instructions', 8935), ('prompt_snapshot', 7048), ('skill_listing', 4570), ('agent_listing_delta', 4013), ('deferred_tools_delta', 3316)]
+2026-10-30 22:28 1dc5b89b 37335 416 claude-opus-5-5 [('instructions', 8935), ('prompt_snapshot', 8170), ('skill_listing', 4570), ('agent_listing_delta', 4013), ('deferred_tools_delta', 3500)]
+2026-10-31 04:49 0219dacf 40647 1886 claude-opus-5-5 [('instructions', 8850), ('prompt_snapshot', 7048), ('skill_listing', 4570), ('agent_listing_delta', 4013), ('deferred_tools_delta', 3398)]
+2026-10-31 05:08 b8d0643a 37441 179 claude-opus-5-5 [('instructions', 8850), ('prompt_snapshot', 7048), ('skill_listing', 4570), ('agent_listing_delta', 4013), ('deferred_tools_delta', 3398)]
+2026-10-31 05:51 b8ac0e3c 36501 2154 claude-opus-5-5 [('instructions', 8850), ('prompt_snapshot', 7048), ('skill_listing', 4570), ('agent_listing_delta', 4013), ('hook_success', 2293)]
+2026-10-31 06:09 3c62a5d0 16484 26 claude-opus-5-5 [('instructions', 8954), ('prompt_snapshot', 5870), ('agent_listing_delta', 2889), ('hook_success', 2375), ('session_context', 2182)]
+2026-10-31 22:26 946c83a1 18738 217 claude-opus-5-5 [('instructions', 10549), ('prompt_snapshot', 6372), ('agent_listing_delta', 3913), ('hook_success', 2336), ('skill_listing', 1171)]
+2026-10-31 23:27 4723a0fd 18235 726 claude-opus-5-5 [('instructions', 10549), ('prompt_snapshot', 6274), ('agent_listing_delta', 3913), ('skill_listing', 1171), ('hook_cancelled', 558)]
+2026-10-31 23:27 8f43baf2 18235 726 claude-opus-5-5 [('instructions', 10549), ('prompt_snapshot', 6274), ('agent_listing_delta', 3913), ('skill_listing', 1171), ('hook_cancelled', 558)]
+2026-11-01 00:42 a18b5c5f 19302 54 claude-opus-5-5 [('instructions', 10549), ('prompt_snapshot', 9940), ('agent_listing_delta', 3913), ('hook_success', 2262), ('skill_listing', 1171)]
+2026-11-01 04:52 0f77bdf2 17817 217 claude-opus-5-5 [('instructions', 10549), ('prompt_snapshot', 6274), ('hook_success', 2258), ('session_context', 329), ('credential_org', 86)]
+2026-11-01 13:59 da4dfb85 15783 217 claude-opus-5-5 [('prompt_snapshot', 6274), ('instructions', 4136), ('hook_success', 1292), ('session_context', 329), ('credential_org', 86)]
+2026-11-01 17:22 25538050 12252 343 claude-opus-5-5 [('agent_listing_delta', 8386), ('skill_listing', 7898), ('prompt_snapshot', 5534), ('instructions', 4136), ('hook_success', 1294)]

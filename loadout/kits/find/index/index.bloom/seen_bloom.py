@@ -87,6 +87,12 @@ def save(path: Path, kept: dict) -> None:
     out = {**kept, "filters": [{**f, "bits": base64.b64encode(bytes(f["bits"])).decode()} for f in kept["filters"]]}
     whole = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     whole.write_text(json.dumps(out), encoding="utf-8")
+    for _ in range(200):          # Windows: a replace while another hook reads the file is PermissionError; wait it out
+        try:
+            os.replace(whole, path)
+            return
+        except PermissionError:
+            time.sleep(0.01)
     os.replace(whole, path)
 
 
@@ -98,7 +104,7 @@ def lock(path: Path) -> Path | None:
         try:
             os.close(os.open(held, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
             return held
-        except FileExistsError:
+        except (FileExistsError, PermissionError):     # Windows: a lock file still being deleted is PermissionError
             try:
                 if time.time() - held.stat().st_mtime > 10:
                     held.unlink()

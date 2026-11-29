@@ -1,0 +1,124 @@
+restart_tests: 69 main sessions (>=5 requests), 12908 requests, last 14 days, requestId deduped, folders with 'Temp' skipped.
+Prices $/M (in, 5m write, 1h write, read, out): opus-5-5 (4, 5, 8, 0.2, 20); fable-5-1 (10, 12.5, 20, 0.25, 50); sonnet-5-5 (2, 2.5, 4, 0.1, 10); haiku-5-5 (1, 1.25, 2, 0.1, 5)
+Price check: Sonnet 5.5 cache read is $0.10/M here, in tools/cost_truth.py and in research2_official.md (since v2.1.296).
+
+=== TEST 1: restart break-even at 180k ===
+First-request size over all sessions: median 50,211, mean 51,149 (n=69). Given start sizes used: 6,378 and 11,874.
+  started from handoff note: n=8  median size req1 50,074; median context growth req1->req20 43,738; median new tokens written req2-20 84,400; median cache-read tokens in first 20 requests 1,363,774
+  ordinary starts: n=48  median size req1 51,852; median context growth req1->req20 43,240; median new tokens written req2-20 49,083; median cache-read tokens in first 20 requests 1,499,343
+  handoff minus ordinary: growth 498 tokens (median diff), new-written 35,318 tokens. Measured start excess is the re-exploration estimate; b19_relearn.txt low case 10.5k (Read+Bash tokens, first 10 replies, handoff 12.4k vs 1.9k).
+  Caution: 'started from note' is detected by note keywords in the first 3 user texts; handoff sessions also start larger because they load the note itself.
+
+Sessions past 180,000 with at least one request after the crossing: 25; requests after crossing 6296.
+Method: actual = price paid for every request after the crossing request (in, writes, read, output at each request's own model price). Counterfactual = restart at the crossing: new start S tokens plus re-exploration E tokens, all priced as cache writes (cold-write premium: 5-min write rate; 1-h write rate shown as sensitivity), then each later request with the same output and same read/write/input shares but context lower by (crossing size - S - E), floored at S+E. The crossing request itself is paid in both. Not modelled: the first reply after restart, the fact that handoff writing costs tokens, any quality change.
+
+  Start size S = 6,378
+   [5-min write] actual paid after crossing, all 25 sessions: $1,026.10
+     E= 10,000: counterfactual $661.87; saving $364.23 (95% session bootstrap 206.62 to 566.95); sessions where restart cheaper 25/25
+     E= 30,000: counterfactual $713.80; saving $312.30 (95% session bootstrap 175.43 to 498.90); sessions where restart cheaper 25/25
+     E= 60,000: counterfactual $791.68; saving $234.42 (95% session bootstrap 133.82 to 366.62); sessions where restart cheaper 24/25
+     E=100,000: counterfactual $895.53; saving $130.57 (95% session bootstrap 63.86 to 211.55); sessions where restart cheaper 22/25
+     pooled break-even E = 150,293 tokens (restart pays if re-exploration is below this)
+     per-session break-even E: median 148,875, quartiles 123,624 to 161,103; 0 sessions never break even in range
+   [1-h write] actual paid after crossing, all 25 sessions: $1,026.10
+     E= 10,000: counterfactual $663.47; saving $362.63 (95% session bootstrap 198.77 to 543.01); sessions where restart cheaper 25/25
+     E= 30,000: counterfactual $717.34; saving $308.76 (95% session bootstrap 176.64 to 483.53); sessions where restart cheaper 24/25
+     E= 60,000: counterfactual $798.15; saving $227.95 (95% session bootstrap 125.41 to 359.72); sessions where restart cheaper 24/25
+     E=100,000: counterfactual $905.90; saving $120.20 (95% session bootstrap 53.34 to 197.91); sessions where restart cheaper 21/25
+     pooled break-even E = 144,622 tokens (restart pays if re-exploration is below this)
+     per-session break-even E: median 136,204, quartiles 116,579 to 156,225; 0 sessions never break even in range
+
+  Start size S = 11,874
+   [5-min write] actual paid after crossing, all 25 sessions: $1,026.10
+     E= 10,000: counterfactual $676.14; saving $349.96 (95% session bootstrap 196.38 to 519.21); sessions where restart cheaper 25/25
+     E= 30,000: counterfactual $728.06; saving $298.03 (95% session bootstrap 163.95 to 471.50); sessions where restart cheaper 25/25
+     E= 60,000: counterfactual $805.95; saving $220.15 (95% session bootstrap 126.53 to 350.66); sessions where restart cheaper 24/25
+     E=100,000: counterfactual $909.80; saving $116.30 (95% session bootstrap 56.43 to 191.67); sessions where restart cheaper 22/25
+     pooled break-even E = 144,797 tokens (restart pays if re-exploration is below this)
+     per-session break-even E: median 143,379, quartiles 118,128 to 155,607; 0 sessions never break even in range
+   [1-h write] actual paid after crossing, all 25 sessions: $1,026.10
+     E= 10,000: counterfactual $678.27; saving $347.83 (95% session bootstrap 203.70 to 539.69); sessions where restart cheaper 25/25
+     E= 30,000: counterfactual $732.15; saving $293.95 (95% session bootstrap 165.15 to 466.70); sessions where restart cheaper 24/25
+     E= 60,000: counterfactual $812.96; saving $213.14 (95% session bootstrap 110.49 to 337.12); sessions where restart cheaper 24/25
+     E=100,000: counterfactual $920.71; saving $105.39 (95% session bootstrap 47.70 to 183.83); sessions where restart cheaper 21/25
+     pooled break-even E = 139,126 tokens (restart pays if re-exploration is below this)
+     per-session break-even E: median 130,708, quartiles 111,083 to 150,729; 0 sessions never break even in range
+
+
+=== TEST 2: failure signals by context bin (rate per 100 requests) ===
+Failed tool call = tool_result is_error (user rejections and interrupts excluded; guard blocks included). Edit retry = Edit/MultiEdit on a file whose previous Edit failed. Typed correction = human-origin message matching a correction regex (no/wrong/don't/stop/I said/undo/again/why did you...), assigned to the bin of the request before it. Plugin buttons and meta messages are not typed.
+Sessions / requests per bin: <50k 39 sessions, 238 req; 50-100k 67 sessions, 3905 req; 100-180k 48 sessions, 3248 req; 180-300k 25 sessions, 1684 req; >=300k 16 sessions, 3833 req
+
+All sessions  (69 sessions)
+  failed:
+         <50k: n_req=  238 n_sess= 39 events=  35  raw  14.71 [ 8.84,22.17]  session-fixed-effect excess  +2.76 [-2.16,+8.16]
+      50-100k: n_req= 3905 n_sess= 67 events= 311  raw   7.96 [ 5.40,12.14]  session-fixed-effect excess  -0.06 [-0.81,+0.53]
+     100-180k: n_req= 3248 n_sess= 48 events= 232  raw   7.14 [ 5.31,10.09]  session-fixed-effect excess  +0.26 [-0.64,+1.44]
+     180-300k: n_req= 1684 n_sess= 25 events= 103  raw   6.12 [ 4.71, 8.27]  session-fixed-effect excess  -0.26 [-1.75,+1.44]
+       >=300k: n_req= 3833 n_sess= 16 events= 239  raw   6.24 [ 3.92, 8.24]  session-fixed-effect excess  -0.21 [-2.03,+0.79]
+  retry:
+         <50k: n_req=  238 n_sess= 39 events=   0  raw   0.00 [ 0.00, 0.00]  session-fixed-effect excess  -0.85 [-1.60,-0.30]
+      50-100k: n_req= 3905 n_sess= 67 events=  32  raw   0.82 [ 0.23, 2.05]  session-fixed-effect excess  +0.03 [-0.21,+0.34]
+     100-180k: n_req= 3248 n_sess= 48 events=  18  raw   0.55 [ 0.21, 1.13]  session-fixed-effect excess  +0.02 [-0.33,+0.32]
+     180-300k: n_req= 1684 n_sess= 25 events=   7  raw   0.42 [ 0.16, 0.73]  session-fixed-effect excess  -0.01 [-0.25,+0.20]
+       >=300k: n_req= 3833 n_sess= 16 events=  17  raw   0.44 [ 0.22, 0.97]  session-fixed-effect excess  +0.02 [-0.12,+0.37]
+  corr:
+         <50k: n_req=  238 n_sess= 39 events=   5  raw   2.10 [ 0.52, 3.70]  session-fixed-effect excess  +0.51 [-0.69,+1.70]
+      50-100k: n_req= 3905 n_sess= 67 events=  44  raw   1.13 [ 0.61, 1.88]  session-fixed-effect excess  +0.07 [-0.20,+0.39]
+     100-180k: n_req= 3248 n_sess= 48 events=  32  raw   0.99 [ 0.64, 1.59]  session-fixed-effect excess  -0.06 [-0.38,+0.35]
+     180-300k: n_req= 1684 n_sess= 25 events=  17  raw   1.01 [ 0.56, 1.69]  session-fixed-effect excess  +0.04 [-0.34,+0.38]
+       >=300k: n_req= 3833 n_sess= 16 events=  31  raw   0.81 [ 0.58, 1.50]  session-fixed-effect excess  -0.07 [-0.23,+0.10]
+
+Only sessions that reach the >=300k bin  (16 sessions)
+  failed:
+         <50k: n_req=   35 n_sess= 11 events=   5  raw  14.29 [ 0.00,34.62]  session-fixed-effect excess  +7.49 [-5.79,+25.86]
+      50-100k: n_req=  466 n_sess= 16 events=  43  raw   9.23 [ 3.99,12.00]  session-fixed-effect excess  +0.61 [-2.81,+3.48]
+     100-180k: n_req= 1038 n_sess= 16 events=  79  raw   7.61 [ 4.80,11.24]  session-fixed-effect excess  +0.41 [-2.07,+3.19]
+     180-300k: n_req= 1309 n_sess= 16 events=  83  raw   6.34 [ 4.73, 9.09]  session-fixed-effect excess  -0.12 [-1.67,+2.08]
+       >=300k: n_req= 3833 n_sess= 16 events= 239  raw   6.24 [ 4.01, 8.16]  session-fixed-effect excess  -0.21 [-1.95,+0.73]
+  retry:
+         <50k: n_req=   35 n_sess= 11 events=   0  raw   0.00 [ 0.00, 0.00]  session-fixed-effect excess  -0.80 [-1.45,-0.33]
+      50-100k: n_req=  466 n_sess= 16 events=   0  raw   0.00 [ 0.00, 0.00]  session-fixed-effect excess  -0.36 [-0.99,-0.12]
+     100-180k: n_req= 1038 n_sess= 16 events=   5  raw   0.48 [ 0.00, 0.77]  session-fixed-effect excess  +0.09 [-0.43,+0.39]
+     180-300k: n_req= 1309 n_sess= 16 events=   6  raw   0.46 [ 0.15, 0.87]  session-fixed-effect excess  +0.03 [-0.24,+0.33]
+       >=300k: n_req= 3833 n_sess= 16 events=  17  raw   0.44 [ 0.21, 0.97]  session-fixed-effect excess  +0.02 [-0.12,+0.31]
+  corr:
+         <50k: n_req=   35 n_sess= 11 events=   0  raw   0.00 [ 0.00, 0.00]  session-fixed-effect excess  -1.85 [-3.06,-0.90]
+      50-100k: n_req=  466 n_sess= 16 events=   7  raw   1.50 [ 0.50, 4.03]  session-fixed-effect excess  +0.84 [-0.07,+2.51]
+     100-180k: n_req= 1038 n_sess= 16 events=   8  raw   0.77 [ 0.22, 1.72]  session-fixed-effect excess  -0.06 [-0.52,+0.62]
+     180-300k: n_req= 1309 n_sess= 16 events=  12  raw   0.92 [ 0.48, 1.62]  session-fixed-effect excess  +0.00 [-0.39,+0.27]
+       >=300k: n_req= 3833 n_sess= 16 events=  31  raw   0.81 [ 0.58, 1.51]  session-fixed-effect excess  -0.07 [-0.22,+0.09]
+
+Only sessions that reach the 180-300k bin or higher (n>0 in 180-300k)  (25 sessions)
+  failed:
+         <50k: n_req=   58 n_sess= 16 events=   9  raw  15.52 [ 5.41,25.86]  session-fixed-effect excess  +9.48 [-2.04,+20.77]
+      50-100k: n_req= 1134 n_sess= 25 events=  89  raw   7.85 [ 4.47,10.16]  session-fixed-effect excess  +0.31 [-1.92,+1.63]
+     100-180k: n_req= 1754 n_sess= 25 events= 125  raw   7.13 [ 5.27, 9.47]  session-fixed-effect excess  +0.20 [-1.32,+2.22]
+     180-300k: n_req= 1684 n_sess= 25 events= 103  raw   6.12 [ 4.67, 8.29]  session-fixed-effect excess  -0.26 [-1.68,+1.50]
+       >=300k: n_req= 3833 n_sess= 16 events= 239  raw   6.24 [ 3.97, 8.28]  session-fixed-effect excess  -0.21 [-2.06,+0.75]
+  retry:
+         <50k: n_req=   58 n_sess= 16 events=   0  raw   0.00 [ 0.00, 0.00]  session-fixed-effect excess  -0.56 [-1.12,-0.23]
+      50-100k: n_req= 1134 n_sess= 25 events=   3  raw   0.26 [ 0.00, 0.51]  session-fixed-effect excess  -0.02 [-0.48,+0.17]
+     100-180k: n_req= 1754 n_sess= 25 events=   6  raw   0.34 [ 0.07, 0.65]  session-fixed-effect excess  +0.01 [-0.28,+0.28]
+     180-300k: n_req= 1684 n_sess= 25 events=   7  raw   0.42 [ 0.14, 0.77]  session-fixed-effect excess  -0.01 [-0.23,+0.22]
+       >=300k: n_req= 3833 n_sess= 16 events=  17  raw   0.44 [ 0.20, 0.99]  session-fixed-effect excess  +0.02 [-0.12,+0.30]
+  corr:
+         <50k: n_req=   58 n_sess= 16 events=   0  raw   0.00 [ 0.00, 0.00]  session-fixed-effect excess  -1.81 [-2.52,-1.19]
+      50-100k: n_req= 1134 n_sess= 25 events=  22  raw   1.94 [ 0.89, 3.87]  session-fixed-effect excess  +0.71 [+0.14,+2.02]
+     100-180k: n_req= 1754 n_sess= 25 events=  16  raw   0.91 [ 0.46, 1.60]  session-fixed-effect excess  -0.29 [-0.70,+0.26]
+     180-300k: n_req= 1684 n_sess= 25 events=  17  raw   1.01 [ 0.53, 1.64]  session-fixed-effect excess  +0.04 [-0.30,+0.37]
+       >=300k: n_req= 3833 n_sess= 16 events=  31  raw   0.81 [ 0.57, 1.54]  session-fixed-effect excess  -0.07 [-0.22,+0.10]
+Intervals are 95% percentile bootstrap over sessions (1000 resamples). Fixed-effect excess = events minus the session's own overall rate times its requests in the bin, per 100 requests; zero means no worse than the session's own average.
+
+
+=== TEST 3: rule slips around a handoff ===
+Handoff event = a user row with text exactly 'handoff' whose origin is plugin max-buttons (Max's button, sent by the plugin, not typed). Human-typed 'handoff' mentions and the mod's 'handoff watch' meta rows are NOT counted as events. 10 requests before vs the 10 requests from the handoff on, same session.
+Handoff events found in main sessions in range: 14  (sessions: 10).
+  before: requests 140; failed tool calls 11; edit retries 2; typed corrections 3; guard blocks (PreToolUse hook errors) 1
+     per 100 requests: failed 7.86, retry 1.43, corr 2.14, guard 0.71
+  after: requests 99; failed tool calls 7; edit retries 1; typed corrections 0; guard blocks (PreToolUse hook errors) 1
+     per 100 requests: failed 7.07, retry 1.01, corr 0.00, guard 1.01
+  paired mean after-minus-before failed per event: -0.29 [-1.00,+0.50] (n=14 events; events in one session are not independent)
+  paired mean after-minus-before retry per event: -0.07 [-0.21,+0.00] (n=14 events; events in one session are not independent)
+  paired mean after-minus-before corr per event: -0.21 [-0.43,+0.00] (n=14 events; events in one session are not independent)
+  paired mean after-minus-before guard per event: +0.00 [-0.21,+0.21] (n=14 events; events in one session are not independent)
