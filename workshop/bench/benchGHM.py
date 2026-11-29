@@ -551,6 +551,9 @@ def selftests_in() -> list[tuple[str, bool]]:
                                   encoding="utf-8", errors="replace",       # a session's project dir would aim a selftest's hooks at the real repo
                                   env={k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"})
             out.append((path.relative_to(G).as_posix(), done.returncode == 0))
+            if done.returncode:                 # why, on stderr: a CI log otherwise shows only FAILED and the name
+                print(f"--- {path.relative_to(G).as_posix()} (exit {done.returncode}) ---\n"
+                      + "\n".join((done.stdout + done.stderr).strip().splitlines()[-25:]), file=sys.stderr, flush=True)
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))

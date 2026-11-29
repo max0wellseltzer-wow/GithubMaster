@@ -1,0 +1,11 @@
+{
+  "name": "githubmaster",
+  "version": "0.1.0",
+  "description": "GithubMaster inside Claude Code: slash commands that run ghm (set up a workspace, check it, apply a stack, install the programs its pieces run, read usage, update, take it out), a skill that knows how, and a start check that says how to install ghm when it is missing.",
+  "author": {
+    "name": "GithubMaster"
+  },
+  "homepage": "https://github.com/max0wellseltzer-wow/GithubMaster",
+  "repository": "https://github.com/max0wellseltzer-wow/GithubMaster",
+  "keywords": ["workspace", "hooks", "setup", "doctor", "githubmaster"]
+}
