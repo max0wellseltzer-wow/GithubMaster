@@ -1,0 +1,36 @@
+size	representative	members
+5	air-quality-scientist	air-quality-scientist environmental-chemist environmental-engineer environmental-health-scientist environmental-scientist
+4	combustion-engineer	accelerator-physicist biostatistician clinical-trial-scientist combustion-engineer
+3	clinical-microbiologist	bacteriologist clinical-microbiologist medical-mycologist
+3	claims-bins-report	claims-bins-report five-bin-note-map five-bin-strategy-report
+3	geneticist	geneticist genomicist molecular-geneticist
+3	isotope-geochemist	geochemist isotope-geochemist petrologist
+3	medicinal-chemist	medicinal-chemist polymer-chemist protein-engineer
+3	operations-researcher	operations-researcher optimization-scientist reinforcement-learning-researcher
+2	aeronautical-engineer	aerodynamicist aeronautical-engineer
+2	plant-breeder	animal-geneticist-breeder plant-breeder
+2	archive-never-delete-check	archive-never-delete-check git-deleted-note-recovery-list
+2	behavioral-ecologist	behavioral-ecologist ethologist
+2	bioprocess-microbiologist	bioprocess-microbiologist industrial-microbiologist
+2	chromatin-biologist	chromatin-biologist epigeneticist
+2	structural-engineer	civil-engineer structural-engineer
+2	telecommunications-engineer	communications-engineer telecommunications-engineer
+2	conservation-scientist	conservation-biologist conservation-scientist
+2	structural-biologist	cryo-em-structural-biologist structural-biologist
+2	database-systems-researcher	database-systems-researcher distributed-systems-researcher
+2	dynamical-systems-theorist	dynamical-systems-theorist nonlinear-dynamics-chaos-scientist
+2	economic-geologist	economic-geologist mining-geologist
+2	rf-microwave-engineer	electromagnetics-engineer rf-microwave-engineer
+2	programming-languages-researcher	formal-methods-researcher programming-languages-researcher
+2	foundation-engineer	foundation-engineer geotechnical-engineer
+2	marine-geologist	geological-oceanographer marine-geologist
+2	heliophysicist	heliophysicist solar-physicist
+2	ornithologist	herpetologist ornithologist
+2	water-resources-scientist	hydrologist water-resources-scientist
+2	organometallic-chemist	inorganic-chemist organometallic-chemist
+2	neuropharmacologist	neuropharmacologist pharmacologist
+2	quaternary-scientist	paleoclimatologist quaternary-scientist
+2	photonics-scientist	photonics-engineer photonics-scientist
+2	theoretical-chemist	physical-chemist theoretical-chemist
+2	power-systems-engineer	power-grid-engineer power-systems-engineer
+2	referee-packet-builder	referee-packet-builder refpack-handoff

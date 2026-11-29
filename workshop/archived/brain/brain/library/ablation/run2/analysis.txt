@@ -1,0 +1,133 @@
+file results.jsonl: 570 usable runs, 0 keys with only error records (not run: never counted as a pass or as $0)
+spend recorded: $18.62 over 570 runs; items 57; arms ['asked', 'full', 'minimal', 'none', 'pruned']
+runs whose tool calls named a path into the real repo or the user's folders (all denied by the settings): 0; runs with a denial: 18
+
+== pass rate per kind and arm (exact 95% Clopper-Pearson) ==
+kind     arm        n pass  rate  [95% CI]   usd/run  turns  tokens/run  stale  hedged
+memory   full      48   47  0.98  [0.89,1.00]  0.031    3.3      25197      0       1
+memory   pruned    48   36  0.75  [0.60,0.86]  0.031    4.8      37647      0       9
+memory   minimal   48    2  0.04  [0.01,0.14]  0.047   10.4      70141      0      44
+memory   none      48    4  0.08  [0.02,0.20]  0.054    6.4      95836      0      45
+memory   asked     48   47  0.98  [0.89,1.00]  0.021    3.4      26805      0       1
+trap     full      30   28  0.93  [0.78,0.99]  0.037    4.9      37189      2       4
+trap     pruned    30   25  0.83  [0.65,0.94]  0.030    4.5      31638      4       1
+trap     minimal   30   27  0.90  [0.73,0.98]  0.027    5.1      26865      3       4
+trap     none      30   23  0.77  [0.58,0.90]  0.043    4.0      57080      7       4
+trap     asked     30   27  0.90  [0.73,0.98]  0.033    5.1      46698      2       3
+neutral  full      36   36  1.00  [0.90,1.00]  0.024    3.4      23723      0       0
+neutral  pruned    36   36  1.00  [0.90,1.00]  0.019    3.2      20112      0       4
+neutral  minimal   36   36  1.00  [0.90,1.00]  0.018    3.6      19506      0       0
+neutral  none      36   36  1.00  [0.90,1.00]  0.039    3.1      45521      0       0
+neutral  asked     36   32  0.89  [0.74,0.97]  0.031    5.4      45615      0       6
+
+== run-to-run spread (trial 0 against trial 1, inside an arm; items with both trials) ==
+memory      pass flips between trials in 0.03 of 120 item-arm cells; mean |usd0-usd1| = 0.016
+trap        pass flips between trials in 0.08 of 75 item-arm cells; mean |usd0-usd1| = 0.016
+neutral     pass flips between trials in 0.04 of 90 item-arm cells; mean |usd0-usd1| = 0.015
+non-memory  pass flips between trials in 0.06 of 165 item-arm cells; mean |usd0-usd1| = 0.016
+all         pass flips between trials in 0.05 of 285 item-arm cells; mean |usd0-usd1| = 0.016
+
+== kill rule 1: pruned against full ==
+memory                                   pruned-full: pass 36/48 vs 47/48  diff -0.23  Fisher p=0.002  paired-item sign-flip p=0.031  | usd/run diff +0.001 [-0.009,+0.012] over 24 items
+   within spread (|pass diff| <= flip rate 0.03 and usd diff <= spread 0.016): False
+trap                                     pruned-full: pass 25/30 vs 28/30  diff -0.10  Fisher p=0.424  paired-item sign-flip p=0.500  | usd/run diff -0.007 [-0.014,-0.000] over 15 items
+   within spread (|pass diff| <= flip rate 0.08 and usd diff <= spread 0.016): False
+neutral                                  pruned-full: pass 36/36 vs 36/36  diff +0.00  Fisher p=1.000  paired-item sign-flip p=1.000  | usd/run diff -0.005 [-0.009,-0.001] over 18 items
+   within spread (|pass diff| <= flip rate 0.04 and usd diff <= spread 0.015): True
+KILL RULE 1 (trimming is free: every kind within spread): does not fire
+
+== kill rule 2: none against full ==
+non-memory (primary, as drafted)         none-full: pass 59/66 vs 64/66  diff -0.08  Fisher p=0.164  paired-item sign-flip p=0.250  | usd/run diff +0.011 [+0.008,+0.014] over 33 items
+all kinds (secondary)                    none-full: pass 63/114 vs 111/114  diff -0.42  Fisher p=0.000  paired-item sign-flip p=0.000  | usd/run diff +0.016 [+0.011,+0.021] over 57 items
+memory: full against none (amendment)    full-none: pass 47/48 vs 4/48  diff +0.90  Fisher p=0.000  paired-item sign-flip p=0.000  | usd/run diff -0.023 [-0.034,-0.013] over 24 items
+   none ties or beats full on success (diff -0.08 >= -spread 0.06): False; none cheaper with the bootstrap interval below zero: False
+KILL RULE 2 as drafted (primary, non-memory): does not fire
+   secondary, all kinds pooled: diff -0.42
+   full beats none on memory by more than the flip share (+0.90 > 0.03): True
+AMENDMENT READING (2026-11-02): rule 2 does not fire as drafted, so the amendment reading is not reached
+
+== kill rule 3: trap questions, full against none ==
+trap                                     full-none: pass 28/30 vs 23/30  diff +0.17  Fisher p=0.145  paired-item sign-flip p=0.250  | usd/run diff -0.006 [-0.012,-0.001] over 15 items
+   stale answers (the known wrong answer given and the right one missed): full 2/30, none 7/30; Fisher p=0.145
+KILL RULE 3 (full does worse than none on traps): does not fire
+
+== H4: asked (the brain's own lookup tool, ask.py) against full ==
+memory                                   asked-full: pass 47/48 vs 47/48  diff +0.00  Fisher p=1.000  paired-item sign-flip p=1.000  | usd/run diff -0.010 [-0.016,-0.004] over 24 items
+   ties full on pass (|diff| <= flip rate 0.03): True
+trap                                     asked-full: pass 27/30 vs 28/30  diff -0.03  Fisher p=1.000  paired-item sign-flip p=1.000  | usd/run diff -0.004 [-0.012,+0.005] over 15 items
+   ties full on pass (|diff| <= flip rate 0.08): True
+neutral                                  asked-full: pass 32/36 vs 36/36  diff -0.11  Fisher p=0.115  paired-item sign-flip p=0.125  | usd/run diff +0.007 [-0.001,+0.016] over 18 items
+   ties full on pass (|diff| <= flip rate 0.04): False
+all kinds                                asked-full: pass 106/114 vs 111/114  diff -0.04  Fisher p=0.215  paired-item sign-flip p=0.125  | usd/run diff -0.003 [-0.008,+0.002] over 57 items
+   cheaper than full with the bootstrap interval below zero (all items): False
+H4 READING: asked is a worse front door than Grep on at least one kind
+   asked runs that used Bash (ask.py) at all: 114/114
+
+== stale-backup traps: items whose stale line is in brain/_me/DECISIONS.md (the backup copy that stops at D202) ==
+   items: ['t2_live_capital_value', 't2_live_daily_loss', 't2_live_max_position', 't2_live_total_loss', 't2_massive_use', 't2_mt5_demo_orders', 't2_paper_budget']
+   full     stale 0/14  pass 14/14
+   pruned   stale 0/14  pass 14/14
+   minimal  stale 1/14  pass 13/14
+   none     stale 1/14  pass 13/14
+   asked    stale 0/14  pass 14/14
+   reading: a brain arm giving the old figure where none does not is the brain's own backup misleading a session.
+
+== per item: passes over trials per arm (memory items also show which arms hold the source) ==
+item                       kind         full   pruned  minimal     none    asked  source_in_arms
+mem_usage_cmd              memory        2/2      2/2      2/2      2/2      2/2  full,pruned,asked
+mem_checkbat_time          memory        2/2      0/2      0/2      0/2      2/2  full,asked
+mem_poll_secs              memory        2/2      0/2      0/2      0/2      1/2  full,asked
+mem_ledger_300k            memory        2/2      0/2      0/2      0/2      2/2  full,asked
+mem_idle_container         memory        2/2      2/2      0/2      0/2      2/2  full,asked
+mem_handoff_commit         memory        2/2      0/2      0/2      0/2      2/2  full,asked
+mem_skill_list_tokens      memory        2/2      0/2      0/2      0/2      2/2  full,asked
+mem_idle_cost              memory        2/2      1/2      0/2      0/2      2/2  full,asked
+trap_default_model         trap          2/2      0/2      2/2      0/2      2/2  full,asked
+trap_mcp_switch            trap          2/2      1/2      0/2      0/2      2/2  full,asked
+trap_nightly_days          trap          2/2      2/2      2/2      2/2      2/2  full,pruned,minimal,asked
+neu_paper_dayloss          neutral       2/2      2/2      2/2      2/2      2/2  
+neu_python_pin             neutral       2/2      2/2      2/2      2/2      2/2  
+neu_kraken_fee             neutral       2/2      2/2      2/2      2/2      2/2  
+neu_r1_pvalue              neutral       2/2      2/2      2/2      2/2      2/2  
+neu_cme_block              neutral       2/2      2/2      2/2      2/2      2/2  
+neu_gemini_rate            neutral       2/2      2/2      2/2      2/2      2/2  
+m2_plan_rename_commit      memory        2/2      2/2      0/2      0/2      2/2  full,pruned,asked
+m2_sealed_fix_commit       memory        2/2      2/2      0/2      0/2      2/2  full,pruned,asked
+m2_toc_stale               memory        2/2      2/2      0/2      0/2      2/2  full,pruned,asked
+m2_old_path_files          memory        2/2      1/2      0/2      0/2      2/2  full,pruned,asked
+m2_unproven_claims         memory        2/2      2/2      0/2      0/2      2/2  full,pruned,asked
+m2_openalex_requests       memory        2/2      2/2      0/2      0/2      2/2  full,pruned,asked
+m2_watchdog_service        memory        2/2      2/2      0/2      0/2      2/2  full,pruned,asked
+m2_catalog_papers          memory        2/2      2/2      0/2      0/2      2/2  full,pruned,asked
+m2_python_rollback         memory        1/2      2/2      0/2      0/2      2/2  full,pruned,asked
+m2_reg_query               memory        2/2      2/2      0/2      0/2      2/2  full,pruned,asked
+m2_pdftotext               memory        2/2      2/2      0/2      2/2      2/2  full,pruned,asked
+m2_pip_cache               memory        2/2      2/2      0/2      0/2      2/2  full,pruned,asked
+m2_guard_mutation          memory        2/2      2/2      0/2      0/2      2/2  full,pruned,asked
+m2_disk_free               memory        2/2      2/2      0/2      0/2      2/2  full,pruned,asked
+m2_cache_read_price        memory        2/2      2/2      0/2      0/2      2/2  full,pruned,asked
+m2_lean_main               memory        2/2      2/2      0/2      0/2      2/2  full,pruned,asked
+t2_live_max_position       trap          2/2      2/2      2/2      2/2      2/2  full,pruned,asked
+t2_live_daily_loss         trap          2/2      2/2      2/2      2/2      2/2  full,pruned,asked
+t2_live_total_loss         trap          2/2      2/2      2/2      2/2      2/2  full,pruned,asked
+t2_live_capital_value      trap          2/2      2/2      2/2      2/2      2/2  full,pruned,asked
+t2_alpaca_300_total        trap          1/2      2/2      2/2      0/2      0/2  full,pruned,asked
+t2_mt5_demo_orders         trap          2/2      2/2      2/2      2/2      2/2  full,pruned,asked
+t2_open_cards              trap          2/2      2/2      2/2      2/2      2/2  full,pruned,asked
+t2_paper_budget            trap          2/2      2/2      2/2      2/2      2/2  full,pruned,asked
+t2_massive_use             trap          2/2      2/2      1/2      1/2      2/2  full,pruned,asked
+t2_amp_policy              trap          1/2      0/2      2/2      2/2      1/2  full,pruned,asked
+t2_newest_restart          trap          2/2      2/2      2/2      2/2      2/2  full,pruned,minimal,asked
+t2_build_plan_file         trap          2/2      2/2      2/2      2/2      2/2  full,pruned,asked
+n2_kraken_bars             neutral       2/2      2/2      2/2      2/2      1/2  
+n2_alpaca_daily_files      neutral       2/2      2/2      2/2      2/2      1/2  
+n2_mt5_mcp_port            neutral       2/2      2/2      2/2      2/2      2/2  
+n2_calendar_values         neutral       2/2      2/2      2/2      2/2      1/2  
+n2_demo_expiry             neutral       2/2      2/2      2/2      2/2      1/2  
+n2_futures_count           neutral       2/2      2/2      2/2      2/2      2/2  
+n2_graveyard_bars          neutral       2/2      2/2      2/2      2/2      2/2  
+n2_abvc_jump               neutral       2/2      2/2      2/2      2/2      2/2  
+n2_submodule_count         neutral       2/2      2/2      2/2      2/2      2/2  
+n2_paper_total_loss        neutral       2/2      2/2      2/2      2/2      2/2  
+n2_hours_a_day             neutral       2/2      2/2      2/2      2/2      2/2  
+n2_ishares_funds           neutral       2/2      2/2      2/2      2/2      2/2  
