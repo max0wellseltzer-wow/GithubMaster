@@ -5,3 +5,4 @@ graphify-out/
 
 # added by a preset: its limits are this clone's own, put back by readyGHM
 .claude/settings.local.json
+.claude/settings.local.json.bak

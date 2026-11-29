@@ -43,6 +43,7 @@ Every command is run from this folder.
 | more pieces on a workspace that exists | `python loadout/applyGHM.py <repo> <stack>` |
 | to know whether a workspace's pieces work | `python loadout/doctorGHM.py <repo>` |
 | the programs a workspace's pieces run (rtk, graphify, Obsidian...) installed | `python loadout/readyGHM.py <repo> --install-tools` |
+| a fresh cloud container ready (the environment's setup script runs this) | `python3 -B GithubMaster/loadout/cloudGHM.py .` |
 
 A start needs a folder that is new or empty. No start commits or pushes.
 
@@ -293,6 +294,8 @@ Installed is not the same as working. `loadout/doctorGHM.py` says which it is, a
 A fault is told once: to the first session that starts or resumes after it appears, with the order to tell
 the owner. The next sessions get one line that says faults are known and how to list them, a resumed
 session nothing, and a fault still there a day later is told again, once.
+At start it also mends two safe things: an untracked hook copy older than GithubMaster's is put back, and a
+hook `settings.local.json` runs twice (`.claude/settings.json` runs it too) is taken out (old file kept as `.bak`).
 GithubMaster is not independent of the PC it is on: `--ties` reads the code and lists every program it runs
 and every outside path it names. A workspace it set up keeps working without it; only updating one, and
 the doctor itself, need GithubMaster.
