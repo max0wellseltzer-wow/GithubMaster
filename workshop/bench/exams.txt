@@ -917,3 +917,4 @@
 2026-11-28T21:01 | /home/user/GithubMaster/.claude/worktrees/measure-lh | sonnet | 1/1 right | 0 no key | 0 no answer | 1,430,587 tokens | 507 s | $0.54 | wide-exam.toml 9447a9c52134 | arm bare
 2026-11-28T21:02 | /home/user/GithubMaster/.claude/worktrees/measure-lh | sonnet | 1/1 right | 0 no key | 0 no answer | 874,912 tokens | 328 s | $0.34 | wide-exam.toml 9447a9c52134 | arm lean-long
 2026-11-28T21:06 | /home/user/GithubMaster/.claude/worktrees/measure-lh | sonnet | 1/1 right | 0 no key | 0 no answer | 1,361,443 tokens | 416 s | $0.47 | wide-exam.toml 9447a9c52134 | arm lead-helpers
+2026-11-29T21:27 | /home/user/GithubMaster/.claude/worktrees/fix-wide-resume | sonnet | 1/1 right | 0 no key | 0 no answer | 532,809 tokens | 586 s | $0.28 | wide-resume-exam.toml fd814c2aa64f | arm x-apex
