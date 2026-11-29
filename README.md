@@ -156,7 +156,7 @@ t20, t22, helpers), each testing one idea against a `use/` preset. A preset is n
 | long work nobody pauses (bench, scheduled jobs) | `lean-short` | lean-long with a 5-minute cache: -40% against bare, ticket 17, 82 runs |
 | long work, fewer turns (Skeleton output style), subagents kept | `lean-skeleton` | lean-long plus skills.skeleton: haiku -52%, sonnet edit -26% against the old lean-long |
 | long work, fewer turns, no subagents | `lean-bone` | lean-skeleton with tools.core --no-agents: haiku recall -51%, sonnet edit -41% |
-| one long talk, many questions | `lean-talk` | caveman on: -13% on 8 questions, +28% on a one-question session |
+| one long talk, many questions | `lean-talk` | lean-long + caveman@githubmaster. 2026-11-29, 11 replies per session: +22% cost and fewer must-say facts than lean-long (a LOSS), so this repo runs lean-long |
 | long work using Max's saving languages | `lean-lang` | lean-long plus sutra, longrun, ops-lean, indra as repo skills |
 | long work, trying read and memory savers under test | `lean-deep` | kept only if its arms beat lean-long |
 | a question over a big corpus of notes, no edits | `deep-read` | breadth over cards, depth by a helper |
