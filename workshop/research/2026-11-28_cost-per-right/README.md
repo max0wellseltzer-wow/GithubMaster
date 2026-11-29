@@ -86,3 +86,30 @@ Rows of wide / wide-resume before 26d4d0a ran on the dirty copy: read them as no
 
 Group usage.txt rows by (sheet file, model, arm); split sessions where `phase` resets; per session take the
 last cumulative `models` cost and the last `verdict`; cost per right = sum of costs / RIGHT sessions.
+
+## 8. Round 3 (2026-11-29): x-apex against x-apex-live and lean-long, 5 sessions a cell
+
+Asked by Max before x-apex became the default: x-apex cuts AskUserQuestion, WebFetch, WebSearch, Agent, Skill and
+plan mode, and runs effort low with a 5-minute cache. `x-apex-live` (`experiments/x/`) is x-apex with those tools
+allowed, a 1-hour cache and effort medium. 90 sessions on the fixed bench (26d4d0a); one crashed (`.git/index.lock`, fixed).
+
+| Exam | Model | x-apex | x-apex-live | lean-long |
+|---|---|---|---|---|
+| headroom | sonnet | 5/5, $0.617 per right | 5/5, $0.924 | 5/5, $0.851 |
+| long-cloud | sonnet | 4/5, $0.789 | 4/5, $1.026 | 5/5, $0.847 |
+| wide | sonnet | 5/5, $0.305 | 3/5, $0.611 | 5/5, $0.353 |
+| wide-resume | sonnet | 1/5, $1.535 | 0/5, none | 2/5, $1.152 |
+| wide | haiku | 4/5, $0.046 | 3/5, $0.108 | 1/5, $0.323 |
+| recall (5 questions a session) | haiku | 20/25, $0.003 | 20/25, $0.006 | 17/20, $0.004 |
+
+What it says:
+1. x-apex-live is dearer than x-apex in every cell (+29% to +135% per right) and never more often right.
+   The tools x-apex cuts cost money by being there, and the bench found no task they made right.
+2. x-apex is cheapest per right in 4 of 6 cells; lean-long in 2 (long-cloud by 7%, wide-resume).
+3. wide-resume fails for every arm (3 of 15 right). In 12 of the 12 failures the key says
+   `presetGHM has no attribute 'where'`: the second session never does change 3. Not an arm problem:
+   the handoff path itself (what session 1 leaves in scratch/, what session 2 finds) is the next thing to examine.
+4. The bench cannot price what those tools give a person who is there (questions, plans, web lookups).
+
+Why x-apex's long-cloud miss: the key's error was `AssertionError: ['.claude/guard.sha256']` (a guard file changed);
+x-apex-live's: `--selftests no longer passes`.
