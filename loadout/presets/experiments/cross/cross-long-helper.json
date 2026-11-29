@@ -1,6 +1,6 @@
 {
   "name": "cross-long-helper",
-  "for": "Hybrid contest entry (2026-11-24), crossed from lean-long x race-helper. It tests: lean-long with the helper tool: the lead keeps its cards and stops reading widely itself. Built before its parents' round 1 was read; not measured yet.",
+  "for": "Hybrid contest entry (2026-11-24), crossed from lean-long x race-helper. It tests: lean-long with the helper tool: the lead keeps its cards and stops reading widely itself. Built before its parents' round 1 was read. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.416 (0.416-0.416) over 1 run, 1/1 right, -7% against bare. A lead only: 1 run.",
   "pieces": [
     "deny.base",
     "tools.lean",

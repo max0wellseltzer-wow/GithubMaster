@@ -1,6 +1,6 @@
 {
   "name": "race-prefix",
-  "for": "Contest entry (2026-11-24), one question: How much is saved before anyone types: tools cut, plugins cut, skill listing held to 3%? Judged by the bench against bare and lean-long; not measured yet.",
+  "for": "Contest entry (2026-11-24), one question: How much is saved before anyone types: tools cut, plugins cut, skill listing held to 3%? Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.372 (0.367-0.414) over 3 runs, 3/3 right, -17% against bare. Every run under every bare run. Every run over every lean-long run.",
   "pieces": [
     "tools.lean",
     "plugins.lean"
