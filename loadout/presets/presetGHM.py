@@ -374,8 +374,9 @@ def selftest() -> int:
         # plugins.on keeps a switch already written, so lean-long's `--off caveman@caveman` must not be in lean-talk,
         # or caveman ends switched off (found 2026-11-28, applying lean-talk to a test repo before a re-measure)
         unoff = [p.replace(" --off caveman@caveman", "") if p.startswith("plugins.lean") else p for p in long_["pieces"]]
-        bad += ["lean-talk's pieces are not lean-long's (less --off caveman) plus plugins.on caveman: copy lean-long's change into it"] * (
-            talk["pieces"] != unoff + [cave])
+        # caveman.steps rides with the plugin: its terse rules cut the steps of a "how" (2026-11-29, a key four times unsaved)
+        bad += ["lean-talk's pieces are not lean-long's (less --off caveman) plus plugins.on caveman and caveman.steps: copy lean-long's change into it"] * (
+            talk["pieces"] != unoff + [cave, "caveman.steps"])
         bad += ["lean-talk's env is not lean-long's plus CAVEMAN_DEFAULT_MODE"] * (
             {k: v for k, v in talk["env"].items() if k != "CAVEMAN_DEFAULT_MODE"} != long_["env"])
         bad += ["lean-talk's settings or steps differ from lean-long's"] * (
