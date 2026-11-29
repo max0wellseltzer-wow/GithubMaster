@@ -24,7 +24,8 @@ FRAME = re.compile(r'^  File "([^"]*)", line \d+')
 
 
 def inside(path: str, top: Path) -> bool:
-    return not (Path(path).is_absolute() or re.match(r"[A-Za-z]:[\\/]", path)) or top in Path(path).parents
+    rooted = Path(path).is_absolute() or re.match(r"[A-Za-z]:[\\/]|[\\/]", path)   # /usr/... is not absolute to Windows
+    return not rooted or top in Path(path).parents
 
 
 def shorten(text: str, top: Path) -> str:

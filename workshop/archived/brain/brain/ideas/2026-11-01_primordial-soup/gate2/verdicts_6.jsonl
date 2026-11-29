@@ -1,0 +1,90 @@
+{"id": 541, "verdict": "DUPLICATE", "of": "research-goal-pin", "useful": 1, "fascinating": 0, "generic": false, "why": "Same pk anchor/tag/ledger steps"}
+{"id": 542, "verdict": "DUPLICATE", "of": "detector-not-drift", "useful": 1, "fascinating": 1, "generic": false, "why": "Same ledger-versus-work check, different threshold"}
+{"id": 543, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Violation hunt on ratio; distinct from tightness"}
+{"id": 544, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Random-control for relation hits after multiple tries"}
+{"id": 545, "verdict": "DUPLICATE", "of": "bank-the-sequence", "useful": 1, "fascinating": 0, "generic": false, "why": "Same oeis query; only adds a log file"}
+{"id": 546, "verdict": "DUPLICATE", "of": "oeis-interrogation", "useful": 1, "fascinating": 0, "generic": false, "why": "Shifted-match sorting already there"}
+{"id": 547, "verdict": "DUPLICATE", "of": "oeis-interrogation", "useful": 1, "fascinating": 1, "generic": false, "why": "Compares terms beyond prefix already"}
+{"id": 548, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": true, "why": "Term-by-term diff of two sequences; thin"}
+{"id": 549, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Labels proof steps justified/assumed/skipped"}
+{"id": 550, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Random-instance test of lemmas"}
+{"id": 551, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Searches for attainment of a claimed bound"}
+{"id": 552, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 0, "generic": false, "why": "Doubled-precision rerun, quote stable digits only"}
+{"id": 553, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Perturb 1e-12, find divergence time"}
+{"id": 554, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Standard bifurcation scan, little project use"}
+{"id": 555, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Drift must shrink with step size"}
+{"id": 556, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Ratio to cited measurement; overlaps citation skill"}
+{"id": 557, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "UNSOURCED rule plus numcheck; physics-only"}
+{"id": 558, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Consistency conditions by script; niche"}
+{"id": 559, "verdict": "KEEP", "of": "", "useful": 0, "fascinating": 0, "generic": false, "why": "Plasma scales; off-project"}
+{"id": 560, "verdict": "KEEP", "of": "", "useful": 0, "fascinating": 0, "generic": false, "why": "Diffraction limit check; off-project"}
+{"id": 561, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Signature checklist for transition claims"}
+{"id": 562, "verdict": "KEEP", "of": "", "useful": 0, "fascinating": 0, "generic": false, "why": "Nuclear table cross-check; off-project"}
+{"id": 563, "verdict": "KEEP", "of": "", "useful": 0, "fascinating": 0, "generic": false, "why": "Sigma vs survey value; off-project"}
+{"id": 564, "verdict": "KEEP", "of": "", "useful": 0, "fascinating": 0, "generic": false, "why": "Strain versus detector noise; off-project"}
+{"id": 565, "verdict": "KEEP", "of": "", "useful": 0, "fascinating": 0, "generic": false, "why": "Confinement energy versus kT; off-project"}
+{"id": 566, "verdict": "KEEP", "of": "", "useful": 0, "fascinating": 0, "generic": false, "why": "Rossby/Reynolds scale analysis; off-project"}
+{"id": 567, "verdict": "KEEP", "of": "", "useful": 0, "fascinating": 0, "generic": false, "why": "Chemistry benchmark comparison; off-project"}
+{"id": 568, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Counts hidden trials, BH, window sweep"}
+{"id": 569, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Seeded random null, rank of observed statistic"}
+{"id": 570, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Predict first, chase largest residual"}
+{"id": 571, "verdict": "DUPLICATE", "of": "hr-diagram", "useful": 1, "fascinating": 0, "generic": false, "why": "Robust residual z ranking already done"}
+{"id": 572, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": true, "why": "Refit with and without outlier; generic advice"}
+{"id": 573, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": true, "why": "Double parameter until failure; any subject fits"}
+{"id": 574, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": true, "why": "Product-score ranking with sensitivity swap"}
+{"id": 575, "verdict": "DUPLICATE", "of": "reading-bins-report", "useful": 1, "fascinating": 0, "generic": false, "why": "Same pk bins run and report"}
+{"id": 576, "verdict": "DUPLICATE", "of": "source-numbers-hypotheses", "useful": 1, "fascinating": 0, "generic": false, "why": "Same recompute-source-numbers idea"}
+{"id": 577, "verdict": "DUPLICATE", "of": "no-rescue-edits", "useful": 1, "fascinating": 0, "generic": false, "why": "Same file repair beside failure"}
+{"id": 578, "verdict": "DUPLICATE", "of": "cumulative-claim-map", "useful": 1, "fascinating": 0, "generic": false, "why": "Same changed-verdict map"}
+{"id": 579, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Group unverifiable claims by missing piece"}
+{"id": 580, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Perturb claim; assertions that still pass are theater"}
+{"id": 581, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Rerun referee evidence, no rescuing"}
+{"id": 582, "verdict": "DUPLICATE", "of": "strongest-attack-only", "useful": 1, "fascinating": 0, "generic": false, "why": "Same single strongest surviving attack"}
+{"id": 583, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Self-score as one point against grader spread"}
+{"id": 584, "verdict": "DUPLICATE", "of": "rubric-steer-check", "useful": 1, "fascinating": 0, "generic": false, "why": "Near-identical rubric swap check"}
+{"id": 585, "verdict": "DUPLICATE", "of": "loadout-size-gate", "useful": 1, "fascinating": 0, "generic": false, "why": "Same pk loadout check"}
+{"id": 586, "verdict": "DUPLICATE", "of": "law-conflict-finder", "useful": 1, "fascinating": 0, "generic": false, "why": "Same precedence resolution of conflicting lines"}
+{"id": 587, "verdict": "DUPLICATE", "of": "state-apart-from-law", "useful": 1, "fascinating": 0, "generic": false, "why": "Same LAW/STATE tagging and split"}
+{"id": 588, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Orphan rules versus a specific layers file"}
+{"id": 589, "verdict": "DUPLICATE", "of": "overclaim-draft-scan", "useful": 1, "fascinating": 0, "generic": false, "why": "Same pk overclaim run"}
+{"id": 590, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Fraction rewrite to test float equality claims"}
+{"id": 591, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Report null with search extent"}
+{"id": 592, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": true, "why": "Cluster tested cases, test empty clusters"}
+{"id": 593, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Notation glossary before audit"}
+{"id": 594, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Symbol meaning collisions in derivations"}
+{"id": 595, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Compare hand-typed constants to scipy.constants"}
+{"id": 596, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 0, "generic": false, "why": "Batch standard error limits claimed digits"}
+{"id": 597, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Sweep start and end, fraction supporting claim"}
+{"id": 598, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Integer relation hunt with certified digits"}
+{"id": 599, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Residual test of suspected functional equation"}
+{"id": 600, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Fit counting function to asymptotic forms"}
+{"id": 601, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Ratio at growing x for asymptotic claim"}
+{"id": 602, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Closed form versus quadrature residuals"}
+{"id": 603, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Limiting cases of new formula"}
+{"id": 604, "verdict": "KEEP", "of": "", "useful": 0, "fascinating": 1, "generic": false, "why": "Sympy Ricci check of metric; off-project"}
+{"id": 605, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Referee packet plus planted false claim"}
+{"id": 606, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Blind grader setup with outside-family grader"}
+{"id": 607, "verdict": "DUPLICATE", "of": "composition-beats-ancestors", "useful": 1, "fascinating": 0, "generic": false, "why": "Same blind test of merge against parents"}
+{"id": 608, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Feed file versus folder, specific external file"}
+{"id": 609, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Cross-AI check through a kit file"}
+{"id": 610, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Grade self-study claims; external file"}
+{"id": 611, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Sample five rules, honored/lapsed counts"}
+{"id": 612, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Float64 versus mpmath error per input"}
+{"id": 613, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Floyd/Brent cycle detection on integers"}
+{"id": 614, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 0, "generic": false, "why": "Log-log slope of timing versus claim"}
+{"id": 615, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Running means over doubling windows"}
+{"id": 616, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Same bins applied to brain idea notes"}
+{"id": 617, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Bins applied to plan section cards"}
+{"id": 618, "verdict": "DUPLICATE", "of": "grep-before-accuse", "useful": 1, "fascinating": 0, "generic": false, "why": "Same grep-before-claiming-missing"}
+{"id": 619, "verdict": "DUPLICATE", "of": "grep-before-accuse", "useful": 1, "fascinating": 0, "generic": false, "why": "Same search before accusing earlier session"}
+{"id": 620, "verdict": "DUPLICATE", "of": "plan-item-leverage-order", "useful": 1, "fascinating": 0, "generic": false, "why": "Same pk order on plan items"}
+{"id": 621, "verdict": "DUPLICATE", "of": "claim-grade-inheritance", "useful": 1, "fascinating": 0, "generic": false, "why": "Same pk grade weakest-input"}
+{"id": 622, "verdict": "DUPLICATE", "of": "two-points-note-law", "useful": 1, "fascinating": 0, "generic": false, "why": "Same grep for laws from two examples"}
+{"id": 623, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Kill log makes idea yield countable"}
+{"id": 624, "verdict": "DUPLICATE", "of": "cumulative-claim-map", "useful": 1, "fascinating": 0, "generic": false, "why": "Same append-only changed-verdict map"}
+{"id": 625, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Stress-test memory's single point of failure"}
+{"id": 626, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Index versus disk diff; partial overlap with coverage"}
+{"id": 627, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Carry drift ledger into handoff"}
+{"id": 628, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "META ratio of handoffs; is brain self-feeding"}
+{"id": 629, "verdict": "DUPLICATE", "of": "detector-not-the-drift", "useful": 1, "fascinating": 0, "generic": false, "why": "Same tool-versus-object turn count"}
+{"id": 630, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Lists named deciders never run, runs cheapest"}

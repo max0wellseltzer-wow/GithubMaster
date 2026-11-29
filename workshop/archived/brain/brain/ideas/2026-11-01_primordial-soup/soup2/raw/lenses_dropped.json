@@ -1,0 +1,142 @@
+[
+{
+"name": "Adaptive Coordinator (ruflo) #2",
+"file": "harnesses/roles/adaptive-coordinator-ruflo-3.md",
+"why": "same when-line as Adaptive Coordinator (ruflo)"
+},
+{
+"name": "Adaptive Coordinator",
+"file": "harnesses/roles/adaptive-coordinator-ruflo.md",
+"why": "same when-line as Adaptive Coordinator (ruflo)"
+},
+{
+"name": "Architecture (ruflo) #2",
+"file": "harnesses/roles/architecture-ruflo-3.md",
+"why": "same when-line as Architecture (ruflo)"
+},
+{
+"name": "Code Architect (davila7)",
+"file": "harnesses/roles/code-architect.md",
+"why": "same when-line as Code Architect (official)"
+},
+{
+"name": "Data ML Model (ruflo) #2",
+"file": "harnesses/roles/data-ml-model-ruflo-3.md",
+"why": "same when-line as Data ML Model (ruflo)"
+},
+{
+"name": "Database Specialist (ruflo, .claude)",
+"file": "harnesses/roles/database-specialist.md",
+"why": "same when-line as Database Specialist (ruflo, agents)"
+},
+{
+"name": "Dev Backend API",
+"file": "harnesses/roles/dev-backend-api-ruflo.md",
+"why": "same when-line as Dev Backend API (ruflo) #2"
+},
+{
+"name": "Docs API Openapi (ruflo) #2",
+"file": "harnesses/roles/docs-api-openapi-ruflo-3.md",
+"why": "same when-line as Docs API Openapi (ruflo)"
+},
+{
+"name": "Goal Planner",
+"file": "harnesses/roles/goal-planner-ruflo.md",
+"why": "same when-line as Goal Planner (ruflo)"
+},
+{
+"name": "Hierarchical Coordinator (ruflo) #2",
+"file": "harnesses/roles/hierarchical-coordinator-ruflo-3.md",
+"why": "same when-line as Hierarchical Coordinator (ruflo)"
+},
+{
+"name": "Hierarchical Coordinator",
+"file": "harnesses/roles/hierarchical-coordinator-ruflo.md",
+"why": "same when-line as Hierarchical Coordinator (ruflo)"
+},
+{
+"name": "Mesh Coordinator (ruflo) #2",
+"file": "harnesses/roles/mesh-coordinator-ruflo-3.md",
+"why": "same when-line as Mesh Coordinator (ruflo)"
+},
+{
+"name": "Mesh Coordinator",
+"file": "harnesses/roles/mesh-coordinator-ruflo.md",
+"why": "same when-line as Mesh Coordinator (ruflo)"
+},
+{
+"name": "Planner (davila7)",
+"file": "harnesses/roles/planner-davila7.md",
+"why": "same when-line as Implementation Plan"
+},
+{
+"name": "Planner (ruflo) #2",
+"file": "harnesses/roles/planner-ruflo-3.md",
+"why": "same when-line as Planner (ruflo)"
+},
+{
+"name": "PR Manager (ruflo, agents) #2",
+"file": "harnesses/roles/pr-manager-3.md",
+"why": "same when-line as PR Manager (ruflo, agents)"
+},
+{
+"name": "PR Manager (ruflo, agents) #3",
+"file": "harnesses/roles/pr-manager.md",
+"why": "same when-line as PR Manager (ruflo, agents)"
+},
+{
+"name": "Pseudocode (ruflo) #2",
+"file": "harnesses/roles/pseudocode-ruflo-3.md",
+"why": "same when-line as Pseudocode (ruflo)"
+},
+{
+"name": "Python Specialist (ruflo, .claude)",
+"file": "harnesses/roles/python-specialist.md",
+"why": "same when-line as Python Specialist (ruflo, agents)"
+},
+{
+"name": "Refinement (ruflo) #2",
+"file": "harnesses/roles/refinement-ruflo-3.md",
+"why": "same when-line as Refinement (ruflo)"
+},
+{
+"name": "Release Manager (ruflo, agents) #2",
+"file": "harnesses/roles/release-manager-3.md",
+"why": "same when-line as Release Manager (ruflo, agents)"
+},
+{
+"name": "Release Manager (ruflo, agents) #3",
+"file": "harnesses/roles/release-manager.md",
+"why": "same when-line as Release Manager (ruflo, agents)"
+},
+{
+"name": "Repo Architect (ruflo, agents) #2",
+"file": "harnesses/roles/repo-architect-3.md",
+"why": "same when-line as Repo Architect (ruflo, agents)"
+},
+{
+"name": "Repo Architect (ruflo, agents) #3",
+"file": "harnesses/roles/repo-architect.md",
+"why": "same when-line as Repo Architect (ruflo, agents)"
+},
+{
+"name": "Security Architect (ruflo, agents) #2",
+"file": "harnesses/roles/security-architect.md",
+"why": "same when-line as Security Architect (ruflo, agents)"
+},
+{
+"name": "Specification (ruflo) #2",
+"file": "harnesses/roles/specification-ruflo-3.md",
+"why": "same when-line as Specification (ruflo)"
+},
+{
+"name": "Typescript Specialist (ruflo, .claude)",
+"file": "harnesses/roles/typescript-specialist.md",
+"why": "same when-line as Typescript Specialist (ruflo, agents)"
+},
+{
+"name": "Virologist",
+"file": "harnesses/roles-science/virologist.md",
+"why": "same when-line as Molecular Virologist"
+}
+]

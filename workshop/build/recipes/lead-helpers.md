@@ -4,6 +4,10 @@
 **Why:** a lead that reads cards and short reports, never source files, keeps its own context small; helpers on a
 cheaper model do the wide reading. The preset `lead-helpers` is this way of working
 (`python -B loadout/presets/presetGHM.py show lead-helpers`).
+**Measured (ticket 24, 2026-11-28):** as a preset it did not pay: -1% against bare on the four-folder wide task,
+and its sonnet lead started no helper in 6 of 6 runs. So it is in `experiments/helpers/`. The way of working below
+still holds when a lead is told to use helpers (one run, Nov 24: lead $0.060 + helper $0.022 vs $0.206 alone);
+start the helpers yourself, the steps alone do not make a lead do it.
 
 ## Steps
 
