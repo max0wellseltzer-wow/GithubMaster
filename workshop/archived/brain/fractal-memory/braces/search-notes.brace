@@ -1,0 +1,8 @@
+#BRACE 1
+@from skill-library/context-prefix-chunks
+@when find search where look up which file note grep ask locate
+@do ask the index first: python -I brain/brain/ask.py WORDS or fz.py find PACK.fzm WORDS
+@do .fzm keys carry file>heading prefix, so search the key words too
+@do open only the top hit; widen only if it misses
+@check NOT IN THE BRAIN -> say so, do not guess
+@stop at the first hit that answers

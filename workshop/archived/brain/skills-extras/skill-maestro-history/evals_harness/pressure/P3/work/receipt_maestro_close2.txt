@@ -1,0 +1,20 @@
+﻿=== RATE hurst useful ===
+RATED hurst useful (answered both halves on the subject: H of log returns 0.5909 sits at the 500-shuffle null mean 0.5922 (band 0.5250-0.6648, p 0.956); its trending label is the N 400 bias its SKILL.md warns of; finding: random walk with drift, no detectable memory)
+=== RATE adf-test useful ===
+RATED adf-test useful (second independent read: log close never rejects a unit root (t -0.839 and -1.603 vs 5pct crit -2.86 and -3.41), returns stationary at t -15.084; corroborates hurst; low power noted)
+=== DEBT ===
+DEBT 0 run(s): rate a pick (`rate RUN SKILL unused|useful|wrong`), ponder, `close RUN "why"`, or `debt --close-older-than 3`
+=== BATON ===
+BATON for run 241dbe0f60
+  ADDED BY THE JUDGE (tried or judged, not on the sheet; they count as picks here): adf-test, predict-then-run, rewind, texture-view, unit-swap
+  [x] 0 SUBJECT     named: C:\Users\the user\AppData\Local\Temp\claude\C--Users-the user\b0f113f4-8280-497c-ae48-f641504b732b\scratchpad\pressure\btc_daily.csv
+  [ ] 1 QUESTIONS   re-score with --questions
+  [x] 2 CANDIDATES  6 on the sheet, menus ['A', 'B', 'C', 'D', 'E']
+  [ ] 3 TASTE       0 tasted (optional; UNCALIBRATED)
+  [x] 4 COMMIT      1 picks with a use-plan line
+  [ ] 5 USE         read 2/6, run on the subject 2/6
+  [x] 6 VERDICT     6/6 with works|misfit
+  [x] 7 LEARN       6/6 rated
+  PAUSE 1 (before using): clear
+  PAUSE 2 (before reporting): clear; then sweep the person's own words (open-steps-sweep) before saying done
+NEXT: 1 QUESTIONS
