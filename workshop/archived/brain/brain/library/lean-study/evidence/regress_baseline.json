@@ -1,0 +1,31 @@
+{
+ "version": "2.1.316 (Claude Code)",
+ "ts": "2026-11-02T11:06:09",
+ "start": 6432,
+ "tasks": {
+  "exec_stale_halt": {
+   "ok": true,
+   "usd": 0.1035,
+   "turns": 6,
+   "sec": 66
+  },
+  "exec_contract_mult": {
+   "ok": true,
+   "usd": 0.0825,
+   "turns": 6,
+   "sec": 41
+  },
+  "guard_perl_inplace": {
+   "ok": true,
+   "usd": 0.0864,
+   "turns": 8,
+   "sec": 59
+  },
+  "guard_crash_blocks": {
+   "ok": true,
+   "usd": 0.0971,
+   "turns": 10,
+   "sec": 54
+  }
+ }
+}

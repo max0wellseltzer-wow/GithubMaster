@@ -1,0 +1,722 @@
+[
+{
+"id": "SN9",
+"name": "Finder-fox",
+"path": "AT\\tv-tests\\harness\\finder_fox.py",
+"status": "CODE",
+"evid": "SH",
+"what": "true list of finder blind spots; each gap a skill brief",
+"weight": "LIGHT"
+},
+{
+"id": "TR1",
+"name": "Evolve loop (islands, crossover, blind control arm)",
+"path": "AT\\tv-tests\\harness\\evolve.py",
+"status": "CODE",
+"evid": "SH",
+"what": "genomes of trigger+operator+steps; base rate subtracted so popularity earns nothing",
+"weight": "HEAVY as is, LIGHT as a port"
+},
+{
+"id": "TR2",
+"name": "Wacky bench (market, duel, replicator dynamics; lmsr_market.py, elo_duels.py, replicator.py)",
+"path": "AT\\tv-blend\\tv_blend\\wacky\\",
+"status": "CODE",
+"evid": "SH",
+"what": "odd rankings of skill populations; `PROMOTED IF:` line as birth template",
+"weight": "LIGHT"
+},
+{
+"id": "TR3",
+"name": "creole-from-two-tongues",
+"path": "AT\\skill-library\\creole-from-two-tongues\\SKILL.md",
+"status": "CODE",
+"evid": "SH",
+"what": "merges two rule notations into one AST; counterexamples where a rewrite changed the rule",
+"weight": "unknown"
+},
+{
+"id": "TR4",
+"name": "metamorphose",
+"path": "AT\\skill-library\\metamorphose\\SKILL.md",
+"status": "CODE",
+"evid": "SH",
+"what": "one artifact moved lead, candidate, registered, scored, play; skips refused",
+"weight": "unknown"
+},
+{
+"id": "TR5",
+"name": "meaning-drift",
+"path": "AT\\skill-library\\meaning-drift\\SKILL.md",
+"status": "CODE",
+"evid": "SH",
+"what": "one-word mutations; small edits that changed the claim",
+"weight": "unknown"
+},
+{
+"id": "K25",
+"name": "Hostile Referee (REFEREE_PROMPT_GRADE_C; plan: 5% of each wave)",
+"path": "SP\\ProtocolFavorites\\REFEREE_PROMPT_GRADE_C.txt",
+"status": "METHOD",
+"evid": "CL",
+"what": "scripts without author prose to a different AI told to kill: strongest surviving attack",
+"weight": "unknown"
+},
+{
+"id": "K26",
+"name": "Recurrence Engine (alias: RECURRENCE_ENGINE, STATE_PACKET_RECURRENCE_ENGINE)",
+"path": "SP\\ProtocolsforclaudeWORK\\RECURRENCE_ENGINE_FULL_DOCUMENTATION 2.md; ALG\\feed\\project\\STATE_PACKET_RECURRENCE_ENGINE.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "suspend one protection, one candidate, attack, restore; clean negatives",
+"weight": "unknown"
+},
+{
+"id": "K27",
+"name": "Three-Instrument Critical Protocol",
+"path": "SP\\ProtocolsforclaudeWORK\\THREE_INSTRUMENT_CRITICAL_PROTOCOL.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "generate-and-kill cycles, cost ledger, stopping rule; 0 of 5 intact (sterility result as negative control)",
+"weight": "unknown"
+},
+{
+"id": "K28",
+"name": "Math Discovery Harness (alias: MATH_DISCOVERY_SPARK, 2.6 KB)",
+"path": "SP\\Claudeprojects\\MATH_DISCOVERY_HARNESS (2)FINALFORRUNNING.md; SP\\Protocols2\\MATH_DISCOVERY_SPARK_v0_1.txt",
+"status": "METHOD",
+"evid": "CL",
+"what": "eight rules, verify + novelty gates; kill log; NEW-TO-SEARCH survivors",
+"weight": "unknown"
+},
+{
+"id": "K29",
+"name": "Search-Open-Stress",
+"path": "SP\\Protocols2\\THREE_PROTOCOLS_RUN.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "real-name search, grep own files, stress the shared assumption",
+"weight": "unknown"
+},
+{
+"id": "K30",
+"name": "Transport-Ratio Instrument",
+"path": "SP\\CP_RUN.md:44",
+"status": "METHOD",
+"evid": "CL",
+"what": "no-fit way to kill a shared-cause model",
+"weight": "unknown"
+},
+{
+"id": "K31",
+"name": "Hundred kills",
+"path": "FM\\kill_100_perspectives 7.md; kill_manifest.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "per-item verdicts; 50 kill specs for outsiders",
+"weight": "unknown"
+},
+{
+"id": "K32",
+"name": "Kill at birth and arranged heir (alias: death_certificate_final, successor_and_annex; cross op 1 MARK)",
+"path": "FM\\death_certificate_final.md; C:\\SLOPOG\\Claude8\\files (6)\\mark_XI_crossing_response.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "flagship killed at max strength, successor with pre-named executioner (Marks VI-VIII)",
+"weight": "unknown"
+},
+{
+"id": "K33",
+"name": "Order 68 Live Specimen",
+"path": "AOP26:672",
+"status": "METHOD",
+"evid": "CL",
+"what": "one guess taken to a gate same turn",
+"weight": "unknown"
+},
+{
+"id": "K34",
+"name": "Order 75 Decider Rule",
+"path": "AOP26:724",
+"status": "METHOD",
+"evid": "CL",
+"what": "each S2 gets a cheap falsifying experiment",
+"weight": "unknown"
+},
+{
+"id": "K35",
+"name": "Order 96 Adversarial Audit",
+"path": "AOP26:94",
+"status": "METHOD",
+"evid": "CL",
+"what": "success measured in findings",
+"weight": "unknown"
+},
+{
+"id": "K36",
+"name": "Order 110 Autonomy-Rigor Coupling",
+"path": "CPR\\PROTOCOL_SOURCE_110_edit_here.txt:8",
+"status": "METHOD",
+"evid": "CL",
+"what": "open prompts trigger a verification pass (\"licence to VERIFY, not to PRODUCE unchecked\")",
+"weight": "unknown"
+},
+{
+"id": "K37",
+"name": "Triviality audit (cross op 7; SET C08; PL2 Cross 7; skill triviality-audit)",
+"path": "WCN\\CROSS_POLLINATION_SETTINGS.md C08",
+"status": "METHOD",
+"evid": "CL",
+"what": "is a hit true by construction",
+"weight": "unknown"
+},
+{
+"id": "K38",
+"name": "Shuffle null (op 8, PHASE test 1)",
+"path": "WCN\\PHASE_CORRELATION_IS_ARITHMETIC.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "destroy pairing; +0.931 fell to +0.062 shuffled",
+"weight": "unknown"
+},
+{
+"id": "K39",
+"name": "Mechanism dissection (op 9) and depth-scaling (op 15, XREF)",
+"path": "WCN\\PHASE_CORRELATION_IS_ARITHMETIC.md; CROSSREF_RESULT.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "strip causes until coupling located; test thresholds against probe depth",
+"weight": "unknown"
+},
+{
+"id": "K40",
+"name": "Forced firing / silence test (op 12; PL1 Cross 3; AUDIT-0; \"correctness IS the silence\")",
+"path": "LW\\4\\CROSS_POLLINATION_PLANS.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "inject a case to show a rule can fire; guard must refuse something",
+"weight": "unknown"
+},
+{
+"id": "K41",
+"name": "Basis attack (op 13, PL2 Cross 9)",
+"path": "LW\\4\\CROSS_POLLINATION_PLANS_2.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "item that escapes a claimed complete basis",
+"weight": "unknown"
+},
+{
+"id": "K42",
+"name": "Demotion (op 5, ERRATA_sign_law_and_levinson)",
+"path": "WCN\\ERRATA_sign_law_and_levinson.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "own result downgraded to \"classical, not novel\"; first sign-law mismatch at zero 1308",
+"weight": "unknown"
+},
+{
+"id": "K43",
+"name": "Second witness / cross-AI recertification (op 17; RECERT, GOV)",
+"path": "AMP\\cross_ai_recert_checks.py",
+"status": "METHOD",
+"evid": "CL",
+"what": "recompute another AI's pinned numbers on own instrument",
+"weight": "unknown"
+},
+{
+"id": "K44",
+"name": "Forced collision (MODULAR_HARNESS_03_PATTERNED_CROSS_REFERENCE)",
+"path": "MP\\ProtocolsforclaudeWORK\\MODULAR_HARNESS_03_PATTERNED_CROSS_REFERENCE.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "trigger must compare against negatives or move discarded",
+"weight": "unknown"
+},
+{
+"id": "K45",
+"name": "Modular Harness 01 reflective tax (and 02 pivots)",
+"path": "SP\\ProtocolsforclaudeWORK\\MODULAR_HARNESS_01_GENERATIVE_PROMOTION_REFLECTIVE_TAX.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "self-audit fee before an idea is promoted",
+"weight": "unknown"
+},
+{
+"id": "K46",
+"name": "Boundary filter",
+"path": "LW\\2\\DISCOVERY_MAP.md:79",
+"status": "METHOD",
+"evid": "CL",
+"what": "discovery must be a flip-invariant crossing an open break-point; ranked priced map of nine doors",
+"weight": "unknown"
+},
+{
+"id": "K47",
+"name": "Honest-result deflators (PROPOSED_DIALS S01-S13)",
+"path": "SGF\\PROPOSED_DIALS_2026-10-06.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "tries ledger, null twins, question hash, checker must fail a planted bad",
+"weight": "unknown"
+},
+{
+"id": "K48",
+"name": "Expiring cage (HYBRID_PROTOCOL)",
+"path": "AT\\SLOPplans\\local\\HYBRID_PROTOCOL_2026-10-11.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "any restriction that catches nothing is dropped",
+"weight": "unknown"
+},
+{
+"id": "K49",
+"name": "Generic-swap test",
+"path": "GIT\\...\\CONTRIBUTING.md:20-24",
+"status": "METHOD",
+"evid": "SH",
+"what": "sentence still holding with another subject is cut",
+"weight": "unknown"
+},
+{
+"id": "K50",
+"name": "Strong inference (rival hypotheses) and reflexive questions",
+"path": "GIT\\...\\scientific-agents\\cognitive-scientist\\AGENTS.md:25; cancer-biologist\\AGENTS.md:91",
+"status": "METHOD",
+"evid": "SH",
+"what": "crucial experiments between rivals; \"before you believe this result\" gate",
+"weight": "unknown"
+},
+{
+"id": "K51",
+"name": "Context-audit five filters and scorecard",
+"path": "GIT\\context-audit\\context-audit\\SKILL.md:49-57,97-140",
+"status": "METHOD",
+"evid": "SH",
+"what": "rules tested on 5 filters, points deducted, top 3 fixes",
+"weight": "unknown"
+},
+{
+"id": "K52",
+"name": "AI_TRADING_FAILURE_MODES and failure-informed prompts",
+"path": "AT\\protocols\\AI_TRADING_FAILURE_MODES.md; AT\\living_prompts\\prompts_zip\\2_earlier_prompts\\",
+"status": "METHOD",
+"evid": "CL",
+"what": "failure mapped to constitution; failure-informed generation",
+"weight": "unknown"
+},
+{
+"id": "K53",
+"name": "Fox-hunts-itself (alias: plan reactor 34 fox)",
+"path": "AT\\living_prompts\\prompts_zip\\2_earlier_prompts\\claude-code-prompt-fox-hunts-itself-v1.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "skill tries to destroy its own parent",
+"weight": "unknown"
+},
+{
+"id": "K54",
+"name": "Coincidence Audit",
+"path": "LW\\3\\COINCIDENCE_AUDIT.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "compares all pairs of constants with trials factor (190 comparisons)",
+"weight": "unknown"
+},
+{
+"id": "K55",
+"name": "Prompt Colosseum",
+"path": "AT\\brain\\ideas\\2026-10-31_prompt-colosseum\\",
+"status": "METHOD",
+"evid": "CL",
+"what": "tournament of prompts (results.jsonl 487 KB, champion.txt)",
+"weight": "unknown"
+},
+{
+"id": "MT10",
+"name": "Fascination Drive levels 1-3 + Modular Harness 04",
+"path": "PFW\\MODULAR_HARNESS_04_BOUNDED_FASCINATION_INTENSIFICATION.md; APR\\Multisystems5\\",
+"status": "METHOD",
+"evid": "CL",
+"what": "each level needs a named broken constraint and uncertainty deposit; hard stops; auditable intensity",
+"weight": "unknown"
+},
+{
+"id": "MT11",
+"name": "Anti-correlation packet",
+"path": "APR\\Multisystems5\\SELF_REFLECTION_AND_GENERATIVE_ATTEMPT_PACKET_v1.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "AI starts by attacking its own recorded sterility",
+"weight": "unknown"
+},
+{
+"id": "MT12",
+"name": "Selection pilot (protocol_eval_pilot)",
+"path": "SP\\Protocolsforrunning - Copy\\protocol_eval_pilot_2026-08-27.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "protocol designs run blind against a control; produced KERNEL, Aside Rule, Final Sweep",
+"weight": "unknown"
+},
+{
+"id": "MT13",
+"name": "Living Protocol Boot (LIVING_PROTOCOL, \"memory is files\"; PROTOCOL_LAYERS cold boot)",
+"path": "SP\\ProtocolsforclaudeWORK\\THE_LIVING_PROTOCOL_v1.md:220; PROTOCOL_LAYERS.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "named generator, live specimen, then destruction; graded candidates",
+"weight": "unknown"
+},
+{
+"id": "MT14",
+"name": "PROTOCOL_SELF_STUDY",
+"path": "MP\\PROTOCOL_SELF_STUDY.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "system measured by its own instruments",
+"weight": "unknown"
+},
+{
+"id": "MT15",
+"name": "Order 31 Generative Meta-Protocol",
+"path": "AOP26:365",
+"status": "METHOD",
+"evid": "CL",
+"what": "every failure spawns a rule",
+"weight": "unknown"
+},
+{
+"id": "MT16",
+"name": "Order 35 Continuation Token (alias: THE_NEXT_PROMPT, Series C prompt chain)",
+"path": "AOP26:401; LW\\6\\THE_NEXT_PROMPT.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "each answer emits its next prompt; paste-ready prompt from what the session established",
+"weight": "unknown"
+},
+{
+"id": "MT17",
+"name": "Governing prompt with subroutines",
+"path": "PL\\Grok 3\\governing_prompt_after_coefficients.txt",
+"status": "METHOD",
+"evid": "CL",
+"what": "one finite task, refuses to generate until next is named",
+"weight": "unknown"
+},
+{
+"id": "MT18",
+"name": "Self-Constructed Prompts",
+"path": "SP\\THE_MATHEMATICS_ONE_FILE71.md:2304",
+"status": "METHOD",
+"evid": "CL",
+"what": "writes its own seven prompts: Lehmer Repulsion result, one refutation, one deferral",
+"weight": "unknown"
+},
+{
+"id": "MT19",
+"name": "21-methodology prompt",
+"path": "C:\\SLOPOG\\Claude8\\files (31)\\contraction_framework_new_mathematics.md:1931,2462",
+"status": "METHOD",
+"evid": "CL",
+"what": "prompt built from counted curriculum, audit-first; nonlinearity theorem",
+"weight": "unknown"
+},
+{
+"id": "MT20",
+"name": "Maestro borrowings (short-to-long promotion, cost-budget consolidation)",
+"path": "AT\\maestro_harvest_2026-10-23\\ruflo.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "operators borrowed for maestro",
+"weight": "unknown"
+},
+{
+"id": "MT21",
+"name": "Wire existing brakes (no new harness)",
+"path": "AT\\reports\\Self limiting meta harness design.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "only four of the organs bite in production",
+"weight": "unknown"
+},
+{
+"id": "MT22",
+"name": "Loadout Card, KERNEL, SPARK, GOAL_DRIFT_DETECTOR, REFEREE_PROMPT_GRADE_C packets",
+"path": "SP\\Protocols2\\",
+"status": "METHOD",
+"evid": "CL",
+"what": "writer loadouts and gates; KERNEL generators are compression principles; plain SPARK gates only",
+"weight": "unknown"
+},
+{
+"id": "MT23",
+"name": "Prompt lenses keystone, forge, apex, kiln, king, three-cycles, EVO, INSPIRATION_LIBRARY, evolution-engine v4, Counterweight",
+"path": "AT\\living_prompts\\prompts_zip\\; AT\\protocols\\; SP\\ProtocolsforclaudeWORK\\COUNTERWEIGHT_PROTOCOL_PORTABLE.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "keystone: what to execute next; forge: loop with collisions; apex: inherit spirit; kiln: restrictions force depth; king: sovereign order",
+"weight": "unknown"
+},
+{
+"id": "MT24",
+"name": "Meta-audit skills (memory-single-point-failure, meta-turn-ratio-audit, detector-is-drift, memory-growth-curve, memory-event-aftershock, referee-packet-memory, load-cost-per-note, selftest-real-data)",
+"path": "AT\\skill-library\\",
+"status": "METHOD",
+"evid": "CL",
+"what": "audits on memory and meta-turn ratio",
+"weight": "unknown"
+},
+{
+"id": "MT5",
+"name": "Meta-edge",
+"path": "MP\\THE_MATHEMATICS_ONE_FILE71.md:1371",
+"status": "METHOD",
+"evid": "CL",
+"what": "three era networks under a self-written charter, preregistered test across them; refuted one hypothesis",
+"weight": "unknown"
+},
+{
+"id": "MT6",
+"name": "Standing self-prompt",
+"path": "LW\\2\\contraction_framework_new_mathematics.md:1702",
+"status": "METHOD",
+"evid": "CL",
+"what": "cascades each result through all sectors, typed numbers, ends on a bettable forecast",
+"weight": "unknown"
+},
+{
+"id": "MT7",
+"name": "Severe Lab",
+"path": "AT\\plans\\from_cloud_branches\\intelligent-gates-l4kpv5__reports__Severe lab combined prompt.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "fuses a session's best prompts into one then runs it: strategy-design work or \"don't build\"",
+"weight": "unknown"
+},
+{
+"id": "MT8",
+"name": "Self-Harness (ten laws)",
+"path": "AT\\Claude outputs\\CLAUDE_SELF_HARNESS_2026-10-06.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "ends in a clause preferring the move no one asked for",
+"weight": "unknown"
+},
+{
+"id": "MT9",
+"name": "Settings Panel / CP-MISSION / order 90 (247 dials, 8 presets, 44 method profiles; order 90)",
+"path": "WCN\\CROSS_POLLINATION_SETTINGS.md; SP\\CROSS_POLLINATION_SETTINGS (3).md",
+"status": "METHOD",
+"evid": "CL",
+"what": "configurable idea runs; GRAND_TOUR_RESULT maps dial profile per method",
+"weight": "unknown"
+},
+{
+"id": "OR15",
+"name": "Discovery Steering Rules D0-D9",
+"path": "CPR\\DISCOVERY_STEERING_RULES.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "steer toward under-studied objects, push to break, heavy tool in light place",
+"weight": "unknown"
+},
+{
+"id": "OR16",
+"name": "Enforceability Map",
+"path": "CPR\\ENFORCEABILITY_MAP.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "108 orders sorted token-enforceable / process-invisible / structural",
+"weight": "unknown"
+},
+{
+"id": "OR17",
+"name": "Order 22 Queue With Deciders",
+"path": "AOP26:310",
+"status": "METHOD",
+"evid": "CL",
+"what": "open questions ranked by leverage",
+"weight": "unknown"
+},
+{
+"id": "OR18",
+"name": "Order 60 Generator Taxonomy",
+"path": "AOP26:614",
+"status": "METHOD",
+"evid": "CL",
+"what": "11 creation classes incl. \"wild\"",
+"weight": "unknown"
+},
+{
+"id": "OR19",
+"name": "Order 105 Train-Splitter",
+"path": "CPR\\PROTOCOL_SOURCE_104-107_edit_here.txt:18",
+"status": "METHOD",
+"evid": "CL",
+"what": "candidate threads forked before budget spent",
+"weight": "unknown"
+},
+{
+"id": "OR20",
+"name": "Full Cross Matrix",
+"path": "SP\\THE_MATHEMATICS_ONE_FILE71.md:5468",
+"status": "METHOD",
+"evid": "CL",
+"what": "37 components x 299 threads: 120 orphans, 40 auto-crosses",
+"weight": "unknown"
+},
+{
+"id": "OR21",
+"name": "Blind revision and independence-first drafting",
+"path": "https://www.alphaxiv.org/abs/2601.08003",
+"status": "METHOD",
+"evid": "CL (preprint)",
+"what": "compose, review, revise without seeing peers (3.98-4.04 vs 3.40-3.63; ~9x cost)",
+"weight": "unknown"
+},
+{
+"id": "OR22",
+"name": "MAP-Elites / Rainbow Teaming grid (lens 15)",
+"path": "https://arxiv.org/pdf/2402.16822",
+"status": "METHOD",
+"evid": "CL (other domain)",
+"what": "best-per-cell grid, empty cells as targets, similarity filter",
+"weight": "unknown"
+},
+{
+"id": "OR23",
+"name": "Recall skills (brain-ask, transcript-grep, forgotten-ask-sweep, transcript-recall-test, post-compaction-reanchor, refuse-below-coverage, amnesia)",
+"path": "AT\\skill-library\\",
+"status": "METHOD",
+"evid": "CL",
+"what": "retrieval and re-anchoring",
+"weight": "unknown"
+},
+{
+"id": "OR24",
+"name": "kingdom-sweep and generator-funnel (skills named in plan)",
+"path": "AT\\skill-library\\",
+"status": "METHOD",
+"evid": "IN",
+"what": "function unknown (names only)",
+"weight": "unknown"
+},
+{
+"id": "OR25",
+"name": "Then-to-now blocks",
+"path": "AT\\blocks\\INFO_PACKET.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "blocks mapped then to now",
+"weight": "unknown"
+},
+{
+"id": "RF10",
+"name": "Controlled Fire series A, B, C (Series C Recursive Tightening; Series B Destruction-Reconstruction)",
+"path": "SP\\ProtocolsforclaudeWORK\\Controlled_Fire_Prompts_for_Other_AIs.txt:69,81; CONTROLLED_FIRE_Physics_Mathematics_Generative_Mode_v2.1.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "C re-emits a sharper prompt on one obstruction: theorem or proof an outside object is needed; B rebuilds from survivors: smallest live gate",
+"weight": "unknown"
+},
+{
+"id": "RF11",
+"name": "Six-test method and later rules (constitution_v2 25.md)",
+"path": "FM\\constitution_v2 25.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "each caught mistake becomes law (para 176, 177, 179, 181)",
+"weight": "unknown"
+},
+{
+"id": "RF12",
+"name": "Twelve personalities (Grok archivist, auditor, condenser)",
+"path": "PL\\Grok1\\Documented_Mathematics_Last_12_Responses.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "cleaned record, not new objects",
+"weight": "unknown"
+},
+{
+"id": "RF13",
+"name": "Summary formula (\"Reasons from X through Y while treating Z as failure modes\")",
+"path": "GIT\\...\\CONTRIBUTING.md:40-42",
+"status": "METHOD",
+"evid": "SH",
+"what": "sharper descriptions, better routing",
+"weight": "unknown"
+},
+{
+"id": "RF14",
+"name": "Rule nine symbolic pass",
+"path": "LW\\2\\contraction_framework_new_mathematics.md:2350",
+"status": "METHOD",
+"evid": "CL",
+"what": "numeric spot-checks replaced by machine symbolic proof; tracker theorem promoted",
+"weight": "unknown"
+},
+{
+"id": "RF3",
+"name": "Memory-hygiene skills: forget or rank (memory-prune, stigmergy, note-rent, unused-note-census, orphan-notes, fact-expiry, stale-facts, apoptosis)",
+"path": "AT\\skill-library\\",
+"status": "METHOD",
+"evid": "CL",
+"what": "rank and weed notes",
+"weight": "unknown"
+},
+{
+"id": "RF4",
+"name": "Memory-consolidation skills (sleep-time-memory, near-duplicate-note-finder, near-duplicate-passages, union-find, minhash, memory-tiers-map, law-versus-state-split, homeostasis)",
+"path": "AT\\skill-library\\",
+"status": "METHOD",
+"evid": "CL",
+"what": "merge and place notes",
+"weight": "unknown"
+},
+{
+"id": "RF5",
+"name": "Order 82 Sediment Sweep (alias: \"sediment\" skill; Antibodies and sediment)",
+"path": "AOP26:793; CPR\\PROTOCOL_SOURCE_110_edit_here.txt",
+"status": "METHOD",
+"evid": "CL",
+"what": "practiced but unwritten method becomes orders",
+"weight": "unknown"
+},
+{
+"id": "RF6",
+"name": "Order 91 Antibody Rule (SELF_CORRECTION antibodies)",
+"path": "AOP26:883",
+"status": "METHOD",
+"evid": "CL",
+"what": "each erratum names a mechanical guard",
+"weight": "unknown"
+},
+{
+"id": "RF7",
+"name": "Order 27 Failure Statistics",
+"path": "AOP26:343",
+"status": "METHOD",
+"evid": "CL",
+"what": "recurring error classes become mechanical guards",
+"weight": "unknown"
+},
+{
+"id": "RF8",
+"name": "Order 62 Ground-Map Rule",
+"path": "AOP26:630",
+"status": "METHOD",
+"evid": "CL",
+"what": "each novelty adds its classical anchors",
+"weight": "unknown"
+},
+{
+"id": "RF9",
+"name": "Order 40 Collision Registry",
+"path": "AOP26:456",
+"status": "METHOD",
+"evid": "CL",
+"what": "recurring rule conflicts become new clauses",
+"weight": "unknown"
+}
+]

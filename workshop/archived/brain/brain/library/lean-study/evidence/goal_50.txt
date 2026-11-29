@@ -1,0 +1,8 @@
+goal 50 transcripts in Temp project folders (excluded from the main study; test/bench/cap-test runs)
+Temp folders: 43; with at least one transcript: 35; transcript files 57 (with a request in the last 14 days: 57)
+requests (deduped on requestId): 366 all time, 366 in window; first 2026-10-24T01:43:25.020Z, last 2026-10-31T19:39:51.838Z
+list-price dollars: $37.16 all time, $37.16 in the last 14 days (2026-10-18..11-01)
+by kind (folder-name rule: 'bench' in name = bench; 'cap-test'; '-run-' = tmp run-A/B; else other): files and usd in window; folders named 'bench' hold no .jsonl (only tool-results), so they cost nothing here
+  other test/scratch   files  19  usd(14d) $2.68
+  tmp run-A/B          files  38  usd(14d) $34.48
+Note: these dollars are NOT in the 160-session total of goal_70 (which skips Temp folders) except where goal_70 adds them as one separate line. Ledgers can state: 'cost_truth excludes N Temp-folder test transcripts worth $X'.
