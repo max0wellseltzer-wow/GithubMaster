@@ -175,8 +175,37 @@ def start(told: dict, why: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     text = "\n".join(lines)
     path.write_text(text, encoding="utf-8")
-    note(str(told.get("session_id") or ""), file=str(path.resolve()), block=by_code(text), checked=False)
+    note(str(told.get("session_id") or ""), file=str(path.resolve()), block=by_code(text), checked=False,
+         typed=len(typed), work=work(repo, path.parent))
     return path
+
+
+def work(repo: Path, notes: Path) -> str:
+    """The state of the work, leaving out the handoff folder: HEAD's tree outside it, and what is uncommitted outside it.
+    A commit that only adds a note does not change it; a code commit or an edit does."""
+    try:
+        rel = notes.resolve().relative_to(repo.resolve()).as_posix()
+    except ValueError:
+        rel = ""
+    spec = ["--", ".", f":(exclude){rel}"] if rel else []
+    out = []
+    for args in (["ls-tree", "-r", "HEAD", *spec], ["status", "--short", "--untracked-files=all", *spec]):
+        try:
+            done = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20)
+            out.append(done.stdout if done.returncode == 0 else "?")
+        except (OSError, subprocess.TimeoutExpired):
+            out.append("?")
+    return hashlib.sha256("\0".join(out).encode()).hexdigest()
+
+
+def nothing_new(told: dict, have: dict) -> bool:
+    """True when a note was already started this session and since then Max typed nothing and the work did not move:
+    a second note would repeat the first (seen live: four notes in twelve hours while a session only waited)."""
+    if not have.get("file") or "typed" not in have:
+        return False
+    if len(session_facts(told.get("transcript_path"))[0]) != have["typed"]:
+        return False
+    return work(Path(told.get("cwd") or "."), Path(have["file"]).parent) == have.get("work")
 
 
 def by_code(text: str) -> str:
@@ -240,6 +269,8 @@ def when_idle(told: dict, wait: int = WAIT, sleep=time.sleep) -> str | None:
         waited += STEP
         if newest(told.get("transcript_path"))[0] != first:
             return None
+    if nothing_new(told, note(session)):
+        return None
     note(session, spoke=time.time())
     return ask(told, f"nothing has been said for {wait // 60} minutes and the prompt cache is lost at 60.")
 
@@ -290,6 +321,20 @@ def selftest() -> int:
     ask(told, "x")       # a relative folder is the repo's, whatever folder the hook runs in
     bad += ["a relative GHM_HANDOFF_DIR was not read from the repo"] * (not list((tmp / "vault" / "perm handoffs").glob("*.md")))
     os.environ.pop("GHM_HANDOFF_DIR")
+    said(told["session_id"]).unlink(missing_ok=True)
+    subprocess.run(["git", "init", "-q", str(tmp)], capture_output=True)      # the repeat check: a note, then idle again
+    log.write_text(asked + row("a", 300000), encoding="utf-8")
+    quiet = lambda: note(told["session_id"], spoke=0)  # noqa: E731     the earlier note's turn is long over
+    bad += ["the first idle spell wrote no note"] * (when_idle(told, 60, lambda s: None) is None)
+    quiet()
+    bad += ["a second note was started with nothing new"] * (when_idle(told, 60, lambda s: None) is not None)
+    (Path(note(told["session_id"])["file"]).parent / "extra.md").write_text("another note", encoding="utf-8")
+    bad += ["a new note in the handoff folder counted as work"] * (when_idle(told, 60, lambda s: None) is not None)
+    (tmp / "code.py").write_text("x = 1", encoding="utf-8")
+    bad += ["an idle session whose work moved was not woken"] * (when_idle(told, 60, lambda s: None) is None)
+    quiet()
+    log.write_text(asked + row("a", 300000) + json.dumps({"type": "user", "uuid": "v", "message": {"content": "now the blue one"}}) + "\n" + row("d", 300000), encoding="utf-8")
+    bad += ["an idle session where Max spoke again was not woken"] * (when_idle(told, 60, lambda s: None) is None)
     said(told["session_id"]).unlink(missing_ok=True)
     for item in bad:
         print("  " + item)
