@@ -120,10 +120,10 @@ t20, t22, helpers), each testing one idea against a `use/` preset. A preset is n
 |---|---|---|
 | one session, one repo, everyday work | `solo-recall` | cheapest whole setup: cards before files, filtered output, capped reads |
 | long, context-heavy work; time cheap, usage not | `lean-long` | solo-recall plus tests cut to their evidence, /clear resumes from a packet |
-| long work nobody pauses (bench, scheduled jobs) | `lean-short` | lean-long with a 5-minute cache: -40% against bare, ticket 17, 82 runs |
-| long work, fewer turns (Skeleton output style), subagents kept | `lean-skeleton` | lean-long plus skills.skeleton: haiku -52%, sonnet edit -26% against the old lean-long |
-| long work, fewer turns, no subagents | `lean-bone` | lean-skeleton with tools.core --no-agents: haiku recall -51%, sonnet edit -41% |
-| one long talk, many questions | `lean-talk` | caveman on: -13% on 8 questions, +28% on a one-question session |
+| long work nobody pauses (bench, scheduled jobs) | `lean-short` | lean-long with a 5-minute cache: -52% against bare, -16% against lean-long (wide task, sonnet, 3 runs each, 9/9 right; 2026-11-28) |
+| long work, fewer turns (Skeleton output style), subagents kept | `lean-skeleton` | lean-long plus skills.skeleton: against today's lean-long, haiku recall -52% (15 runs), sonnet edit -56% (4 runs); 2026-11-28 |
+| long work, fewer turns, no subagents | `lean-bone` | lean-skeleton with tools.core --no-agents: haiku recall -56%, sonnet edit -62%; 2026-11-28 |
+| one long talk, many questions | `lean-talk` | caveman on: -12% on 8 questions in one session (12 v 12), +5% on a one-question session; 2026-11-28 |
 | long work using Max's saving languages | `lean-lang` | lean-long plus sutra, longrun, ops-lean, indra as repo skills |
 | long work, trying read and memory savers under test | `lean-deep` | kept only if its arms beat lean-long |
 | a question over a big corpus of notes, no edits | `deep-read` | breadth over cards, depth by a helper |
