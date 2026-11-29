@@ -141,7 +141,8 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/shrink/caveman/caveman.core` | Caveman made constant by a hook: about 70 tokens of reply rules at every start, /clear, resume and compaction. |  |  |
 | `kits/shrink/caveman/caveman.gate` | Caveman only where a person reads: a one-line style reminder on a prompt that asks something, none on a build order. |  |  |
 | `kits/shrink/caveman/caveman.later` | Caveman only once a session is long: nothing on the first two prompts, then caveman's full ultracave rules once and a one-line reminder on each prompt after. |  |  |
-| `kits/shrink/caveman/caveman.steps` | Step-by-step beats terse when a person asks how, and what only they can do is marked: a prompt that asks how gets numbered literal steps, and each session is told to put the person's own steps under YOUR TURN, whatever reply style is on. | not benched yet: run the full bench | talk |
+| `kits/shrink/caveman/caveman.steps` | Step-by-step beats terse when a person asks how, and what only they can do is marked: a prompt that asks how gets numbered literal steps, and each session is told to put the person's own steps under YOUR TURN, whatever reply style is on. | not benched yet: run the full bench |  |
+| `kits/shrink/caveman/caveman.style` | Give a repo's sessions the Max output style: short, plain and exact, with full numbered steps whenever the reader must act. | not benched yet: run the full bench |  |
 | `kits/shrink/caveman/caveman.sub` | Caveman for helpers: a subagent's final report is written as fragments, so the parent carries less. |  |  |
 | `kits/shrink/glossary/glossary.compile` | A short code for each long string this repo's tool outputs keep repeating, told once at the start, used after. |  |  |
 | `kits/shrink/json/json.skeleton` | A big JSON output reaches the session as its skeleton: the keys, the types, the lengths. | not benched yet: run the full bench |  |
