@@ -20,6 +20,7 @@
     "compact.base",
     "compact.indra",
     "subagents.base",
+    "subagents.lean",
     "tools.unused"
   ],
   "env": {
@@ -60,7 +61,7 @@
     "PRESET ultra-cloud (whole; higher-tier model, high effort; helpers same model, medium)",
     "1. Locate with cards: `fractal.py find`, then `open` one card down. Read by line range, never a whole big file.",
     "2. Fewer turns: batch independent reads and commands into one message. Every turn re-reads the whole prefix.",
-    "3. Wide reading goes to a subagent that returns a card, not the files. A re-read of a changed file comes as its diff.",
+    "3. Routine reads and bounded edits go to apex-reader / apex-worker (x-apex rules), which return a card; judgment work to a same-model helper. A re-read of a changed file comes as its diff.",
     "4. Checks and tests: a pass is one line, a failure comes whole. Do not rerun to see more: grep the file.",
     "5. Task changes: /clear. The state packet and the last delta bring the work back; a refused line is stale.",
     "6. End: three lines (RESULT / FILES / OPEN)."
