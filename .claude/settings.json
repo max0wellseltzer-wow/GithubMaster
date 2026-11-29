@@ -368,6 +368,17 @@
           }
         ]
       }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/leanp_suggest.py\"",
+            "timeout": 90
+          }
+        ]
+      }
     ]
   },
   "env": {

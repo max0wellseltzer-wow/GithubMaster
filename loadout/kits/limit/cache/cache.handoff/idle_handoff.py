@@ -257,6 +257,8 @@ def at_stop(told: dict) -> dict | None:
 def when_idle(told: dict, wait: int = WAIT, sleep=time.sleep) -> str | None:
     """The idle timer: the instruction, when WAIT seconds pass with no new message in a conversation of FLOOR or more."""
     session = str(told.get("session_id") or "")
+    if wait <= 0 or os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk"):
+        return None          # 2026-11-27: a headless run (claude -p, the SDK, the bench) has no one to idle; waiting held it open up to an hour
     if time.time() - note(session).get("spoke", 0) < QUIET:          # this stop is the end of the handoff's own turn
         return None
     sleep(min(SETTLE, wait))
