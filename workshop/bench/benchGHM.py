@@ -827,6 +827,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
               "\n\nFind the answer in this repository: its files, its records and its own commands. "
               "Do not guess. End with one line that holds only the answer."))
     tools = ["Bash", "PowerShell", "Read", "Grep", "Glob"] + (["Edit", "Write"] if build else [])
+    there = helper_transcripts(repo)
     start = time.time()
     done = subprocess.run(
         [shutil.which("claude"), "-p", prompt, "--model", model, "--setting-sources", sources, "--allowedTools",
@@ -888,7 +889,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         "wall_s": seconds, "api_ms": out.get("duration_api_ms"),
         "hooks_ms": (out.get("time_to_request_phases_ms") or {}).get("input_hooks"),
         "cost_list_usd": out.get("total_cost_usd"), "plan_used": plan, "stop": out.get("terminal_reason"),
-        "transcript": kept.as_posix()})
+        "transcript": kept.as_posix(), **helper_cost(repo, there, out.get("session_id"))})
     lines = [line.strip() for line in str(out.get("result") or "").splitlines() if line.strip()]
     return {"answer": lines[-1] if lines else "", "seconds": seconds, "cost": float(out.get("total_cost_usd") or 0),
             "tokens": sum(measures[name] for name in kinds), "usage": measures, "session": out.get("session_id")}
@@ -935,6 +936,40 @@ def late_turn(said: dict, before: dict) -> dict:
             use[name] = round((use[name] or 0) - (was.get(name) or 0), 7)
     return {**said, "usage": use, "cost": said["cost"] - before["cost"], "tokens": said["tokens"] - before["tokens"],
             "so_far": said}
+
+
+def helper_transcripts(repo: Path) -> set[Path]:
+    """The session transcripts Claude Code keeps for `repo` and every folder under it, now. A helper a session
+    starts with a shell command (`claude -p`, fractal_helper's line where herdr is missing) is a session of its own:
+    its cost is in no field of the lead's result, so before 2026-11-28 every helper row left it out (the 2026-11-24
+    helper test measured it by hand). A new transcript here is a helper's, except the lead's own when it is kept
+    (`persist`: helper_cost leaves its session id out)."""
+    home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects"
+    slug = re.sub(r"[^A-Za-z0-9]", "-", str(Path(repo).resolve()))
+    return {path for folder in (home.glob(slug + "*") if home.is_dir() else []) if folder.is_dir()
+            and (folder.name == slug or folder.name.startswith(slug + "-")) for path in folder.glob("*.jsonl")}
+
+
+def helper_cost(repo: Path, before: set[Path], lead: str | None = None) -> dict:
+    """What the helpers started during one ask cost: the transcripts that are new since `before`, billed once each
+    request by budget.bill (its prices.json), with subagents inside them. Nothing when no helper ran, so rows of
+    sessions without helpers keep their shape. A model prices.json has no row for is listed under helpers_unpriced
+    and its tokens are not guessed."""
+    new = sorted(path for path in helper_transcripts(repo) - before if path.stem != lead)
+    if not new:
+        return {}
+    bill = kit("budget/budget.bill/bill.py")
+    prices = json.loads((Path(bill.__file__).parent / "prices.json").read_text(encoding="utf-8"))
+    billed: set = set()
+    whole = bill.merge_bills([bill.read(path, billed=billed) for path in new])
+    got = bill.priced(whole, prices)
+    return {"helpers": len(new), "helpers_usd": round(got["usd"], 6),
+            **({"helpers_unpriced": got["unpriced"]} if got["unpriced"] else {})}
+
+
+def all_cost(row: dict) -> float:
+    """A row's whole cost: the lead's list price plus the helpers it started (helper_cost)."""
+    return float(row.get("cost_list_usd") or 0) + float(row.get("helpers_usd") or 0)
 
 
 def kit(path: str):
@@ -1687,7 +1722,7 @@ def odds(rows: list[dict] | None = None) -> list[str]:
     are expected to be wrong, whatever their number. Versions of a preset are counted as one preset.
     What it cannot mend: presets judged against the same bare runs are not separate proofs (the first line says how
     many distinct bare samples the whole presets rest on), and cost is not correctness, so the right column stays."""
-    cost = lambda runs: [float(r.get("cost_list_usd") or 0) for r in runs]  # noqa: E731
+    cost = lambda runs: [all_cost(r) for r in runs]  # noqa: E731
     pieces, bares, sides = {}, set(), rent_sides(rows)
     for key, pairs in sides:
         for arm, whole, without in pairs:
@@ -1744,7 +1779,7 @@ def rent(rows: list[dict] | None = None) -> list[str]:
     receipt is a candidate to merge or cut. One run each side is a lead, and the line says how many runs it rests on."""
     mean = lambda runs, k: sum(float(r.get(k) or 0) for r in runs) / len(runs)  # noqa: E731
     right = lambda runs: f"{sum(r.get('verdict') == 'RIGHT' for r in runs)}/{len(runs)}"  # noqa: E731
-    span = lambda runs: [float(r.get("cost_list_usd") or 0) for r in runs]  # noqa: E731
+    span = lambda runs: [all_cost(r) for r in runs]  # noqa: E731
     def verdict(whole: list, without: list) -> str:
         """RECEIPT when dealing the runs of the two sides out again parts them this far at most ODDS_ONE of the time
         (dealt_chance, on this one question); COSTS the same the other way; else "no receipt yet". "too few runs" when
@@ -1785,7 +1820,7 @@ def rent(rows: list[dict] | None = None) -> list[str]:
         for arm, whole, without in pairs:
             name, _, version = arm.partition("@")
             lines.append(f"| {' + '.join(name.split('~')[1:])} | {name.split('~')[0]} {version} | {q}{f' phase {phase}' if phase else ''} ({model}) | "
-                         f"{len(whole)}/{len(without)} | {mean(without, 'cost_list_usd') - mean(whole, 'cost_list_usd'):+.3f} | "
+                         f"{len(whole)}/{len(without)} | {sum(span(without)) / len(without) - sum(span(whole)) / len(whole):+.3f} | "
                          f"{min(span(whole)):.2f}-{max(span(whole)):.2f} | {min(span(without)):.2f}-{max(span(without)):.2f} | "
                          f"{mean(without, 'cache_write') - mean(whole, 'cache_write'):+,.0f} | "
                          f"{mean(without, 'turns') - mean(whole, 'turns'):+.1f} | {right(whole)} / {right(without)} | "
@@ -2124,6 +2159,34 @@ def rent_stale_selftest(row) -> bool:
             and "STALE" not in rent([row("p", c, 1) for c in (0.3, 0.35, 0.4)] + [row("p~a", c, 1) for c in (0.5, 0.6, 0.7)])[2])
 
 
+def helper_selftest(tmp: Path) -> bool:
+    """helper_cost on a fake Claude home: a helper's new transcript in the copy's folder (or under it) is billed, one
+    that was there before, the lead's own kept one, and one of a folder that only starts with the same letters are not."""
+    home, copy = tmp / "home", tmp / "exam-x" / "wide"
+    copy.mkdir(parents=True)
+    slug = re.sub(r"[^A-Za-z0-9]", "-", str(copy.resolve()))
+    def say(folder: str, name: str, mid: str, tokens: int) -> None:
+        line = {"type": "assistant", "message": {"id": mid, "model": "claude-haiku-5-5", "usage": {
+            "input_tokens": tokens, "output_tokens": 0, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}}}
+        (home / "projects" / folder).mkdir(parents=True, exist_ok=True)
+        (home / "projects" / folder / f"{name}.jsonl").write_text(json.dumps(line) + "\n", encoding="utf-8")
+    was = os.environ.get("CLAUDE_CONFIG_DIR")
+    os.environ["CLAUDE_CONFIG_DIR"] = str(home)
+    try:
+        say(slug, "old", "m0", 50_000)
+        before = helper_transcripts(copy)
+        say(slug, "helper", "m1", 50_000)              # $0.005 at $0.10 a million
+        say(slug + "-sub", "deeper", "m2", 50_000)     # a helper started in a folder of the copy
+        say(slug, "lead", "m3", 50_000)                # the lead's own kept session
+        say(slug + "2", "other", "m4", 50_000)         # another copy whose path only starts the same
+        got = helper_cost(copy, before, "lead")
+        none = helper_cost(copy, helper_transcripts(copy), "lead")
+    finally:
+        os.environ.pop("CLAUDE_CONFIG_DIR") if was is None else os.environ.update(CLAUDE_CONFIG_DIR=was)
+    return (got.get("helpers") == 2 and abs(got.get("helpers_usd", 0) - 0.01) < 1e-9 and none == {}
+            and all_cost({"cost_list_usd": 0.3, "helpers_usd": 0.01}) == 0.31 and all_cost({"cost_list_usd": 0.3}) == 0.3)
+
+
 def exam_selftest() -> bool:
     """The exam's own check: no session, no tokens. A fake sitter, keys that print, fail and need the sheet's env."""
     say = {"n": "7", "rule": "`close > a`.", "broken": "x", "wrong": "8", "yes": "Yes.", "near": "Answer: -0.032"}
@@ -2173,7 +2236,8 @@ def exam_selftest() -> bool:
         exam(repo, {"q": [{**late, "then": late["then"][:1] + [{"id": "w", "build": True, "ask": "two", "key": made.format("three")}]}]},
              "none", record, ask=kept, quiet=True)
         unworked = record.read_text(encoding="utf-8").splitlines()[-1]
-    return (code == 0 and len(lines) == 2 and "| 4/5 right | 1 no key | 0 no answer |" in lines[1]
+        helpers = helper_selftest(Path(tmp))
+    return (helpers and code == 0 and len(lines) == 2 and "| 4/5 right | 1 no key | 0 no answer |" in lines[1]
             and "| 1/1 right |" in resumed and "| 2 tokens |" in resumed
             and "| 0/1 right |" in lated and "| 6 tokens |" in lated and "| 1/1 right |" in good and "| 1/1 right |" in worked and "| 0/1 right |" in unworked
             and asked[:3] == [("one", None, True), ("seven", "s1", True), ("eight", "s1", True)])

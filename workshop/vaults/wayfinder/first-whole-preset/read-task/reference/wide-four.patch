@@ -1,5 +1,5 @@
 diff --git a/loadout/presets/presetGHM.py b/loadout/presets/presetGHM.py
-index 278adf0..9c0789d 100644
+index ffb6878d..24473cdc 100644
 --- a/loadout/presets/presetGHM.py
 +++ b/loadout/presets/presetGHM.py
 @@ -5,6 +5,7 @@
@@ -32,7 +32,7 @@ index 278adf0..9c0789d 100644
  def outside(preset: dict, repo: Path | None = None, home: Path | None = None) -> list[str]:
      """Check on this PC what the preset needs from outside the repo, programs aside (readyGHM checks those):
      `plugin:<name@marketplace>` switched on (the repo's own switch wins over Max's settings), `hand:` told."""
-@@ -355,6 +364,10 @@ if __name__ == "__main__":
+@@ -366,6 +375,10 @@ if __name__ == "__main__":
      if args[:1] == ["list"]:
          for name, preset in presets().items():
              print(f"{name:14} {len(preset['pieces']):2} pieces  {preset['for']}")
@@ -44,7 +44,7 @@ index 278adf0..9c0789d 100644
          preset = presets()[args[1]]
          print(f"{args[1]}: {preset['for']}\npieces: " + " + ".join(preset["pieces"]) + "\nlimits: "
 diff --git a/loadout/starts/seed/seed.base/seed.py b/loadout/starts/seed/seed.base/seed.py
-index e7ed6d8..cfd7ec4 100644
+index e7ed6d8c..cfd7ec4a 100644
 --- a/loadout/starts/seed/seed.base/seed.py
 +++ b/loadout/starts/seed/seed.base/seed.py
 @@ -1,6 +1,8 @@
@@ -92,51 +92,63 @@ index e7ed6d8..cfd7ec4 100644
      made = seed(folder, args.purpose.strip(), package)
      if args.remote:
 diff --git a/workshop/bench/benchGHM.py b/workshop/bench/benchGHM.py
-index 07e7e2c..9de0342 100644
+index aba4df8c..fa128111 100644
 --- a/workshop/bench/benchGHM.py
 +++ b/workshop/bench/benchGHM.py
-@@ -1780,6 +1780,21 @@ def rent(rows: list[dict] | None = None) -> list[str]:
-     return lines if len(lines) > 2 else ["no leave-one-out rows yet: run --exam with --arm <preset> --arm <preset>~<piece>"]
+@@ -1759,7 +1759,17 @@ def odds_selftest() -> bool:
+             and dealt_chance([([1.0, 1.1, 1.35], [1.3, 1.4, 1.5])])[0] > ODDS_ONE and odds([])[0].startswith("no comparisons"))
  
  
+-def rent(rows: list[dict] | None = None) -> list[str]:
 +def rent_csv(rows: list[dict] | None = None) -> list[str]:
-+    """The rent ledger's comparisons, in rent()'s own order, as CSV lines: piece, preset, question, runs_with,
-+    runs_without, absence_cost_usd, verdict. Read from the table rent() builds, so nothing is computed twice;
-+    written with the csv module, so a field that holds a comma is quoted."""
 +    import csv
 +    import io
-+    out = io.StringIO()
-+    sheet = csv.writer(out, lineterminator="\n")
-+    sheet.writerow(["piece", "preset", "question", "runs_with", "runs_without", "absence_cost_usd", "verdict"])
-+    for line in rent(rows)[2:]:
-+        piece, preset, question, runs, absence, *_between, verdict = (cell.strip() for cell in line.strip().strip("|").split("|"))
-+        sheet.writerow([piece, preset.split(" ")[0], question.rsplit(" (", 1)[0], *runs.split("/"), absence, verdict])
-+    return out.getvalue().splitlines()
++    buffer = io.StringIO()
++    writer = csv.writer(buffer, lineterminator="\n")
++    writer.writerow(["piece", "preset", "question", "runs_with", "runs_without", "absence_cost_usd", "verdict"])
++    writer.writerows(rent(rows, csv_rows=[]))
++    return buffer.getvalue().splitlines()
 +
 +
- CONTROL_DAYS = 7     # a control older than this against its other side is not today's control
- 
- 
-@@ -2434,6 +2449,7 @@ def main() -> int:
-                     "(usage.txt rows; --model narrows it)")
-     ap.add_argument("--odds", action="store_true", help="how likely each saving in usage.txt is to be chance: every question a "
++def rent(rows: list[dict] | None = None, csv_rows: list | None = None) -> list[str]:
+     """Max's rent ledger (PROTOCOL_RENT_LEDGER: "every order billed against evidence"), for pieces: each
+     `<preset>~<piece>` arm against `<preset>` on the same sheet, question, phase, model and implements. A piece's
+     receipt is what its absence cost: more list cost, cache written and turns, or fewer right. A piece with no
+@@ -1801,6 +1811,14 @@ def rent(rows: list[dict] | None = None) -> list[str]:
+         nearest = min((abs((x - y).total_seconds()) for x in a for y in b), default=0.0)
+         return f" (STALE: no run of one side is within {CONTROL_DAYS} days of the other; the nearest are {nearest / 86400:.1f} days apart)" \
+             if nearest > CONTROL_DAYS * 86400 else ""
++    if csv_rows is not None:
++        for (sheet, q, phase, model, _), pairs in rent_sides(rows):
++            for arm, whole, without in pairs:
++                name = arm.partition("@")[0]
++                csv_rows.append([' + '.join(name.split('~')[1:]), name.split('~')[0], f"{q}{f' phase {phase}' if phase else ''}",
++                                 len(whole), len(without), f"{sum(span(without)) / len(without) - sum(span(whole)) / len(whole):+.3f}",
++                                 verdict(whole, without)])
++        return csv_rows
+     lines = ["| piece | preset | question | runs (with/without) | its absence costs $ | $ with | $ without | cache write | turns | "
+              "right with / without | verdict |", "|---|---|---|---|---|---|---|---|---|---|---|"]
+     for (sheet, q, phase, model, _), pairs in rent_sides(rows):
+@@ -2500,6 +2518,7 @@ def main() -> int:
                      "piece was tried on together, by exact relabelling, with the calls held to one wrong in ten. No session, no tokens")
-+    ap.add_argument("--rent-csv", action="store_true", help="the rent ledger's comparisons as CSV lines")
      ap.add_argument("--rent", action="store_true", help="what each piece of a preset bought: its leave-one-out arms "
                      "in usage.txt against the whole preset, per question. Reads only")
++    ap.add_argument("--rent-csv", action="store_true", help="the --rent ledger as CSV lines")
      ap.add_argument("--ttl", type=int, metavar="N", help="on the newest N transcripts: would a 5-minute prompt cache "
-@@ -2476,6 +2492,9 @@ def main() -> int:
-         lines = armer()
-         print("\n".join(lines))
-         return 1 if any("ARMED" not in line for line in lines[:-1]) else 0
-+    if a.rent_csv:
-+        print("\n".join(rent_csv()))
-+        return 0
+                     "(CLAUDE_CODE_PROMPT_CACHE_TTL=5m) cost less than the 1-hour one? Reads only")
+     ap.add_argument("--hindsight", type=int, nargs="?", const=0, metavar="N", help="what the hooks in HINDSIGHT would have "
+@@ -2543,6 +2562,9 @@ def main() -> int:
      if a.rent:
          print("\n".join(rent()))
          return 0
++    if a.rent_csv:
++        print("\n".join(rent_csv()))
++        return 0
+     if a.ttl:
+         paths = sorted((Path.home() / ".claude" / "projects").rglob("*.jsonl"), key=lambda p: p.stat().st_mtime)[-a.ttl:]
+         got = ttl(paths)
 diff --git a/workshop/bench/checkupGHM.py b/workshop/bench/checkupGHM.py
-index ecaf59f..37b59ab 100644
+index ecaf59f8..37b59ab3 100644
 --- a/workshop/bench/checkupGHM.py
 +++ b/workshop/bench/checkupGHM.py
 @@ -437,19 +437,33 @@ CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired,
