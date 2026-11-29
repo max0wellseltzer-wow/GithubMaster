@@ -1,6 +1,6 @@
 {
   "name": "ultra-cloud",
-  "for": "The ultracode cloud preset: long work in a cloud session on a higher-tier model (sonnet, opus) at medium-high effort, applied with `apply ultra-cloud <folder> --local` to a fresh clone or to the folder of repos a multi-repo session starts in. lean-long's pieces, plus code that does what a model would: the compaction summary forced into indra form, a handoff chain of deltas, the packet checked against its sources, changed re-reads as diffs, whole-file shell prints as outlines, passing checks as one line, and the tools this workspace never calls denied. Helpers stay on the main model at medium effort, never haiku. Every lever not proven by its own bench row is named in `judged`, with its evidence.",
+  "for": "The ultracode cloud preset: long work in a cloud session on a higher-tier model (sonnet, opus) at medium-high effort, applied with `apply ultra-cloud <folder> --local` to a fresh clone or to the folder of repos a multi-repo session starts in. lean-long's pieces, plus code that does what a model would: the compaction summary forced into indra form, a handoff chain of deltas, the packet checked against its sources, changed re-reads as diffs, whole-file shell prints as outlines, passing checks as one line, and the tools this workspace never calls denied. Helpers stay on the main model at medium effort, never haiku. Every lever not proven by its own bench row is named in `judged`, with its evidence. Caveman by hook, not by plugin (ticket 22-cave; Max, 2026-11-27: switch the other five too).",
   "pieces": [
     "deny.base",
     "tools.lean",
@@ -20,7 +20,8 @@
     "compact.base",
     "compact.indra",
     "subagents.base",
-    "tools.unused"
+    "tools.unused",
+    "cave.hook --mode micro"
   ],
   "env": {
     "BASH_MAX_OUTPUT_LENGTH": "12000",
@@ -34,7 +35,7 @@
     "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
     "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
     "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false",
-    "CAVEMAN_DEFAULT_MODE": "ultracave"
+    "CAVEMAN_DEFAULT_MODE": "off"
   },
   "settings": {
     "promptCacheTtl": "1h",
@@ -54,7 +55,9 @@
     "CLAUDE_CODE_EFFORT_LEVEL": "high on the main loop: the preset is for the judgment a higher-tier model is paid for; medium is the default on the 5.5 models (ticket 11 census). Its cost is measured in ticket 21-preset, not assumed",
     "CLAUDE_CODE_SUBAGENT_MODEL": "inherit with FORCE: helpers on the main model, never haiku (the ask: higher-tier work, helpers on the same model). race-haiku in ticket 17 round 1: haiku subagents alone -2% against bare, inside one run's noise, so haiku helpers buy nothing proven",
     "CLAUDE_CODE_SUBAGENT_EFFORT": "medium: helpers read (step 3), they do not judge; lean-long's own reason",
-    "tools.unused": "its docstring: a headless haiku start, 39 tools and 39,782 tokens; with the cut 8 tools and 18,472 tokens (-54%). But it cuts only from the workspace's own transcripts, and a --local apply (and the bench) installs on an empty stage that has none: seen 2026-11-24, `0 sessions read; cut 0`, with --start too (plan() returns before the start when no session is found). In for a plain apply on a repo with sessions, and for when apply_local hands it the real repo's transcripts; until then it is a no-op here"
+    "tools.unused": "its docstring: a headless haiku start, 39 tools and 39,782 tokens; with the cut 8 tools and 18,472 tokens (-54%). But it cuts only from the workspace's own transcripts, and a --local apply (and the bench) installs on an empty stage that has none: seen 2026-11-24, `0 sessions read; cut 0`, with --start too (plan() returns before the start when no session is found). In for a plain apply on a repo with sessions, and for when apply_local hands it the real repo's transcripts; until then it is a no-op here",
+    "cave.hook --mode micro": "a tie in both 22-cave experiments (-6% work, +1% reading), never a loss; kept because it is the only caveman form that did not cost more or drop facts, and Max wants terse replies",
+    "CAVEMAN_DEFAULT_MODE=off": "22-cave and ticket 20: the plugin always on costs +6% to +16% and drops facts; off here even on a PC that has the plugin switched on for the user"
   },
   "workflow": [
     "PRESET ultra-cloud (whole; higher-tier model, high effort; helpers same model, medium)",
@@ -66,10 +69,6 @@
     "6. End: three lines (RESULT / FILES / OPEN)."
   ],
   "outside": [
-    {
-      "needs": "plugin:caveman@caveman",
-      "how": "claude plugin marketplace add JuliusBrussee/caveman, then claude plugin install caveman@caveman"
-    },
     {
       "needs": "hand:the graphify server",
       "how": "the first session in the repo may ask whether to use the servers in .mcp.json: say yes (a --local apply leaves .mcp.json out)"

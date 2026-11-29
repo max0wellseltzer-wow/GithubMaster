@@ -51,6 +51,9 @@ settings, by more than one measure.
 - [Every saver saved](23-every-saver-saved.md): every technique from the handoffs and tickets 01-22 in one table, by verdict, with its install command; 34 pieces no command installed are in five new stacks (rhythm, meters, quality, memory-lab, toolbox).
 - [24-lead-helpers-measured](24-lead-helpers-measured.md): lead-helpers does not pay as shipped (-1% vs bare, 0 helpers in 6 runs): moved to experiments/helpers/; several folders -> lean-long (-29%)
 
+- 22-cave (2026-11-27): caveman by hook (`cave.hook micro`), never the plugin always on: in `lean-long` itself
+  (Max, option A) and stack `lean-cave`.
+
 ## Not yet specified
 
 - Cycles of creation and destruction: sessions in parallel worktrees that build, attack, cut and cultivate a

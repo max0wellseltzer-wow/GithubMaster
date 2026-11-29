@@ -1,0 +1,8 @@
+# lean, plus caveman where it pays (ticket 22-cave): one short terse rule at start by hook, never the
+# caveman plugin's whole ruleset. The plugin always on cost +6% to +16% and dropped facts; this tied or saved.
+kits/deny/deny.base
+kits/rtk/rtk.base
+kits/plugins/plugins.lean
+# hc (herdr-core) may run guarded Claude helpers and nothing else: it is no way round the deny rules.
+guards/herdr/herdr.verbs
+kits/shrink/cave/cave.hook --mode micro

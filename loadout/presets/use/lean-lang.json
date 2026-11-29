@@ -1,6 +1,6 @@
 {
   "name": "lean-lang",
-  "for": "lean-long plus Max's saving languages as skills of the repo (Max, 2026-11-24: \"I need all my best token saving /skills to be made into awesome, presets, maps, and stackables/stacks for githubmaster.\"). The four that save are in: sutra for what Claude writes for Claude, longrun for a long session, ops-lean for handoffs, indra for memory. Not yet measured: kept only if its arms beat lean-long (ticket 13).",
+  "for": "lean-long plus Max's saving languages as skills of the repo (Max, 2026-11-24: \"I need all my best token saving /skills to be made into awesome, presets, maps, and stackables/stacks for githubmaster.\"). The four that save are in: sutra for what Claude writes for Claude, longrun for a long session, ops-lean for handoffs, indra for memory. Not yet measured: kept only if its arms beat lean-long (ticket 13). Caveman by hook, not by plugin (ticket 22-cave; Max, 2026-11-27: switch the other five too).",
   "pieces": [
     "deny.base",
     "tools.lean",
@@ -14,7 +14,8 @@
     "cache.keep",
     "compact.base",
     "subagents.base",
-    "skills.lang --skill sutra --skill longrun --skill ops-lean --skill indra"
+    "skills.lang --skill sutra --skill longrun --skill ops-lean --skill indra",
+    "cave.hook --mode micro"
   ],
   "env": {
     "BASH_MAX_OUTPUT_LENGTH": "12000",
@@ -26,7 +27,7 @@
     "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
     "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
     "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false",
-    "CAVEMAN_DEFAULT_MODE": "ultracave"
+    "CAVEMAN_DEFAULT_MODE": "off"
   },
   "settings": {
     "promptCacheTtl": "1h",
@@ -46,7 +47,9 @@
     "outputStyle": "shorter replies; corrections and error output keep their full length",
     "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more)",
     "left out: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70": "compacting earlier means more compactions, and each one rebuilds the cache, the largest cost line (51-62% in task 3)",
-    "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest"
+    "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest",
+    "cave.hook --mode micro": "a tie in both 22-cave experiments (-6% work, +1% reading), never a loss; kept because it is the only caveman form that did not cost more or drop facts, and Max wants terse replies",
+    "CAVEMAN_DEFAULT_MODE=off": "22-cave and ticket 20: the plugin always on costs +6% to +16% and drops facts; off here even on a PC that has the plugin switched on for the user"
   },
   "workflow": [
     "PRESET lean-lang (whole; slower is allowed, more usage is not)",
@@ -62,10 +65,6 @@
     {
       "needs": "plugin:context7@claude-plugins-official",
       "how": "claude plugin install context7@claude-plugins-official (step 3)"
-    },
-    {
-      "needs": "plugin:caveman@caveman",
-      "how": "claude plugin marketplace add JuliusBrussee/caveman, then claude plugin install caveman@caveman"
     },
     {
       "needs": "hand:the graphify server",

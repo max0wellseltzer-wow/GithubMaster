@@ -106,6 +106,7 @@ ARGS = {
     "kits/find/recall/recall.sugram": ["--glossary", "memory/glossary.md", "--path", "memory"],
     "kits/limit/skills/skills.forced": ["--rule", "batch"],
     "kits/limit/skills/skills.harness": ["--harness", "{repo}/harness/spark.md", "--skill"],
+    "kits/shrink/cave/cave.hook": ["--mode", "micro"],
 }
 # Files a piece needs in the repo before it installs (its install refuses without them), written only where missing
 # and added to git. Until 2026-11-28 these six were not given them, and a full grid run read every pair of them "error".

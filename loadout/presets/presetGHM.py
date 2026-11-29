@@ -373,8 +373,11 @@ def selftest() -> int:
         cave = "plugins.on --on caveman@caveman"
         # plugins.on keeps a switch already written, so lean-long's `--off caveman@caveman` must not be in lean-talk,
         # or caveman ends switched off (found 2026-11-28, applying lean-talk to a test repo before a re-measure)
-        unoff = [p.replace(" --off caveman@caveman", "") if p.startswith("plugins.lean") else p for p in long_["pieces"]]
-        bad += ["lean-talk's pieces are not lean-long's (less --off caveman) plus plugins.on caveman: copy lean-long's change into it"] * (
+        # lean-long's cave.hook (ticket 22-cave, Max's "I choose A") gives a terse rule by hook; lean-talk has the
+        # plugin instead, so the hook is not in it (both at once would give caveman twice)
+        unoff = [p.replace(" --off caveman@caveman", "") if p.startswith("plugins.lean") else p for p in long_["pieces"]
+                 if not p.startswith("cave.hook")]
+        bad += ["lean-talk's pieces are not lean-long's (less --off caveman, less cave.hook) plus plugins.on caveman: copy lean-long's change into it"] * (
             talk["pieces"] != unoff + [cave])
         bad += ["lean-talk's env is not lean-long's plus CAVEMAN_DEFAULT_MODE"] * (
             {k: v for k, v in talk["env"].items() if k != "CAVEMAN_DEFAULT_MODE"} != long_["env"])
