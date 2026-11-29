@@ -1,0 +1,46 @@
+# GithubMaster as a package, so one command installs it on any PC: `uv tool install` or `pipx install` from this
+# repository puts `ghm` on PATH. The package carries the tree (loadout/, the bench, the maps, the dashboard), and
+# `ghm setup` copies it to ~/.githubmaster/home, where hooks can name it across updates (loadout/ghmGHM.py says why).
+# Nothing here is imported as a library: every tool is still a script run by its path, standard library only.
+
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "githubmaster"
+dynamic = ["version"]
+description = "Pieces that set up a workspace for Claude Code sessions, and the bench that proves they stack."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Environment :: Console",
+]
+
+[project.urls]
+Homepage = "https://github.com/max0wellseltzer-wow/GithubMaster"
+
+[project.scripts]
+ghm = "githubmaster.loadout.ghmGHM:main"
+
+[tool.hatch.version]
+path = "loadout/ghmGHM.py"
+
+[tool.hatch.build.targets.wheel]
+bypass-selection = true
+
+[tool.hatch.build.targets.wheel.force-include]
+"loadout" = "githubmaster/loadout"
+"workshop/bench" = "githubmaster/workshop/bench"
+"workshop/maps" = "githubmaster/workshop/maps"
+"apps/ui" = "githubmaster/apps/ui"
+"README.md" = "githubmaster/README.md"
+
+[tool.hatch.build.targets.sdist]
+include = ["loadout", "workshop/bench", "workshop/maps", "apps/ui", "README.md", "pyproject.toml", "install"]
+exclude = ["**/__pycache__"]
