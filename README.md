@@ -3,15 +3,43 @@
 Pieces that set up a workspace for Claude sessions, and the bench that proves they stack.
 A workspace is a folder Claude sessions work in. A piece adds one thing to it: a guard, a check or a tool.
 
+## Install on any computer
+
+One line installs `ghm`, GithubMaster's one command, with what it needs (git, uv, python). Safe to run again.
+
+| Computer | Paste this into a terminal |
+|---|---|
+| macOS, Linux, WSL, a cloud container | `curl -fsSL https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/install.sh \| sh` |
+| Windows (PowerShell) | `irm https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/install.ps1 \| iex` |
+| a Claude Code cloud environment | the setup-script line in `install/README.md` |
+| Claude Code (the plugin) | `/plugin marketplace add max0wellseltzer-wow/GithubMaster`, then `/plugin install githubmaster@githubmaster` |
+
+Then open a new terminal and run `ghm init`: it asks which folder, what kind, what it is for and which stack.
+
+| You want | Run |
+|---|---|
+| a folder set up, one question at a time | `ghm init` |
+| whether a workspace's pieces work | `ghm doctor <folder>` |
+| a stack on a workspace, or its update | `ghm apply <folder> [<stack>]` |
+| the programs the pieces run, installed | `ghm ready <folder> --install-tools` |
+| what sessions spent | `ghm usage <folder>` |
+| GithubMaster and every workspace made current | `ghm update` |
+| GithubMaster out of a workspace (shows what first) | `ghm uninstall <folder>` |
+| the dashboard in a browser or on a phone | `ghm serve` (`--lan` for a phone) |
+| "Make GHM workspace" on a folder's right-click menu | `ghm shell-integration install` |
+
+Every `ghm` command and what it does: `loadout/ghmGHM.py`. The apps (desktop, phone dashboard, VS Code,
+Claude Code plugin): `apps/README.md`. The commands below run the same tools from a clone of this folder.
+
 ## Do this first
 
 Every command is run from this folder.
 
 | You want | Run |
 |---|---|
-| a throwaway try: a folder and one file, no rules | `python loadout/starts/prototype/prototype.base/prototype.py C:/<folder> --purpose "<one sentence>"` |
-| a small workspace that needs nothing afterwards | `python loadout/starts/seed/seed.base/seed.py C:/<folder> --purpose "<one sentence>"` |
-| a project with its docs, tests and data folders laid out | `python loadout/starts/project/project.base/new_project.py C:/<folder> --purpose "<one sentence>"` |
+| a throwaway try: a folder and one file, no rules | `python loadout/starts/prototype/prototype.base/prototype.py <folder> --purpose "<one sentence>"` |
+| a small workspace that needs nothing afterwards | `python loadout/starts/seed/seed.base/seed.py <folder> --purpose "<one sentence>"` |
+| a project with its docs, tests and data folders laid out | `python loadout/starts/project/project.base/new_project.py <folder> --purpose "<one sentence>"` |
 | more pieces on a workspace that exists | `python loadout/applyGHM.py <repo> <stack>` |
 | to know whether a workspace's pieces work | `python loadout/doctorGHM.py <repo>` |
 | the programs a workspace's pieces run (rtk, graphify, Obsidian...) installed | `python loadout/readyGHM.py <repo> --install-tools` |
@@ -49,6 +77,9 @@ it: `workshop/vaults/wayfinder/first-whole-preset/23-every-saver-saved.md`.
 | `loadout/` | everything applied to a workspace, by kind (below). At its root: the tools that work on a workspace, `settings_merge.py`, the one library every installer imports, and `README.md`, the programs the pieces run and how each is installed |
 | `workshop/` | what serves GithubMaster itself: `build/` (START HERE to make a new piece, stack, preset, map or whole workflow: `makeGHM.py`, templates, 12 recipes), `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page), `vaults/` (the pieces as a picture; what was kept from sources; handoffs that must outlive a session; `upkeep/`, the commands to remember when updating GithubMaster; `wayfinder/`, maps being charted toward a preset; `languages/`, Max's saving languages, one page each, and which to use when), `archived/` (old versions kept whole: `repo-kit-v2/`, `repo-kit-v3/`, and `brain/`, a copy of `C:/brain` taken 2026-11-28; the live brain is still `C:/brain`) |
 | `cloud-environment/` | a versioned copy of the Claude cloud environment (setup script, network hosts, variables). Every change is a new version folder; old ones are never edited |
+| `install/` | the one-line installers for every system and the cloud setup script |
+| `apps/` | GithubMaster outside a terminal: desktop app, phone dashboard, VS Code extension, Claude Code plugin |
+| `.github/workflows/` | CI on Windows, macOS and Linux, and the release that builds every download |
 | `config/` | GithubMaster's own check list and allowed twins. Max's; sessions cannot edit them |
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
 
@@ -62,6 +93,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 
 | Tool | What it does |
 |---|---|
+| `loadout/ghmGHM.py` | `ghm`, the one command: a door into every tool below, the same on every system; also the dashboard server and JSON API the apps use |
 | `loadout/applyGHM.py` | the way in: run alone it is the guide. Installs a stack in a workspace, or brings one up to date |
 | `loadout/doctorGHM.py` | says whether a workspace's pieces are present, current and running |
 | `loadout/readyGHM.py` | says whether the programs a workspace's pieces run are on this PC, warns in a banner when not, installs them |

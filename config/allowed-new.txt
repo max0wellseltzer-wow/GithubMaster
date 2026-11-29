@@ -2,3 +2,11 @@
 .mcp.json
 .graphifyignore
 .gitattributes
+# added by the convenience upgrades (Max, 2026-11-28: "do literally 1 2 3 4 5 6 7 8 9 10 11"): the package, the
+# one-command installers, the apps, CI, the dev container and the Claude Code plugin marketplace
+pyproject.toml
+install/*
+apps/**
+.github/**
+.devcontainer/*
+.claude-plugin/*
