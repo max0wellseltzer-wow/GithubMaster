@@ -136,6 +136,86 @@ SAVES-NEW on both tasks. Seen in passing: the sonnet lead cost ~8x both helpers 
 $0.006-0.009 a run), so the lead's own turns, not helpers, decide this kind of run. Scripts: scratchpad only
 (race.py, score.py; the scorer was first run on wave 5's runs and read them right).
 
+## Wave 7 (2026-11-25 to 27): 46 arms, headless, what a GithubMaster session starts with
+Bench: `claude -p` from GithubMaster, haiku, list-price $ a run (`total_cost_usd`), each arm against the repo's
+default session on the same task. Screen: 3 tasks x 2 runs. Finals: 5 tasks x 5 runs (t1 count merge callers,
+t2 the 15 pieces' docstrings, t3 one number in fresh_start.py, t4 longest docstring, t5 a return value). Left out,
+counted as errors, not wrong: 109 runs that hit the account's weekly limit (it ran out mid-finals) and runs that
+timed out (the repo's Stop hooks run selftests on a dirty tree). Finals, cost v default, right / answered:
+
+| arm | what | cost | right |
+|---|---|---|---|
+| stackE | no setting sources, 3-sentence system prompt + terse + one-command rule, Bash only, no MCP, no slash | -81% | 25/25 |
+| leanp (run.lean) | stackE + the repo's deny rules + FLOOR | -81% | 19/20 |
+| E_lowthink | stackE + effort low + no thinking | -82% | 21/21 |
+| E_defsys | stackE with the default system prompt | -77% | 25/25 |
+| stackF | no setting sources, Bash/Read/Grep/Glob, no MCP, no slash, no dynamic sections | -68% | 25/25 |
+| stackD | local settings only, 4 tools, no MCP, no slash, terse | -64% | 25/25 |
+| lean_p4 (budget.lean's runner) | | -57% | 16/16 |
+| nohooks_nomcp | no setting sources, no MCP | -34% | 24/24 |
+| localonly | local settings only | -28% | 25/25 |
+
+Screen, single levers (6 runs each): skill/slash listing off -45%, no setting sources -35%, Bash only -30%, no Bash
+-28%, 4 tools -23%, no MCP -8%; onecmd, nodyn, nothink, terse, minsys, wcgate, effort low each -1 to -5% (small; 6 runs,
+no spread measured). Max's protocol texts appended cost more: spark +5%, batch rule +7%, LAYER 0 +7%, KERNEL +9%. On sonnet: the
+stackE cuts (sonnet_E, 9/10 right, one wrong on t5) $0.0093 a run v $0.0633 default on t1 (-85%); sonnet default cost 16x haiku default.
+Mechanism: the cost of a short session is its start. The default start carries the tool definitions, the skill and
+slash listing and hook text that differs each run (default runs wrote 25-27k tokens to the cache and read only 11k). Cutting the
+start is the whole win; telling the model to be brief does almost nothing.
+Start size, a normal session (2026-11-27, 3 runs each, its own settings and hooks, "Reply with only: OK", medians): 36,868
+tokens; skillListingBudgetFraction 0: 20,218 (account skills vanish from slash commands, 113 fell to 49); Skill
+denied: 16,865 (-54%, all 113 kept; typed /anthropic-skills:sutra still loaded the skill, +1,408 tokens, 1 run each). Built:
+`loadout/kits/limit/tools/tools.noskill`, added to lean-long; lean-long's fraction back to 0.03.
+(Fold into master, 2026-11-29: the kit is in; lean-long is NOT changed, as there is no quoted yes from Max (ticket 20 step 6:
+lean-long only on Max's yes). Master's lean-long keeps skillListingBudgetFraction 0 and its step 6. To adopt: add `tools.noskill`
+after `tools.lean`, fraction back to 0.03, step 6 text unchanged and still true.)
+Bins: SAVES-NEW run.lean (leanp), tools.noskill. SAVES-KNOWN subagents.lean (wave 5/6), budget.lean's Skill deny
+(session 4 found it first; tools.noskill is it alone, without effort low and no thinking). COSTS: appending KERNEL,
+LAYER 0, spark, the batch rule to the system prompt. UNMEASURABLE-AS-STATED: none. OPEN-WITH-DECIDER: effort low +
+no thinking on hard work (cheaper here, 21/21, but these tasks are easy); the S_* settings arms (limit-truncated).
+Single point of failure: short read tasks over-weight the start; on a long session the start is paid once and
+cache reads dominate, so these percentages are expected to shrink on long work (not measured). Seen in passing: the repo changed
+under the bench (t1 56 to 57, t2 14 to 15 pieces), so the scorer takes both states; KERNEL order 7 caught it.
+leanp --edit --check, live run 2026-11-27 (haiku): m.py with two bugs, the task named only add(), the check tested
+add and mul. Cheap run fixed add; the check failed; one resume at effort high fixed mul; check passes, exit 0,
+$0.0039 for both runs. One run: proves the path works, not a saving.
+Not done: one runner. run.lean/leanp.py and budget.lean/lean_p.py overlap; leanp is cheaper (-81% v -57%) because
+it drops setting sources; one should call the other.
+
+## Wave 8 (2026-11-27): a long job, and what a start re-saves
+Start (item 2): a logging proxy (scratchpad w9/logproxy.py) and cache_probe --drift on two starts. Hook text lands in
+a system message after the user's first prompt, so it can never be read from cache across sessions; the start's
+first 10,729 tokens (tools, system prompt) are read, ~6,700 re-saved each new session (the prompt, the hook text,
+an environment block with a per-session scratchpad path). Found: RTK's line and the map printed twice at every start
+(presetGHM's local apply carried .claude/hooks copies of hooks settings.json already runs by kit path). Fixed
+(cdab797: a local apply skips a hook the repo runs by any path); re-saved at start 6,019 -> 5,702.
+Long job (item 1): 8 messages of one real job (build budget.tally: tally.py, its CLI, dedupe, install.py, two
+selftests) in a worktree of a throwaway clone, haiku, graded after by 12 hidden tests (verified: a reference passes
+12/12, an empty copy 0/12). Session cost = the last result's total_cost_usd (it is the session so far).
+First bench, one `claude -p --resume` process per message: hooks looked to cost +31%. Wrong: SessionStart hooks
+re-ran on every resume (15 times, 26.7k characters). Redone as one process fed 8 messages (stream-json), as a chat
+is. Medians of 3, all 36 sessions 12/12:
+
+| arm | $ | v stock | range |
+|---|---|---|---|
+| leanp (resume chain) | 0.0118 | -49% | 0.0112-0.0163 |
+| as-is, Stop check_gate off | 0.0159 | -31% | 0.0137-0.0168 |
+| as-is, hooks off | 0.0168 | -27% | 0.0163-0.0171 |
+| as-is (lean-long + repo settings) | 0.0181 | -22% | 0.0163-0.0201 |
+| stock (no setting sources) | 0.0231 | | 0.0226-0.0284 |
+
+Each other hook group off (SessionStart, idle_handoff, state_packet, trim_pointer, RTK, the edit guards): -1% to
+-10% v as-is, every range overlapping as-is. Heavy job (the same 8 plus 4 big-output messages: git log --stat,
+a repo-wide grep, a 22-function file, every selftest), 18 sessions 12/12: leanp -57%, as-is -34%, hooks off -35%,
+RTK off -35%, trim_pointer off -31% (it saves ~5%, ranges overlap), stock 0.0326.
+Mechanism: the saving is the settings (fewer tools, Skill denied, output caps such as BASH_MAX_OUTPUT_LENGTH, which
+already cut a big output before trim_pointer sees it). The hooks are neutral on tokens here and cost time: the Stop
+gate runs every selftest after each turn (as-is 515s a job, hooks off 62s).
+Bins: SAVES-NEW leanp on a long job (-49%, -57%; first arm past 50% on one). SAVES-KNOWN lean-long's settings (-22%,
+-34%). OPEN-WITH-DECIDER each hook group (n=3 cannot split a 5-10% effect; a job built for each hook's case is the
+decider: idle past an hour for idle_handoff, a compaction for compact_keep, a failing check for the gate).
+Single point of failure: one job, haiku, short outputs on the first; sonnet not run.
+
 ## Open, next waves
 - w2 reverse-engineer: classify every catalogued skill's mechanism by reading (rule / check / format / script /
   workflow), bench one representative per class 5 v 5, log `reverse-log.tsv` (skill, mechanism, row, verdict,

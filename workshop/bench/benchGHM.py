@@ -587,13 +587,19 @@ def in_scratch(work):
 
 
 def piece_selftests(root: Path = G, limit: int = SELFTEST_LIMIT) -> list[tuple[str, bool]]:
+    # Every selftest runs in the env a Stop hook gives it (CLAUDE_PROJECT_DIR = the repo root), wherever it is
+    # started: on 2026-11-25 two selftests passed at the shell and in pre-commit but failed under the Stop gate,
+    # which sent every session back up to 8 times (a headless "say ok" ran 26 requests). Same env, same answer.
+    # The session's own value never leaks in: it is replaced, or dropped for a root that is not this repo's.
+    hook_env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"} | (
+        {"CLAUDE_PROJECT_DIR": str(G.parent)} if root == G else {})
     out = []
     for path in sorted([*root.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (root / kind).rglob("*.py"))]):
         if "def selftest(" in path.read_text(encoding="utf-8", errors="replace"):
             try:
                 done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
-                                      encoding="utf-8", errors="replace",       # a session's project dir would aim a selftest's hooks at the real repo
-                                      env={k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"},
+                                      encoding="utf-8", errors="replace",       # env: as the Stop gate gives it (hook_env above)
+                                      env=hook_env,
                                       timeout=limit)
                 passed, why = done.returncode == 0, f"exit {done.returncode}"
                 said = (done.stdout + done.stderr).strip().splitlines()[-25:]

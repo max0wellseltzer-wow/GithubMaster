@@ -14,6 +14,7 @@ experiment 12), and this does not. After a compaction the transcript's lines are
 compaction's summary, so the maker gives them again as they were. One line in the context when every line stands.
 """
 
+import os
 import difflib
 import json
 import re
@@ -87,6 +88,7 @@ def reply(told: dict) -> dict | None:
 def selftest() -> int:
     import subprocess
     import tempfile
+    os.environ.pop("CLAUDE_PROJECT_DIR", None)   # a Stop hook's env names the real repo; the selftest's repo is its own
     bad, repo = [], Path(tempfile.mkdtemp())
     run = lambda *a: subprocess.run(["git", *a], cwd=repo, capture_output=True)  # noqa: E731
     run("init", "-q"); run("config", "user.email", "t@t"); run("config", "user.name", "t")

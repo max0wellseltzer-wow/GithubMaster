@@ -30,6 +30,7 @@ Applying a second preset replaces the steps and the limits. It does not remove t
 import shutil
 import subprocess
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -160,6 +161,32 @@ def restore(repo: Path) -> str:
     return f"preset {name}: its limits were put back in .claude/settings.local.json (the file is not in git, and this clone had none)"
 
 
+def hook_key(command: str) -> str:
+    """A hook command with each script path cut to its file name: the same script by two paths is one hook. Claude
+    Code runs identical command strings once but the same script by two paths twice (2026-11-27, GithubMaster: RTK's
+    line and the map printed twice at every start, from .claude/hooks copies beside the kit paths)."""
+    return " ".join(re.sub(r'^"?.*[/\\]([^/\\"]+)"?$', r"\1", word) for word in command.split())
+
+
+def run_by_repo(repo: Path, event: str) -> set:
+    """The hook keys the repo's own tracked .claude/settings.json runs at this event."""
+    try:
+        own = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return set()
+    return {hook_key(h.get("command", "")) for g in own.get("hooks", {}).get(event, []) for h in g.get("hooks", [])}
+
+
+def unshared(groups: list, have: set) -> list:
+    """The hook groups less every command the repo already runs (by hook_key); a group left empty goes."""
+    out = []
+    for g in groups:
+        kept = [h for h in g.get("hooks", []) if hook_key(h.get("command", "")) not in have]
+        if kept:
+            out.append({**g, "hooks": kept})
+    return out
+
+
 def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
     """The preset for a repo whose own files must not change (GithubMaster itself, whose settings are protected; a
     cloud session's fresh clone). It is applied to an empty stage; then only what git never sees is carried over:
@@ -231,6 +258,10 @@ def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
                     said.append(f"removed    .claude/hooks/{source.name}: a piece of {name} takes it out, an earlier apply left it")
         left = sorted({p.relative_to(stage).parts[0] + ("/" if p.is_dir() else "") for p in stage.iterdir()
                        if p.name not in (".claude", ".git")})
+        for event in list(mine.get("hooks", {})):       # a copy an earlier apply carried, that the repo's own runs
+            mine["hooks"][event] = unshared(mine["hooks"][event], run_by_repo(repo, event))
+            if not mine["hooks"][event]:
+                del mine["hooks"][event]
         text = json.dumps(mine, indent=2) + "\n"
         if stage.as_posix() in text or str(stage) in text:
             raise SystemExit("STOPPED: a piece wrote the stage's own path into its settings; nothing was carried over")
@@ -248,6 +279,13 @@ def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
 def selftest() -> int:
     import tempfile
     bad, tmp = [], Path(tempfile.mkdtemp())
+    own = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": 'python -S -B "$D/loadout/kits/x/x.base/x.py"'}]}]}}
+    twice = [{"hooks": [{"type": "command", "command": 'python -S -B "$D/.claude/hooks/x.py"'},
+                        {"type": "command", "command": "python y.py"}]}, {"hooks": [{"type": "command", "command": "a/x.py"}]}]
+    (tmp / "own" / ".claude").mkdir(parents=True)
+    (tmp / "own" / ".claude" / "settings.json").write_text(json.dumps(own), encoding="utf-8")
+    left = unshared(twice, run_by_repo(tmp / "own", "Stop"))
+    bad += ["a hook the repo runs by another path was carried again"] * (left != [{"hooks": [twice[0]["hooks"][1]]}, twice[1]])
     root, repo = tmp / "loadout", tmp / "repo"
     repo.mkdir()
     for kind, family, piece in [("kits", "a", "a.base"), ("guards", "b", "b.base"), ("kits", "twin", "c.base"), ("guards", "twin", "c.base")]:
