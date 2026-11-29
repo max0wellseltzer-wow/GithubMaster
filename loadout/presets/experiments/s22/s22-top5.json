@@ -18,7 +18,7 @@
     "compact.base",
     "compact.indra",
     "subagents.base",
-    "subagents.lean",
+    "subagents.lean --with-lean",
     "run.lean",
     "tools.unused",
     "tools.connectors --cloud-unused",
