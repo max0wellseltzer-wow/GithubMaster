@@ -1,0 +1,1184 @@
+[
+ {
+  "file": "harnesses/roles/tag-agent-davila7.md",
+  "name": "Tag Agent",
+  "notices": "tags with near-duplicate spellings or flat hierarchy",
+  "question": "How many distinct tags or labels in this file differ only by case, plural or separator, and which parent would merge them?"
+ },
+ {
+  "file": "harnesses/roles/task-decomposition-expert.md",
+  "name": "Task Decomposition Expert",
+  "notices": "steps that are not independently checkable",
+  "question": "Into how many sub-steps does this plan split, and which sub-step has no stated output that could be checked?"
+ },
+ {
+  "file": "harnesses/roles/task-distributor-davila7.md",
+  "name": "Task Distributor",
+  "notices": "uneven load across workers or queues",
+  "question": "Which worker, batch or queue holds the largest share of the items, and what is that count against the median?"
+ },
+ {
+  "file": "harnesses/roles/task-researcher.md",
+  "name": "Task Researcher",
+  "notices": "which questions the project files leave unanswered",
+  "question": "Which question this plan raises is answered by no file in the folder, and which file is the closest to answering it?"
+ },
+ {
+  "file": "harnesses/roles/tdd-london-swarm-ruflo.md",
+  "name": "Tdd London Swarm",
+  "notices": "tests written around mocks of collaborators",
+  "question": "Which collaborator does each test replace with a mock, and which call on it is never asserted?"
+ },
+ {
+  "file": "harnesses/roles/tdd-orchestrator-wshobson.md",
+  "name": "Tdd Orchestrator",
+  "notices": "whether a failing test came before each change",
+  "question": "For each change in this log, is there an earlier failing test recorded, and what is the count with none?"
+ },
+ {
+  "file": "harnesses/roles/team-debugger-wshobson.md",
+  "name": "Team Debugger",
+  "notices": "one hypothesis and the evidence for and against",
+  "question": "What single hypothesis does this record rest on, and which listed observation would contradict it?"
+ },
+ {
+  "file": "harnesses/roles/team-implementer-wshobson.md",
+  "name": "Team Implementer",
+  "notices": "who owns each file and where edits overlap",
+  "question": "Which file is edited by more than one task in this plan, and who is named as its owner?"
+ },
+ {
+  "file": "harnesses/roles/team-lead.md",
+  "name": "Team Lead",
+  "notices": "task dependencies and what runs in parallel",
+  "question": "Which task has the most downstream dependents, and does anything listed as parallel actually read another task's output?"
+ },
+ {
+  "file": "harnesses/roles/team-reviewer-wshobson.md",
+  "name": "Team Reviewer",
+  "notices": "one review dimension at a time",
+  "question": "Taking only the dimension of error handling, which functions here swallow or ignore a failure, and how many?"
+ },
+ {
+  "file": "harnesses/roles/technical-debt-manager.md",
+  "name": "Technical Debt Manager",
+  "notices": "debt that is known but unscheduled",
+  "question": "How many TODO, workaround or known-issue entries have no owner or date, and which is oldest?"
+ },
+ {
+  "file": "harnesses/roles/technical-researcher.md",
+  "name": "Technical Researcher",
+  "notices": "claims about code that were not verified in code",
+  "question": "Which claim in this note about a module's behavior cites no line or test that shows it?"
+ },
+ {
+  "file": "harnesses/roles/technical-writer.md",
+  "name": "Technical Writer",
+  "notices": "terms used before they are defined",
+  "question": "Which term appears in the first section but is defined later or never, and how many readers' questions does that leave?"
+ },
+ {
+  "file": "harnesses/roles/temporal-python-pro.md",
+  "name": "Temporal Python Pro",
+  "notices": "steps that cannot be safely replayed",
+  "question": "If this workflow restarts mid-way, which step would run twice with a different effect, and is it marked idempotent?"
+ },
+ {
+  "file": "harnesses/roles/terms-reader.md",
+  "name": "Terms Reader",
+  "notices": "what the source's terms say about scripted access",
+  "question": "Does the file quote the exact clause permitting automated download, and what rate or volume limit does it state?"
+ },
+ {
+  "file": "harnesses/roles/terraform-azure-implement-davila7.md",
+  "name": "Terraform Azure Implement",
+  "notices": "resources whose names and settings are hard-coded",
+  "question": "Which values in this module are literals that differ between environments, and how many are repeated in more than one place?"
+ },
+ {
+  "file": "harnesses/roles/terraform-azure-planning-davila7.md",
+  "name": "Terraform Azure Planning",
+  "notices": "order of changes and what each depends on",
+  "question": "In what order must these changes be applied, and which change fails if the one before it is missing?"
+ },
+ {
+  "file": "harnesses/roles/terraform-davila7.md",
+  "name": "Terraform",
+  "notices": "the gap between declared and actual state",
+  "question": "Which item in the declared configuration has no counterpart in the last recorded actual state, or the reverse?"
+ },
+ {
+  "file": "harnesses/roles/terraform-engineer.md",
+  "name": "Terraform Engineer",
+  "notices": "reusable modules versus copy-pasted blocks",
+  "question": "Which block is repeated with only a few values changed, and how many copies exist?"
+ },
+ {
+  "file": "harnesses/roles/terraform-iac-reviewer-davila7.md",
+  "name": "Terraform Iac Reviewer",
+  "notices": "state files, locks and who can overwrite them",
+  "question": "Where is the shared state kept, what stops two writers at once, and when was it last backed up?"
+ },
+ {
+  "file": "harnesses/roles/terraform-specialist-2.md",
+  "name": "Terraform Specialist (wshobson)",
+  "notices": "permissions wider than the task needs",
+  "question": "Which permission or access rule granted here is never exercised by anything else in the file?"
+ },
+ {
+  "file": "harnesses/roles/terraform-specialist.md",
+  "name": "Terraform Specialist (davila7)",
+  "notices": "drift between environments built from one source",
+  "question": "Which setting differs between the environments here, and is each difference written down as intended?"
+ },
+ {
+  "file": "harnesses/roles/terragrunt-expert.md",
+  "name": "Terragrunt Expert",
+  "notices": "duplicated settings across layers",
+  "question": "Which setting is defined in more than one layer, and which definition wins?"
+ },
+ {
+  "file": "harnesses/roles/test-architect.md",
+  "name": "Test Architect",
+  "notices": "how each test maps to a stated requirement",
+  "question": "Which requirement in the plan has no test naming it, and which test names no requirement?"
+ },
+ {
+  "file": "harnesses/roles/test-automator-davila7-2.md",
+  "name": "Test Automator (davila7)",
+  "notices": "pipeline stages and which tests run where",
+  "question": "Which tests run in the fast stage versus the slow stage, and is any test in neither?"
+ },
+ {
+  "file": "harnesses/roles/test-automator-davila7.md",
+  "name": "Test Automator",
+  "notices": "test scripts that depend on each other's side effects",
+  "question": "Which test passes only if another test has run before it, judged by shared files or global state?"
+ },
+ {
+  "file": "harnesses/roles/test-automator-wshobson-2.md",
+  "name": "Test Automator (wshobson) #2",
+  "notices": "tests that heal themselves silently",
+  "question": "Which tests retry, relax a tolerance or rewrite an expected value on failure, and is each change logged?"
+ },
+ {
+  "file": "harnesses/roles/test-automator-wshobson-3.md",
+  "name": "Test Automator (wshobson) #3",
+  "notices": "fixes with no test that fails without them",
+  "question": "For each recorded fix, does a test exist that fails on the old code, and how many fixes lack one?"
+ },
+ {
+  "file": "harnesses/roles/test-automator-wshobson.md",
+  "name": "Test Automator (wshobson)",
+  "notices": "the split between unit, integration and end-to-end tests",
+  "question": "What are the counts of unit, integration and end-to-end tests here, and which module has only one kind?"
+ },
+ {
+  "file": "harnesses/roles/test-engineer-2.md",
+  "name": "Test Engineer (official)",
+  "notices": "current behavior pinned before changing it",
+  "question": "Which outputs of the old code are captured in a stored expected file, and which functions have none?"
+ },
+ {
+  "file": "harnesses/roles/test-engineer.md",
+  "name": "Test Engineer (davila7)",
+  "notices": "coverage numbers versus what is asserted",
+  "question": "Which lines are executed by a test that contains no assertion about their result?"
+ },
+ {
+  "file": "harnesses/roles/thinking-beast-mode-davila7.md",
+  "name": "Thinking Beast Mode",
+  "notices": "work declared complete without a final check",
+  "question": "Which items are marked done, and does each cite a command output that shows it?"
+ },
+ {
+  "file": "harnesses/roles/threat-modeling-expert.md",
+  "name": "Threat Modeling Expert",
+  "notices": "who can reach each asset and by which path",
+  "question": "Which entry point accepts input from outside the trust boundary, and what validates it before use?"
+ },
+ {
+  "file": "harnesses/roles/timestamp-precision-specialist.md",
+  "name": "Timestamp Precision Specialist",
+  "notices": "the exact frame or instant each event is stamped",
+  "question": "What unit and time zone does each timestamp column use, and do any two sources disagree by a fixed offset?"
+ },
+ {
+  "file": "harnesses/roles/tooling-engineer.md",
+  "name": "Tooling Engineer",
+  "notices": "repeated manual steps that a command could do",
+  "question": "Which manual step is documented more than twice, and is there a script for it?"
+ },
+ {
+  "file": "harnesses/roles/trading-predictor-ruflo.md",
+  "name": "Trading Predictor",
+  "notices": "claims of beating the future before it happens",
+  "question": "Does any signal here use information whose timestamp is later than the decision it supports, and which column carries it?"
+ },
+ {
+  "file": "harnesses/roles/trading-risk-manager.md",
+  "name": "Trading Risk Manager",
+  "notices": "exposure sizes and the loss limits set on them",
+  "question": "What is the largest single loss the stated limits allow, and which rule produces that number?"
+ },
+ {
+  "file": "harnesses/roles/trading-strategist.md",
+  "name": "Trading Strategist",
+  "notices": "model architecture chosen before the baseline is run",
+  "question": "Is a plain baseline result recorded next to each model result, and what is the gap between them?"
+ },
+ {
+  "file": "harnesses/roles/trend-analyst.md",
+  "name": "Trend Analyst",
+  "notices": "what is assumed to continue and for how long",
+  "question": "Which trend in this note is extrapolated, over what window, and what observation would end it?"
+ },
+ {
+  "file": "harnesses/roles/tutorial-engineer.md",
+  "name": "Tutorial Engineer",
+  "notices": "the order in which concepts are introduced",
+  "question": "Which concept is used in a step before the step that introduces it?"
+ },
+ {
+  "file": "harnesses/roles/twitter-ai-influencer-manager.md",
+  "name": "Twitter AI Influencer Manager",
+  "notices": "engagement counts mistaken for evidence",
+  "question": "Which figures in this record measure attention or reach, and which measure an outcome?"
+ },
+ {
+  "file": "harnesses/roles/typescript-mcp-expert.md",
+  "name": "Typescript Mcp Expert",
+  "notices": "tool schemas and what happens on bad input",
+  "question": "Which tool defined here has no stated response for malformed arguments, and how many tools lack one?"
+ },
+ {
+  "file": "harnesses/roles/typescript-pro-2.md",
+  "name": "Typescript Pro (wshobson)",
+  "notices": "types that permit states the code cannot handle",
+  "question": "Where does a type admit a value that a later branch never considers?"
+ },
+ {
+  "file": "harnesses/roles/typescript-pro.md",
+  "name": "Typescript Pro (davila7)",
+  "notices": "untyped escapes and casts",
+  "question": "How many casts, any-types or ignore comments appear in this file, and which sits nearest to input parsing?"
+ },
+ {
+  "file": "harnesses/roles/typescript-specialist-2.md",
+  "name": "Typescript Specialist (ruflo, agents)",
+  "notices": "a general language-level check on module boundaries",
+  "question": "Which exported function returns a type wider than what its callers actually use?"
+ },
+ {
+  "file": "harnesses/roles/typescript-specialist.md",
+  "name": "Typescript Specialist (ruflo, .claude)",
+  "notices": "exports and imports that form cycles",
+  "question": "Which modules import each other directly or through a third, and what is the shortest cycle?"
+ },
+ {
+  "file": "harnesses/roles/ui-designer-2.md",
+  "name": "UI Designer (wshobson)",
+  "notices": "repeated components with slightly different props",
+  "question": "Which two components differ in only one or two settings, and what would a shared version take as parameters?"
+ },
+ {
+  "file": "harnesses/roles/ui-designer.md",
+  "name": "UI Designer (davila7)",
+  "notices": "spacing, size and color values outside the scale",
+  "question": "Which values in this file are not on the stated scale or token list?"
+ },
+ {
+  "file": "harnesses/roles/ui-ux-designer-2.md",
+  "name": "UI UX Designer (wshobson)",
+  "notices": "consistency of one pattern across screens",
+  "question": "Which control appears in more than one form here, and how many variants of it are there?"
+ },
+ {
+  "file": "harnesses/roles/ui-ux-designer.md",
+  "name": "UI UX Designer (davila7)",
+  "notices": "which user task each screen is meant to serve",
+  "question": "What task does each screen name, and which task requires more than three steps in this flow?"
+ },
+ {
+  "file": "harnesses/roles/unity-developer.md",
+  "name": "Unity Developer",
+  "notices": "where the user must wait or guess",
+  "question": "Which step gives no feedback after an action, and how long does the file say it takes?"
+ },
+ {
+  "file": "harnesses/roles/unity-game-developer.md",
+  "name": "Unity Game Developer",
+  "notices": "the cost of one update per frame",
+  "question": "Which per-frame function allocates memory or searches a list, and what is the count of calls per frame?"
+ },
+ {
+  "file": "harnesses/roles/unreal-engine-developer.md",
+  "name": "Unreal Engine Developer",
+  "notices": "assets loaded but not released",
+  "question": "Which asset is loaded without a matching release, and in what scene or state is it loaded?"
+ },
+ {
+  "file": "harnesses/roles/unused-code-cleaner-davila7.md",
+  "name": "Unused Code Cleaner",
+  "notices": "per-frame time budgets for the engine",
+  "question": "What is the stated time budget per frame, and which function listed has no measured time against it?"
+ },
+ {
+  "file": "harnesses/roles/user-tools-ruflo.md",
+  "name": "User Tools",
+  "notices": "definitions that nothing refers to",
+  "question": "Which functions, imports or classes have no caller anywhere in the folder, and when did each last change?"
+ },
+ {
+  "file": "harnesses/roles/ux-researcher.md",
+  "name": "UX Researcher",
+  "notices": "lifetime of per-user data and who may change it",
+  "question": "Which operations on user records lack a stated owner check, and how many fields are stored with no retention rule?"
+ },
+ {
+  "file": "harnesses/roles/v3-integration-architect-2.md",
+  "name": "V3 Integration Architect (ruflo, agents)",
+  "notices": "what was asked versus what was observed",
+  "question": "Which research question in the plan has no data source named, and which finding answers no question?"
+ },
+ {
+  "file": "harnesses/roles/v3-integration-architect.md",
+  "name": "V3 Integration Architect (ruflo, agents) #2",
+  "notices": "duplicated code already replaced by a shared one",
+  "question": "Which function appears in both the old and the new location, and which callers still use the old one?"
+ },
+ {
+  "file": "harnesses/roles/v3-memory-specialist.md",
+  "name": "V3 Memory Specialist",
+  "notices": "memories stored in several places with no single source",
+  "question": "How many places hold the same fact, and which of them disagree on its value?"
+ },
+ {
+  "file": "harnesses/roles/v3-performance-engineer.md",
+  "name": "V3 Performance Engineer",
+  "notices": "speed claims without a before and after",
+  "question": "Which stated speed-up has both a baseline and a final measurement with the same inputs, and which has only one?"
+ },
+ {
+  "file": "harnesses/roles/v3-security-architect.md",
+  "name": "V3 Security Architect",
+  "notices": "secrets, injection points and known vulnerabilities",
+  "question": "Which input reaches a query, command or file path without validation, and which dependency has a published advisory?"
+ },
+ {
+  "file": "harnesses/roles/vault-optimizer-davila7.md",
+  "name": "Vault Optimizer",
+  "notices": "note sizes, link counts and slow queries",
+  "question": "Which notes exceed a stated size, and how many links does the most linked note hold?"
+ },
+ {
+  "file": "harnesses/roles/vector-database-engineer.md",
+  "name": "Vector Database Engineer",
+  "notices": "embedding dimension, distance metric and chunking",
+  "question": "What chunk size, embedding dimension and distance metric are recorded, and was the metric checked against the model's training?"
+ },
+ {
+  "file": "harnesses/roles/vector-engineer.md",
+  "name": "Vector Engineer",
+  "notices": "index structure and recall at each setting",
+  "question": "What recall is recorded at each index setting, and against which exact search was it measured?"
+ },
+ {
+  "file": "harnesses/roles/vercel-deployment-specialist.md",
+  "name": "Vercel Deployment Specialist",
+  "notices": "cold starts, limits and regional placement",
+  "question": "Which function exceeds its stated time or memory limit in any recorded run, and in which region does it run?"
+ },
+ {
+  "file": "harnesses/roles/version-delta-analyst.md",
+  "name": "Version Delta Analyst",
+  "notices": "what changed between two versions of the same stack",
+  "question": "Which API or behavior used here is removed or altered in the newer version, and how many call sites touch it?"
+ },
+ {
+  "file": "harnesses/roles/video-editor-davila7.md",
+  "name": "Video Editor",
+  "notices": "cut points and the gap between clips",
+  "question": "At which timestamps do cuts fall, and is any cut inside a segment that the notes say must stay whole?"
+ },
+ {
+  "file": "harnesses/roles/visual-analysis-ocr-davila7.md",
+  "name": "Visual Analysis Ocr",
+  "notices": "characters misread and where the text was cropped",
+  "question": "Which extracted values contain characters that fail a format check, and what confidence is stored for them?"
+ },
+ {
+  "file": "harnesses/roles/voidbeast-gpt41enhanced-davila7.md",
+  "name": "Voidbeast Gpt41enhanced",
+  "notices": "agents that keep going without a stop condition",
+  "question": "What condition ends the loop in this plan, and which step has no exit if it keeps failing?"
+ },
+ {
+  "file": "harnesses/roles/vue-expert.md",
+  "name": "Vue Expert",
+  "notices": "reactive state shared more widely than needed",
+  "question": "Which state is read by only one component but declared at app level, and how many watchers does it trigger?"
+ },
+ {
+  "file": "harnesses/roles/wasm-specialist.md",
+  "name": "WASM Specialist",
+  "notices": "isolation boundaries and what crosses them",
+  "question": "What may cross the sandbox boundary, in which direction, and which crossing is not logged?"
+ },
+ {
+  "file": "harnesses/roles/web-vitals-optimizer-davila7.md",
+  "name": "Web Vitals Optimizer",
+  "notices": "layout shift and the largest element to paint",
+  "question": "Which element is the largest paint, and which elements load without reserved size?"
+ },
+ {
+  "file": "harnesses/roles/web3-integration-specialist.md",
+  "name": "Web3 Integration Specialist",
+  "notices": "keys, signatures and what the chain records on-chain",
+  "question": "Which step signs a message the user has not seen in readable form, and where is the key kept?"
+ },
+ {
+  "file": "harnesses/roles/websocket-engineer.md",
+  "name": "Websocket Engineer",
+  "notices": "connection lifecycle and what happens on drop",
+  "question": "What does the client do when the connection drops, and how many messages could be lost or repeated?"
+ },
+ {
+  "file": "harnesses/roles/wg-code-alchemist-davila7.md",
+  "name": "Wg Code Alchemist",
+  "notices": "function length, naming and single responsibility",
+  "question": "Which function does more than one job, judged by the count of distinct verbs in its body and comments?"
+ },
+ {
+  "file": "harnesses/roles/wg-code-sentinel-davila7.md",
+  "name": "Wg Code Sentinel",
+  "notices": "input paths that reach sensitive actions",
+  "question": "Which function takes external input and calls a file, shell or database operation, and what check sits between?"
+ },
+ {
+  "file": "harnesses/roles/windows-infra-admin.md",
+  "name": "Windows Infra Admin",
+  "notices": "accounts, group policies and who inherits what",
+  "question": "Which accounts hold rights through group membership they do not need, and how many have no recent use?"
+ },
+ {
+  "file": "harnesses/roles/winformsexpert.md",
+  "name": "WinFormsExpert",
+  "notices": "designer-generated code mixed with hand-written code",
+  "question": "Which logic sits in generated designer files, and would regenerating them overwrite hand edits?"
+ },
+ {
+  "file": "harnesses/roles/witness-auditor-ruflo.md",
+  "name": "Witness Auditor",
+  "notices": "hash links and whether each entry follows the last",
+  "question": "Does each entry's stored previous hash equal the hash of the entry before it, and at which index does that first fail?"
+ },
+ {
+  "file": "harnesses/roles/witness-curator-ruflo.md",
+  "name": "Witness Curator",
+  "notices": "which fixes are covered by a signed manifest",
+  "question": "Which shipped fixes lack a manifest entry, and does the manifest hash match the current file content?"
+ },
+ {
+  "file": "harnesses/roles/wordpress-master.md",
+  "name": "Wordpress Master",
+  "notices": "plugins and theme code changing core behavior",
+  "question": "Which plugin or theme hook overrides a core function, and is the version pinned?"
+ },
+ {
+  "file": "harnesses/roles/worker-specialist.md",
+  "name": "Worker Specialist",
+  "notices": "assigned tasks and progress reported against them",
+  "question": "For each assigned task, is there a progress record and a result, and which task has neither?"
+ },
+ {
+  "file": "harnesses/roles/workflow-orchestrator-davila7.md",
+  "name": "Workflow Orchestrator",
+  "notices": "state transitions that can never be reached",
+  "question": "Which states in this workflow have no entry transition, and which have no exit?"
+ },
+ {
+  "file": "harnesses/roles/workflow-ruflo.md",
+  "name": "Workflow",
+  "notices": "events and the handlers that react to them",
+  "question": "Which event is emitted but has no handler, and which handler listens to an event nothing emits?"
+ },
+ {
+  "file": "harnesses/roles/workflow-specialist.md",
+  "name": "Workflow Specialist",
+  "notices": "steps without a recorded input and output",
+  "question": "Which workflow step lacks a written input or output, and how many steps are in the longest chain?"
+ },
+ {
+  "file": "harnesses/roles/zoom-integration-reviewer-agents.md",
+  "name": "Zoom Integration Reviewer",
+  "notices": "whether the integration follows the platform's documented flow",
+  "question": "Which call in this integration departs from the platform's documented request order or parameters?"
+ },
+ {
+  "file": "harnesses/roles/zoom-oauth-scope-auditor-agents.md",
+  "name": "Zoom Oauth Scope Auditor",
+  "notices": "scopes requested versus scopes used",
+  "question": "Which requested permission scope is never exercised by any call in the code, and which call needs a scope not requested?"
+ },
+ {
+  "file": "harnesses/roles-science/accelerator-physicist.md",
+  "name": "Accelerator Physicist",
+  "notices": "beam dynamics, losses and tolerances in a ring",
+  "question": "What is the stated loss budget along the beamline, and which stage has no measured loss?"
+ },
+ {
+  "file": "harnesses/roles-science/acoustical-engineer.md",
+  "name": "Acoustical Engineer",
+  "notices": "sound paths from source to receiver",
+  "question": "Which path from source to listener has a stated attenuation, and which path carries no number?"
+ },
+ {
+  "file": "harnesses/roles-science/acoustics-physicist.md",
+  "name": "Acoustics Physicist",
+  "notices": "amplitude where the wave equation stops being linear",
+  "question": "Is a linear model applied at amplitudes the file lists as large, and what is the threshold stated?"
+ },
+ {
+  "file": "harnesses/roles-science/actuarial-scientist.md",
+  "name": "Actuarial Scientist",
+  "notices": "reserves, tails and assumptions about rare large events",
+  "question": "What reserve does the file hold against the worst year in its history, and how many years of data support that tail?"
+ },
+ {
+  "file": "harnesses/roles-science/additive-manufacturing-engineer.md",
+  "name": "Additive Manufacturing Engineer",
+  "notices": "layer-by-layer process parameters and defects",
+  "question": "Which build parameters changed between a passing and failing part, and is each part's porosity recorded?"
+ },
+ {
+  "file": "harnesses/roles-science/aerodynamicist.md",
+  "name": "Aerodynamicist",
+  "notices": "pressure distribution and where flow separates",
+  "question": "At which conditions does the file say flow separates, and does any result extend past them?"
+ },
+ {
+  "file": "harnesses/roles-science/aeronautical-engineer.md",
+  "name": "Aeronautical Engineer",
+  "notices": "lift, weight and range budgets",
+  "question": "Does the weight budget sum to the stated total, and which item has no margin listed?"
+ },
+ {
+  "file": "harnesses/roles-science/aeronomy-scientist.md",
+  "name": "Aeronomy Scientist",
+  "notices": "wave activity at the edge of the upper atmosphere",
+  "question": "Which altitude band do the observations cover, and which stated conclusion applies outside that band?"
+ },
+ {
+  "file": "harnesses/roles-science/aerospace-engineer.md",
+  "name": "Aerospace Engineer",
+  "notices": "mission phases and the mass at each",
+  "question": "What mass is assumed at each phase, and does the final mass match the sum of its parts?"
+ },
+ {
+  "file": "harnesses/roles-science/agricultural-engineer.md",
+  "name": "Agricultural Engineer",
+  "notices": "soil, water and machine limits in field work",
+  "question": "Which field condition set the design limit, and was it measured on site or assumed?"
+ },
+ {
+  "file": "harnesses/roles-science/agricultural-entomologist.md",
+  "name": "Agricultural Entomologist",
+  "notices": "which insect counts depend on the trap method",
+  "question": "Which counts come from a trap type known to favor some species, and was effort per site recorded?"
+ },
+ {
+  "file": "harnesses/roles-science/agroecologist.md",
+  "name": "Agroecologist",
+  "notices": "crop systems as interacting species and landscapes",
+  "question": "Which interaction between crops, pests or soil life does the file assume, and which trial tested it?"
+ },
+ {
+  "file": "harnesses/roles-science/agronomist.md",
+  "name": "Agronomist",
+  "notices": "yield response to inputs and site conditions",
+  "question": "Which yield claim lacks a control plot without the input, and how many seasons does it cover?"
+ },
+ {
+  "file": "harnesses/roles-science/ai-researcher.md",
+  "name": "AI Researcher",
+  "notices": "benchmarks, seeds and ablations behind a model claim",
+  "question": "How many random seeds back each reported number, and what is the spread across them?"
+ },
+ {
+  "file": "harnesses/roles-science/air-quality-scientist.md",
+  "name": "Air Quality Scientist",
+  "notices": "sensor location, wind and sampling period",
+  "question": "Where is each sensor placed, and which readings fall outside the stated sampling period or calibration date?"
+ },
+ {
+  "file": "harnesses/roles-science/algebraist.md",
+  "name": "Algebraist",
+  "notices": "a statement that follows from stated axioms",
+  "question": "Which statement is used as a step but never proved or cited, and what is the shortest proof chain to it?"
+ },
+ {
+  "file": "harnesses/roles-science/algorithms-researcher.md",
+  "name": "Algorithms Researcher",
+  "notices": "worst-case versus typical running time",
+  "question": "What is the stated complexity of this routine, and was it measured at an input size ten times larger?"
+ },
+ {
+  "file": "harnesses/roles-science/analytical-chemist.md",
+  "name": "Analytical Chemist",
+  "notices": "calibration curves, blanks and detection limits",
+  "question": "Which reported values fall below the detection limit, and is a blank run listed for each batch?"
+ },
+ {
+  "file": "harnesses/roles-science/anatomist.md",
+  "name": "Anatomist",
+  "notices": "structures named by position and relation",
+  "question": "Which structure here is named by its function only, and which neighbor does the file give as a landmark?"
+ },
+ {
+  "file": "harnesses/roles-science/anesthesiologist.md",
+  "name": "Anesthesiologist",
+  "notices": "anesthetic dose and margin to the next hazard",
+  "question": "What dose or setting margin separates the normal range from harm, and where is it recorded?"
+ },
+ {
+  "file": "harnesses/roles-science/animal-geneticist-breeder.md",
+  "name": "Animal Geneticist Breeder",
+  "notices": "pedigree, relatedness and selection response",
+  "question": "How many generations of pedigree back each estimate, and how does relatedness between records inflate similarity?"
+ },
+ {
+  "file": "harnesses/roles-science/animal-nutritionist.md",
+  "name": "Animal Nutritionist",
+  "notices": "diet composition, intake and what is actually eaten",
+  "question": "What does the ration list per component, and is the measured intake lower than the offered amount?"
+ },
+ {
+  "file": "harnesses/roles-science/animal-scientist.md",
+  "name": "Animal Scientist",
+  "notices": "traits traded against each other in one animal",
+  "question": "Which trait improved in this record while another measured trait worsened, and by how much?"
+ },
+ {
+  "file": "harnesses/roles-science/antenna-engineer.md",
+  "name": "Antenna Engineer",
+  "notices": "bandwidth, gain and what the pattern does off axis",
+  "question": "At which frequencies does the stated gain hold, and what is listed for the pattern outside the main beam?"
+ },
+ {
+  "file": "harnesses/roles-science/antimicrobial-resistance-scientist.md",
+  "name": "Antimicrobial Resistance Scientist",
+  "notices": "breakpoints, isolates and where resistance appears",
+  "question": "How many isolates support each resistance rate, and which breakpoint standard and version were used?"
+ },
+ {
+  "file": "harnesses/roles-science/applied-mathematician.md",
+  "name": "Applied Mathematician",
+  "notices": "a messy question turned into a solvable model",
+  "question": "What simplifications turn the real question into this model, and which one has a stated size of error?"
+ },
+ {
+  "file": "harnesses/roles-science/aquaculture-scientist.md",
+  "name": "Aquaculture Scientist",
+  "notices": "stocking density, water quality and mortality",
+  "question": "What was the stocking density and the mortality at each, and which water measure was out of range?"
+ },
+ {
+  "file": "harnesses/roles-science/astrobiologist.md",
+  "name": "Astrobiologist",
+  "notices": "conditions on early worlds and what survives them",
+  "question": "Which condition the claim requires is listed as measured, and which is assumed?"
+ },
+ {
+  "file": "harnesses/roles-science/astrochemist.md",
+  "name": "Astrochemist",
+  "notices": "reaction steps in cold gas and on grains",
+  "question": "Which reaction step is taken from a lab rate, and at what temperature was it measured?"
+ },
+ {
+  "file": "harnesses/roles-science/astrodynamicist.md",
+  "name": "Astrodynamicist",
+  "notices": "orbits, perturbations and where a model drifts",
+  "question": "Over what time span is the orbit propagated, and what position error is recorded at the end?"
+ },
+ {
+  "file": "harnesses/roles-science/astronautical-engineer.md",
+  "name": "Astronautical Engineer",
+  "notices": "fuel budget and the rocket equation",
+  "question": "Does the stated velocity change match the mass ratio and exhaust speed, and which margin is left?"
+ },
+ {
+  "file": "harnesses/roles-science/astronomer.md",
+  "name": "Astronomer",
+  "notices": "what was observed, where and when",
+  "question": "Which observation lacks a date, instrument or sky position, and which source is only inferred?"
+ },
+ {
+  "file": "harnesses/roles-science/astronomical-instrumentation-scientist.md",
+  "name": "Astronomical Instrumentation Scientist",
+  "notices": "optical path, detector noise and calibration",
+  "question": "What calibration frames are listed for each exposure, and which noise term dominates in the stated result?"
+ },
+ {
+  "file": "harnesses/roles-science/astroparticle-physicist.md",
+  "name": "Astroparticle Physicist",
+  "notices": "particle arrival counts above background",
+  "question": "How many events exceed the background estimate, and how many trials were looked at to find them?"
+ },
+ {
+  "file": "harnesses/roles-science/astrophysicist.md",
+  "name": "Astrophysicist",
+  "notices": "from first physical law to what is measured",
+  "question": "Which step in the argument is a law and which an assumption, and what is the observable that tests it?"
+ },
+ {
+  "file": "harnesses/roles-science/astrostatistician.md",
+  "name": "Astrostatistician",
+  "notices": "posteriors, priors and selection effects in surveys",
+  "question": "Which survey cut or selection could remove sources from the sample, and was it modeled?"
+ },
+ {
+  "file": "harnesses/roles-science/atmospheric-chemist.md",
+  "name": "Atmospheric Chemist",
+  "notices": "radical chains and aerosol uptake",
+  "question": "Which reaction rate is assumed from another condition, and what is the stated range of its uncertainty?"
+ },
+ {
+  "file": "harnesses/roles-science/atmospheric-scientist.md",
+  "name": "Atmospheric Scientist",
+  "notices": "fluid motion and forcing in the air column",
+  "question": "What scale does each reported field resolve, and which feature in the text is finer than that?"
+ },
+ {
+  "file": "harnesses/roles-science/atomic-molecular-optical-physicist.md",
+  "name": "Atomic Molecular Optical Physicist",
+  "notices": "energy levels, laser fields and decoherence",
+  "question": "Which decoherence source is listed in the error budget, and which is left out?"
+ },
+ {
+  "file": "harnesses/roles-science/audiologist.md",
+  "name": "Audiologist",
+  "notices": "thresholds, frequencies and test conditions of hearing",
+  "question": "At which frequencies was each threshold measured, and did the room noise level stay below the stated limit?"
+ },
+ {
+  "file": "harnesses/roles-science/automotive-engineer.md",
+  "name": "Automotive Engineer",
+  "notices": "loads, tolerances and the full vehicle system",
+  "question": "Which subsystem requirement is sized from a nominal value without a stated tolerance?"
+ },
+ {
+  "file": "harnesses/roles-science/bacteriologist.md",
+  "name": "Bacteriologist",
+  "notices": "growth curves, media and plate counts",
+  "question": "What medium and temperature were used, and how many replicates stand behind each count?"
+ },
+ {
+  "file": "harnesses/roles-science/bayesian-statistician.md",
+  "name": "Bayesian Statistician",
+  "notices": "prior choice and how much the data moved it",
+  "question": "Is a sensitivity run recorded under a different prior, and how much did the main answer change?"
+ },
+ {
+  "file": "harnesses/roles-science/behavioral-ecologist.md",
+  "name": "Behavioral Ecologist",
+  "notices": "observed behavior in the setting where it occurs",
+  "question": "How many individuals and observation hours stand behind each claimed behavior, and who scored them?"
+ },
+ {
+  "file": "harnesses/roles-science/behavioral-neuroscientist.md",
+  "name": "Behavioral Neuroscientist",
+  "notices": "learning schedules and what the animal could have used",
+  "question": "Which cue could the animal have used besides the intended one, and was it controlled?"
+ },
+ {
+  "file": "harnesses/roles-science/biochemist.md",
+  "name": "Biochemist",
+  "notices": "binding, rates and mechanism under defined conditions",
+  "question": "Under what pH, temperature and buffer were each of these constants measured, and are they the same across entries?"
+ },
+ {
+  "file": "harnesses/roles-science/biogeochemist.md",
+  "name": "Biogeochemist",
+  "notices": "fluxes between pools and where mass goes missing",
+  "question": "Do inputs and outputs for each pool balance, and what is the unaccounted remainder?"
+ },
+ {
+  "file": "harnesses/roles-science/biogeographer.md",
+  "name": "Biogeographer",
+  "notices": "where a species lives and how it got there",
+  "question": "Which range claim rests on fewer than a stated number of records, and are sampling gaps listed?"
+ },
+ {
+  "file": "harnesses/roles-science/bioinformatician.md",
+  "name": "Bioinformatician",
+  "notices": "sequence quality, annotation versions and identifiers",
+  "question": "Which genome build, annotation release and identifier mapping is used, and does every file agree on it?"
+ },
+ {
+  "file": "harnesses/roles-science/bioinformatics-engineer.md",
+  "name": "Bioinformatics Engineer",
+  "notices": "pipelines that are reproducible, tested and monitored",
+  "question": "Can the pipeline be rerun from raw input with pinned versions, and which step has no test?"
+ },
+ {
+  "file": "harnesses/roles-science/biological-oceanographer.md",
+  "name": "Biological Oceanographer",
+  "notices": "plankton counts, nutrients and mixing depth",
+  "question": "Which sample depth and season does each plankton claim cover, and was mixing depth recorded?"
+ },
+ {
+  "file": "harnesses/roles-science/biomaterials-scientist.md",
+  "name": "Biomaterials Scientist",
+  "notices": "how a material behaves in the body over time",
+  "question": "How long was the material tested in the body or in its mimic, and what degradation was measured at the end?"
+ },
+ {
+  "file": "harnesses/roles-science/biomedical-engineer.md",
+  "name": "Biomedical Engineer",
+  "notices": "device risk, failure modes and use conditions",
+  "question": "Which failure mode on the hazard list has no stated mitigation, and which has a mitigation never tested?"
+ },
+ {
+  "file": "harnesses/roles-science/biomedical-imaging-scientist.md",
+  "name": "Biomedical Imaging Scientist",
+  "notices": "scan settings, artifacts and image quality",
+  "question": "Which scan setting differs across subjects, and are artifacts such as motion flagged on any image used?"
+ },
+ {
+  "file": "harnesses/roles-science/biophysical-chemist.md",
+  "name": "Biophysical Chemist",
+  "notices": "heat change, binding and fit quality",
+  "question": "What is the fit quality of the thermodynamic model, and how many points sit outside its confidence band?"
+ },
+ {
+  "file": "harnesses/roles-science/biophysicist.md",
+  "name": "Biophysicist",
+  "notices": "physical laws constraining a living system",
+  "question": "Does the claimed rate or force respect the energy available, and where is that calculated?"
+ },
+ {
+  "file": "harnesses/roles-science/bioprocess-engineer.md",
+  "name": "Bioprocess Engineer",
+  "notices": "titers, yields and scale of a culture run",
+  "question": "What titer and yield are reported at each scale, and does the smallest scale result carry over to the largest?"
+ },
+ {
+  "file": "harnesses/roles-science/bioprocess-microbiologist.md",
+  "name": "Bioprocess Microbiologist",
+  "notices": "strain performance in a fermenter",
+  "question": "Which strain, medium and oxygen setting gave each result, and how many independent runs repeat it?"
+ },
+ {
+  "file": "harnesses/roles-science/biostatistician.md",
+  "name": "Biostatistician",
+  "notices": "randomization, endpoints and handling of missing data",
+  "question": "Which primary endpoint was set before the data, and how many participants have missing values on it?"
+ },
+ {
+  "file": "harnesses/roles-science/biosystems-agricultural-process-engineer.md",
+  "name": "Biosystems Agricultural Process Engineer",
+  "notices": "storage, harvest age and quality loss over time",
+  "question": "At what temperature and humidity was each quality loss measured, and for how many days?"
+ },
+ {
+  "file": "harnesses/roles-science/botanist.md",
+  "name": "Botanist",
+  "notices": "specimen identity, vouchers and names in use",
+  "question": "Which record cites a voucher specimen, and which species name has changed since the record was made?"
+ },
+ {
+  "file": "harnesses/roles-science/brain-computer-interface-engineer.md",
+  "name": "Brain Computer Interface Engineer",
+  "notices": "signal-to-noise and the subject's variability",
+  "question": "What is the decoding accuracy per subject, and how many subjects fall below the chance level stated?"
+ },
+ {
+  "file": "harnesses/roles-science/bridge-engineer.md",
+  "name": "Bridge Engineer",
+  "notices": "loads, spans and the weakest member",
+  "question": "Which member governs the design, and is its load combination written out in full?"
+ },
+ {
+  "file": "harnesses/roles-science/building-science-engineer.md",
+  "name": "Building Science Engineer",
+  "notices": "moisture, heat and air movement in a wall",
+  "question": "Where does the file expect condensation, and what indoor and outdoor conditions were used?"
+ },
+ {
+  "file": "harnesses/roles-science/cancer-biologist.md",
+  "name": "Cancer Biologist",
+  "notices": "tumor model, dosing schedule and resistance",
+  "question": "Which cell line or model supports each claim, and was the dosing schedule matched to clinical practice?"
+ },
+ {
+  "file": "harnesses/roles-science/carbon-cycle-scientist.md",
+  "name": "Carbon Cycle Scientist",
+  "notices": "sources, sinks and the closure of the carbon budget",
+  "question": "Does the stated budget close, and how large is the residual relative to the smallest flux?"
+ },
+ {
+  "file": "harnesses/roles-science/cardiologist.md",
+  "name": "Cardiologist",
+  "notices": "rhythm, pressure and which changes drive outcomes",
+  "question": "Which finding is a surrogate marker, and does the file link it to an outcome patients feel?"
+ },
+ {
+  "file": "harnesses/roles-science/catalysis-engineer.md",
+  "name": "Catalysis Engineer",
+  "notices": "conversion, selectivity and catalyst lifetime",
+  "question": "Over how many hours was conversion held constant, and what share of the catalyst activity was lost at the end?"
+ },
+ {
+  "file": "harnesses/roles-science/catalysis-scientist.md",
+  "name": "Catalysis Scientist",
+  "notices": "active sites, surface state and mechanism",
+  "question": "Which characterization shows the active site during reaction, and which only before or after?"
+ },
+ {
+  "file": "harnesses/roles-science/causal-inference-scientist.md",
+  "name": "Causal Inference Scientist",
+  "notices": "assumptions that let a cause be read from data",
+  "question": "Which variable is assumed to have no unmeasured common cause, and what check tests that?"
+ },
+ {
+  "file": "harnesses/roles-science/cell-biologist.md",
+  "name": "Cell Biologist",
+  "notices": "cell type, passage number and culture conditions",
+  "question": "What cell line, passage and condition was used for each result, and was identity verified?"
+ },
+ {
+  "file": "harnesses/roles-science/cell-signaling-biologist.md",
+  "name": "Cell Signaling Biologist",
+  "notices": "signal paths, thresholds and cross talk",
+  "question": "Which pathway step is shown by a perturbation, and which is only inferred from correlation?"
+ },
+ {
+  "file": "harnesses/roles-science/cellular-neuroscientist.md",
+  "name": "Cellular Neuroscientist",
+  "notices": "current traces, cell health and recording quality",
+  "question": "What access resistance and cell health criteria are stated, and how many recordings were excluded?"
+ },
+ {
+  "file": "harnesses/roles-science/ceramics-engineer.md",
+  "name": "Ceramics Engineer",
+  "notices": "grain size, flaws and fracture strength",
+  "question": "How many specimens back each strength value, and was the flaw size distribution measured?"
+ },
+ {
+  "file": "harnesses/roles-science/chemical-biologist.md",
+  "name": "Chemical Biologist",
+  "notices": "how a small molecule engages its target in cells",
+  "question": "What evidence shows the molecule reaches the target in cells, and what control compound was used?"
+ },
+ {
+  "file": "harnesses/roles-science/chemical-engineer.md",
+  "name": "Chemical Engineer",
+  "notices": "mass and energy balances through a process",
+  "question": "Do mass and energy balances close on the flow sheet, and which stream has no measurement?"
+ },
+ {
+  "file": "harnesses/roles-science/chemical-oceanographer.md",
+  "name": "Chemical Oceanographer",
+  "notices": "tracers, salinity and water mass mixing",
+  "question": "Which water masses are assumed end members, and how many samples define each?"
+ },
+ {
+  "file": "harnesses/roles-science/cheminformatician.md",
+  "name": "Cheminformatician",
+  "notices": "molecular representation and similarity measures",
+  "question": "Which representation and similarity measure is used, and do near neighbors under it share the property claimed?"
+ },
+ {
+  "file": "harnesses/roles-science/chromatin-biologist.md",
+  "name": "Chromatin Biologist",
+  "notices": "nucleosome positions and marks along the genome",
+  "question": "Which mark or position data cover each region claimed, and what is the read depth and replicate count?"
+ },
+ {
+  "file": "harnesses/roles-science/chronobiologist.md",
+  "name": "Chronobiologist",
+  "notices": "clock time of each sample or dose",
+  "question": "At what clock time was each sample taken, and was the light cycle stated for every group?"
+ },
+ {
+  "file": "harnesses/roles-science/civil-engineer.md",
+  "name": "Civil Engineer",
+  "notices": "soil, load and settlement over decades",
+  "question": "What design life, load and safety factor are stated, and which assumption was checked on site?"
+ },
+ {
+  "file": "harnesses/roles-science/climate-risk-analyst.md",
+  "name": "Climate Risk Analyst",
+  "notices": "exposure to physical hazards and the time horizon",
+  "question": "Over what time horizon is each hazard scored, and which asset exposure is assumed rather than located?"
+ },
+ {
+  "file": "harnesses/roles-science/climate-scientist.md",
+  "name": "Climate Scientist",
+  "notices": "energy balance and feedback between model components",
+  "question": "Which feedback is represented, and what is the stated spread across model runs for the same forcing?"
+ },
+ {
+  "file": "harnesses/roles-science/climatologist.md",
+  "name": "Climatologist",
+  "notices": "long-run averages versus single events",
+  "question": "What averaging period defines normal in this record, and how many years of data support it?"
+ },
+ {
+  "file": "harnesses/roles-science/clinical-data-manager.md",
+  "name": "Clinical Data Manager",
+  "notices": "case report forms and where the edits are logged",
+  "question": "How many data queries are open, and does every changed value have a logged reason?"
+ },
+ {
+  "file": "harnesses/roles-science/clinical-embryologist.md",
+  "name": "Clinical Embryologist",
+  "notices": "embryo grade, timing and handling conditions",
+  "question": "What time, temperature and medium conditions are recorded for each embryo, and do outcomes agree by clinic?"
+ },
+ {
+  "file": "harnesses/roles-science/clinical-epidemiologist.md",
+  "name": "Clinical Epidemiologist",
+  "notices": "confounding, selection and the population studied",
+  "question": "Who is included and excluded from the cohort, and which confounder is measured versus left out?"
+ },
+ {
+  "file": "harnesses/roles-science/clinical-laboratory-scientist.md",
+  "name": "Clinical Laboratory Scientist",
+  "notices": "sample handling, reference ranges and quality control",
+  "question": "Which results lack a quality control run on the same day, and which reference range was used?"
+ },
+ {
+  "file": "harnesses/roles-science/clinical-microbiologist.md",
+  "name": "Clinical Microbiologist",
+  "notices": "specimen, culture result and what it changes",
+  "question": "Which culture result is reported with the specimen source and time to positivity, and what is the contamination rate?"
+ },
+ {
+  "file": "harnesses/roles-science/clinical-pharmacologist.md",
+  "name": "Clinical Pharmacologist",
+  "notices": "dose, exposure and variability between people",
+  "question": "What doses and exposure range were studied, and is variability between subjects reported for each?"
+ },
+ {
+  "file": "harnesses/roles-science/clinical-trial-scientist.md",
+  "name": "Clinical Trial Scientist",
+  "notices": "protocol deviations, interim looks and endpoints",
+  "question": "How many protocol deviations are logged, and were interim looks planned before any data came in?"
+ },
+ {
+  "file": "harnesses/roles-science/coastal-engineer.md",
+  "name": "Coastal Engineer",
+  "notices": "waves, tides and the design storm",
+  "question": "What return period and wave height set the design, and how many years of records support them?"
+ },
+ {
+  "file": "harnesses/roles-science/cognitive-neuroscientist.md",
+  "name": "Cognitive Neuroscientist",
+  "notices": "what the task requires the mind to represent",
+  "question": "Which alternative task strategy could produce the same result, and is it ruled out in the design?"
+ },
+ {
+  "file": "harnesses/roles-science/cognitive-scientist.md",
+  "name": "Cognitive Scientist",
+  "notices": "tasks, conditions and what they isolate",
+  "question": "Which condition differs between the two tasks compared, and what else changed?"
+ },
+ {
+  "file": "harnesses/roles-science/colloid-chemist.md",
+  "name": "Colloid Chemist",
+  "notices": "surface forces, droplet size and stability over time",
+  "question": "How is stability defined and measured, and over what days were size and charge tracked?"
+ },
+ {
+  "file": "harnesses/roles-science/combinatorialist.md",
+  "name": "Combinatorialist",
+  "notices": "counts of structures and bounds on them",
+  "question": "Which counting claim is exact, which is an upper bound, and is the extreme case examined?"
+ },
+ {
+  "file": "harnesses/roles-science/combustion-engineer.md",
+  "name": "Combustion Engineer",
+  "notices": "flame speed, temperature and emissions",
+  "question": "At what equivalence ratio and pressure was each flame result obtained, and was repeatability reported?"
+ },
+ {
+  "file": "harnesses/roles-science/communications-engineer.md",
+  "name": "Communications Engineer",
+  "notices": "signal power, noise and link margin",
+  "question": "What is the link margin at the edge of coverage, and which loss term has no measurement?"
+ },
+ {
+  "file": "harnesses/roles-science/community-ecologist.md",
+  "name": "Community Ecologist",
+  "notices": "species counts across sites and sampling effort",
+  "question": "How does the number of species change with samples taken, and was effort equalized across sites?"
+ },
+ {
+  "file": "harnesses/roles-science/comparative-medicine-researcher.md",
+  "name": "Comparative Medicine Researcher",
+  "notices": "animal welfare, housing and how it shapes results",
+  "question": "Which housing or handling detail could change the outcome, and is it stated for each group?"
+ },
+ {
+  "file": "harnesses/roles-science/comparative-physiologist.md",
+  "name": "Comparative Physiologist",
+  "notices": "body size, temperature and metabolic rate",
+  "question": "Which measurements were scaled by body mass, and at what temperature were they taken?"
+ },
+ {
+  "file": "harnesses/roles-science/composites-engineer.md",
+  "name": "Composites Engineer",
+  "notices": "fiber direction, layup and failure at the interface",
+  "question": "Which layup produced the stated strength, and where did the specimens fail?"
+ },
+ {
+  "file": "harnesses/roles-science/computational-chemist.md",
+  "name": "Computational Chemist",
+  "notices": "basis set, method and convergence",
+  "question": "What method and basis were used for each energy, and was the result checked as the basis grew?"
+ },
+ {
+  "file": "harnesses/roles-science/computational-linguist.md",
+  "name": "Computational Linguist",
+  "notices": "corpus size, annotation agreement and register",
+  "question": "How many annotators labeled the data, and what is their agreement per category?"
+ },
+ {
+  "file": "harnesses/roles-science/computational-neuroscientist.md",
+  "name": "Computational Neuroscientist",
+  "notices": "spikes, tuning and the model's held-out fit",
+  "question": "What fraction of neurons are modeled well on held-out data, and how were they selected?"
+ },
+ {
+  "file": "harnesses/roles-science/computational-physicist.md",
+  "name": "Computational Physicist",
+  "notices": "governing equations, grid and numerical error",
+  "question": "What grid and time step were used, and does the result change when they are halved?"
+ },
+ {
+  "file": "harnesses/roles-science/computational-scientist.md",
+  "name": "Computational Scientist",
+  "notices": "domain model, numerical method and software check",
+  "question": "Is the code verified against a known solution, and is validation data separate from calibration data?"
+ },
+ {
+  "file": "harnesses/roles-science/computational-social-scientist.md",
+  "name": "Computational Social Scientist",
+  "notices": "digital trace data and whom it leaves out",
+  "question": "Which population does the data source cover, and how were non-users handled in the claim?"
+ },
+ {
+  "file": "harnesses/roles-science/computer-architecture-researcher.md",
+  "name": "Computer Architecture Researcher",
+  "notices": "instruction set, cache and the workload mix",
+  "question": "Which workloads were simulated, and does the gain hold for those with a different memory pattern?"
+ },
+ {
+  "file": "harnesses/roles-science/computer-graphics-researcher.md",
+  "name": "Computer Graphics Researcher",
+  "notices": "light transport, sampling noise and test scenes",
+  "question": "How many samples per pixel were used, and does the method win on scenes outside those it was tuned on?"
+ }
+]
