@@ -12,6 +12,7 @@ Every command is run from the GithubMaster checkout (or a worktree of it). In Po
 | `VAULT.md` | this page |
 | `hook_time.py` | per hook: runs, hours, seconds per run, how often it timed out, read from session transcripts |
 | `hook_run.py` | runs every hook in a repo's settings once, now, and times it |
+| `rulings.py` | Max's words pulled from the handoff notes: proposed practice rows, the asks done / closed / open, and every quote of his in code and docs checked against a note; writes nothing |
 
 ## Before a change: is everything well
 

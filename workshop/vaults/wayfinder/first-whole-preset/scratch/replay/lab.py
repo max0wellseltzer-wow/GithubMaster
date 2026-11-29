@@ -1,6 +1,7 @@
 """Experiments on table.pkl. Every number printed is computed here. Units: 1 unit = the price of one uncached input
-token of the request's own model (cache read 0.05x on opus-5-5 and sonnet-5-5, 0.025x on fable-5-1/5-2, 0.1x elsewhere;
-5-minute write 1.25x; 1-hour write 2x; output 5x: platform.claude.com pricing and prompt-caching pages, read 2026-11-23)."""
+token of the request's own model (cache read 0.05x on opus-5-5 and sonnet-5-5, 0.025x on fable-5-1/5-2;
+5-minute write 1.25x; 1-hour write 2x; output 5x: platform.claude.com pricing and prompt-caching pages, read 2026-11-23).
+A model not in READ is priced at the general 0.1x and printed as a FAULT (and listed under "faults"): its units are a guess."""
 import json
 import pickle
 import statistics
@@ -14,7 +15,15 @@ table = pickle.loads(Path(sys.argv[1]).read_bytes())
 out = {}
 READ = {"claude-opus-5-5": 0.05, "claude-sonnet-5-5": 0.05, "claude-fable-5-1": 0.025, "claude-fable-5-2": 0.025}
 USD = {"claude-opus-5-5": 4.0, "claude-sonnet-5-5": 2.0}                       # $ per million input tokens, list
-rm = lambda r: READ.get(r["model"], 0.1)  # noqa: E731
+unpriced = Counter()
+
+
+def rm(r) -> float:
+    if r["model"] not in READ:
+        unpriced[r["model"]] += 1
+    return READ.get(r["model"], 0.1)
+
+
 prompt = lambda r: r["inp"] + r["cr"] + r["cw"]  # noqa: E731
 wm = lambda r: 2.0 if r["cw1h"] else 1.25  # noqa: E731
 
@@ -104,7 +113,7 @@ out["E3 idle returns by size and Claude Code version"] = {f"{b} | {ver}": n for 
 
 # E4 tokens per byte, by least squares ----------------------------------------------------------------------------
 rows, shrank = [], [0, 0]
-ATT = ["att:deferred_tools_record", "att:nested_memory", "att:output_style", "att:file", "att:queued_command", "att:skill_listing"]
+ATT = ["att:deferred_tools_delta", "att:nested_memory", "att:output_style", "att:file", "att:queued_command", "att:skill_listing"]
 for c in table:
     rs, marks = c["requests"], {n for n, _ in c["boundaries"]}
     arrived = defaultdict(lambda: defaultdict(float))
@@ -129,6 +138,9 @@ names = ["visible output tokens", "thinking tokens", "tool result bytes", "user 
 
 
 def fit(sample):
+    if len(sample) <= len(names):                   # fewer requests than unknowns: no fit
+        return {"n": len(sample), "not enough data": f"n={len(sample)}", "r2": None, "tokens per unit": {n: None for n in names},
+                "bytes per token, tool results": None}
     y, x = np.array([d for _, d, _ in sample], float), np.array([v for *_, v in sample], float)
     keep = np.ones(len(y), bool)
     for _ in range(3):
@@ -151,6 +163,7 @@ out["E4 prompts that shrank with no compaction: n, tokens"] = shrank
 
 # E5 what rides in context: byte-turns by label; E6 trim sweep; E7 reads -------------------------------------------
 rent, sweep, real, reads = defaultdict(lambda: [0, 0, 0]), defaultdict(lambda: [0, 0, 0]), [0, 0, 0], Counter()
+cut_persisted = [0, 0]
 read_sizes, all_turns = [], 0
 for c in table:
     rs, marks = c["requests"], sorted({n for n, _ in c["boundaries"]})
@@ -181,6 +194,9 @@ for c in table:
             real[0] += 1
             real[1] += extra["real"]
             real[2] += 1 if extra.get("readback") else 0
+        if extra.get("persisted") and "cuts" in extra:   # cut, then persisted by the CLI anyway: saved nothing in context
+            cut_persisted[0] += 1
+            cut_persisted[1] += sum(extra["cuts"].values())
         if "read" in extra:
             _, offset, limit, size, lines, total_lines = extra["read"]
             read_sizes.append((size, later))
@@ -193,9 +209,10 @@ for c in table:
 out["E5 byte-turns in all"] = all_turns
 out["E5 what rides in context, top by byte-turns (n, bytes, byte-turns, %)"] = {
     k: [v[0], v[1], v[2], pct(v[2], all_turns)] for k, v in sorted(rent.items(), key=lambda kv: -kv[1][2])[:34]}
-out["E6 trim.pointer sweep on Bash (limit, head, tail): results cut, bytes, byte-turns"] = {
+out["E6 trim.pointer sweep on Bash (LIMIT, KEEP): results cut, bytes, byte-turns"] = {
     str(cfg): v for cfg, v in sorted(sweep.items(), key=lambda kv: -kv[1][1])}
 out["E6 real cuts: n, bytes saved, whole output read back later"] = real
+out["E6 cuts the CLI then persisted anyway (the model saw a preview either way): n, whole bytes"] = cut_persisted
 out["E7 reads"] = dict(reads)
 
 # E8 subagents by type ---------------------------------------------------------------------------------------------
@@ -214,5 +231,21 @@ files = Counter((c["agent"] or "?") for c in table if c["where"] == "subagent")
 out["E8 subagent files by type"] = dict(files.most_common(12))
 out["E8 subagents by type and model: requests, cache write tokens, units, % of all units, list usd"] = {
     f"{a} | {m}": [v[0], v[1], round(v[2]), pct(v[2], total), round(v[3])] for (a, m), v in sorted(agents.items(), key=lambda kv: -kv[1][2])[:16]}
+subs = defaultdict(list)                                 # the subagent column: one row per subagent context
+for c in table:
+    if c.get("sub"):
+        subs[f'{c["agent"] or "?"} | {c["sub"]["model"]}'].append(c["sub"])
+med = lambda xs: round(statistics.median(xs)) if xs else None  # noqa: E731
+out["E8 subagent contexts by type and model: n, median first-request base, median requests, median return bytes"] = {
+    k: [len(v), med([s["base"] for s in v]), med([s["requests"] for s in v]), med([s["return_bytes"] for s in v])]
+    for k, v in sorted(subs.items(), key=lambda kv: -len(kv[1]))[:16]}
+
+# E9 context edits the API applied (context_management.applied_edits) ------------------------------------------------
+cleared = [(c["where"], r.get("cleared", (0, 0))) for c in table for r in c["requests"] if r["fresh"] and any(r.get("cleared", (0, 0)))]
+out["E9 replies with applied context edits: n, most tool uses cleared at once, most input tokens cleared at once"] = [
+    len(cleared), max((u for _, (u, _t) in cleared), default=0), max((tk for _, (_u, tk) in cleared), default=0)]
+out["faults"] = [f"model {m!r} has no price in READ: {n} requests priced at the general 0.1x read" for m, n in unpriced.most_common()]
+for line in out["faults"]:
+    print("FAULT:", line, file=sys.stderr)
 Path(sys.argv[2]).write_text(json.dumps(out, indent=1), encoding="utf-8")
 print(json.dumps(out, indent=1))

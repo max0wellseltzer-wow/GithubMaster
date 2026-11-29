@@ -1,12 +1,15 @@
-"""checkupGHM, GithubMaster's own checkup: 29 ways the doctor examines its parts and its whole. It changes nothing.
+"""checkupGHM, GithubMaster's own checkup: 33 ways the doctor examines its parts and its whole. It changes nothing.
 
     python loadout/doctorGHM.py <GithubMaster>      runs these after the workspace checks
     python workshop/bench/checkupGHM.py                    only these; exit 1 if any fault
+    python workshop/bench/checkupGHM.py --selftest         plants each fault of benched, preset, stack table,
+                                                           blind and the log skip in a temp copy, and finds it
 
 The bench proves pieces stack by installing them (minutes). This reads the repo as it stands (about two
 seconds), so it can run at every session start. Each check is one function that returns its fault lines.
-  Parts   compiles, loads, docstring, shape, stdlib, in place, worktree, wired, one name, protects, no cache, one limit
-  Whole   stacks, order, copies, map, proof, incidents, kinds, readme, guards, checklist, root, text, backup
+  Parts   compiles, loads, docstring, shape, stdlib, in place, worktree, wired, one name, protects, no cache, one limit, blind
+  Whole   stacks, order, copies, map, proof, benched, preset, incidents, kinds, stack table, readme, guards, checklist,
+          root, text, backup
   Words   paths, retired, tables, generated: what is written about the pieces is still true
 What each one means is the docstring of its function.
 """
@@ -78,8 +81,8 @@ def git(*args: str) -> str:
     return run.communicate()[0]
 
 
-def read(name: str) -> str:
-    path = GM / name
+def read(name: str, at: Path = GM) -> str:
+    path = at / name
     return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
 
 
@@ -332,6 +335,121 @@ def backup() -> list:
     return [] if git(*ASKED[2]).strip() else ["there is no remote, so every commit exists only on this disk"]
 
 
+def logged(at: Path = GM) -> set:
+    """Every arm the bench's result logs hold a row for: `arm` of a usage.txt row, `| arm X` of an exams.txt line."""
+    arms = set()
+    for line in read(LOGS[0], at).splitlines():
+        if line.startswith("{"):
+            try:
+                arms.add(json.loads(line).get("arm"))
+            except ValueError:
+                pass
+    return (arms | set(re.findall(r"\| arm (\S+)", read(LOGS[1], at)))) - {None}
+
+
+def recipes(at: Path = GM) -> dict:
+    """Every preset file under loadout/presets/ and its subfolders (use/, experiments/<family>/), by its name."""
+    return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in sorted((at / "loadout/presets").rglob("*.json"))}
+
+
+def finder():
+    """settings_merge, whose find_piece is how presetGHM and the bench turn a preset's piece name into the folder it installs."""
+    if str(G) not in sys.path:
+        sys.path.insert(0, str(G))
+    import settings_merge
+    return settings_merge
+
+
+def benched(at: Path = GM) -> list:
+    """Every piece in PIECES.md and every preset has a bench receipt. A piece the map says is 'not benched yet', or a
+    preset no row of usage.txt or exams.txt ran as its arm, is claimed and not measured: it stays a fault until the
+    bench runs it. One line for the pieces and one for the presets, so a session start is not buried under them."""
+    rows = re.findall(r"^\| `([^`]+)` \|.*not benched yet", read("workshop/maps/PIECES.md", at), re.M)
+    arms = logged(at)
+    bare = [name for name in recipes(at) if name not in arms]
+    return ([f"{len(rows)} pieces in PIECES.md are not benched yet: " + ", ".join(row.rsplit("/", 1)[-1] for row in rows)]
+            if rows else []) + ([f"{len(bare)} presets have no row in usage.txt or exams.txt: " + ", ".join(bare)] if bare else [])
+
+
+def stack_table(at: Path = GM) -> list:
+    """README's table of stacks names every stack file of loadout/stacks/, each once, and no stack that is not a file."""
+    lines = read("README.md", at).splitlines()
+    head = next((n for n, line in enumerate(lines) if re.match(r"\|\s*Stack\s*\|", line)), None)
+    if head is None:
+        return ["README has no table of stacks (a `| Stack |` header)"]
+    rows = []
+    for line in lines[head + 2:]:
+        if not line.startswith("|"):
+            break
+        rows += re.findall(r"^\| `([\w.+-]+)` \|", line)
+    have = {path.stem for path in (at / "loadout/stacks").glob("*.txt")}
+    return [f"stack {name} is a file in loadout/stacks/ and not in README's table of stacks" for name in sorted(have - set(rows))] + \
+           [f"README's table of stacks names {name}, which is no stack file" for name in sorted(set(rows) - have)] + \
+           [f"README's table of stacks has {rows.count(name)} rows for {name}" for name in sorted(set(rows)) if rows.count(name) > 1]
+
+
+def preset(at: Path = GM) -> list:
+    """Every preset holds up as written. The static half of presetGHM's selftest (steps within the 900 bytes shown at
+    start, its file name is its `name`, its keys, its `outside` entries, every piece found once); a preset that says it
+    is '<preset> plus ...' holds every piece, limit and setting of that preset; and a preset with `judged` names there
+    every lever it holds by judgment and not by a bench row (no arm '<any>~<lever>' ran, and the preset it is 'plus'
+    has no row of its own to carry it). Presets that share one gap, as copies of one preset do, share one line."""
+    merge = finder()                                     # the real finder, pointed at the loadout under `at`
+    out, every, arms, unnamed = [], recipes(at), logged(at), {}
+    levers = lambda one: {piece.split()[0] for piece in one.get("pieces", [])} | set(one.get("env", {})) | set(one.get("settings", {}))  # noqa: E731
+    for name, one in every.items():
+        size = len("\n".join(one.get("workflow", [])).encode())
+        out += [f"{name}: its steps are {size} bytes, over the 900 shown at start"] * (size > 900)
+        out += [f"{name}: the file's name and its `name` differ"] * (one.get("name") != name)
+        out += [f"{name}: `{key}` is missing" for key in ("for", "pieces", "env", "workflow", "leaves_out") if key not in one]
+        out += [f"{name}: an `outside` entry is not plugin:/hand: with a how" for need in one.get("outside", [])
+                if need.get("needs", "").split(":")[0] not in ("plugin", "hand") or not need.get("how")]
+        for piece in one.get("pieces", []):
+            try:
+                merge.find_piece(piece.split()[0], at / "loadout")
+            except LookupError as why:
+                out.append(f"{name}: {why}")
+        claim = next((word for word in re.findall(r"(?<![\w.-])([\w.-]+) plus\b", one.get("for", "")) if word in every), None)
+        base = every.get(claim) if claim else None
+        if base is not None:
+            lacks = sorted(levers(base) - levers(one))
+            out += [f"{name} says it is {claim} plus more, and lacks {claim}'s " + ", ".join(lacks)] * bool(lacks)
+        if "judged" in one:
+            carried = levers(base) if base is not None and claim in arms else set()
+            said = " ".join(one["judged"])
+            loose = sorted(lever for lever in levers(one) - carried if not any(arm.endswith("~" + lever) for arm in arms)
+                           and not re.search(r"(?<![\w.])" + re.escape(lever) + r"(?![\w.])", said))
+            if loose:                                    # presets copied from one share its gaps: one line for them all
+                unnamed.setdefault(tuple(loose), []).append(name)
+    for loose, names in unnamed.items():
+        who = ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
+        out.append(f"{who}: levers held by judgment and not named in `judged`: " + ", ".join(loose))
+    return out
+
+
+def blind(at: Path = GM) -> list:
+    """No exam sitter (a bench function named exam*) passes --no-session-persistence while a preset holds a piece whose
+    hook reads transcript_path: without a saved session that path names no file, so the piece sits every exam blind
+    (all 83 rows before 2026-11-24: the packet said 'task: (none found)')."""
+    sitters = []
+    for path in sorted((at / "workshop/bench").glob("*.py")):
+        for node in ast.parse(path.read_text(encoding="utf-8", errors="replace")).body:
+            if isinstance(node, ast.FunctionDef) and node.name.startswith("exam") and any(
+                    isinstance(inner, ast.Constant) and inner.value == "--no-session-persistence" for inner in ast.walk(node)):
+                sitters.append(f"workshop/bench/{path.name} {node.name}")
+    merge = finder()                                     # the folder a preset's piece installs from, `+option` and all
+    folders = set()
+    for piece in {piece.split()[0] for one in recipes(at).values() for piece in one.get("pieces", [])}:
+        try:
+            folders.add(merge.find_piece(piece, at / "loadout"))
+        except LookupError:
+            pass                                         # preset() names a piece that is not there
+    readers = sorted(folder.name for folder in folders if any(
+        "transcript_path" in hook.read_text(encoding="utf-8", errors="replace") for hook in folder.glob("*.py") if hook.name != "install.py"))
+    return [f"{sitter} passes --no-session-persistence, so {', '.join(readers)} sit its exams blind: the transcript_path "
+            "they read is not there" for sitter in sitters] if readers else []
+
+
 # ---- The words. The checks above prove the pieces work; these prove what is written about them is still true.
 # What they read: every page a newcomer is sent to, and every docstring. Not the archive (history), not
 # practices (Max's words, quoted as said), not insight notes (other people's words), not the handoff vault
@@ -340,15 +458,17 @@ HERE = ("loadout", "workshop", ".githooks", "bench", "maps", "vaults", "presets"
 ELSEWHERE = ("docs/", "src/", "tests/", "tools/", "config/", "memory/", "dash/", "data/", "scratch/", "graphify-out/",
              ".claude/", ".obsidian/", ".git/", "~", "http")       # a path in a workspace, or outside this PC's GithubMaster
 WORDS: dict = {}
+LOGS = ("workshop/bench/usage.txt", "workshop/bench/exams.txt")   # append-only result logs: rows of what ran, not pages
 
 
 def pages() -> dict:
-    """Every text a reader is sent to, by its repo path: the markdown and stack files, and each code file's docstrings."""
+    """Every text a reader is sent to, by its repo path: the markdown and stack files, and each code file's docstrings.
+    Not the bench's result logs (LOGS): a row names the folder it ran in then, which may be gone since."""
     if not WORDS:
         roots = (G, GM / "workshop" / "bench", GM / "workshop" / "maps", GM / "workshop" / "vaults")
         skip = {"archived", "insights", "demo", "practices", "perm handoffs", "research"}
         docs = [GM / "README.md"] + sorted(p for root in roots for kind in ("*.md", "*.txt") for p in root.rglob(kind)
-                                           if not skip & set(p.parts))
+                                           if not skip & set(p.parts) and rel(p) not in LOGS)
         WORDS.update({rel(p): p.read_text(encoding="utf-8", errors="replace") for p in docs if p.is_file()})
         for path in CODE:
             said = [ast.get_docstring(node, clean=False) or "" for node in ast.walk(tree(path))
@@ -440,8 +560,8 @@ def generated() -> list:
 
 
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
-          stacks, order, copies, map_, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
-          paths, retired, tables, generated]
+          blind, stacks, order, copies, map_, proof, benched, preset, incidents, kinds, stack_table, readme, guards,
+          checklist, root, text, backup, paths, retired, tables, generated]
 
 
 def faults() -> list[str]:
@@ -455,8 +575,52 @@ def faults() -> list[str]:
     return out
 
 
+def selftest() -> int:
+    """Plant each fault of the new checks in a temp copy and see it found; then mend it and see it gone."""
+    import shutil
+    import tempfile
+    at, bad = Path(tempfile.mkdtemp()), []
+    try:
+        put = lambda name, body: ((at / name).parent.mkdir(parents=True, exist_ok=True), (at / name).write_text(body, encoding="utf-8"))  # noqa: E731
+        for piece, hook in (("kits/g/x/x.a", "told.get('transcript_path')\n"), ("kits/g/y/y.b", "pass\n")):
+            put(f"loadout/{piece}/install.py", "pass\n")
+            put(f"loadout/{piece}/{piece[-3]}_hook.py", hook)
+        put("workshop/maps/PIECES.md", "| `kits/g/x/x.a` | does | not benched yet: run the full bench |  |\n| `kits/g/y/y.b` | does | ok |  |\n")
+        put("workshop/bench/usage.txt", '{"arm": "good~y.b"}\nnot a row\n')
+        put("workshop/bench/exams.txt", "2026 | here | haiku | 1/1 right | arm good\n")
+        one = lambda name, pieces, **more: json.dumps({"name": name, "for": more.pop("said", "x"), "pieces": pieces, "env": {},  # noqa: E731
+                                                       "workflow": ["STEP"], "leaves_out": "-", **more})
+        put("loadout/presets/use/good.json", one("good", ["x.a"]))     # presets sit in subfolders too
+        put("loadout/presets/experiments/fam/wide.json", one("wide", ["y.b"], said="good plus y", judged={"y.b": "why"}, settings={"lever": 1}))
+        put("loadout/stacks/lean.txt", "x.a\n")
+        put("loadout/stacks/wide.txt", "y.b\n")
+        put("README.md", "| Stack | Pick it when |\n|---|---|\n| `lean` | a |\n| `lean` | b |\n\nafter\n")
+        put("workshop/bench/sit.py", 'def exam_ask():\n    return ["claude", "--no-session-persistence"]\n')
+        planted = {"benched": (benched, ["1 pieces in PIECES.md are not benched yet: x.a", "1 presets have no row"]),
+                   "preset": (preset, ["wide says it is good plus more, and lacks good's x.a", "wide: levers held by judgment and not named in `judged`: lever"]),
+                   "stack table": (stack_table, ["stack wide is a file", "2 rows for lean"]),
+                   "blind": (blind, ["workshop/bench/sit.py exam_ask passes --no-session-persistence, so x.a sit"])}
+        for name, (check, wanted) in planted.items():
+            found = check(at)
+            bad += [f"{name} did not find a planted fault: {want!r} in {found}" for want in wanted if not any(want in line for line in found)]
+        put("workshop/maps/PIECES.md", "| `kits/g/x/x.a` | does | ok |  |\n")
+        put("workshop/bench/usage.txt", '{"arm": "good"}\n{"arm": "good~y.b"}\n{"arm": "wide"}\n')
+        put("loadout/presets/experiments/fam/wide.json", one("wide", ["x.a", "y.b"], said="good plus y", judged={"y.b": "why", "lever": "why"}, settings={"lever": 1}))
+        put("README.md", "| Stack | Pick it when |\n|---|---|\n| `lean` | a |\n| `wide` | b |\n")
+        put("workshop/bench/sit.py", 'def exam_ask():\n    return ["claude"]\n')
+        for name, (check, _) in planted.items():
+            bad += [f"{name} still faults a mended copy: {line}" for line in check(at)]
+        bad += [f"pages() reads the result log {name} as a page" for name in LOGS if name in pages()]
+    finally:
+        shutil.rmtree(at, ignore_errors=True)
+    print("".join(f"  {line}\n" for line in bad) + ("CHECKUP SELFTEST FAILED" if bad else "CHECKUP SELFTEST OK"))
+    return 1 if bad else 0
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
     found = faults()
     print("".join(line + "\n" for line in found) + f"{len(CHECKS)} checks, {len(found)} faults")
     sys.exit(1 if found else 0)

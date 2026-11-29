@@ -1,0 +1,22 @@
+# lean-long's pieces with cache.handoff added, for the bench: the preset's own pieces as a stack, so the handoff
+# rhythm can be an arm beside the preset (benchGHM's hostile and worktree runs loop over it). Not a preset: no limits,
+# no steps. The handoff speaks 40,000 under the size compact.window's window compacts at, so the two do not clash.
+# graphify.nomcp is left out: it removes the server graphify.base wrote, which the bench's 'drops' check refuses in a stack.
+kits/limit/deny/deny.base
+kits/limit/tools/tools.lean
+kits/limit/tools/tools.core
+kits/shrink/rtk/rtk.base
+kits/limit/plugins/plugins.lean --off vercel@claude-plugins-official --off expo@claude-plugins-official --off frontend-design@claude-plugins-official --off caveman@caveman --off context7@claude-plugins-official
+kits/find/graphify/graphify.base
+kits/find/fractal/fractal.base
+kits/find/fractal/fractal.rules
+kits/shrink/trim/trim.pointer
+kits/remember/packet/packet.state
+kits/remember/compact/compact.window
+kits/limit/cache/cache.keep
+kits/remember/compact/compact.base
+kits/remember/compact/compact.indra
+kits/limit/subagents/subagents.base
+kits/limit/subagents/subagents.lean
+kits/limit/run/run.lean
+kits/limit/cache/cache.handoff
