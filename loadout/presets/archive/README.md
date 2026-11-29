@@ -11,3 +11,6 @@ an arm "loses" in a group when its cost per right is not below bare's (or it has
 every group it appears in (35 arms). Arms never run against bare stay in experiments/.
 
 Note: every caveman arm (t20-cave-full, t20-cave-lite, t20-cave-megacave) is here.
+
+2026-11-29, Max: "archive losing arms: yes". Added by the same rule: `use/lean-talk`, `use/ultra-cloud`,
+`t20/t20-plug-madhan-reducer`. lean-talk also lost the reply-style bench (`workshop/research/2026-11-29_reply-styles/`).
