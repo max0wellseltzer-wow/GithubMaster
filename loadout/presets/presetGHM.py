@@ -371,15 +371,12 @@ def selftest() -> int:
     # so the cloud setup, which applies lean-talk, left graph_serve.py with nothing running it). A change to lean-long must reach it.
     if "lean-talk" in real and "lean-long" in real:
         talk, long_ = real["lean-talk"], real["lean-long"]
-        cave = "plugins.on --on caveman@caveman"
-        # plugins.on keeps a switch already written, so lean-long's `--off caveman@caveman` must not be in lean-talk,
-        # or caveman ends switched off (found 2026-11-28, applying lean-talk to a test repo before a re-measure)
-        unoff = [p.replace(" --off caveman@caveman", "") if p.startswith("plugins.lean") else p for p in long_["pieces"]]
-        # caveman.steps rides with the plugin: its terse rules cut the steps of a "how" (2026-11-29, a key four times unsaved)
-        bad += ["lean-talk's pieces are not lean-long's (less --off caveman) plus plugins.on caveman and caveman.steps: copy lean-long's change into it"] * (
-            talk["pieces"] != unoff + [cave, "caveman.steps"])
-        bad += ["lean-talk's env is not lean-long's plus CAVEMAN_DEFAULT_MODE"] * (
-            {k: v for k, v in talk["env"].items() if k != "CAVEMAN_DEFAULT_MODE"} != long_["env"])
+        # 2026-11-29: GithubMaster's own caveman plugin replaced the third-party one, so lean-long's
+        # `--off caveman@caveman` stays (that plugin must stay off) and its steps hook, which caveman.steps was, is inside it.
+        cave = "plugins.on --on caveman@githubmaster"
+        bad += ["lean-talk's pieces are not lean-long's plus plugins.on caveman@githubmaster: copy lean-long's change into it"] * (
+            talk["pieces"] != long_["pieces"] + [cave])
+        bad += ["lean-talk's env is not lean-long's: copy lean-long's change into it"] * (talk["env"] != long_["env"])
         bad += ["lean-talk's settings or steps differ from lean-long's"] * (
             talk.get("settings") != long_.get("settings") or talk["workflow"][1:] != long_["workflow"][1:])
     for item in bad:
