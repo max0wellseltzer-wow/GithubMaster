@@ -367,6 +367,13 @@ def selftest() -> int:
             return copy
         bad += ["lean-short differs from lean-long in more than its cache: copy lean-long's change into it"] * (
             twin(real["lean-short"]) != twin(real["lean-long"]) or real["lean-short"]["settings"].get("promptCacheTtl") != "5m")
+    # Claude Code 2.1.332 refuses a whole settings file whose skillListingBudgetFraction is 0 (it must be above 0):
+    # every other setting in it is then off too. lean-long, lean-short and lean-talk held 0 from 2026-11-25 until
+    # 2026-11-29, so their Concise style, 1h cache and the rest never applied in a workspace they were applied to.
+    bad += [f"{name}: skillListingBudgetFraction must be above 0 (0 makes Claude Code drop the whole settings file)"
+            for name, p in real.items()
+            if isinstance(p.get("settings", {}).get("skillListingBudgetFraction"), (int, float))
+            and not p["settings"]["skillListingBudgetFraction"] > 0]
     # lean-talk is lean-long plus the caveman plugin (ticket 22). It fell behind once (2026-11-28: no graphify.nomcp,
     # so the cloud setup, which applies lean-talk, left graph_serve.py with nothing running it). A change to lean-long must reach it.
     if "lean-talk" in real and "lean-long" in real:

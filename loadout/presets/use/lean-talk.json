@@ -38,7 +38,7 @@
     "outputStyle": "Concise",
     "autoMemoryEnabled": false,
     "awaySummaryEnabled": false,
-    "skillListingBudgetFraction": 0
+    "skillListingBudgetFraction": 0.001
   },
   "judged": {
     "compact.base": "a compaction's summary is told what to keep (Max's rulings word for word, what is open), so less is read again after it",
@@ -47,7 +47,7 @@
     "outputStyle": "shorter replies; corrections and error output keep their full length",
     "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more). With nobody pausing the 5-minute cache is cheaper (ticket 17: -40% against bare, this one -33%): that is lean-short",
     "left out: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70": "compacting earlier means more compactions, and each one rebuilds the cache, the largest cost line (51-62% in task 3)",
-    "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest",
+    "skillListingBudgetFraction": "0.001: almost no skill listing; the librarian finds skills. Not 0: Claude Code 2.1.332 refuses a settings file holding 0 and drops all of it (found 2026-11-29: Concise, the 1h cache and the rest never applied)",
     "compact.indra": "the compaction summary in indra's form (one-line core, decisions with reasons, details by pointer); ticket 20 finals: median 2% under lean-long, ranges overlap: a tie, so in by judgment (Max, 2026-11-25: \"apply all upgrades\")",
     "subagents.lean": "a helper's start is its tool list: lean-reader 5/5 right at a median 3,515 units against general-purpose 22,708 (-85%, 5 v 5, haiku, 2026-11-25)",
     "left out: CAVEMAN_DEFAULT_MODE": "measured 2026-11-24: caveman off beat every caveman mode in ticket 20's finals (36 runs), and on replies a person reads every caveman mode cost more once its load was counted (ticket 21-e3; ultracave +10%, inside noise, and it dropped the must-say fact more often)",
