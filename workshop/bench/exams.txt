@@ -816,3 +816,8 @@
 2026-11-29T00:38 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 1,130,685 tokens | 484 s | $0.59 | headroom-exam.toml d0d6ea331103 | arm x-apex
 2026-11-29T00:39 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 1,059,277 tokens | 499 s | $0.66 | headroom-exam.toml d0d6ea331103 | arm x-apex
 2026-11-29T00:39 | /home/user/GithubMaster | haiku | 0/1 right | 0 no key | 0 no answer | 1,431,008 tokens | 589 s | $0.04 | wide-exam.toml c8fc1f123a30 | arm x-apex
+2026-11-29T00:44 | /home/user/GithubMaster | haiku | 5/5 right | 0 no key | 0 no answer | 379,165 tokens | 99 s | $0.01 | recall-exam.toml a26603da0168 | arm x-apex
+2026-11-29T00:45 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 645,601 tokens | 550 s | $0.03 | wide-exam.toml c8fc1f123a30 | arm x-apex
+2026-11-29T00:46 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 560,764 tokens | 571 s | $0.24 | wide-exam.toml c8fc1f123a30 | arm x-apex
+2026-11-29T00:48 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 1,282,173 tokens | 462 s | $0.73 | headroom-exam.toml d0d6ea331103 | arm x-apex
+2026-11-29T00:50 | /home/user/GithubMaster | sonnet | 0/1 right | 0 no key | 0 no answer | 413,834 tokens | 1156 s | $0.25 | wide-resume-exam.toml fd814c2aa64f | arm x-apex
