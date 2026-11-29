@@ -101,7 +101,25 @@ ARGS = {
     "kits/find/graphify/graphify.base": ["--no-graph"],
     "kits/find/graphify/graphify.base+map": ["--no-graph"],
     "kits/limit/plugins/plugins.on": ["--on", "caveman@caveman"],      # for the pair grid, where no stack file names a plugin for it
+    "kits/find/recall/recall.focus": ["--path", "memory"],
+    "kits/find/recall/recall.situate": ["--path", "memory"],
+    "kits/find/recall/recall.sugram": ["--glossary", "memory/glossary.md", "--path", "memory"],
+    "kits/limit/skills/skills.forced": ["--rule", "batch"],
+    "kits/limit/skills/skills.harness": ["--harness", "{repo}/harness/spark.md", "--skill"],
 }
+# Files a piece needs in the repo before it installs (its install refuses without them), written only where missing
+# and added to git. Until 2026-11-28 these six were not given them, and a full grid run read every pair of them "error".
+PLANT = {
+    "kits/find/recall/recall.focus": {"memory/note.md": "# a note\nA fact.\n"},
+    "kits/find/recall/recall.situate": {"memory/note.md": "# a note\nA fact.\n"},
+    "kits/find/recall/recall.sugram": {"memory/note.md": "# a note\nA fact.\n", "memory/glossary.md": "| term | meaning |\n|---|---|\n| GHM | GithubMaster |\n"},
+    "kits/limit/skills/skills.harness": {"harness/spark.md": "---\nname: SPARK\nwhen: A minimal seed\n---\nEvery number is computed or cited.\n"},
+    "kits/find/graphify/graphify.cloud": {"README.md": "# bench repo\n"},
+}
+# Pieces whose install writes the user's own files (graphify.cloud: ~/.claude.json, local scope). The first full grid
+# run with it (2026-11-28) left 247 /tmp/bench-* projects in the real ~/.claude.json, and two runs at once raced on
+# its temp file. They are installed with HOME set to a folder beside the throwaway repo.
+OWN_HOME = {"kits/find/graphify/graphify.cloud"}
 REASONS = [
     (r"already has a layout guard", "duplicate-guard"),
     (r"needs (\S+) installed first", r"needs-\1"),
@@ -165,6 +183,15 @@ def pieces_sha(name: str) -> str | None:
     return digest.hexdigest()[:12]
 
 
+def evolve_tool():
+    """workshop/bench/evolveGHM.py, loaded by its path: an exam run on an arm may settle a bet written before it."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("evolve_loop", Path(__file__).resolve().parent / "evolveGHM.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def preset_tool():
     """loadout/presets/presetGHM.py, loaded by its path, so the usage harness applies a preset the way a user does."""
     import importlib.util
@@ -225,9 +252,18 @@ def install(piece: str, repo: Path, given: dict | None = None) -> str:
     else:
         if not (repo / ".git").exists():
             subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-        args = [str(G / piece / "install.py"), str(repo), *(ARGS.get(piece) or (given or {}).get(piece, []))]
+        for rel, text in PLANT.get(piece, {}).items():
+            if not (repo / rel).exists():
+                (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+                (repo / rel).write_text(text, encoding="utf-8")
+            subprocess.run(["git", "add", rel], cwd=repo, capture_output=True)
+        args = [str(G / piece / "install.py"), str(repo), *(a.replace("{repo}", str(repo)) for a in ARGS.get(piece) or (given or {}).get(piece, []))]
+    env = None
+    if piece in OWN_HOME:      # it writes the user's own files: give it a home of its own beside the repo
+        (repo.parent / "home").mkdir(exist_ok=True)
+        env = dict(os.environ, HOME=str(repo.parent / "home"), USERPROFILE=str(repo.parent / "home"))
     done = subprocess.run([sys.executable, "-B", *args], capture_output=True, text=True, encoding="utf-8",
-                          errors="replace")
+                          errors="replace", env=env)
     if done.returncode == 0:
         return "ok"
     text = done.stderr + done.stdout
@@ -488,6 +524,25 @@ def skill_lists(repo: Path) -> tuple[int, int]:
 
 
 def selftests() -> list[tuple[str, bool]]:
+    """Every piece's --selftest, then the bench's own, in one throwaway temp folder (in_scratch)."""
+    return in_scratch(selftests_in)
+
+
+def in_scratch(work):
+    """work() with TMPDIR (and tempfile's own default) aimed at one folder, removed after. Selftests and the bench's
+    throwaway repos are made with tempfile and most are never deleted: one --selftests run left ~237 folders in /tmp,
+    a full run ~110 a minute, and a cloud container had 19,000 (1.5 GB) by 2026-11-28 against a fixed disk allowance."""
+    held = (os.environ.get("TMPDIR"), tempfile.tempdir)
+    with tempfile.TemporaryDirectory(prefix="ghm-scratch-", ignore_cleanup_errors=True) as scratch:
+        os.environ["TMPDIR"], tempfile.tempdir = scratch, scratch
+        try:
+            return work()
+        finally:
+            tempfile.tempdir = held[1]
+            os.environ.pop("TMPDIR") if held[0] is None else os.environ.__setitem__("TMPDIR", held[0])
+
+
+def selftests_in() -> list[tuple[str, bool]]:
     out = []
     for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]):
         if "def selftest(" in path.read_text(encoding="utf-8", errors="replace"):
@@ -495,6 +550,9 @@ def selftests() -> list[tuple[str, bool]]:
                                   encoding="utf-8", errors="replace",       # a session's project dir would aim a selftest's hooks at the real repo
                                   env={k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"})
             out.append((path.relative_to(G).as_posix(), done.returncode == 0))
+            if done.returncode:                 # why, on stderr: a CI log otherwise shows only FAILED and the name
+                print(f"--- {path.relative_to(G).as_posix()} (exit {done.returncode}) ---\n"
+                      + "\n".join((done.stdout + done.stderr).strip().splitlines()[-25:]), file=sys.stderr, flush=True)
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))
@@ -772,6 +830,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
               "\n\nFind the answer in this repository: its files, its records and its own commands. "
               "Do not guess. End with one line that holds only the answer."))
     tools = ["Bash", "PowerShell", "Read", "Grep", "Glob"] + (["Edit", "Write"] if build else [])
+    there = helper_transcripts(repo)
     start = time.time()
     done = subprocess.run(
         [shutil.which("claude"), "-p", prompt, "--model", model, "--setting-sources", sources, "--allowedTools",
@@ -833,7 +892,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         "wall_s": seconds, "api_ms": out.get("duration_api_ms"),
         "hooks_ms": (out.get("time_to_request_phases_ms") or {}).get("input_hooks"),
         "cost_list_usd": out.get("total_cost_usd"), "plan_used": plan, "stop": out.get("terminal_reason"),
-        "transcript": kept.as_posix()})
+        "transcript": kept.as_posix(), **helper_cost(repo, there, out.get("session_id"))})
     lines = [line.strip() for line in str(out.get("result") or "").splitlines() if line.strip()]
     return {"answer": lines[-1] if lines else "", "seconds": seconds, "cost": float(out.get("total_cost_usd") or 0),
             "tokens": sum(measures[name] for name in kinds), "usage": measures, "session": out.get("session_id")}
@@ -880,6 +939,40 @@ def late_turn(said: dict, before: dict) -> dict:
             use[name] = round((use[name] or 0) - (was.get(name) or 0), 7)
     return {**said, "usage": use, "cost": said["cost"] - before["cost"], "tokens": said["tokens"] - before["tokens"],
             "so_far": said}
+
+
+def helper_transcripts(repo: Path) -> set[Path]:
+    """The session transcripts Claude Code keeps for `repo` and every folder under it, now. A helper a session
+    starts with a shell command (`claude -p`, fractal_helper's line where herdr is missing) is a session of its own:
+    its cost is in no field of the lead's result, so before 2026-11-28 every helper row left it out (the 2026-11-24
+    helper test measured it by hand). A new transcript here is a helper's, except the lead's own when it is kept
+    (`persist`: helper_cost leaves its session id out)."""
+    home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects"
+    slug = re.sub(r"[^A-Za-z0-9]", "-", str(Path(repo).resolve()))
+    return {path for folder in (home.glob(slug + "*") if home.is_dir() else []) if folder.is_dir()
+            and (folder.name == slug or folder.name.startswith(slug + "-")) for path in folder.glob("*.jsonl")}
+
+
+def helper_cost(repo: Path, before: set[Path], lead: str | None = None) -> dict:
+    """What the helpers started during one ask cost: the transcripts that are new since `before`, billed once each
+    request by budget.bill (its prices.json), with subagents inside them. Nothing when no helper ran, so rows of
+    sessions without helpers keep their shape. A model prices.json has no row for is listed under helpers_unpriced
+    and its tokens are not guessed."""
+    new = sorted(path for path in helper_transcripts(repo) - before if path.stem != lead)
+    if not new:
+        return {}
+    bill = kit("budget/budget.bill/bill.py")
+    prices = json.loads((Path(bill.__file__).parent / "prices.json").read_text(encoding="utf-8"))
+    billed: set = set()
+    whole = bill.merge_bills([bill.read(path, billed=billed) for path in new])
+    got = bill.priced(whole, prices)
+    return {"helpers": len(new), "helpers_usd": round(got["usd"], 6),
+            **({"helpers_unpriced": got["unpriced"]} if got["unpriced"] else {})}
+
+
+def all_cost(row: dict) -> float:
+    """A row's whole cost: the lead's list price plus the helpers it started (helper_cost)."""
+    return float(row.get("cost_list_usd") or 0) + float(row.get("helpers_usd") or 0)
 
 
 def kit(path: str):
@@ -1071,6 +1164,12 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             f"${spent['cost']:.2f} | {label}" + (f" | arm {arm}" if arm else ""))
     if not quiet:
         print("\n".join(rows + [line]))
+        loop = evolve_tool()
+        bets = loop.read_changes()
+        waiting = [b["id"] for b in bets if b["type"] == "bet" and b["arm"] == arm and b["sheet"] == label
+                   and not any(s["id"] == b["id"] for s in bets if s["type"] == "settled")]
+        if waiting and record is not None:
+            print(f"open bets on {arm} here: {', '.join(waiting)}. Run: python -B workshop/bench/evolveGHM.py settle")
     if record is not None:
         old = record.read_text(encoding="utf-8") if record.is_file() else (
             "# Every memory exam, one line a run, appended by benchGHM.py --exam. Never edited by hand.\n")
@@ -1176,17 +1275,115 @@ def armer_cases(repo: Path) -> dict[str, tuple[str, list, list]]:
                                   [[read("armer-b", "a.py", body)], [read("armer-c", "a.py", body), read("armer-c", "a.py", other)],
                                    [read("armer-d", "a.py", body), read("armer-d", "b.py", body)]]),
         "kits/find/reads/reads.outline": ("read_outline.py", [[ask(big)]], [[ask(big, offset=1, limit=50)], [ask(small)]]),
+        **armer_savers(repo),
+    }
+
+
+def armer_savers(repo: Path) -> dict[str, tuple[str, list, list]]:
+    """The cases of the savers added 2026-11-28 (the 22-idea brainstorm), one made-up waste and its near misses each,
+    built from each piece's own selftest. The ones that learn from transcripts are handed transcripts written here
+    (transcript_path points at them), so no real session of this PC is read."""
+    def told(tool, given, said=None, event="PostToolUse", session="armer", **more):
+        return {"hook_event_name": event, "session_id": session, "cwd": repo.as_posix(), "tool_name": tool,
+                "tool_input": given, **({"tool_response": said} if said is not None else {}), **more}
+    def shell(command, out, session="armer", **more):
+        return told("Bash", {"command": command}, {"stdout": out, "stderr": "", "interrupted": False, "isImage": False}, session=session, **more)
+    def found(tool, pattern, files, session="armer"):
+        return told(tool, {"pattern": pattern}, {"filenames": files, "numFiles": len(files), "durationMs": 7}
+                    | ({"mode": "files_with_matches"} if tool == "Grep" else {}), session=session)
+    def folder(name: str, sessions: dict[str, list[dict]]) -> Path:
+        where = repo / "armer-transcripts" / name
+        where.mkdir(parents=True, exist_ok=True)
+        for sid, rows in sessions.items():
+            (where / f"{sid}.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        return where
+    user = lambda content: {"type": "user", "timestamp": "2026-11-20T09:00:00Z", "message": {"role": "user", "content": content}}  # noqa: E731
+    said = lambda text: {"type": "assistant", "timestamp": "2026-11-20T09:01:00Z", "message": {"content": [{"type": "text", "text": text}]}}  # noqa: E731
+    body = "".join(f"line {n} of the file\n" for n in range(40))
+    log = "".join(f"2026-11-28 10:{n:02d} worker {n % 7} handled job {n * 13}\n" for n in range(60))
+    noise = "".join(f"Collecting package{n}==1.{n}\n  Downloading package{n}-1.{n}.whl (120 kB)\n" for n in range(40)) + "Successfully installed x\n"
+    deep = repo.as_posix() + "/src/billing/invoices/postgres"
+    bundle = "src/a.py:3:def init():\ndist/app.min.js:1:" + "function(a){return a+1};" * 300 + "\nsrc/b.py:9:    init()\n"
+    (repo / "armer_broken.py").write_text("def f(:\n    return 1\n", encoding="utf-8")
+    (repo / "armer_good.py").write_text("def f():\n    return 1\n", encoding="utf-8")
+    error = 'Traceback (most recent call last):\n  File "/r/app/main.py", line 12\nModuleNotFoundError: No module named \'yaml\''
+    fail = lambda command, text, session: told("Bash", {"command": command}, event="PostToolUseFailure", session=session, error=text)  # noqa: E731
+    gpath = "/home/someone/work/billing-service/src/invoices/postgres"
+    gcmd = "python -m pytest tests/integration/test_invoice_sync.py"
+    gloss = folder("glossary", {f"g{n}": [{"type": "user", "message": {"content": [{"type": "tool_result", "content": t}]}}
+                                         for t in (f"{gpath}/a.py\n{gpath}/b.py", f"ran {gcmd} ok", f"{gpath}/c.py {gcmd}")] for n in range(4)})
+    gstart = {"hook_event_name": "SessionStart", "source": "startup", "session_id": "gnow", "cwd": repo.as_posix(),
+              "transcript_path": str(gloss / "gnow.jsonl")}
+    gbig = "\n".join(f"{gpath}/file{n}.py passed" for n in range(20))
+    ask_again = "rotate the signing keys for the staging webhook service and update vault"
+    again = folder("again", {"old": [user(ask_again), said("Rotated: new key id k7.")], "other": [user("write a poem about autumn leaves"), said("A poem.")]})
+    prompt = lambda where, text, sid: {"hook_event_name": "UserPromptSubmit", "session_id": sid, "cwd": repo.as_posix(), "prompt": text,  # noqa: E731
+                                       "transcript_path": str(where / f"{sid}.jsonl")}
+    priced = folder("price", {f"old{n}": [user(f"refactor the billing module and migrate invoices to postgres {n}"),
+                                          {"type": "assistant", "timestamp": "2026-11-20T10:00:00Z",
+                                           "message": {"id": f"old{n}", "model": "claude-opus", "content": [],
+                                                       "usage": {"input_tokens": 4_000_000 + n}}}] for n in range(3)}
+                    | {"cheap": [user("fix the typo in README"), {"type": "assistant", "timestamp": "2026-11-20T10:00:00Z", "message": {
+                        "id": "cheap", "model": "claude-opus", "content": [], "usage": {"input_tokens": 10_000}}}]})
+    frozen = folder("freeze", {"old": [user("go")] * 5, "young": [user("go")]})
+    edit = lambda path, sid, where="old": told("Edit", {"file_path": path}, event="PreToolUse", session=sid,  # noqa: E731
+                                              transcript_path=str(frozen / f"{where}.jsonl"))
+    return {
+        "kits/shrink/trim/trim.echo": ("trim_echo.py", [[told("Write", {"file_path": f"{repo.as_posix()}/b.txt", "content": body}, {}, session="e1"),
+                                                         shell(f"cat {repo.as_posix()}/b.txt", body, "e1")]],
+                                       [[shell("make", body, "e2")], [shell("echo hi", "hi\n", "e3")]]),
+        "kits/shrink/trim/trim.install": ("trim_install.py", [[shell("pip install -r requirements.txt", noise)]],
+                                          [[shell("pip install x # all", noise)], [shell("python build.py", noise)], [shell("pip install x", "Successfully installed x\n")]]),
+        "kits/shrink/trim/trim.blob": ("trim_blob.py", [[shell("grep -rn init .", bundle)]],
+                                       [[shell("grep -rn init .", "".join(f"line {n}\n" for n in range(500)))], [shell("cat x # all", bundle)]]),
+        "kits/shrink/trim/trim.novel": ("trim_novel.py", [[shell("tail -n 60 app.log", log, "n1"), shell("tail -n 60 app.log", log + "a new line\n", "n1")]],
+                                        [[shell("tail -n 60 app.log", log, "n2")], [shell("tail -n 60 app.log", log, "n3"),
+                                                                                     shell("tail -n 60 other.log", log.replace("worker", "reaper").replace("job", "task"), "n3")]]),
+        "kits/shrink/trim/trim.paths": ("trim_paths.py", [[shell("find . -name '*.py'", "".join(f"{deep}/file{n}.py\n" for n in range(30)))]],
+                                        [[shell("find . -name '*.py'", "".join(f"./src/file{n}.py\n" for n in range(30)))]]),
+        "kits/shrink/trim/trim.predict": ("trim_predict.py", [[shell("pytest -q # expect: 42 passed", "." * 42 + "\n" + "collected\n" * 30 + "42 passed in 1.2s\n")]],
+                                          [[shell("pytest -q # expect: 42 passed", "." * 41 + "F\n" + "collected\n" * 30 + "1 failed, 41 passed in 1.2s\n")],
+                                           [shell("pytest -q", "." * 42 + "\n" + "collected\n" * 30 + "42 passed in 1.2s\n")]]),
+        "kits/find/reads/reads.search": ("read_search.py", [[found("Glob", "**/*.py", [f"src/m{n}.py" for n in range(40)], "r1"),
+                                                             found("Glob", "**/*.py", [f"src/m{n}.py" for n in range(40)], "r1")]],
+                                         [[found("Glob", "**/*.py", [f"src/m{n}.py" for n in range(40)], "r2")],
+                                          [found("Glob", "**/*.py", [f"src/m{n}.py" for n in range(40)], "r3"), found("Glob", "*.md", [f"d{n}.md" for n in range(40)], "r3")]]),
+        "kits/find/recall/recall.absent": ("absent.py", [[found("Glob", "**/settings.yaml", [], "a1"),
+                                                          {"hook_event_name": "SessionStart", "source": "startup", "session_id": "a2", "cwd": repo.as_posix()}]],
+                                           [[found("Glob", "**/*.py", ["a.py"], "a3")]]),
+        "kits/test/tests/tests.syntax": ("syntax_check.py", [[told("Edit", {"file_path": str(repo / "armer_broken.py")}, {})]],
+                                         [[told("Edit", {"file_path": str(repo / "armer_good.py")}, {})]]),
+        "kits/remember/memory/memory.errors": ("error_atlas.py", [[fail("python app/main.py", error, "m1"), shell("pip install pyyaml", "ok\n", "m1"),
+                                                                   told("Edit", {"file_path": "/r/requirements.txt"}, {}, session="m1"),
+                                                                   shell("python app/main.py --fast", "ok\n", "m1"),
+                                                                   fail("python tools/x.py", error.replace("/r/app/main.py", "/r/tools/x.py"), "m2")]],
+                                               [[fail("make", "make: *** No rule to make target 'zz'.  Stop.", "m3")]]),
+        "kits/shrink/glossary/glossary.compile": ("glossary.py", [[gstart, shell("pytest -q", gbig, "gnow")]],
+                                                  [[gstart, shell(f"cat {gpath}/a.py", gbig, "gnow")], [gstart, shell("pytest -q", "3 passed\n", "gnow")]]),
+        "kits/limit/cache/cache.freeze": ("cache_freeze.py", [[edit("CLAUDE.md", "f1")]],
+                                          [[edit("src/app.py", "f2")], [edit("CLAUDE.md", "f3", "young")]]),
+        "kits/find/recall/recall.again": ("again.py", [[prompt(again, "please " + ask_again, "now1")]],
+                                          [[prompt(again, "draw a lighthouse at night with heavy fog", "now2")],
+                                           [prompt(again, "rotate the tyres on the staging car", "now3")]]),
+        "kits/limit/budget/budget.price": ("price_tag.py", [[prompt(priced, "please migrate the billing invoices from mysql to postgres", "p1")]],
+                                           [[prompt(priced, "fix the typo in the README heading", "p2")],
+                                            [prompt(priced, "draw a picture of a lighthouse at night", "p3")]]),
     }
 
 
 ACTS = ("updatedToolOutput", "updatedInput", "additionalContext", "permissionDecision")
 
 
-def hook_acted(done: subprocess.CompletedProcess) -> bool | None:
+# The events whose plain stdout, at exit 0, Claude Code adds to what the session is told (hooks reference, "Exit
+# code 0": "stdout is added as context" for UserPromptSubmit and SessionStart). Elsewhere it changes nothing.
+TOLD_ON_STDOUT = ("SessionStart", "UserPromptSubmit")
+
+
+def hook_acted(done: subprocess.CompletedProcess, event: str = "") -> bool | None:
     """Did a hook act, as Claude Code reads its answer? True: exit 2 (it refuses), or exit 0 with a JSON object that
-    changes something (a `hookSpecificOutput` holding one of ACTS, or `"decision": "block"`). False: exit 0 with
-    nothing, or with text that changes nothing (a warning on stdout is not acting). None: it crashed (any other
-    exit code), which is neither."""
+    changes something (a `hookSpecificOutput` holding one of ACTS, or `"decision": "block"`), or, on an event in
+    TOLD_ON_STDOUT, exit 0 with any text. False: exit 0 with nothing, or with text that changes nothing (a warning on
+    stdout of a tool event is not acting). None: it crashed (any other exit code), which is neither."""
     if done.returncode == 2:
         return True
     if done.returncode != 0:
@@ -1194,7 +1391,7 @@ def hook_acted(done: subprocess.CompletedProcess) -> bool | None:
     try:
         said = json.loads(done.stdout)
     except ValueError:
-        return False
+        return event in TOLD_ON_STDOUT and bool(done.stdout.strip())
     return isinstance(said, dict) and (said.get("decision") == "block" or any(
         key in (said.get("hookSpecificOutput") or {}) for key in ACTS))
 
@@ -1227,7 +1424,7 @@ def armer(cases: dict | None = None, repo: Path | None = None) -> list[str]:
             def judged(case: list) -> bool | None:
                 answers = [hook_acted(subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / hook)], input=json.dumps(told),
                                                      capture_output=True, text=True, cwd=repo, encoding="utf-8", errors="replace", env=env,
-                                                     timeout=120)) for told in case]
+                                                     timeout=120), told.get("hook_event_name", "")) for told in case]
                 return None if None in answers else answers[-1]
             on_waste, on_quiet = [judged(case) for case in armed], [judged(case) for case in quiet]
             crashed, fired, missed = (on_waste + on_quiet).count(None), on_quiet.count(True), on_waste.count(False)
@@ -1515,7 +1712,7 @@ def odds(rows: list[dict] | None = None) -> list[str]:
     are expected to be wrong, whatever their number. Versions of a preset are counted as one preset.
     What it cannot mend: presets judged against the same bare runs are not separate proofs (the first line says how
     many distinct bare samples the whole presets rest on), and cost is not correctness, so the right column stays."""
-    cost = lambda runs: [float(r.get("cost_list_usd") or 0) for r in runs]  # noqa: E731
+    cost = lambda runs: [all_cost(r) for r in runs]  # noqa: E731
     pieces, bares, sides = {}, set(), rent_sides(rows)
     for key, pairs in sides:
         for arm, whole, without in pairs:
@@ -1572,7 +1769,7 @@ def rent(rows: list[dict] | None = None) -> list[str]:
     receipt is a candidate to merge or cut. One run each side is a lead, and the line says how many runs it rests on."""
     mean = lambda runs, k: sum(float(r.get(k) or 0) for r in runs) / len(runs)  # noqa: E731
     right = lambda runs: f"{sum(r.get('verdict') == 'RIGHT' for r in runs)}/{len(runs)}"  # noqa: E731
-    span = lambda runs: [float(r.get("cost_list_usd") or 0) for r in runs]  # noqa: E731
+    span = lambda runs: [all_cost(r) for r in runs]  # noqa: E731
     def verdict(whole: list, without: list) -> str:
         """RECEIPT when dealing the runs of the two sides out again parts them this far at most ODDS_ONE of the time
         (dealt_chance, on this one question); COSTS the same the other way; else "no receipt yet". "too few runs" when
@@ -1613,7 +1810,7 @@ def rent(rows: list[dict] | None = None) -> list[str]:
         for arm, whole, without in pairs:
             name, _, version = arm.partition("@")
             lines.append(f"| {' + '.join(name.split('~')[1:])} | {name.split('~')[0]} {version} | {q}{f' phase {phase}' if phase else ''} ({model}) | "
-                         f"{len(whole)}/{len(without)} | {mean(without, 'cost_list_usd') - mean(whole, 'cost_list_usd'):+.3f} | "
+                         f"{len(whole)}/{len(without)} | {sum(span(without)) / len(without) - sum(span(whole)) / len(whole):+.3f} | "
                          f"{min(span(whole)):.2f}-{max(span(whole)):.2f} | {min(span(without)):.2f}-{max(span(without)):.2f} | "
                          f"{mean(without, 'cache_write') - mean(whole, 'cache_write'):+,.0f} | "
                          f"{mean(without, 'turns') - mean(whole, 'turns'):+.1f} | {right(whole)} / {right(without)} | "
@@ -1771,7 +1968,14 @@ def ttl(paths: list[Path], write_1h: float = 2.0, write_5m: float = 1.25, read: 
 # already made. Each has reply(told, ...): the function its own hook runs.
 HINDSIGHT = {"trim.same": "kits/shrink/trim/trim.same/trim_same.py", "trim.pointer": "kits/shrink/trim/trim.pointer/trim_pointer.py",
              "reads.once": "kits/find/reads/reads.once/read_once.py", "breaker.trip": "guards/breaker/breaker.trip/breaker_trip.py",
-             "loop.cycle": "guards/loop/loop.cycle/loop_cycle.py"}
+             "loop.cycle": "guards/loop/loop.cycle/loop_cycle.py",
+             # 2026-11-28 savers whose PostToolUse reply needs only the call and its result. Left out, because the
+             # replay cannot give them what they need: trim.paths (the session's real cwd; the replay's is a temp
+             # folder), tests.syntax (the file on disk after the edit), memory.errors (PostToolUseFailure events),
+             # recall.absent and glossary.compile (they act at SessionStart), cache.freeze (needs the repo's files).
+             "trim.echo": "kits/shrink/trim/trim.echo/trim_echo.py", "trim.install": "kits/shrink/trim/trim.install/trim_install.py",
+             "trim.blob": "kits/shrink/trim/trim.blob/trim_blob.py", "trim.novel": "kits/shrink/trim/trim.novel/trim_novel.py",
+             "trim.predict": "kits/shrink/trim/trim.predict/trim_predict.py", "reads.search": "kits/find/reads/reads.search/read_search.py"}
 
 
 def hindsight(paths: list[Path]) -> list[str]:
@@ -1945,6 +2149,34 @@ def rent_stale_selftest(row) -> bool:
             and "STALE" not in rent([row("p", c, 1) for c in (0.3, 0.35, 0.4)] + [row("p~a", c, 1) for c in (0.5, 0.6, 0.7)])[2])
 
 
+def helper_selftest(tmp: Path) -> bool:
+    """helper_cost on a fake Claude home: a helper's new transcript in the copy's folder (or under it) is billed, one
+    that was there before, the lead's own kept one, and one of a folder that only starts with the same letters are not."""
+    home, copy = tmp / "home", tmp / "exam-x" / "wide"
+    copy.mkdir(parents=True)
+    slug = re.sub(r"[^A-Za-z0-9]", "-", str(copy.resolve()))
+    def say(folder: str, name: str, mid: str, tokens: int) -> None:
+        line = {"type": "assistant", "message": {"id": mid, "model": "claude-haiku-5-5", "usage": {
+            "input_tokens": tokens, "output_tokens": 0, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}}}
+        (home / "projects" / folder).mkdir(parents=True, exist_ok=True)
+        (home / "projects" / folder / f"{name}.jsonl").write_text(json.dumps(line) + "\n", encoding="utf-8")
+    was = os.environ.get("CLAUDE_CONFIG_DIR")
+    os.environ["CLAUDE_CONFIG_DIR"] = str(home)
+    try:
+        say(slug, "old", "m0", 50_000)
+        before = helper_transcripts(copy)
+        say(slug, "helper", "m1", 50_000)              # $0.005 at $0.10 a million
+        say(slug + "-sub", "deeper", "m2", 50_000)     # a helper started in a folder of the copy
+        say(slug, "lead", "m3", 50_000)                # the lead's own kept session
+        say(slug + "2", "other", "m4", 50_000)         # another copy whose path only starts the same
+        got = helper_cost(copy, before, "lead")
+        none = helper_cost(copy, helper_transcripts(copy), "lead")
+    finally:
+        os.environ.pop("CLAUDE_CONFIG_DIR") if was is None else os.environ.update(CLAUDE_CONFIG_DIR=was)
+    return (got.get("helpers") == 2 and abs(got.get("helpers_usd", 0) - 0.01) < 1e-9 and none == {}
+            and all_cost({"cost_list_usd": 0.3, "helpers_usd": 0.01}) == 0.31 and all_cost({"cost_list_usd": 0.3}) == 0.3)
+
+
 def exam_selftest() -> bool:
     """The exam's own check: no session, no tokens. A fake sitter, keys that print, fail and need the sheet's env."""
     say = {"n": "7", "rule": "`close > a`.", "broken": "x", "wrong": "8", "yes": "Yes.", "near": "Answer: -0.032"}
@@ -1994,7 +2226,8 @@ def exam_selftest() -> bool:
         exam(repo, {"q": [{**late, "then": late["then"][:1] + [{"id": "w", "build": True, "ask": "two", "key": made.format("three")}]}]},
              "none", record, ask=kept, quiet=True)
         unworked = record.read_text(encoding="utf-8").splitlines()[-1]
-    return (code == 0 and len(lines) == 2 and "| 4/5 right | 1 no key | 0 no answer |" in lines[1]
+        helpers = helper_selftest(Path(tmp))
+    return (helpers and code == 0 and len(lines) == 2 and "| 4/5 right | 1 no key | 0 no answer |" in lines[1]
             and "| 1/1 right |" in resumed and "| 2 tokens |" in resumed
             and "| 0/1 right |" in lated and "| 6 tokens |" in lated and "| 1/1 right |" in good and "| 1/1 right |" in worked and "| 0/1 right |" in unworked
             and asked[:3] == [("one", None, True), ("seven", "s1", True), ("eight", "s1", True)])
@@ -2138,7 +2371,8 @@ def write_map(names: list[str], cells: dict[tuple[str, str], str], check: bool =
         asks = ", ".join("an empty folder" if need == "empty" else need for need in needs)   # "empty" alone reads as a piece
         if piece not in benched:
             asks = "not benched yet: run the full bench"
-        rows.append(f"| `{piece}` | {says} | {asks} | {', '.join(held)} |")
+        cell = says.replace("|", "\\|")                    # a docstring that quotes a table (guide.terms) stays one cell
+        rows.append(f"| `{piece}` | {cell} | {asks} | {', '.join(held)} |")
         boxes.setdefault(piece.split("/")[0], []).append((piece, f"**{short(piece)}**\n{says[:80]}"))
         arrows += [(full[need], piece) for need in needs if need in full]
     page = ["# Every piece, and where it is", "", "Generated by `workshop/bench/benchGHM.py`. Never edited by hand.", "",
@@ -2425,4 +2659,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # an exam runs real claude sessions, which keep their own state under TMPDIR: it is left as it is
+    sys.exit(main() if "--exam" in sys.argv else in_scratch(main))

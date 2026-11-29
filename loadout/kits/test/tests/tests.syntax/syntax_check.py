@@ -1,0 +1,106 @@
+"""A file an edit left unparsable is said at once, in the same turn, not found by the next command that trips on it.
+
+    PostToolUse hook for Edit, Write and MultiEdit:  python -S -B .claude/hooks/syntax_check.py
+    python syntax_check.py --selftest
+
+The usual loop after an edit is three turns: edit, run something, read that it would not even parse, edit again.
+The middle turn exists only to learn what a parser knows in milliseconds, and every turn re-reads the whole context.
+This hook parses the file just edited and, only when it no longer parses, gives the session the error with its line
+and column as context of the edit's own turn. Python is compiled in this process (`compile`), JSON and TOML are
+loaded (the standard library's json and tomllib), JavaScript is checked with `node --check` and shell with `bash -n`
+when those programs are on PATH (each capped at SECONDS). Any other file, a file over CAP bytes, a missing program:
+nothing is said. Silent when the file parses: no tokens.
+nearest: tests.autotest (after a .py edit, the repo's tests, which costs a test run); delta: here only whether the
+file parses, for more kinds of file, in milliseconds, and nothing at all when it does. Standard library only; no state.
+"""
+
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+CAP = 2_000_000
+SECONDS = 10
+
+
+def problem(path: Path) -> str:
+    """The parse error of one file, or "" when it parses or cannot be checked here."""
+    if not path.is_file() or path.stat().st_size > CAP:
+        return ""
+    kind = path.suffix.lower()
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError):
+        return ""
+    try:
+        if kind in (".py", ".pyw"):
+            compile(text, str(path), "exec", dont_inherit=True)
+        elif kind == ".json":
+            json.loads(text)
+        elif kind == ".toml":
+            import tomllib
+            tomllib.loads(text)
+        elif kind in (".js", ".mjs", ".cjs", ".sh", ".bash"):
+            program = ["node", "--check"] if kind.endswith("js") else ["bash", "-n"]
+            program[0] = shutil.which(program[0]) or ""      # as PATH says: Windows itself runs System32's WSL bash first
+            if not program[0]:
+                return ""
+            done = subprocess.run([*program, str(path)], capture_output=True, text=True, timeout=SECONDS,
+                                  encoding="utf-8", errors="replace")
+            return "" if done.returncode == 0 else " ".join((done.stderr or done.stdout).split())[:400]
+    except SyntaxError as error:
+        return f"line {error.lineno}, column {error.offset}: {error.msg}"
+    except ValueError as error:                              # json.JSONDecodeError and tomllib.TOMLDecodeError
+        return str(error)[:400]
+    except (ImportError, OSError, subprocess.TimeoutExpired):
+        return ""
+    return ""
+
+
+def reply(told: dict) -> dict | None:
+    if told.get("hook_event_name") != "PostToolUse" or told.get("tool_name") not in ("Edit", "Write", "MultiEdit"):
+        return None
+    name = str((told.get("tool_input") or {}).get("file_path") or "")
+    found = problem(Path(name)) if name else ""
+    if not found:
+        return None
+    return {"hookSpecificOutput": {"hookEventName": "PostToolUse",
+                                   "additionalContext": f"[tests.syntax: {name} no longer parses: {found}]"}}
+
+
+def selftest() -> int:
+    import tempfile
+    bad, root = [], Path(tempfile.mkdtemp())
+    def edit(name, text):
+        (root / name).write_text(text, encoding="utf-8")
+        return reply({"hook_event_name": "PostToolUse", "tool_name": "Edit", "tool_input": {"file_path": str(root / name)}})
+    broken = edit("a.py", "def f(:\n    return 1\n")
+    bad += ["a broken .py was not said"] * (not broken or "line 1" not in broken["hookSpecificOutput"]["additionalContext"])
+    bad += ["a good .py was said"] * (edit("b.py", "def f():\n    return 1\n") is not None)
+    bad += ["a broken .json was not said"] * (edit("c.json", '{"a": 1,}') is None)
+    bad += ["a good .json was said"] * (edit("d.json", '{"a": 1}') is not None)
+    bad += ["a broken .toml was not said"] * (edit("e.toml", "a = = 1\n") is None)
+    bad += ["a file of another kind was said"] * (edit("f.md", "# {{{ not code") is not None)
+    if shutil.which("bash"):
+        bad += ["a broken .sh was not said"] * (edit("g.sh", "if then fi\n") is None)
+        bad += ["a good .sh was said"] * (edit("h.sh", "echo ok\n") is not None)
+    bad += ["another tool was answered"] * (reply({"hook_event_name": "PostToolUse", "tool_name": "Read",
+                                                    "tool_input": {"file_path": str(root / "a.py")}}) is not None)
+    for item in bad:
+        print("  " + item)
+    print("TESTS SYNTAX FAILED" if bad else "TESTS SYNTAX OK")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--selftest"]:
+        sys.exit(selftest())
+    try:
+        answer = reply(json.loads(sys.stdin.read() or "{}"))
+        if answer:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+            print(json.dumps(answer))
+    except Exception:                                        # nothing said is better than a wrong error
+        pass
+    sys.exit(0)

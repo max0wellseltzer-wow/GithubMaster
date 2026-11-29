@@ -1,0 +1,467 @@
+{
+ "t": 1792605176,
+ "configs": {
+  "base": {
+   "every/heldout": {
+    "maestro@1": "5/58",
+    "maestro@3": "13/58",
+    "pool@40": "39/58"
+   },
+   "every/dev": {
+    "maestro@1": "9/20",
+    "maestro@3": "14/20",
+    "pool@40": "18/20"
+   },
+   "every/creative": {
+    "maestro@1": "10/15",
+    "maestro@3": "12/15",
+    "pool@40": "14/15"
+   },
+   "custom/heldout": {
+    "maestro@1": "6/58",
+    "maestro@3": "12/58",
+    "pool@40": "45/58"
+   },
+   "custom/dev": {
+    "maestro@1": "9/20",
+    "maestro@3": "13/20",
+    "pool@40": "19/20"
+   },
+   "custom/creative": {
+    "maestro@1": "12/15",
+    "maestro@3": "13/15",
+    "pool@40": "14/15"
+   },
+   "thin_ranks": {
+    "simplify": 1,
+    "code-review": 2,
+    "dataviz": 16,
+    "security-review": 3,
+    "init": 25,
+    "loop": null,
+    "keybindings-help": 1,
+    "update-config": null
+   },
+   "thin_in_top6": 4,
+   "F4": {
+    "self-describing skills (library share)": 0.161,
+    "their pool share when the task says 'skill'": [
+     0.383,
+     10
+    ],
+    "their pool share otherwise": [
+     0.178,
+     103
+    ]
+   },
+   "F3_odd": {
+    "built-in": [
+     0.016,
+     0.003,
+     0.008
+    ],
+    "custom": [
+     0.693,
+     0.767,
+     0.692
+    ],
+    "plugin": [
+     0.277,
+     0.206,
+     0.292
+    ],
+    "synced": [
+     0.015,
+     0.024,
+     0.008
+    ]
+   },
+   "seconds": 94.3
+  },
+  "A": {
+   "every/heldout": {
+    "maestro@1": "5/58",
+    "maestro@3": "13/58",
+    "pool@40": "39/58"
+   },
+   "every/dev": {
+    "maestro@1": "9/20",
+    "maestro@3": "13/20",
+    "pool@40": "18/20"
+   },
+   "every/creative": {
+    "maestro@1": "10/15",
+    "maestro@3": "12/15",
+    "pool@40": "14/15"
+   },
+   "custom/heldout": {
+    "maestro@1": "6/58",
+    "maestro@3": "12/58",
+    "pool@40": "45/58"
+   },
+   "custom/dev": {
+    "maestro@1": "9/20",
+    "maestro@3": "13/20",
+    "pool@40": "19/20"
+   },
+   "custom/creative": {
+    "maestro@1": "12/15",
+    "maestro@3": "13/15",
+    "pool@40": "14/15"
+   },
+   "thin_ranks": {
+    "simplify": 1,
+    "code-review": 2,
+    "dataviz": 16,
+    "security-review": 3,
+    "init": 25,
+    "loop": null,
+    "keybindings-help": 1,
+    "update-config": null
+   },
+   "thin_in_top6": 4,
+   "F4": {
+    "self-describing skills (library share)": 0.161,
+    "their pool share when the task says 'skill'": [
+     0.226,
+     10
+    ],
+    "their pool share otherwise": [
+     0.176,
+     103
+    ]
+   },
+   "F3_odd": {
+    "built-in": [
+     0.016,
+     0.003,
+     0.008
+    ],
+    "custom": [
+     0.693,
+     0.78,
+     0.692
+    ],
+    "plugin": [
+     0.277,
+     0.204,
+     0.292
+    ],
+    "synced": [
+     0.015,
+     0.014,
+     0.008
+    ]
+   },
+   "seconds": 86.1
+  },
+  "B": {
+   "every/heldout": {
+    "maestro@1": "3/58",
+    "maestro@3": "10/58",
+    "pool@40": "38/58"
+   },
+   "every/dev": {
+    "maestro@1": "4/20",
+    "maestro@3": "11/20",
+    "pool@40": "18/20"
+   },
+   "every/creative": {
+    "maestro@1": "4/15",
+    "maestro@3": "10/15",
+    "pool@40": "14/15"
+   },
+   "custom/heldout": {
+    "maestro@1": "6/58",
+    "maestro@3": "12/58",
+    "pool@40": "45/58"
+   },
+   "custom/dev": {
+    "maestro@1": "9/20",
+    "maestro@3": "13/20",
+    "pool@40": "19/20"
+   },
+   "custom/creative": {
+    "maestro@1": "12/15",
+    "maestro@3": "13/15",
+    "pool@40": "14/15"
+   },
+   "thin_ranks": {
+    "simplify": 1,
+    "code-review": 1,
+    "dataviz": 1,
+    "security-review": 1,
+    "init": 1,
+    "loop": null,
+    "keybindings-help": 1,
+    "update-config": null
+   },
+   "thin_in_top6": 6,
+   "F4": {
+    "self-describing skills (library share)": 0.161,
+    "their pool share when the task says 'skill'": [
+     0.396,
+     10
+    ],
+    "their pool share otherwise": [
+     0.186,
+     103
+    ]
+   },
+   "F3_odd": {
+    "built-in": [
+     0.016,
+     0.007,
+     0.025
+    ],
+    "custom": [
+     0.693,
+     0.699,
+     0.642
+    ],
+    "plugin": [
+     0.277,
+     0.265,
+     0.325
+    ],
+    "synced": [
+     0.015,
+     0.029,
+     0.008
+    ]
+   },
+   "seconds": 116.1
+  },
+  "C": {
+   "every/heldout": {
+    "maestro@1": "7/58",
+    "maestro@3": "13/58",
+    "pool@40": "39/58"
+   },
+   "every/dev": {
+    "maestro@1": "9/20",
+    "maestro@3": "14/20",
+    "pool@40": "18/20"
+   },
+   "every/creative": {
+    "maestro@1": "10/15",
+    "maestro@3": "12/15",
+    "pool@40": "14/15"
+   },
+   "custom/heldout": {
+    "maestro@1": "8/58",
+    "maestro@3": "13/58",
+    "pool@40": "45/58"
+   },
+   "custom/dev": {
+    "maestro@1": "9/20",
+    "maestro@3": "13/20",
+    "pool@40": "19/20"
+   },
+   "custom/creative": {
+    "maestro@1": "12/15",
+    "maestro@3": "13/15",
+    "pool@40": "14/15"
+   },
+   "thin_ranks": {
+    "simplify": 1,
+    "code-review": 2,
+    "dataviz": 16,
+    "security-review": 3,
+    "init": 25,
+    "loop": null,
+    "keybindings-help": 1,
+    "update-config": null
+   },
+   "thin_in_top6": 4,
+   "F4": {
+    "self-describing skills (library share)": 0.161,
+    "their pool share when the task says 'skill'": [
+     0.383,
+     10
+    ],
+    "their pool share otherwise": [
+     0.178,
+     103
+    ]
+   },
+   "F3_odd": {
+    "built-in": [
+     0.016,
+     0.003,
+     0.008
+    ],
+    "custom": [
+     0.693,
+     0.767,
+     0.692
+    ],
+    "plugin": [
+     0.277,
+     0.206,
+     0.292
+    ],
+    "synced": [
+     0.015,
+     0.024,
+     0.008
+    ]
+   },
+   "seconds": 109.4
+  },
+  "D": {
+   "every/heldout": {
+    "maestro@1": "5/58",
+    "maestro@3": "10/58",
+    "pool@40": "39/58"
+   },
+   "every/dev": {
+    "maestro@1": "9/20",
+    "maestro@3": "13/20",
+    "pool@40": "18/20"
+   },
+   "every/creative": {
+    "maestro@1": "10/15",
+    "maestro@3": "12/15",
+    "pool@40": "14/15"
+   },
+   "custom/heldout": {
+    "maestro@1": "6/58",
+    "maestro@3": "12/58",
+    "pool@40": "45/58"
+   },
+   "custom/dev": {
+    "maestro@1": "9/20",
+    "maestro@3": "13/20",
+    "pool@40": "19/20"
+   },
+   "custom/creative": {
+    "maestro@1": "12/15",
+    "maestro@3": "13/15",
+    "pool@40": "14/15"
+   },
+   "thin_ranks": {
+    "simplify": 1,
+    "code-review": 2,
+    "dataviz": 16,
+    "security-review": 3,
+    "init": 25,
+    "loop": null,
+    "keybindings-help": 1,
+    "update-config": null
+   },
+   "thin_in_top6": 4,
+   "F4": {
+    "self-describing skills (library share)": 0.161,
+    "their pool share when the task says 'skill'": [
+     0.383,
+     10
+    ],
+    "their pool share otherwise": [
+     0.178,
+     103
+    ]
+   },
+   "F3_odd": {
+    "built-in": [
+     0.016,
+     0.003,
+     0.008
+    ],
+    "custom": [
+     0.693,
+     0.767,
+     0.692
+    ],
+    "plugin": [
+     0.277,
+     0.206,
+     0.292
+    ],
+    "synced": [
+     0.015,
+     0.024,
+     0.008
+    ]
+   },
+   "seconds": 79.0
+  },
+  "ABCD": {
+   "every/heldout": {
+    "maestro@1": "3/58",
+    "maestro@3": "10/58",
+    "pool@40": "38/58"
+   },
+   "every/dev": {
+    "maestro@1": "5/20",
+    "maestro@3": "11/20",
+    "pool@40": "18/20"
+   },
+   "every/creative": {
+    "maestro@1": "4/15",
+    "maestro@3": "10/15",
+    "pool@40": "14/15"
+   },
+   "custom/heldout": {
+    "maestro@1": "8/58",
+    "maestro@3": "13/58",
+    "pool@40": "45/58"
+   },
+   "custom/dev": {
+    "maestro@1": "9/20",
+    "maestro@3": "13/20",
+    "pool@40": "19/20"
+   },
+   "custom/creative": {
+    "maestro@1": "12/15",
+    "maestro@3": "13/15",
+    "pool@40": "14/15"
+   },
+   "thin_ranks": {
+    "simplify": 1,
+    "code-review": 1,
+    "dataviz": 1,
+    "security-review": 1,
+    "init": 1,
+    "loop": null,
+    "keybindings-help": 1,
+    "update-config": null
+   },
+   "thin_in_top6": 6,
+   "F4": {
+    "self-describing skills (library share)": 0.161,
+    "their pool share when the task says 'skill'": [
+     0.243,
+     10
+    ],
+    "their pool share otherwise": [
+     0.184,
+     103
+    ]
+   },
+   "F3_odd": {
+    "built-in": [
+     0.016,
+     0.007,
+     0.025
+    ],
+    "custom": [
+     0.693,
+     0.71,
+     0.642
+    ],
+    "plugin": [
+     0.277,
+     0.264,
+     0.325
+    ],
+    "synced": [
+     0.015,
+     0.019,
+     0.008
+    ]
+   },
+   "seconds": 79.8
+  }
+ }
+}

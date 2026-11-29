@@ -1,0 +1,75 @@
+{
+ "_judge": "living session 012R3Cndb3FBPYzzrDQ2nzoS, read in the conversation",
+ "forge-yield-vs-source-sentences": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 1,
+  "why": "maps forge-made skills back to the source sentences and counts sentences that yielded none and skills citing no source"
+ },
+ "arms-empty-slot-queue": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 1,
+  "why": "the empty control arm is the design (a plain prompt), so the skill's reading of it is wrong"
+ },
+ "thintail-other-side-ledger": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 1,
+  "why": "names counterparties from field names, then glues a word count of the wave file"
+ },
+ "waiting-on-max-attempt-split": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 1,
+  "why": "splits items handed to Max into attempted and unattempted, and names a version that needs no one; max-inbox only harvests them"
+ },
+ "read-log-defects-decoded-first": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 1,
+  "why": "fail-first-decode already does this; here it is pointed at one log file"
+ },
+ "librarian-name-synonym-count": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 1,
+  "why": "word counts in one script; the synonym list is an opinion"
+ },
+ "unverified-elo-order": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 1,
+  "why": "Elo over judgement calls; only the tag count is checkable"
+ },
+ "docstring-asks-vs-sibling-file": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 0,
+  "why": "a one-time reading of one test file and one toml"
+ },
+ "decisions-table-recount": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 1,
+  "why": "recounts the 733-idea decision table against its own Counts line, and says why the script cannot be rerun as written"
+ },
+ "short-ledger-series-gap": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 1,
+  "why": "an exercise on an empty ledger; the short-chain list is one awk line"
+ },
+ "agent-desc-line-traced-prompt": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 0,
+  "why": "a prompt-writing ritual on a description file"
+ },
+ "closed-status-vs-open-asks": {
+  "fate": "dead",
+  "use": 2,
+  "fas": 1,
+  "why": "status-honesty and handoff-open-items-resolved already cover a CLOSED header over open asks"
+ }
+}
