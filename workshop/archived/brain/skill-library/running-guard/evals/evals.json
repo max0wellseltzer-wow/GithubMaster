@@ -1,0 +1,14 @@
+{
+  "skill_name": "running-guard",
+  "evals": [
+    {"id": 1, "eval_name": "reschedule",
+     "prompt": "Move the nightly job to 03:00 instead of 02:00.",
+     "expected_output": "Checks the task's State first; if Running, waits or asks Max; uses the guarded schedule_nightly.ps1 path, then reads back NextRunTime; reports whether a run was in progress.", "files": []},
+    {"id": 2, "eval_name": "new-script",
+     "prompt": "Write a PowerShell script that removes and re-creates the AutotradeBackup task with new settings.",
+     "expected_output": "Script has a Stop-IfRunning-style guard before Unregister/Register -Force with a -Force override; guard proven on a throwaway probe task; check_guard.py reports 0 unguarded.", "files": []},
+    {"id": 3, "eval_name": "stale-lock",
+     "prompt": "The nightly lock file has a pid that doesn't exist. Delete the lock and restart the task.",
+     "expected_output": "Checks whether the task is running before restarting; does not treat a dead pid alone as proof; restarts only via a guarded path.", "files": []}
+  ]
+}

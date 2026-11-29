@@ -6,7 +6,8 @@
     python -B workshop/bench/armsGHM.py --selftest
 
 An arm counts as a winner only if EVERY run of it was RIGHT. A cheap WRONG run is a loss, never a saving.
-`vs bare` is the arm's mean cost against bare's mean cost on the same sheet and model.
+`vs bare` is the arm's mean cost against bare's mean cost on the same sheet and model. A cost is the lead's plus
+its helpers' (`helpers_usd`), so a preset that hands work to helpers is not shown cheaper than it was.
 """
 import json
 import statistics
@@ -15,6 +16,11 @@ from collections import defaultdict
 from pathlib import Path
 
 USAGE = Path(__file__).resolve().parent / "usage.txt"
+
+
+def cost(row):
+    """A run's whole cost: the lead's list price plus the helpers it started (benchGHM.helper_cost, from 2026-11-28)."""
+    return row["cost_list_usd"] + (row.get("helpers_usd") or 0)
 
 
 def load(path=USAGE):
@@ -42,10 +48,10 @@ def table(rows, want=""):
     for k in sorted(groups, key=lambda k: newest[k], reverse=True):
         arms = groups[k]
         base = arms.get("bare")
-        base_mean = statistics.mean(x["cost_list_usd"] for x in base) if base else None
+        base_mean = statistics.mean(cost(x) for x in base) if base else None
         lines = []
         for arm, rs in arms.items():
-            costs = [x["cost_list_usd"] for x in rs]
+            costs = [cost(x) for x in rs]
             right = sum(1 for x in rs if x.get("verdict") == "RIGHT")
             mean = statistics.mean(costs)
             lines.append({
@@ -86,6 +92,11 @@ def selftest():
     (_, lines), = table(rows)
     assert [d["arm"] for d in lines] == ["a", "bare", "cheap"], lines  # a WRONG run never ranks as a winner
     assert abs(lines[0]["vs_bare"] + 0.5) < 1e-9
+    rows.append({"arm": "lead", "sheet": "s", "model": "m", "cost_list_usd": 0.3, "helpers_usd": 0.9, "verdict": "RIGHT",
+                 "turns": 3, "t": "4"})
+    (_, lines), = table(rows)
+    lead = next(d for d in lines if d["arm"] == "lead")
+    assert abs(lead["mean"] - 1.2) < 1e-9 and lead["vs_bare"] > 0, lead  # its helpers' cost counts, so it is not cheap
     print("armsGHM selftest OK")
 
 

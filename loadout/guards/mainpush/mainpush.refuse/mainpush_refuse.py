@@ -10,6 +10,7 @@ newlines; quoting is read with shlex. Not seen: a push hidden in a script, an al
 
 from __future__ import annotations
 
+import os
 import re
 import shlex
 import sys
@@ -45,6 +46,8 @@ def reply(ev: dict) -> dict | None:
     top = kit.root(ev)
     for part in re.split(r"&&|\|\||[;|\n]", kit.command(ev)):
         try:
+            if os.name == "nt":   # shlex drops a Windows path's backslashes (C:\Users\x would become C:Usersx)
+                part = part.replace("\\", "/")
             got = pushes(shlex.split(part))
         except ValueError:
             continue
@@ -68,7 +71,7 @@ def selftest() -> int:
 
     for cmd in ("git push origin main", "git push origin HEAD:main", "git push origin x:refs/heads/master", "git push",
                 "git push origin", "git push -u origin +main", "git status && git push origin HEAD",
-                f"git -C {shlex.quote(str(top))} push", "git -c a=b push origin master"):
+                f"git -C {top} push", "git -c a=b push origin master"):
         bad += [f"passed: {cmd}"] * (not asks(cmd))
     kit.git(top, "checkout", "-q", "-b", "feat")
     for cmd in ("git push", "git push origin feat", "git push -u origin HEAD", "git pull origin main", "git log main",

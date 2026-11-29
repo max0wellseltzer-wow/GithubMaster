@@ -1,0 +1,13 @@
+[
+ ["return bool(node.value)", "return False"],
+ ["if isinstance(node, (ast.Tuple, ast.List, ast.Set)) and node.elts:", "if isinstance(node, ast.Tuple) and node.elts:"],
+ ["if isinstance(node, ast.If) and isinstance(node.test, ast.Constant) and not node.test.value:", "if isinstance(node, ast.If) and isinstance(node.test, ast.Constant):"],
+ ["if not isinstance(node, ast.Assert) or id(node) in dead:", "if not isinstance(node, ast.Assert):"],
+ ["say(node, \"or-constant\" if any(truthy_constant(v) for v in t.values) else \"or-branches\")", "say(node, \"or-branches\")"],
+ ["and ast.dump(t.left) == ast.dump(t.comparators[0]) \\", "and True \\"],
+ ["and not any(isinstance(n, ast.Call) for n in ast.walk(t.left)):", "and True:"],
+ ["and len(part.left.value) < 12 and isinstance(part.comparators[0], ast.Name):", "and isinstance(part.comparators[0], ast.Name):"],
+ ["and len(part.left.value) < 12 and isinstance(part.comparators[0], ast.Name):", "and len(part.left.value) < 12:"],
+ ["return 1 if errors else 0", "return 1 if errors or warns else 0"],
+ ["out += sorted(p.rglob(\"test_*.py\")) if p.is_dir() else [p]", "out += sorted(p.rglob(\"*.py\")) if p.is_dir() else [p]"]
+]
