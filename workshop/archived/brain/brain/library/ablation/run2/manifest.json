@@ -1,0 +1,79 @@
+{
+ "built": "2026-11-05 14:23:28",
+ "real": "/tmp/claude-0/-home-user/10ab121e-b63c-5c32-aa5a-b613475032db/scratchpad/main_snapshot",
+ "out": "/tmp/claude-0/-home-user/10ab121e-b63c-5c32-aa5a-b613475032db/scratchpad/ablation2/real",
+ "canary": false,
+ "root_docs": [
+  "DECISIONS.md",
+  "ARCHITECTURE.md",
+  "LIVE_DATA_STATUS.md",
+  "PLANS_IN_USE.md",
+  "GRAVEYARD.md",
+  "AGENTS.md"
+ ],
+ "src_projects": [
+  "tv-exec"
+ ],
+ "root_claude_bytes": 0,
+ "tv_forward_files": 0,
+ "arms": {
+  "full": {
+   "files": 1040,
+   "bytes": 16870161,
+   "handoffs_kept": [],
+   "ideas_kept": [],
+   "project_files": 53
+  },
+  "pruned": {
+   "files": 323,
+   "bytes": 4211710,
+   "handoffs_kept": [
+    "2026-11-05_fd671581_wave1.md",
+    "2026-11-05_ceedfaaa.md",
+    "2026-11-05_9a12c658.md",
+    "2026-11-04_fd671581.md"
+   ],
+   "ideas_kept": [
+    "ideas/2026-10-27_consolidating-memory.md",
+    "ideas/2026-10-27_slop-protocols-for-the-brain.md",
+    "ideas/2026-10-27_token-economy-from-videos.md",
+    "ideas/2026-10-28_nineteen-ways-combined-prompt.md",
+    "ideas/2026-10-29_token-cuts.md",
+    "ideas/2026-10-31_axis-ledger.md",
+    "ideas/2026-10-31_final-touch-prompt.md",
+    "ideas/2026-10-31_lean-experiments.md",
+    "ideas/2026-10-31_lean-protocol.md",
+    "ideas/2026-10-31_open-tasks.md",
+    "ideas/2026-10-31_prompt-colosseum/colosseum.py",
+    "ideas/2026-10-31_usage-atlas.md",
+    "ideas/2026-10-31_usage-atlas/fit.txt",
+    "ideas/2026-10-31_what-forgetting-costs.md",
+    "ideas/2026-11-01_payback-audit.md",
+    "ideas/2026-11-01_ten-picks-tests.md",
+    "ideas/2026-11-01_token-board.md",
+    "ideas/2026-11-01_token-floor.md",
+    "ideas/2026-11-01_what-caused-the-mess.md"
+   ],
+   "project_files": 53
+  },
+  "minimal": {
+   "files": 2,
+   "bytes": 3569,
+   "kept": [
+    "CLAUDE.md",
+    "CONTEXT.md (first 20 lines)"
+   ],
+   "project_files": 53
+  },
+  "none": {
+   "project_files": 53
+  },
+  "asked": {
+   "files": 1040,
+   "bytes": 16870161,
+   "handoffs_kept": [],
+   "ideas_kept": [],
+   "project_files": 53
+  }
+ }
+}

@@ -1,0 +1,29 @@
+{
+ "control": [],
+ "playoff_g2": [
+  "Check each death against the facts: EXPOSURE, SELECTION, ARTIFACT, COST. For each, ask whether the facts show the flaw, show a pass, or say nothing.",
+  "A control counts as a pass only if the result survives it. Read the control's outcome, not just that it exists. If a matched or exposure-matched control reproduces the result, or the gap to it is about zero or its CI spans zero, the edge is exposure, not timing. Give EXPOSURE. The same logic applies to any control, charge or test: a failed check is a shown death.",
+  "Mark a check passed when the facts address it by stated design or clear implication, without exact words. Data checks, point-in-time or live data, charged search, a sealed single look, a liquidity filter, and sourced fees each settle their own check.",
+  "Then run one round: a burned investor attacks the weakest check. The attack counts only if it names a specific missing or contradicted fact. Generic doubt, an unknown the facts already answer, drawdown, or modest size is not a flaw.",
+  "Verdict: if any death is shown, whether by a failed control or another fact, give it, even if other checks are unaddressed. Otherwise give NO_FLAW_FOUND if all four passed. Give CANNOT_TELL only if no death is shown and a check is truly unaddressed.",
+  "End with 'VERDICT: <label>'."
+ ],
+ "playoff_g2_g1": [
+  "For each death (EXPOSURE, SELECTION, ARTIFACT, COST), decide: shown, passed, or silent. A control passes only if the result survives it; a control that reproduces the result, or a gap near zero or a CI spanning zero, shows that death.",
+  "Compare tested conditions with planned conditions. If the plan uses a much larger size, or different names or conditions than were tested, the tested fees and liquidity do not carry over. Scale the participation rate by the size ratio; if it becomes large, COST is shown.",
+  "Mark a check passed by clear implication, not exact words. Any test of later-data deletion, point-in-time or live data, or a sealed holdout settles ARTIFACT. Charged or logged search plus a single look settles SELECTION. A matched control that survives settles EXPOSURE. Sourced fees plus liquid names at the planned size settle COST.",
+  "Do not invent alternative mechanisms the facts already answer. Silent means no fact touches the check, even indirectly.",
+  "Burned investor: attack the weakest check, and only with a specific contradicted or missing fact. Generic doubt, drawdown, or modest size is not a flaw.",
+  "Verdict: any shown death gives that label. Otherwise, if all four are passed or implied passed, give NO_FLAW_FOUND. Give CANNOT_TELL only if a check is truly silent.",
+  "End with 'VERDICT: <label>'."
+ ],
+ "playoff_g2_g2": [
+  "For each death (EXPOSURE, SELECTION, ARTIFACT, COST), decide: shown, passed, or silent. A control passes only if the result survives it; a control that reproduces the result, or a gap near zero or a CI spanning zero, shows that death.",
+  "Compare tested with planned conditions. If the plan uses a much larger size, or different names or conditions, tested fees and liquidity do not carry over. Scale participation by the size ratio; if it is large, COST is shown.",
+  "Mark a check passed by clear implication, but verify each claimed safeguard against the facts' dates and order. A safeguard whose own facts contradict it (a seal dated after the score, a holdout seen before the plan was fixed) is not passed. Do not credit it.",
+  "Name the death by mechanism. Data defects, look-ahead, forming bars, or missing delisted names are ARTIFACT. A broken holdout or seal means the rule could have been adjusted after seeing results. That is uncharged tries, so SELECTION, not ARTIFACT, unless a data defect is stated.",
+  "Passed shortcuts: a deletion, point-in-time or live-data test, or an intact sealed holdout settles ARTIFACT. Charged search plus a single look settles SELECTION. A surviving matched control settles EXPOSURE. Sourced fees plus liquid names at planned size settle COST.",
+  "Do not invent mechanisms the facts already answer. Silent means no fact touches the check, even indirectly. Generic doubt, drawdown, or modest size is not a flaw. Attack the weakest check only with a specific contradicted or missing fact.",
+  "Verdict: any shown death gives that label. Otherwise, if all four are passed, give NO_FLAW_FOUND. Give CANNOT_TELL only if a check is truly silent. End with 'VERDICT: <label>'."
+ ]
+}

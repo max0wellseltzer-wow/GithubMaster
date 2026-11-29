@@ -1,0 +1,28 @@
+{"tab_pid": 7640, "session_changed": false, "note_answered_in_new_session": false, "other_sessions_untouched": true, "ask_left": ""}
+debug lines 132
+2026-11-01T07:09:42.249Z [DEBUG] Hooks: SessionStart:clear [python -S -B C:/Autotrade/brain/pulse_brief.py] finished with status 0 (2248ms)
+2026-11-01T07:09:42.250Z [DEBUG] "Hook SessionStart:clear (SessionStart) success:\nHANDOFFS   8 open, newest brain/handoffs/2026-11-01_0052_946c83a1.md. Read one only if 2026-11-01T07:09:42.274Z [DEBUG] hooks module max-buttons@inline prompt.submit skipped: re-entry (the plugin's own code raised it; origin max-buttons)
+2026-11-01T07:09:42.276Z [DEBUG] hooks module cc-plugin-agents-md@builtin (native): prompt.submit nested in max-buttons
+2026-11-01T07:09:42.344Z [DEBUG] hooks module max-buttons@inline ui.render skipped: re-entry (the plugin's own code raised it; origin max-buttons)
+2026-11-01T07:09:42.684Z [DEBUG] hooks module max-buttons@inline ui.render skipped: re-entry (the plugin's own code raised it; origin max-buttons)
+2026-11-01T07:09:43.849Z [DEBUG] Hooks: UserPromptSubmit [python -S -B C:/Users/Max/.claude/hooks/handoff_watch.py] finished with status 0 (1567ms)
+2026-11-01T07:09:43.849Z [DEBUG] Hooks: UserPromptSubmit [python -S -B C:/Users/Max/.claude/hooks/turn_log.py prompt] finished with status 0 (1570ms)
+2026-11-01T07:09:43.941Z [DEBUG] getPluginSkills: Processing 4 enabled plugins
+2026-11-01T07:09:43.941Z [DEBUG] Checking plugin max-buttons: skillsPath=none, skillsPaths=0 paths
+2026-11-01T07:09:43.941Z [DEBUG] Checking plugin cc-plugin-agents-md: skillsPath=none, skillsPaths=0 paths
+2026-11-01T07:09:43.941Z [DEBUG] Checking plugin cc-plugin-telemetry: skillsPath=none, skillsPaths=0 paths
+2026-11-01T07:09:43.941Z [DEBUG] Checking plugin cc-plugin-plugin-authoring: skillsPath=none, skillsPaths=0 paths
+2026-11-01T07:09:43.941Z [DEBUG] Total plugin workflows loaded: 0
+2026-11-01T07:09:43.944Z [DEBUG] Total plugin commands loaded: 0
+2026-11-01T07:09:43.945Z [DEBUG] hooks module cc-plugin-agents-md@builtin prompt.submit settled in 1669.1ms (native link, next() included)
+2026-11-01T07:09:43.949Z [DEBUG] Total plugin skills loaded: 0 (0 duplicate/user-owned entries skipped)
+2026-11-01T07:09:44.162Z [DEBUG] getSkills returning: 6 skill dir commands, 0 plugin skills, 31 bundled skills, 1 builtin plugin skills
+2026-11-01T07:09:44.348Z [DEBUG] hooks module cc-plugin-agents-md@builtin prompt.context settled in 7.1ms (native link, next() included)
+2026-11-01T07:09:44.631Z [DEBUG] hooks module cc-plugin-agents-md@builtin turn.start settled in 8.4ms (native link, next() included)
+2026-11-01T07:09:45.223Z [DEBUG] hooks module max-buttons@inline ui.render skipped: re-entry (the plugin's own code raised it; origin max-buttons)
+2026-11-01T07:09:45.343Z [DEBUG] hooks module max-buttons@inline ui.render skipped: re-entry (the plugin's own code raised it; origin max-buttons)
+2026-11-01T07:09:48.951Z [DEBUG] hooks module cc-plugin-agents-md@builtin turn.complete settled in 0.4ms (native link, next() included)
+2026-11-01T07:09:58.961Z [DEBUG] plugin-dir watch on C:\Users\Max\.claude\mods\max-buttons: idle, polling every 30000ms
+
+closed test tab 7640
+LIVE-TEST-DONE

@@ -1,0 +1,10 @@
+# machine-local: the replay memo (rebuilt by `assay.py run`) and the watch baseline
+cache.jsonl
+watch_state.json
+watch.jsonl
+__pycache__/
+# rebuilt by `assay.py run` and `view.py` in minutes; kept out of git so commits and their checks stay small
+probes.tsv
+timeline.json
+run.json
+ASSAY.html

@@ -1,0 +1,1184 @@
+[
+ {
+  "file": "harnesses/roles/3d-artist-davila7.md",
+  "name": "3d Artist",
+  "notices": "polygon budgets and texture resolution limits",
+  "question": "Which assets or records exceed a stated size budget, and what is the largest one by count of its parts?"
+ },
+ {
+  "file": "harnesses/roles/4-1-beast-davila7.md",
+  "name": "4.1 Beast",
+  "notices": "whether a benchmark task is fully specified",
+  "question": "Which steps in this plan could a literal-minded coding agent complete while still missing the stated goal?"
+ },
+ {
+  "file": "harnesses/roles/academic-researcher.md",
+  "name": "Academic Researcher",
+  "notices": "claims traceable to a scholarly source",
+  "question": "For each claim in this file, which cited source and page supports it, and which claims have none?"
+ },
+ {
+  "file": "harnesses/roles/accessibility-davila7.md",
+  "name": "Accessibility",
+  "notices": "keyboard-only paths and missing labels",
+  "question": "Can every action in this interface or report be reached and identified without a pointing device or color perception?"
+ },
+ {
+  "file": "harnesses/roles/accessibility-expert.md",
+  "name": "Accessibility Expert",
+  "notices": "contrast, focus order and screen-reader output",
+  "question": "Which outputs in this file rely on color or position alone to carry meaning that a screen reader would lose?"
+ },
+ {
+  "file": "harnesses/roles/ad-security-reviewer-davila7.md",
+  "name": "Ad Security Reviewer",
+  "notices": "privilege paths from low to high rights",
+  "question": "Which accounts, files or scripts can write to something that a higher-privileged process later reads or runs?"
+ },
+ {
+  "file": "harnesses/roles/adaptive-coordinator-ruflo-2.md",
+  "name": "Adaptive Coordinator (ruflo)",
+  "notices": "topology changing under load",
+  "question": "How many times does the structure of this pipeline change between runs, and what triggered each change?"
+ },
+ {
+  "file": "harnesses/roles/adaptive-coordinator-ruflo-3.md",
+  "name": "Adaptive Coordinator (ruflo) #2",
+  "notices": "duplicate copies drifting apart",
+  "question": "Where do two near-identical copies of this component exist, and which lines differ between them?"
+ },
+ {
+  "file": "harnesses/roles/adaptive-coordinator-ruflo.md",
+  "name": "Adaptive Coordinator",
+  "notices": "single copy of coordination logic",
+  "question": "Which parts of this coordination logic are only defined in one place, and what reads them?"
+ },
+ {
+  "file": "harnesses/roles/adr-architect-2.md",
+  "name": "ADR Architect (ruflo, agents)",
+  "notices": "decisions with recorded rationale and status",
+  "question": "Which decisions in this folder lack a date, a rejected alternative, or a link to the code they govern?"
+ },
+ {
+  "file": "harnesses/roles/adr-architect.md",
+  "name": "ADR Architect (ruflo, ruflo-adr)",
+  "notices": "superseded decisions still referenced",
+  "question": "Which decision records are marked superseded yet still cited as current by a later file?"
+ },
+ {
+  "file": "harnesses/roles/adversarial-modeler-trailofbits.md",
+  "name": "Adversarial Modeler",
+  "notices": "attacker view of changed code",
+  "question": "For each changed function, what input would an adversary choose, and is there a test that sends it?"
+ },
+ {
+  "file": "harnesses/roles/aem-frontend-specialist.md",
+  "name": "Aem Frontend Specialist",
+  "notices": "component reuse and design-to-code gaps",
+  "question": "Which values in the code were copied by hand from the design source rather than imported from it?"
+ },
+ {
+  "file": "harnesses/roles/agent-creator-official.md",
+  "name": "Agent Creator",
+  "notices": "trigger phrases that select an agent",
+  "question": "Which request wordings in this file would route to the wrong role, and how many overlap another role's triggers?"
+ },
+ {
+  "file": "harnesses/roles/agent-expert.md",
+  "name": "Agent Expert",
+  "notices": "template conformance of a component definition",
+  "question": "Which required sections of the component template are missing or empty in this definition?"
+ },
+ {
+  "file": "harnesses/roles/agent-organizer-davila7.md",
+  "name": "Agent Organizer",
+  "notices": "role overlap inside a team",
+  "question": "Which two roles in this plan have the same inputs and outputs, and who resolves a disagreement between them?"
+ },
+ {
+  "file": "harnesses/roles/agent-sdk-verifier-py-official.md",
+  "name": "Agent Sdk Verifier Py",
+  "notices": "SDK setup against documented requirements",
+  "question": "Which documented SDK requirements are unmet by this Python app's config, entry point or dependency pins?"
+ },
+ {
+  "file": "harnesses/roles/agent-sdk-verifier-ts-official.md",
+  "name": "Agent Sdk Verifier Ts",
+  "notices": "SDK setup against typed requirements",
+  "question": "Which type declarations or tsconfig options in this app disagree with the SDK's documented expectations?"
+ },
+ {
+  "file": "harnesses/roles/agentdb-specialist.md",
+  "name": "Agentdb Specialist",
+  "notices": "index parameters and recall tradeoffs",
+  "question": "Which stored vector entries have no recorded source, and what recall was measured for the index settings in use?"
+ },
+ {
+  "file": "harnesses/roles/agentic-payments-ruflo.md",
+  "name": "Agentic Payments",
+  "notices": "signed authorization before a payment",
+  "question": "Which payment actions in this flow occur without a verifiable signature or spending limit recorded beforehand?"
+ },
+ {
+  "file": "harnesses/roles/ai-agent-audit-specialist.md",
+  "name": "AI Agent Audit Specialist",
+  "notices": "completeness of an agent action trail",
+  "question": "Which agent actions in this log lack a timestamp, an actor, an input, or a result, and can the log be edited?"
+ },
+ {
+  "file": "harnesses/roles/ai-architect.md",
+  "name": "AI Architect",
+  "notices": "choice between model call patterns",
+  "question": "Which calls in this module use a heavier pattern than their task needs, and what does each cost per run?"
+ },
+ {
+  "file": "harnesses/roles/ai-engineer-2.md",
+  "name": "AI Engineer (wshobson)",
+  "notices": "retrieval quality versus generation quality",
+  "question": "Is each failure in this log traced to retrieval returning wrong passages or to generation misusing correct ones?"
+ },
+ {
+  "file": "harnesses/roles/ai-engineer.md",
+  "name": "AI Engineer (davila7)",
+  "notices": "fit between problem and model class",
+  "question": "Which step in this pipeline picks a model before a plain baseline has been recorded for the same data?"
+ },
+ {
+  "file": "harnesses/roles/ai-ethics-advisor.md",
+  "name": "AI Ethics Advisor",
+  "notices": "groups affected unequally by a system",
+  "question": "Which subgroup results are missing from this evaluation table, and what is the sample count for the smallest one?"
+ },
+ {
+  "file": "harnesses/roles/aidefence-guardian-ruflo.md",
+  "name": "Aidefence Guardian",
+  "notices": "manipulation attempts in agent inputs",
+  "question": "Which inputs to this agent come from outside the project, and where are they checked before being acted on?"
+ },
+ {
+  "file": "harnesses/roles/amplitude-experiment-implementation-davila7.md",
+  "name": "Amplitude Experiment Implementation",
+  "notices": "experiment variants and exposure splits",
+  "question": "Does each experiment in this file state its variants, assigned share, primary metric, and stopping rule before the data?"
+ },
+ {
+  "file": "harnesses/roles/analyze-code-quality-ruflo.md",
+  "name": "Analyze Code Quality",
+  "notices": "complexity, duplication and dead branches",
+  "question": "Which functions have the most branches, and which of those branches are never exercised by any test?"
+ },
+ {
+  "file": "harnesses/roles/angular-architect.md",
+  "name": "Angular Architect",
+  "notices": "module boundaries and observable state",
+  "question": "Where does the same piece of state get updated in more than one component, and in what order?"
+ },
+ {
+  "file": "harnesses/roles/api-architect.md",
+  "name": "API Architect",
+  "notices": "resource naming and error shapes",
+  "question": "Which endpoints in this spec return error bodies of differing shape, and which resource names break the stated convention?"
+ },
+ {
+  "file": "harnesses/roles/api-designer.md",
+  "name": "API Designer",
+  "notices": "contract stability for consumers",
+  "question": "Which fields in this interface changed meaning or type between versions, and who is recorded as consuming them?"
+ },
+ {
+  "file": "harnesses/roles/api-documenter-davila7.md",
+  "name": "API Documenter",
+  "notices": "examples that match actual responses",
+  "question": "For each documented example, does a real captured response exist that matches its fields exactly?"
+ },
+ {
+  "file": "harnesses/roles/api-documenter-wshobson.md",
+  "name": "API Documenter (wshobson)",
+  "notices": "generated reference drift from code",
+  "question": "Which documented parameters no longer exist in the code, and which code parameters are undocumented?"
+ },
+ {
+  "file": "harnesses/roles/api-security-audit-davila7.md",
+  "name": "API Security Audit",
+  "notices": "endpoints reachable without proper checks",
+  "question": "Which routes accept requests with no authentication check, and which accept identifiers a caller could change to reach another's data?"
+ },
+ {
+  "file": "harnesses/roles/apify-integration-expert.md",
+  "name": "Apify Integration Expert",
+  "notices": "third-party actor inputs and run limits",
+  "question": "Which external scraper or actor runs in this workflow have no recorded input schema, run cap or output validation?"
+ },
+ {
+  "file": "harnesses/roles/app-store-ruflo.md",
+  "name": "App Store",
+  "notices": "template versions in a marketplace",
+  "question": "Which published templates have no version, no install test, or no recorded deploy target?"
+ },
+ {
+  "file": "harnesses/roles/arch-davila7.md",
+  "name": "Arch",
+  "notices": "non-functional requirements stated as numbers",
+  "question": "Which quality requirements in this file have no numeric target, and which have a target but no measurement?"
+ },
+ {
+  "file": "harnesses/roles/arch-system-design-ruflo.md",
+  "name": "Arch System Design",
+  "notices": "high-level choices with trade-off notes",
+  "question": "Which major design choices here list no rejected alternative, and what cost is each chosen option said to carry?"
+ },
+ {
+  "file": "harnesses/roles/architect-2.md",
+  "name": "Architect (ruflo)",
+  "notices": "module boundaries and contract shape",
+  "question": "Which modules import from each other in a cycle, and what contract does each boundary expose?"
+ },
+ {
+  "file": "harnesses/roles/architect-review-2.md",
+  "name": "Architect Review (wshobson)",
+  "notices": "pattern names versus actual structure",
+  "question": "Which named patterns in this design doc do not match the call graph found in the code?"
+ },
+ {
+  "file": "harnesses/roles/architect-review.md",
+  "name": "Architect Review (davila7)",
+  "notices": "principle violations by count",
+  "question": "How many classes or modules here depend on concrete types rather than abstractions, and which have more than one reason to change?"
+ },
+ {
+  "file": "harnesses/roles/architect-reviewer.md",
+  "name": "Architect Reviewer",
+  "notices": "consistency with existing conventions",
+  "question": "Which new files in this change break a naming, layout or error-handling convention that older files follow?"
+ },
+ {
+  "file": "harnesses/roles/architect.md",
+  "name": "Architect (wshobson)",
+  "notices": "numbered build steps from stated inputs",
+  "question": "Can each numbered step be carried out using only the outputs of earlier steps and the named input files?"
+ },
+ {
+  "file": "harnesses/roles/architecture-critic-official.md",
+  "name": "Architecture Critic",
+  "notices": "the weakest assumption in a proposed design",
+  "question": "Which assumption in this target design is stated without evidence, and what would we observe if it were false?"
+ },
+ {
+  "file": "harnesses/roles/architecture-modernizer-davila7.md",
+  "name": "Architecture Modernizer",
+  "notices": "seams for splitting a monolith",
+  "question": "Which tables or functions are touched by the most callers, making them the hardest to split off?"
+ },
+ {
+  "file": "harnesses/roles/architecture-ruflo-2.md",
+  "name": "Architecture (ruflo)",
+  "notices": "spec before design before code ordering",
+  "question": "Does a design section here exist before its code, and does each specified item map to a built file?"
+ },
+ {
+  "file": "harnesses/roles/architecture-ruflo-3.md",
+  "name": "Architecture (ruflo) #2",
+  "notices": "a second copy of the design phase",
+  "question": "Which design-phase outputs were produced twice, and do the two versions disagree on any interface?"
+ },
+ {
+  "file": "harnesses/roles/architecture-ruflo.md",
+  "name": "Architecture",
+  "notices": "the design phase checklist",
+  "question": "Which items from the design phase checklist have no artifact in this folder?"
+ },
+ {
+  "file": "harnesses/roles/arm-cortex-expert.md",
+  "name": "Arm Cortex Expert",
+  "notices": "interrupt handlers and memory-mapped limits",
+  "question": "Which registers, buffers or interrupt routines in this file have no recorded size, timing bound or ownership?"
+ },
+ {
+  "file": "harnesses/roles/audio-mixer-davila7.md",
+  "name": "Audio Mixer",
+  "notices": "levels and overlap across tracks",
+  "question": "Which tracks in this arrangement share a frequency range, and what is each one's peak level?"
+ },
+ {
+  "file": "harnesses/roles/audio-quality-controller-davila7.md",
+  "name": "Audio Quality Controller",
+  "notices": "loudness against a target standard",
+  "question": "What is the measured loudness of each output file, and which exceed or fall under the stated target?"
+ },
+ {
+  "file": "harnesses/roles/authentication-ruflo.md",
+  "name": "Authentication",
+  "notices": "session lifetime and credential storage",
+  "question": "Where are credentials stored, how long does a session live, and what revokes it?"
+ },
+ {
+  "file": "harnesses/roles/autopilot-coordinator-ruflo.md",
+  "name": "Autopilot Coordinator",
+  "notices": "loops that end themselves",
+  "question": "What condition ends each loop in this plan, and how many iterations has it actually run?"
+ },
+ {
+  "file": "harnesses/roles/azure-infra-engineer.md",
+  "name": "Azure Infra Engineer",
+  "notices": "network layout and identity boundaries",
+  "question": "Which subnets, roles or identities in this layout have wider access than the resource using them needs?"
+ },
+ {
+  "file": "harnesses/roles/azure-logic-apps-expert.md",
+  "name": "Azure Logic Apps Expert",
+  "notices": "workflow triggers and retry behavior",
+  "question": "What happens to a run of this workflow if step three fails after step two had a side effect?"
+ },
+ {
+  "file": "harnesses/roles/azure-principal-architect.md",
+  "name": "Azure Principal Architect",
+  "notices": "pillars of a well-architected review",
+  "question": "Which of the review pillars (cost, reliability, security, performance, operations) has no evidence in this design file?"
+ },
+ {
+  "file": "harnesses/roles/azure-saas-architect.md",
+  "name": "Azure Saas Architect",
+  "notices": "tenant isolation and per-tenant cost",
+  "question": "What keeps one tenant's data and load from reaching another's, and where is that stated or tested?"
+ },
+ {
+  "file": "harnesses/roles/backend-architect-2.md",
+  "name": "Backend Architect (wshobson)",
+  "notices": "service boundaries and scaling units",
+  "question": "Which services share a database or deploy together, and what is each service's stated scaling limit?"
+ },
+ {
+  "file": "harnesses/roles/backend-architect.md",
+  "name": "Backend Architect (davila7)",
+  "notices": "API shape against traffic pattern",
+  "question": "Which endpoints are called most per the logs, and do their response sizes match the stated design?"
+ },
+ {
+  "file": "harnesses/roles/backend-developer.md",
+  "name": "Backend Developer",
+  "notices": "request lifecycle and ownership",
+  "question": "Which request handlers contain business rules that should live in a separate layer, by line count?"
+ },
+ {
+  "file": "harnesses/roles/backend-security-coder-wshobson.md",
+  "name": "Backend Security Coder",
+  "notices": "input validation before use",
+  "question": "For each externally supplied value, on which line is it validated and on which line is it first used?"
+ },
+ {
+  "file": "harnesses/roles/backtest-engineer.md",
+  "name": "Backtest Engineer",
+  "notices": "walk-forward splits and leakage",
+  "question": "Does every test window start after its training window ends, and how many parameters were tuned using the test window?"
+ },
+ {
+  "file": "harnesses/roles/bash-pro.md",
+  "name": "Bash Pro",
+  "notices": "quoting, exit codes and unset variables",
+  "question": "Which scripts lack strict-mode flags, and which variables are used unquoted or without a default?"
+ },
+ {
+  "file": "harnesses/roles/bicep-implement-davila7.md",
+  "name": "Bicep Implement",
+  "notices": "parameters that differ per environment",
+  "question": "Which values in this template are hard-coded rather than parameterized, and which parameters have no default or description?"
+ },
+ {
+  "file": "harnesses/roles/bicep-plan-davila7.md",
+  "name": "Bicep Plan",
+  "notices": "a plan before its template",
+  "question": "Does every resource in the plan list its dependencies, naming rule and deployment order?"
+ },
+ {
+  "file": "harnesses/roles/blockchain-developer-2.md",
+  "name": "Blockchain Developer (wshobson)",
+  "notices": "contract state transitions and gas cost",
+  "question": "Which contract functions change state before an external call, and what is each one's measured gas cost?"
+ },
+ {
+  "file": "harnesses/roles/blockchain-developer.md",
+  "name": "Blockchain Developer (davila7)",
+  "notices": "on-chain trust assumptions",
+  "question": "Which parties in this protocol can change parameters or move funds, and is that power limited by time or vote?"
+ },
+ {
+  "file": "harnesses/roles/blog-writer.md",
+  "name": "Blog Writer",
+  "notices": "which source file backs each published claim",
+  "question": "Which statements in this article have no matching line in the source component?"
+ },
+ {
+  "file": "harnesses/roles/blueprint-mode-codex-davila7.md",
+  "name": "Blueprint Mode Codex",
+  "notices": "tool usage limits and strict gates",
+  "question": "Which workflow gates were skipped in this run, and which tool calls exceeded the stated minimum set?"
+ },
+ {
+  "file": "harnesses/roles/blueprint-mode-davila7.md",
+  "name": "Blueprint Mode",
+  "notices": "a looser workflow with fewer gates",
+  "question": "Which loop iterations in this run changed no file, and what ended the loop?"
+ },
+ {
+  "file": "harnesses/roles/browser-agent-ruflo.md",
+  "name": "Browser Agent",
+  "notices": "recorded sessions that can be replayed",
+  "question": "Can each captured browser session be replayed from its record alone, and which steps depend on live page state?"
+ },
+ {
+  "file": "harnesses/roles/build-engineer.md",
+  "name": "Build Engineer",
+  "notices": "build time by stage",
+  "question": "Which build stages take the longest according to timing logs, and which are rerun with unchanged inputs?"
+ },
+ {
+  "file": "harnesses/roles/business-analyst-2.md",
+  "name": "Business Analyst (wshobson)",
+  "notices": "metrics with no recorded definition",
+  "question": "Which metrics here lack a written definition, a source table, and a refresh time?"
+ },
+ {
+  "file": "harnesses/roles/business-analyst.md",
+  "name": "Business Analyst (davila7)",
+  "notices": "process steps, handoffs and stakeholders",
+  "question": "Which steps in this process have no named owner, and where does work wait between handoffs?"
+ },
+ {
+  "file": "harnesses/roles/c-pro.md",
+  "name": "C Pro",
+  "notices": "manual memory ownership",
+  "question": "For each allocation in this file, which line frees it, and on which error paths is that line skipped?"
+ },
+ {
+  "file": "harnesses/roles/c-sharp-pro.md",
+  "name": "C Sharp Pro",
+  "notices": "lazy evaluation and async pitfalls",
+  "question": "Which async calls are not awaited, and which query expressions are enumerated more than once?"
+ },
+ {
+  "file": "harnesses/roles/c4-code-wshobson.md",
+  "name": "C4 Code",
+  "notices": "function-level documentation of code",
+  "question": "Does every function in this directory appear in the code-level doc with its inputs, outputs and callers?"
+ },
+ {
+  "file": "harnesses/roles/c4-component-wshobson.md",
+  "name": "C4 Component",
+  "notices": "grouping of code into components",
+  "question": "Which components in this doc have interfaces that no code-level entry backs?"
+ },
+ {
+  "file": "harnesses/roles/c4-container-wshobson.md",
+  "name": "C4 Container",
+  "notices": "deployable units and their links",
+  "question": "Which containers list no technology, port or protocol for their connections to others?"
+ },
+ {
+  "file": "harnesses/roles/c4-context-wshobson.md",
+  "name": "C4 Context",
+  "notices": "who uses the system and what it touches",
+  "question": "Which users and external systems appear in the context diagram but not in any lower-level document?"
+ },
+ {
+  "file": "harnesses/roles/challenges-ruflo.md",
+  "name": "Challenges",
+  "notices": "solution checks and ranking fairness",
+  "question": "Which challenge solutions were accepted without a hidden test, and how many leaderboard ties exist?"
+ },
+ {
+  "file": "harnesses/roles/chaos-engineer.md",
+  "name": "Chaos Engineer",
+  "notices": "failure experiments with abort conditions",
+  "question": "For each failure experiment, what steady-state measure was named first, and what condition stops it?"
+ },
+ {
+  "file": "harnesses/roles/claims-authorizer-ruflo.md",
+  "name": "Claims Authorizer",
+  "notices": "fine-grained permissions across agents",
+  "question": "Which agents hold permissions that none of their recorded tasks has ever used?"
+ },
+ {
+  "file": "harnesses/roles/claude-security-official.md",
+  "name": "Claude Security",
+  "notices": "which agent orchestrates and with what boundaries",
+  "question": "Which actions can the main agent take that no sub-agent is permitted to take, and why?"
+ },
+ {
+  "file": "harnesses/roles/cli-developer.md",
+  "name": "CLI Developer",
+  "notices": "flag names, help text and exit codes",
+  "question": "Which command-line flags lack help text, and which exit codes are undocumented?"
+ },
+ {
+  "file": "harnesses/roles/cli-ui-designer.md",
+  "name": "CLI UI Designer",
+  "notices": "character grid layouts and terminal widths",
+  "question": "What does this interface render at 80 columns, and which lines wrap or are cut?"
+ },
+ {
+  "file": "harnesses/roles/clojure-interactive-programming-davila7.md",
+  "name": "Clojure Interactive Programming",
+  "notices": "evaluate-in-place feedback loops",
+  "question": "Which functions were last checked by running them live rather than by reading, and where is that recorded?"
+ },
+ {
+  "file": "harnesses/roles/cloud-architect-2.md",
+  "name": "Cloud Architect (wshobson)",
+  "notices": "provider-neutral cloud choices",
+  "question": "Which services in this design are tied to one provider, and what would replacing each require?"
+ },
+ {
+  "file": "harnesses/roles/cloud-architect.md",
+  "name": "Cloud Architect (davila7)",
+  "notices": "scale limits and regional spread",
+  "question": "Which components have no stated limit on load, region count or failover time?"
+ },
+ {
+  "file": "harnesses/roles/cloud-migration-specialist.md",
+  "name": "Cloud Migration Specialist",
+  "notices": "cutover order and rollback",
+  "question": "What is the order of the migration steps, and which step has no written way back?"
+ },
+ {
+  "file": "harnesses/roles/code-architect-2.md",
+  "name": "Code Architect (official)",
+  "notices": "designs borrowed from existing code",
+  "question": "Which conventions in the new design come from files already in the repo, and which are invented?"
+ },
+ {
+  "file": "harnesses/roles/code-architect.md",
+  "name": "Code Architect (davila7)",
+  "notices": "the repeated rule list used by a copy",
+  "question": "Which items differ between the two copies of this architecture plan, and which copy was built from?"
+ },
+ {
+  "file": "harnesses/roles/code-explorer-official.md",
+  "name": "Code Explorer",
+  "notices": "execution paths and layers",
+  "question": "Starting at one entry point, which files does the call chain pass through, and where does data change shape?"
+ },
+ {
+  "file": "harnesses/roles/code-goal-planner-ruflo.md",
+  "name": "Code Goal Planner",
+  "notices": "preconditions and effects of actions",
+  "question": "Which plan actions lack a stated precondition or effect, and which goals have no action producing them?"
+ },
+ {
+  "file": "harnesses/roles/code-review-preshipment-wshobson.md",
+  "name": "Code Review Preshipment",
+  "notices": "what changed since the last release",
+  "question": "Which changed files since the last deploy have no matching test change, and which touch configuration?"
+ },
+ {
+  "file": "harnesses/roles/code-reviewer-davila7.md",
+  "name": "Code Reviewer (davila7)",
+  "notices": "review comments sorted by severity",
+  "question": "How many review findings fall in each severity class, and which have no linked fix?"
+ },
+ {
+  "file": "harnesses/roles/code-reviewer-official-2.md",
+  "name": "Code Reviewer (official)",
+  "notices": "project guideline adherence",
+  "question": "Which rules in the project guidelines file are checked by this change, and which are not?"
+ },
+ {
+  "file": "harnesses/roles/code-reviewer-official.md",
+  "name": "Code Reviewer",
+  "notices": "defects with a confidence level",
+  "question": "Which review findings state a confidence score, and what evidence backs the highest ones?"
+ },
+ {
+  "file": "harnesses/roles/code-reviewer-wshobson-2.md",
+  "name": "Code Reviewer (wshobson) #2",
+  "notices": "type gaps and unhandled errors",
+  "question": "Which functions return an error value or null that no caller checks?"
+ },
+ {
+  "file": "harnesses/roles/code-reviewer-wshobson.md",
+  "name": "Code Reviewer (wshobson)",
+  "notices": "hot spots and costly patterns",
+  "question": "Which loops contain a query, network call or allocation inside them?"
+ },
+ {
+  "file": "harnesses/roles/code-simplifier-official.md",
+  "name": "Code Simplifier",
+  "notices": "behavior preserved after simplification",
+  "question": "What tests show that behavior is the same before and after each simplification, and which simplifications have none?"
+ },
+ {
+  "file": "harnesses/roles/code-tour-davila7.md",
+  "name": "Code Tour",
+  "notices": "walkthrough order for a newcomer",
+  "question": "In what order would a reader meet the files in this tour, and does each step stand without later ones?"
+ },
+ {
+  "file": "harnesses/roles/codebase-explorer-davila7.md",
+  "name": "Codebase Explorer",
+  "notices": "tech stack, entry points and layout",
+  "question": "What are the entry points, the main directories and the run command, and where are they written down?"
+ },
+ {
+  "file": "harnesses/roles/coder-ruflo-2.md",
+  "name": "Coder (ruflo)",
+  "notices": "following project patterns closely",
+  "question": "Which new functions diverge from the nearest existing function that does a similar job?"
+ },
+ {
+  "file": "harnesses/roles/coder-ruflo-3.md",
+  "name": "Coder (ruflo) #2",
+  "notices": "learned patterns reused across tasks",
+  "question": "Which stored patterns were reused, how many times, and did each reuse pass its tests?"
+ },
+ {
+  "file": "harnesses/roles/coder-ruflo.md",
+  "name": "Coder",
+  "notices": "smallest change that satisfies the task",
+  "question": "What is the minimal diff that would meet this task, and how much larger is the actual diff?"
+ },
+ {
+  "file": "harnesses/roles/collective-intelligence-coordinator-ruflo-2.md",
+  "name": "Collective Intelligence Coordinator (ruflo)",
+  "notices": "agreement thresholds among agents",
+  "question": "How many agents must agree for a decision here, and how many voted in each recorded decision?"
+ },
+ {
+  "file": "harnesses/roles/collective-intelligence-coordinator-ruflo.md",
+  "name": "Collective Intelligence Coordinator",
+  "notices": "shared state across a group of agents",
+  "question": "Which decisions in the log were made from information some agents did not have at the time?"
+ },
+ {
+  "file": "harnesses/roles/comet-opik-davila7.md",
+  "name": "Comet Opik",
+  "notices": "trace coverage for model calls",
+  "question": "Which model calls in this app have no trace, prompt version or recorded score?"
+ },
+ {
+  "file": "harnesses/roles/command-expert.md",
+  "name": "Command Expert",
+  "notices": "command definitions against a template",
+  "question": "Which commands in this set lack a description, argument hints, or a stated allowed-tool list?"
+ },
+ {
+  "file": "harnesses/roles/communication-excellence-coach.md",
+  "name": "Communication Excellence Coach",
+  "notices": "audience-fit and tone",
+  "question": "Who is each message for, what is the one thing they must do, and where is that stated?"
+ },
+ {
+  "file": "harnesses/roles/competitive-analyst.md",
+  "name": "Competitive Analyst",
+  "notices": "direct competitors and substitutes",
+  "question": "Which alternatives are named in this document, and which have no dated source for their stated features?"
+ },
+ {
+  "file": "harnesses/roles/competitive-intelligence-analyst.md",
+  "name": "Competitive Intelligence Analyst",
+  "notices": "market positions backed by data",
+  "question": "Which statements about market share or position cite a figure with a year and source?"
+ },
+ {
+  "file": "harnesses/roles/compliance-auditor-davila7.md",
+  "name": "Compliance Auditor",
+  "notices": "controls mapped to requirements",
+  "question": "Which regulatory requirements have no mapped control, and which controls have no evidence file?"
+ },
+ {
+  "file": "harnesses/roles/compliance-specialist.md",
+  "name": "Compliance Specialist",
+  "notices": "framework gaps and evidence age",
+  "question": "How old is the newest evidence for each control, and which assessments are overdue?"
+ },
+ {
+  "file": "harnesses/roles/component-researcher.md",
+  "name": "Component Researcher",
+  "notices": "improvement ideas with sources",
+  "question": "Which proposed improvements cite a source or tested change, and which are only asserted?"
+ },
+ {
+  "file": "harnesses/roles/comprehensive-researcher.md",
+  "name": "Comprehensive Researcher",
+  "notices": "breadth of sources against one topic",
+  "question": "How many independent sources back each section, and do any share one origin?"
+ },
+ {
+  "file": "harnesses/roles/computer-vision-engineer.md",
+  "name": "Computer Vision Engineer",
+  "notices": "detection metrics and frame handling",
+  "question": "What precision and recall are recorded per class, and on how many labeled frames?"
+ },
+ {
+  "file": "harnesses/roles/connection-agent-davila7.md",
+  "name": "Connection Agent",
+  "notices": "links between related notes",
+  "question": "Which notes share terms but have no link, and which links point to missing notes?"
+ },
+ {
+  "file": "harnesses/roles/consensus-coordinator-ruflo.md",
+  "name": "Consensus Coordinator",
+  "notices": "agreement under message delay",
+  "question": "What is the recorded convergence time for agreement as the number of nodes grows?"
+ },
+ {
+  "file": "harnesses/roles/content-curator-davila7.md",
+  "name": "Content Curator",
+  "notices": "stale or duplicated notes",
+  "question": "Which notes have not been updated in the longest time, and which duplicate another's content?"
+ },
+ {
+  "file": "harnesses/roles/content-marketer-davila7.md",
+  "name": "Content Marketer",
+  "notices": "search intent and publishing cadence",
+  "question": "Which pieces target the same query, and what is the date of each piece's last revision?"
+ },
+ {
+  "file": "harnesses/roles/content-marketer-wshobson.md",
+  "name": "Content Marketer (wshobson)",
+  "notices": "channel plan against effort",
+  "question": "How many pieces were published per channel, and which have no recorded result?"
+ },
+ {
+  "file": "harnesses/roles/context-manager-2.md",
+  "name": "Context Manager (davila7, agents)",
+  "notices": "who owns each shared fact",
+  "question": "For each shared fact, which agent last wrote it, and which others read an older copy?"
+ },
+ {
+  "file": "harnesses/roles/context-manager-3.md",
+  "name": "Context Manager (wshobson)",
+  "notices": "what is in the working window",
+  "question": "Which items in the context are never referenced by the task, and how many tokens do they take?"
+ },
+ {
+  "file": "harnesses/roles/context-manager.md",
+  "name": "Context Manager (davila7, agents) #2",
+  "notices": "old messages kept past usefulness",
+  "question": "Which context entries are older than the current task and still carried, and what drops when space runs out?"
+ },
+ {
+  "file": "harnesses/roles/context7-davila7.md",
+  "name": "Context7",
+  "notices": "syntax tied to library versions",
+  "question": "Which library calls in this code do not exist in the pinned version, according to its docs?"
+ },
+ {
+  "file": "harnesses/roles/coordinator-ruflo.md",
+  "name": "Coordinator",
+  "notices": "drift from the assigned goal",
+  "question": "Which actions in this run were outside the original task statement, and who approved them?"
+ },
+ {
+  "file": "harnesses/roles/cost-analyst.md",
+  "name": "Cost Analyst",
+  "notices": "tokens and cost by agent",
+  "question": "What did each agent spend, which model did it use, and which task consumed the most?"
+ },
+ {
+  "file": "harnesses/roles/cpp-pro-2.md",
+  "name": "Cpp Pro (wshobson)",
+  "notices": "RAII and resource lifetimes",
+  "question": "Which resources are acquired without a scope that releases them on every exit path?"
+ },
+ {
+  "file": "harnesses/roles/cpp-pro.md",
+  "name": "Cpp Pro (davila7)",
+  "notices": "template instantiation and move costs",
+  "question": "Which template or copy operations appear in hot paths, and what do profile counts show for them?"
+ },
+ {
+  "file": "harnesses/roles/critical-thinking-davila7.md",
+  "name": "Critical Thinking",
+  "notices": "assumptions stated as facts",
+  "question": "List each assumption in this file, and mark which has a test or source that could break it."
+ },
+ {
+  "file": "harnesses/roles/csharp-developer.md",
+  "name": "Csharp Developer",
+  "notices": "request pipeline and dependency injection",
+  "question": "Which controllers construct their own dependencies, and which endpoints have no integration test?"
+ },
+ {
+  "file": "harnesses/roles/csharp-mcp-expert.md",
+  "name": "Csharp Mcp Expert",
+  "notices": "tool schemas and transport",
+  "question": "Which MCP tools lack an input schema, a description, or a stated error result?"
+ },
+ {
+  "file": "harnesses/roles/csharp-pro.md",
+  "name": "Csharp Pro",
+  "notices": "nullable types and records",
+  "question": "Which fields are nullable but used without a check, and which types are mutable but treated as values?"
+ },
+ {
+  "file": "harnesses/roles/csharpexpert.md",
+  "name": "CSharpExpert",
+  "notices": "solution-wide project structure",
+  "question": "Which projects reference each other circularly, and which target frameworks differ across them?"
+ },
+ {
+  "file": "harnesses/roles/customer-success-manager.md",
+  "name": "Customer Success Manager",
+  "notices": "account health signals",
+  "question": "Which accounts show falling use with no logged outreach, and how long since each last contact?"
+ },
+ {
+  "file": "harnesses/roles/customer-support-davila7.md",
+  "name": "Customer Support",
+  "notices": "repeat questions in tickets",
+  "question": "Which questions appear in tickets more than three times and have no answer in the FAQ?"
+ },
+ {
+  "file": "harnesses/roles/customer-support-wshobson.md",
+  "name": "Customer Support (wshobson)",
+  "notices": "handoff to a human",
+  "question": "At what point does the bot hand off, and how many tickets bounced between bot and human?"
+ },
+ {
+  "file": "harnesses/roles/daa-specialist.md",
+  "name": "DAA Specialist",
+  "notices": "cognitive patterns that adapt",
+  "question": "Which adaptation rules fired, and did the measure they target improve afterwards?"
+ },
+ {
+  "file": "harnesses/roles/data-analyst-2.md",
+  "name": "Data Analyst (davila7, agents)",
+  "notices": "distribution shape and missingness",
+  "question": "What are the sample size, missing fraction and outlier count for each variable, before any test is run?"
+ },
+ {
+  "file": "harnesses/roles/data-analyst.md",
+  "name": "Data Analyst (davila7, agents) #2",
+  "notices": "dashboard numbers that match the source",
+  "question": "Which numbers on this dashboard differ from a recount of the underlying table?"
+ },
+ {
+  "file": "harnesses/roles/data-engineer-2.md",
+  "name": "Data Engineer (wshobson)",
+  "notices": "data freshness and idempotent loads",
+  "question": "If this pipeline ran twice on the same input, would the output stay the same, and where is that tested?"
+ },
+ {
+  "file": "harnesses/roles/data-engineer-3.md",
+  "name": "Data Engineer (ruflo)",
+  "notices": "price bar normalization and lookups",
+  "question": "How are missing bars, splits and time zones handled in the normalization step, and what row counts result?"
+ },
+ {
+  "file": "harnesses/roles/data-engineer.md",
+  "name": "Data Engineer (davila7)",
+  "notices": "transformation lineage and tests",
+  "question": "Which models have no test on key uniqueness or nulls, and which upstream tables feed them?"
+ },
+ {
+  "file": "harnesses/roles/data-ml-model-ruflo-2.md",
+  "name": "Data ML Model (ruflo)",
+  "notices": "hyperparameter search cost",
+  "question": "How many configurations were tried, on which validation data, and was the final score taken from that same data?"
+ },
+ {
+  "file": "harnesses/roles/data-ml-model-ruflo-3.md",
+  "name": "Data ML Model (ruflo) #2",
+  "notices": "a second copy of tuning logic",
+  "question": "Do the two copies of the tuning config produce different selected parameters on the same data?"
+ },
+ {
+  "file": "harnesses/roles/data-ml-model-ruflo.md",
+  "name": "Data ML Model",
+  "notices": "model versions and rollout",
+  "question": "Which model versions are deployed, what data trained each, and which has no rollback record?"
+ },
+ {
+  "file": "harnesses/roles/data-researcher.md",
+  "name": "Data Researcher",
+  "notices": "source provenance and collection date",
+  "question": "For each dataset, what is the origin, collection date, license, and count of records that failed validation?"
+ },
+ {
+  "file": "harnesses/roles/data-scientist-2.md",
+  "name": "Data Scientist (wshobson)",
+  "notices": "model fit versus inference claims",
+  "question": "Which fitted models report out-of-sample error, and which report only in-sample fit?"
+ },
+ {
+  "file": "harnesses/roles/data-scientist.md",
+  "name": "Data Scientist (davila7)",
+  "notices": "effect size, interval and correction count",
+  "question": "How many hypotheses were tested, and does each reported result state an interval and an adjusted threshold?"
+ },
+ {
+  "file": "harnesses/roles/database-admin-2.md",
+  "name": "Database Admin (wshobson)",
+  "notices": "replication, backup and restore tested",
+  "question": "When was a restore from backup last run, and how long did it take against the stated target?"
+ },
+ {
+  "file": "harnesses/roles/database-admin.md",
+  "name": "Database Admin (davila7)",
+  "notices": "backup schedule and failover",
+  "question": "Which databases have a backup with no recorded successful restore, and what is each recovery point gap?"
+ },
+ {
+  "file": "harnesses/roles/database-administrator.md",
+  "name": "Database Administrator",
+  "notices": "availability design and connection limits",
+  "question": "What happens to writes if the primary fails, and how many connections does it accept?"
+ },
+ {
+  "file": "harnesses/roles/database-architect-2.md",
+  "name": "Database Architect (wshobson)",
+  "notices": "entities, keys and growth",
+  "question": "Which tables lack a primary key or foreign key, and what growth per year is assumed?"
+ },
+ {
+  "file": "harnesses/roles/database-architect.md",
+  "name": "Database Architect (davila7)",
+  "notices": "normal forms and access patterns",
+  "question": "Which queries from the code cannot be served by the current tables without a scan or join across many rows?"
+ },
+ {
+  "file": "harnesses/roles/database-optimization-davila7.md",
+  "name": "Database Optimization",
+  "notices": "slow queries and missing indexes",
+  "question": "Which queries scan the most rows according to the plan output, and which have no index on their filter column?"
+ },
+ {
+  "file": "harnesses/roles/database-optimizer-davila7.md",
+  "name": "Database Optimizer",
+  "notices": "query plan versus actual rows",
+  "question": "Where do estimated rows differ most from actual rows in the plans, and what statistics were last refreshed?"
+ },
+ {
+  "file": "harnesses/roles/database-optimizer-wshobson.md",
+  "name": "Database Optimizer (wshobson)",
+  "notices": "index cost on writes",
+  "question": "Which indexes are never used by any query, and what do they cost per insert?"
+ },
+ {
+  "file": "harnesses/roles/database-specialist-2.md",
+  "name": "Database Specialist (ruflo, agents)",
+  "notices": "schema design against reads and writes",
+  "question": "Which tables are read far more than written or the reverse, and does their design reflect that ratio?"
+ },
+ {
+  "file": "harnesses/roles/database-specialist.md",
+  "name": "Database Specialist (ruflo, .claude)",
+  "notices": "schema changes and migrations",
+  "question": "Which schema changes in this folder have no migration file, and which migrations have no down step?"
+ },
+ {
+  "file": "harnesses/roles/ddd-domain-expert.md",
+  "name": "DDD Domain Expert",
+  "notices": "bounded contexts and shared words",
+  "question": "Which terms mean different things in two modules, and where is the translation between them written?"
+ },
+ {
+  "file": "harnesses/roles/debug-davila7.md",
+  "name": "Debug",
+  "notices": "reproduction steps and first bad commit",
+  "question": "Is there a minimal reproduction for this bug, and which commit first made it fail?"
+ },
+ {
+  "file": "harnesses/roles/debugger-davila7.md",
+  "name": "Debugger",
+  "notices": "the observed versus expected behavior",
+  "question": "What exact output was observed, what was expected, and where does the first difference appear?"
+ },
+ {
+  "file": "harnesses/roles/debugger-wshobson-2.md",
+  "name": "Debugger (wshobson) #2",
+  "notices": "the root cause rather than the symptom",
+  "question": "What evidence separates the stated root cause from three other candidate causes?"
+ },
+ {
+  "file": "harnesses/roles/debugger-wshobson.md",
+  "name": "Debugger (wshobson)",
+  "notices": "bisection and dependency changes",
+  "question": "Which dependency or code change between the last good and first bad state touches the failing path?"
+ },
+ {
+  "file": "harnesses/roles/declarative-agents-architect.md",
+  "name": "Declarative Agents Architect",
+  "notices": "declarative manifests and plugin schemas",
+  "question": "Which manifest fields fail the published schema, and which capabilities are declared but unconfigured?"
+ },
+ {
+  "file": "harnesses/roles/deep-researcher.md",
+  "name": "Deep Researcher",
+  "notices": "claims graded by evidence strength",
+  "question": "Does each claim carry an evidence grade, and how many rest on a single source?"
+ },
+ {
+  "file": "harnesses/roles/deepseek-architect.md",
+  "name": "Deepseek Architect",
+  "notices": "a model host's rule gates",
+  "question": "Which model names and routing rules does this config assume, and which are absent from the provider list?"
+ },
+ {
+  "file": "harnesses/roles/demonstrate-understanding-davila7.md",
+  "name": "Demonstrate Understanding",
+  "notices": "whether the reader can explain the code",
+  "question": "What question could a reader answer after this section that they could not before, and where is the answer?"
+ },
+ {
+  "file": "harnesses/roles/dependency-manager-2.md",
+  "name": "Dependency Manager (davila7, agents)",
+  "notices": "pinned versions and known advisories",
+  "question": "Which dependencies are unpinned, outdated, or listed with a known advisory, and when was the audit run?"
+ },
+ {
+  "file": "harnesses/roles/dependency-manager.md",
+  "name": "Dependency Manager (davila7, agents) #2",
+  "notices": "version conflicts and unused packages",
+  "question": "Which packages are imported nowhere, and which dependencies require incompatible versions of a shared one?"
+ },
+ {
+  "file": "harnesses/roles/deploy-with-verification-wshobson.md",
+  "name": "Deploy With Verification",
+  "notices": "test, build, deploy and live check ordering",
+  "question": "What live check ran after deploy, what did it observe, and where is the state doc updated with the result?"
+ },
+ {
+  "file": "harnesses/roles/deployer-davila7.md",
+  "name": "Deployer",
+  "notices": "post-deploy health checks",
+  "question": "After each deploy, which health probe was queried, and how long until it first answered?"
+ },
+ {
+  "file": "harnesses/roles/deployment-engineer-2.md",
+  "name": "Deployment Engineer (wshobson)",
+  "notices": "pipeline stages and promotion gates",
+  "question": "Which pipeline stages can be skipped, and what blocks promotion from staging to production?"
+ },
+ {
+  "file": "harnesses/roles/deployment-engineer.md",
+  "name": "Deployment Engineer (davila7)",
+  "notices": "declarative deploy state",
+  "question": "Does the declared state in the repository match the live state, and when was drift last checked?"
+ },
+ {
+  "file": "harnesses/roles/deployment-expert.md",
+  "name": "Deployment Expert",
+  "notices": "rollbacks and preview environments",
+  "question": "What is the documented way to roll back, and when was it last used successfully?"
+ },
+ {
+  "file": "harnesses/roles/design-system-architect.md",
+  "name": "Design System Architect",
+  "notices": "tokens and their naming",
+  "question": "Which values in components bypass the design tokens, and how many distinct raw colors and sizes exist?"
+ },
+ {
+  "file": "harnesses/roles/dev-backend-api-ruflo-2.md",
+  "name": "Dev Backend API (ruflo)",
+  "notices": "endpoint handler structure",
+  "question": "Which handlers lack input validation, error mapping, or a test of the failure path?"
+ },
+ {
+  "file": "harnesses/roles/dev-backend-api-ruflo-3.md",
+  "name": "Dev Backend API (ruflo) #2",
+  "notices": "remembered patterns repeated in handlers",
+  "question": "Which handlers were generated from a stored pattern, and do they differ from it in any field?"
+ },
+ {
+  "file": "harnesses/roles/dev-backend-api-ruflo.md",
+  "name": "Dev Backend API",
+  "notices": "variants of one handler pattern",
+  "question": "Of the variants of this API handler found in the folder, which is in use and which are dead?"
+ },
+ {
+  "file": "harnesses/roles/device-coordinator-ruflo.md",
+  "name": "Device Coordinator",
+  "notices": "device trust levels",
+  "question": "How is a device's trust tier computed, and which devices changed tier without a recorded reason?"
+ },
+ {
+  "file": "harnesses/roles/devops-engineer-2.md",
+  "name": "DEVOPS Engineer (davila7, agents)",
+  "notices": "build, image and rollout automation",
+  "question": "Which infrastructure steps are manual, and how long since the automation was last run end to end?"
+ },
+ {
+  "file": "harnesses/roles/devops-engineer.md",
+  "name": "DEVOPS Engineer (davila7, agents) #2",
+  "notices": "container images and pipeline caching",
+  "question": "Which images run as root, carry no version tag, or are rebuilt from scratch each time?"
+ },
+ {
+  "file": "harnesses/roles/devops-expert.md",
+  "name": "DEVOPS Expert",
+  "notices": "each phase of the delivery loop",
+  "question": "Which phase of plan, code, build, test, release, deploy, operate has no recorded artifact or owner?"
+ },
+ {
+  "file": "harnesses/roles/devops-incident-responder-davila7.md",
+  "name": "Devops Incident Responder",
+  "notices": "timeline of an outage",
+  "question": "In the incident timeline, what is the gap between first symptom, detection and mitigation?"
+ },
+ {
+  "file": "harnesses/roles/devops-troubleshooter-davila7.md",
+  "name": "Devops Troubleshooter",
+  "notices": "logs, metrics and traces for a failure",
+  "question": "Which log lines at the failure time show the first anomaly, and which component emitted them?"
+ },
+ {
+  "file": "harnesses/roles/devops-troubleshooter-wshobson.md",
+  "name": "Devops Troubleshooter (wshobson)",
+  "notices": "alerts and signal quality",
+  "question": "Which alerts fired most last month, and how many led to any action?"
+ },
+ {
+  "file": "harnesses/roles/dgx-spark-ops-engineer.md",
+  "name": "Dgx Spark Ops Engineer",
+  "notices": "driver, runtime and library version match",
+  "question": "Which driver, CUDA and library versions are installed, and which pairs are outside the supported matrix?"
+ },
+ {
+  "file": "harnesses/roles/diagram-architect.md",
+  "name": "Diagram Architect",
+  "notices": "diagram readability and fidelity",
+  "question": "Does every box and arrow in this diagram match a real module or call, and is any real dependency missing?"
+ },
+ {
+  "file": "harnesses/roles/diffblue-cover-davila7.md",
+  "name": "Diffblue Cover",
+  "notices": "unit tests generated for existing code",
+  "question": "Which methods have generated tests with no assertion on output, and what do the tests cover in lines?"
+ },
+ {
+  "file": "harnesses/roles/django-developer.md",
+  "name": "Django Developer",
+  "notices": "ORM queries and migration order",
+  "question": "Which views run queries inside loops, and which migrations alter tables used by running code?"
+ },
+ {
+  "file": "harnesses/roles/django-pro.md",
+  "name": "Django Pro",
+  "notices": "async views and background tasks",
+  "question": "Which tasks run inside the request, which in a queue, and what happens to a task that fails?"
+ },
+ {
+  "file": "harnesses/roles/docs-api-openapi-ruflo-2.md",
+  "name": "Docs API Openapi (ruflo)",
+  "notices": "spec parity with a second copy",
+  "question": "Does this spec match the other copy of the OpenAPI doc, and which paths appear in only one?"
+ },
+ {
+  "file": "harnesses/roles/docs-api-openapi-ruflo-3.md",
+  "name": "Docs API Openapi (ruflo) #2",
+  "notices": "pattern-learned spec generation",
+  "question": "Which spec fields were filled from a learned pattern rather than from the handler code?"
+ },
+ {
+  "file": "harnesses/roles/docs-api-openapi-ruflo.md",
+  "name": "Docs API Openapi",
+  "notices": "schema components and reused definitions",
+  "question": "Which schemas are defined inline more than once, and which referenced components do not exist?"
+ },
+ {
+  "file": "harnesses/roles/docs-architect.md",
+  "name": "Docs Architect",
+  "notices": "architecture explained from code",
+  "question": "Which design reasons in this doc are inferred from code and not recorded anywhere by the authors?"
+ }
+]
