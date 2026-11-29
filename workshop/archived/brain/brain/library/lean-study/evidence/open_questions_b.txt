@@ -1,0 +1,26 @@
+A. THINKING IN THE NEXT REQUEST (proxy)
+  request1.json assistant blocks sent back: []
+  request2.json assistant blocks sent back: [('thinking', 2025), ('tool_use', 280)]
+  call msgs 2 chars 20568 last usage {"input_tokens":2,"cache_creation_input_tokens":7836,"cache_read_input_tokens":9037,"output_tokens":518,"outpu
+  call msgs 4 chars 23090 last usage {"input_tokens":2,"cache_creation_input_tokens":556,"cache_read_input_tokens":16873,"output_tokens":262,"outpu
+B. WRITE TOOL: first writes against rewrites of the same path in one session
+  files 1693  first-write chars 7.99M  rewrite chars 4.04M  (34% of Write text is a rewrite)
+  by type: .py:5.1M .md:3.3M .tsv:1.9M .json:0.7M .txt:0.2M .tsx:0.1M .js:0.1M .html:0.1M
+  biggest: [('asks_typed_02.tsv', 2, 246), ('triage_02.tsv', 2, 147), ('triage_01.tsv', 2, 145), ('triage_03.tsv', 2, 133), ('asks_typed_01.part3.tsv', 4, 119)]
+C. HOOK BLOCKS, top reasons
+    98  hook error: [python C:/Users/Max/.claude/skills/escape-proof/scripts/escape_chec
+    68  hook error: [python C:/Autotrade/tv-guard/hooks/pre.py
+    35  hook error: [python C:/Autotrade/skill-library/escape-proof/scripts/escape_check
+    22  blocked
+    18  hook error: [python C:/Autotrade/skill-library/token-thrift/usage_hooks.py read
+    16  hook error: [python C:/Users/Max/.claude/skills/token-thrift/usage_hooks.py read
+    12  hook error: [python \
+D. RESTARTS INSIDE A MAIN SESSION: how big
+  167 restarts, median 71k: {'80k+': 15, 'under 30k': 10, '30-50k': 4, '50-80k': 138}
+  the 50k+ ones cost $99 just to write
+  billed $1055, no-change run $1121
+  every restart at most 25k: saves +10.6%
+  every restart at most 35k: saves +8.5%
+  every restart at most 45k: saves +6.4%
+  every restart at most 60k: saves +3.4%
+  since auto-compact went off (10-31 05:05Z), restarts in main: 4
