@@ -1,6 +1,6 @@
 {
   "name": "race-all",
-  "for": "Contest entry (2026-11-24), one question: Everything at once: lean-deep's pieces, the helper tool, the four saving languages. Does more still save, or does the load cost more than it buys? Judged by the bench against bare and lean-long; not measured yet.",
+  "for": "Contest entry (2026-11-24), one question: Everything at once: lean-deep's pieces, the helper tool, the four saving languages. Does more still save, or does the load cost more than it buys? Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.307 (0.274-0.350) over 5 runs, 5/5 right, -31% against bare. Every run under every bare run. Not apart from lean-long.",
   "pieces": [
     "deny.base",
     "tools.lean",

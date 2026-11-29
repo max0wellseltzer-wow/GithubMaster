@@ -1,6 +1,6 @@
 {
   "name": "race-early",
-  "for": "Contest entry (2026-11-24), one question: lean-long compacting at 70%: the lever lean-long left out because each compaction rebuilds the cache. Judged by the bench against bare and lean-long; not measured yet.",
+  "for": "Contest entry (2026-11-24), one question: lean-long compacting at 70%: the lever lean-long left out because each compaction rebuilds the cache. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.270 (0.249-0.314) over 5 runs, 5/5 right, -40% against bare. Every run under every bare run. Not apart from lean-long.",
   "pieces": [
     "deny.base",
     "tools.lean",

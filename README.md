@@ -88,7 +88,7 @@ Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, writ
 | `checks/` | gives a verdict before a session ends |
 | `kits/` | adds a tool |
 | `stacks/` | names a list of pieces; `applyGHM.py <repo> <stack>` installs one and records it in the workspace |
-| `presets/` | a whole way of working in one `<preset>.json`: its pieces, limits and steps, fixed together. `presets/presetGHM.py list` shows them; `apply <preset> <repo>` installs one or changes nothing. `use/` holds the ways of working, `experiments/` the bench arms; the next table says which preset fits which situation |
+| `presets/` | a whole way of working in one `<preset>.json`: its pieces, limits and steps, fixed together. `presets/presetGHM.py list` shows them; `apply <preset> <repo>` installs one or changes nothing. `use/` holds the ways of working, `experiments/` the bench arms. Measured picks (2026-11-24 contest, each preset's own line says its result): a person in the session `lean-long`; many questions in one session `lean-talk`; a run nobody pauses in (bench, loop, scheduled) `lean-short`; the next table says which preset fits which situation |
 | `practices/` | Max's own words on ways of working no hook can enforce |
 
 ### The kit groups

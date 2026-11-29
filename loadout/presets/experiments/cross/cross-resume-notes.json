@@ -1,6 +1,6 @@
 {
   "name": "cross-resume-notes",
-  "for": "Hybrid contest entry (2026-11-24), crossed from race-resume x race-sutra x race-longrun. It tests: work that stops and resumes: a packet written by code, a told compaction, and Claude's own notes written short. Built before its parents' round 1 was read; not measured yet.",
+  "for": "Hybrid contest entry (2026-11-24), crossed from race-resume x race-sutra x race-longrun. It tests: work that stops and resumes: a packet written by code, a told compaction, and Claude's own notes written short. Built before its parents' round 1 was read. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.338 (0.338-0.338) over 1 run, 1/1 right, -24% against bare. A lead only: 1 run.",
   "pieces": [
     "tools.lean",
     "packet.state",

@@ -1,6 +1,6 @@
 {
   "name": "race-denytools",
-  "for": "Contest entry (2026-11-24), one question: deny.tools against tools.lean: the other tool cut, with the same savers beside it. Judged by the bench against bare and lean-long; not measured yet.",
+  "for": "Contest entry (2026-11-24), one question: deny.tools against tools.lean: the other tool cut, with the same savers beside it. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.395 (0.395-0.395) over 1 run, 1/1 right, -12% against bare. A lead only: 1 run.",
   "pieces": [
     "deny.base",
     "deny.tools",
