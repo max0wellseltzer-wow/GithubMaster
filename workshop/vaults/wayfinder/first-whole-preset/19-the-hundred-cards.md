@@ -218,7 +218,7 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | 89 | `lift.decider` | built 2026-11-24; 193 bytes a prompt; on 7 real transcripts 5 sessions that edited without a falsifier would be sent back once. Fixed: caches and ignored files are no change; backticked, bullet and bold falsifier forms read |
 | 88 | `lift.changed` | built 2026-11-24; brain skill-library copy: one test a changed module, median 0.7 s against 24.8 s for all 21. Fixed: commits not yet pushed and `from pkg import mod` are seen |
 | 50 | `recall.sugram` | built 2026-11-24; experiment 04's gain did not appear on real notes: right passage first 26 vs 24 plain (72 questions), 27 vs 26 (36 free); in context 28 vs 28 and 26 vs 28 |
-| 44 | `recall.focus` | built 2026-11-24; 28/36 vs 31/36 for the whole 79k-token memory (brain handoffs, sonnet judge): kill test met; contexts 1,086 to 1,206 tokens. Fixed: thread-safe, subfolder cwd, BOM and bad input exit 0 |
+| 44 | `recall.focus` | built 2026-11-24; 28/36 vs 31/36 for the whole 79k-token memory (brain handoffs, sonnet judge): 3 below, so the kill test FIRES (it dies at 2 or more below; "kill test met" here before 2026-11-28 was wrong, see ticket 33); contexts 1,086 to 1,206 tokens. Fixed: thread-safe, subfolder cwd, BOM and bad input exit 0 |
 | 46 | `recall.situate` | built 2026-11-24; 16 misses vs 19 bare on 72 blind questions; 5 one-way, not separable; on today's loadout/ 15 bare, 11 situated |
 | 45 | `recall.edges` | not built: experiment 03 found no support for the best passage at both ends |
 | 35 | `index.hash` | built 2026-11-24; its list equals `git diff --name-status` on brain and this repo; 0.16 s a check. Fixed: symlinks as links, the record never lists itself, root-anchored. Python only |
@@ -489,6 +489,8 @@ Checks run on them here, each by a command, none from memory:
   ARMED here. As worded, the card dies. This session's reading, not Max's: the wording was wrong, not the piece. The
   two answer different questions (does the hook fire on its waste and hold its fire; does firing pay), and a saver
   can do the first and fail the second, which is what these rows show. Keep or cut is Max's.
+- 2026-11-28 (Max's ruling, wave-3 session, Part A): `--armer` is kept. Its kill test is now: "dies if it ever reads
+  ARMED for a hook that a live session shows not firing". The 2026-11-24 wording above stays as it was written.
 - `--paired` on the real rows (`lean-long` against `bare`, `race-all` against `bare`): TIE on every sheet, and it can
   be nothing else: every task of this map is ONE question, and no split of fewer than 6 questions that part two arms
   can be a WIN. So today no row can show that a piece raised or lowered quality. That is the same gap ticket 18
@@ -510,6 +512,27 @@ Wave 1 is built. Still owed on it:
 - the headroom task: a first candidate is built (2026-11-27, `headroom-task/`, its README has the numbers): six changes
   to `loadout/usageGHM.py`, one a turn, scored by `checks`; `--refs` and `--keep` both pass on it. It is not at 3 in 10:
   bare haiku was RIGHT in 6 of 10 sittings (45 of 60 checks), bare sonnet in 3 of 3. A harder sheet is still owed.
+
+- 2026-11-28 (wave-3 session, Part A; Max's rulings): card 007's floor is now Max's: "the published warm price is never
+  more than 10% above the input side the next request is billed" (the 5% floor above stays as written). `budget_meter.py
+  --check <transcript>` measures it: on this session's transcript (the only one on this machine, one model, fable-5-2)
+  381 pairs priced, 53 broke the 10% floor (13.9%), median ratio 0.92, worst 2.92. The floor is still not met on that
+  transcript; nothing was tuned to it. Card 004 (`--armer`) is kept with Max's kill test: "dies if it ever reads ARMED
+  for a hook that a live session shows not firing". The layer contract is built, first layer only: `budget.meter`
+  publishes `.claude/layers/price.json` (its state file stays), and `settings_merge.layer(repo, role)` is the shared
+  reader, with a selftest. Not built: the proof, night and codebook layers.
+- 2026-11-28 (wave 3, ticket 24): card 24 `cache.edit` built (`loadout/kits/limit/cache/cache.edit/`): OPEN, its trigger
+  set is empty in both repos (0 of 15 real edits named). Cards 6 and 54 are SAVES-KNOWN (`memory.changelog`), card 75
+  SAVES-KNOWN (`packet.handbrief`), card 23 COSTS (22-cards), card 87 UNMEASURABLE (its `cage.py` is not on this machine).
+  Cards 7, 27 OPEN, not built. Cards 36, 37, 55, 71 built earlier, OPEN (no usage row). Card 62 SAVES-KNOWN. Tally in
+  `24-cards-wave-3.md`.
+- 2026-11-28 (wave 4, tickets 33 and 34): 14 cards classed. Built: card 28 `route.card` (`loadout/kits/find/route/route.card/`),
+  card 39 `index.sessions` (`loadout/kits/find/index/index.sessions/`), card 56 `memory.cloud`
+  (`loadout/kits/remember/memory/memory.cloud/`); bench measure `workshop/bench/repeatsGHM.py` for card 63. Selftests of
+  cards 64 and 88 made harder. Cards 81, 82 not built: they need a `sleep` kit family (Max's decision). Tally:
+  SAVES-NEW 0, UNMEASURABLE 6 (9, 10, 56, 81, 82, 88), OPEN 8 (8, 28, 38, 39, 44, 45, 63, 64). No paid run.
+- 2026-11-28 (tickets 26, 27, 35): the long task on fable, bare against `lean-long`, 3 v 3: all right, ranges overlap
+  (a lead). A harder sheet of 112 checks: bare fable 112 of 112. Fable has no headroom on these tasks; haiku misses 4 to 9%.
 
 ### Corrections to what is written above (2026-11-24, after a third second reading: 31 faults, 20 of 53 planted bugs missed)
 

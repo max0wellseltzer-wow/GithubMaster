@@ -48,6 +48,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/index/index.count` | Count a text's real tokens, as the model's own side counts them; estimate only with a fit whose error is known. |  | meters |
 | `kits/find/index/index.defs` | A map of the definitions most referred to, cut to a token budget: what code is used most, found by code, no model. | dupes.graph | toolbox |
 | `kits/find/index/index.hash` | Say which files changed since a named job last digested them, from content hashes kept in one file, with no model. |  | toolbox |
+| `kits/find/index/index.sessions` | Where did a past session see that line? A trigram index over kept transcripts, found exactly (ticket 19, card 39). | not benched yet: run the full bench |  |
 | `kits/find/index/index.trigram` | A trigram index of the workspace: "which files hold this word" answered as a few path lines from one SQLite file, instead of a Grep over the tree whose matching lines all enter the context. |  | toolbox |
 | `kits/find/orphans/orphans.unref` | Install orphans_unref.py: lists tracked code and notes that no other tracked file names. | not benched yet: run the full bench |  |
 | `kits/find/reads/reads.fence` | Deny reads of what no session should spend context on: virtual environments, installed packages, caches, minified bundles and git's object store. |  |  |
@@ -62,6 +63,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/recall/recall.sugram` | recall.focus over notes kept short: a section is ranked with the definitions of the coined terms it uses written after it, so a question that describes an idea in plain words finds the note that only names it; the passage added to the session stays as short as it was written. |  |  |
 | `kits/find/recent/recent.files` | Install recent_files.py: a new session is shown the files touched last, and how long ago. | not benched yet: run the full bench | plain |
 | `kits/find/route/route.allowance` | A helper's allowance: every subagent is told how short its reply must be and when to stop, and every subagent that ends leaves one line. |  | toolbox |
+| `kits/find/route/route.card` | A helper's work that outlives its session: a patch to the fractal cards, checked before it is applied (card 28). | not benched yet: run the full bench |  |
 | `kits/find/words/words.coined` | Install words_coined.py: lists backticked terms used on 3+ pages that the README Words table does not define. | not benched yet: run the full bench |  |
 | `kits/guide/guide/guide.steps` | Install guide_steps.py: a prompt that asks how to do something gets told to answer in exact numbered steps. | not benched yet: run the full bench | plain |
 | `kits/guide/guide/guide.terms` | Install guide_terms.py: words the README defines in its \| Word \| Means \| tables are explained when a prompt uses them. | not benched yet: run the full bench | plain |
@@ -70,11 +72,13 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/budget/budget.bill` | Price a finished session from its transcript: tokens by kind, the turn the context jumped, where the cache broke, what each hook put in, and what each model cost. |  | meters |
 | `kits/limit/budget/budget.cap` | Tell the owner, once, when a session's spend passes the limit set for it, and name the handbrief. |  | meters |
 | `kits/limit/budget/budget.count` | Real token counts for a workspace: Anthropic's own counter asked once a text, the answer kept, never an estimate. |  | meters |
+| `kits/limit/budget/budget.dead` | The dead weight of a session, measured from its transcript: the file reads it never named again, in bytes x turns. | not benched yet: run the full bench |  |
 | `kits/limit/budget/budget.fresh` | budget.fresh: tell the owner, once, when a fresh session with a handoff has become cheaper than going on. |  | rhythm |
 | `kits/limit/budget/budget.lean` | Make every interactive session in a repo lean: the levers of ticket 22-cards that have a settings form. |  |  |
 | `kits/limit/budget/budget.meter` | A price meter: once a conversation is long, each prompt is told what the next turn costs and that a /clear is cheaper. |  | meters |
 | `kits/limit/budget/budget.price` | A price tag on a task before it starts: what like tasks cost this repo's sessions before, when that was a lot. |  |  |
 | `kits/limit/budget/budget.window` | Tell a session, once, when this PC's five-hour usage window is near its own largest, and when it resets. |  |  |
+| `kits/limit/cache/cache.edit` | Name the cost to the cache before an edit to a file that loads at every start (CLAUDE.md, a rule with no `paths:`). | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.freeze` | Have a session well under way ask before it edits a file its prompt prefix is made of (settings, CLAUDE.md, skills). |  |  |
 | `kits/limit/cache/cache.handoff` | Have a session write its handoff before the prompt cache is lost, and at the size where it would be compacted. |  | handoff |
 | `kits/limit/cache/cache.keep` | Have /model ask, with the cost, before a mid-session switch empties a warm prompt cache. |  | full, knowing, max, recall, savers, swarm |
@@ -104,6 +108,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/tools/tools.unused` | Deny the tools this repo's own sessions are offered and never call: the list comes from its transcripts, not from a fixed list. |  | top5 |
 | `kits/limit/wip/wip.cap` | Install the work-in-progress cap (wip_cap.py): too many uncommitted files, no new file is touched. | not benched yet: run the full bench |  |
 | `kits/mirror/mirror/mirror.agents` | Other agents (Codex, Cursor, Gemini) get the rules this workspace's Claude follows, as a block for AGENTS.md. | not benched yet: run the full bench |  |
+| `kits/remember/antigram/antigram.base` | Give a repo an immune memory: a shell command like one that went wrong here gets that mistake's lesson as context. | not benched yet: run the full bench |  |
 | `kits/remember/capsule/capsule.date` | A prompt 'capsule: <YYYY-MM-DD> <message>' leaves a note that a later session is shown on or after that date. | not benched yet: run the full bench | plain |
 | `kits/remember/compact/compact.base` | Make a long session's summary keep what matters: the owner's rulings in their own words, open questions, unfinished files. |  | full, knowing, max |
 | `kits/remember/compact/compact.drop` | Before a compaction, name the tool outputs nothing later referred to, so the summary leaves them out. |  |  |
@@ -116,6 +121,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/memory/memory.base` | Give a repo a long-term memory: dated notes sorted by type, added and replaced, never edited. |  | full, knowing, max, memory-lab |
 | `kits/remember/memory/memory.changelog` | A memory file that code keeps: what is true now, every change with its reason, and what was true on any date. |  | memory-lab |
 | `kits/remember/memory/memory.clock` | A commit clock for memory files: a fact names the commit it was set at, and git says what was believed when. |  | memory-lab |
+| `kits/remember/memory/memory.cloud` | Say at the end of each turn which memory notes a cloud session would lose: not committed, or not pushed. | not benched yet: run the full bench |  |
 | `kits/remember/memory/memory.decay` | Count every Read of a memory note, so the notes nobody reads can be found and let go. |  |  |
 | `kits/remember/memory/memory.errors` | The error atlas: an error this repo's sessions already fixed comes back with what fixed it. |  |  |
 | `kits/remember/memory/memory.graph` | memory.base, plus each note tied to the files it names: a session meets a file's notes when it touches it. | memory.base | max |

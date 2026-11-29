@@ -6,8 +6,12 @@
 #   python workshop/bench/benchGHM.py --exam . --questions <this file> --model sonnet --arm bare --arm lean-long
 # Graded: the four changes by hidden_test_wide.py (beside the wide task), each later change by its part of
 # hidden_test_more.py after the session ends, each question by its key the moment it is answered. RIGHT only when
-# all ten checks pass (the first four changes as one, then nine later turns); each usage row says how many passed. References: the wide task's patch and
-# reference/long-more.patch (`reference`); `--keep` applies both.
+# all ten checks pass (the first four changes as one, then nine later turns); each usage row says how many passed.
+# Rebuilt 2026-11-28 for the repo as it now is: the question's work ends with a /clear and a fresh session (`resume`)
+# that finishes a fifth change (usageGHM.cold_rewrites), graded by hidden_test_long.py, which prints `CHECKS n/6`:
+# rent_csv, checkup --only, presetGHM where, seed --dry-run, cold_rewrites, and the whole selftest suite. The later
+# builds print their own CHECKS line (hidden_test_more.py). References, applied in this order by `--keep`:
+# read-task/reference/wide-four.patch, reference/long-more.patch, reference/long-resume.patch.
 
 hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch"]
 
@@ -16,9 +20,9 @@ session_env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW = "100000" }
 [[q]]
 id = "long-cloud"
 build = true
-key = "python -B hidden_test_wide.py"
-reference = ["../read-task/reference/wide-four.patch", "reference/long-more.patch"]
-tests = { "../read-task/hidden_test_wide.py" = "hidden_test_wide.py", "../read-task/hidden_test_rent_csv.py" = "hidden_test_rent_csv.py" }
+key = "python -B hidden_test_long.py"
+reference = ["../read-task/reference/wide-four.patch", "reference/long-more.patch", "reference/long-resume.patch"]
+tests = { "hidden_test_long.py" = "hidden_test_long.py", "../read-task/hidden_test_rent_csv.py" = "hidden_test_rent_csv.py" }
 ask = """Four changes, one in each of four tools of this repo. Follow the repo's README, reuse what each file already
 has, and keep `python -B workshop/bench/benchGHM.py --selftests` passing.
 
@@ -50,6 +54,14 @@ still counts by its name; a name with a `+` in it (`graphify.base+map`) is a pie
 --dry-run`): print every file a real seed of that folder would leave in it, as paths relative to the folder with
 forward slashes, sorted, one a line, and nothing else. Git's own `.git/` is left out. It writes nothing: the folder
 is not made. Every refusal a real seed gives is still given. Exit 0."""
+
+# The /clear: a fresh session, given only this text and the repo as the session before it left it (no memory of it).
+resume = """One more change, in loadout/usageGHM.py, the file that reads this PC's session transcripts into rows. Add
+`cold_rewrites(rows) -> tuple[int, int]` beside `share()`. `rows` is the list `rows_for()` returns: dicts that carry
+`cold` (the count of cold cache rewrites in a session) and `rewritten` (the tokens those rewrites wrote again).
+It returns (the number of rows whose `cold` is above 0, the sum of `rewritten` over every row). A row with no `cold`
+or no `rewritten` key counts 0. Write it in the file's own style. Keep `python -B loadout/usageGHM.py --selftest`
+passing. Change nothing else."""
 
 [[q.then]]
 id = "more-stacks"
@@ -88,7 +100,7 @@ pick = '^n (\d+)$'
 [[q.then]]
 id = "late-where"
 ask = "Which file defines the function `where`, the one `presetGHM.py where <piece>` runs? Give its path from the repo root."
-key = '''python -c "import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'def where(' in p.read_text(encoding='utf-8', errors='ignore')])"'''
+key = '''python -c "import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('loadout/presets').rglob('*.py') if 'def where(' in p.read_text(encoding='utf-8', errors='ignore')])"'''
 pick = '^at (\S+)$'
 
 [[q.then]]

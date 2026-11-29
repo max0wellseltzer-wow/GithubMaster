@@ -1,0 +1,345 @@
+"""The panel for presets: twelve slots a preset should fill, and for each preset in loadout/presets/use/ what fills each one.
+
+    python -B workshop/bench/panelGHM.py            # the panel: a matrix, then what fills each slot, per preset
+    python -B workshop/bench/panelGHM.py --selftest
+
+The Inspiration Library's first protocol (workshop/vaults ... inspiration-library.md, P1): a design has a dozen
+slots, and "an empty slot is a forgotten component". Here a slot is a thing a preset should have an answer for,
+and a preset fills it with a piece (its installer's name, from loadout/) or a setting (an environment variable or a
+settings key in its JSON). A slot with nothing in the preset is EMPTY. The panel REPORTS: it never fails a preset.
+
+Ten slots come from the list Max gave (2026-11-28). Two are added so the panel has twelve, as the protocol does:
+slot 11 (one goal kept) and slot 12 (spend measured and capped). They are the session's own choice, not Max's.
+
+How a piece fills a slot: the PIECE table below places every piece folder under loadout/ (it reads each piece's
+docstring and its group, see the comment beside each line). A piece with `[]` is placed outside the twelve on
+purpose, with the reason beside it. The selftest fails when a piece folder exists that the table does not name, when
+the table names a piece that does not exist, or when a preset uses an environment variable or settings key the table
+does not place. A `--on` plugin fills a slot only when PLUGIN places it; `--off` fills nothing.
+
+Limits: the placements are judgment from each piece's own words, not a measurement. A piece can fill more than one
+slot. The panel says what a preset SETS, not whether the piece works (the bench says that).
+"""
+
+from __future__ import annotations
+
+import sys
+from collections import Counter
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]                       # the repo: workshop/bench/ -> repo
+sys.path.insert(0, str(ROOT / "loadout" / "presets"))
+import presetGHM       # noqa: E402  presets(): every preset file, by its name
+import settings_merge  # noqa: E402  LOADOUT: the loadout folder, where every piece's install.py is
+LOADOUT = settings_merge.LOADOUT
+PRESETS = LOADOUT / "presets" / "use"
+
+SLOTS = {
+    1: "what shrinks the start",
+    2: "what limits reads",
+    3: "what shortens tool output",
+    4: "what cuts turns",
+    5: "what keeps the cache",
+    6: "what carries memory across a /clear",
+    7: "what shortens what Claude writes",
+    8: "which model does which step",
+    9: "what proves an answer before the session stops",
+    10: "what happens when the session gets long",
+    11: "what keeps one goal (added: the twelve-slot protocol)",
+    12: "what measures and caps spend (added: the twelve-slot protocol)",
+}
+
+# piece folder name -> slots it fills. [] = placed outside the twelve, on purpose (the reason is the comment).
+PIECE = {
+    # checks/: run before a session ends
+    "doctor.base": [],            # says whether a workspace's pieces work; a setup fault, not an answer
+    "dupes.clones": [9],          # check: nothing in the repo exists twice, before the session ends
+    "dupes.hooks": [],            # finds a hook registered twice; a setup fault
+    "gate.base": [9],             # the gate: config/checks.txt must pass before a session ends
+    "rebuild.island": [9],        # check: new code joined to the code already there
+    "rebuild.judge": [9],         # check: a small model says whether new code redoes an existing job
+    "sweep.project": [9],         # check: no new file outside the layout, at the end
+    # guards/: refusals and hooks on the tools
+    "antigram.base": [4],         # a command like a past mistake gets its lesson as context: the repeat turn is not spent
+    "breaker.trip": [4],          # refuses a command that failed the same way three times: no wasted turns
+    "dupes.graph": [9],           # refuses a second copy before it is written
+    "herdr.verbs": [],            # keeps helper terminals from being driven unasked; permission, not a slot
+    "layout.project": [9],        # refuses a file outside the project layout
+    "loop.cycle": [4],            # refuses an edit that puts a file back into bytes it held: a loop cut short
+    "rebuild.notice": [9],        # tells the owner when code is a rebuild
+    "rules.base": [9],            # two guards that cost nothing while nothing is wrong
+    # kits/find/: locate and read less
+    "fractal.base": [2],          # one small card at every scale: a question costs cards, not files
+    "fractal.herdr": [2],         # one subtree out, one card back: a helper reads one subtree
+    "fractal.obsidian": [],       # the same cards as an Obsidian vault folder: a view for the owner
+    "fractal.rules": [2, 4],      # a folder's card arrives when a file in it is first touched: a turn saved
+    "graphify.base": [2],         # the code graph kept true at start
+    "graphify.base+map": [2],     # the map of what exists, printed at start: find without reading
+    "graphify.base+repos": [2],   # the graph across repos
+    "graphify.cloud": [2],        # graphify's MCP server for cloud sessions: queries, not files
+    "graphify.nomcp": [1],        # the graph without its MCP server: its tool schemas stay out of the start
+    "index.bloom": [3],           # a line already in this context is not given again
+    "index.chunk": [3],           # a text stored once by content, kept by hash
+    "index.cold": [2],            # folders nobody has touched in a year are kept out of searches
+    "index.count": [12],          # counts a text's real tokens: the meter, not a guess
+    "index.defs": [2],            # the most-referred definitions, cut to a budget
+    "index.hash": [2],            # which files changed since a job last digested them
+    "index.trigram": [2],         # which files hold these words, answered as paths
+    "reads.fence": [2],           # reads of what no session should read (venvs, caches) are denied
+    "reads.once": [2],            # a file read again, unchanged, costs a line
+    "reads.outline": [2],         # a whole read of a big file is its outline
+    "reads.search": [2],          # a Glob or Grep asked again costs a line
+    # kits/find/recall, route: what a session looked for, what it knew
+    "recall.absent": [2],         # what was searched for and not found, so it is not searched again
+    "recall.focus": [6],          # memory passages matching the prompt, after a /clear as well
+    "recall.ledger": [6],         # what was read and edited, given back after a /clear or compaction
+    "recall.situate": [6],        # memory sections that say where they sit
+    "recall.sugram": [7],         # terse notes found by meaning: written short, read whole
+    "route.allowance": [8],       # a helper's allowance: which helper may spend how much
+    # kits/limit/budget: the meter, the caps, the cheaper start
+    "budget.bill": [12],          # the bill of one finished session, from its transcript
+    "budget.cap": [12],           # a Stop hook: the session passed its spending limit
+    "budget.count": [12],         # real token counts from Anthropic's counter
+    "budget.dead": [10, 12],      # file reads never named again, in bytes x turns carried: what a long session pays for
+    "budget.fresh": [10],         # a Stop hook: a fresh session has become cheaper than going on
+    "budget.lean": [8],           # one headless run with the lean stack: a helper of the cheap kind
+    "budget.meter": [12],         # the price of the next turn
+    "budget.price": [12],         # a price tag on a task before it starts
+    "budget.window": [12],        # the five-hour usage window
+    # kits/limit/cache
+    "cache.handoff": [5, 10],     # a handoff written before the cache is lost, at the size where it would compact
+    "cache.keep": [5],            # asks before a model switch throws a warm cache away
+    "cache.lint": [5],            # exits 1 when a session's start changes from one start to the next
+    "cache.probe": [5],           # how much of a start was read from a cache
+    # kits/limit: deny, goal, plugins, run, skills, subagents, tools
+    "deny.base": [],              # rules for what cannot be taken back: a safety, not a slot
+    "deny.tools": [1],            # denies the tools a repo never calls: their schemas leave every request
+    "goal.line": [11],            # one goal, said once and kept through compaction
+    "plugins.lean": [1],          # switches off plugins a repo has no use for: their skill lists stop loading
+    "plugins.on": [],             # switches plugins on; the slot depends on the plugin, see PLUGIN below
+    "run.lean": [8],              # a headless run that starts small: the cheap model does the step
+    "skills.base": [1],           # SessionStart hook for skills: the listing is kept small
+    "skills.cap": [2],            # a skill's body small enough to read whole
+    "skills.forced": [7],         # the forced saving languages' rules, every session
+    "skills.harness": [1],        # one harness on a workspace, costing nothing until needed
+    "skills.lang": [7],           # the saving languages become skills a session can use by name
+    "skills.shelf": [1],          # takes skills a repo never uses out of the listing
+    "skills.skeleton": [1, 7],    # the Skeleton output style: the long built-in instructions out, five rules in
+    "subagents.base": [8],        # tells a subagent what the session that started it was told
+    "subagents.lean": [8],        # two helper types that start small: the helper's cheap model
+    "tools.connectors": [1],      # connectors a repo never calls leave its sessions
+    "tools.core": [1],            # only the core tools are left in a repo's sessions
+    "tools.lean": [1],            # the built-in tools long coding work never calls are taken out
+    "tools.unused": [1],          # the tools a repo is offered and never calls are denied
+    # kits/remember/compact: what happens when the session gets long
+    "compact.base": [10],         # what the summary of a long session must keep
+    "compact.drop": [10],         # dead tool outputs named before a compaction
+    "compact.indra": [10],        # the summary written as an indra memory
+    "compact.probe": [10],        # what a session cannot recall after a compaction or /clear
+    "compact.rejected": [6],      # ideas turned down, kept through compaction and /clear
+    "compact.seal": [10],         # one line telling the owner to /clear at a mark
+    "compact.window": [10],       # compacts a long conversation near 270,000 tokens
+    # kits/remember/memory: long-term memory, loaded at start
+    "memory.base": [6],           # one dated note per thing remembered
+    "memory.changelog": [6],      # a memory file with what is true now and every change
+    "memory.clock": [6],          # the commit at which each fact became true
+    "memory.decay": [6],          # notes nobody reads are let go
+    "memory.errors": [6, 4],      # an error already fixed comes back with the fix: no hunt, no turns
+    "memory.graph": [6],          # memory notes tied to the files they name
+    "memory.indra": [6],          # a memory file in indra form, checked by code
+    "memory.recipes": [6, 4],     # a task solved here leaves its recipe, given to a like prompt
+    "memory.tiers": [1, 6],       # which memory is loaded at every start, and how big
+    # kits/remember: obsidian, packet, savepoint, shutdown, templates
+    "obsidian.base": [6],         # SessionStart: what this vault is for
+    "obsidian.base+canvas": [6],  # the repo drawn for Obsidian from the graph
+    "obsidian.base+dash": [6],    # dashboards over the notes' header blocks
+    "packet.delta": [6],          # the delta chain of commit ranges, read from its tail
+    "packet.handbrief": [6],      # what a /clear gives back, under 600 tokens
+    "packet.receipts": [9],       # before a new session trusts the packet, each line is made again from source
+    "packet.state": [6],          # the state packet, written at each reply's end, given back after /clear
+    "savepoint.prompt": [],       # a savepoint of the tree at each prompt: an undo, not a proof or a slot
+    "shutdown.stub": [6],         # the shutdown ritual, run by a hook: the work is written down before leaving
+    "shutdown.stub+ask": [6],     # the shutdown ritual plus one question: what is open
+    "templates.base": [],         # note templates: a form for notes, not a carried memory
+    # kits/shrink: caveman (writing), rtk and trim (tool output)
+    "caveman.core": [7, 5],       # caveman made constant by a hook: the start stays the same, so the cache holds
+    "caveman.gate": [7],          # caveman only where a person reads
+    "caveman.later": [7],         # caveman once a session is long
+    "caveman.sub": [7, 8],        # caveman for helpers: a helper's final report in fragments
+    "rtk.base": [3],              # a shell command's output shortened by a PreToolUse hook
+    "trim.blob": [3],             # unreadable lines reach the session as a tag and a path
+    "trim.checkline": [7],        # a check line for a compressed note
+    "trim.diff": [2, 3],          # a file read again after it changed comes back as its diff
+    "trim.echo": [3],             # a shell output that only echoes the session's command: one line
+    "trim.install": [3],          # a package install that worked: one line
+    "trim.novel": [3],            # only the new lines of a shell output
+    "trim.paths": [3],            # paths shown relative to the working folder
+    "trim.pointer": [3],          # a long shell output goes to a file; the session gets its head, tail and path
+    "trim.predict": [9],          # a command that says what it expects, and gets it: checked by the command itself
+    "trim.quiet": [3, 9],         # the repo's checks print one line when they pass
+    "trim.same": [3],             # the same output again: one line
+    "trim.shell": [2, 3],         # a whole big file through the shell reaches the session as its outline
+    # kits/test: bisect, ledger, lift, stop, tests
+    "bisect.gallop": [4, 9],      # the commit that broke a command, found in one call
+    "ledger.cite": [9],           # a number that names its row says what the row says
+    "ledger.record": [9],         # the ledger of runs: a test run and what was decided from it
+    "ledger.warm": [12],          # did every arm start equally warm (a bench check)
+    "lift.changed": [9],          # the tests of what changed pass
+    "lift.decider": [9],          # the cheapest falsifying test named before a change, run before the reply ends
+    "stop.decider": [4, 9],       # when the checks just passed, say once that the work may be done
+    "tests.autotest": [9],        # a hook that runs the tests of what changed
+    "tests.prefetch": [4],        # failing lines and their files handed over at start: no turns spent finding them
+    "tests.syntax": [4, 9],       # an unparsable file is said at once, in the same turn
+}
+
+# environment variables and settings keys a preset sets -> slots
+ENV = {
+    "BASH_MAX_OUTPUT_LENGTH": [3],
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": [2, 3],
+    "MAX_MCP_OUTPUT_TOKENS": [3],
+    "CLAUDE_CODE_SUBAGENT_MODEL": [8],
+    "CLAUDE_CODE_SUBAGENT_MODEL_FORCE": [8],
+    "CLAUDE_CODE_SUBAGENT_EFFORT": [8],
+    "CLAUDE_CODE_EFFORT_LEVEL": [8],
+    "ENABLE_TOOL_SEARCH": [1],
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": [1],
+    "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": [11],
+    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": [4],
+    "CAVEMAN_DEFAULT_MODE": [7],
+}
+SETTINGS = {
+    "promptCacheTtl": [5],
+    "outputStyle": [7],
+    "autoMemoryEnabled": [6],
+    "awaySummaryEnabled": [12],
+    "skillListingBudgetFraction": [1],
+}
+# a plugin switched on (`--on`) fills the slot its job is; switched off fills nothing
+PLUGIN = {
+    "caveman@caveman": [7],
+    "context7@claude-plugins-official": [2],
+}
+
+
+def piece_names() -> list[str]:
+    """Every piece folder under loadout/: a folder with an install.py, named by its basename (`trim.pointer`)."""
+    return sorted(p.parent.name for p in LOADOUT.rglob("install.py") if p.parent.name not in ("starts",))
+
+
+def coverage(pieces: list[str], table: dict = PIECE) -> tuple[list[str], list[str]]:
+    """(pieces the table does not place, table names that are no piece)."""
+    return sorted(set(pieces) - set(table)), sorted(set(table) - set(pieces))
+
+
+def fills(preset: dict) -> dict[int, list[str]]:
+    """For one preset: slot -> what fills it (piece names, settings keys, plugins), in the preset's own order."""
+    out: dict[int, list[str]] = {n: [] for n in SLOTS}
+
+    def put(slot_list, label):
+        for n in slot_list:
+            if label not in out[n]:
+                out[n].append(label)
+
+    for entry in preset.get("pieces", []):
+        words = entry.split()
+        name = words[0]
+        if name == "plugins.on":
+            for i, w in enumerate(words):
+                if w == "--on" and i + 1 < len(words):
+                    put(PLUGIN.get(words[i + 1], []), f"plugins.on {words[i + 1]}")
+            continue
+        put(PIECE.get(name, []), name)
+    for key in (preset.get("env") or {}):
+        put(ENV.get(key, []), key)
+    for key in (preset.get("settings") or {}):
+        put(SETTINGS.get(key, []), key)
+    return out
+
+
+def unplaced_keys(presets: list[dict]) -> list[str]:
+    bad = set()
+    for p in presets:
+        for k in (p.get("env") or {}):
+            if k not in ENV:
+                bad.add(f"env {k}")
+        for k in (p.get("settings") or {}):
+            if k not in SETTINGS:
+                bad.add(f"settings {k}")
+        for entry in p.get("pieces", []):
+            words = entry.split()
+            if words[0] == "plugins.on":
+                continue
+            if words[0] not in PIECE:
+                bad.add(f"piece {words[0]}")
+    return sorted(bad)
+
+
+def load_presets(folder: Path = PRESETS) -> list[dict]:
+    """The presets in use/ (presetGHM.presets() reads every preset, the experiments too; only use/ is the panel)."""
+    names = {p.stem for p in folder.glob("*.json")}
+    return [v for k, v in sorted(presetGHM.presets().items()) if k in names]
+
+
+def panel(presets: list[dict]) -> str:
+    names = [p["name"] for p in presets]
+    rows = {p["name"]: fills(p) for p in presets}
+    lines = []
+    width = max(len(n) for n in names)
+    head = "slot  " + "  ".join(n[:width].ljust(width) for n in names)
+    lines.append(head)
+    for n, label in SLOTS.items():
+        cells = ["x".ljust(width) if rows[m][n] else ".".ljust(width) for m in names]
+        lines.append(f"{n:>4}  " + "  ".join(c for c in cells) + f"   {label}")
+    empties = Counter()
+    for m in names:
+        for n in SLOTS:
+            if not rows[m][n]:
+                empties[n] += 1
+    lines.append("")
+    lines.append("EMPTY slots, counted over the presets (x = filled, . = empty):")
+    for n, count in empties.most_common():
+        lines.append(f"  slot {n:>2} ({SLOTS[n]}): empty in {count} of {len(names)}")
+    lines.append("")
+    lines.append("What fills each slot, per preset:")
+    for m in names:
+        lines.append(f"- {m}")
+        for n, label in SLOTS.items():
+            got = rows[m][n]
+            lines.append(f"    {n:>2} {label}: " + (", ".join(got) if got else "EMPTY"))
+    return "\n".join(lines)
+
+
+def selftest() -> int:
+    bad = []
+    pieces = piece_names()
+    missing, stale = coverage(pieces)
+    bad += [f"piece not placed in PIECE: {p}" for p in missing]
+    bad += [f"PIECE names no piece: {p}" for p in stale]
+    presets = load_presets()
+    bad += [f"preset uses a key the table does not place: {k}" for k in unplaced_keys(presets)]
+    bad += [f"found {len(presets)} presets, not 12"] * (len(presets) != 12)
+    # a table that leaves one piece out must be caught (the check can fail)
+    cut = dict(PIECE)
+    cut.pop(pieces[0])
+    bad += ["coverage missed a piece removed from the table"] * (coverage(pieces, cut)[0] != [pieces[0]])
+    # a fixture preset fills exactly what it should
+    got = fills({"pieces": ["trim.pointer", "plugins.on --on caveman@caveman", "plugins.lean --off context7@claude-plugins-official"],
+                 "env": {"BASH_MAX_OUTPUT_LENGTH": "1"}, "settings": {"promptCacheTtl": "1h"}})
+    want = {1: ["plugins.lean"], 3: ["trim.pointer", "BASH_MAX_OUTPUT_LENGTH"], 5: ["promptCacheTtl"],
+            7: ["plugins.on caveman@caveman"]}
+    for n in SLOTS:
+        expect = want.get(n, [])
+        bad += [f"slot {n} holds {got[n]}, want {expect}"] * (got[n] != expect)
+    # an --off plugin fills nothing
+    bad += ["an --off plugin filled a slot"] * (fills({"pieces": ["plugins.lean --off caveman@caveman"]})[7] != [])
+    for line in bad:
+        print("  " + line)
+    print("PANEL FAILED" if bad else f"PANEL OK ({len(pieces)} pieces placed, {len(presets)} presets)")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
+    print(panel(load_presets()))

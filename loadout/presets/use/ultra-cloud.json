@@ -1,6 +1,7 @@
 {
   "name": "ultra-cloud",
   "for": "The ultracode cloud preset: long work in a cloud session on a higher-tier model (sonnet, opus) at medium-high effort, applied with `apply ultra-cloud <folder> --local` to a fresh clone or to the folder of repos a multi-repo session starts in. lean-long's pieces, plus code that does what a model would: the compaction summary forced into indra form, a handoff chain of deltas, the packet checked against its sources, changed re-reads as diffs, whole-file shell prints as outlines, passing checks as one line, and the tools this workspace never calls denied. Helpers stay on the main model at medium effort, never haiku. Every lever not proven by its own bench row is named in `judged`, with its evidence. Caveman by hook, not by plugin (ticket 22-cave; Max, 2026-11-27: switch the other five too).",
+  "start_bytes": 1600,
   "pieces": [
     "deny.base",
     "tools.lean",

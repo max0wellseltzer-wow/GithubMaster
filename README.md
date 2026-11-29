@@ -120,7 +120,7 @@ t20, t22, helpers), each testing one idea against a `use/` preset. A preset is n
 |---|---|---|
 | one session, one repo, everyday work | `solo-recall` | cheapest whole setup: cards before files, filtered output, capped reads |
 | long, context-heavy work; time cheap, usage not | `lean-long` | solo-recall plus tests cut to their evidence, /clear resumes from a packet |
-| long work nobody pauses (bench, scheduled jobs) | `lean-short` | lean-long with a 5-minute cache: -40% against bare, ticket 17, 82 runs |
+| long work nobody pauses (bench, scheduled jobs) | `lean-short` | lean-long with a 5-minute cache. No runs of its own yet. The -40% against bare is its ancestor `race-short` (5 runs, ticket 17) |
 | long work, fewer turns (Skeleton output style), subagents kept | `lean-skeleton` | lean-long plus skills.skeleton: haiku -52%, sonnet edit -26% against the old lean-long |
 | long work, fewer turns, no subagents | `lean-bone` | lean-skeleton with tools.core --no-agents: haiku recall -51%, sonnet edit -41% |
 | one long talk, many questions | `lean-talk` | caveman on: -13% on 8 questions, +28% on a one-question session |

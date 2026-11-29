@@ -34,6 +34,9 @@ Three holes closed 2026-11-24, each against real transcripts on this machine:
   session here (live, still growing) helper output went from 0 to 523,995 over 7 transcripts when measured. A live
   run with one helper shows the running total holds the helper (input 8 + 2 = 10, output 339 + 4 = 343), so
   helpers are subtracted from it before what is left is called the compaction's.
+- a running total written before the session's last request is not the session's total (a live session: 2026-11-28,
+  the last cost-state 178 lines before the last request; the bill read $48.57 where its requests summed to $63.66).
+  It is not used, and the report says "running total not used". Selftest: an early total, three mutations failed it.
 """
 
 import json
@@ -134,6 +137,22 @@ def selftest() -> int:
         got["helpers"]["write_1h"] != 2900 + 1900 or got["helpers"]["output"] != 70 + 40)
     bad += [f"the /compact's own call is not counted: {got.get('unseen')}"] * (got.get("unseen") != {
         "read": 9000, "write_1h": 0, "write_5m": 0, "input": 2000, "output": 600})
+    # A running total written before the last request is a snapshot of an earlier moment, not the session's total (a live
+    # session: its unseen went negative by 15.1 dollars on 2026-11-28). Nothing is taken from it, and the report says so.
+    snapshot = [event for event in events if event.get("type") == "cost-state"]
+    rest = [event for event in events if event.get("type") != "cost-state"]
+    (repo / "early.jsonl").write_text("\n".join(json.dumps(event) for event in rest[:1] + snapshot[-1:] + rest[1:]) + "\n",
+                                      encoding="utf-8")
+    early = bill.read(repo / "early.jsonl")
+    early_usd = sum(sum(bill.cost(json.loads((HERE / "prices.json").read_text(encoding="utf-8")), one).values())
+                    for one in early["requests"] if bill.cost(json.loads((HERE / "prices.json").read_text(encoding="utf-8")), one))
+    early_text = "\n".join(bill.report(early, 0.0, 0.0, False, json.loads((HERE / "prices.json").read_text(encoding="utf-8"))))
+    bad += ["a running total written before the last request was taken as the session's total"] * (
+        early["unseen"] is not None or early["unseen_requests"] or not early["stale_total"])
+    bad += ["the dollars moved by a stale running total"] * (abs(bill.priced(early, json.loads(
+        (HERE / "prices.json").read_text(encoding="utf-8")))["usd"] - early_usd) > 1e-9)
+    bad += ["a stale running total is not named in the report"] * ("running total not used" not in early_text)
+    bad += ["a fresh running total was called stale"] * (bill.read(log)["stale_total"] or "running total not used" in "\n".join(bill.report(got)))
     (repo / "s.jsonl").write_text("\n".join(json.dumps(event) for event in streamed()), encoding="utf-8")
     out = [turn["output"] for turn in bill.read(repo / "s.jsonl")["turns"]]
     bad += [f"a stream-json request's output is {out}, not its final 486"] * (out != [486])
