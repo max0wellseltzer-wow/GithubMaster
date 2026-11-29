@@ -1,0 +1,17 @@
+{
+  "token bucket": "a neuron's refractory period: after it fires it cannot fire again until it has recovered",
+  "rate limit": "a dam's spillway: water leaves at a steady rate however hard it rains",
+  "union-find": "water seeping through rock: wet patches grow and, at some point, suddenly join into one",
+  "memoization": "a catalyst: it speeds the reaction up and is not used up doing it",
+  "interval tiling": "floor tiles: every bit of floor covered once, no gaps, no overlaps",
+  "diffusion": "a drop of ink in still water spreading until the colour is even",
+  "cooldown": "a muscle after a sprint: it needs rest before the next one",
+  "backoff and retry": "a bird returning to a feeder after being startled, waiting a little longer each time",
+  "circuit breaker": "a fuse: it cuts the power so one fault does not burn the whole house",
+  "bootstrap": "re-dealing the same deck many times to see how much the hand you were dealt was luck",
+  "overfitting": "a key cut so exactly to one lock that it opens no other door",
+  "look-ahead": "betting on a race after reading tomorrow's newspaper",
+  "deflated Sharpe": "the fastest of a thousand coin-flippers: impressive until you remember the other 999",
+  "write-ahead log": "a ship's logbook: write down what you are about to do before doing it, so a storm cannot erase it",
+  "content-addressed store": "a library that shelves each book by its fingerprint, so the same book is only ever kept once"
+}

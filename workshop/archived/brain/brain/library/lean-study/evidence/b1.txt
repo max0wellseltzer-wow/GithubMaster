@@ -1,0 +1,29 @@
+PYTHON START (ms median, min)
+   [] (460, 341)
+   ['-S'] (181, 59)
+   ['-I'] (580, 381)
+   ['-I', '-S'] (211, 122)
+   ['-B', '-I', '-S', '-X', 'frozen_modules=on'] (68, 58)
+HOOKS on realistic input: median ms, min ms, exit, stdout bytes
+  pre.py (every tool)                (1875, 1724, 0, 0)
+  escape_check (Bash)                (351, 231, 0, 0)
+  usage_hooks shell (Bash)           (436, 348, 0, 0)
+  judge_bash_guard (Bash)            (331, 260, 0, 0)
+  usage_hooks read (Read)            (358, 321, 0, 0)
+  usage_hooks batch (after Read)     (850, 462, 0, 0)
+  type_guard (Edit)                  (1106, 774, 0, 0)
+  no_test_weakening (Edit)           (314, 277, 0, 0)
+  rule_gate (Edit)                   (341, 308, 0, 0)
+  compact_warn (prompt)              (436, 382, 0, 0)
+  topic_switch (prompt)              (601, 493, 0, 0)
+  turn_log prompt                    (431, 369, 0, 217)
+  handoff_watch (prompt)             (288, 276, 0, 0)
+  turn_log stop                      (390, 241, 0, 0)
+REAL TOOL CALLS, last 2 days: seconds from tool_use to tool_result, median by tool (main sessions)
+  PowerShell   n   807  median    9.8s  p90   55.7s  total   5.4 h
+  Edit         n   625  median   10.2s  p90   88.6s  total   4.8 h
+  Read         n   581  median    3.1s  p90   22.3s  total   2.5 h
+  Bash         n   503  median   11.4s  p90  111.1s  total   6.0 h
+  Grep         n   362  median    3.2s  p90   20.8s  total   1.0 h
+  Write        n   353  median    3.1s  p90   27.2s  total   1.1 h
+  Agent        n   123  median    9.9s  p90   43.6s  total   0.6 h
