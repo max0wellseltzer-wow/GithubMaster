@@ -545,14 +545,18 @@ def in_scratch(work):
 
 def selftests_in() -> list[tuple[str, bool]]:
     out = []
-    for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]):
+    # and the hooks of GithubMaster's own Claude Code plugins (apps/<plugin>/hooks/): the caveman plugin's rules and hooks
+    # are held to each other there, and config/checks.txt, which only Max edits, runs this
+    plugins = sorted((G.parent / "apps").glob("*/hooks/*.py"))
+    for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]) + plugins:
         if "def selftest(" in path.read_text(encoding="utf-8", errors="replace"):
             done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
                                   encoding="utf-8", errors="replace",       # a session's project dir would aim a selftest's hooks at the real repo
                                   env={k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"})
-            out.append((path.relative_to(G).as_posix(), done.returncode == 0))
+            name = (path.relative_to(G.parent) if path in plugins else path.relative_to(G)).as_posix()
+            out.append((name, done.returncode == 0))
             if done.returncode:                 # why, on stderr: a CI log otherwise shows only FAILED and the name
-                print(f"--- {path.relative_to(G).as_posix()} (exit {done.returncode}) ---\n"
+                print(f"--- {name} (exit {done.returncode}) ---\n"
                       + "\n".join((done.stdout + done.stderr).strip().splitlines()[-25:]), file=sys.stderr, flush=True)
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
