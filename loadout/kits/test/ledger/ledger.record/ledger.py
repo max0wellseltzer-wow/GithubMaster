@@ -84,6 +84,9 @@ def write(path: Path, new: list[list[str]]) -> int:
         try:
             os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
             break
+        except PermissionError:                               # Windows: the last writer's lock is still being deleted
+            time.sleep(0.05)
+            continue
         except FileExistsError:
             try:
                 if time.time() - lock.stat().st_mtime > 60:      # a writer died holding it
@@ -103,7 +106,14 @@ def write(path: Path, new: list[list[str]]) -> int:
                 fresh.append(row)
         temp = path.with_suffix(".tmp")
         temp.write_text(render(rows + fresh), encoding="utf-8", newline="\n")
-        os.replace(temp, path)
+        for attempt in range(40):                         # Windows: a reader holding the log open blocks the swap
+            try:
+                os.replace(temp, path)
+                break
+            except PermissionError:
+                if attempt == 39:
+                    raise
+                time.sleep(0.05)
         return len(fresh)
     finally:
         lock.unlink(missing_ok=True)
