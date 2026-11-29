@@ -1,0 +1,35 @@
+A. files 388 sessions 146 billed list $1132; sim base $1210
+top sessions share: 1dc5b89b 24.6%, b0f113f4 13.4%, 2f93a15a 8.3%
+think .5                   point $     75 (+6.2%)  boot mean $     75 95% [23, 154]  pct mean +6.0% [+3.4, +8.1]
+nocompact T150k pen20k     point $    122 (+10.1%)  boot mean $    122 95% [55, 207]  pct mean +10.3% [+6.7, +14.7]
+nocompact T175k pen10k     point $    134 (+11.1%)  boot mean $    134 95% [62, 225]  pct mean +11.3% [+7.7, +15.8]
+Fable->Opus                point $    135 (+11.2%)  boot mean $    134 95% [25, 324]  pct mean +11.1% [+2.2, +25.5]
+subagents->Sonnet          point $    186 (+15.4%)  boot mean $    185 95% [34, 380]  pct mean +14.9% [+5.2, +24.2]
+main->Sonnet               point $    407 (+33.6%)  boot mean $    406 95% [237, 612]  pct mean +34.7% [+25.1, +46.4]
+main->Fable                point $   -649 (-53.6%)  boot mean $   -647 95% [-1023, -357]  pct mean -55.4% [-82.0, -37.2]
+no repeat reads            point $     11 (+0.9%)  boot mean $     12 95% [4, 24]  pct mean +0.9% [+0.5, +1.3]
+B. list $ by day (all project folders):
+10-24:349 10-25:44 10-26:31 10-27:79 10-28:116 10-29:36 10-30:125 10-31:353
+by folder: C--Users-Max $561; C--Autotrade $535; x-AppData-Local-Temp-tmpfd46q-p0-run-A-2 $12; x-AppData-Local-Temp-tmpfd46q-p0-run-B-0 $6; x-AppData-Local-Temp-tmpfd46q-p0-run-A-1 $4; x-AppData-Local-Temp-tmpqheokpos-run-A-0 $2; 7585ef9a8111-scratchpad-maestro-bare-cwd $2; x-AppData-Local-Temp-tmpfd46q-p0-run-A-3 $2
+non-C--Autotrade folders total $599 (Autotrade $535)
+window 10-29 13:00Z..10-30 20:47Z total list $76; C--Autotrade $66; C--Users-Max $10
+
+C. subagent transcripts by first message: other n=212 $390; verifier n=31 $66
+ e.g. other: Read-only exploration of C:\Autotrade (a Windows trading project owned | Read-only exploration. Goal: find the established "address" / mailbox  | Read-only exploration of the project at C:\Autotrade (a Python trading
+ e.g. verifier: You are a skill builder. First read, fully, C:\Users\Max\AppData\Local | `high effort → 8 inline angles → dedup (no verify) → ≤10 findings`  Yo | You are improving the findability of 14 skills in Max's global Claude 
+fan-out sessions (>=5 subagents): 6; subagent n=195 agents $415; their main $238
+  1dc5b89b agents 84 $204 main $77
+  b0f113f4 agents 13 $83 main $70
+  aa34c23a agents 35 $74 main $12
+  cd78402b agents 12 $32 main $14
+  b8ac0e3c agents 40 $14 main $36
+  b8d0643a agents 11 $7 main $29
+other sessions with subagents: 25 agents n=48 $41
+
+D. real guard-cannot-load blocks by day: 2026-10-31:1
+  2026-10-31 agent-aa ModuleNotFoundError: No module named 'tv_core'
+
+D2. settings.json line 100 runs "python C:/Autotrade/tv-guard/hooks/pre.py" - no -S anywhere. Only 1 real block (10-31, subagent aa..., ModuleNotFoundError: No module named 'tv_core'). Editable install = .pth line that imports a finder module from site-packages; any transient import failure (memory pressure/paging, antivirus lock) makes the guard fail closed.
+E. hook_ledger --days 2: top = SessionStart AFTER COMPACTION 21459 tok/63 fires (TRIM); PreToolUse blocked-call 16438 tok/25 (KEEP); SessionStart HANDOFFS 11735 (KEEP); GENOME SAME HEARTBEAT 9784 (TRIM); UserPromptSubmit TOPIC SWITCH CHECK 5012 (DROP?).
+B2. Executes claude -p: only tools/cache_keepalive.py (manual, tested 10-31, not scheduled). skill-creator scripts only in .trash. Scheduled tasks (AutotradeNightly, TranscriptArchive, UnattendedAudit, harvest/forward/lens) call none. Window 10-29 13Z..10-30 20:47Z holds only $76 list in transcripts, so $225 is NOT explained.
+Note: killed my own runaway grep processes (command line matched cache_keepalive).

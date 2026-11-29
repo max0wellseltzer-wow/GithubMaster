@@ -1,0 +1,1 @@
+Exact string replacement in a file. Read the file first in this conversation or the call fails. `old_string` must match the file exactly, including indentation, and be unique or the edit fails; strip the Read line prefix (line number + tab). `replace_all: true` replaces every occurrence.

@@ -1,0 +1,62 @@
+{
+ "protocol-kit-payback-gap": {
+  "fate": "dead",
+  "use": 2,
+  "fas": 1,
+  "why": "true gap, but one grep and nothing turns on it"
+ },
+ "unprovable-cause-keeper": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 1,
+  "why": "mess-note-trace-or-discard already does this"
+ },
+ "handoff-leftover-paths": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 1,
+  "why": "found 9 of 12 paths named in an old handoff prompt absent; a real staleness test before reuse"
+ },
+ "prereg-skeleton-after-deletion": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 3,
+  "why": "deleting the subject vocabulary to see whether a stop rule survives is a new and portable test of a pre-registration"
+ },
+ "leak-claim-height-tally": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 0,
+  "why": "keyword buckets over a skill's own text show nothing about leaks"
+ },
+ "undated-task-skill-kill-sheet": {
+  "fate": "dead",
+  "use": 0,
+  "fas": 0,
+  "why": "its rule marks frontmatter for killing"
+ },
+ "manifest-update-reason-tally": {
+  "fate": "dead",
+  "use": 2,
+  "fas": 1,
+  "why": "useful output, but manifest-update-reason-grid already gives it"
+ },
+ "postmortem-skeptic-unique-words": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 3,
+  "why": "shows the skill has 1 unique word of 64; a blunt, surprising duplicate test that works across the library"
+ },
+ "shape-roster-prefix-count": {
+  "fate": "dead",
+  "use": 0,
+  "fas": 0,
+  "why": "counts filenames, including pyc files, and the roster skill adds nothing"
+ },
+ "soup-autotrade-offspring-crucible": {
+  "fate": "dead",
+  "use": 0,
+  "fas": 0,
+  "why": "treats an opening brace as a claim; Crucible as decoration"
+ }
+}

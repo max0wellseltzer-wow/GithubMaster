@@ -1,0 +1,2294 @@
+{
+"handoff-line-action-count": {
+"score": 48.7,
+"nearest": "harvest-contrary-fact-gap"
+},
+"contract-seam-instructions": {
+"score": 41.8,
+"nearest": "cross-repo-reuse"
+},
+"lean-experiments-contradiction-prompt": {
+"score": 45.5,
+"nearest": "list-position-bias"
+},
+"chain-tail-link-check": {
+"score": 48.1,
+"nearest": "segment-seal-recount"
+},
+"errata-link-pass": {
+"score": 43.4,
+"nearest": "errata-endpoint-reread"
+},
+"nightly-absence-and-overlap": {
+"score": 46.9,
+"nearest": "failed-step-day-trace"
+},
+"learning-limits-leverage-prereg": {
+"score": 48.7,
+"nearest": "learning-limits-offset-check"
+},
+"harvest-log-coverage-gap": {
+"score": 47.4,
+"nearest": "harvest-fork-ledger"
+},
+"mutation-niche-grid": {
+"score": 48.7,
+"nearest": "mutation-chain-package-cross"
+},
+"errata-inner-reader": {
+"score": 41.8,
+"nearest": "hostile-caller-pass"
+},
+"errata-introduced-date-gap": {
+"score": 48.9,
+"nearest": "errata-introduction-lag"
+},
+"usage-atlas-open-question-map": {
+"score": 49.2,
+"nearest": "usage-atlas-conditions-map"
+},
+"limits-summary-budget-curve": {
+"score": 47.5,
+"nearest": "learning-limits-leverage-prereg"
+},
+"colosseum-created-and-solved": {
+"score": 48.2,
+"nearest": "colosseum-zero-row-receipt-check"
+},
+"plan-index-count-check": {
+"score": 42.8,
+"nearest": "archive-without-bloat"
+},
+"progress-forces-column": {
+"score": 48.1,
+"nearest": "decision-relation-skeletons"
+},
+"alerts-compaction-flip-test": {
+"score": 48.9,
+"nearest": "summary-flip-cadence"
+},
+"memory-index-free-riders": {
+"score": 48.7,
+"nearest": "memory-index-latest-date"
+},
+"progress-retire-candidates": {
+"score": 40.3,
+"nearest": "agent-mention-cage"
+},
+"forward-line-length-first": {
+"score": 51.1,
+"nearest": "skill-maestro"
+},
+"false-premise-test-sweep": {
+"score": 43.2,
+"nearest": "blast-radius-mutation"
+},
+"library-repair-closure": {
+"score": 47.9,
+"nearest": "fetch-log-dating-check"
+},
+"ledger-tolerance-audit": {
+"score": 46.7,
+"nearest": "lot-acceptance"
+},
+"plan-neti-neti-remainder": {
+"score": 45.9,
+"nearest": "branch-harvester"
+},
+"archive-conditions-ended": {
+"score": 50.3,
+"nearest": "skill-maestro"
+},
+"owed-disclosures-ledger": {
+"score": 48.1,
+"nearest": "counterparty-view"
+},
+"token-cut-receipt-audit": {
+"score": 48.9,
+"nearest": "token-cuts-niche-grid"
+},
+"token-cut-downside-ledger": {
+"score": 46.9,
+"nearest": "cost-myth-test"
+},
+"errata-endpoint-reread": {
+"score": 49.2,
+"nearest": "endpoint-check-locator"
+},
+"decision-line-weight-report": {
+"score": 38.9,
+"nearest": "false-line-flip-test"
+},
+"handoff-link-census": {
+"score": 37.0,
+"nearest": "effort-relief"
+},
+"button-store-owed-fields": {
+"score": 48.9,
+"nearest": "button-store-impression"
+},
+"readback-chain-hygiene-split": {
+"score": 46.7,
+"nearest": "readbacks-chain-survival-count"
+},
+"actions-branch-reentry-ledger": {
+"score": 48.4,
+"nearest": "harvest-fork-ledger"
+},
+"progress-year-later-glossary": {
+"score": 48.2,
+"nearest": "glossary-shift-strips"
+},
+"score-report-blind-read": {
+"score": 48.1,
+"nearest": "predict-then-run"
+},
+"sleep-sources-staleness-rate": {
+"score": 48.9,
+"nearest": "sleep-reads-signed-limits-count"
+},
+"chain-method-situation-map": {
+"score": 48.7,
+"nearest": "chain-log-scamper-fields"
+},
+"archive-restore-web": {
+"score": 48.7,
+"nearest": "archive-record-redundancy"
+},
+"graveyard-number-census": {
+"score": 49.2,
+"nearest": "supernova-seed-priors"
+},
+"repeated-question-habituation-check": {
+"score": 45.5,
+"nearest": "scheduled-run-forensics"
+},
+"verifier-payoff-ledger": {
+"score": 45.9,
+"nearest": "harvest-promotion-unpaid-bill"
+},
+"promoted-phrase-tax-trace": {
+"score": 48.9,
+"nearest": "harvest-promotion-unpaid-bill"
+},
+"shared-ground-errata-census": {
+"score": 47.4,
+"nearest": "own-writes-guard"
+},
+"findings-name-check": {
+"score": 46.0,
+"nearest": "corpus-findings-open-loops"
+},
+"two-drill-reference-gate": {
+"score": 47.9,
+"nearest": "desk-passcount-staleness"
+},
+"errata-packet-census": {
+"score": 48.1,
+"nearest": "buyable-and-errata-census"
+},
+"colosseum-missing-fields-audit": {
+"score": 45.9,
+"nearest": "predict-then-run"
+},
+"limit-text-amount-audit": {
+"score": 46.6,
+"nearest": "limit-headroom"
+},
+"reverse-the-idea-rows": {
+"score": 48.9,
+"nearest": "fire-idea-rows-and-visible-repairs"
+},
+"token-claim-measured-ratio": {
+"score": 48.4,
+"nearest": "token-cut-unmeasured-claims"
+},
+"trial-count-gap": {
+"score": 48.7,
+"nearest": "lean-experiment-feedback"
+},
+"landed-line-backtrace": {
+"score": 48.7,
+"nearest": "plan-vs-git"
+},
+"failure-reason-ledger": {
+"score": 47.4,
+"nearest": "readbacks-chain-survival-count"
+},
+"plant-kill-ratio-tail": {
+"score": 48.2,
+"nearest": "plant-kill-aggregation"
+},
+"refusal-rows-survival": {
+"score": 47.4,
+"nearest": "failures-population-count"
+},
+"lone-row-vs-errata": {
+"score": 48.7,
+"nearest": "crucible-errata-colosseum-check"
+},
+"subsumes-matrix-over-sleep-roots": {
+"score": 47.9,
+"nearest": "roots-compaction-deltas"
+},
+"shared-middle-term-finder": {
+"score": 43.1,
+"nearest": "citogenesis-check"
+},
+"contracts-optional-no-default": {
+"score": 48.9,
+"nearest": "contract-fields-without-reasons"
+},
+"report-vs-chain-exit-diff": {
+"score": 45.5,
+"nearest": "vacuous-success-audit"
+},
+"quit-test-for-context-threads": {
+"score": 47.6,
+"nearest": "quit-test-restatement-count"
+},
+"screen-promotion-vs-errata": {
+"score": 45.0,
+"nearest": "errata-promotion-scamper"
+},
+"limits-claim-vs-test-evidence": {
+"score": 42.1,
+"nearest": "zealot-eye"
+},
+"forced-party-process-trace": {
+"score": 48.7,
+"nearest": "mess-note-trace-or-discard"
+},
+"ledger-provenance-gap": {
+"score": 47.4,
+"nearest": "ledger-missing-environment"
+},
+"kill-proof-coverage-count": {
+"score": 47.2,
+"nearest": "worklist-kill-bill"
+},
+"fire-idea-rows-and-visible-repairs": {
+"score": 48.2,
+"nearest": "reverse-the-idea-rows"
+},
+"next-step-recovery-scorer": {
+"score": 38.9,
+"nearest": "skill-maestro"
+},
+"promotion-versus-owed-test": {
+"score": 48.1,
+"nearest": "mess-note-trace-or-discard"
+},
+"manifest-update-assumption": {
+"score": 48.7,
+"nearest": "manifest-unrecorded-fields"
+},
+"payback-rerun-guard": {
+"score": 48.4,
+"nearest": "rerun-footprint-count"
+},
+"agent-run-record-gap": {
+"score": 48.1,
+"nearest": "agent-roster-unfinished-ledger"
+},
+"link-flow-exact-strings": {
+"score": 49.2,
+"nearest": "erratum-link-evidence"
+},
+"catalog-readback-record": {
+"score": 47.4,
+"nearest": "readbacks-chain-survival-count"
+},
+"drill-date-gap": {
+"score": 47.9,
+"nearest": "drill-shared-claims-section"
+},
+"errata-promotion-scamper": {
+"score": 48.7,
+"nearest": "errata-class-tally-and-open-fixes"
+},
+"plan-inheritance-exclusions": {
+"score": 45.3,
+"nearest": "prove-the-read"
+},
+"screens-versus-errata-ratio": {
+"score": 48.1,
+"nearest": "goal-versus-method-count"
+},
+"payback-claim-ids": {
+"score": 48.9,
+"nearest": "audit-claim-recount"
+},
+"bus-proof-gap-rank": {
+"score": 48.9,
+"nearest": "bus-gate-claim-crucible"
+},
+"drill-limits-crosscheck": {
+"score": 48.7,
+"nearest": "sleep-reads-signed-limits-count"
+},
+"anchor-count-crucible": {
+"score": 43.9,
+"nearest": "bus-gate-claim-crucible"
+},
+"failures-population-count": {
+"score": 45.4,
+"nearest": "idea-verdicts-vs-folder-count"
+},
+"progress-date-hole": {
+"score": 48.7,
+"nearest": "two-log-date-strip"
+},
+"limit-without-capability": {
+"score": 48.7,
+"nearest": "stop-line-contrary-count"
+},
+"settled-reopen-clock": {
+"score": 46.0,
+"nearest": "manifest-tier-load-audit"
+},
+"rerun-sum-check": {
+"score": 47.1,
+"nearest": "organism-chain-who-gap"
+},
+"memory-test-from-limits": {
+"score": 46.9,
+"nearest": "cost-myth-test"
+},
+"errata-class-counterparty": {
+"score": 47.6,
+"nearest": "forced-party-process-trace"
+},
+"crucible-note-reads-vs-progress": {
+"score": 47.9,
+"nearest": "forgetting-claim-vs-guard-log"
+},
+"graveyard-anchor-census": {
+"score": 48.2,
+"nearest": "anchor-claim-endpoint-check"
+},
+"unshelved-rows-count": {
+"score": 48.1,
+"nearest": "catalog-license-to-lawful-route-ledger"
+},
+"packet-sleep-gap": {
+"score": 47.4,
+"nearest": "packet-backref-walk"
+},
+"sleep-root-halt-count": {
+"score": 47.7,
+"nearest": "sleep-roots-graded-ledger"
+},
+"buyable-claim-vs-lab-dates": {
+"score": 48.7,
+"nearest": "buyable-and-errata-census"
+},
+"errata-old-decision-ids": {
+"score": 48.4,
+"nearest": "cross-cutting-check"
+},
+"promoted-decision-test-cost": {
+"score": 39.8,
+"nearest": "promotion-ledger-offset"
+},
+"atlas-empty-notes-witness": {
+"score": 46.5,
+"nearest": "atlas-db-sync-direction"
+},
+"bus-cord-pull-ledger": {
+"score": 49.2,
+"nearest": "bus-chain-population-count"
+},
+"zero-cost-timeout-finder": {
+"score": 44.2,
+"nearest": "cost-myth-test"
+},
+"forced-class-test-cover": {
+"score": 42.3,
+"nearest": "tests-json-registrar"
+},
+"claim-from-two-seats": {
+"score": 47.4,
+"nearest": "token-board-entry-shape"
+},
+"errata-fascination-overlap": {
+"score": 47.6,
+"nearest": "errata-class-recurrence"
+},
+"atlas-name-vs-errata": {
+"score": 48.1,
+"nearest": "usage-atlas-conditions-map"
+},
+"unmeasured-claim-sorter": {
+"score": 48.9,
+"nearest": "token-cut-unmeasured-claims"
+},
+"key-to-artifact-relation": {
+"score": 47.9,
+"nearest": "fetch-cap-promotion-cost"
+},
+"audit-claim-recount": {
+"score": 48.7,
+"nearest": "payback-removal-control"
+},
+"errata-date-strip": {
+"score": 48.1,
+"nearest": "errata-class-prediction-lock"
+},
+"limits-vs-oldest-step": {
+"score": 46.9,
+"nearest": "colosseum-wins-vs-signed-limits"
+},
+"endpoint-check-locator": {
+"score": 48.7,
+"nearest": "progress-growth-endpoint-check"
+},
+"tv-blend-orientation": {
+"score": 46.6,
+"nearest": "cold-replication"
+},
+"stop-line-contrary-count": {
+"score": 47.4,
+"nearest": "limit-without-capability"
+},
+"lineage-dates-lens-silence": {
+"score": 42.9,
+"nearest": "dated-counts-only-cage"
+},
+"bus-runbook-by-age": {
+"score": 42.0,
+"nearest": "novice-operator"
+},
+"soup-cost-per-name": {
+"score": 46.2,
+"nearest": "architecture-ledger-name-census"
+},
+"relation-carry-check": {
+"score": 49.2,
+"nearest": "two-log-date-strip"
+},
+"forgetting-cost-convexity": {
+"score": 44.9,
+"nearest": "crucible-note-reads-vs-progress"
+},
+"screen-theme-variations": {
+"score": 47.9,
+"nearest": "screen-matches-vs-stored"
+},
+"errata-open-age": {
+"score": 47.2,
+"nearest": "errata-test-gap-followup"
+},
+"goal-wording-share": {
+"score": 48.4,
+"nearest": "detector-not-the-drift"
+},
+"limit-claim-falsifier": {
+"score": 48.7,
+"nearest": "errata-seal-crucible"
+},
+"pilot-halt-record": {
+"score": 47.2,
+"nearest": "pilot-passes-in-test-records"
+},
+"settled-row-lint": {
+"score": 47.4,
+"nearest": "review-items-settled"
+},
+"packet-input-catalysis": {
+"score": 49.2,
+"nearest": "packet-input-first-seen"
+},
+"promoted-but-unmentioned-count": {
+"score": 47.0,
+"nearest": "harvest-promotion-unpaid-bill"
+},
+"dated-counts-only-cage": {
+"score": 45.8,
+"nearest": "lineage-roots-only"
+},
+"clone-family-census": {
+"score": 48.7,
+"nearest": "archive-skill-mention-census"
+},
+"worklist-kill-bill": {
+"score": 48.1,
+"nearest": "errata-class-census-cage"
+},
+"crdt-fit-check-plan": {
+"score": 48.7,
+"nearest": "mindpack-carryover-check"
+},
+"reload-pressure-table": {
+"score": 48.1,
+"nearest": "reload-pressure-reference-class"
+},
+"tests-json-halt-gap": {
+"score": 47.7,
+"nearest": "successor-outside-test-check"
+},
+"manifest-rare-update-census": {
+"score": 48.2,
+"nearest": "manifest-update-reason-grid"
+},
+"hook-exit-code-ledger": {
+"score": 48.7,
+"nearest": "hook-preflight"
+},
+"fuse-pairs-barbell-sheet": {
+"score": 53.5,
+"nearest": "skill-maestro"
+},
+"transcript-mine-losing-views": {
+"score": 48.7,
+"nearest": "handoff-open-items-resolved"
+},
+"tests-json-shape-census": {
+"score": 45.0,
+"nearest": "file-digest-cards"
+},
+"errata-class-falsifier": {
+"score": 46.1,
+"nearest": "limit-claim-falsifier"
+},
+"promoted-fate-vs-limits-tax": {
+"score": 48.1,
+"nearest": "soup-fate-assent-audit"
+},
+"lean-guide-read-vs-failed-tax": {
+"score": 46.7,
+"nearest": "lean-guide-cold-return-price"
+},
+"nightly-log-quote-ledger": {
+"score": 48.9,
+"nearest": "console-log-missing-clock"
+},
+"plans-in-use-outlier-gate": {
+"score": 51.7,
+"nearest": "skill-maestro"
+},
+"failed-run-errata-match": {
+"score": 44.9,
+"nearest": "repair-filed-beside-failure"
+},
+"recent-catalog-slice-vs-test-gaps": {
+"score": 46.7,
+"nearest": "errata-test-gap-followup"
+},
+"errata-class-prediction-lock": {
+"score": 48.4,
+"nearest": "predict-then-run"
+},
+"colosseum-wins-vs-signed-limits": {
+"score": 46.3,
+"nearest": "limits-key-census"
+},
+"tests-json-endpoint-audit": {
+"score": 44.7,
+"nearest": "successor-outside-test-check"
+},
+"real-runs-name-check": {
+"score": 49.2,
+"nearest": "real-runs-failure-ledger"
+},
+"goal-versus-method-count": {
+"score": 48.4,
+"nearest": "screens-versus-errata-ratio"
+},
+"idea-verdict-hole": {
+"score": 48.4,
+"nearest": "idea-verdicts-vs-folder-count"
+},
+"errata-tier-audit": {
+"score": 48.7,
+"nearest": "own-writes-guard"
+},
+"catalog-type-census": {
+"score": 48.7,
+"nearest": "catalog-rows-outrun-ids"
+},
+"chain-cutoff-replay": {
+"score": 48.7,
+"nearest": "random-cutoff-self-feed"
+},
+"colosseum-zero-row-receipt-check": {
+"score": 43.6,
+"nearest": "module-rent"
+},
+"learning-limits-forced-versus-flowing": {
+"score": 47.4,
+"nearest": "sunk-cost-check"
+},
+"payback-promotion-failure-count": {
+"score": 47.9,
+"nearest": "audit-action-without-when"
+},
+"threshold-probe-depth-check": {
+"score": 48.7,
+"nearest": "archive-depth-probe"
+},
+"handoff-open-claims-price": {
+"score": 43.3,
+"nearest": "beginner-steps"
+},
+"agent-roster-unfinished-ledger": {
+"score": 48.4,
+"nearest": "agent-roster-contraction"
+},
+"second-witness-live-status": {
+"score": 43.0,
+"nearest": "recent-writes"
+},
+"harvest-fork-ledger": {
+"score": 48.7,
+"nearest": "harvest-log-coverage-gap"
+},
+"fetched-id-collision-pattern": {
+"score": 43.8,
+"nearest": "actions-fetch-age"
+},
+"soup-fate-assent-audit": {
+"score": 47.9,
+"nearest": "ledger-fate-by-track"
+},
+"quit-test-restatement-count": {
+"score": 46.6,
+"nearest": "errata-entry-census"
+},
+"bus-chain-population-count": {
+"score": 49.2,
+"nearest": "bus-source-share-vs-errata"
+},
+"empty-chain-vs-absent-chain": {
+"score": 46.9,
+"nearest": "empty-chain-unseen-kinds"
+},
+"repeated-run-lines": {
+"score": 43.5,
+"nearest": "real-runs-failure-ledger"
+},
+"new-kind-gap-reading": {
+"score": 49.2,
+"nearest": "method-birth-parable"
+},
+"promoted-survivor-tax": {
+"score": 47.6,
+"nearest": "blast-radius-mutation"
+},
+"summary-flip-cadence": {
+"score": 46.9,
+"nearest": "alerts-compaction-flip-test"
+},
+"rerun-claim-crosscheck": {
+"score": 47.5,
+"nearest": "errata-rerun-check"
+},
+"savings-evidence-status": {
+"score": 47.9,
+"nearest": "savings-note-replay-check"
+},
+"ledger-row-shape-census": {
+"score": 48.1,
+"nearest": "architecture-ledger-name-census"
+},
+"split-verdict-rows": {
+"score": 47.4,
+"nearest": "idea-verdicts-vs-folder-count"
+},
+"errata-class-recurrence": {
+"score": 48.4,
+"nearest": "crispr-errata-immunity"
+},
+"old-tier-claim-crucible": {
+"score": 48.7,
+"nearest": "crucible-colosseum-claim-check"
+},
+"glossary-shift-strips": {
+"score": 46.6,
+"nearest": "plain-terms"
+},
+"forecast-open-marks": {
+"score": 56.7,
+"nearest": "skill-maestro"
+},
+"lineage-goal-share": {
+"score": 45.0,
+"nearest": "architecture-ledger-name-census"
+},
+"optional-wording-census": {
+"score": 45.8,
+"nearest": "rule-text-locator"
+},
+"packet-input-first-seen": {
+"score": 46.5,
+"nearest": "chain-query"
+},
+"cursor-width-census": {
+"score": 49.2,
+"nearest": "reactions-cursor-position-check"
+},
+"repair-seam-lines": {
+"score": 48.3,
+"nearest": "skill-maestro"
+},
+"claim-survival-span": {
+"score": 48.9,
+"nearest": "packet-survival-price-sheet"
+},
+"savings-claim-hash-recheck": {
+"score": 47.9,
+"nearest": "decision-claims-recheck"
+},
+"mutation-survivor-recurrence": {
+"score": 46.3,
+"nearest": "mutation-chain-package-cross"
+},
+"bus-gate-claim-crucible": {
+"score": 47.4,
+"nearest": "bus-proof-gap-rank"
+},
+"errata-offset-ledger": {
+"score": 42.2,
+"nearest": "errata-entry-census"
+},
+"findings-asof-gap": {
+"score": 47.2,
+"nearest": "corpus-findings-as-prompts"
+},
+"pick-identity-by-content": {
+"score": 46.7,
+"nearest": "screen-matches-vs-stored"
+},
+"reactions-cursor-position-check": {
+"score": 48.4,
+"nearest": "cursor-width-census"
+},
+"run-count-joint-check": {
+"score": 36.7,
+"nearest": "pen-run"
+},
+"d33-evidence-lookup": {
+"score": 40.0,
+"nearest": "forgetting-claim-vs-guard-log"
+},
+"reload-pressure-reference-class": {
+"score": 48.9,
+"nearest": "reload-pressure-table"
+},
+"fetch-tally-stop": {
+"score": 48.4,
+"nearest": "errata-class-tally-and-open-fixes"
+},
+"packet-to-library-intake": {
+"score": 55.0,
+"nearest": "skill-maestro"
+},
+"random-cutoff-self-feed": {
+"score": 48.7,
+"nearest": "chain-cutoff-replay"
+},
+"unfinished-edge-reread": {
+"score": 44.0,
+"nearest": "agent-roster-unfinished-ledger"
+},
+"pull-count-secret-patterns": {
+"score": 47.9,
+"nearest": "seal-count-against-shapes"
+},
+"pass-claim-counterweight": {
+"score": 47.7,
+"nearest": "pilot-pass-giveback-check"
+},
+"backup-halves-match": {
+"score": 48.1,
+"nearest": "backup-witness"
+},
+"errata-owner-lineage-check": {
+"score": 45.5,
+"nearest": "lineage-pin-check"
+},
+"living-prompts-change-gap": {
+"score": 48.1,
+"nearest": "payback-removal-control"
+},
+"limits-key-census": {
+"score": 48.2,
+"nearest": "fuse-key-reach"
+},
+"quote-new-kind-test": {
+"score": 48.9,
+"nearest": "cross-breed"
+},
+"chain-seq-gap-count": {
+"score": 46.7,
+"nearest": "organism-chain-who-gap"
+},
+"screen-matches-vs-stored": {
+"score": 43.9,
+"nearest": "screen-promotion-vs-errata"
+},
+"baseline-autopsy-count": {
+"score": 44.5,
+"nearest": "baseline-removal-pick"
+},
+"manifest-unrecorded-fields": {
+"score": 48.4,
+"nearest": "manifest-update-assumption"
+},
+"decisions-symbiote-pass": {
+"score": 48.1,
+"nearest": "errata-reason-fence-reader"
+},
+"forge-provocation-gaps": {
+"score": 48.9,
+"nearest": "forgetting-claim-vs-guard-log"
+},
+"mindpack-promotion-bill": {
+"score": 48.4,
+"nearest": "harvest-promotion-unpaid-bill"
+},
+"memory-rain-draw": {
+"score": 46.2,
+"nearest": "memory-index-latest-date"
+},
+"console-log-missing-clock": {
+"score": 48.4,
+"nearest": "nightly-log-quote-ledger"
+},
+"lipogram-route-search": {
+"score": 48.7,
+"nearest": "catalog-license-to-lawful-route-ledger"
+},
+"limits-atlas-substitution": {
+"score": 47.6,
+"nearest": "limit-headroom"
+},
+"open-tasks-missing-dates": {
+"score": 45.1,
+"nearest": "open-steps-sweep"
+},
+"writer-chain-open-claims": {
+"score": 46.5,
+"nearest": "chain-query"
+},
+"snapshots-rewrite-cost": {
+"score": 46.8,
+"nearest": "chain-seq-gap-count"
+},
+"handoff-header-check": {
+"score": 44.6,
+"nearest": "lineage-claim-versus-tests"
+},
+"universe-rare-key-sheep": {
+"score": 48.4,
+"nearest": "promotion-key-invariance"
+},
+"nightly-failed-zero-errata": {
+"score": 47.9,
+"nearest": "console-log-missing-clock"
+},
+"empty-hub-claim-crucible": {
+"score": 50.9,
+"nearest": "skill-maestro"
+},
+"screener-label-counterweight": {
+"score": 48.1,
+"nearest": "errata-index-shape-first"
+},
+"fetch-cap-promotion-cost": {
+"score": 47.7,
+"nearest": "fetch-log-dating-check"
+},
+"lean-guide-cold-return-price": {
+"score": 47.9,
+"nearest": "lean-guide-read-vs-failed-tax"
+},
+"decision-recital-gaps": {
+"score": 45.4,
+"nearest": "forge-provocation-gaps"
+},
+"errata-class-elites": {
+"score": 44.8,
+"nearest": "errata-class-quota-ranking"
+},
+"agent-grant-likelihood": {
+"score": 45.3,
+"nearest": "agent-run-record-gap"
+},
+"archive-sha-twins": {
+"score": 47.4,
+"nearest": "archive-restore-web"
+},
+"chain-endpoint-packet": {
+"score": 45.9,
+"nearest": "endpoint-check-locator"
+},
+"organism-unclassified-crucible": {
+"score": 47.6,
+"nearest": "ostrom-class-tally-audit"
+},
+"errata-taxonomy-inversion": {
+"score": 46.7,
+"nearest": "atlas-name-vs-errata"
+},
+"opposing-fact-ledger": {
+"score": 48.4,
+"nearest": "pass-claim-counterweight"
+},
+"purpose-log-removal-gate": {
+"score": 48.9,
+"nearest": "purpose-log-silence"
+},
+"zero-or-missing-roots-check": {
+"score": 47.7,
+"nearest": "sleep-roots-graded-ledger"
+},
+"lineage-claim-versus-tests": {
+"score": 42.4,
+"nearest": "tests-json-registrar"
+},
+"promotion-ledger-offset": {
+"score": 44.0,
+"nearest": "tests-json-registrar"
+},
+"catalog-exclusion-receipt": {
+"score": 48.7,
+"nearest": "catalog-rows-outrun-ids"
+},
+"errata-entry-census": {
+"score": 48.4,
+"nearest": "errata-silent-edit-count"
+},
+"packet-domain-fit": {
+"score": 57.4,
+"nearest": "skill-maestro"
+},
+"handoff-imports-ledger": {
+"score": 48.2,
+"nearest": "handoff-verb-grid"
+},
+"visible-repair-trail": {
+"score": 40.6,
+"nearest": "memory-test-from-limits"
+},
+"chain-link-crucible": {
+"score": 45.7,
+"nearest": "chain-query"
+},
+"failure-reason-counterparty": {
+"score": 44.8,
+"nearest": "promoted-finding-delivery-gap"
+},
+"named-vs-done-cage": {
+"score": 38.8,
+"nearest": "findings-name-check"
+},
+"duplicate-id-crucible": {
+"score": 47.9,
+"nearest": "record-row-append"
+},
+"note-reads-finding-aid": {
+"score": 46.5,
+"nearest": "note-reads-shapes-footprint"
+},
+"ledger-health-two-eyes": {
+"score": 46.9,
+"nearest": "savings-evidence-status"
+},
+"buyable-bytes-by-key": {
+"score": 43.8,
+"nearest": "buyable-and-errata-census"
+},
+"failure-tax-on-promoted-ideas": {
+"score": 46.2,
+"nearest": "promoted-phrase-tax-trace"
+},
+"finding-mark-decay-report": {
+"score": 48.7,
+"nearest": "corpus-findings-open-loops"
+},
+"seal-count-against-shapes": {
+"score": 45.3,
+"nearest": "layout-seal-chain-walk"
+},
+"fetch-log-claim-test": {
+"score": 46.4,
+"nearest": "fetch-log-dating-check"
+},
+"desk-passcount-staleness": {
+"score": 44.6,
+"nearest": "date-duration-claims"
+},
+"forward-rows-survival": {
+"score": 45.9,
+"nearest": "buyable-and-errata-census"
+},
+"forge-day-gap-backtrace": {
+"score": 45.2,
+"nearest": "forgery-plan"
+},
+"forge-decisions-without-reasons": {
+"score": 46.2,
+"nearest": "rule-edit-gate"
+},
+"architecture-count-table-first": {
+"score": 45.8,
+"nearest": "empty-hub-claim-crucible"
+},
+"decision-id-session-reconcile": {
+"score": 46.7,
+"nearest": "decision-relation-skeletons"
+},
+"archive-skill-mention-census": {
+"score": 46.3,
+"nearest": "clone-family-census"
+},
+"fetch-failure-date-gap": {
+"score": 48.9,
+"nearest": "lean-guide-read-vs-failed-tax"
+},
+"nightly-step-fate-census": {
+"score": 48.1,
+"nearest": "nightly-step-homes"
+},
+"ledger-run-key-condition-check": {
+"score": 72.9,
+"nearest": "skill-maestro"
+},
+"undated-evidence-lines": {
+"score": 48.9,
+"nearest": "mess-note-trace-or-discard"
+},
+"decision-ids-that-never-reached-the-plan": {
+"score": 48.7,
+"nearest": "masterfile-absent-decision-fraction"
+},
+"copied-line-pair-overlap": {
+"score": 45.9,
+"nearest": "gated-divergence"
+},
+"plan-edit-leverage-share": {
+"score": 48.4,
+"nearest": "additions-only-splice"
+},
+"guard-log-open-lines": {
+"score": 46.5,
+"nearest": "forgetting-claim-vs-guard-log"
+},
+"cascade-price-sheet": {
+"score": 44.8,
+"nearest": "gated-divergence"
+},
+"why-chain-d-tag-ledger": {
+"score": 46.3,
+"nearest": "chain-fork-guard"
+},
+"errata-class-anti-plan": {
+"score": 41.7,
+"nearest": "errata-rerun-check"
+},
+"contracts-hand-edit-crucible": {
+"score": 47.6,
+"nearest": "old-tier-claim-crucible"
+},
+"fetch-log-dating-check": {
+"score": 45.1,
+"nearest": "fetch-log-claim-test"
+},
+"errata-single-removal-cage": {
+"score": 48.9,
+"nearest": "score-report-blind-read"
+},
+"forecast-outcome-crucible": {
+"score": 46.4,
+"nearest": "calibration-check"
+},
+"payback-tape-rebuild": {
+"score": 48.7,
+"nearest": "payback-removal-control"
+},
+"agent-mention-cage": {
+"score": 48.9,
+"nearest": "agent-mention-ledger"
+},
+"guard-claim-pramana-table": {
+"score": 48.7,
+"nearest": "guard-claim-falsifier"
+},
+"open-task-two-clock-check": {
+"score": 56.2,
+"nearest": "skill-maestro"
+},
+"baseline-removal-pick": {
+"score": 61.9,
+"nearest": "skill-maestro"
+},
+"technique-trigger-audit": {
+"score": 48.1,
+"nearest": "extractor-coverage"
+},
+"errata-niche-grid": {
+"score": 61.1,
+"nearest": "skill-maestro"
+},
+"cagewright-findings-no-verdicts": {
+"score": 49.2,
+"nearest": "corpus-findings-open-loops"
+},
+"pilot-passes-in-test-records": {
+"score": 48.7,
+"nearest": "pilot-pass-giveback-check"
+},
+"guard-claim-falsifier": {
+"score": 46.3,
+"nearest": "forgetting-claim-vs-guard-log"
+},
+"handoff-id-evidence-check": {
+"score": 46.2,
+"nearest": "primordial-soup-other-side"
+},
+"note-reads-shapes-footprint": {
+"score": 47.7,
+"nearest": "note-move-invariance"
+},
+"readbacks-chain-survival-count": {
+"score": 48.7,
+"nearest": "bus-chain-population-count"
+},
+"harvest-take-giveback-count": {
+"score": 48.1,
+"nearest": "manifest-update-reason-grid"
+},
+"layout-seal-chain-walk": {
+"score": 46.9,
+"nearest": "stated-three-ways-seal-check"
+},
+"drill-shared-claims-section": {
+"score": 48.7,
+"nearest": "drill-two-columns"
+},
+"sleep-reads-signed-limits-count": {
+"score": 45.8,
+"nearest": "colosseum-wins-vs-signed-limits"
+},
+"manifest-clone-herd": {
+"score": 48.4,
+"nearest": "manifest-unlisted-files"
+},
+"forge-days-in-conversation-index": {
+"score": 49.2,
+"nearest": "progress-mark-reinforcement-count"
+},
+"landed-code-seven-day-list": {
+"score": 47.6,
+"nearest": "packet-survival-price-sheet"
+},
+"packet-backref-walk": {
+"score": 47.9,
+"nearest": "packet-sleep-gap"
+},
+"plan-selection-pressure": {
+"score": 41.5,
+"nearest": "alien-anthropologist"
+},
+"cadence-evidence-census": {
+"score": 45.2,
+"nearest": "cadence-names-in-tests"
+},
+"saver-cost-gate": {
+"score": 46.0,
+"nearest": "card-truth-check"
+},
+"archive-depth-probe": {
+"score": 48.9,
+"nearest": "threshold-probe-depth-check"
+},
+"checked-rows-are-not-tombstones": {
+"score": 44.4,
+"nearest": "tests-json-registrar"
+},
+"learning-limits-drawn-as-three-columns": {
+"score": 47.4,
+"nearest": "learning-limits-leverage-prereg"
+},
+"errata-plants-reconciliation": {
+"score": 46.6,
+"nearest": "card-truth-check"
+},
+"packet-fork-session-bookends": {
+"score": 47.7,
+"nearest": "chain-fork-guard"
+},
+"idea-verdicts-vs-folder-count": {
+"score": 47.4,
+"nearest": "idea-verdict-hole"
+},
+"move-log-uncapped-moves": {
+"score": 44.6,
+"nearest": "move-log-offset-entries"
+},
+"tests-json-review-proposals": {
+"score": 44.3,
+"nearest": "successor-outside-test-check"
+},
+"findings-loss-rehearsal": {
+"score": 46.9,
+"nearest": "corpus-findings-as-prompts"
+},
+"panel-setting-origin-audit": {
+"score": 48.4,
+"nearest": "rules-binding-audit"
+},
+"handoff-sessions-per-hash": {
+"score": 46.8,
+"nearest": "handoff-shared-heading-set"
+},
+"masterfile-decision-number-overlap": {
+"score": 46.6,
+"nearest": "decision-renumber"
+},
+"packet-recital-claims": {
+"score": 48.4,
+"nearest": "packet-claims-vs-desk-log"
+},
+"mutation-chain-package-cross": {
+"score": 44.3,
+"nearest": "mutation-survivor-recurrence"
+},
+"writer-chain-once-only-labels": {
+"score": 48.4,
+"nearest": "chain-query"
+},
+"handoff-open-items-resolved": {
+"score": 44.8,
+"nearest": "handoff-verb-grid"
+},
+"idea-offspring-citation-check": {
+"score": 45.8,
+"nearest": "idea-content-address"
+},
+"colosseum-regeneration-ledger": {
+"score": 46.0,
+"nearest": "crucible-colosseum-claim-check"
+},
+"two-receipt-books": {
+"score": 48.1,
+"nearest": "note-reads-shapes-footprint"
+},
+"promotion-key-invariance": {
+"score": 48.7,
+"nearest": "harvest-promotion-unpaid-bill"
+},
+"failed-run-backtrace": {
+"score": 50.7,
+"nearest": "skill-maestro"
+},
+"basis-escape-by-addition": {
+"score": 45.5,
+"nearest": "escape-proof"
+},
+"dream-pairs-from-taxonomy": {
+"score": 48.7,
+"nearest": "dream-recombination"
+},
+"packet-name-match-count": {
+"score": 46.5,
+"nearest": "promise-ledger"
+},
+"pilot-pass-giveback-check": {
+"score": 51.8,
+"nearest": "skill-maestro"
+},
+"null-note-drafts": {
+"score": 49.2,
+"nearest": "atlas-empty-notes-witness"
+},
+"guard-attacker-pairing": {
+"score": 43.0,
+"nearest": "blast-radius-mutation"
+},
+"packet-claims-vs-desk-log": {
+"score": 49.2,
+"nearest": "forgetting-claim-vs-guard-log"
+},
+"pinned-versions-named-in-tests": {
+"score": 47.7,
+"nearest": "brittle-test-audit"
+},
+"proposals-waiting-for-test-evidence": {
+"score": 45.6,
+"nearest": "forced-party-process-trace"
+},
+"payback-by-project-cage": {
+"score": 43.1,
+"nearest": "decision-count-cage"
+},
+"plan-kills-versus-blocks": {
+"score": 46.5,
+"nearest": "block-reason-census"
+},
+"actions-checked-assumption": {
+"score": 49.2,
+"nearest": "checked-only-symbol-accounting"
+},
+"errata-missing-detector": {
+"score": 43.2,
+"nearest": "bid-ask-trade"
+},
+"decisions-without-verbatim": {
+"score": 45.5,
+"nearest": "bid-ask-trade"
+},
+"promotion-bill-for-archived-branches": {
+"score": 45.3,
+"nearest": "mindpack-promotion-bill"
+},
+"seal-hidden-link-audit": {
+"score": 41.5,
+"nearest": "living-prompt"
+},
+"masterfile-absent-decision-fraction": {
+"score": 44.4,
+"nearest": "decision-ids-that-never-reached-the-plan"
+},
+"ledger-belief-at-cutoff": {
+"score": 91.4,
+"nearest": "skill-maestro"
+},
+"payback-audit-tail-gap": {
+"score": 47.4,
+"nearest": "payback-removal-control"
+},
+"lock-heavy-jobs-audit": {
+"score": 48.7,
+"nearest": "long-job"
+},
+"catalog-fetch-date-hole": {
+"score": 49.2,
+"nearest": "catalog-admission-gaps"
+},
+"taxonomy-depth-scan": {
+"score": 49.2,
+"nearest": "threshold-probe-depth-check"
+},
+"errata-rerun-check": {
+"score": 48.7,
+"nearest": "errata-silent-edit-count"
+},
+"btw-fork-size-warning": {
+"score": 47.4,
+"nearest": "subagent-preamble"
+},
+"errata-reason-fence-reader": {
+"score": 48.7,
+"nearest": "drop-path-back"
+},
+"nightly-rewrite-merge-check": {
+"score": 46.6,
+"nearest": "console-log-missing-clock"
+},
+"errata-class-contract-gap": {
+"score": 46.0,
+"nearest": "graveyard-errata-class-crossing"
+},
+"savings-note-replay-check": {
+"score": 48.2,
+"nearest": "savings-evidence-status"
+},
+"progress-lineage-names": {
+"score": 43.1,
+"nearest": "lineage-parent-older-check"
+},
+"errata-index-shape-first": {
+"score": 46.3,
+"nearest": "errata-order-and-index-width"
+},
+"unanchored-fascinations": {
+"score": 48.7,
+"nearest": "numbers-pass"
+},
+"ledger-missing-environment": {
+"score": 47.0,
+"nearest": "ledger-provenance-gap"
+},
+"front-matter-rule-census": {
+"score": 44.2,
+"nearest": "chain-query"
+},
+"board-decision-attribution": {
+"score": 47.6,
+"nearest": "cost-myth-test"
+},
+"erratum-link-evidence": {
+"score": 47.1,
+"nearest": "access-check"
+},
+"drill-two-columns": {
+"score": 49.2,
+"nearest": "drill-gap-falsifier-queue"
+},
+"errata-flip-test": {
+"score": 47.1,
+"nearest": "errata-old-decision-ids"
+},
+"tests-json-search-open-stress": {
+"score": 48.9,
+"nearest": "cadence-names-in-tests"
+},
+"silent-branch-niche-map": {
+"score": 48.9,
+"nearest": "ack-hash-falsifier-count"
+},
+"progress-growth-endpoint-check": {
+"score": 48.7,
+"nearest": "endpoint-check-locator"
+},
+"chain-log-scamper-fields": {
+"score": 47.9,
+"nearest": "errata-promotion-scamper"
+},
+"screener-promotion-vs-roots": {
+"score": 48.2,
+"nearest": "roots-vs-forge-assumption"
+},
+"errata-class-census-cage": {
+"score": 46.9,
+"nearest": "errata-class-counterparty"
+},
+"sidechain-parent-link-check": {
+"score": 48.9,
+"nearest": "screener-label-counterweight"
+},
+"shapes-commit-day-strip": {
+"score": 40.3,
+"nearest": "submodule-since-last-look"
+},
+"handoff-shared-heading-set": {
+"score": 46.7,
+"nearest": "handoff-sessions-per-hash"
+},
+"loss-limit-unread-sources": {
+"score": 48.7,
+"nearest": "lean-guide-read-vs-failed-tax"
+},
+"two-log-date-strip": {
+"score": 48.9,
+"nearest": "move-log-offset-entries"
+},
+"stated-three-ways-seal-check": {
+"score": 47.2,
+"nearest": "layout-seal-chain-walk"
+},
+"stop-line-silence-probe": {
+"score": 45.3,
+"nearest": "blocker-provenance"
+},
+"graveyard-errata-class-crossing": {
+"score": 47.2,
+"nearest": "errata-class-tally-and-open-fixes"
+},
+"packet-belief-at-date": {
+"score": 48.1,
+"nearest": "packet-sleep-gap"
+},
+"certificate-trace-next-worker": {
+"score": 41.8,
+"nearest": "fork-author-coherence-trace"
+},
+"restart-dependency-crosscheck": {
+"score": 47.9,
+"nearest": "token-cuts-survivors"
+},
+"progress-mark-reinforcement-count": {
+"score": 47.4,
+"nearest": "forge-provocation-gaps"
+},
+"forgetting-claim-vs-guard-log": {
+"score": 47.9,
+"nearest": "crucible-note-reads-vs-progress"
+},
+"mess-witness-removal": {
+"score": 48.1,
+"nearest": "mess-note-trace-or-discard"
+},
+"rarest-errata-class": {
+"score": 46.5,
+"nearest": "errata-test-gap-followup"
+},
+"token-cuts-survivors": {
+"score": 48.4,
+"nearest": "token-cut-unmeasured-claims"
+},
+"failures-softer-set-queue": {
+"score": 48.4,
+"nearest": "checked-only-symbol-accounting"
+},
+"errata-receipted-or-dormant": {
+"score": 47.4,
+"nearest": "crispr-errata-immunity"
+},
+"ledger-fate-by-track": {
+"score": 48.1,
+"nearest": "primordial-soup-other-side"
+},
+"anchor-claim-endpoint-check": {
+"score": 46.1,
+"nearest": "graveyard-anchor-census"
+},
+"empty-chain-unseen-kinds": {
+"score": 44.7,
+"nearest": "fascination-chain-premortem-gap"
+},
+"kill-birth-rescue-grid": {
+"score": 45.3,
+"nearest": "cross-cutting-check"
+},
+"lean-claim-crucible": {
+"score": 45.6,
+"nearest": "crucible-errata-colosseum-check"
+},
+"context-leverage-rungs": {
+"score": 46.5,
+"nearest": "plan-edit-leverage-share"
+},
+"alert-bar-identity-ledger": {
+"score": 42.1,
+"nearest": "skill-compose"
+},
+"actions-kind-residual": {
+"score": 44.6,
+"nearest": "masterfile-absent-decision-fraction"
+},
+"seal-chain-gap-room": {
+"score": 47.1,
+"nearest": "forward-seal-reverify"
+},
+"raf-fence-check": {
+"score": 40.4,
+"nearest": "blink-comparator"
+},
+"errata-plant-coverage": {
+"score": 48.4,
+"nearest": "errata-silent-edit-count"
+},
+"restore-drill-blend": {
+"score": 47.1,
+"nearest": "two-drill-reference-gate"
+},
+"archive-record-redundancy": {
+"score": 48.9,
+"nearest": "archive-restore-web"
+},
+"uncounted-run-finder": {
+"score": 79.3,
+"nearest": "skill-maestro"
+},
+"ostrom-class-tally-audit": {
+"score": 48.1,
+"nearest": "errata-class-tally-and-open-fixes"
+},
+"findings-year-later-sort": {
+"score": 48.2,
+"nearest": "decision-menu"
+},
+"graveyard-shuffle-null": {
+"score": 48.4,
+"nearest": "graveyard-number-census"
+},
+"ledger-loss-rehearsal": {
+"score": 92.3,
+"nearest": "skill-maestro"
+},
+"promotion-tax-from-errata": {
+"score": 46.5,
+"nearest": "promoted-fate-vs-limits-tax"
+},
+"ideas-folder-year-view": {
+"score": 47.4,
+"nearest": "findings-year-later-sort"
+},
+"context-version-premortem": {
+"score": 47.1,
+"nearest": "pinned-versions-named-in-tests"
+},
+"graveyard-revival-terms": {
+"score": 47.6,
+"nearest": "graveyard-number-census"
+},
+"handoff-rising-sea": {
+"score": 46.0,
+"nearest": "handoff-open-items-resolved"
+},
+"promotion-cost-in-errata": {
+"score": 47.6,
+"nearest": "screen-promotion-vs-errata"
+},
+"token-cuts-niche-grid": {
+"score": 47.9,
+"nearest": "token-cut-unmeasured-claims"
+},
+"decision-relation-skeletons": {
+"score": 42.3,
+"nearest": "decision-id-session-reconcile"
+},
+"ask-repeat-tally": {
+"score": 42.3,
+"nearest": "ostrom-class-tally-audit"
+},
+"readme-scale-shrink": {
+"score": 46.8,
+"nearest": "mindpack-promotion-bill"
+},
+"ledger-fate-vs-errata": {
+"score": 48.1,
+"nearest": "primordial-fate-sibling"
+},
+"cadence-names-in-tests": {
+"score": 47.7,
+"nearest": "fascination-chain-premortem-gap"
+},
+"ripe-seed-room-list": {
+"score": 49.2,
+"nearest": "primordial-soup-other-side"
+},
+"handoff-sanction-gap": {
+"score": 47.2,
+"nearest": "cold-handoff-check"
+},
+"progress-claim-words": {
+"score": 46.3,
+"nearest": "forward-line-length-first"
+},
+"catalog-ground-profile": {
+"score": 47.6,
+"nearest": "catalog-exclusion-receipt"
+},
+"forgetting-frame-queue": {
+"score": 44.6,
+"nearest": "forgetting-cost-convexity"
+},
+"errata-commit-registry-trace": {
+"score": 45.1,
+"nearest": "registry-recorded-nothing"
+},
+"pick-bars-shortfall": {
+"score": 47.7,
+"nearest": "screen-promotion-vs-errata"
+},
+"harvest-contrary-fact-gap": {
+"score": 45.0,
+"nearest": "opposing-fact-ledger"
+},
+"usage-atlas-review-date": {
+"score": 48.7,
+"nearest": "usage-atlas-conditions-map"
+},
+"newest-label-version-check": {
+"score": 48.1,
+"nearest": "context-version-premortem"
+},
+"promoted-finding-delivery-gap": {
+"score": 46.4,
+"nearest": "fetch-cap-promotion-cost"
+},
+"colosseum-unscored-fence": {
+"score": 40.3,
+"nearest": "promoted-finding-delivery-gap"
+},
+"errata-path-attention-tally": {
+"score": 45.2,
+"nearest": "errata-class-tally-and-open-fixes"
+},
+"catalog-license-to-lawful-route-ledger": {
+"score": 47.9,
+"nearest": "lawful-route-tradeoffs"
+},
+"errata-silent-edit-count": {
+"score": 47.4,
+"nearest": "errata-entry-census"
+},
+"rot-watch-runbook-from-classes": {
+"score": 47.4,
+"nearest": "organism-chain-who-gap"
+},
+"forgetting-mentions-floor-count": {
+"score": 47.7,
+"nearest": "stop-line-contrary-count"
+},
+"successor-outside-test-check": {
+"score": 45.9,
+"nearest": "plans-in-use-outlier-gate"
+},
+"fuse-key-reach": {
+"score": 48.9,
+"nearest": "limits-key-census"
+},
+"method-share-seed": {
+"score": 48.7,
+"nearest": "manifest-unlisted-files"
+},
+"forced-memory-overlap": {
+"score": 48.9,
+"nearest": "fire-idea-rows-and-visible-repairs"
+},
+"urn-pool-log": {
+"score": 45.0,
+"nearest": "pilot-pass-giveback-check"
+},
+"parallel-copy-sizes": {
+"score": 48.9,
+"nearest": "sleep-sources-staleness-rate"
+},
+"first-defect-halt": {
+"score": 48.9,
+"nearest": "buyable-claim-vs-lab-dates"
+},
+"crossing-transfer-sort": {
+"score": 48.7,
+"nearest": "colosseum-regeneration-ledger"
+},
+"harvest-ratio-cage": {
+"score": 42.3,
+"nearest": "harvest-source-add"
+},
+"button-store-impression": {
+"score": 44.5,
+"nearest": "diff-patch"
+},
+"handoff-claims-vs-errata": {
+"score": 43.9,
+"nearest": "errata-class-counterparty"
+},
+"readbacks-removal-count": {
+"score": 47.9,
+"nearest": "already-answered-in-readbacks"
+},
+"errata-fixed-point-pass": {
+"score": 44.0,
+"nearest": "crispr-errata-immunity"
+},
+"agent-mention-ledger": {
+"score": 42.2,
+"nearest": "agent-run-record-gap"
+},
+"method-birth-parable": {
+"score": 48.7,
+"nearest": "new-kind-gap-reading"
+},
+"mess-claim-lineage": {
+"score": 46.9,
+"nearest": "note-lineage-trace"
+},
+"forced-firing-census": {
+"score": 42.1,
+"nearest": "forced-party-process-trace"
+},
+"bus-source-share-vs-errata": {
+"score": 48.1,
+"nearest": "bus-chain-population-count"
+},
+"decision-count-cage": {
+"score": 46.8,
+"nearest": "dated-counts-only-cage"
+},
+"score-report-field-census": {
+"score": 46.8,
+"nearest": "forced-party-process-trace"
+},
+"roots-compaction-deltas": {
+"score": 48.1,
+"nearest": "sleep-roots-graded-ledger"
+},
+"lineage-parent-reliance": {
+"score": 68.7,
+"nearest": "skill-maestro"
+},
+"fetched-host-cage": {
+"score": 49.2,
+"nearest": "decision-count-cage"
+},
+"errata-class-quota-ranking": {
+"score": 46.0,
+"nearest": "errata-introduction-lag"
+},
+"token-cuts-survival-ledger": {
+"score": 48.9,
+"nearest": "token-cuts-survivors"
+},
+"archive-tag-viability-count": {
+"score": 48.2,
+"nearest": "tag-archive-before-branch-delete"
+},
+"fascination-chain-premortem-gap": {
+"score": 44.2,
+"nearest": "repeated-candidate-groups"
+},
+"env-pin-revival-brief": {
+"score": 47.9,
+"nearest": "baseline-autopsy-count"
+},
+"vessel-overflow-count": {
+"score": 49.2,
+"nearest": "tests-json-overflow-triage"
+},
+"repeated-field-fusion": {
+"score": 46.4,
+"nearest": "fuse-pairs-barbell-sheet"
+},
+"atlas-empty-cells": {
+"score": 49.2,
+"nearest": "usage-atlas-conditions-map"
+},
+"lawful-route-tradeoffs": {
+"score": 49.2,
+"nearest": "catalog-license-to-lawful-route-ledger"
+},
+"lean-experiment-feedback": {
+"score": 43.5,
+"nearest": "access-check"
+},
+"manifest-tier-pools": {
+"score": 48.4,
+"nearest": "manifest-tier-load-audit"
+},
+"empty-chain-genesis-anchor": {
+"score": 48.4,
+"nearest": "empty-chain-touch-dates"
+},
+"fork-author-coherence-trace": {
+"score": 48.1,
+"nearest": "packet-fork-session-bookends"
+},
+"packet-commons-rule-census": {
+"score": 45.5,
+"nearest": "front-matter-rule-census"
+},
+"errata-class-tally-and-open-fixes": {
+"score": 45.0,
+"nearest": "errata-two-readings"
+},
+"usage-atlas-conditions-map": {
+"score": 49.2,
+"nearest": "usage-atlas-review-date"
+},
+"catalog-rows-outrun-ids": {
+"score": 47.2,
+"nearest": "record-row-append"
+},
+"fragment-share-and-undated-checks": {
+"score": 48.4,
+"nearest": "actions-kind-residual"
+},
+"empty-cell-of-id-grid": {
+"score": 48.7,
+"nearest": "payback-removal-control"
+},
+"memory-index-latest-date": {
+"score": 47.9,
+"nearest": "dead-lane-check"
+},
+"learning-limits-offset-check": {
+"score": 89.2,
+"nearest": "skill-maestro"
+},
+"handoff-verb-grid": {
+"score": 53.0,
+"nearest": "skill-maestro"
+},
+"move-log-offset-entries": {
+"score": 45.6,
+"nearest": "two-log-date-strip"
+},
+"lineage-roots-only": {
+"score": 51.1,
+"nearest": "skill-maestro"
+},
+"idea-content-address": {
+"score": 45.9,
+"nearest": "idea-births-per-day"
+},
+"token-cut-clean-negatives": {
+"score": 47.4,
+"nearest": "token-cuts-niche-grid"
+},
+"fascination-chain-links": {
+"score": 47.9,
+"nearest": "chain-tail-link-check"
+},
+"primordial-soup-other-side": {
+"score": 47.4,
+"nearest": "primordial-fate-sibling"
+},
+"findings-path-gates": {
+"score": 45.2,
+"nearest": "wardsmith"
+},
+"payback-removal-control": {
+"score": 46.2,
+"nearest": "audit-claim-recount"
+},
+"errata-two-readings": {
+"score": 42.5,
+"nearest": "blame-failure-by-branch"
+},
+"mindpack-provenance-hole-check": {
+"score": 46.2,
+"nearest": "mindpack-carryover-check"
+},
+"shared-cause-kill-errata": {
+"score": 46.4,
+"nearest": "errata-rival-cause-table"
+},
+"topics-content-lineage": {
+"score": 49.2,
+"nearest": "predictive-topic-retrieval"
+},
+"errata-two-columns-forge": {
+"score": 48.4,
+"nearest": "shared-cause-kill-errata"
+},
+"corpus-findings-open-loops": {
+"score": 47.9,
+"nearest": "findings-name-check"
+},
+"shapes-planted-feedback": {
+"score": 43.9,
+"nearest": "finder-tries-counter"
+},
+"corpus-findings-as-prompts": {
+"score": 43.8,
+"nearest": "corpus-findings-open-loops"
+},
+"payback-kinds-build-order": {
+"score": 48.4,
+"nearest": "payback-rerun-guard"
+},
+"economics-mechanism-check": {
+"score": 44.7,
+"nearest": "mindpack-carryover-check"
+},
+"decisions-unrecorded-links": {
+"score": 40.3,
+"nearest": "plant-the-bug"
+},
+"handoff-standpoint-cases": {
+"score": 46.9,
+"nearest": "handoff-claims-vs-errata"
+},
+"predictive-topic-retrieval": {
+"score": 48.4,
+"nearest": "topics-content-lineage"
+},
+"crucible-errata-colosseum-check": {
+"score": 48.9,
+"nearest": "crucible-colosseum-claim-check"
+},
+"skill-copies-size-tally": {
+"score": 52.1,
+"nearest": "skill-maestro"
+},
+"organism-chain-who-gap": {
+"score": 48.2,
+"nearest": "chain-seq-gap-count"
+},
+"empty-chain-touch-dates": {
+"score": 48.9,
+"nearest": "empty-chain-genesis-anchor"
+},
+"quote-number-conjectures": {
+"score": 47.9,
+"nearest": "claim-status-labels"
+},
+"token-bank-balance-check": {
+"score": 47.3,
+"nearest": "harvest-contrary-fact-gap"
+},
+"lineage-no-child-count": {
+"score": 48.9,
+"nearest": "ledger-missing-parent-rows"
+},
+"lineage-situation-map": {
+"score": 49.4,
+"nearest": "skill-maestro"
+},
+"mindpack-carryover-check": {
+"score": 47.4,
+"nearest": "mindpack-provenance-hole-check"
+},
+"errata-seal-crucible": {
+"score": 49.2,
+"nearest": "crucible-errata-colosseum-check"
+},
+"plant-kill-aggregation": {
+"score": 48.7,
+"nearest": "plant-kill-ratio-tail"
+},
+"primordial-fate-sibling": {
+"score": 48.9,
+"nearest": "ledger-fate-vs-errata"
+},
+"drop-path-back": {
+"score": 48.4,
+"nearest": "idea-verdict-hole"
+},
+"suite-compression-redundancy": {
+"score": 45.3,
+"nearest": "minimal-genome"
+},
+"agent-roster-contraction": {
+"score": 47.4,
+"nearest": "agent-roster-unfinished-ledger"
+},
+"writer-chain-population-trace": {
+"score": 44.4,
+"nearest": "chain-query"
+},
+"agent-actions-loss-rehearsal": {
+"score": 47.6,
+"nearest": "empty-chain-touch-dates"
+},
+"dormant-repertoire-amplifier": {
+"score": 42.7,
+"nearest": "errata-class-recurrence"
+},
+"crucible-colosseum-claim-check": {
+"score": 49.2,
+"nearest": "crucible-errata-colosseum-check"
+},
+"retained-dissent-decisions": {
+"score": 45.3,
+"nearest": "decision-menu"
+},
+"errata-introduction-lag": {
+"score": 38.9,
+"nearest": "errata-rival-cause-table"
+},
+"live-specimen-from-pilot-passes": {
+"score": 47.4,
+"nearest": "one-ahead-claims"
+},
+"roots-vs-forge-assumption": {
+"score": 46.6,
+"nearest": "screener-promotion-vs-roots"
+},
+"benchmark-folder-escape-audit": {
+"score": 47.0,
+"nearest": "token-cut-receipt-audit"
+},
+"atlas-claim-contradiction-check": {
+"score": 48.9,
+"nearest": "usage-atlas-review-date"
+},
+"quotes-absolute-word-collisions": {
+"score": 47.7,
+"nearest": "quote-reached-ruling"
+},
+"limits-morning-recital": {
+"score": 46.8,
+"nearest": "colosseum-wins-vs-signed-limits"
+},
+"forked-chain-forced-party": {
+"score": 48.9,
+"nearest": "forced-party-process-trace"
+},
+"successor-outside-arm-count": {
+"score": 46.9,
+"nearest": "token-board-entry-shape"
+},
+"architecture-ledger-name-census": {
+"score": 46.7,
+"nearest": "ledger-row-shape-census"
+},
+"packet-survival-price-sheet": {
+"score": 44.9,
+"nearest": "landing-inbox"
+},
+"decision-daily-sit": {
+"score": 41.5,
+"nearest": "record-row-append"
+},
+"lindy-skill-census": {
+"score": 91.2,
+"nearest": "skill-maestro"
+},
+"drill-gap-falsifier-queue": {
+"score": 45.4,
+"nearest": "drill-two-columns"
+},
+"tests-json-overflow-triage": {
+"score": 46.3,
+"nearest": "vessel-overflow-count"
+},
+"ack-hash-falsifier-count": {
+"score": 45.6,
+"nearest": "errata-test-gap-followup"
+},
+"errata-closure-gap": {
+"score": 46.3,
+"nearest": "superposition"
+},
+"unbeaten-rows-as-seeds": {
+"score": 48.2,
+"nearest": "colosseum-zero-row-receipt-check"
+},
+"plan-history-vs-failed-symbols": {
+"score": 46.8,
+"nearest": "cold-reader-round"
+},
+"chain-ingredient-credit": {
+"score": 48.4,
+"nearest": "fascination-chain-premortem-gap"
+},
+"seal-unrecorded-behavior": {
+"score": 45.9,
+"nearest": "stated-three-ways-seal-check"
+},
+"contract-fields-without-reasons": {
+"score": 48.9,
+"nearest": "contracts-optional-no-default"
+},
+"manifest-update-reason-grid": {
+"score": 48.4,
+"nearest": "manifest-unrecorded-fields"
+},
+"buyable-and-errata-census": {
+"score": 48.7,
+"nearest": "buyable-claim-vs-lab-dates"
+},
+"pilot-recall-before-reading": {
+"score": 56.1,
+"nearest": "skill-maestro"
+},
+"sleep-roots-graded-ledger": {
+"score": 48.9,
+"nearest": "review-items-settled"
+},
+"token-board-entry-shape": {
+"score": 45.4,
+"nearest": "button-store-owed-fields"
+},
+"idea-births-per-day": {
+"score": 46.9,
+"nearest": "idea-content-address"
+},
+"lineage-date-order": {
+"score": 47.2,
+"nearest": "dead-lane-check"
+},
+"stop-leaves-next-target": {
+"score": 49.2,
+"nearest": "forgetting-mentions-floor-count"
+},
+"errata-test-gap-followup": {
+"score": 48.9,
+"nearest": "errata-entry-census"
+},
+"receipts-need-a-ledger": {
+"score": 46.4,
+"nearest": "numbers-pass"
+},
+"uncited-idea-list": {
+"score": 47.0,
+"nearest": "idea-content-address"
+},
+"token-cut-unmeasured-claims": {
+"score": 48.1,
+"nearest": "unmeasured-claim-sorter"
+},
+"errata-order-and-index-width": {
+"score": 38.4,
+"nearest": "errata-index-shape-first"
+},
+"harvest-promotion-unpaid-bill": {
+"score": 48.7,
+"nearest": "catalog-license-to-lawful-route-ledger"
+},
+"lineage-pin-check": {
+"score": 44.6,
+"nearest": "primordial-soup-other-side"
+},
+"rerun-footprint-count": {
+"score": 48.7,
+"nearest": "payback-rerun-guard"
+},
+"audit-action-without-when": {
+"score": 46.4,
+"nearest": "payback-audit-tail-gap"
+},
+"note-move-invariance": {
+"score": 49.2,
+"nearest": "note-reads-shapes-footprint"
+},
+"snapshot-same-or-changed": {
+"score": 48.7,
+"nearest": "content-store"
+},
+"taxonomy-repeat-label-scan": {
+"score": 48.4,
+"nearest": "taxonomy-depth-scan"
+},
+"mess-note-trace-or-discard": {
+"score": 46.7,
+"nearest": "forced-party-process-trace"
+},
+"kill-line-file-gap": {
+"score": 40.7,
+"nearest": "code-cage"
+},
+"shape-fragment-portability": {
+"score": 44.4,
+"nearest": "skill-move-parity"
+},
+"real-runs-failure-ledger": {
+"score": 60.0,
+"nearest": "skill-maestro"
+},
+"purpose-log-silence": {
+"score": 48.7,
+"nearest": "purpose-month-commit-link"
+},
+"errata-rival-cause-table": {
+"score": 46.4,
+"nearest": "shared-cause-kill-errata"
+},
+"handoff-leftover-paths": {
+"score": 42.1,
+"nearest": "session-undertaker"
+},
+"prereg-skeleton-after-deletion": {
+"score": 45.7,
+"nearest": "forgery-plan"
+},
+"postmortem-skeptic-unique-words": {
+"score": 54.2,
+"nearest": "skill-maestro"
+},
+"false-line-flip-test": {
+"score": 48.1,
+"nearest": "cold-reader-round"
+},
+"standing-duty-inheritance": {
+"score": 47.2,
+"nearest": "controlled-fire"
+},
+"approval-under-delegation-gap": {
+"score": 47.9,
+"nearest": "hostile-caller-pass"
+},
+"silent-deaths-in-runner": {
+"score": 47.9,
+"nearest": "roots-vs-forge-assumption"
+},
+"row-count-gates-in-fit": {
+"score": 42.1,
+"nearest": "gate-registry"
+},
+"literal-docstring-crucible": {
+"score": 45.9,
+"nearest": "exaptation-finder"
+},
+"cache-cli-exit-zero-handlers": {
+"score": 45.7,
+"nearest": "keys-in-process"
+}
+}

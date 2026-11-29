@@ -1,0 +1,23 @@
+{"chosen": ["skill-maestro", "count-min-sketch", "fascination-forge", "metaphor-questions", "restriction-matrix", "ascii-sketch"], "kind": "SCORE", "notes": [], "pool": 49, "run": "364122a7cd", "t": 1792303339, "task_sha": "9bb987eea725cbd0"}
+{"chosen": ["signal-nulls", "self-attacking-referee", "null-calibration-certificate", "lag-audit", "convergence-detector", "precursor-scan"], "kind": "SCORE", "notes": [], "pool": 91, "run": "b4c807b979", "t": 1792303354, "task_sha": "41900c404ec7d9c4"}
+{"kind": "READ", "run": "b4c807b979", "sha": "70ed702c4a93d8dd", "skill": "mate-choice-ranker", "t": 1792303467}
+{"kind": "READ", "run": "b4c807b979", "sha": "ce1149a5e7e10369", "skill": "self-attacking-referee", "t": 1792303467}
+{"kind": "READ", "run": "b4c807b979", "sha": "e3768c21da04c498", "skill": "magicians-force", "t": 1792303467}
+{"kind": "READ", "run": "b4c807b979", "sha": "18290b8540e2dde5", "skill": "plant-the-bug", "t": 1792303467}
+{"kind": "READ", "run": "b4c807b979", "sha": "f618d6a8f1795d39", "skill": "null-calibration-certificate", "t": 1792303467}
+{"kind": "READ", "run": "b4c807b979", "sha": "a9099b1057411341", "skill": "phase-fold", "t": 1792303467}
+{"kind": "READ", "run": "b4c807b979", "sha": "3b5dd6d6eaa89fcf", "skill": "red-queen", "t": 1792303467}
+{"kind": "READ", "run": "b4c807b979", "sha": "f06f07983ef1fb73", "skill": "pass-anatomy", "t": 1792303467}
+{"kind": "READ", "run": "b4c807b979", "sha": "b7abe8f2e0d2e562", "skill": "seasonality-test", "t": 1792303467}
+{"kind": "READ", "run": "364122a7cd", "sha": "cec1bd40dd28123e", "skill": "skill-maestro", "t": 1792303469}
+{"kind": "RATE", "rating": "useful", "run": "b4c807b979", "skill": "mate-choice-ranker", "t": 1792303471}
+{"kind": "RATE", "rating": "useful", "run": "b4c807b979", "skill": "self-attacking-referee", "t": 1792303473}
+{"kind": "RATE", "rating": "fascinating", "run": "b4c807b979", "skill": "magicians-force", "t": 1792303475}
+{"kind": "RATE", "rating": "useful", "run": "b4c807b979", "skill": "plant-the-bug", "t": 1792303477}
+{"kind": "RATE", "rating": "fascinating", "run": "b4c807b979", "skill": "phase-fold", "t": 1792303479}
+{"kind": "RATE", "rating": "unused", "run": "b4c807b979", "skill": "red-queen", "t": 1792303481}
+{"kind": "RATE", "rating": "unused", "run": "b4c807b979", "skill": "pass-anatomy", "t": 1792303485}
+{"kind": "RATE", "rating": "useful", "run": "b4c807b979", "skill": "null-calibration-certificate", "t": 1792303487}
+{"kind": "RATE", "rating": "unused", "run": "b4c807b979", "skill": "signal-nulls", "t": 1792303490}
+{"kind": "RATE", "rating": "wrong", "run": "364122a7cd", "skill": "count-min-sketch", "t": 1792303492}
+{"kind": "RATE", "rating": "useful", "run": "364122a7cd", "skill": "skill-maestro", "t": 1792303494}
