@@ -1,0 +1,19 @@
+{
+  "name": "githubmaster",
+  "owner": {
+    "name": "GithubMaster"
+  },
+  "metadata": {
+    "description": "GithubMaster's plugin marketplace: one plugin that brings ghm into Claude Code as slash commands, a skill and a start check."
+  },
+  "plugins": [
+    {
+      "name": "githubmaster",
+      "source": "./apps/claude-plugin",
+      "description": "Set up, check, update and take out GithubMaster workspaces from inside Claude Code: /githubmaster:init, :doctor, :apply, :ready, :usage, :update, :uninstall, :dashboard, :install.",
+      "version": "0.1.0",
+      "category": "productivity",
+      "homepage": "https://github.com/max0wellseltzer-wow/GithubMaster"
+    }
+  ]
+}
