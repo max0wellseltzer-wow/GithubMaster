@@ -917,3 +917,7 @@
 2026-11-28T21:01 | /home/user/GithubMaster/.claude/worktrees/measure-lh | sonnet | 1/1 right | 0 no key | 0 no answer | 1,430,587 tokens | 507 s | $0.54 | wide-exam.toml 9447a9c52134 | arm bare
 2026-11-28T21:02 | /home/user/GithubMaster/.claude/worktrees/measure-lh | sonnet | 1/1 right | 0 no key | 0 no answer | 874,912 tokens | 328 s | $0.34 | wide-exam.toml 9447a9c52134 | arm lean-long
 2026-11-28T21:06 | /home/user/GithubMaster/.claude/worktrees/measure-lh | sonnet | 1/1 right | 0 no key | 0 no answer | 1,361,443 tokens | 416 s | $0.47 | wide-exam.toml 9447a9c52134 | arm lead-helpers
+2026-11-29T03:25 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 5,979,300 tokens | 808 s | $0.19 | headroom-exam.toml d0d6ea331103 | arm lean-long
+2026-11-29T03:47 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 2,761,524 tokens | 665 s | $0.14 | headroom-exam.toml d0d6ea331103 | arm lean-long
+2026-11-29T04:11 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 3,881,394 tokens | 585 s | $0.13 | headroom-exam.toml d0d6ea331103 | arm lean-long
+2026-11-29T04:24 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 4,192,274 tokens | 788 s | $0.17 | headroom-exam.toml d0d6ea331103 | arm sure-quality
