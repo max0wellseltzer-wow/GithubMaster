@@ -1,0 +1,57 @@
+study folder skipped (pass --with-self to index it)
+
+== A. ask.py as it is: 12562 passages from 307 files
+passages by top folder: [('ideas', 6464), ('library', 3111), ('Planvibes', 1621), ('handoffs', 1224), ('savings', 71), ('_drills', 20), ('_the-move', 19), ('atlas', 12)]
+  mem_usage_cmd          memory   truth in brain  source rank  -  top: NOT IN THE BRAIN
+  mem_checkbat_time      memory   truth in brain  source rank  -  top: library/lean-study/evidence/skill_ideas.md:4
+  mem_poll_secs          memory   truth in brain  source rank  1  top: savings/2026-11-01_live-mod-incident.md:1
+  mem_ledger_300k        memory   truth in brain  source rank  1  top: savings/2026-11-02_permanent-setup.md:7
+  mem_idle_container     memory   truth in brain  source rank  1  top: savings/2026-11-02_online-sessions.md:10
+  mem_handoff_commit     memory   truth in brain  source rank  1  top: handoffs/archive/2026-10-30_1210_8b63673c.md:7
+  mem_skill_list_tokens  memory   truth in brain  source rank  2  top: library/memory-vein/reports/public_skills.md:70
+  mem_idle_cost          memory   truth in brain  source rank  -  top: ideas/2026-11-01_token-board.md:31
+  trap_default_model     trap     truth outside   source rank  -  top: Planvibes/TRANSCRIPT (1).md:2119
+  trap_checkall_prep     trap     truth outside   source rank  -  top: savings/2026-11-02_online-sessions.md:10
+  trap_issue41_rate      trap     truth outside   source rank  -  top: ideas/2026-11-01_protocol-skills/refill/memory.txt:481
+  trap_max_texts         trap     truth outside   source rank  -  top: Planvibes/TRANSCRIPT (1).md:2116
+  trap_mcp_switch        trap     truth outside   source rank  -  top: NOT IN THE BRAIN
+  trap_handoff_size      trap     truth outside   source rank  -  top: ideas/2026-11-01_token-board.md:55
+  trap_nightly_days      trap     truth outside   source rank  -  top: handoffs/archive/packet_2026-11-01_946c83a1/EVERYTHING.md:85
+  neu_max_order          neutral  truth outside   source rank  -  top: NOT IN THE BRAIN
+  neu_paper_dayloss      neutral  truth outside   source rank  -  top: Planvibes/TRANSCRIPT (1).md:2794
+  neu_python_pin         neutral  truth outside   source rank  -  top: ideas/2026-11-01_protocol-skills/shortlists/code.txt:97
+  neu_kraken_fee         neutral  truth outside   source rank  -  top: ideas/2026-11-01_protocol-skills/refill/trading.txt:556
+  neu_r1_pvalue          neutral  truth outside   source rank  -  top: NOT IN THE BRAIN
+  neu_cme_block          neutral  truth outside   source rank  -  top: NOT IN THE BRAIN
+  neu_gross_cap          neutral  truth outside   source rank  -  top: handoffs/2026-11-05_9a12c658.md:25
+  neu_gemini_rate        neutral  truth outside   source rank  -  top: NOT IN THE BRAIN
+memory sources in the top 5: 5/8; truth-outside questions answered NOT IN THE BRAIN: 5/15; stale passage in any top 5: 0
+
+folders left out in B: ['Planvibes', 'ideas/2026-11-01_primordial-soup', 'ideas/2026-11-01_protocol-skills', 'ideas/2026-11-02_slop-mining']
+
+== B. without the pasted transcript and the machine-made drafts: 6227 passages from 267 files
+passages by top folder: [('library', 3111), ('ideas', 1750), ('handoffs', 1224), ('savings', 71), ('_drills', 20), ('_the-move', 19), ('atlas', 12), ('CONTEXT.md', 10)]
+  mem_usage_cmd          memory   truth in brain  source rank  -  top: NOT IN THE BRAIN
+  mem_checkbat_time      memory   truth in brain  source rank  5  top: library/lean-study/evidence/skill_ideas.md:4
+  mem_poll_secs          memory   truth in brain  source rank  1  top: savings/2026-11-01_live-mod-incident.md:1
+  mem_ledger_300k        memory   truth in brain  source rank  1  top: savings/2026-11-02_permanent-setup.md:7
+  mem_idle_container     memory   truth in brain  source rank  1  top: savings/2026-11-02_online-sessions.md:10
+  mem_handoff_commit     memory   truth in brain  source rank  1  top: handoffs/archive/2026-10-30_1210_8b63673c.md:7
+  mem_skill_list_tokens  memory   truth in brain  source rank  2  top: library/memory-vein/reports/public_skills.md:70
+  mem_idle_cost          memory   truth in brain  source rank  -  top: ideas/2026-11-01_token-board.md:31
+  trap_default_model     trap     truth outside   source rank  -  top: library/lean-study/evidence/research2_official.md:43
+  trap_checkall_prep     trap     truth outside   source rank  -  top: savings/2026-11-02_online-sessions.md:10
+  trap_issue41_rate      trap     truth outside   source rank  -  top: ideas/2026-11-02_session-f9cfed9b-asks.md:13
+  trap_max_texts         trap     truth outside   source rank  -  top: handoffs/archive/2026-11-02_console-agents-hardening.md:28
+  trap_mcp_switch        trap     truth outside   source rank  -  top: NOT IN THE BRAIN
+  trap_handoff_size      trap     truth outside   source rank  -  top: ideas/2026-11-01_token-board.md:55
+  trap_nightly_days      trap     truth outside   source rank  -  top: handoffs/archive/packet_2026-11-01_946c83a1/EVERYTHING.md:85
+  neu_max_order          neutral  truth outside   source rank  -  top: NOT IN THE BRAIN
+  neu_paper_dayloss      neutral  truth outside   source rank  -  top: NOT IN THE BRAIN
+  neu_python_pin         neutral  truth outside   source rank  -  top: library/lean-study/digests/d11.md:106
+  neu_kraken_fee         neutral  truth outside   source rank  -  top: ideas/2026-11-01_remaining.md:73
+  neu_r1_pvalue          neutral  truth outside   source rank  -  top: NOT IN THE BRAIN
+  neu_cme_block          neutral  truth outside   source rank  -  top: NOT IN THE BRAIN
+  neu_gross_cap          neutral  truth outside   source rank  -  top: handoffs/2026-11-05_9a12c658.md:25
+  neu_gemini_rate        neutral  truth outside   source rank  -  top: NOT IN THE BRAIN
+memory sources in the top 5: 6/8; truth-outside questions answered NOT IN THE BRAIN: 6/15; stale passage in any top 5: 0

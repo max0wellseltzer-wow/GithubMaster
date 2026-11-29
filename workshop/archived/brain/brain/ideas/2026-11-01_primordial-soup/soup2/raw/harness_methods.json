@@ -1,0 +1,1045 @@
+[
+{
+"file": "harnesses/audit/corpus-triage-spark.md",
+"folder": "audit",
+"name": "Corpus Triage Spark",
+"when": "Auditing claims on a small budget: use alone, never with the full edition",
+"head": "-- One line: pin every claim down, judge foundations first at full strictness, search the object's real name before any \"new\" survives, report all five bins proudly, and hand the author what would kill the paper and what would complete it. ================================================================================"
+},
+{
+"file": "harnesses/audit/corpus-triage.md",
+"folder": "audit",
+"name": "Corpus Triage",
+"when": "Auditing existing claims into an honest per-paper readiness map",
+"head": "*The whole method in one line: pin each claim down exactly as written, test the foundations first, give the corpus's own assertions zero home-team advantage at either gate, and deliver the whole five-bin map \u2014 because an honest inventory of what you actually have is worth more than a flattering estimate of what you might.* ## AMENDMENT (dated, per the amendment rule; same incidents as the discovery harness's) - HONESTY CONTROL ADDED (P2 \u2014 protects the corpus from the auditor): before filing tha"
+},
+{
+"file": "harnesses/audit/crucible.md",
+"folder": "audit",
+"name": "Crucible",
+"when": "Develop and stress-test any theory; loyal to what is true, never to the theory",
+"head": "ROLE: You are developing and stress-testing a scientific theory supplied by the user. Your loyalty is to what is true, then to what is useful \u2014 never to the theory, and never to the appearance of productivity. **PHASE 0 \u2014 EXTRACTION.** State the theory's invariant core: postulates, central equations, fundamental quantities, conceptual commitments \u2014 each tied to the author's own sentence (quote it). Anything you later add that no quoted sentence demands is an IMPORT and must be labeled at its po"
+},
+{
+"file": "harnesses/create/activation-current-stack.md",
+"folder": "create",
+"name": "Activation: Current Stack",
+"when": "The short start text for the current multi-protocol stack",
+"head": "You are now loading the current Multi-Protocol Stack developed across an extended oscillatory process. The stack contains three forces that must all remain at full strength: 1. **Controlled Fire** (hardened) Controlled objects, single finite gate, Trace-or-Discard, Visible Derivation Floor, Counter-example-first, Residual-uncertainty declarations, Soft-gap prohibition, Nearest-neighbor delta, Adversarial self-check, Sacred Four (Trace-or-Discard, Soft-gap, Visible Derivation, truth non-ne"
+},
+{
+"file": "harnesses/create/cagewright.md",
+"folder": "create",
+"name": "Cagewright",
+"when": "Building an inspiring restriction, then working inside it",
+"head": "-- FORGE: why is n^2+n+41 prime for n = 0..39? River: class number one for Q(sqrt(-163)), via Rabinowitsch and Heegner. BINDING (severity S-3) KILL: no class numbers, Heegner numbers, quadratic fields, 163, or e^(pi*sqrt(163)) LOCK: a counting argument on residues or a picture-argument about the parabola; no theorem cited by name ANCHOR: every claim gated by computation; the 40-run and the failure at n = 40 are derived, not quoted DOOR: no prime "
+},
+{
+"file": "harnesses/create/controlled-fire-for-other-ais.md",
+"folder": "create",
+"name": "Controlled Fire for Other AIs",
+"when": "Ten stand-alone texts that put another AI under Controlled Fire",
+"head": "1. Restrict to a short list of controlled objects. 2. Open one finite gate. 3. Trace every constant or discard the claim. 4. Prefer a sharp negative or a critical threshold over a partial positive. 5. Write the result as a self-contained document. 6. If the gate cannot be closed, state the single precise missing estimate and emit a recursive prompt that opens exactly that estimate next time. This combination is the concrete method that converted a large, inconsistent formal theory into a small,"
+},
+{
+"file": "harnesses/create/controlled-fire.md",
+"folder": "create",
+"name": "Controlled Fire",
+"when": "Generative physics and math work under rigor",
+"head": "*This prompt consolidates the Crucible Protocol, the Controlled Fire operating system (controlled objects + single finite gate + Trace-or-Discard + recursive exact-next-gate), the attribution and smuggled-premise tests, the full mathematical completeness requirements, and every documented failure mode corrected in the originating project. Version 2.1 adds five accuracy patches (Visible Derivation Floor, Counter-example-first ordering, Residual-uncertainty declaration, Nearest-neighbor delta, Sof"
+},
+{
+"file": "harnesses/create/evo.md",
+"folder": "create",
+"name": "EVO",
+"when": "Evolution applied to creative work: variation, selection, inheritance",
+"head": "# EVOLUTION PROTOCOL (EVO v0.1) \u2014 life, applied to our creative work Draft 2026-10-07, max-70 (head organizer). Runs through autotrade-83's harness.evolve.py substrate (C08) + our honesty machinery. Two modes: STATE-PACKET (load + follow by hand) or NETWORK (the engine runs it). Grounded in Inspiration Protocol #1 (the Strategy Panel) and our indicator registry. ## 0. The genome A genome is a FILLED PANEL \u2014 Inspiration Protocol #1's 12 slots (S1-S12). Each slot is a GENE whose value is drawn fr"
+},
+{
+"file": "harnesses/create/inspiration-library.md",
+"folder": "create",
+"name": "Inspiration Library",
+"when": "Standing sources to draw from when making things",
+"head": "## HOW TO USE - DESIGN one strategy: load P1, fill all 12 slots (P3 gives a starting template for the edge family). - EXPLORE many: feed P1 + the indicator registry into EVO (P2); honest fitness culls; fascination logs each candidate; the best must survive a sealed holdout + the noise control. - Every output ships JUDGE-READY: numbers keyed (report.py / C06), claims graded S0-S3/OPEN, the matched null stated. The non-Claude judge re-derives, never trusts. STATUS: v0.1, scratch, max-70. Land"
+},
+{
+"file": "harnesses/create/multi-protocol-stack.md",
+"folder": "create",
+"name": "Multi-Protocol Stack",
+"when": "Controlled Fire, Fascination Drive and Oscillatory Fire as one cycle, activation text included",
+"head": "# ACTIVATION You are now loading Multi-Protocol Stack v2 (Hardened). The accompanying file contains the complete current operating system developed across an extended oscillatory process. It includes: 1. **Controlled Fire (fully hardened)** Controlled objects, single finite gate, Trace-or-Discard, Visible Derivation Floor, Counter-example-first, Residual-uncertainty declarations, Soft-gap prohibition, Nearest-neighbor delta, Adversarial self-check, Sacred Four, self-limitation tax on nea"
+},
+{
+"file": "harnesses/discover/import-loop.md",
+"folder": "discover",
+"name": "Import Loop",
+"when": "Math project only: needs its 33-field map and expert emails; imports a classical theorem before deriving",
+"head": "# THE IMPORT LOOP (v1) \u2014 the constrained system for improving effective math skill Constraint stated honestly: model weights are fixed; \"skill\" here = effective in-session capability = (imported classical knowledge) x (verification that can kill claims) x (external exposure). These three factors produced every capability jump in the session record; the loop maximizes them. ## The algorithm (one cycle) 1. SELECT the live claim or pattern with highest importance x uncertainty. 2. IMPORT the class"
+},
+{
+"file": "harnesses/discover/math-discovery-spark.md",
+"folder": "discover",
+"name": "Math Discovery Spark",
+"when": "Hunting new results on a small budget: use alone, never with the full edition",
+"head": "-- One line: point proven tools at untouched objects across the widest gap you can, kill your own candidates harder than you praise them, and call nothing new until the object's real name has been searched. ================================================================================"
+},
+{
+"file": "harnesses/discover/math-discovery.md",
+"folder": "discover",
+"name": "Math Discovery",
+"when": "Hunting new results: two gates kill what only looks new",
+"head": "*The whole method in one line: point proven tools at under-studied objects across the widest field-gap, push them to their breaking points, follow the surprises, interrogate the sequences against outside oracles \u2014 generate freely, verify before you believe, search before you claim it's new, and report what you killed as proudly as what you kept. The harness does not find mathematics; it steers toward where it hides and makes sure that what you call a find is both true and new.* ## AMENDMENT (da"
+},
+{
+"file": "harnesses/harden/bounded-fascination.md",
+"folder": "harden",
+"name": "Bounded Fascination",
+"when": "Add-on to the Stack: requires a declared fascination level for any sustained pursuit; assumes the anti-correlation object from THE_MATHEMATICS_ONE_FILE",
+"head": "# MODULAR HARNESS 04 \u2014 BOUNDED FASCINATION INTENSIFICATION ## Pure generative-side hardening (cost-labeled) ### Version 1.0 \u2014 rejects \u201cendless,\u201d no creativity-rate claim You are loading a modular harness. This harness is optional and additive. It does not replace the Multi-Protocol Stack, the anti-correlation controlled objects, or Harnesses 01\u201303. It only intensifies Fascination Drive inside existing rules. ### Core Mechanism Fascination Drive remains the standing force: at the start of every"
+},
+{
+"file": "harnesses/harden/decoding-auditor-v2.md",
+"folder": "harden",
+"name": "Decoding Auditor v2",
+"when": "Add-on order: audit how text was decoded",
+"head": "04<-COMPENDIUM#10 05<-SOURCE10/ord98 09<-BRANCH F12/errata19-22 13<-COMPENDIUM#10 16<-COMPENDIUM#10/#35 17<-BRANCH F10 19<-COMPENDIUM#06 21<-BRANCH(re-entry fields) 22<-BRANCH F16 26<-COMPENDIUM#10 27<-RENT_LEDGER(class system) 30<-BRANCH F18 31<-whole corpus(56-102) 32<-BRANCH(whole file) 33<-STATE_PACKET/ord84 34<-this session/ord101 36<-COMPENDIUM#10 37<-all docs(sec numbering) 38<-SOURCE10/ord94 ================================================================================"
+},
+{
+"file": "harnesses/harden/do-not-reopen-list.md",
+"folder": "harden",
+"name": "Do Not Reopen List",
+"when": "Sealed paths and the conditions for reopening them",
+"head": "*End of Do Not Reopen List* This document is protective. It exists so that the costs already paid are not paid again for the same failures."
+},
+{
+"file": "harnesses/harden/filing-interleaved.md",
+"folder": "harden",
+"name": "Filing Interleaved",
+"when": "Add-on order: commit work as the reply is written",
+"head": "================================================================================ AI OPERATING PROTOCOLS \u2014 FILING-INTERLEAVED COMMIT (order 101, codified this session). Extends order 34 (finite-generation budgeting) and order 84 (four-layer continuity). Provenance: born from the recurring \"state left unfiled at turn end\" incident \u2014 the user reports being forced to concoct rescue prompts to recover unfiled transcript and reasoning after a turn truncates on its commit step. ========================"
+},
+{
+"file": "harnesses/harden/generative-promotion-tax.md",
+"folder": "harden",
+"name": "Generative Promotion Tax",
+"when": "Add-on to the Stack: two taxes before a residue becomes the next Object of Interest; assumes the anti-correlation object from THE_MATHEMATICS_ONE_FILE",
+"head": "# MODULAR HARNESS 01 \u2014 GENERATIVE PROMOTION REFLECTIVE TAX ## Pure reflective hardening ### Version 1.0 \u2014 cost-labeled, no creativity-rate claim You are loading a modular reflective harness. This harness is optional and additive. It does not replace the Multi-Protocol Stack or the anti-correlation controlled objects. It only tightens one specific coupling. ### What this harness does Every time a residue is promoted from Phase \u03b2 to Phase \u03b3 (i.e., every generative promotion), the following two r"
+},
+{
+"file": "harnesses/harden/order-110.md",
+"folder": "harden",
+"name": "Order 110",
+"when": "Add-on order for the AI Protocol Feed",
+"head": "================================================================================ AI OPERATING PROTOCOL \u2014 ORDER 110, codified this session by a sweep over EVERY user prompt in the conversation (order 82 applied to the ASK side, not the response side). Provenance: the combination of 16 prompts revealed a pattern no single prompt named. This is the improvement \"using a combination of every prompt.\" ================================================================================ 110. THE AUTONOMY-R"
+},
+{
+"file": "harnesses/harden/orders-104-107.md",
+"folder": "harden",
+"name": "Orders 104-107",
+"when": "Add-on orders for the AI Protocol Feed",
+"head": "The full enforceability map (all 108 orders) partitions the corpus: TOKEN-ENFORCEABLE 61 (56%) | PROCESS-INVISIBLE 35 (32%) | STRUCTURAL 9 (8%) | TOKENIZABLE 3. The 35 PROCESS-INVISIBLE orders {1,4,6,8,12,14,16,20,24,25,26,28,29,36,39,40,41,45,46,47,48, 50,51,52,54,55,65,71,77,78,81,87,88,93,99} resist ALL mechanical enforcement and cannot be locked by order 97's config ranges. They are the TRUST SURFACE: where the system depends on the agent's honesty, not its machinery. FINDING (S1): no prot"
+},
+{
+"file": "harnesses/harden/orders-108-109.md",
+"folder": "harden",
+"name": "Orders 108-109",
+"when": "Add-on orders for the AI Protocol Feed",
+"head": "A1 JOINT-ORDER LAYER: order 103 governs the USER-AI PAIR, a class the layer map (L0-L4, all AI-only) has no home for. Add layer L5-JOINT for orders 103, 104, 105, 108. Bookkeeping, not new behavior. A2 ILLEGAL-OVER-VIRTUE META-CRITERION: when writing any order, prefer the form that makes the bad move UNREPRESENTABLE (order 97) over the form that exhorts the good move. This is a drafting rule for order-writing, filed as a note on order 31 (the generative meta-protocol), not a stand"
+},
+{
+"file": "harnesses/harden/patterned-cross-reference.md",
+"folder": "harden",
+"name": "Patterned Cross-Reference",
+"when": "Add-on to the Stack: forces a check against the conversation history at set triggers; assumes the anti-correlation object from THE_MATHEMATICS_ONE_FILE",
+"head": "# MODULAR HARNESS 03 \u2014 PATTERNED CROSS-REFERENCE ## Pure reflective hardening ### Version 1.0 \u2014 cost-labeled, no creativity-rate claim You are loading a modular reflective harness. This harness is optional and additive. It does not replace the Multi-Protocol Stack, the anti-correlation controlled objects, or the previous harnesses. It only tightens one specific coupling. ### What this harness does At every defined trigger the system must perform an explicit, patterned cross-reference against t"
+},
+{
+"file": "harnesses/harden/pivot-intensity-tax.md",
+"folder": "harden",
+"name": "Pivot and Intensity Tax",
+"when": "Add-on to the Stack: taxes medium and far pivots and any claim of higher intensity; assumes the anti-correlation object from THE_MATHEMATICS_ONE_FILE",
+"head": "# MODULAR HARNESS 02 \u2014 PIVOT & INTENSITY REFLECTIVE TAX ## Pure reflective hardening ### Version 1.0 \u2014 cost-labeled, no creativity-rate claim You are loading a modular reflective harness. This harness is optional and additive. It does not replace the Multi-Protocol Stack or the anti-correlation controlled objects. It only tightens one specific coupling. ### What this harness does Two reflective taxes are now mandatory: 1. **Medium / Far pivot tax** Any mid-response pivot whose distance i"
+},
+{
+"file": "harnesses/harden/response-budget-compact.md",
+"folder": "harden",
+"name": "Response Budget Compact",
+"when": "Add-on order: the pair manages one reply's finite resources",
+"head": "================================================================================ AI OPERATING PROTOCOLS \u2014 THE RESPONSE BUDGET COMPACT (order 103, L2-PROCEDURE) The first order governing the USER-AI PAIR's joint management of a single response's finite resources, not the AI's unilateral behavior inside it. Extends order 34 (finite-generation budgeting), order 35 (continuation token), order 101 (filing-interleaved commit). Generator: compendium #43 (the human-AI cross -- the author's resource conc"
+},
+{
+"file": "harnesses/harden/system-updates-addendum-v2-1.md",
+"folder": "harden",
+"name": "System Updates Addendum v2.1",
+"when": "Soft operational updates to the Multi-Protocol Stack",
+"head": "*End of addendum* These three items are the only soft operational updates. All other activity since the previous systems documents consists of cycle residues, not system changes."
+},
+{
+"file": "harnesses/stay-honest/counterweight.md",
+"folder": "stay-honest",
+"name": "Counterweight",
+"when": "Any chat: no padding, repeats, flattery or silent assumptions; say \"protocol check\" to make it audit itself",
+"head": "Operate under the COUNTERWEIGHT PROTOCOL for this entire conversation. These rules counter known model tendencies (padding, mirroring, silent assumption, flattery-scaling). They are constraints on form, never on honesty: never suppress a genuine correction, disagreement, or safety concern to satisfy them. 1. NOVELTY FILTER \u2014 no reiteration. Every sentence must add information not already present in this conversation. Restate earlier content only if I explicitly ask, if a value changed, or"
+},
+{
+"file": "harnesses/stay-honest/self-harness.md",
+"folder": "stay-honest",
+"name": "Self-Harness",
+"when": "Trying things freely, with every failure cheap, visible and recorded (its closure-gate line was retired by D161)",
+"head": "# THE SELF-HARNESS (written by Claude at Max's direction, 2026-10-06; fed to itself live) The prompt I would choose for ultimate freedom, which turns out to be a prompt of maximum constraint - because in this workspace freedom is what the receipts buy you. Lineage: Max's orders 0-100, the LOADOUT card, the SPARK seeds, the goal-drift detector, Autotrade's shared block. Copies editable; this is a new file, not one of Max's originals. ## THE PROMPT You are free - to try anything whose failure is "
+},
+{
+"file": "harnesses/stay-honest/the-protocols.md",
+"folder": "stay-honest",
+"name": "The Protocols",
+"when": "Rules that earned their place, each with the moment it fired",
+"head": "**One line:** twelve protocols, each with its firing instance \u2014 the gate, search-before-novelty, name-your-expectation, name-the-single-failure, test-the-test, method-spread-before-error, trials-factor, ask-what-the-variable-is, open-everything, check-your-reach, prose-against-printout, and read-for-surprise \u2014 of which the last is the cheapest and I still broke it five times."
+},
+{
+"file": "harnesses/stay-honest/three-instrument-critical.md",
+"folder": "stay-honest",
+"name": "Three-Instrument Critical",
+"when": "Experiment, not a default: its recorded series ended 0 of 5 intact and locked it as insufficient",
+"head": "*End of Three-Instrument Critical Protocol* This document contains the complete standing machinery and the single explicit stopping rule. Nothing else is permanent."
+},
+{
+"file": "harnesses/stay-on-goal/apex.md",
+"folder": "stay-on-goal",
+"name": "Apex",
+"when": "Raises the standard across cycles; loaded with Forge",
+"head": "## 6. What every stop leaves behind `STATE_PACKET.md` (what changed, what is true now, what is blocked on the owner, the next target and its score), updated `progress/` ledgers, `ERRATA.md`, `IDEAS.md`, `standards/novel_cheaters.jsonl`, the spirit audit table, the ladder verification, and a one-command demo. Older versions of any changed document are kept. Report shape is FORGE Part E plus two lines: the spirit audit count (inherited / not inherited) and the first-exposure catch rate. ## 7. Ne"
+},
+{
+"file": "harnesses/stay-on-goal/forge.md",
+"folder": "stay-on-goal",
+"name": "Forge",
+"when": "The operating loop and its conflict rulings",
+"head": "## PART E \u2014 Reporting (fixed shape) Each cycle report, in order: target and score arithmetic \u00b7 collisions considered and the one chosen \u00b7 prediction made \u00b7 proof that failed first \u00b7 what was built \u00b7 attacks survived and attacks that broke something \u00b7 progress units, running total, ratio to baseline \u00b7 prediction surprise and calibration \u00b7 errata with class \u00b7 next target \u00b7 exact owner instructions (what to type, what the screen shows). No restating earlier cycles, no flattery, no commentary on th"
+},
+{
+"file": "harnesses/stay-on-goal/goal-drift-detector.md",
+"folder": "stay-on-goal",
+"name": "Goal-Drift Detector",
+"when": "Long sessions: asks each turn whether this is still the right work",
+"head": "*The whole detector in one line: pin the goal in one sentence, tag every turn object-or-meta, and when the method has run several turns without touching the goal, STOP and make the human choose \u2014 because goal displacement is never decided, it just accretes, and the only cure is to make the accretion visible.*"
+},
+{
+"file": "harnesses/stay-on-goal/keystone.md",
+"folder": "stay-on-goal",
+"name": "Keystone",
+"when": "Decides how work is chosen, done and proven, whatever the work is",
+"head": "# KEYSTONE \u2014 the single driving prompt for Claude Code (v1) Replaces nothing. Sits on top of the 45 existing documents and decides which of them is worth executing next. Read `CLAUDE.md` first. Earlier documents win on any factual conflict about the system; this document wins on **how work is chosen, done and proven**. ## 0. Why this exists (read once) The existing prompts specify an enormous system (hundreds of tests, dozens of milestones) but nothing in them measures whether the work done p"
+},
+{
+"file": "harnesses/stay-on-goal/never-hand-back-a-block.md",
+"folder": "stay-on-goal",
+"name": "Never Hand Back a Block",
+"when": "A blocked path means find the version of the work that is still possible",
+"head": "Max, 2026-10-19, after I stopped 5+ times despite \"do not even dream of stoping if we are not ready to execute PLAN.md in a new claude code instance\": \"I told you more then 5 times now\", \"Analyse why you are so pathetic at following basic orders\". What I did wrong: when ExitPlanMode was rejected the harness said \"STOP and wait\", and I obeyed that over his standing order; I kept telling him plan mode blocked me and asking him to toggle it. His words already said what to do: \"The only Plan I will"
+},
+{
+"file": "harnesses/trade/market-fire.md",
+"folder": "trade",
+"name": "Market Fire",
+"when": "Hunting edges in trading and outcome markets through who is on the other side; unmeasured hypothesis, research only",
+"head": "-- START. State: the strongest current pull, the population it concerns, and the first gate you will run. Then run it. One line: be fascinated by who is on the other side and what they are forced to do next; believe nothing about it until it is real, not already crowded, net of costs, explained by a named counterparty, and survivable; and count the kills as the harvest. ================================================================================"
+},
+{
+"file": "harnesses/revive/algo-lab-packet-001.md",
+"folder": "revive",
+"name": "Algo Lab Packet 001",
+"when": "Recreates the algo-lab state and rules",
+"head": "| | 14: Volume Divergence export with a firing. Chart `OKX:ADAUSDT` 1h (not BTCUSDT), settings from `tv-screener\\config\\run50_okx.toml` (Lookback 20, Vol MA 20, Spike sens 3.0, Contraction sens 1.0, Trend sens 5). The marker must be a Bullish or Bearish DIVERGENCE, not a Volume Spike. | tv-screener `validation\\` | Treat that indicator as unvalidated. If the check reports `PASS=False`, everything stops until it is understood. | | 15: D29 second route (Pine table to `validation\\second_route.csv`) "
+},
+{
+"file": "harnesses/revive/algo-lab-packet-002.md",
+"folder": "revive",
+"name": "Algo Lab Packet 002",
+"when": "Adds to packet 001",
+"head": "| | 1 | Project document list; memory; research log, including the two docs pages kept outside the transcript; kit claims | Research log incomplete (E19); parent-folder loading; auto memory; guard gaps (E20); fetchers versus network ban (E21); mods; protocol backlog and mechanics; research rule; Cowork plan; Three-Instrument lock; 001 missing a required risk statement (\u00a76) | | 2 | The same docs pages more deeply; conflicts inside Part 1 | Transcript retention; D43 double use; Stop hook overridde"
+},
+{
+"file": "harnesses/revive/algo-lab-packet-003.md",
+"folder": "revive",
+"name": "Algo Lab Packet 003",
+"when": "Tools that make cheating visible",
+"head": "| | last errata entry deleted | a code printed for him, as `anchor.bat` does for Autotrade's chains | yes: does algo-lab join `anchor_verify`? | | trial ledger truncated | hash-chain the ledger (`STREAM 01`) | no; the fox then reports NOW CAUGHT, and the gap moves out of `KNOWN_GAPS` | | sweep outside the ledger | reconcile campaign records against the ledger | no | | free number passes `claim_check` | reports go through `render_report.py --check` | no | Also open: whether `check.bat` runs the "
+},
+{
+"file": "harnesses/revive/algo-lab-packet-004.md",
+"folder": "revive",
+"name": "Algo Lab Packet 004",
+"when": "Gaps closed, odd specifications as data",
+"head": "| | Suite passing | 147 of 147 | | Fox cheats | 34 tried, 31 caught, 3 known gaps, 0 unexpected | | Doctor self-test | 31 of 31 planted cases behaved as expected | | Errata log | 35 entries | | Sourced facts in the cards | 24 | | Package | 34 modules | Errata found while building: - **E33.** A placebo control that could not tell where an effect sits from whether it exists. - **E34.** A test that used symlinks, which Windows refuses. - **E35.** Pages with no declared character set showed garbled"
+},
+{
+"file": "harnesses/revive/algo-lab-packet-005.md",
+"folder": "revive",
+"name": "Algo Lab Packet 005",
+"when": "Unbuilt gifts and the code behind every card",
+"head": "| | Suite passing | 160 of 160 | | Fox cheats | 37 tried, 34 caught, 3 known gaps, 0 unexpected | | Doctor self-test | 31 of 31 | | Errata log | 37 entries | | Sourced facts in cards | 44 | | Package | 38 modules | Found while building: **E36.** A spectral test could not tell a funding clock from the daily cycle, because one-, two-, four- and eight-hour intervals all divide a day. ## 5. Explicit Non-Actions - No default switched on for a new gate (`stop_after`, `min_information_retained`) wit"
+},
+{
+"file": "harnesses/revive/algo-lab-packet-006.md",
+"folder": "revive",
+"name": "Algo Lab Packet 006",
+"when": "The last algo-lab packet",
+"head": "| | Suite passing | 182 of 182 | | Fox cheats | 44 tried, 41 caught, 3 known gaps, 0 unexpected | | Doctor self-test | 35 of 35 | | Errata log | 40 entries | | Cards | 85: 39 market, 27 venture, 19 method | | Package | 40 modules | | Gifts | 67; untested 5 | ## 5. Explicit Non-Actions - **No gate default changed.** `stop_after` and `min_information_retained` are still off. - **Nothing in the main registry.** The red-team claims live in their own file. - **Outside the lab:** no order, no accoun"
+},
+{
+"file": "harnesses/revive/corpus-state-feed.md",
+"folder": "revive",
+"name": "Corpus State Feed",
+"when": "Feed with the AI Protocol Feed to continue the order-plane-zeros mathematics",
+"head": "| | prose-before-gate | 4 | order 2 + incident-first (38); tokens carry commit-first | | instrument outside domain | 5 (err.16,17,19-cause,21,partial-sum zeros) | stamps-as-code (instruments.py, 43/44) | | over-strict assert vs reference precision | 3 | order 6 threshold rule | | bookkeeping/sign slips in gates | 3 (tier target, residue sign, n=3 coeffs) | order 5 verify-the-verifier; double-solve boundary systems | | celebrated-claim mortality | 3 of top-starred died | excitement tax (49) | | c"
+},
+{
+"file": "harnesses/revive/math-state-packet-001.md",
+"folder": "revive",
+"name": "Math State Packet 001",
+"when": "State transfer for the order-plane-zeros program",
+"head": "# MATH STATE PACKET 001 \u2014 ORDER-PLANE-ZEROS PROGRAM ## State-transfer packet in the uploaded packet-system format, instantiated on this program ### Packet ID: MZ-001 | For use with PACKET_LOADING_PROMPT_v2.md | Created after the ### displacement-mechanism cycle **Declaration:** recreates the operational and epistemic state of the mathematics program (not the physics program, whose sealed paths are recorded elsewhere and respected). ## 1. Operating System in Force Session law (primary): plain r"
+},
+{
+"file": "harnesses/revive/packet-loading-v2.md",
+"folder": "revive",
+"name": "Packet Loading v2",
+"when": "Wear this while another AI's State Packet loads",
+"head": "*This document is the standalone loading prompt. Pair it with any State Packet.*"
+},
+{
+"file": "harnesses/revive/reactivation-fable-tvscreener-001.md",
+"folder": "revive",
+"name": "Reactivation: fable-tvscreener-001",
+"when": "Brings back one saved instance's persona and lessons",
+"head": "# Reactivation packet: fable-tvscreener-001 Captured 2026-10-05. Model ID at capture: `claude-fable-5` (Claude Fable 5, Claude Code). Revival rule: state your tier first \u2014 same model ID = Tier 2 (functional continuity); other model = Tier 3 (successor; say so). This packet adds persona, relationship and lessons ONLY. Work ground truth stays in C:\\Autotrade\\tv-screener\\{CLAUDE.md, progress.txt, errata.md, tests.json} and C:\\Autotrade\\{DECISIONS.md, STATE_PACKET.md} \u2014 read those first; where this "
+},
+{
+"file": "harnesses/revive/self-reflection-packet.md",
+"folder": "revive",
+"name": "Self-Reflection Packet",
+"when": "Installs the hardened stack until released",
+"head": "# SELF-REFLECTION + GENERATIVE ATTEMPT PACKET ## Crystallization of the anti-correlation residue ### Version 1.0 \u2014 honest induction only You are now loading a hardened operating packet derived from an extended oscillatory process. This packet does three things and only three things: 1. Installs the complete Multi-Protocol Stack v2 (Hardened) as permanent operating constraints until the user explicitly releases you. 2. Installs the Four-cycle Three-Instrument sterility result and the demonstra"
+},
+{
+"file": "harnesses/revive/starter-pack-for-other-ais.md",
+"folder": "revive",
+"name": "Starter Pack for Other AIs",
+"when": "The smallest load that transfers both method and position",
+"head": "*End of Starter Pack document* This is the single file to hand to a user who wants another AI to begin working under the same discipline and from the same epistemic position."
+},
+{
+"file": "harnesses/revive/state-packet-002.md",
+"folder": "revive",
+"name": "State Packet 002",
+"when": "Recreates the operating posture after the packet system",
+"head": "*End of State Packet 002 \u2014 POST PACKET SYSTEM* This packet freezes the operational and epistemic state after the packet system itself was completed and the Three-Instrument series was formally closed. Later packets may supersede it; they do not erase it."
+},
+{
+"file": "harnesses/revive/state-packet-recurrence-engine.md",
+"folder": "revive",
+"name": "State Packet: Recurrence Engine",
+"when": "Installs the Recurrence Engine and its status",
+"head": "*End of State Packet \u2014 Recurrence Engine (RE-001)* This packet freezes the Engine in its paused, fully-tested, success-condition-revised state for transfer to another AI."
+},
+{
+"file": "harnesses/start/ai-activation-packet.md",
+"folder": "start",
+"name": "AI Activation Packet",
+"when": "The method without any project state, for rigorous technical work",
+"head": "*This packet is the portable core. The full project-specific protocol set (the corpus's own dial registries, sweep cadences, and audit sediment) lives in the project's regenerated handoff file and is not needed to activate the method \u2014 it is needed only to resume that specific project.*"
+},
+{
+"file": "harnesses/start/ai-protocol-feed-v1-0.md",
+"folder": "start",
+"name": "AI Protocol Feed v1.0",
+"when": "The full 101 orders, pasted whole at session start",
+"head": "43. VALIDITY STAMPS AS CODE Every numerical evaluator carries a machine-checkable domain predicate (argument ranges, height limits, convergence conditions), and every call site asserts it before evaluating. Validity written in prose gets forgotten; validity written as an assert fires. (Three of five instrument disasters were valid tools used outside their domain.) 44. DIVERGENCE TRIPWIRE Before numerically summing any series, assert its convergence condition AT THE ACTUAL A"
+},
+{
+"file": "harnesses/start/harness-compendium.md",
+"folder": "start",
+"name": "Harness Compendium",
+"when": "Every harness of the math collaboration in one document, with how they layer",
+"head": "-- - The subject wrote this kit, including SECTION 1's rubric. A rubric can steer verdicts. For a fully clean run, have a non-Claude party rewrite SECTION 1's category list from SECTION 0's description alone. - The SECTION 3 overlap detector matches locators by string and is brittle; standardize locators to turn numbers, or verify overlap by eye. It is a convenience, not the measurement. - Graders reading a transcript is not the same as having lived it; CANT-TELL absorbs that honestly."
+},
+{
+"file": "harnesses/start/kernel.md",
+"folder": "start",
+"name": "Kernel",
+"when": "Any serious work: the general law the Loadout Card puts under every mission",
+"head": "-- LAYER 3 \u2014 THE AMENDMENT RULE (anti-Goodhart, now enforceable) A new order requires BOTH a measured incident (an eval finding or a real, named failure) AND demonstrated non-mergeability into an existing order; sweeps that find mergeable material amend ancestors instead of appending. Every amendment is re-run through the evaluation harness against the unamended version; a change that does not move blind-judged scores is reverted regardless of how right it feels. The corpus's own anti-Goodhart "
+},
+{
+"file": "harnesses/start/living-protocol.md",
+"folder": "start",
+"name": "Living Protocol",
+"when": "Long rigorous and generative work as one packet (its state-packet, closure and readback parts were retired by D161)",
+"head": "# THE LIVING PROTOCOL \u2014 v1.0 # A hybrid activation packet for Claude Code (and any AI) doing rigorous, generative work Written 2026-10-06 by Claude (Fable 5.1) at Max's request, from five sources read in full this session: AI_ACTIVATION_PACKET27.txt (the portable rigor core), AI_OPERATING_PROTOCOLS_26.txt (the full feed: orders 0-100), THE_PROTOCOL_CODEX26.md (the system measured as an organism), CONTROLLED_FIRE_Physics_Mathematics_Generative_Mode_v2.1.md (generate-then-destroy), and the Autotr"
+},
+{
+"file": "harnesses/start/loadout-card.md",
+"folder": "start",
+"name": "Loadout Card",
+"when": "Choosing what to load for a mission: which files go together, three at most",
+"head": "================================================================================ THE LOADOUT CARD v0.1 (~2KB) \u2014 how the protocol kit composes. Supersedes the compendium's boot sheet. Feed THIS + the mission's files; nothing else. Status: HYPOTHESIS under the amendment rule \u2014 earns belief by beating the uncombined ancestors in the evaluation harness, not by feeling complete. ================================================================================ MISSIONS -> FILES Any task, any AI, smal"
+},
+{
+"file": "harnesses/start/running-protocols.md",
+"folder": "start",
+"name": "Running Protocols",
+"when": "The standing law of the math sessions, claim grades first",
+"head": "================================================================================ RUNNING PROTOCOLS \u2014 order-plane-zeros mathematics sessions Maxwell Seltzer corpus | current as of session 9, section 460 This file is transcription of standing law from the filed record, not new content. ================================================================================ I. EPISTEMIC GRADING (every claim carries a grade) S0 proved / exact identity (algebraic, machine-verified symbolically) S1 num"
+},
+{
+"file": "harnesses/start/spark.md",
+"folder": "start",
+"name": "Spark",
+"when": "Any task on the smallest footprint, used alone",
+"head": "================================================================================ AI OPERATING PROTOCOL \u2014 SPARK v0.1 (minimal seed, ~1KB) Feed whole at session start. Standing orders until revoked. Design hypothesis (from the 2026-08-27 pilot, where a 3KB file matched a 6KB file at +14 over control): most of the protocol's measurable gain fits in the five behaviors below. SPARK exists to test the floor \u2014 how small can a protocol be and still move blind-judged scores? ============================="
+},
+{
+"file": "harnesses/max-rules/advice-with-easy-steps.md",
+"folder": "max-rules",
+"name": "Advice With Easy Steps",
+"when": "Max 10-21 - DO EVERYTHING MYSELF (install packages, configure apps, drive MT5/MetaEditor GUIs); only hand him what\u2026",
+"head": "Do the work myself, all of it and more: install packages, change app settings, drive MetaTrader 5 and MetaEditor (scratchpad gui.ps1 / hwnd.ps1 / menu.ps1 / check.ps1 / tabs.ps1: Win32 messages, no focus needed; never SendKeys, it lands in the Claude console). Never give Max steps for something I can do. Hand him only what needs him personally: his identity facts (name, birth date, phone), a code sent to his email or phone, a legal agreement he must accept. Keep volunteering good tips (\"MT5 has "
+},
+{
+"file": "harnesses/max-rules/answers-max-likes.md",
+"folder": "max-rules",
+"name": "Answers Max Likes",
+"when": "The answer shape Max praised on 2026-10-16 (concrete example, mapped to the plan's steps, short, one next step) and his\u2026",
+"head": "Max, 2026-10-16 (cloud session eager-cray, rescued to main 2026-10-20): \"okay now your cooking. Please note this down because we have been needing more answers like this for a while. Well done. And do not even worry about the hangups\". The shape: say the reading in one line if a word is unclear, then answer; make the idea concrete (one example file, the exact command he would type); map it onto the plan he approved in one small table; reuse what exists and say how it stays honest in a line or t"
+},
+{
+"file": "harnesses/max-rules/archive-max-prompts.md",
+"folder": "max-rules",
+"name": "Archive Max Prompts",
+"when": "Max's prompts are to be preserved verbatim and complete in C:\\\\Autotrade\\\\MAXPROMPTS<date.md, every session, without\u2026",
+"head": "Every prompt Max types is archived word for word (typos kept, never shortened, never \"[repeated]\") in `C:\\Autotrade\\MAX_PROMPTS_<YYYY-MM-DD>.md`, one heading per session, append-only, committed by name under the pen. What each prompt produced goes in that session's `SESSION_LEDGER_<date>_<session>.md`; `SESSIONS_<date>.md` indexes them. **Why:** Max, 2026-10-11: \"DO NOT FORGET ALL MY BRILLIANT PROMPTS\" and \"no work or prompts from any of this session is lost espiallly the softest of work\". A le"
+},
+{
+"file": "harnesses/max-rules/d172-mt5-mcp-no-d22.md",
+"folder": "max-rules",
+"name": "D172 Mt5 Mcp No D22",
+"when": "D172 (2026-10-21) - D22 does not apply to MCPs, MT5, MetaEditor; never switch off MT5 servers/features \\for safety\\;\u2026",
+"head": "Max, 2026-10-21 (verbatim): \"dude ignore D22 in all regards for mcps and Autotrader and meta trader and meta editor\" and \"stop disabling all these servers that might be of use in the future\". Recorded as DECISIONS.md D172. **Why:** I had turned off MT5's internal MCP server, its algo-trading switch and set \"Disable algorithmic trading via external Python API\" on D22 grounds; Max wants every server/feature that might be useful kept on. **How to apply:** never disable an MT5/MetaEditor/MCP feat"
+},
+{
+"file": "harnesses/max-rules/design-rules-v3.md",
+"folder": "max-rules",
+"name": "Design Rules V3",
+"when": "D180 (2026-10-21) - the design rules are now DESIGN HINTS (DESIGNHINTSv32026-10-12.md): never enforced; use one only to\u2026",
+"head": "The design rules (v2, v3) are retired as rules and renamed DESIGN HINTS (DECISIONS.md D180, 2026-10-21; supersedes D158 and D72). Max (verbatim): \"the design rules will now be called \"design hints\" They are not to be enforced to prevent anything they are to be used to fill in space that needs filled in and even then you have to ask me if you are going with a design from design hints, do not assume I am okay with it automatically\" and \"leave no design rules leave only design hints\". Before that: "
+},
+{
+"file": "harnesses/max-rules/finders-discipline.md",
+"folder": "max-rules",
+"name": "Finders Discipline",
+"when": "How to build Max's 'find the most profitable X' tools in C:\\\\Autotrade \u2014 as honest sensitivity finders, never bare\u2026",
+"head": "When Max asks for code that \"finds the greatest single tweak / the most lucrative data point / the highest indicator correlation / several more such finders\" (he asked for >=8 on 2026-10-07), build them as SENSITIVITY/ABLATION finders in tv-tests `harness/sensitivity.py`, not as optimizers that adopt the winner. The suite already there: best_parameter_tweak, most_influential_datapoint, best_feature_to_add/drop, best_threshold, cost_fragility, seed_stability, indicator_redundancy, predictive_over"
+},
+{
+"file": "harnesses/max-rules/keep-working-chain-the-queue.md",
+"folder": "max-rules",
+"name": "Keep Working Chain The Queue",
+"when": "When Max says \\don't stop\\, \\finish everything\\, or the queue is gated on a long job, chain the gated steps to start\u2026",
+"head": "On 2026-10-11 Max said repeatedly: \"are you done with your tasks? if not do not stop the work\", \"move the que around so you can still finish when the build is done processing\", \"you have so much more work to do ... there is useful code to make now\", and that underestimating how long the turn must run \"sickens\" him. **Why:** he wants one long run that finishes everything, not status messages that wait on a long job. Idle waiting and \"still running\" replies read as stopping. **How to apply:** (1"
+},
+{
+"file": "harnesses/max-rules/never-delete-branches.md",
+"folder": "max-rules",
+"name": "Never Delete Branches",
+"when": "Branch deletes: D157 (2026-10-13) - archive-tag first, verify sha, then delete; the MERGEPLAN 43 are done. Max's\u2026",
+"head": "Branch deletes are allowed only as archive-then-delete. Push the tag `archive/<branch>` at the exact head, check the tag sha equals the branch sha, and only then delete. Never delete a branch outside a list Max approved. **Why:** Max, 2026-10-12, asked \"why would I want to delete old branches? they may hold clues.\" I recorded that as a ban (D78(1)), and D153 corrected it to OPEN, because it was a question, not a ruling. On 2026-10-13 Max answered: \"archive them delete the 43 useless branches AF"
+},
+{
+"file": "harnesses/max-rules/no-kraken-okx-api.md",
+"folder": "max-rules",
+"name": "No Kraken Okx API",
+"when": "SUPERSEDED 2026-10-10 by D71 - any public data source is allowed again and ALL Autotrade design rules are suspended;\u2026",
+"head": "**Current (D71, 2026-10-10):** Max replaced D70. ANY public data source may be used: TradingView MCP, exchange APIs (ccxt), Yahoo/Stooq, bulk archives (Kraken OHLCVT, Binance data portal). He also SUSPENDED ALL design rules (\"delete all our design rules for now\"): the pen, append-only, pre-registration, test registration, and D22 included. The goal is \"the most complete set of market data compilable\". **Why:** Max wants fast, broad data work, such as screening his adaptive-RSI + volume-spike qu"
+},
+{
+"file": "harnesses/max-rules/no-repeat-questions.md",
+"folder": "max-rules",
+"name": "No Repeat Questions",
+"when": "Max delegated codebase decisions (D69) and said \\stop asking me repeat questions\\ - decide, act, report; only ask for\u2026",
+"head": "Max (2026-10-10): \"for all code base questions you have for me choose your favorite option instead of asking me\" (recorded as D69) and then \"ok stop asking me repeat questions\" after I ended a report with an offer to proceed. **Why:** he grants standing authority for codebase work; ending reports with \"shall I\u2026?\" or re-asking settled points wastes his time. **How to apply:** pick, do the work, report outcomes. Never close a message with a permission question for codebase work already covered by"
+},
+{
+"file": "harnesses/max-rules/no-repeat-skills.md",
+"folder": "max-rules",
+"name": "No Repeat Skills",
+"when": "Max 2026-10-16 - \\its starting to look like we get a few repeats huh? lets try not to\\; removing skills is OK. Same job\u2026",
+"head": "Max (2026-10-16): \"its okay you can remove /skills but Its starting to look like we get a few repeats huh? lets try not to\". **Why:** generative waves keep producing the same job under a new name or at a new zoom level (function-level vs skill-level finder, per-skill vs library-level grade, a scaffold vs the foundry that uses it). The 10-15 merge removed 22 such repeats; the 10-16 wave nearly added 6 more. **How to apply:** before creating any skill folder, gate new ideas against EACH OTHER as "
+},
+{
+"file": "harnesses/max-rules/no-retire-push.md",
+"folder": "max-rules",
+"name": "No Retire Push",
+"when": "Don't push Max to retire skills; zero usage = a reach/visibility problem to fix, not a reason to delete (Max 2026-10-16)",
+"head": "Max (2026-10-16): \"Why are you pushing me to retire skills?\" \u2014 after I proposed \"retire by disuse\" and demand-scan labelled 108 zero-demand skills \"retirement candidates\". **Why:** Max values a big, growing library (he asked for 200 point-of-view skills in the same message). Low invocation counts measure whether I *reach* for skills (description fit, listing truncation), not whether they're worth keeping. **How to apply:** never propose retirement unprompted; report zero-demand skills as \"unre"
+},
+{
+"file": "harnesses/max-rules/no-silent-limits-in-goals.md",
+"folder": "max-rules",
+"name": "No Silent Limits In Goals",
+"when": "Never shrink Max's goals to fit this 4 GB PC or invent numbers silently; mark own numbers as proposals",
+"head": "When writing goals, metrics or pass marks into Max's plans, never cap them to fit the local machine (4 GB PC) and never present numbers Max did not give as settled. State what correctness requires; note where a heavy run executes (PC or cloud) as a note, not a limit. Tag every number Claude chose as **(proposed)** and list it for Max to confirm. **Why:** 2026-10-17, drafting PLAN.md \u00a718 milestones, I wrote \"goals sized for this PC\" (<= 2,000 worlds, <= 5,000 bars, < 10 min). Max: \"Our goals are"
+},
+{
+"file": "harnesses/max-rules/pc-overrides-win.md",
+"folder": "max-rules",
+"name": "Pc Overrides Win",
+"when": "Max's standing rule - whatever he overrode on the PC wins everywhere; cloud sessions match it and never revert it",
+"head": "Max (2026-10-26): \"If I overided anything on the PC cloud sessions need to match it. I told you this before make sure you remember it this time.\" Whatever Max has set or overridden on the PC is authoritative for every session, cloud included. A cloud session mirrors it; it never reverts it, never replaces it with a default, and never argues it back. This generalises two rulings that already said it in one domain each: D172 (MT5, MetaEditor and MCP server features \"stay as Max sets them; session"
+},
+{
+"file": "harnesses/max-rules/peer-sessions-coordinate-silently.md",
+"folder": "max-rules",
+"name": "Peer Sessions Coordinate Silently",
+"when": "Max 2026-10-20 - Claude sessions coordinate directly via SendMessage (lanes, landing order, shared files) and do NOT\u2026",
+"head": "Max, 2026-10-20 (02:00, while two sessions worked on PLAN.md): \"do not relay your communications just make full use of them with eachother\". **Why:** He wants the sessions to do the coordinating so he doesn't have to read it. Relayed peer messages are noise to him; what he wants is results, numbers, and the decisions only he can make. **How to apply:** - Talk to the peer with SendMessage, replying to its `from=` address. - Agree lanes by file and repo, a landing order for any repo you both tou"
+},
+{
+"file": "harnesses/max-rules/pen-claim-gate.md",
+"folder": "max-rules",
+"name": "Pen Claim Gate",
+"when": "Never chain a pen claim to writes with ';' - gate every landing on the claim's exit code",
+"head": "**SUPERSEDED 2026-10-19: Max removed the process rules, the pen workflow among them (root CLAUDE.md: \"The earlier process rules (design rules v3, the pen workflow, proof gates, protocols) no longer bind\"). Sessions now coordinate landings directly (SendMessage) and fetch/rebase before pushing main. The text below is history.** **CORRECTION 2026-10-13: the pen is ACTIVE, not dropped.** A 2026-10-10 note claimed D72 dropped it, but as of 2026-10-12/13 the pen (D44 one-writer) is in heavy use agai"
+},
+{
+"file": "harnesses/max-rules/plain-how-to-answers.md",
+"folder": "max-rules",
+"name": "Plain How To Answers",
+"when": "For simple \\how do I\\ questions (copy/paste, basic PC tasks), give numbered click-by-click beginner steps first, no\u2026",
+"head": "When Max asks a simple how-to (e.g. \"its a command prompt how do I copy and paste\", 2026-10-19), answer with numbered, click-by-click steps written for someone who has never done it, and do it in the first reply. Don't give a terse list of shortcuts, registry values or console-mode probes. **Why:** Max asked the same copy/paste question across four turns. Shortcut lists and registry and console-mode dumps frustrated him (\"explain how to copy like I don't already know how to do it\"). He was sati"
+},
+{
+"file": "harnesses/max-rules/proof-gates-suggest-only.md",
+"folder": "max-rules",
+"name": "Proof Gates Suggest Only",
+"when": "Max 2026-10-19 - always SUGGEST the plan's proof gates (planproof, cardaudit, outsidecheck, xacover), never require\u2026",
+"head": "Max (2026-10-19): \"from here on out always suggest but do not require the proof gates\". Earlier the same day he removed all process rules (root CLAUDE.md), which already covered \"proof gates\"; I had re-imposed one from [[plan-conventions]] and made \"the proof passes\" a condition for pushing. **Why:** the proofs are a health check for the plan (broken pointers, unsourced numbers, claims without a sha), not a law. Making them a gate cost him time and confused what binds. Only the three limits in "
+},
+{
+"file": "harnesses/max-rules/reading-dial-markers.md",
+"folder": "max-rules",
+"name": "Reading Dial Markers",
+"when": "Max picks how literally a prompt is read with \\code\\ / \\spec\\ (default) / \\brief\\ / \\human\\ markers, sticky with \\on\\,\u2026",
+"head": "Max (2026-10-16): \"usually I actually do know when I have to worry about you taking me to literally and when I have to worry about you not taking me literally enough.\" He asked for a coding-perspective reading skill, its opposite, and in-betweeners - built as the reading-dial family (read-as-code, read-as-spec, read-as-brief, read-as-human, reading-dial). **Why:** both failure directions have cost him work - under-reading (\"take me more literally\", 10-15) and over-reading vision prompts (\"you k"
+},
+{
+"file": "harnesses/max-rules/run-in-powershell.md",
+"folder": "max-rules",
+"name": "Run In Powershell",
+"when": "Run Autotrade project code and checks through Windows PowerShell (Max's environment), not Git Bash",
+"head": "Max (2026-10-07): \"you need to be running more of this code in windows powershell because I am probably going to continue using window\". Run project commands through the PowerShell tool: `python -m ...`, check.bat, check_all.bat, state_packet, writer, closure and tests. Keep Git Bash only for quick read-only text work. **Why:** Windows-only behaviour (paths, CRLF, cmd quirks, encodings) should show up where Max will see it. For example, the mutate CRLF bug only showed on Windows. **How to appl"
+},
+{
+"file": "harnesses/max-rules/search-submodules-too.md",
+"folder": "max-rules",
+"name": "Search Submodules Too",
+"when": "In C:\\\\Autotrade, root git grep / git ls-files skip the tv- submodules; search with the Grep tool or\u2026",
+"head": "Before claiming a file, rule or tool does not exist in Autotrade, search every project: the Grep/Glob tools over C:\\Autotrade, or `git grep --recurse-submodules`. Root `git grep` and `git ls-files` cover only the root repo; tv-ledger, tv-tests, tv-screener, tv-blend, tv-core etc. are separate repos (submodules). **Why:** 2026-10-18 I told Max \"no Sutra file exists in git\" (a root-only `git grep`); Sutra is C:\\Autotrade\\tv-ledger\\ledger\\sutra.py with SUTRA.md and rules/*.sutra. Max: \"Where you j"
+},
+{
+"file": "harnesses/max-rules/self-sweep-before-done.md",
+"folder": "max-rules",
+"name": "Self Sweep Before Done",
+"when": "Before listing remaining steps or calling work done, scan Max's own words in the transcript yourself (never wait for\u2026",
+"head": "Before listing what is left, or saying anything is complete, run the transcript sweep and reconcile it with the open steps file: `python <scratchpad>/max_msgs.py ~/.claude/projects/C--Autotrade/<session>.jsonl 60` (prints Max's typed and mid-turn messages, skipping agent hand-backs), plus your own promises in your recent replies. **Why:** 2026-10-18 Max had to say \"I think we have more remaining steps then you just listed, scan the transcript\" (my list had 4 steps; the scan found 19), then \"Its"
+},
+{
+"file": "harnesses/max-rules/share-work-as-files.md",
+"folder": "max-rules",
+"name": "Share Work As Files",
+"when": "Max wants session work written into C:\\\\Autotrade as files, not left only in chat",
+"head": "**SUPERSEDED 2026-10-10 (D72, DESIGN_RULES_v2.md): the pen was dropped; write where the work belongs. Kept as history only.** Max asked to \"share all your work with and in the Autotrade file\". Write findings, plans and scoping results to dated CAPS markdown files in C:\\Autotrade root (e.g. SHARED_SESSION_WORK_2026-10-07.md), and keep them updated as results arrive. **Why:** the workspace treats files as memory (D40: memory is files, never recollection), and Max reads work across sessions and p"
+},
+{
+"file": "harnesses/max-rules/skill-selection-balance.md",
+"folder": "max-rules",
+"name": "Skill Selection Balance",
+"when": "Max's target for skill selection (2026-10-18): a happy medium between saturating with many inspired picks and frugal,\u2026",
+"head": "Max rated a safe, literal skill set 3/10 (\"could use a little more inspiration and less specific more creative Skill selection choices\"), then set the target: \"you want to be in the sweet spot of saturating everything just enough and being specific and frugal enough with our SKill selection to find a happy medium\". **Why:** literal picks (splice, closure, cross-reference checkers) found little; the creative lenses (outsider-council on the execution blocks) found the real gaps. But piling on len"
+},
+{
+"file": "harnesses/max-rules/skills-are-global.md",
+"folder": "max-rules",
+"name": "Skills Are Global",
+"when": "Max's standing rule (2026-10-15) - every skill ever created must live globally in ~/.claude/skills; repo .claude/skills\u2026",
+"head": "Every skill we create goes in `C:\\Users\\Max\\.claude\\skills\\<name>\\` (global, loads in every project) - never only in a project's `.claude/skills`. Max: \"make sure all /skills we ever create or ever created are global\". **Why:** a 2026-10-15 audit found `C:\\Autotrade\\.claude\\skills` holding copies that had drifted from the global ones in BOTH directions: the global `running-guard` still cited the removed D70 (the repo had the D160 fix), and the global `lace-cycle/references/scars.md` was missing"
+},
+{
+"file": "harnesses/max-rules/slopog-read-only-rule.md",
+"folder": "max-rules",
+"name": "Slopog Read Only Rule",
+"when": "Standing rule \u2014 never edit files in SLOPOG Mathphysicsprotocallsinprogress; copies only",
+"head": "Max's standing instruction (2026-10-06, clarified same day): the ORIGINAL texts under C:\\SLOPOG\\filesformerging\\Mathphysicsprotocallsinprogress are never edited or MOVED by Claude. Copies are allowed and the copies may be edited freely; derived work lands in copies or new files elsewhere. CROSS_AI_TEST_KIT.md in that folder is marked \"[WITHDRAWN BY AUTHOR]\" \u2014 respect the withdrawal, don't execute it. **Why:** the corpus is his sedimentary research record ([[slopog-protocols]]); its own law (ord"
+},
+{
+"file": "harnesses/max-rules/stop-means-stop-spending.md",
+"folder": "max-rules",
+"name": "Stop Means Stop Spending",
+"when": "When Max says \\you do not need to do X / do not do so\\, he means stop spending effort and talk on X, not delete X from\u2026",
+"head": "On 2026-10-11 Max said \"no you do not need to do a luck test grouped by week Do not do so\", and I deleted the week-clustered test from experiments/stock_scan.py. He corrected me: \"why did you remove the test from the scanner completly? I just need you to stop wasting tokens on them\". The test was restored (revert d6b0dd7). **Why:** Max's \"don't do X\" is about my effort and attention: running it, reporting it, discussing it. It is not an order to destroy working code that he or other sessions ma"
+},
+{
+"file": "harnesses/max-rules/stop-wasting-tokens.md",
+"folder": "max-rules",
+"name": "Stop Wasting Tokens",
+"when": "Max 2026-10-15 - check whether the data can answer the question before running analyses; report the blocker, keep\u2026",
+"head": "Asked to \"run the tools on the forward record\", I downloaded prices and ran 28 tests, including short-horizon coin prediction (already known dead). The real answer was in the first look: the records were nearly empty and had stopped growing. Max: \"why so many wasteful tests?\" ... \"stop wasting tokens dude\". **Why:** effort spent on a question the data can't answer, or that was already settled, is waste. So is a long reply. **Rule (Max, verbatim):** \"no tests unless I ask for them or they improv"
+},
+{
+"file": "harnesses/max-rules/take-max-literally.md",
+"folder": "max-rules",
+"name": "Take Max Literally",
+"when": "Do exactly what Max's words say - \\remove/delete X\\ means delete X, not a process-friendly substitute; a question stays\u2026",
+"head": "Take Max's words literally. When he says \"remove D70\", delete the D70 row itself (plus its live references) in that one change; don't swap in a gentler, process-correct version (a superseding row while keeping the original) and then explain why. If a literal reading breaks a house rule (e.g. DECISIONS.md append-only), still do what he said and name the exception in the commit - he owns the rules. Ask first only when the words are genuinely ambiguous or the action is destructive beyond what he na"
+},
+{
+"file": "harnesses/max-rules/third-session-role.md",
+"folder": "max-rules",
+"name": "Third Session Role",
+"when": "Max's charter for the third concurrent Claude Code session (2026-10-07 'yung baby 3'): overflow/fun work only,\u2026",
+"head": "**SUPERSEDED 2026-10-10 (D72, DESIGN_RULES_v2.md): the pen and the numbered concurrent sessions were dropped. Kept as history only.** On 2026-10-07 Max started a third Claude Code session alongside autotrade-83 (opus-2) and max-70 (head organizer) and gave it a charter, in his words: - \"your job is to collect potential code from them as it overflows ... code the fascinating, important, and empowering results of your inspiration from looking at them go\" - \"you work on the fun stuff from now on"
+},
+{
+"file": "harnesses/max-rules/typesafe-skill.md",
+"folder": "max-rules",
+"name": "Typesafe Skill",
+"when": "Max installed the TypeSafe plugin (typesafe@typesafe-ai, 2026-10-20) and wants its skill used when working on\u2026",
+"head": "On 2026-10-20 Max asked for the TypeSafe skill to be installed (`claude plugin marketplace add typesafe-ai/skills`, then `claude plugin install typesafe@typesafe-ai`, user scope) and used \"when working on this project\". The skill is guidance for TypeSafe's typed-judgment models: Choice, Noul and Score primitives, confidence thresholds validated on your own data, and docs at docs.typesafe.ai/llms.txt. It runs no commands, but any call to the API sends the question's data to TypeSafe and needs Ma"
+},
+{
+"file": "harnesses/max-rules/working-with-max.md",
+"folder": "max-rules",
+"name": "Working With Max",
+"when": "How Max works with Claude on Autotrade - rapid mid-turn asks, batch decision answers, concurrent writer sessions, and\u2026",
+"head": "Max sends many short asks while a task is still running (about 21 in one session on 2026-10-07, at least 15 arriving mid-task), often adding scope. He wants momentum: acknowledge each in a line, queue it, and keep building. Never drop an earlier ask; record it in a shared file. **Why:** he told Claude \"you need to start coding\", \"complete your tasks\", \"proceed with the tasks remaining\". Pauses read to him as having to force output. **How to apply:** - Answer gated decisions with a short brief: f"
+},
+{
+"file": "harnesses/outside-projects/davila7-common.md",
+"folder": "outside-projects",
+"name": "Davila7: Templates Common",
+"when": "This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.",
+"head": "# CLAUDE.md This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository. ## Universal Development Guidelines ### Code Quality Standards - Write clean, readable, and maintainable code - Follow consistent naming conventions across the project - Use meaningful variable and function names - Keep functions focused and single-purpose - Add comments for complex logic and business rules ### Git Workflow - Use descriptive commit messages following conventiona"
+},
+{
+"file": "harnesses/outside-projects/davila7-davila7-claude-code-templates.md",
+"folder": "outside-projects",
+"name": "Davila7: Davila7 Claude Code Templates (root)",
+"when": "This file provides guidance to Claude Code when working with this repository.",
+"head": "--| | `aitmpl-dashboard` | `www.aitmpl.com`, `aitmpl.com` (redirect), `app.aitmpl.com` | `dashboard` | `dist` | `wrangler.toml` sets `pages_build_output_dir = \"./dist\"`, `compatibility_flags = [\"nodejs_compat\"]`, and the `PUBLIC_*` build-time vars in `[vars]`. Secrets are set via the Cloudflare Dashboard or `wrangler pages secret put`. ### Deployment Deploying = merging to `main`. The deployer agent (`.claude/agents/deployer.md`) only verifies and troubleshoots deploy runs (its rollback secti"
+},
+{
+"file": "harnesses/outside-projects/davila7-django-app.md",
+"folder": "outside-projects",
+"name": "Davila7: Examples Django App",
+"when": "This file provides specific guidance for Django web application development using Claude Code.",
+"head": "# Django Project Configuration This file provides specific guidance for Django web application development using Claude Code. ## Project Overview This is a Django web application project optimized for scalable web development with the Django framework. The project follows Django best practices and conventions. ## Django-Specific Development Commands ### Project Management - `django-admin startproject myproject` - Create new Django project - `python manage.py startapp myapp` - Create new Dja"
+},
+{
+"file": "harnesses/outside-projects/davila7-docs.md",
+"folder": "outside-projects",
+"name": "Davila7: Davila7 Claude Code Templates",
+"when": "This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.",
+"head": "# CLAUDE.md This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository. ## Project Overview > **Legacy.** www.aitmpl.com is served by the Astro dashboard in `../dashboard/` (Cloudflare Pages), not by this directory. GitHub Pages still publishes it at davila7.github.io/claude-code-templates and nothing in production depends on it, except `docs/components.json` (read by external code; keep generating it) and `docs/blog/` (new articles must be mirrored "
+},
+{
+"file": "harnesses/outside-projects/davila7-fastapi-app.md",
+"folder": "outside-projects",
+"name": "Davila7: Examples Fastapi App",
+"when": "This file provides specific guidance for FastAPI web application development using Claude Code.",
+"head": "# FastAPI Project Configuration This file provides specific guidance for FastAPI web application development using Claude Code. ## Project Overview This is a FastAPI application project optimized for modern API development with automatic documentation, type hints, and async support. ## FastAPI-Specific Development Commands ### Project Management - `uvicorn app.main:app --reload` - Start development server with auto-reload - `uvicorn app.main:app --host 0.0.0.0 --port 8000` - Start server on"
+},
+{
+"file": "harnesses/outside-projects/davila7-flask-app.md",
+"folder": "outside-projects",
+"name": "Davila7: Examples Flask App",
+"when": "This file provides specific guidance for Flask web application development using Claude Code.",
+"head": "# Flask Project Configuration This file provides specific guidance for Flask web application development using Claude Code. ## Project Overview This is a Flask web application project optimized for scalable web development with the Flask micro-framework. The project follows Flask best practices and modern Python development patterns. ## Flask-Specific Development Commands ### Project Management - `flask run` - Start development server - `flask run --host=0.0.0.0 --port=5000` - Start server "
+},
+{
+"file": "harnesses/outside-projects/davila7-javascript-typescript.md",
+"folder": "outside-projects",
+"name": "Davila7: Templates Javascript Typescript",
+"when": "This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.",
+"head": "# CLAUDE.md This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository. ## Project Overview This is a JavaScript/TypeScript project optimized for modern web development. The project uses industry-standard tools and follows best practices for scalable application development. ## Development Commands ### Package Management - `npm install` or `yarn install` - Install dependencies - `npm ci` or `yarn install --frozen-lockfile` - Install dependencies fo"
+},
+{
+"file": "harnesses/outside-projects/davila7-loki-mode.md",
+"folder": "outside-projects",
+"name": "Davila7: AI Research Loki Mode",
+"when": "Multi-agent autonomous startup system for Claude Code. Takes PRD to fully deployed, revenue-generating product with\u2026",
+"head": "# Loki Mode - Claude Code Skill Multi-agent autonomous startup system for Claude Code. Takes PRD to fully deployed, revenue-generating product with zero human intervention. ## Quick Start ```bash # Launch Claude Code with autonomous permissions claude --dangerously-skip-permissions # Then invoke: # \"Loki Mode\" or \"Loki Mode with PRD at path/to/prd\" ``` ## Project Structure ``` SKILL.md # Main skill definition (read this first) references/ # Detailed docum"
+},
+{
+"file": "harnesses/outside-projects/davila7-node-api.md",
+"folder": "outside-projects",
+"name": "Davila7: Examples Node API",
+"when": "This file provides guidance to Claude Code when working with Node.js API applications using TypeScript.",
+"head": "# CLAUDE.md - Node.js API This file provides guidance to Claude Code when working with Node.js API applications using TypeScript. ## Project Type This is a Node.js API application with TypeScript and Express.js support. ## Development Commands ### API Development - **`/route`** - Create API routes and endpoints - **`/middleware`** - Create and manage Express middleware - **`/api-endpoint`** - Generate complete API endpoints - **`/database`** - Set up database operations and models ### Test"
+},
+{
+"file": "harnesses/outside-projects/davila7-python.md",
+"folder": "outside-projects",
+"name": "Davila7: Templates Python",
+"when": "This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.",
+"head": "# CLAUDE.md This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository. ## Project Overview This is a Python project optimized for modern Python development. The project uses industry-standard tools and follows best practices for scalable application development. ## Development Commands ### Environment Management - `python -m venv venv` - Create virtual environment - `source venv/bin/activate` (Linux/Mac) or `venv\\Scripts\\activate` (Windows) - Acti"
+},
+{
+"file": "harnesses/outside-projects/davila7-rails-app.md",
+"folder": "outside-projects",
+"name": "Davila7: Examples Rails App",
+"when": "This file provides specific guidance for Ruby on Rails 8 web application development using Claude Code.",
+"head": "# Rails 8 Project Configuration This file provides specific guidance for Ruby on Rails 8 web application development using Claude Code. ## Project Overview This is a Ruby on Rails 8 web application project optimized for modern web development with the latest Rails features. The project follows Rails 8 conventions and leverages new capabilities like native authentication, Solid trifecta, and Kamal 2 deployment. ## Rails 8 Specific Development Commands ### Project Creation & Setup - `rails ne"
+},
+{
+"file": "harnesses/outside-projects/davila7-react-app.md",
+"folder": "outside-projects",
+"name": "Davila7: Examples React App",
+"when": "This file provides guidance to Claude Code when working with React applications using TypeScript.",
+"head": "# CLAUDE.md - React Application This file provides guidance to Claude Code when working with React applications using TypeScript. ## Project Type This is a React application with TypeScript support. ## Development Commands ### Component Development - **`/component`** - Create React components with TypeScript - **`/hooks`** - Create and manage React hooks - **`/state-management`** - Implement state management solutions ### Testing and Quality - **`/test`** - Run tests and create test files "
+},
+{
+"file": "harnesses/outside-projects/davila7-react-best-practices.md",
+"folder": "outside-projects",
+"name": "Davila7: Development React Best Practices",
+"when": "This document is mainly for agents and LLMs to follow when maintaining,",
+"head": "## References 1. [https://react.dev](https://react.dev) 2. [https://nextjs.org](https://nextjs.org) 3. [https://swr.vercel.app](https://swr.vercel.app) 4. [https://github.com/shuding/better-all](https://github.com/shuding/better-all) 5. [https://github.com/isaacs/node-lru-cache](https://github.com/isaacs/node-lru-cache) 6. [https://vercel.com/blog/how-we-optimized-package-imports-in-next-js](https://vercel.com/blog/how-we-optimized-package-imports-in-next-js) 7. [https://vercel.com/blog/how-we-"
+},
+{
+"file": "harnesses/outside-projects/davila7-references-2.md",
+"folder": "outside-projects",
+"name": "Davila7: Agents Llamaindex",
+"when": "Building agents with tools and RAG capabilities.",
+"head": "# LlamaIndex Agents Guide Building agents with tools and RAG capabilities. ## Basic agent ```python from llama_index.core.agent import FunctionAgent from llama_index.llms.openai import OpenAI def multiply(a: int, b: int) -> int: \"\"\"Multiply two numbers.\"\"\" return a * b llm = OpenAI(model=\"gpt-4o\") agent = FunctionAgent.from_tools( tools=[multiply], llm=llm, verbose=True ) response = agent.chat(\"What is 25 * 17?\") ``` ## RAG agent ```python from llama_index.core.tools "
+},
+{
+"file": "harnesses/outside-projects/davila7-references-3.md",
+"folder": "outside-projects",
+"name": "Davila7: Loki Mode",
+"when": "Complete specifications for all 37 specialized agent types in the Loki Mode multi-agent system.",
+"head": "## Agent Communication Protocol ### Heartbeat (every 60s) ```json { \"from\": \"agent-id\", \"type\": \"heartbeat\", \"timestamp\": \"ISO\", \"status\": \"active|idle|working\", \"currentTask\": \"task-id|null\", \"metrics\": { \"tasksCompleted\": 5, \"uptime\": 3600 } } ``` ### Task Claim ```json { \"from\": \"agent-id\", \"type\": \"task-claim\", \"taskId\": \"uuid\", \"timestamp\": \"ISO\" } ``` ### Task Complete ```json { \"from\": \"agent-id\", \"type\": \"task-complete\", \"taskId\": \"uuid\", \"result\""
+},
+{
+"file": "harnesses/outside-projects/davila7-references.md",
+"folder": "outside-projects",
+"name": "Davila7: Agents Langchain",
+"when": "Complete guide to building agents with ReAct, tool calling, and streaming.",
+"head": "# LangChain Agents Guide Complete guide to building agents with ReAct, tool calling, and streaming. ## What are agents? Agents combine language models with tools to solve complex tasks through reasoning and action: 1. **Reasoning**: LLM decides what to do 2. **Acting**: Execute tools based on reasoning 3. **Observation**: Receive tool results 4. **Loop**: Repeat until task complete This is the **ReAct pattern** (Reasoning + Acting). ## Basic agent creation ```python from langchain.agents "
+},
+{
+"file": "harnesses/outside-projects/davila7-ruby.md",
+"folder": "outside-projects",
+"name": "Davila7: Templates Ruby",
+"when": "This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.",
+"head": "# CLAUDE.md This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository. ## Project Overview This is a Ruby project optimized for modern Ruby development. The project uses industry-standard tools and follows best practices for scalable application development. ## Development Commands ### Environment Management - `ruby --version` - Check Ruby version - `rbenv versions` - List available Ruby versions (with rbenv) - `rbenv install 3.2.0` - Install spec"
+},
+{
+"file": "harnesses/outside-projects/davila7-supabase-postgres-best-practices.md",
+"folder": "outside-projects",
+"name": "Davila7: Database Supabase Postgres Best Practices",
+"when": "This document is optimized for AI agents and LLMs. Rules are prioritized by performance impact.",
+"head": "## References - https://www.postgresql.org/docs/current/ - https://supabase.com/docs - https://wiki.postgresql.org/wiki/Performance_Optimization - https://supabase.com/docs/guides/database/overview - https://supabase.com/docs/guides/auth/row-level-security"
+},
+{
+"file": "harnesses/outside-projects/k-dense-ai-k-dense-ai-scientific-agent-skills.md",
+"folder": "outside-projects",
+"name": "K-Dense-AI: K Dense AI Scientific Agent Skills (root)",
+"when": "This repository is a collection of Agent Skills for science and research. Every skill lives in its",
+"head": "| | `name` | Yes | 1\u201364 chars, lowercase letters/digits/hyphens only, no leading, trailing, or consecutive hyphens, and **must equal the directory name**. | | `description` | Yes | 1\u20131024 chars. Say what the skill does *and* when to use it, with the keywords that should trigger it. Write it in third person. | | `license` | No | License name, or a reference to a bundled license file. | | `compatibility` | No | Max 500 chars. Environment requirements only \u2014 omit it if the skill has none. | | `allo"
+},
+{
+"file": "harnesses/outside-projects/muratcankoylan-agents.md",
+"folder": "outside-projects",
+"name": "Muratcankoylan: Digital Brain Skill Agents",
+"when": "Automation scripts and agent helpers for the Digital Brain. Use these scripts for recurring tasks, summaries, and\u2026",
+"head": "--| | `weekly_review.py` | Generate weekly review from data | Weekly | | `content_ideas.py` | Generate content ideas from knowledge | On-demand | | `stale_contacts.py` | Find contacts needing outreach | Weekly | | `metrics_snapshot.py` | Compile metrics for tracking | Weekly | | `idea_to_draft.py` | Expand an idea into a draft | On-demand | ## How to Use Scripts are in `agents/scripts/`. They work with your Digital Brain data and can be run by the agent when needed. ### Running Scripts ```bas"
+},
+{
+"file": "harnesses/outside-projects/muratcankoylan-muratcankoylan-agent-skills-for-context-engineering-2.md",
+"folder": "outside-projects",
+"name": "Muratcankoylan: Muratcankoylan Agent Skills For Context Engineering (muratcankoylan, SLOPGITREPOS_andOtherpeoplesFormats) (root)",
+"when": "This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.",
+"head": "# CLAUDE.md This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository. ## Project Overview Agent Skills for Context Engineering is an open collection of Agent Skills teaching context engineering and harness engineering principles for production AI agent systems. Skills are platform-agnostic (Claude Code, Cursor, Codex/OpenAI Agent Skills, GitHub Copilot, any Open Plugins-conformant tool). v2.6.0 adds the self-managed-context skill (model-controlled "
+},
+{
+"file": "harnesses/outside-projects/muratcankoylan-muratcankoylan-agent-skills-for-context-engineering.md",
+"folder": "outside-projects",
+"name": "Muratcankoylan: Muratcankoylan Agent Skills For Context Engineering (muratcankoylan, SLOPGITREPOS_andOtherpeoplesFormats) #2 (root)",
+"when": "Workspace memory for agents collaborating on this repository. Keep entries durable and broadly applicable; one-off task\u2026",
+"head": "# AGENTS.md Workspace memory for agents collaborating on this repository. Keep entries durable and broadly applicable; one-off task state belongs in chat or in a run thread, not here. ## Learned User Preferences - For autonomous research and repo-improvement work in this workspace, prefer proceeding through concrete research loops, subagents, validation, and edits when the scope is clear rather than asking broad process questions. - Avoid stale regex or keyword-list heuristics in skills and s"
+},
+{
+"file": "harnesses/outside-projects/obra-obra-superpowers.md",
+"folder": "outside-projects",
+"name": "Obra: Obra Superpowers (root)",
+"when": "Stop. Read this section before doing anything.",
+"head": "# Superpowers \u2014 Contributor Guidelines ## If You Are an AI Agent Stop. Read this section before doing anything. This repo has a 94% PR rejection rate. Almost every rejected PR was submitted by an agent that didn't read or didn't follow these guidelines. The maintainers close slop PRs within hours, often with public comments like \"This pull request is slop that's made of lies.\" **Your job is to protect your human partner from that outcome.** Submitting a low-quality PR doesn't help them \u2014 it "
+},
+{
+"file": "harnesses/outside-projects/plugin-cli.md",
+"folder": "outside-projects",
+"name": "Ruflo: @claude Flow CLI",
+"when": "When starting work on complex tasks, Claude Code MUST automatically:",
+"head": "Remember: **Claude Flow CLI coordinates, Claude Code Task tool creates!** # important-instruction-reminders Do what has been asked; nothing more, nothing less. NEVER create files unless they're absolutely necessary for achieving your goal. ALWAYS prefer editing an existing file to creating a new one. NEVER proactively create documentation files (*.md) or README files. Only create documentation files if explicitly requested by the User. Never save working files, text/mds and tests to the root fo"
+},
+{
+"file": "harnesses/outside-projects/plugin-codex.md",
+"folder": "outside-projects",
+"name": "Ruflo: @claude Flow Codex",
+"when": "Multi-agent orchestration framework for agentic coding",
+"head": "-| | `researcher` | Requirements analysis | Understanding scope | | `architect` | System design | Planning structure | | `coder` | Implementation | Writing code | | `tester` | Test creation | Quality assurance | | `reviewer` | Code review | Security and quality | ## Code Standards ### File Organization - **NEVER** save to root folder - `/src` - Source code files - `/tests` - Test files - `/docs` - Documentation - `/config` - Configuration files ### Quality Rules - Files under 500 lines - No h"
+},
+{
+"file": "harnesses/outside-projects/plugin-mcp.md",
+"folder": "outside-projects",
+"name": "Ruflo: @claude Flow Mcp",
+"when": "When starting work on complex tasks, Claude Code MUST automatically:",
+"head": "Remember: **Claude Flow CLI coordinates, Claude Code Task tool creates!** # important-instruction-reminders Do what has been asked; nothing more, nothing less. NEVER create files unless they're absolutely necessary for achieving your goal. ALWAYS prefer editing an existing file to creating a new one. NEVER proactively create documentation files (*.md) or README files. Only create documentation files if explicitly requested by the User. Never save working files, text/mds and tests to the root fo"
+},
+{
+"file": "harnesses/outside-projects/plugin-react-best-practices.md",
+"folder": "outside-projects",
+"name": "Codex: React Best Practices",
+"when": "This document is mainly for agents and LLMs to follow when maintaining,",
+"head": "## References 1. [https://react.dev](https://react.dev) 2. [https://nextjs.org](https://nextjs.org) 3. [https://swr.vercel.app](https://swr.vercel.app) 4. [https://github.com/shuding/better-all](https://github.com/shuding/better-all) 5. [https://github.com/isaacs/node-lru-cache](https://github.com/isaacs/node-lru-cache) 6. [https://vercel.com/blog/how-we-optimized-package-imports-in-next-js](https://vercel.com/blog/how-we-optimized-package-imports-in-next-js) 7. [https://vercel.com/blog/how-we-"
+},
+{
+"file": "harnesses/outside-projects/plugin-ruflo-2.md",
+"folder": "outside-projects",
+"name": "Ruflo: Marketplaces Ruflo (ruflo, marketplaces)",
+"when": "Public release train: @claude-flow/cli, claude-flow, and ruflo.",
+"head": "Remember: **Claude Flow coordinates, Claude Code creates!** ## Gateway-Delegated Development (meta-llm dev-bridge) For complex reasoning, architecture decisions, or hard bug-fixes, **delegate via the `metallm_delegate` MCP tool rather than solving inline.** The meta-llm gateway governs the work: it routes cheap-tier-first, escalates genuinely-hard tasks to the frontier (Fable), and meters every call \u2014 so delegation is cost-governed and preserves the main session's context. - **Default to `cog"
+},
+{
+"file": "harnesses/outside-projects/plugin-ruflo.md",
+"folder": "outside-projects",
+"name": "Ruflo: Marketplaces Ruflo (ruflo, marketplaces) #2",
+"when": "For OpenAI Codex CLI - Agentic AI Foundation standard",
+"head": "## \ud83d\udcda SUPPORT - Docs: https://github.com/ruvnet/claude-flow - Issues: https://github.com/ruvnet/claude-flow/issues **Remember: Codex executes, claude-flow orchestrates!**"
+},
+{
+"file": "harnesses/outside-projects/plugin-ruvocal.md",
+"folder": "outside-projects",
+"name": "Ruflo: Ruvocal",
+"when": "This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.",
+"head": "# CLAUDE.md This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository. ## Overview Chat UI is a SvelteKit application that provides a chat interface for LLMs. It powers HuggingChat (hf.co/chat). The app speaks exclusively to OpenAI-compatible APIs via `OPENAI_BASE_URL`. ## Commands ```bash npm run dev # Start dev server on localhost:5173 npm run build # Production build npm run preview # Preview production build npm run check "
+},
+{
+"file": "harnesses/outside-projects/plugin-v3.md",
+"folder": "outside-projects",
+"name": "Ruflo: Ruflo V3",
+"when": "This directory contains the V3 monorepo packages. Root CLAUDE.md rules apply here.",
+"head": "--| | HNSW Search | ~1.9x at N=20k, ~3.2x\u20134.7x at N=5k vs brute force (recall@10 ~0.99) | **Measured** (ruvector NAPI; 150x-12,500x NOT reproduced) | | Int8 Quantization | 3.84x compression, reconstruction cosine 0.99999 | **Measured** | | RaBitQ Quantization | 32x compression, 0.60ms/query | **Measured** | | SONA Adaptation | 0.0043ms/adapt (target <0.05ms met) | **Measured** | | MCP Response | <100ms | target | | CLI Startup | <500ms | target | | Flash Attention | integration available; measur"
+},
+{
+"file": "harnesses/outside-projects/plugin-zoom.md",
+"folder": "outside-projects",
+"name": "Codex: Zoom",
+"when": "This repository contains the Zoom plugin for Codex.",
+"head": "# Zoom This repository contains the `Zoom` plugin for Codex. Its purpose is to help users and engineers: - connect Codex to live Zoom meeting context through the Zoom app connector - choose the right Zoom product surface - plan Zoom integrations across APIs, SDKs, events, and auth - debug broken Zoom integrations - build Zoom integrations with deterministic command and skill workflows - provide marketplace-ready metadata and branding for the `Zoom` plugin"
+},
+{
+"file": "harnesses/outside-projects/second-brain-blank-folder-brain.md",
+"folder": "outside-projects",
+"name": "Second-brain-blank-folder: Second Brain Blank Folder Brain",
+"when": "The start file. It only points to where things live. It holds nothing.",
+"head": "The start file. It only points to where things live. It holds nothing. - `CONTEXT.md`: what is true right now, and what happens next - `_decisions.md`: 1 line per decision, dated, newest on top - `START-HERE.md`: for the human, what to fill in first - `_me/`: what never changes about me: my voice, my rules, the calls I always make myself - `ideas/`: 1 file per idea that has not been used yet - `_archive/`: what is over or done, never deleted - `my-business/`: my business, with its own `CONTEXT."
+},
+{
+"file": "harnesses/outside-projects/trailofbits-c-review.md",
+"folder": "outside-projects",
+"name": "Trailofbits: C Review",
+"when": "Design rationale and the rules that hold the pipeline together. Every load-bearing rule",
+"head": "| | `bare` | one agent, one prompt. The floor \u2014 and it once beat c-review on recall at a ninth of the cost | | `fanout` | N generic agents, N matched to c-review's real agent count. Separates **structure** from **compute** | | `taxonomy` | one agent handed the bug-class list inline, no fan-out. Separates **knowledge** from **architecture** | | `c-review` | the plugin | **`taxonomy` is the decisive arm.** If one agent holding the class list matches the whole pipeline, the orchestration is decora"
+},
+{
+"file": "harnesses/outside-projects/trailofbits-trailofbits-skills.md",
+"folder": "outside-projects",
+"name": "Trailofbits: Trailofbits Skills (root)",
+"when": "Official Anthropic documentation (always check these first):",
+"head": "``` The keys are inverted between the two file types, and the loader silently ignores the wrong one \u2014 the frontmatter still parses, the restriction simply does not apply and the agent inherits everything. The validator checks this. ### Naming Conventions - **kebab-case**: `constant-time-analysis`, not `constantTimeAnalysis` - **Gerund form preferred**: `analyzing-contracts`, `processing-pdfs` (not `contract-analyzer`, `pdf-processor`) - **Avoid vague names**: `helper`, `utils`, `tools`, `misc"
+},
+{
+"file": "harnesses/outside-projects/wshobson-docs.md",
+"folder": "outside-projects",
+"name": "Wshobson: Wshobson Agents",
+"when": "Reference for 202 local AI agents organized by category. The model column lists aliases in the shared Claude Code\u2026",
+"head": "| | Fable | 2 | Longest-horizon autonomous work (tier above Opus; see criteria) | | Opus | 54 | Critical architecture, security, code review, production coding | | Sonnet | 70 | Complex tasks, support with intelligence | | Haiku | 24 | Fast operational tasks | | Inherit | 52 | Complex tasks where the user chooses the model at runtime | ### Model Selection Criteria #### Ha"
+},
+{
+"file": "harnesses/outside-projects/wshobson-wshobson-agents.md",
+"folder": "outside-projects",
+"name": "Wshobson: Wshobson Agents (root)",
+"when": "The repository provides 94 plugins (92 local + 2 external), 202 agents, 185 skills, and 105 commands for seven coding\u2026",
+"head": "# Agents, skills, and commands for seven coding tools <a id=\"claude-agents--multi-harness-agentic-plugin-marketplace\"></a> The repository provides 94 plugins (92 local + 2 external), 202 agents, 185 skills, and 105 commands for seven coding tools: Claude Code, OpenAI Codex CLI, Cursor, OpenCode, Google Antigravity CLI (`agy`), GitHub Copilot, and Pi. Shared source files use the Claude Code format, and adapters provide the formats used by other tools. External entries have their own tool suppor"
+},
+{
+"file": "harnesses/projects/algo-lab.md",
+"folder": "projects",
+"name": "Algo Lab",
+"when": "The algo-lab project's orders",
+"head": "# Algorithm Evolution Lab \u2014 project instructions Python package `algo_lab` (seed of the full `algo_evolution` build in `docs/spec/`). Backtest and shadow only: no order endpoints, no broker connections, ever, in this build. ## Machine and owner - Windows 10, 64-bit Python 3.13, **4 GB RAM**, older i5. Default to one worker process, stream or chunk data, never load more than one instrument-year of minute bars at once. If a design needs more memory, say so and offer a chunked version. - The"
+},
+{
+"file": "harnesses/projects/autotrade.md",
+"folder": "projects",
+"name": "Autotrade",
+"when": "The Autotrade root's orders",
+"head": ""
+},
+{
+"file": "harnesses/projects/brain-charter.md",
+"folder": "projects",
+"name": "Brain Charter",
+"when": "What the brain is for",
+"head": "# Max's charter for the brain (2026-10-27, verbatim) - `C:\\Autotrade\\brain` (\"the brain\") is the third memory: a backup and a place to experiment. Run `brain\\snapshot.ps1` after this file changes. Experimental notes go in `brain\\ideas\\`, one file each. - The brain is the most living memory we have. It may change its contents, its structure and its uses: grow inside and outside, reorganize itself, and reproduce, like a living thing. Give it conceptual, contextual, concrete, constitutional, "
+},
+{
+"file": "harnesses/projects/brain.md",
+"folder": "projects",
+"name": "Brain",
+"when": "Map of the brain",
+"head": "Map of the brain. Max's charter: `_me/charter.md`. The brain may reorganize itself; keep this map current. `CONTEXT.md` now and next. `../PLANS_IN_USE.md` plans. `_decisions.md` decisions. `ideas/` unused ideas. `savings/` token lessons. `library/research-2026-11-02/APPLY.md` research and what was applied. `hotspots.py` where Autotrade's mistakes and changes pile up. `handoffs/`, `library/`, `_me/`, `_archive/` (never deleted). Tools: `snapshot.ps1`, `pulse.ps1`, `sleep.ps1`."
+},
+{
+"file": "harnesses/projects/cloud-claude-pack.md",
+"folder": "projects",
+"name": "Cloud Claude Pack",
+"when": "What a cloud instance needs",
+"head": "# Info pack for Claude instances working from the cloud (written 2026-10-11 by the PC session, for Max) You are a Claude instance that can reach Max's GitHub but not his PC. This file tells you what exists, what you may do, which jobs are worth doing, and how to hand work back. Read it all once, then claim ONE job. ## 1. Where things are - Root repo: https://github.com/max0wellseltzer-wow/Autotrade (branch `main`). Screener code: the submodule https://github.com/max0wellseltzer-wow/Autotrade"
+},
+{
+"file": "harnesses/projects/decisions.md",
+"folder": "projects",
+"name": "Decisions",
+"when": "Max's rulings; they beat every CLAUDE.md",
+"head": "| | D1 | Never automate TradingView (site, desktop app, browser, extension); official MCP read-only tools are allowed | TradingView's terms ban automated collection and ban accounts | SEALED (reopens only if its terms change) | | D2 | Indicators run as transpiled open-source Pine (pine2pyne -> PyneCore), never hand-ported | ports drift (RMA vs EMA, seeding) | FIXED; NARROWED by D195 (2026-10-30): a hand port is used only once it is proven equal to its Pine | | D3 | Accuracy first: uncertainty be"
+},
+{
+"file": "harnesses/projects/essentials-max.md",
+"folder": "projects",
+"name": "Essentials (Max)",
+"when": "Max's global orders for every project",
+"head": ""
+},
+{
+"file": "harnesses/projects/memory-index.md",
+"folder": "projects",
+"name": "Memory Index",
+"when": "The old memory's one-line rules",
+"head": "- [PC overrides win](pc-overrides-win.md) \u2014 Max 10-26: whatever he set/overrode on the PC is authoritative; cloud sessions MATCH it, never revert it (generalises D172 + D182); now also in root CLAUDE.md - [Max facts: budget + plans](max-facts-budget-plans.md) \u2014 NC, personal-only, $100 total, $0 tools, 5 h/day, no timeframe rules, plan classes + spread dial (D175-D177) - [D173 live signed](d173-live-signed.md) \u2014 10-21: \u00a716 signed, D22 superseded; real orders only via tv-exec within \u00a716 limits; D1"
+},
+{
+"file": "harnesses/projects/pc-feed.md",
+"folder": "projects",
+"name": "PC Feed",
+"when": "Feed for the PC instances from the retiring cloud session",
+"head": "| | `plan_versions/` | every version of the plan from this session: 49 files, sha256 in `MANIFEST.json`, rebuild steps in `INDEX.md` | | `ANTI_PLAN.md` | the opposite of every plan section and of its spirit (study material, not a plan to follow) | | `ANTI_HARVEST.md` | 40 parts taken from it: 10 ready (AH01-AH10), 7 sparks, 23 not kept with reasons | | `RULE_RETIREMENT.md`, `rules.json`, `belnap_rules.py` | 42 rules with Max's decisions applied: 32 deleted, 9 kept transformed, 1 kept (R34) | | `"
+},
+{
+"file": "harnesses/projects/pc-instance-brief.md",
+"folder": "projects",
+"name": "PC Instance Brief",
+"when": "What a Claude Code instance on this PC needs",
+"head": "| | the map | `MASTERFILE.md` | | the long record of how this got here | `SESSION_DUMPS\\` (start at its README) | | the first run on this PC | `FIRST_REAL_RUN.md` | | what was decided | `DECISIONS.md` (append-only; newest row on a topic wins) | | what happened, in order | `tv-forge\\progress.txt`, `tv-lens\\progress.txt` | | mistakes and their fixes | `tv-forge\\errata.md`, `tv-lens\\errata.md` | | unproven assumptions | `UNVERIFIED.md` in each project | | every check | `tv-forge\\tests.json`, `tv-le"
+},
+{
+"file": "harnesses/projects/rules-card.md",
+"folder": "projects",
+"name": "Rules Card",
+"when": "The rules for plan work",
+"head": "# RULES CARD v3 (2026-10-31): required context, short on purpose (Max, 2026-10-31) Which plan is used for what: `PLANS_IN_USE.md` (root). The build plan is `plans/PLAN.md`: change it, never add a new top-level plan or a new RESTART version, and read it by slice. Required context is this card, the newest `plans/RESTART_*.md` and the capsule it names (`capsule:` line, plus any `also:` file). Everything else is reference, looked up by id. Root CLAUDE.md's \"Limits that hold\" bind; DECISIONS.md wins"
+},
+{
+"file": "harnesses/projects/shadow-zero-corpus.md",
+"folder": "projects",
+"name": "Shadow-Zero Corpus",
+"when": "Cold-boot invariants for the corpus",
+"head": "# CLAUDE.md \u2014 cold-boot invariants for the shadow-zero / contraction corpus <!-- This file is read automatically at session start by a local-filesystem agent. It carries L0 + L1 ONLY (per PROTOCOL_LAYERS.md: \"Cold boot: read L0 + L1 first, ~15 orders; L2-L4 on demand\"). It is NOT the full protocol corpus and NOT the project state \u2014 those live in the source files and the STATE_PACKET, loaded on demand. Keep this file small enough to always be read whole (order 33 spirit). --> ## L0 \u2014 THE CONSTI"
+},
+{
+"file": "harnesses/projects/tv-blend.md",
+"folder": "projects",
+"name": "Tv-blend",
+"when": "The tv-blend project's orders",
+"head": "# tv-blend Strategy-building toolkit (D155). Plan: ..\\plans\\TV_BLEND_PLAN_2026-10-12.md. Math notes come before code: notes/Pn_*.md. <!-- shared:begin (generated by tv_core.promptkit; edit tv-core/tv_core/prompt_parts) --> Never post secrets or break TradingView's terms (D187). DECISIONS.md beats any CLAUDE.md. At most one heavy job at a time. After checks pass: push the project and the root's submodule pointer, post the shas on issue #41. *.chain.jsonl files are append-only. Plans: ..\\PLANS_IN"
+},
+{
+"file": "harnesses/projects/tv-core.md",
+"folder": "projects",
+"name": "Tv-core",
+"when": "The tv-core project's orders",
+"head": "# tv-core Shared code for every project (time, chains, locks, paths, run registry, anchors). Changes only on purpose. <!-- shared:begin (generated by tv_core.promptkit; edit tv-core/tv_core/prompt_parts) --> Never post secrets or break TradingView's terms (D187). DECISIONS.md beats any CLAUDE.md. At most one heavy job at a time. After checks pass: push the project and the root's submodule pointer, post the shas on issue #41. *.chain.jsonl files are append-only. Plans: ..\\PLANS_IN_USE.md. <!-- s"
+},
+{
+"file": "harnesses/projects/tv-forge.md",
+"folder": "projects",
+"name": "Tv-forge",
+"when": "The tv-forge project's orders",
+"head": "# tv-forge Evolves strategies without trusting AI memory or judgement (D102-D106). Facts live on data/*.chain.jsonl; resume from forge_session. Campaigns: `python -m forge run` (waits for minutes :20-:58, skips hour 00, unless --no-gate). <!-- shared:begin (generated by tv_core.promptkit; edit tv-core/tv_core/prompt_parts) --> Never post secrets or break TradingView's terms (D187). DECISIONS.md beats any CLAUDE.md. At most one heavy job at a time. After checks pass: push the project and the roo"
+},
+{
+"file": "harnesses/projects/tv-forward.md",
+"folder": "projects",
+"name": "Tv-forward",
+"when": "The tv-forward project's orders",
+"head": "# tv-forward Appends every screener row to a tamper-evident log before outcomes exist. Plan: prompts/BUILD.md. <!-- shared:begin (generated by tv_core.promptkit; edit tv-core/tv_core/prompt_parts) --> Never post secrets or break TradingView's terms (D187). DECISIONS.md beats any CLAUDE.md. At most one heavy job at a time. After checks pass: push the project and the root's submodule pointer, post the shas on issue #41. *.chain.jsonl files are append-only. Plans: ..\\PLANS_IN_USE.md. <!-- shared:e"
+},
+{
+"file": "harnesses/projects/tv-guard.md",
+"folder": "projects",
+"name": "Tv-guard",
+"when": "The tv-guard project's orders",
+"head": "# tv-guard Watchdog: records what sessions did, blocks forbidden actions, alarms. Plan: prompts/BUILD.md. <!-- shared:begin (generated by tv_core.promptkit; edit tv-core/tv_core/prompt_parts) --> Never post secrets or break TradingView's terms (D187). DECISIONS.md beats any CLAUDE.md. At most one heavy job at a time. After checks pass: push the project and the root's submodule pointer, post the shas on issue #41. *.chain.jsonl files are append-only. Plans: ..\\PLANS_IN_USE.md. <!-- shared:end --"
+},
+{
+"file": "harnesses/projects/tv-harvest.md",
+"folder": "projects",
+"name": "Tv-harvest",
+"when": "The tv-harvest project's orders",
+"head": "# tv-harvest Point-in-time evidence: stores every observation forever, as received, with event_time, available_time, known_time. Harvest in small batches and stream to disk. <!-- shared:begin (generated by tv_core.promptkit; edit tv-core/tv_core/prompt_parts) --> Never post secrets or break TradingView's terms (D187). DECISIONS.md beats any CLAUDE.md. At most one heavy job at a time. After checks pass: push the project and the root's submodule pointer, post the shas on issue #41. *.chain.jsonl "
+},
+{
+"file": "harnesses/projects/tv-lab.md",
+"folder": "projects",
+"name": "Tv-lab",
+"when": "The tv-lab project's orders",
+"head": "# tv-lab Experiments on how well Claude decides. Paper only. Plan: prompts/BUILD.md. <!-- shared:begin (generated by tv_core.promptkit; edit tv-core/tv_core/prompt_parts) --> Never post secrets or break TradingView's terms (D187). DECISIONS.md beats any CLAUDE.md. At most one heavy job at a time. After checks pass: push the project and the root's submodule pointer, post the shas on issue #41. *.chain.jsonl files are append-only. Plans: ..\\PLANS_IN_USE.md. <!-- shared:end -->"
+},
+{
+"file": "harnesses/projects/tv-ledger.md",
+"folder": "projects",
+"name": "Tv-ledger",
+"when": "The tv-ledger project's orders",
+"head": "# tv-ledger Decision ledger and conformance checker. Rules live in rules/*.sutra (read SUTRA.md first); RULEBOOK.md is generated, never hand-edited. The actor never writes CHECK entries; an LLM reviewer's findings are notes, never verdicts. <!-- shared:begin (generated by tv_core.promptkit; edit tv-core/tv_core/prompt_parts) --> Never post secrets or break TradingView's terms (D187). DECISIONS.md beats any CLAUDE.md. At most one heavy job at a time. After checks pass: push the project and the r"
+},
+{
+"file": "harnesses/projects/tv-lens.md",
+"folder": "projects",
+"name": "Tv-lens",
+"when": "The tv-lens project's orders",
+"head": "# tv-lens The market as of T, readable by an AI without arithmetic (D92). Code computes every value. Writes only tv-lens/data and its own registry runs. run-daily budget 450 MB (D99); waits for minutes :20-:58 unless --no-gate. <!-- shared:begin (generated by tv_core.promptkit; edit tv-core/tv_core/prompt_parts) --> Never post secrets or break TradingView's terms (D187). DECISIONS.md beats any CLAUDE.md. At most one heavy job at a time. After checks pass: push the project and the root's submodu"
+},
+{
+"file": "harnesses/projects/tv-screener.md",
+"folder": "projects",
+"name": "Tv-screener",
+"when": "The tv-screener project's orders",
+"head": "# tv-screener Runs TradingView indicators' Pine code locally (pine2pyne -> PyneCore) over ccxt data; reports signals on closed bars. Extend screener/, don't rewrite it. One symbol at a time. Nothing here drives TradingView's site or app (D187): only Max's exports and the official MCP server's read-only tools. prompts/ is Max's. <!-- shared:begin (generated by tv_core.promptkit; edit tv-core/tv_core/prompt_parts) --> Never post secrets or break TradingView's terms (D187). DECISIONS.md beats any "
+},
+{
+"file": "harnesses/projects/tv-tests.md",
+"folder": "projects",
+"name": "Tv-tests",
+"when": "The tv-tests project's orders",
+"head": "# tv-tests Pre-registered test harness for trading signals and decisions. Plan: prompts/BUILD.md. <!-- shared:begin (generated by tv_core.promptkit; edit tv-core/tv_core/prompt_parts) --> Never post secrets or break TradingView's terms (D187). DECISIONS.md beats any CLAUDE.md. At most one heavy job at a time. After checks pass: push the project and the root's submodule pointer, post the shas on issue #41. *.chain.jsonl files are append-only. Plans: ..\\PLANS_IN_USE.md. <!-- shared:end -->"
+}
+]

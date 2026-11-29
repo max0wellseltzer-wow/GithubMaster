@@ -1,0 +1,12 @@
+task, haiku ok, haiku $, haiku sec, sonnet $, sonnet sec
+core_relief_next False 0.0049 74 0.0843 47
+core_signing_chain False 0.0104 111 0.2142 753
+exec_contract_mult False 0.0072 304 0.1101 65
+exec_stale_halt False 0.01 301 0.1847 83
+forward_redteam True 0.026 229 0.1481 160
+guard_crash_blocks True 0.0223 289 0.1416 89
+guard_perl_inplace True 0.0192 236 0.103 111
+harvest_update True 0.0346 276 0.2026 99
+lens_fracdiff False 0.009 110 0.2156 398
+screener_jumps True 0.0258 607 0.3697 650
+Sonnet alone $1.774; Haiku then Sonnet on failure $0.978; saving 44.9%; Haiku passed 5 of 10
