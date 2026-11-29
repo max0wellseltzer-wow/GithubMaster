@@ -6,6 +6,7 @@ GithubMaster's work itself, so each one stays thin. Install `ghm` first (`instal
 | Folder | What it is | Where it runs | Start it |
 |---|---|---|---|
 | `claude-plugin/` | slash commands, a skill and a start check inside Claude Code | Claude Code, every system | `/plugin marketplace add max0wellseltzer-wow/GithubMaster`, then `/plugin install githubmaster@githubmaster` |
+| `caveman-plugin/` | Claude's reply style for Max (short, with full steps when he must act); does not run `ghm` | Claude Code, every system | `/plugin marketplace add max0wellseltzer-wow/GithubMaster`, then `/plugin install caveman@githubmaster` |
 | `ui/` | the dashboard: workspaces' health, stack builder, usage charts, programs. A web app that installs on a phone (PWA) | a browser, a phone on the same Wi-Fi, and inside the desktop app | `ghm serve` (add `--lan` for a phone) |
 | `desktop/` | the desktop app (Tauri): tray icon, a notice when a workspace breaks or a session spends too much, scheduled doctor, keys in the system keychain, auto-update | Windows, macOS, Linux | `cd apps/desktop`, `npm install`, `npm run dev` |
 | `vscode/` | the VS Code extension: status bar, workspace tree, doctor on save, init wizard, usage view | VS Code, every system | `cd apps/vscode`, `npm ci`, `npm test`, `npx @vscode/vsce package` |
