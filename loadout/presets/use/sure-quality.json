@@ -1,6 +1,6 @@
 {
   "name": "sure-quality",
-  "for": "Experiment 2026-11-29: lean-long plus five quality lines taken from Max's saving languages (longrun's quote-or-NOT-IN-CONTEXT rule, the only measured one: 0 invented answers in 36; braid's proof words, dead and gate; receipt-cage's checkable claims, as prose, no script; indra's was/now/because; sutra's never-compress list). Max, 2026-11-29: \"the quality of responses to be tripled well keeping usage where it is at or lower\". Kept only if it beats lean-long on checks passed at the same cost or lower (headroom-exam.toml).",
+  "for": "The default since 2026-11-29 (Max: \"new preset replaces lean-long as default\"; lean-long itself is kept as it was): lean-long plus five quality lines taken from Max's saving languages (longrun's quote-or-NOT-IN-CONTEXT rule, the only measured one: 0 invented answers in 36; braid's proof words, dead and gate; receipt-cage's checkable claims, as prose, no script; indra's was/now/because; sutra's never-compress list). Max, 2026-11-29: \"the quality of responses to be tripled well keeping usage where it is at or lower\".",
   "pieces": [
     "deny.base",
     "tools.lean",
@@ -19,6 +19,7 @@
     "compact.indra",
     "subagents.base",
     "subagents.lean",
+    "subagents.apex",
     "run.lean"
   ],
   "env": {
@@ -40,7 +41,8 @@
     "skillListingBudgetFraction": 0
   },
   "judged": {
-    "workflow 7-9": "quality lines from workshop/vaults/languages/ (longrun.md:13 measured there; the rest the author's own); TOLL line and the PC path cut to fit 900 bytes"
+    "workflow 7-9": "quality lines from workshop/vaults/languages/ (longrun.md:13 measured there; the rest the author's own); TOLL line and the PC path cut to fit 900 bytes",
+    "subagents.apex": "apex-worker, x-apex's four turns as a helper, for rare use (Max, 2026-11-29); not measured as a helper"
   },
   "workflow": [
     "PRESET sure-quality (lean-long + quality)",
@@ -62,5 +64,7 @@
     }
   ],
   "leaves_out": "helpers, memory notes, the vault, the commit gate; graphify's map at start (cards do it); graphify's MCP server (graphify.nomcp: -22% $ on a big repo, no step lost)",
-  "measured": {}
+  "measured": {
+    "workflow 7-9": "headroom-exam.toml, haiku, 2026-11-29 (rows in workshop/bench/usage.txt): lean-long 5 of 5 runs 6/6 checks, a run $0.130-0.189 (median $0.150); sure-quality 2 of 2 complete runs 6/6, $0.144 and $0.168. A TIE: the exam had no headroom left that day (lean-long scored 42/48 there before), so no quality gain is shown yet. Two more sure-quality runs were cut off by the harness's 1500 s wall clock after lean-long's turn, not graded"
+  }
 }
