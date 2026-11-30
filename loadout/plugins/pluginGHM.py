@@ -11,9 +11,12 @@ hook runs the piece's own file (`${CLAUDE_PLUGIN_ROOT}/loadout/...`) and nothing
 
 `build` installs each piece in a throwaway repo and keeps it only when its installer added hooks and nothing
 else: a plugin carries hooks and skills, not deny rules, env or files a session reads. A kept hook's script must
-pass its own --selftest where it lies. Each piece left out is printed with the reason. It writes
-`loadout/plugins/<plugin>/hooks.json`, `.claude-plugin/plugin.json` (one plugin) and
-`.claude-plugin/marketplace.json` (every plugin), so `claude plugin marketplace add <this repo>` finds them.
+pass its own --selftest where it lies. Each piece left out is printed with the reason. A piece is in one
+plugin only: two plugins that both ran it would run it twice. It writes `loadout/plugins/<plugin>/hooks.json`
+and this file's entries in `.claude-plugin/marketplace.json`, so `claude plugin marketplace add <this repo>`
+finds them. Every plugin's root is this repo, so each entry is `"strict": false` with its own hooks written in
+it: the entry is the whole manifest (a hooks path there loads nothing: `claude plugin details` counts 0), and
+there is no root plugin.json (it could name one plugin only). hooks.json stays the source `export` reads.
 """
 
 from __future__ import annotations
@@ -36,7 +39,20 @@ CHECK = {"matcher": "startup", "hooks": [{"type": "command", "command": RUN + "-
 ABOUT = {"ghm-lean": "GithubMaster's savers and catches as hooks in any repo: shorter output, a state packet and "
                      "compaction that keep the work, a warm cache, tests without a turn, what was not found, and "
                      "the orbit checks (swallowed hook errors, apology loops, claimed files, unbacked test claims, "
-                     "the way back after a destructive command)."}
+                     "the way back after a destructive command).",
+         "ghm-guard": "GithubMaster's guards as hooks in any repo: no push to main, no secret written or printed, "
+                      "no huge or binary write, no command failing the same way again and again, no edit going in "
+                      "circles; scope, dry and work-in-progress limits; and the way back (undo of any edit, a "
+                      "savepoint at every prompt, a warning when a deleted file is made again).",
+         "ghm-find": "GithubMaster's finders as hooks in any repo: a reread, a repeated search or a big whole-file "
+                     "read costs one line, not the file; a question already answered, an error already fixed, the "
+                     "files that change together and the files touched last come back on their own.",
+         "ghm-guide": "GithubMaster's session rhythm as hooks in any repo: numbered steps for how-to prompts, words "
+                      "explained, a frustrated owner noticed; one goal, a time box, savepoint nudges and usage "
+                      "warnings; and each session picks up where the last ended (new commits, new TODOs, a resume "
+                      "note, dated notes, the last prompts)."}
+KEYWORDS = {"ghm-lean": ["tokens", "context", "hooks", "checks"], "ghm-guard": ["safety", "guards", "undo", "hooks"],
+            "ghm-find": ["tokens", "search", "memory", "hooks"], "ghm-guide": ["focus", "handoff", "steps", "hooks"]}
 
 
 def lines(path: Path) -> list:
@@ -124,11 +140,18 @@ def plugins() -> list:
 
 def pages(only: str | None = None, say=print) -> dict:
     """Every file build writes: {path: text}."""
-    out, entries = {}, []
+    out, entries, owner = {}, [], {}
+    for plugin in plugins():
+        for line in lines(HERE / plugin / "pieces.txt"):
+            if line.split()[0] in owner:
+                raise SystemExit(f"{line.split()[0]} is in {owner[line.split()[0]]} and {plugin}: one plugin each")
+            owner[line.split()[0]] = plugin
     for plugin in plugins():
         folder = HERE / plugin
         merged = {}
-        if only in (None, plugin):
+        if only not in (None, plugin) and (folder / "hooks.json").is_file():     # built before: keep what it holds
+            merged = json.loads((folder / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+        else:
             for line in lines(folder / "pieces.txt"):
                 hooks, why = take(line)
                 say(f"  {'kept' if hooks else 'left out':9} {line}" + (f"   ({why})" if why else ""))
@@ -137,14 +160,12 @@ def pages(only: str | None = None, say=print) -> dict:
             merged.setdefault("SessionStart", []).insert(0, CHECK)     # no Python: the owner is told how to get it
             out[folder / "hooks.json"] = json.dumps({"description": ABOUT.get(plugin, plugin), "hooks": merged},
                                                     indent=1) + "\n"
-        entries.append({"name": plugin, "source": "./", "description": ABOUT.get(plugin, plugin), "version": "1.0.0",
-                        "category": "productivity", "homepage": f"https://github.com/{OWNER}/GithubMaster"})
-    first = plugins()[0]
-    manifest = {"name": first, "version": "1.0.0", "description": ABOUT.get(first, first),
-                "author": {"name": OWNER}, "hooks": f"./loadout/plugins/{first}/hooks.json",
-                "skills": lines(HERE / first / "skills.txt") or None}
-    manifest = {k: v for k, v in manifest.items() if v}
-    out[ROOT / ".claude-plugin" / "plugin.json"] = json.dumps(manifest, indent=1) + "\n"
+        entry = {"name": plugin, "source": "./", "description": ABOUT.get(plugin, plugin), "version": "1.0.0",
+                 "author": {"name": OWNER}, "category": "productivity",
+                 "homepage": f"https://github.com/{OWNER}/GithubMaster", "keywords": KEYWORDS.get(plugin),
+                 "strict": False, "hooks": merged or None,
+                 "skills": lines(folder / "skills.txt") or None}
+        entries.append({k: v for k, v in entry.items() if v is not None})
     # The marketplace also lists plugins that live in apps/: only this file's own entries are written, in place
     market_file = ROOT / ".claude-plugin" / "marketplace.json"
     market = json.loads(market_file.read_text(encoding="utf-8")) if market_file.is_file() else \
@@ -157,7 +178,38 @@ def pages(only: str | None = None, say=print) -> dict:
 
 
 PRIVATE = [(re.compile(r"\bMax's\b"), "the owner's"), (re.compile(r"\bMax\b"), "the owner")]
-SECRET = re.compile(r"max0wellseltzer@|C:[/\\]Users|[A-Za-z]:[/\\]GithubMaster", re.I)
+SECRET = re.compile(r"max0wellseltzer@|[A-Za-z]:[/\\]Users[/\\]\w{2,}|[A-Za-z]:[/\\]GithubMaster", re.I)   # C:\\Users\\x: an example
+
+
+EVENT = {"PreToolUse": "before a tool", "PostToolUse": "after a tool", "PostToolUseFailure": "after a failed tool",
+         "UserPromptSubmit": "at each prompt", "SessionStart": "at start", "SessionEnd": "at end", "Stop": "at stop",
+         "PreCompact": "before a compaction", "SubagentStart": "at a subagent's start"}
+
+
+def readme(plugin: str) -> str:
+    """A public README from the pieces' own first docstring lines, when the plugin has no public/README.md."""
+    rows = []
+    for line in lines(HERE / plugin / "pieces.txt"):
+        hooks, _ = take(line)
+        if not hooks:
+            continue
+        doc = (LOADOUT / line.split()[0] / "install.py").read_text(encoding="utf-8").split('"""')[1].strip()
+        what = re.sub(r"^Install(s)? (the [\w-]+ \w+ )?\(?[\w.]+\.py\)?:\s*", "", doc.splitlines()[0]).rstrip(".")
+        for pattern, plain in PRIVATE:
+            what = pattern.sub(plain, what)
+        when = ", ".join(dict.fromkeys(EVENT.get(e, e) for e in hooks))
+        rows.append(f"| {line.split()[0].rsplit('/', 1)[-1]} | {when} | {what.replace('|', '/')} |")
+    return (f"# {plugin}\n\n{ABOUT.get(plugin, plugin)}\n\nNo fixed context cost: every part is a hook, run by Claude "
+            "Code on your machine; a hook adds text to the session only when it has something to say. "
+            "Standard-library Python 3 only; no network.\n\n## Install\n\n"
+            f"    /plugin install {plugin} --marketplace {OWNER}/{plugin}\n\n"
+            "Needs Python 3.8 or newer (found as `python3`, `python` or `py -3`; the Windows Store stub is skipped) "
+            "and `git`. Works on Windows (in Git Bash, which Claude Code runs hooks in), macOS and Linux. With no "
+            "working Python, the first session says how to install it, and the hooks stay off.\n\n"
+            "## What it does\n\n| Hook | When | What |\n|---|---|---|\n" + "\n".join(rows) + "\n\n"
+            "Each script's docstring is its documentation; each runs `python <script> --selftest`.\n\n"
+            "## Data\n\nThe hooks read the session's transcript and the repo, and write small state files in the "
+            "repo's git folder (`.git/`). Nothing leaves your machine.\n\n## License\n\nMIT. See `LICENSE`.\n")
 
 
 def export(plugin: str, dest: Path, say=print) -> list:
@@ -180,6 +232,15 @@ def export(plugin: str, dest: Path, say=print) -> list:
     for rel in used:
         files |= {p for p in (ROOT / rel).parent.iterdir() if p.is_file() and p.name != "install.py"
                   and p.suffix == ".py"}
+    todo = list(files)
+    while todo:         # a script that imports another piece's module (again.py: price_tag) gets that folder too
+        src = todo.pop()
+        for mod in re.findall(r"^\s*(?:import|from) (\w+)", src.read_text(encoding="utf-8"), re.M):
+            found = None if mod in sys.stdlib_module_names else source(src.parent, mod + ".py")
+            for p in (found.parent.glob("*.py") if found else ()):
+                if p.name != "install.py" and p not in files:
+                    files.add(p)
+                    todo.append(p)
     problems = []
     for src in sorted(files):
         text = src.read_text(encoding="utf-8")
@@ -194,12 +255,15 @@ def export(plugin: str, dest: Path, say=print) -> list:
                                                           indent=1) + "\n", encoding="utf-8")
     (dest / ".claude-plugin").mkdir(exist_ok=True)
     for name, where in (("LICENSE", "LICENSE"), ("README.md", "README.md"), ("icon.png", ".claude-plugin/icon.png")):
-        if (folder / "public" / name).is_file():
-            shutil.copyfile(folder / "public" / name, dest / where)
+        own, shared = folder / "public" / name, HERE / "ghm-lean" / "public" / name     # one LICENSE and icon
+        if own.is_file() or (name != "README.md" and shared.is_file()):
+            shutil.copyfile(own if own.is_file() else shared, dest / where)
+        elif name == "README.md":
+            (dest / where).write_text(readme(plugin), encoding="utf-8")
         else:
             problems.append(f"{plugin}/public/{name} is missing")
     manifest = {"name": plugin, "version": "1.0.0", "description": ABOUT.get(plugin, plugin),
-                "author": {"name": OWNER}, "license": "MIT", "keywords": ["tokens", "context", "hooks", "checks"],
+                "author": {"name": OWNER}, "license": "MIT", "keywords": KEYWORDS.get(plugin, ["hooks"]),
                 "homepage": f"https://github.com/{OWNER}/{plugin}", "repository": f"https://github.com/{OWNER}/{plugin}",
                 "network": {"hosts": []}}       # no hook reaches the network
     (dest / ".claude-plugin" / "plugin.json").write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
@@ -237,6 +301,11 @@ def main(argv: list) -> int:
             if argv[0] == "build":
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text, encoding="utf-8")
+    stale = ROOT / ".claude-plugin" / "plugin.json"      # one root manifest could name one plugin only
+    if stale.is_file():
+        changed.append(stale.relative_to(ROOT).as_posix() + " (removed)")
+        if argv[0] == "build":
+            stale.unlink()
     print(("wrote " if argv[0] == "build" else "BEHIND: ") + ", ".join(changed) if changed else "plugins current")
     return 1 if changed and argv[0] == "check" else 0
 

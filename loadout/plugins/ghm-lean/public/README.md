@@ -1,7 +1,7 @@
 # ghm-lean
 
-Hooks for Claude Code that save tokens and catch mistakes in any repo. No model context cost: every part is a
-hook, run by Claude Code on your machine, never sent to the model. Standard-library Python 3 only; no network.
+Hooks for Claude Code that save tokens and catch mistakes in any repo. No fixed context cost: every part is a
+hook, run by Claude Code on your machine; a hook adds text to the session only when it has something to say. Standard-library Python 3 only; no network.
 
 ## Install
 

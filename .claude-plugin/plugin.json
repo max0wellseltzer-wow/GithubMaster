@@ -1,9 +1,0 @@
-{
- "name": "ghm-lean",
- "version": "1.0.0",
- "description": "GithubMaster's savers and catches as hooks in any repo: shorter output, a state packet and compaction that keep the work, a warm cache, tests without a turn, what was not found, and the orbit checks (swallowed hook errors, apology loops, claimed files, unbacked test claims, the way back after a destructive command).",
- "author": {
-  "name": "max0wellseltzer-wow"
- },
- "hooks": "./loadout/plugins/ghm-lean/hooks.json"
-}

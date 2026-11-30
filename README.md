@@ -83,7 +83,7 @@ it: `workshop/vaults/wayfinder/first-whole-preset/23-every-saver-saved.md`.
 | `.github/workflows/` | CI on Windows, macOS and Linux, and the release that builds every download |
 | `config/` | GithubMaster's own check list and allowed twins. Max's; sessions cannot edit them |
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
-| `.claude-plugin/` | the manifests that make this repo a Claude Code plugin marketplace (`ghm-lean`). Written by `loadout/plugins/pluginGHM.py build`; never edited by hand |
+| `.claude-plugin/` | the manifests that make this repo a Claude Code plugin marketplace (`ghm-lean`, `ghm-guard`, `ghm-find`, `ghm-guide`). Written by `loadout/plugins/pluginGHM.py build`; never edited by hand |
 
 A handoff note that must outlive its session goes in the `perm handoffs` vault under `workshop/vaults/`, named as its `VAULT.md`
 says; a file left in Windows Temp can be deleted by disk cleanup. It is GithubMaster's one handoff folder:
@@ -178,9 +178,13 @@ response is shut down there and Max is shown why.
 
 ## Installing
 
-The `ghm-lean` plugin (savers and the orbit checks as hooks; 0 tokens of model context) in any repo, from this private repo:
+Four plugins carry pieces as hooks into any repo (no fixed context cost: a hook adds text only when it has something to say). Each piece is in one plugin only, so any mix
+installs without a hook running twice. From this private repo:
 
-    /plugin install ghm-lean --marketplace max0wellseltzer-wow/GithubMaster
+    /plugin install ghm-lean --marketplace max0wellseltzer-wow/GithubMaster     # savers and the orbit checks
+    /plugin install ghm-guard --marketplace max0wellseltzer-wow/GithubMaster    # guards, limits, the way back
+    /plugin install ghm-find --marketplace max0wellseltzer-wow/GithubMaster     # no reread or search paid twice
+    /plugin install ghm-guide --marketplace max0wellseltzer-wow/GithubMaster    # goal, time box, picked up where left
 
 A repo that has a piece installed runs its own copy; the plugin's hook for it stands aside.
 
