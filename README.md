@@ -98,7 +98,8 @@ it: `workshop/vaults/wayfinder/first-whole-preset/23-every-saver-saved.md`.
 | `install/` | the one-line installers for every system and the cloud setup script |
 | `apps/` | GithubMaster outside a terminal: desktop app, phone dashboard, VS Code extension, Claude Code plugins (ghm, caveman) |
 | `.github/workflows/` | CI on Windows, macOS and Linux, and the release that builds every download |
-| `config/` | GithubMaster's own check list and allowed twins. Max's; sessions cannot edit them |
+| `config/` | GithubMaster's own check list, allowed twins and `renames.txt` (the names freeze: a tracked file under loadout/, workshop/, .claude/ moves only if listed there). Max's; sessions cannot edit them |
+| `shared/` | what cloud sessions keep for each other: `skill-maestro/ledger.jsonl`, the skill-maestro ledger in a cloud session (`.claude/skills/skill-maestro/SHARING.md` says why) |
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
 | `scratch/` | saved long tool output (`scratch/out/`, written by `trim_pointer.py`) and scratch notes; untracked (in `.git/info/exclude`), safe to delete |
 | `graphify-out/` | the code graph, rebuilt by `graph_fresh.py` (`graphify update . --force` by hand); untracked (`.gitignore`), safe to delete and rebuild |
@@ -180,6 +181,7 @@ t20, t22, helpers), each testing one idea against a `use/` preset. A preset is n
 |---|---|---|
 | one session, one repo, everyday work | `solo-recall` | cheapest whole setup: cards before files, filtered output, capped reads |
 | long, context-heavy work; time cheap, usage not | `lean-long` | solo-recall plus tests cut to their evidence, /clear resumes from a packet |
+| long, context-heavy work where answers must be right (the default; this repo runs it) | `sure-quality` | lean-long plus five quality lines from Max's languages (quote or say NOT IN CONTEXT; proof words; checkable claims). Headroom sheet, haiku: 12/12 right, $0.0239 median against lean-long's $0.0254 (a tie on cost); 2026-11-29 |
 | long work nobody pauses (bench, scheduled jobs) | `lean-short` | lean-long with a 5-minute cache: -52% against bare, -16% against lean-long (wide task, sonnet, 3 runs each, 9/9 right; 2026-11-28) |
 | long work, fewer turns (Skeleton output style), subagents kept | `lean-skeleton` | lean-long plus skills.skeleton: against today's lean-long, haiku recall -52% (15 runs), sonnet edit -56% (4 runs); 2026-11-28 |
 | long work, fewer turns, no subagents | `lean-bone` | lean-skeleton with tools.core --no-agents: haiku recall -56%, sonnet edit -62%; 2026-11-28 |
