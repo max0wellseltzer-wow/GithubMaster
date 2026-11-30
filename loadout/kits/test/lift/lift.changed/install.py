@@ -78,6 +78,21 @@ def more(repo: Path, git, files: dict) -> list:
     bad += [f"a committed but unpushed change (to a non-ASCII name) was not tested: {done.stdout!r}"] * (
         done.returncode != 1 or "FAILED tests/test_cafe.py" not in done.stdout)
     shutil.rmtree(remote, ignore_errors=True)
+    # --changed names files by an absolute path, a path from a subfolder, or a package's __init__.py
+    for label, name in (("an absolute path", str(repo / "pkg/land.py")), ("a path from a subfolder", "../pkg/land.py"),
+                        ("a package's __init__.py", "../pkg/__init__.py")):
+        done = check("src", "--dry", "--changed", name)
+        bad += [f"--changed with {label} did not choose tests/test_land.py: {done.stdout!r}"] * ("tests/test_land.py" not in done.stdout)
+    # outside git: every .py file under the folder but hidden folders is listed
+    loose = Path(tempfile.mkdtemp())
+    for name, text in {"src/a.py": "x = 1\n", "tests/test_a.py": "import a\n", ".hid/test_h.py": "import a\n"}.items():
+        (loose / name).parent.mkdir(parents=True, exist_ok=True)
+        (loose / name).write_text(text, encoding="utf-8")
+    done = subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude/hooks/changed_tests.py"), "--dry", "--changed", "src/a.py"],
+                          cwd=loose, capture_output=True, text=True, encoding="utf-8")
+    bad += [f"outside git, test_a was not the one test chosen (a hidden folder's test must not be): {done.stdout!r}"] * (
+        "1 of 1 tests import them: tests/test_a.py" not in done.stdout)
+    shutil.rmtree(loose, ignore_errors=True)
     return bad
 
 

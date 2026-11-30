@@ -70,7 +70,7 @@ def selftest() -> int:
     cont = [s for s in secs if "(cont.)" in s[2].split("\n")[0]]
     bad += ["a split section's later piece lost its chain"] * (not cont or any(" > " not in s[1] for s in cont))
     done = subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "recall_focus.py")], cwd=repo / "notes",
-                          input=json.dumps({"cwd": str(repo / "notes"), "prompt": "what does the owner function return when no name was set"}),
+                          input=json.dumps({"cwd": str(repo / "notes"), "prompt": "what does owner() return: GHM_OWNER, the line name_owner() wrote, or NOBODY"}),
                           capture_output=True, text=True, encoding="utf-8", env={**os.environ, "CLAUDE_PROJECT_DIR": str(repo)})
     given = json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"] if done.stdout.strip() else done.stderr
     bad += [f"the hook did not add owner() under its situated label: {given[-300:]}"] * ("[notes/settings_merge.py | owner]" not in given)
