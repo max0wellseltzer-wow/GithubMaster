@@ -1401,7 +1401,8 @@ def refs(repo: Path, sheet: dict) -> list[str]:
     for q in sheet.get("q") or []:
         if not q.get("build"):
             continue
-        patch = folder / f"{same.get(q['id'], q['id'])}.patch"
+        alias = same.get(q["id"], q["id"])     # an id, or a patch path from here (e7 shares read-task's rent-csv.patch)
+        patch = (folder / (alias if alias.endswith(".patch") else f"{alias}.patch")).resolve()
         if not patch.is_file():
             faults.append(f"{q['id']}: no reference solution ({patch.name} is not in the sheet's reference/ folder)")
             continue
