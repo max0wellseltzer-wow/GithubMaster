@@ -7,7 +7,7 @@ hook, run by Claude Code on your machine, never sent to the model. Standard-libr
 
     /plugin install ghm-lean --marketplace max0wellseltzer-wow/ghm-lean
 
-Needs `python` on the PATH and `git`.
+Needs Python 3.8 or newer (found as `python3`, `python` or `py -3`; the Windows Store stub is skipped) and `git`. Works on Windows (in Git Bash, which Claude Code runs hooks in), macOS and Linux. With no working Python, the first session says how to install it, and the hooks stay off.
 
 ## What it does
 

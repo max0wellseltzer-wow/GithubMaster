@@ -10,7 +10,10 @@
   {
    "name": "ghm-lean",
    "source": "./",
-   "description": "GithubMaster's savers and catches as hooks in any repo: shorter output, a state packet and compaction that keep the work, a warm cache, tests without a turn, what was not found, and the orbit checks (swallowed hook errors, apology loops, claimed files, unbacked test claims, the way back after a destructive command)."
+   "description": "GithubMaster's savers and catches as hooks in any repo: shorter output, a state packet and compaction that keep the work, a warm cache, tests without a turn, what was not found, and the orbit checks (swallowed hook errors, apology loops, claimed files, unbacked test claims, the way back after a destructive command).",
+   "version": "1.0.0",
+   "category": "productivity",
+   "homepage": "https://github.com/max0wellseltzer-wow/GithubMaster"
   },
   {
    "name": "githubmaster",
