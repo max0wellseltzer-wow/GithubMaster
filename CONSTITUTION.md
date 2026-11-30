@@ -1,0 +1,176 @@
+# The GithubMaster constitution
+
+What this repo holds true, written down once, each article with the code that makes it true.
+
+GithubMaster was not designed from these articles. They were read out of it: out of the guards, checks and bench
+that exist, the incidents that made them, and Max's corrections. Writing them down does one new thing. Every article
+names what holds it, the checkup reads those names (`workshop/bench/checkupGHM.py`, the `constitution` check), and
+a holder that is renamed, moved or deleted is a fault the next time the doctor runs. A principle cannot quietly stop
+being enforced. And an article that nothing holds has to say so.
+
+This page is for people and for the checkup. It is not loaded into sessions: a session pays for every token it
+carries (article 11), and the articles already reach sessions through the hooks and rules that hold them.
+
+## How an article is held
+
+Each holder is one line: how strongly it holds, the file, the name in that file, and what it does. From strongest:
+
+| Strength | Means | The checkup verifies |
+|---|---|---|
+| refused | a hook stops the act in the session, at the moment it is tried | the file is there and defines the name |
+| built | the only code path that does the thing does it this way | the file is there and defines the name |
+| checked | a check, selftest or bench run fails afterwards when it is broken | the file is there and defines the name |
+| told | a rule in text tells the model; the model can still disobey | the file is there and holds the words |
+| promised | nothing holds it yet: the article is an intention, said plainly | nothing; it is counted |
+
+An article is as strong as its strongest holder. The tally below is checked against the articles, so this page
+cannot claim more enforcement than it has.
+
+Tally: 17 articles. 5 refused, 7 built, 4 checked, 1 told, 0 promised. 4 promises inside held articles.
+
+## The articles
+
+### 0. This constitution holds itself.
+
+An article whose holder disappeared is a broken law that still reads as one. So the page is checked like code: every
+holder named here must still exist, every article must name one (or say "promised"), and the tally must be true.
+
+- checked `workshop/bench/checkupGHM.py` `constitution`: reads this page; a missing holder, an unheld article or a wrong tally is a fault.
+
+### 1. Claim only what you checked.
+
+Done, passing, fixed, created: a word that reports a fact is said only after the fact was looked at, in this turn.
+A cheap claim costs Max a wrong decision later, which is the dearest token there is.
+
+- refused `loadout/checks/claims/claims.tests/claims_tests.py` `reply`: a session that says its tests pass, with no test run since its last edit, is sent back.
+- refused `loadout/checks/claims/claims.files/claims_files.py` `missing`: a session that says it made a file that is not there is sent back.
+- refused `loadout/checks/claims/claims.answers/claims_answers.py` `unanswered`: a question Max asked that no reply touched is sent back.
+- told `.claude/preset.md` `Claim only what a line you read or a command you ran shows`: the workspace's preset step 7.
+- checked `workshop/bench/checkupGHM.py` `faults`: a check that cannot run is itself a fault, never a silent pass.
+
+### 2. Pieces add; they never take away.
+
+A piece adds one thing to a workspace and leaves what was there. That is what lets any set of pieces stack in any
+order, in a repo nobody here has seen.
+
+- built `loadout/settings_merge.py` `merge`: the one way a piece writes shared settings; it adds hooks and rules and removes none.
+- built `loadout/mirrorGHM.py` `unapply`: taking a piece out is its own command, shown as a plan first, never a side effect.
+
+### 3. Nothing is trusted until it is proved to stack.
+
+A piece that works alone proves nothing about the workspace it lands in. Every pair and every stack is installed and
+run before it is called working.
+
+- checked `workshop/bench/benchGHM.py` `grid`: every pair of pieces is installed together and asked the same things.
+- checked `workshop/bench/checkupGHM.py` `proof`: STACKS.md proves every stack file, and nothing in it failed.
+
+### 4. A cheap wrong answer is a loss, never a saving.
+
+The bench prices an arm by what it costs per RIGHT answer, not per run. A preset that halves the bill and halves the
+right answers saved nothing.
+
+- built `workshop/bench/armsGHM.py` `table`: an arm is a winner only if every run of it was RIGHT.
+- built `workshop/bench/nextGHM.py` `prices`: an arm's price is its cost over its chance of RIGHT, drawn from the rows.
+- checked `workshop/bench/nextGHM.py` `selftest`: an arm at half bare's cost that is RIGHT one time in four must lose to bare.
+
+### 5. A change is a bet, written before it is made, and the evidence settles it.
+
+What failed, why, the fix, which questions it should fix and which it risks: written and locked before the edit.
+The next bench run calls it EFFECTIVE, PARTLY, MIXED, HARMFUL or NO EFFECT, and says keep or roll back.
+
+- built `workshop/bench/evolveGHM.py` `make_bet`: a bet without its failure, cause, fix, fixes and risks is refused, and it is hashed when written.
+- built `workshop/bench/evolveGHM.py` `judge`: the settlement compares the rows before and after, question by question.
+- promised: rolling back a HARMFUL change is printed as a git command, never run; Max runs it.
+
+### 6. Noise is not signal.
+
+A question that came out RIGHT and WRONG under the same pieces is noise, and no bet may rest on it. Many savings
+judged at once are judged together, so a lucky one does not pass as a finding.
+
+- built `workshop/bench/evolveGHM.py` `score`: a question graded both ways under one version is "unstable".
+- built `workshop/bench/benchGHM.py` `dealt_chance`: an exact test by relabelling, which assumes nothing about the noise.
+- checked `workshop/bench/benchGHM.py` `odds`: savings are called by Benjamini and Hochberg's rule, about one in ten called is expected wrong, and the page says so.
+
+### 7. A fix shaped to the test is not a fix.
+
+A piece that names the question it was bet to fix has learned the exam, not the work.
+
+- checked `workshop/bench/evolveGHM.py` `names_the_answer`: the settlement lists every file of the piece that names a question it was bet to fix.
+
+### 8. Evidence expires when the thing it measured changes.
+
+A row is about the pieces as they were when it was written. When a piece changes, its rows become history, and a
+verdict that rests on them is a verdict about a piece that is gone.
+
+- built `workshop/bench/benchGHM.py` `pieces_sha`: every row carries one hash of the code of every piece in its arm.
+- checked `workshop/bench/nextGHM.py` `judge`: an arm whose pieces changed since its rows is marked, and a leader so marked is refreshed first, even on a settled sheet.
+- promised: a verdict printed in a research page does not yet say which pieces_sha it was about.
+
+### 9. The bench spends where knowing is cheapest.
+
+Bench money buys knowledge. A run is worth the risk it removes from a decision, divided by what it costs. A sheet
+whose leader is certain buys nothing more until a piece changes.
+
+- built `workshop/bench/nextGHM.py` `worth`: the expected loss one more run would remove, from imagined runs drawn from the rows.
+- checked `workshop/bench/nextGHM.py` `selftest`: a settled sheet buys nothing, and a hopeless arm is worth the least.
+
+### 10. Nothing is built twice.
+
+A second copy of something the repo has splits every future fix in two. Before a file is written, what already
+exists is asked.
+
+- refused `loadout/guards/dupes/dupes.graph/dupes_guard.py` `allowed`: a second copy is refused before it is written; only Max's list lets one through.
+- checked `workshop/bench/checkupGHM.py` `one_name`: no two hook files share a name.
+
+### 11. Every token is rent.
+
+What a session carries, it pays for on every turn. Output is shortened, cards are read before files, and the cost of
+a piece is measured, not guessed.
+
+- built `loadout/kits/shrink/trim/trim.pointer/trim_pointer.py` `shorten`: a command's long output goes to a file; the session gets its head, its tail and the path.
+- checked `workshop/bench/benchGHM.py` `rent`: what each piece costs or saves, per question, against the same preset without it.
+- promised: a piece whose measured rent is a cost is not yet taken out by anything; it is reported.
+
+### 12. What cannot be taken back is asked first.
+
+A push to main, a secret written to disk, a file outside the layout: these are refused or asked, not undone.
+
+- refused `loadout/guards/mainpush/mainpush.refuse/mainpush_refuse.py` `reply`: a push that targets main or master is refused.
+- refused `loadout/guards/secrets/secrets.write/secrets_write.py` `reply`: a write that holds a secret is refused.
+
+### 13. One folder, one writer.
+
+On 2026-11-17 two sessions writing in one folder overwrote each other. Since then no session edits GithubMaster's
+main folder; each works in its own worktree and merges.
+
+- refused `loadout/guards/layout/guard.py` `guard_edit`: an edit in the main folder is refused, with the worktree command to use instead.
+
+### 14. A loop is stopped, not watched.
+
+A session that puts a file back into bytes it already held, or runs a command that failed the same way three times,
+is going round in a circle. It is stopped while the circle is small.
+
+- refused `loadout/guards/loop/loop.cycle/loop_cycle.py` `reply`: a third return of a file to bytes it held is refused.
+- refused `loadout/guards/breaker/breaker.trip/breaker_trip.py` `reply`: a command that failed the same way three times is refused until something changes.
+
+### 15. Every real mistake becomes a test.
+
+A mistake a session made once is typed into a real session again, on every bench run, until it cannot happen.
+
+- checked `workshop/bench/benchGHM.py` `incidents`: every line of incidents.txt is replayed; exit 1 while any is open.
+- checked `workshop/bench/checkupGHM.py` `incidents`: the doctor faults an incident that was not replayed or is open.
+
+### 16. Max's own words outrank the tools' rules; the newest correction wins.
+
+The pieces serve the person using them. When a rule of a piece and what Max said pull apart, Max wins, and a
+correction replaces what it corrects.
+
+- told `apps/caveman-plugin/skills/caveman/SKILL.md` `Max's own words`: the order of who wins, second only to safety and truth.
+- told `.claude/preset.md` `Newest correction wins`: the workspace's preset step 9.
+- promised: nothing yet checks that a correction Max gave reached the piece it corrects.
+
+## Amending
+
+An article is added, changed or struck in a commit that says what happened to make it necessary: the incident, the
+bench round or Max's words. Striking a holder without striking or re-holding its article is a checkup fault, so a
+law cannot be repealed by deleting its enforcer.
