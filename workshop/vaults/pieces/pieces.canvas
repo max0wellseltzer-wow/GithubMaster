@@ -1704,7 +1704,7 @@
   {
    "id": "kits/watch/watch/watch.merge",
    "type": "text",
-   "text": "**watch.merge**\nInstall the merge checklist (watch_merge.py): can the owner merge the PR now, an",
+   "text": "**watch.merge**\nThe owner is told, from code, when the session's PR can be merged, and what the ",
    "x": 1200,
    "y": 14040,
    "width": 300,
