@@ -62,7 +62,9 @@ def reply(told: dict, home: Path = HOME) -> dict | None:
     if before is None or before == text:
         return None
     shift = int(file.get("startLine") or 1) - 1
-    hunks = "".join(difflib.unified_diff(before.splitlines(True), text.splitlines(True), "before", "now", n=2))
+    hunks = "".join(row if row.endswith("\n") else row + "\n\\ No newline at end of file\n"   # git's own marker: without
+                    for row in difflib.unified_diff(before.splitlines(True), text.splitlines(True),   # it the next row joins this one
+                                                    "before", "now", n=2))
     hunks = re.sub(r"^@@ -(\d+)(.*?) \+(\d+)", lambda m: f"@@ -{int(m[1]) + shift}{m[2]} +{int(m[3]) + shift}", hunks, flags=re.M)
     if len(hunks) > len(text) // 2:
         return None
@@ -70,6 +72,57 @@ def reply(told: dict, home: Path = HOME) -> dict | None:
             f"({file.get('numLines', '?')} lines now). Below is the diff against that copy; the file now is that copy "
             f"with it applied. If that copy is not in your context, Read it with another offset or limit.]\n")
     return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "updatedToolOutput": {**out, "file": {**file, "content": note + hunks}}}}
+
+
+def rebuilt(before: str, diff: str) -> str:
+    """The text a unified diff (as reply() writes it, ---/+++ lines first) makes of `before`."""
+    lines, out, at, inside, added = before.splitlines(True), [], 0, False, False
+    for row in diff.splitlines(True):
+        inside = inside or row.startswith("@@")
+        if not inside:
+            continue
+        if row.startswith("\\"):                        # "\ No newline at end of file": it speaks of the row above
+            if added and out and out[-1].endswith("\n"):
+                out[-1] = out[-1][:-1]
+            continue
+        added = row.startswith("+")
+        if row.startswith("@@"):
+            start = int(row.split()[1].split(",")[0][1:])
+            out += lines[at:max(start - 1, at)]
+            at = max(start - 1, at)
+        elif row.startswith("-"):
+            at += 1
+        elif row.startswith("+"):
+            out.append(row[1:])
+        elif row.startswith(" "):
+            out.append(lines[at])
+            at += 1
+    return "".join(out + lines[at:])
+
+
+def commits_read(repo: Path, count: int, home: Path) -> dict:
+    """Real data: each text file the last `count` commits modified, read before and after, as the hook would see it."""
+    import subprocess
+
+    def git(*a):
+        return subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+    tally = dict(files=0, acted=0, exact=0, whole=0, shown=0)
+    for sha in git("log", f"-{count}", "--no-merges", "--format=%H").split():
+        for name in git("diff", "--name-only", "--diff-filter=M", f"{sha}~1", sha).splitlines():
+            before, after = git("show", f"{sha}~1:{name}"), git("show", f"{sha}:{name}")
+            if not before or not after or before == after or len(after) > 200_000:
+                continue
+            tally["files"] += 1
+            told = {"hook_event_name": "PostToolUse", "session_id": f"{sha}{tally['files']}", "tool_name": "Read", "tool_input": {"file_path": name}}
+            for text in (before, after):
+                got = reply({**told, "tool_response": {"type": "text", "file": {"filePath": name, "content": text, "startLine": 1}}}, home)
+            tally["whole"] += len(after.encode())
+            shown = got["hookSpecificOutput"]["updatedToolOutput"]["file"]["content"] if got else after
+            tally["shown"] += len(shown.encode())
+            if got:
+                tally["acted"] += 1
+                tally["exact"] += rebuilt(before, shown.split("]\n", 1)[1]) == after
+    return tally
 
 
 def selftest() -> int:
@@ -101,10 +154,63 @@ def selftest() -> int:
     bad += ["a third read was not diffed against the second"] * ("-line 150" in third or "+line 60 again" not in third)
     halved = "".join(f"line {i}{' x' * (i % 2)}\n" for i in range(1, 201))     # a diff of about 1.5 times the text
     bad += ["a rewrite was given as a diff bigger than half the text"] * (read(halved) is not None or read(body.upper()) is not None)
+    bad += ["the ledger was not kept in the folder given"] * (not any(home.iterdir()))
+    # the edges of the rule: a diff between a third and a half of the text is given, one over a half is not
+    rows = lambda k: [f"{i:03d} " + ("y" if i % 3 == 0 and i // 3 < k else "x") * 30 + "\n" for i in range(40)]
+    for session, k, given in (("e1", 4, True), ("e2", 5, False)):
+        read("".join(rows(0)), session=session)
+        got = read("".join(rows(k)), session=session)
+        bad += [f"a diff of {k} changed lines of 40 was {'not given' if given else 'given'}"] * ((got is not None) != given)
+    # what is not a text Read of a file is never touched, however it changed
+    def told(name="Read", out=None, session="o1"):
+        return {"hook_event_name": "PostToolUse", "session_id": session, "tool_name": name,
+                "tool_input": {"file_path": "C:/r/o.py"}, "tool_response": out}
+
+    def shaped(content, **more):
+        return {"type": "text", "file": {"filePath": "C:/r/o.py", "content": content, "numLines": 3, **more}}
+    for label, name, first, second in (
+            ("another tool", "Grep", shaped(body), shaped(changed)),
+            ("a reply that is not a dict", "Read", "text", "other text"),
+            ("an image", "Read", {**shaped(body), "type": "image"}, {**shaped(changed), "type": "image"}),
+            ("a file that is not a dict", "Read", {"type": "text", "file": "a"}, {"type": "text", "file": "b"}),
+            ("a content that is not text", "Read", {"type": "text", "file": {"filePath": "x", "content": 1}},
+             {"type": "text", "file": {"filePath": "x", "content": 2}})):
+        reply(told(name, first), home)
+        bad += [f"{label} was changed"] * (reply(told(name, second), home) is not None)
+    huge = "line\n" * (CAP // 5 + 1)                          # over CAP bytes: kept nowhere, never diffed
+    reply(told(out=shaped(huge)), home)
+    bad += ["a text over the cap was diffed"] * (reply(told(out=shaped(huge + "more\n")), home) is not None)
+    reply(told(out=shaped(body), session="o2"), home)
+    bare = reply(told(out=shaped(changed), session="o2"), home)["hookSpecificOutput"]["updatedToolOutput"]["file"]["content"]
+    bad += ["a read with no startLine did not number its hunk from 1"] * ("@@ -148,5 +148,5 @@" not in bare)
+    reply({"hook_event_name": "SessionStart", "session_id": "o2", "source": "startup"}, home)
+    bad += ["a plain start forgot the copy"] * (reply(told(out=shaped(body), session="o2"), home) is None)
     reply({"hook_event_name": "SessionStart", "session_id": "s1", "source": "compact"}, home)
     bad += ["after a compaction the copy was still assumed"] * (read(changed) is not None)
     reply({"hook_event_name": "PreCompact", "session_id": "s1"}, home)
     bad += ["PreCompact did not forget"] * (read(body) is not None)
+    import subprocess
+    repo = Path(tempfile.mkdtemp())
+    run = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *a], capture_output=True, check=True)
+    run("init", "-q")
+    (repo / "a.txt").write_text(body, encoding="utf-8")
+    (repo / "b.txt").write_text(body, encoding="utf-8")
+    run("add", "."), run("commit", "-qm", "one")
+    (repo / "a.txt").write_text(body.replace("line 20\n", "line 20 edited\nline 20b\n").replace("line 180\n", ""), encoding="utf-8")
+    (repo / "b.txt").write_text(body.upper(), encoding="utf-8")      # a rewrite: too big a diff, passes whole
+    run("commit", "-qam", "two")
+    got = commits_read(repo, 5, home)
+    bad += [f"a real commit was not read as planted (1 of 2 files diffed, rebuilt exactly): {got}"] * (
+        (got["files"], got["acted"], got["exact"]) != (2, 1, 1) or not 0 < got["shown"] < got["whole"] * 2)
+    bad += ["a diff did not rebuild the new text"] * (rebuilt("a\nb\nc\n", "--- before\n+++ now\n@@ -1,3 +1,3 @@\n a\n-b\n+B\n c\n") != "a\nB\nc\n")
+    mark = "\\ No newline at end of file\n"       # found on real commits, 2026-11-30: 2 of 224 rebuilds lost their last line
+    bad += ["a last line that gains its newline was lost"] * (
+        rebuilt("a\nb", "--- before\n+++ now\n@@ -1,2 +1,2 @@\n a\n-b\n" + mark + "+b\n") != "a\nb\n")
+    bad += ["a last line that loses its newline kept it"] * (
+        rebuilt("a\nb\n", "--- before\n+++ now\n@@ -1,2 +1,2 @@\n a\n-b\n+b\n" + mark) != "a\nb")
+    bad += ["an unchanged last line with no newline was changed"] * (
+        rebuilt("a\nb", "--- before\n+++ now\n@@ -1,2 +1,2 @@\n-a\n+A\n b\n" + mark) != "A\nb")
+    shutil.rmtree(repo, ignore_errors=True)
     for item in bad:
         print("  " + item)
     print("TRIM DIFF FAILED" if bad else f"TRIM DIFF OK ({len(changed.encode())} bytes -> {len(shown.encode())})")
@@ -114,6 +220,11 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
+    if sys.argv[1:2] == ["--real"]:                          # python trim_diff.py --real <repo> [commits]: the hook on a repo's own history
+        got = commits_read(Path(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 100, Path(tempfile.mkdtemp()))
+        print(f"{got['files']} modified files; acted on {got['acted']}; rebuilt exactly {got['exact']} of {got['acted']}; "
+              f"bytes the session reads {got['whole']} -> {got['shown']}")
+        sys.exit(0 if got["exact"] == got["acted"] else 1)
     try:
         answer = reply(json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}"))
         if answer:

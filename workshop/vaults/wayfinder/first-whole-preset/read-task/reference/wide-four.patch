@@ -1,4 +1,5 @@
-diff -ruN -x .git a/loadout/presets/presetGHM.py b/loadout/presets/presetGHM.py
+diff --git a/loadout/presets/presetGHM.py b/loadout/presets/presetGHM.py
+index f3542a7c..9f5a7b81 100644
 --- a/loadout/presets/presetGHM.py
 +++ b/loadout/presets/presetGHM.py
 @@ -5,6 +5,7 @@
@@ -9,7 +10,7 @@ diff -ruN -x .git a/loadout/presets/presetGHM.py b/loadout/presets/presetGHM.py
      python <GithubMaster>/loadout/presets/presetGHM.py --selftest
  
  A stack is a list of pieces you may add to. A preset is not: it is one file (<preset>.json beside this
-@@ -23,6 +24,9 @@
+@@ -23,6 +24,9 @@ how to do it: a plugin switched on in Max's own settings (`plugin:`), or a step
  such as typing a user-only skill). `show` and `apply` check each plugin on this PC and print `ok`, or
  `MISSING` with the how, and print every `hand:` step as BY HAND.
  
@@ -19,7 +20,7 @@ diff -ruN -x .git a/loadout/presets/presetGHM.py b/loadout/presets/presetGHM.py
  Applying a second preset replaces the steps and the limits. It does not remove the first one's pieces
  (no piece has an uninstaller); the doctor still sees them.
  """
-@@ -68,6 +72,11 @@
+@@ -58,6 +62,11 @@ def presets() -> dict:
      return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in found}
  
  
@@ -31,7 +32,7 @@ diff -ruN -x .git a/loadout/presets/presetGHM.py b/loadout/presets/presetGHM.py
  def outside(preset: dict, repo: Path | None = None, home: Path | None = None) -> list[str]:
      """Check on this PC what the preset needs from outside the repo, programs aside (readyGHM checks those):
      `plugin:<name@marketplace>` switched on (the repo's own switch wins over Max's settings), `hand:` told."""
-@@ -418,6 +427,10 @@
+@@ -406,6 +415,10 @@ if __name__ == "__main__":
      if args[:1] == ["list"]:
          for name, preset in presets().items():
              print(f"{name:14} {len(preset['pieces']):2} pieces  {preset['for']}")
@@ -42,7 +43,8 @@ diff -ruN -x .git a/loadout/presets/presetGHM.py b/loadout/presets/presetGHM.py
      elif args[:1] == ["show"] and len(args) == 2:
          preset = presets()[args[1]]
          print(f"{args[1]}: {preset['for']}\npieces: " + " + ".join(preset["pieces"]) + "\nlimits: "
-diff -ruN -x .git a/loadout/starts/seed/seed.base/seed.py b/loadout/starts/seed/seed.base/seed.py
+diff --git a/loadout/starts/seed/seed.base/seed.py b/loadout/starts/seed/seed.base/seed.py
+index e7ed6d8c..cfd7ec4a 100644
 --- a/loadout/starts/seed/seed.base/seed.py
 +++ b/loadout/starts/seed/seed.base/seed.py
 @@ -1,6 +1,8 @@
@@ -54,7 +56,7 @@ diff -ruN -x .git a/loadout/starts/seed/seed.base/seed.py b/loadout/starts/seed/
      python <GithubMaster>/loadout/starts/seed/seed.base/seed.py C:/<folder> --update      # refresh the guard only
      python <GithubMaster>/loadout/starts/seed/seed.base/seed.py C:/<folder> --add <package> --purpose "<one sentence>"
                                                                                             # a second package, with its own tests
-@@ -628,6 +630,14 @@
+@@ -628,6 +630,14 @@ def seed(folder: Path, purpose: str, package: str, run_git: bool = True) -> list
      return sorted(made)
  
  
@@ -69,7 +71,7 @@ diff -ruN -x .git a/loadout/starts/seed/seed.base/seed.py b/loadout/starts/seed/
  ADDED_TEST = '''"""The tests of PROJNAME, one stdlib script. Prints PROJUPPER TESTS PASS and exits 0, or fails loudly.
  
      python tests/test_PROJNAME.py
-@@ -889,6 +899,8 @@
+@@ -889,6 +899,8 @@ def main() -> int:
                          help="with --update, overwrite a guard that has been edited")
      parser.add_argument("--add", default="", metavar="PACKAGE",
                          help="put a second package into a repo that is already seeded (with --purpose)")
@@ -78,7 +80,7 @@ diff -ruN -x .git a/loadout/starts/seed/seed.base/seed.py b/loadout/starts/seed/
      parser.add_argument("--selftest", action="store_true")
      args = parser.parse_args()
  
-@@ -954,6 +966,10 @@
+@@ -954,6 +966,10 @@ def main() -> int:
      if not NAME_OK.match(package):
          parser.error("package name " + package + " must match [a-z][a-z0-9_]*; pass --name")
  
@@ -89,10 +91,11 @@ diff -ruN -x .git a/loadout/starts/seed/seed.base/seed.py b/loadout/starts/seed/
      folder.mkdir(parents=True, exist_ok=True)
      made = seed(folder, args.purpose.strip(), package)
      if args.remote:
-diff -ruN -x .git a/workshop/bench/benchGHM.py b/workshop/bench/benchGHM.py
+diff --git a/workshop/bench/benchGHM.py b/workshop/bench/benchGHM.py
+index 87110658..92877f05 100644
 --- a/workshop/bench/benchGHM.py
 +++ b/workshop/bench/benchGHM.py
-@@ -1999,7 +1999,17 @@
+@@ -1850,7 +1850,17 @@ def odds_selftest() -> bool:
              and dealt_chance([([1.0, 1.1, 1.35], [1.3, 1.4, 1.5])])[0] > ODDS_ONE and odds([])[0].startswith("no comparisons"))
  
  
@@ -111,7 +114,7 @@ diff -ruN -x .git a/workshop/bench/benchGHM.py b/workshop/bench/benchGHM.py
      """Max's rent ledger (PROTOCOL_RENT_LEDGER: "every order billed against evidence"), for pieces: each
      `<preset>~<piece>` arm against `<preset>` on the same sheet, question, phase, model and implements. A piece's
      receipt is what its absence cost: more list cost, cache written and turns, or fewer right. A piece with no
-@@ -2041,6 +2051,14 @@
+@@ -1892,6 +1902,14 @@ def rent(rows: list[dict] | None = None) -> list[str]:
          nearest = min((abs((x - y).total_seconds()) for x in a for y in b), default=0.0)
          return f" (STALE: no run of one side is within {CONTROL_DAYS} days of the other; the nearest are {nearest / 86400:.1f} days apart)" \
              if nearest > CONTROL_DAYS * 86400 else ""
@@ -126,7 +129,7 @@ diff -ruN -x .git a/workshop/bench/benchGHM.py b/workshop/bench/benchGHM.py
      lines = ["| piece | preset | question | runs (with/without) | its absence costs $ | $ with | $ without | cache write | turns | "
               "right with / without | verdict |", "|---|---|---|---|---|---|---|---|---|---|---|"]
      for (sheet, q, phase, model, _), pairs in rent_sides(rows):
-@@ -2800,6 +2818,7 @@
+@@ -2591,6 +2609,7 @@ def main() -> int:
                      "piece was tried on together, by exact relabelling, with the calls held to one wrong in ten. No session, no tokens")
      ap.add_argument("--rent", action="store_true", help="what each piece of a preset bought: its leave-one-out arms "
                      "in usage.txt against the whole preset, per question. Reads only")
@@ -134,7 +137,7 @@ diff -ruN -x .git a/workshop/bench/benchGHM.py b/workshop/bench/benchGHM.py
      ap.add_argument("--ttl", type=int, metavar="N", help="on the newest N transcripts: would a 5-minute prompt cache "
                      "(CLAUDE_CODE_PROMPT_CACHE_TTL=5m) cost less than the 1-hour one? Reads only")
      ap.add_argument("--hindsight", type=int, nargs="?", const=0, metavar="N", help="what the hooks in HINDSIGHT would have "
-@@ -2843,6 +2862,9 @@
+@@ -2634,6 +2653,9 @@ def main() -> int:
      if a.rent:
          print("\n".join(rent()))
          return 0
@@ -144,10 +147,11 @@ diff -ruN -x .git a/workshop/bench/benchGHM.py b/workshop/bench/benchGHM.py
      if a.ttl:
          paths = sorted((Path.home() / ".claude" / "projects").rglob("*.jsonl"), key=lambda p: p.stat().st_mtime)[-a.ttl:]
          got = ttl(paths)
-diff -ruN -x .git a/workshop/bench/checkupGHM.py b/workshop/bench/checkupGHM.py
+diff --git a/workshop/bench/checkupGHM.py b/workshop/bench/checkupGHM.py
+index d50ee49e..c472d7e1 100644
 --- a/workshop/bench/checkupGHM.py
 +++ b/workshop/bench/checkupGHM.py
-@@ -514,19 +514,33 @@
+@@ -514,19 +514,33 @@ CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired,
            paths, retired, tables, generated, constitution]
  
  

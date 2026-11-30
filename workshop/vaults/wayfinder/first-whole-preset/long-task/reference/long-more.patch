@@ -1,8 +1,8 @@
 diff --git a/loadout/applyGHM.py b/loadout/applyGHM.py
-index e76e364..6f66516 100644
+index 35a197d4..5333dc56 100644
 --- a/loadout/applyGHM.py
 +++ b/loadout/applyGHM.py
-@@ -83,6 +83,12 @@ def read_stack(name: str, inside: tuple = ()) -> list[tuple[str, list]]:
+@@ -84,6 +84,12 @@ def read_stack(name: str, inside: tuple = ()) -> list[tuple[str, list]]:
      return out
  
  
@@ -15,7 +15,7 @@ index e76e364..6f66516 100644
  def meant_for(name: str) -> str:
      """What a stack is for: the comment at the top of its file."""
      top = []
-@@ -231,7 +237,12 @@ def main(argv: list | None = None, ask=None) -> int:
+@@ -243,7 +249,12 @@ def main(argv: list | None = None, ask=None) -> int:
      ap.add_argument("--plan", action="store_true", help="print what would be installed, and install nothing")
      ap.add_argument("--install-tools", action="store_true", help="first install the programs the pieces run (readyGHM.py)")
      ap.add_argument("--owner", metavar="<name>", help="what this PC's owner is called in messages and notes")
@@ -29,10 +29,10 @@ index e76e364..6f66516 100644
          print(f'On this PC the owner is now called "{settings_merge.name_owner(a.owner)}". A workspace takes the name '
                "the next time a stack is applied to it.")
 diff --git a/loadout/readyGHM.py b/loadout/readyGHM.py
-index 9036fe3..79e56a8 100644
+index 9f36c5b7..581319f7 100644
 --- a/loadout/readyGHM.py
 +++ b/loadout/readyGHM.py
-@@ -89,6 +89,11 @@ def needs(pieces: list[str]) -> dict[str, list[str]]:
+@@ -113,6 +113,11 @@ def needs(pieces: list[str]) -> dict[str, list[str]]:
      return {name: found[name] for name in PROGRAMS if found.get(name)}
  
  
@@ -44,7 +44,7 @@ index 9036fe3..79e56a8 100644
  def workspace(repo: Path) -> list[str]:
      """Every piece a workspace recorded: its stacks less what it left out, plus what it added, plus its preset's."""
      pieces = [piece for piece, _, _ in apply.lineup(*apply.chosen(repo))]
-@@ -240,6 +245,9 @@ if __name__ == "__main__":
+@@ -305,6 +310,9 @@ if __name__ == "__main__":
      sys.stdout.reconfigure(encoding="utf-8")
      if "--selftest" in sys.argv:
          sys.exit(selftest())
@@ -55,10 +55,10 @@ index 9036fe3..79e56a8 100644
      if "--start" in sys.argv:
          try:
 diff --git a/loadout/settings_merge.py b/loadout/settings_merge.py
-index 8b19680..2f7a93b 100644
+index 5984335c..77257c5c 100644
 --- a/loadout/settings_merge.py
 +++ b/loadout/settings_merge.py
-@@ -132,6 +132,14 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask:
+@@ -162,6 +162,14 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask:
      return settings
  
  
@@ -73,7 +73,7 @@ index 8b19680..2f7a93b 100644
  def limits(repo: Path) -> int:
      """Give every hook already in the settings the time limit. For a workspace wired by hand, whose hooks
      no installer writes (`python settings_merge.py --limits <repo>`). Returns how many hooks got one."""
-@@ -348,6 +356,10 @@ def selftest() -> int:
+@@ -505,6 +513,10 @@ def selftest() -> int:
  
  
  if __name__ == "__main__":

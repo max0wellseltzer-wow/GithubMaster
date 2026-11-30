@@ -582,6 +582,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
     out.append(("bench --exam --plan-stop", plan_held_selftest()))
+    out.append(("bench --exam grade checks", checks_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))
     out.append(("bench --hindsight", hindsight_selftest()))
     out.append(("bench --odds", odds_selftest()))
@@ -1044,6 +1045,44 @@ def exam_grade(answer: str, truth: str, tolerance: float = 0.0) -> bool:
     return said == true
 
 
+def grade_checks(stdout: str) -> tuple[int, int] | None:
+    """A hidden grade's own count of the checks it passed: its last stdout line `CHECKS <passed>/<of>` (ticket 19: a score
+    by checks passed, beside RIGHT or WRONG). None when the last line is no such count, so a grade that prints none
+    records nothing and its RIGHT or WRONG stays its exit code alone."""
+    lines = stdout.strip().splitlines()
+    found = re.fullmatch(r"CHECKS (\d+)/(\d+)", lines[-1].strip()) if lines else None
+    if not found or int(found.group(2)) < 1 or int(found.group(1)) > int(found.group(2)):
+        return None
+    return int(found.group(1)), int(found.group(2))
+
+
+def checks_selftest() -> bool:
+    """A grade whose last stdout line is `CHECKS 7/9` counts 7 of 9; no line, a last line that is not a count, or more
+    passed than checks counts nothing. exam() writes the two numbers on each row of a build question whose grade prints
+    one, and none on a build question whose grade prints none (so a sheet that does not use it keeps its rows).
+    The rows go to a throwaway usage file: the real usage.txt is never written here."""
+    global USAGE
+    said = grade_checks("setup\nCHECKS 7/9\n")
+    sheet = {"q": [{"id": "counted", "build": True, "ask": "one", "key": "python -c \"print('CHECKS 7/9')\""},
+                   {"id": "plain", "build": True, "ask": "one", "key": "python -c \"print('done')\""}]}
+    with tempfile.TemporaryDirectory(prefix="checks-test-", ignore_cleanup_errors=True) as tmp:
+        repo, record, kept = Path(tmp) / "repo", Path(tmp) / "exams.txt", USAGE
+        (repo / ".claude").mkdir(parents=True)
+        (repo / ".claude" / "settings.json").write_text('{"hooks": {}}', encoding="utf-8")
+        def work(copy: Path, text: str, model: str, sources: str, **how) -> dict:
+            return {"answer": "", "tokens": 1, "seconds": 0, "cost": 0.0, "usage": {}}
+        USAGE = Path(tmp) / "usage.txt"
+        try:
+            exam(repo, sheet, "none", record, ask=work, quiet=True, arm="bare")
+            rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()]
+        finally:
+            USAGE = kept
+    return (said == (7, 9) and grade_checks("CHECKS 3/9\nnoise\n") is None and grade_checks("CHECKS 10/9") is None
+            and grade_checks("CHECKS 0/0") is None and grade_checks("") is None and grade_checks("CHECKS 9/9\n") == (9, 9)
+            and [r.get("q") for r in rows] == ["counted", "plain"] and [r.get("grade_passed") for r in rows] == [7, None]
+            and [r.get("grade_of") for r in rows] == [9, None])
+
+
 SO_FAR = ("in", "out", "cache_read", "cache_write", "cache_write_1h", "cost_list_usd")
 
 
@@ -1198,6 +1237,8 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     later turn of the same session, and graded at once by its key in the copy as it is then. One usage row a turn,
     with `late_q` and `late_verdict`. The question is RIGHT only when the work passes and every late answer is
     right; `checks` on each row says how many of them passed (ticket 19: a score by checks passed).
+    A hidden grade whose last stdout line is `CHECKS <passed>/<of>` gives its own count: each row of that question
+    carries `grade_passed` and `grade_of` (the sums over its graded parts that print one; none when none does).
 
     With `gate_first`, the arm's commit gate is run on the first copy (preflight) and the exam does not start, exit
     2, when it fails."""
@@ -1205,7 +1246,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     rows, verdicts, spent = [], [], {"tokens": 0, "seconds": 0, "cost": 0.0}
     with tempfile.TemporaryDirectory(prefix="exam-", ignore_cleanup_errors=True) as tmp:
         for q in sheet.get("q") or []:
-            copy = Path(tmp) / q["id"]
+            copy, grade = Path(tmp) / q["id"], {}     # `grade`: the hidden grade's own count, where it prints one
             # The copy never holds the answer key: the sheet's own folder (its hidden tests) and whatever the sheet
             # names under `hide` (pages that describe the task) stay out. On 2026-11-24, 7 of 43 sessions opened the
             # hidden test where it lay in the repo's vault.
@@ -1315,7 +1356,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                         (copy / target).parent.mkdir(parents=True, exist_ok=True)
                         shutil.copyfile(Path(sheet["_dir"]) / source, copy / target)
                 failed = {}      # work id -> the last lines its key printed, kept on the row: why it was WRONG
-                def holds(work: dict) -> bool:
+                def holds(work: dict) -> tuple[bool, tuple[int, int] | None]:
                     words = shlex.split(work["key"])
                     words[0] = sys.executable if words[0] == "python" else words[0]
                     try:
@@ -1324,14 +1365,18 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                                               stdin=subprocess.DEVNULL)
                     except subprocess.TimeoutExpired:   # a hung grade killed a whole run on 2026-11-28
                         failed[work["id"]] = "key timed out after 1800 s"
-                        return False
+                        return False, None
                     if done.returncode:
                         failed[work["id"]] = (done.stdout + done.stderr).strip()[-400:]
-                    return done.returncode == 0
-                passed = holds(q)
+                    return done.returncode == 0, grade_checks(done.stdout)
+                passed, own = holds(q)
+                counts = [own] if own else []     # each grade's own count of checks passed, where it prints one
                 for mark in late:
                     if mark[1] == "WORK":
-                        mark[1] = "RIGHT" if holds(next(i for i in later if i["id"] == mark[0])) else "WRONG"
+                        ok, own = holds(next(i for i in later if i["id"] == mark[0]))
+                        counts += [own] if own else []
+                        mark[1] = "RIGHT" if ok else "WRONG"
+                grade = {"grade_passed": sum(n for n, _ in counts), "grade_of": sum(m for _, m in counts)} if counts else {}
                 truth, verdict = "tests pass", "RIGHT" if passed else "WRONG"
                 if later:     # RIGHT only when all the work passes and every late question is right; the checks count apart
                     checks = [passed] + [v == "RIGHT" for _, v in late]
@@ -1357,7 +1402,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                        **({"late_q": phase["late"][0], "late_verdict": phase["late"][1]} if phase.get("late") else {}),
                        **({"checks": truth.split("(")[1].split(" checks")[0]} if "checks passed" in truth else {}),
                        **({"key_fail": failed} if q.get("build") and failed else {}),
-                       **phase.get("usage", {})}
+                       **grade, **phase.get("usage", {})}
                 with USAGE.open("a", encoding="utf-8", newline="\n") as rows_file:
                     rows_file.write(json.dumps(row) + "\n")
             rows.append(f"{verdict:9} {q['id']:18} truth {truth!r}  said {got['answer'][:80]!r}  "
@@ -1611,7 +1656,8 @@ def armer(cases: dict | None = None, repo: Path | None = None) -> list[str]:
     `hook_acted` says what counts as acting. ARMED, BLIND (a planted waste it let pass), BREACHED (it acted where
     there was no waste) or CRASHED. No session, no tokens. It proves the mechanism fires and holds its fire; what
     the saver then costs or saves is the bench's question (`--rent`), not this one's. It does not prove the matcher
-    in the settings is right: the hook file is run directly. Savers with no case are counted in the last line."""
+    in the settings is right: the hook file is run directly. Savers with no case are counted in the last line.
+    Kill test (Max, 2026-11-28): it dies if it ever reads ARMED for a hook that a live session shows not firing."""
     lines = []
     with tempfile.TemporaryDirectory(prefix="armer-", ignore_cleanup_errors=True) as tmp:
         repo, state = repo or Path(tmp) / "repo", Path(tmp) / "state"
