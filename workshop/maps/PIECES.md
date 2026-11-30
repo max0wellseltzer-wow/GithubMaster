@@ -13,6 +13,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/claims/claims.files` | Install the file-claim check (claims_files.py): "I created `x`" is not said about a file that does not exist. | not benched yet: run the full bench | orbit |
 | `checks/claims/claims.tests` | Install the test-claim check (claims_tests.py): "tests pass" is not said without a test run after the last edit. | not benched yet: run the full bench | safe |
 | `checks/conflict/conflict.markers` | Install the conflict-marker check (conflict_markers.py): no merge-conflict marker left in a tracked file. | not benched yet: run the full bench | safe |
+| `checks/docs/docs.commands` | Install the docs command check (docs_commands.py): a command written in a .md file is checked when the file is written. | not benched yet: run the full bench | orbit |
 | `checks/doctor/doctor.base` | Install the doctor at session start: a workspace says for itself when one of its pieces is not working. |  | max |
 | `checks/dupes/dupes.clones` | Install the duplicate check (dupes_check.py): a session cannot end with something new that exists twice. | dupes.graph | full, guarded, judged, knowing, max, project |
 | `checks/dupes/dupes.hooks` | dupes.hooks: nothing to install into a repo's settings; run the check. |  |  |
