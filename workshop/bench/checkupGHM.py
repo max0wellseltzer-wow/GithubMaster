@@ -403,9 +403,10 @@ def stack_table(at: Path = GM) -> list:
 def preset(at: Path = GM) -> list:
     """Every preset holds up as written. The static half of presetGHM's selftest (steps within the 1,200 bytes shown at
     start, its file name is its `name`, its keys, its `outside` entries, every piece found once); a preset that says it
-    is '<preset> plus ...' holds every piece, limit and setting of that preset; and a preset with `judged` names there
+    is '<preset> plus ...' (or '<preset> (a note) plus ...') holds every piece, limit and setting of that preset; and a preset with `judged` names there
     every lever it holds by judgment and not by a bench row (no arm '<any>~<lever>' ran, and the preset it is 'plus'
-    has no row of its own to carry it). Presets that share one gap, as copies of one preset do, share one line."""
+    has no row of its own to carry it; '<preset> (as it was when this preset was made) plus' is an older copy: its
+    levers shared with <preset> are carried, what it lacks is no fault). Presets that share one gap, as copies of one preset do, share one line."""
     merge = finder()                                     # the real finder, pointed at the loadout under `at`
     out, every, arms, unnamed = [], recipes(at), logged(at), {}
     levers = lambda one: {piece.split()[0] for piece in one.get("pieces", [])} | set(one.get("env", {})) | set(one.get("settings", {}))  # noqa: E731
@@ -421,9 +422,10 @@ def preset(at: Path = GM) -> list:
                 merge.find_piece(piece.split()[0], at / "loadout")
             except LookupError as why:
                 out.append(f"{name}: {why}")
-        claim = next((word for word in re.findall(r"(?<![\w.-])([\w.-]+) plus\b", one.get("for", "")) if word in every), None)
+        claims = re.findall(r"(?<![\w.-])([\w.-]+)( \([^()]*\))? plus\b", one.get("for", ""))   # "X plus", "X (a note) plus"
+        claim, note = next(((word, note) for word, note in claims if word in every), (None, ""))
         base = every.get(claim) if claim else None
-        if base is not None:
+        if base is not None and "as it was when" not in note:    # an older copy of X need not hold what X holds now
             lacks = sorted(levers(base) - levers(one))
             out += [f"{name} says it is {claim} plus more, and lacks {claim}'s " + ", ".join(lacks)] * bool(lacks)
         if "judged" in one:
@@ -638,8 +640,11 @@ def selftest() -> int:
             found = check(at)
             bad += [f"{name} did not find a planted fault: {want!r} in {found}" for want in wanted if not any(want in line for line in found)]
         put("workshop/maps/PIECES.md", "| `kits/g/x/x.a` | does | ok |  |\n")
-        put("workshop/bench/usage.txt", '{"arm": "good"}\n{"arm": "good~y.b"}\n{"arm": "wide"}\n')
+        put("workshop/bench/usage.txt", '{"arm": "good"}\n{"arm": "good~y.b"}\n{"arm": "wide"}\n{"arm": "old"}\n{"arm": "older"}\n')
         put("loadout/presets/experiments/fam/wide.json", one("wide", ["x.a", "y.b"], said="good plus y", judged={"y.b": "why", "lever": "why"}, settings={"lever": 1}))
+        frozen = "good (as it was when this preset was made) "    # an older copy of good: its levers carried, what it lacks no fault ("X with" is a variant, not a claim)
+        put("loadout/presets/experiments/fam/old.json", one("old", ["x.a", "y.b"], said=frozen + "plus y", judged={"y.b": "why"}))
+        put("loadout/presets/experiments/fam/older.json", one("older", ["y.b"], said=frozen + "plus y", judged={"y.b": "why"}))
         put("README.md", "| Stack | Pick it when |\n|---|---|\n| `lean` | a |\n| `wide` | b |\n")
         put("workshop/bench/sit.py", 'def exam_ask():\n    return ["claude"]\n')
         for name, (check, _) in planted.items():
