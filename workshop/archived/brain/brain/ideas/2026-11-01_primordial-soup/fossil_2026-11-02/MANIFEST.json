@@ -1,0 +1,31 @@
+{
+ "frozen": "2026-11-02",
+ "why": "Max, 2026-11-02: judges may not be automated; only a living Claude judges the soup. Engines stopped for the fossil and the move to the cloud.",
+ "git_head_at_freeze": "d122f6c5228596750e0cf3c43b0ae167e75c121a",
+ "candidates_decided": 916,
+ "fates": {
+  "kept": 523,
+  "dead": 392,
+  "piled": 1
+ },
+ "ledger_cost_usd_list": 19.17,
+ "auto_judged_skills_in_library": 627,
+ "files_sha256": {
+  "ledger.jsonl": "88f1cd443d9eedd2387e298b19e5ae88692c73cd961f3017213cdd56da481d52",
+  "shuffle.json": "1d4a21c77cb697d0ca06bbd7f0255afb1b0cb59dd29f6189b60c1b48857e7006",
+  "shuffle_log.jsonl": "f38d313d95e2718189e78683bd01cccc6cc85f350fddc6f5d3ed0188896d2697",
+  "REPORT.md": "9dbc3426ff1123d8ba9c930750bf0e896c2d88075b2fa8f66b5af3e540a5c4bf",
+  "STOP": "a00961b4aef7f8691e90c4a37983aeed93881414c6d3d57c5549e3344f2776c5",
+  "brainstorm_pile.md": "6474062036133496674073e7bd1f78a9efd8ea2fdfd0126cd593a160225694cc",
+  "forge2.py": "d572c0996d9eb0baa6cd062fa25cd8462d90eb972abec9e58b7e71b6925170e0",
+  "repair.jsonl": "d6a48afcd9b97294ed7610969a456451a26d502d116a776f732d7cf1d3620578",
+  "verify_results.jsonl": "248ae4388619c538d9ee26426459c2087b3e957869e82360e8b282311889f50a"
+ },
+ "keep_by_200_window": [
+  "1-200: 141/200 (70.5%)",
+  "201-400: 120/200 (60.0%)",
+  "401-600: 103/200 (51.5%)",
+  "601-800: 98/200 (49.0%)",
+  "801-916: 61/116 (52.6%)"
+ ]
+}

@@ -46,7 +46,7 @@ def install(repo: Path) -> Path:
 def selftest() -> int:
     import subprocess
     import tempfile
-    bad, repo = [], Path(tempfile.mkdtemp())
+    bad, repo = [], Path(tempfile.mkdtemp()).resolve()   # macOS /var is /private/var, Windows RUNNER~1 a short name
     tool = install(repo)
     bad += ["a second install changed the copy"] * (install(repo).read_bytes() != (HERE / NAME).read_bytes())
     counter = settings_merge.piece(tool)

@@ -1,0 +1,6 @@
+md_with    run 1 commits 2 app.py='print(2)' ok=True turns 3 usd 0.0607 tokens 115089 out 458 msg: Change app.py printed number from 1 to 2 / Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> / Claude-Session: h
+md_with    run 2 commits 2 app.py='print(2)' ok=True turns 3 usd 0.0514 tokens 115091 out 454 msg: Print 2 instead of 1 in app.py / Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> / Claude-Session: https://cla
+md_with    run 3 commits 2 app.py='print(2)' ok=True turns 3 usd 0.0519 tokens 115097 out 511 msg: Change app.py printed number from 1 to 2 / Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> / Claude-Session: h
+md_without run 1 commits 2 app.py='print(2)' ok=True turns 3 usd 0.0510 tokens 109386 out 308 msg: Change app.py to print 2 instead of 1 / Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> / Claude-Session: http
+md_without run 2 commits 2 app.py='print(2)' ok=True turns 3 usd 0.0489 tokens 109396 out 320 msg: Change app.py to print 2 instead of 1 / Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> / Claude-Session: http
+md_without run 3 commits 2 app.py='print(2)' ok=True turns 3 usd 0.0496 tokens 109570 out 316 msg: Change app.py to print 2 instead of 1 / Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> / Claude-Session: http

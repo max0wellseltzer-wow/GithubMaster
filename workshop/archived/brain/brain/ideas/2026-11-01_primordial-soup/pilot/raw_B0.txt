@@ -1,0 +1,452 @@
+=== last-green-lookup
+C: B1
+D: Finds, for each project, the last passing check row before each failed check in shared/registry.chain.jsonl and what changed between them. Use this whenever a check goes red and you need to know what still stands.
+P: chain-query (filter rows by field) x lineage-ledger (before and after pairing) x birth-by-use
+1. Read shared/registry.chain.jsonl with python -I, keep rows where body.details.kind is "check" (746 of 3333) and flag the ones with any step returncode not 0 (100 rows).
+2. For each flagged row find the same project's nearest earlier row with status OK and the nearest later one. Print both times and the gap in hours.
+3. Compare fingerprint.packages_sha256 between the pair and note git_commit. It is null on 155 rows, so say "no commit named" instead of guessing.
+4. Report only. Do not rerun any check.
+
+=== failed-step-census
+C: B2
+D: Counts which command inside each failed check row of shared/registry.chain.jsonl broke (ruff, mypy or pytest), per project. Use this whenever you need to know what the 100 red checks were actually red about.
+P: error-threshold (rank repeated failures) x alien-anthropologist (describe without assuming) x empty-regions
+1. Load shared/registry.chain.jsonl with python -I. Keep rows with body.details.kind "check" and any step whose returncode is not 0.
+2. For each such row take the first step with a nonzero returncode and record its cmd text up to the first space after the tool name.
+3. Print a table of project by failing tool. Registry totals to check against are tv-screener 35, tv-core 21, tv-harvest 16, tv-tests 15.
+4. List projects whose failures are all one tool. Write no judgments about cause.
+
+=== registry-two-way-totals
+C: B3
+D: Totals shared/registry.chain.jsonl by project and by status and checks both sums equal the row count and last seq plus one. Use this whenever the registry may have lost or gained rows unnoticed.
+P: receipt-report (counted receipts) x chain-fork-guard (compare independent views) x mechanism-card
+1. Count rows with wc -l shared/registry.chain.jsonl and read the last row's seq. They must satisfy lines equals seq plus one (3333 and 3332 on 2026-11-01).
+2. With python -I sum body.status counts (OK 3203, FAILED 103, PARTIAL 27 at last count) and body.project counts. Each set of totals must equal the row count.
+3. Check each row's prev equals the previous row's hash.
+4. Any mismatch between the two sums, or a gap, means rows went missing or were added by hand. Name the axis that disagrees.
+
+=== recorded-output-survival
+C: B4
+D: Checks that every output path named in shared/registry.chain.jsonl still exists and that rows with output hashes still point at something. Use this whenever you rely on an old registry run being reproducible.
+P: receipt-vault (keep proof next to claim) x write-only-log (is anything read back) x max-wish
+1. Read shared/registry.chain.jsonl with python -I. Count rows where body.outputs is non-empty (2539 of 3333) and where output_sha256 is non-empty.
+2. For each path in body.outputs test whether it exists, resolving against the repo root and then the row's project folder. Count found, missing and unresolvable.
+3. Group missing paths by project and by month of time_utc, oldest first.
+4. Skip the single 1.75 MB kraken_ohlcvt_convert row when printing; give its seq only.
+5. Report the missing list. Delete nothing.
+
+=== registry-recorded-nothing
+C: B5
+D: Lists what a RUN row in shared/registry.chain.jsonl never says (duration, session, operator, commit) and counts the rows where the one slot that exists is empty. Use this whenever you try to answer a who or how long question from the registry.
+P: fog-of-war (mark never-seen regions) x source-labels (what each field can vouch for) x negative-space
+1. With python -I collect every key under body and body.fingerprint across all 3333 rows. Print which of start time, duration, session id, host, operator and commit are absent from the key set.
+2. Count rows where fingerprint.git_commit is null (155) and print them per project and per day.
+3. Count rows with status PARTIAL whose details.kind is missing (15 of 27); those carry no reason field.
+4. Write the table of holes, then stop.
+
+=== unreleased-claim-test
+C: B6
+D: Tests the claim that every CLAIM in shared/writer.chain.jsonl is later released, and lists the claims that survive the test. Use this whenever you need to know if a writer pen is still held.
+P: promise-ledger (open promise needs a close) x chain-query (match rows by field) x lens-verbalized
+1. With python -I read shared/writer.chain.jsonl. List CLAIM rows (402) and RELEASE rows (400) plus OVERRIDE rows (3).
+2. Match by body.released_seq (346 releases carry it). For the rest match by label to the next RELEASE with the same label.
+3. The claim is false for any CLAIM left with no match. Print its seq, time, label and age in hours.
+4. Report the newest unmatched claim first; older ones came before released_seq existed.
+
+=== long-held-pens
+C: B7
+D: Ranks matched claim and release pairs in shared/writer.chain.jsonl by how long the pen was held and flags those ended by an OVERRIDE. Use this whenever a pen looks stuck.
+P: claim-status-labels (open or closed state) x commons-grazing (who held the shared thing and how long) x birth-by-use
+1. With python -I pair each RELEASE's body.released_seq to its CLAIM in shared/writer.chain.jsonl (346 pairs). Compute hours held from time_utc.
+2. Print the median (about 30 seconds) and the ten longest, with label and seq. The longest is about 37 hours.
+3. For the 3 OVERRIDE rows print body.overrides_seq, body.by and whether the held claim was theirs.
+4. Mark pairs over one hour whose release came from a different label than the claim.
+
+=== overlapping-pens
+C: B8
+D: Finds times when two claims were open at once in shared/writer.chain.jsonl and names both by short hash and label. Use this whenever you need to know which sessions worked in parallel.
+P: chain-fork-guard (spot concurrent writers) x lineage-ledger (name by hash and prev) x empty-regions
+1. With python -I build an interval for each matched CLAIM and RELEASE pair in shared/writer.chain.jsonl (released_seq to claim seq).
+2. Sweep by time and print every moment where two or more intervals overlap, with each claim's first 8 hash characters, label, host and pid.
+3. Count overlaps per day; 2026-10-26 had the most rows (114) and is the first place to look.
+4. Show unmatched claims as open to the end of the file, marked as such.
+
+=== pen-what-where-when
+C: B9
+D: Shows, per claim in shared/writer.chain.jsonl, which of what, where and when are recorded, plus an hour-of-day strip of all claims. Use this whenever you need to read the writer log as a record of events.
+P: source-labels (what each field vouches for) x log-lens (a text histogram) x mechanism-card
+1. With python -I count CLAIM rows missing body.label, body.host or body.pid in shared/writer.chain.jsonl (54 rows lack host and pid).
+2. Print a text histogram of CLAIM time_utc by hour of day, one row per hour, using bar characters scaled to the biggest hour.
+3. Print labels that repeat (max-3f-diagramming-fix appears 12 times) with first and last time.
+4. Say what the strip shows that was not asked: a quiet hour, a burst day, or label reuse.
+
+=== claim-window-tool-count
+C: B10
+D: Overlays claim windows from shared/writer.chain.jsonl on tool-call rows in tv-guard/data/session.chain.jsonl to count calls per held pen. Use this whenever you want to know how much work happened under a claim.
+P: chain-query (time-window filter) x transcript-grep (count work in a span) x max-wish
+1. With python -I read matched claim windows from shared/writer.chain.jsonl. Read only time_utc and body.tool from tv-guard/data/session.chain.jsonl (58,488 rows).
+2. The session chain starts 2026-10-10 and writer starts 2026-10-06. Mark windows before 10-10 as "no data", never zero.
+3. Count TOOL calls inside each window and the tool mix (Bash, Edit, Read, Write).
+4. The session log has no session id, so overlapping windows share calls. Print those windows as shared.
+5. Print the busiest 10 windows.
+
+=== readbacks-silent-since
+C: B11
+D: Counts how much work the other chains recorded after the last row of shared/readbacks.chain.jsonl, and which projects have no readback at all. Use this whenever you wonder if a readback is owed.
+P: open-steps-sweep (what remains undone) x fog-of-war (stale versus fresh) x negative-space
+1. With python -I read the last time_utc in shared/readbacks.chain.jsonl (16 rows, last 2026-10-09T08:00) and its set of project values (tv-core, tv-tests, tv-forward, tv-screener).
+2. Count CLAIM rows in shared/writer.chain.jsonl and RUN rows in shared/registry.chain.jsonl after that time.
+3. List registry projects with no readback at all (tv-harvest, tv-ledger, tv-lab, tv-guard and others).
+4. Report counts only.
+
+=== reading-added-words
+C: B12
+D: For each row in shared/readbacks.chain.jsonl lists the words in the reading that were not in the instruction, to show where understanding added scope. Use this whenever you audit a readback against what Max said.
+P: alien-anthropologist (list what is stated without its reason) x dream-logic (recombine the sentences of a text) x lens-verbalized
+1. With python -I read shared/readbacks.chain.jsonl (16 rows). For each row lowercase both body.instruction and body.reading and split into words.
+2. Print the words in the reading that the instruction lacks, and the ratio of reading length to instruction length. Row 9 goes 29 characters to 444.
+3. Rank rows by ratio and by share of new words.
+4. For the top three, quote the instruction beside the reading so Max can judge. Do not edit either text.
+
+=== backfilled-vs-live-readbacks
+C: B13
+D: Splits shared/readbacks.chain.jsonl into 12 live rows and 4 rows backfilled from prose, and shows what holds across both. Use this whenever you cite a readback time.
+P: petrie-seriation (order undated notes) x record-row-append (append-only row shape) x birth-by-use
+1. With python -I read shared/readbacks.chain.jsonl. Rows with body.backfilled_from are seq 1 to 4, all stamped 2026-10-06T06:44.
+2. Print the two groups side by side with average instruction and reading length.
+3. Check what must stay constant in both groups. seq must rise by one, prev must equal the prior hash, and time_utc must not fall.
+4. State that a backfilled time_utc is the writing time, not the event time, and name the event date from backfilled_from.
+
+=== already-answered-in-readbacks
+C: B14
+D: Searches the instruction text in shared/readbacks.chain.jsonl for a question's key words before asking Max again, and says how little the chain covers. Use this whenever you are about to ask Max a question.
+P: transcript-grep (search stored words) x max-inbox (collect what Max said) x empty-regions
+1. Take two or three key words of the question. With python -I print rows in shared/readbacks.chain.jsonl whose body.instruction contains any of them, with seq, time and project.
+2. For each hit print the matching reading beside it.
+3. State coverage. The chain holds 16 instructions from 2026-10-06 to 10-09 in four projects, so no hit does not mean unanswered.
+4. If no hit, name the next place to look (DECISIONS.md or the transcript archive) and stop.
+
+=== parallel-copy-token-check
+C: B15
+D: Pulls numbers, D-codes and ranges from each instruction in shared/readbacks.chain.jsonl and flags those absent or altered in its reading. Use this whenever a restated task may have lost an exact detail.
+P: rule-provenance (keep exact wording) x source-labels (two forms of one claim) x mechanism-card
+1. With python -I read shared/readbacks.chain.jsonl. In each body.instruction extract tokens that look like D66, M1-M8, a date or a number.
+2. Check whether each token appears unchanged in body.reading of the same row. Count kept, changed and dropped.
+3. Print the dropped ones with the row seq. Also print tokens that appear in the reading but not the instruction (D66 in row 13), as added detail.
+4. Treat a row with all tokens kept as agreeing in this one narrow test only.
+
+=== fascination-graveyard
+C: B16
+D: Lists what shared/fascination.chain.jsonl has excluded (4 DROP grades), what remains untested, and what survived (17 KEEP). Use this whenever you pick an idea to build from the fascination chain.
+P: memory-prune (list items to forget, with reason) x immune-memory (remember what was seen and rejected) x max-wish
+1. With python -I read shared/fascination.chain.jsonl (139 rows). GRADE rows (21) have target_seq, verdict and evidence.
+2. Print the 4 DROP rows with the target text and evidence, as the graveyard.
+3. Print the 17 KEEP targets in one line each.
+4. Print counts of CANDIDATE rows (80) and QUESTION rows (38) never graded (63 and 34), oldest first. They are not excluded yet.
+
+=== question-needs-measurement
+C: B17
+D: Sorts the 34 ungraded QUESTION rows of shared/fascination.chain.jsonl into those a file read can answer and those that need a run of something. Use this whenever you choose which fascination question to work on.
+P: open-steps-sweep (what is left open) x claim-status-labels (answerable or not) x negative-space
+1. With python -I read shared/fascination.chain.jsonl. Take QUESTION rows (38) whose seq is not any GRADE's target_seq (34 rows).
+2. Tag each question "read" if it names a file or document that exists in the repo (test with git ls-files | grep -F). Tag "run" if it asks about a ratio, rate, prediction or comparison of numbers.
+3. Tag the rest "design".
+4. Print the groups. Say the tags are a keyword rule and can be wrong.
+
+=== grade-evidence-kind
+C: B18
+D: Sorts the evidence text of each GRADE row in shared/fascination.chain.jsonl by how the grade was known (test result, commit, or assertion only). Use this whenever you need to trust a KEEP verdict.
+P: claim-status-labels (observed or told) x source-labels (where a claim came from) x lens-verbalized
+1. With python -I read the 21 GRADE rows in shared/fascination.chain.jsonl and their body.evidence text.
+2. Tag each "ran" if it names a test, number or output, "committed" if it names a commit hash, "pending" if the text says pending or not yet, and "said" otherwise.
+3. Print counts by tag crossed with KEEP and DROP. One row reads "built test-first (tv-core commit pending)".
+4. List KEEP rows tagged pending or said. They are the least supported.
+
+=== repeated-candidate-groups
+C: B19
+D: Groups the 80 CANDIDATE rows of shared/fascination.chain.jsonl by identical text and shows which copy was graded. Use this whenever you count ideas in the fascination chain.
+P: union-find (merge equal items) x memory-prune (drop duplicates in a derived view) x birth-by-use
+1. With python -I read shared/fascination.chain.jsonl and group rows by body.text. 24 text values repeat, one up to 3 times.
+2. For each group print seqs, times and source.
+3. Mark which seq a GRADE targets, if any.
+4. Print the count of distinct candidates after folding. The chain is append-only, so output is a derived list, never an edit.
+
+=== candidate-source-survival
+C: B20
+D: Tests whether the source files named in shared/fascination.chain.jsonl still exist, and groups candidates by survival and age. Use this whenever you wonder if an old idea still has its origin.
+P: rule-provenance (trace a claim to its source) x fog-of-war (what is still observable) x empty-regions
+1. With python -I list distinct body.source values in shared/fascination.chain.jsonl, split into plain file names (WORKLIST_2026-10-06.md, AI_TRADING_BRAINSTORM_2026-10-07.md) and "generated:" pairs.
+2. For plain names run git ls-files | grep -F name from C:\Autotrade. For generated pairs test each side.
+3. Print per source the number of rows, how many still resolve, and the day first used (10-07 or 10-09).
+4. List sources that no longer resolve first.
+
+=== empty-chain-cue
+C: B21
+D: Measures shared/drift.chain.jsonl, which is 0 bytes, and states daily whether anything wrote to it, who could, and since when it has been empty. Use this whenever a chain file might be dead.
+P: write-ahead-log (a file that waits for first write) x quiet-window (watch for a change) x mechanism-card
+1. Run wc -c shared/drift.chain.jsonl and git log --format=%cs -n 1 -- shared/drift.chain.jsonl from C:\Autotrade. Print size and date of last change.
+2. Run git grep -l "drift.chain" and print each file that names it.
+3. Compare with the sibling chains, which hold 3333, 805, 139 and 16 rows. Cue on size above 0.
+4. Say whether any code path appends to it. Do not write to the file.
+
+=== chain-integrity-matrix
+C: B22
+D: Builds one table of every shared chain file with rows, bytes, first and last seq, genesis prev, link breaks and last time. Use this whenever you need to know which chains are alive and intact.
+P: chain-fork-guard (check links) x lineage-ledger (one row per chain) x max-wish
+1. Find chain files with git ls-files "*.chain.jsonl" and wc -l on each (shared has registry, writer, readbacks, fascination, drift; tv-guard and tv-forward have their own).
+2. With python -I per file read seq, prev, hash, time_utc. Check seq steps by one, prev equals the prior hash, and the first prev is 64 zeros.
+3. A 0-byte file prints as "empty" in the row. shared/drift.chain.jsonl is that case.
+4. Print the matrix. Sealed segment files are listed apart.
+
+=== chain-kind-vocabulary
+C: B23
+D: Lists the row kinds each chain really holds, finds where the code defines kinds for the empty shared/drift.chain.jsonl, and compares name to content. Use this whenever a chain file name may not match what it records.
+P: map-vs-territory (name against thing) x doc-truth (claim against evidence) x negative-space
+1. With python -I count the kind field in each shared chain. RUN for registry, CLAIM and RELEASE for writer, READBACK, and CANDIDATE, QUESTION and GRADE for fascination.
+2. Run git grep -n "drift.chain" and git grep -n -i "kind" on the files it names, looking for an allowed kind list.
+3. If no list exists, print "no kind defined" and the file/line of the nearest definition.
+4. Print what the other chains' names say against what their kinds record. Do not rename anything.
+
+=== zero-byte-inventory
+C: B24
+D: Finds all empty files in the shared chain folders and gives, for each, the git date, who references it and which sibling it should resemble. Use this whenever empty files might hide a gap.
+P: fog-of-war (never-seen regions) x plant-ledger (records that exist versus planned) x lens-verbalized
+1. Run find shared tv-guard/data tv-forward/data -type f -size 0 from C:\Autotrade. shared/drift.chain.jsonl is one.
+2. For each file give git log --diff-filter=A --format=%cs -n 1 and the count from git grep -c with its name.
+3. State what it is (a reasoned view) and what a sibling would hold at this stage (an imagined view). Keep them in two columns.
+4. Report only.
+
+=== chain-kind-grid
+C: B25
+D: Builds a grid of chain file by row kind with counts and one newest example per filled cell, and lists empty cells. Use this whenever you want a map of what the chains hold.
+P: cross-date (join across dated sources) x heaps-saturation (count distinct types) x birth-by-use
+1. With python -I count kind in shared/registry.chain.jsonl, writer, readbacks, fascination, tv-guard/data/session.chain.jsonl and tv-forward/data/forward.chain.jsonl (RUN, CLAIM, RELEASE, OVERRIDE, READBACK, CANDIDATE, QUESTION, GRADE, TOOL, BLOCK, SIGNAL, NOTE, MISSED, SEGMENT).
+2. For each filled cell keep the newest row and print seq, time and 80 characters of body, never a secret-rule row.
+3. Print the grid with chain as rows and kind as columns.
+4. List empty cells, and the chain with no cells filled, which is shared/drift.chain.jsonl.
+
+=== block-reason-census
+C: B26
+D: Counts the 208 BLOCK rows of tv-guard/data/session.chain.jsonl by reason, tool and day and states what each reason asks of the caller. Use this whenever you meet a guard block and want to know how often it happens.
+P: error-threshold (rank repeated failures) x rule-provenance (reason to rule) x empty-regions
+1. With python -I read tv-guard/data/session.chain.jsonl and keep kind BLOCK. Group by body.reason (119 recursive or forced delete, 25 checkout discarding changes, 16 alternate data stream, 14 secret write).
+2. Count by body.tool (Bash 167, PowerShell 24, Write 16) and by day.
+3. For each reason write one line on the action it asks for instead and when it applies.
+4. Do not print summary text for rows with a secret_rule; use the count only.
+
+=== pseudo-session-cut
+C: B27
+D: Cuts tv-guard/data/session.chain.jsonl into runs at gaps over 30 minutes since it records no session id, then gives calls and tool mix per run. Use this whenever you need work per session from the guard log.
+P: transcript-grep (count tool calls) x stream-quantiles (size spread) x mechanism-card
+1. With python -I read time_utc and body.tool from tv-guard/data/session.chain.jsonl (58,488 rows, no session id).
+2. Start a new run when two rows are more than 30 minutes apart. Print the run count and the five longest gaps (the top is about 30 hours).
+3. For each run print calls, minutes spanned and the tool mix. Cross tool by run size band.
+4. List empty cells of tool by band. State that runs from parallel tabs may merge.
+
+=== most-reread-paths
+C: B28
+D: Ranks the Read-tool summaries repeated most in tv-guard/data/session.chain.jsonl and separates files we could shrink from ones we cannot. Use this whenever you want to cut repeated reads.
+P: hapax-commands (once versus many) x transcript-grep (mine the record) x max-wish
+1. With python -I read tv-guard/data/session.chain.jsonl and keep body.tool Read. Group by summary_sha256 and skip the empty-string hash (e3b0c442...).
+2. Print the top 20 by count with the 200-character summary and the days seen. Check summary is a path before saying so.
+3. Split into files in our control (our own notes, plans) and fixed ones (Max's texts, external).
+4. Report only.
+
+=== guard-log-holes
+C: B29
+D: Lists what tv-guard/data/session.chain.jsonl never records and the share of rows with an empty summary or an unknown version, per day. Use this whenever you quote the guard log as evidence of what happened.
+P: fog-of-war (mark unseen regions) x source-labels (what a field can vouch for) x negative-space
+1. With python -I list the keys under body in tv-guard/data/session.chain.jsonl. Print which of session id, working folder, model and tool result are absent.
+2. Count rows with empty summary (hash e3b0c442, 8477 rows) and with claude_version "unknown" (13,464, last seen 2026-10-30) by day.
+3. Count PowerShell rows per day after the tool was switched off on 10-31, and say if any remain.
+4. Report the table.
+
+=== block-then-retry-pairs
+C: B30
+D: Pairs each BLOCK row in tv-guard/data/session.chain.jsonl with the next call, showing whether the caller changed course or tried again unchanged. Use this whenever you want to see how blocks get repaired.
+P: backoff-retry (retry shape) x chain-query (next-row lookup) x lens-verbalized
+1. With python -I read tv-guard/data/session.chain.jsonl. For each of the 208 BLOCK rows take row seq plus one.
+2. Mark "same" when summary_sha256 matches, "changed" when it differs and tool matches, and "other tool" otherwise.
+3. Count each mark per reason. The canary rows (7) are expected and listed apart.
+4. Print ten examples of changed pairs with the first 80 characters. Skip rows with a secret_rule.
+
+=== constant-fields-in-signals
+C: B31
+D: Counts distinct values of each field in the 15,458 SIGNAL rows of tv-forward/data/forward.chain.jsonl to show which fields only restate one value. Use this whenever you plan to shrink or index the forward chain.
+P: heaps-saturation (distinct values against rows) x alien-anthropologist (spot repeated unexplained rituals) x birth-by-use
+1. With python -I read tv-forward/data/forward.chain.jsonl, keep kind SIGNAL, and open body.row (23 keys such as config_hash, pine_hash, data_hash, status, fired, bars_ago).
+2. For each key print the distinct count and the most common value with its share.
+3. bars_ago is empty on 15,037 rows. Show it as mostly blank.
+4. List fields with one value across all rows. These carry no information per row. Report only; the chain stays append-only.
+
+=== expected-bar-reconcile
+C: B32
+D: Lists every hourly bar expected per config in tv-forward/data/forward.chain.jsonl and marks each as tick, MISSED or unexplained. Use this whenever you need to trust the forward chain is complete.
+P: promise-ledger (owed items against done) x open-steps-sweep (find what remains) x empty-regions
+1. With python -I read NOTE ticks (event tick, 136) and MISSED rows (6) from tv-forward/data/forward.chain.jsonl, with config and bar_utc.
+2. For each 1h config (fwd_gemini_1h, fwd_gemini_confirm_1h, run50_okx) make the hourly list from first to last bar_utc (2026-10-30T16 to 11-01T13, 46 bars).
+3. Mark each hour tick, MISSED or neither. 44 ticks plus 2 missed would be 46.
+4. Do the same with daily configs. Print every "neither" hour as unexplained, and the MISSED reason text.
+
+=== segment-seal-recount
+C: B33
+D: Recounts the sealed segment named in the SEGMENT row of tv-forward/data/forward.chain.jsonl and checks its sha256, row count and head hash against the row. Use this whenever you trust the forward chain history that was moved out of the live file.
+P: receipt-vault (keep proof next to claim) x chain-fork-guard (check links) x mechanism-card
+1. Read the SEGMENT row in tv-forward/data/forward.chain.jsonl (first 38523, n 76860, sealed name ending .000038523-000076859.sealed, head, sha256).
+2. Find the sealed file under tv-forward/data with ls, run sha256sum on it and compare with body.sha256.
+3. Count lines with wc -l and compare with the range first to seq 76859. Check its last hash equals the SEGMENT row's prev, which should also be body.head.
+4. Check the live file begins at seq 76860. Report sums and any mismatch; mutate nothing.
+
+=== unfired-signal-ledger
+C: B34
+D: Counts fired and not fired SIGNAL rows per config and signal name in tv-forward/data/forward.chain.jsonl so the quiet side is written down too. Use this whenever you quote fired signals from the forward chain. No result here is tradable.
+P: immune-memory (remember the rejected cases) x claim-status-labels (observed or not) x max-wish
+1. With python -I read SIGNAL rows from tv-forward/data/forward.chain.jsonl and open body.row.
+2. Count by row.signal (Active RSI 4652, Strong BUY 2150, Strong SELL 2150, Bullish Divergence 2150, Bearish Divergence 2150) and row.fired.
+3. Group by run_id prefix as config, since row has no config key.
+4. Print a table of fired against not fired per cell, with the share. A zero in fired is listed, not hidden.
+
+=== forward-no-outcome-columns
+C: B35
+D: Lists what a SIGNAL row of tv-forward/data/forward.chain.jsonl records and what it lacks for a later check (price, result, time ahead), and measures the blank bars_ago field. Use this whenever you want a hit rate from this chain.
+P: map-vs-territory (what the record stands for) x fog-of-war (unobserved parts) x negative-space
+1. With python -I print the 23 keys of body.row in tv-forward/data/forward.chain.jsonl. Mark which hold a price, a close time, a result or a later bar.
+2. Count rows with fired true and bars_ago empty or present (15,037 of 15,458 are empty).
+3. State that no key records a later outcome, so the chain alone gives no hit rate. Point to where bar data is kept, found with git grep -l "data_hash".
+4. Nothing here is a trade call.
+
+=== nightly-last-mark-per-step
+C: B36
+D: For each step in data/nightly/NIGHTLY_LOG.jsonl gives last success, last failure and age so the next worker knows where to start. Use this whenever you pick up the nightly job.
+P: fog-of-war (staleness by last seen) x open-steps-sweep (what remains for the next worker) x lens-verbalized
+1. With python -I read data/nightly/NIGHTLY_LOG.jsonl (194 rows, 30 steps, last row 2026-10-31T09:27). Ignore dry_run true rows (32) in the success columns.
+2. Per step print last success time, last exit 1 time, and age in days against today.
+3. List steps absent from the latest full day (25 steps on 10-31) but seen before.
+4. The log has no row for later days, so flag every step as not run since 10-31 if today is later.
+
+=== failed-step-day-trace
+C: B37
+D: For each exit 1 row in data/nightly/NIGHTLY_LOG.jsonl lists what ran before it that day and when the same step next succeeded. Use this whenever a nightly step fails and you want the path back.
+P: backoff-retry (what happens after a failure) x chain-query (previous rows by key) x birth-by-use
+1. With python -I read data/nightly/NIGHTLY_LOG.jsonl. Take the 8 rows with exit 1 (refresh-cache on 10-18, fill-context 10-21, score-report and bus-react 10-23, rot-watch 10-27, update-bars 10-28, backup-records and anchor-witness 10-29).
+2. For each list the steps before it in file order that day with seconds.
+3. Find the same step's next row with exit 0, with the days between.
+4. Report any failed step with no later success. Do not rerun anything.
+
+=== failed-seconds-ledger
+C: B38
+D: Adds up the seconds spent on exit 1 rows and on real runs in data/nightly/NIGHTLY_LOG.jsonl and ranks failing steps by wasted time. Use this whenever you decide which nightly failure to fix first.
+P: error-threshold (rank errors by cost) x commons-grazing (time as a shared resource) x empty-regions
+1. With python -I read data/nightly/NIGHTLY_LOG.jsonl and keep dry_run false rows (162).
+2. Sum seconds for exit 1 rows by step. The single refresh-cache failure on 2026-10-18 took 57,868.9 seconds, about 16 hours.
+3. Print the failed total against total real seconds and each failed step's own failure rate over its runs.
+4. Rank by seconds. Say which failures were retried the next night and which were not.
+
+=== nightly-step-homes
+C: B39
+D: Maps each of the 30 step names in data/nightly/NIGHTLY_LOG.jsonl to the file that defines it and flags steps with no home found. Use this whenever you need to know where a nightly step lives.
+P: rules-binding-audit (find where a rule really lives) x transcript-grep (search by name) x mechanism-card
+1. With python -I list the distinct step names in data/nightly/NIGHTLY_LOG.jsonl.
+2. For each run git grep -n -F "step-name" from C:\Autotrade and keep hits in scripts, .bat and .ps1 or .py files. Prefer the file that lists steps in order.
+3. Print a table of step, defining file and line, run count, and exit 1 count.
+4. List steps with no file hit.
+5. These are the places a fix must be made.
+
+=== nightly-seconds-share
+C: B40
+D: Ranks nightly steps by share of real seconds in data/nightly/NIGHTLY_LOG.jsonl and shows how little most steps cost. Use this whenever someone proposes a new nightly saver or step.
+P: commons-grazing (time use per owner) x stream-quantiles (spread of durations) x max-wish
+1. With python -I read data/nightly/NIGHTLY_LOG.jsonl, dry_run false only, and sum seconds per step.
+2. Print rank, step, total seconds, share and running share. refresh-cache has about 128,000 seconds and update-bars about 35,000 across all rows.
+3. Print the steps under one minute in total (health-check, charge-screens, buyable-list).
+4. Max wants a saver only if it likely costs less. Print the seconds a new step would have to save to repay its own cost.
+
+=== dividend-outlier-sweep
+C: B41
+D: Finds absurd dividend values in data/stocks/ACTIONS.jsonl, such as 11,340,000,300,000 for TOPS on 2005-07-13, and counts how many rows and symbols are affected. Use this whenever you sum or average dividends from this file.
+P: forget-the-name (judge by evidence, not the label) x immune-memory (flag non-self values) x negative-space
+1. Stream data/stocks/ACTIONS.jsonl (416,414 rows, 403,616 dividends) with python -I. Keep kind dividend. Never load the file whole.
+2. Sort by value and print the top 20 with symbol and date, then the count above 1000 and above 100.
+3. Do the same for split rows (8,755) against ratios outside 0.01 to 10.
+4. Print affected symbols and what share of all dividend rows they are. Do not edit the file.
+
+=== symbol-yahoo-rule-check
+C: B42
+D: Checks the 326 rows of data/stocks/ACTIONS.jsonl where symbol differs from yahoo and finds any pair that breaks the dot-to-dash rule. Use this whenever you join this file to another ticker source.
+P: forget-the-name (names versus what they refer to) x cross-date (join keys across sources) x lens-verbalized
+1. Stream data/stocks/ACTIONS.jsonl with python -I and keep rows where symbol is not equal to yahoo. Collect distinct pairs (PBR.A and PBR-A, TAP.A and TAP-A).
+2. Test whether yahoo equals symbol with "." replaced by "-" for every pair.
+3. Print the pairs that fail, and any symbol that maps to two yahoo values.
+4. Print the count of distinct pairs and rows. Do not rewrite symbols.
+
+=== actions-fetch-age
+C: B43
+D: States how old data/stocks/ACTIONS.jsonl is, since all 416,414 rows were fetched on 2026-10-11 and the newest event is 2026-10-09. Use this whenever you rely on it for an up-to-date action.
+P: fog-of-war (last seen time) x map-vs-territory (snapshot against live) x birth-by-use
+1. Stream data/stocks/ACTIONS.jsonl with python -I. Count distinct utc dates (one, 2026-10-11) and print the newest date field (2026-10-09).
+2. Print today's date minus the fetch date in days.
+3. Count rows per year for the last five years and, for 2026, per month, to see whether the last month looks thin.
+4. List symbols whose newest action is over a year old. These may be dead or merely quiet; do not say which.
+
+=== split-ratio-casebook
+C: B44
+D: Tabulates the split ratios in data/stocks/ACTIONS.jsonl by value with example symbols so patterns show before any rule is written. Use this whenever you handle split adjustment.
+P: heaps-saturation (count distinct kinds) x alien-anthropologist (describe patterns without rules) x empty-regions
+1. Stream data/stocks/ACTIONS.jsonl with python -I, keep kind split (8,755 rows), and count by value (2.0 is the most common, then 1.5, 0.1, 5.0 and 3.0).
+2. Print the top 15 ratios with three example symbols and dates each, and the shares forward (above 1) and reverse (below 1).
+3. Print the rarest ratios, including the smallest (0.0089) and 10.0.
+4. State patterns found, such as shares of simple fractions. Mark them as cases, not proof.
+
+=== checked-only-symbol-accounting
+C: B45
+D: Partitions the 12,751 symbols in data/stocks/ACTIONS.jsonl into checked-only (4,043), dividend-bearing (7,350), split-bearing (3,365) and overlaps, so absence is told from not fetched. Use this whenever you read missing actions as none.
+P: fog-of-war (observed empty versus never observed) x record-row-append (a row for the empty case) x mechanism-card
+1. Stream data/stocks/ACTIONS.jsonl with python -I and record the kinds each symbol has. kind "checked" has date "" and value 0.0.
+2. Count symbols by kind-set: checked only, dividend only, split only, both, and checked plus events.
+3. Find the symbol universe file the fetcher used (git grep -l "ACTIONS.jsonl") and list universe symbols with no row at all.
+4. Print the partition and that count. The checked row is the only way this file says "none".
+
+=== sleep-growth-table
+C: B46
+D: Computes the per-sleep growth in files, level-1 bytes and review items from brain/_sleep/roots.tsv across its 4 rows. Use this whenever you ask how fast the brain is changing.
+P: petrie-seriation (order states over time) x memory-prune (what changed between states) x max-wish
+1. Read brain/_sleep/roots.tsv with its header line; it has 4 rows, all on 2026-10-27, root hash, files (272 to 279), l1_bytes (30,967 to 31,953) and items (5, 30, 7, 5).
+2. Print changes row to row in files, bytes and hours between sleeps.
+3. Flag the row with the item jump (30 at 10:58) and open its REVIEW file with the head command for the first 20 lines.
+4. Say the table is four points and not a trend.
+
+=== since-last-sleep-diff
+C: B47
+D: Diffs the file list in brain/_sleep/manifest.tsv against what is on disk now, to show what the brain gained or lost since the last sleep. Use this whenever you need to know what sleep never saw.
+P: petrie-seriation (order and compare states) x fog-of-war (what was last seen) x negative-space
+1. Read the first lines of brain/_sleep/manifest.tsv (about 25 KB) to find the path column. Last sleep in roots.tsv is 2026-10-27 17:37, root 0db25796b238, 279 files.
+2. List brain files now with find brain -type f, excluding _archive, and compare paths.
+3. Print added, removed and changed-by-size files, counted per folder under brain.
+4. Days since the last sleep is part of the answer.
+
+=== l1-bytes-per-file-ratio
+C: B48
+D: Computes level-1 bytes per file for each row of brain/_sleep/roots.tsv to see if growth in files stays proportional. Use this whenever you see the brain grow and need to know if it also gets heavier per file.
+P: stream-quantiles (spread of a size ratio) x commons-grazing (cost of a shared space) x lens-verbalized
+1. Read brain/_sleep/roots.tsv. For each row compute l1_bytes divided by files (30,967 over 272 is about 113.8).
+2. Print the four ratios and the change in the ratio from the first to the last.
+3. If a ratio moves by more than 2 percent between rows, run wc -c on the files added since to find the heavy ones.
+4. Say what stays near-constant and what does not. Four rows are too few to be a trend.
+
+=== review-items-settled
+C: B49
+D: Counts items listed in each brain/_sleep/REVIEW file against rows in brain/_sleep/settled.tsv to show how many reviewed items were closed. Use this whenever a sleep produced a review and you ask what was given back.
+P: retire-a-rule (close the thing everywhere) x promise-ledger (items taken against items closed) x birth-by-use
+1. Read the first lines of brain/_sleep/settled.tsv (273 bytes) to learn its columns.
+2. Count items in each of the four REVIEW-2026-10-27 files. roots.tsv says 5, 30, 7 and 5 for 47 in all.
+3. Match settled rows to review items by name or path and count matched and unmatched per file.
+4. Print unmatched items as still open. Edit no file.
+
+=== review-pointer-check
+C: B50
+D: Extracts every path named in the four brain/_sleep/REVIEW files and tests which still exist, giving dead-pointer counts per review. Use this whenever you act on an old sleep review.
+P: plan-vs-git (claim against repo state) x doc-truth (pointer against territory) x empty-regions
+1. Grep the four REVIEW-2026-10-27 files (155 lines in all) for path-like tokens with Grep, no whole reads.
+2. For each path test existence with ls from C:\Autotrade, resolving relative paths against brain.
+3. Print per file the paths found, dead, and moved (same file name found by git ls-files).
+4. List dead pointers with the review line. Report only.

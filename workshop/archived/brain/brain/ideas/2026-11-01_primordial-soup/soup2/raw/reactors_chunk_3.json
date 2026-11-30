@@ -1,0 +1,505 @@
+[
+ {
+  "key": "dream-immune-memory",
+  "source": "RG2 AT\\skill-library\\",
+  "group": "RG",
+  "mate": false,
+  "instr": "Dream and immune memory skills (skill-library/). List each past failure or attack this object records that a later version could be re-tested against, quoting the line. Count them. Report zero if it records none."
+ },
+ {
+  "key": "audit-debt-ledger",
+  "source": "RM10 CPR\\PROTOCOL_SOURCE_108-109_edit_here.txt:11",
+  "group": "RM",
+  "mate": false,
+  "instr": "Audit-debt ledger (register RM10). List every check or decider this object names but never runs, with the date it was named. Rank them by age as escalating debts. Report an empty ledger if all have run."
+ },
+ {
+  "key": "branch-lockdown",
+  "source": "RM11 AOP26:373; LW\\4\\CROSS_POLLINATION_PLANS.md Cross 6",
+  "group": "RM",
+  "mate": false,
+  "instr": "Branch lockdown (register RM11). Find each alternative this object considered and did not take. For each, write the exact step to re-enter it, or mark it unrecoverable. Report recoverable versus lost counts."
+ },
+ {
+  "key": "park-with-entry",
+  "source": "RM12 AOP26:305",
+  "group": "RM",
+  "mate": false,
+  "instr": "Park with entry (register RM12). Find each failure or stalled item in this object. Check whether the text gives a restart procedure: first command, expected output, known blocker. List the items lacking one."
+ },
+ {
+  "key": "parent-derived-ids",
+  "source": "RM13 AOP26:643",
+  "group": "RM",
+  "mate": false,
+  "instr": "Executed-thread bookkeeping (register RM13). Check whether each child, spawned thread or derived item in this object carries an ID derived from its parent. List orphans with no traceable parent and any duplicate IDs."
+ },
+ {
+  "key": "state-packet",
+  "source": "RM16 APR\\HOW_TO_CREATE_STATE_PACKETS_v2.md; ALG\\feed\\project\\",
+  "group": "RM",
+  "mate": false,
+  "instr": "State packets (register RM16). List the operating and epistemic state this object holds that another AI would need to continue: open claims, confidence, next step. Mark each stated or inferred. Count items with no source."
+ },
+ {
+  "key": "unpursued-registry",
+  "source": "RM17 C:\\SLOPOG\\filesformerging\\inspirationsunpursued\\UNPURSUED_THREADS_MASTER5.md",
+  "group": "RM",
+  "mate": false,
+  "instr": "Unpursued-threads registry (register RM17). List threads this object mentions but does not pursue. Give each a stable ID derived from its content, and report how many are duplicates of one another."
+ },
+ {
+  "key": "receipt-on-success",
+  "source": "RM18 LW\\4\\CROSS_POLLINATION_PLANS_2.md",
+  "group": "RM",
+  "mate": false,
+  "instr": "Receipt on success (register RM18). Find each success claim in this object and check that it leaves evidence: a command, an output or a file. List the claims with no receipt and count them."
+ },
+ {
+  "key": "mindpack-tiers",
+  "source": "RM19 AT\\mindpack\\README.md; mindpack\\packets\\fable-tvscreener-001.md",
+  "group": "RM",
+  "mate": false,
+  "instr": "Mindpack (mindpack/README.md). State which fidelity tier of saved instance this object could support. List what a revived instance would still know and lose, and five facts a reactivation packet needs that are absent."
+ },
+ {
+  "key": "quit-test",
+  "source": "RM20 AT\\brain\\ideas\\2026-10-31_axis-ledger.md",
+  "group": "RM",
+  "mate": false,
+  "instr": "Quit test (brain/ideas/2026-10-31_axis-ledger.md). Find where this object decides to stop or should. State the measure used, and count stopping rules written before the work versus after it."
+ },
+ {
+  "key": "compaction-preamble",
+  "source": "RM21 AT\\maestro_harvest_2026-10-23\\k-dense-byok.md",
+  "group": "RM",
+  "mate": false,
+  "instr": "Compaction preamble (maestro_harvest_2026-10-23/k-dense-byok.md). Rebuild from this object alone the preamble a fresh session needs after compaction, in under 150 words. Then list facts you could not rebuild from it."
+ },
+ {
+  "key": "retained-dissent",
+  "source": "RM22 https://prod.sefaria.org.il/English_Explanation_of_Mishnah_Eduyot.1.5",
+  "group": "RM",
+  "mate": false,
+  "instr": "Retained dissent (register RM22). Find the variants or views this object rejected. Check that each keeps its reason for losing and the condition that would make it win again. List rejected variants missing either."
+ },
+ {
+  "key": "archive-handoff-check",
+  "source": "RM6 AT\\skill-library\\",
+  "group": "RM",
+  "mate": false,
+  "instr": "Archive and handoff skills (skill-library/). Check whether this object could be deleted, retired or handed off safely. List what it holds that exists nowhere else and what the next session needs to resume. Refuse if nothing is archived."
+ },
+ {
+  "key": "lineage-trace",
+  "source": "RM7 AT\\skill-library\\",
+  "group": "RM",
+  "mate": false,
+  "instr": "Provenance skills (skill-library/). Trace this object's lineage: list the sources, earlier versions and rules it descends from, each with a file or commit. Count claims whose origin you cannot trace."
+ },
+ {
+  "key": "autopsy",
+  "source": "RM8 C:\\SLOPOG\\Claude8\\files (11)\\autopsy_register.md",
+  "group": "RM",
+  "mate": false,
+  "instr": "Autopsy register (register RM8). If this object holds a dead, failed or killed idea, write its cause of death and root cause in one line each with evidence, and what it still leaves behind. Report none if nothing died."
+ },
+ {
+  "key": "rent-ledger",
+  "source": "RM9 SP\\PROTOCOL_RENT_LEDGER.md; MP\\PROTOCOL_RENT_LEDGER.md",
+  "group": "RM",
+  "mate": false,
+  "instr": "Protocol rent ledger (register RM9). Bill each rule or protocol in this object as RECEIPTED, STRUCTURAL, DORMANT or UNASSESSED, with evidence of use. Count each class and name those that have not earned their slot."
+ },
+ {
+  "key": "cross-family-cards",
+  "source": "SD14 ALG\\.claude\\agents\\idea-generator.md",
+  "group": "SD",
+  "mate": false,
+  "instr": "Idea generator (register SD14). From this object write idea cards across at least four method families and three disciplines, each with a refutation. State how many cards short of that the object supports."
+ },
+ {
+  "key": "seed-catalog",
+  "source": "SD15 C:\\SLOPOG\\Claude8\\files (13)\\seed_catalog_52.md",
+  "group": "SD",
+  "mate": false,
+  "instr": "Seed catalog (register SD15). Extract from this object seeds written as observation, mechanism and named kill. Predict for each the chance it dies and why. Count seeds that lack a named kill."
+ },
+ {
+  "key": "eight-step-law-finder",
+  "source": "SD16 LW\\6\\SESSION_BUNDLE_20260904.zip :: THE_METHOD.md",
+  "group": "SD",
+  "mate": false,
+  "instr": "Eight-step law finder (register SD16). On a numeric series in this object: restrict, difference, detrend, reindex, then read the size of the miss against the candidate law. State whether an exact law remains. Report none if no series."
+ },
+ {
+  "key": "generalize-one-off",
+  "source": "SD17 LW\\4\\BLOCK_POLYNOMIAL_METHOD.md",
+  "group": "SD",
+  "mate": false,
+  "instr": "Block-polynomial method (register SD17). Find a one-off proof or worked case in this object. Generalize it into a statement, then generate three new cases and check each by computation. Report the cases that break it."
+ },
+ {
+  "key": "seed-sheets",
+  "source": "SD20 SGF\\FM\\contraction_idea_seeds.md (also contraction_math_frontier 7.md)",
+  "group": "SD",
+  "mate": false,
+  "instr": "Seed sheets (register SD20). Find open itches in this object and write each as a seed sheet: the itch, and the empty formal slot a human must fill. Count itches with no definable slot."
+ },
+ {
+  "key": "failed-model-forge",
+  "source": "SD21 PL\\Grok 3\\rigorous_miniature_execution.txt",
+  "group": "SD",
+  "mate": false,
+  "instr": "Failed-model problem forge (register SD21). Build a toy small enough to run from this object's central claim. Watch where it fails and write numbered forced questions from the failure. Report if it never fails."
+ },
+ {
+  "key": "seed-operation-grid",
+  "source": "SD22 PL\\Grok1\\Generative_System_for_Hierarchy_Concepts.md",
+  "group": "SD",
+  "mate": false,
+  "instr": "Generative system for hierarchy concepts (register SD22). Take this object's key terms as seeds and a fixed list of ten operations you name. Define each product, then count products that are distinct versus duplicates."
+ },
+ {
+  "key": "lens-pass-mill",
+  "source": "SD23 AT\\reports\\SLOPOG_PASS2_IDEAS_2026-10-29.md",
+  "group": "SD",
+  "mate": false,
+  "instr": "Lens-pass mill (reports/SLOPOG_PASS2_IDEAS_2026-10-29.md). Merge near-duplicate items in this object, then label each remaining idea NEW or DUPLICATE with a kill test. Report counts before and after merging."
+ },
+ {
+  "key": "verbalized-sampling",
+  "source": "SD24 https://arxiv.org/html/2510.01171v1",
+  "group": "SD",
+  "mate": false,
+  "instr": "Verbalized sampling (register SD24). Pose this object's central question and give five distinct answers with probabilities summing to 1, one below 10 percent. Say which answer the object itself took."
+ },
+ {
+  "key": "brainwriting",
+  "source": "SD25 https://icml.cc/virtual/2026/68583",
+  "group": "SD",
+  "mate": false,
+  "instr": "Brainwriting (register SD25). Take the last item in this object and build one new item on it, then another on that, for three steps. Report whether the third differs from anything already in the object."
+ },
+ {
+  "key": "persona-wave",
+  "source": "SD27 AT\\plans\\beyond_the_plan_2026-10-13\\plan_versions\\vFINAL_current_plan_file.md; AT\\plans\\TV_BLEND_PLAN_v3_ADDENDUM_2026-10-13_D_personalities.md",
+  "group": "SD",
+  "mate": false,
+  "instr": "Personas (plans/TV_BLEND_PLAN_v3_ADDENDUM_2026-10-13_D_personalities.md). Choose three of the 18 named personas, such as Falsifier, Archivist or Contrarian, and write five ideas each about this object. Count ideas duplicated across personas."
+ },
+ {
+  "key": "import-loop",
+  "source": "SD30 SP\\ProtocolsforclaudeWORK\\THE_IMPORT_LOOP.md; APR\\THE_IMPORT_LOOP.md",
+  "group": "SD",
+  "mate": false,
+  "instr": "Import loop (register SD30). Name the classical field that already owns this object's central claim. Preregister a prediction, try to kill it, and log the skill gained, predicted versus measured."
+ },
+ {
+  "key": "expert-profile-builder",
+  "source": "SD33 GIT\\scientific-agents-main\\scientific-agents-main\\CONTRIBUTING.md:73-121; README.md:64-90",
+  "group": "SD",
+  "mate": false,
+  "instr": "Expert profile builder (register SD33). Draft the ten headings of a sourced expert profile for the field of this object, citing a source for each heading. Count headings left with no source."
+ },
+ {
+  "key": "cross-field-pairing",
+  "source": "SD34 GIT\\...\\catalog.json",
+  "group": "SD",
+  "mate": true,
+  "instr": "Profession catalog (register SD34). Pair a record from this object with a record from the other at random, with the seed stated, and write the one question the pairing raises. Report if it raises none. The other object:"
+ },
+ {
+  "key": "seeded-network-draw",
+  "source": "SD35 SP\\CROSS_POLLINATION_NETWORK.md",
+  "group": "SD",
+  "mate": false,
+  "instr": "Seeded network draw (register SD35). With a stated seed, draw 20 cheap experiments touching this object: ten relevant, ten fascinating, each with a first gate and a decider. Print the seed."
+ },
+ {
+  "key": "contradiction-hunt",
+  "source": "SN20 LW\\3\\THE_DISCOVERY_PROMPT.md",
+  "group": "SN",
+  "mate": false,
+  "instr": "Discovery prompt (register SN20). List contradictions inside this object, quoting both sides. Sort each into one of four species that you name. Report none if there are none."
+ },
+ {
+  "key": "seam-audit",
+  "source": "SN21 LW\\2\\contraction_framework_new_mathematics.md:1150",
+  "group": "SN",
+  "mate": false,
+  "instr": "Seam audit (register SN21). List the joins in this object where two parts meet. For each, count the constraints gained at the join that neither part states alone, and list defects found there."
+ },
+ {
+  "key": "seven-lens-sweep",
+  "source": "SN22 PL\\files\\contraction_framework_math_supplement.md:885",
+  "group": "SN",
+  "mate": false,
+  "instr": "Seven-lens sweep (register SN22). Scan this object for metaphors that leak into claims and for meta-bloat. Count each, and list proposed splits or simpler forms without changing the object."
+ },
+ {
+  "key": "missed-ideas-ledger",
+  "source": "SN23 LW\\5\\MISSED_IDEAS_LEDGER.md",
+  "group": "SN",
+  "mate": false,
+  "instr": "Missed-ideas ledger (register SN23). Count ideas this object mentions at its end or in passing and did not run. List each, and report the ratio found to run."
+ },
+ {
+  "key": "forgotten-queues",
+  "source": "SN24 LW\\5\\THE_FORGOTTEN_QUEUES.md",
+  "group": "SN",
+  "mate": false,
+  "instr": "Forgotten queues (register SN24). Count unfinished-work markers in this object, such as [verify] or TODO, and how many appear on no register. List those with no owner."
+ },
+ {
+  "key": "concept-diff-harvest",
+  "source": "SN25 AOP26:621; MP\\AI_OPERATING_PROTOCOLS_3(#).txt",
+  "group": "SN",
+  "mate": true,
+  "instr": "Harvester (register SN25). Diff the concepts of this object against the other, an earlier version or sibling, and list ideas dropped from one that the other holds. Say which deserve recovery. The other object:"
+ },
+ {
+  "key": "fire-drill",
+  "source": "SN26 AOP26:550; AT\\brain\\_drills\\2026-10-27_fire-drill-1.md, -2.md",
+  "group": "SN",
+  "mate": false,
+  "instr": "Fire drill (brain/_drills/2026-10-27_fire-drill-1.md). Read only this object as a cold-booting session would. Log every gap: each thing you needed and could not find. Count the gaps."
+ },
+ {
+  "key": "post-state-mining",
+  "source": "SN27 SP\\THE_MATHEMATICS_ONE_FILE71.md:5614",
+  "group": "SN",
+  "mate": false,
+  "instr": "Post-state mining pass (register SN27). Mine this object for threads left open after its final state. Number them, grade each T1 to T3 with a reason, and report how many reach T1."
+ },
+ {
+  "key": "prompt-pattern-sweep",
+  "source": "SN28 CPR\\PROTOCOL_SOURCE_110_edit_here.txt",
+  "group": "SN",
+  "mate": false,
+  "instr": "Order 110 prompt sweep (register SN28). Across the prompts in this object, find patterns no single prompt names. Count open-ended go-signals versus specific ones, and list patterns that recur at least three times."
+ },
+ {
+  "key": "decoding-auditor",
+  "source": "SN29 CPR\\PROTOCOL_SOURCE_decoding_auditor_v2_edit_here.txt:7",
+  "group": "SN",
+  "mate": false,
+  "instr": "Decoding auditor (register SN29). Take the fault or failure distribution in this object and decode its structure: clusters, periodicity, concentration. State a first finding, then try to kill it and report the result."
+ },
+ {
+  "key": "blind-rebuild",
+  "source": "SN30 AOP26:299",
+  "group": "SN",
+  "mate": false,
+  "instr": "Blind rebuild (register SN30). Rebuild a stored result in this object from its inputs without reading the stored value. List each discrepancy between rebuild and stored result as a finding."
+ },
+ {
+  "key": "mid-assert-learning",
+  "source": "SN31 AOP26:637",
+  "group": "SN",
+  "mate": false,
+  "instr": "Mid-assert learning (register SN31). Write one assert about this object that you expect to fail and run it. Turn the failure into a finding that names what was previously unknown. Report if it passed."
+ },
+ {
+  "key": "fail-first",
+  "source": "SN32 AOP26:781",
+  "group": "SN",
+  "mate": false,
+  "instr": "Fail-first (register SN32). List every failure in this object and decode its cause before mentioning any pass. Count failures whose cause stays undecoded."
+ },
+ {
+  "key": "orphan-matchmaker",
+  "source": "SN33 AOP26:607",
+  "group": "SN",
+  "mate": true,
+  "instr": "Orphan metric (register SN33). List idle threads in this object with how long each has been idle. Match each to one technique or tool in the other object, or mark it unmatched. The other object:"
+ },
+ {
+  "key": "zero-registry",
+  "source": "SN35 AOP26:511",
+  "group": "SN",
+  "mate": false,
+  "instr": "Zero registry (register SN35). List every zero, null or empty result in this object. Flag zeros from different families that coincide in cause or value, and report how many pairs you found."
+ },
+ {
+  "key": "transcript-skill-miner",
+  "source": "SN37 AT\\reports\\SKILL_CANDIDATES_session_max-10_2026-10-21.md",
+  "group": "SN",
+  "mate": false,
+  "instr": "Transcript skill miner (reports/SKILL_CANDIDATES_session_max-10_2026-10-21.md). Mine this object for repeated procedures. Give each a verdict, new skill, function or skip, with its repeat count and a quoted instance."
+ },
+ {
+  "key": "governance-crosswalk",
+  "source": "SN38 SP\\GOVERNANCE_CROSS (1).md; AMP\\GOVERNANCE_CROSS.md",
+  "group": "SN",
+  "mate": true,
+  "instr": "Governance crosswalk (register SN38). Match the rules of this object against the other concept by concept. Name what each lacks, and keep only matches with a second witness. The other object:"
+ },
+ {
+  "key": "text-to-math-map",
+  "source": "SN40 LW\\5\\TEXT_TO_MATH_MAP.md",
+  "group": "SN",
+  "mate": false,
+  "instr": "Text-to-math map (register SN40). For each equation or formula in this object, quote the sentence that demands it, or label it IMPORT. Count the IMPORT labels."
+ },
+ {
+  "key": "scenarios-as-evals",
+  "source": "SN42 GIT\\...\\statistician\\AGENTS.md:199",
+  "group": "SN",
+  "mate": false,
+  "instr": "Representative scenarios (register SN42). Extract the worked situations from this object and write each as a test case with input and expected output. Count scenarios that lack an expected output."
+ },
+ {
+  "key": "coefficient-collisions",
+  "source": "TR10 AMP\\UPLOAD_CROSS_DECK.md; LW\\UPLOAD_CROSS_DECK.md",
+  "group": "TR",
+  "mate": true,
+  "instr": "File-cross deck (register TR10). Compare numeric coefficients in this object with the other and list collisions where values match. Also count items sharing one phase. Report zero collisions if none. The other object:"
+ },
+ {
+  "key": "transfer-sort",
+  "source": "TR11 WCN\\FIVE_CROSS_POLLINATIONS.md",
+  "group": "TR",
+  "mate": true,
+  "instr": "Thread crossings (register TR11). Sort the ideas in this object into what transfers to the other and what does not, and name the single wall blocking the rest, if one exists. The other object:"
+ },
+ {
+  "key": "budget-priced-cross",
+  "source": "TR12 LW\\4\\CROSS_POLLINATION_PLANS.md, CROSS_POLLINATION_PLANS_2.md",
+  "group": "TR",
+  "mate": true,
+  "instr": "Budget-priced cross (register TR12). Cross this object with the other under a stated cost cap. List only the crosses that fit the cap, each with its price, and the ones dropped. The other object:"
+ },
+ {
+  "key": "order-crossing",
+  "source": "TR14 CPR\\PROTOCOL_SOURCE_decoding_auditor_v2_edit_here.txt",
+  "group": "TR",
+  "mate": false,
+  "instr": "Order-crossing (register TR14). Cross two rules in this object into one hybrid rule. Attach a decider that could fail it, and state the audit law the hybrid implies. Report if the rules cannot be crossed."
+ },
+ {
+  "key": "wager-hash",
+  "source": "TR16 LW\\5\\HIGH_CONCEPT.md",
+  "group": "TR",
+  "mate": false,
+  "instr": "High concept (register TR16). Write a wager about this object and commit its hash first. Then give new readings of facts already in it, and score the wager against them."
+ },
+ {
+  "key": "oscillatory-fire",
+  "source": "TR17 PFW\\MULTI_PROTOCOL_STACK_v2_HARDENED.md:100; APR\\Multisystems\\MULTI_PROTOCOL_STACK_v2_HARDENED.md; M:AI physics rules merged.txt:1501",
+  "group": "TR",
+  "mate": false,
+  "instr": "Oscillatory fire (register TR17). Generate a claim from this object, attack it, and take the residue as the next object. Repeat for three rounds and report whether each round's object is smaller."
+ },
+ {
+  "key": "qualia-to-metric",
+  "source": "TR19 AOP26:708",
+  "group": "TR",
+  "mate": false,
+  "instr": "Qualia-to-metric (register TR19). Find a dissatisfaction or complaint in this object and turn it into one measurable statistic. Say how it is computed and report its value."
+ },
+ {
+  "key": "anti-plan-harvest",
+  "source": "TR20 AT\\plans\\beyond_the_plan_2026-10-13\\ANTI_HARVEST.md, check_anti.py",
+  "group": "TR",
+  "mate": false,
+  "instr": "Anti-plan harvest (plans/beyond_the_plan_2026-10-13/ANTI_HARVEST.md). Invert this plan, grade each part EMBER, SEED or ASH, and write a checker for each row. Count each grade."
+ },
+ {
+  "key": "compound-forge",
+  "source": "TR21 AT\\plans\\beyond_the_plan_2026-10-13\\COMPOUNDS.md, check_compounds.py",
+  "group": "TR",
+  "mate": false,
+  "instr": "Compound forge (plans/beyond_the_plan_2026-10-13/COMPOUNDS.md). Fuse two functions from this object. The fusion must add one new ability, with a good and a bad input. Report whether it is CLEAN."
+ },
+ {
+  "key": "compendium-way",
+  "source": "TR7 MP\\CROSS_POLLINATION_COMPENDIUM.md; SP\\CROSS_POLLINATION_COMPENDIUM.md; AMP copy",
+  "group": "TR",
+  "mate": true,
+  "instr": "Compendium of 44 ways (register TR7). Choose one named cross way and apply it to this object and the other. Name the live specimen it yields, then check whether the result is already classical. The other object:"
+ },
+ {
+  "key": "same-theorem-two-substrates",
+  "source": "TR8 LW\\CP_RUN.md (gate: cp_gate.py absent); SP\\CP_RUN.md",
+  "group": "TR",
+  "mate": true,
+  "instr": "CP_RUN same theorem two substrates (register TR8). Find a claim in this object that should also hold on the other. Grade it, name the disanalogy, and give a decider. The other object:"
+ },
+ {
+  "skip": "RM14",
+  "why": "same operation as RM11 (branch ledger)"
+ },
+ {
+  "skip": "RM15",
+  "why": "same operation as existing key do-not-reopen"
+ },
+ {
+  "skip": "SD18",
+  "why": "same operation as existing key math-discovery"
+ },
+ {
+  "skip": "SD19",
+  "why": "same operation as existing key outside"
+ },
+ {
+  "skip": "SD26",
+  "why": "same operation as existing key fascination"
+ },
+ {
+  "skip": "SD28",
+  "why": "same operation as SD27 (personas)"
+ },
+ {
+  "skip": "SD29",
+  "why": "same operation as existing key market-fire"
+ },
+ {
+  "skip": "SD31",
+  "why": "too vague"
+ },
+ {
+  "skip": "SD32",
+  "why": "too vague"
+ },
+ {
+  "skip": "SN19",
+  "why": "same operation as existing key corpus-triage"
+ },
+ {
+  "skip": "SN34",
+  "why": "same operation as SN25 (diff against sibling)"
+ },
+ {
+  "skip": "SN36",
+  "why": "same operation as existing key free-play"
+ },
+ {
+  "skip": "SN39",
+  "why": "same operation as SN31 (failed assert)"
+ },
+ {
+  "skip": "SN41",
+  "why": "same operation as existing key borrowed"
+ },
+ {
+  "skip": "TR13",
+  "why": "same operation as existing key crucible"
+ },
+ {
+  "skip": "TR15",
+  "why": "too vague"
+ },
+ {
+  "skip": "TR18",
+  "why": "same operation as existing key cagewright"
+ },
+ {
+  "skip": "TR22",
+  "why": "same operation as existing key invert"
+ },
+ {
+  "skip": "TR6",
+  "why": "same operation as existing key evo"
+ }
+]

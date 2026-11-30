@@ -1,0 +1,3 @@
+Fetches full schemas for deferred tools, which appear by name in <system-reminder> messages and cannot be called until fetched. Matched tools come back in a <functions> block and are then callable like any tool.
+
+Query forms: "select:Read,Edit,Grep" fetches these exact names; "notebook jupyter" is a keyword search, up to max_results; "+slack send" requires "slack" in the name and ranks by the rest.

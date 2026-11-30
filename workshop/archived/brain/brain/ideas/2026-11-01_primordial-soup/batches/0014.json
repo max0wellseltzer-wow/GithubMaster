@@ -1,0 +1,377 @@
+{
+ "n": 14,
+ "recipe": {
+  "n": 9,
+  "at": 1057,
+  "low": 0,
+  "recipe": [
+   "frontier-reactors"
+  ],
+  "twist": "",
+  "writer": "isolated-subagent",
+  "batch": 12,
+  "files": [],
+  "objects": []
+ },
+ "cost": 0,
+ "writer": "isolated-subagent-5",
+ "candidates": [
+  {
+   "name": "llms-reader-scenario-table",
+   "cell": "c140390272122113",
+   "d": "Turns the reader kinds in llms.txt into input and expected-output test cases and counts the ones with no expected output. Use this whenever llms.txt is edited or cited as the way in.",
+   "steps": [
+    "1. Count the reader kinds named in lines 12-20 of llms.txt with `sed -n 12,20p llms.txt | grep -c '^- '`; it should print 3.",
+    "2. Write one case per kind, with the reader as input and the first file or call they should reach as expected output.",
+    "3. Only the MCP reader names a first call (forge_session, then lens_brief). Mark the software and code-reader cases as lacking an expected output and report that count."
+   ],
+   "reactor": "scenarios-as-evals",
+   "track": "general",
+   "object": "llms.txt",
+   "lens": "Physical Oceanographer | large-scale circulation and eddies | Which slow, system-wide trend in this file is hidden under many fast local fluctuations? | harnesses/roles-science/physical-oceanographer.md",
+   "material": " Existing skills near this object, so do a different job from each: catalog-readback-record: Use this whenever the library catalog needs a second memory matrix. It drafts one readback record for brain/li || real-runs-failure-ledger: Use this whenever brain/library/skill-tools-proof/real_runs.txt is cited as proof a skill tool works, to state || catalysis-engineer: Think and work like an expert Catalysis Engineer. Use when a task calls for Catalysis Engineer judgment. Reaso",
+   "format_fail": null,
+   "near_score": 44.2,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': \"sed -n 12,20p llms.txt | grep -c '^- '\"}], 'refused': []}",
+   "parents": [
+    "declared-count",
+    "cold-reader-round"
+   ],
+   "matches": [
+    "declared-count: Make every parser or reader reproduce a declared record count or halt - read `EXPECTED_<NAME>:<n>` from a file header (or take n as an argument), count what was actually parsed (regex matches, JSONL r",
+    "cold-reader-round: The acceptance test for \"another instance can execute this plan\" - run a round of fresh cold readers over a plan (cards, sections), each given ONLY a brief naming what it may read (the plan, its appen",
+    "test-expectation-oracle: Before a test's expected value is written down, derive it independently - a hand line in a comment or a tiny formula that shares no code with the thing tested - and check the fixture world for calenda"
+   ]
+  },
+  {
+   "name": "claim-sample-input-presence",
+   "cell": "c14039061088854",
+   "d": "Checks whether claim_sample.py's silent assumptions hold, namely that verses.json sits beside it and that its checkable-claim pattern means something on a real spec file. Use this whenever claimcheck/sample.md is cited.",
+   "steps": [
+    "1. Run `find plans/what_survives_2026-10-30/receipts/scripts -name verses.json | wc -l`; the script reads that file at line 5 without a guard, so 0 means it cannot run here.",
+    "2. Apply the script's number test to the other object with `grep -cE '\\b[0-9]{2,}\\b' brain/ideas/2026-11-01_protocol-skills/refill/trading.txt` and compare with its 1119 lines.",
+    "3. Report the share of lines that would count as checkable, and note the hard-coded \"of 222\" in line 11 as unverified."
+   ],
+   "reactor": "counterweight",
+   "track": "autotrade",
+   "object": "plans/what_survives_2026-10-30/receipts/scripts/claim_sample.py",
+   "lens": "Propulsion Engineer | thrust margin and burn duration | What is the stated margin between available capacity and the capacity required, and how long can it be sustained? | harnesses/roles-science/propulsion-engineer.md",
+   "material": "`brain/ideas/2026-11-01_protocol-skills/refill/trading.txt`, facts: 86359 bytes, 1119 lines. First: '=== funding-hour-hole-census'. Last: '4. If the spread exceeds the interval width, the interval is not trustworthy.'. Existing skills near this object, so do a different job from each: plan-card-fold: Fold a draft section of new GTnnn build cards (ideas, rescued cloud plans, gap lists) into C:\\Autotrade\\plans\\ || prereg-everywhere: Put a pre-registration gate IN FRONT of every scoring run in any lane (backtest-verdict, test-a-condition, a s || card-build-receipt: Keep one receipt per built plan card (GTnnn) - the red run (must show failures), the green run (passes, no fai",
+   "format_fail": null,
+   "near_score": 42.2,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': 'find plans/what_survives_2026-10-30/receipts/scripts -name verses.json | wc -l'}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': \"grep -cE '\\\\b[0-9]{2,}\\\\b' brain/ideas/2026-11-01_protocol-skills/refill/trading.txt\"}], 'refused': []}",
+   "parents": [
+    "citogenesis-check",
+    "actions-checked-assumption"
+   ],
+   "matches": [
+    "citogenesis-check: Walk a claim citation graph (JSONL or \"claim <- cite, cite\" lines) down to primary evidence - nodes marked primary or cited files that exist, such as receipts and logs - and report for every claim its",
+    "actions-checked-assumption: Use this whenever you doubt what a checked row in ACTIONS.jsonl means, since silence from a checked symbol may be read as no dividend.",
+    "lineage-claim-versus-tests: Takes the silent assumption in brain/_lineage.md that the brain sits beside Autotrade, and checks whether tv-tests/tests.json watches that boundary at all. Use this whenever a separation claim needs a"
+   ]
+  },
+  {
+   "name": "fire-drill-ratchet-vector",
+   "cell": "c140390747610790",
+   "d": "Reads the gap lines of fire-drill-2.md as one rung vector and says what GT05's LEDGER ratchet would need from it. Use this whenever a drill is cited as proof a gap count only goes down.",
+   "steps": [
+    "1. Compute the vector with `grep -E '^- (BLOCKS|SLOWS|MINOR):' brain/_drills/2026-10-27_fire-drill-2.md | cut -d: -f1 | sort | uniq -c`; it gives BLOCKS 2, MINOR 4, SLOWS 3.",
+    "2. Count lines that cite a closing date with `grep -c 'Closed 2026' brain/_drills/2026-10-27_fire-drill-2.md`; the BLOCKS lines say only \"Done\".",
+    "3. State what GT05 still needs: a LEDGER.chain.jsonl row per run, and an erratum id the drop can cite."
+   ],
+   "reactor": "card",
+   "track": "memory",
+   "object": "brain/_drills/2026-10-27_fire-drill-2.md",
+   "lens": "Ruflo Coder | code produced from a design | Does each module match an element of the design, and which modules have no design element? | harnesses/roles/ruflo-coder-ruflo.md",
+   "material": "GT05 (plans/PLANactive.md:539): LEDGER ratchet chain: each run's rung vector appended to `LEDGER.chain.jsonl` (new); `ladder --check` goes red on a drop no erratum cites Existing skills near this object, so do a different job from each: drill-gap-falsifier-queue: Turns each fire drill gap into a node with a test, a written falsifier and a five-step why chain, untested nod || drill-two-columns: Keeps the fire drill's task and gap lines in one column and readbacks evidence in another, never merged into o || skill-sync-audit: Compare the skill libraries (user ~/.claude/skills, C:\\Autotrade\\.claude\\skills, any repo copy) by name and co",
+   "format_fail": null,
+   "near_score": 47.4,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 3, 'err': '', 'secs': 0.0, 'cmd': \"grep -E '^- (BLOCKS|SLOWS|MINOR):' brain/_drills/2026-10-27_fire-drill-2.md | cut -d: -f1 | sort | uniq -c\"}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': \"grep -c 'Closed 2026' brain/_drills/2026-10-27_fire-drill-2.md\"}], 'refused': []}",
+   "parents": [
+    "drill-gap-falsifier-queue",
+    "drill-date-gap"
+   ],
+   "matches": [
+    "drill-gap-falsifier-queue: Turns each fire drill gap into a node with a test, a written falsifier and a five-step why chain, untested nodes last. Use this whenever the next drill is being planned and gaps need an order.",
+    "drill-date-gap: Use this whenever brain/_drills is cited as proof of readiness. Both drills share one date and none came after, so it reports their age and what drill 2 changed, ending on an unexplained ordinary scen",
+    "drill-two-columns: Keeps the fire drill's task and gap lines in one column and readbacks evidence in another, never merged into one score. Use this whenever a drill gap is called closed."
+   ]
+  },
+  {
+   "name": "kickoff-surface-id-coverage",
+   "cell": "c140390879721727",
+   "d": "Tests GT162's check against the v9 kickoff by counting whether the R001-R020 description surfaces appear in it at all. Use this whenever the kickoff is cited as the source of surface ids.",
+   "steps": [
+    "1. Run `grep -c -E 'R0[0-9][0-9]' living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v9.md`; a 0 means none of the card's ten ids is defined here.",
+    "2. Read section A (line 62) and the milestone table (line 141) for a place that says what a single-asset description must contain.",
+    "3. Report which ids the card needs from elsewhere, and what would make the check fail, namely an id with no defining line.",
+    "4. Do not edit the kickoff."
+   ],
+   "reactor": "card",
+   "track": "memory",
+   "object": "living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v9.md",
+   "lens": "Python Pro (davila7) | type hints and validation at boundaries | Which public functions accept external data without validating it before use? | harnesses/roles/python-pro.md",
+   "material": "GT162 (plans/PLANactive.md:2837): single-asset description surfaces (R001, R004-R006, R008-R011, R014, R020) Existing skills near this object, so do a different job from each: skill-maestro: SKILL Maestro - choose and actually use the best skills from Max's 669-skill library for the task in front of  || transform-fed-prompts: Turn a document Max feeds in (an idea list, a pasted article, a cross-pollination catalogue, a transcript dige || subagent-preamble: Give every subagent the session's learned rules before its task - one standard block (write code with the Writ",
+   "format_fail": null,
+   "near_score": 41.2,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 1, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': \"grep -c -E 'R0[0-9][0-9]' living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v9.md\"}], 'refused': []}",
+   "parents": [
+    "errata-old-decision-ids",
+    "long-check-economy"
+   ],
+   "matches": [
+    "errata-old-decision-ids: Counts errata citations that still use the old cloud-draft decision numbers. Use this whenever tv-lab/errata.md is cross-checked against MASTERFILE.md decision ids.",
+    "long-check-economy: Never pay for a long check twice - before a 20-to-75-minute project check, run its cheap gates first (ruff, mypy, the vacuous-assert scan, tests.json registration: seconds), and run the check itself t",
+    "cross-cutting-check: Apply the geologist's law of cross-cutting relationships to an ordered record (DECISIONS.md, errata, numbered plans) - a row may only cite ids defined above it - and report INTRUSIONS (a row cites an "
+   ]
+  },
+  {
+   "name": "hold-check-claim-collisions",
+   "cell": "c14039105631840",
+   "d": "Finds ideas in batch_01.jsonl whose own text carries two values or an already stated result, and counts the ones no clause settles. Use this whenever a batch is queued for a hold check.",
+   "steps": [
+    "1. List candidates with `python -c \"import json;[print(r['id']) for r in map(json.loads,open('brain/library/hold-checks/batch_01.jsonl')) if 'Result' in r['idea'] or ' or ' in r['idea']]\"`; it prints M246 and M292.",
+    "2. For M292, set the 3.75 against the 43/7 value, and r^-1/2 against r^-3/2 and 1/r.",
+    "3. For M246, set its stated \"Result\" against its instruction to re-run.",
+    "4. For each pair, say whether a clause in the idea resolves it and print the unresolved count."
+   ],
+   "reactor": "rule-conflicts",
+   "track": "memory",
+   "object": "brain/library/hold-checks/batch_01.jsonl",
+   "lens": "Quant Analyst (davila7, agents) | model assumptions behind a strategy | Which assumptions does this model state, and which does a test or record actually check against data? | harnesses/roles/quant-analyst-2.md",
+   "material": " Existing skills near this object, so do a different job from each: idea-offspring-citation-check: Finds which brain files cite the idea reproduction note, since it records no offspring. Use this whenever aski || idea-content-address: Use this whenever you need a content identity for brain/ideas/2026-10-27_how-ideas-reproduce.md and the idea f || skill-move-parity: Before moving, renaming, trimming, folding or hiding anything in the skill library, snapshot what skill-finder",
+   "format_fail": null,
+   "near_score": 48.7,
+   "near_flag": true,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 2, 'err': '', 'secs': 0.0, 'cmd': 'python -c \"import json;[print(r[\\'id\\']) for r in map(json.loads,open(\\'brain/library/hold-checks/batch_01.jsonl\\')) if \\'Result\\' in r[\\'idea\\'] or \\' or \\' in r[\\'idea\\']]\"'}], 'refused': []}",
+   "parents": [
+    "serial-check-land-queue",
+    "collision-registry"
+   ],
+   "matches": [
+    "serial-check-land-queue: One queue for \"check projects P1..Pn one at a time, then land each one whose check passed\" on the 4 GB PC - wait until no other heavy check runs (python processes running checklog, pytest, check_all .",
+    "collision-registry: Append-only JSONL registry of ideas and skills where every new entry is scored against all earlier ones (word-shingle Jaccard) and each collision (score >= threshold) is written down with both ids and",
+    "diff-patch: Make a unified diff between two texts and apply unified diffs with a hand-written applier - exact context check per hunk, optional nearest-offset search when lines moved, a clear rejection naming the "
+   ]
+  },
+  {
+   "name": "session-dollars-per-commit-spread",
+   "cell": "c140391203955692",
+   "d": "Tests the model that session cost scales with commit count using mine2.txt, whose header fixes one dollars-per-commit ratio. Use this whenever commits are used to price a session.",
+   "steps": [
+    "1. Read the header (total $1,117, commit commands 308); the one-parameter ratio is about $3.63 per commit.",
+    "2. Compute each row's own ratio with `awk '/^\\$/ && $7>0 {printf \"%s %.1f\\n\",$5,$2/$7}' brain/library/lean-study/evidence/mine2.txt | sort -k2 -n | sed -n '1p;$p'`; it prints the lowest and highest.",
+    "3. Report that the model disagrees if the spread is far wider than the header ratio."
+   ],
+   "reactor": "transport-ratio",
+   "track": "memory",
+   "object": "brain/library/lean-study/evidence/mine2.txt",
+   "lens": "Eilu v'eilu | live truth in both sides of a dispute | What does the losing view protect, and how do we keep it on record?",
+   "material": " Existing skills near this object, so do a different job from each: lean-guide-cold-return-price: Use this whenever a session returns to brain/library/lean-study/GUIDE.md after an idle gap. It prices a cold f || lean-study-reread: Reread the lean-study evidence before adding rules that lengthen startup context. Use this whenever a change w || loss-limit-unread-sources: Follows one pull between brain/library/lean-study/GUIDE.md and tv-exec/limits.toml to a single count. Use this",
+   "format_fail": null,
+   "near_score": 48.4,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 2, 'err': '', 'secs': 0.0, 'cmd': 'awk \\'/^\\\\$/ && $7>0 {printf \"%s %.1f\\\\n\",$5,$2/$7}\\' brain/library/lean-study/evidence/mine2.txt | sort -k2 -n | sed -n \\'1p;$p\\''}], 'refused': []}",
+   "parents": [
+    "clutter-price",
+    "keep-or-cut"
+   ],
+   "matches": [
+    "clutter-price: Put a price on keeping a skill, a branch or a file before anyone calls it free or calls it clutter - skill = its own line in the newest session-start listing (chars/4) x session starts per day, agains",
+    "keep-or-cut: One list with one verdict per skill, plugin, MCP server, plugin cache folder and branch - a hybrid of clutter-price (tokens a day it costs to keep, and whether it was used), pulse-census (skills that ",
+    "card-build-receipt: Keep one receipt per built plan card (GTnnn) - the red run (must show failures), the green run (passes, no failures, the red tests no longer failing), tests.json ids added since the start, plants N of"
+   ]
+  },
+  {
+   "name": "kickoff-section-length-map",
+   "cell": "c140391357712156",
+   "d": "Maps where the v9 kickoff's 245 lines sit by section before a dream-style paraphrase is written, then checks a cold reader could name the pattern. Use this whenever the kickoff is compressed.",
+   "steps": [
+    "1. Run `awk '/^## /{if(n)print c,n;n=$0;c=0}{c++}END{print c,n}' living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v9.md | sort -rn | head -3`; the build-order section is longest at 58 lines.",
+    "2. Pick the pattern, stop and wait at each milestone, from line 143.",
+    "3. Write the message with no names and no digits.",
+    "4. Report that the file records no cycle times, so no variance is available.",
+    "5. Give the message alone to a cold reader and score whether they name the pattern."
+   ],
+   "reactor": "censored-dream",
+   "track": "memory",
+   "object": "living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v9.md",
+   "lens": "Industrial Engineer | throughput, bottlenecks and variability in a process | Which step has the longest cycle time, and what is the recorded variance in that time across days? | harnesses/roles-science/industrial-engineer.md",
+   "material": " Existing skills near this object, so do a different job from each: skill-maestro: SKILL Maestro - choose and actually use the best skills from Max's 669-skill library for the task in front of  || transform-fed-prompts: Turn a document Max feeds in (an idea list, a pasted article, a cross-pollination catalogue, a transcript dige || subagent-preamble: Give every subagent the session's learned rules before its task - one standard block (write code with the Writ",
+   "format_fail": null,
+   "near_score": 49.2,
+   "near_flag": true,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 3, 'err': '', 'secs': 0.0, 'cmd': \"awk '/^## /{if(n)print c,n;n=$0;c=0}{c++}END{print c,n}' living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v9.md | sort -rn | head -3\"}], 'refused': []}",
+   "parents": [
+    "cold-reader-round",
+    "card-truth-check"
+   ],
+   "matches": [
+    "cold-reader-round: The acceptance test for \"another instance can execute this plan\" - run a round of fresh cold readers over a plan (cards, sections), each given ONLY a brief naming what it may read (the plan, its appen",
+    "card-truth-check: Run a plan's build card (a `### GTnnn:` section of C:\\Autotrade\\plans\\PLAN.md, or any plan in that form) against TODAY's code before it is built or before the card text lands - every `path:line` cite ",
+    "dream-pairs-from-taxonomy: Pairs distant taxonomy entries goal-free in one wave, then judges them cold in a second, naming the prior image each category carries. Use this whenever the atlas needs recombination."
+   ]
+  },
+  {
+   "name": "render-export-exit-paths",
+   "cell": "c140391496096470",
+   "d": "Audits the trashed render_export.py by listing each exit path and file write with its line, then counts defects. Use this whenever an archived google-workspace script is considered for reuse.",
+   "steps": [
+    "1. Run `grep -n 'sys.exit\\|os.replace\\|makedirs' brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346898977-10616-896804b415ba871f88527af0cd7cb3c5-zyriZ5/google-workspace/scripts/render_export.py | cut -c1-80`; it has 10 exit calls.",
+    "2. Check line 82, where a \"content\" field holding an object is rejected, and line 118, where a --pages value like \"-3\" gives an empty first page.",
+    "3. Note that os.replace at line 131 overwrites same-named pages.",
+    "4. List each defect with its line and the count; if zero, list what was checked."
+   ],
+   "reactor": "findings-count-audit",
+   "track": "memory",
+   "object": "brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346898977-10616-896804b415ba871f88527af0cd7cb3c5-zyriZ5/google-workspace/scripts/render_export.py",
+   "lens": "Terraform Specialist (wshobson) | permissions wider than the task needs | Which permission or access rule granted here is never exercised by anything else in the file? | harnesses/roles/terraform-specialist-2.md",
+   "material": " Existing skills near this object, so do a different job from each: skill-sync-audit: Compare the skill libraries (user ~/.claude/skills, C:\\Autotrade\\.claude\\skills, any repo copy) by name and co || archive-without-bloat: Keep big history off main when only a few files of a branch are wanted - measure the bytes a merge would add t || skill-maestro: SKILL Maestro - pick and actually use the best skills from whatever skills you have (even just Claude Code's b",
+   "format_fail": null,
+   "near_score": 47.6,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 12, 'err': '', 'secs': 0.0, 'cmd': \"grep -n 'sys.exit\\\\|os.replace\\\\|makedirs' brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346898977-10616-896804b415ba871f88527af0cd7cb3c5-zyriZ5/google-workspace/scripts/render_export.py\"}], 'refused': []}",
+   "parents": [
+    "gradable-acceptance",
+    "scratch-landing-audit"
+   ],
+   "matches": [
+    "gradable-acceptance: Lint a plan's per-item cards so every acceptance line is something a script can decide - each assertion is OK (it carries a hook - inline code, a comparison, CHK/RED<FIX/PLANT/BD13, an exit code, a sh",
+    "scratch-landing-audit: Sweep every session scratchpad and list only the source files whose content never reached any live repo (git blob hash of raw, LF and CRLF forms looked up in each repo and submodule, identical copies ",
+    "branch-file-copy: Land only part of a branch by copying named files or folders from a commit byte for byte (raw blobs, CRLF and binary kept), refusing the whole run if any target already exists with different bytes, an"
+   ]
+  },
+  {
+   "name": "ladder-calls-sum-check",
+   "cell": "c14039163195982",
+   "d": "Bills each checkable rule in the ladder real results table RECEIPTED or DORMANT by planting a one-cell change and asking what would notice. Use this whenever results.md numbers are quoted.",
+   "steps": [
+    "1. Sum the n column with `awk -F'|' '/^\\| [a-z_0-9]+ \\|/ && $4+0>0 {s+=$4} END{print s}' brain/ideas/2026-11-01_ladder/real/results.md`; it prints 21, matching \"Calls 21\".",
+    "2. Plant a change by copying the file elsewhere and setting one n to 8, then rerun step 1.",
+    "3. Plant right above n, and a p of 0.496 changed to 0.2.",
+    "4. A rule is RECEIPTED only if a named test fails; otherwise bill DORMANT. Print one line per rule."
+   ],
+   "reactor": "plant-and-rent",
+   "track": "memory",
+   "object": "brain/ideas/2026-11-01_ladder/real/results.md",
+   "lens": "Histologist | fixation, staining and artifact in tissue sections | Which samples list a fixation time and stain lot, and how many sections show tears or folds in the record? | harnesses/roles-science/histologist.md",
+   "material": " Existing skills near this object, so do a different job from each: pilot-halt-record: Use this whenever brain/ideas/2026-11-01_primordial-soup/pilot/RESULT.md is cited, to find the stop rule and f || mate-choice-ranker: Rank plays by the costliest null each one beats instead of by raw edge - climb an ordered ladder of nulls chea || finder-exam: Score a search or routing tool (the skill finder, brain/ask.py, any retrieval) on real pairs of what was asked",
+   "format_fail": null,
+   "near_score": 46.3,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': \"awk -F'|' '/^\\\\| [a-z_0-9]+ \\\\|/ && $4+0>0 {s+=$4} END{print s}' brain/ideas/2026-11-01_ladder/real/results.md\"}], 'refused': []}",
+   "parents": [
+    "errata-receipted-or-dormant",
+    "card-build-receipt"
+   ],
+   "matches": [
+    "errata-receipted-or-dormant: Sorts each line of tv-ledger/errata.md into receipted, with a named test or check, or dormant, a rule nothing would catch. Use this whenever errata is reviewed or a new rule is added.",
+    "card-build-receipt: Keep one receipt per built plan card (GTnnn) - the red run (must show failures), the green run (passes, no failures, the red tests no longer failing), tests.json ids added since the start, plants N of",
+    "blink-comparator: Flip between two versions of a report, receipt, README, memory file or brief the way astronomers blinked two photographic plates to find what moved - every sentence with a number becomes a claim keyed"
+   ]
+  },
+  {
+   "name": "tv-blend-claude-audit",
+   "cell": "c140391767994131",
+   "d": "Audits the eight-line tv-blend CLAUDE.md by listing each defect with its line and what the file never says about checks or limits. Use this whenever this project file is copied into a session.",
+   "steps": [
+    "1. Run `grep -n -i -E 'test|check|paper|real order|live' brain/_me/projects/tv-blend-CLAUDE.md`; only line 6 matches, and it names no command.",
+    "2. List defects with location, such as the Windows-style paths on lines 2 and 7 and no check command.",
+    "3. State the blind region, meaning the test, paper-only and sealed-file rules, so it is on record.",
+    "4. Count the findings; if zero, list what was checked."
+   ],
+   "reactor": "findings-count-audit",
+   "track": "memory",
+   "object": "brain/_me/projects/tv-blend-CLAUDE.md",
+   "lens": "Ophthalmologist | what the instrument cannot see | Which parts of the input space does this test or sensor never reach, and is that blind region written down? | harnesses/roles-science/ophthalmologist.md",
+   "material": " Existing skills near this object, so do a different job from each: since-last-sleep-diff: Diffs the file list in brain/_sleep/manifest.tsv against what is on disk now, to show what the brain gained or || last-green-lookup: Finds, for each project, the last passing check row before each failed check in shared/registry.chain.jsonl an || check-under-concurrent-writers: Run a long check (check_all, one project's pytest) while other Claude sessions are active without mistaking a ",
+   "format_fail": "bad name",
+   "near_score": 43.3,
+   "near_flag": false,
+   "verified": "NOT RUN",
+   "check": "{'status': 'NOT RUN'}",
+   "parents": [
+    "scratch-landing-audit",
+    "clutter-price"
+   ],
+   "matches": [
+    "scratch-landing-audit: Sweep every session scratchpad and list only the source files whose content never reached any live repo (git blob hash of raw, LF and CRLF forms looked up in each repo and submodule, identical copies ",
+    "clutter-price: Put a price on keeping a skill, a branch or a file before anyone calls it free or calls it clutter - skill = its own line in the newest session-start listing (chars/4) x session starts per day, agains",
+    "serial-check-land-queue: One queue for \"check projects P1..Pn one at a time, then land each one whose check passed\" on the 4 GB PC - wait until no other heavy check runs (python processes running checklog, pytest, check_all ."
+   ]
+  },
+  {
+   "name": "library-entry-has-no-date",
+   "cell": "c14039190073822",
+   "d": "Shows that library.py's entry schema holds no write date, so its claim of being written before any result cannot be shown. Use this whenever a library strategy is cited as pre-registered.",
+   "steps": [
+    "1. Print the schema with `grep -n 'KEYS = \\|written BEFORE' tv-forge/forge/library.py`; seven keys, none a date or hash.",
+    "2. Test file times as a stand-in with `ls -l --time-style=+%F tv-forge/library | awk 'NR>1{print $6}' | sort | uniq -c`; one date for all 23 files means mtimes cannot show order.",
+    "3. Report the hole, and which entries could be dated from another record.",
+    "4. Draft the missing fields as a proposal."
+   ],
+   "reactor": "negative-space",
+   "track": "autotrade",
+   "object": "tv-forge/forge/library.py",
+   "lens": "Physician Scientist | bedside observation linked to mechanism | For each reported effect, is there both a direct observation and a stated mechanism, or only one of them? | harnesses/roles-science/physician-scientist.md",
+   "material": " Existing skills near this object, so do a different job from each: keelwright: Build strategic, long-lived code that many things will stand on - core libraries, data models, interfaces, arc || schema-contract: Declare a data contract for a feed or table (CSV rows, list of dicts, JSON lines) and enforce it - per-column  || file-digest-cards: Short sha-stamped maps (\"cards\") of the big files sessions Read again and again - DECISIONS.md, PLAN.md, maest",
+   "format_fail": null,
+   "near_score": 47.6,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 2, 'err': '', 'secs': 0.0, 'cmd': \"grep -n 'KEYS = \\\\|written BEFORE' tv-forge/forge/library.py\"}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': \"ls -l --time-style=+%F tv-forge/library | awk 'NR>1{print $6}' | sort | uniq -c\"}], 'refused': []}",
+   "parents": [
+    "pre-register",
+    "forgery-plan"
+   ],
+   "matches": [
+    "pre-register: Freeze a hypothesis, its pass/fail bars, its failure control, \"what would make me wrong\", and the scoring CODE, and commit them to the permanent record BEFORE the run produces any number - so a result",
+    "forgery-plan: Take the faker's side of a claimed result - from a few fields (kind backtest / forward record / test pass / model metric / data finding, variants tried, data period, pre-registered, out-of-sample, cod",
+    "date-duration-claims: Check the calendar arithmetic in a draft before it goes to Max - a weekday written next to a date that falls on another day (\"Thursday, October 21\" when 2026-10-21 is a Wednesday), a bare weekday (\"un"
+   ]
+  },
+  {
+   "name": "forge-kit-toml-independence",
+   "cell": "c140392270535548",
+   "d": "Removes forge_kit.py and the venture-card toml in turn and reports whether either fails, then judges whether a merged unit is justified. Use this whenever the two are proposed as one tool.",
+   "steps": [
+    "1. Run `grep -c -E 'tomllib|\\.toml|^import toml' skill-library/fascination-forge/scripts/forge_kit.py ideas/algo-lab-complete-v15/algo-lab/experiments/ideas/2_completely_different.toml`; both give 0.",
+    "2. Run `grep -c '^facts = \\[\\]' ideas/algo-lab-complete-v15/algo-lab/experiments/ideas/2_completely_different.toml`; 8 of the 11 cards have no facts.",
+    "3. Report that neither fails alone, so no merged unit is warranted yet.",
+    "4. Name the one possible join, a card's kill line fed to KillLog."
+   ],
+   "reactor": "merge-pair",
+   "track": "general",
+   "object": "skill-library/fascination-forge/scripts/forge_kit.py",
+   "lens": "Collective Intelligence Coordinator | shared state across a group of agents | Which decisions in the log were made from information some agents did not have at the time? | harnesses/roles/collective-intelligence-coordinator-ruflo.md",
+   "material": "`ideas/algo-lab-complete-v15/algo-lab/experiments/ideas/2_completely_different.toml`, facts: 10222 bytes, 175 lines. First: '# Eleven ways to make money that are not trading. Each is a venture card: who pays, for what,'. Last: 'facts = []'. Existing skills near this object, so do a different job from each: skill-maestro: SKILL Maestro - pick and actually use the best skills from whatever skills you have (even just Claude Code's b || fascination-forge: Turn a fascination (a pattern, an anomaly, a \"what if the market...\") into a runnable detector that must prove || skill-health: Verify the whole skill library in one command - every bundled tool's selftest run from a neutral directory, fr",
+   "format_fail": null,
+   "near_score": 45.8,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 1, 'lines': 2, 'err': '', 'secs': 0.0, 'cmd': \"grep -c -E 'tomllib|\\\\.toml|^import toml' skill-library/fascination-forge/scripts/forge_kit.py ideas/algo-lab-complete-v15/algo-lab/experiments/ideas/2_completely_different.toml\"}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': \"grep -c '^facts = \\\\[\\\\]' ideas/algo-lab-complete-v15/algo-lab/experiments/ideas/2_completely_different.toml\"}], 'refused': []}",
+   "parents": [
+    "alert-forge",
+    "one-ahead-claims"
+   ],
+   "matches": [
+    "alert-forge: Decide whether an alert rule set may ship - audit the rules TOML against the loader's allowed keys (read from its set literal with ast, nothing imported), require a positive cooldown and budget on eve",
+    "one-ahead-claims: Find outcome claims an agent wrote before any evidence for them existed in that turn - stream session transcripts, cut them into turns at each typed or notification message, and for every assistant se",
+    "concept-card: Lint typed concept cards (definition, formal object, theory with a status, assumptions A1..An tagged HOLDS / FAILS / UNKNOWN each with the test that decides it, failure, dual, measure, forces, open qu"
+   ]
+  }
+ ]
+}

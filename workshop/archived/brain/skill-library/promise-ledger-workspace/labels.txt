@@ -1,0 +1,40 @@
+g00 KEPT 977 read AI_OPERATING_PROTOCOLS_26 in full after the SLOPOG inventory
+g01 KEPT 3944 census + reads of errata/UNVERIFIED
+g02 KEPT 5684 wrote YOUR_TASKS_2026-10-07.md with steps
+g03 KEPT 5793 python repair confirmed 5771, step 3 claimed + built
+g04 KEPT 6250 P8 mutate/organism hardening
+g05 KEPT 6664 check 6660 then commit of cleanse+P13
+g06 KEPT 6693 tv_core/access.py written
+g07 UNCLEAR 6952 not a promise (mis-extracted clause about threats)
+g08 KEPT 7543 P12 ideas.py built after the check landed
+g09 KEPT 7758 ERRATA_CLASS_PROPOSAL written, files untouched
+g10 KEPT 7758 ERRATA_CLASS_PROPOSAL written
+g11 KEPT 7799 experiments/paper_trading.py (three probes)
+g12 KEPT 8520 experiments/blind_test_conditional.py
+g13 KEPT 8639 ingest-completely run
+g14 KEPT 8646 re-run + inbox state report 8657
+g15 KEPT 9546 harness/evaluate.py written
+g16 KEPT 9823 Max said continue; trend_book_6.py
+g17 KEPT 10065 scratch family_pbo_prototype.py
+g18 KEPT 11105 SendMessage to autotrade-83 and -99
+g19 KEPT 11283 win_probe.py + battery
+g20 KEPT 11650 evaluate fix landed in a later pen window (screener timeout not seen)
+g21 RELEASED 12121 Max never said go; W1-4 stash retired as superseded
+g22 RELEASED 12066 probe stopped when session ended, never completed; declared moot
+g23 RELEASED 12133 conditional on Max naming the one goal; he did not
+g24 KEPT 12746 receipt 2026-10-12_vr_reversal.md with H1-H4
+g25 KEPT 13087 claim 13069, commit+push+release
+g26 UNCLEAR 13393 standing behaviour pledge
+g27 KEPT 14323 copied into clone, committed 14334
+g28 KEPT 14396 API read + selftests 14409
+g29 KEPT 14832 relaunched under watchers (14832, 15004, 15360); run itself never got memory
+g30 KEPT 14832 re-armed memory-gated watcher
+g31 KEPT 14938 land_$(date) clone dir
+g32 KEPT 15027 longhold_watch2.sh 4h watcher
+g33 KEPT 18066 skill-health 18021 + forward_ledger etc.
+g34 KEPT 18848 drawdown-stats, kelly, bootstrap, hmm written
+g35 KEPT 20150 selftests of agent work + health check 20166
+g36 UNCLEAR 21375 standing policy
+g37 UNCLEAR 21426 standing policy
+g38 KEPT 23452 sync commit+push, tally 23468
+g39 KEPT 24931 ranks checked 24896, claim 24931, push 24989

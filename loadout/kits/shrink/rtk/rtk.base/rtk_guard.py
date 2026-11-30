@@ -39,7 +39,7 @@ def alive() -> str:
     installer (only where this file was installed; GithubMaster runs it where it lives and is wired by Max).
     Where GithubMaster is, it reads from the settings (env GHM_HOME): no path to it is written in this file."""
     if not shutil.which("rtk"):
-        return "RTK IS OFF: rtk is not installed, so no command output is shortened (winget install rtk-ai.rtk). Tell " + OWNER + "."
+        return "RTK IS OFF: rtk is not installed, so no command output is shortened (install it: ghm ready --install-tools). Tell " + OWNER + "."
     found, settings = [f for f in SOURCES[:2] if f.is_file()], {}   # a --local apply wires only settings.local.json
     for source in found:
         try:
@@ -53,6 +53,8 @@ def alive() -> str:
     wired = json.dumps(settings.get("hooks", {}).get("PreToolUse", []))
     if "rtk hook claude" not in wired or "rtk_guard.py" not in wired:
         loadout = Path(str(settings.get("env", {}).get("GHM_HOME") or "?")) / "loadout"
+        if not loadout.is_dir() and (ROOT / "loadout").is_dir():   # GHM_HOME is another PC's path; this is GithubMaster
+            loadout = ROOT / "loadout"
         installer = next(loadout.rglob(INSTALLER), loadout / INSTALLER) if loadout.is_dir() else loadout / INSTALLER
         if HERE.parent.name == "hooks" and installer.is_file():
             subprocess.run([sys.executable, "-B", str(installer), str(ROOT)], capture_output=True, timeout=120)

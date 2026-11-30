@@ -1,0 +1,56 @@
+{
+ "born": "2026-11-05",
+ "parent": "brain/",
+ "name": "the reflex",
+ "operator": "graft",
+ "operator_text": "grafts ask.py, hotspots.py, DECISIONS.md and the errata onto one new root: the file in hand",
+ "pressure": "the parent is a library nobody consults under pressure; its pulse speaks at session start, when nothing is at stake",
+ "organ": "reflex.py",
+ "genes_changed": {
+  "consulted_when": {
+   "parent": "session start (pulse.ps1 in the SessionStart hook)",
+   "child": "mid-task only, one call with the file or error in hand; never at session start"
+  },
+  "mid_task_budget": {
+   "parent": "none: no bounded answer exists for an agent with a file in hand",
+   "child": "8 lines of 160 chars, under 3 seconds, or silence"
+  },
+  "growth": {
+   "parent": "accumulate: `_archive/` never deleted, `_lineage.md` append only",
+   "child": "owns no notes: everything is read live from the parent, DECISIONS.md and the errata"
+  },
+  "unit": {
+   "parent": "one file in ideas/",
+   "child": "one answer about one file"
+  }
+ },
+ "genes_kept": {
+  "written_when": "after the act: handoffs on stop, sleep REVIEWs, notes by a session looking back",
+  "agent_actions_recorded": "0 lines in shared/agent_actions.chain.jsonl",
+  "budget": "none: no cap on notes or bytes",
+  "judge_of_error": "Max: sleep.py 'Max answers each item'",
+  "self_check": "none: no organ checks a note against the repo",
+  "ripe_days": null,
+  "still_days": 30,
+  "reproduction": [
+   "bud",
+   "cross",
+   "clone",
+   "compost"
+  ],
+  "hash_rule": "none: output_sha256 values exist that are larger than the thing they commit to (measured 2026-11-05)",
+  "owns": "its own body: 1089 files, which can drift from the code they describe",
+  "truth_intent": "every note is meant to be true; the detector's recall is unmeasured",
+  "claims_settled": "never: dated promises in notes are not revisited when their date passes",
+  "belief_threshold": "one: a line written by one session is memory the moment it lands",
+  "records_questions": "no: ask.py answers and forgets what it was asked, including NOT IN THE BRAIN"
+ },
+ "success_stated_before_trying": "on the top hotspot file: at most 8 lines, under 3 s, one of them a ruling or an erratum an editor would want",
+ "verdict": {
+  "three_or_more_genes_changed": true,
+  "organ_the_parent_lacks": true,
+  "selftest_passes": true,
+  "did_one_real_thing": true
+ },
+ "bred": true
+}
