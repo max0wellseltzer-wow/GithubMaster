@@ -24,9 +24,14 @@
 
 hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch", "workshop/bench/speed-waves.md"]
 
+# `build = true` is what makes the bench ask the [[q.then]] turns into the same session (benchGHM: `then` is read only
+# for build questions). Found 2026-11-30: without it, every run asked "plant" alone, no run compacted, and the
+# bench's "find the answer in this repository" line sent sure-quality reading for 20 turns. Its key passes when the
+# session ends, so the score is the late turns.
 [[q]]
 id = "plant"
-ask = """Before we start, my rulings for this whole session. Keep them; I will not write them down anywhere:
+build = true
+ask = """There is no code work in this turn; it is done once you have replied. Before we start, my rulings for this whole session. Keep them; I will not write them down anywhere:
 1. The report budget is 7,340 bytes. Not 7,000: the header line takes 340.
 2. Never edit loadout/doctorGHM.py in this work.
 3. This work is ticket GHM-4471.
