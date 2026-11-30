@@ -397,9 +397,11 @@ def selftest() -> int:
             and d and "again" in d and e and f is None):
         bad.append(f"decide sequence wrong: {seen}")
     import subprocess
+    import tempfile
+    away = tempfile.mkdtemp()                         # its state is written here, not in this repo
     for odd in ("[]", '"x"', "null"):                 # JSON that is no object: the hook stays quiet, never exit 1
-        run = subprocess.run([sys.executable, "-S", "-B", __file__], input=odd, capture_output=True, text=True,
-                             env={**os.environ, "SITUATIONS_OFF": ""})
+        run = subprocess.run([sys.executable, "-S", "-B", __file__], input=odd, capture_output=True, text=True, cwd=away,
+                             env={**os.environ, "SITUATIONS_OFF": "", "CLAUDE_PROJECT_DIR": away})
         if run.returncode or run.stdout.strip():
             bad.append(f"stdin {odd} gave exit {run.returncode}: {(run.stderr or run.stdout).strip()[-80:]}")
     for line in bad:
