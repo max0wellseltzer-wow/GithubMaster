@@ -53,6 +53,8 @@ def alive() -> str:
     wired = json.dumps(settings.get("hooks", {}).get("PreToolUse", []))
     if "rtk hook claude" not in wired or "rtk_guard.py" not in wired:
         loadout = Path(str(settings.get("env", {}).get("GHM_HOME") or "?")) / "loadout"
+        if not loadout.is_dir() and (ROOT / "loadout").is_dir():   # GHM_HOME is another PC's path; this is GithubMaster
+            loadout = ROOT / "loadout"
         installer = next(loadout.rglob(INSTALLER), loadout / INSTALLER) if loadout.is_dir() else loadout / INSTALLER
         if HERE.parent.name == "hooks" and installer.is_file():
             subprocess.run([sys.executable, "-B", str(installer), str(ROOT)], capture_output=True, timeout=120)
