@@ -23,3 +23,8 @@ kits/remember/rescue/rescue.reflog
 checks/claims/claims.answers
 kits/watch/watch/watch.silence
 checks/sweep/sweep.pycache
+# A flaky test re-run once; hook-written files kept out of "uncommitted".
+kits/test/tests/tests.flaky
+checks/sweep/sweep.hookfiles
+# A command written in a .md file checked when the file is written.
+checks/docs/docs.commands

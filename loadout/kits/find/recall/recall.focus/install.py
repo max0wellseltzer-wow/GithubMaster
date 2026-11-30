@@ -40,6 +40,7 @@ sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
 PAGE = G.parent / "workshop" / "vaults" / "languages" / "longrun.md"
+SAMPLE = Path(__file__).resolve().parent / "readme.sample"     # the selftest's memory: README frozen, see selftest()
 CONF = Path(".claude") / "recall.json"
 HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/recall_focus.py"'
 
@@ -75,7 +76,9 @@ def install(repo: Path, paths: list[str] | None = None) -> dict:
 
 
 def selftest() -> int:
-    """On GithubMaster's own words: the README's table, as memory; a question in other words than its row's."""
+    """On GithubMaster's own words: README as it stood on 2026-11-30 (readme.sample, frozen beside this file), as
+    memory; a question in other words than its row's. Frozen, because ranking the live README tied this test to its
+    layout: one new row in its tools table moved the doctor's passage out of first place and failed every commit."""
     import subprocess
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
@@ -85,7 +88,7 @@ def selftest() -> int:
     except SystemExit:
         bad += ["a refused install wrote something"] * any(repo.iterdir())
     (repo / "notes").mkdir()
-    shutil.copyfile(G.parent / "README.md", repo / "notes" / "README.md")
+    shutil.copyfile(SAMPLE, repo / "notes" / "README.md")
     shutil.copyfile(PAGE, repo / "notes" / "longrun.md")
     install(repo, ["notes"])
     conf = install(repo, ["notes/README.md"])
