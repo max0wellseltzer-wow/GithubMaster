@@ -10,7 +10,7 @@ branch. Two optional guards catch the mistakes that cost the most on 2026-11-30:
 
 Usage:
   python queue_status.py OWNER/REPO [PR ...] [--base master] [--not-after SHA] [--forbid TEXT]
-                         [--board FILE] [--order] [--merge [--every 60]]
+                         [--board FILE] [--order] [--merge [--every 60]] [--skip-os macos]
 
   --board FILE  also write the table as a Markdown board (one row per PR, the reasons, when it was checked).
   --order       suggest a merge order: each PR's changed files are compared with every other's, and PRs that
@@ -42,8 +42,12 @@ def gh(path: str):
     return json.loads(run("gh", "api", path).stdout)
 
 
+SKIP_OS: list[str] = []      # --skip-os: check runs whose name holds one of these are not waited for
+
+
 def checks(repo: str, sha: str) -> dict[str, int]:
-    runs = gh(f"repos/{repo}/commits/{sha}/check-runs?per_page=100")["check_runs"]
+    runs = [r for r in gh(f"repos/{repo}/commits/{sha}/check-runs?per_page=100")["check_runs"]
+            if not any(os_ in r["name"] for os_ in SKIP_OS)]
     out: dict[str, int] = {}
     for r in runs:
         state = r.get("conclusion") or r.get("status") or "unknown"
@@ -55,7 +59,8 @@ def waiting(repo: str, sha: str) -> str:
     """How long the oldest queued check has waited for a runner, and on which runner: a queue that is the
     account's runner limit (2026-11-30: macOS, over an hour) reads differently from a check still working."""
     runs = gh(f"repos/{repo}/commits/{sha}/check-runs?per_page=100")["check_runs"]
-    queued = [r for r in runs if r.get("status") == "queued" and r.get("started_at")]
+    queued = [r for r in runs if r.get("status") == "queued" and r.get("started_at")
+              and not any(os_ in r["name"] for os_ in SKIP_OS)]
     if not queued:
         return ""
     first = min(r["started_at"] for r in queued)
@@ -79,7 +84,8 @@ def blockers(repo: str, pr: dict, base: str, not_after: str | None, forbid: str 
         reasons.append("checks " + " ".join(f"{k}={v}" for k, v in sorted(ci.items())) + waiting(repo, pr["head"]["sha"]))
     merge = run("git", "merge-tree", "--write-tree", "--name-only", f"origin/{base}", head, check=False)
     if merge.returncode != 0:
-        files = [line for line in merge.stdout.splitlines()[1:] if line.strip()]
+        tail = merge.stdout.splitlines()[1:]                 # tree id, the conflicted files, a blank line, messages
+        files = [line for line in tail[:tail.index("")] if line.strip()] if "" in tail else [l for l in tail if l]
         reasons.append("conflicts: " + ", ".join(files[:6]) + (" ..." if len(files) > 6 else ""))
     if not_after and run("git", "merge-base", "--is-ancestor", not_after, head, check=False).returncode == 0:
         reasons.append(f"contains {not_after[:8]} (old history)")
@@ -179,8 +185,12 @@ def main() -> int:
     ap.add_argument("--board", help="also write a Markdown board to this file")
     ap.add_argument("--order", action="store_true", help="suggest a merge order by shared files")
     ap.add_argument("--merge", action="store_true", help="merge the listed PRs in order as each is READY")
+    ap.add_argument("--skip-os", action="append", default=[], metavar="NAME",
+                    help="do not wait for check runs whose name holds NAME (e.g. macos); only on the owner's word, "
+                         "since those checks then first run on the base branch after the merge")
     ap.add_argument("--every", type=int, default=60, help="seconds between checks with --merge")
     a = ap.parse_args()
+    SKIP_OS[:] = a.skip_os
     if a.merge:
         if not a.prs:
             ap.error("--merge needs the PR numbers, in the order to merge them")
