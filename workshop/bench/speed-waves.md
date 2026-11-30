@@ -99,30 +99,30 @@ default), NONE (nothing exists yet).
 
 | # | Idea | Max gets | Session does | Exists | Status |
 |---|---|---|---|---|---|
-| Q1 | Tests after every edit | fewer broken changes | runs the tests of what changed | `test/lift/lift.changed`; `checks/gate/gate.base` (at end) | EXISTS |
-| Q2 | Independent review of each diff | a second pair of eyes | a fresh helper reads only the diff | NONE | NOT STARTED |
-| Q3 | Re-read the edited region | edits that match intent | reads back the lines it changed | NONE | NOT STARTED |
-| Q4 | Run tests twice | flaky results caught | runs N times, compares | `test/twice/twice.diff` | EXISTS |
-| Q5 | Adversarial tests | edge cases covered | writes tests meant to break the change | NONE | NOT STARTED |
-| Q6 | Claim checker at reply end | no false "tests pass" | Stop hook sends back an unproven claim | `checks/claims/claims.tests`, `claims.files` | EXISTS |
-| Q7 | Two models agree | fewer one-model blind spots | a second model answers the same check | NONE | NOT STARTED |
+| Q1 | Tests after every edit | fewer broken changes | runs the tests of what changed | `test/lift/lift.changed`; `checks/gate/gate.base` (at end) | IN DEFAULT (2026-11-30: lift.changed) |
+| Q2 | Independent review of each diff | a second pair of eyes | a fresh helper reads only the diff | NONE | BUILT, IN DEFAULT (2026-11-30: new `checks/review/review.diff`, Stop hook, 20+ lines unreviewed: sent back once to have a fresh helper review the diff; selftest REVIEW.DIFF OK) |
+| Q3 | Re-read the edited region | edits that match intent | reads back the lines it changed | NONE | SKIPPED: the Edit tool already refuses a wrong match, and review.diff reads the change back |
+| Q4 | Run tests twice | flaky results caught | runs N times, compares | `test/twice/twice.diff` | IN DEFAULT via deep.check (2026-11-30, Max: "build something that run those tools") |
+| Q5 | Adversarial tests | edge cases covered | writes tests meant to break the change | NONE | PARTLY BY deep.check (mutate.flip finds logic no test checks) |
+| Q6 | Claim checker at reply end | no false "tests pass" | Stop hook sends back an unproven claim | `checks/claims/claims.tests`, `claims.files` | IN DEFAULT (2026-11-30: claims.tests, claims.files) |
+| Q7 | Two models agree | fewer one-model blind spots | a second model answers the same check | NONE | PARTLY BY review.diff (the review helper, apex-reader, runs on haiku: a second model) |
 | Q8 | Property-based tests | whole input ranges checked | generated inputs | NONE | NOT STARTED |
-| Q9 | Mutation tests | tests that really catch bugs | flips operators, reports misses | `test/mutate/mutate.flip` | EXISTS |
-| Q10 | Failing test before the fix | proof the fix fixes | names and runs the falsifying test first | `test/lift/lift.decider` | EXISTS |
+| Q9 | Mutation tests | tests that really catch bugs | flips operators, reports misses | `test/mutate/mutate.flip` | IN DEFAULT via deep.check: new `kits/test/deep/deep.check`, Stop hook: tests of changed .py files run twice (twice.diff) and against up to 20 flipped operators (mutate.flip); findings send the session back once. Selftest DEEP.CHECK OK; live run in a scratch repo named an untested `>` and restored the file |
+| Q10 | Failing test before the fix | proof the fix fixes | names and runs the falsifying test first | `test/lift/lift.decider` | IN DEFAULT (2026-11-30: lift.decider) |
 
 ## Kind B: context (round 2)
 
 | # | Idea | Max gets | Session does | Exists | Status |
 |---|---|---|---|---|---|
-| Q11 | Whole file before editing | no edits blind to the rest | reads the file in full | NONE (opposite: `reads.outline`) | NOT STARTED |
+| Q11 | Whole file before editing | no edits blind to the rest | reads the file in full | NONE (opposite: `reads.outline`) | SKIPPED: whole reads of big files crowd the context; tests.near and the cards give the neighbourhood |
 | Q12 | No compaction | nothing forgotten mid-task | window 300,000 | `compact.window` | IN DEFAULT (idea 41) |
 | Q13 | Map at start | knows what exists | graphify map in start text | `graphify.base+map` | EXISTS (left out on purpose, idea 22 bench) |
 | Q14 | Callers before an edit | no broken callers | reads who imports the file | `fractal.base` ties (partial); `gravity.fanin` | IN DEFAULT (partial) |
 | Q15 | 1 h prompt cache | context kept between pauses | `promptCacheTtl: 1h` | `cache.keep` | IN DEFAULT |
-| Q16 | Blame of the changed lines | knows why lines are there | commit that last wrote each line | `guide/guide.whyline`, `guide.why` | EXISTS |
+| Q16 | Blame of the changed lines | knows why lines are there | commit that last wrote each line | `guide/guide.whyline`, `guide.why` | IN DEFAULT (2026-11-30: guide.whyline, on demand) |
 | Q17 | Past decisions per file | old rulings respected | notes tied to the file shown on touch | `memory.graph` (partial) | IN DEFAULT (partial, via MEMORY_SET) |
-| Q18 | Error atlas | a fixed error stays fixed | known fix shown with the error | `memory/memory.errors` | EXISTS |
-| Q19 | A file's tests shown with it | edits keep tests in mind | names the tests of a file read | NONE | NOT STARTED |
+| Q18 | Error atlas | a fixed error stays fixed | known fix shown with the error | `memory/memory.errors` | IN DEFAULT (2026-11-30: memory.errors) |
+| Q19 | A file's tests shown with it | edits keep tests in mind | names the tests of a file read | NONE | BUILT, IN DEFAULT (2026-11-30: new `kits/test/tests/tests.near`, PostToolUse on Read; selftest TESTS.NEAR OK) |
 | Q20 | Research helper before a plan | plans built on facts | a reader maps the ground first | NONE | NOT STARTED |
 
 ## Kind C: thinking (round 3)
@@ -131,12 +131,12 @@ default), NONE (nothing exists yet).
 |---|---|---|---|---|---|
 | Q21 | Higher effort | deeper answers | effort setting up | settings | NOT STARTED (check what the default sets) |
 | Q22 | Plan before multi-file work | fewer half-done changes | writes a plan first | NONE | NOT STARTED |
-| Q23 | Acceptance criteria first | "done" means done | states the check before coding | `test/lift/lift.decider` | EXISTS |
+| Q23 | Acceptance criteria first | "done" means done | states the check before coding | `test/lift/lift.decider` | IN DEFAULT (as Q10) |
 | Q24 | Compare 2-3 approaches | the better way picked | weighs options before choosing | NONE | NOT STARTED |
 | Q25 | Pre-mortem | risks seen early | asks "how would this fail?" | NONE | NOT STARTED |
 | Q26 | Explain before commit | commits that match the work | states what and why before commit | NONE | NOT STARTED |
 | Q27 | Bounded clarifying questions | right task done | asks only real choices | text (Max's rule) | ALREADY (habit) |
-| Q28 | Rejected-ideas log | dead ends not retried | `dead:` lines kept | `compact/compact.rejected`; preset text line 9 | EXISTS |
+| Q28 | Rejected-ideas log | dead ends not retried | `dead:` lines kept | `compact/compact.rejected`; preset text line 9 | IN DEFAULT (2026-11-30: compact.rejected) |
 | Q29 | Checklist before ending | nothing asked is missed | checks each asked item | preset text line 8 | TEXT ONLY |
 | Q30 | Final reply vs every asked item | complete answers | matches reply to the ask | preset text line 8 | TEXT ONLY |
 
@@ -144,13 +144,20 @@ default), NONE (nothing exists yet).
 
 | # | Idea | Max gets | Session does | Exists | Status |
 |---|---|---|---|---|---|
-| Q31 | Handoff at session end | next session starts informed | writes a handoff before cache loss | `cache/cache.handoff`, `shutdown/shutdown.stub` | EXISTS |
+| Q31 | Handoff at session end | next session starts informed | writes a handoff before cache loss | `cache/cache.handoff`, `shutdown/shutdown.stub` | IN DEFAULT (2026-11-30: cache.handoff) |
 | Q32 | State packet | resumes from facts, not a summary | packet by code at start | `packet.state` | IN DEFAULT |
 | Q33 | Rulings to long-term notes | rulings outlive the session | promotes rulings to notes | `memory.base` (partial) | IN DEFAULT (partial) |
-| Q34 | Recipes | solved tasks reused | recipe left per solved task | `memory/memory.recipes`, `recipe/recipe.bash` | EXISTS |
+| Q34 | Recipes | solved tasks reused | recipe left per solved task | `memory/memory.recipes`, `recipe/recipe.bash` | IN DEFAULT (2026-11-30: memory.recipes) |
 | Q35 | Error atlas (as Q18) | | | `memory.errors` | see Q18 |
 | Q36 | Spaced repetition of rulings | rulings stay in view | repeats at gaps 1, 2, 4, 8 | `memory.fractal` | IN DEFAULT (idea 43) |
 | Q37 | Earlier rulings at start | no re-asking | last decisions shown at start | `decide.log`, `memory.tiers` | IN DEFAULT (via MEMORY_SET) |
 | Q38 | Tracker per project | nothing redone | one tracker file per effort | this file | ALREADY (Max: mandatory) |
-| Q39 | Flaky-test history | known flakes named | keeps failures across runs | `tests/tests.lastfail` (last run only) | EXISTS (partial) |
+| Q39 | Flaky-test history | known flakes named | keeps failures across runs | `tests/tests.lastfail` (last run only) | IN DEFAULT, partial (2026-11-30: tests.lastfail; deep.check names unsteady tests) |
 | Q40 | Scheduled bench of the default | regressions caught | runs the bench on a schedule | `benchGHM.py` (not scheduled) | NONE |
+
+Built 2026-11-30 (Max: "build the list that is worth building"; "build something that run those tools"). In
+`sure-quality` now, after MEMORY_SET: CHECK_SET in `presetGHM.py` = claims.tests, claims.files, review.diff,
+lift.changed, lift.decider, tests.lastfail, memory.errors, compact.rejected, memory.recipes, cache.handoff,
+guide.whyline, tests.near, deep.check. Applied to a scratch repo: exit 0, doctor `ALIVE: 0 faults`, Stop hooks 10.
+Still open: Q8 (property tests need a library the repo does not carry), Q20-Q26 (ways of thinking; text, not
+pieces), Q21 (effort), Q29-Q30 (preset text line 8), Q40 (a scheduled bench: a recurring paid run on Max's account).

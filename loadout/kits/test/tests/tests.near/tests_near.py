@@ -1,0 +1,109 @@
+"""PostToolUse hook on Read: when a session reads a Python file, it is told once which tests cover that file.
+
+    PostToolUse (Read):  python -S -B .claude/hooks/tests_near.py
+    python tests_near.py --selftest
+
+Quality 40, idea Q19 (workshop/bench/speed-waves.md, Max 2026-11-30): a change made with its tests in view keeps
+them passing; a change made without them finds out late. A test here is a tracked test_*.py or *_test.py file that
+imports the read file's module by name (`import x`, `from x import`, `from .x import`, `from a.x import`), or a
+file whose own name is test_<module>.py. At most MAX_SHOWN are named. Silent for a test file itself, for a file no
+test covers, and for a file already shown this session (state: ghm-tests-near.json in the git folder, keyed by
+session). No tokens unless a test is found; then one line.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
+import hookkit as kit  # noqa: E402
+
+MAX_SHOWN = 5
+STATE = "ghm-tests-near.json"
+
+
+def is_test(name: str) -> bool:
+    return name.startswith("test_") or name.endswith("_test.py")
+
+
+def tests_of(top: Path, path: Path) -> list:
+    """The tracked test files that cover `path`, nearest first (fewest folders apart)."""
+    mod = path.stem
+    uses = re.compile(rf"^\s*(?:import\s+(?:[\w.]+\.)?{mod}\b|from\s+[\w.]*\.?{mod}\s+import\b)", re.M)
+    found = []
+    for rel in kit.git(top, "ls-files", "*.py").splitlines():
+        name = Path(rel).name
+        if not is_test(name) or (top / rel).resolve() == path.resolve():
+            continue
+        try:
+            text = (top / rel).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if name in (f"test_{mod}.py", f"{mod}_test.py") or uses.search(text):
+            apart = len(set(Path(rel).parent.parts) ^ set(path.resolve().relative_to(top.resolve()).parent.parts))
+            found.append((apart, rel))
+    return [rel for _, rel in sorted(found)][:MAX_SHOWN]
+
+
+def reply(ev: dict) -> dict | None:
+    if ev.get("tool_name") != "Read":
+        return None
+    ask = ev.get("tool_input") or {}
+    raw = str(ask.get("file_path") or "") if isinstance(ask, dict) else ""
+    path = Path(raw)
+    if path.suffix != ".py" or is_test(path.name) or not path.is_file():
+        return None
+    top = kit.root(ev)
+    try:
+        path.resolve().relative_to(top.resolve())
+    except ValueError:
+        return None
+    seen = kit.load(top, STATE)
+    session = str(ev.get("session_id") or "")
+    if seen.get("session") != session:
+        seen = {"session": session, "shown": []}
+    if str(path.resolve()) in seen["shown"]:
+        return None
+    seen["shown"].append(str(path.resolve()))
+    kit.save(top, STATE, seen)
+    tests = tests_of(top, path)
+    if not tests:
+        return None
+    return kit.context("PostToolUse", f"[tests.near] Tests of {path.name}: {', '.join(tests)}. "
+                                      "Run them after changing it.")
+
+
+def selftest() -> int:
+    top, bad = kit.sandbox(), []
+    files = {"pkg/calc.py": "def add(a, b):\n    return a + b\n",
+             "pkg/other.py": "X = 1\n",
+             "tests/test_math.py": "from pkg.calc import add\n",
+             "tests/test_calc.py": "import os\n",
+             "tests/test_none.py": "import pkg.other\n",
+             "notes/calc_notes.py": "from pkg.calc import add\n"}
+    for rel, text in files.items():
+        (top / rel).parent.mkdir(parents=True, exist_ok=True)
+        (top / rel).write_text(text, encoding="utf-8")
+        kit.git(top, "add", rel)
+    ev = lambda rel, s="s1": {"tool_name": "Read", "cwd": str(top), "session_id": s,  # noqa: E731
+                              "tool_input": {"file_path": str(top / rel)}}
+    got = reply(ev("pkg/calc.py"))
+    text = (got or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
+    bad += ["calc's tests not named"] * (not ("tests/test_math.py" in text and "tests/test_calc.py" in text))
+    bad += ["a non-test importer was named"] * ("calc_notes" in text)
+    bad += ["a test of another module was named"] * ("test_none" in text)
+    bad += ["shown twice in one session"] * (reply(ev("pkg/calc.py")) is not None)
+    bad += ["not shown again in a new session"] * (reply(ev("pkg/calc.py", "s2")) is None)
+    bad += ["a test file spoke"] * (reply(ev("tests/test_math.py")) is not None)
+    bad += ["a file with no tests spoke"] * (reply(ev("notes/calc_notes.py")) is not None)
+    bad += ["another tool spoke"] * (reply({**ev("pkg/other.py"), "tool_name": "Edit"}) is not None)
+    other = reply(ev("pkg/other.py", "s3"))
+    bad += ["other's test not named"] * ("test_none" not in str(other))
+    return kit.report("TESTS.NEAR", bad)
+
+
+if __name__ == "__main__":
+    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else kit.run(reply)
