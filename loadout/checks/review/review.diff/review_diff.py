@@ -32,32 +32,13 @@ STATE = "ghm-review-diff.json"
 REVIEW = re.compile(r"\breview", re.I)
 SKIP = (".json", ".jsonl", ".canvas", ".lock", ".csv")   # data and generated files: not counted
 HELPERS = ("Agent", "Task")
-# A shell command that writes a file: a redirect into a path (not /dev/null, not a 2>&1), tee, sed -i, perl -pi,
-# or Python's write_text / open(..., "w"). Sessions write code this way too (seen 2026-11-30 in a live run).
-SHELL_WRITE = re.compile(r"(?<![0-9&])>>?\s*(?!/dev/null|&)[\"']?[\w./~-]+|\btee\b|\bsed\s+-i|\bperl\s+-pi|"
-                         r"\.write_(?:text|bytes)\(|\bopen\([^)]*,\s*[\"'][wa]", re.M)
-HEREDOC = re.compile(r"<<-?\s*[\"']?(\w+)[\"']?[^\n]*\n(.*?)\n\s*\1\s*$", re.S | re.M)
+
 
 
 def written(name: str, ask: dict) -> tuple:
-    """(lines written, file) of one edit tool call; (0, "") for anything else."""
-    if name == "Edit":
-        text = str(ask.get("new_string") or "")
-    elif name == "Write":
-        text = str(ask.get("content") or "")
-    elif name == "MultiEdit":
-        text = "\n".join(str(e.get("new_string") or "") for e in ask.get("edits") or [] if isinstance(e, dict))
-    elif name == "NotebookEdit":
-        text = str(ask.get("new_source") or "")
-    elif name == "Bash":
-        command = str(ask.get("command") or "")
-        if not SHELL_WRITE.search(command):
-            return 0, ""
-        bodies = [body for _, body in HEREDOC.findall(command)]
-        return (sum(b.count("\n") + 1 for b in bodies) if bodies else 1), "(shell)"
-    else:
-        return 0, ""
-    return text.count("\n") + 1, str(ask.get("file_path") or ask.get("notebook_path") or "")
+    """(lines written, files) of one tool call; (0, []) for anything that writes nothing (kit.writes, kit.lines)."""
+    files = kit.writes(name, ask)
+    return (kit.lines(name, ask), files) if files else (0, [])
 
 
 def scan(lines: list) -> tuple:
@@ -76,10 +57,11 @@ def scan(lines: list) -> tuple:
             if name in HELPERS and REVIEW.search(str(ask.get("prompt") or "") + str(ask.get("description") or "")):
                 count, files = 0, set()
                 continue
-            got, path = written(str(name), ask if isinstance(ask, dict) else {})
-            if got and not path.lower().endswith(SKIP):
+            got, paths = written(str(name), ask if isinstance(ask, dict) else {})
+            paths = [path for path in paths if not path.lower().endswith(SKIP)]
+            if got and paths:
                 count, last = count + got, n
-                files.add(path)
+                files.update(paths)
     return count, files, last
 
 

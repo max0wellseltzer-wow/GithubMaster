@@ -25,10 +25,7 @@ import hookkit as kit  # noqa: E402
 CLAIM = re.compile(r"tests? (?:all )?pass|all tests? (?:pass|green)|all green|checks? (?:all )?pass|\bverified\b", re.I)
 RAN = re.compile(r"pytest|\btests?\b|\bcheck\b|--selftest|make check", re.I)
 EDITS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
-# A shell command that writes a file: a redirect into a path (not /dev/null, not a 2>&1), tee, sed -i, perl -pi,
-# or Python's write_text / open(..., "w"). Sessions write code this way too (seen 2026-11-30 in a live run).
-SHELL_WRITE = re.compile(r"(?<![0-9&])>>?\s*(?!/dev/null|&)[\"']?[\w./~-]+|\btee\b|\bsed\s+-i|\bperl\s+-pi|"
-                         r"\.write_(?:text|bytes)\(|\bopen\([^)]*,\s*[\"'][wa]", re.M)
+
 
 
 def scan(lines: list) -> tuple:
@@ -47,7 +44,7 @@ def scan(lines: list) -> tuple:
                 edit = n
             elif part.get("name") == "Bash":
                 command = str((part.get("input") or {}).get("command") or "")
-                if SHELL_WRITE.search(command):
+                if kit.writes("Bash", {"command": command}):
                     edit = n
                 if RAN.search(command):
                     ran = n     # a command that writes and then tests ("cat > a.py ... && pytest") backs the claim
