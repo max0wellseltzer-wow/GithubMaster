@@ -4,7 +4,7 @@
     python tests_near.py --selftest
 
 Quality 40, idea Q19 (workshop/bench/speed-waves.md, Max 2026-11-30): a change made with its tests in view keeps
-them passing; a change made without them finds out late. A test here is a tracked test_*.py or *_test.py file that
+them passing; a change made without them finds out late. A test here is a test_*.py or *_test.py file (tracked, or new and not ignored) that
 imports the read file's module by name (`import x`, `import os, x`, `from x import`, `from .x import`,
 `from a.x import`, `from . import x`, `from a import x`; a line in a docstring can match too), or a
 file whose own name is test_<module>.py. At most MAX_SHOWN are named. Silent for a test file itself, for a file no
@@ -37,7 +37,10 @@ def tests_of(top: Path, path: Path) -> list:
     uses = re.compile(rf"^\s*(?:import\s+[\w., ]*?\b(?:[\w.]+\.)?{mod}\b|from\s+[\w.]*\.?{mod}\s+import\b"
                       rf"|from\s+[\w.]+\s+import\s+[\w, ()]*\b{mod}\b)", re.M)
     found = []
-    for rel in kit.git(top, "ls-files", "*.py").splitlines():
+    # Tracked and new (untracked, not ignored) files: a session's new test file is not committed yet. A live trial
+    # (2026-11-30) wrote its tests to a new file; read tracked-only, deep.check called the logic untested.
+    listed = kit.git(top, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "*.py").split("\0")
+    for rel in sorted(set(filter(None, listed))):
         name = Path(rel).name
         if not is_test(name) or (top / rel).resolve() == path.resolve():
             continue
@@ -116,6 +119,9 @@ def selftest() -> int:
     (top / "tests/test_late.py").write_text("from pkg import late\n", encoding="utf-8")
     kit.git(top, "add", "tests/test_late.py")
     bad += ["a test written later was not named"] * ("test_late" not in str(reply(ev("pkg/late.py", "s5"))))
+    (top / "pkg/fresh.py").write_text("F = 1\n", encoding="utf-8")
+    (top / "tests/test_fresh.py").write_text("from pkg import fresh\n", encoding="utf-8")   # neither is added to git
+    bad += ["an uncommitted test file was not named"] * ("test_fresh" not in str(reply(ev("pkg/fresh.py", "s6"))))
     return kit.report("TESTS.NEAR", bad)
 
 
