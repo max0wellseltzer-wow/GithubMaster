@@ -39,7 +39,7 @@ def reply(told: dict) -> dict | None:
     if out.get("interrupted") or out.get("isImage"):
         return None
     command = str((told.get("tool_input") or {}).get("command") or "").strip()
-    lead = re.match(r"cd\s+(\S+)\s*&&\s*", command)
+    lead = re.match(r"""cd\s+("[^"]*"|'[^']*'|\S+)\s*&&\s*""", command)   # a quoted DIR may hold spaces
     run = re.sub(r"\s+2>&1$", "", command[lead.end():] if lead else command).strip()
     where = str(told.get("cwd") or (lead.group(1).strip("'\"") if lead else "."))    # Claude Code's cwd already has the cd
     if re.search(r"[|;&<>`#\n]", run.replace("2>&1", "")) or not (run in gate(where) or RUNS.match(run)):
@@ -57,13 +57,13 @@ def reply(told: dict) -> dict | None:
 
 def selftest() -> int:
     import tempfile
-    bad, tmp = [], Path(tempfile.mkdtemp())
+    bad, tmp = [], Path(tempfile.mkdtemp(prefix="with space "))   # a path with a space, as on Windows (C:\Users\Max Smith)
     (tmp / "config").mkdir()
     (tmp / "config" / "checks.txt").write_text("# list\npython -S -B check.py --all\n", encoding="utf-8")
     passing = "ok  a\n" * 40 + "GATE OK (4 checks)\n"
     ask = lambda command, stdout=passing, **more: reply({"tool_name": "Bash", "cwd": str(tmp), "tool_input": {"command": command},  # noqa: E731
                                                        "tool_response": {"stdout": stdout, "stderr": "", "interrupted": False, **more}})
-    for command in ("python -S -B check.py --all", f"cd {tmp} && python -S -B check.py --all", f"cd {tmp.name} && python -S -B check.py --all", "python -m pytest -q", "pytest tests 2>&1",
+    for command in ("python -S -B check.py --all", f'cd "{tmp}" && python -S -B check.py --all', f"cd '{tmp.name}' && python -S -B check.py --all", "python -m pytest -q", "pytest tests 2>&1",
                     "python -B x/install.py --selftest", "npm run lint", "cargo test"):
         told = ((ask(command) or {}).get("hookSpecificOutput") or {}).get("updatedToolOutput", {}).get("stdout", "")
         bad += [f"{command!r} passing was not one line"] * ("GATE OK (4 checks)" not in told or "\n" in told or "41 lines" not in told)
