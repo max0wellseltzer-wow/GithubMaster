@@ -1880,12 +1880,48 @@ def paired_selftest() -> bool:
     return hand and edge and kept and apart and false_even <= 1000 * ALPHA and false_uneven <= 1000 * ALPHA
 
 
-def rent_sides(rows: list[dict] | None = None) -> list[tuple]:
+SESSION_WRITE_S = 10      # a session's rows are written together at its end; the clock may tick between two of them
+
+
+def whole_sessions(rows: list[dict]) -> list[dict]:
+    """The rows of one session made one row. A task of several turns writes a row a turn (`phase`), all at the session's
+    end: the same repo, arm, sheet and question, each phase once, their `t` within SESSION_WRITE_S of the first (seen
+    2026-11-30: five of six rows at :18 and the sixth at :19). Their costs are summed (all_cost), and the session is
+    RIGHT only if every turn's row is. A row with no phase is a session already. Why: the turns of one session rise and
+    fall together (a session that went badly is dear in every turn), so they are one draw of the arm, not six."""
+    from datetime import datetime
+    def when(row: dict) -> float | None:
+        try:
+            return datetime.fromisoformat(str(row.get("t"))).replace(tzinfo=None).timestamp()
+        except ValueError:
+            return None
+    out, open_ = [], {}
+    for row in rows:
+        if not row.get("phase"):
+            out.append(row)
+            continue
+        key = tuple(str(row.get(k)) for k in ("sheet", "q", "model", "arm", "pieces_sha", "implements", "repo"))
+        at, phase = when(row), str(row["phase"])
+        one, began, seen = open_.get(key, (None, None, set()))
+        if one is None or phase in seen or at is None or began is None or abs(at - began) > SESSION_WRITE_S:
+            one, began, seen = {**row, "phase": None, "cost_list_usd": 0.0, "helpers_usd": 0.0, "verdict": "RIGHT"}, at, set()
+            open_[key] = (one, began, seen)
+            out.append(one)
+        seen.add(phase)
+        one["cost_list_usd"] += all_cost(row)
+        if row.get("verdict") != "RIGHT":
+            one["verdict"] = row.get("verdict")
+    return out
+
+
+def rent_sides(rows: list[dict] | None = None, sessions: bool = False) -> list[tuple]:
     """The two sides of every comparison usage.txt holds: (sheet, question, phase, model, implements) and, under it,
     (arm, the runs with the piece, the runs without it). A `<preset>~<piece>` arm stands against `<preset>` of the same
-    pieces_sha; a whole preset stands against `bare`. rent() judges each comparison alone; odds() judges them together."""
+    pieces_sha; a whole preset stands against `bare`. rent() judges each comparison alone; odds() judges them together,
+    and asks for `sessions`: each session's turns as one run (whole_sessions), with no phase in the key."""
     if rows is None:
         rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()] if USAGE.is_file() else []
+    rows = whole_sessions(rows) if sessions else rows
     groups: dict = {}
     for row in rows:
         key = (row.get("sheet"), row.get("q"), row.get("phase"), row.get("model"), bool(row.get("implements")))
@@ -1948,10 +1984,12 @@ def odds(rows: list[dict] | None = None) -> list[str]:
     same exact test (dealt_chance) takes all of a piece's questions as strata of one test. Because many pieces are
     asked at once, the calls are made by Benjamini and Hochberg's rule (1995): of the pieces called, about ODDS_RATE
     are expected to be wrong, whatever their number. Versions of a preset are counted as one preset.
+    A run is a whole session: the turns of a task of several turns are summed into one cost (whole_sessions). Until
+    2026-11-30 each turn stood as a question of its own, which counted one session's luck up to six times over.
     What it cannot mend: presets judged against the same bare runs are not separate proofs (the first line says how
     many distinct bare samples the whole presets rest on), and cost is not correctness, so the right column stays."""
     cost = lambda runs: [all_cost(r) for r in runs]  # noqa: E731
-    pieces, bares, sides = {}, set(), rent_sides(rows)
+    pieces, bares, sides = {}, set(), rent_sides(rows, sessions=True)
     for key, pairs in sides:
         for arm, whole, without in pairs:
             pieces.setdefault(arm.partition("@")[0], []).append((key, whole, without))
@@ -1983,16 +2021,25 @@ def odds(rows: list[dict] | None = None) -> list[str]:
 def odds_selftest() -> bool:
     """Made-up runs on eight questions of eight prices: a saving of a fifth and a cost of a quarter whose ranges overlap
     bare's on every question (four a side: the rule rent had until 2026-11-27 could call none of them), and a preset with
-    bare's own costs; the same rows give the same lines; three a side fully parted is 1 deal in 20, and overlapped is not."""
+    bare's own costs; the same rows give the same lines; three a side fully parted is 1 deal in 20, and overlapped is not.
+    And a task of six turns run twice a side, half the price in every turn: two sessions a side, so it cannot be called
+    (2 deals in 6), where twelve turns a side taken as twelve runs would have been."""
     rows, base = [], [0.85, 0.95, 1.05, 1.15]
     for price, q in enumerate("abcdefgh", start=1):
         for arm, factor in (("bare", 1.0), ("saver", 0.8), ("coster", 1.25), ("nothing", 1.0)):
             rows += [{"sheet": "s", "q": q, "model": "m", "arm": arm, "cost_list_usd": price * factor * cost, "verdict": "RIGHT"}
                      for cost in base]
+    turns = [{"sheet": "t", "q": "task", "phase": str(phase), "model": "m", "arm": arm, "t": f"2026-11-30T0{run}:00:59" if phase < 6 else f"2026-11-30T0{run}:01:00", "repo": "/r",
+              "cost_list_usd": cost + run / 100, "verdict": "RIGHT" if (arm, run, phase) != ("bare", 2, 6) else "WRONG"}
+             for arm, cost in (("bare", 1.0), ("six", 0.5)) for run in (1, 2) for phase in range(1, 7)]
+    six = [line.split(" | ") for line in odds(turns) if "| six |" in line][0]       # two sessions a side, six turns each,
+    #                                                                                 the sixth row written a second after the fifth
     lines = odds(rows)
     row = {line.split(" | ")[1]: line.split(" | ") for line in lines[5:]}
     one = [line for line in rent(rows) if "| saver " in line or "| coster " in line]    # ranges overlap on every question
-    return (lines == odds(rows) and row["saver"][-1].startswith("SAVES") and row["coster"][-1].startswith("COSTS")
+    return (six[2:4] == ["1", "2 / 2"] and six[5] == "0.3333" and six[6] == "2/2 / 1/2" and six[-1].startswith("not shown yet")
+            and len(whole_sessions(turns)) == 4 and abs(whole_sessions(turns)[0]["cost_list_usd"] - 6.06) < 1e-9
+            and lines == odds(rows) and row["saver"][-1].startswith("SAVES") and row["coster"][-1].startswith("COSTS")
             and row["nothing"][-1].startswith("not shown yet") and row["nothing"][5] == "1.0000" and row["saver"][2] == "8"
             and row["saver"][3] == "32 / 32" and row["saver"][4] == "+22%" and "Of the 2 called" in lines[1]
             and len(one) == 16 and sum("| RECEIPT |" in line for line in one) == 8 and sum("| COSTS |" in line for line in one) == 8
