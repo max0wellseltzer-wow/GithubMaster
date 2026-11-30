@@ -1,0 +1,20 @@
+# The pieces the ghm-guide Claude Code plugin carries: a session that keeps its goal, its time and the owner's mood.
+# One piece per line, as a stack names it. pluginGHM.py build keeps only pieces that add hooks and nothing else;
+# a piece is in one plugin only.
+#
+# Clear answers.
+kits/guide/guide/guide.steps
+kits/guide/guide/guide.terms
+kits/watch/watch/watch.mood
+# One goal, one time box, savepoints.
+kits/limit/goal/goal.line
+kits/limit/timebox/timebox.minutes
+kits/limit/breath/breath.commit
+kits/limit/budget/budget.window
+kits/limit/budget/budget.price
+# Picked up where it was left.
+kits/watch/watch/watch.since
+kits/watch/watch/watch.todos
+kits/remember/shutdown/shutdown.stub
+kits/remember/capsule/capsule.date
+kits/remember/prompts/prompts.log
