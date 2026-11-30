@@ -435,3 +435,27 @@ Max or the integrator, in this order:
 3. Choose the next paid round from section 5: the 43 haiku lines (33 pieces and 10 presets, about $46 upper bound) first,
    the 9 sonnet lines after.
    Each line is five sessions a side on its own sheet; a line becomes a receipt only with its own runs (rule: 5 against 5).
+
+## Re-check, 2026-11-30
+
+This ticket was written on 2026-11-28 against the master of that day. The work was then ported onto a master that had changed a great deal (206 pieces against 128, other presets, a longer usage file). A second pass re-ran the free commands behind this ticket's claims on the ported branch, and a skeptic re-ran each mismatch before it was kept. Where a line below and the text above disagree, the line below is the later reading. Unless a line says FIXED, nothing above was edited.
+
+- Claim: MAP.md Decisions so far: 24 decision lines
+  Later reading: Change ticket line 18 to '9 decision lines in MAP.md Decisions so far', or name where the 24 count comes from (it is not a count of MAP.md lines).
+- Claim: MAP.md Not yet specified: a table of 26 frontier rows
+  Later reading: Change to: 'MAP.md Not yet specified: 8 bullet items; no frontier table was written.' Or write the table and cite its path.
+- Claim: receiptsGHM counts: RECEIPT 1, COSTS 2, no receipt yet 33, never run 92, total 128
+  Later reading: Add a date: 'as of 2026-11-28 (pre-port, 128 pieces): RECEIPT 1, COSTS 2, no receipt yet 33, never run 92. On 2026-11-30 the same command prints RECEIPT 1, COSTS 2, no receipt yet 74, never run 129 (206 pieces).'
+- Claim: 12 disagreements with the hand list
+  Later reading: Change to '11 disagreements as of 2026-11-30 (12 on 2026-11-28; lift.changed dropped out)'.
+- Claim: proof queue: 52 lines, 270 sessions, $67.32; 10 presets and 42 pieces; headroom sheet d4e993eb9037 chosen
+  Later reading: Date the totals: 'as of 2026-11-28: 52 lines, 270 sessions, $67.32, headroom d4e993eb9037 first. As of 2026-11-30: 60 lines, 295 sessions, $1.19; 5 preset and 55 piece lines; sheets-githubmaster 6dbc47775979 is now cheapest (47 lines).'
+- Claim: wide-exam c8fc1f123a30 sonnet: bare 7 of 10 right, median $0.4671
+  Later reading: Date the figure: 'as of 2026-11-28: bare 7 of 10 right, median $0.4671. As of 2026-11-30: bare 14 of 22 right, median $0.5348; lean-long 25 sonnet rows on this sheet.'
+- Claim: receiptsGHM ... the universe: 128 installable pieces
+  Later reading: Change to '128 installable pieces on 2026-11-28 (pre-port); 206 on 2026-11-30'.
+- Claim: usage.txt has 0 of 3457 rows with label 783ddb2e9482
+  Later reading: Change to '0 of 5192 rows (3457 rows on 2026-11-28)'.
+- Claim: MAP.md was last changed 2026-11-25
+  Later reading: Add a date: 'MAP.md was last changed 2026-11-25 (commit b585e854) before the 2026-11-28 master merge (1ac44e1f).'
+

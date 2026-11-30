@@ -220,3 +220,23 @@ Max: (a) add the `cite_check` line to `config/checks.txt` and tag the README tab
 - `python3 -B loadout/kits/test/ledger/ledger.cite/cite_check.py --usage workshop/bench/usage.txt <8 pages>` ("CITE OK", 0 tags).
 - `install.py --selftest` for tools.lean, tools.unused, tools.core, tools.connectors, skills.harness, skills.shelf, packet.handbrief, compact.indra, trim.shell, ledger.record: all OK. reads.once: no selftest; `deny.tools`, `memory.indra`, `cache.lint`, `budget.bill`, `budget.count`, `index.count`: none.
 - A mistaken `reads.once/install.py --selftest` call created a folder named `--selftest` under the kits folder in the worktree. Removed; `git status` clean before the commit.
+
+## Re-check, 2026-11-30
+
+This ticket was written on 2026-11-28 against the master of that day. The work was then ported onto a master that had changed a great deal (206 pieces against 128, other presets, a longer usage file). A second pass re-ran the free commands behind this ticket's claims on the ported branch, and a skeptic re-ran each mismatch before it was kept. Where a line below and the text above disagree, the line below is the later reading. Unless a line says FIXED, nothing above was edited.
+
+- Claim: reads.once: 'no selftest found' (Part 1 selftest list, group 7; commands-run list at line 221)
+  Later reading: Replace 'no selftest found' with: 'selftest is read_once.py --selftest (passes, 2026-11-30); install.py has none.' Low severity.
+- Claim: no selftest for memory.indra, cache.lint, budget.bill, budget.count, index.count (Part 1 selftest list; commands-run list at line 221)
+  Later reading: Replace 'no selftest' for those five pieces with their selftest name and result as of 2026-11-30 (all OK). Low severity.
+- Claim: benchGHM.py has 24 add_argument flags (Part 1 group 17 bench flags note)
+  Later reading: Change '24' to '25 (count on 2026-11-30)'. Low severity.
+- Claim: workshop/maps/PIECES.md has 128 rows (Part 1 method, line 18)
+  Later reading: Change '128 rows' to '206 rows (2026-11-30)', or add 'at the 2026-11-28 tree: 128'. Low severity.
+- Claim: workshop/bench/usage.txt holds 225 arms (Part 2 method, line 53)
+  Later reading: Change '225 arms' to '249 distinct arms in 5192 rows (2026-11-30); 225 when the screen was run'. Low severity.
+- Claim: README preset table: lean-short -40% vs bare (line 113); lean-skeleton, lean-bone, lean-talk have no figures; README has 7 figures on lines 113-116 (table rows 2b and 113-116)
+  Later reading: Add a dated note: 'README as of the 2026-11-28 screen: lean-short -40% at line 113 (race-short's figure). On 2026-11-30 README was rewritten: lean-short line 166 -52% vs bare; lean-skeleton and lean-bone now carry figures (lines 167-168); lean-talk archived (177); figure lines 166, 167, 168, 172, 178.' Medium severity.
+- Claim: Preset counts naming each piece (Part 1 table: tools.lean 167, packet.state 154, trim.pointer 163, compact.indra 33, tools.unused 1, tools.core 4)
+  Later reading: Add a dated note 'preset counts on the 2026-11-28 tree; 2026-11-30 exact-match counts: tools.lean 168, packet.state 166, trim.pointer 175, compact.indra 42, tools.unused 5, tools.core 13'. Low severity.
+

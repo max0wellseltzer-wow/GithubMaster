@@ -292,7 +292,7 @@ def main() -> int:
         print(info)
         return 0
     if sys.argv[1:2] == ["--bench"]:
-        here = HERE.parents[3] / "workshop" / "bench" / "incidents.txt"
+        here = HERE.parents[4] / "workshop" / "bench" / "incidents.txt"
         a = sys.argv[2:]
         inc = Path(a[0]) if a else here
         tr = Path(a[1]) if len(a) > 1 else Path.home() / ".claude" / "projects"

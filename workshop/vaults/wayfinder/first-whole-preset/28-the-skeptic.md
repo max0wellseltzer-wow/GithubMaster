@@ -267,3 +267,15 @@ the bench uses disagree about bare's price by about 5x, so the size of the headl
 - Data conflicts, not resolved: long-cloud 338 x-apex (usage.txt: median $0.017, 20 of 30 right) against ticket 22-the-x-stacks
   round 4 (2/3 right, $0.40). The haiku `x-stacks` long-cloud rows (1,160) have right-rates from 0.00 to 1.00 across arms.
 - `benchGHM.py` was not edited; `--map` was not run; nothing was pushed.
+
+## Re-check, 2026-11-30
+
+This ticket was written on 2026-11-28 against the master of that day. The work was then ported onto a master that had changed a great deal (206 pieces against 128, other presets, a longer usage file). A second pass re-ran the free commands behind this ticket's claims on the ported branch, and a skeptic re-ran each mismatch before it was kept. Where a line below and the text above disagree, the line below is the later reading. Unless a line says FIXED, nothing above was edited.
+
+- Claim: wide-exam c8fc, sonnet: 51 preset arms of 60 distinct, 131 runs
+  Later reading: Replace with the counts that reproduce on the stated cut, e.g. 'rows before 2026-11-28: 134 runs, 63 distinct arms', and drop the preset split unless its method is written down.
+- Claim: rtk.base holders on wide c8fc sonnet: median $0.286 (23 holders) vs $0.349 (28 non-holders), holders -18%
+  Later reading: 'rtk.base holders (rows before 2026-11-28): median $0.286 over 23 arms vs $0.349 over 31 arms, -18%' (or state the arm-matching method that gives 28).
+- Claim: long-cloud 338 x-apex median $0.017 v bare $0.030 (-43%)
+  Later reading: Change '-43%' to '-45%' (or give the medians as $0.0166 v $0.0301, -45%).
+
