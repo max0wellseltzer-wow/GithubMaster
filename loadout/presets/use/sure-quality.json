@@ -19,7 +19,29 @@
     "compact.indra",
     "subagents.base",
     "subagents.lean",
-    "run.lean"
+    "run.lean",
+    "memory.base",
+    "memory.graph",
+    "memory.tiers",
+    "memory.clock",
+    "memory.decay",
+    "memory.changelog",
+    "decide.log",
+    "compact.probe",
+    "memory.fractal",
+    "claims.tests",
+    "claims.files",
+    "review.diff",
+    "lift.changed",
+    "lift.decider",
+    "tests.lastfail",
+    "memory.errors",
+    "compact.rejected",
+    "memory.recipes",
+    "cache.handoff",
+    "guide.whyline",
+    "tests.near",
+    "deep.check"
   ],
   "env": {
     "BASH_MAX_OUTPUT_LENGTH": "12000",
@@ -50,7 +72,10 @@
     "compact.indra": "the compaction summary in indra's form (one-line core, decisions with reasons, details by pointer); ticket 20 finals: median 2% under lean-long, ranges overlap: a tie, so in by judgment (Max, 2026-11-25: \"apply all upgrades\")",
     "subagents.lean": "a helper's start is its tool list: lean-reader 5/5 right at a median 3,515 units against general-purpose 22,708 (-85%, 5 v 5, haiku, 2026-11-25)",
     "left out: CAVEMAN_DEFAULT_MODE": "measured 2026-11-24: caveman off beat every caveman mode in ticket 20's finals (36 runs), and on replies a person reads every caveman mode cost more once its load was counted (ticket 21-e3; ultracave +10%, inside noise, and it dropped the must-say fact more often)",
-    "workflow 7-9": "quality lines from workshop/vaults/languages/ (longrun.md:13 measured there; the rest the author's own); TOLL line and the PC path cut to fit 900 bytes"
+    "workflow 7-9": "quality lines from workshop/vaults/languages/ (longrun.md:13 measured there; the rest the author's own); TOLL line and the PC path cut to fit 900 bytes",
+    "memory set": "Max, 2026-11-30: \"MAKE SURE ALL 10 are utterly and completely-fully hooked up to the default preset\": the ten memory pieces of loadout/kits/remember/memory and its neighbours (packet.state was already in; memory.indra comes with memory.tiers) plus memory.fractal. Tested against sq-before-memory on compact-exam.toml and wide-exam.toml",
+    "claim checks": "Max, 2026-11-30 (quality 40, Q6): a Stop hook sends the session back once when it claims tests pass with no test run after its last edit (claims.tests), or names a created or changed file that does not exist (claims.files); review.diff (Q2): 20 or more lines written since the last independent review, and the session is sent back once to have a fresh helper review the diff",
+    "quality set": "Max, 2026-11-30, \"build the list that is worth building\" (quality 40 in workshop/bench/speed-waves.md): the pieces that already did an idea of the list. lift.changed (Q1, tests of changed files before done), lift.decider (Q10, Q23, the falsifying test named first), tests.lastfail (Q39), memory.errors (Q18), compact.rejected (Q28), memory.recipes (Q34), cache.handoff (Q31), and the on-demand tool guide.whyline (Q16). twice.diff (Q4) and mutate.flip (Q9) are run by deep.check (built 2026-11-30, Max: \"build something that run those tools\"): at a stop, the tests of changed Python files run twice and against flipped operators; tests.near (Q19, built 2026-11-30): a Python file read names its tests once"
   },
   "workflow": [
     "PRESET sure-quality (lean-long + quality)",
