@@ -10,7 +10,8 @@ A trial line is four fields split by `|`:
 
     subject   kind:spec        what is tested, e.g. `repo:.`, `repo:https://github.com/o/r@v1.2`, `claude:lean`
     probe     kind: text       what is done to it, e.g. `run: pytest -q`, `claude: Bash git push`
-    want      judge arg; ...   what must hold, all of them, e.g. `exit 0; has passed; under ms 60000; changed none`
+    want      judge arg; ...   what must hold, all of them, e.g. `exit 0; has passed; under ms 60000; changed none`;
+                               `times 20` runs the probe 20 times and every want must hold on every run
     note      free text        why the line exists (an incident, a claim, a promise)
 
 Lines with the same subject share one copy, in file order, so a line can build on the one before it. Lines
@@ -35,8 +36,14 @@ HERE = Path(__file__).resolve().parent
 KINDS = ("subjects", "probes", "judges")
 
 
+LOADED: dict = {}
+
+
 def plugin(kind: str, name: str):
-    """The plug-in module `name` from the folder `kind`, or a clear error naming the ones that exist."""
+    """The plug-in module `name` from the folder `kind`, or a clear error naming the ones that exist.
+    Loaded once per run: a trial of a thousand lines imports each plug-in once."""
+    if (kind, name) in LOADED:
+        return LOADED[kind, name]
     path = HERE / kind / f"{name}.py"
     if not re.fullmatch(r"[a-z][a-z0-9_]*", name) or not path.is_file():
         have = ", ".join(sorted(p.stem for p in (HERE / kind).glob("*.py") if not p.stem.startswith("_")))
@@ -44,6 +51,7 @@ def plugin(kind: str, name: str):
     spec = importlib.util.spec_from_file_location(f"lab_{kind}_{name}", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    LOADED[kind, name] = module
     return module
 
 
@@ -53,7 +61,8 @@ def fields(line: str) -> list[str]:
 
 
 def parse(text: str) -> list[dict]:
-    """Every trial line of a trial file, numbered as in the file."""
+    """Every trial line of a trial file, numbered as in the file. A line that cannot be read is kept, with
+    `error` set, so it is reported as an open line and the lines after it still run."""
     lines = []
     for number, raw in enumerate(text.splitlines(), 1):
         line = raw.strip()
@@ -61,7 +70,10 @@ def parse(text: str) -> list[dict]:
             continue
         parts = fields(line)
         if len(parts) < 3:
-            raise ValueError(f"line {number}: needs `subject | probe | want | note`, got: {line}")
+            lines.append({"line": number, "subject": line, "skind": "", "spec": "", "probe": "", "pkind": "",
+                          "ptext": "", "wants": [], "note": "",
+                          "error": "not a trial line: needs `subject | probe | want | note`"})
+            continue
         subject, probe, want = parts[:3]
         kind, _, spec = subject.partition(":")
         pkind, _, ptext = probe.partition(":")
@@ -72,21 +84,56 @@ def parse(text: str) -> list[dict]:
     return lines
 
 
+def repeats(wants: list[str]) -> tuple[int, list[str]]:
+    """`times N` among the wants: run the probe N times (a flaky line shows as held k of N). The rest judge."""
+    times, rest = 1, []
+    for want in wants:
+        word, _, arg = want.partition(" ")
+        if word == "times":
+            times = int(arg)
+            if not 1 <= times <= 1000:
+                raise ValueError(f"times {arg}: must be 1 to 1000")
+        else:
+            rest.append(want)
+    if not rest:
+        raise ValueError("`times` alone judges nothing: add a want such as `exit 0`")
+    return times, rest
+
+
 def trial(path: Path) -> tuple[list[dict], str]:
     """Run one trial file. Returns its rows and the report's markdown."""
     rows, copies = [], {}
     base = Path(tempfile.mkdtemp(prefix="lab-"))
     try:
         for t in parse(path.read_text(encoding="utf-8")):
-            row = {**t, "results": [], "error": ""}
+            row = {"error": "", **t, "results": []}
+            if not row["error"] and not row["wants"]:
+                row["error"] = "no want: a line must say what must hold, or it proves nothing"
+            if row["error"]:
+                row["ok"] = False
+                rows.append(row)
+                continue
             try:
                 if t["subject"] not in copies:
-                    copies[t["subject"]] = plugin("subjects", t["skind"]).make(t["spec"], base / f"s{len(copies)}")
-                seen = plugin("probes", t["pkind"]).run(copies[t["subject"]], t["ptext"])
-                for want in t["wants"]:
-                    jname, _, arg = want.partition(" ")
-                    ok, said = plugin("judges", jname).judge(seen, arg.strip())
-                    row["results"].append((want, ok, said))
+                    try:
+                        copies[t["subject"]] = plugin("subjects", t["skind"]).make(t["spec"], base / f"s{len(copies)}")
+                    except Exception as exc:             # made once: the subject's other lines fail fast, same reason
+                        copies[t["subject"]] = exc
+                if isinstance(copies[t["subject"]], Exception):
+                    exc = copies[t["subject"]]
+                    raise RuntimeError(f"subject not made: {type(exc).__name__}: {exc}")
+                times, wants = repeats(t["wants"])
+                probe, judged = plugin("probes", t["pkind"]), [plugin("judges", w.partition(" ")[0]) for w in wants]
+                runs = []                                # per run: [(want, ok, said)]
+                for _ in range(times):
+                    seen = probe.run(copies[t["subject"]], t["ptext"])
+                    runs.append([(w, *j.judge(seen, w.partition(" ")[2].strip())) for w, j in zip(wants, judged)])
+                for i, want in enumerate(wants):         # a want holds only if it held on every run
+                    bad = [run[i] for run in runs if not run[i][1]]
+                    row["results"].append(bad[0] if bad else runs[-1][i])
+                if times > 1:
+                    held = sum(all(ok for _, ok, _ in run) for run in runs)
+                    row["results"].append((f"times {times}", held == times, f"held {held} of {times}"))
             except Exception as exc:                     # a broken line is a failed line, never a stopped run
                 row["error"] = f"{type(exc).__name__}: {exc}"
             row["ok"] = not row["error"] and all(ok for _, ok, _ in row["results"])
@@ -136,6 +183,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     failed = 0
     for path in args.trials:
+        if not path.is_file():
+            print(f"{path}: no such trial file", file=sys.stderr)
+            return 2
         rows, page = trial(path)
         if args.print:
             print(page)
