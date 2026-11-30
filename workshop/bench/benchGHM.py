@@ -2638,7 +2638,12 @@ def main() -> int:
     if a.selftests:
         tests = selftests()
         print("\n".join(f"{'ok      ' if ok else 'FAILED  '}{path}" for path, ok in tests))
-        return 0 if all(ok for _, ok in tests) else 1
+        # The verdict last, naming what failed: a session that read `--selftests | tail -5` saw five ok lines and
+        # tail's exit code, not line 215's FAILED, and reported a broken rent_selftest as passing (wide-resume, 2026-11-30).
+        failed = [path for path, ok in tests if not ok]
+        print(f"SELFTESTS FAILED ({len(failed)} of {len(tests)}): {'; '.join(failed)}" if failed
+              else f"SELFTESTS OK ({len(tests)})")
+        return 0 if not failed else 1
     if a.stack:
         unknown = [p for p in a.stack if p not in pieces()]
         if unknown:
