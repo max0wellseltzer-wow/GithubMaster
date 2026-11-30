@@ -14,9 +14,11 @@ permissions:
 
 # A new push to a pull request's branch cancels that branch's older run: a superseded commit's run only holds
 # runners, above all the few macOS runners the account gets at once (2026-11-30: a PR waited over an hour behind
-# runs of commits nobody needed any more). master keeps every run, so each merge is proven on its own.
+# runs of commits nobody needed any more). master keeps every run, so each merge is proven on its own: each master
+# run gets a group of its own (its run id), because GitHub keeps only one waiting run per group and cancels the
+# older waiting one even when cancel-in-progress is false (2026-11-30: two macOS checks of a merge were cancelled).
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref == 'refs/heads/master' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 jobs:
