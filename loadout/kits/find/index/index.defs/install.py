@@ -52,15 +52,18 @@ def selftest() -> int:
         bad += ["a refused install wrote something"] * any(repo.iterdir())
     entries = defs_map.ranked(G.parent)
     names = [name for _, name, _ in entries]
-    # merge is what every installer calls; kit wraps it for hookkit installers and passes it as those grow
-    bad += [f"settings_merge's merge or kit, which every installer calls, is not ranked first of its file: "
-            f"{names[:5]}"] * ([name for _, name, file in entries if file == "loadout/settings_merge.py"][:1]
-                               not in (["merge"], ["kit"]))
+    # Every installer calls settings_merge's merge() or kit() (kit() calls merge()). Which of the two has more
+    # references moves with the repo: on 2026-11-30, merge() led in the full repo and kit() in a copy with
+    # folders hidden (an exam's copy, where the old merge-only check sent a session fixing it for 9 minutes), so the
+    # test asks for the pair, not one name, and the 300-token map must hold the leader.
+    top = [name for _, name, file in entries if file == "loadout/settings_merge.py"][:2]
+    bad += [f"settings_merge's merge and kit, which every installer calls, are not its file's top two: {top}"] * (
+        set(top) != {"merge", "kit"})
     bad += ["a name defined in three files or more was ranked"] * bool({"install", "selftest", "main"} & set(names))
     for tokens in (300, 2000):
         text = defs_map.build(G.parent, tokens)
         bad += [f"the map at {tokens} tokens ran to {len(text.encode())} bytes"] * (len(text.encode()) > tokens * defs_map.BYTES_A_TOKEN)
-    bad += ["the 300-token map does not hold merge"] * ("merge" not in defs_map.build(G.parent, 300))
+    bad += [f"the 300-token map does not hold {top[:1]}"] * (not top or top[0] not in defs_map.build(G.parent, 300))
     (repo / ".git").mkdir()
     (repo / ".claude" / "hooks").mkdir(parents=True)
     (repo / ".claude" / "hooks" / "dupes_guard.py").write_bytes((G / "guards" / "dupes" / "dupes.graph" / "dupes_guard.py").read_bytes())
