@@ -625,6 +625,7 @@ def piece_selftests(root: Path = G, limit: int = SELFTEST_LIMIT) -> list[tuple[s
                 done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
                                       encoding="utf-8", errors="replace",       # env: as the Stop gate gives it (hook_env above)
                                       env=hook_env,
+                                      stdin=subprocess.DEVNULL,   # a Stop hook's JSON on our stdin is not the selftest's (#104)
                                       timeout=limit)
                 passed, why = done.returncode == 0, f"exit {done.returncode}"
                 said = (done.stdout + done.stderr).strip().splitlines()[-25:]
