@@ -33,6 +33,10 @@ jobs:
           git config --global user.name "ci"
           git config --global user.email "ci@example.invalid"
           git config --global init.defaultBranch main
+      - name: Windows runs hooks with Git Bash, as Claude Code does (the runner's own bash is WSL, with no Linux)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Add-Content $env:GITHUB_PATH "C:\Program Files\Git\bin"
       - name: the clone guards itself as a set-up clone does (its gate in .githooks)
         run: git config core.hooksPath .githooks
       - name: every piece's own selftest

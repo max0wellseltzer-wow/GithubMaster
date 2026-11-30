@@ -78,7 +78,9 @@ def packaged(tree: Path) -> bool:
 
 def home() -> Path:
     """The GithubMaster whose tools a workspace's hooks name (the order is the docstring's)."""
-    if os.environ.get("GHM_HOME"):
+    # a GHM_HOME with no loadout/ in it is another PC's path (a committed settings.json carries the cloud's
+    # /home/user/GithubMaster to Max's PC): it is passed over, never trusted (2026-11-29)
+    if os.environ.get("GHM_HOME") and (Path(os.environ["GHM_HOME"]).expanduser() / "loadout").is_dir():
         return Path(os.environ["GHM_HOME"]).expanduser().resolve()
     pointer = DATA / "home.txt"
     if pointer.is_file() and pointer.read_text(encoding="utf-8").strip():
@@ -776,6 +778,8 @@ def main(argv: list | None = None) -> int:
             return 1
     passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "preset": "presets/presetGHM.py"}
     if word in passing:
+        if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
+            own_tools()[2].fresh_path()                      # in the registry only, until a new terminal
         code = run_tool(passing[word], *(rest or ([str(Path.cwd())] if word == "doctor" else [])))
         if word == "apply" and not code and rest and not rest[0].startswith("-") and "--plan" not in rest:
             track(Path(rest[0]))
@@ -830,9 +834,12 @@ def selftest() -> int:
     problems, real = [], DATA
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         DATA = Path(tmp) / "data"
-        os.environ.pop("GHM_HOME", None)
+        os.environ["GHM_HOME"] = str(Path(tmp) / "another-pc" / "GithubMaster")
         os.environ["GHM_OWNER"] = "Zed"
         try:
+            if home() != SOURCE:
+                problems.append(f"a GHM_HOME that does not exist here was trusted: {home()}")
+            os.environ.pop("GHM_HOME", None)
             if home() != SOURCE:
                 problems.append(f"a clone is not its own home: {home()}")
             if not any(row["name"] == "lean" and row["pieces"] for row in api("stacks", [])):

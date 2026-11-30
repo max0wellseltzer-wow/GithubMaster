@@ -212,6 +212,8 @@ PIECE = {
     "caveman.later": [7],         # caveman once a session is long
     "caveman.sub": [7, 8],        # caveman for helpers: a helper's final report in fragments
     "cave.hook": [7],             # caveman by hook: terse rule at start, full rules once a session runs long
+    "caveman.steps": [7],         # a prompt that asks how gets numbered literal steps; what only the person can do is marked
+    "caveman.style": [7],         # the Max output style: short, plain, exact, full steps when the reader must act
     "ansi.strip": [3],            # shell output without color codes and progress-bar rewrites
     "json.skeleton": [3],         # a big JSON output as its skeleton: keys, types, lengths
     "trace.frames": [3],          # a Python traceback with its own frames whole, library frames counted

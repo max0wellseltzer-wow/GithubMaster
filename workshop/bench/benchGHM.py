@@ -77,6 +77,7 @@ KINDS = ("guards", "checks", "kits")      # every kind of piece that has an inst
 INCIDENTS = Path(__file__).resolve().parent / "incidents.txt"
 EXAMS = Path(__file__).resolve().parent / "exams.txt"       # one line per exam run, appended, never edited
 COPY_SKIP = ("graphify-out", "__pycache__", ".pytest_cache", "worktrees")   # left out of an exam's copy of a repo
+# also .git/index.lock: a git commit in the repo during a round left .git/index.lock, which vanished mid-copy (2026-11-29)
 USAGE = Path(__file__).resolve().parent / "usage.txt"       # one JSON row per question per arm, appended, never edited
 # How Claude Code words each answer to a tool call. Anything else means the call ran.
 ANSWERS = [("would be a NEW package", "asked"),       # rebuild.notice's question, which a session with nobody to ask gets back as the error
@@ -615,7 +616,10 @@ def piece_selftests(root: Path = G, limit: int = SELFTEST_LIMIT) -> list[tuple[s
     # and the standalone tools beside the bench and in the vaults, each with its own selftest (their notes, wave 1)
     tools = [p for p in (*(G.parent / "workshop" / "bench").glob("*.py"), G.parent / "workshop" / "vaults" / "upkeep" / "rulings.py")
              if p.is_file() and p.name != Path(__file__).name] if root == G else []
-    for path in sorted([*root.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (root / kind).rglob("*.py"))]) + sorted(tools):
+    # and the hooks of GithubMaster's own Claude Code plugins (apps/<plugin>/hooks/): the caveman plugin's rules and hooks
+    # are held to each other there, and config/checks.txt, which only Max edits, runs this
+    plugins = sorted((G.parent / "apps").glob("*/hooks/*.py")) if root == G else []
+    for path in sorted([*root.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (root / kind).rglob("*.py"))]) + sorted(tools) + plugins:
         if "def selftest(" in path.read_text(encoding="utf-8", errors="replace"):
             try:
                 done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
@@ -630,6 +634,10 @@ def piece_selftests(root: Path = G, limit: int = SELFTEST_LIMIT) -> list[tuple[s
             out.append((rel, passed))
             if not passed:                      # why, on stderr: a CI log otherwise shows only FAILED and the name
                 print(f"--- {rel} ({why}) ---\n" + "\n".join(said), file=sys.stderr, flush=True)
+    # the names freeze at commit time: staged renames/deletes under loadout/, workshop/, .claude/ must be in config/renames.txt
+    if root == G:
+        out.append(("names freeze (staged)", subprocess.run([sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"),
+                                                            "--names-staged"], cwd=G.parent).returncode == 0))
     return out
 
 
@@ -1729,7 +1737,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             # hidden test where it lay in the repo's vault.
             hidden = {Path(p).resolve() for p in [sheet.get("_dir") or tmp, *((repo / h) for h in sheet.get("hide", []))]}
             shutil.copytree(repo, copy, ignore=lambda folder, names: {
-                n for n in names if n in COPY_SKIP or (Path(folder) / n).resolve() in hidden})
+                n for n in names if n in COPY_SKIP or n == "index.lock" or (Path(folder) / n).resolve() in hidden})
             for name, body in (q.get("files") or {}).items():      # a planted question's folder (memory_plant)
                 (copy / name).parent.mkdir(parents=True, exist_ok=True)
                 (copy / name).write_text(body, encoding="utf-8")

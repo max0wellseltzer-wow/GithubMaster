@@ -115,11 +115,15 @@ def take(line: str) -> tuple:
 
 
 # Plugins built elsewhere that the marketplace lists beside the piece plugins: apps/claude-plugin brings ghm in as
-# slash commands (/githubmaster:init, :doctor, ...). Build writes marketplace.json whole, so it must name them too.
+# slash commands (/githubmaster:init, :doctor, ...); apps/caveman-plugin is the reply style (off in this repo). Build writes marketplace.json whole, so it must name them too.
 APPS = [{"name": "githubmaster", "source": "./apps/claude-plugin",
          "description": "Set up, check, update and take out GithubMaster workspaces from inside Claude Code: /githubmaster:init, "
                         ":doctor, :apply, :ready, :usage, :update, :uninstall, :dashboard, :install.",
-         "version": "0.1.0", "category": "productivity", "homepage": "https://github.com/max0wellseltzer-wow/GithubMaster"}]
+         "version": "0.1.0", "category": "productivity", "homepage": "https://github.com/max0wellseltzer-wow/GithubMaster"},
+        {"name": "caveman", "source": "./apps/caveman-plugin",
+         "description": "GithubMaster's reply style for Max: short, plain and exact, with full numbered steps whenever he must act. "
+                        "/caveman:caveman, :off, :steps, :explain, :status.",
+         "version": "1.0.0", "category": "productivity", "homepage": "https://github.com/max0wellseltzer-wow/GithubMaster"}]
 
 
 def plugins() -> list:
@@ -150,7 +154,8 @@ def pages(only: str | None = None, say=print) -> dict:
     out[ROOT / ".claude-plugin" / "marketplace.json"] = json.dumps(
         {"name": "githubmaster", "owner": {"name": OWNER},
          "metadata": {"description": "GithubMaster's pieces as Claude Code plugins: hooks that save tokens and catch "
-                                     "mistakes in any repo, with no install step; and ghm itself as slash commands."},
+                                     "mistakes in any repo, with no install step; ghm itself as slash commands (githubmaster); "
+                                     "and caveman, GithubMaster's reply style for Max, with its switches."},
          "plugins": entries + APPS}, indent=1) + "\n"
     return out
 

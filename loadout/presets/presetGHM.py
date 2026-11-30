@@ -563,21 +563,25 @@ def selftest() -> int:
             return copy
         bad += ["lean-short differs from lean-long in more than its cache: copy lean-long's change into it"] * (
             twin(real["lean-short"]) != twin(real["lean-long"]) or real["lean-short"]["settings"].get("promptCacheTtl") != "5m")
+    # Claude Code 2.1.332 refuses a whole settings file whose skillListingBudgetFraction is 0 (it must be above 0):
+    # every other setting in it is then off too. lean-long, lean-short and lean-talk held 0 from 2026-11-25 until
+    # 2026-11-29, so their Concise style, 1h cache and the rest never applied in a workspace they were applied to.
+    bad += [f"{name}: skillListingBudgetFraction must be above 0 (0 makes Claude Code drop the whole settings file)"
+            for name, p in real.items()
+            if isinstance(p.get("settings", {}).get("skillListingBudgetFraction"), (int, float))
+            and not p["settings"]["skillListingBudgetFraction"] > 0]
     # lean-talk is lean-long plus the caveman plugin (ticket 22). It fell behind once (2026-11-28: no graphify.nomcp,
     # so the cloud setup, which applies lean-talk, left graph_serve.py with nothing running it). A change to lean-long must reach it.
     if "lean-talk" in real and "lean-long" in real:
         talk, long_ = real["lean-talk"], real["lean-long"]
-        cave = "plugins.on --on caveman@caveman"
-        # plugins.on keeps a switch already written, so lean-long's `--off caveman@caveman` must not be in lean-talk,
-        # or caveman ends switched off (found 2026-11-28, applying lean-talk to a test repo before a re-measure)
+        # 2026-11-29: GithubMaster's own caveman plugin replaced the third-party one, so lean-long's
+        # `--off caveman@caveman` stays (that plugin must stay off) and its steps hook, which caveman.steps was, is inside it.
         # lean-long's cave.hook (ticket 22-cave, Max's "I choose A") gives a terse rule by hook; lean-talk has the
         # plugin instead, so the hook is not in it (both at once would give caveman twice)
-        unoff = [p.replace(" --off caveman@caveman", "") if p.startswith("plugins.lean") else p for p in long_["pieces"]
-                 if not p.startswith("cave.hook")]
-        bad += ["lean-talk's pieces are not lean-long's (less --off caveman, less cave.hook) plus plugins.on caveman: copy lean-long's change into it"] * (
-            talk["pieces"] != unoff + [cave])
-        bad += ["lean-talk's env is not lean-long's plus CAVEMAN_DEFAULT_MODE"] * (
-            {k: v for k, v in talk["env"].items() if k != "CAVEMAN_DEFAULT_MODE"} != long_["env"])
+        cave = "plugins.on --on caveman@githubmaster"
+        bad += ["lean-talk's pieces are not lean-long's (less cave.hook) plus plugins.on caveman@githubmaster: copy lean-long's change into it"] * (
+            talk["pieces"] != [p for p in long_["pieces"] if not p.startswith("cave.hook")] + [cave])
+        bad += ["lean-talk's env is not lean-long's: copy lean-long's change into it"] * (talk["env"] != long_["env"])
         bad += ["lean-talk's settings or steps differ from lean-long's"] * (
             talk.get("settings") != long_.get("settings") or talk["workflow"][1:] != long_["workflow"][1:])
     for item in bad:

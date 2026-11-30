@@ -1,0 +1,48 @@
+# Names freeze: the renames, moves and deletes Max has agreed to. Only Max adds a line here.
+# A tracked path under loadout/, workshop/ or .claude/ cannot be moved, renamed or deleted
+# (git mv, mv, rm -r, git rm) unless the exact pair is listed, and a commit that stages such a
+# rename or delete fails its check unless it is listed. Paths are repo-relative, with forward slashes.
+# One line per allowed change:
+#   old/path -> new/path       a move or rename
+#   old/path -> (deleted)      a delete
+# A listed folder covers what is under it (old/dir -> new/dir covers old/dir/x -> new/dir/x).
+# 2026-11-29, Max: "archive losing arms: yes"
+loadout/presets/use/lean-talk.json -> loadout/presets/archive/use/lean-talk.json
+loadout/presets/use/ultra-cloud.json -> loadout/presets/archive/use/ultra-cloud.json
+loadout/presets/experiments/t20/t20-plug-madhan-reducer.json -> loadout/presets/archive/t20/t20-plug-madhan-reducer.json
+# 2026-11-30, Max (asked in chat: "May I add those 35 lines"): "Yes, add the 35". The arms master archived on 2026-11-29, before the freeze
+loadout/presets/experiments/lean-max/lean-max.json -> loadout/presets/archive/lean-max/lean-max.json
+loadout/presets/experiments/t20/t20-cave-full.json -> loadout/presets/archive/t20/t20-cave-full.json
+loadout/presets/experiments/t20/t20-cave-lite.json -> loadout/presets/archive/t20/t20-cave-lite.json
+loadout/presets/experiments/t20/t20-cave-megacave.json -> loadout/presets/archive/t20/t20-cave-megacave.json
+loadout/presets/experiments/t20/t20-compact-indra.json -> loadout/presets/archive/t20/t20-compact-indra.json
+loadout/presets/experiments/t20/t20-force-braid.json -> loadout/presets/archive/t20/t20-force-braid.json
+loadout/presets/experiments/t20/t20-force-four.json -> loadout/presets/archive/t20/t20-force-four.json
+loadout/presets/experiments/t20/t20-force-indra-corpus.json -> loadout/presets/archive/t20/t20-force-indra-corpus.json
+loadout/presets/experiments/t20/t20-force-indra.json -> loadout/presets/archive/t20/t20-force-indra.json
+loadout/presets/experiments/t20/t20-force-longrun.json -> loadout/presets/archive/t20/t20-force-longrun.json
+loadout/presets/experiments/t20/t20-force-ops-lean.json -> loadout/presets/archive/t20/t20-force-ops-lean.json
+loadout/presets/experiments/t20/t20-force-receipt-cage.json -> loadout/presets/archive/t20/t20-force-receipt-cage.json
+loadout/presets/experiments/t20/t20-force-sutra-glyph.json -> loadout/presets/archive/t20/t20-force-sutra-glyph.json
+loadout/presets/experiments/t20/t20-force-sutra-indra.json -> loadout/presets/archive/t20/t20-force-sutra-indra.json
+loadout/presets/experiments/t20/t20-force-sutra.json -> loadout/presets/archive/t20/t20-force-sutra.json
+loadout/presets/experiments/t20/t20-indra-both.json -> loadout/presets/archive/t20/t20-indra-both.json
+loadout/presets/experiments/t20/t20-list-braid.json -> loadout/presets/archive/t20/t20-list-braid.json
+loadout/presets/experiments/t20/t20-list-indra-corpus.json -> loadout/presets/archive/t20/t20-list-indra-corpus.json
+loadout/presets/experiments/t20/t20-list-indra.json -> loadout/presets/archive/t20/t20-list-indra.json
+loadout/presets/experiments/t20/t20-list-longrun.json -> loadout/presets/archive/t20/t20-list-longrun.json
+loadout/presets/experiments/t20/t20-list-ops-lean.json -> loadout/presets/archive/t20/t20-list-ops-lean.json
+loadout/presets/experiments/t20/t20-list-receipt-cage.json -> loadout/presets/archive/t20/t20-list-receipt-cage.json
+loadout/presets/experiments/t20/t20-list-sutra.json -> loadout/presets/archive/t20/t20-list-sutra.json
+loadout/presets/experiments/t20/t20-pc.json -> loadout/presets/archive/t20/t20-pc.json
+loadout/presets/experiments/t20/t20-plug-basic-memory.json -> loadout/presets/archive/t20/t20-plug-basic-memory.json
+loadout/presets/experiments/t20/t20-plug-cco.json -> loadout/presets/archive/t20/t20-plug-cco.json
+loadout/presets/experiments/t20/t20-plug-claude-mem.json -> loadout/presets/archive/t20/t20-plug-claude-mem.json
+loadout/presets/experiments/t20/t20-plug-codebase-memory.json -> loadout/presets/archive/t20/t20-plug-codebase-memory.json
+loadout/presets/experiments/t20/t20-plug-context-mode.json -> loadout/presets/archive/t20/t20-plug-context-mode.json
+loadout/presets/experiments/t20/t20-plug-llmdoc.json -> loadout/presets/archive/t20/t20-plug-llmdoc.json
+loadout/presets/experiments/t20/t20-plug-mattpocock.json -> loadout/presets/archive/t20/t20-plug-mattpocock.json
+loadout/presets/experiments/t20/t20-plug-token-reducer.json -> loadout/presets/archive/t20/t20-plug-token-reducer.json
+loadout/presets/experiments/t20/t20-plug-tokeneconomizer.json -> loadout/presets/archive/t20/t20-plug-tokeneconomizer.json
+loadout/presets/experiments/t20/t20-tokenopt.json -> loadout/presets/archive/t20/t20-tokenopt.json
+loadout/presets/experiments/x/x-cross-small-effort.json -> loadout/presets/archive/x/x-cross-small-effort.json

@@ -28,6 +28,8 @@ applyGHM.py brings a workspace up to date; this says whether it is. Installed is
                   A session start takes a settings.local.json twin out itself (untwin()), so this is told
                   only of ~/.claude/settings.json, which is never edited, or of a tracked settings.local.json
     preset        .claude/preset.txt names a preset no file under loadout/presets/ is called
+    cloud         GithubMaster in a cloud session: the setup's receipt (cloudGHM.py) is missing, names another
+                  preset than preset.txt, or lists a failed step
     tool          rtk or graphify is not installed; a commit newer than the graph changed code; git no
                   longer runs graphify's hooks; hc (herdr-core) is installed and nothing guards it
 A piece that ships no hook file (deny rules, templates, vault settings) cannot be judged from outside.
@@ -151,6 +153,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
     out += [f"twice       {event} ({matcher}) runs {name} from .claude/settings.json and from {where}"
             for event, matcher, name, where in twice(repo, parsed)]
     out += preset_fault(repo)
+    out += cloud_fault(repo) if itself else []        # the cloud setup is GithubMaster's own (cloudGHM.py)
     if "rtk_guard.py" in wired and not (shutil.which("rtk") and "rtk hook claude" in wired):
         out.append("tool        RTK is off: rtk is not installed, or `rtk hook claude` is not among the hooks")
     if shutil.which("hc") and "herdr_guard.py" not in wired:
@@ -494,6 +497,29 @@ def preset_fault(repo: Path) -> list[str]:
         return [f"preset      .claude/preset.txt names {name[0].strip()}: {error}. No apply of it can run"]
 
 
+def cloud_fault(repo: Path, remote: bool | None = None) -> list[str]:
+    """In a cloud session (CLAUDE_CODE_REMOTE=true), what the setup's receipt says (cloudGHM.py writes it in the
+    repo's git folder): no receipt means the environment's setup script never ran cloudGHM.py; a preset other than
+    the one .claude/preset.txt names, or a step that failed, is told too. Until 2026-11-28 the setup failed or fell
+    back without a word, and sessions ran the wrong preset for days."""
+    remote = os.environ.get("CLAUDE_CODE_REMOTE") == "true" if remote is None else remote
+    folder = shared(repo)
+    if not remote or not folder:
+        return []
+    try:
+        got = json.loads((folder / "cloudGHM.json").read_text(encoding="utf-8"))
+    except OSError:
+        return ["cloud       the cloud setup left no receipt: the environment's setup script did not run loadout/cloudGHM.py. "
+                "Its one line is in cloudGHM.py's docstring"]
+    except ValueError:
+        return ["cloud       the cloud setup's receipt (.git/cloudGHM.json) does not parse"]
+    record = Path(repo) / ".claude" / "preset.txt"
+    named = (record.read_text(encoding="utf-8", errors="replace").splitlines() or [""])[0].strip() if record.is_file() else ""
+    out = [f"cloud       the cloud setup applied {got.get('preset')}, and .claude/preset.txt names {named}: {got.get('told', '')}"[:300]
+           ] if named and got.get("preset") != named else []
+    return out + [f"cloud       the cloud setup failed a step: {step}" for step in got.get("failed") or []]
+
+
 def ties() -> list[tuple]:
     """(kind, what, there?, the files that name it): every program GithubMaster runs and every path outside
     its own folder that its code names in a string it uses, read from the code, so nothing is listed by hand."""
@@ -739,6 +765,16 @@ def selftest() -> int:
         cases += [("a preset.txt that names no preset file is a fault", any(f.startswith("preset") for f in preset_fault(plain)))]
         (plain / ".claude" / "preset.txt").write_text("lean-long\n[]\n", encoding="utf-8")
         cases += [("a preset.txt that names one preset file is not", preset_fault(plain) == [])]
+        (repo / ".claude" / "preset.txt").write_text("lean-talk\n[]\n", encoding="utf-8")
+        cases += [("no cloud: the receipt is not asked for", cloud_fault(repo, remote=False) == []),
+                  ("a cloud session with no receipt is told the setup did not run", any("no receipt" in f for f in cloud_fault(repo, remote=True)))]
+        (shared(repo) / "cloudGHM.json").write_text(json.dumps({"preset": "lean-long", "told": "PRESET NOT FOUND", "failed": ["rtk (cargo)"]}), encoding="utf-8")
+        said_now = cloud_fault(repo, remote=True)
+        cases += [("a receipt with another preset than preset.txt's is told", any("applied lean-long" in f and "lean-talk" in f for f in said_now)),
+                  ("a failed setup step is told", any("rtk (cargo)" in f for f in said_now))]
+        (shared(repo) / "cloudGHM.json").write_text(json.dumps({"preset": "lean-talk", "failed": []}), encoding="utf-8")
+        cases += [("a good receipt is silent", cloud_fault(repo, remote=True) == []),
+                  ("a worktree reads its repository's receipt", cloud_fault(repo / "tree", remote=True) == [] if (repo / "tree" / ".git").exists() else True)]
         (plain / ".claude" / "preset.txt").unlink()
         (plain / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/other.py")), encoding="utf-8")
         (plain / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/loadout/kits/x/x.y/fractal.py")), encoding="utf-8")

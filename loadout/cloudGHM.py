@@ -15,7 +15,9 @@ cloud session ran lean-long without a word. A step here changes with the code it
 Steps, in order. Each one is told `ok` or `FAILED`; no step stops the next, and the script always exits 0, because a
 failing setup script stops the session from starting at all.
   1. tools: graphify with its MCP extra (uv), rtk (cargo, only if missing)
-  2. the caveman plugin's files, switched off at user level (a preset that wants it switches it on in its repos)
+  2. the caveman plugins' files, switched off at user level (a preset that wants one switches it on in its repos):
+     caveman@githubmaster (apps/caveman-plugin, from this checkout; lean-talk's) and the third-party caveman@caveman
+     (bench arms only)
   3. GithubMaster's git: its hooks folder (.githooks, made runnable), file modes ignored, generated folders
      in .git/info/exclude (each line added once: the old script added them again at every build)
   4. the preset: the one .claude/preset.txt names (the repo's record, in git). A name no preset file has is told
@@ -26,6 +28,12 @@ failing setup script stops the session from starting at all.
      the repo: on 2026-11-28 the server was registered only for <folder>, and the session had none)
   7. the doctor's untwin(): a hook settings.local.json runs that settings.json already runs is taken out. The
      setup can run older code than the session; the doctor does the same again at every session start
+  8. a receipt (.git/cloudGHM.json): the preset applied and every step that FAILED. doctorGHM --start reads it in
+     every cloud session: a missing receipt (the setup never ran this file), a preset other than preset.txt's, or
+     a failed step is told to the owner at the start, not left in a setup log nobody reads
+
+The environment's one line is the only path to this file that lives outside git. Do not move or rename this file;
+if it must move, change the environment's setup script in the same hour (a missing receipt will say so).
 """
 
 from __future__ import annotations
@@ -40,10 +48,19 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]             # the GithubMaster checkout this file is in
 LOADOUT = ROOT / "loadout"
 FALLBACK = "lean-long"
+RECEIPT = "cloudGHM.json"     # in GithubMaster's git folder: what the last setup did; doctorGHM reads it at every start
 EXCLUDE = ("graphify-out/", "__pycache__/", ".claude/worktrees/")
 CAVEMAN = [["claude", "plugin", "marketplace", "add", "JuliusBrussee/caveman"],
            ["claude", "plugin", "install", "caveman@caveman"],
            ["claude", "plugin", "disable", "caveman@caveman", "--scope", "user"]]
+
+
+def own_caveman(ghm: Path) -> list[list[str]]:
+    """GithubMaster's own caveman plugin, from this checkout's marketplace (.claude-plugin/marketplace.json), so a
+    session runs the plugin of the commit it is on, not one fetched from GitHub."""
+    return [["claude", "plugin", "marketplace", "add", str(ghm)],
+            ["claude", "plugin", "install", "caveman@githubmaster"],
+            ["claude", "plugin", "disable", "caveman@githubmaster", "--scope", "user"]]
 
 
 def preset_of(repo: Path) -> tuple[str, str]:
@@ -80,13 +97,15 @@ def steps(folder: Path) -> list[tuple[str, object]]:
     py, ghm = sys.executable or "python3", ROOT
     preset, told = preset_of(ghm)
     preset_py = str(LOADOUT / "presets" / "presetGHM.py")
-    graph_cloud = str(LOADOUT / "kits" / "graphify" / "graphify.cloud" / "install.py")
+    sys.path.insert(0, str(LOADOUT))
+    import settings_merge                               # a piece by its name: kits/graphify moved to kits/find/graphify on 2026-11-28
+    graph_cloud = str(settings_merge.find_piece("graphify.cloud") / "install.py")
     out: list[tuple[str, object]] = [
         ("graphify (uv)", ["uv", "tool", "install", "--force", "graphifyy[mcp]"]),
     ]
     if not shutil.which("rtk"):
         out.append(("rtk (cargo)", ["cargo", "install", "--git", "https://github.com/rtk-ai/rtk", "--locked", "rtk"]))
-    out += [(f"caveman plugin: {' '.join(cmd[2:4])}", cmd) for cmd in CAVEMAN]
+    out += [(f"caveman plugin: {' '.join(cmd[2:4])}", cmd) for cmd in CAVEMAN + own_caveman(ghm)]
     out += [("git hooks folder", ["git", "-C", str(ghm), "config", "core.hooksPath", ".githooks"]),
             ("git hooks runnable", lambda: [os.chmod(p, 0o755) for p in (ghm / ".githooks").glob("*") if p.is_file()]),
             ("git ignores file modes", ["git", "-C", str(ghm), "config", "core.fileMode", "false"]),
@@ -108,8 +127,23 @@ def untwin(repo: Path) -> list[str]:
     return doctorGHM.untwin(repo)
 
 
+def receipt(repo: Path, preset: str, told: str, failed: list[str], now: float) -> Path:
+    """Write what this setup did into the repo's git folder (never in git, shared by its worktrees). The doctor's
+    cloud_fault() reads it at every session start: no receipt, a preset other than preset.txt's, or a failed step
+    is told to the owner. Before this, a setup that skipped or fell back said so only in a log nobody reads."""
+    import json
+    folder = repo / ".git"
+    folder = folder if folder.is_dir() else repo
+    path = folder / RECEIPT
+    path.write_text(json.dumps({"preset": preset, "told": told, "failed": failed, "at": now}, indent=1) + "\n", encoding="utf-8")
+    return path
+
+
 def run(folder: Path, dry: bool = False) -> int:
+    import time
     os.environ["PATH"] = os.pathsep.join(["/root/.local/bin", "/root/.cargo/bin", os.environ.get("PATH", "")])
+    preset, told = preset_of(ROOT)
+    failed: list[str] = []
     for what, do in steps(folder):
         if do is None:
             print(what, flush=True)
@@ -127,6 +161,12 @@ def run(folder: Path, dry: bool = False) -> int:
         except (OSError, Exception) as error:          # a missing program, a file it cannot write: told, never fatal
             ok, said = False, [f"{type(error).__name__}: {error}"]
         print(f"{'ok' if ok else 'FAILED':11} {what}" + (f"  ({said[0][:160]})" if said else ""), flush=True)
+        failed += [what] * (not ok)
+    if not dry:
+        try:
+            receipt(ROOT, preset, told, failed, time.time())
+        except OSError as error:
+            print(f"FAILED      the receipt for the doctor: {error}", flush=True)
     return 0
 
 
@@ -155,7 +195,16 @@ def selftest() -> int:
         bad += ["the preset is not applied to the folder and to GithubMaster"] * (sum(w.startswith("preset ") and "--local" in w for w in listed) != 2)
         bad += ["graphify is not registered for GithubMaster itself"] * (not any(w == f"graphify MCP for {ROOT.name}" for w in listed))
         bad += ["the twins are not taken out last"] * (listed[-1] != "twin hooks out of settings.local.json")
-        json.dumps(listed)
+        cmds = [do for _, do in steps(Path(tmp)) if isinstance(do, list)]
+        own = [i for i, c in enumerate(cmds) if c[:3] == ["claude", "plugin", "install"] and c[3] == "caveman@githubmaster"]
+        added = [c for c in cmds if c[:4] == ["claude", "plugin", "marketplace", "add"] and Path(c[4]) == ROOT]
+        bad += ["GithubMaster's own caveman plugin is not installed from this checkout"] * (not own or not added)
+        bad += ["this checkout's marketplace does not list caveman"] * ('"./apps/caveman-plugin"' not in (ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+        ran = [arg for _, do in steps(Path(tmp)) if isinstance(do, list) for arg in do if arg.endswith(".py")]
+        bad += [f"a step runs a file that is not there: {arg}" for arg in ran if not Path(arg).is_file()]
+        bad += ["no step runs a GithubMaster file (the check above checked nothing)"] * (not ran)
+        written = json.loads(receipt(repo, "lean-long", "preset      lean-long", ["x"], 5.0).read_text(encoding="utf-8"))
+        bad += ["the receipt does not hold the preset and the failed steps"] * (written.get("preset") != "lean-long" or written.get("failed") != ["x"])
     for line in bad:
         print("  " + line, file=sys.stderr)
     print("CLOUD SETUP " + ("FAILED" if bad else "OK"))
