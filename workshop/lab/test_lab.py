@@ -315,3 +315,43 @@ def test_incidents_report_never_collides_with_INCIDENTS_md(tmp_path):
 def test_bench_subject_names_its_stacks(tmp_path):
     with pytest.raises(ValueError, match="no bench stack 'nonsense'; there are: .*project alone"):
         labGHM.plugin("subjects", "bench").make("nonsense", tmp_path / "x")
+
+
+def test_docs_probe_checks_every_committed_md(tmp_path):
+    repo = tiny_repo(tmp_path)
+    (repo / "tools").mkdir()
+    (repo / "tools" / "run.py").write_text("", encoding="utf-8")
+    (repo / "README.md").write_text("Run `python tools/run.py`, then `python tools/gone.py`.\n", encoding="utf-8")
+    (repo / "loose.md").write_text("`python tools/also_gone.py`\n", encoding="utf-8")   # not committed: not read
+    git("add", "README.md", "tools", cwd=repo)
+    git("commit", "-qm", "docs", cwd=repo)
+    rows, _ = run_lines(tmp_path,
+                        f"repo:{repo} | docs: | has ^1 problems in \\d+ \\.md files; has tools/gone.py; lacks also_gone",
+                        f"repo:{repo} | docs: none/*.md | has ^0 problems in 0 \\.md files")
+    assert oks(rows) == [True, True], rows
+
+
+def test_task_probe_is_a_contest_with_a_hidden_test(tmp_path):
+    repo = tiny_repo(tmp_path)
+    fake = tmp_path / "fakebench.py"            # the "session" writes answer.txt; a good one writes the right word
+    fake.write_text("from pathlib import Path\n"
+                    "def exam_ask(repo, task, model, build=False, implements=False):\n"
+                    "    assert build and implements\n"
+                    "    Path(repo, 'answer.txt').write_text('right' if 'good' in task else 'wrong')\n"
+                    "    return {'answer': 'done it', 'cost': 0.25, 'tokens': 900, 'seconds': 3,\n"
+                    "            'usage': {'turns': 4, 'tool_calls': 2}}\n")
+    hidden = tmp_path / "hidden.py"
+    hidden.write_text("import sys; sys.exit(open('answer.txt').read() != 'right')\n")
+    probe = labGHM.plugin("probes", "task")
+    real, probe.BENCH = probe.BENCH, fake
+    try:
+        rows, page = run_lines(
+            tmp_path,
+            f"repo:{repo}@v1 | task: a good job | is done; under cost 1; under tokens 1000 | good: the task",
+            f"repo:{repo}@v1 | run: python {hidden} | exit 0 | good: the hidden test",
+            f"repo:{repo}@side | task: a poor job | is done; under cost 0.1 | poor: the task, over budget",
+            f"repo:{repo}@side | run: python {hidden} | exit 0 | poor: the hidden test")
+    finally:
+        probe.BENCH = real
+    assert oks(rows) == [True, True, False, False], rows
+    assert ("under cost 0.1", False, "cost 0.25") in rows[2]["results"]
