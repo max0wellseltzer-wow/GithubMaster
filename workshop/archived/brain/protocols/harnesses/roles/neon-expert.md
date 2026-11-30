@@ -70,10 +70,10 @@ Neon's built-in pooler (PgBouncer, transaction mode) is reached via the `-pooler
 
 ```
 # Direct connection
-postgres://user:pass@ep-cool-darkness-123456.us-east-2.aws.neon.tech/neondb
+postgres://user:[email removed]/neondb
 
 # Pooled connection (append -pooler before the region)
-postgres://user:pass@ep-cool-darkness-123456-pooler.us-east-2.aws.neon.tech/neondb
+postgres://user:[email removed]/neondb
 ```
 
 - Supports up to 10,000 pooled client connections; each pool caps at roughly 90% of the compute's `max_connections`.

@@ -777,7 +777,7 @@ class UserListViewModelTests: XCTestCase {
     
     func testViewDidLoadFetchesUsers() {
         // Given
-        let users = [User(id: 1, name: "John", email: "john@test.com", avatar: nil)]
+        let users = [User(id: 1, name: "John", email: "[email removed]", avatar: nil)]
         mockRepository.usersToReturn = users
         
         let viewDidLoad = scheduler.createHotObservable([.next(10, ())])

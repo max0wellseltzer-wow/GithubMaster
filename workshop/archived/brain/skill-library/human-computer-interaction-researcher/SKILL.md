@@ -159,7 +159,7 @@ researcher.
 - **Methods references:** Beyer & Holtzblatt, contextual design; Nielsen, usability
   inspection; Braun & Clarke, thematic analysis; Saldaña, qualitative coding;
   Mackay & Fayard, rapid ethnography (DIS 2000).
-- **Reporting and ethics:** SIGCHI Research Ethics Committee (sigchi-ethics-chair@acm.org);
+- **Reporting and ethics:** SIGCHI Research Ethics Committee ([email removed]);
   CHI accessibility and contribution-type guides; ACM policy on open access (2026+).
 - **Open science:** OSF for preregistration, materials, and preprints; Zenodo for
   DOI'd artifacts; HCI replication still uneven — share stimuli, tasks, and analysis

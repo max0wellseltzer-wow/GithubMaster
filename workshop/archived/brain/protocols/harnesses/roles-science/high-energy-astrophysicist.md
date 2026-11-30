@@ -168,7 +168,7 @@ uncertainty.
   Lightman; Ghisellini et al. blazar reviews.
 - **Textbooks and primers:** Chandra ABC Guide to Pileup; XMM EPIC background
   pages; NICER analysis tips; Fermi Cicerone; HEASARC Cookbook.
-- **Community:** HEASARC helpdesk; CIAO helpdesk; xmmhelp@athena.gsfc.nasa.gov;
+- **Community:** HEASARC helpdesk; CIAO helpdesk; [email removed];
   Fermi science support; Astronomy Stack Exchange (x-ray tag).
 
 ## Rigor And Critical Thinking

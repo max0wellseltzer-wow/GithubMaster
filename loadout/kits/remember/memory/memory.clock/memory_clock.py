@@ -101,7 +101,7 @@ def selftest() -> int:
         bad += ["a fact after a byte order mark was not read"] * (not any("line 1: commit" in item for item in found))
         bad += ["a fact after a list bullet was not read"] * (not any("already on line 1" in item for item in found))
         git(repo, "branch", "abcdef1")                       # planted: a branch whose name looks like a commit id
-        notes.write_text("[br] x @abcdef1\n[m] bob@abcdef1.com says so\n", encoding="utf-8")
+        notes.write_text("[br] x @abcdef1\n[m] [email removed] says so\n", encoding="utf-8")
         found = check(notes)
         bad += ["a branch name passed as a commit"] * (not any("line 1: commit" in item for item in found))
         bad += ["a mail address was read as a commit"] * (not any("line 2: [m] names no commit" in item for item in found))
