@@ -120,6 +120,16 @@
                 "timeout": 1800
               }
             ]
+          },
+          {
+            "matcher": "Edit|Write|MultiEdit",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/docs_commands.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/docs/docs.commands/docs_commands.py\"",
+                "timeout": 1800
+              }
+            ]
           }
         ],
         "SessionStart": [
