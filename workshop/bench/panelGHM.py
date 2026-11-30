@@ -62,6 +62,7 @@ PIECE = {
     "sweep.project": [9],         # check: no new file outside the layout, at the end
     "chaos.env": [9],             # finds what a command quietly depends on: time zone, locale, cwd
     "claims.tests": [9],          # 'tests pass' is not said without a test run after the last edit
+    "claims.files": [9],          # "I created x" is not said about a file that does not exist
     "conflict.markers": [9],      # no merge-conflict marker left in a tracked file
     "golden.snap": [9],           # golden snapshots of a command's output, rechecked before a session ends
     "mutate.flip": [9],           # finds logic the tests do not check, by flipping operators
@@ -83,6 +84,7 @@ PIECE = {
     "mainpush.refuse": [],        # refuses git push to main or master; a safety, not a slot
     "secrets.write": [],          # refuses a file edit that would put a secret in the repo; a safety, not a slot
     "undo.edit": [],              # copies a file aside before every Write or Edit: an undo, not a slot
+    "rescue.reflog": [],          # after a command that throws work away, the way back is said: a safety, not a slot
     # kits/find/: locate and read less
     "fractal.base": [2],          # one small card at every scale: a question costs cards, not files
     "fractal.herdr": [2],         # one subtree out, one card back: a helper reads one subtree
@@ -109,6 +111,7 @@ PIECE = {
     "firstlook.repo": [2],        # one-screen orientation to a repo: find without reading
     "gravity.fanin": [2],         # ranks code files by how many files import them
     "guide.why": [2],             # says why a file exists, from git history
+    "guide.whyline": [2],         # says why some lines of a file exist, from git blame
     "index.sessions": [2],        # a trigram index over kept transcripts: found exactly, not re-read
     "orphans.unref": [2],         # lists tracked files no other file names
     "recent.files": [2],          # a new session is shown the files touched last
@@ -250,6 +253,8 @@ PIECE = {
     "watch.retro": [],            # weekly retro on demand: a report for the owner, no hook
     "watch.rhythm": [],           # commit rhythm on demand: a report for the owner, no hook
     "watch.timeline": [],         # commit timeline on demand: a report for the owner, no hook
+    "watch.selfmood": [4],        # a session that keeps apologizing is sent back once to change approach
+    "watch.swallowed": [],        # names at start the hooks whose errors hookkit swallowed: a report, no slot
 }
 
 # environment variables and settings keys a preset sets -> slots
