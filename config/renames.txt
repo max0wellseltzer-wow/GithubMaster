@@ -1,0 +1,12 @@
+# Names freeze: the renames, moves and deletes Max has agreed to. Only Max adds a line here.
+# A tracked path under loadout/, workshop/ or .claude/ cannot be moved, renamed or deleted
+# (git mv, mv, rm -r, git rm) unless the exact pair is listed, and a commit that stages such a
+# rename or delete fails its check unless it is listed. Paths are repo-relative, with forward slashes.
+# One line per allowed change:
+#   old/path -> new/path       a move or rename
+#   old/path -> (deleted)      a delete
+# A listed folder covers what is under it (old/dir -> new/dir covers old/dir/x -> new/dir/x).
+# 2026-11-29, Max: "archive losing arms: yes"
+loadout/presets/use/lean-talk.json -> loadout/presets/archive/use/lean-talk.json
+loadout/presets/use/ultra-cloud.json -> loadout/presets/archive/use/ultra-cloud.json
+loadout/presets/experiments/t20/t20-plug-madhan-reducer.json -> loadout/presets/archive/t20/t20-plug-madhan-reducer.json
