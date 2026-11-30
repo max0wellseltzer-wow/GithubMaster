@@ -39,6 +39,7 @@ Needs Python 3.9 or newer (found as `python3`, `python` or `py -3`; the Windows 
 | sweep.pycache | after a tool | After a command runs Python, the __pycache__ it left is removed |
 | tests.flaky | after a failed tool | A failed test run is run once more; passing then, it is called flaky |
 | sweep.hookfiles | at stop, at start | Files hooks write under .claude/ stop showing in `git status` |
+| docs.commands | after a tool | A command written in a .md file is checked when the file is written |
 
 Each script's docstring is its documentation; each runs `python <script> --selftest`.
 
