@@ -19,7 +19,6 @@
     "compact.indra",
     "subagents.base",
     "subagents.lean",
-    "subagents.apex",
     "run.lean"
   ],
   "env": {
@@ -38,17 +37,26 @@
     "outputStyle": "Concise",
     "autoMemoryEnabled": false,
     "awaySummaryEnabled": false,
-    "skillListingBudgetFraction": 0
+    "skillListingBudgetFraction": 0.001
   },
   "judged": {
-    "workflow 7-9": "quality lines from workshop/vaults/languages/ (longrun.md:13 measured there; the rest the author's own); TOLL line and the PC path cut to fit 900 bytes",
-    "subagents.apex": "apex-worker, x-apex's four turns as a helper, for rare use (Max, 2026-11-29); not measured as a helper"
+    "compact.base": "a compaction's summary is told what to keep (Max's rulings word for word, what is open), so less is read again after it",
+    "subagents.base": "every subagent pays up to 4,000 bytes; it is told the card index, so it reads less than it would by grepping",
+    "CLAUDE_CODE_SUBAGENT_EFFORT": "subagents do reading (step 3), not judgment",
+    "outputStyle": "shorter replies; corrections and error output keep their full length",
+    "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more). With nobody pausing the 5-minute cache is cheaper (ticket 17: -40% against bare, this one -33%): that is lean-short",
+    "left out: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70": "compacting earlier means more compactions, and each one rebuilds the cache, the largest cost line (51-62% in task 3)",
+    "skillListingBudgetFraction": "0.001: almost no skill listing; the librarian finds skills. Not 0: Claude Code 2.1.332 refuses a settings file holding 0 and drops all of it (found 2026-11-29: Concise, the 1h cache and the rest never applied)",
+    "compact.indra": "the compaction summary in indra's form (one-line core, decisions with reasons, details by pointer); ticket 20 finals: median 2% under lean-long, ranges overlap: a tie, so in by judgment (Max, 2026-11-25: \"apply all upgrades\")",
+    "subagents.lean": "a helper's start is its tool list: lean-reader 5/5 right at a median 3,515 units against general-purpose 22,708 (-85%, 5 v 5, haiku, 2026-11-25)",
+    "left out: CAVEMAN_DEFAULT_MODE": "measured 2026-11-24: caveman off beat every caveman mode in ticket 20's finals (36 runs), and on replies a person reads every caveman mode cost more once its load was counted (ticket 21-e3; ultracave +10%, inside noise, and it dropped the must-say fact more often)",
+    "workflow 7-9": "quality lines from workshop/vaults/languages/ (longrun.md:13 measured there; the rest the author's own); TOLL line and the PC path cut to fit 900 bytes"
   },
   "workflow": [
     "PRESET sure-quality (lean-long + quality)",
     "1. Locate: `fractal.py find`, then `open`; read line ranges only.",
     "2. Batch independent calls in one message.",
-    "3. Wide reading: subagent lean-reader (edits: lean-worker). Side question: `python .claude/bin/leanp.py --read \"<q>\"`.",
+    "3. Helpers: apex-reader (read), apex-worker (edit): x-apex, a card back; others only if better (web/MCP). Side q: `python .claude/bin/leanp.py --read \"<q>\"`.",
     "4. Tests `pytest -q`: a failure is cut to evidence; grep it, don't rerun.",
     "5. New task: /clear. No model/effort switch mid-task.",
     "6. Skills: `python3 brain/skill-library/librarian/find.py <words>`; never install one.",
@@ -65,6 +73,8 @@
   ],
   "leaves_out": "helpers, memory notes, the vault, the commit gate; graphify's map at start (cards do it); graphify's MCP server (graphify.nomcp: -22% $ on a big repo, no step lost)",
   "measured": {
-    "workflow 7-9": "headroom-exam.toml, haiku, 2026-11-29 (rows in workshop/bench/usage.txt): lean-long 5 of 5 runs 6/6 checks, a run $0.130-0.189 (median $0.150); sure-quality 2 of 2 complete runs 6/6, $0.144 and $0.168. A TIE: the exam had no headroom left that day (lean-long scored 42/48 there before), so no quality gain is shown yet. Two more sure-quality runs were cut off by the harness's 1500 s wall clock after lean-long's turn, not graded"
+    "plugins.lean --off caveman@caveman --off context7@claude-plugins-official": "ticket 20 finals (sonnet, long task, 3 runs each): lean-long without them $0.684-0.752, with them (t20-pc, as on Max's PC) $0.771-0.837: ranges apart, about 8% cheaper. Neither was ever called (0 Skill, 0 MCP calls in 816 turns). Applied on Max's \"apply all upgrades\", 2026-11-25",
+    "left out: tools.lean --more": "ticket 20 race (3 runs each): $0.79-0.87 against lean-long's $0.75-0.82, no saving; the 13 app tools it denies are deferred, so their schemas were not in the start",
+    "workflow 7-9": "headroom-exam.toml, haiku, 2026-11-29 (rows in workshop/bench/usage.txt): lean-long 5 of 5 runs 6/6 checks, a run $0.130-0.189 (median $0.150); sure-quality 2 of 2 complete runs 6/6, $0.144 and $0.168. A TIE: the exam had no headroom left that day (lean-long scored 42/48 there before), so no quality gain is shown yet. Two more sure-quality runs were cut off by the harness's 1500 s wall clock after lean-long's turn, not graded. Those runs predate the skillListingBudgetFraction fix (0 made Claude Code drop the settings file), so they ran without the preset's settings"
   }
 }
