@@ -10,6 +10,8 @@ from collections import Counter
 from pathlib import Path
 
 lib_root = Path.home() / ".claude" / "skills"
+if not (lib_root / "skill-maestro" / "maestro.py").is_file():   # not installed here: the archived library beside this one
+    lib_root = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("maestro", lib_root / "skill-maestro" / "maestro.py")
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
