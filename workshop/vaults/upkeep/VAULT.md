@@ -21,7 +21,7 @@ Every command is run from the GithubMaster checkout (or a worktree of it). In Po
 | GithubMaster's own 29 checks | `python workshop/bench/checkupGHM.py` |
 | every piece's own selftest (seconds) | `python workshop/bench/benchGHM.py --selftests` |
 | every pair of pieces and every stack (slow) | `python workshop/bench/benchGHM.py` |
-| where something is, before grep or opening files | `python loadout/kits/fractal/fractal.base/fractal.py find "<words>"`, then `open "<id>"` |
+| where something is, before grep or opening files | `python loadout/kits/find/fractal/fractal.base/fractal.py find "<words>"`, then `open "<id>"` |
 | what a change would touch | `graphify affected <name>` |
 
 ## After a change: before it is committed
@@ -31,6 +31,13 @@ Every command is run from the GithubMaster checkout (or a worktree of it). In Po
 | the gate: every line of `config/checks.txt` must pass (the pre-commit hook runs the same) | `python -S -B loadout/checks/gate/gate.base/check_gate.py --run` |
 | the gate is switched on in this clone | `git config core.hooksPath .githooks` |
 | rename something everywhere it is known (shows every place; `--do` changes them) | `python loadout/renameGHM.py <old> <new>` |
+
+## Making something new
+
+| To do | Run |
+|---|---|
+| start a new piece, stack, preset, map or ticket, and get the steps that finish it | `python -B workshop/build/makeGHM.py` (folder `workshop/build/`, its README first) |
+| lint one preset | `python -B workshop/build/makeGHM.py check-preset <preset>` |
 
 ## Settings and presets
 

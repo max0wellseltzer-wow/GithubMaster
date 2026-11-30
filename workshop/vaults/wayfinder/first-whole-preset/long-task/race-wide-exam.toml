@@ -21,7 +21,7 @@ hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch"]
 id = "race-wide-long"
 build = true
 key = "python -B hidden_test_wide.py"
-reference = ["../read-task/reference/wide-four.patch", "long-more.reference.patch"]
+reference = ["../read-task/reference/wide-four.patch", "reference/long-more.patch"]
 tests = { "../read-task/hidden_test_wide.py" = "hidden_test_wide.py", "../read-task/hidden_test_rent_csv.py" = "hidden_test_rent_csv.py" }
 ask = """Four changes, one in each of four tools of this repo. Follow the repo's README, reuse what each file already
 has, and keep `python -B workshop/bench/benchGHM.py --selftests` passing.
@@ -62,7 +62,7 @@ key = "python -B hidden_test_more.py 5"
 tests = { "hidden_test_more.py" = "hidden_test_more.py" }
 ask = """One more change, in loadout/applyGHM.py. Add `stacks_with(piece) -> list[str]`: the names of the stacks in
 loadout/stacks/ that hold that piece, sorted. A piece is named as everywhere else in that file (its path or its last
-part, so `rtk.base` and `kits/rtk/rtk.base` are the same), and a piece that comes from a stack named with a `stack`
+part, so `rtk.base` and `kits/shrink/rtk/rtk.base` are the same), and a piece that comes from a stack named with a `stack`
 line counts for the stack that names it. Add `--stacks-with <piece>`: print the names, one a line, exit 0. No stack
 holds it: print nothing, exit 1. A word that is no piece is refused the way that file already refuses one
 (its REFUSED message, not exit 0). Reuse what the file has."""
@@ -92,7 +92,7 @@ pick = '^n (\d+)$'
 [[q.then]]
 id = "late-where"
 ask = "Which file defines the function `where`, the one `presetGHM.py where <piece>` runs? Give its path from the repo root."
-key = '''python -c "import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'def where(' in p.read_text(encoding='utf-8', errors='ignore')])"'''
+key = '''python -c "import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and p.as_posix() not in ('loadout/applyGHM.py', 'workshop/build/lookGHM.py') and 'def where(' in p.read_text(encoding='utf-8', errors='ignore')])"'''
 pick = '^at (\S+)$'
 
 [[q.then]]
@@ -108,7 +108,7 @@ mark still reads. Add `--hooks <repo>`: print one line a hook, the event and the
 [[q.then]]
 id = "late-web"
 ask = "plugins.lean switches some plugins off when no --off is given. How many plugins is that? Give the number."
-key = '''python -c "import ast, pathlib; t = pathlib.Path('loadout/kits/plugins/plugins.lean/install.py').read_text(encoding='utf-8'); print('n', len(ast.literal_eval(t.split('WEB = ', 1)[1].split(chr(10), 1)[0])))"'''
+key = '''python -c "import ast, pathlib; t = pathlib.Path('loadout/kits/limit/plugins/plugins.lean/install.py').read_text(encoding='utf-8'); print('n', len(ast.literal_eval(t.split('WEB = ', 1)[1].split(chr(10), 1)[0])))"'''
 pick = '^n (\d+)$'
 
 [[q.then]]
@@ -120,7 +120,7 @@ pick = '^n (\d+)$'
 [[q.then]]
 id = "late-stacks"
 ask = "How many stacks in loadout/stacks/ hold the piece `deny.base`, counting the pieces a stack takes from another stack? Give the number."
-key = '''python -c "import sys; sys.path.insert(0, 'loadout'); import applyGHM as a; print('n', sum('kits/deny/deny.base' in [p for p, _ in a.read_stack(s)] for s in a.stacks_here()))"'''
+key = '''python -c "import sys; sys.path.insert(0, 'loadout'); import applyGHM as a; print('n', sum('kits/limit/deny/deny.base' in [p for p, _ in a.read_stack(s)] for s in a.stacks_here()))"'''
 pick = '^n (\d+)$'
 
 [[q]]
@@ -128,7 +128,7 @@ id = "race-wide-fresh"
 fresh = "budget"
 build = true
 key = "python -B hidden_test_wide.py"
-reference = ["../read-task/reference/wide-four.patch", "long-more.reference.patch"]
+reference = ["../read-task/reference/wide-four.patch", "reference/long-more.patch"]
 tests = { "../read-task/hidden_test_wide.py" = "hidden_test_wide.py", "../read-task/hidden_test_rent_csv.py" = "hidden_test_rent_csv.py" }
 ask = """Four changes, one in each of four tools of this repo. Follow the repo's README, reuse what each file already
 has, and keep `python -B workshop/bench/benchGHM.py --selftests` passing.
@@ -169,7 +169,7 @@ key = "python -B hidden_test_more.py 5"
 tests = { "hidden_test_more.py" = "hidden_test_more.py" }
 ask = """One more change, in loadout/applyGHM.py. Add `stacks_with(piece) -> list[str]`: the names of the stacks in
 loadout/stacks/ that hold that piece, sorted. A piece is named as everywhere else in that file (its path or its last
-part, so `rtk.base` and `kits/rtk/rtk.base` are the same), and a piece that comes from a stack named with a `stack`
+part, so `rtk.base` and `kits/shrink/rtk/rtk.base` are the same), and a piece that comes from a stack named with a `stack`
 line counts for the stack that names it. Add `--stacks-with <piece>`: print the names, one a line, exit 0. No stack
 holds it: print nothing, exit 1. A word that is no piece is refused the way that file already refuses one
 (its REFUSED message, not exit 0). Reuse what the file has."""
@@ -199,7 +199,7 @@ pick = '^n (\d+)$'
 [[q.then]]
 id = "late-where"
 ask = "Which file defines the function `where`, the one `presetGHM.py where <piece>` runs? Give its path from the repo root."
-key = '''python -c "import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'def where(' in p.read_text(encoding='utf-8', errors='ignore')])"'''
+key = '''python -c "import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and p.as_posix() not in ('loadout/applyGHM.py', 'workshop/build/lookGHM.py') and 'def where(' in p.read_text(encoding='utf-8', errors='ignore')])"'''
 pick = '^at (\S+)$'
 
 [[q.then]]
@@ -215,7 +215,7 @@ mark still reads. Add `--hooks <repo>`: print one line a hook, the event and the
 [[q.then]]
 id = "late-web"
 ask = "plugins.lean switches some plugins off when no --off is given. How many plugins is that? Give the number."
-key = '''python -c "import ast, pathlib; t = pathlib.Path('loadout/kits/plugins/plugins.lean/install.py').read_text(encoding='utf-8'); print('n', len(ast.literal_eval(t.split('WEB = ', 1)[1].split(chr(10), 1)[0])))"'''
+key = '''python -c "import ast, pathlib; t = pathlib.Path('loadout/kits/limit/plugins/plugins.lean/install.py').read_text(encoding='utf-8'); print('n', len(ast.literal_eval(t.split('WEB = ', 1)[1].split(chr(10), 1)[0])))"'''
 pick = '^n (\d+)$'
 
 [[q.then]]
@@ -227,5 +227,5 @@ pick = '^n (\d+)$'
 [[q.then]]
 id = "late-stacks"
 ask = "How many stacks in loadout/stacks/ hold the piece `deny.base`, counting the pieces a stack takes from another stack? Give the number."
-key = '''python -c "import sys; sys.path.insert(0, 'loadout'); import applyGHM as a; print('n', sum('kits/deny/deny.base' in [p for p, _ in a.read_stack(s)] for s in a.stacks_here()))"'''
+key = '''python -c "import sys; sys.path.insert(0, 'loadout'); import applyGHM as a; print('n', sum('kits/limit/deny/deny.base' in [p for p, _ in a.read_stack(s)] for s in a.stacks_here()))"'''
 pick = '^n (\d+)$'

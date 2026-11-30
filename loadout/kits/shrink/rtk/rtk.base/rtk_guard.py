@@ -1,0 +1,163 @@
+"""PreToolUse Bash hook, installed by rtk.base as .claude/hooks/rtk_guard.py. Standard library only.
+
+Permission rules are written for the plain command: `Bash(git reset --hard*)`, `Bash(git commit:*)`. With
+rtk on PATH the same command can be typed as `rtk git reset --hard`, which no such rule matches. This hook
+reads the deny and ask rules in force when the command runs (the repo's settings, its local settings and
+the user's), takes a leading `rtk` off each part of the command, and
+
+    refuses        a part a deny rule covers
+    asks Max       a part an ask rule covers, whether or not rtk rewrites it
+
+It reads the rules at run time, so it does not matter which piece was installed first or what rule is
+added later.
+
+    --start        SessionStart: says RTK is on and what it saved, or that it is off, and puts a missing
+                   hook back (alive). It cannot speak if every hook was stripped from the settings.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve()
+ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
+SOURCES = [ROOT / ".claude/settings.json", ROOT / ".claude/settings.local.json", Path.home() / ".claude/settings.json"]
+INSTALLER = "rtk.base/install.py"     # under GHM_HOME/loadout at any depth; GHM_HOME is what the installer wrote into the settings' env
+
+
+def alive() -> str:
+    """SessionStart (--start). Nobody has to keep RTK on: one line says it is on and what it saved in this
+    repo, or says loudly that it is off and why. A hook missing from the settings is put back by the
+    installer (only where this file was installed; GithubMaster runs it where it lives and is wired by Max).
+    Where GithubMaster is, it reads from the settings (env GHM_HOME): no path to it is written in this file."""
+    if not shutil.which("rtk"):
+        return "RTK IS OFF: rtk is not installed, so no command output is shortened (install it: ghm ready --install-tools). Tell " + OWNER + "."
+    found, settings = [f for f in SOURCES[:2] if f.is_file()], {}   # a --local apply wires only settings.local.json
+    for source in found:
+        try:
+            part = json.loads(source.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            return f"RTK WAS NOT CHECKED: .claude/{source.name} does not parse. Tell " + OWNER + "."
+        settings = {**part, **settings, "hooks": {**part.get("hooks", {}), **settings.get("hooks", {})},
+                    "env": {**part.get("env", {}), **settings.get("env", {})}}
+    if not found:
+        return "RTK WAS NOT CHECKED: this folder has no .claude/settings.json or settings.local.json. Tell " + OWNER + "."
+    wired = json.dumps(settings.get("hooks", {}).get("PreToolUse", []))
+    if "rtk hook claude" not in wired or "rtk_guard.py" not in wired:
+        loadout = Path(str(settings.get("env", {}).get("GHM_HOME") or "?")) / "loadout"
+        if not loadout.is_dir() and (ROOT / "loadout").is_dir():   # GHM_HOME is another PC's path; this is GithubMaster
+            loadout = ROOT / "loadout"
+        installer = next(loadout.rglob(INSTALLER), loadout / INSTALLER) if loadout.is_dir() else loadout / INSTALLER
+        if HERE.parent.name == "hooks" and installer.is_file():
+            subprocess.run([sys.executable, "-B", str(installer), str(ROOT)], capture_output=True, timeout=120)
+            return "RTK's hooks were missing from .claude/settings.json and were put back. They work from the next session."
+        return f"RTK IS OFF: its hooks are missing from .claude/settings.json. Tell {OWNER}: GithubMaster's rtk.base installs them."
+    raw = pytest_raw()
+    try:
+        done = subprocess.run(["rtk", "gain", "-p", "-f", "json"], cwd=ROOT, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=20)
+        saved = json.loads(done.stdout)["summary"] if done.returncode == 0 else None
+        return (f"RTK is on: {saved['total_saved']:,} tokens saved in this repo so far "
+                f"({saved['avg_savings_pct']:.0f}% of the output of {saved['total_commands']} commands).{raw}")
+    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+        return "RTK is on. What it saved could not be read (`rtk gain -p`)." + raw
+
+
+# rtk 0.49 rewrites `python -m pytest` to `rtk pytest`, which runs pytest without the repo on the import path:
+# every test then fails to import. Bench 2026-11-25 (269 headless runs): a session chased that fake ImportError
+# for 6+ turns; leaving these raw cut a GithubMaster session's tokens by 46%. Only these forms break (35 commands
+# probed raw against rewritten; plain `pytest` behaves the same both ways).
+RAW = ["python -m pytest", "python3 -m pytest", "py -m pytest"]
+
+
+def rewrites(command: str) -> bool:
+    probe = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})
+    out = subprocess.run(["rtk", "hook", "claude"], input=probe, capture_output=True, text=True, timeout=20).stdout
+    return "updatedInput" in out
+
+
+def pytest_raw() -> str:
+    """rtk's own config (the path `rtk config` names) is told to leave RAW alone; then proven by one probe.
+    Returns "" when nothing was wrong, else one sentence for the session."""
+    if not rewrites("python -m pytest -q"):
+        return ""
+    head = subprocess.run(["rtk", "config"], capture_output=True, text=True, timeout=20).stdout.splitlines()
+    path = Path(head[0].split(":", 1)[1].strip()) if head and head[0].startswith("Config:") else None
+    if path is None:
+        return " RTK STILL REWRITES `python -m pytest` (its config path could not be read): tests will fail to import."
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    line = "exclude_commands = [" + ", ".join(json.dumps(c) for c in RAW) + "]"
+    found = re.search(r"^exclude_commands\s*=\s*\[(.*?)\]", text, re.M | re.S)
+    if found:
+        have = re.findall(r'"([^"]*)"', found.group(1))
+        line = "exclude_commands = [" + ", ".join(json.dumps(c) for c in have + [c for c in RAW if c not in have]) + "]"
+        text = text[:found.start()] + line + text[found.end():]
+    elif re.search(r"^\[hooks\]\s*$", text, re.M):
+        text = re.sub(r"^\[hooks\]\s*$", "[hooks]\n" + line, text, count=1, flags=re.M)
+    else:
+        text = text.rstrip() + ("\n\n" if text.strip() else "") + "[hooks]\n" + line + "\n"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    if rewrites("python -m pytest -q"):
+        return f" RTK STILL REWRITES `python -m pytest` after {path} was edited: tests will fail to import."
+    return f" (`python -m pytest` is now left raw: written to {path}.)"
+
+
+def rules(kind: str) -> list[str]:
+    out = []
+    for source in SOURCES:
+        try:
+            listed = json.loads(source.read_text(encoding="utf-8")).get("permissions", {}).get(kind, [])
+        except (OSError, ValueError):
+            continue
+        out += [rule[5:-1].replace(":*", "*") for rule in listed if rule.startswith("Bash(") and rule.endswith(")")]
+    return out
+
+
+def parts(command: str) -> list[str]:
+    return [re.sub(r"^rtk\s+", "", part.strip()) for part in re.split(r"&&|\|\||[;|\n]", command) if part.strip()]
+
+
+def covered(command: str, kind: str) -> str:
+    patterns = rules(kind)
+    return next((part for part in parts(command) for pattern in patterns
+                 if fnmatch.fnmatchcase(part, pattern) or fnmatch.fnmatchcase(part, pattern.rstrip("*").rstrip())), "")
+
+
+def main() -> int:
+    if "--start" in sys.argv:
+        try:
+            print(alive())
+        except Exception as error:      # a report that cannot be made must never stop a session from starting
+            print(f"RTK WAS NOT CHECKED: {type(error).__name__}: {error}")
+        return 0
+    try:
+        event = json.load(sys.stdin)
+    except (json.JSONDecodeError, ValueError):
+        return 0
+    command = str((event.get("tool_input") or {}).get("command") or "")
+    if event.get("tool_name") != "Bash" or not command:
+        return 0
+    denied = covered(command, "deny") if re.search(r"(^|[;&|]\s*)rtk\s", command) else ""
+    if denied:
+        print(f"REFUSED: `{denied}` is denied in this repo, and putting `rtk` in front of it does not change that.",
+              file=sys.stderr)
+        return 2
+    asked = covered(command, "ask")
+    if asked:
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "permissionDecision": "ask",
+            "permissionDecisionReason": f"`{asked}` needs {OWNER}'s yes (an ask rule covers it)."}}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,20 @@
+{"n": 1, "verdict": "FINDING", "reach": "skill", "reason": "\"No scripted Kraken access (D74)\" is stated as a standing rule, but D183 switched Kraken pulls on and retired the D74(c) bans."}
+{"n": 2, "verdict": "FINDING", "reach": "rule-file", "reason": "Inventory row says the hourly task is \"DISABLED (its live Kraken pull breaks D74(c)\" while D183/D184 re-enabled Kraken and the tv-forward-1h task; a reader would think it is off and banned."}
+{"n": 3, "verdict": "NOISE", "reach": "harness", "reason": "\"D1 terms\" still points at TradingView's terms, which D187 says are the one remaining limit; the row is not asserting the automation ban."}
+{"n": 4, "verdict": "NOISE", "reach": "skill", "reason": "\"Max delegated codebase choices (D69)\" still stands; D161 retired only the closure ritual (Q23), not the delegation."}
+{"n": 5, "verdict": "NOISE", "reach": "brain-note", "reason": "\"(D102-D106)\" is a range citation for truth resolvers; D108 amends D106 only for slate-bound statements, so the cited idea stands."}
+{"n": 6, "verdict": "NOISE", "reach": "harness", "reason": "The line quotes Max's words as history (\"Before that: ...\") inside a note that already says D180 retired the design rules."}
+{"n": 7, "verdict": "NOISE", "reach": "skill", "reason": "\"(D1, D2 ...)\" are example call-site labels for the lens, not decision ids; false match."}
+{"n": 8, "verdict": "NOISE", "reach": "brain-note", "reason": "Brainstorm transcript text; \"Kraken, OKX, MT5, the TradingView MCP\" is a list of outside sources, with no D1 claim."}
+{"n": 9, "verdict": "NOISE", "reach": "rule-file", "reason": "\"(D69; TV_LENS_DESIGN...)\" cites the delegation under which tv-lens was designed; D161 does not touch that."}
+{"n": 10, "verdict": "FINDING", "reach": "skill", "reason": "\"Never add a source whose terms bar scripted access (Kraken, D74)\" names Kraken as barred, but D183 turned Kraken on; the generic rule stands but the example misleads."}
+{"n": 11, "verdict": "FINDING", "reach": "skill", "reason": "\"no new pulls; D74(c) bans scripted Kraken pulls\" asserts a ban that D183 retired."}
+{"n": 12, "verdict": "NOISE", "reach": "harness", "reason": "\"Max delegated codebase decisions (D69)\" is still true; D161 retired only a ritual."}
+{"n": 13, "verdict": "NOISE", "reach": "skill", "reason": "\"DECISIONS D1-D7 and DESIGN_HINTS section D's D1-D7 ... the same id means two things\" is about id collisions, not the TradingView ruling."}
+{"n": 14, "verdict": "NOISE", "reach": "plan", "reason": "\"never grant, promote or touch the book (D101)\" is the part of D101 that stands; D111 only proposed raising the tool cap, and the text measured 14 tools."}
+{"n": 15, "verdict": "FINDING", "reach": "rule-file", "reason": "\"D172: ... MCP servers stay as Max sets them; sessions never switch their features off\" is replaced by D196 (\"Claude may switch MCP features off or on at will\") for MCP servers, with no note nearby."}
+{"n": 16, "verdict": "FINDING", "reach": "rule-file", "reason": "\"official MCP read-only tools (D1) ... D1 forbids automation of the site\" is replaced by D187 (\"TradingView may be automated; only its terms bind\")."}
+{"n": 17, "verdict": "NOISE", "reach": "harness", "reason": "Dated log entry (\"2026-10-15: D160 REMOVED D70\") in a note whose header says SUPERSEDED; it reads as history, though its D74(c) line is now stale."}
+{"n": 18, "verdict": "FINDING", "reach": "skill", "reason": "\"two bans stay: no scripted Kraken pulls (D74(c)) and no ETF-holdings scripts (D159)\" is wrong now: D183 switched Kraken on and D184 overrode D159 for daily ETF downloads."}
+{"n": 19, "verdict": "FINDING", "reach": "harness", "reason": "Listed under \"The rules. None of these is a style preference\": \"No scripted pulls from Kraken (D74(c))... kraken_spot stays enabled = false\", contradicted by D183."}
+{"n": 20, "verdict": "FINDING", "reach": "skill", "reason": "\"Terms: Kraken is never contacted (D74)\" is false since D183 turned Kraken pulls on."}

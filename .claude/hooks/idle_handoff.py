@@ -13,7 +13,8 @@ finish the handoff. That leaves ten minutes of cheap reads to write it in. A tim
 silence, so only the last stop's timer can speak. Measured on Max's transcripts 2026-11-23: 294 returns after an hour
 or more wrote 91,760,705 tokens again; a handoff at that point with a fresh session after it prices at 25.0% of all
 cost saved, idle compaction at 23.1% (simulated).
-Size: at SIZE tokens (270,000: where a 300,000 window was seen to compact, live) the stop is held once and the
+Size: at SIZE tokens (290,000: under where a 333,000 window compacts; a 300,000 window was seen to compact at
+271,080, 258,246 and 257,638 tokens, live: 29,000 to 42,000 under it) the stop is held once and the
 session is told the same; it is told again each 100,000 tokens later.
 The note is started by code, so nothing Max asked can be forgotten: every prompt he typed, the commits made, the
 files edited and what is uncommitted are taken from the transcript and git, above a line the session may not edit.
@@ -24,7 +25,7 @@ The sections come from Max's own harnesses: the state packet (live things only, 
 regenerates it), the branch ledger (every fork with how to re-enter it), the do-not-reopen list, the rent ledger,
 the goal-drift detector's anchor and honest ledger, the revive packets (gates with a meanwhile, non-actions, how
 far to trust the note), and the turn-closure gate.
-Where: GHM_HANDOFF_DIR if set (any folder, such as an Obsidian vault's), else the first of docs/80-sessions/handoffs,
+Where: GHM_HANDOFF_DIR if set (any folder, such as an Obsidian vault's; a relative one is read from the repo), else the first of docs/80-sessions/handoffs,
 brain/handoffs, handoffs that the repo has, else handoffs: the folders layout.project prints the newest handoff from
 when a session starts. The saving comes only if the next prompt goes to a fresh conversation (/clear).
 State: one small file per session in the system temp folder. Standard library only.
@@ -40,9 +41,19 @@ import tempfile
 import time
 from pathlib import Path
 
+# The files a tool call writes, shell writes included: kits/hookkit.py, beside this script (the installer copies it)
+# or in the source tree. Without it (an install older than 2026-11-30), the editing tools only.
+sys.path[:0] = [str(Path(__file__).resolve().parent)] + [str(p / "kits") for p in Path(__file__).resolve().parents
+                                                         if p.name == "loadout"][:1]
+try:
+    from hookkit import block_writes as _writes
+except ImportError:
+    _writes = lambda block: [str((block.get("input") or {}).get("file_path"))] * bool(  # noqa: E731
+        block.get("name") in ("Edit", "Write", "MultiEdit", "NotebookEdit") and (block.get("input") or {}).get("file_path"))
+
 WAIT = int(os.environ.get("GHM_HANDOFF_WAIT", "3000"))
 FLOOR = int(os.environ.get("GHM_HANDOFF_FLOOR", "100000"))
-SIZE = int(os.environ.get("GHM_HANDOFF_SIZE", "270000"))
+SIZE = int(os.environ.get("GHM_HANDOFF_SIZE", "290000"))
 SETTLE, STEP, QUIET, AGAIN = 20, 30, 1200, 100000    # s for the last message to land; s between looks; s a stop is its own; tokens
 KNOWN = ("docs/80-sessions/handoffs", "brain/handoffs", "handoffs")      # the folders layout.project reads the newest handoff from
 EMPTY, END = "(to write)", "<!-- end of the block written by code -->"
@@ -108,10 +119,10 @@ def session_facts(transcript: str) -> tuple[list[str], list[str], str]:
                 and not b.get("text", "").lstrip().startswith(("<", "[SYSTEM")))
         elif row.get("type") == "assistant" and isinstance(content, list):
             for block in content:
-                if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name") in ("Edit", "Write", "NotebookEdit"):
-                    name = str((block.get("input") or {}).get("file_path") or "")
-                    if name and name not in edited:
-                        edited.append(name)
+                if isinstance(block, dict) and block.get("type") == "tool_use":
+                    for name in _writes(block):
+                        if name and name not in edited:
+                            edited.append(name)
         text = text.strip()
         if text and not text.startswith(("<", "[SYSTEM", "Base directory for this skill")) and "cache.handoff:" not in text and text not in typed[-2:]:
             typed.append(text if len(text) <= 2000 else text[:2000] + f" …(+{len(text) - 2000} characters)")
@@ -154,7 +165,7 @@ def note(session: str, **facts) -> dict:
 def start(told: dict, why: str) -> Path:
     """Start the note: the block by code, then every section empty. Returns its path."""
     repo = Path(told.get("cwd") or ".")
-    where = Path(os.environ.get("GHM_HANDOFF_DIR") or next((repo / k for k in KNOWN if (repo / k).is_dir()), repo / KNOWN[-1]))
+    where = repo / (os.environ.get("GHM_HANDOFF_DIR") or next((repo / k for k in KNOWN if (repo / k).is_dir()), repo / KNOWN[-1]))
     session = re.sub(r"[^0-9a-f]", "", str(told.get("session_id") or "").lower())[:8] or "session"
     path = where / f"{time.strftime('%Y-%m-%d_%H%M')}_{session}_handoff.md"
     typed, edited, began = session_facts(told.get("transcript_path"))
@@ -245,6 +256,7 @@ def when_idle(told: dict, wait: int = WAIT, sleep=time.sleep) -> str | None:
 
 
 def selftest() -> int:
+    os.environ.pop("GHM_HANDOFF_DIR", None)      # the session's own folder must not steer the test (as in a gate)
     bad, tmp = [], Path(tempfile.mkdtemp())
     log = tmp / "t.jsonl"
     row = lambda uuid, size: json.dumps({"type": "assistant", "uuid": uuid, "message": {"usage": {"cache_read_input_tokens": size}}}) + "\n"  # noqa: E731
@@ -284,6 +296,11 @@ def selftest() -> int:
     bad += ["a conversation just over the size was not held"] * (at_stop(told) is None)
     (tmp / "docs" / "80-sessions" / "handoffs").mkdir(parents=True)
     bad += ["the repo's own handoff folder was not used"] * ("docs/80-sessions/handoffs/" not in ask(told, "x"))
+    said(told["session_id"]).unlink(missing_ok=True)
+    os.environ["GHM_HANDOFF_DIR"] = "vault/perm handoffs"
+    ask(told, "x")       # a relative folder is the repo's, whatever folder the hook runs in
+    bad += ["a relative GHM_HANDOFF_DIR was not read from the repo"] * (not list((tmp / "vault" / "perm handoffs").glob("*.md")))
+    os.environ.pop("GHM_HANDOFF_DIR")
     said(told["session_id"]).unlink(missing_ok=True)
     for item in bad:
         print("  " + item)

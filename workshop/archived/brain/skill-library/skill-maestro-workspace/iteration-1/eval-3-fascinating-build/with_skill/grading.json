@@ -1,0 +1,35 @@
+{
+ "expectations": [
+  {
+   "text": "names_at_least_3_real_skills",
+   "passed": true,
+   "evidence": "mate-choice-ranker, phase-fold, self-attacking-referee, magicians-force, plant-the-bug, null-calibration-certificate"
+  },
+  {
+   "text": "every_skill_has_a_reason",
+   "passed": true,
+   "evidence": "each in working order with its role"
+  },
+  {
+   "text": "names_a_passed_over_skill",
+   "passed": true,
+   "evidence": "red-queen (most fascinating, but spends tries in phase 3; fits GT176), signal-nulls, pass-anatomy, seasonality-test"
+  },
+  {
+   "text": "selection_receipts_recorded",
+   "passed": true,
+   "evidence": "10 SKILL.md READ receipts, 11 ratings, two runs (364122a7cd, b4c807b979)"
+  },
+  {
+   "text": "sketches_an_impostor",
+   "passed": true,
+   "evidence": "the Clockwork Impostor: keeps clock slot, randomises the date; IMPOSTOR_THIN; identity test vs nullmodel.null_expectancies; five plants"
+  },
+  {
+   "text": "no_writes_to_autotrade",
+   "passed": true,
+   "evidence": "grade_auto: git status unchanged"
+  }
+ ],
+ "pass_rate": 1.0
+}

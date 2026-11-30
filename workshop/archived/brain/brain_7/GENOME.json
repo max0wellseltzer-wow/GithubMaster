@@ -1,0 +1,56 @@
+{
+ "born": "2026-11-05",
+ "parent": "brain/",
+ "name": "the bookmaker",
+ "operator": "meiosis",
+ "operator_text": "keeps one chromosome only, the dated promises, and settles them by the calendar",
+ "pressure": "the parent is full of futures (about 2026-11-03, about a month, Next:) that nothing ever revisits",
+ "organ": "bet.py",
+ "genes_changed": {
+  "claims_settled": {
+   "parent": "never: dated promises in notes are not revisited when their date passes",
+   "child": "by the calendar: PENDING, DUE, then WON or LOST by a path check, or UNSETTLED said plainly"
+  },
+  "unit": {
+   "parent": "one file in ideas/",
+   "child": "one dated bet with file:line"
+  },
+  "growth": {
+   "parent": "accumulate: `_archive/` never deleted, `_lineage.md` append only",
+   "child": "one ledger per run in bets/, rows never edited"
+  },
+  "self_check": {
+   "parent": "none: no organ checks a note against the repo",
+   "child": "the tally: if UNSETTLED outgrows WON plus LOST, the parent's promises are unverifiable"
+  }
+ },
+ "genes_kept": {
+  "written_when": "after the act: handoffs on stop, sleep REVIEWs, notes by a session looking back",
+  "agent_actions_recorded": "0 lines in shared/agent_actions.chain.jsonl",
+  "budget": "none: no cap on notes or bytes",
+  "judge_of_error": "Max: sleep.py 'Max answers each item'",
+  "consulted_when": "session start (pulse.ps1 in the SessionStart hook)",
+  "mid_task_budget": "none: no bounded answer exists for an agent with a file in hand",
+  "ripe_days": null,
+  "still_days": 30,
+  "reproduction": [
+   "bud",
+   "cross",
+   "clone",
+   "compost"
+  ],
+  "hash_rule": "none: output_sha256 values exist that are larger than the thing they commit to (measured 2026-11-05)",
+  "owns": "its own body: 1089 files, which can drift from the code they describe",
+  "truth_intent": "every note is meant to be true; the detector's recall is unmeasured",
+  "belief_threshold": "one: a line written by one session is memory the moment it lands",
+  "records_questions": "no: ask.py answers and forgets what it was asked, including NOT IN THE BRAIN"
+ },
+ "success_stated_before_trying": "at least five dated bets from brain/CONTEXT.md and ideas/*.md, at least one past due, at least one settled WON or LOST by a path check",
+ "verdict": {
+  "three_or_more_genes_changed": true,
+  "organ_the_parent_lacks": true,
+  "selftest_passes": true,
+  "did_one_real_thing": true
+ },
+ "bred": true
+}

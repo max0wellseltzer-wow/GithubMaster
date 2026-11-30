@@ -16,7 +16,8 @@ that shows the same banner to the owner (systemMessage) and tells the session to
 until the program is there. It prints nothing while all is ready, so it costs nothing then. It runs where
 GithubMaster keeps it, as the doctor does: what a workspace needs is read from its stack record and preset.
 
---install-tools runs each missing program's command from that table, its launcher first when that is missing too
+--install-tools runs each missing program's command for this system (Windows, macOS or Linux: the table has a column
+for each) from that table, its launcher first when that is missing too
 (uv before graphify). A program with no command (hc) is told, never guessed. A program winget installs
 reaches PATH in a new terminal, not this one: it is then said to be installed, and to run again from a new one.
 
@@ -60,7 +61,25 @@ def read_table(text: str) -> tuple[dict, dict]:
     return programs, needs
 
 
+def by_system(text: str, system: str = sys.platform) -> dict:
+    """program -> its install command on this system, from the second table in loadout/README.md (program, macos,
+    linux). Windows, and an empty cell, keep the first table's command."""
+    column = {"darwin": 1}.get(system, 2 if system.startswith("linux") else 0)
+    out = {}
+    for line in text.splitlines():
+        cells = [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip())[1:-1]]
+        if column and len(cells) == 3 and cells[0] not in ("program", "") and not set(cells[0]) <= set("-"):
+            command = re.fullmatch(r"`(.+)`", cells[column])
+            if command:
+                out[cells[0]] = command.group(1).replace("\\|", "|")
+    return out
+
+
 PROGRAMS, NEEDS = read_table(TABLE.read_text(encoding="utf-8"))
+PROGRAMS = {name: (by_system(TABLE.read_text(encoding="utf-8")).get(name) or how, what, places)
+            for name, (how, what, places) in PROGRAMS.items()}
+MANAGERS = (("apt-get", ["install", "-y"]), ("dnf", ["install", "-y"]), ("pacman", ["-S", "--noconfirm"]),
+            ("zypper", ["install", "-y"]), ("apk", ["add"]))     # `pkg <name>`: whichever of these Linux has
 ME = f'python "{(G / "readyGHM.py").as_posix()}"'
 WIDTH = 78
 
@@ -68,10 +87,15 @@ WIDTH = 78
 def there(name: str) -> bool:
     """Whether a program is ready to be run here. graphify on Windows also needs the python its MCP server
     is started with (graphify.base writes that path into .mcp.json)."""
+    if name == "python":              # what every hook runs: a Windows Store stub or an old python does not count
+        found = shutil.which("python")
+        done = subprocess.run([found, "-c", "import sys; print(sys.version_info >= (3, 11))"], capture_output=True,
+                              text=True) if found else None
+        return bool(done) and done.stdout.strip() == "True"
     if name == "obsidian":
         return bool(shutil.which("obsidian")) or any(Path(place).expanduser().exists() for place in PROGRAMS[name][2])
     if name == "graphify" and os.name == "nt":
-        server = apply.settings_merge.piece(G / "kits/graphify/graphify.base/install.py").GRAPHIFY_PY
+        server = apply.settings_merge.piece(apply.settings_merge.find_piece("graphify.base") / "install.py").GRAPHIFY_PY
         return bool(shutil.which("graphify")) and server.exists()
     return bool(shutil.which(name))
 
@@ -85,7 +109,7 @@ def needs(pieces: list[str]) -> dict[str, list[str]]:
             if last == key or (key.endswith(".") and last.startswith(key)):
                 for program in programs:
                     found.setdefault(program, []).append(last)
-    found["git"] = ["every piece"] if pieces else []      # the table says git is needed by every piece
+    found["git"] = found["python"] = ["every piece"] if pieces else []      # the table: every piece needs both
     return {name: found[name] for name in PROGRAMS if found.get(name)}
 
 
@@ -136,8 +160,15 @@ def shout(gaps: dict, where: str) -> None:
 
 
 def command(name: str) -> list[str]:
-    """A program's install command as words, winget's questions answered in advance. [] when there is none."""
+    """A program's install command as words, winget's questions answered in advance and `pkg` made this Linux's
+    own package manager (with sudo when not root). [] when there is none."""
     words = shlex.split(PROGRAMS[name][0] or "")
+    if words[:1] == ["pkg"]:
+        manager = next(((tool, flags) for tool, flags in MANAGERS if shutil.which(tool)), None)
+        if not manager:
+            return []
+        root = not hasattr(os, "geteuid") or os.geteuid() == 0
+        words = (["sudo"] if not root and shutil.which("sudo") else []) + [manager[0], *manager[1], *words[1:]]
     return words + ACCEPT if words[:1] == ["winget"] else words
 
 
@@ -153,6 +184,25 @@ def order(gaps: dict) -> list[str]:
     return out
 
 
+def fresh_path() -> None:
+    """On Windows, this process's PATH made what the registry now says. winget adds a program's folder to the
+    user's PATH in the registry only, so the pieces installed next, in this same run, could not find what it had
+    just installed ("Open a new terminal"). Elsewhere the installers put programs in folders already on PATH."""
+    if os.name != "nt":
+        return
+    import winreg
+    parts = []
+    for root, key in ((winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
+                      (winreg.HKEY_CURRENT_USER, "Environment")):
+        try:
+            with winreg.OpenKey(root, key) as opened:
+                parts += os.path.expandvars(winreg.QueryValueEx(opened, "Path")[0]).split(os.pathsep)
+        except OSError:
+            pass
+    known = os.environ.get("PATH", "").split(os.pathsep)
+    os.environ["PATH"] = os.pathsep.join(known + [p for p in parts if p and p not in known])
+
+
 def install(gaps: dict, run=subprocess.run) -> list[str]:
     """Run each missing program's command, in order(). Returns a line per program to show."""
     said, names = [], order(gaps)
@@ -166,6 +216,8 @@ def install(gaps: dict, run=subprocess.run) -> list[str]:
         else:
             print(f"installing {name}: {PROGRAMS[name][0]}", flush=True)
             done = run([found or words[0], *words[1:]])
+            if done.returncode == 0:
+                fresh_path()
             said.append(f"  {name}: " + ("ready" if there(name) else
                                          "installed. Open a new terminal: this one's PATH is older" if done.returncode == 0 else
                                          f"the command failed (exit {done.returncode})"))
@@ -193,28 +245,39 @@ def selftest() -> int:
     real = there
     lineup = lambda stack, left=(): [piece for piece, _, _ in apply.lineup([stack], {}, list(left))]   # noqa: E731
     short = [piece.rsplit("/", 1)[-1] for piece in apply.installable()]
+    text = TABLE.read_text(encoding="utf-8")
+    WINDOWS, MAC, LINUX = read_table(text)[0], by_system(text, "darwin"), by_system(text, "linux")
+    real_programs = dict(PROGRAMS)
     try:
-        cases = [("lean needs git and rtk only", list(needs(lineup("lean"))) == ["git", "rtk"]),
-                 ("lean without rtk.base needs git only", list(needs(lineup("lean", ["kits/rtk/rtk.base"]))) == ["git"]),
+        PROGRAMS.update(WINDOWS)               # the winget case is read as Windows reads it, on any system
+        winget = command("rtk")[-2:] == ACCEPT
+        PROGRAMS.update(real_programs)
+        cases = [("on Windows, winget is asked nothing", winget),
+                 ("macOS and Linux each have their own command for git, uv, rtk and claude, and none is winget's",
+                  all(name in MAC and name in LINUX and "winget" not in MAC[name] + LINUX[name] for name in ("git", "uv", "rtk", "claude"))),
+                 ("an empty cell keeps the first table's command", "graphify" not in MAC and by_system(text, "win32") == {}),
+                 ("`pkg git` is this Linux's own package manager, or nothing",
+                  sys.platform != "linux" or command("git")[-1:] == ["git"] and "pkg" not in command("git") or command("git") == []),
+                 ("lean needs git, python and rtk only", list(needs(lineup("lean"))) == ["git", "python", "rtk"]),
+                 ("lean without rtk.base needs git and python only", list(needs(lineup("lean", ["kits/shrink/rtk/rtk.base"]))) == ["git", "python"]),
                  ("swarm needs graphify through uv, and hc and claude for helpers",
                   {"uv", "graphify", "hc", "claude"} <= set(needs(lineup("swarm")))),
                  ("no pieces, no programs", needs([]) == {}),
                  ("the table has every program, git first", list(PROGRAMS)[:1] == ["git"] and {"uv", "graphify", "rtk", "claude", "hc", "obsidian"} <= set(PROGRAMS)),
-                 ("a | inside a command is kept", PROGRAMS["claude"][0].endswith("install.ps1 | iex\"")),
-                 ("winget is asked nothing; another command is run as written",
-                  command("rtk")[-2:] == ACCEPT and command("graphify") == ["uv", "tool", "install", "graphifyy[mcp]"]),
+                 ("a | inside a command is kept", WINDOWS["claude"][0].endswith("install.ps1 | iex\"") and "install.sh | bash" in MAC["claude"]),
+                 ("a command that is not winget's is run as written", command("graphify") == ["uv", "tool", "install", "graphifyy[mcp]"]),
                  ("hc has no command", PROGRAMS["hc"][0] is None),
                  ("every row of NEEDS names a piece that is there",
                   all(any(s == k or (k.endswith(".") and s.startswith(k)) for s in short) for k in NEEDS))]
-        there = lambda name: name in ("git", "uv")      # noqa: E731
-        gaps = missing(["kits/rtk/rtk.base", "kits/graphify/graphify.base+map", "kits/fractal/fractal.herdr"])
+        there = lambda name: name in ("git", "uv", "python")      # noqa: E731
+        gaps = missing(["kits/shrink/rtk/rtk.base", "kits/find/graphify/graphify.base+map", "kits/find/fractal/fractal.herdr"])
         text = banner(gaps, "C:/w")
         cases += [("the banner names what is missing, what it stops and its fix", all(s in text for s in
-                   ("rtk", "rtk-ai.rtk", "graphify.base+map", "graphifyy", "hc", "by hand", "C:/w --install-tools"))),
-                  ("a program that is there is not in the banner", "astral-sh.uv" not in text and "Git.Git" not in text),
+                   ("rtk", "rtk-ai", "graphify.base+map", "graphifyy", "hc", "by hand", "C:/w --install-tools"))),
+                  ("a program that is there is not in the banner", "astral" not in text and not any(s in text for s in ("Git.Git", "xcode-select", "pkg git"))),
                   ("the band moves", banner(gaps, "x", 0) != banner(gaps, "x", 1)),
                   ("nothing missing, no banner", banner({}, "x") == "")]
-        there = lambda name: name == "git"              # noqa: E731
+        there = lambda name: name in ("git", "python")      # noqa: E731
         cases += [("a missing uv is installed before graphify", order({"graphify": ["graphify.base"]}) == ["uv", "graphify"]),
                   ("a program with no command is told, not run",
                    install({"hc": ["fractal.herdr"]}, run=lambda cmd: 1 / 0) == [f"  hc: no command to give. {PROGRAMS['hc'][1]}"])]
@@ -224,12 +287,13 @@ def selftest() -> int:
             (repo / "config" / "stack.txt").write_text("lean\n", encoding="utf-8")
             said = json.loads(start(repo) or "{}")
             cases.append(("the hook shows the owner a banner and tells the session to say so",
-                          "rtk-ai.rtk" in said.get("systemMessage", "")
+                          "rtk-ai" in said.get("systemMessage", "")
                           and "Tell" in said.get("hookSpecificOutput", {}).get("additionalContext", "")))
             there = lambda name: True                    # noqa: E731
             cases.append(("the hook says nothing when all is ready", start(repo) == ""))
     finally:
         there = real
+        PROGRAMS.update(real_programs)
     problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)

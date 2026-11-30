@@ -20,7 +20,7 @@ status: closed 2026-11-27 (written 2026-11-25 by cloud session 012R3Cna on Max's
   session, at 2x input price on a 1h cache, larger than the output it saves in a 1-3 turn exchange.
 - Gaps 21-e3 named: sonnet; a long conversation where one write serves many replies; caveman by smaller text.
 
-## What was built for this (loadout/kits/caveman/)
+## What was built for this (loadout/kits/shrink/caveman/)
 
 | piece | event | what it gives | bytes |
 |---|---|---|---|
@@ -145,7 +145,7 @@ Hence later2's reminder. Facts kept: must-say about equal in every arm (6-8 of 8
 
 ## What went into the loadout
 
-- `loadout/presets/use/lean-talk.json`: lean-long plus `plugins.on --on caveman@caveman`. lean-long is unchanged
+- `loadout/presets/archive/use/lean-talk.json` (archived 2026-11-29): lean-long plus `plugins.on --on caveman@caveman`. lean-long is unchanged
   (needs Max's yes). On Max's PC caveman is already on at user level, so there lean-long is already this.
 - `loadout/stacks/talk.txt`: the lean stack plus the plugin on.
-- The four hook pieces stay in `loadout/kits/caveman/` as stackable pieces, marked TIE: no preset uses them.
+- The four hook pieces stay in `loadout/kits/shrink/caveman/` as stackable pieces, marked TIE: no preset uses them.

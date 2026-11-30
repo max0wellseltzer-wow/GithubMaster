@@ -1,4 +1,4 @@
-"""doctorGHM, GithubMaster's doctor (GHM marks a tool that lives in GithubMaster). Says whether a workspace's pieces are present, current and running. It changes nothing, except at a session start (refresh()).
+"""doctorGHM, GithubMaster's doctor (GHM marks a tool that lives in GithubMaster). Says whether a workspace's pieces are present, current and running. It changes nothing, except at a session start (refresh(), untwin()).
 
     python <GithubMaster>/loadout/doctorGHM.py <repo> [<repo> ...]   one line per fault, exit 1 if any
     python <GithubMaster>/loadout/doctorGHM.py --start <repo>        the same for a SessionStart hook: silent when
@@ -6,7 +6,9 @@
                                                                  session when the folder already holds uncommitted
                                                                  work, which may be another session's (occupied()). It first
                                                                  puts back each hook copy git does not track that
-                                                                 differs from GithubMaster's (refresh())
+                                                                 differs from GithubMaster's (refresh()), and takes
+                                                                 out of settings.local.json each hook settings.json
+                                                                 already runs (untwin())
     python <GithubMaster>/loadout/doctorGHM.py --ties                what GithubMaster itself needs outside
                                                                  its own folder, and whether it is there
 
@@ -19,7 +21,16 @@ applyGHM.py brings a workspace up to date; this says whether it is. Installed is
     missing       a piece of a stack the workspace recorded ships a hook file that is not there. A piece the
                   workspace left out (`without` in its config/stack.txt) is not looked for; one it added is
     no limit      hooks without the time limit installers now write
-    tool          rtk or graphify is not installed; the graph is older than the last commit; git no
+    twice         one script runs twice on one event: a hook of .claude/settings.json and one of
+                  settings.local.json (or ~/.claude/settings.json) run the same file, a copy and its kit
+                  path. Both run (tested); an identical command runs once and is not told. What a start
+                  hook prints then enters every request twice (22-mine.md: 6 of 13 local hooks here).
+                  A session start takes a settings.local.json twin out itself (untwin()), so this is told
+                  only of ~/.claude/settings.json, which is never edited, or of a tracked settings.local.json
+    preset        .claude/preset.txt names a preset no file under loadout/presets/ is called
+    cloud         GithubMaster in a cloud session: the setup's receipt (cloudGHM.py) is missing, names another
+                  preset than preset.txt, or lists a failed step
+    tool          rtk or graphify is not installed; a commit newer than the graph changed code; git no
                   longer runs graphify's hooks; hc (herdr-core) is installed and nothing guards it
 A piece that ships no hook file (deny rules, templates, vault settings) cannot be judged from outside.
 
@@ -53,10 +64,18 @@ G = Path(__file__).resolve().parent        # loadout/
 sys.path.insert(0, str(G))
 import applyGHM as apply  # noqa: E402
 import readyGHM as ready  # noqa: E402
+sys.path.insert(0, str(apply.settings_merge.find_piece("graphify.base")))
+import graph_fresh as fresh  # noqa: E402
 
-BY_HAND = {"fractal_rules.py"}      # copied to be run by a person (`fractal_rules.py write`), by no hook: fractal.rules says so
+BY_HAND = {"fractal_rules.py",      # copied to be run by a person (`fractal_rules.py write`), by no hook: fractal.rules says so
+           # commands, by no hook: each installer's docstring names the command (stacks meters, memory-lab, toolbox)
+           "budget_count.py", "cache_lint.py", "changelog.py", "check_line.py", "chunk_store.py", "defs_map.py",
+           "digests.py", "recall_probe.py", "skill_cap.py", "trigram_index.py",
+           "guide_why.py", "guide_whyline.py",     # guide.why, guide.whyline: tools run on demand
+           "fractal_helper.py", "fractal_vault.py"}  # fractal.herdr, fractal.obsidian: "No hook", by their docstrings
+ELSEWHERE = {"first_bad.py": ".claude/skills/first-bad"}     # copied by its installer outside .claude/hooks/
 RENAMED = {"session_guard.py": "guards/layout/guard.py"}      # the one file an installer copies under another name
-SHIPPED = {path.name: path for path in G.glob("*/*/*/*.py")          # only files a piece's installer copies: a
+SHIPPED = {path.name: path for path in sorted(G.rglob("*.py"))     # only files a piece's installer copies, at any depth: a
            if path.name != "install.py" and (path.parent / "install.py").is_file()}  # workspace's own alive.py is not ours
 TOOLS = ("python", *ready.PROGRAMS)       # every program a piece runs: readyGHM.PROGRAMS is the one list
 TOLD = "doctor-told.json"     # in the repository's own git folder, which its worktrees share: each fault told, and when
@@ -68,6 +87,13 @@ def git(repo: Path, *asks: tuple) -> list[str]:
     runs = [subprocess.Popen(["git", "-C", str(repo), *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                              text=True, encoding="utf-8", errors="replace") for args in asks]
     return [run.communicate()[0].strip() for run in runs]
+
+
+def ours(path: Path, source: Path) -> bool:
+    """A file under a renamed copy's name is GithubMaster's copy only if it opens as the source does: another
+    kit may ship its own file under that name (brain's repo-kit writes its own session_guard.py)."""
+    first = lambda file: file.read_text(encoding="utf-8", errors="replace").lstrip().splitlines()[:1]  # noqa: E731
+    return first(path) == first(source)
 
 
 def faults(repo: Path, starting: bool = False) -> list[str]:
@@ -91,9 +117,13 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
         checkupGHM.ask()                       # its git questions are answered while the hooks below are read
     checks = repo / "config" / "checks.txt"
     # what runs a copied file: a hook, a check, a server .mcp.json starts (graph_serve.py), or a person by hand
-    runs = wired + "".join(place.read_text(encoding="utf-8", errors="replace") for place in (checks, repo / ".mcp.json") if place.is_file())
+    # settings.local.json too: a --local apply wires its hooks there only (compact_indra.py was called unrun, 2026-11-28)
+    runs = wired + "".join(place.read_text(encoding="utf-8", errors="replace")
+                           for place in (checks, repo / ".mcp.json", repo / ".claude" / "settings.local.json") if place.is_file())
     for path in sorted(hooks.glob("*.py")) if hooks.is_dir() else []:
         source = G / RENAMED[path.name] if path.name in RENAMED else SHIPPED.get(path.name)
+        if path.name in RENAMED and not ours(path, source):
+            source = None                      # the workspace's own file under the same name (brain's repo-kit one)
         if source and path.read_bytes().replace(b"\r\n", b"\n") != source.read_bytes().replace(b"\r\n", b"\n"):
             out.append(f"differs     {path.name} is not the copy GithubMaster holds ({source.relative_to(G).as_posix()})")
         whole = re.compile(r"(?<![\w.])" + re.escape(path.stem) + r"(?![\w])")     # rule_guard.py is not guard.py
@@ -104,7 +134,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
             for name in sorted(set(re.findall(r"\$CLAUDE_PROJECT_DIR/([^\"\\\s]+)", wired))) if not (repo / name).is_file()]
     for piece, _, source in apply.lineup(*apply.chosen(repo)):      # its stacks, less what it left out, plus what it added
         out += [f"missing     {path.name} ({piece}, {source})" for path in sorted((G / piece).glob("*.py"))
-                if path.name != "install.py" and not (hooks / path.name).is_file()]
+                if path.name != "install.py" and not (repo / ELSEWHERE.get(path.name, ".claude/hooks") / path.name).is_file()]
     entries = [hook for groups in parsed.get("hooks", {}).values() if isinstance(groups, list) for group in groups
                if isinstance(group, dict) and isinstance(group.get("hooks"), list) for hook in group["hooks"]]
     out += [f"broken      a hook in the settings is not a command: {str(hook)[:60]}" for hook in entries
@@ -119,6 +149,10 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
             if isinstance(hook, dict) and isinstance(hook.get("command"), str) and "timeout" not in hook]
     if bare:
         out.append(f"no limit    {len(bare)} hooks have no time limit, first: ...{bare[0]}")
+    out += [f"twice       {event} ({matcher}) runs {name} from .claude/settings.json and from {where}"
+            for event, matcher, name, where in twice(repo, parsed)]
+    out += preset_fault(repo)
+    out += cloud_fault(repo) if itself else []        # the cloud setup is GithubMaster's own (cloudGHM.py)
     if "rtk_guard.py" in wired and not (shutil.which("rtk") and "rtk hook claude" in wired):
         out.append("tool        RTK is off: rtk is not installed, or `rtk hook claude` is not among the hooks")
     if shutil.which("hc") and "herdr_guard.py" not in wired:
@@ -126,13 +160,14 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
                    "unasked (guards/herdr/herdr.verbs)")
     graph = repo / "graphify-out" / "graph.json"
     if "graph_fresh.py" in wired or graph.is_file():
-        last, hooks_at = git(repo, ("log", "-1", "--format=%ct"), ("rev-parse", "--git-path", "hooks"))
+        built = int(graph.stat().st_mtime) if graph.is_file() else 0
+        names, hooks_at = git(repo, ("log", f"--since=@{built}", *fresh.CHANGED), ("rev-parse", "--git-path", "hooks"))
         if not shutil.which("graphify"):
             out.append("tool        graphify is not installed")
         elif starting and "graph_fresh.py" in wired:
             pass                       # that hook is rebuilding it at this same session start, and says so itself
-        elif not graph.is_file() or int(last or 0) > graph.stat().st_mtime:
-            out.append("tool        the code graph is missing or older than the last commit")
+        elif not graph.is_file() or fresh.code_in(names):
+            out.append("tool        the code graph is missing, or a commit newer than it changed code")
         hook = repo / (hooks_at or ".git/hooks") / "post-commit"
         if "graphify" not in (hook.read_text(encoding="utf-8", errors="replace") if hook.is_file() else ""):
             out.append("tool        git does not run graphify's rebuild after a commit")
@@ -142,6 +177,137 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
     if itself:
         out += checkupGHM.faults()
     return out
+
+
+def hook_keys(settings: dict, skip: set = frozenset()) -> set:
+    """(event, matcher, the file or command it runs) for every hook: the file by its name, wherever it lives. A hook
+    whose (event, matcher, exact command) is in `skip` is left out: Claude Code runs an identical command once."""
+    keys = set()
+    for event, groups in (settings.get("hooks") or {}).items() if isinstance(settings, dict) else []:
+        for group in groups if isinstance(groups, list) else []:
+            for hook in (group.get("hooks") or []) if isinstance(group, dict) else []:
+                command = hook.get("command") if isinstance(hook, dict) else None
+                if isinstance(command, str) and (event, group.get("matcher") or "*", command) not in skip:
+                    file = re.search(r"([\w.+-]+\.py)\b", command)
+                    keys.add((event, group.get("matcher") or "*", file.group(1) if file else " ".join(command.split())))
+    return keys
+
+
+def exact(settings: dict) -> set:
+    """(event, matcher, command) for every hook, the command as written."""
+    return {(event, group.get("matcher") or "*", hook.get("command"))
+            for event, groups in (settings.get("hooks") or {}).items() if isinstance(settings, dict)
+            for group in (groups if isinstance(groups, list) else []) if isinstance(group, dict)
+            for hook in (group.get("hooks") or []) if isinstance(hook, dict)}
+
+
+def twice(repo: Path, parsed: dict, home: Path | None = None) -> list[tuple]:
+    """The hooks of the repo's settings.json that settings.local.json or the user's settings run again: the same
+    script by another path. An identical command is run once (tested 2026-11-25, 22-mine.md), so it is not told."""
+    mine, out = hook_keys(parsed), []
+    for where, path in ((".claude/settings.local.json", repo / ".claude" / "settings.local.json"),
+                        ("~/.claude/settings.json", (home or Path.home()) / ".claude" / "settings.json")):
+        try:
+            other = json.loads(path.read_text(encoding="utf-8-sig")) if path.is_file() else {}
+        except ValueError:
+            continue
+        out += [(*key, where) for key in sorted(mine & hook_keys(other, exact(parsed)))]
+    return out
+
+
+def prune(settings: dict, committed: set) -> tuple[dict, list[str]]:
+    """`settings` (a settings.local.json) less every hook whose (event, matcher, file) is in `committed`, the
+    hook_keys of the repo's settings.json: that file runs it already, and a second copy by another path runs it
+    twice. Returns the pruned settings and what was dropped ("Event name"). The one copy of this rule: presetGHM's
+    --local apply and untwin() at every session start both call it."""
+    if not committed or not isinstance(settings.get("hooks"), dict):
+        return settings, []
+    hooks, dropped = {}, []
+    for event, groups in settings["hooks"].items():
+        kept_groups = []
+        for group in groups if isinstance(groups, list) else []:
+            if not isinstance(group, dict):
+                kept_groups.append(group)
+                continue
+            kept = []
+            for hook in group.get("hooks") or []:
+                if hook_keys({"hooks": {event: [{**group, "hooks": [hook]}]}}) & committed:
+                    dropped.append(f"{event} {sorted(hook_keys({'hooks': {event: [{**group, 'hooks': [hook]}]}}))[0][2]}")
+                else:
+                    kept.append(hook)
+            if kept:
+                kept_groups.append({**group, "hooks": kept})
+        if kept_groups:
+            hooks[event] = kept_groups
+    out = {key: value for key, value in settings.items() if key != "hooks"}
+    return ({**out, "hooks": hooks} if hooks else out), dropped
+
+
+def untwin(repo: Path) -> list[str]:
+    """Take out of .claude/settings.local.json each hook .claude/settings.json already runs (prune()), keeping the
+    old file as settings.local.json.bak. Run at every session start (--start), so a twin is gone by the next start,
+    whatever wrote it. On 2026-11-25 and again on 2026-11-28 a cloud setup script ran older code than the session
+    and wrote 6-13 twins; a fix in the writer alone cannot reach a writer that runs older code. A settings.local.json
+    git tracks is the repo's own: never changed. Returns what was dropped."""
+    claude = Path(repo) / ".claude"
+    local, shared_file = claude / "settings.local.json", claude / "settings.json"
+    if not (local.is_file() and shared_file.is_file()):
+        return []
+    try:
+        mine, theirs = json.loads(local.read_text(encoding="utf-8-sig")), json.loads(shared_file.read_text(encoding="utf-8-sig"))
+    except ValueError:
+        return []
+    if not isinstance(mine, dict) or not isinstance(theirs, dict):
+        return []
+    pruned, dropped = prune(mine, hook_keys(theirs))
+    if not dropped:
+        return []
+    if subprocess.run(["git", "ls-files", "--error-unmatch", "settings.local.json"], cwd=claude, capture_output=True).returncode == 0:
+        return []
+    shutil.copyfile(local, local.with_name("settings.local.json.bak"))
+    local.write_text(json.dumps(pruned, indent=2) + "\n", encoding="utf-8")
+    return dropped
+
+
+def preset_fault(repo: Path) -> list[str]:
+    """A workspace's .claude/preset.txt names its preset. When no preset file has that name (it was renamed or
+    removed), every apply of it stops, and a script that guessed its path falls back without a word: on
+    2026-11-28 the cloud setup script looked for presets/lean-talk.json after presets moved to presets/use/,
+    and every cloud session ran lean-long instead."""
+    record = Path(repo) / ".claude" / "preset.txt"
+    name = record.read_text(encoding="utf-8", errors="replace").splitlines()[:1] if record.is_file() else []
+    if not name or not name[0].strip():
+        return []
+    sys.path.insert(0, str(G / "presets"))
+    import presetGHM                                    # its preset_path() is the one rule for finding a preset by name
+    try:
+        presetGHM.preset_path(name[0].strip())
+        return []
+    except SystemExit as error:
+        return [f"preset      .claude/preset.txt names {name[0].strip()}: {error}. No apply of it can run"]
+
+
+def cloud_fault(repo: Path, remote: bool | None = None) -> list[str]:
+    """In a cloud session (CLAUDE_CODE_REMOTE=true), what the setup's receipt says (cloudGHM.py writes it in the
+    repo's git folder): no receipt means the environment's setup script never ran cloudGHM.py; a preset other than
+    the one .claude/preset.txt names, or a step that failed, is told too. Until 2026-11-28 the setup failed or fell
+    back without a word, and sessions ran the wrong preset for days."""
+    remote = os.environ.get("CLAUDE_CODE_REMOTE") == "true" if remote is None else remote
+    folder = shared(repo)
+    if not remote or not folder:
+        return []
+    try:
+        got = json.loads((folder / "cloudGHM.json").read_text(encoding="utf-8"))
+    except OSError:
+        return ["cloud       the cloud setup left no receipt: the environment's setup script did not run loadout/cloudGHM.py. "
+                "Its one line is in cloudGHM.py's docstring"]
+    except ValueError:
+        return ["cloud       the cloud setup's receipt (.git/cloudGHM.json) does not parse"]
+    record = Path(repo) / ".claude" / "preset.txt"
+    named = (record.read_text(encoding="utf-8", errors="replace").splitlines() or [""])[0].strip() if record.is_file() else ""
+    out = [f"cloud       the cloud setup applied {got.get('preset')}, and .claude/preset.txt names {named}: {got.get('told', '')}"[:300]
+           ] if named and got.get("preset") != named else []
+    return out + [f"cloud       the cloud setup failed a step: {step}" for step in got.get("failed") or []]
 
 
 def ties() -> list[tuple]:
@@ -237,6 +403,8 @@ def refresh(repo: Path) -> list[str]:
     hooks, put = Path(repo) / ".claude" / "hooks", []
     for path in sorted(hooks.glob("*.py")) if hooks.is_dir() else []:
         source = G / RENAMED[path.name] if path.name in RENAMED else SHIPPED.get(path.name)
+        if source and path.name in RENAMED and not ours(path, source):
+            continue                           # the workspace's own file under that name: never written over
         if not source or path.read_bytes().replace(b"\r\n", b"\n") == source.read_bytes().replace(b"\r\n", b"\n"):
             continue
         tracked = subprocess.run(["git", "ls-files", "--error-unmatch", path.name], cwd=hooks, capture_output=True)
@@ -282,8 +450,62 @@ def selftest() -> int:
         (plain / ".claude").mkdir()
         (plain / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
             {"type": "command", "command": f'python -B "{gone}" --start "$CLAUDE_PROJECT_DIR"', "timeout": 1800}]}]}}), encoding="utf-8")
+        mine, drifted = Path(tmp) / "mine" / "session_guard.py", Path(tmp) / "drifted" / "session_guard.py"
+        for file, text in ((mine, '"""The workspace\'s own start hook."""\n'), (drifted, (G / RENAMED["session_guard.py"]).read_text(encoding="utf-8") + "#\n")):
+            file.parent.mkdir()
+            file.write_text(text, encoding="utf-8")
+        cases += [("a workspace's own file under a renamed copy's name is not called a drifted copy",
+                   not ours(mine, G / RENAMED["session_guard.py"]) and ours(drifted, G / RENAMED["session_guard.py"]))]
         cases += [("a hook that names a file by its whole path, and the file is gone, is broken",
                    any(gone in fault and fault.startswith("broken") for fault in faults(plain)))]
+        start = lambda path: {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": f'python -S -B "{path}"', "timeout": 1800}]}]}}  # noqa: E731
+        (plain / ".claude" / "settings.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/loadout/kits/x/x.y/fractal.py")), encoding="utf-8")
+        (plain / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")), encoding="utf-8")
+        both = twice(plain, json.loads((plain / ".claude" / "settings.json").read_text()), home=Path(tmp))
+        cases += [("a script run from settings.json and again from settings.local.json is twice",
+                   both == [("SessionStart", "*", "fractal.py", ".claude/settings.local.json")])]
+        twin_and_own = start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")
+        twin_and_own["hooks"]["SessionStart"][0]["hooks"].append({"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/own.py"'})
+        twin_and_own["hooks"]["Stop"] = [{"hooks": [{"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py"'}]}]
+        twin_and_own["env"] = {"KEEP": "1"}
+        (plain / ".claude" / "settings.local.json").write_text(json.dumps(twin_and_own), encoding="utf-8")
+        gone_now = untwin(plain)
+        after = json.loads((plain / ".claude" / "settings.local.json").read_text(encoding="utf-8"))
+        cases += [("a session start takes a twin out of settings.local.json", gone_now == ["SessionStart fractal.py"]),
+                  ("and keeps the local file's own hooks, its env, and the same script on another event",
+                   [h["command"] for h in after["hooks"]["SessionStart"][0]["hooks"]] == ['python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/own.py"']
+                   and after["env"] == {"KEEP": "1"} and "Stop" in after["hooks"]),
+                  ("and keeps the old file beside it", (plain / ".claude" / "settings.local.json.bak").is_file()),
+                  ("and the next start finds nothing to take out", untwin(plain) == []),
+                  ("so the doctor tells no twin after it", twice(plain, json.loads((plain / ".claude" / "settings.json").read_text()), home=Path(tmp)) == [])]
+        only_twins = start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")
+        pruned, dropped = prune(only_twins, hook_keys(json.loads((plain / ".claude" / "settings.json").read_text())))
+        cases += [("a local file of twins only is left with no hooks key at all", "hooks" not in pruned and dropped == ["SessionStart fractal.py"])]
+        (repo / ".claude").mkdir(exist_ok=True)
+        (repo / ".claude" / "settings.json").write_text((plain / ".claude" / "settings.json").read_text(), encoding="utf-8")
+        (repo / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")), encoding="utf-8")
+        subprocess.run(["git", "add", "-f", ".claude/settings.local.json"], cwd=repo, capture_output=True)
+        cases += [("a settings.local.json git tracks is the repo's own: never changed", untwin(repo) == [])]
+        (plain / ".claude" / "preset.txt").write_text("no-such-preset\n[]\n", encoding="utf-8")
+        cases += [("a preset.txt that names no preset file is a fault", any(f.startswith("preset") for f in preset_fault(plain)))]
+        (plain / ".claude" / "preset.txt").write_text("lean-long\n[]\n", encoding="utf-8")
+        cases += [("a preset.txt that names one preset file is not", preset_fault(plain) == [])]
+        (repo / ".claude" / "preset.txt").write_text("lean-talk\n[]\n", encoding="utf-8")
+        cases += [("no cloud: the receipt is not asked for", cloud_fault(repo, remote=False) == []),
+                  ("a cloud session with no receipt is told the setup did not run", any("no receipt" in f for f in cloud_fault(repo, remote=True)))]
+        (shared(repo) / "cloudGHM.json").write_text(json.dumps({"preset": "lean-long", "told": "PRESET NOT FOUND", "failed": ["rtk (cargo)"]}), encoding="utf-8")
+        said_now = cloud_fault(repo, remote=True)
+        cases += [("a receipt with another preset than preset.txt's is told", any("applied lean-long" in f and "lean-talk" in f for f in said_now)),
+                  ("a failed setup step is told", any("rtk (cargo)" in f for f in said_now))]
+        (shared(repo) / "cloudGHM.json").write_text(json.dumps({"preset": "lean-talk", "failed": []}), encoding="utf-8")
+        cases += [("a good receipt is silent", cloud_fault(repo, remote=True) == []),
+                  ("a worktree reads its repository's receipt", cloud_fault(repo / "tree", remote=True) == [] if (repo / "tree" / ".git").exists() else True)]
+        (plain / ".claude" / "preset.txt").unlink()
+        (plain / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/other.py")), encoding="utf-8")
+        (plain / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/loadout/kits/x/x.y/fractal.py")), encoding="utf-8")
+        cases += [("an identical command in both files runs once, so is not twice", twice(plain, json.loads((plain / ".claude" / "settings.json").read_text()), home=Path(tmp)) == [])]
+        (plain / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/other.py")), encoding="utf-8")
+        cases += [("two different scripts are not twice", twice(plain, json.loads((plain / ".claude" / "settings.json").read_text()), home=Path(tmp)) == [])]
         hooks, name = repo / ".claude" / "hooks", next(iter(sorted(SHIPPED)))
         hooks.mkdir(parents=True)
         (hooks / name).write_text("old", encoding="utf-8")
@@ -326,8 +548,13 @@ if __name__ == "__main__":
             repo = repo and next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
                                                     for note in (repo / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), repo)
             put = refresh(repo) if repo else []
+            gone = untwin(repo) if repo else []
             found = faults(repo, starting=True) if repo else []
-            busy = "\n".join(line for line in (f"doctorGHM: put back {', '.join(put)} from GithubMaster (an older copy was carried here)" if put else "", ) if line)
+            busy = "\n".join(line for line in (
+                f"doctorGHM: put back {', '.join(put)} from GithubMaster (an older copy was carried here)" if put else "",
+                f"doctorGHM: took {len(gone)} twin hooks out of .claude/settings.local.json ({', '.join(gone)}): .claude/settings.json "
+                "runs each already. This session still runs them twice; the next start runs each once. Old file: settings.local.json.bak"
+                if gone else "") if line)
             busy = "\n".join(line for line in (busy, occupied(repo, event)) if line)
         except (Exception, SystemExit) as error:   # a doctor that cannot examine (a record it cannot read) says so;
                                                     # it never stops a session from starting

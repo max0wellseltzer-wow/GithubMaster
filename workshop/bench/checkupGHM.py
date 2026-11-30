@@ -1,4 +1,4 @@
-"""checkupGHM, GithubMaster's own checkup: 29 ways the doctor examines its parts and its whole. It changes nothing.
+"""checkupGHM, GithubMaster's own checkup: 30 ways the doctor examines its parts and its whole. It changes nothing.
 
     python loadout/doctorGHM.py <GithubMaster>      runs these after the workspace checks
     python workshop/bench/checkupGHM.py                    only these; exit 1 if any fault
@@ -8,6 +8,7 @@ seconds), so it can run at every session start. Each check is one function that 
   Parts   compiles, loads, docstring, shape, stdlib, in place, worktree, wired, one name, protects, no cache, one limit
   Whole   stacks, order, copies, map, proof, incidents, kinds, readme, guards, checklist, root, text, backup
   Words   paths, retired, tables, generated: what is written about the pieces is still true
+  Law     constitution: every article of CONSTITUTION.md is still held by the code it names
 What each one means is the docstring of its function.
 """
 
@@ -30,7 +31,17 @@ import applyGHM  # noqa: E402
 KINDS = ("starts", "guards", "checks", "kits")
 CODE = [p for root in (G, GM / "workshop" / "bench", GM / "workshop" / "vaults") for p in sorted(root.rglob("*.py"))
         if "skeleton" not in p.parts]
-PIECES = sorted(p for kind in KINDS for p in (G / kind).glob("*/*") if p.is_dir())
+def piece_dirs(kind: str) -> list[Path]:
+    """A kind's piece folders: `<kind>/<thing>/<piece>`, or one group folder deeper (`kits/<group>/<thing>/<piece>`):
+    a folder holding folders named for it (`deny/deny.base`) is a thing folder, and its pieces are those."""
+    out = []
+    for p in sorted(q for q in (G / kind).glob("*/*") if q.is_dir()):
+        inner = [c for c in sorted(p.iterdir()) if c.is_dir() and c.name.split(".")[0].split("+")[0] == p.name]
+        out += inner or [p]
+    return out
+
+
+PIECES = sorted(p for kind in KINDS for p in piece_dirs(kind))
 HOOKS = sorted([p for piece in PIECES if (piece / "install.py").is_file() for p in piece.glob("*.py") if p.name != "install.py"]
                + [G / "guards" / "layout" / "guard.py"])       # the files installers copy into a workspace
 SHORT = {piece.name for piece in PIECES}
@@ -117,9 +128,12 @@ def docstring() -> list:
 
 
 def shape() -> list:
-    """A piece is <kind>/<thing>/<thing>.<variant>/."""
+    """A piece is <kind>/<thing>/<thing>.<variant>/, and a kit sits one folder deeper, in its group:
+    kits/<group>/<thing>/<thing>.<variant>/ (the groups: README, "The kit groups")."""
     return [f"{rel(piece)} is not named {piece.parent.name}.<variant>" for piece in PIECES
-            if not piece.name.startswith(piece.parent.name + ".")]
+            if not piece.name.startswith(piece.parent.name + ".")] + \
+           [f"{rel(piece)} is a kit outside a group: move its folder into loadout/kits/<group>/ (README, The kit groups)"
+            for piece in PIECES if piece.parents[1] == G / "kits" and (piece / "install.py").is_file()]
 
 
 def stdlib() -> list:
@@ -140,6 +154,8 @@ def in_place() -> list:
 
 PROJECT = {     # hook files that serve the repository and not one checkout of it, and why: these do not turn to a worktree
     "rtk_guard.py": "reads the permission rules in force, which are the main checkout's",
+    "read_ledger.py": "keeps one file a session, named by its session_id, under the main checkout's .claude/ledger/: it judges no checkout",
+    "stop_decider.py": "keeps one flag a session, named by its session_id, under the main checkout's .claude/ledger/: it judges no checkout",
     "subagent_start.py": "runs the main checkout's SessionStart hooks and hands each the event, so each turns for itself",
     "skills_start.py": "prints the repo's list of skills, which is the owner's and the same in every checkout",
     "forced_rules.py": "prints the repo's forced languages (.claude/forced/), which are the owner's and the same in every checkout",
@@ -354,12 +370,19 @@ def named(text: str) -> set:
 def paths() -> list:
     """A page or docstring names a file or folder of GithubMaster that is not there: a rename or a move nobody followed."""
     out = []
+    # the git folder every checkout shares: GM/.git in the main one; in a worktree .git is a file, the folder is the main one's
+    run = subprocess.run(["git", "-C", str(GM), "rev-parse", "--git-common-dir"], capture_output=True, text=True)
+    common = Path(run.stdout.strip()) if not run.returncode else GM / ".git"
+    common = common if common.is_absolute() else GM / common
     for page, text in pages().items():
         for word, rooted in sorted(named(text)):
             if not rooted and (word.startswith(ELSEWHERE) or word.split("/")[0] not in HERE):   # only a path written as here
                 continue
             if word.startswith(".claude/worktrees/"):     # a session's worktree is removed when its work is merged: a log names one that was
                 continue
+            if word.startswith(".git/"):                  # in a worktree .git is a file: .git/hooks/ is in the common git folder
+                if (common / word.removeprefix(".git/")).exists():
+                    continue
             if not any((base / word).exists() for base in (GM, G, GM / "workshop", (GM / page).parent)):
                 out.append(f"{page} names {word}, which is not there")
     return out
@@ -417,9 +440,78 @@ def generated() -> list:
             if tool.split()[0].endswith(".py") and not (GM / tool.split()[0]).is_file()]
 
 
+STRENGTHS = ("refused", "built", "checked", "told", "promised")       # strongest first: CONSTITUTION.md, "How an article is held"
+
+
+def articles(text: str) -> list[tuple[str, list[tuple[str, str, str]]]]:
+    """CONSTITUTION.md's articles: [(heading, [(strength, file, name)])]; a promise has no file or name."""
+    out = []
+    for line in text.splitlines():
+        if re.match(r"### \d+\. ", line):
+            out.append((line[4:], []))
+        elif out and (held := re.match(rf"- ({'|'.join(STRENGTHS)})\b(?: `([^`]+)` `([^`]+)`)?", line)):
+            out[-1][1].append((held[1], held[2] or "", held[3] or ""))
+    return out
+
+
+def defines(path: Path, name: str) -> bool:
+    """A Python file defines the name (a function, class or assignment at any depth); any other file holds the words."""
+    if path.suffix != ".py":
+        return name in path.read_text(encoding="utf-8", errors="replace")
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8", errors="replace"))):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.name == name:
+            return True
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
+            return True
+    return False
+
+
+def constitution(text: str | None = None, root: Path = GM) -> list:
+    """CONSTITUTION.md is held: every article names a holder or says "promised", every holder's file is there and
+    defines its name, and the page's tally of articles by their strongest holder is true. A law cannot be repealed by
+    deleting what enforces it, and the page cannot claim more enforcement than it has."""
+    text = read("CONSTITUTION.md") if text is None else text
+    if not text:
+        return ["CONSTITUTION.md is missing"]
+    found, out = articles(text), []
+    if not found:
+        return ["CONSTITUTION.md has no articles (### <n>. <the article>)"]
+    tally = dict.fromkeys(STRENGTHS, 0)
+    for heading, holders in found:
+        if not holders:
+            out.append(f"article {heading!r} names no holder and does not say promised")
+            continue
+        tally[min((s for s, _, _ in holders), key=STRENGTHS.index)] += 1
+        for strength, file, name in holders:
+            if strength == "promised":
+                continue
+            if not file:
+                out.append(f"article {heading!r}: a {strength} holder names no `file` `name`")
+            elif not (root / file).is_file():
+                out.append(f"article {heading!r}: {file} is not there (moved, renamed or deleted; re-hold the article or strike it)")
+            elif not defines(root / file, name):
+                out.append(f"article {heading!r}: {file} no longer " + ("defines " if file.endswith(".py") else "holds ") + name)
+    inside = sum(1 for _, holders in found for s, _, _ in holders if s == "promised" and len(holders) > 1)
+    said = f"Tally: {len(found)} articles. " + ", ".join(f"{tally[s]} {s}" for s in STRENGTHS) + f". {inside} promises inside held articles."
+    if said not in text:
+        out.append(f"CONSTITUTION.md's tally is not true; it should read: {said}")
+    return out
+
+
+def constitution_selftest() -> bool:
+    """A held article passes; a holder deleted, a name renamed, an unheld article and a false tally are each a fault."""
+    good = ("### 0. Held.\n- checked `workshop/bench/checkupGHM.py` `constitution`: x\n- promised: y\n"
+            "Tally: 1 articles. 0 refused, 0 built, 1 checked, 0 told, 0 promised. 1 promises inside held articles.\n")
+    return (constitution(good) == []
+            and "is not there" in " ".join(constitution(good.replace("checkupGHM.py", "gone.py")))
+            and "no longer defines" in " ".join(constitution(good.replace("`constitution`", "`renamed`")))
+            and "names no holder" in " ".join(constitution(good + "### 1. Unheld.\n"))
+            and "tally is not true" in " ".join(constitution(good.replace("1 checked", "1 refused"))))
+
+
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
           stacks, order, copies, map_, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
-          paths, retired, tables, generated]
+          paths, retired, tables, generated, constitution]
 
 
 def faults() -> list[str]:
