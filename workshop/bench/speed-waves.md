@@ -181,6 +181,23 @@ Measured with `workshop/bench/trialGHM.py --probe` (a logging hook on every even
 5. A selftest whose sandbox commit is dated "now" can collide with its own fixture: watch.rhythm failed on Monday
    at 09:02 UTC. A refused commit then broke a chained job (merge, push, compaction test), which ran on anyway.
    Fixed the test; chained jobs now stop at the first failure.
+6. An exam copy made from the main checkout kept the real repo's remote and upstream, so the bench's own commits
+   ("the copy", "the preset") read as 2 unpushed commits, and gate.base ran its whole list (every selftest, about
+   2 minutes) at every stop of every session in every arm that holds it. A passing gate says nothing to the session,
+   so most rows only carry the extra wall time; a failing one sends the session to fix it. Every exam row made from
+   the main checkout before this fix includes those gate runs in its seconds. Fixed: the copy's remotes are removed
+   (`remotes_selftest`, which fails on the old code).
+7. That gate failed in the copy, and only there: the exam hides folders, which moved index.defs' ranking (`kit()`
+   overtook `merge()` in `settings_merge.py`), and its selftest asked for `merge` alone. The compaction exam's first
+   turn ("reply: ready") became 9 minutes of repairs. Fixed the selftest (the pair, not one name), and the bench now
+   runs each arm's gate once on a throwaway copy before any session (`preflight`, exit 2 and no session when it
+   fails; `--no-preflight` skips it).
+8. A stopped bench left its `claude` session running in the throwaway copy (24 minutes, commit gate and all, ppid 1).
+   Fixed: every `claude` the bench starts gets the kernel's parent-death signal (`CHILD`; `child_selftest` checks it
+   both ways: dies with it, outlives it without).
+9. Archived `brain/atlas/build.py` looked for its helper library only at `C:\Autotrade\skill-library`, so its test
+   failed everywhere else, and lift.changed ran it for any session touching nearby files. Fixed: the archived copy
+   beside it when that folder is not there.
 
 ## Protocol: proving a piece works (from this session's work)
 
@@ -194,6 +211,8 @@ A piece is proven, not assumed, in this order. Each step has caught something th
    files unseen).
 4. **Probe** when a hook depends on what Claude Code hands it: `trialGHM.py --probe` (caught: no transcript file
    without persistence, and none at SessionStart).
-5. **Independent review** of the diff by a fresh read-only helper, given the code and the ask, not my conclusions
+5. **Exam preflight** before a paid exam: the bench runs the arm's commit gate on a copy made as the exam makes it
+   (caught: a check that failed only in the exam's copy; a copy whose remote made every stop run the gate).
+6. **Independent review** of the diff by a fresh read-only helper, given the code and the ask, not my conclusions
    (caught: unbounded run time, a hang, a file that could be left modified, regex misses).
-6. **Gate**: the commit gate's checks (no duplicate bodies, no island code, every selftest) before it lands.
+7. **Gate**: the commit gate's checks (no duplicate bodies, no island code, every selftest) before it lands.
