@@ -1,38 +1,48 @@
 # ghm-lean
 
-Hooks for Claude Code that save tokens and catch mistakes in any repo. No fixed context cost: every part is a
-hook, run by Claude Code on your machine; a hook adds text to the session only when it has something to say. Standard-library Python 3 only; no network.
+[![ci](https://github.com/max0wellseltzer-wow/ghm-lean/actions/workflows/ci.yml/badge.svg)](https://github.com/max0wellseltzer-wow/ghm-lean/actions/workflows/ci.yml) ![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
+
+GithubMaster's savers and catches as hooks in any repo: shorter output, a state packet and compaction that keep the work, a warm cache, tests without a turn, what was not found, and the orbit checks (swallowed hook errors, apology loops, claimed files, unbacked test claims, the way back after a destructive command, a question left unanswered, a long silence, stray __pycache__).
+
+No fixed context cost: every part is a hook, run by Claude Code on your machine; a hook adds text to the session only when it has something to say. Standard-library Python 3 only; no network.
 
 ## Install
 
-    /plugin install ghm-lean --marketplace max0wellseltzer-wow/ghm-lean
+In Claude Code, type these two commands, one after the other:
 
-Needs Python 3.8 or newer (found as `python3`, `python` or `py -3`; the Windows Store stub is skipped) and `git`. Works on Windows (in Git Bash, which Claude Code runs hooks in), macOS and Linux. With no working Python, the first session says how to install it, and the hooks stay off.
+    /plugin marketplace add max0wellseltzer-wow/ghm-lean
+    /plugin install ghm-lean@ghm-lean
+
+Then start a new session: the hooks are on.
+
+Needs Python 3.9 or newer (found as `python3`, `python` or `py -3`; the Windows Store stub is skipped) and `git`. Works on Windows (in Git Bash, which Claude Code runs hooks in), macOS and Linux. With no working Python, the first session says how to install it, and the hooks stay off.
 
 ## What it does
 
 | Hook | When | What |
 |---|---|---|
-| trim.pointer | after a long shell command | the session reads the head and tail; the whole output is kept in a file it can grep |
-| trim.predict | after a shell command ending in `# expect: <text>` | when the output holds the text, the session reads "as predicted", not the output |
-| packet.state | at stop and start | a short state packet of the task, so a `/clear` resumes without rereading |
-| compact.base | before and after a compaction | what a compaction would drop (uncommitted files, open questions) is kept |
-| cache.keep | before a model switch | asks first when the switch would throw away a warm prompt cache |
-| tests.autotest | after a `.py` edit | the repo's tests run; a short result arrives in the same turn |
-| tests.syntax | after an edit | a file left unparsable is named in the same turn |
-| recall.absent | after a search or read finds nothing | the next session is told what is not there, so it does not look again |
-| watch.swallowed | at start | the hooks that failed in silence since the last session |
-| watch.selfmood | at stop | a session that keeps apologizing is told to change approach instead |
-| claims.files | at stop | "I created `x`" when `x` does not exist is sent back |
-| claims.tests | at stop | "tests pass" with no test run since the last edit is sent back |
-| rescue.reflog | after a destructive git or shell command | the one command that gets the work back |
+| trim.pointer | after a tool | Keep a long shell output out of the session: head, tail and a path instead of the whole text |
+| trim.predict | after a tool, at start | Dead reckoning: a command ending in `# expect: <text>` that gets it reaches the session as "as predicted" |
+| packet.state | at stop, at start | The state packet: where the work stands, written by code at every reply's end, given back after a /clear |
+| compact.base | before a compaction, at start | Make a long session's summary keep what matters: the owner's rulings in their own words, open questions, unfinished files |
+| cache.keep | before a /model switch | Have /model ask, with the cost, before a mid-session switch empties a warm prompt cache |
+| tests.autotest | after a tool | Run a repo's tests after every .py edit and hand the session the short result, so it needs no turn of its own |
+| tests.syntax | after a tool | A file an edit left unparsable (Python, JSON, TOML, JavaScript, shell) is said in the edit's own turn |
+| recall.absent | after a tool, after a failed tool, at start | Negative space: what sessions searched for here and did not find, told to the next one at its start |
+| watch.swallowed | at start | At session start, the hooks whose errors hookkit swallowed since the last start are named in one line |
+| watch.selfmood | at stop | A session whose last replies keep apologizing or agreeing is sent back once to change approach instead |
+| claims.files | at stop | "I created `x`" is not said about a file that does not exist |
+| claims.tests | at stop | "tests pass" is not said without a test run after the last edit |
+| rescue.reflog | after a tool | After a Bash command that throws work away (reset --hard, branch -D, stash drop, rm -rf...), the way back is said |
+| claims.answers | at stop | A question the owner asked this turn is not left unanswered |
+| watch.silence | after a tool | After 5 silent minutes the session tells the owner what it is doing |
+| sweep.pycache | after a tool | After a command runs Python, the __pycache__ it left is removed |
 
 Each script's docstring is its documentation; each runs `python <script> --selftest`.
 
 ## Data
 
-The hooks read the session's transcript and the repo, and write small state files in the repo's git folder
-(`.git/`). Nothing leaves your machine.
+The hooks read the event Claude Code gives them, the repo and, for some, the session's transcript. They keep small state files in the repo's git folder (`.git/`) or the system's temp folder, and the native program in `~/.cache/ghm` (or the plugin's data folder). Nothing leaves your machine: no hook uses the network.
 
 ## License
 
