@@ -19,8 +19,7 @@
     "compact.indra",
     "subagents.base",
     "subagents.lean",
-    "run.lean",
-    "cave.hook --mode micro"
+    "run.lean"
   ],
   "env": {
     "BASH_MAX_OUTPUT_LENGTH": "12000",

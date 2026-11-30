@@ -584,11 +584,14 @@ def selftest() -> int:
         bad += ["lean-talk's env is not lean-long's: copy lean-long's change into it"] * (talk["env"] != long_["env"])
         bad += ["lean-talk's settings or steps differ from lean-long's"] * (
             talk.get("settings") != long_.get("settings") or talk["workflow"][1:] != long_["workflow"][1:])
-    # sure-quality (made the default 2026-11-29 05:09; Max chose lean-long for this repo at 20:25) is lean-long plus three quality steps: the same pieces, env and
+    # sure-quality (the default from 2026-11-29) is lean-long plus three quality steps: the same pieces, env and
     # settings. A change to lean-long must reach it too, or the default falls behind as lean-talk once did.
     if "sure-quality" in real and "lean-long" in real:
         sure, long_ = real["sure-quality"], real["lean-long"]
-        bad += ["sure-quality's pieces are not lean-long's: copy lean-long's change into it"] * (sure["pieces"] != long_["pieces"])
+        # less cave.hook: lean-long's terse rule (ticket 22-cave) is left out of sure-quality, whose quality lines ask
+        # for full answers (Max, 2026-11-30: "don't ruin sure-quality just so we can test it")
+        bad += ["sure-quality's pieces are not lean-long's (less cave.hook): copy lean-long's change into it"] * (
+            sure["pieces"] != [p for p in long_["pieces"] if not p.startswith("cave.hook")])
         bad += ["sure-quality's env is not lean-long's: copy lean-long's change into it"] * (sure["env"] != long_["env"])
         bad += ["sure-quality's settings differ from lean-long's"] * (sure.get("settings") != long_.get("settings"))
     for item in bad:
