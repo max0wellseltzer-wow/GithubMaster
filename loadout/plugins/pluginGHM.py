@@ -39,9 +39,11 @@ CHECK = {"matcher": "startup", "hooks": [{"type": "command", "command": RUN + "-
 ABOUT = {"ghm-lean": "GithubMaster's savers and catches as hooks in any repo: shorter output, a state packet and "
                      "compaction that keep the work, a warm cache, tests without a turn, what was not found, and "
                      "the orbit checks (swallowed hook errors, apology loops, claimed files, unbacked test claims, "
-                     "the way back after a destructive command).",
+                     "the way back after a destructive command, a question left unanswered, a long silence, stray "
+                     "__pycache__).",
          "ghm-guard": "GithubMaster's guards as hooks in any repo: no push to main, no secret written or printed, "
-                      "no huge or binary write, no command failing the same way again and again, no edit going in "
+                      "no huge or binary write, no command failing the same way again and again, no slow command cut "
+                      "by its time limit, no edit going in "
                       "circles; scope, dry and work-in-progress limits; and the way back (undo of any edit, a "
                       "savepoint at every prompt, a warning when a deleted file is made again).",
          "ghm-find": "GithubMaster's finders as hooks in any repo: a reread, a repeated search or a big whole-file "
