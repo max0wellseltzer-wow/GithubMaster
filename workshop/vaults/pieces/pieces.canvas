@@ -286,7 +286,7 @@
    "x": 1180,
    "y": -60,
    "width": 340,
-   "height": 15000
+   "height": 15090
   },
   {
    "id": "kits/find/coupling/coupling.git",
@@ -1693,11 +1693,20 @@
    "height": 70
   },
   {
+   "id": "kits/watch/watch/watch.merge",
+   "type": "text",
+   "text": "**watch.merge**\nInstall the merge watcher (watch_merge.py): can the owner merge the PR now, answ",
+   "x": 1200,
+   "y": 14040,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/watch/watch/watch.mood",
    "type": "text",
    "text": "**watch.mood**\nWhen the owner sounds frustrated or repeats a prompt, the session is told to sto",
    "x": 1200,
-   "y": 14040,
+   "y": 14130,
    "width": 300,
    "height": 70
   },
@@ -1706,7 +1715,7 @@
    "type": "text",
    "text": "**watch.retro**\nWeekly retro on demand: commits, hot files, biggest commit, reverts, unmerged br",
    "x": 1200,
-   "y": 14130,
+   "y": 14220,
    "width": 300,
    "height": 70
   },
@@ -1715,7 +1724,7 @@
    "type": "text",
    "text": "**watch.reverts**\nWhat was tried and backed out, on demand: explicit reverts and changes later und",
    "x": 1200,
-   "y": 14220,
+   "y": 14310,
    "width": 300,
    "height": 70
   },
@@ -1724,7 +1733,7 @@
    "type": "text",
    "text": "**watch.rhythm**\nCommit rhythm on demand: a weekday by hour heat grid of when work happens.",
    "x": 1200,
-   "y": 14310,
+   "y": 14400,
    "width": 300,
    "height": 70
   },
@@ -1733,7 +1742,7 @@
    "type": "text",
    "text": "**watch.selfmood**\nA session whose last replies keep apologizing or agreeing is sent back once to c",
    "x": 1200,
-   "y": 14400,
+   "y": 14490,
    "width": 300,
    "height": 70
   },
@@ -1742,7 +1751,7 @@
    "type": "text",
    "text": "**watch.silence**\nInstall the silence watch (watch_silence.py): after 5 silent minutes the session",
    "x": 1200,
-   "y": 14490,
+   "y": 14580,
    "width": 300,
    "height": 70
   },
@@ -1751,7 +1760,7 @@
    "type": "text",
    "text": "**watch.since**\nA new session is told which commits arrived since the last session in this check",
    "x": 1200,
-   "y": 14580,
+   "y": 14670,
    "width": 300,
    "height": 70
   },
@@ -1760,7 +1769,7 @@
    "type": "text",
    "text": "**watch.swallowed**\nAt session start, the hooks whose errors hookkit swallowed since the last start ",
    "x": 1200,
-   "y": 14670,
+   "y": 14760,
    "width": 300,
    "height": 70
   },
@@ -1769,7 +1778,7 @@
    "type": "text",
    "text": "**watch.timeline**\nCommit timeline on demand: a sparkline of commits per day, first and last commit",
    "x": 1200,
-   "y": 14760,
+   "y": 14850,
    "width": 300,
    "height": 70
   },
@@ -1778,7 +1787,7 @@
    "type": "text",
    "text": "**watch.todos**\nA new session is told which TODO, FIXME, XXX or HACK lines the last 10 commits a",
    "x": 1200,
-   "y": 14850,
+   "y": 14940,
    "width": 300,
    "height": 70
   }
