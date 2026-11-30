@@ -1,0 +1,11 @@
+# GithubMaster tested as a repo, like any other: its own promises, checked on a clean clone of what is committed.
+# python workshop/lab/labGHM.py workshop/lab/trials/githubmaster.txt   (writes githubmaster.md; no tokens)
+#
+# subject | probe | want | note
+repo:. | run: python workshop/bench/checkupGHM.py | has ^guards .*no pre-commit; has ^backup .*no remote | a fresh clone has no hooks switched on and (in the lab) no remote: checkup must say both
+repo:. | run: git config core.hooksPath .githooks | exit 0 | what README's install step does
+repo:. | run: python workshop/bench/checkupGHM.py | lacks ^guards ; has 29 checks; under ms 60000; changed none | hooks on: the guards fault is gone, and a check that reads writes nothing
+repo:. | run: python loadout/kits/find/fractal/fractal.base/fractal.py find "lab" | exit not 0; has fractal.py build | no index yet: fractal says how to build it
+repo:. | run: python loadout/kits/find/fractal/fractal.base/fractal.py build | exit 0; under ms 300000 | the card index builds from a clean clone
+repo:. | run: python loadout/kits/find/fractal/fractal.base/fractal.py find "lab" | exit 0; has workshop/lab | the card index finds the lab
+repo:. | run: git log -1 --format=%B | lacks claude-(opus\|sonnet\|haiku\|fable)-\d | no model id in a commit message (session rule)
