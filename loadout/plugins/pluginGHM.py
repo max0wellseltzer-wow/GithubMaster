@@ -102,6 +102,9 @@ def take(line: str) -> tuple:
                     old = hook.get("command", "")
                     named = HOOKED.search(old)
                     hook["command"] = HOOKED.sub(to_plugin, old)
+                    if hook["command"].startswith("python "):     # macOS and Linux may have python3 alone:
+                        hook["command"] = ("{ P=python3; command -v python3 >/dev/null 2>&1 || P=python; "  # as apps/
+                                           '"$P" ' + hook["command"][len("python "):] + "; }")             # caveman-plugin
                     if named:       # a repo that has the piece installed runs its own copy: never the hook twice
                         hook["command"] = (f'[ -f "$CLAUDE_PROJECT_DIR/.claude/hooks/{named.group(1)}" ] || '
                                            + hook["command"])
@@ -244,7 +247,8 @@ def selftest() -> int:
     bad += ["path not made a plugin path"] * ("${CLAUDE_PLUGIN_ROOT}/loadout/kits/watch/watch/watch.selfmood/"
                                              "watch_selfmood.py" not in command)
     bad += ["no skip for a repo that has the piece"] * ('[ -f \\"$CLAUDE_PROJECT_DIR/.claude/hooks/watch_selfmood.py'
-                                                       '\\" ] || python' not in command)
+                                                       '\\" ] || { P=python3' not in command)
+    bad += ["python3 is not tried first"] * ('|| P=python; \\"$P\\" -S -B' not in command)
     bad += ["a .claude/hooks path is run"] * (command.count(".claude/hooks/") != 1)
     none, why = take("kits/nothing/here")
     bad += ["a missing piece was kept"] * (none is not None or why != "no such piece")
