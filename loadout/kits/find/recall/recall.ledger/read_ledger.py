@@ -1,7 +1,7 @@
 """PostToolUse and SessionStart hook: what this session already read and edited, given back after it forgets.
 Installed by recall.ledger as .claude/hooks/read_ledger.py. Standard library only.
 
-REPAY (ticket 22) is what a session pays again when it forgets: after a compaction or a /clear it reads again the
+REPAY (ticket 25) is what a session pays again when it forgets: after a compaction or a /clear it reads again the
 files it had read, to learn what it knew. This keeps the knowing in a file, by code, no model:
 
   PostToolUse (Read, Bash, Edit, Write): each file read (Read with its offset and limit; `cat`, `sed -n A,Bp`, `head`,
@@ -9,6 +9,12 @@ files it had read, to learn what it knew. This keeps the knowing in a file, by c
   SessionStart, source compact, clear or resume: the newest LIMIT entries come back as context, one line a file:
   the line ranges already read, and whether it was edited after (then the new lines are worth a look; the rest is
   in the summary or can be read by range). Nothing at a fresh start: there is nothing to forget yet.
+  Each such start also marks the ledger (a `#forgot` line), so the next one knows what came after it.
+
+  --edits (the hook's argument): give back only the files edited since the last mark, at most EDITS lines.
+  Ticket 26: the full ledger (up to 40 lines) cost 35% on a task that compacts 5-9 times, since what it gave back
+  filled the context and brought the next compaction sooner; this gives back what the summary is likeliest to lose
+  (the newest edits) in a few lines.
 
     --selftest
 """
@@ -24,6 +30,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".claude").is_dir()), HERE.parent)
 LIMIT = 40          # files given back after a compaction; past this they are counted
+EDITS = 10          # with --edits: files edited since the last compaction, at most this many
+MARK = "#forgot"    # a line the ledger gets at each compaction, /clear or resume
 SHELL_READ = re.compile(r"(?:^|[;&|]\s*)(?:cat|nl|head(?:\s+-n?\s*\d+)?|tail(?:\s+-n?\s*\d+)?|sed\s+-n\s+'?\"?(\d+),(\d+)p'?\"?)\s+([^\s;&|<>]+)")
 
 
@@ -60,6 +68,8 @@ def recall(root: Path, session: str) -> str:
         return ""
     files: dict = {}
     for line in target.read_text(encoding="utf-8").splitlines():
+        if line.startswith(MARK):
+            continue
         path, _, what = line.partition("\t")
         files.setdefault(path, [])
         if what == "edited":
@@ -72,6 +82,28 @@ def recall(root: Path, session: str) -> str:
     return ("What this session read and edited before it forgot (recall.ledger; REPAY is paying for it again): read "
             "only what changed or what you need and do not have; the summary holds the rest.\n" + "\n".join(lines)
             + (f"\n- and {more} older files" if more else ""))
+
+
+def recall_edits(root: Path, session: str) -> str:
+    """The files edited since the last mark, newest last, at most EDITS: the short form of recall()."""
+    target = ledger(root, session)
+    if not target.is_file():
+        return ""
+    lines = target.read_text(encoding="utf-8").splitlines()
+    since = max((i for i, line in enumerate(lines) if line.startswith(MARK)), default=-1) + 1
+    edited = list(dict.fromkeys(line.partition("\t")[0] for line in lines[since:] if line.endswith("\tedited")))
+    if not edited:
+        return ""
+    more = len(edited) - EDITS
+    return ("Edited since the last compaction (recall.ledger --edits): " + ", ".join(edited[-EDITS:])
+            + (f", and {more} more" if more > 0 else "") + ". Read only what you need of them, by range.")
+
+
+def mark(root: Path, session: str) -> None:
+    target = ledger(root, session)
+    if target.is_file():
+        with target.open("a", encoding="utf-8") as out:
+            out.write(MARK + "\n")
 
 
 def selftest() -> int:
@@ -89,6 +121,13 @@ def selftest() -> int:
         for want in ("a.py: read 10-29, edited (after the reads)", "b.py: read 5-9", "c.md: read whole"):
             bad += [f"recall lacks {want!r}"] * (want not in said)
         bad += ["another session's ledger was given back"] * (recall(root, "s2") != "")
+        short = recall_edits(root, "s1")
+        bad += [f"--edits gave {short!r}"] * ("a.py" not in short or "b.py" in short or "c.md" in short)
+        mark(root, "s1")
+        bad += ["--edits gave back an edit from before the mark"] * (recall_edits(root, "s1") != "")
+        record(root, {"tool_name": "Write", "tool_input": {"file_path": "d.py"}, "session_id": "s1"})
+        bad += ["--edits missed an edit after the mark"] * ("d.py" not in recall_edits(root, "s1"))
+        bad += ["the mark broke the full recall"] * ("#forgot" in recall(root, "s1") or "a.py" not in recall(root, "s1"))
     for line in bad:
         print("  " + line)
     print("READ LEDGER FAILED" if bad else "READ LEDGER OK")
@@ -103,7 +142,11 @@ if __name__ == "__main__":
     except ValueError:
         sys.exit(0)
     if event.get("hook_event_name") == "SessionStart":
-        said = recall(ROOT, event.get("session_id", "")) if event.get("source") in ("compact", "clear", "resume") else ""
+        said = ""
+        if event.get("source") in ("compact", "clear", "resume"):
+            session = event.get("session_id", "")
+            said = recall_edits(ROOT, session) if "--edits" in sys.argv[1:] else recall(ROOT, session)
+            mark(ROOT, session)
         if said:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": said}}))
     else:
