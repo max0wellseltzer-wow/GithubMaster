@@ -1,4 +1,4 @@
-"""checkupGHM, GithubMaster's own checkup: 29 ways the doctor examines its parts and its whole. It changes nothing.
+"""checkupGHM, GithubMaster's own checkup: 30 ways the doctor examines its parts and its whole. It changes nothing.
 
     python loadout/doctorGHM.py <GithubMaster>      runs these after the workspace checks
     python workshop/bench/checkupGHM.py                    only these; exit 1 if any fault
@@ -8,6 +8,7 @@ seconds), so it can run at every session start. Each check is one function that 
   Parts   compiles, loads, docstring, shape, stdlib, in place, worktree, wired, one name, protects, no cache, one limit
   Whole   stacks, order, copies, map, proof, incidents, kinds, readme, guards, checklist, root, text, backup
   Words   paths, retired, tables, generated: what is written about the pieces is still true
+  Law     constitution: every article of CONSTITUTION.md is still held by the code it names
 What each one means is the docstring of its function.
 """
 
@@ -439,9 +440,78 @@ def generated() -> list:
             if tool.split()[0].endswith(".py") and not (GM / tool.split()[0]).is_file()]
 
 
+STRENGTHS = ("refused", "built", "checked", "told", "promised")       # strongest first: CONSTITUTION.md, "How an article is held"
+
+
+def articles(text: str) -> list[tuple[str, list[tuple[str, str, str]]]]:
+    """CONSTITUTION.md's articles: [(heading, [(strength, file, name)])]; a promise has no file or name."""
+    out = []
+    for line in text.splitlines():
+        if re.match(r"### \d+\. ", line):
+            out.append((line[4:], []))
+        elif out and (held := re.match(rf"- ({'|'.join(STRENGTHS)})\b(?: `([^`]+)` `([^`]+)`)?", line)):
+            out[-1][1].append((held[1], held[2] or "", held[3] or ""))
+    return out
+
+
+def defines(path: Path, name: str) -> bool:
+    """A Python file defines the name (a function, class or assignment at any depth); any other file holds the words."""
+    if path.suffix != ".py":
+        return name in path.read_text(encoding="utf-8", errors="replace")
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8", errors="replace"))):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.name == name:
+            return True
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
+            return True
+    return False
+
+
+def constitution(text: str | None = None, root: Path = GM) -> list:
+    """CONSTITUTION.md is held: every article names a holder or says "promised", every holder's file is there and
+    defines its name, and the page's tally of articles by their strongest holder is true. A law cannot be repealed by
+    deleting what enforces it, and the page cannot claim more enforcement than it has."""
+    text = read("CONSTITUTION.md") if text is None else text
+    if not text:
+        return ["CONSTITUTION.md is missing"]
+    found, out = articles(text), []
+    if not found:
+        return ["CONSTITUTION.md has no articles (### <n>. <the article>)"]
+    tally = dict.fromkeys(STRENGTHS, 0)
+    for heading, holders in found:
+        if not holders:
+            out.append(f"article {heading!r} names no holder and does not say promised")
+            continue
+        tally[min((s for s, _, _ in holders), key=STRENGTHS.index)] += 1
+        for strength, file, name in holders:
+            if strength == "promised":
+                continue
+            if not file:
+                out.append(f"article {heading!r}: a {strength} holder names no `file` `name`")
+            elif not (root / file).is_file():
+                out.append(f"article {heading!r}: {file} is not there (moved, renamed or deleted; re-hold the article or strike it)")
+            elif not defines(root / file, name):
+                out.append(f"article {heading!r}: {file} no longer " + ("defines " if file.endswith(".py") else "holds ") + name)
+    inside = sum(1 for _, holders in found for s, _, _ in holders if s == "promised" and len(holders) > 1)
+    said = f"Tally: {len(found)} articles. " + ", ".join(f"{tally[s]} {s}" for s in STRENGTHS) + f". {inside} promises inside held articles."
+    if said not in text:
+        out.append(f"CONSTITUTION.md's tally is not true; it should read: {said}")
+    return out
+
+
+def constitution_selftest() -> bool:
+    """A held article passes; a holder deleted, a name renamed, an unheld article and a false tally are each a fault."""
+    good = ("### 0. Held.\n- checked `workshop/bench/checkupGHM.py` `constitution`: x\n- promised: y\n"
+            "Tally: 1 articles. 0 refused, 0 built, 1 checked, 0 told, 0 promised. 1 promises inside held articles.\n")
+    return (constitution(good) == []
+            and "is not there" in " ".join(constitution(good.replace("checkupGHM.py", "gone.py")))
+            and "no longer defines" in " ".join(constitution(good.replace("`constitution`", "`renamed`")))
+            and "names no holder" in " ".join(constitution(good + "### 1. Unheld.\n"))
+            and "tally is not true" in " ".join(constitution(good.replace("1 checked", "1 refused"))))
+
+
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
           stacks, order, copies, map_, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
-          paths, retired, tables, generated]
+          paths, retired, tables, generated, constitution]
 
 
 def faults() -> list[str]:
