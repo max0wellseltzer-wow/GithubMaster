@@ -941,3 +941,7 @@
 2026-11-30T07:37 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 1,181,270 tokens | 291 s | $0.48 | wide-exam.toml 9447a9c52134 | arm race-cards
 2026-11-30T07:45 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 840,993 tokens | 260 s | $0.33 | wide-exam.toml 9447a9c52134 | arm sure-quality
 2026-11-30T07:53 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 1,023,802 tokens | 319 s | $0.32 | wide-exam.toml 9447a9c52134 | arm race-map
+2026-11-30T08:05 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 1,469,485 tokens | 567 s | $0.57 | wide-exam.toml 9447a9c52134 | arm race-cards
+2026-11-30T08:56 | /home/user/GithubMaster | sonnet | 0/1 right | 0 no key | 0 no answer | 1,496,686 tokens | 1194 s | $0.48 | wide-exam.toml 9447a9c52134 | arm sure-quality
+2026-11-30T09:08 | /home/user/GithubMaster | sonnet | 0/1 right | 0 no key | 0 no answer | 1,349,788 tokens | 552 s | $0.49 | wide-exam.toml 9447a9c52134 | arm race-map
+2026-11-30T09:19 | /home/user/GithubMaster | sonnet | 0/1 right | 0 no key | 0 no answer | 1,139,483 tokens | 503 s | $0.49 | wide-exam.toml 9447a9c52134 | arm race-cards
