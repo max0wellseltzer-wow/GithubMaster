@@ -120,6 +120,16 @@
                 "timeout": 1800
               }
             ]
+          },
+          {
+            "matcher": "Edit|Write|MultiEdit",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/docs_commands.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/docs/docs.commands/docs_commands.py\"",
+                "timeout": 1800
+              }
+            ]
           }
         ],
         "SessionStart": [
@@ -177,6 +187,15 @@
                 "timeout": 1800
               }
             ]
+          },
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/sweep_hookfiles.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/sweep/sweep.hookfiles/sweep_hookfiles.py\"",
+                "timeout": 1800
+              }
+            ]
           }
         ],
         "Stop": [
@@ -224,6 +243,15 @@
                 "timeout": 1800
               }
             ]
+          },
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/sweep_hookfiles.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/sweep/sweep.hookfiles/sweep_hookfiles.py\"",
+                "timeout": 1800
+              }
+            ]
           }
         ],
         "PreCompact": [
@@ -255,6 +283,16 @@
               {
                 "type": "command",
                 "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/absent.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/recall/recall.absent/absent.py\"",
+                "timeout": 1800
+              }
+            ]
+          },
+          {
+            "matcher": "Bash",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/tests_flaky.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/test/tests/tests.flaky/tests_flaky.py\"",
                 "timeout": 1800
               }
             ]
@@ -746,6 +784,15 @@
                 "timeout": 90
               }
             ]
+          },
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/owner_todo.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/owner/owner.todo/owner_todo.py\"",
+                "timeout": 90
+              }
+            ]
           }
         ],
         "SessionStart": [
@@ -815,6 +862,26 @@
                 "timeout": 1800
               }
             ]
+          },
+          {
+            "matcher": "startup|clear|resume",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/owner_todo.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/owner/owner.todo/owner_todo.py\"",
+                "timeout": 1800
+              }
+            ]
+          },
+          {
+            "matcher": "startup|clear|resume",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/watch_ci.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/watch/watch/watch.ci/watch_ci.py\"",
+                "timeout": 1800
+              }
+            ]
           }
         ],
         "PreCompact": [
@@ -852,6 +919,15 @@
               {
                 "type": "command",
                 "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/watch_since.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/watch/watch/watch.since/watch_since.py\"",
+                "timeout": 1800
+              }
+            ]
+          },
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/owner_todo.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/owner/owner.todo/owner_todo.py\"",
                 "timeout": 1800
               }
             ]

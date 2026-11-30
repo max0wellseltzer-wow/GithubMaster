@@ -438,7 +438,7 @@ def target_relative(target):
     if not candidate.is_absolute():
         candidate = ROOT / candidate
     try:
-        return candidate.resolve().relative_to(ROOT).as_posix()
+        return candidate.resolve().relative_to(ROOT.resolve()).as_posix()   # both resolved: macOS /var is /private/var
     except (ValueError, OSError):
         return None
 
