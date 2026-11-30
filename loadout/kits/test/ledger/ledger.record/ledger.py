@@ -84,7 +84,7 @@ def write(path: Path, new: list[list[str]]) -> int:
         try:
             os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
             break
-        except FileExistsError:
+        except (FileExistsError, PermissionError):     # Windows: PermissionError while the old lock is being deleted
             try:
                 if time.time() - lock.stat().st_mtime > 60:      # a writer died holding it
                     lock.unlink(missing_ok=True)
