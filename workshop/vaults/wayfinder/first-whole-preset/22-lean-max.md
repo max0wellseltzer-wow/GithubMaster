@@ -24,7 +24,7 @@ Max: "cut our token-context-byte-usage usage down by 68% or more". Baseline: tod
 | x+sink-cold | 0.078 | -32% | 2.59M | -30% | 4/5 |
 | x+effort-low | 0.079 | -31% | **2.30M** | **-38%** | 4/5 |
 
-x+winners = lean-max + memory.recipes, budget.fresh, reads.outline, packet.delta, trim.quiet + effort low + thinking off. Saved: `loadout/presets/lean-winners.json`.
+x+winners = lean-max + memory.recipes, budget.fresh, reads.outline, packet.delta, trim.quiet + effort low + thinking off. Saved: `loadout/presets/experiments/lean-max/lean-winners.json`.
 
 ## Five bins
 
