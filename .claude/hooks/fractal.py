@@ -61,6 +61,9 @@ def build(repo: Path) -> dict:
     """Read graph.json once, write every card and the word index. Returns the counts."""
     started, repo = time.time(), Path(repo).resolve()
     source = repo / GRAPH
+    if not source.is_file():                     # a fresh clone: graphify-out/ is not committed
+        raise SystemExit(f"fractal: no {GRAPH} here, and the cards are built from it. "
+                         "Run first: graphify update . --force   then: python fractal.py build")
     graph = json.loads(source.read_text(encoding="utf-8"))
     nodes = [n for n in graph.get("nodes", []) if n.get("source_file")]
     file_of = {n["id"]: n["source_file"].replace("\\", "/") for n in nodes}
@@ -483,7 +486,8 @@ def main(argv: list[str]) -> int:
         return 0
     db = connect(repo)
     if not db:
-        print(f"fractal: no {OUT} here. Run: python fractal.py build")
+        first = "" if (repo / GRAPH).is_file() else "graphify update . --force   then: "
+        print(f"fractal: no {OUT} here. Run: {first}python fractal.py build")
         return 2
     print(card(db, ".") if verb == "root" else card(db, rest[0]) if verb == "open" else find(db, rest[0], budget))
     return 0
