@@ -1,6 +1,6 @@
 {
   "name": "cx-keep",
-  "for": "sure-quality compacting early (window 80,000), with its compact hooks (compact.base, compact.indra). compact-exam.toml (2026-11-30, idea 42 in workshop/bench/speed-waves.md): does a compaction keep what only the conversation holds?",
+  "for": "sure-quality compacting early (window 300,000 (Max, 2026-11-30: \"use 300,000 on the test\")), with its compact hooks (compact.base, compact.indra). compact-exam.toml (2026-11-30, idea 42 in workshop/bench/speed-waves.md): does a compaction keep what only the conversation holds?",
   "pieces": [
     "deny.base",
     "tools.lean",
@@ -38,7 +38,7 @@
     "autoMemoryEnabled": false,
     "awaySummaryEnabled": false,
     "skillListingBudgetFraction": 0.001,
-    "autoCompactWindow": 80000
+    "autoCompactWindow": 300000
   },
   "workflow": [
     "PRESET sure-quality (lean-long + quality)",
