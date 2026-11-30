@@ -5,7 +5,9 @@
 repo:. | run: python workshop/bench/checkupGHM.py | has ^guards .*no pre-commit; has ^backup .*no remote | a fresh clone has no hooks switched on and (in the lab) no remote: checkup must say both
 repo:. | run: git config core.hooksPath .githooks | exit 0 | what README's install step does
 repo:. | run: python workshop/bench/checkupGHM.py | lacks ^guards ; has 29 checks; under ms 60000; changed none | hooks on: the guards fault is gone, and a check that reads writes nothing
-repo:. | run: python loadout/kits/find/fractal/fractal.base/fractal.py find "lab" | exit not 0; has fractal.py build | no index yet: fractal says how to build it
-repo:. | run: python loadout/kits/find/fractal/fractal.base/fractal.py build | exit 0; under ms 300000 | the card index builds from a clean clone
+repo:. | run: python loadout/kits/find/fractal/fractal.base/fractal.py find "lab" | exit not 0; has graphify update . --force   then: python fractal.py build | no index and no graph yet: fractal names both steps
+repo:. | run: python loadout/kits/find/fractal/fractal.base/fractal.py build | exit not 0; lacks Traceback; has graphify update | 2026-11-30, found by this lab: build crashed with a traceback on a fresh clone instead of naming the step before it
+repo:. | run: graphify update . --force | exit 0; under ms 300000 | the graph builds from a clean clone (needs graphify on PATH)
+repo:. | run: python loadout/kits/find/fractal/fractal.base/fractal.py build | exit 0; under ms 300000 | the card index builds from the graph
 repo:. | run: python loadout/kits/find/fractal/fractal.base/fractal.py find "lab" | exit 0; has workshop/lab | the card index finds the lab
 repo:. | run: git log -1 --format=%B | lacks claude-(opus\|sonnet\|haiku\|fable)-\d | no model id in a commit message (session rule)
