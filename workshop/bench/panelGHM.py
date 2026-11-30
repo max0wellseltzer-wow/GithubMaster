@@ -64,6 +64,7 @@ PIECE = {
     "claims.tests": [9],          # 'tests pass' is not said without a test run after the last edit
     "claims.files": [9],          # "I created x" is not said about a file that does not exist
     "conflict.markers": [9],      # no merge-conflict marker left in a tracked file
+    "logs.append": [9],           # an append-only file (a bench log) never loses a line it had at HEAD
     "golden.snap": [9],           # golden snapshots of a command's output, rechecked before a session ends
     "mutate.flip": [9],           # finds logic the tests do not check, by flipping operators
     "tombstone.names": [9],       # warns when a Write recreates a file git history shows was deleted
