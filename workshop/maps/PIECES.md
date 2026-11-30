@@ -167,6 +167,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/shrink/trim/trim.shell` | A whole big file printed through the shell (`cat`, a whole `sed -n`) reaches the session as its outline. |  |  |
 | `kits/test/bisect/bisect.gallop` | Give a repo's sessions a tool that finds the commit that broke a command, by code, in one call (the first-bad skill). |  | max, quality |
 | `kits/test/chaos/chaos.env` | Give a repo's sessions a tool that finds what a command quietly depends on: time zone, locale, hash seed, cwd, HOME. | not benched yet: run the full bench |  |
+| `kits/test/deep/deep.check` | The deep check: at a stop, the tests of the changed Python files are run twice (twice.diff) and against flipped operators (mutate.flip); what they miss sends the session back once. | not benched yet: run the full bench |  |
 | `kits/test/golden/golden.snap` | Give a repo golden snapshots: a command's output stored in tests/golden/, rechecked before every session end. | not benched yet: run the full bench |  |
 | `kits/test/ledger/ledger.cite` | Every number tied to its row: a number written with its row's name is recomputed from that row before a commit. |  | meters |
 | `kits/test/ledger/ledger.record` | Keep every test run: one command records a run and what was decided from it, in a file the repo keeps. |  | meters |
@@ -177,6 +178,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/test/stop/stop.decider` | When a session's checks pass, tell it once that it may be done, so no turns go to proving the same pass again. |  |  |
 | `kits/test/tests/tests.autotest` | Run a repo's tests after every .py edit and hand the session the short result, so it needs no turn of its own to run them. |  | top5 |
 | `kits/test/tests/tests.lastfail` | A new session is told which tests failed on the last pytest run in this checkout, and how to rerun them first. | not benched yet: run the full bench | plain |
+| `kits/test/tests/tests.near` | When a session reads a Python file, tell it once which tests cover that file (quality 40, Q19). | not benched yet: run the full bench |  |
 | `kits/test/tests/tests.prefetch` | When a session starts with failing tests, hand it the failing lines and the repo files those tests import, so it reads those first instead of exploring. |  |  |
 | `kits/test/tests/tests.syntax` | A file an edit left unparsable (Python, JSON, TOML, JavaScript, shell) is said in the edit's own turn. |  | top5 |
 | `kits/test/twice/twice.diff` | Give a repo's sessions a tool that finds nondeterminism: it runs a command twice and shows what differs. | not benched yet: run the full bench |  |
