@@ -1,0 +1,35 @@
+"""The dead weight of a session, measured from its transcript: the file reads it never named again, in bytes x turns.
+
+    python <GithubMaster>/loadout/kits/limit/budget/budget.dead/install.py <repo>
+    python install.py --selftest
+
+Copies dead_weight.py to <repo>/.claude/hooks/. Run it by hand: `python .claude/hooks/dead_weight.py <transcript.jsonl>`.
+No hook is wired and nothing is read at start, so it costs no tokens in a session. Running it again overwrites the
+copy in .claude/hooks/ with this folder's file: an edit made there is lost. The repo must exist already.
+"""
+
+import shutil
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def install(repo: Path) -> None:
+    repo = Path(repo).resolve()
+    if not repo.is_dir():
+        raise SystemExit(f"budget.dead: no folder at {repo}; nothing was created")
+    dest = repo / ".claude" / "hooks"
+    dest.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(HERE / "dead_weight.py", dest / "dead_weight.py")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.path.insert(0, str(HERE))
+        import dead_weight
+        sys.exit(dead_weight.selftest())
+    if len(sys.argv) < 2:
+        raise SystemExit("usage: install.py <repo>   (or --selftest)")
+    install(Path(sys.argv[1]))
+    print("budget.dead installed: python .claude/hooks/dead_weight.py <transcript.jsonl>")

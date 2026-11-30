@@ -14,10 +14,15 @@ about 310 bytes at every prompt. Dollar figures are list prices in prices.json, 
 page; a model not in it gives "unknown-model", with a "fault" in the file that says why. Refuses, before writing, a
 repo that is not a folder and a threshold under 1. Stacks on anything; packet.state writes the handoff the line asks
 for. Safe to run again.
-Quality floor: on workshop/vaults/wayfinder/first-whole-preset/read-task/wide-exam.toml, a preset with this piece
-loses no right answer against the same preset without it (0 lost, three runs a side); under the threshold the
-context is byte for byte the same, so any difference there is a fault of the piece. Not measured on the bench:
-neither the floor nor whether a session that is shown the line does /clear sooner.
+Also writes .claude/layers/price.json (the price layer of the layer contract, ticket 19; ignored by git like state).
+Quality floor, Max's of 2026-11-28 (replaces the card's 5%, which was not met): the published warm price is never more
+than 10% above the input side the next request is billed. `budget_meter.py --check <transcript>` counts the breaks.
+Measured (this session's own transcript, one lead on fable-5-2, 2026-11-28): 53 of 381 next requests broke it, median
+ratio 0.92, worst 2.92 times the billed input side. The floor is therefore NOT met on that transcript.
+Quality floor (kept, the bench's): on workshop/vaults/wayfinder/first-whole-preset/read-task/wide-exam.toml, a preset
+with this piece loses no right answer against the same preset without it (0 lost, three runs a side); under the
+threshold the context is byte for byte the same, so any difference there is a fault of the piece. Not measured on the
+bench: whether a session that is shown the line does /clear sooner.
 """
 
 from __future__ import annotations
@@ -48,7 +53,7 @@ def install(repo: Path, threshold: int | None = None) -> int:
     shutil.copyfile(HERE.parent / "budget.bill" / "prices.json", dest.parent / "prices.json")
     hook = [{"type": "command", "command": HOOK}]
     settings_merge.merge(repo, {"UserPromptSubmit": [{"hooks": hook}], "Stop": [{"hooks": [dict(hook[0])]}]})
-    settings_merge.ignore(repo, [".claude/state/"], "budget.meter")
+    settings_merge.ignore(repo, [".claude/state/", ".claude/layers/"], "budget.meter")
     return budget_meter.limit(settings_merge.env(repo, {"GHM_PRICE_THRESHOLD": str(threshold or budget_meter.DEFAULT)},
                                                  replace=threshold is not None)["GHM_PRICE_THRESHOLD"])
 
@@ -124,11 +129,21 @@ def cases(repo: Path) -> list:
                               capture_output=True, text=True, env=env)
         return done.returncode, done.stdout.strip(), json.loads(saved.read_text(encoding="utf-8")) if saved.is_file() else None
 
+    planted = repo / "floor.jsonl"                       # the quality floor, on a planted pair of requests
+    first = billed("claude-fable-5-2", 3, 500, 0, 0, 50000)
+    planted.write_text("\n".join([first, billed("claude-fable-5-2", 3, 10, 50003, 0, 500)]), encoding="utf-8")
+    bad += ["a next request that bills the held context broke the floor"] * (budget_meter.check(str(planted), budget_meter.table())["broke"] != 0)
+    planted.write_text("\n".join([first, billed("claude-fable-5-2", 3, 10, 0, 0, 0)]), encoding="utf-8")
+    bad += ["a next request that bills none of the held context was not counted as a break"] * (
+        budget_meter.check(str(planted), budget_meter.table())["broke"] != 1)
     code, line, state = run(turn(40000))
     bad += ["under the threshold it spoke"] * bool(line)
     bad += ["under the threshold the state is wrong"] * (state != {"context_tokens": 40000, "next_turn_usd_at_read_price": 0.008,
                                                                     "next_turn_usd_cold": 0.64, "write_lifetime": "1h", "turn": 2})
     code, line, state = run(turn(400000))
+    layer_file = repo / ".claude" / "layers" / "price.json"
+    bad += ["the price layer file is missing or not the state's numbers"] * (
+        not layer_file.is_file() or json.loads(layer_file.read_text(encoding="utf-8")) != {**state, "layer": "price"})
     bad += ["over the threshold the line lacks the size, the price or /clear"] * any(w not in line for w in ("400,000", "$0.08", "/clear"))
     bad += ["the line is not one line"] * (line.count("\n") > 0)
     bad += ["at Stop it spoke, or wrote no state"] * (run(turn(400000), "Stop")[1:] != ("", state))
