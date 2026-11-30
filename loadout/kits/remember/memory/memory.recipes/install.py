@@ -30,6 +30,7 @@ def install(repo: Path) -> None:
     dest = repo / ".claude" / "hooks" / "recipes.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "recipes.py", dest)
+    settings_merge.place(settings_merge.LOADOUT / "kits", repo, "hookkit.py")   # its shell-write reader
     hook = [{"type": "command", "command": HOOK}]
     settings_merge.merge(repo, {"Stop": [{"hooks": hook}], "UserPromptSubmit": [{"hooks": hook}]})
 
