@@ -28,7 +28,10 @@
     "memory.changelog",
     "decide.log",
     "compact.probe",
-    "memory.fractal"
+    "memory.fractal",
+    "claims.tests",
+    "claims.files",
+    "review.diff"
   ],
   "env": {
     "BASH_MAX_OUTPUT_LENGTH": "12000",
@@ -60,7 +63,8 @@
     "subagents.lean": "a helper's start is its tool list: lean-reader 5/5 right at a median 3,515 units against general-purpose 22,708 (-85%, 5 v 5, haiku, 2026-11-25)",
     "left out: CAVEMAN_DEFAULT_MODE": "measured 2026-11-24: caveman off beat every caveman mode in ticket 20's finals (36 runs), and on replies a person reads every caveman mode cost more once its load was counted (ticket 21-e3; ultracave +10%, inside noise, and it dropped the must-say fact more often)",
     "workflow 7-9": "quality lines from workshop/vaults/languages/ (longrun.md:13 measured there; the rest the author's own); TOLL line and the PC path cut to fit 900 bytes",
-    "memory set": "Max, 2026-11-30: \"MAKE SURE ALL 10 are utterly and completely-fully hooked up to the default preset\": the ten memory pieces of loadout/kits/remember/memory and its neighbours (packet.state was already in; memory.indra comes with memory.tiers) plus memory.fractal. Tested against sq-before-memory on compact-exam.toml and wide-exam.toml"
+    "memory set": "Max, 2026-11-30: \"MAKE SURE ALL 10 are utterly and completely-fully hooked up to the default preset\": the ten memory pieces of loadout/kits/remember/memory and its neighbours (packet.state was already in; memory.indra comes with memory.tiers) plus memory.fractal. Tested against sq-before-memory on compact-exam.toml and wide-exam.toml",
+    "claim checks": "Max, 2026-11-30 (quality 40, Q6): a Stop hook sends the session back once when it claims tests pass with no test run after its last edit (claims.tests), or names a created or changed file that does not exist (claims.files); review.diff (Q2): 20 or more lines written since the last independent review, and the session is sent back once to have a fresh helper review the diff"
   },
   "workflow": [
     "PRESET sure-quality (lean-long + quality)",

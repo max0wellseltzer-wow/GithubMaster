@@ -45,6 +45,8 @@ import settings_merge  # noqa: E402   find_piece: a piece by its name, at any de
 # memory.base's script, and memory.tiers installs memory.indra.
 MEMORY_SET = ["memory.base", "memory.graph", "memory.tiers", "memory.clock", "memory.decay", "memory.changelog",
               "decide.log", "compact.probe", "memory.fractal"]
+# The checking pieces on top of those (Max, 2026-11-30, quality 40 kind A): a reply's claims are checked at Stop.
+CHECK_SET = ["claims.tests", "claims.files", "review.diff"]
 
 def preset_path(name: str) -> Path:
     """`lean-long` -> loadout/presets/use/lean-long.json. Presets sit in use/ (ways of working) and experiments/<family>/
@@ -395,9 +397,9 @@ def selftest() -> int:
     # settings. A change to lean-long must reach it too, or the default falls behind as lean-talk once did.
     if "sure-quality" in real and "lean-long" in real:
         sure, long_ = real["sure-quality"], real["lean-long"]
-        # 2026-11-30 (Max: all memory pieces in the default): sure-quality is lean-long's pieces, then MEMORY_SET.
-        bad += ["sure-quality's pieces are not lean-long's plus the memory set: copy lean-long's change into it"] * (
-            sure["pieces"] != long_["pieces"] + MEMORY_SET)
+        # 2026-11-30 (Max: all memory pieces in the default): sure-quality is lean-long's pieces, then MEMORY_SET, then CHECK_SET.
+        bad += ["sure-quality's pieces are not lean-long's plus the memory and check sets: copy lean-long's change into it"] * (
+            sure["pieces"] != long_["pieces"] + MEMORY_SET + CHECK_SET)
         bad += ["sure-quality's env is not lean-long's: copy lean-long's change into it"] * (sure["env"] != long_["env"])
         bad += ["sure-quality's settings differ from lean-long's"] * (sure.get("settings") != long_.get("settings"))
     for item in bad:
