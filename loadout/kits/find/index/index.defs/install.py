@@ -52,8 +52,10 @@ def selftest() -> int:
         bad += ["a refused install wrote something"] * any(repo.iterdir())
     entries = defs_map.ranked(G.parent)
     names = [name for _, name, _ in entries]
-    bad += [f"settings_merge's merge, which every installer calls, is not ranked first of its file: {names[:5]}"] * (
-        [name for _, name, file in entries if file == "loadout/settings_merge.py"][:1] != ["merge"])
+    # merge is what every installer calls; kit wraps it for hookkit installers and passes it as those grow
+    bad += [f"settings_merge's merge or kit, which every installer calls, is not ranked first of its file: "
+            f"{names[:5]}"] * ([name for _, name, file in entries if file == "loadout/settings_merge.py"][:1]
+                               not in (["merge"], ["kit"]))
     bad += ["a name defined in three files or more was ranked"] * bool({"install", "selftest", "main"} & set(names))
     for tokens in (300, 2000):
         text = defs_map.build(G.parent, tokens)

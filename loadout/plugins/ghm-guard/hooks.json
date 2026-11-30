@@ -1,5 +1,5 @@
 {
- "description": "GithubMaster's guards as hooks in any repo: no push to main, no secret written or printed, no huge or binary write, no command failing the same way again and again, no edit going in circles; scope, dry and work-in-progress limits; and the way back (undo of any edit, a savepoint at every prompt, a warning when a deleted file is made again).",
+ "description": "GithubMaster's guards as hooks in any repo: no push to main, no secret written or printed, no huge or binary write, no command failing the same way again and again, no slow command cut by its time limit, no edit going in circles; scope, dry and work-in-progress limits; and the way back (undo of any edit, a savepoint at every prompt, a warning when a deleted file is made again).",
  "hooks": {
   "PreToolUse": [
    {
@@ -58,6 +58,16 @@
      {
       "type": "command",
       "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/loop_cycle.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/guards/loop/loop.cycle/loop_cycle.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "Bash",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/slow_background.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/limit/slow/slow.background/slow_background.py\"",
       "timeout": 1800
      }
     ]
@@ -123,6 +133,16 @@
       "timeout": 1800
      }
     ]
+   },
+   {
+    "matcher": "Bash",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/slow_background.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/limit/slow/slow.background/slow_background.py\"",
+      "timeout": 1800
+     }
+    ]
    }
   ],
   "PostToolUse": [
@@ -142,6 +162,16 @@
      {
       "type": "command",
       "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/loop_cycle.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/guards/loop/loop.cycle/loop_cycle.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "Bash",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/slow_background.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/limit/slow/slow.background/slow_background.py\"",
       "timeout": 1800
      }
     ]

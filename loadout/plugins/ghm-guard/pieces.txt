@@ -10,6 +10,8 @@ guards/bigwrite/bigwrite.cap
 # Refused: a session going in circles.
 guards/breaker/breaker.trip
 guards/loop/loop.cycle
+# Refused once: a command that will outrun its time limit.
+kits/limit/slow/slow.background
 # Limits the owner switches on with a prompt or a file.
 kits/limit/scope/scope.path
 kits/limit/dry/dry.switch
