@@ -366,15 +366,6 @@
             "timeout": 1800
           }
         ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/compact_indra.py\"",
-            "timeout": 1800
-          }
-        ]
       }
     ],
     "SubagentStart": [
