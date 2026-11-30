@@ -20,6 +20,7 @@
     "subagents.base",
     "subagents.lean",
     "run.lean",
+    "cave.hook --mode micro",
     "breaker.trip",
     "loop.cycle",
     "trim.same",
