@@ -66,7 +66,7 @@ Piece or bench tool? A bench tool. A piece is installed into a user's workspace;
   fetched remote branch. A stale claim (8 hours; `--hours`) may be taken.
 - `release <what> --session <id>`: only the holder releases, or anyone once the claim is stale.
 - `list [--remote]`: open claims, newest first; a stale one is marked STALE and never deleted.
-- Board: `workshop/vaults/wayfinder/CLAIMS.md`, in changelog's codebook form. Each change is one locked write with its old
+- Board: workshop/vaults/wayfinder/CLAIMS.md (not made yet), in changelog's codebook form. Each change is one locked write with its old
   value and reason in the log. The file does not exist yet; the first `claim` makes it.
 - Only what is pushed is shared. `claim` and `list` run `git fetch origin` (20 s at most; if it fails they use the
   local board and say so), then read every remote branch's copy of the board with `git show`. The latest claim on an

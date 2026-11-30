@@ -32,7 +32,7 @@ Tokens (sum of total_tokens): with 425,384, without 314,894.
 
 ## Notes
 
-- The quiet case's with-skill run created `loadout/skills/forge/skill-incident/skill-incident.log/incidents.txt`
+- The quiet case's with-skill run created incidents.txt next to the skill (skill-incident.log/incidents.txt, not kept)
   in the worktree, which the user had approved. It was moved out of the worktree after the run to
   `scratch/skill-evals/skill-incident-log/iteration-1/quiet-with-pipe-char/with_skill/created-incidents.txt`, so the
   worktree holds no test log. Re-running the case creates it again; remove it after each run.

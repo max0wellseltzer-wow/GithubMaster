@@ -185,8 +185,8 @@ was not run again is a lead, not a result. "(5m cache)" marks arms with a 5-minu
 
 ## What went into the loadout
 
-- `loadout/presets/lean-auto.json`: lean-long with `promptCacheTtl` 5m; `measured` holds its rows.
-- `loadout/presets/lean-long.json`: unchanged in what it fixes; its `judged` line for the cache points to lean-auto.
+- lean-auto.json, since renamed lean-short (`loadout/presets/use/lean-short.json`): lean-long with `promptCacheTtl` 5m; `measured` holds its rows.
+- `loadout/presets/use/lean-long.json` (then loadout/presets/lean-long.json): unchanged in what it fixes; its `judged` line for the cache points to lean-auto.
 - `benchGHM.py`: `--plan-stop`; selftests run without the session's vars; `packet.receipts`' selftest fixed.
 - The pieces and rules above stay as stackables, marked by this table. No preset adds any of them.
 

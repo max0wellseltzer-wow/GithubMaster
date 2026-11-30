@@ -10,7 +10,7 @@ Max: "cut our token-context-byte-usage usage down by 68% or more". Baseline: tod
 ## How
 
 - Arms: `22-loadout/sit_stacks.py` (49 arms = lean-max + pieces / env / steps, minus pieces). Score: `22-loadout/score_runs.py long-cloud --since 2026-11-25T06:00`.
-- Exam: `workshop/bench/long-task/long-cloud-exam.toml`, 10 phases, 10 checks, haiku.
+- Exam: `workshop/vaults/wayfinder/first-whole-preset/long-task/long-cloud-exam.toml` (then in workshop/bench/long-task/), 10 phases, 10 checks, haiku.
 - Screen: 1 run per arm. Confirm: 5 runs per top arm, medians.
 
 ## Result: 5 v 5 (haiku, medians of 5 runs)
@@ -24,7 +24,7 @@ Max: "cut our token-context-byte-usage usage down by 68% or more". Baseline: tod
 | x+sink-cold | 0.078 | -32% | 2.59M | -30% | 4/5 |
 | x+effort-low | 0.079 | -31% | **2.30M** | **-38%** | 4/5 |
 
-x+winners = lean-max + memory.recipes, budget.fresh, reads.outline, packet.delta, trim.quiet + effort low + thinking off. Saved: `loadout/presets/lean-winners.json`.
+x+winners = lean-max + memory.recipes, budget.fresh, reads.outline, packet.delta, trim.quiet + effort low + thinking off. Saved: `loadout/presets/experiments/lean-max/lean-winners.json` (then loadout/presets/lean-winners.json).
 
 ## Five bins
 
