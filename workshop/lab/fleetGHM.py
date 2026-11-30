@@ -177,12 +177,17 @@ def slug(item: str) -> str:
     return re.sub(r"[^\w.-]+", "_", item).strip("_")[:150]
 
 
+def claude() -> list[str]:
+    """The command that starts a session; the tests put a stand-in here."""
+    return [shutil.which("claude") or "claude"]
+
+
 def ask(prompt: str, tools: list[str], model: str, each: float, timeout: int) -> dict:
     """One headless read-only session on the Console key. Returns {ok, text, cost, turns}."""
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(("ANTHROPIC_", "CLAUDE_CODE_", "CLAUDECODE"))}
     env.update(ANTHROPIC_API_KEY=os.environ[KEY_VAR], ANTHROPIC_BASE_URL=API)
-    argv = [shutil.which("claude") or "claude", "-p", prompt, "--bare", "--model", model, "--tools", *tools,
+    argv = [*claude(), "-p", prompt, "--bare", "--model", model, "--tools", *tools,
             "--allowedTools", *tools, "--append-system-prompt", RULES, "--output-format", "json",
             "--max-budget-usd", str(each), "--no-session-persistence"]
     said = ""
@@ -266,7 +271,8 @@ def drain(todo: list, ledger: Ledger, cap: float, a) -> str:
         while todo or live:
             while todo and len(live) < a.workers:
                 if ledger.spent + (len(live) + 1) * a.each > cap:
-                    todo, why = [], "cap"
+                    if not live:                       # nothing running that could come in under its limit
+                        todo, why = [], "cap"
                     break
                 live.add(pool.submit(one, *todo.pop(0)))
             if not live:

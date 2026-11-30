@@ -9,8 +9,6 @@
   list     --list and a run without --go spend nothing; an unknown job is exit 2
 """
 import json
-import os
-import stat
 import sys
 from pathlib import Path
 
@@ -40,13 +38,10 @@ print(json.dumps({{"type": "result", "result": "an answer\\nVERDICT: " + mark + 
 @pytest.fixture
 def fleet(tmp_path, monkeypatch):
     """A fleet with a stand-in `claude`, one job of six items, and a key. Returns (run, out, calls)."""
-    bin_ = tmp_path / "bin"
-    bin_.mkdir()
-    exe = bin_ / "claude"
+    exe = tmp_path / "fake_claude.py"
     exe.write_text(FAKE.format(py=sys.executable))
-    exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setattr(fleetGHM, "claude", lambda: [sys.executable, str(exe)])
     log = tmp_path / "calls.jsonl"
-    monkeypatch.setenv("PATH", f"{bin_}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setenv("FAKE_LOG", str(log))
     monkeypatch.setenv(fleetGHM.KEY_VAR, "console-key")
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://the-plan")
@@ -139,7 +134,9 @@ def test_list_and_no_go_spend_nothing(fleet, capsys):
 
 
 def test_real_jobs_find_items_and_fill_their_prompts(tmp_path):
-    todo = fleetGHM.work(tmp_path, ["skill-audit", "security", "eval-set", "commit-history"], 2)
-    assert len(todo) == 8 and [t[0] for t in todo[:4]] == ["skill-audit", "security", "eval-set", "commit-history"]
-    assert all("{item}" not in t[2] and "{show}" not in t[2] for t in todo)
+    todo = fleetGHM.work(tmp_path, ["skill-audit", "security", "eval-set"], 2)
+    assert [t[0] for t in todo] == ["skill-audit", "security", "eval-set"] * 2      # one job after another in turn
+    todo += fleetGHM.work(tmp_path, ["commit-history"], 1)     # a shallow clone still has one commit
+    assert len(todo) == 7 and todo[-1][2].startswith("Here is one commit") and "diff" in todo[-1][2]
+    assert all("{item}" not in t[2] and t[1] in t[2] for t in todo[:6])   # a commit's own diff may say {item}
     assert not any(t[1].startswith("workshop/archived/") for t in todo)
