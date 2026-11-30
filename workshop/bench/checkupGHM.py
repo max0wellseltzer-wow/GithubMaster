@@ -404,11 +404,12 @@ def preset(at: Path = GM) -> list:
     """Every preset holds up as written. The static half of presetGHM's selftest (steps within the 1,200 bytes shown at
     start, its file name is its `name`, its keys, its `outside` entries, every piece found once); a preset that says it
     is '<preset> plus ...' (or '<preset> (a note) plus ...') holds every piece, limit and setting of that preset; and a preset with `judged` names there
-    every lever it holds by judgment and not by a bench row (no arm '<any>~<lever>' ran, and the preset it is 'plus'
+    every lever it holds by judgment and not by a bench row (presets in use/ only: an experiment arm is a record) (no arm '<any>~<lever>' ran, and the preset it is 'plus'
     has no row of its own to carry it; '<preset> (as it was when this preset was made) plus' is an older copy: its
     levers shared with <preset> are carried, what it lacks is no fault). Presets that share one gap, as copies of one preset do, share one line."""
     merge = finder()                                     # the real finder, pointed at the loadout under `at`
     out, every, arms, unnamed = [], recipes(at), logged(at), {}
+    live = {path.stem for path in (at / "loadout/presets/use").glob("*.json")}    # Max, 2026-11-30: "Apply all defaults" (decision 13: C)
     levers = lambda one: {piece.split()[0] for piece in one.get("pieces", [])} | set(one.get("env", {})) | set(one.get("settings", {}))  # noqa: E731
     for name, one in every.items():
         size = len("\n".join(one.get("workflow", [])).encode())
@@ -428,7 +429,7 @@ def preset(at: Path = GM) -> list:
         if base is not None and "as it was when" not in note:    # an older copy of X need not hold what X holds now
             lacks = sorted(levers(base) - levers(one))
             out += [f"{name} says it is {claim} plus more, and lacks {claim}'s " + ", ".join(lacks)] * bool(lacks)
-        if "judged" in one:
+        if "judged" in one and name in live:            # an experiment arm is a record of what ran, not a preset in use
             carried = levers(base) if base is not None and claim in arms else set()
             said = " ".join(one["judged"])
             loose = sorted(lever for lever in levers(one) - carried if not any(arm.endswith("~" + lever) for arm in arms)
@@ -622,12 +623,13 @@ def selftest() -> int:
             put(f"loadout/{piece}/install.py", "pass\n")
             put(f"loadout/{piece}/{piece[-3]}_hook.py", hook)
         put("workshop/maps/PIECES.md", "| `kits/g/x/x.a` | does | not benched yet: run the full bench |  |\n| `kits/g/y/y.b` | does | ok |  |\n")
-        put("workshop/bench/usage.txt", '{"arm": "good~y.b"}\nnot a row\n')
+        put("workshop/bench/usage.txt", '{"arm": "good~y.b"}\n{"arm": "arm"}\nnot a row\n')
         put("workshop/bench/exams.txt", "2026 | here | haiku | 1/1 right | arm good\n")
         one = lambda name, pieces, **more: json.dumps({"name": name, "for": more.pop("said", "x"), "pieces": pieces, "env": {},  # noqa: E731
                                                        "workflow": ["STEP"], "leaves_out": "-", **more})
         put("loadout/presets/use/good.json", one("good", ["x.a"]))     # presets sit in subfolders too
-        put("loadout/presets/experiments/fam/wide.json", one("wide", ["y.b"], said="good plus y", judged={"y.b": "why"}, settings={"lever": 1}))
+        put("loadout/presets/use/wide.json", one("wide", ["y.b"], said="good plus y", judged={"y.b": "why"}, settings={"lever": 1}))
+        put("loadout/presets/experiments/fam/arm.json", one("arm", ["y.b"], judged={}, settings={"lever": 1}))   # a record: not held to `judged`
         put("loadout/stacks/lean.txt", "x.a\n")
         put("loadout/stacks/wide.txt", "y.b\n")
         put("README.md", "| Stack | Pick it when |\n|---|---|\n| `lean` | a |\n| `lean` | b |\n\nafter\n")
@@ -640,11 +642,11 @@ def selftest() -> int:
             found = check(at)
             bad += [f"{name} did not find a planted fault: {want!r} in {found}" for want in wanted if not any(want in line for line in found)]
         put("workshop/maps/PIECES.md", "| `kits/g/x/x.a` | does | ok |  |\n")
-        put("workshop/bench/usage.txt", '{"arm": "good"}\n{"arm": "good~y.b"}\n{"arm": "wide"}\n{"arm": "old"}\n{"arm": "older"}\n')
-        put("loadout/presets/experiments/fam/wide.json", one("wide", ["x.a", "y.b"], said="good plus y", judged={"y.b": "why", "lever": "why"}, settings={"lever": 1}))
+        put("workshop/bench/usage.txt", '{"arm": "good"}\n{"arm": "good~y.b"}\n{"arm": "wide"}\n{"arm": "arm"}\n{"arm": "old"}\n{"arm": "older"}\n')
+        put("loadout/presets/use/wide.json", one("wide", ["x.a", "y.b"], said="good plus y", judged={"y.b": "why", "lever": "why"}, settings={"lever": 1}))
         frozen = "good (as it was when this preset was made) "    # an older copy of good: its levers carried, what it lacks no fault ("X with" is a variant, not a claim)
-        put("loadout/presets/experiments/fam/old.json", one("old", ["x.a", "y.b"], said=frozen + "plus y", judged={"y.b": "why"}))
-        put("loadout/presets/experiments/fam/older.json", one("older", ["y.b"], said=frozen + "plus y", judged={"y.b": "why"}))
+        put("loadout/presets/use/old.json", one("old", ["x.a", "y.b"], said=frozen + "plus y", judged={"y.b": "why"}))
+        put("loadout/presets/use/older.json", one("older", ["y.b"], said=frozen + "plus y", judged={"y.b": "why"}))
         put("README.md", "| Stack | Pick it when |\n|---|---|\n| `lean` | a |\n| `wide` | b |\n")
         put("workshop/bench/sit.py", 'def exam_ask():\n    return ["claude"]\n')
         for name, (check, _) in planted.items():

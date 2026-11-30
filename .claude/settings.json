@@ -467,6 +467,6 @@
     }
   },
   "autoCompactEnabled": true,
-  "idleCompaction": true,
+  "idleCompaction": false,
   "autoCompactWindow": 300000
 }
