@@ -43,6 +43,7 @@ def install(repo: Path) -> Path:
     hooks.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(READER, hooks / "recipes.py")
     shutil.copyfile(HERE / "decider.py", hooks / "decider.py")
+    settings_merge.place(settings_merge.LOADOUT / "kits", repo, "hookkit.py")   # its shell-write reader
     hook = lambda: [{"type": "command", "command": HOOK}]  # noqa: E731  one dict a group: each gets its own timeout
     settings_merge.merge(repo, {"UserPromptSubmit": [{"hooks": hook()}], "Stop": [{"hooks": hook()}]})
     return hooks / "decider.py"
