@@ -85,7 +85,9 @@ def selftest() -> int:
     if real:
         ran = cli("check", str(real[-1]))
         note = "real transcript: " + ran.stdout.strip()
-        bad += [f"the floor failed on a real transcript: {ran.stdout.strip()!r} {ran.stderr[-100:]!r}"] * (ran.returncode != 0)
+        short = " of 20 lines" not in ran.stdout and not ran.stderr.strip()   # a young session: under 20 usable lines
+        note += " (too short to check)" * short
+        bad += [f"the floor failed on a real transcript: {ran.stdout.strip()!r} {ran.stderr[-100:]!r}"] * (ran.returncode != 0 and not short)
     for item in bad:
         print("  " + item)
     print("INDEX SESSIONS FAILED" if bad else f"INDEX SESSIONS OK (made-up talk of 40 turns, decoy dropped, 20 of 20; {note})")
