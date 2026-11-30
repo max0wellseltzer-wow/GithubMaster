@@ -1,4 +1,4 @@
-"""Stop a long conversation from being sent whole again: compact it near 270,000 tokens, and while it sits idle.
+"""Stop a long conversation from being sent whole again: compact it near 300,000 tokens, and while it sits idle.
 
     python <GithubMaster>/loadout/kits/remember/compact/compact.window/install.py <repo>
     python install.py --selftest
@@ -21,7 +21,8 @@ points worse (fable-5-2, whose cached reads cost half), 160,000 up to 10.9, 400,
 Seen live 2026-11-23, one opus session with Max's user settings loaded and this piece in the folder: it compacted
 once, at 271,080 tokens, and then listed 60 of 60 codes it had been told to keep, 39 of them from before the
 compaction. Idle compaction is not seen: no headless run can show it. A `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` in the repo's own settings lowers the point further (70 makes it about
-210,000). A value the repo already set is kept. Safe to run again.
+210,000). Claude Code ignores a window under 100,000 without a word (its minimum; round 1 of the compaction exam,
+2026-11-30, set 80,000 and no arm compacted). A value the repo already set is kept. Safe to run again.
 """
 
 import json
