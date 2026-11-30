@@ -62,7 +62,9 @@ def reply(told: dict, home: Path = HOME) -> dict | None:
     if before is None or before == text:
         return None
     shift = int(file.get("startLine") or 1) - 1
-    hunks = "".join(difflib.unified_diff(before.splitlines(True), text.splitlines(True), "before", "now", n=2))
+    hunks = "".join(row if row.endswith("\n") else row + "\n\\ No newline at end of file\n"   # git's own marker: without
+                    for row in difflib.unified_diff(before.splitlines(True), text.splitlines(True),   # it the next row joins this one
+                                                    "before", "now", n=2))
     hunks = re.sub(r"^@@ -(\d+)(.*?) \+(\d+)", lambda m: f"@@ -{int(m[1]) + shift}{m[2]} +{int(m[3]) + shift}", hunks, flags=re.M)
     if len(hunks) > len(text) // 2:
         return None
@@ -74,11 +76,16 @@ def reply(told: dict, home: Path = HOME) -> dict | None:
 
 def rebuilt(before: str, diff: str) -> str:
     """The text a unified diff (as reply() writes it, ---/+++ lines first) makes of `before`."""
-    lines, out, at, inside = before.splitlines(True), [], 0, False
+    lines, out, at, inside, added = before.splitlines(True), [], 0, False, False
     for row in diff.splitlines(True):
         inside = inside or row.startswith("@@")
         if not inside:
             continue
+        if row.startswith("\\"):                        # "\ No newline at end of file": it speaks of the row above
+            if added and out and out[-1].endswith("\n"):
+                out[-1] = out[-1][:-1]
+            continue
+        added = row.startswith("+")
         if row.startswith("@@"):
             start = int(row.split()[1].split(",")[0][1:])
             out += lines[at:max(start - 1, at)]
@@ -196,6 +203,13 @@ def selftest() -> int:
     bad += [f"a real commit was not read as planted (1 of 2 files diffed, rebuilt exactly): {got}"] * (
         (got["files"], got["acted"], got["exact"]) != (2, 1, 1) or not 0 < got["shown"] < got["whole"] * 2)
     bad += ["a diff did not rebuild the new text"] * (rebuilt("a\nb\nc\n", "--- before\n+++ now\n@@ -1,3 +1,3 @@\n a\n-b\n+B\n c\n") != "a\nB\nc\n")
+    mark = "\\ No newline at end of file\n"       # found on real commits, 2026-11-30: 2 of 224 rebuilds lost their last line
+    bad += ["a last line that gains its newline was lost"] * (
+        rebuilt("a\nb", "--- before\n+++ now\n@@ -1,2 +1,2 @@\n a\n-b\n" + mark + "+b\n") != "a\nb\n")
+    bad += ["a last line that loses its newline kept it"] * (
+        rebuilt("a\nb\n", "--- before\n+++ now\n@@ -1,2 +1,2 @@\n a\n-b\n+b\n" + mark) != "a\nb")
+    bad += ["an unchanged last line with no newline was changed"] * (
+        rebuilt("a\nb", "--- before\n+++ now\n@@ -1,2 +1,2 @@\n-a\n+A\n b\n" + mark) != "A\nb")
     shutil.rmtree(repo, ignore_errors=True)
     for item in bad:
         print("  " + item)

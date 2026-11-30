@@ -59,3 +59,21 @@ Second: a paid bare run per round for `ledger.control` (about $2 cap), to measur
 - The meter floor on any transcript other than this session's.
 - `cache.edit` on a workspace with a start-loaded file: none exists here.
 - `presetGHM` apply on a Windows machine: the start budgets were measured on Linux only.
+
+## Re-check, 2026-11-30
+
+This ticket was written on 2026-11-28 against the master of that day. The work was then ported onto a master that had changed a great deal (206 pieces against 128, other presets, a longer usage file). A second pass re-ran the free commands behind this ticket's claims on the ported branch, and a skeptic re-ran each mismatch before it was kept. Where a line below and the text above disagree, the line below is the later reading. Unless a line says FIXED, nothing above was edited.
+
+- Claim: start_bytes budgets for presets/use/: done, 12 of 12
+  Later reading: Change to: 'start_bytes budgets: NOT written. presets/use/ has 10 json files and 0 carry start_bytes; benchGHM.startgate reads the key from the json, so the gate checks nothing yet. Measured figures (deep-read 4,212 etc.) are in the run log only.'
+- Claim: presetGHM selftest OK (178 presets)
+  Later reading: Append a dated note: '(178 presets on 2026-11-28, pre-port; 190 on 2026-11-30)'.
+- Claim: trim/tools.unused receipt: ticket 19: 39 to 8 tools, -54%
+  Later reading: Change to: 'trim/tools.unused receipt (ticket 19): 39 to 8 tools (-79%); the empty-folder start went from 39,782 to 18,472 tokens (-54%, one real haiku start).'
+- Claim: cache.order: 22-cards.md: -0.04% with the exclude switch, 5 v 5
+  Later reading: Change the receipt to: 'cache.order: COSTS (saves 0) per 22-cards.md line 38; the -0.04% exclude-switch figure is on the cache.static row (line 37).'
+- Claim: bare drift kill test cannot run: no sheet+model has bare on 2 days with 3+ runs
+  Later reading: Replace with: 'bare drift kill test: as of 2026-11-30, 3 sheet+model pairs qualify (recall-exam a26603da0168 haiku, wide-exam c8fc1f123a30 sonnet, headroom-exam d0d6ea331103 haiku). As of 2026-11-28 none did.'
+- Claim: PIECES.md says 'not benched' for index.trigram, memory.clock, tools.unused
+  Later reading: Either add 'not benched' to the three PIECES.md rows, or change the ticket to say their bench-status column is empty.
+

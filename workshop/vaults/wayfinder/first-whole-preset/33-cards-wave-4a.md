@@ -57,3 +57,21 @@ That "found at the right turn" means "useful". `sessions.py check` picks lines o
 - `ledger.armed` count of "23 script-installing pieces" counts any `.py` besides `install.py` in the piece's folder; it is a heuristic, not a hook-wiring check.
 - The 3 real transcripts in `index.sessions`' receipt are this machine's own; the largest was still growing while it was read, so its line counts will not repeat.
 - The seven three-digit cards with the same numbers (see Numbering) were not classed.
+
+## Re-check, 2026-11-30
+
+This ticket was written on 2026-11-28 against the master of that day. The work was then ported onto a master that had changed a great deal (206 pieces against 128, other presets, a longer usage file). A second pass re-ran the free commands behind this ticket's claims on the ported branch, and a skeptic re-ran each mismatch before it was kept. Where a line below and the text above disagree, the line below is the later reading. Unless a line says FIXED, nothing above was edited.
+
+- Claim: usage.txt: 3,189 of 3,608 rows carry plan_used; 2,998 of 3,179 same-day pairs unchanged (133 up, 48 down); those rows cost $185.33
+  Later reading: Restate as dated figures: 'at 2026-11-28 (first 3,608 rows): 3,191 carry plan_used; 3,152 same-day pairs, 2,949 unchanged, 146 up, 57 down; unchanged rows $182.15 list.' Do not claim 3,189/2,998/133/48/$185.33 without a source.
+- Claim: ledger.warm over usage.txt: 151 measured, 150 warm, 1 COLD (2026-11-28T14:50:59 bare, call_count-03), 3,457 not measured
+  Later reading: Add a dated note: 'at 2026-11-28 (3,608-row file): 151 measured, 150 warm, 1 COLD (14:50:59 bare). At b7f376a8 the file has 5,192 rows: 372 measured, 366 warm, 6 COLD, the named row at line 4849.'
+- Claim: --armer: of the 23 script-installing pieces of the 12 presets, 3 have a case (the armer floor is not met)
+  Later reading: Restate: 'at 2026-11-28, 3 of the preset pieces had an armer case. At b7f376a8 --armer reports 17 savers with a case and 132 kits that install a script without one (repo-wide, not preset-scoped); a preset-scoped count needs a new script.'
+- Claim: Of the 45 pieces the 12 presets/use/*.json name
+  Later reading: Date it: 'at 2026-11-28, the 12 presets/use files named 45 pieces. At b7f376a8, 10 files name 60 distinct pieces (sure-quality alone 40).'
+- Claim: index.sessions mutation check (mutantsGHM.py default sample 25, seed 1): 21 of 25 caught (84%)
+  Later reading: Restate with date and version: 'at 2026-11-28: 21 of 25 (84%). At b7f376a8: 22 of 25 (88%), survivors mkdir, sys.path insert, and >= to >; 247 sites.'
+- Claim: index.chunk selftest: 'on the 53 files of 200 lines or more: median 4.5%'
+  Later reading: Cite the actual script and run that produced 4.5% over the 53 files, or drop the figure and quote the selftest line: 'selftest at b7f376a8: median 5.4% over 1,446 files (one-line edit), 4.8% (three inserted lines).'
+

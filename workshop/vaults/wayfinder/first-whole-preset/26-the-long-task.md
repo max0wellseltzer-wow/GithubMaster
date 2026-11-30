@@ -110,3 +110,13 @@ Every figure below is summed from this worktree's rows in `workshop/bench/usage.
 - The goal anchor asks for more than 50%. Neither figure reaches it.
 - Not usable, not counted: two runs made without `--arm` (22:19 and 22:57 in `exams.txt`, $6.11 and $6.71). Without the flag the exam runs in the repo folder itself and writes no usage rows, so they are not the bare arm. $12.82 spent for nothing; the integrator's mistake.
 - Not verified: quality headroom (all ten runs are at the ceiling, ticket 35); the first six runs and the last four are about seven hours apart.
+
+## Re-check, 2026-11-30
+
+This ticket was written on 2026-11-28 against the master of that day. The work was then ported onto a master that had changed a great deal (206 pieces against 128, other presets, a longer usage file). A second pass re-ran the free commands behind this ticket's claims on the ported branch, and a skeptic re-ran each mismatch before it was kept. Where a line below and the text above disagree, the line below is the later reading. Unless a line says FIXED, nothing above was edited.
+
+- Claim: Fix 3c: late-where is 'Scoped to loadout/presets/ (truth loadout/presets/presetGHM.py)' so it prints one path and can pass
+  Later reading: The sheet's late-where key is not scoped to the presets folder: the port kept master's key, which leaves out two named files and prints every file that defines `where`. The 'Scoped to' wording in fix 3c describes the 2026-11-28 sheet, not this one. Keeper on 2026-11-30: KEEP OK.
+- Claim: Not fixed: read-task/hidden_test_wide.py globs loadout/presets/*.json at the top and finds nothing
+  Later reading: Replace the 'Not fixed' paragraph with: 'Fixed later on 2026-11-28 in 0b411e6e: read-task/hidden_test_wide.py now uses rglob (line 41), so its top-level glob is gone. The wide sheet's keeper has not been re-run.'
+

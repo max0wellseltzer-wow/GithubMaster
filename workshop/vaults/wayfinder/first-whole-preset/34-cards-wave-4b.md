@@ -60,3 +60,23 @@ Card 63's free kill test and card 64's premise count rest on 28 transcripts on t
 - `memory.cloud` on a branch with an upstream, for real (the unpushed count is selftested on a temp bare remote only; this worktree has no upstream); and in a cloud container.
 - `recall.edges`: experiment 03 was read from its page, not rerun; the 6-prompt count is a lead.
 - `sleep.*`: whether a `sleep` kit should exist at all is Max's call; not built.
+
+## Re-check, 2026-11-30
+
+This ticket was written on 2026-11-28 against the master of that day. The work was then ported onto a master that had changed a great deal (206 pieces against 128, other presets, a longer usage file). A second pass re-ran the free commands behind this ticket's claims on the ported branch, and a skeptic re-ran each mismatch before it was kept. Where a line below and the text above disagree, the line below is the later reading. Unless a line says FIXED, nothing above was edited.
+
+- Claim: trim_diff.py --real over the last 100 commits: 339 modified text files, hook acted on 294, rebuilt exactly 294 of 294, 8,570,764 -> 1,412,318 bytes
+  Later reading: FIXED 2026-11-30. On the new master 2 of 224 rebuilds were not exact: where the old text had no final newline and the new one had, the diff's rows ran together and the last line was lost. The diff now carries git's own no-newline marker and the rebuilder reads it; three selftest cases added. The same command now prints: rebuilt exactly 224 of 224.
+- Claim: lift.changed: 'this repo has 3 test_*.py files'
+  Later reading: 'At 2026-11-28 this repo had 3 test_*.py files; at b7f376a8 it has 36 tracked, and a change to workshop/bench/benchGHM.py still picks 0.'
+- Claim: grep -rln SessionEnd loadout: 3 files, all shutdown.stub and shutdown.stub+ask
+  Later reading: 'grep -rln SessionEnd loadout at b7f376a8: 6 files; loadout/plugins/ghm-guide/hooks.json also registers a SessionEnd hook, so the one-client argument for sleep.runner must be rechecked.'
+- Claim: 'the five groups' under loadout/kits/ are find, shrink, remember, limit, test
+  Later reading: 'The five job groups from commit b26a1381 are find, shrink, remember, limit, test. At b7f376a8 loadout/kits also has guide, mirror and watch, plus hookkit.py.'
+- Claim: '1,034 tracked' files in this repo
+  Later reading: '1,034 tracked files at 2026-11-28; 9,233 at b7f376a8.'
+- Claim: '36 of 1,034 tracked' files differ over the last 10 commits (git diff --name-only HEAD~10 HEAD)
+  Later reading: 'At 2026-11-28 HEAD, 36 of 1,034 tracked files differed over the last 10 commits. At b7f376a8, 147 of 9,233.'
+- Claim: trigram_index.py build . on this repo: 1,028 files in 1.61 s
+  Later reading: 'At 2026-11-28, 1,028 files in 1.61 s. At b7f376a8, 9,131 files in about 16 s (scratch clone).'
+
