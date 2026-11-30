@@ -47,7 +47,7 @@ Each kind is one file. A new kind is one new file, with no change to the runner.
 | folder | a file has | there now |
 |---|---|---|
 | `subjects/` | `make(spec, into) -> Path` | `repo` (any path or git URL, `@tag`, `@branch` or `@commit`; a plain folder is copied and made a git repo; cloned with no remote, so nothing can push; the original is never touched), `stack` (`stack:<name> on <repo spec>`: any repo with a GithubMaster stack applied by `applyGHM`), `claude` (a fresh workspace, bare or with a stack), `bench` (`bench:project alone`: the workspace the bench's own incidents replay builds) |
-| `probes/` | `run(subject, text) -> dict` | `run` (shell command; sees exit, out, ms, bytes and files changed; `{ghm}` is GithubMaster's folder; `LAB_TIMEOUT` seconds, default 600), `claude` (one tool call by a real session through `benchGHM.replay`; spends tokens) |
+| `probes/` | `run(subject, text) -> dict` | `run` (shell command; sees exit, out, ms, bytes and files changed; `{ghm}` is GithubMaster's folder; `LAB_TIMEOUT` seconds, default 600), `claude` (one tool call by a real session through `benchGHM.replay`; spends tokens), `docs` (every command a committed .md names, checked by `docs.commands`; `docs: <git glob>`), `task` (work done by a real session through `benchGHM.exam_ask`; sees cost, tokens, turns; spends tokens) |
 | `judges/` | `judge(seen, arg) -> (ok, said)` | `exit N` / `exit not N`, `has <regex>`, `lacks <regex>`, `under <key> <limit>`, `changed none` / `changed <glob>`, `is <word>` |
 
 ## Trials here
@@ -77,3 +77,11 @@ what happened. The report is `incidents-lab.md`, so it never overwrites `INCIDEN
 Each line is a real session: it spends tokens.
 
     ghm run lab workshop/bench/incidents.txt
+
+## GithubMaster's tools on any repo, and stack against stack
+
+- `trials/tools-on-any-repo.txt`: `docs:`, `mutate.flip` and `first_bad` (bisect.gallop) run on pallets/markupsafe. A
+  line plants a breaking commit, and first_bad must name it. No tokens.
+- `trials/contest.txt`: each stack gets the same task on the same repo, done by a real session (`task:`). Then a
+  hidden test is run on what the session left. The test is in `hidden/`, outside every copy, so no session could
+  read it. The report shows each stack's cost next to its pass or fail. This spends tokens: one session per stack.
