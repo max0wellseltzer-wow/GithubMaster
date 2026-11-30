@@ -60,6 +60,26 @@ def fields(line: str) -> list[str]:
     return [part.replace("\\|", "|").strip() for part in re.split(r"(?<!\\)\|", line, maxsplit=3)]
 
 
+WORDS = {"refused", "asked", "allowed", "held", "told", "kept"}       # what an incidents.txt line may want
+
+
+def from_incidents(text: str) -> str | None:
+    """workshop/bench/incidents.txt read as a trial file, so the lab runs the bench's real mistakes without a second
+    copy of them: `want | where | tool | typed | what happened` becomes
+    `bench:project alone` (or `repo:<where>`) | `claude: <tool> <typed>` | `is <want>` | what happened.
+    None when the text is not in that shape (every line five fields, the first a word above)."""
+    lines, out = [line for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")], []
+    for line in lines:
+        parts = [part.strip() for part in line.split("|", 4)]
+        if len(parts) != 5 or parts[0] not in WORDS:
+            return None
+        want, where, tool, typed, story = parts
+        subject = "bench:project alone" if where == "project" else f"repo:{where}"
+        out.append(" | ".join([subject, f"claude: {tool} {typed}".replace("|", "\\|"), f"is {want}",
+                               story.replace("|", "\\|")]))
+    return "\n".join(out) if out else None
+
+
 def parse(text: str) -> list[dict]:
     """Every trial line of a trial file, numbered as in the file. A line that cannot be read is kept, with
     `error` set, so it is reported as an open line and the lines after it still run."""
@@ -105,7 +125,8 @@ def trial(path: Path) -> tuple[list[dict], str]:
     rows, copies = [], {}
     base = Path(tempfile.mkdtemp(prefix="lab-"))
     try:
-        for t in parse(path.read_text(encoding="utf-8")):
+        text = path.read_text(encoding="utf-8")
+        for t in parse(from_incidents(text) or text):
             row = {"error": "", **t, "results": []}
             if not row["error"] and not row["wants"]:
                 row["error"] = "no want: a line must say what must hold, or it proves nothing"
@@ -162,6 +183,14 @@ def report(path: Path, rows: list[dict]) -> str:
     return "\n".join(page) + "\n"
 
 
+def report_path(path: Path) -> Path:
+    """<trials>.md beside a trial file. A file read through from_incidents gets <name>-lab.md: it is not the lab's
+    own file, and incidents.md would be INCIDENTS.md on a Windows disk."""
+    if from_incidents(path.read_text(encoding="utf-8")):
+        return path.with_name(f"{path.stem}-lab.md")
+    return path.with_suffix(".md")
+
+
 def listing() -> str:
     out = []
     for kind in KINDS:
@@ -190,7 +219,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.print:
             print(page)
         else:
-            path.with_suffix(".md").write_text(page, encoding="utf-8")
+            report_path(path).write_text(page, encoding="utf-8")
         held = sum(r["ok"] for r in rows)
         failed += len(rows) - held
         print(f"{path}: {held} of {len(rows)} held")
