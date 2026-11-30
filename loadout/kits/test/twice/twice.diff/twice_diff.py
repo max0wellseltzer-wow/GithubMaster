@@ -35,14 +35,19 @@ def mask(text: str) -> list:
     return text.splitlines()
 
 
-def once(command: str) -> tuple[int, list]:
-    done = subprocess.run(command, shell=True, capture_output=True, text=True, encoding="utf-8", errors="replace")
+def once(command: str, timeout: float | None = None) -> tuple[int, list]:
+    """(exit code, masked lines); a run past `timeout` seconds is stopped and reads as exit code -9."""
+    try:
+        done = subprocess.run(command, shell=True, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return -9, ["(stopped: ran past the time limit)"]
     return done.returncode, mask(done.stdout + done.stderr)
 
 
-def compare(command: str, runs: int = 2) -> tuple[list, list]:
+def compare(command: str, runs: int = 2, timeout: float | None = None) -> tuple[list, list]:
     """(exit codes, the lines that differ from run 1 as '+ run k: line' / '- run 1: line')."""
-    results = [once(command) for _ in range(runs)]
+    results = [once(command, timeout) for _ in range(runs)]
     diff = []
     for number, (_, lines) in enumerate(results[1:], 2):
         for row in difflib.unified_diff(results[0][1], lines, lineterm="", n=0):

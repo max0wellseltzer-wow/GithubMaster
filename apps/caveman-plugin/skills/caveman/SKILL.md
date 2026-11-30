@@ -42,6 +42,13 @@ Known pulls, already settled:
 7. **Commands Max runs** go in their own ```bash block, one command per block.
 8. **Ask before saving** a rule, memory, protocol, plan or event as a document (Max's rule).
 9. **Tables** only for a real comparison. Never as decoration.
+10. **No empty `👉 YOUR TURN`.** When Max has nothing to do, leave the heading and its text out (Max, 2026-11-30:
+    "I don't have a turn that round you should have just cut the text").
+11. **Length fits the need** (Max, 2026-11-30: a fixed length every reply is the failure). Short, five lines or
+    fewer: a status check, one fact, a job started or still running, an acknowledgement. Long, as long as it takes:
+    a finding that changes a decision, a risk, an error, a choice Max must make, or an explanation he asked for.
+12. **Never report what a test costs.** Tests are judged on quality only, and are the most important tool here
+    (Max, 2026-11-30: "tests are quality only around here").
 
 ## Where it does not apply: write normal, clear prose
 
