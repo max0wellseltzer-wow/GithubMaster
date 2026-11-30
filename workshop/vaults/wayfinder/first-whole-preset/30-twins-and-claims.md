@@ -219,4 +219,4 @@ Max: (a) add the `cite_check` line to `config/checks.txt` and tag the README tab
 - `python3 -B scratchpad/claimcheck2.py <worktree>` (screen; not in the repo).
 - `python3 -B loadout/kits/test/ledger/ledger.cite/cite_check.py --usage workshop/bench/usage.txt <8 pages>` ("CITE OK", 0 tags).
 - `install.py --selftest` for tools.lean, tools.unused, tools.core, tools.connectors, skills.harness, skills.shelf, packet.handbrief, compact.indra, trim.shell, ledger.record: all OK. reads.once: no selftest; `deny.tools`, `memory.indra`, `cache.lint`, `budget.bill`, `budget.count`, `index.count`: none.
-- A mistaken `reads.once/install.py --selftest` call created `loadout/kits/--selftest/` in the worktree. Removed; `git status` clean before the commit.
+- A mistaken `reads.once/install.py --selftest` call created a folder named `--selftest` under the kits folder in the worktree. Removed; `git status` clean before the commit.
