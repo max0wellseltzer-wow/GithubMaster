@@ -43,6 +43,7 @@ Every command is run from this folder.
 | more pieces on a workspace that exists | `python loadout/applyGHM.py <repo> <stack>` |
 | to know whether a workspace's pieces work | `python loadout/doctorGHM.py <repo>` |
 | the programs a workspace's pieces run (rtk, graphify, Obsidian...) installed | `python loadout/readyGHM.py <repo> --install-tools` |
+| a fresh cloud container ready (the environment's setup script runs this) | `python3 -B GithubMaster/loadout/cloudGHM.py .` |
 
 A start needs a folder that is new or empty. No start commits or pushes.
 
@@ -77,7 +78,7 @@ it: `workshop/vaults/wayfinder/first-whole-preset/23-every-saver-saved.md`.
 | `workshop/` | what serves GithubMaster itself: `build/` (START HERE to make a new piece, stack, preset, map or whole workflow: `makeGHM.py`, templates, 12 recipes), `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page), `vaults/` (the pieces as a picture; what was kept from sources; handoffs that must outlive a session; `upkeep/`, the commands to remember when updating GithubMaster; `wayfinder/`, maps being charted toward a preset; `languages/`, Max's saving languages, one page each, and which to use when), `archived/` (old versions kept whole: `repo-kit-v2/`, `repo-kit-v3/`, and `brain/`, a copy of `C:/brain` taken 2026-11-28; the live brain is still `C:/brain`) |
 | `cloud-environment/` | a versioned copy of the Claude cloud environment (setup script, network hosts, variables). Every change is a new version folder; old ones are never edited |
 | `install/` | the one-line installers for every system and the cloud setup script |
-| `apps/` | GithubMaster outside a terminal: desktop app, phone dashboard, VS Code extension, Claude Code plugin |
+| `apps/` | GithubMaster outside a terminal: desktop app, phone dashboard, VS Code extension, Claude Code plugins (ghm, caveman) |
 | `.github/workflows/` | CI on Windows, macOS and Linux, and the release that builds every download |
 | `config/` | GithubMaster's own check list and allowed twins. Max's; sessions cannot edit them |
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
@@ -96,6 +97,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/applyGHM.py` | the way in: run alone it is the guide. Installs a stack in a workspace, or brings one up to date |
 | `loadout/doctorGHM.py` | says whether a workspace's pieces are present, current and running |
 | `loadout/readyGHM.py` | says whether the programs a workspace's pieces run are on this PC, warns in a banner when not, installs them |
+| `loadout/cloudGHM.py` | a cloud container's setup, kept in git (the environment's setup script is one line that runs it) |
 | `loadout/renameGHM.py` | changes a name in every place that knows it; shows every place first |
 | `loadout/mergeGHM.py` | says what merging two repos would take, before anything is moved; changes nothing |
 | `loadout/usageGHM.py` | what a workspace's sessions spent, read from Claude Code's transcripts: tokens, cold resumes, goals, stubs, helpers, and a scoreboard. On command; writes nothing |
@@ -154,15 +156,17 @@ t20, t22, helpers), each testing one idea against a `use/` preset. A preset is n
 | long work nobody pauses (bench, scheduled jobs) | `lean-short` | lean-long with a 5-minute cache: -52% against bare, -16% against lean-long (wide task, sonnet, 3 runs each, 9/9 right; 2026-11-28) |
 | long work, fewer turns (Skeleton output style), subagents kept | `lean-skeleton` | lean-long plus skills.skeleton: against today's lean-long, haiku recall -52% (15 runs), sonnet edit -56% (4 runs); 2026-11-28 |
 | long work, fewer turns, no subagents | `lean-bone` | lean-skeleton with tools.core --no-agents: haiku recall -56%, sonnet edit -62%; 2026-11-28 |
-| one long talk, many questions | `lean-talk` | caveman on: -12% on 8 questions in one session (12 v 12), +5% on a one-question session; 2026-11-28 |
 | long work using Max's saving languages | `lean-lang` | lean-long plus sutra, longrun, ops-lean, indra as repo skills |
 | long work, trying read and memory savers under test | `lean-deep` | kept only if its arms beat lean-long |
 | a question over a big corpus of notes, no edits | `deep-read` | breadth over cards, depth by a helper |
 | work across several folders | `lean-long` | -29% against bare on the four-folder wide task, 3/3 right; `lead-helpers` measured -1% there (ticket 24) |
 | code that must land clean | `ship-guarded` | every guard and the gate |
-| long cloud work on sonnet or opus | `ultra-cloud` | lean-long plus code doing what a model would; apply with `--local` |
 
 A preset moves into `use/` only once a bench row shows it pays in its situation; add its row here.
+
+Archived 2026-11-29 (`loadout/presets/archive/`, still applied by name): `lean-talk` (lean-long + caveman@githubmaster:
++22% cost, fewer must-say facts, `workshop/research/2026-11-29_reply-styles/`) and `ultra-cloud` (lost to bare on its one
+exam, scored by cost per right answer).
 
 Checks are one protected list per workspace, `config/checks.txt`: one command per line, each must exit 0.
 Only an installer adds a line. `gate.base --commits` makes git run the same list before every commit.
@@ -290,6 +294,9 @@ Installed is not the same as working. `loadout/doctorGHM.py` says which it is, a
 A fault is told once: to the first session that starts or resumes after it appears, with the order to tell
 the owner. The next sessions get one line that says faults are known and how to list them, a resumed
 session nothing, and a fault still there a day later is told again, once.
+At a session start it also mends two things it can mend safely: a hook copy git does not track that is older
+than GithubMaster's is put back, and a hook the local settings file (`settings.local.json`, never in git) runs that `.claude/settings.json` already
+runs (a twin: both run, every time) is taken out, the old file kept as `settings.local.json.bak`.
 GithubMaster is not independent of the PC it is on: `--ties` reads the code and lists every program it runs
 and every outside path it names. A workspace it set up keeps working without it; only updating one, and
 the doctor itself, need GithubMaster.

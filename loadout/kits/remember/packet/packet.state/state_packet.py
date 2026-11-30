@@ -148,6 +148,30 @@ def short(text: str, size: int) -> str:
     return text if len(text) <= size else text[:size] + " …"
 
 
+def ends(text: str, size: int, where: str | None = None) -> str:
+    """`text` in `size` characters, its start and its end: a long task's last lines are most often what to do now
+    and where to leave the rest ("Do 1 and 2 now; leave a handoff in scratch/"), and a cut at the start alone lost
+    them (the wide-resume task, 3,000 characters, kept its first change only). Says where the whole text is."""
+    text = re.sub(r"\s+", " ", text).strip()
+    if len(text) <= size:
+        return text
+    tail = size * 2 // 5
+    return (f"{text[:size - tail]} … [{len(text) - size} characters left out"
+            f"{f'; the whole task is in {where}' if where else ''}] … {text[-tail:]}")
+
+
+def handoff(repo: Path) -> Path | None:
+    """The newest handoff note under a week old: a dated note in the handoff folder (GHM_HANDOFF_DIR, else the
+    first of HANDOFFS that has one), else any *handoff*.md a session left in scratch/, where tasks often ask for
+    it. Before 2026-11-30 a note in scratch/ was never named, so a resumed session had to find it by itself."""
+    places = [repo / os.environ["GHM_HANDOFF_DIR"]] if os.environ.get("GHM_HANDOFF_DIR") else [repo / known for known in HANDOFFS]
+    notes = next((found for found in (sorted(n for n in place.glob("*.md") if n.name[:1].isdigit()) for place in places if place.is_dir()) if found), [])
+    if not notes and (repo / "scratch").is_dir():
+        notes = sorted((n for n in (repo / "scratch").rglob("*.md") if "handoff" in n.name.lower()),
+                       key=lambda n: n.stat().st_mtime)
+    return notes[-1] if notes and time.time() - notes[-1].stat().st_mtime < WEEK else None
+
+
 def packet(repo: Path, transcript_path: str | None = None) -> str:
     asked, said, edited = transcript(transcript_path)
     saved = saved_at(repo)
@@ -155,7 +179,8 @@ def packet(repo: Path, transcript_path: str | None = None) -> str:
     root = repo.resolve()
     rel = lambda p: Path(p).resolve().relative_to(root).as_posix() if Path(p).resolve().is_relative_to(root) else p  # noqa: E731
     lines = [f"# State packet (by code, {time.strftime('%Y-%m-%d %H:%M')}; not a summary, nothing in it is a model's claim)",
-             f"task, as last typed: {short(asked, 1200) or '(none found)'}",  # 500 lost the task's later half (ticket 21-e1)
+             # 500 lost the task's later half (ticket 21-e1); 1200 from the start alone lost its end (2026-11-30)
+             f"task, as last typed: {ends(asked, 1200, transcript_path) or '(none found)'}",
              f"last said: {short(said, 400) or '(none)'}",
              f"edited this session: {', '.join(rel(p) for p in edited[-15:]) or 'nothing'}",
              *[f"git: {line}" for line in now["at"]], *now["open"], *[f"diff: {line}" for line in now["diff"]]]
@@ -168,10 +193,9 @@ def packet(repo: Path, transcript_path: str | None = None) -> str:
                       if l.strip().startswith("- [ ]")][:6]
         if open_items:
             lines.append("plan, open: " + " | ".join(short(i[5:], 90) for i in open_items))
-    places = [repo / os.environ["GHM_HANDOFF_DIR"]] if os.environ.get("GHM_HANDOFF_DIR") else [repo / known for known in HANDOFFS]
-    notes = next((found for found in (sorted(n for n in place.glob("*.md") if n.name[:1].isdigit()) for place in places if place.is_dir()) if found), [])
-    if notes and time.time() - notes[-1].stat().st_mtime < WEEK:      # second line, so the cap never cuts it
-        lines.insert(1, f"newest handoff ({int((time.time() - notes[-1].stat().st_mtime) // 3600)} h old): {notes[-1].as_posix()} ; read it first.")
+    note = handoff(repo)
+    if note:      # second line, so the cap never cuts it
+        lines.insert(1, f"newest handoff ({int((time.time() - note.stat().st_mtime) // 3600)} h old): {note.as_posix()} ; read it first.")
     lines.append("Go on from here: check the files named above, not the whole repo.")
     text = "\n".join(lines)
     return text if len(text) <= CAP else text[:CAP] + " …"
@@ -238,6 +262,20 @@ def selftest() -> int:
     summary = {"type": "user", "isCompactSummary": True, "message": {"content": "This session is being continued"}}
     log.write_text("\n".join(json.dumps(e) for e in events + [summary]), encoding="utf-8")
     bad += ["after a compaction the task as typed was the summary"] * (not transcript(str(log))[0].startswith("Add rsi"))
+    events[0]["message"]["content"] = "Do change 1 first. " + "then more " * 300 + "Leave a handoff in scratch/ now."
+    log.write_text("\n".join(json.dumps(e) for e in events), encoding="utf-8")
+    reply({"hook_event_name": "Stop", "cwd": str(repo), "transcript_path": str(log)})
+    text = saved.read_text(encoding="utf-8")
+    bad += ["a long task lost its end in the packet"] * ("Leave a handoff in scratch/ now." not in text)
+    bad += ["a long task lost its start in the packet"] * ("Do change 1 first." not in text)
+    bad += ["a cut task did not say where the whole is"] * (str(log) not in text)
+    bad += ["the packet is over its cap"] * (len(text) > CAP + 2)
+    told_dir = os.environ.pop("GHM_HANDOFF_DIR", None)
+    (repo / "scratch").mkdir(exist_ok=True)
+    (repo / "scratch" / "handoff.md").write_text("left: change 3\n", encoding="utf-8")
+    bad += ["a handoff in scratch/ was not named"] * ("scratch/handoff.md ; read it first" not in packet(repo, str(log)))
+    if told_dir is not None:
+        os.environ["GHM_HANDOFF_DIR"] = told_dir
     for item in bad:
         print("  " + item)
     top = Path(tempfile.mkdtemp())                        # a folder of repos (a multi-repo session's folder)

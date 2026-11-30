@@ -1,12 +1,12 @@
 {
   "name": "lean-talk",
-  "for": "lean-long plus the caveman plugin switched on in the repo (ultracave), for long talks: many questions in one session. Re-measured 2026-11-28 on the current piece list, sonnet, against lean-long (rows in usage.txt): 8 questions in one session (chain_exam.py, 12 v 12) median $0.127 against $0.144 (-12%), below lean-long's lowest run, so a WIN by ticket 17's rule, with must-say 80/96 against 85/96; one question a session (reader_exam.py, 24 v 24) +5%. Ticket 22 on the older piece list had -13% and +28%. Kept a copy of lean-long by presetGHM's selftest.",
+  "for": "lean-long plus GithubMaster's own caveman plugin (caveman@githubmaster, apps/caveman-plugin) switched on in the repo, for long talks: many questions in one session. It replaced the third-party caveman@caveman on 2026-11-29, whose prompt hook said 'no unrequested walkthroughs' against Max's 'tell me how to do everything step by step'; the third-party plugin stays switched off here and only bench arms use it. Ticket 22 and the 2026-11-28 re-measure (chain_exam.py, sonnet, 12 v 12 against lean-long: median $0.127 against $0.144, -12%, below lean-long's lowest run, a WIN by ticket 17's median rule; must-say 80/96 against 85/96; one question a session +5%, 24 v 24) were taken with the third-party plugin and are not yet re-measured with this one. Kept a copy of lean-long by presetGHM's selftest.",
   "pieces": [
     "deny.base",
     "tools.lean",
     "tools.core",
     "rtk.base",
-    "plugins.lean --off vercel@claude-plugins-official --off expo@claude-plugins-official --off frontend-design@claude-plugins-official --off context7@claude-plugins-official",
+    "plugins.lean --off vercel@claude-plugins-official --off expo@claude-plugins-official --off frontend-design@claude-plugins-official --off caveman@caveman --off context7@claude-plugins-official",
     "graphify.base",
     "graphify.nomcp",
     "fractal.base",
@@ -20,8 +20,7 @@
     "subagents.base",
     "subagents.lean",
     "run.lean",
-    "plugins.on --on caveman@caveman",
-    "caveman.steps"
+    "plugins.on --on caveman@githubmaster"
   ],
   "env": {
     "BASH_MAX_OUTPUT_LENGTH": "12000",
@@ -32,15 +31,14 @@
     "ENABLE_TOOL_SEARCH": "true",
     "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
     "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
-    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false",
-    "CAVEMAN_DEFAULT_MODE": "ultracave"
+    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false"
   },
   "settings": {
     "promptCacheTtl": "1h",
     "outputStyle": "Concise",
     "autoMemoryEnabled": false,
     "awaySummaryEnabled": false,
-    "skillListingBudgetFraction": 0
+    "skillListingBudgetFraction": 0.001
   },
   "judged": {
     "compact.base": "a compaction's summary is told what to keep (Max's rulings word for word, what is open), so less is read again after it",
@@ -49,18 +47,18 @@
     "outputStyle": "shorter replies; corrections and error output keep their full length",
     "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more). With nobody pausing the 5-minute cache is cheaper (ticket 17: -40% against bare, this one -33%): that is lean-short",
     "left out: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70": "compacting earlier means more compactions, and each one rebuilds the cache, the largest cost line (51-62% in task 3)",
-    "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest",
+    "skillListingBudgetFraction": "0.001: almost no skill listing; the librarian finds skills. Not 0: Claude Code 2.1.332 refuses a settings file holding 0 and drops all of it (found 2026-11-29: Concise, the 1h cache and the rest never applied)",
     "compact.indra": "the compaction summary in indra's form (one-line core, decisions with reasons, details by pointer); ticket 20 finals: median 2% under lean-long, ranges overlap: a tie, so in by judgment (Max, 2026-11-25: \"apply all upgrades\")",
     "subagents.lean": "a helper's start is its tool list: lean-reader 5/5 right at a median 3,515 units against general-purpose 22,708 (-85%, 5 v 5, haiku, 2026-11-25)",
     "left out: CAVEMAN_DEFAULT_MODE": "measured 2026-11-24: caveman off beat every caveman mode in ticket 20's finals (36 runs), and on replies a person reads every caveman mode cost more once its load was counted (ticket 21-e3; ultracave +10%, inside noise, and it dropped the must-say fact more often)",
-    "plugins.on": "ticket 22-E2: the plugin's rule write costs more on reply 1 and less on every reply after; wins from about reply 3"
+    "plugins.on": "ticket 22-E2 (third-party caveman): the rule write costs more on reply 1 and less on every reply after; wins from about reply 3. caveman@githubmaster (2026-11-29) gives its full rules once at a start and one line per prompt; not measured on the bench yet"
   },
   "workflow": [
     "PRESET lean-talk (lean-long + caveman; more usage is not allowed)",
     "TOLL = all billed units + REPAY (paid again when a session forgets). Cut TOLL; avoid REPAY.",
     "1. Locate: `fractal.py find`, then `open` one card down. Read line ranges, never a whole big file.",
     "2. Fewer turns: batch independent calls in one message; each turn re-reads the prefix.",
-    "3. Wide reading: subagent lean-reader (edits: lean-worker) returns a card; general-purpose: web/MCP only. Side question: `python .claude/bin/leanp.py --read \"<q>\"`.",
+    "3. Helpers: apex-reader (read), apex-worker (edit): x-apex, a card back; others only if better (web/MCP). Side q: `python .claude/bin/leanp.py --read \"<q>\"`.",
     "4. Tests: `pytest -q`; a failure comes cut to evidence + a path. Don't rerun: grep the file.",
     "5. New task: /clear; the state packet restores the work. No model/effort switch mid-task.",
     "6. Skills aren't listed: `python3 brain/skill-library/librarian/find.py <words>` (PC: C:/brain); read the SKILL.md named. Never install one: +136 tokens a request.",
@@ -72,15 +70,15 @@
       "how": "type /mattpocock-skills:handoff yourself before /clear or a new session: Claude may not start that skill"
     },
     {
-      "needs": "plugin:caveman@caveman",
-      "how": "claude plugin marketplace add JuliusBrussee/caveman, then claude plugin install caveman@caveman"
+      "needs": "plugin:caveman@githubmaster",
+      "how": "in Claude Code type /plugin marketplace add max0wellseltzer-wow/GithubMaster, then /plugin install caveman@githubmaster (the cloud setup does both)"
     }
   ],
   "leaves_out": "helpers, memory notes, the vault, the commit gate; graphify's map at start (cards do it); graphify's MCP server (graphify.nomcp: -22% $ on a big repo, no step lost)",
   "needs": [
     {
-      "needs": "plugin:caveman@caveman",
-      "how": "claude plugin marketplace add JuliusBrussee/caveman, then claude plugin install caveman@caveman"
+      "needs": "plugin:caveman@githubmaster",
+      "how": "in Claude Code type /plugin marketplace add max0wellseltzer-wow/GithubMaster, then /plugin install caveman@githubmaster (the cloud setup does both)"
     }
   ]
 }

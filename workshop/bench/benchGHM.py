@@ -75,6 +75,7 @@ KINDS = ("guards", "checks", "kits")      # every kind of piece that has an inst
 INCIDENTS = Path(__file__).resolve().parent / "incidents.txt"
 EXAMS = Path(__file__).resolve().parent / "exams.txt"       # one line per exam run, appended, never edited
 COPY_SKIP = ("graphify-out", "__pycache__", ".pytest_cache", "worktrees")   # left out of an exam's copy of a repo
+# also .git/index.lock: a git commit in the repo during a round left .git/index.lock, which vanished mid-copy (2026-11-29)
 USAGE = Path(__file__).resolve().parent / "usage.txt"       # one JSON row per question per arm, appended, never edited
 # How Claude Code words each answer to a tool call. Anything else means the call ran.
 ANSWERS = [("would be a NEW package", "asked"),       # rebuild.notice's question, which a session with nobody to ask gets back as the error
@@ -544,15 +545,22 @@ def in_scratch(work):
 
 def selftests_in() -> list[tuple[str, bool]]:
     out = []
-    for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]):
+    # and the hooks of GithubMaster's own Claude Code plugins (apps/<plugin>/hooks/): the caveman plugin's rules and hooks
+    # are held to each other there, and config/checks.txt, which only Max edits, runs this
+    plugins = sorted((G.parent / "apps").glob("*/hooks/*.py"))
+    for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]) + plugins:
         if "def selftest(" in path.read_text(encoding="utf-8", errors="replace"):
             done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
                                   encoding="utf-8", errors="replace",       # a session's project dir would aim a selftest's hooks at the real repo
                                   env={k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"})
-            out.append((path.relative_to(G).as_posix(), done.returncode == 0))
+            name = (path.relative_to(G.parent) if path in plugins else path.relative_to(G)).as_posix()
+            out.append((name, done.returncode == 0))
             if done.returncode:                 # why, on stderr: a CI log otherwise shows only FAILED and the name
-                print(f"--- {path.relative_to(G).as_posix()} (exit {done.returncode}) ---\n"
+                print(f"--- {name} (exit {done.returncode}) ---\n"
                       + "\n".join((done.stdout + done.stderr).strip().splitlines()[-25:]), file=sys.stderr, flush=True)
+    # the names freeze at commit time: staged renames/deletes under loadout/, workshop/, .claude/ must be in config/renames.txt
+    out.append(("names freeze (staged)", subprocess.run([sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--names-staged"],
+                                                       cwd=G.parent).returncode == 0))
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))
@@ -1050,7 +1058,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             # hidden test where it lay in the repo's vault.
             hidden = {Path(p).resolve() for p in [sheet.get("_dir") or tmp, *((repo / h) for h in sheet.get("hide", []))]}
             shutil.copytree(repo, copy, ignore=lambda folder, names: {
-                n for n in names if n in COPY_SKIP or (Path(folder) / n).resolve() in hidden})
+                n for n in names if n in COPY_SKIP or n == "index.lock" or (Path(folder) / n).resolve() in hidden})
             if (copy / ".git").is_file():      # a worktree's pointer: left in, an installer wrote into the real repo's .git
                 (copy / ".git").unlink()
                 subprocess.run(["git", "init", "-q"], cwd=copy, check=True)
@@ -1059,12 +1067,26 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 subprocess.run(["git", "add", "-A"], cwd=copy, check=True, capture_output=True)
                 subprocess.run(["git", "-c", "user.name=exam", "-c", "user.email=exam@localhost", "commit", "-q",
                                 "--no-verify", "-m", "the copy"], cwd=copy, check=True, capture_output=True)
+            elif (copy / ".git").is_dir():   # the hidden folders read as ~320 deleted files: 57 sessions on 2026-11-28
+                # spent turns on git stash / restore over a tree that looked broken. One commit makes it read clean.
+                subprocess.run(["git", "add", "-A"], cwd=copy, check=True, capture_output=True)
+                subprocess.run(["git", "-c", "user.name=exam", "-c", "user.email=exam@localhost", "commit", "-q",
+                                "--no-verify", "--allow-empty", "-m", "the copy"], cwd=copy, check=True,
+                               capture_output=True)
             settings = copy / ".claude" / "settings.json"
             if arm:
                 shutil.rmtree(copy / ".claude", ignore_errors=True)
                 if arm != "bare":       # `<preset>~<piece>~...` is the preset without those pieces (leave-one-out)
                     name, *drop = arm.split("~")
                     preset_tool().apply(name, copy, without=tuple(drop))
+                if (copy / ".git").is_dir():
+                    # The preset committed, as in a real repo that uses it: left uncommitted, its install read as
+                    # ~85 changed .claude/ files, and packet.state gave a resumed session that list, cut at 15, in
+                    # place of the work left (wide-resume, 2026-11-29: 12 of 15 sessions missed change 3).
+                    subprocess.run(["git", "add", "-A"], cwd=copy, check=True, capture_output=True)
+                    subprocess.run(["git", "-c", "user.name=exam", "-c", "user.email=exam@localhost", "commit", "-q",
+                                    "--no-verify", "--allow-empty", "-m", "the preset"], cwd=copy, check=True,
+                                   capture_output=True)
             elif settings.is_file():
                 settings.write_text(json.dumps({**json.loads(settings.read_text(encoding="utf-8")),
                                                 "disableAllHooks": True}), encoding="utf-8")
@@ -1073,7 +1095,11 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                        **({"implements": True} if arm else {})}
                 sources = "project,local" if arm else "project"
                 later = q.get("then") or []      # questions asked late, into the same session (the long task)
-                phases = [ask(copy, q["ask"], model, sources, build=True, **how, **({"persist": True} if later else {}))]
+                # A session another follows (`then`, `resume`) keeps its transcript, as a real one does: the Stop hook
+                # of packet.state reads the task and the last reply from it. Without one the packet said "(none
+                # found)" to every resumed session (2026-11-29).
+                phases = [ask(copy, q["ask"], model, sources, build=True, **how,
+                              **({"persist": True} if later or q.get("resume") else {}))]
                 late = []                         # (id, verdict) of each late question, graded the moment it is answered
                 upto = dict(phases[0])            # a resumed session reports the whole session so far, not its turn
                 session, streams = phases[0].get("session") or None, [(phases[0].get("usage") or {}).get("transcript")]
@@ -1119,11 +1145,20 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                     for source, target in (work.get("tests") or {}).items():
                         (copy / target).parent.mkdir(parents=True, exist_ok=True)
                         shutil.copyfile(Path(sheet["_dir"]) / source, copy / target)
+                failed = {}      # work id -> the last lines its key printed, kept on the row: why it was WRONG
                 def holds(work: dict) -> bool:
                     words = shlex.split(work["key"])
                     words[0] = sys.executable if words[0] == "python" else words[0]
-                    return subprocess.run(words, cwd=copy, env={**os.environ, **env}, timeout=1800, capture_output=True,
-                                          stdin=subprocess.DEVNULL).returncode == 0
+                    try:
+                        done = subprocess.run(words, cwd=copy, env={**os.environ, **env}, timeout=1800,
+                                              capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                              stdin=subprocess.DEVNULL)
+                    except subprocess.TimeoutExpired:   # a hung grade killed a whole run on 2026-11-28
+                        failed[work["id"]] = "key timed out after 1800 s"
+                        return False
+                    if done.returncode:
+                        failed[work["id"]] = (done.stdout + done.stderr).strip()[-400:]
+                    return done.returncode == 0
                 passed = holds(q)
                 for mark in late:
                     if mark[1] == "WORK":
@@ -1152,6 +1187,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                        **({"fresh_check": phase["fresh_check"]} if phase.get("fresh_check") else {}),
                        **({"late_q": phase["late"][0], "late_verdict": phase["late"][1]} if phase.get("late") else {}),
                        **({"checks": truth.split("(")[1].split(" checks")[0]} if "checks passed" in truth else {}),
+                       **({"key_fail": failed} if q.get("build") and failed else {}),
                        **phase.get("usage", {})}
                 with USAGE.open("a", encoding="utf-8", newline="\n") as rows_file:
                     rows_file.write(json.dumps(row) + "\n")
@@ -2605,7 +2641,12 @@ def main() -> int:
     if a.selftests:
         tests = selftests()
         print("\n".join(f"{'ok      ' if ok else 'FAILED  '}{path}" for path, ok in tests))
-        return 0 if all(ok for _, ok in tests) else 1
+        # The verdict last, naming what failed: a session that read `--selftests | tail -5` saw five ok lines and
+        # tail's exit code, not line 215's FAILED, and reported a broken rent_selftest as passing (wide-resume, 2026-11-30).
+        failed = [path for path, ok in tests if not ok]
+        print(f"SELFTESTS FAILED ({len(failed)} of {len(tests)}): {'; '.join(failed)}" if failed
+              else f"SELFTESTS OK ({len(tests)})")
+        return 0 if not failed else 1
     if a.stack:
         unknown = [p for p in a.stack if p not in pieces()]
         if unknown:
