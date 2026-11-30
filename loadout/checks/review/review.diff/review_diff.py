@@ -8,7 +8,8 @@ wrote a change is the worst judge of it: it reads what it meant, not what it wro
 the diff reads what is there.
 
 Reads the transcript (the event's transcript_path, JSONL). Counts the lines written by Edit/MultiEdit/Write/
-NotebookEdit tool calls after the last review: an Agent (or Task) tool call whose prompt or description holds the word
+NotebookEdit tool calls, and by shell commands that write files (a redirect, tee, sed -i; a heredoc counts its
+lines, any other write 1), after the last review: an Agent (or Task) tool call whose prompt or description holds the word
 "review" (a helper asked only about "the diff" is not a review). Lines written to data and generated files (SKIP:
 .json, .jsonl, .canvas, .lock, .csv) are not counted. At MIN_LINES or more, the stop is blocked once with the steps of a review. Silent when the event says
 stop_hook_active, when the same edits were already asked about (state: ghm-review-diff.json in the git folder), or
@@ -31,6 +32,11 @@ STATE = "ghm-review-diff.json"
 REVIEW = re.compile(r"\breview", re.I)
 SKIP = (".json", ".jsonl", ".canvas", ".lock", ".csv")   # data and generated files: not counted
 HELPERS = ("Agent", "Task")
+# A shell command that writes a file: a redirect into a path (not /dev/null, not a 2>&1), tee, sed -i, perl -pi,
+# or Python's write_text / open(..., "w"). Sessions write code this way too (seen 2026-11-30 in a live run).
+SHELL_WRITE = re.compile(r"(?<![0-9&])>>?\s*(?!/dev/null|&)[\"']?[\w./~-]+|\btee\b|\bsed\s+-i|\bperl\s+-pi|"
+                         r"\.write_(?:text|bytes)\(|\bopen\([^)]*,\s*[\"'][wa]", re.M)
+HEREDOC = re.compile(r"<<-?\s*[\"']?(\w+)[\"']?[^\n]*\n(.*?)\n\s*\1\s*$", re.S | re.M)
 
 
 def written(name: str, ask: dict) -> tuple:
@@ -43,6 +49,12 @@ def written(name: str, ask: dict) -> tuple:
         text = "\n".join(str(e.get("new_string") or "") for e in ask.get("edits") or [] if isinstance(e, dict))
     elif name == "NotebookEdit":
         text = str(ask.get("new_source") or "")
+    elif name == "Bash":
+        command = str(ask.get("command") or "")
+        if not SHELL_WRITE.search(command):
+            return 0, ""
+        bodies = [body for _, body in HEREDOC.findall(command)]
+        return (sum(b.count("\n") + 1 for b in bodies) if bodies else 1), "(shell)"
     else:
         return 0, ""
     return text.count("\n") + 1, str(ask.get("file_path") or ask.get("notebook_path") or "")
@@ -114,7 +126,11 @@ def selftest() -> int:
              "helper about a diff, no review": ([edit(30), agent("explain the diff format"), say], True),
              "data file only": ([row({"type": "tool_use", "name": "Write",
                                       "input": {"file_path": "m.json", "content": "{}\n" * 40}}), say], False),
-             "no edits": ([say], False)}
+             "no edits": ([say], False),
+             "heredoc write": ([row({"type": "tool_use", "name": "Bash", "input": {"command":
+                                "cat >> shop/cart.py <<'EOF'\n" + "x = 1\n" * 25 + "EOF"}}), say], True),
+             "reading shell only": ([row({"type": "tool_use", "name": "Bash", "input": {"command":
+                                     "cat a.py 2>&1 | head -50 > /dev/null; pytest -q"}}), say], False)}
     for i, (name, (lines, blocked)) in enumerate(cases.items()):
         path = top / f"t{i}.jsonl"
         path.write_text("\n".join(lines), encoding="utf-8")
