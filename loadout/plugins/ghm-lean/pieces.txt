@@ -1,0 +1,30 @@
+# The pieces the ghm-lean Claude Code plugin carries. One piece per line, as a stack names it (args after a space).
+# pluginGHM.py build keeps only pieces whose installer adds hooks and nothing else (no deny rules, env, files a
+# session reads): a plugin can carry hooks and skills, not a workspace's settings. Each kept piece runs from its
+# own file in GithubMaster, so nothing is copied twice. What it leaves out, and why, is printed by `build`.
+#
+# Savers: shorter output, cards and packets instead of rereads, a warm cache, no turn spent on tests.
+kits/shrink/trim/trim.pointer
+kits/shrink/trim/trim.predict
+kits/remember/packet/packet.state
+kits/remember/compact/compact.window
+kits/remember/compact/compact.base
+kits/limit/cache/cache.keep
+kits/test/tests/tests.autotest
+kits/test/tests/tests.syntax
+kits/find/recall/recall.absent
+# orbit: errors and claims that would cost a turn later, caught now.
+kits/watch/watch/watch.swallowed
+kits/watch/watch/watch.selfmood
+checks/claims/claims.files
+checks/claims/claims.tests
+kits/remember/rescue/rescue.reflog
+# The second ring: an unanswered question, a long silence, stray __pycache__.
+checks/claims/claims.answers
+kits/watch/watch/watch.silence
+checks/sweep/sweep.pycache
+# A flaky test re-run once; hook-written files kept out of "uncommitted".
+kits/test/tests/tests.flaky
+checks/sweep/sweep.hookfiles
+# A command written in a .md file checked when the file is written.
+checks/docs/docs.commands

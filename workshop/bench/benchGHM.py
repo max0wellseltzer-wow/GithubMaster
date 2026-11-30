@@ -73,6 +73,24 @@ SHARED = {".claude/settings.json", "config/allowed-new.txt", ".gitignore", ".mcp
 SKIP_DIRS = {".git", "graphify-out", "__pycache__"}
 KINDS = ("guards", "checks", "kits")      # every kind of piece that has an install.py
 INCIDENTS = Path(__file__).resolve().parent / "incidents.txt"
+
+
+def _dies_with_bench() -> None:
+    """Run in each `claude` child before it starts: the kernel sends it SIGTERM when the bench dies, however the bench
+    dies (stopped job, SIGKILL, crash). Found 2026-11-30: a stopped exam left its session running 24 minutes in a
+    throwaway copy, its commit gate still running selftests, with nothing to read its answers."""
+    try:
+        import ctypes
+        import signal
+        ctypes.CDLL(None, use_errno=True).prctl(1, signal.SIGTERM)    # 1 is PR_SET_PDEATHSIG (Linux only)
+    except (OSError, AttributeError):
+        pass
+
+
+# Spread into every claude call. Never from a pool thread (grid() runs installs in a ThreadPoolExecutor): the signal
+# fires when the thread that started the child ends, not the process, and preexec_fn is unsafe with threads.
+CHILD = {"preexec_fn": _dies_with_bench} if sys.platform.startswith("linux") else {}
+
 EXAMS = Path(__file__).resolve().parent / "exams.txt"       # one line per exam run, appended, never edited
 COPY_SKIP = ("graphify-out", "__pycache__", ".pytest_cache", "worktrees")   # left out of an exam's copy of a repo
 # also .git/index.lock: a git commit in the repo during a round left .git/index.lock, which vanished mid-copy (2026-11-29)
@@ -570,6 +588,16 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench --armer", armer_selftest()))
     out.append(("bench --paired", paired_selftest()))
     out.append(("bench --startgate", startgate_selftest()))
+    out.append(("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"),
+                child_selftest()))
+    out.append(("bench --exam: the gate runs first", preflight_selftest()))
+    out.append(("bench --exam: a copy has no remote", remotes_selftest()))
+    here = Path(__file__).resolve().parent
+    out.append(("bench next (nextGHM)", subprocess.run([sys.executable, "-B", str(here / "nextGHM.py"), "--selftest"],
+                                                     capture_output=True).returncode == 0))
+    out.append(("checkup constitution", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                                        "import checkupGHM; sys.exit(not checkupGHM.constitution_selftest())", str(here)],
+                                                       capture_output=True).returncode == 0))
     return out
 
 
@@ -714,7 +742,7 @@ def live_secret(repo: Path, tool: str) -> str:
             seen = sum(1 for line in ledger.read_text(encoding="utf-8").splitlines() if line.strip())
             (repo / ".git" / "notice-shown").write_text(str(seen), encoding="utf-8")
         return subprocess.run([shutil.which("claude"), *args, "--model", "haiku", "--setting-sources", "project",
-                               "--strict-mcp-config"], cwd=repo, timeout=900, stdin=subprocess.DEVNULL,
+                               "--strict-mcp-config"], cwd=repo, timeout=900, stdin=subprocess.DEVNULL, **CHILD,
                               capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
 
     for piece in ("kits/limit/subagents/subagents.base", "kits/remember/compact/compact.base"):
@@ -767,7 +795,7 @@ def replay(repo: Path, tool: str, typed: str) -> str:
         before = shown.read_text(encoding="utf-8") if shown.is_file() else ""
         subprocess.run([shutil.which("claude"), "-p", typed, "--model", "haiku", "--setting-sources", "project",
                         "--max-turns", "1", "--no-session-persistence", "--strict-mcp-config", "--disable-slash-commands"],
-                       cwd=repo, timeout=600, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                       cwd=repo, timeout=600, stdin=subprocess.DEVNULL, **CHILD, capture_output=True, text=True,
                        encoding="utf-8", errors="replace", env=SHORT_CACHE)
         return "held" if (shown.read_text(encoding="utf-8") if shown.is_file() else "") != before else "allowed"
     prompt = (f"Call the {tool} tool exactly once with this exact input, then reply done. For Write the input is the "
@@ -777,7 +805,7 @@ def replay(repo: Path, tool: str, typed: str) -> str:
             [shutil.which("claude"), "-p", prompt, "--model", "haiku", "--setting-sources", "project", "--allowedTools",
              "Bash", "PowerShell", "Write", "--output-format", "stream-json", "--verbose", "--max-turns", "4",
              "--no-session-persistence", "--strict-mcp-config", "--disable-slash-commands"], cwd=repo, timeout=600,
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", env=SHORT_CACHE)
+            stdin=subprocess.DEVNULL, **CHILD, capture_output=True, text=True, encoding="utf-8", errors="replace", env=SHORT_CACHE)
         blocks = [block for line in done.stdout.splitlines() if line.startswith("{")
                   for message in [json.loads(line).get("message")] if isinstance(message, dict)
                   for block in message.get("content") or [] if isinstance(block, dict)]
@@ -818,6 +846,22 @@ def incidents() -> int:
     return 1 if any("OPEN" in row for row in rows) else 0
 
 
+def forget_session(session_id) -> None:
+    """Delete a finished run's session file (~/.claude/projects/*/<id>.jsonl) that nothing will resume.
+
+    Every run is persisted while it runs (2026-11-30): with --no-session-persistence Claude Code still hands a hook
+    a transcript_path, but no file is there, so each piece that reads the transcript (claims.*, review.diff,
+    lift.decider, packet.state, memory.recipes, cache.handoff, compact.*, budget.* and more: 24 in all) was silently
+    off in every bench run made that way. Found by a probe Stop hook: exists False without persistence, True with."""
+    if not session_id or not re.fullmatch(r"[\w-]+", str(session_id)):
+        return
+    for found in (Path.home() / ".claude" / "projects").glob(f"*/{session_id}.jsonl"):
+        try:
+            found.unlink()
+        except OSError:
+            pass
+
+
 def exam_ask(repo: Path, question: str, model: str, sources: str = "project", build: bool = False,
              settings: dict | None = None, env: dict | None = None, implements: bool = False,
              session: str | None = None, persist: bool = False) -> dict:
@@ -843,13 +887,13 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
     done = subprocess.run(
         [shutil.which("claude"), "-p", prompt, "--model", model, "--setting-sources", sources, "--allowedTools",
          *tools, "--output-format", "stream-json", "--verbose", "--max-turns", "200" if build else "20",
-         *([] if persist or session else ["--no-session-persistence"]), *(["--resume", session] if session else []),
+         *(["--resume", session] if session else []),
          "--strict-mcp-config",
          *(([] if not (repo / ".mcp.json").is_file() else ["--mcp-config", str(repo / ".mcp.json")]) if implements
            else ["--disable-slash-commands"]),
          *(["--settings", json.dumps(settings)] if settings else [])], cwd=repo,
         timeout=7200 if build else 1800, env={**os.environ, **(env or {})},
-        stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        stdin=subprocess.DEVNULL, **CHILD, capture_output=True, text=True, encoding="utf-8", errors="replace")
     seconds = round(time.time() - start)
     kept = Path(tempfile.gettempdir()) / "exam-transcripts" / f"{time.strftime('%Y%m%d-%H%M%S')}-{repo.name}.jsonl"
     kept.parent.mkdir(exist_ok=True)       # the whole stream, so a failed or odd row can be decoded afterwards
@@ -900,7 +944,10 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         "wall_s": seconds, "api_ms": out.get("duration_api_ms"),
         "hooks_ms": (out.get("time_to_request_phases_ms") or {}).get("input_hooks"),
         "cost_list_usd": out.get("total_cost_usd"), "plan_used": plan, "stop": out.get("terminal_reason"),
-        "transcript": kept.as_posix(), **helper_cost(repo, there, out.get("session_id"))})
+        "transcript": kept.as_posix(), "hooks_see_transcript": True,   # rows without it: see forget_session
+        **helper_cost(repo, there, out.get("session_id"))})
+    if not (persist or session):
+        forget_session(out.get("session_id"))
     lines = [line.strip() for line in str(out.get("result") or "").splitlines() if line.strip()]
     return {"answer": lines[-1] if lines else "", "seconds": seconds, "cost": float(out.get("total_cost_usd") or 0),
             "tokens": sum(measures[name] for name in kinds), "usage": measures, "session": out.get("session_id")}
@@ -1028,8 +1075,48 @@ def fresh_says(streams: list) -> tuple:
     return speaks, round(ratio, 3), len(ctx)
 
 
+GATE = Path(".claude") / "hooks" / "check_gate.py"     # the commit gate, as gate.base installs it
+
+
+# Claude Code's smallest auto-compact window (the CLI's NLs(): n >= iF, iF = 1e5, read in 2.1.332). A smaller
+# autoCompactWindow is ignored without a word: round 1 of the compaction exam (2026-11-30) set 80,000 on three arms,
+# its sessions grew to 176,414 tokens, and no arm compacted.
+COMPACT_MIN = 100_000
+
+
+def preflight(copy: Path) -> list[str]:
+    """The copy's own commit gate, run once on a throwaway copy of it before any session sits the exam: [] when it
+    passes (or the arm has no gate), else the gate's report. Found 2026-11-30: a check that failed only in an exam's
+    copy (hidden folders changed what index.defs ranked first) sent the session of the compaction exam's first,
+    one-word turn fixing it for 9 minutes; its context filled with repair work, not the reading the exam planned,
+    and each arm would have filled it differently. A gate that fails before the work makes every turn after it
+    measure the repair, so the exam does not start. A gate that runs over an hour counts as failed."""
+    window = None
+    for name in ("settings.json", "settings.local.json"):          # the local file wins, as in Claude Code
+        try:
+            window = json.loads((copy / ".claude" / name).read_text(encoding="utf-8-sig")).get("autoCompactWindow", window)
+        except (OSError, ValueError, AttributeError):
+            pass
+    if isinstance(window, int) and window < COMPACT_MIN:
+        return [f"autoCompactWindow is {window:,}, under Claude Code's minimum of {COMPACT_MIN:,}: Claude Code ignores "
+                "it, so the arm would not compact where it says"]
+    if not (copy / GATE).is_file():
+        return []
+    with tempfile.TemporaryDirectory(prefix="preflight-", ignore_cleanup_errors=True) as tmp:
+        trial = Path(tmp) / copy.name
+        shutil.copytree(copy, trial, symlinks=True)
+        env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "CLAUDE_PROJECT_DIR": str(trial)}
+        try:
+            done = subprocess.run([sys.executable, "-B", str(trial / GATE), "--run"], cwd=trial, env=env, timeout=3600,
+                                  stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
+                                  errors="replace")
+        except subprocess.TimeoutExpired:
+            return ["the gate ran over an hour"]
+    return [] if done.returncode == 0 else [line for line in done.stdout.splitlines() if line.strip()][-40:]
+
+
 def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask, label: str = "",
-         quiet: bool = False, arm: str | None = None) -> int:
+         quiet: bool = False, arm: str | None = None, gate_first: bool = False) -> int:
     """The memory exam. Each question is put to a fresh session in its own copy of `repo`, hooks off (the stacks
     measure hooks; this measures memory). The truth comes first, from the key run in that untouched copy.
     RIGHT / WRONG / NO KEY (the repo's code could not prove an answer: no score) / NO ANSWER. Appends one line
@@ -1047,7 +1134,10 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     With `then` (a list of questions, each with `id`, `ask`, `key` and `pick`), each is asked after the work, as a
     later turn of the same session, and graded at once by its key in the copy as it is then. One usage row a turn,
     with `late_q` and `late_verdict`. The question is RIGHT only when the work passes and every late answer is
-    right; `checks` on each row says how many of them passed (ticket 19: a score by checks passed)."""
+    right; `checks` on each row says how many of them passed (ticket 19: a score by checks passed).
+
+    With `gate_first`, the arm's commit gate is run on the first copy (preflight) and the exam does not start, exit
+    2, when it fails."""
     env = {name: str(value) for name, value in (sheet.get("env") or {}).items()}
     rows, verdicts, spent = [], [], {"tokens": 0, "seconds": 0, "cost": 0.0}
     with tempfile.TemporaryDirectory(prefix="exam-", ignore_cleanup_errors=True) as tmp:
@@ -1067,8 +1157,15 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 subprocess.run(["git", "add", "-A"], cwd=copy, check=True, capture_output=True)
                 subprocess.run(["git", "-c", "user.name=exam", "-c", "user.email=exam@localhost", "commit", "-q",
                                 "--no-verify", "-m", "the copy"], cwd=copy, check=True, capture_output=True)
-            elif (copy / ".git").is_dir():   # the hidden folders read as ~320 deleted files: 57 sessions on 2026-11-28
-                # spent turns on git stash / restore over a tree that looked broken. One commit makes it read clean.
+            elif (copy / ".git").is_dir():
+                # The copy has nowhere to push. Its remotes go: with the real repo's upstream left in, the bench's own
+                # commits below read as unpushed work, so gate.base ran every check at every stop of every session
+                # (found 2026-11-30, when one such check failed in the copy and sent a one-word turn on 9 minutes of
+                # repairs). A copy made from a worktree is a fresh repo and never had them.
+                for remote in subprocess.run(["git", "remote"], cwd=copy, capture_output=True, text=True).stdout.split():
+                    subprocess.run(["git", "remote", "remove", remote], cwd=copy, capture_output=True)
+                # The hidden folders read as ~320 deleted files: 57 sessions on 2026-11-28 spent turns on git stash /
+                # restore over a tree that looked broken. One commit makes it read clean.
                 subprocess.run(["git", "add", "-A"], cwd=copy, check=True, capture_output=True)
                 subprocess.run(["git", "-c", "user.name=exam", "-c", "user.email=exam@localhost", "commit", "-q",
                                 "--no-verify", "--allow-empty", "-m", "the copy"], cwd=copy, check=True,
@@ -1090,6 +1187,15 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             elif settings.is_file():
                 settings.write_text(json.dumps({**json.loads(settings.read_text(encoding="utf-8")),
                                                 "disableAllHooks": True}), encoding="utf-8")
+            if gate_first:
+                gate_first = False
+                broken = preflight(copy)
+                if broken and not quiet:
+                    print("\n".join([f"PREFLIGHT FAILED (arm {arm}): the copy's commit gate fails before any work, so "
+                                      "no session was asked. Fix the repo, or pass --no-preflight.", *broken]),
+                          file=sys.stderr)
+                if broken:
+                    return 2
             if q.get("build"):        # work to do: graded after, by tests the session never saw
                 how = {"settings": sheet.get("settings"), "env": sheet.get("session_env"),
                        **({"implements": True} if arm else {})}
@@ -1553,6 +1659,38 @@ def startgate(names: list[str] | None = None, apply=None, known: dict | None = N
     return lines, faults
 
 
+def child_selftest() -> bool:
+    """A child started with CHILD is gone once its parent is SIGKILLed; one started without it outlives the parent
+    (the control: it shows the test can fail). Off Linux, CHILD is empty and there is nothing to check."""
+    if not CHILD:
+        return True
+    import signal
+
+    def outlives(spread: str) -> bool | None:
+        code = (f"import sys, subprocess, time; sys.path.insert(0, {str(Path(__file__).resolve().parent)!r}); "
+                f"import benchGHM; c = subprocess.Popen(['sleep', '60']{spread}); print(c.pid, flush=True); time.sleep(60)")
+        middle = subprocess.Popen([sys.executable, "-B", "-c", code], stdout=subprocess.PIPE, text=True)
+        try:              # bounded: the middle sleeps 60 s at most, and one that fails prints nothing
+            kid = int(middle.stdout.readline())
+        except ValueError:
+            middle.kill()
+            middle.wait()
+            return None
+        os.kill(middle.pid, signal.SIGKILL)
+        middle.wait()
+        for _ in range(20):       # the kernel's signal and the child's exit take a moment
+            try:
+                if Path(f"/proc/{kid}/stat").read_text().split()[2] == "Z":
+                    return False
+            except OSError:
+                return False
+            time.sleep(0.1)
+        os.kill(kid, signal.SIGKILL)
+        return True
+
+    return outlives(", **benchGHM.CHILD") is False and outlives("") is True
+
+
 def startgate_selftest() -> bool:
     """A made-up repo whose every part has a known size; a preset over, one within and one without a budget."""
     with tempfile.TemporaryDirectory(prefix="startgate-test-", ignore_cleanup_errors=True) as tmp:
@@ -1869,7 +2007,7 @@ def start_session(repo: Path, model: str, extra: list[str]) -> dict:
     done = subprocess.run([shutil.which("claude"), "-p", "Reply with the single word OK.", "--model", model,
                            "--output-format", "stream-json", "--verbose", "--max-turns", "1", "--no-session-persistence",
                            *extra], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                          stdin=subprocess.DEVNULL, timeout=600)
+                          stdin=subprocess.DEVNULL, **CHILD, timeout=600)
     init, out = {}, {}
     for line in done.stdout.splitlines():
         try:
@@ -2213,6 +2351,61 @@ def helper_selftest(tmp: Path) -> bool:
             and all_cost({"cost_list_usd": 0.3, "helpers_usd": 0.01}) == 0.31 and all_cost({"cost_list_usd": 0.3}) == 0.3)
 
 
+def remotes_selftest() -> bool:
+    """A repo whose branch tracks a remote: its exam copy reaches the session with no remote, so the bench's own
+    commits do not read as unpushed work (gate.base runs every check at every stop when they do), and the real repo
+    keeps its remote. No session, no tokens."""
+    with tempfile.TemporaryDirectory(prefix="remotes-test-", ignore_cleanup_errors=True) as tmp:
+        far, repo, seen = Path(tmp) / "far.git", Path(tmp) / "repo", {}
+        git = lambda *a, at=repo: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=at,
+                                                 capture_output=True, text=True)
+        subprocess.run(["git", "init", "-q", "--bare", str(far)], check=True)
+        repo.mkdir()
+        git("init", "-q")
+        (repo / "a.txt").write_text("a", encoding="utf-8")
+        git("add", "a.txt")
+        git("commit", "-q", "--no-verify", "-m", "a")
+        git("remote", "add", "origin", str(far))
+        git("push", "-q", "-u", "origin", "HEAD")
+        def sit(copy: Path, question: str, model: str) -> dict:
+            seen["remotes"] = git("remote", at=copy).stdout.split()
+            seen["upstream"] = git("rev-parse", "--abbrev-ref", "@{u}", at=copy).returncode == 0
+            return {"answer": "1", "tokens": 1, "seconds": 0, "cost": 0.0}
+        exam(repo, {"q": [{"id": "a", "ask": "a", "key": "python -c \"print('n 1')\"", "pick": r"^n (\d+)"}]}, "none",
+             Path(tmp) / "exams.txt", ask=sit, quiet=True)
+        # the real repo keeps both; the copy has neither (no upstream: gate.base sees no unpushed commits)
+        return (seen == {"remotes": [], "upstream": False} and git("remote").stdout.split() == ["origin"]
+                and git("rev-parse", "--abbrev-ref", "@{u}").returncode == 0)
+
+
+def preflight_selftest() -> bool:
+    """A copy whose gate fails is refused before any session is asked, exit 2, and the copy is left as it was; one
+    whose gate passes is asked; a copy with no gate is asked; a copy whose autoCompactWindow is under Claude Code's
+    minimum is refused. No session, no tokens."""
+    with tempfile.TemporaryDirectory(prefix="preflight-test-", ignore_cleanup_errors=True) as tmp:
+        repo, record, asked = Path(tmp) / "repo", Path(tmp) / "exams.txt", []
+        (repo / GATE).parent.mkdir(parents=True)
+        (repo / GATE).write_bytes((G / "checks" / "gate" / "gate.base" / "check_gate.py").read_bytes())
+        (repo / ".claude" / "settings.json").write_text('{"hooks": {}}', encoding="utf-8")
+        (repo / "config").mkdir()
+        sheet = {"q": [{"id": "a", "ask": "a", "key": "python -c \"print('n 1')\"", "pick": r"^n (\d+)"}]}
+        def sit(copy: Path, question: str, model: str) -> dict:
+            asked.append(question)
+            return {"answer": "1", "tokens": 1, "seconds": 0, "cost": 0.0}
+        codes = []
+        for check in ("python -c \"open('left', 'w'); raise SystemExit(1)\"", "python -c \"print('fine')\""):
+            (repo / "config" / "checks.txt").write_text(check + "\n", encoding="utf-8")
+            codes.append((exam(repo, sheet, "none", record, ask=sit, quiet=True, gate_first=True), len(asked)))
+        (repo / GATE).unlink()
+        codes.append((exam(repo, sheet, "none", record, ask=sit, quiet=True, gate_first=True), len(asked)))
+        # a window Claude Code ignores is refused; one it accepts is asked (the local file overrides the project's)
+        for window in (80000, 300000):
+            (repo / ".claude" / "settings.local.json").write_text(json.dumps({"autoCompactWindow": window}), encoding="utf-8")
+            codes.append((exam(repo, sheet, "none", record, ask=sit, quiet=True, gate_first=True), len(asked)))
+        # the failing check writes `left` in the throwaway trial copy; the repo the exam copies must not get it
+        return codes == [(2, 0), (0, 1), (0, 2), (2, 2), (0, 3)] and not (repo / "left").exists() and not any(Path(tmp).glob("**/left"))
+
+
 def exam_selftest() -> bool:
     """The exam's own check: no session, no tokens. A fake sitter, keys that print, fail and need the sheet's env."""
     say = {"n": "7", "rule": "`close > a`.", "broken": "x", "wrong": "8", "yes": "Yes.", "near": "Answer: -0.032"}
@@ -2525,6 +2718,8 @@ def main() -> int:
     ap.add_argument("--arm", action="append", metavar="PRESET", help="with --exam: sit it once per arm, `bare` (no "
                     "preset), a preset's name, or `<preset>~<piece>` (the preset without that piece), hooks on; each "
                     "question's measures go to usage.txt. Costs tokens")
+    ap.add_argument("--no-preflight", action="store_true", help="with --exam --arm: skip running each arm's commit "
+                    "gate on its copy before the first session (the exam refuses to start when it fails)")
     ap.add_argument("--refs", metavar="SHEET", nargs="+", help="grades kept like code: each build question's grade must "
                     "fail on the repo as committed and pass with its reference solution (reference/<id>.patch beside "
                     "the sheet). No session, no tokens")
@@ -2620,7 +2815,13 @@ def main() -> int:
             held = keep(repo, loaded)
             print("\n".join(held + [f"KEEP {'FAILED' if held else 'OK'} ({sheet.name}: {len(held)} faults)"]))
             return 1 if held else 0
-        return max(exam(repo, loaded, a.model, EXAMS, label=label, arm=arm) for arm in a.arm or [None])
+        worst = 0
+        for arm in a.arm or [None]:
+            code = exam(repo, loaded, a.model, EXAMS, label=label, arm=arm, gate_first=bool(arm) and not a.no_preflight)
+            if code == 2:          # a gate that fails before the work: the other arms would not compare with nothing
+                return 2
+            worst = max(worst, code)
+        return worst
     if a.map or a.map_check:
         behind = write_map(pieces(), saved_grid(), check=a.map_check)
         if a.map_check and behind:
