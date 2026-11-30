@@ -8,6 +8,13 @@ line agrees with it.
 The marketplace that lists it is `.claude-plugin/marketplace.json` at the repository's root. The `lean-talk`
 preset switches it on in a repo; the cloud setup (`loadout/cloudGHM.py`) installs it from the checkout.
 
+## Measured
+
+2026-11-29, chain exam (sonnet, 11 replies in one session, 6 sessions per arm, rows in
+`workshop/bench/usage.txt`): median $0.200 per session against lean-long's $0.164 (+22%, every run dearer: a LOSS);
+must-say 53/66 against 61/66; the three steps questions 14/18 against 18/18. lean-long alone (the Concise style,
+no caveman) did best on both.
+
 ## Install it (inside Claude Code)
 
 1. Type `/plugin marketplace add max0wellseltzer-wow/GithubMaster` and press Enter.
