@@ -20,8 +20,21 @@ prompt = lambda r: r["inp"] + r["cr"] + r["cw"]  # noqa: E731
 inside = lambda r: r["inp"] + rm(r) * r["cr"] + 1.25 * (r["cw"] - r["cw1h"]) + 2.0 * r["cw1h"]  # noqa: E731
 ok = lambda r: r["fresh"] and "inp" in r  # noqa: E731
 med = lambda xs: round(statistics.median(xs)) if xs else None  # noqa: E731
+
+
+def scant(n: int, what: str) -> None:
+    """A corpus too small for the search: say so and stop cleanly, not with a ZeroDivisionError."""
+    print(f"not enough data: n={n} ({what})")
+    sys.exit(0)
+
+
+for model in sorted({r["model"] for c in table for r in c["requests"] if r["model"] not in READ and "inp" in r}):
+    print(f"FAULT: model {model!r} has no price in READ; priced at the general 0.1x read", file=sys.stderr)
 total = sum(inside(r) + 5.0 * r["out"] for c in table for r in c["requests"] if ok(r))
-last = max(r["ts"] for c in table for r in c["requests"] if r.get("ts"))
+stamps = [r["ts"] for c in table for r in c["requests"] if r.get("ts")]
+if not total or not stamps:
+    scant(0, "requests with usage and a time")
+last = max(stamps)
 mains = [c for c in table if c["where"] == "main"]
 
 # 1 what the transcripts say about real compactions -----------------------------------------------------------------
@@ -57,11 +70,13 @@ for c in mains:
         start = max([m for m in marks if m < at], default=-1)
         base[0] += 1
         base[1] += any(q == p and start < a < at for a, q, _ in reads)
+if not frac:
+    scant(0, "real compactions in main sessions with a request after them")
 print("first request after a compaction: n", len(frac), "| share written again: median", round(statistics.median(frac), 3),
       "| prompt: median", med(after), "| above the session's first prompt: median", med(above))
 print("files read again after a compaction that were read before it: mean per compaction", round(statistics.mean(redo_n), 2),
       "median", med(redo_n), "| tokens: mean", round(statistics.mean(redo_tok)), "| with no compaction between, share of reads that repeat a file:",
-      round(100 * base[1] / base[0], 1), "%")
+      round(100 * base[1] / base[0], 1) if base[0] else None, "%")
 
 # 3 the search --------------------------------------------------------------------------------------------------------
 WRITTEN, SUMMARY = statistics.median(frac), statistics.median(summ) if summ else 8000
@@ -135,7 +150,7 @@ views = {"all sessions": [100 * (sum(r.values()) - sum(s.values())) / total for 
 for name, kw in (("last 14 days", {"recent": True}), ("read-again x3", {"redo": 3.0}), ("read-again x0", {"redo": 0.0})):
     rs_ = [simulate(cap, 100000, **kw) for cap in CAPS]
     views[name] = [100 * (sum(r.values()) - sum(s.values())) / (sum(r.values()) if kw.get("recent") else total) for r, s, _ in rs_]
-for model in ("claude-opus-5-5", "claude-fable-5-2"):
+for model in [m for m in ("claude-opus-5-5", "claude-fable-5-2") if runs[0][0].get(m)]:
     views[model] = [100 * (runs[0][0][model] - s[model]) / runs[0][0][model] for _, s, _ in runs]
 print("points below the best trigger of each view (0 = best), and the worst of them, per trigger:")
 for i, cap in enumerate(CAPS):
@@ -143,4 +158,4 @@ for i, cap in enumerate(CAPS):
     print(f"  {cap:>7,}", lost, "worst", max(lost.values()))
 for window in (280000, 300000, 320000, 340000, 360000):
     print(f"  window {window:,}: trigger {window - 32000:,} if a 32,000 reserve applies (as the real compactions show), {round(window * 0.7):,} if the 70% override applies")
-print("main-session cost by model, last 14 days %:", {m: round(100 * v / sum(recent_mix.values()), 1) for m, v in recent_mix.most_common(5)})
+print("main-session cost by model, last 14 days %:", {m: round(100 * v / sum(recent_mix.values()), 1) for m, v in recent_mix.most_common(5)} if recent_mix else "none")

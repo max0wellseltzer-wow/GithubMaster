@@ -355,11 +355,15 @@ def hook() -> int:
     2.6k of the 6k bytes all start hooks said per session. With one line instead, lean-long, 4 runs each:
     haiku -6% tokens -8% $, sonnet -9% tokens -12% $ (workshop/research/2026-11-25_harness-stacking). That the
     first card is still there was checked live: a code only a startup hook printed was quoted after --resume, 3/3.
-    /clear and a compaction drop it, so those (and a resume of a session never shown it) get it whole."""
+    /clear and a compaction drop it, so those (and a resume of a session never shown it) get it whole.
+    A subagent's start (GHM_SUBAGENT=1, set by subagent_start.py) is told the card but starts no rebuild: the
+    session's own start does that."""
     try:
         told = json.loads(sys.stdin.read() or "{}")
     except ValueError:
         told = {}
+    told = told if isinstance(told, dict) else {}
+    under = os.environ.get("GHM_SUBAGENT") == "1"
     repo = Path(told.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
     here = Path(__file__).resolve()                          # the copy that runs: .claude/hooks/ or GithubMaster's own
     if told.get("source") not in ("resume", "fork"):         # they print one line, so they have no graph to wait for
@@ -381,7 +385,7 @@ def hook() -> int:
             db = None
     seen = db.execute("select v from meta where k='graph_mtime'").fetchone()[0] if db else ""
     stale = seen != str(source.stat().st_mtime_ns)
-    if stale:
+    if stale and not under:
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
         subprocess.Popen([sys.executable, "-S", "-B", str(here), "build", str(repo)], creationflags=flags,
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
@@ -394,7 +398,7 @@ def hook() -> int:
     if db and sid and sid not in shown:
         told_file.write_text("\n".join((shown + [sid])[-50:]) + "\n", encoding="utf-8")
     if db:
-        print(card(db, ".") + ("\n(cards are being rebuilt from a newer graph)" if stale else "") + "\n" + HELP.format(me=me))
+        print(card(db, ".") + ("\n(cards are being rebuilt from a newer graph)" if stale and not under else "") + "\n" + HELP.format(me=me))
     else:
         print(f"fractal: first build started; `python {me} root` in a minute.")
     preset = repo / ".claude" / "preset.md"
@@ -473,6 +477,11 @@ def selftest() -> int:
     run = subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "hook"], capture_output=True,
                          text=True, input=json.dumps({"cwd": str(fresh), "source": "startup", "session_id": "s9"}))
     bad += ["the first start, with no cards yet, did not show the root card"] * ("@ .  " not in run.stdout)
+    os.utime(tmp / GRAPH, ns=(time.time_ns(), time.time_ns() + 10 ** 9))           # the graph is newer than the cards
+    under = subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "hook"], capture_output=True, text=True,
+                           input=json.dumps({"cwd": str(tmp), "source": "startup", "session_id": "s3"}),
+                           env=dict(os.environ, GHM_SUBAGENT="1")).stdout
+    bad += ["a subagent's start started a rebuild"] * ("being rebuilt" in under or "@ .  " not in under)
     for line in bad:
         print("  " + line)
     print("FRACTAL FAILED" if bad else f"FRACTAL OK ({info['cards']} cards, root {len(root.encode())} bytes)")
