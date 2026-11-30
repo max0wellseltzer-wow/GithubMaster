@@ -2,6 +2,9 @@
 
     python -B loadout/plugins/native/parity.py             build ghm, run every case, print one line per hook
     python -B loadout/plugins/native/parity.py --exe PATH  use a ghm already built (CI builds it first)
+    ... --only a_stem,b_stem                               run only those hooks' cases
+
+ghm-guard's cases are below; each other plugin's are in cases_<plugin>.py, which imports its helpers from here.
 
 Each case gives the same events, in order, to the Python script and to `ghm <stem>`, each in its own fresh git
 repo set up the same way, with the repo as the working folder (as Claude Code runs hooks), and its own temp folder
@@ -269,12 +272,26 @@ def same_place(value, top: Path):
     return json.loads(text)
 
 
+def all_cases() -> dict:
+    """ghm-guard's CASES above, then each cases_<plugin>.py beside this file (they import their helpers from here)."""
+    import importlib
+    sys.path.insert(0, str(HERE))
+    found = dict(CASES)
+    for f in sorted(HERE.glob("cases_*.py")):
+        found.update(importlib.import_module(f.stem).CASES)
+    return found
+
+
 def main() -> int:
     exe = Path(sys.argv[sys.argv.index("--exe") + 1]) if "--exe" in sys.argv else build()
+    only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None
     listed = subprocess.run([str(exe), "--list"], capture_output=True, text=True).stdout.split()
     bad, total = [], {"python": 0.0, "native": 0.0, "events": 0}
-    for name, (script, args, setup, make, env) in CASES.items():
+    cases = all_cases()
+    for name, (script, args, setup, make, env) in cases.items():
         stem = name.split()[0]
+        if only and stem not in only:
+            continue
         if not (LOADOUT / script).is_file():                 # a plugin's public copy holds only its own hooks
             continue
         py_top, cc_top = repo(setup), repo(setup)
@@ -302,7 +319,7 @@ def main() -> int:
         for top in (py_top, cc_top):
             shutil.rmtree(top, ignore_errors=True)
             shutil.rmtree(temp(top), ignore_errors=True)
-    bad += [f"{s}: ported with no parity case" for s in sorted(set(listed) - {n.split()[0] for n in CASES})]
+    bad += [f"{s}: ported with no parity case" for s in sorted(set(listed) - {n.split()[0] for n in cases})]
     n = max(total["events"], 1)
     print(f"\n{total['events']} events. Mean per event: python {1000 * total['python'] / n:.1f} ms, "
           f"native {1000 * total['native'] / n:.1f} ms")
