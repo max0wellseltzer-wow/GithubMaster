@@ -818,6 +818,22 @@ def incidents() -> int:
     return 1 if any("OPEN" in row for row in rows) else 0
 
 
+def forget_session(session_id) -> None:
+    """Delete a finished run's session file (~/.claude/projects/*/<id>.jsonl) that nothing will resume.
+
+    Every run is persisted while it runs (2026-11-30): with --no-session-persistence Claude Code still hands a hook
+    a transcript_path, but no file is there, so each piece that reads the transcript (claims.*, review.diff,
+    lift.decider, packet.state, memory.recipes, cache.handoff, compact.*, budget.* and more: 24 in all) was silently
+    off in every bench run made that way. Found by a probe Stop hook: exists False without persistence, True with."""
+    if not session_id or not re.fullmatch(r"[\w-]+", str(session_id)):
+        return
+    for found in (Path.home() / ".claude" / "projects").glob(f"*/{session_id}.jsonl"):
+        try:
+            found.unlink()
+        except OSError:
+            pass
+
+
 def exam_ask(repo: Path, question: str, model: str, sources: str = "project", build: bool = False,
              settings: dict | None = None, env: dict | None = None, implements: bool = False,
              session: str | None = None, persist: bool = False) -> dict:
@@ -843,7 +859,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
     done = subprocess.run(
         [shutil.which("claude"), "-p", prompt, "--model", model, "--setting-sources", sources, "--allowedTools",
          *tools, "--output-format", "stream-json", "--verbose", "--max-turns", "200" if build else "20",
-         *([] if persist or session else ["--no-session-persistence"]), *(["--resume", session] if session else []),
+         *(["--resume", session] if session else []),
          "--strict-mcp-config",
          *(([] if not (repo / ".mcp.json").is_file() else ["--mcp-config", str(repo / ".mcp.json")]) if implements
            else ["--disable-slash-commands"]),
@@ -900,7 +916,10 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         "wall_s": seconds, "api_ms": out.get("duration_api_ms"),
         "hooks_ms": (out.get("time_to_request_phases_ms") or {}).get("input_hooks"),
         "cost_list_usd": out.get("total_cost_usd"), "plan_used": plan, "stop": out.get("terminal_reason"),
-        "transcript": kept.as_posix(), **helper_cost(repo, there, out.get("session_id"))})
+        "transcript": kept.as_posix(), "hooks_see_transcript": True,   # rows without it: see forget_session
+        **helper_cost(repo, there, out.get("session_id"))})
+    if not (persist or session):
+        forget_session(out.get("session_id"))
     lines = [line.strip() for line in str(out.get("result") or "").splitlines() if line.strip()]
     return {"answer": lines[-1] if lines else "", "seconds": seconds, "cost": float(out.get("total_cost_usd") or 0),
             "tokens": sum(measures[name] for name in kinds), "usage": measures, "session": out.get("session_id")}
