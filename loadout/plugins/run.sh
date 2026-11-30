@@ -40,7 +40,7 @@ pick() {
 }
 
 native_build() {      # at session start, in the background: build ghm when no build of these sources exists
-  [ "${GHM_NATIVE:-1}" = 0 ] && return 0
+  [ "${GHM_NATIVE:-1}" = 0 ] || [ ! -d "$HERE/native" ] && return 0
   cxx=""
   for c in "${CXX:-}" c++ g++ clang++; do [ -n "$c" ] && command -v "$c" >/dev/null 2>&1 && { cxx="$c"; break; }; done
   hash=$(cat "$HERE"/native/*.hpp "$HERE"/native/*.cpp 2>/dev/null | cksum | cut -d ' ' -f 1)
