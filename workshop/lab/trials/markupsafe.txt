@@ -1,0 +1,7 @@
+# A public repo GithubMaster has nothing to do with: proof the lab tests anything with a git URL.
+# python workshop/lab/labGHM.py workshop/lab/trials/markupsafe.txt   (writes markupsafe.md; needs github.com and pytest)
+#
+# subject | probe | want | note
+repo:https://github.com/pallets/markupsafe@3.0.2 | run: PYTHONPATH=src python -m pytest -q -p no:cacheprovider | exit 0; has \d+ passed; lacks failed; under ms 120000 | a released tag passes its own tests
+repo:https://github.com/pallets/markupsafe@3.0.2 | run: PYTHONPATH=src python -c "from markupsafe import escape; print(escape('<a>'))" | has ^&lt\;a&gt\;$ | the one thing it promises: escape HTML
+repo:https://github.com/pallets/markupsafe@3.0.2 | run: git status --porcelain | changed none | the tests left the tree as they found it
