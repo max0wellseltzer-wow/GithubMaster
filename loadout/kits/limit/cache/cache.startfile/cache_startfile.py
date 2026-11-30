@@ -1,0 +1,100 @@
+"""cache.startfile: Warn once a file a session before an edit rewrites a file loaded at start.
+
+    PreToolUse hook (Edit, Write, MultiEdit, Bash):  python -S -B .claude/hooks/cache_startfile.py --hook
+    python cache_startfile.py --selftest
+
+Why: card 013 (bred from the cache-prefix finding S2 and the shell-writes finding F1). A file read at start
+(CLAUDE.md, .claude/rules/, the script of a SessionStart hook) is part of the cached prefix: editing it makes the
+next request write the whole conversation again, uncached. The hook says so once a file a session, with the
+price from `.claude/state/price.json` (budget.meter's file) when it exists. It warns and never refuses. A Bash
+command is taken for a write when it names the file and holds `>`, tee, sed -i, mv, cp, rm, truncate or perl -i.
+Builds the core only: start files are CLAUDE.md, CLAUDE.local.md, .claude/rules/**.md and the .claude/hooks/
+scripts that settings.json names under SessionStart; a file only a skill or a command pulls in is not known.
+Cost every session: 0 at start; one hook run a write (a settings read), no tokens unless it speaks.
+Measured: not measured.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+import hookkit as kit  # noqa: E402
+
+WRITES = re.compile(r">|\btee\b|\bsed\s+-\S*i|\bmv\b|\bcp\b|\brm\b|\btruncate\b|\bperl\s+-\S*i")
+
+
+def start_paths(top: Path) -> list[str]:
+    """Paths, from the repo root, that a start can load or run: CLAUDE.md files, rule files and SessionStart hooks."""
+    found = [n for n in ("CLAUDE.md", "CLAUDE.local.md") if (top / n).is_file()]
+    found += [p.relative_to(top).as_posix() for p in sorted((top / ".claude" / "rules").glob("**/*.md"))]
+    try:
+        hooks = json.loads((top / ".claude" / "settings.json").read_text(encoding="utf-8")).get("hooks", {})
+        text = json.dumps(hooks.get("SessionStart", []))
+    except (OSError, ValueError, AttributeError):
+        text = ""
+    found += [f".claude/hooks/{n}" for n in dict.fromkeys(re.findall(r"\.claude/hooks/([\w.-]+)", text))]
+    return found
+
+
+def hit(ev: dict, top: Path) -> list[str]:
+    ask = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
+    files = start_paths(top)
+    if ev.get("tool_name") == "Bash":
+        cmd = kit.command(ev)
+        return [f for f in files if f in cmd and WRITES.search(cmd)]
+    path = str(ask.get("file_path") or "")
+    if not path:
+        return []
+    full = (Path(ev.get("cwd") or top) / path).resolve()
+    return [f for f in files if (top / f).resolve() == full]
+
+
+def price(top: Path) -> str:
+    try:
+        got = json.loads((top / ".claude" / "state" / "price.json").read_text(encoding="utf-8"))
+        return f"; the next request then writes {got['context_tokens']:,} tokens cold, ${got['next_turn_usd_cold']:.2f}"
+    except (OSError, ValueError, KeyError, TypeError):
+        return "; the price is not known here (no .claude/state/price.json)"
+
+
+def reply(ev: dict) -> dict | None:
+    if ev.get("hook_event_name") != "PreToolUse":
+        return None
+    top = kit.root(ev)
+    names = hit(ev, top)
+    seen = kit.load(top, "cache-startfile.json")
+    sid = str(ev.get("session_id") or "")
+    done = seen.get("files", []) if seen.get("session") == sid else []
+    new = [n for n in names if n not in done]
+    if not new:
+        return None
+    kit.save(top, "cache-startfile.json", {"session": sid, "files": done + new})
+    return kit.context("PreToolUse", f"[cache.startfile] {', '.join(new)} is loaded at start: editing it rewrites the "
+                       f"cached prefix{price(top)}. Said once this session; not refused.")
+
+
+def selftest() -> int:
+    top = kit.sandbox()
+    (top / "CLAUDE.md").write_text("rules\n", encoding="utf-8")
+    (top / ".claude" / "state").mkdir(parents=True)
+    (top / ".claude" / "state" / "price.json").write_text('{"context_tokens": 50000, "next_turn_usd_cold": 0.31}', encoding="utf-8")
+    ev = lambda tool, sid="s1", **ask: {"hook_event_name": "PreToolUse", "cwd": str(top), "session_id": sid,
+                                       "tool_name": tool, "tool_input": ask}
+    bad = ["spoke on an ordinary file"] * (reply(ev("Edit", file_path="src/a.py")) is not None)
+    said = reply(ev("Edit", file_path=str(top / "CLAUDE.md")))
+    text = (said or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
+    bad += [f"no warning with its price: {text!r}"] * ("CLAUDE.md" not in text or "$0.31" not in text)
+    bad += ["spoke twice in a session"] * (reply(ev("Write", file_path="CLAUDE.md")) is not None)
+    bad += ["missed a shell write"] * (reply(ev("Bash", "s2", command="echo x >> CLAUDE.md")) is None)
+    bad += ["took a shell read for a write"] * (reply(ev("Bash", "s3", command="cat CLAUDE.md")) is not None)
+    bad += ["spoke on a Stop event"] * (reply({"hook_event_name": "Stop", "cwd": str(top)}) is not None)
+    return kit.report("CACHE STARTFILE", bad)
+
+
+if __name__ == "__main__":
+    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else kit.run(reply)

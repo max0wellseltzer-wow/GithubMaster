@@ -124,6 +124,7 @@ PIECE = {
     "recall.situate": [6],        # memory sections that say where they sit
     "recall.sugram": [7],         # terse notes found by meaning: written short, read whole
     "recall.again": [6, 4],       # a session whose first prompt was answered before is handed that answer
+    "recall.exam": [9],           # WIN, LOSS or TIE for two recall arms from the bench's --paired
     "route.card": [8],            # a helper's work that outlives its session: a checked patch to the cards
     "route.allowance": [8],       # a helper's allowance: which helper may spend how much
     # kits/limit/budget: the meter, the caps, the cheaper start
@@ -136,6 +137,7 @@ PIECE = {
     "budget.meter": [12],         # the price of the next turn
     "budget.price": [12],         # a price tag on a task before it starts
     "budget.window": [12],        # the five-hour usage window
+    "budget.startgate": [1],      # fails when a preset's start bytes pass its json budget (bench --startgate)
     # kits/limit/cache
     "cache.handoff": [5, 10],     # a handoff written before the cache is lost, at the size where it would compact
     "cache.keep": [5],            # asks before a model switch throws a warm cache away
@@ -143,6 +145,10 @@ PIECE = {
     "cache.probe": [5],           # how much of a start was read from a cache
     "cache.edit": [5],            # names the cost to the cache before an edit to a file loaded at every start
     "cache.freeze": [5],          # a session under way asks before editing a file its prompt prefix is made of
+    "cache.price": [5],           # says what breaking the warm cache costs before /compact, /model or a tool-list change
+    "cache.startfile": [5],       # warns once when an edit rewrites a file loaded at start
+    "cache.tail": [5],            # one UserPromptSubmit place for changing text, best last, so the prefix stays cached
+    "cache.headless": [1, 5],     # `claude -p` without the per-machine prompt sections: a smaller start, the same on every machine
     "breath.commit": [10],        # after 8 turns with uncommitted changes, told to commit a savepoint
     "wip.cap": [11],              # too many uncommitted files: no new file is touched
     # kits/limit: deny, goal, plugins, run, skills, subagents, tools
@@ -236,6 +242,10 @@ PIECE = {
     "ledger.cite": [9],           # a number that names its row says what the row says
     "ledger.record": [9],         # the ledger of runs: a test run and what was decided from it
     "ledger.warm": [12],          # did every arm start equally warm (a bench check)
+    "ledger.run": [9],            # one command appends a run and its decision to config/ledger.md
+    "ledger.control": [9],        # the bench verdict with a STALE or fresh mark on the control
+    "ledger.refs": [9],           # reruns each exam sheet's reference solution (bench --refs)
+    "ledger.armer": [9],          # a saver's hook acts on planted waste and stays quiet on none (bench --armer)
     "lift.changed": [9],          # the tests of what changed pass
     "lift.decider": [9],          # the cheapest falsifying test named before a change, run before the reply ends
     "stop.decider": [4, 9],       # when the checks just passed, say once that the work may be done
