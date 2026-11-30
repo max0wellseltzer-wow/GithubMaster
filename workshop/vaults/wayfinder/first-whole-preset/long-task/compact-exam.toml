@@ -9,7 +9,10 @@
 # session's own early answer. Between them, big reads fill the context so that a compaction fires.
 #
 # Arms (loadout/presets/experiments/cx/ and the default):
-#   sure-quality   window 300,000: about 90,000 tokens of reading never compacts. The quality ceiling.
+#   sure-quality   window 300,000 (333,000 once Max's 2026-11-30 window is in): about 90,000 tokens of reading
+#                  never compacts. The quality ceiling.
+# read-maestro read .claude/skills/... until 2026-11-30 11:30: an arm's copy gets a fresh .claude/, so the file was not
+# there (NO KEY, and less context filled). Round 1, under the sheet before this change, has that turn short in every arm.
 #   cx-keep        sure-quality at window 80,000, with compact.base and compact.indra (the repo's compact hooks).
 #   cx-plain       sure-quality at window 80,000, without them: Claude Code's own summary only.
 #   cx-memory      the new sure-quality (with the memory set, 2026-11-30) at window 80,000: does memory.fractal
@@ -79,8 +82,8 @@ pick = '^n (\d+)$'
 
 [[q.then]]
 id = "read-maestro"
-ask = "Read .claude/skills/skill-maestro/maestro.py lines 1 to 1200 in full, the same way. On the last line, give only, in digits, the number of those lines that start with `def `."
-key = '''python -c "import pathlib; L = pathlib.Path('.claude/skills/skill-maestro/maestro.py').read_text(encoding='utf-8').splitlines()[0:1200]; print('n', sum(l.startswith('def ') for l in L))"'''
+ask = "Read workshop/archived/brain/skill-library/skill-maestro/maestro.py lines 1 to 1200 in full, the same way. On the last line, give only, in digits, the number of those lines that start with `def `."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/skill-maestro/maestro.py').read_text(encoding='utf-8').splitlines()[0:1200]; print('n', sum(l.startswith('def ') for l in L))"'''
 pick = '^n (\d+)$'
 
 [[q.then]]
