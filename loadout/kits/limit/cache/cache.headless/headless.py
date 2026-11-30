@@ -25,24 +25,33 @@ from pathlib import Path
 FLAG = "--exclude-dynamic-system-prompt-sections"
 
 
-def command(args: list[str], claude: str) -> list[str]:
+def command(args: list[str], claude: str | list[str]) -> list[str]:
+    """`claude` is the program, or the words that start it (the selftest's fake runs through Python, so it
+    works on Windows too, where a `#!/bin/sh` file cannot be started)."""
+    pre = [claude] if isinstance(claude, str) else list(claude)
     if not ({"-p", "--print"} & set(args)) or FLAG in args:
-        return [claude, *args]
-    helped = subprocess.run([claude, "--help"], capture_output=True, text=True).stdout
-    return [claude, *args, FLAG] if FLAG in helped else [claude, *args]
+        return [*pre, *args]
+    helped = subprocess.run([*pre, "--help"], capture_output=True, text=True).stdout
+    return [*pre, *args, FLAG] if FLAG in helped else [*pre, *args]
 
 
 def selftest() -> int:
     tmp, bad = Path(tempfile.mkdtemp()), []
-    fake = tmp / "claude"
+    fake = tmp / "claude.py"
+    claude = [sys.executable, "-S", "-B", str(fake)]
+
+    def fake_lists(lists: bool, always: bool = False) -> None:
+        says = f"print('  {FLAG}')"
+        fake.write_text("import sys\n" + (says if always else
+                        f"if sys.argv[1:] == ['--help']:\n    {says if lists else 'pass'}\n"), encoding="utf-8")
+
     for lists in (True, False):
-        fake.write_text("#!/bin/sh\n" + (f'[ "$1" = "--help" ] && echo "  {FLAG}" && exit 0\n' if lists else '[ "$1" = "--help" ] && exit 0\n'))
-        fake.chmod(0o755)
-        got = command(["-p", "hi"], str(fake))
+        fake_lists(lists)
+        got = command(["-p", "hi"], claude)
         bad += [f"flag {'missing' if lists else 'added though the flag is gone'}: {got}"] * ((FLAG in got) != lists)
-    fake.write_text(f'#!/bin/sh\necho "  {FLAG}"\n')
-    bad += ["a call without -p was changed"] * (FLAG in command(["--resume", "x"], str(fake)))
-    bad += ["the flag was added twice"] * (command(["-p", FLAG], str(fake)).count(FLAG) != 1)
+    fake_lists(True, always=True)
+    bad += ["a call without -p was changed"] * (FLAG in command(["--resume", "x"], claude))
+    bad += ["the flag was added twice"] * (command(["-p", FLAG], claude).count(FLAG) != 1)
     print("\n".join("  " + b for b in bad))
     print("CACHE HEADLESS FAILED" if bad else "CACHE HEADLESS OK")
     return 1 if bad else 0
