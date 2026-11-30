@@ -1684,23 +1684,37 @@ def paired_selftest() -> bool:
     return hand and edge and kept and apart and false_even <= 1000 * ALPHA and false_uneven <= 1000 * ALPHA
 
 
+SESSION_WRITE_S = 10      # a session's rows are written together at its end; the clock may tick between two of them
+
+
 def whole_sessions(rows: list[dict]) -> list[dict]:
     """The rows of one session made one row. A task of several turns writes a row a turn (`phase`), all at the session's
-    end: the same `t`, repo, arm, sheet and question. Their costs are summed (all_cost), and the session is RIGHT only
-    if every turn's row is. A row with no phase is a session already. Why: the turns of one session rise and fall
-    together (a session that went badly is dear in every turn), so they are one draw of the arm, not six."""
-    out, met = [], {}
+    end: the same repo, arm, sheet and question, each phase once, their `t` within SESSION_WRITE_S of the first (seen
+    2026-11-30: five of six rows at :18 and the sixth at :19). Their costs are summed (all_cost), and the session is
+    RIGHT only if every turn's row is. A row with no phase is a session already. Why: the turns of one session rise and
+    fall together (a session that went badly is dear in every turn), so they are one draw of the arm, not six."""
+    from datetime import datetime
+    def when(row: dict) -> float | None:
+        try:
+            return datetime.fromisoformat(str(row.get("t"))).replace(tzinfo=None).timestamp()
+        except ValueError:
+            return None
+    out, open_ = [], {}
     for row in rows:
         if not row.get("phase"):
             out.append(row)
             continue
-        key = tuple(str(row.get(k)) for k in ("sheet", "q", "model", "arm", "pieces_sha", "implements", "t", "repo"))
-        if key not in met:
-            met[key] = {**row, "phase": None, "cost_list_usd": 0.0, "helpers_usd": 0.0, "verdict": "RIGHT"}
-            out.append(met[key])
-        met[key]["cost_list_usd"] += all_cost(row)
+        key = tuple(str(row.get(k)) for k in ("sheet", "q", "model", "arm", "pieces_sha", "implements", "repo"))
+        at, phase = when(row), str(row["phase"])
+        one, began, seen = open_.get(key, (None, None, set()))
+        if one is None or phase in seen or at is None or began is None or abs(at - began) > SESSION_WRITE_S:
+            one, began, seen = {**row, "phase": None, "cost_list_usd": 0.0, "helpers_usd": 0.0, "verdict": "RIGHT"}, at, set()
+            open_[key] = (one, began, seen)
+            out.append(one)
+        seen.add(phase)
+        one["cost_list_usd"] += all_cost(row)
         if row.get("verdict") != "RIGHT":
-            met[key]["verdict"] = row.get("verdict")
+            one["verdict"] = row.get("verdict")
     return out
 
 
@@ -1819,10 +1833,11 @@ def odds_selftest() -> bool:
         for arm, factor in (("bare", 1.0), ("saver", 0.8), ("coster", 1.25), ("nothing", 1.0)):
             rows += [{"sheet": "s", "q": q, "model": "m", "arm": arm, "cost_list_usd": price * factor * cost, "verdict": "RIGHT"}
                      for cost in base]
-    turns = [{"sheet": "t", "q": "task", "phase": str(phase), "model": "m", "arm": arm, "t": f"2026-11-30T0{run}:00:00", "repo": "/r",
+    turns = [{"sheet": "t", "q": "task", "phase": str(phase), "model": "m", "arm": arm, "t": f"2026-11-30T0{run}:00:59" if phase < 6 else f"2026-11-30T0{run}:01:00", "repo": "/r",
               "cost_list_usd": cost + run / 100, "verdict": "RIGHT" if (arm, run, phase) != ("bare", 2, 6) else "WRONG"}
              for arm, cost in (("bare", 1.0), ("six", 0.5)) for run in (1, 2) for phase in range(1, 7)]
-    six = [line.split(" | ") for line in odds(turns) if "| six |" in line][0]       # two sessions a side, six turns each
+    six = [line.split(" | ") for line in odds(turns) if "| six |" in line][0]       # two sessions a side, six turns each,
+    #                                                                                 the sixth row written a second after the fifth
     lines = odds(rows)
     row = {line.split(" | ")[1]: line.split(" | ") for line in lines[5:]}
     one = [line for line in rent(rows) if "| saver " in line or "| coster " in line]    # ranges overlap on every question
