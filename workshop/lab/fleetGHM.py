@@ -223,13 +223,13 @@ class Ledger:
                 f.write(json.dumps(row) + "\n")
 
 
-def work(out: Path, names: list[str], limit: int) -> list[tuple]:
+def work(out: Path, names: list[str], limit: int, reverse: bool = False) -> list[tuple]:
     """(job, item, prompt, tools, answer path) for every item with no answer yet, one job after another in turn."""
     lanes = []
     for name in names:
         items, text, extra = JOBS[name]
         lane = []
-        for item in items()[:limit or None]:
+        for item in (items()[::-1] if reverse else items())[:limit or None]:
             path = out / name / f"{slug(item)}.md"
             if not path.exists():
                 prompt = text.replace("{item}", item)
@@ -322,6 +322,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--judge-only", action="store_true")
     ap.add_argument("--workers", type=int, default=10)
     ap.add_argument("--limit", type=int, default=0, help="at most this many items per job")
+    ap.add_argument("--reverse", action="store_true",
+                    help="take each job's items last first, so a second run with its own --out does not repeat the first")
     ap.add_argument("--model", default="claude-opus-5-5")
     ap.add_argument("--timeout", type=int, default=900, help="seconds one session may take")
     ap.add_argument("--stop-after", type=int, default=8, help="stop after this many failures in a row")
@@ -342,7 +344,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     ledger, notes = Ledger(a.out), []
     if not a.judge_only:
-        notes.append("Jobs stopped: " + drain(work(a.out, names, a.limit), ledger, a.cap * (1 - a.judge_share), a))
+        notes.append("Jobs stopped: " + drain(work(a.out, names, a.limit, a.reverse), ledger, a.cap * (1 - a.judge_share), a))
     notes.append("Judges stopped: " + drain(judging(a.out), ledger, a.cap, a))
     print(report(a.out, ledger, notes))
     return 0

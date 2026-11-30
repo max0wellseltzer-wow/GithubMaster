@@ -126,6 +126,12 @@ def test_report_names_answers_the_judges_split_on(fleet, monkeypatch):
     assert len(list((out / "judge" / "demo").glob("a.py.*.md"))) == 3
 
 
+def test_reverse_takes_the_other_end_of_each_job(fleet):
+    run, out, calls = fleet
+    run("--go", "--cap", "2", "--judge-share", "0", "--reverse")
+    assert sorted(c["prompt"] for c in calls()) == ["look at f4.py", "look at f5.py"]
+
+
 def test_list_and_no_go_spend_nothing(fleet, capsys):
     run, out, calls = fleet
     assert run("--list") == 0 and run() == 0
