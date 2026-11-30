@@ -6,4 +6,4 @@ def judge(seen: dict, arg: str) -> tuple[bool, str]:
     value = seen.get(key)
     if not isinstance(value, (int, float)):
         return False, f"{key} not seen"
-    return value < float(limit), f"{key} {value}"
+    return value < float(limit), f"{key} {round(value, 4)}"

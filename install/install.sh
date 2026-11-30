@@ -26,6 +26,7 @@ fail() { printf '\033[1;31mGithubMaster install stopped: %s\033[0m\n' "$*" >&2; 
 have() { command -v "$1" >/dev/null 2>&1; }
 as_root() { if [ "$(id -u)" = 0 ]; then "$@"; elif have sudo; then sudo "$@"; else fail "need root to run: $*"; fi; }
 
+CALLER_PATH="${PATH}"   # the PATH a new terminal starts with: update-shell must look at this one, not ours
 case ":${PATH}:" in *":${BIN}:"*) ;; *) PATH="${BIN}:${PATH}"; export PATH ;; esac
 
 say "1/5 git"
@@ -58,7 +59,8 @@ fi
 
 say "4/5 ghm"
 uv tool install --force --python "$(command -v python)" "$SOURCE"
-uv tool update-shell >/dev/null 2>&1 || true
+UV="$(command -v uv)"
+PATH="${CALLER_PATH}" "$UV" tool update-shell >/dev/null 2>&1 || true
 have ghm || fail "ghm was installed but is not on PATH. Open a new terminal and run this again."
 
 say "5/5 ghm setup"
