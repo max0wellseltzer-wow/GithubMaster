@@ -41,8 +41,14 @@ until it actually does merge". This is what that day taught, in the order to do 
 3. A draft cannot merge: `gh api -X POST repos/OWNER/REPO/pulls/N/ccr/ready_for_review`.
 4. Merge: `gh api -X PUT repos/OWNER/REPO/pulls/N/merge -f merge_method=merge -f sha=<head sha>` (the sha makes
    GitHub refuse if the branch moved since you checked it).
-5. Waiting on checks: a background loop that polls every 30 s and exits when nothing is queued or running
-   (`run_in_background`), plus `subscribe_pr_activity` and one `send_later` check-in. Never a foreground sleep.
+5. Waiting and merging: `queue_status.py OWNER/REPO 118 85 107 --merge` (`run_in_background`) waits for each PR
+   to be READY, merges it with the checked sha, confirms `pr_merge` on the base, then takes the next; it stops on
+   a failed check, a conflict or a guard. Add `subscribe_pr_activity` and one `send_later` check-in. Never a
+   foreground sleep.
+6. Order: `queue_status.py OWNER/REPO <PRs> --order` lists the PRs that share no file with the others first.
+7. A board Max can open: `--board <file>` writes the table as Markdown.
+8. CI: `.github/workflows/ci.yml` cancels a branch's superseded run, and runs macOS on master (or a PR labelled
+   `macos`) only, so PRs do not queue behind the account's few macOS runners.
 
 ## When it goes wrong anyway
 
