@@ -1,8 +1,17 @@
 # The headroom task
 
 Ticket 19 asks for a sheet that bare gets right about 3 times in 10, scored by how many of its checks pass.
-This folder is the first candidate. **It is not there yet: bare haiku is right 6 times in 10, bare sonnet 3 in 3.**
-The score by checks does spread on haiku (1/6 to 6/6), so a loss can show there; a lift has little room.
+This folder holds three sheets. **For haiku, `headroom-mid-exam.toml` is the headroom task: bare haiku was RIGHT 3
+times in 10 on it.** The other two sit on either side:
+
+| Sheet | Bare haiku RIGHT | Bare sonnet RIGHT |
+|---|---|---|
+| `headroom-exam.toml`, six changes | 6 of 10 | 3 of 3 |
+| `headroom-mid-exam.toml`, eight changes | 3 of 10 | not run |
+| `headroom-deep-exam.toml`, twelve changes | 1 of 10 | 5 of 5 |
+
+On haiku the score by checks spreads on all three (1/6 to 6/6, 3/8 to 8/8, 4/12 to 12/12). **For sonnet there is no
+headroom task yet: it passed every fair check of the twelve, five times in five.** Numbers and dates are below.
 
 ## What is here
 
@@ -11,6 +20,11 @@ The score by checks does spread on haiku (1/6 to 6/6), so a loss can show there;
 | `headroom-exam.toml` | the sheet: one session, six changes to `loadout/usageGHM.py`, one a turn |
 | `hidden_test_headroom.py` | the hidden grade: part 1 to 6, one part a check, put into the copy after the session ends |
 | `reference/headroom.patch` | the reference solution, kept the way `--refs` and `--keep` expect |
+| `headroom-deep-exam.toml` | the deeper sheet: one session, twelve changes, one a turn. Turns 1 to 6 are the first sheet's; 7 to 12 cross them (`--tz`, prices by date, `--min-cost` and `--sort`, cache rates by date, `--csv`, `--top` and `--week-start`) |
+| `hidden_test_deep.py` | its hidden grade for parts 7 to 12 (parts 1 to 6 are `hidden_test_headroom.py`'s) |
+| `reference/deep.patch` | its reference solution, all twelve changes (`--refs` finds a patch by the question's id, `deep`) |
+| `headroom-mid-exam.toml` | the middle sheet: one session, eight changes: the first sheet's six, then prices by date and `--min-cost` with `--sort`, worded without `--tz` |
+| `reference/same.txt` | says the middle sheet's reference is `deep.patch`, so no patch is kept twice. Its grade: parts 1 to 6 of `hidden_test_headroom.py`, parts 8m and 9 of `hidden_test_deep.py` |
 
 ## Prove the grade (no session, a few seconds)
 
@@ -52,9 +66,53 @@ An earlier form of the sheet (`headroom-exam.toml d4e993eb9037`, without the rul
 and reading each transcript once): sonnet 3 of 3 RIGHT; haiku 4 sittings, 6/6, 6/6, 1/6, 2/6, but that grade
 leaned on `rows_for`, which no ask named, so its two low scores are not fair ones.
 
+## The deeper sheet: what bare scored (2026-11-28, all sittings run by the session that built it)
+
+Proven the same two ways on 2026-11-28: `--refs` says "the grade fails as committed and passes with its reference",
+`--exam . --questions <the sheet> --keep` says "KEEP OK (headroom-deep-exam.toml: 0 faults)".
+
+| Sheet's label in `usage.txt` | Model | Sittings | RIGHT | Checks passed, each sitting | A sitting took | A sitting cost |
+|---|---|---|---|---|---|---|
+| `headroom-deep-exam.toml 8237ba88eea8` (twelve changes) | haiku | 10 | 1 | 4, 4, 11, 11, 4, 8, 12, 4, 10, 10 (78 of 120) | 1,972 to 4,036 s | $0.39 to $0.71 |
+| the same | sonnet | 5 | 5 | 12, 12, 12, 12, 12 | 598 to 988 s | $1.92 to $3.41 |
+| `headroom-deep-exam.toml a502daaa5217` (its first form, nine changes) | sonnet | 3 | 2 | 9, 7, 9 | 494 to 611 s | $1.70 to $2.01 |
+
+What haiku lost, read in the kept copies:
+- four sittings scored 4/12 the same way: `--cold` was no longer a flag at the end (three copies have no `--cold`
+  argument left in the file). Eight parts run `--cold`, so that one loss costs eight checks.
+- part 7 failed in eight of the ten: among them, three copies changed what the table shows without `--tz` (turn 7 says
+  nothing changes without it).
+- one copy had no `PRICES` left (part 4), one changed the order of the `--cold` lines (parts 5 and 11).
+- one printed the tokens of a `--cold` line in full (`50000`, not `50k`): parts 1, 2 and 12.
+
+What sonnet lost on the nine-change form, one sitting: part 6 (it moved `cold` before `cost` in the `--by-model`
+JSON, a real break) and part 8, which was the sheet's fault: "the cache rates stay as they are" could be read as the
+cache dollars staying. Turn 8 now says the rates multiply the input price of the call's day; no sonnet sitting has
+lost a check since.
+
+## The middle sheet: what bare scored (2026-11-28, all sittings run by the session that built it)
+
+Proven the same two ways on 2026-11-28: `--refs` says "the grade fails as committed and passes with its reference",
+`--exam . --questions <the sheet> --keep` says "KEEP OK (headroom-mid-exam.toml: 0 faults)".
+
+| Sheet's label in `usage.txt` | Model | Sittings | RIGHT | Checks passed, each sitting | A sitting took | A sitting cost |
+|---|---|---|---|---|---|---|
+| `headroom-mid-exam.toml ee08c8ce8950` | haiku | 10 | 3 | 8, 3, 6, 3, 3, 8, 3, 3, 8, 7 (52 of 80) | 1,142 to 2,969 s | $0.27 to $0.44 |
+
+What haiku lost, read in the kept copies:
+- five sittings scored 3/8 the same way: at the end `--cold` was no longer a flag (parts 1, 2, 5, 6 and 9 run it).
+  The first message says a later change never undoes an earlier one, so the loss is the copy's.
+- one lost parts 4 and 5; one had no `PRICES` left (part 4).
+
+So the score here has two heaps, 3/8 and 6/8 or more, and one mistake makes the difference. A preset that stops a
+session dropping work it did earlier has room to show on this sheet; a preset that helps in another way may not.
+
 ## What this says about the next candidate
 
 - Changes with a clear rule, one a turn, in one file: sonnet passes them every time, also with exact-money and
   junk-input rules. More rules of that kind are not likely to bring sonnet down.
-- What did cost haiku checks was a later change breaking an earlier one. A sheet with more such crossings, or
-  with asks that leave the rule to be found in the repo, is the thing to try next. That is a guess, not a result.
+- What did cost haiku checks was a later change breaking an earlier one. More such crossings were tried on
+  2026-11-28 (the deeper sheet): they took haiku from 6 of 10 to 1 of 10 and did nothing to sonnet (5 of 5).
+- So a headroom task for sonnet is still owed, and it has to be another kind of task: asks that leave the rule to be
+  found in the repo, or work that is hard in itself. That is a guess, not a result.
+- For haiku, a sheet between the two was then built and run: the middle sheet, 3 of 10.
