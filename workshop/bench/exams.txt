@@ -918,3 +918,6 @@
 2026-11-28T21:02 | /home/user/GithubMaster/.claude/worktrees/measure-lh | sonnet | 1/1 right | 0 no key | 0 no answer | 874,912 tokens | 328 s | $0.34 | wide-exam.toml 9447a9c52134 | arm lean-long
 2026-11-28T21:06 | /home/user/GithubMaster/.claude/worktrees/measure-lh | sonnet | 1/1 right | 0 no key | 0 no answer | 1,361,443 tokens | 416 s | $0.47 | wide-exam.toml 9447a9c52134 | arm lead-helpers
 2026-11-29T21:27 | /home/user/GithubMaster/.claude/worktrees/fix-wide-resume | sonnet | 1/1 right | 0 no key | 0 no answer | 532,809 tokens | 586 s | $0.28 | wide-resume-exam.toml fd814c2aa64f | arm x-apex
+2026-11-30T02:25 | /home/user/GithubMaster/.claude/worktrees/fix-wide-resume | sonnet | 0/1 right | 0 no key | 0 no answer | 556,356 tokens | 599 s | $0.28 | wide-resume-exam.toml fd814c2aa64f | arm x-apex
+2026-11-30T02:27 | /home/user/GithubMaster/.claude/worktrees/fix-wide-resume | sonnet | 1/1 right | 0 no key | 0 no answer | 773,437 tokens | 586 s | $0.31 | wide-resume-exam.toml fd814c2aa64f | arm x-apex
+2026-11-30T02:28 | /home/user/GithubMaster/.claude/worktrees/fix-wide-resume | sonnet | 1/1 right | 0 no key | 0 no answer | 485,028 tokens | 616 s | $0.27 | wide-resume-exam.toml fd814c2aa64f | arm x-apex
