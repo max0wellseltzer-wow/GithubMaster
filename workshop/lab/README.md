@@ -61,6 +61,18 @@ Each kind is one file. A new kind is one new file, with no change to the runner.
 `test_lab.py` covers every scenario above, each plug-in both ways, with no network and no tokens. Its
 docstring lists them.
 
+## The fleet
+
+`fleetGHM.py` runs many small read-only agent jobs over this repo (skill audits, security review, missing tests,
+dead code and more), then a panel of three judges over every answer. It runs only on a Console API key in
+`CONSOLE_API_KEY` and stops at a dollar cap. Answers land in `workshop/lab/fleet-out/`; nothing in the repo is
+edited. `test_fleet.py` covers the key, the cap, resuming and the report with a stand-in `claude`.
+
+```
+python workshop/lab/fleetGHM.py --list     # the jobs and their item counts; spends nothing
+python workshop/lab/fleetGHM.py --go       # every job until the cap (default $115)
+```
+
 ## Found by the lab so far
 
 - `fractal.py build` crashed with a traceback on a fresh clone, because `graphify-out/graph.json` is not
