@@ -1,0 +1,98 @@
+"""A helper's work that outlives its session: a patch to the fractal cards, checked before it is applied (card 28).
+
+    python <GithubMaster>/loadout/kits/find/route/route.card/install.py <repo>
+    python install.py --selftest
+
+Copies card_patch.py to <repo>/.claude/hooks/. Its docstring says what a patch is and when it is refused. It writes
+only .claude/fractal-says.json, the file fractal.base already reads, so it needs fractal.base for the patch to show
+on a card; without it the patch is kept and unread. Only adds; safe to run again.
+Cost every session: nothing at start, no hook. Quality floor (the card's): a patch naming a file that does not
+exist is refused, and writes nothing. Kill test (the card's): the lead re-reads a file the patch covered; it needs
+a paid helper pair and is not run here (ticket 33).
+"""
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+G = next(p for p in HERE.parents if p.name == "loadout")
+sys.path.insert(0, str(G))
+import settings_merge  # noqa: E402
+
+TOOL = ".claude/hooks/card_patch.py"
+
+
+def install(repo: Path) -> Path:
+    dest = Path(repo).resolve() / TOOL
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(HERE / "card_patch.py", dest)
+    return dest
+
+
+def selftest() -> int:
+    bad, repo = [], Path(tempfile.mkdtemp())
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    for rel in ("src/a.py", "src/deep/b.py", "docs/note.md"):
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text("x = 1\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+    tool = install(repo)
+    install(repo)
+    run = lambda patch, *args: subprocess.run([sys.executable, "-S", "-B", str(tool), "apply", "-", "--repo", str(repo), *args],  # noqa: E731
+                                              input=json.dumps(patch), capture_output=True, encoding="utf-8")
+    kept = lambda: json.loads((repo / ".claude/fractal-says.json").read_text(encoding="utf-8")) if (repo / ".claude/fractal-says.json").is_file() else None  # noqa: E731
+    nothing = subprocess.run([sys.executable, "-S", "-B", str(tool), "show", "--repo", str(repo)], capture_output=True, encoding="utf-8")
+    bad += ["show with nothing kept did not print nothing and exit 1"] * ((nothing.returncode, nothing.stdout) != (1, ""))
+    loose = Path(tempfile.mkdtemp())
+    ran = subprocess.run([sys.executable, "-S", "-B", str(tool), "apply", "-", "--repo", str(loose)], input='{"a": "b"}', capture_output=True, encoding="utf-8")
+    bad += ["a folder that is not a git repository was accepted or wrote something"] * (ran.returncode != 2 or any(loose.iterdir()))
+    good = run({"src/": "the code; see src/a.py and src/deep/", "docs/note.md": "the note"})
+    bad += [f"a good patch was not applied: {good.stderr.strip()}"] * (good.returncode != 0 or kept() != {"src/": "the code; see src/a.py and src/deep/", "docs/note.md": "the note"})
+    for why, patch in (("an id that is no file", {"src/nope.py": "x"}), ("a text naming a missing file", {"src/a.py": "calls src/gone.py"}),
+                       ("a bare missing file name", {"src/a.py": "see missing.py"}), ("a missing folder named", {"src/a.py": "see lib/"}),
+                       ("a symbol id", {"src/a.py::f": "x"}), ("a text with a line break", {"src/a.py": "one\ntwo"}),
+                       ("a text over 200 characters", {"src/a.py": "w" * 201}), ("an empty text", {"src/a.py": " "}), ("a file written as a folder", {"src/a.py/": "x"}),
+                       ("a patch that is a list", ["src/a.py"])):
+        before, ran = kept(), run(patch)
+        bad += [f"{why} was not refused with exit 2"] * (ran.returncode != 2)
+        bad += [f"{why} wrote something"] * (kept() != before)
+    (repo / ".claude/fractal-says.json").write_text("{not json", encoding="utf-8")
+    ran = run({"src/": "x"})
+    bad += ["a kept file that is not JSON was overwritten"] * (ran.returncode != 2 or (repo / ".claude/fractal-says.json").read_text(encoding="utf-8") != "{not json")
+    (repo / ".claude/fractal-says.json").write_text(json.dumps({"src/": "the code; see src/a.py and src/deep/", "docs/note.md": "the note"}), encoding="utf-8")
+    mixed = run({"src/a.py": "fine", "src/ghost.py": "not fine"})
+    bad += ["a patch with one bad card wrote its good card (all or none)"] * (mixed.returncode != 2 or "src/a.py" in (kept() or {}) and kept()["src/a.py"] == "fine")
+    again = run({"src/": "the code, replaced"})
+    bad += ["a second patch did not replace its card and keep the rest"] * (kept() != {"src/": "the code, replaced", "docs/note.md": "the note"})
+    shown = subprocess.run([sys.executable, "-S", "-B", str(tool), "show", "--repo", str(repo)], capture_output=True, encoding="utf-8")
+    bad += ["show did not list the kept cards"] * ("src/\tthe code, replaced" not in shown.stdout or again.returncode != 0)
+    sys.path.insert(0, str(settings_merge.find_piece("fractal.base")))
+    import fractal  # noqa: E402
+    bad += ["fractal.base's says did not read the patch"] * (fractal.says(repo).get("src/") != "the code, replaced")
+    sys.path.insert(0, str(HERE))
+    import card_patch  # noqa: E402
+    try:
+        tracked = card_patch.tracked_paths(G.parent)       # this repo's own file list, not made up
+    except SystemExit:                                     # a copy of the piece outside a git repo: no real list here
+        tracked = None
+    if tracked:
+        yes = card_patch.refusals({"README.md": "see loadout/kits/ and workshop/bench/benchGHM.py", "loadout/kits/find/": "the finders"}, tracked)
+        no = card_patch.refusals({"README.md": "see loadout/kits/find/route/zzz-not-here.py"}, tracked)
+        bad += [f"this repo's real files and folders were refused: {yes}"] * bool(yes)
+        bad += ["a made-up file in this repo's folder was accepted"] * (len(no) != 1)
+    for item in bad:
+        print("  " + item)
+    print("ROUTE CARD FAILED" if bad else "ROUTE CARD OK (all-or-none refusals, replace, and this repo's own file list)")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
+    if len(sys.argv) != 2:
+        raise SystemExit(__doc__)
+    print(install(Path(sys.argv[1])))
