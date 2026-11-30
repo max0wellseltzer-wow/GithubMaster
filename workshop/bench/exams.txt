@@ -984,3 +984,7 @@
 2026-11-30T12:27 | /home/user/GithubMaster/.claude/worktrees/inspiring-gauss | haiku | 1/1 right | 0 no key | 0 no answer | 1,924,796 tokens | 461 s | $0.08 | headroom-exam.toml d0d6ea331103 | arm x-apex
 2026-11-30T12:36 | /home/user/GithubMaster/.claude/worktrees/inspiring-gauss | sonnet | 0/1 right | 0 no key | 0 no answer | 1,756,076 tokens | 368 s | $0.57 | long-cloud-exam.toml ba5f12855a66 | arm x-apex
 2026-11-30T12:41 | /home/user/GithubMaster/.claude/worktrees/inspiring-gauss | sonnet | 1/1 right | 0 no key | 0 no answer | 831,189 tokens | 233 s | $0.39 | headroom-exam.toml d0d6ea331103 | arm x-apex
+2026-11-30T13:08 | /home/user/GithubMaster | sonnet | 0/1 right | 0 no key | 0 no answer | 28,967,575 tokens | 2779 s | $5.02 | compact-exam.toml 6aa7b1521c09 | arm cx-ceiling
+2026-11-30T13:23 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 7,817,351 tokens | 721 s | $1.80 | compact-exam.toml 6aa7b1521c09 | arm cx-memory
+2026-11-30T13:27 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 4,815,811 tokens | 168 s | $1.24 | compact-exam.toml 6aa7b1521c09 | arm cx-keep
+2026-11-30T13:30 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 5,468,803 tokens | 161 s | $1.33 | compact-exam.toml 6aa7b1521c09 | arm cx-plain
