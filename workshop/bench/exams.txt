@@ -1311,3 +1311,4 @@
 2026-11-29T04:36 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 3,667,414 tokens | 693 s | $0.15 | headroom-exam.toml d0d6ea331103 | arm lean-long
 2026-11-29T04:48 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 3,135,491 tokens | 675 s | $0.14 | headroom-exam.toml d0d6ea331103 | arm sure-quality
 2026-11-29T05:02 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 4,079,374 tokens | 805 s | $0.17 | headroom-exam.toml d0d6ea331103 | arm lean-long
+2026-11-29T21:27 | /home/user/GithubMaster/.claude/worktrees/fix-wide-resume | sonnet | 1/1 right | 0 no key | 0 no answer | 532,809 tokens | 586 s | $0.28 | wide-resume-exam.toml fd814c2aa64f | arm x-apex
