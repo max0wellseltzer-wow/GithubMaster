@@ -37,7 +37,7 @@ are in big tool outputs, things loaded that are not needed, extra turns and help
 | 15 | One script for all hooks | NOT STARTED | low value: all but the doctor are under 0.3 s |
 | 16 | Cache the doctor's result per commit | NOT STARTED | low priority: saves time, not tokens |
 | 17 | Fix preset mismatch | DONE | 2026-11-30: setup had run on commit 1f641222 (preset.txt `lean-talk`), then the session moved to f97bc045 (`sure-quality`). Re-ran `loadout/cloudGHM.py`: all steps ok, receipt `sure-quality`, doctor `ALIVE: 0 faults` |
-| 18 | RTK only on big outputs | NOT STARTED | |
+| 18 | RTK only on big outputs | NOT STARTED | lead (same contest note): `race-rtk` was the dearest single run ($0.764); its range was not separated from zero |
 | 19 | Shorter per-prompt reminder | NOT STARTED | |
 | 20 | Lazy card index | NOT STARTED | fractal hook is 2,213 B |
 
@@ -45,8 +45,8 @@ are in big tool outputs, things loaded that are not needed, extra turns and help
 
 | # | Idea | Status | Checked / measured, why |
 |---|---|---|---|
-| 21 | Turn off unused MCP servers | ALREADY | 2026-11-30: `.mcp.json` is empty; the repo adds only graphify (connected). `ENABLE_TOOL_SEARCH=true`, so MCP tools load only by name until used. The other servers (github, Claude_Docs, claude-code-remote) come from claude.ai, not the repo; Claude_Docs' instructions (about 1.3 KB) ride in every request: MAX'S CALL to disconnect it in claude.ai Settings, Connectors, if unused |
-| 22 | One index tool (fractal or graphify) | NOT STARTED | |
+| 21 | Turn off unused MCP servers | ALREADY | 2026-11-30: `.mcp.json` is empty; the repo adds only graphify (connected). `ENABLE_TOOL_SEARCH=true`, so MCP tools load only by name until used. The other servers (github, Claude_Docs, claude-code-remote) come from claude.ai, not the repo; Claude_Docs' instructions (about 1.3 KB) ride in every request. Max found no off switch for it in claude.ai connector settings (2026-11-30); it may be a built-in feature, not a connector he added (not checked) |
+| 22 | One index tool (fractal or graphify) | MAX'S CALL | 2026-11-30, from `workshop/vaults/wayfinder/first-whole-preset/17-the-contest.md` (82 bench runs, a two-minute task): `fractal.rules` saves (-$0.044 a run, 90% range -0.067 to -0.004); `race-map` (graphify map at start) was one of the two dearest single runs ($0.744). Lead only: not measured on long work or on quality. Dropping the map would undo Max's 16k choice, so nothing changed |
 | 23 | Trim CLAUDE.md files and skill list | NOT STARTED | |
 | 24 | Shorter skill descriptions | NOT STARTED | |
 | 25 | Remove unused agent types | NOT STARTED | |
