@@ -31,15 +31,15 @@ are in big tool outputs, things loaded that are not needed, extra turns and help
 | # | Idea | Status | Checked / measured, why |
 |---|---|---|---|
 | 11 | Time each SessionStart hook | DONE | 2026-11-30: doctorGHM `--start` 6.5-8.0 s, 0 bytes; graph_map 0.26 s, 15,879 bytes; fractal hook 0.07 s, 2,213 bytes; the other 4 at most 0.12 s, 83 bytes |
-| 12 | Graph rebuild on demand only | NOT STARTED | graph_fresh took 0.10 s here |
+| 12 | Graph rebuild on demand only | SKIPPED | saves time, not tokens (graph_fresh 0.10 s at start); speed is not the goal |
 | 13 | Shrink the graph map | SKIPPED | The map refills to its CAP (16,000 B), so trimming saves 0; only a lower CAP saves, and that loses files listed. Max set 16k on 2026-11-19. Measured 2026-11-18: the map was about 0.23% of cost. Bytes: names 11,079, purposes 2,721, repeated folder lines 356 |
-| 14 | Remove overlapping rules (caveman, Concise, preset) | NOT STARTED | |
-| 15 | One script for all hooks | NOT STARTED | low value: all but the doctor are under 0.3 s |
-| 16 | Cache the doctor's result per commit | NOT STARTED | low priority: saves time, not tokens |
+| 14 | Remove overlapping rules (caveman, Concise, preset) | SKIPPED | small, cached text; each layer is a choice Max made; the caveman skill states who wins when they pull apart |
+| 15 | One script for all hooks | SKIPPED | saves time, not tokens: all but the doctor are under 0.3 s |
+| 16 | Cache the doctor's result per commit | SKIPPED | saves time (about 7 s a start), not tokens: the doctor adds 0 bytes when healthy |
 | 17 | Fix preset mismatch | DONE | 2026-11-30: setup had run on commit 1f641222 (preset.txt `lean-talk`), then the session moved to f97bc045 (`sure-quality`). Re-ran `loadout/cloudGHM.py`: all steps ok, receipt `sure-quality`, doctor `ALIVE: 0 faults` |
-| 18 | RTK only on big outputs | NOT STARTED | lead (same contest note): `race-rtk` was the dearest single run ($0.764); its range was not separated from zero |
-| 19 | Shorter per-prompt reminder | NOT STARTED | |
-| 20 | Lazy card index | NOT STARTED | fractal hook is 2,213 B |
+| 18 | RTK only on big outputs | SKIPPED (keep rtk) | contest: rtk alone cost more (`race-rtk` +21% to +71% against bare, deleted by rule 6), but inside lean-long it pays: `lean-long` $0.299 a run (5 runs) against `heir-long-dry`, lean-long without rtk, $0.329 (3 runs). This session: rtk saved 1.8K tokens, 33.4%, over 45 commands |
+| 19 | Shorter per-prompt reminder | MAX'S CALL | the caveman plugin adds about 300 B to every prompt (`CAVEMAN_REINFORCE=1` in `.claude/settings.json`); it stays in history, so about 15 KB over 50 turns, mostly cache reads. Turning it off may let the style drift |
+| 20 | Lazy card index | SKIPPED | the contest bench shows `fractal.rules` saves (-$0.044 a run); the hook is 2,213 B |
 
 ## Wave 3: tools and context
 
@@ -47,32 +47,32 @@ are in big tool outputs, things loaded that are not needed, extra turns and help
 |---|---|---|---|
 | 21 | Turn off unused MCP servers | ALREADY | 2026-11-30: `.mcp.json` is empty; the repo adds only graphify (connected). `ENABLE_TOOL_SEARCH=true`, so MCP tools load only by name until used. The other servers (github, Claude_Docs, claude-code-remote) come from claude.ai, not the repo; Claude_Docs' instructions (about 1.3 KB) ride in every request. Max found no off switch for it in claude.ai connector settings (2026-11-30); it may be a built-in feature, not a connector he added (not checked) |
 | 22 | One index tool (fractal or graphify) | MAX'S CALL | 2026-11-30, from `workshop/vaults/wayfinder/first-whole-preset/17-the-contest.md` (82 bench runs, a two-minute task): `fractal.rules` saves (-$0.044 a run, 90% range -0.067 to -0.004); `race-map` (graphify map at start) was one of the two dearest single runs ($0.744). Lead only: not measured on long work or on quality. Dropping the map would undo Max's 16k choice, so nothing changed |
-| 23 | Trim CLAUDE.md files and skill list | NOT STARTED | |
-| 24 | Shorter skill descriptions | NOT STARTED | |
-| 25 | Remove unused agent types | NOT STARTED | |
+| 23 | Trim CLAUDE.md files and skill list | ALREADY | 2026-11-30: no CLAUDE.md loads (only copies in `workshop/archived/`); skill listing capped at `skillListingBudgetFraction: 0.001` |
+| 24 | Shorter skill descriptions | ALREADY | 20 skills, 7,357 B of descriptions, under the 0.1% listing cap |
+| 25 | Remove unused agent types | SKIPPED | the 4 repo agents are installed by `sure-quality` and named by other presets; about 100 B each in context; the 6 built-in types cannot be removed by a repo |
 | 26 | Helpers on a cheap model | ALREADY | 2026-11-30: readers haiku, workers sonnet (`.claude/agents/*.md`); `CLAUDE_CODE_SUBAGENT_MODEL=haiku`, effort medium |
-| 27 | Stable text first, for the prompt cache | NOT STARTED | |
-| 28 | Rarely used docs out of auto-loaded paths | NOT STARTED | |
-| 29 | Fewer auto-loaded plugins | NOT STARTED | on: tokeneconomizer, token-optimizer |
-| 30 | One output style | NOT STARTED | |
+| 27 | Stable text first, for the prompt cache | ALREADY | `promptCacheTtl: 1h` (the contest: 1 h for a person in the session, 5 min only for unattended work, preset `lean-short`); `cache_keep.py` runs at a model switch |
+| 28 | Rarely used docs out of auto-loaded paths | ALREADY | nothing auto-loads: no live CLAUDE.md, `autoMemoryEnabled: false` |
+| 29 | Fewer auto-loaded plugins | ALREADY | only `caveman@githubmaster` is on in `settings.local.json`; `tokeneconomizer` and `token-optimizer` are set on in `settings.json` but not installed in this container, so they load nothing |
+| 30 | One output style | ALREADY | `outputStyle: Concise` only |
 
 ## Wave 4: environment and cloud
 
 | # | Idea | Status | Checked / measured, why |
 |---|---|---|---|
 | 31 | Setup script installs dependencies | ALREADY | the environment runs `loadout/cloudGHM.py` |
-| 32 | Pre-build the graph in CI | NOT STARTED | |
-| 33 | Shallower clone | NOT STARTED | |
-| 34 | Large files out of the clone | NOT STARTED | |
-| 35 | Fractal index built in CI | NOT STARTED | |
+| 32 | Pre-build the graph in CI | SKIPPED | saves time, not tokens; CI runners do not start at all now (red on master too, 2026-11-30) |
+| 33 | Shallower clone | SKIPPED | saves time and disk, not tokens |
+| 34 | Large files out of the clone | SKIPPED | saves time and disk, not tokens |
+| 35 | Fractal index built in CI | SKIPPED | as 32 |
 | 36 | `/fast` when speed matters | SKIPPED | costs more; savings are the goal |
 | 37 | Cheaper main model | MAX'S CALL | the main session runs Opus. Pick: Sonnet for routine work, Opus for hard work; choose at session start (preset step 5: no switch mid-task) |
-| 38 | Bench: time and tokens per session | NOT STARTED | |
-| 39 | Undo a wave that hurts quality | NOT STARTED | applies to every change |
-| 40 | Monthly check for unused pieces | NOT STARTED | |
+| 38 | Bench: time and tokens per session | ALREADY | `workshop/bench/benchGHM.py --exam` writes `usage.txt` rows (billed cost, tokens of each kind, turns) |
+| 39 | Undo a wave that hurts quality | ALREADY | contest rule 6: an entry that does not beat `bare` in two rounds is deleted; a wrong answer loses whatever it cost |
+| 40 | Monthly check for unused pieces | ALREADY | `doctorGHM.py` runs at every session start; `checkupGHM.py` on demand |
 
 ## Found on the way
 
 | # | Idea | Status | Checked / measured, why |
 |---|---|---|---|
-| 41 | Lower `autoCompactWindow` (now 300000) | NOT STARTED | each request rereads the context up to this size; lower saves, but sessions forget more |
+| 41 | Lower `autoCompactWindow` (now 300000) | MAX'S CALL | contest: `race-early` (lean-long compacting at 70%) $0.270 a run, -40% against bare, against `lean-long` $0.299, -33% (5 runs each, all right); the lever `compact at 70%` -$0.028 a run (90% range -0.047 to -0.002). On a two-minute task only: compacting earlier can lose detail on long work |
