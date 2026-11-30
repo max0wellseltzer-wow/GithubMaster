@@ -22,6 +22,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm setup [--yes] [--link]       what the installers run: GithubMaster kept where hooks can find it, python checked
     ghm api <name> [<args>]          one JSON document, for the apps: status, stacks, presets, pieces, programs, plan, usage
     ghm run bench [...]              the bench (only where GithubMaster is a clone)
+    ghm run lab <trials.txt> ...     the lab: test anything from trial files, `--list` its plug-ins (only in a clone)
     ghm where | version
 
 Where GithubMaster lives (home()). Hooks a stack installs name GithubMaster's own tools by their path on this PC
@@ -817,6 +818,11 @@ def main(argv: list | None = None) -> int:
         if not bench.is_file():
             raise SystemExit("REFUSED: the bench comes with a clone of GithubMaster, not with the package.")
         return subprocess.run([sys.executable, "-B", str(bench), *rest[1:]]).returncode
+    if word == "run" and rest[:1] == ["lab"]:              # the lab: test anything from trial files (workshop/lab)
+        lab = home() / "workshop" / "lab" / "labGHM.py"
+        if not lab.is_file():
+            raise SystemExit("REFUSED: the lab comes with a clone of GithubMaster, not with the package.")
+        return subprocess.run([sys.executable, "-B", str(lab), *rest[1:]]).returncode
     doors = {"init": init, "update": update, "uninstall": uninstall, "serve": serve, "shell-integration": shell_integration}
     if word in doors:
         return doors[word](rest)
