@@ -46,7 +46,7 @@ Each kind is one file. A new kind is one new file, with no change to the runner.
 
 | folder | a file has | there now |
 |---|---|---|
-| `subjects/` | `make(spec, into) -> Path` | `repo` (any path or git URL, `@tag`, `@branch` or `@commit`; a plain folder is copied and made a git repo; cloned with no remote, so nothing can push; the original is never touched), `stack` (`stack:<name> on <repo spec>`: any repo with a GithubMaster stack applied by `applyGHM`), `claude` (a fresh workspace, bare or with a stack) |
+| `subjects/` | `make(spec, into) -> Path` | `repo` (any path or git URL, `@tag`, `@branch` or `@commit`; a plain folder is copied and made a git repo; cloned with no remote, so nothing can push; the original is never touched), `stack` (`stack:<name> on <repo spec>`: any repo with a GithubMaster stack applied by `applyGHM`), `claude` (a fresh workspace, bare or with a stack), `bench` (`bench:project alone`: the workspace the bench's own incidents replay builds) |
 | `probes/` | `run(subject, text) -> dict` | `run` (shell command; sees exit, out, ms, bytes and files changed; `{ghm}` is GithubMaster's folder; `LAB_TIMEOUT` seconds, default 600), `claude` (one tool call by a real session through `benchGHM.replay`; spends tokens) |
 | `judges/` | `judge(seen, arg) -> (ok, said)` | `exit N` / `exit not N`, `has <regex>`, `lacks <regex>`, `under <key> <limit>`, `changed none` / `changed <glob>`, `is <word>` |
 
@@ -68,3 +68,12 @@ docstring lists them.
 - The doctor called `fractal_helper.py` and `fractal_vault.py` "installed and nothing runs it". That made the
   `full`, `knowing`, `max` and `swarm` stacks NOT ALIVE on any repo, but both files are by-hand tools by their
   own docstrings. They are now on the doctor's by-hand list.
+
+## The bench's incidents, run by the lab
+
+`workshop/bench/incidents.txt` is read as a trial file as it is: no second copy. Each line
+`want | where | tool | typed | what happened` becomes `bench:project alone` (or `repo:<where>`) `| claude: <tool> <typed> | is <want> |`
+what happened. The report is `incidents-lab.md`, so it never overwrites `INCIDENTS.md` (the same file on Windows).
+Each line is a real session: it spends tokens.
+
+    ghm run lab workshop/bench/incidents.txt
