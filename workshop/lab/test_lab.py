@@ -282,3 +282,36 @@ def test_shipped_trial_files_parse():
     for path in (HERE / "trials").glob("*.txt"):
         for row in labGHM.parse(path.read_text(encoding="utf-8")):
             assert not row.get("error") and row["wants"], (path.name, row)
+
+
+# ------------------------------------------------------------------ incidents
+
+
+def test_incidents_file_read_as_trials(tmp_path):
+    text = ("# a comment\n\n"
+            "refused | project | Bash | git push --force | 2026-11-01: pushed over a branch\n"
+            "allowed | C:/somewhere | Write | notes/a.md | a | in the story\n")
+    lab = labGHM.from_incidents(text)
+    rows = labGHM.parse(lab)
+    assert [r["subject"] for r in rows] == ["bench:project alone", "repo:C:/somewhere"]
+    assert [r["probe"] for r in rows] == ["claude: Bash git push --force", "claude: Write notes/a.md"]
+    assert [r["wants"] for r in rows] == [["is refused"], ["is allowed"]]
+    assert rows[1]["note"] == "a | in the story"                     # a bar in the story stays in the note
+    assert labGHM.from_incidents("repo:. | run: true | exit 0 | a trial line") is None
+    assert labGHM.from_incidents("maybe | project | Bash | ls | not a want word") is None
+    assert labGHM.from_incidents("# only comments\n") is None
+    shipped = (HERE.parent / "bench" / "incidents.txt").read_text(encoding="utf-8")
+    assert all(not r.get("error") for r in labGHM.parse(labGHM.from_incidents(shipped)))
+
+
+def test_incidents_report_never_collides_with_INCIDENTS_md(tmp_path):
+    incidents, trials = tmp_path / "incidents.txt", tmp_path / "mine.txt"
+    incidents.write_text("held | project | Prompt | hi | a story\n", encoding="utf-8")
+    trials.write_text("repo:. | run: true | exit 0 | a note\n", encoding="utf-8")
+    assert labGHM.report_path(incidents).name == "incidents-lab.md"
+    assert labGHM.report_path(trials).name == "mine.md"
+
+
+def test_bench_subject_names_its_stacks(tmp_path):
+    with pytest.raises(ValueError, match="no bench stack 'nonsense'; there are: .*project alone"):
+        labGHM.plugin("subjects", "bench").make("nonsense", tmp_path / "x")
