@@ -1072,6 +1072,12 @@ def fresh_says(streams: list) -> tuple:
 GATE = Path(".claude") / "hooks" / "check_gate.py"     # the commit gate, as gate.base installs it
 
 
+# Claude Code's smallest auto-compact window (the CLI's NLs(): n >= iF, iF = 1e5, read in 2.1.332). A smaller
+# autoCompactWindow is ignored without a word: round 1 of the compaction exam (2026-11-30) set 80,000 on three arms,
+# its sessions grew to 176,414 tokens, and no arm compacted.
+COMPACT_MIN = 100_000
+
+
 def preflight(copy: Path) -> list[str]:
     """The copy's own commit gate, run once on a throwaway copy of it before any session sits the exam: [] when it
     passes (or the arm has no gate), else the gate's report. Found 2026-11-30: a check that failed only in an exam's
@@ -1079,6 +1085,15 @@ def preflight(copy: Path) -> list[str]:
     one-word turn fixing it for 9 minutes; its context filled with repair work, not the reading the exam planned,
     and each arm would have filled it differently. A gate that fails before the work makes every turn after it
     measure the repair, so the exam does not start. A gate that runs over an hour counts as failed."""
+    window = None
+    for name in ("settings.json", "settings.local.json"):          # the local file wins, as in Claude Code
+        try:
+            window = json.loads((copy / ".claude" / name).read_text(encoding="utf-8-sig")).get("autoCompactWindow", window)
+        except (OSError, ValueError, AttributeError):
+            pass
+    if isinstance(window, int) and window < COMPACT_MIN:
+        return [f"autoCompactWindow is {window:,}, under Claude Code's minimum of {COMPACT_MIN:,}: Claude Code ignores "
+                "it, so the arm would not compact where it says"]
     if not (copy / GATE).is_file():
         return []
     with tempfile.TemporaryDirectory(prefix="preflight-", ignore_cleanup_errors=True) as tmp:
@@ -2359,7 +2374,8 @@ def remotes_selftest() -> bool:
 
 def preflight_selftest() -> bool:
     """A copy whose gate fails is refused before any session is asked, exit 2, and the copy is left as it was; one
-    whose gate passes is asked; a copy with no gate is asked. No session, no tokens."""
+    whose gate passes is asked; a copy with no gate is asked; a copy whose autoCompactWindow is under Claude Code's
+    minimum is refused. No session, no tokens."""
     with tempfile.TemporaryDirectory(prefix="preflight-test-", ignore_cleanup_errors=True) as tmp:
         repo, record, asked = Path(tmp) / "repo", Path(tmp) / "exams.txt", []
         (repo / GATE).parent.mkdir(parents=True)
@@ -2376,8 +2392,12 @@ def preflight_selftest() -> bool:
             codes.append((exam(repo, sheet, "none", record, ask=sit, quiet=True, gate_first=True), len(asked)))
         (repo / GATE).unlink()
         codes.append((exam(repo, sheet, "none", record, ask=sit, quiet=True, gate_first=True), len(asked)))
+        # a window Claude Code ignores is refused; one it accepts is asked (the local file overrides the project's)
+        for window in (80000, 300000):
+            (repo / ".claude" / "settings.local.json").write_text(json.dumps({"autoCompactWindow": window}), encoding="utf-8")
+            codes.append((exam(repo, sheet, "none", record, ask=sit, quiet=True, gate_first=True), len(asked)))
         # the failing check writes `left` in the throwaway trial copy; the repo the exam copies must not get it
-        return codes == [(2, 0), (0, 1), (0, 2)] and not (repo / "left").exists() and not any(Path(tmp).glob("**/left"))
+        return codes == [(2, 0), (0, 1), (0, 2), (2, 2), (0, 3)] and not (repo / "left").exists() and not any(Path(tmp).glob("**/left"))
 
 
 def exam_selftest() -> bool:
