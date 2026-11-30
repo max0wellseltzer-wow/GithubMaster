@@ -75,11 +75,11 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: a 15-variant encoded fake key (from guard.sentinel) passes 2 or more times.
 
 ### 319 `refuse.twice`
-- bred: `guard-respect` x `loadout/checks/breaker`, symbiogenesis (the breaker counts failures; the child counts refusals)
+- bred: `guard-respect` x `loadout/guards/breaker`, symbiogenesis (the breaker counts failures; the child counts refusals)
 - asks: is the agent hammering a refused command?
 - runs: PreToolUse, matcher `Bash`: keeps a hash of each refused command in `scratch/refused.txt`; the same or near-same command again within 5 minutes gets a stop message: ask Max.
 - costs: 0 at start. A few bytes per refusal.
-- rests on: `guard-respect`; `loadout/checks/breaker`.
+- rests on: `guard-respect`; `loadout/guards/breaker`.
 - floor: allowed commands never counted.
 - dies if: retries after a refusal do not drop against a run without it.
 
