@@ -48,7 +48,8 @@ def selftest() -> int:
     for i, when in enumerate(["2024-01-01T09:10:00", "2024-01-01T09:40:00", "2024-01-02T14:00:00"]):
         churn.put(top, f"f{i}.txt", "x\n", f"c{i}", date=when)
     text = render(grid(top))
-    bad = ["busiest hour wrong"] * ("busiest hour: 09:00 (2)" not in text)
+    # 2 or 3: the sandbox's own first commit is dated now, so on a Monday at 09:xx it lands in the same cell
+    bad = ["busiest hour wrong"] * ("busiest hour: 09:00 (2)" not in text and "busiest hour: 09:00 (3)" not in text)
     bad += ["busiest day wrong"] * ("busiest day: Mon" not in text)
     bad += ["grid not 7 rows"] * (len([r for r in text.splitlines() if r[2:5] in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")]) != 7)
     bad += ["empty not said"] * ("no commits" not in render([[0] * 24] * 7))

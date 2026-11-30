@@ -18,3 +18,7 @@ kits/watch/watch/watch.todos
 kits/remember/shutdown/shutdown.stub
 kits/remember/capsule/capsule.date
 kits/remember/prompts/prompts.log
+# For the owner: what only they can do, kept; "can I merge?" answered by code; CI's failure reason once.
+kits/remember/owner/owner.todo
+kits/watch/watch/watch.merge
+kits/watch/watch/watch.ci
