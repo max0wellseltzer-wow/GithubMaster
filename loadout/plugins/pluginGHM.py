@@ -320,7 +320,8 @@ def export(plugin: str, dest: Path, say=print) -> list:
     files = {LOADOUT / "kits" / "hookkit.py", HERE / "run.sh"}
     if ported(plugin):                     # a plugin with no hook in C++ yet ships no native/ at all
         files |= {p for p in (HERE / "native").glob("*") if p.suffix in (".cpp", ".hpp") or p.name in ("README.md",
-                                                                                                        "parity.py")}
+                                                                                                        "parity.py")
+                  or (p.name.startswith("cases_") and p.suffix == ".py")}
     for rel in used:
         files |= {p for p in (ROOT / rel).parent.iterdir() if p.is_file() and p.name != "install.py"
                   and p.suffix == ".py"}
