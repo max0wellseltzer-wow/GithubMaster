@@ -50,6 +50,8 @@ check("500 NOT blocked (transient)", "LTEST500" in blocked, False)
 
 # 4. the real 403 from the background run is a real catalog item with a real url
 cat = pathlib.Path(r"C:\Autotrade\brain\library\catalog.jsonl")
+if not cat.is_file():      # off the machine it came from: the archived catalog beside this test
+    cat = pathlib.Path(__file__).resolve().parent / "catalog.jsonl"
 hit = None
 with open(cat, encoding="utf-8") as f:
     for line in f:
@@ -61,7 +63,9 @@ if hit:
     print("      L081311 url: " + str(hit.get("free_text_url")))
 
 # 5. a log that cannot be written does not raise
-F.FAILED = pathlib.Path(r"Z:\nonexistent\dir\failed.tsv")
+# under a file, which no system lets be a folder: Z:\... was unwritable on Windows only, and on Linux it is a plain
+# file name, so the case wrote a stray file beside this test and passed without testing anything
+F.FAILED = pathlib.Path(__file__).resolve() / "nonexistent" / "failed.tsv"
 try:
     F._record_failure(item, "http_403", "x")
     print("PASS  unwritable log does not raise")
