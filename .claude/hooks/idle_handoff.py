@@ -40,6 +40,16 @@ import tempfile
 import time
 from pathlib import Path
 
+# The files a tool call writes, shell writes included: kits/hookkit.py, beside this script (the installer copies it)
+# or in the source tree. Without it (an install older than 2026-11-30), the editing tools only.
+sys.path[:0] = [str(Path(__file__).resolve().parent)] + [str(p / "kits") for p in Path(__file__).resolve().parents
+                                                         if p.name == "loadout"][:1]
+try:
+    from hookkit import block_writes as _writes
+except ImportError:
+    _writes = lambda block: [str((block.get("input") or {}).get("file_path"))] * bool(  # noqa: E731
+        block.get("name") in ("Edit", "Write", "MultiEdit", "NotebookEdit") and (block.get("input") or {}).get("file_path"))
+
 WAIT = int(os.environ.get("GHM_HANDOFF_WAIT", "3000"))
 FLOOR = int(os.environ.get("GHM_HANDOFF_FLOOR", "100000"))
 SIZE = int(os.environ.get("GHM_HANDOFF_SIZE", "270000"))
@@ -108,10 +118,10 @@ def session_facts(transcript: str) -> tuple[list[str], list[str], str]:
                 and not b.get("text", "").lstrip().startswith(("<", "[SYSTEM")))
         elif row.get("type") == "assistant" and isinstance(content, list):
             for block in content:
-                if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name") in ("Edit", "Write", "NotebookEdit"):
-                    name = str((block.get("input") or {}).get("file_path") or "")
-                    if name and name not in edited:
-                        edited.append(name)
+                if isinstance(block, dict) and block.get("type") == "tool_use":
+                    for name in _writes(block):
+                        if name and name not in edited:
+                            edited.append(name)
         text = text.strip()
         if text and not text.startswith(("<", "[SYSTEM", "Base directory for this skill")) and "cache.handoff:" not in text and text not in typed[-2:]:
             typed.append(text if len(text) <= 2000 else text[:2000] + f" …(+{len(text) - 2000} characters)")
