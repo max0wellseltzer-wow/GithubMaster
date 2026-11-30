@@ -12,8 +12,10 @@
 #   sure-quality   window 300,000: about 90,000 tokens of reading never compacts. The quality ceiling.
 #   cx-keep        sure-quality at window 80,000, with compact.base and compact.indra (the repo's compact hooks).
 #   cx-plain       sure-quality at window 80,000, without them: Claude Code's own summary only.
+#   cx-memory      the new sure-quality (with the memory set, 2026-11-30) at window 80,000: does memory.fractal
+#                  and the rest keep what cx-keep loses?
 # Run from GithubMaster, on a copy of it (only throwaway copies are touched):
-#   python -B workshop/bench/benchGHM.py --exam . --questions <this file> --model sonnet --arm sure-quality --arm cx-keep --arm cx-plain
+#   python -B workshop/bench/benchGHM.py --exam . --questions <this file> --model sonnet --arm sure-quality --arm cx-keep --arm cx-plain --arm cx-memory
 #
 # Reading a result: every turn is graded by its key the moment it is answered (its usage row says RIGHT or WRONG).
 # A run whose row shows 0 compactions says nothing about compaction: count it apart. The late questions (late-*)
