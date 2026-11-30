@@ -5,10 +5,11 @@
 
 Quality 40, idea Q19 (workshop/bench/speed-waves.md, Max 2026-11-30): a change made with its tests in view keeps
 them passing; a change made without them finds out late. A test here is a tracked test_*.py or *_test.py file that
-imports the read file's module by name (`import x`, `from x import`, `from .x import`, `from a.x import`), or a
+imports the read file's module by name (`import x`, `import os, x`, `from x import`, `from .x import`,
+`from a.x import`, `from . import x`, `from a import x`; a line in a docstring can match too), or a
 file whose own name is test_<module>.py. At most MAX_SHOWN are named. Silent for a test file itself, for a file no
 test covers, and for a file already shown this session (state: ghm-tests-near.json in the git folder, keyed by
-session). No tokens unless a test is found; then one line.
+session, the last SESSIONS kept). A file with no test is not recorded, so a test written later is named. No tokens unless a test is found; then one line.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ import hookkit as kit  # noqa: E402
 
 MAX_SHOWN = 5
 STATE = "ghm-tests-near.json"
+SESSIONS = 5        # sessions remembered at once: two sessions in one checkout each get their own list
 
 
 def is_test(name: str) -> bool:
@@ -32,7 +34,8 @@ def is_test(name: str) -> bool:
 def tests_of(top: Path, path: Path) -> list:
     """The tracked test files that cover `path`, nearest first (fewest folders apart)."""
     mod = path.stem
-    uses = re.compile(rf"^\s*(?:import\s+(?:[\w.]+\.)?{mod}\b|from\s+[\w.]*\.?{mod}\s+import\b)", re.M)
+    uses = re.compile(rf"^\s*(?:import\s+[\w., ]*?\b(?:[\w.]+\.)?{mod}\b|from\s+[\w.]*\.?{mod}\s+import\b"
+                      rf"|from\s+[\w.]+\s+import\s+[\w, ()]*\b{mod}\b)", re.M)
     found = []
     for rel in kit.git(top, "ls-files", "*.py").splitlines():
         name = Path(rel).name
@@ -63,15 +66,15 @@ def reply(ev: dict) -> dict | None:
         return None
     seen = kit.load(top, STATE)
     session = str(ev.get("session_id") or "")
-    if seen.get("session") != session:
-        seen = {"session": session, "shown": []}
-    if str(path.resolve()) in seen["shown"]:
+    shown = seen.get(session) if isinstance(seen.get(session), list) else []
+    if str(path.resolve()) in shown:
         return None
-    seen["shown"].append(str(path.resolve()))
-    kit.save(top, STATE, seen)
     tests = tests_of(top, path)
     if not tests:
-        return None
+        return None     # not recorded: a test written later is still named at the next read
+    seen = {k: v for k, v in seen.items() if isinstance(v, list)}
+    seen[session] = shown + [str(path.resolve())]
+    kit.save(top, STATE, dict(list(seen.items())[-SESSIONS:]))
     return kit.context("PostToolUse", f"[tests.near] Tests of {path.name}: {', '.join(tests)}. "
                                       "Run them after changing it.")
 
@@ -83,7 +86,9 @@ def selftest() -> int:
              "tests/test_math.py": "from pkg.calc import add\n",
              "tests/test_calc.py": "import os\n",
              "tests/test_none.py": "import pkg.other\n",
-             "notes/calc_notes.py": "from pkg.calc import add\n"}
+             "notes/calc_notes.py": "from pkg.calc import add\n",
+             "pkg/rel.py": "R = 1\n", "pkg/test_rel.py": "from . import rel\n",
+             "pkg/multi.py": "M = 1\n", "tests/test_many.py": "import os, multi\n"}
     for rel, text in files.items():
         (top / rel).parent.mkdir(parents=True, exist_ok=True)
         (top / rel).write_text(text, encoding="utf-8")
@@ -102,6 +107,15 @@ def selftest() -> int:
     bad += ["another tool spoke"] * (reply({**ev("pkg/other.py"), "tool_name": "Edit"}) is not None)
     other = reply(ev("pkg/other.py", "s3"))
     bad += ["other's test not named"] * ("test_none" not in str(other))
+    bad += ["`from . import rel` missed"] * ("test_rel" not in str(reply(ev("pkg/rel.py", "s4"))))
+    bad += ["`import os, multi` missed"] * ("test_many" not in str(reply(ev("pkg/multi.py", "s4"))))
+    bad += ["session s1 forgot what it was shown after s2 read"] * (reply(ev("pkg/calc.py")) is not None)
+    (top / "pkg/late.py").write_text("L = 1\n", encoding="utf-8")
+    kit.git(top, "add", "pkg/late.py")
+    bad += ["late.py spoke with no test"] * (reply(ev("pkg/late.py", "s5")) is not None)
+    (top / "tests/test_late.py").write_text("from pkg import late\n", encoding="utf-8")
+    kit.git(top, "add", "tests/test_late.py")
+    bad += ["a test written later was not named"] * ("test_late" not in str(reply(ev("pkg/late.py", "s5"))))
     return kit.report("TESTS.NEAR", bad)
 
 

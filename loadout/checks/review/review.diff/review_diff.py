@@ -8,8 +8,9 @@ wrote a change is the worst judge of it: it reads what it meant, not what it wro
 the diff reads what is there.
 
 Reads the transcript (the event's transcript_path, JSONL). Counts the lines written by Edit/MultiEdit/Write/
-NotebookEdit tool calls after the last review: an Agent (or Task) tool call whose prompt holds the word "review"
-or "diff". At MIN_LINES or more, the stop is blocked once with the steps of a review. Silent when the event says
+NotebookEdit tool calls after the last review: an Agent (or Task) tool call whose prompt or description holds the word
+"review" (a helper asked only about "the diff" is not a review). Lines written to data and generated files (SKIP:
+.json, .jsonl, .canvas, .lock, .csv) are not counted. At MIN_LINES or more, the stop is blocked once with the steps of a review. Silent when the event says
 stop_hook_active, when the same edits were already asked about (state: ghm-review-diff.json in the git folder), or
 when the transcript cannot be read.
 """
@@ -27,7 +28,8 @@ import hookkit as kit  # noqa: E402
 
 MIN_LINES = 20
 STATE = "ghm-review-diff.json"
-REVIEW = re.compile(r"\breview|\bdiff\b", re.I)
+REVIEW = re.compile(r"\breview", re.I)
+SKIP = (".json", ".jsonl", ".canvas", ".lock", ".csv")   # data and generated files: not counted
 HELPERS = ("Agent", "Task")
 
 
@@ -63,7 +65,7 @@ def scan(lines: list) -> tuple:
                 count, files = 0, set()
                 continue
             got, path = written(str(name), ask if isinstance(ask, dict) else {})
-            if got:
+            if got and not path.lower().endswith(SKIP):
                 count, last = count + got, n
                 files.add(path)
     return count, files, last
@@ -109,6 +111,9 @@ def selftest() -> int:
              "reviewed after": ([edit(30), agent("Review this diff: git diff"), say], False),
              "edited after review": ([edit(30), agent("review git diff"), write(25), say], True),
              "helper not a review": ([edit(30), agent("count the files in src"), say], True),
+             "helper about a diff, no review": ([edit(30), agent("explain the diff format"), say], True),
+             "data file only": ([row({"type": "tool_use", "name": "Write",
+                                      "input": {"file_path": "m.json", "content": "{}\n" * 40}}), say], False),
              "no edits": ([say], False)}
     for i, (name, (lines, blocked)) in enumerate(cases.items()):
         path = top / f"t{i}.jsonl"
