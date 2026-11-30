@@ -13,7 +13,8 @@ finish the handoff. That leaves ten minutes of cheap reads to write it in. A tim
 silence, so only the last stop's timer can speak. Measured on Max's transcripts 2026-11-23: 294 returns after an hour
 or more wrote 91,760,705 tokens again; a handoff at that point with a fresh session after it prices at 25.0% of all
 cost saved, idle compaction at 23.1% (simulated).
-Size: at SIZE tokens (270,000: where a 300,000 window was seen to compact, live) the stop is held once and the
+Size: at SIZE tokens (290,000: under where a 333,000 window compacts; a 300,000 window was seen to compact at
+271,080, 258,246 and 257,638 tokens, live: 29,000 to 42,000 under it) the stop is held once and the
 session is told the same; it is told again each 100,000 tokens later.
 The note is started by code, so nothing Max asked can be forgotten: every prompt he typed, the commits made, the
 files edited and what is uncommitted are taken from the transcript and git, above a line the session may not edit.
@@ -52,7 +53,7 @@ except ImportError:
 
 WAIT = int(os.environ.get("GHM_HANDOFF_WAIT", "3000"))
 FLOOR = int(os.environ.get("GHM_HANDOFF_FLOOR", "100000"))
-SIZE = int(os.environ.get("GHM_HANDOFF_SIZE", "270000"))
+SIZE = int(os.environ.get("GHM_HANDOFF_SIZE", "290000"))
 SETTLE, STEP, QUIET, AGAIN = 20, 30, 1200, 100000    # s for the last message to land; s between looks; s a stop is its own; tokens
 KNOWN = ("docs/80-sessions/handoffs", "brain/handoffs", "handoffs")      # the folders layout.project reads the newest handoff from
 EMPTY, END = "(to write)", "<!-- end of the block written by code -->"

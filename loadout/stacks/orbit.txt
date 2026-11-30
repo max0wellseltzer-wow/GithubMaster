@@ -6,3 +6,19 @@ kits/watch/watch/watch.selfmood
 checks/claims/claims.files
 kits/remember/rescue/rescue.reflog
 kits/guide/guide/guide.whyline
+# Second ring: a question left unanswered sent back, 5 silent minutes broken, a slow command sent to the
+# background before it is cut, __pycache__ swept, a plugin's rebuild named when what it is built from changes.
+checks/claims/claims.answers
+kits/watch/watch/watch.silence
+kits/limit/slow/slow.background
+checks/sweep/sweep.pycache
+kits/limit/plugins/plugins.drift
+# Third ring, for the owner: what only they can do kept and shown, "can I merge?" answered by code, CI's
+# failure reason said once, a flaky test re-run once, hook-written files kept out of "uncommitted", the
+# commands written in a .md file checked when it is written.
+kits/remember/owner/owner.todo
+kits/watch/watch/watch.merge
+kits/watch/watch/watch.ci
+kits/test/tests/tests.flaky
+checks/sweep/sweep.hookfiles
+checks/docs/docs.commands
