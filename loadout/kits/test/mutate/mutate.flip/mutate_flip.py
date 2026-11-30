@@ -61,15 +61,29 @@ def sites(src: bytes) -> list:
     return sorted(set(found))
 
 
+def run_capped(command: str, timeout: float, env: dict | None = None) -> int | None:
+    """The command's exit code, or None when it ran past `timeout`. On a timeout the whole process group is killed
+    (POSIX), not only the shell: a test runner left alive would keep reading a flipped file after it is put back."""
+    posix = hasattr(os, "killpg")
+    proc = subprocess.Popen(command, shell=True, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            start_new_session=posix)
+    try:
+        return proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, 9) if posix else proc.kill()
+        except OSError:
+            pass
+        proc.wait()
+        return None
+
+
 def flip(path: Path, command: str, timeout: int = 600) -> tuple[list, int, str]:
     """(survivors as (line, from, to), flips tried, problem or "")."""
     original, stat = path.read_bytes(), path.stat()
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
     def passes() -> bool:
-        try:
-            return subprocess.run(command, shell=True, env=env, capture_output=True, timeout=timeout).returncode == 0
-        except subprocess.TimeoutExpired:
-            return False
+        return run_capped(command, timeout, env) == 0
     found = sites(original)
     step = max(1, -(-len(found) // LIMIT))
     chosen, alive, problem = found[::step][:LIMIT], [], ""
