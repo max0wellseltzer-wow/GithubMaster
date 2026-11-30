@@ -275,6 +275,8 @@ def main() -> int:
     bad, total = [], {"python": 0.0, "native": 0.0, "events": 0}
     for name, (script, args, setup, make, env) in CASES.items():
         stem = name.split()[0]
+        if not (LOADOUT / script).is_file():                 # a plugin's public copy holds only its own hooks
+            continue
         py_top, cc_top = repo(setup), repo(setup)
         py_evs, cc_evs, misses, spoke = make(py_top), make(cc_top), 0, 0
         for py_ev, cc_ev in zip(py_evs, cc_evs):
