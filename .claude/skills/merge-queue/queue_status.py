@@ -51,6 +51,19 @@ def checks(repo: str, sha: str) -> dict[str, int]:
     return out
 
 
+def waiting(repo: str, sha: str) -> str:
+    """How long the oldest queued check has waited for a runner, and on which runner: a queue that is the
+    account's runner limit (2026-11-30: macOS, over an hour) reads differently from a check still working."""
+    runs = gh(f"repos/{repo}/commits/{sha}/check-runs?per_page=100")["check_runs"]
+    queued = [r for r in runs if r.get("status") == "queued" and r.get("started_at")]
+    if not queued:
+        return ""
+    first = min(r["started_at"] for r in queued)
+    mins = int((datetime.now(timezone.utc) - datetime.fromisoformat(first.replace("Z", "+00:00"))).total_seconds() // 60)
+    oses = sorted({os for r in queued for os in ("macos", "windows", "ubuntu") if os in r["name"]})
+    return f" (waiting for a {'/'.join(oses) or 'GitHub'} runner {mins} min)"
+
+
 def blockers(repo: str, pr: dict, base: str, not_after: str | None, forbid: str | None) -> list[str]:
     """Every reason this PR cannot merge now; empty means READY."""
     ref = pr["head"]["ref"]
@@ -63,7 +76,7 @@ def blockers(repo: str, pr: dict, base: str, not_after: str | None, forbid: str 
     if not ci:
         reasons.append("no checks")
     elif set(ci) != {"success"}:
-        reasons.append("checks " + " ".join(f"{k}={v}" for k, v in sorted(ci.items())))
+        reasons.append("checks " + " ".join(f"{k}={v}" for k, v in sorted(ci.items())) + waiting(repo, pr["head"]["sha"]))
     merge = run("git", "merge-tree", "--write-tree", "--name-only", f"origin/{base}", head, check=False)
     if merge.returncode != 0:
         files = [line for line in merge.stdout.splitlines()[1:] if line.strip()]
