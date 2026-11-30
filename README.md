@@ -97,8 +97,8 @@ it: `workshop/vaults/wayfinder/first-whole-preset/23-every-saver-saved.md`.
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
 | `scratch/` | saved long tool output (`scratch/out/`, written by `trim_pointer.py`) and scratch notes; untracked (in `.git/info/exclude`), safe to delete |
 | `graphify-out/` | the code graph, rebuilt by `graph_fresh.py` (`graphify update . --force` by hand); untracked (`.gitignore`), safe to delete and rebuild |
-| `.claude-plugin/` | the manifests that make this repo a Claude Code plugin marketplace (`ghm-lean`). Written by `loadout/plugins/pluginGHM.py build`; never edited by hand |
 | `LICENSE` | MIT, copyright THESLOPCompiler. The repository stays private until Max makes it public; the license applies from then |
+| `.claude-plugin/` | the manifests that make this repo a Claude Code plugin marketplace (`ghm-lean`, `ghm-guard`, `ghm-find`, `ghm-guide`). Written by `loadout/plugins/pluginGHM.py build`; never edited by hand |
 
 A handoff note that must outlive its session goes in the `perm handoffs` vault under `workshop/vaults/`, named as its `VAULT.md`
 says; a file left in Windows Temp can be deleted by disk cleanup. It is GithubMaster's one handoff folder:
@@ -198,9 +198,13 @@ response is shut down there and Max is shown why.
 
 ## Installing
 
-The `ghm-lean` plugin (savers and the orbit checks as hooks; 0 tokens of model context) in any repo, from this private repo:
+Four plugins carry pieces as hooks into any repo (no fixed context cost: a hook adds text only when it has something to say). Each piece is in one plugin only, so any mix
+installs without a hook running twice. From this private repo:
 
-    /plugin install ghm-lean --marketplace max0wellseltzer-wow/GithubMaster
+    /plugin install ghm-lean --marketplace max0wellseltzer-wow/GithubMaster     # savers and the orbit checks
+    /plugin install ghm-guard --marketplace max0wellseltzer-wow/GithubMaster    # guards, limits, the way back
+    /plugin install ghm-find --marketplace max0wellseltzer-wow/GithubMaster     # no reread or search paid twice
+    /plugin install ghm-guide --marketplace max0wellseltzer-wow/GithubMaster    # goal, time box, picked up where left
 
 A repo that has a piece installed runs its own copy; the plugin's hook for it stands aside.
 

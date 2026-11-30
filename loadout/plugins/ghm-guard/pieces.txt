@@ -1,0 +1,20 @@
+# The pieces the ghm-guard Claude Code plugin carries: refuse what does harm, keep a way back from the rest.
+# One piece per line, as a stack names it. pluginGHM.py build keeps only pieces that add hooks and nothing else;
+# a piece is in one plugin only.
+#
+# Refused: what cannot be taken back, or leaks.
+guards/mainpush/mainpush.refuse
+guards/secrets/secrets.write
+guards/envdump/envdump.refuse
+guards/bigwrite/bigwrite.cap
+# Refused: a session going in circles.
+guards/breaker/breaker.trip
+guards/loop/loop.cycle
+# Limits the owner switches on with a prompt or a file.
+kits/limit/scope/scope.path
+kits/limit/dry/dry.switch
+kits/limit/wip/wip.cap
+# The way back.
+kits/remember/undo/undo.edit
+kits/remember/savepoint/savepoint.prompt
+kits/remember/tombstone/tombstone.names
