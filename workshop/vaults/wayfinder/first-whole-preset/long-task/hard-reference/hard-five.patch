@@ -1,0 +1,409 @@
+diff --git a/loadout/applyGHM.py b/loadout/applyGHM.py
+index 35a197d4..6cd59261 100644
+--- a/loadout/applyGHM.py
++++ b/loadout/applyGHM.py
+@@ -6,6 +6,7 @@
+     python <GithubMaster>/loadout/applyGHM.py <repo>                  # what it recorded, again: the update
+     python <GithubMaster>/loadout/applyGHM.py <repo> [<stack>] --install-tools   # first installs the programs its pieces run
+     python <GithubMaster>/loadout/applyGHM.py --owner <name>          # what this PC's owner is called
++    python <GithubMaster>/loadout/applyGHM.py --stacks-with <piece>   # the stacks that hold a piece, one a line
+ 
+ A stack is stacks/<name>.txt. One piece per line, `<kind>/<thing>/<variant> [arguments]`; `#`
+ starts a comment, and the comment at the top says what the stack is for; `stack <name>` puts another stack's
+@@ -84,6 +85,12 @@ def read_stack(name: str, inside: tuple = ()) -> list[tuple[str, list]]:
+     return out
+ 
+ 
++def stacks_with(word: str) -> list[str]:
++    """MOSS: the stacks that hold a piece (by its path or last part), an included stack's pieces counted, sorted."""
++    piece = piece_named(word)
++    return sorted(name for name in stacks_here() if piece in [held for held, _ in read_stack(name)])
++
++
+ def meant_for(name: str) -> str:
+     """What a stack is for: the comment at the top of its file."""
+     top = []
+@@ -243,7 +250,16 @@ def main(argv: list | None = None, ask=None) -> int:
+     ap.add_argument("--plan", action="store_true", help="print what would be installed, and install nothing")
+     ap.add_argument("--install-tools", action="store_true", help="first install the programs the pieces run (readyGHM.py)")
+     ap.add_argument("--owner", metavar="<name>", help="what this PC's owner is called in messages and notes")
++    ap.add_argument("--stacks-with", metavar="<piece>", nargs="?", const="", help="the stacks that hold this piece, one a line")
+     a = ap.parse_args(argv)
++    if a.stacks_with is not None:
++        try:
++            names = stacks_with(a.stacks_with)
++        except SystemExit as refusal:
++            print(f"refused: {str(refusal).removeprefix('REFUSED: ')}", file=sys.stderr)
++            return 64
++        print("\n".join(names)) if names else None
++        return 0 if names else 1
+     if a.owner:
+         print(f'On this PC the owner is now called "{settings_merge.name_owner(a.owner)}". A workspace takes the name '
+               "the next time a stack is applied to it.")
+@@ -359,6 +375,9 @@ def selftest() -> int:
+         except SystemExit as refusal:
+             if "rtk.base" not in str(refusal):
+                 problems.append("a misspelt piece was refused without the name it is near")
++    if stacks_with("rtk.base") != [s for s in stacks_here() if "kits/shrink/rtk/rtk.base" in [p for p, _ in read_stack(s)]] \
++            or not stacks_with("rtk.base") or stacks_with("rtk.base") != stacks_with("kits/shrink/rtk/rtk.base"):
++        problems.append("stacks_with found no stack for rtk.base, or a path and a last part gave different stacks")
+     for line in problems:
+         print("  " + line, file=sys.stderr)
+     print("APPLY " + ("FAILED" if problems else "OK"))
+diff --git a/loadout/presets/presetGHM.py b/loadout/presets/presetGHM.py
+index 278adf04..cd179a0d 100644
+--- a/loadout/presets/presetGHM.py
++++ b/loadout/presets/presetGHM.py
+@@ -5,6 +5,7 @@
+     python <GithubMaster>/loadout/presets/presetGHM.py apply <preset> <repo> [--install-tools]
+     python <GithubMaster>/loadout/presets/presetGHM.py apply <preset> <repo> --local    # nothing git would see changes
+     python <GithubMaster>/loadout/presets/presetGHM.py restore <repo>      a fresh clone gets its recorded preset's limits back
++    python <GithubMaster>/loadout/presets/presetGHM.py where <piece>     the presets that hold it, one a line
+     python <GithubMaster>/loadout/presets/presetGHM.py --selftest
+ 
+ A stack is a list of pieces you may add to. A preset is not: it is one file (<preset>.json beside this
+@@ -40,6 +41,11 @@ sys.path.insert(0, str(G))
+ import settings_merge  # noqa: E402   find_piece: a piece by its name, at any depth
+ 
+ 
++def where(piece: str) -> list[str]:
++    """KITE: the names of the presets that hold `piece`, sorted. Options after the name (`rtk.base --x`) are not part of it."""
++    return sorted(name for name, preset in presets().items() if any(held.split()[:1] == [piece] for held in preset["pieces"]))
++
++
+ def preset_path(name: str) -> Path:
+     """`lean-long` -> loadout/presets/use/lean-long.json. Presets sit in use/ (ways of working) and experiments/<family>/
+     (bench arms); a name is the file's stem, unique across both, so the folder never has to be typed."""
+@@ -248,6 +254,8 @@ def selftest() -> int:
+         (folder / "install.py").write_text(
+             f"import sys\nfrom pathlib import Path\n(Path(sys.argv[1]) / 'got-{kind}-{piece}').write_text('x')\n", encoding="utf-8")
+     real = presets()
++    bad += ["`where` named a preset that holds no such piece, or missed one that does"] * (
++        where("no.such.piece") != [] or any(name not in where(piece.split()[0]) for name, preset in real.items() for piece in preset["pieces"]))
+     globals()["presets"] = lambda: {"one": {"pieces": ["a.base", "b.base+opt"], "env": {"X": "1", "Y": "2"}, "workflow": ["ONE"],
+                                             "settings": {"promptCacheTtl": "1h", "model": "theirs"}},
+                                     "two": {"pieces": ["a.base"], "env": {"Y": "9", "Z": "3"}, "workflow": ["TWO"]},
+@@ -355,6 +363,13 @@ if __name__ == "__main__":
+     if args[:1] == ["list"]:
+         for name, preset in presets().items():
+             print(f"{name:14} {len(preset['pieces']):2} pieces  {preset['for']}")
++    elif args[:1] == ["where"]:
++        if len(args) != 2:
++            print("refused: where takes one piece", file=sys.stderr)
++            sys.exit(64)
++        found = where(args[1])
++        print("".join(name + "\n" for name in found), end="")
++        sys.exit(0 if found else 1)
+     elif args[:1] == ["show"] and len(args) == 2:
+         preset = presets()[args[1]]
+         print(f"{args[1]}: {preset['for']}\npieces: " + " + ".join(preset["pieces"]) + "\nlimits: "
+diff --git a/loadout/readyGHM.py b/loadout/readyGHM.py
+index 4928ecd7..fa9e6023 100644
+--- a/loadout/readyGHM.py
++++ b/loadout/readyGHM.py
+@@ -3,6 +3,7 @@
+     python <GithubMaster>/loadout/readyGHM.py <repo>                    what its pieces need, and what is missing; exit 1 if any
+     python <GithubMaster>/loadout/readyGHM.py <repo> --install-tools    installs what is missing, then says what still is
+     python <GithubMaster>/loadout/readyGHM.py --start <repo>            the SessionStart hook: silent while all is ready
++    python <GithubMaster>/loadout/readyGHM.py --programs [<name>]       how many pieces need each program (or one)
+ 
+ A piece is files and hooks; the program it runs is not GithubMaster's to ship (rtk, graphify, Obsidian...).
+ The programs, the pieces that need each and the commands that install them are one table, loadout/README.md.
+@@ -89,6 +90,11 @@ def needs(pieces: list[str]) -> dict[str, list[str]]:
+     return {name: found[name] for name in PROGRAMS if found.get(name)}
+ 
+ 
++def program_counts() -> dict[str, int]:
++    """LAMP: program -> how many entries of NEEDS (a piece or a family) name it, in PROGRAMS' order."""
++    return {name: sum(name in programs for programs in NEEDS.values()) for name in PROGRAMS}
++
++
+ def workspace(repo: Path) -> list[str]:
+     """Every piece a workspace recorded: its stacks less what it left out, plus what it added, plus its preset's."""
+     pieces = [piece for piece, _, _ in apply.lineup(*apply.chosen(repo))]
+@@ -230,6 +236,8 @@ def selftest() -> int:
+             cases.append(("the hook says nothing when all is ready", start(repo) == ""))
+     finally:
+         there = real
++    counts = program_counts()
++    cases.append(("program_counts lists every program, in the table's order", list(counts) == list(PROGRAMS) and all(counts[n] >= 0 for n in counts)))
+     problems = [label for label, held in cases if not held]
+     for line in problems:
+         print("  " + line, file=sys.stderr)
+@@ -241,6 +249,13 @@ if __name__ == "__main__":
+     sys.stdout.reconfigure(encoding="utf-8")
+     if "--selftest" in sys.argv:
+         sys.exit(selftest())
++    if "--programs" in sys.argv:
++        asked = sys.argv[sys.argv.index("--programs") + 1:]
++        if len(asked) > 1 or (asked and asked[0] not in PROGRAMS):
++            print(f"refused: {' '.join(asked)} is not a program in the table", file=sys.stderr)
++            sys.exit(64)
++        print("\n".join(f"{name} {count}" for name, count in program_counts().items() if not asked or name == asked[0]))
++        sys.exit(0)
+     args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
+     if "--start" in sys.argv:
+         try:
+diff --git a/loadout/settings_merge.py b/loadout/settings_merge.py
+index 86ea6385..78ef4b7e 100644
+--- a/loadout/settings_merge.py
++++ b/loadout/settings_merge.py
+@@ -16,6 +16,7 @@ another's entries.
+     unhook(repo, needle, matcher)  .claude/settings.json: a piece removes its own retired hook; with `matcher`,
+                                    only the groups on exactly that matcher
+     piece(path)                    another piece's install.py, imported by path
++    --hooks <repo>                 prints the command hooks of that repo's settings, one a line: event, a tab, command
+     find_piece(name)               a piece's folder by its name (`rtk.base`), at any depth under loadout/; the old
+                                    path form (`kits/shrink/rtk/rtk.base`) a stack.txt records is read by its last part
+     allow_new(repo, patterns)      config/allowed-new.txt: where a kit's files may go, which
+@@ -160,6 +161,14 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask:
+     return settings
+ 
+ 
++def hooks_of(repo: Path) -> list[tuple[str, str]]:
++    """ORCA: every command hook in a repo's .claude/settings.json as (event, command), in the file's order."""
++    target = Path(repo) / ".claude" / "settings.json"
++    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
++    return [(event, hook["command"]) for event, groups in (settings.get("hooks") or {}).items()
++            for group in groups for hook in group.get("hooks", []) if hook.get("command")]
++
++
+ def limits(repo: Path) -> int:
+     """Give every hook already in the settings the time limit. For a workspace wired by hand, whose hooks
+     no installer writes (`python settings_merge.py --limits <repo>`). Returns how many hooks got one."""
+@@ -484,6 +493,14 @@ def selftest() -> int:
+         held = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"]
+         if [h["command"] for g in held for h in g["hooks"]] != [copy["hooks"][0]["command"]]:
+             problems.append("a hook at another PC's path was not replaced in place by the copy's hook")
++    if hooks_of(Path(tmp) / "no-such-repo") != []:
++        problems.append("hooks_of gave hooks for a folder with no settings")
++    with tempfile.TemporaryDirectory() as hooked:
++        (Path(hooked) / ".claude").mkdir()
++        (Path(hooked) / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
++            {"type": "command", "command": "a"}, {"type": "prompt", "prompt": "p"}, {"type": "command", "command": "b"}]}]}}), encoding="utf-8-sig")
++        if hooks_of(Path(hooked)) != [("Stop", "a"), ("Stop", "b")]:
++            problems.append(f"hooks_of read {hooks_of(Path(hooked))}, not the two command hooks in order")
+     for line in problems:
+         print("  " + line, file=sys.stderr)
+     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
+@@ -491,6 +508,14 @@ def selftest() -> int:
+ 
+ 
+ if __name__ == "__main__":
++    if "--hooks" in sys.argv:
++        asked = sys.argv[sys.argv.index("--hooks") + 1:]
++        if len(asked) != 1 or not Path(asked[0]).is_dir():
++            print("refused: --hooks takes one folder that exists", file=sys.stderr)
++            sys.exit(64)
++        for event, command in hooks_of(Path(asked[0])):
++            print(f"{event}\t{command}")
++        sys.exit(0)
+     if "--limits" in sys.argv:
+         print(f"time limit given to {limits(Path(sys.argv[sys.argv.index('--limits') + 1]))} hooks")
+     sys.exit(selftest() if "--selftest" in sys.argv else 0)
+diff --git a/loadout/usageGHM.py b/loadout/usageGHM.py
+index 4a8ba0f2..242767a3 100644
+--- a/loadout/usageGHM.py
++++ b/loadout/usageGHM.py
+@@ -37,11 +37,13 @@ from __future__ import annotations
+ 
+ import argparse
+ import json
++import math
+ import os
+ import re
+ import subprocess
+ import sys
+ from datetime import datetime, timedelta
++from fractions import Fraction
+ from pathlib import Path
+ 
+ sys.dont_write_bytecode = True     # it loads other tools, and must leave no cache among the code, even when run without -B
+@@ -182,6 +184,152 @@ def share(row: dict) -> str:
+     return f"{100 * row['weight_write'] / spent:.0f}%" if spent else "-"
+ 
+ 
++def cold_rewrites(rows: list[dict]) -> tuple[int, int]:
++    """FERN: how many sessions were cold, and the tokens they wrote again: (the rows whose `cold` is above 0, the sum of
++    `rewritten` over every row). A row with no `cold` or `rewritten` key counts 0."""
++    return sum(1 for row in rows if row.get("cold", 0) > 0), sum(row.get("rewritten", 0) for row in rows)
++
++
++def pct(part: int, whole: int) -> str:
++    """JADE: `part` of `whole` as a percentage to one decimal, halves rounded up (1 of 16 is 6.3%), a trailing .0 dropped
++    (50%), "-" when `whole` is 0. A negative part or whole is a ValueError."""
++    if part < 0 or whole < 0:
++        raise ValueError("pct takes counts, not negative numbers")
++    if whole == 0:
++        return "-"
++    tenths = (2000 * part + whole) // (2 * whole)          # 1000 * part / whole, rounded half up, with no float in it
++    text = f"{tenths // 10}.{tenths % 10}"
++    return (text[:-2] if text.endswith(".0") else text) + "%"
++
++
++SPAN_UNITS = (("w", 604_800), ("d", 86_400), ("h", 3_600), ("m", 60), ("s", 1))      # largest first
++SPAN_NUMBER = r"[0-9]+(?:\.[0-9]+)?"
++
++
++def span_exact(body: str) -> Fraction | None:
++    """The exact seconds of a bare number or of parts `<number><unit>` (see parse_span), None when `body` is neither."""
++    if re.fullmatch(SPAN_NUMBER, body):
++        parts = [(body, "s")]
++    elif re.fullmatch(f"{SPAN_NUMBER}[wdhms](?: *{SPAN_NUMBER}[wdhms])*", body):
++        parts = re.findall(f"({SPAN_NUMBER})([wdhms])", body)
++    else:
++        return None
++    order = [unit for unit, _ in SPAN_UNITS]
++    if [order.index(unit) for _, unit in parts] != sorted({order.index(unit) for _, unit in parts}) or any("." in n for n, _ in parts[:-1]):
++        return None
++    return sum(Fraction(n) * dict(SPAN_UNITS)[unit] for n, unit in parts)
++
++
++def parse_span(text) -> int | None:
++    """ONYX: a length of time as whole seconds, or None when `text` is not one. Parts `<number><unit>` (w d h m s,
++    lowercase), largest first, each unit once, spaces between parts allowed, so `1h30m` is 5400. A decimal only on the
++    last part (`1.5h`). A bare number is seconds. The total is rounded half up; above ten years (315,360,000 s) is None."""
++    exact = span_exact(text.strip(" ")) if isinstance(text, str) else None
++    seconds = None if exact is None else math.floor(exact + Fraction(1, 2))
++    return seconds if seconds is not None and seconds <= 315_360_000 else None
++
++
++def fmt_span(seconds: int) -> str:
++    """TEAL: whole seconds as the shortest `parse_span` text: `1h1m1s`, `1w1d`; 0 is `0s`. A negative is a ValueError, a
++    non-int (a float, even 5.0) a TypeError."""
++    if not isinstance(seconds, int) or isinstance(seconds, bool):
++        raise TypeError("fmt_span takes whole seconds")
++    if seconds < 0:
++        raise ValueError("fmt_span takes no negative time")
++    out = ""
++    for unit, size in SPAN_UNITS:
++        count, seconds = divmod(seconds, size)
++        out += f"{count}{unit}" if count else ""
++    return out or "0s"
++
++
++def span_calc(text: str) -> str:
++    """CLAY: the sum of lengths of time in `text`, as `fmt_span` writes it (a number, when durations divide). Literals are
++    exact; errors come back as `error at column C: ...` (C counts from 1), and only a non-str raises (TypeError)."""
++    if not isinstance(text, str):
++        raise TypeError("span_calc takes text")
++    tokens, at = [], 0
++    while at < len(text):
++        if text[at] == " ":
++            at += 1
++        elif text[at] in "+-*/()":
++            tokens.append((text[at], None, at + 1))
++            at += 1
++        elif re.match(r"[0-9a-z.]", text[at]):
++            word = re.match(r"[0-9a-z.]+", text[at:]).group()
++            value = ("num", Fraction(word)) if re.fullmatch(SPAN_NUMBER, word) else ("dur", span_exact(word))
++            if value[1] is None:
++                return f"error at column {at + 1}: bad number"
++            tokens.append(("lit", value, at + 1))
++            at += len(word)
++        else:
++            return f"error at column {at + 1}: unexpected character"
++    tokens.append(("end", None, len(text) + 1))
++    place = [0]
++
++    def fail(column: int, what: str):
++        raise ValueError(f"error at column {column}: {what}")
++
++    def nxt():
++        return tokens[place[0]]
++
++    def sides(op, column, left, right):
++        if op in "+-":
++            if left[0] != right[0]:
++                fail(column, "mixed types")
++            return (left[0], left[1] + right[1] if op == "+" else left[1] - right[1])
++        if op == "*":
++            if left[0] == right[0] == "dur":
++                fail(column, "mixed types")
++            return ("dur" if "dur" in (left[0], right[0]) else "num", left[1] * right[1])
++        if right[0] == "dur" and left[0] == "num":
++            fail(column, "mixed types")
++        if right[1] == 0:
++            fail(column, "division by zero")
++        return ("num" if left[0] == right[0] else "dur", left[1] / right[1])
++
++    def level(inner, ops):
++        left = inner()
++        while nxt()[0] in ops:
++            op, _, column = nxt()
++            place[0] += 1
++            left = sides(op, column, left, inner())
++        return left
++
++    def factor():
++        kind, value, column = nxt()
++        if kind == "-":
++            place[0] += 1
++            inside = factor()
++            return (inside[0], -inside[1])
++        if kind == "lit":
++            place[0] += 1
++            return value
++        if kind != "(":
++            fail(column, "expected a value")
++        place[0] += 1
++        inside = level(lambda: level(factor, "*/"), "+-")
++        if nxt()[0] == ")":
++            place[0] += 1
++            return inside
++        fail(column, "missing )") if nxt()[0] == "end" else fail(nxt()[2], "expected an operator")
++
++    try:
++        value = level(lambda: level(factor, "*/"), "+-")
++        if nxt()[0] != "end":
++            fail(nxt()[2], "unexpected )" if nxt()[0] == ")" else "expected an operator")
++    except ValueError as error:
++        return str(error)
++    kind, exact = value
++    sign = "-" if exact < 0 else ""
++    if kind == "dur":
++        seconds = math.floor(abs(exact) + Fraction(1, 2))
++        return (sign if seconds else "") + fmt_span(seconds)
++    thousandths = math.floor(abs(exact) * 1000 + Fraction(1, 2))
++    shown = f"{thousandths // 1000}.{thousandths % 1000:03d}".rstrip("0").rstrip(".")
++    return (sign if thousandths else "") + shown
++
++
+ COLUMNS = ("when", "session", "calls", "in", "write", "read", "out", "cold", "rewritten", "w%", "helpers", "goals",
+            "stub", "back", "hooks", "results", "skills")
+ 
+@@ -266,6 +414,34 @@ def selftest() -> int:
+         for want in ("2026-11-20 08:00", "week of 2026-11-16", "one goal (a fenced block):       100%", "1 sessions"):
+             if want not in rendered:
+                 problems.append(f"the report does not say {want!r}")
++    if cold_rewrites([{"cold": 2, "rewritten": 9}, {}]) != (1, 9):
++        problems.append("cold_rewrites miscounted")
++    for want, got in (("6.3%", pct(1, 16)), ("50%", pct(1, 2)), ("100%", pct(1999, 2000)), ("-", pct(0, 0)), ("0%", pct(0, 5))):
++        if want != got:
++            problems.append(f"pct said {got}, not {want}")
++    try:
++        pct(-1, 2)
++        problems.append("pct took a negative part")
++    except ValueError:
++        pass
++    for text, want in (("1h30m", 5400), ("1.5h", 5400), ("90", 90), ("0.5s", 1), ("1h1h", None), ("30m1h", None), ("1 h", None),
++                       ("１h", None), ("1h\u00a0", None), ("1.5h30m", None), ("315360001", None), ("", None), (None, None)):
++        if parse_span(text) != want:
++            problems.append(f"parse_span({text!r}) gave {parse_span(text)!r}, not {want!r}")
++    for seconds, want in ((0, "0s"), (3661, "1h1m1s"), (90_000, "1d1h"), (604_800, "1w"), (59, "59s")):
++        if fmt_span(seconds) != want or parse_span(fmt_span(seconds)) != seconds:
++            problems.append(f"fmt_span({seconds}) gave {fmt_span(seconds)!r}, not {want!r}")
++    for text, want in (("1h + 30m * 2", "2h"), ("(1h + 30m) * 2", "3h"), ("1h / 40m", "1.5"), ("1h + 5", "error at column 4: mixed types"),
++                       ("1h / 0", "error at column 4: division by zero"), ("(1h + (30m", "error at column 7: missing )"),
++                       ("0.5s + 0.5s", "1s"), ("0.4s - 1s", "-1s"), ("1h 30m $", "error at column 8: unexpected character"), ("-", "error at column 2: expected a value")):
++        if span_calc(text) != want:
++            problems.append(f"span_calc({text!r}) gave {span_calc(text)!r}, not {want!r}")
++    for bad, error in ((-1, ValueError), (5.0, TypeError)):
++        try:
++            fmt_span(bad)
++            problems.append(f"fmt_span({bad!r}) was taken")
++        except error:
++            pass
+     for line in problems:
+         print("  " + line, file=sys.stderr)
+     print("USAGE " + ("FAILED" if problems else "OK"))

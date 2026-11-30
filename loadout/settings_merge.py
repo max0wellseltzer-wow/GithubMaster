@@ -388,6 +388,22 @@ def setting(repo: Path, values: dict, replace: bool = False, local: bool = False
     return settings
 
 
+LAYER = re.compile(r"[a-z]+")
+
+
+def layer(repo: Path, role: str) -> dict | None:
+    """A layer's file, `.claude/layers/<role>.json`: what its owner published, or None when there is none or it cannot be
+    read. The layer contract (ticket 19): a role a stack fills at most once; only its owner writes the file, any piece
+    may read it. A role name that is not plain lowercase letters is refused."""
+    if not LAYER.fullmatch(role):
+        raise ValueError(f"a layer is named by plain lowercase letters, not {role!r}")
+    try:
+        data = json.loads((Path(repo) / ".claude" / "layers" / f"{role}.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
 def selftest() -> int:
     import tempfile
 
@@ -413,6 +429,24 @@ def selftest() -> int:
                 problems.append("a name a note header cannot hold was used")
         os.environ.pop("GHM_OWNER")
         OWNER_FILE = Path(tmp) / "home" / "nobody.txt"      # no name for the cases below: they count every key
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp)
+        if layer(repo, "price") is not None:
+            problems.append("a missing layer file was read as something")
+        (repo / ".claude" / "layers").mkdir(parents=True)
+        (repo / ".claude" / "layers" / "price.json").write_text('{"next_turn_usd_cold": 0.5}\n', encoding="utf-8")
+        (repo / ".claude" / "layers" / "bad.json").write_text("not json", encoding="utf-8")
+        (repo / ".claude" / "layers" / "list.json").write_text("[1, 2]", encoding="utf-8")
+        if layer(repo, "price") != {"next_turn_usd_cold": 0.5}:
+            problems.append("layer did not read a published layer file")
+        if layer(repo, "bad") is not None or layer(repo, "list") is not None:
+            problems.append("layer read a file that is not a JSON object as a layer")
+        for name in ("../price", "Price", "price2", ""):
+            try:
+                layer(repo, name)
+                problems.append(f"layer accepted the role name {name!r}")
+            except ValueError:
+                pass
     with tempfile.TemporaryDirectory() as tmp:
         repo = Path(tmp)
         plugins(repo, {"a@m": False, "b@m": False})

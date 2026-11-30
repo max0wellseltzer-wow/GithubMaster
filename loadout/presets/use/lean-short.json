@@ -1,6 +1,7 @@
 {
   "name": "lean-short",
   "for": "lean-long with a 5-minute prompt cache, for work nobody pauses: the bench, scheduled tasks, a long job left to run. Ticket 17's clean contest (82 runs, 36 arms, sonnet, the wide task, cloud): race-short, these pieces with this cache, had the lowest median of the entries right every time, $0.267 against bare's $0.447 (-40%, RECEIPT); lean-long $0.299 (-33%). A person in the session: use lean-long, since a pause over five minutes rebuilds the whole cache (ticket 15: 1.261x on Max's 400 transcripts). Kept equal to lean-long except the cache by presetGHM.py --selftest. Ticket 23 (2026-11-27, run under the name lean-auto): lean-long as upgraded 2026-11-25 with this cache, $0.624-0.697 against lean-long's $0.730-0.864 (3 and 8 runs, sonnet, the long task, all 10 checks): every run under every lean-long run, -19%. Again after merging master's tools.core and graphify.nomcp: $0.563-0.580 against lean-long's $0.715-0.872 (3 each), -27%. Caveman by hook, not by plugin (ticket 22-cave; Max, 2026-11-27: \"I choose A\"): cave.hook micro gives one 396-byte terse rule at start, the plugin is off.",
+  "start_bytes": 1900,
   "pieces": [
     "deny.base",
     "tools.lean",

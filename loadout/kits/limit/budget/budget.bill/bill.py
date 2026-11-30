@@ -16,6 +16,8 @@ higher tier when a request's prompt is over 100,000 tokens. Any other model, and
 row: its tokens are listed, the total is marked INCOMPLETE and the exit code is 1. Nothing is estimated. With
 --usd-in and --usd-out (per million tokens, flat, every request alike) those prices are used instead.
 Several transcripts in one run are one bill: a request (message id) that is in two of them is counted once.
+A running total written before the session's last request is a snapshot, not the total (a live session): it is not
+used, and the report says so (2026-11-28: its 'unseen' had gone negative by 15.1 dollars on a live session).
 Reads a session transcript and a stream-json one (`claude -p --output-format stream-json`). Not counted: what
 server tools (web search, web fetch) are billed a call. Standard library only.
 """
@@ -136,12 +138,14 @@ def read(path: Path, nested: bool = False, billed: set | None = None) -> dict:
     line holds; and the helpers in subagents/ beside the transcript (not those of a helper: nested=True)."""
     billed = set() if billed is None else billed
     text = Path(path).read_text(encoding="utf-8", errors="replace")
-    hooks, compactions, state = {}, 0, {}
-    for line in text.splitlines():
+    hooks, compactions, state, state_at, last_request = {}, 0, {}, -1, -1
+    for index, line in enumerate(text.splitlines()):
         try:
             event = json.loads(line)
         except ValueError:
             continue
+        if event.get("type") == "assistant" and isinstance((event.get("message") or {}).get("usage"), dict):
+            last_request = index                              # the running total must be written after this line
         note = event.get("attachment") or {}
         if str(note.get("type", "")).startswith("hook_") and "error" not in note["type"]:
             # what entered the session is `content`; a PreToolUse decision is JSON on stdout with content "" and enters
@@ -153,7 +157,7 @@ def read(path: Path, nested: bool = False, billed: set | None = None) -> dict:
             hooks[key] = (count + 1, size + len(said.encode("utf-8")))
         compactions += event.get("subtype") == "compact_boundary"
         if isinstance(event.get("modelUsage"), dict):
-            state = {model: tally(used) for model, used in event["modelUsage"].items()}
+            state, state_at = {model: tally(used) for model, used in event["modelUsage"].items()}, index
     seen = requests_in(text)
     own = fresh(seen, billed)
     # The glob reaches every depth, so a helper read here does not look for helpers of its own: counted once.
@@ -163,6 +167,12 @@ def read(path: Path, nested: bool = False, billed: set | None = None) -> dict:
                   [turn for sub in subs for turn in sub["turns"]])
     counted = add([turn_of(one) for one in everything])
     total = add(list(state.values())) if state else None
+    # A running total written before the last request is a snapshot of an earlier moment (a live session: seen 2026-11-28,
+    # the last cost-state 178 lines before the last request, 15.1 dollars of its "unseen" went negative). It is not the
+    # session's total, so nothing is taken from it. A total that holds fewer tokens than the requests does the same.
+    stale = total is not None and (state_at < last_request or any(total[kind] < counted[kind] for kind in KINDS))
+    if stale:
+        total, state = None, {}
     unseen_requests = []
     for model, used in state.items():
         mine = add([turn_of(one) for one in everything if one["model"] == model])
@@ -173,13 +183,14 @@ def read(path: Path, nested: bool = False, billed: set | None = None) -> dict:
     return {"turns": [turn_of(one) for one in own if not one["helper"]], "sides": [turn_of(one) for one in own if one["helper"]],
             "helpers": helpers, "hooks": hooks, "subagents": len(subs), "compactions": compactions,
             "unseen": total and {kind: total[kind] - counted[kind] for kind in KINDS}, "unseen_requests": unseen_requests,
+            "stale_total": stale or any(sub["stale_total"] for sub in subs),
             "requests": own + [one for sub in subs for one in sub["requests"]], "seen": everything}
 
 
 def merge_bills(bills: list[dict]) -> dict:
     """Several reads (one run's transcripts) as one bill: their turns in order, and the sums of the rest."""
     out = {"turns": [], "sides": [], "helpers": add([]), "hooks": {}, "subagents": 0, "compactions": 0, "unseen": None,
-           "unseen_requests": [], "requests": [], "seen": []}
+           "unseen_requests": [], "stale_total": False, "requests": [], "seen": []}
     for bill in bills:
         out["turns"] += bill["turns"]
         out["sides"] += bill["sides"]
@@ -190,6 +201,7 @@ def merge_bills(bills: list[dict]) -> dict:
         out["subagents"] += bill["subagents"]
         out["compactions"] += bill["compactions"]
         out["unseen_requests"] += bill["unseen_requests"]
+        out["stale_total"] = out["stale_total"] or bill["stale_total"]
         out["requests"] += bill["requests"]
         out["seen"] += bill["seen"]
         if bill["unseen"] is not None:
@@ -241,6 +253,9 @@ def report(bill: dict, usd_in: float = 0.0, usd_out: float = 0.0, every: bool = 
                      "session's running total: " + ", ".join(f"{kind} {unseen[kind]:,}" for kind in KINDS))
     elif bill.get("compactions"):
         lines.append(f"{bill['compactions']} compactions: their own call is not counted (no running total in this file)")
+    if bill.get("stale_total"):
+        lines.append("running total not used: it was written before the last request (or holds less than the requests); "
+                     "the requests are the bill, and a /compact's call, if any, is not counted")
     lines.append(f"input side in units of the input price: {units(total):,.0f} (a token read from cache 0.1, written 1.25 or 2)")
     if usd_in and usd_out:
         both = add([total, bill["helpers"]] + [unseen] * bool(unseen))
