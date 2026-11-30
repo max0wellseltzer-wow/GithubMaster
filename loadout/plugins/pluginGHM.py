@@ -241,10 +241,11 @@ def export(plugin: str, dest: Path, say=print) -> list:
     used = sorted({m for groups in hooks.values() for group in groups for hook in group["hooks"]
                    for m in re.findall(r"PLUGIN_ROOT\}/([^\"]+)", hook["command"]) if not m.endswith("run.sh")})
     files = {LOADOUT / "kits" / "hookkit.py", HERE / "run.sh"}
+    files |= {p for p in (HERE / "native").glob("*") if p.suffix in (".cpp", ".hpp") or p.name == "README.md"}
     for rel in used:
         files |= {p for p in (ROOT / rel).parent.iterdir() if p.is_file() and p.name != "install.py"
                   and p.suffix == ".py"}
-    todo = list(files)
+    todo = [f for f in files if f.suffix == ".py"]
     while todo:         # a script that imports another piece's module (again.py: price_tag) gets that folder too
         src = todo.pop()
         for mod in re.findall(r"^\s*(?:import|from) (\w+)", src.read_text(encoding="utf-8"), re.M):
