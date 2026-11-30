@@ -46,7 +46,7 @@ are in big tool outputs, things loaded that are not needed, extra turns and help
 | # | Idea | Status | Checked / measured, why |
 |---|---|---|---|
 | 21 | Turn off unused MCP servers | ALREADY | 2026-11-30: `.mcp.json` is empty; the repo adds only graphify (connected). `ENABLE_TOOL_SEARCH=true`, so MCP tools load only by name until used. The other servers (github, Claude_Docs, claude-code-remote) come from claude.ai, not the repo; Claude_Docs' instructions (about 1.3 KB) ride in every request. Max found no off switch for it in claude.ai connector settings (2026-11-30); it may be a built-in feature, not a connector he added (not checked) |
-| 22 | One index tool (fractal or graphify) | ALREADY | `sure-quality` (the default) already leaves out graphify's map at start ("cards do it") and graphify's MCP server. Contest leads: `fractal.rules` -$0.044 a run; `race-map` among the two dearest runs ($0.744). Bench 2026-11-30 (race-map, race-cards, sure-quality on wide-exam, 3 runs each): result pending |
+| 22 | One index tool (fractal or graphify) | ALREADY, BENCH INCONCLUSIVE | `sure-quality` (the default) already leaves out graphify's map at start ("cards do it") and graphify's MCP server. Contest leads: `fractal.rules` -$0.044 a run; `race-map` among the two dearest runs ($0.744). Bench 2026-11-30 (wide-exam, sonnet), stopped at its 2 h limit in round 2: 8 rows. race-map RIGHT, RIGHT, WRONG ($0.451, $0.321, $0.492); race-cards RIGHT, RIGHT, WRONG ($0.479, $0.567, $0.490); sure-quality RIGHT, WRONG ($0.328, $0.477). Under 5 runs an arm: no verdict (rule 2). These rows predate the bench fix below, so pieces that read the transcript were off in them |
 | 23 | Trim CLAUDE.md files and skill list | ALREADY | 2026-11-30: no CLAUDE.md loads (only copies in `workshop/archived/`); skill listing capped at `skillListingBudgetFraction: 0.001` |
 | 24 | Shorter skill descriptions | ALREADY | 20 skills, 7,357 B of descriptions, under the 0.1% listing cap |
 | 25 | Remove unused agent types | SKIPPED | the 4 repo agents are installed by `sure-quality` and named by other presets; about 100 B each in context; the 6 built-in types cannot be removed by a repo |
@@ -161,3 +161,39 @@ lift.changed, lift.decider, tests.lastfail, memory.errors, compact.rejected, mem
 guide.whyline, tests.near, deep.check. Applied to a scratch repo: exit 0, doctor `ALIVE: 0 faults`, Stop hooks 10.
 Still open: Q8 (property tests need a library the repo does not carry), Q20-Q26 (ways of thinking; text, not
 pieces), Q21 (effort), Q29-Q30 (preset text line 8), Q40 (a scheduled bench: a recurring paid run on Max's account).
+
+## Found while building: the harness, as it really is (2026-11-30)
+
+Measured with `workshop/bench/trialGHM.py --probe` (a logging hook on every event, two real sessions) and
+`--trial` (a real build session on the default):
+
+1. With `--no-session-persistence`, hooks are handed a `transcript_path` where no file exists. Every bench run made
+   that way had the 24 pieces that read the transcript silently off. Fixed: `benchGHM.forget_session` (runs are
+   persisted while they run, the file deleted after); new rows carry `hooks_see_transcript`.
+2. Even in a persisted session, the transcript file does not exist yet at SessionStart or at the first prompt; it
+   appears once the first tool runs. A hook at those two moments must not count on it.
+3. Sessions write code with the shell (`cat >> file <<EOF`), not only with Edit/Write: both live runs did. Every hook
+   that counted edits by tool name missed them. Fixed: `hookkit.writes()` (the layout guard's parser, cut down),
+   used by claims.tests, review.diff, packet.state, cache.handoff, memory.recipes, lift.decider.
+4. A session's new test file is not committed when its Stop hooks run. tests.near read tracked files only, so
+   deep.check called tested logic untested and the session copied its tests into an old file to satisfy it.
+   Fixed: untracked, not-ignored test files count.
+5. A selftest whose sandbox commit is dated "now" can collide with its own fixture: watch.rhythm failed on Monday
+   at 09:02 UTC. A refused commit then broke a chained job (merge, push, compaction test), which ran on anyway.
+   Fixed the test; chained jobs now stop at the first failure.
+
+## Protocol: proving a piece works (from this session's work)
+
+A piece is proven, not assumed, in this order. Each step has caught something the step before it passed.
+
+1. **Selftest**: `python <piece script> --selftest` prints `<NAME> OK`. Cases include the edge a reviewer would try.
+2. **Scratch apply**: apply the preset that holds it to a throwaway repo (`presetGHM.py apply <preset> <dir>`);
+   exit 0 and `doctorGHM.py <dir>` says `ALIVE: 0 faults` (caught: tools installed that nothing runs).
+3. **Live trial**: `python workshop/bench/trialGHM.py --trial <preset>`: one real session; read which hooks spoke,
+   whether files were written with the shell, whether the tests pass after (caught: shell writes unseen; new test
+   files unseen).
+4. **Probe** when a hook depends on what Claude Code hands it: `trialGHM.py --probe` (caught: no transcript file
+   without persistence, and none at SessionStart).
+5. **Independent review** of the diff by a fresh read-only helper, given the code and the ask, not my conclusions
+   (caught: unbounded run time, a hang, a file that could be left modified, regex misses).
+6. **Gate**: the commit gate's checks (no duplicate bodies, no island code, every selftest) before it lands.
