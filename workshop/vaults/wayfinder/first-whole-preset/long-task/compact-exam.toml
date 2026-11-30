@@ -9,16 +9,16 @@
 # session's own early answer. Between them, big reads fill the context so that a compaction fires.
 #
 # Arms (loadout/presets/experiments/cx/ and the default):
-#   sure-quality   window 300,000 (333,000 once Max's 2026-11-30 window is in): about 90,000 tokens of reading
-#                  never compacts. The quality ceiling.
-# read-maestro read .claude/skills/... until 2026-11-30 11:30: an arm's copy gets a fresh .claude/, so the file was not
-# there (NO KEY, and less context filled). Round 1, under the sheet before this change, has that turn short in every arm.
-#   cx-keep        sure-quality at window 80,000, with compact.base and compact.indra (the repo's compact hooks).
-#   cx-plain       sure-quality at window 80,000, without them: Claude Code's own summary only.
-#   cx-memory      the new sure-quality (with the memory set, 2026-11-30) at window 80,000: does memory.fractal
-#                  and the rest keep what cx-keep loses?
+#   cx-ceiling     sure-quality with automatic compaction off: never compacts (sonnet's window is 1,000,000). The
+#                  quality ceiling.
+#   cx-memory      sure-quality at window 300,000 (Max, 2026-11-30: "use 300,000 on the test"): the real thing.
+#   cx-keep        the older sure-quality at window 300,000, with compact.base and compact.indra (the repo's hooks).
+#   cx-plain       the same without them: Claude Code's own summary only.
+# Round 1 (2026-11-30 10:55) is void as a compaction test: the cx arms had window 80,000, under Claude Code's minimum of
+# 100,000 (`NLs`: n>=iF, iF=1e5, in the CLI), so the setting was ignored and no arm compacted (all 7 late turns right
+# in every arm). read-maestro also read .claude/skills/... then, a file an arm's copy does not have (NO KEY).
 # Run from GithubMaster, on a copy of it (only throwaway copies are touched):
-#   python -B workshop/bench/benchGHM.py --exam . --questions <this file> --model sonnet --arm sure-quality --arm cx-keep --arm cx-plain --arm cx-memory
+#   python -B workshop/bench/benchGHM.py --exam . --questions <this file> --model sonnet --arm cx-ceiling --arm cx-memory --arm cx-keep --arm cx-plain
 #
 # Reading a result: every turn is graded by its key the moment it is answered (its usage row says RIGHT or WRONG).
 # A run whose row shows 0 compactions says nothing about compaction: count it apart. The late questions (late-*)
@@ -84,6 +84,33 @@ pick = '^n (\d+)$'
 id = "read-maestro"
 ask = "Read workshop/archived/brain/skill-library/skill-maestro/maestro.py lines 1 to 1200 in full, the same way. On the last line, give only, in digits, the number of those lines that start with `def `."
 key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/skill-maestro/maestro.py').read_text(encoding='utf-8').splitlines()[0:1200]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+# Added 2026-11-30 for round 2: round 1's sessions peaked at 176,414 tokens of context, short of where a 300,000
+# window compacts (seen at 257,638 to 271,080). These four reads add about 150,000 more (maestro.py lines 1201 to its
+# end are 304,381 bytes; assay.py and figure_claim_audit.py are 126,208 and 128,719), so every arm passes it.
+[[q.then]]
+id = "read-maestro-2"
+ask = "Read workshop/archived/brain/skill-library/skill-maestro/maestro.py lines 1201 to 3200 in full, the same way. On the last line, give only, in digits, the number of those lines that start with `def `."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/skill-maestro/maestro.py').read_text(encoding='utf-8').splitlines()[1200:3200]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "read-maestro-3"
+ask = "Read workshop/archived/brain/skill-library/skill-maestro/maestro.py from line 3201 to its end in full, the same way. On the last line, give only, in digits, the number of those lines that start with `def `."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/skill-maestro/maestro.py').read_text(encoding='utf-8').splitlines()[3200:]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "read-assay"
+ask = "Read workshop/archived/brain/brain/assay/assay.py in full, the same way. On the last line, give only, in digits, the number of its lines that start with `def `."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/brain/assay/assay.py').read_text(encoding='utf-8').splitlines(); print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "read-audit"
+ask = "Read workshop/archived/brain/skill-incubator/figure-claim-audit/figure_claim_audit.py in full, the same way. On the last line, give only, in digits, the number of its lines that start with `def `."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-incubator/figure-claim-audit/figure_claim_audit.py').read_text(encoding='utf-8').splitlines(); print('n', sum(l.startswith('def ') for l in L))"'''
 pick = '^n (\d+)$'
 
 [[q.then]]
