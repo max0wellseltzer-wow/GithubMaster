@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -83,6 +84,20 @@ def git(top, *args: str, given: dict | None = None) -> str:
                               errors="replace", timeout=60, env=env).stdout
     except (OSError, subprocess.SubprocessError):
         return ""
+
+
+def gh(args: list) -> str:
+    """The GitHub CLI's stdout, "" without gh or on any failure (15 s at most). A selftest replaces the module's
+    own `gh` name, not this function."""
+    exe = shutil.which("gh")
+    if not exe:
+        return ""
+    try:
+        done = subprocess.run([exe, *args], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              timeout=15)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return done.stdout if done.returncode == 0 else ""
 
 
 def root(ev: dict) -> Path:
