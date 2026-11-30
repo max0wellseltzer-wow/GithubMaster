@@ -7,7 +7,7 @@
     "hooks": [
      {
       "type": "command",
-      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_pointer.py\" ] || python -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/shrink/trim/trim.pointer/trim_pointer.py\"",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_pointer.py\" ] || { P=python3; command -v python3 >/dev/null 2>&1 || P=python; \"$P\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/shrink/trim/trim.pointer/trim_pointer.py\"; }",
       "timeout": 1800
      }
     ]
@@ -17,7 +17,7 @@
     "hooks": [
      {
       "type": "command",
-      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_predict.py\" ] || python -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/shrink/trim/trim.predict/trim_predict.py\"",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_predict.py\" ] || { P=python3; command -v python3 >/dev/null 2>&1 || P=python; \"$P\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/shrink/trim/trim.predict/trim_predict.py\"; }",
       "timeout": 1800
      }
     ]
@@ -27,7 +27,7 @@
     "hooks": [
      {
       "type": "command",
-      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/tests_hook.py\" ] || python -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/test/tests/tests.autotest/tests_hook.py\" --edit",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/tests_hook.py\" ] || { P=python3; command -v python3 >/dev/null 2>&1 || P=python; \"$P\" -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/test/tests/tests.autotest/tests_hook.py\" --edit; }",
       "timeout": 1800
      }
     ]
@@ -37,7 +37,7 @@
     "hooks": [
      {
       "type": "command",
-      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/syntax_check.py\" ] || python -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/test/tests/tests.syntax/syntax_check.py\"",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/syntax_check.py\" ] || { P=python3; command -v python3 >/dev/null 2>&1 || P=python; \"$P\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/test/tests/tests.syntax/syntax_check.py\"; }",
       "timeout": 1800
      }
     ]
@@ -47,7 +47,7 @@
     "hooks": [
      {
       "type": "command",
-      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/absent.py\" ] || python -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/recall/recall.absent/absent.py\"",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/absent.py\" ] || { P=python3; command -v python3 >/dev/null 2>&1 || P=python; \"$P\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/recall/recall.absent/absent.py\"; }",
       "timeout": 1800
      }
     ]
@@ -57,7 +57,7 @@
     "hooks": [
      {
       "type": "command",
-      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/rescue_reflog.py\" ] || python -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/rescue/rescue.reflog/rescue_reflog.py\"",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/rescue_reflog.py\" ] || { P=python3; command -v python3 >/dev/null 2>&1 || P=python; \"$P\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/rescue/rescue.reflog/rescue_reflog.py\"; }",
       "timeout": 1800
      }
     ]
@@ -68,7 +68,7 @@
     "hooks": [
      {
       "type": "command",
-      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_predict.py\" ] || python -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/shrink/trim/trim.predict/trim_predict.py\"",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_predict.py\" ] || { P=python3; command -v python3 >/dev/null 2>&1 || P=python; \"$P\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/shrink/trim/trim.predict/trim_predict.py\"; }",
       "timeout": 1800
      }
     ]
@@ -77,7 +77,7 @@
     "hooks": [
      {
       "type": "command",
-      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/state_packet.py\" ] || python -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/packet/packet.state/state_packet.py\"",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/state_packet.py\" ] || { P=python3; command -v python3 >/dev/null 2>&1 || P=python; \"$P\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/packet/packet.state/state_packet.py\"; }",
       "timeout": 1800
      }
     ]
@@ -87,7 +87,7 @@
     "hooks": [
      {
       "type": "command",
-      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/compact_keep.py\" ] || python -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/compact/compact.base/compact_keep.py\" --after",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/compact_keep.py\" ] || { P=python3; command -v python3 >/dev/null 2>&1 || P=python; \"$P\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/compact/compact.base/compact_keep.py\" --after; }",
       "timeout": 1800
      }
     ]
@@ -96,7 +96,7 @@
     "hooks": [
      {
       "type": "command",
-      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/absent.py\" ] || python -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/recall/recall.absent/absent.py\"",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/absent.py\" ] || { P=python3; command -v python3 >/dev/null 2>&1 || P=python; \"$P\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/recall/recall.absent/absent.py\"; }",
       "timeout": 1800
      }
     ]
@@ -105,7 +105,7 @@
     "hooks": [
      {
       "type": "command",
-      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/watch_swallowed.py\" ] || python -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/watch/watch/watch.swallowed/watch_swallowed.py\" --hook",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/watch_swallowed.py\" ] || { P=python3; command -v python3 >/dev/null 2>&1 || P=python; \"$P\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/watch/watch/watch.swallowed/watch_swallowed.py\" --hook; }",
       "timeout": 1800
      }
     ]
@@ -116,7 +116,7 @@
     "hooks": [
      {
       "type": "command",
-      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/state_packet.py\" ] || python -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/packet/packet.state/state_packet.py\"",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/state_packet.py\" ] || { P=python3; command -v python3 >/dev/null 2>&1 || P=python; \"$P\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/packet/packet.state/state_packet.py\"; }",
       "timeout": 1800
      }
     ]
@@ -125,7 +125,7 @@
     "hooks": [
      {
       "type": "command",
-      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/watch_selfmood.py\" ] || python -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/watch/watch/watch.selfmood/watch_selfmood.py\"",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/watch_selfmood.py\" ] || { P=python3; command -v python3 >/dev/null 2>&1 || P=python; \"$P\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/watch/watch/watch.selfmood/watch_selfmood.py\"; }",
       "timeout": 1800
      }
     ]
@@ -134,7 +134,7 @@
     "hooks": [
      {
       "type": "command",
-      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_files.py\" ] || python -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/claims/claims.files/claims_files.py\"",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_files.py\" ] || { P=python3; command -v python3 >/dev/null 2>&1 || P=python; \"$P\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/claims/claims.files/claims_files.py\"; }",
       "timeout": 1800
      }
     ]
@@ -143,7 +143,7 @@
     "hooks": [
      {
       "type": "command",
-      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_tests.py\" ] || python -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/claims/claims.tests/claims_tests.py\"",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_tests.py\" ] || { P=python3; command -v python3 >/dev/null 2>&1 || P=python; \"$P\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/claims/claims.tests/claims_tests.py\"; }",
       "timeout": 1800
      }
     ]
@@ -154,7 +154,7 @@
     "hooks": [
      {
       "type": "command",
-      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/compact_keep.py\" ] || python -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/compact/compact.base/compact_keep.py\"",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/compact_keep.py\" ] || { P=python3; command -v python3 >/dev/null 2>&1 || P=python; \"$P\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/compact/compact.base/compact_keep.py\"; }",
       "timeout": 1800
      }
     ]
@@ -165,7 +165,7 @@
     "hooks": [
      {
       "type": "command",
-      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/cache_keep.py\" ] || python -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/limit/cache/cache.keep/cache_keep.py\"",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/cache_keep.py\" ] || { P=python3; command -v python3 >/dev/null 2>&1 || P=python; \"$P\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/limit/cache/cache.keep/cache_keep.py\"; }",
       "timeout": 1800
      }
     ]
@@ -177,7 +177,7 @@
     "hooks": [
      {
       "type": "command",
-      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/absent.py\" ] || python -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/recall/recall.absent/absent.py\"",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/absent.py\" ] || { P=python3; command -v python3 >/dev/null 2>&1 || P=python; \"$P\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/recall/recall.absent/absent.py\"; }",
       "timeout": 1800
      }
     ]

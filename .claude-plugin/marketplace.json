@@ -4,7 +4,7 @@
     "name": "GithubMaster"
   },
   "metadata": {
-    "description": "GithubMaster's plugin marketplace: githubmaster (ghm as slash commands, a skill and a start check) and caveman (GithubMaster's reply style for Max, with its switches)."
+    "description": "GithubMaster's plugin marketplace: githubmaster (ghm as slash commands, a skill and a start check) and caveman (GithubMaster's reply style for Max, with its switches), and ghm-lean (GithubMaster's savers and orbit checks as hooks, 0 tokens of model context)."
   },
   "plugins": [
     {
