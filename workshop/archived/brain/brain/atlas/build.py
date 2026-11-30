@@ -49,7 +49,9 @@ def state_root() -> Path:
 def _mod(skill: str, module: str):
     """Import a library skill's module read-only (no bytecode); None when it is missing. The helpers always come
     from the real library, even when $env:ATLAS_SKILLS points a test at a fixture library."""
-    d = Path(os.environ.get("ATLAS_TOOLS") or r"C:\Autotrade\skill-library") / skill
+    # Off the machine it came from, the library is the archived copy beside this one (workshop/archived/brain).
+    home = Path(r"C:\Autotrade\skill-library")
+    d = Path(os.environ.get("ATLAS_TOOLS") or (home if home.is_dir() else Path(__file__).resolve().parents[2] / "skill-library")) / skill
     if not (d / f"{module}.py").is_file():
         return None
     if str(d) not in sys.path:
