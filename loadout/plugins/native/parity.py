@@ -265,9 +265,12 @@ def as_json(text: str):
 
 
 def same_place(value, top: Path):
-    """The value with its repo's path written <top>, so twin repos compare equal (also as JSON writes it: C:\\\\)."""
+    """The value with its repo's path written <top>, so twin repos compare equal: as JSON writes it (C:\\\\), as a hook
+    that normalises case writes it on Windows (c:\\users\\...), and inside a key that is itself JSON (escaped twice)."""
     text = json.dumps(value)
-    for form in (json.dumps(str(top))[1:-1], json.dumps(top.as_posix())[1:-1]):
+    paths = sorted({str(top), top.as_posix(), os.path.normcase(str(top))}, key=len, reverse=True)
+    forms = [json.dumps(json.dumps(p)[1:-1])[1:-1] for p in paths] + [json.dumps(p)[1:-1] for p in paths]
+    for form in forms:
         text = text.replace(form, "<top>")
     return json.loads(text)
 
