@@ -1,0 +1,43 @@
+Goal 75. Window 14d. tool results=34345, is_error=1530 (4.5%), cost at one extra avg turn each = $162.12
+Cost model: each failed call costs one extra turn at that transcript's average request price (main or subagent file). Real failure cost (retry reasoning, bigger context) is not measured.
+Key = tool, first word of Bash command, error text normalised (paths, digits, ids masked) to 90 chars. 'Repeated' = count >= 2.
+
+distinct keys=944, repeated keys=133, repeated errors cost $78.09
+TOP 10 (repeated):
+1. n=54 $6.50 files=34 tool=Glob cmd0=''
+     err: Ripgrep search timed out after 20 seconds. The search may have matched files but did not complete in time. Try searching a more specific path or pattern.
+     call: data/stocks/*
+2. n=63 $6.47 files=44 tool=Bash cmd0='cd'
+     err: PreToolUse:Bash hook error: [python C:/Users/Max/.claude/skills/escape-proof/scripts/escape_check.py]: escape-proof: heredoc 'EOF' carries a backslash sequence ('\\\\'): write the file with the Write tool (or Edit) and run it, instead of piping it through the 
+     call: cd /c/Autotrade; python - <<'EOF' import pathlib p = pathlib.Path("LIVE_DATA_STATUS.md"); s = p.read_text(encoding="utf-8") s = s.replace("| prediction markets | Manifold (play money) | not wired yet 
+3. n=45 $4.91 files=31 tool=Grep cmd0=''
+     err: Ripgrep search timed out after 20 seconds. The search may have matched files but did not complete in time. Try searching a more specific path or pattern.
+     call: PowerShell
+4. n=8 $3.50 files=5 tool=PowerShell cmd0=''
+     err: Permission to use PowerShell has been denied.
+     call: Install caption tools in scratchpad, fetch seed transcripts, check free memory and usage weights
+5. n=38 $3.18 files=10 tool=Edit cmd0=''
+     err: <tool_use_error>File has not been read yet. Read it first before writing to it.</tool_use_error>
+     call: C:\Users\Max\.claude\mods\max-buttons\hooks\tools.tsx
+6. n=14 $2.81 files=11 tool=Grep cmd0=''
+     err: Path does not exist: C:\Autotrade\tv-exec\brokers.py. Note: your current working directory is C:\Autotrade.
+     call: Alpaca.*(ALLOWED|allowed|UNCLEAR|terms|TERMS)|ALLOWED WITH LIMITS
+7. n=28 $2.76 files=26 tool=Bash cmd0='cd'
+     err: PreToolUse:Bash hook error: [python C:/Autotrade/tv-guard/hooks/pre.py]: blocked: destructive command (recursive or forced delete) 
+     call: cd /c/Autotrade; date +%H:%M; S=$(date +%s); timeout 150 claude --ripgrep --files . 2>/dev/null > /tmp/rgfiles.txt; echo "exit $? sec $(( $(date +%s)-S )) files $(wc -l < /tmp/rgfiles.txt)"; awk -F/ '
+8. n=17 $2.49 files=10 tool=Read cmd0=''
+     err: File content (35448 tokens) exceeds maximum allowed tokens (25000). Use offset and limit parameters to read specific portions of the file, or search for specific content instead of reading the whole file. To read it anyway, up to what still fits in your contex
+     call: C:\Users\Max\AppData\Local\Temp\claude\C--Autotrade\1758d721-106a-47ca-adf6-d12d57b1be3a\scratchpad\assistant.txt
+9. n=11 $2.10 files=2 tool=ExitPlanMode cmd0=''
+     err: The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). To tell you how to proceed, the user said: you need to do 100 times more research and fetch about 133 times 
+     call: 
+10. n=22 $1.83 files=18 tool=PowerShell cmd0=''
+     err: This PowerShell command contains multiple operations. The following part requires approval: python .claude/skills/skill-maestro/maestro.py score "we need lots of data for reviewing price action. Get literally all you can"
+     call: Score skills for the data task
+
+RECOMMENDED SOURCE-LEVEL FIXES (top 5; not applied; guesses about hook internals are unverified, I did not read the hook sources)
+1. Glob timeout (54, $6.50): the paths are in .ignore bulk data (data/stocks). Add a PreToolUse Glob/Grep hook that denies a path under the .ignore bulk folders and says "use Bash grep -r inside that folder", so the first call fails fast and names the next step. (Adding it as a CLAUDE.md rule needs Max's ok.)
+2. escape-proof heredoc block (63, $6.47): the hook already blocks correctly, but the same mistake repeats 63 times. Make its message print a ready recipe: "Write the script to <scratchpad>/x.py with the Write tool, then run python on it", and optionally add the heredoc-with-backslash case to the Bash tool description the model sees at session start.
+3. Grep timeout (45, $4.91): same cause as 1. A Grep with no path at the repo root should be denied by the same hook with "give a path or use Bash grep -r in the folder".
+4. PowerShell permission denied (8, $3.50): add the PowerShell patterns to permissions.allow in settings, or make the denial message say "use Bash with powershell.exe -NoProfile -File"; it is only 8 times but each is a dead stop.
+5. Edit before Read (38, $3.18): a PreToolUse Edit hook that checks the session has a Read of that path cannot save the turn (it still fails). Cheaper source fix: none certain; the error text is already clear. Consider that the model should use a Read of a 1-line slice first; low expected saving, so rank this last.

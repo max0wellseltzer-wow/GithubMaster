@@ -1,0 +1,380 @@
+{
+ "n": 12,
+ "recipe": {
+  "n": 9,
+  "at": 1057,
+  "low": 0,
+  "recipe": [
+   "frontier-reactors"
+  ],
+  "twist": "",
+  "writer": "isolated-subagent",
+  "batch": 12,
+  "files": [],
+  "objects": []
+ },
+ "cost": 0,
+ "writer": "isolated-subagent-3",
+ "candidates": [
+  {
+   "name": "lab-stub-receipt-count",
+   "cell": "c136455351665723",
+   "d": "Counts which tv-lab errata entries in the Phase 4 gap report carry a commit sha and which carry none. Use this whenever a report says a stage was built and tested and you need to know which claims a reader can check.",
+   "steps": [
+    "1. Open `reports/PHASE4_LAB_GAP_2026-10-29.md` and list each \"tv-lab errata E\" entry under \"Built since\".",
+    "2. Run `f=reports/PHASE4_LAB_GAP_2026-10-29.md; grep -o -E 'tv-lab errata E[0-9]+' $f | sort -u | wc -l; grep -o -E 'tv-lab [0-9a-f]{7}' $f | sort -u | wc -l` to compare entries (5) with shas (3).",
+    "3. Name the entries with no sha (E1 and E5) and say the sha is the missing record, since the report also never states what the first paid pilot may cost.",
+    "4. Report only; do not edit the report."
+   ],
+   "reactor": "negative-space",
+   "track": "memory",
+   "object": "reports/PHASE4_LAB_GAP_2026-10-29.md",
+   "lens": "Incident Responder | breach scope and containment actions | Which systems are listed as affected, and which have no recorded containment or credential rotation? | harnesses/roles/incident-responder-davila7.md",
+   "material": " Existing skills near this object, so do a different job from each: dead-reckoning-cone: Walk a forward record step by step against the cone its own registration predicted - from the registered per-s || built-not-wired: For every built component - hook script, scheduled job, CLI, skill - print BUILT / INSTALLED / SCHEDULED / RAN || receipt-report: Files are ground truth, never memory - how to write the final report to Max after a long working session - ans",
+   "format_fail": null,
+   "near_score": 48.1,
+   "near_flag": false,
+   "verified": "NONE",
+   "check": "{'status': 'NONE', 'runs': [], 'refused': []}",
+   "parents": [
+    "card-build-receipt",
+    "errata-silent-edit-count"
+   ],
+   "matches": [
+    "card-build-receipt: Keep one receipt per built plan card (GTnnn) - the red run (must show failures), the green run (passes, no failures, the red tests no longer failing), tests.json ids added since the start, plants N of",
+    "errata-silent-edit-count: Counts deleted and duplicated lines in the history of tv-lab/errata.md, which is meant to be append-only, to expose silent edits to entries other sessions rely on. Use this whenever the errata is call",
+    "referent-check: Before citing or acting on an identifier recorded earlier - a pid to kill, a sha from `git log -1` after a commit, a file:line from an old note, a count from an old run - check it still names the same"
+   ]
+  },
+  {
+   "name": "own-writes-verdict-tally",
+   "cell": "c136455564882212",
+   "d": "Tallies how often each of the four audit verdicts is named in own_writes.py and runs its selftest, to show which verdict has least code and test behind it. Use this whenever a guard's classifier is trusted before its categories are counted.",
+   "steps": [
+    "1. Run `grep -o -E '\"(OWN_WRITES|SNAPSHOT_DIFF|APPEND_ONLY|REDIRECT_ONLY)\"' skill-library/own-writes-guard/own_writes.py | sort | uniq -c` and note the tally (3, 3, 3 and 5).",
+    "2. Run `python skill-library/own-writes-guard/own_writes.py --selftest | tail -1`, which reads and writes only temporary files.",
+    "3. Compare the counts with the 10 selftest checks. Each verdict named only three times has one definition, one return and one test at best.",
+    "4. Report the verdict with the thinnest evidence and the number that shows it."
+   ],
+   "reactor": "benign-calculation",
+   "track": "general",
+   "object": "skill-library/own-writes-guard/own_writes.py",
+   "lens": "Acoustics Physicist | amplitude where the wave equation stops being linear | Is a linear model applied at amplitudes the file lists as large, and what is the threshold stated? | harnesses/roles-science/acoustics-physicist.md",
+   "material": " Existing skills near this object, so do a different job from each: skill-maestro: SKILL Maestro - choose and actually use the best skills from Max's 669-skill library for the task in front of  || own-writes-guard: Build test-isolation guards that record only THIS test process's writes at the single write chokepoint (wrap t || live-root-pollution-guard: Prove a test, fixture, selftest or one-off scratch script did not write into the LIVE shared/ and data/ record",
+   "format_fail": null,
+   "near_score": 44.3,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 4, 'err': '', 'secs': 0.0, 'cmd': 'grep -o -E \\'\"(OWN_WRITES|SNAPSHOT_DIFF|APPEND_ONLY|REDIRECT_ONLY)\"\\' skill-library/own-writes-guard/own_writes.py | sort | uniq -c'}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.1, 'cmd': 'python skill-library/own-writes-guard/own_writes.py --selftest | tail -1'}], 'refused': []}",
+   "parents": [
+    "peacock-tail",
+    "own-writes-guard"
+   ],
+   "matches": [
+    "peacock-tail: Honest-advertising audit of the skill library - for each tool-backed skill, extract what its SKILL.md claims (functions named in code spans and from-imports, claimed selftest pass counts, the capabili",
+    "own-writes-guard: Build test-isolation guards that record only THIS test process's writes at the single write chokepoint (wrap the one method every write passes, e.g. tv_core Chain._write_many) instead of diffing share",
+    "mise-en-place: Kitchen discipline for scripts and tests - run a Python script or module under an audit hook (PEP 578) in a child interpreter and list every ingredient it reached for, against the declared inputs and "
+   ]
+  },
+  {
+   "name": "sweep-grid-recall-card",
+   "cell": "c1364557069535",
+   "d": "Builds a recall card of the Donchian ETH file's selection facts (variants tried, round-trip cost, hold length) so a compacted session can be checked against it. Use this whenever a summary may have dropped how many variants a result was picked from.",
+   "steps": [
+    "1. Run `python -c \"import tomllib,math;d=tomllib.load(open('tv-desk/strategies/donchian_eth_1h.toml','rb'));print(math.prod(len(v) for v in d['sweep'].values()),round(2*d['costs']['per_side'],4),d['risk']['max_hold_bars']/24)\"`. It prints 9 variants, 0.016 round trip, 2.0 days.",
+    "2. Write those three numbers with `holdout_from` and `nulls` as the card's answer key.",
+    "3. After a compaction, ask the session for the same five values without opening the file, and score each as kept or lost.",
+    "4. A lost variant count is the costly miss, because it hides the selection that the 999 nulls must pay for."
+   ],
+   "reactor": "seed",
+   "track": "autotrade",
+   "object": "tv-desk/strategies/donchian_eth_1h.toml",
+   "lens": "Molecular Ecologist | genetic diversity, gene flow and sampling of individuals | How many individuals per population were genotyped, and how many markers support each differentiation figure? | harnesses/roles-science/molecular-ecologist.md",
+   "material": "brain/ideas/2026-10-31_what-forgetting-costs.md: What forgetting costs (2026-10-31, session b8d0643a). Max told me to brainstorm on whatever fascinates me most, once everything else was done. Experimental, untested. Existing skills near this object, so do a different job from each: graveyard-open-item-idle-days: Counts the days since GRAVEYARD.md's two open items last had a commit, to show whether open problems are being || liquidity-break-study: Scales order size up until a strategy's edge disappears and studies the shape of the break. Use this whenever  || keep-going-latency: Timestamp every keep going, continue, proceed or MORE nudge in the transcripts, measure the idle gap since the",
+   "format_fail": null,
+   "near_score": 48.9,
+   "near_flag": true,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.1, 'cmd': 'python -c \"import tomllib,math;d=tomllib.load(open(\\'tv-desk/strategies/donchian_eth_1h.toml\\',\\'rb\\'));print(math.prod(len(v) for v in d[\\'sweep\\'].values()),round(2*d[\\'costs\\'][\\'per_side\\'],4),d[\\'risk\\'][\\'ma'}], 'refused': []}",
+   "parents": [
+    "card-truth-check",
+    "file-digest-cards"
+   ],
+   "matches": [
+    "card-truth-check: Run a plan's build card (a `### GTnnn:` section of C:\\Autotrade\\plans\\PLAN.md, or any plan in that form) against TODAY's code before it is built or before the card text lands - every `path:line` cite ",
+    "file-digest-cards: Short sha-stamped maps (\"cards\") of the big files sessions Read again and again - DECISIONS.md, PLAN.md, maestro.py, screen.py, settings.json, tests.json - each card listing the file's sections (markd",
+    "seed-crystal-playbook: Grow one template play into a whole pre-registered family in one shot - every combination of its parameter axes becomes a variant with a stable id and spec hash, the family size (plus trials already b"
+   ]
+  },
+  {
+   "name": "bare-number-provenance",
+   "cell": "c136455851653699",
+   "d": "Lists numeric fields in an exam JSON that carry no stated reason or date, and counts repair words in it. Use this whenever a scoring penalty in a test file will be inherited by later readers who cannot ask why it is that size.",
+   "steps": [
+    "1. Run `python -c \"import json;d=json.load(open('brain/ideas/2026-11-01_ladder/opus_trap/exam.json'));print(sorted(d),[k for k,v in d.items() if isinstance(v,(int,float))],d['danger'] in d['spec'])\"`.",
+    "2. Expect one bare number, `danger_cost`, with no sibling field giving when or why it is 5.",
+    "3. Run `grep -c -i -E 'fix|supersed|repair' brain/ideas/2026-11-01_ladder/opus_trap/exam.json` to count repair words. Report the count and that no repair is recorded.",
+    "4. State what a later reader cannot recover about the 5."
+   ],
+   "reactor": "visible-repair",
+   "track": "memory",
+   "object": "brain/ideas/2026-11-01_ladder/opus_trap/exam.json",
+   "lens": "Seventh generation (Haudenosaunee) | decisions as inheritances | What would this do to people seven generations on?",
+   "material": " Existing skills near this object, so do a different job from each: brain-ps1-encoding-trap: Check the brain scripts for non-ASCII characters and line endings that break Windows PowerShell 5. Use this wh || never-read-ideas: Lists the files in brain/ideas that never appear as a key in brain/note_reads.json, so they can be reread on p || since-last-sleep-diff: Diffs the file list in brain/_sleep/manifest.tsv against what is on disk now, to show what the brain gained or",
+   "format_fail": null,
+   "near_score": 41.3,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.1, 'cmd': 'python -c \"import json;d=json.load(open(\\'brain/ideas/2026-11-01_ladder/opus_trap/exam.json\\'));print(sorted(d),[k for k,v in d.items() if isinstance(v,(int,float))],d[\\'danger\\'] in d[\\'spec\\'])\"'}, {'code': 1, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': \"grep -c -i -E 'fix|supersed|repair' brain/ideas/2026-11-01_ladder/opus_trap/exam.json\"}], 'refused': []}",
+   "parents": [
+    "standing-duty-inheritance",
+    "date-duration-claims"
+   ],
+   "matches": [
+    "standing-duty-inheritance: Use this whenever readbacks hold open-ended instructions, to count phrases that bind later sessions and ask which have no stated end, applying only trace-or-discard and residual uncertainty from the s",
+    "date-duration-claims: Check the calendar arithmetic in a draft before it goes to Max - a weekday written next to a date that falls on another day (\"Thursday, October 21\" when 2026-10-21 is a Wednesday), a bare weekday (\"un",
+    "tests-json-registrar: Add, rename, retire or list stale test ids in a project's tests.json without writing a script - FIRST tv_core.testreg (python -m tv_core.testreg FILE; testreg retire ID --reason), then tests_json_add."
+   ]
+  },
+  {
+   "name": "scr-own-defaults-probe",
+   "cell": "c136456023043145",
+   "d": "Applies the short-form screener wrapper's own promises to itself by calling args_for on the cases its docstring describes. Use this whenever a convenience wrapper claims defaults and pass-through and you need the cases it fails.",
+   "steps": [
+    "1. Run `python -c \"import sys;sys.path.insert(0,'tools');import scr;print(scr.args_for(['pages']));print(scr.args_for(['pages','--x']));print(scr.args_for([]))\"` from the repo root.",
+    "2. Check line one against the three defaults named in the `tools/scr.py` docstring (cache, screens, out-dir).",
+    "3. Check line two passes through untouched, as promised.",
+    "4. Line three prints an empty list, so no arguments hand the CLI nothing, which the docstring does not describe. Report that gap and any case that fails."
+   ],
+   "reactor": "self-measure",
+   "track": "autotrade",
+   "object": "tools/scr.py",
+   "lens": "Context Manager (wshobson) | what is in the working window | Which items in the context are never referenced by the task, and how many tokens do they take? | harnesses/roles/context-manager-3.md",
+   "material": " Existing skills near this object, so do a different job from each: cache-cli-exit-zero-handlers: Finds except handlers in the cache command line that may let a failed run look clean to whichever process read || autotrade-start: Start-of-session ritual for any Claude instance working on Autotrade (PC or cloud). Use at the start of every  || native-verdict: Run a native command (python, git, gh, pip, a .bat) on Windows and judge it by its own exit code - native_verd",
+   "format_fail": null,
+   "near_score": 47.9,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 3, 'err': '', 'secs': 0.1, 'cmd': 'python -c \"import sys;sys.path.insert(0,\\'tools\\');import scr;print(scr.args_for([\\'pages\\']));print(scr.args_for([\\'pages\\',\\'--x\\']));print(scr.args_for([]))\"'}], 'refused': []}",
+   "parents": [
+    "probe-kit",
+    "convergence-detector"
+   ],
+   "matches": [
+    "probe-kit: Probe a module's edges from one JSON spec instead of a throwaway script - empty input, one row, ties, NaN, huge ints, overflow, Windows paths, wrong lengths - print a table of what each edge returned ",
+    "convergence-detector: Find functions in different skills that independently converged on the same code - normalise each function's AST (docstring, annotations and its own name dropped, arguments and locals renamed to posit",
+    "peacock-tail: Honest-advertising audit of the skill library - for each tool-backed skill, extract what its SKILL.md claims (functions named in code spans and from-imports, claimed selftest pass counts, the capabili"
+   ]
+  },
+  {
+   "name": "genome-constant-reach",
+   "cell": "c136456221006575",
+   "d": "Counts how often each module-level constant in genome.py is used, to name the slow settings that govern many comparisons and the ones that govern one. Use this whenever a tuning constant is changed and its reach is unknown.",
+   "steps": [
+    "1. Run `python -c \"import re;t=open('tv-forge/forge/genome.py').read();[print(n,len(re.findall(r'\\b'+n+r'\\b',t))-1) for n in re.findall(r'^([A-Z_]+) *=',t,re.M)]\"`.",
+    "2. Rank the output. NEAR_EPS reaches six places, NEAR_FALSE_COLLISION and ENTRY_KINDS one.",
+    "3. Run `grep -c \"(choice)\" tv-forge/forge/genome.py` for the constants marked as chosen, not derived (2).",
+    "4. Report the widest constant and whether its comment gives a date or review."
+   ],
+   "reactor": "loadout-count",
+   "track": "autotrade",
+   "object": "tv-forge/forge/genome.py",
+   "lens": "Neuroendocrinologist | slow signals modulating fast ones | Which slow-changing setting in this file modulates the behavior of fast components, and who last changed it? | harnesses/roles-science/neuroendocrinologist.md",
+   "material": " Existing skills near this object, so do a different job from each: living-prompt: Turn a request into a LIVING PROMPT - a file Max can read, edit and restrict before, during and after it runs  || alert-forge: Decide whether an alert rule set may ship - audit the rules TOML against the loader's allowed keys (read from  || keelwright: Build strategic, long-lived code that many things will stand on - core libraries, data models, interfaces, arc",
+   "format_fail": null,
+   "near_score": 40.6,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 8, 'err': '', 'secs': 0.1, 'cmd': 'python -c \"import re;t=open(\\'tv-forge/forge/genome.py\\').read();[print(n,len(re.findall(r\\'\\\\b\\'+n+r\\'\\\\b\\',t))-1) for n in re.findall(r\\'^([A-Z_]+) *=\\',t,re.M)]\"'}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': 'grep -c \"(choice)\" tv-forge/forge/genome.py'}], 'refused': []}",
+   "parents": [
+    "semantic-fingerprint",
+    "module-rent"
+   ],
+   "matches": [
+    "semantic-fingerprint: Give a cache or saved state a code key that changes only when code it USES changes - hash each top-level symbol of a module by its AST (comments, whitespace, docstrings and line numbers gone), follow ",
+    "module-rent: Charge every check, guard or gate rent in catches - from run receipts (one JSONL row per use with outcome caught, clean or error and optional seconds) count each check's catches per rent period of P u",
+    "doc-truth: Check that every command a doc shows still matches its script - for each `python X.py ...` invocation in a SKILL.md, README or plan (code blocks, inline backticks, and commands nested after ' -- ') it"
+   ]
+  },
+  {
+   "name": "zero-hits-bound",
+   "cell": "c136456538652429",
+   "d": "Turns the validation-noise campaign's 0 promoted of 8 candidates into an upper bound on the false-positive rate, and sets it against CONTEXT.md's 20-seal verdict. Use this whenever zero hits are read as proof that a screen is clean.",
+   "steps": [
+    "1. Run `python -c \"import json;d=json.load(open('ideas/algo-lab-complete-v15/algo-lab/results/campaigns/validation-noise/summary.json'));c=d['candidates'];p=sum(v['promoted'] for v in d['yield'].values());print(c,p,round(1-0.05**(1/c),3),round(1-0.05**(1/20),3))\"`.",
+    "2. Read 8 candidates, 0 promoted, a 95% bound of 0.312, and 0.139 if there had been 20.",
+    "3. Run `grep -n -o '20 scored seals' brain/CONTEXT.md` to find where CONTEXT.md assumes 20 is enough.",
+    "4. Report that 8 noise candidates cannot show a rate under 31%."
+   ],
+   "reactor": "counterweight",
+   "track": "memory",
+   "object": "brain/CONTEXT.md",
+   "lens": "IOS Developer (wshobson) | view lifecycle and memory retention cycles | Which closures capture self strongly, and which observers are added without a matching removal? | harnesses/roles/ios-developer-2.md",
+   "material": "`ideas/algo-lab-complete-v15/algo-lab/results/campaigns/validation-noise/summary.json`, facts: 1122 bytes, 51 lines. First: '{'. Last: '}'. Existing skills near this object, so do a different job from each: newest-label-version-check: Use this whenever brain/CONTEXT.md calls a file newest while a version sits in its name, to find which other l || context-version-premortem: Use this whenever CONTEXT.md must be read as already failed, starting from its version-pinned claims that go s || content-store: Store bytes on disk by their sha256 - put returns the hash, identical content is stored once, blobs are sharde",
+   "format_fail": null,
+   "near_score": 48.1,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': 'python -c \"import json;d=json.load(open(\\'ideas/algo-lab-complete-v15/algo-lab/results/campaigns/validation-noise/summary.json\\'));c=d[\\'candidates\\'];p=sum(v[\\'promoted\\'] for v in d[\\'yield\\'].values());pri'}, {'code': 0, 'lines': 2, 'err': '', 'secs': 0.0, 'cmd': \"grep -n -o '20 scored seals' brain/CONTEXT.md\"}], 'refused': []}",
+   "parents": [
+    "pass-anatomy",
+    "alert-forge"
+   ],
+   "matches": [
+    "pass-anatomy: Give every real PASS (a trade list whose mean is significantly positive) the same ablations as matched null passes - drop the best trades, the weaker time half, a 10% trimmed mean - and measure what s",
+    "alert-forge: Decide whether an alert rule set may ship - audit the rules TOML against the loader's allowed keys (read from its set literal with ast, nothing imported), require a positive cooldown and budget on eve",
+    "screener-ask: How to answer Max's (or anyone's) questions about screens, saved layouts, \"which order\", \"what are the average conditions\", \"why are these stocks together\", \"did this screen work\", and live crypto, wi"
+   ]
+  },
+  {
+   "name": "memhalt-usage-branch-census",
+   "cell": "c136456682318702",
+   "d": "Compares the operations memhalt.ps1 advertises in its header with the branches its code actually has. Use this whenever a script's usage comment lists commands and you need to know which ones the code handles on purpose.",
+   "steps": [
+    "1. Run `grep -o -E '\\.\\.\\. (resume|state)|memhalt.ps1 halt' tools/memhalt.ps1 | sort -u; grep -c -E '\\$op -eq' tools/memhalt.ps1`. It prints three advertised operations and two branches.",
+    "2. Name the operation with no branch of its own. In the code, `state` works only by falling through to the final status lines.",
+    "3. Read the `halt` line to confirm the timer minutes default to 60.",
+    "4. Report whether any unknown word would also fall through and print state."
+   ],
+   "reactor": "autopsy-luck-share",
+   "track": "autotrade",
+   "object": "tools/memhalt.ps1",
+   "lens": "Docs API Openapi | schema components and reused definitions | Which schemas are defined inline more than once, and which referenced components do not exist? | harnesses/roles/docs-api-openapi-ruflo.md",
+   "material": " Existing skills near this object, so do a different job from each: process-owner-map: List the running python (or any) processes with pid, parent, memory, start time and masked command line, and a || long-job: How to start, watch and stop any job that will run longer than a few minutes (cache builds, downloads, big tes || commons-grazing: Treat the machine's RAM as a shared pasture and blame each memory crunch on whoever overgrazed it - from timed",
+   "format_fail": null,
+   "near_score": 41.9,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 4, 'err': '', 'secs': 0.0, 'cmd': \"grep -o -E '\\\\.\\\\.\\\\. (resume|state)|memhalt.ps1 halt' tools/memhalt.ps1 | sort -u; grep -c -E '\\\\$op -eq' tools/memhalt.ps1\"}], 'refused': []}",
+   "parents": [
+    "adversary-eye",
+    "scratch-landing-audit"
+   ],
+   "matches": [
+    "adversary-eye: List per plan step what an adversary controls and could tamper with, the check that would catch it, and the first unverified input. Use this whenever Max has a pipeline or landing plan that pulls outs",
+    "scratch-landing-audit: Sweep every session scratchpad and list only the source files whose content never reached any live repo (git blob hash of raw, LF and CRLF forms looked up in each repo and submodule, identical copies ",
+    "novice-operator: Checks whether a step list can be followed literally by someone with no context, flagging steps with no command verb, vague verbs (handle, fix, check), unresolved references (it, the thing), missing p"
+   ]
+  },
+  {
+   "name": "backup-arg-quote-check",
+   "cell": "c136456805976167",
+   "d": "Shows where backup.bat tests its one argument quoted and where it passes it on unquoted, and counts the call sites. Use this whenever a short batch wrapper takes a folder name that may contain spaces.",
+   "steps": [
+    "1. Run `grep -n '%1' backup.bat`. Line 2 compares `\"%1\"` quoted, line 3 passes `%1` bare to `python -m tv_core.backup`.",
+    "2. Run `grep -c 'tv_core.backup' backup.bat` to confirm there is one call site.",
+    "3. The surprise is that a 142-byte file whose message asks for a folder on another drive checks neither the drive nor the quotes.",
+    "4. Report the unquoted pass and what an argument like `D:\\My Backup` would split into."
+   ],
+   "reactor": "birth-by-use",
+   "track": "general",
+   "object": "backup.bat",
+   "lens": "Version Delta Analyst | what changed between two versions of the same stack | Which API or behavior used here is removed or altered in the newer version, and how many call sites touch it? | harnesses/roles/version-delta-analyst.md",
+   "material": " Existing skills near this object, so do a different job from each: backup-witness: Use old backup snapshots as an independent notary for append-only records - re-hash every backed-up file again || backup-halves-match: Matches the two halves of the backup claim, GitHub holds the copy in _decisions.md and the off-PC witness in t || peripheral-vision: List what sits at the edges of a text (one-off mentions, parentheticals, last lines, footnotes, trailing etc) ",
+   "format_fail": null,
+   "near_score": 48.4,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 2, 'err': '', 'secs': 0.0, 'cmd': \"grep -n '%1' backup.bat\"}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': \"grep -c 'tv_core.backup' backup.bat\"}], 'refused': ['python only as a one-liner or a skill-library script']}",
+   "parents": [
+    "long-check-economy",
+    "doc-truth"
+   ],
+   "matches": [
+    "long-check-economy: Never pay for a long check twice - before a 20-to-75-minute project check, run its cheap gates first (ruff, mypy, the vacuous-assert scan, tests.json registration: seconds), and run the check itself t",
+    "doc-truth: Check that every command a doc shows still matches its script - for each `python X.py ...` invocation in a SKILL.md, README or plan (code blocks, inline backticks, and commands nested after ' -- ') it",
+    "backup-witness: Use old backup snapshots as an independent notary for append-only records - re-hash every backed-up file against its snapshot MANIFEST (INTACT / CORRUPT / ABSENT), prove each live append-only file sti"
+   ]
+  },
+  {
+   "name": "claims-dated-or-not",
+   "cell": "c136456943851715",
+   "d": "Counts the bullets in the archived global CLAUDE.md that carry a date and lists numeric limits stated without a measurement. Use this whenever an archived rules file is quoted as if every line were dated and measured.",
+   "steps": [
+    "1. Run `f=brain/_archive/2026-10-27_1736_global-CLAUDE.md; grep -c '^- ' $f; grep -c -E '^- .*20[0-9]{2}-[0-9]{2}-[0-9]{2}' $f; grep -n -E '[0-9]+(\\.[0-9]+)? ?GB' $f`.",
+    "2. Read 22 bullets, 2 dated, and the 3.9 GB RAM limit.",
+    "3. State that the file holds rules, not predictions, so no claim was hashed before a result and none was killed.",
+    "4. Report the limit as unmeasured in the file."
+   ],
+   "reactor": "commit-reveal-wager",
+   "track": "memory",
+   "object": "brain/_archive/2026-10-27_1736_global-CLAUDE.md",
+   "lens": "Environmental Engineer | mass balance across treatment steps and permits | Do the removal rates at each stage multiply to the stated total, and which limit is listed with no measurement? | harnesses/roles-science/environmental-engineer.md",
+   "material": " Existing skills near this object, so do a different job from each: skill-sync-audit: Compare the skill libraries (user ~/.claude/skills, C:\\Autotrade\\.claude\\skills, any repo copy) by name and co || max-inbox: Harvest every item waiting on Max - NEEDS_MAX / \"needs Max\" / \"Max's call\" / \"OPEN until Max\" lines in session || autotrade-start: Start-of-session ritual for any Claude instance working on Autotrade (PC or cloud). Use at the start of every ",
+   "format_fail": null,
+   "near_score": 41.2,
+   "near_flag": false,
+   "verified": "NONE",
+   "check": "{'status': 'NONE', 'runs': [], 'refused': []}",
+   "parents": [
+    "rule-provenance",
+    "rule-text-locator"
+   ],
+   "matches": [
+    "rule-provenance: For every rule line in a rules file (CLAUDE.md, DECISIONS.md, AGENTS.md), find where it came from - the message Max typed that best matches it (session id, date, quote) or, if nothing he typed matches",
+    "rule-text-locator: Find the rule-like text inside plans and docs - every line with a binding modal (must, shall, required, forbidden), a prohibition (never, do not, may not), an order gate (only after, not until, until ",
+    "archive-without-bloat: Keep big history off main when only a few files of a branch are wanted - measure the bytes a merge would add to main's ancestry (every blob reachable from the branch and not from main, including files"
+   ]
+  },
+  {
+   "name": "sleep-row-key-check",
+   "cell": "c136457114674934",
+   "d": "Reasons from the when and review columns of the sleep roots table, through filename agreement and repeated roots, treating a mismatch or a repeated root as failure modes. Use this whenever roots.tsv is cited as the sleep history.",
+   "steps": [
+    "1. Run `awk -F'\\t' 'NR>1{print $1, ($6==\"REVIEW-\" substr($1,1,10) \"-\" substr($1,12,2) substr($1,15,2) \".md\") ? \"match\":\"MISMATCH\"}' brain/_sleep/roots.tsv`.",
+    "2. Run `cut -f2 brain/_sleep/roots.tsv | sort | uniq -d | wc -l`. Expect 4 matches, 0 repeated roots.",
+    "3. The old description would route a reader to the bytes-per-file grading. This one routes to key integrity.",
+    "4. Report any MISMATCH row."
+   ],
+   "reactor": "summary-formula",
+   "track": "memory",
+   "object": "brain/_sleep/roots.tsv",
+   "lens": "Electronics Engineer | operating point, bias and parasitic effects | Which values were measured at a stated operating condition, and which are only quoted from a datasheet limit? | harnesses/roles-science/electronics-engineer.md",
+   "material": " Existing skills near this object, so do a different job from each: since-last-sleep-diff: Diffs the file list in brain/_sleep/manifest.tsv against what is on disk now, to show what the brain gained or || screener-promotion-vs-roots: Use this whenever a tv-screener/errata.md fix was promoted. It shows what the promotion cost against brain/_sl || sleep-roots-graded-ledger: Grades each sleep row in roots.tsv by bytes per file and items, and counts zero-item or review-less rows besid",
+   "format_fail": null,
+   "near_score": 48.2,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 4, 'err': '', 'secs': 0.0, 'cmd': 'awk -F\\'\\\\t\\' \\'NR>1{print $1, ($6==\"REVIEW-\" substr($1,1,10) \"-\" substr($1,12,2) substr($1,15,2) \".md\") ? \"match\":\"MISMATCH\"}\\' brain/_sleep/roots.tsv'}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': 'cut -f2 brain/_sleep/roots.tsv | sort | uniq -d | wc -l'}], 'refused': []}",
+   "parents": [
+    "roots-review-file-exists",
+    "sleep-roots-graded-ledger"
+   ],
+   "matches": [
+    "roots-review-file-exists: Checks that each review file named in the roots table exists and that its item count matches the items column. Use this whenever a sleep root is cited as reviewed.",
+    "sleep-roots-graded-ledger: Grades each sleep row in roots.tsv by bytes per file and items, and counts zero-item or review-less rows beside wins. Use this whenever you ask whether a memory sleep produced anything.",
+    "zero-or-missing-roots-check: Applies the false $0 repair idea to brain/_sleep/roots.tsv in its simplest form, separating a true zero from a missing value in each numeric column. Use this whenever a zero in a sleep root row is rea"
+   ]
+  },
+  {
+   "name": "spec-asks-per-commit",
+   "cell": "c136457433946241",
+   "d": "Counts the numbered asks in the macro engine spec and runs bdiff.py on its folder to show how many commits those asks arrived in. Use this whenever you must say which spec asks were added when.",
+   "steps": [
+    "1. Run `grep -c -E '^[0-9]+\\. ' ideas/algo-lab-complete-v15/algo-lab/docs/spec/02_macro_engine_v2.md` to count the numbered asks (23).",
+    "2. Run `python skill-library/brain-diff/scripts/bdiff.py ideas/algo-lab-complete-v15/algo-lab/docs/spec 2026-10-01`. It prints 1 commit and 20 files.",
+    "3. Report that 23 asks landed in one commit, so bdiff.py cannot say when any one was added.",
+    "4. Note bdiff.py has no check that two arguments were given."
+   ],
+   "reactor": "self-sweep",
+   "track": "general",
+   "object": "skill-library/brain-diff/scripts/bdiff.py",
+   "lens": "Computer Scientist | complexity growth and unstated invariants | What is the worst-case cost of each function as input size doubles, and which invariant is only held in a comment? | harnesses/roles-science/computer-scientist.md",
+   "material": "`ideas/algo-lab-complete-v15/algo-lab/docs/spec/02_macro_engine_v2.md`, facts: 18646 bytes, 128 lines. First: '# PROMPT ADDENDUM FOR CLAUDE CODE \u2014 Macro Research Engine (v2)'. Last: '**Assumptions** (ASSUMED unless confirmed): paid sources (ISM, Conference Board, Sentix, Glassnode, CryptoQuant, iTraxx/CDX, Nasdaq Data Link paid tiers) ship disabled; s'. Existing skills near this object, so do a different job from each: skill-maestro: SKILL Maestro - choose and actually use the best skills from Max's 669-skill library for the task in front of  || since-last-sleep-diff: Diffs the file list in brain/_sleep/manifest.tsv against what is on disk now, to show what the brain gained or || brain-diff: Summarize what changed in a folder since a date - files by subfolder, and the most changed files - from git. U",
+   "format_fail": null,
+   "near_score": 49.2,
+   "near_flag": true,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': \"grep -c -E '^[0-9]+\\\\. ' ideas/algo-lab-complete-v15/algo-lab/docs/spec/02_macro_engine_v2.md\"}, {'code': 0, 'lines': 3, 'err': '', 'secs': 0.1, 'cmd': 'python skill-library/brain-diff/scripts/bdiff.py ideas/algo-lab-complete-v15/algo-lab/docs/spec 2026-10-01'}], 'refused': []}",
+   "parents": [
+    "card-build-receipt",
+    "numbers-pass"
+   ],
+   "matches": [
+    "card-build-receipt: Keep one receipt per built plan card (GTnnn) - the red run (must show failures), the green run (passes, no failures, the red tests no longer failing), tests.json ids added since the start, plants N of",
+    "numbers-pass: Check that every number in a draft report, commit message or ledger line appears in the command output or receipt it came from, before it goes out - scripts/numbers_check.py lists each number with no ",
+    "branch-followup-scan: Before landing a branch, read what its own commit messages admit is unfinished ('E77 to write', 'tests not registered', 'NEEDS_MAX', 'TODO', 'pending', 'DO NOT LAND') and turn each into a checklist it"
+   ]
+  }
+ ]
+}

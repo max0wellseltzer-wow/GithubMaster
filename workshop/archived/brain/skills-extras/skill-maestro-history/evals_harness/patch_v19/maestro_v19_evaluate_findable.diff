@@ -1,0 +1,93 @@
+--- a/.claude/skills/skill-maestro/maestro.py
++++ b/.claude/skills/skill-maestro/maestro.py
+@@ -2944,9 +2944,23 @@
+     if len(STEP_WORDS.findall(d)) >= 2:
+         fixes.append("the description reads like the workflow ('then ... then ...'): say WHEN to use it, not what it does step by "
+                      "step, or the reader follows the summary and never opens the skill")
+-    if not NEG_TRIGGER.search(d) and len(d) > 150:
+-        fixes.append("no negative trigger ('not for ...', 'does not apply when ...'): one clause saying when NOT to use it "
+-                     "cuts misfires on neighbouring tasks")
++    if not NEG_TRIGGER.search(d):                      # v19: only when a survey look-alike outranks it for its own words
++        try:
++            over = [o for o in (load_tested().get(name) or {}).get("overlaps", []) if o in lib.desc and o != name]
++        except Exception:  # noqa: BLE001
++            over = []
++        if over:
++            first_ = re.split(r"(?<=[.!?])\s", d.strip(), maxsplit=1)[0]
++            probe_ = " ".join([w for w in lib.fs._tokens(first_) if w not in META][:8]) or name.replace("-", " ")
++            ahead = []
++            for r in lib.fused(probe_)[:12]:
++                if r["name"] == name:
++                    break
++                if r["name"] in over:
++                    ahead.append(r["name"])
++            if ahead:
++                fixes.append(f"no Not-for clause, and {', '.join(ahead[:2])} (a survey look-alike) outranks it for its own first "
++                             f"sentence: add one clause 'Not for <{ahead[0]}'s job> (use {ahead[0]})' so the two stop claiming the same words")
+     toks = [w for w in lib.fs._tokens(d) if w not in META and len(w) > 3]
+     if toks:
+         N = max(1, len(lib.desc))
+@@ -3662,9 +3676,11 @@
+     return out
+ 
+ 
+-def evaluate(lib: Library, st: State, probes: Path, fused: bool = True) -> dict:
++def evaluate(lib: Library, st: State, probes: Path, fused: bool = True, infer: bool = True) -> dict:
+     rows = [ln.split("\t") for ln in probes.read_text(encoding="utf-8").splitlines()
+             if ln.strip() and not ln.startswith("#") and "\t" in ln]
++    vocab = load_vocab() if (infer and fused and not THINK_FIRST and WEIGHTS.get("concept")) else {}   # v19: as score() does with think_first = no
++    mechs_in = {n: m for n, m in load_mechanisms().items() if n in lib.desc} if vocab else {}
+     hits = {"finder@1": 0, "finder@3": 0, "finder_pool@40": 0, "maestro@1": 0, "maestro@3": 0, f"pool@{POOL}": 0}
+     detail: list[dict] = []
+     stats, favs = st.stats(), st.favourites()
+@@ -3673,7 +3689,13 @@
+     for prompt, ok in rows:
+         good = {x.strip() for x in ok.split(",")}
+         f = lib.search(prompt, POOL)
++        lib.concept_per = []
++        if vocab:                                          # v19: the inferred-operations concept reading, as score() runs it
++            ops = infer_tags(prompt, vocab, lib.fs._tokens, k=3)
++            cons = parse_concepts("; ".join(f"{t}: {prompt[:200]}" for t, _, _ in ops), vocab, lib.fs._tokens) if ops else []
++            lib.concept_per = concept_scores(cons, mechs_in, lib.fs._tokens) if cons else []
+         ranked_all = lib.fused(prompt) if fused else f
++        lib.concept_per = []
+         pool = ranked_all[:POOL]
+         pool = maybe_rerank(lib, prompt, pool, st)        # v16 O1: no-op unless dial M40 is on and a model is saved
+         pool = thompson_slots(ranked_all, pool, stats, prompt)   # v18: no-op unless dial M44 > 0, as score() does
+@@ -3695,6 +3717,7 @@
+         detail.append({"m": m, "good": sorted(good), "prompt": prompt,          # v15: per-probe picks, for --null / --ci / --compare
+                        "pool": [r["name"] for r in pool]})                   # v18: for --misses (O9: the pool misses, named)
+     return {"n": len(rows), "probes": probes.name, **{k: f"{v}/{len(rows)}" for k, v in hits.items()},
++            "inferred": bool(vocab),                        # v19: whether the concept reading ran (as in a real score)
+             "vec": [int(bool(set(d["good"]) & set(d["m"]))) for d in detail], "_detail": detail}
+ 
+ 
+@@ -4264,7 +4287,7 @@
+           "--questions", "--on", "--write", "--concepts", "--concepts2", "--quote", "--note", "--close-older-than",
+           "--like", "--null", "--before", "--days", "--split", "--keys", "--grid", "--passes", "--workers", "--timeout",
+           "--only", "--kind", "--paths", "--out", "--limit", "--since", "--min", "--k", "--context", "--epochs", "--l2", "--mode")
+-FLAGS = ("--graph", "--pool", "--json", "--plain", "--quick", "--keywords-only", "--full", "--custom-only", "--auto", "--no-ledger", "--misses",
++FLAGS = ("--graph", "--pool", "--json", "--plain", "--quick", "--keywords-only", "--full", "--custom-only", "--auto", "--no-ledger", "--misses", "--no-infer",
+          "--no-kinds", "--brief", "--plain-words", "--ci", "--armed", "--compare", "--dry", "--hook", "--stdin", "--switches",
+          "--power", "--write", "--personas", "--stamp", "--observed-only", "--discriminative")
+ PLAIN_WORDS = ("PLAIN WORDS: pick = a skill it chose. [words] = chosen because your words match its description; "
+@@ -4810,7 +4833,7 @@
+         if "--armed" in flags:                              # v15: the tripwire first (item 42)
+             arm = eval_armed(lib, st)
+             print("ARMED " + json.dumps(arm))
+-        res = evaluate(lib, st, probes, fused="--plain" not in flags)
++        res = evaluate(lib, st, probes, fused="--plain" not in flags, infer="--no-infer" not in flags)   # v19
+         detail = res.pop("_detail")
+         code = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:12]
+         extra = {}
+--- a/.claude/skills/skill-maestro/introspect.py
++++ b/.claude/skills/skill-maestro/introspect.py
+@@ -512,7 +512,7 @@
+         ok["ablate: one row per chosen variant, the baseline finds both"] = \
+             len(res["rows"]) == 3 and res["base"]["maestro@1"] == 2 and res["n"] == 2
+         ok["ablate: every global is restored after the ladder"] = snapshot() == before
+-        with altered(lib, st, {"WEIGHTS": {"raw": 0.0, "body": 0.0, "network": 0.0, "meaning": 0.0}}):
++        with altered(lib, st, {"WEIGHTS": {"raw": 0.0, "body": 0.0, "network": 0.0, "meaning": 0.0, "concept": 0.0}}):   # v19: eval infers concepts
+             dark = _counts(M.evaluate(lib, st, probes))
+         ok["altered really switches the readings off (no reading, no hit) and restores"] = \
+             dark["maestro@1"] == 0 and snapshot() == before and M.WEIGHTS["raw"] == before["WEIGHTS"]["raw"]

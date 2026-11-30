@@ -3,18 +3,47 @@
 Pieces that set up a workspace for Claude sessions, and the bench that proves they stack.
 A workspace is a folder Claude sessions work in. A piece adds one thing to it: a guard, a check or a tool.
 
+## Install on any computer
+
+One line installs `ghm`, GithubMaster's one command, with what it needs (git, uv, python). Safe to run again.
+
+| Computer | Paste this into a terminal |
+|---|---|
+| macOS, Linux, WSL, a cloud container | `curl -fsSL https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/install.sh \| sh` |
+| Windows (PowerShell) | `irm https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/install.ps1 \| iex` |
+| a Claude Code cloud environment | the setup-script line in `install/README.md` |
+| Claude Code (the plugin) | `/plugin marketplace add max0wellseltzer-wow/GithubMaster`, then `/plugin install githubmaster@githubmaster` |
+
+Then open a new terminal and run `ghm init`: it asks which folder, what kind, what it is for and which stack.
+
+| You want | Run |
+|---|---|
+| a folder set up, one question at a time | `ghm init` |
+| whether a workspace's pieces work | `ghm doctor <folder>` |
+| a stack on a workspace, or its update | `ghm apply <folder> [<stack>]` |
+| the programs the pieces run, installed | `ghm ready <folder> --install-tools` |
+| what sessions spent | `ghm usage <folder>` |
+| GithubMaster and every workspace made current | `ghm update` |
+| GithubMaster out of a workspace (shows what first) | `ghm uninstall <folder>` |
+| the dashboard in a browser or on a phone | `ghm serve` (`--lan` for a phone) |
+| "Make GHM workspace" on a folder's right-click menu | `ghm shell-integration install` |
+
+Every `ghm` command and what it does: `loadout/ghmGHM.py`. The apps (desktop, phone dashboard, VS Code,
+Claude Code plugin): `apps/README.md`. The commands below run the same tools from a clone of this folder.
+
 ## Do this first
 
 Every command is run from this folder.
 
 | You want | Run |
 |---|---|
-| a throwaway try: a folder and one file, no rules | `python loadout/starts/prototype/prototype.base/prototype.py C:/<folder> --purpose "<one sentence>"` |
-| a small workspace that needs nothing afterwards | `python loadout/starts/seed/seed.base/seed.py C:/<folder> --purpose "<one sentence>"` |
-| a project with its docs, tests and data folders laid out | `python loadout/starts/project/project.base/new_project.py C:/<folder> --purpose "<one sentence>"` |
+| a throwaway try: a folder and one file, no rules | `python loadout/starts/prototype/prototype.base/prototype.py <folder> --purpose "<one sentence>"` |
+| a small workspace that needs nothing afterwards | `python loadout/starts/seed/seed.base/seed.py <folder> --purpose "<one sentence>"` |
+| a project with its docs, tests and data folders laid out | `python loadout/starts/project/project.base/new_project.py <folder> --purpose "<one sentence>"` |
 | more pieces on a workspace that exists | `python loadout/applyGHM.py <repo> <stack>` |
 | to know whether a workspace's pieces work | `python loadout/doctorGHM.py <repo>` |
 | the programs a workspace's pieces run (rtk, graphify, Obsidian...) installed | `python loadout/readyGHM.py <repo> --install-tools` |
+| a fresh cloud container ready (the environment's setup script runs this) | `python3 -B GithubMaster/loadout/cloudGHM.py .` |
 
 A start needs a folder that is new or empty. No start commits or pushes.
 
@@ -47,7 +76,11 @@ it: `workshop/vaults/wayfinder/first-whole-preset/23-every-saver-saved.md`.
 | Folder | Holds |
 |---|---|
 | `loadout/` | everything applied to a workspace, by kind (below). At its root: the tools that work on a workspace, `settings_merge.py`, the one library every installer imports, and `README.md`, the programs the pieces run and how each is installed |
-| `workshop/` | what serves GithubMaster itself: `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page), `vaults/` (the pieces as a picture; what was kept from sources; handoffs that must outlive a session; `upkeep/`, the commands to remember when updating GithubMaster; `wayfinder/`, maps being charted toward a preset; `languages/`, Max's saving languages, one page each, and which to use when), `archived/` |
+| `workshop/` | what serves GithubMaster itself: `build/` (START HERE to make a new piece, stack, preset, map or whole workflow: `makeGHM.py`, templates, 12 recipes), `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page), `vaults/` (the pieces as a picture; what was kept from sources; handoffs that must outlive a session; `upkeep/`, the commands to remember when updating GithubMaster; `wayfinder/`, maps being charted toward a preset; `languages/`, Max's saving languages, one page each, and which to use when), `archived/` (old versions kept whole: `repo-kit-v2/`, `repo-kit-v3/`, and `brain/`, a copy of `C:/brain` taken 2026-11-28; the live brain is still `C:/brain`) |
+| `cloud-environment/` | a versioned copy of the Claude cloud environment (setup script, network hosts, variables). Every change is a new version folder; old ones are never edited |
+| `install/` | the one-line installers for every system and the cloud setup script |
+| `apps/` | GithubMaster outside a terminal: desktop app, phone dashboard, VS Code extension, Claude Code plugins (ghm, caveman) |
+| `.github/workflows/` | CI on Windows, macOS and Linux, and the release that builds every download |
 | `config/` | GithubMaster's own check list and allowed twins. Max's; sessions cannot edit them |
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
 | `.claude-plugin/` | the manifests that make this repo a Claude Code plugin marketplace (`ghm-lean`). Written by `loadout/plugins/pluginGHM.py build`; never edited by hand |
@@ -62,9 +95,11 @@ same name from somewhere else (Claude Code has its own `doctor`):
 
 | Tool | What it does |
 |---|---|
+| `loadout/ghmGHM.py` | `ghm`, the one command: a door into every tool below, the same on every system; also the dashboard server and JSON API the apps use |
 | `loadout/applyGHM.py` | the way in: run alone it is the guide. Installs a stack in a workspace, or brings one up to date |
 | `loadout/doctorGHM.py` | says whether a workspace's pieces are present, current and running |
 | `loadout/readyGHM.py` | says whether the programs a workspace's pieces run are on this PC, warns in a banner when not, installs them |
+| `loadout/cloudGHM.py` | a cloud container's setup, kept in git (the environment's setup script is one line that runs it) |
 | `loadout/renameGHM.py` | changes a name in every place that knows it; shows every place first |
 | `loadout/mergeGHM.py` | says what merging two repos would take, before anything is moved; changes nothing |
 | `loadout/usageGHM.py` | what a workspace's sessions spent, read from Claude Code's transcripts: tokens, cold resumes, goals, stubs, helpers, and a scoreboard. On command; writes nothing |
@@ -115,24 +150,26 @@ Most small kits share `loadout/kits/hookkit.py` (read the event, find the checko
 
 A saving is not universal: what pays on a long session can cost more on a two-prompt one.
 `loadout/presets/use/` holds these; `loadout/presets/experiments/<family>/` holds bench arms (race, cross, heir, syn, x, x22, lean-max,
-t20, t22), each testing one idea against a `use/` preset. A preset is named by its file name alone, in any folder.
+t20, t22, helpers), each testing one idea against a `use/` preset. A preset is named by its file name alone, in any folder.
 
 | Situation | Preset | Why (its own `for`) |
 |---|---|---|
 | one session, one repo, everyday work | `solo-recall` | cheapest whole setup: cards before files, filtered output, capped reads |
 | long, context-heavy work; time cheap, usage not | `lean-long` | solo-recall plus tests cut to their evidence, /clear resumes from a packet |
-| long work nobody pauses (bench, scheduled jobs) | `lean-short` | lean-long with a 5-minute cache: -40% against bare, ticket 17, 82 runs |
-| long work, fewer turns (Skeleton output style), subagents kept | `lean-skeleton` | lean-long plus skills.skeleton: haiku -52%, sonnet edit -26% against the old lean-long |
-| long work, fewer turns, no subagents | `lean-bone` | lean-skeleton with tools.core --no-agents: haiku recall -51%, sonnet edit -41% |
-| one long talk, many questions | `lean-talk` | caveman on: -13% on 8 questions, +28% on a one-question session |
+| long work nobody pauses (bench, scheduled jobs) | `lean-short` | lean-long with a 5-minute cache: -52% against bare, -16% against lean-long (wide task, sonnet, 3 runs each, 9/9 right; 2026-11-28) |
+| long work, fewer turns (Skeleton output style), subagents kept | `lean-skeleton` | lean-long plus skills.skeleton: against today's lean-long, haiku recall -52% (15 runs), sonnet edit -56% (4 runs); 2026-11-28 |
+| long work, fewer turns, no subagents | `lean-bone` | lean-skeleton with tools.core --no-agents: haiku recall -56%, sonnet edit -62%; 2026-11-28 |
 | long work using Max's saving languages | `lean-lang` | lean-long plus sutra, longrun, ops-lean, indra as repo skills |
 | long work, trying read and memory savers under test | `lean-deep` | kept only if its arms beat lean-long |
 | a question over a big corpus of notes, no edits | `deep-read` | breadth over cards, depth by a helper |
-| work across several folders | `lead-helpers` | a lead hands subtrees to cheap helpers, one card back from each |
+| work across several folders | `lean-long` | -29% against bare on the four-folder wide task, 3/3 right; `lead-helpers` measured -1% there (ticket 24) |
 | code that must land clean | `ship-guarded` | every guard and the gate |
-| long cloud work on sonnet or opus | `ultra-cloud` | lean-long plus code doing what a model would; apply with `--local` |
 
 A preset moves into `use/` only once a bench row shows it pays in its situation; add its row here.
+
+Archived 2026-11-29 (`loadout/presets/archive/`, still applied by name): `lean-talk` (lean-long + caveman@githubmaster:
++22% cost, fewer must-say facts, `workshop/research/2026-11-29_reply-styles/`) and `ultra-cloud` (lost to bare on its one
+exam, scored by cost per right answer).
 
 Checks are one protected list per workspace, `config/checks.txt`: one command per line, each must exit 0.
 Only an installer adds a line. `gate.base --commits` makes git run the same list before every commit.
@@ -266,6 +303,9 @@ Installed is not the same as working. `loadout/doctorGHM.py` says which it is, a
 A fault is told once: to the first session that starts or resumes after it appears, with the order to tell
 the owner. The next sessions get one line that says faults are known and how to list them, a resumed
 session nothing, and a fault still there a day later is told again, once.
+At a session start it also mends two things it can mend safely: a hook copy git does not track that is older
+than GithubMaster's is put back, and a hook the local settings file (`settings.local.json`, never in git) runs that `.claude/settings.json` already
+runs (a twin: both run, every time) is taken out, the old file kept as `settings.local.json.bak`.
 GithubMaster is not independent of the PC it is on: `--ties` reads the code and lists every program it runs
 and every outside path it names. A workspace it set up keeps working without it; only updating one, and
 the doctor itself, need GithubMaster.

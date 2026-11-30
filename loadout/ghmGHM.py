@@ -1,0 +1,895 @@
+"""ghmGHM: `ghm`, the one command for all of GithubMaster, the same on Windows, macOS, Linux and in the cloud.
+
+The install scripts (install/install.sh, install/install.ps1) put it on PATH as `ghm`. From a clone it also runs as
+`python loadout/ghmGHM.py <command>`. Every command below is a thin door into a tool that already exists here
+(applyGHM, doctorGHM, readyGHM, usageGHM, presetGHM, the starts): it adds no second way of doing their work.
+
+    ghm init [<folder>]              the guide that asks: which folder, what kind, what it is for, which stack
+    ghm new <kind> <folder> --purpose "<one sentence>"     a start: prototype, seed or project
+    ghm apply <repo> [<stack>] [...] a stack, or the update of one (applyGHM.py: --with, --without, --plan)
+    ghm plan <repo> <stack> [...]    what a stack would install; installs nothing
+    ghm doctor [<repo> ...]          whether a workspace's pieces are present, current and running (default: here)
+    ghm ready [<repo>|--all] [--install-tools]   the programs the pieces run (rtk, graphify, uv, python...)
+    ghm usage <repo> [--week]        what the workspace's sessions spent
+    ghm preset <list|apply ...>      the presets (presetGHM.py)
+    ghm owner <name>                 what this PC's owner is called in messages and notes
+    ghm list | track <repo> | untrack <repo>   the workspaces this PC knows; apply, new and init track theirs
+    ghm update [--no-apply]          GithubMaster itself made current, then every tracked workspace brought up to date
+    ghm uninstall <repo> [--yes]     GithubMaster's pieces out of a workspace. Without --yes it only shows what it would do
+    ghm uninstall --self [--yes]     ... and GithubMaster off this PC, each tracked workspace first
+    ghm serve [--port 8765] [--lan]  the dashboard (apps/ui) in a browser or on a phone, with its JSON API
+    ghm shell-integration install|remove   "Make GHM workspace" in Explorer, Finder and the Linux file managers
+    ghm setup [--yes] [--link]       what the installers run: GithubMaster kept where hooks can find it, python checked
+    ghm api <name> [<args>]          one JSON document, for the apps: status, stacks, presets, pieces, programs, plan, usage
+    ghm run bench [...]              the bench (only where GithubMaster is a clone)
+    ghm where | version
+
+Where GithubMaster lives (home()). Hooks a stack installs name GithubMaster's own tools by their path on this PC
+(settings_merge.start_hook), so that path must hold across updates. In order: $GHM_HOME; the folder named in
+~/.githubmaster/home.txt (`ghm setup --link` writes it from a clone); this file's own tree when it is not inside an
+installed package; else ~/.githubmaster/home, a copy of the tree the package carries, which `ghm setup` and
+`ghm update` put there whole and swap in at once. Anything else of GithubMaster's on this PC is in ~/.githubmaster too
+($GHM_DATA moves it): workspaces.txt, the dashboard's token, backups/.
+
+Uninstall is a rehearsal first. The workspace's own record (config/stack.txt, .claude/preset.txt) is applied to an
+empty folder, so what GithubMaster writes is known exactly instead of guessed; then each hook group, rule, setting,
+line and file it wrote is taken out of the workspace, and only those. A file changed since it was written is kept
+and named. Everything changed is first saved in a zip under ~/.githubmaster/backups/. What a start made (a seed's
+or a project's folders and files) is the workspace's own and stays.
+
+    --selftest
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import secrets
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+
+__version__ = "0.1.0"
+
+LOADOUT = Path(__file__).resolve().parent
+SOURCE = LOADOUT.parent                           # the tree this file is in: a clone, or the package's copy
+DATA = Path(os.environ.get("GHM_DATA") or Path.home() / ".githubmaster")
+CARRIED = ("loadout", "workshop/bench", "workshop/maps", "apps/ui", "README.md")   # what the package carries
+KINDS = {"prototype": "starts/prototype/prototype.base/prototype.py", "seed": "starts/seed/seed.base/seed.py",
+         "project": "starts/project/project.base/new_project.py"}
+SERVED = {"apply", "plan", "doctor", "ready", "new", "track", "untrack", "usage", "update"}    # what the dashboard may run
+LISTS = ("config/checks.txt", "config/allowed-new.txt", "config/do-not-edit.txt")   # a line in one is GHM's alone
+STAMP = ".ghm-version"
+sys.dont_write_bytecode = True     # it loads other tools, and must leave no cache among the code, even when run without -B
+
+
+# ---------------------------------------------------------------- where GithubMaster is kept
+
+def packaged(tree: Path) -> bool:
+    """Whether a tree is inside an installed package, where an upgrade can move or delete it."""
+    return any(part in ("site-packages", "dist-packages") for part in tree.parts)
+
+
+def home() -> Path:
+    """The GithubMaster whose tools a workspace's hooks name (the order is the docstring's)."""
+    # a GHM_HOME with no loadout/ in it is another PC's path (a committed settings.json carries the cloud's
+    # /home/user/GithubMaster to Max's PC): it is passed over, never trusted (2026-11-29)
+    if os.environ.get("GHM_HOME") and (Path(os.environ["GHM_HOME"]).expanduser() / "loadout").is_dir():
+        return Path(os.environ["GHM_HOME"]).expanduser().resolve()
+    pointer = DATA / "home.txt"
+    if pointer.is_file() and pointer.read_text(encoding="utf-8").strip():
+        return Path(pointer.read_text(encoding="utf-8").strip()).expanduser().resolve()
+    return DATA / "home" if packaged(SOURCE) else SOURCE
+
+
+def keep_home(force: bool = False) -> Path:
+    """Put the package's tree at ~/.githubmaster/home when that is home and it is missing or another version.
+    Copied beside it whole, then swapped in, so a hook starting meanwhile never meets half a tree."""
+    target = home()
+    if target == SOURCE or not packaged(SOURCE) or target != DATA / "home":
+        return target
+    stamp = target / STAMP
+    if not force and stamp.is_file() and stamp.read_text(encoding="utf-8").strip() == __version__:
+        return target
+    fresh, old = target.with_name("home.new"), target.with_name("home.old")
+    for leftover in (fresh, old):
+        shutil.rmtree(leftover, ignore_errors=True)
+    for part in CARRIED:
+        origin = SOURCE / part
+        if origin.is_dir():
+            shutil.copytree(origin, fresh / part, ignore=shutil.ignore_patterns("__pycache__", "node_modules"))
+        elif origin.is_file():
+            (fresh / part).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(origin, fresh / part)
+    (fresh / STAMP).write_text(__version__ + "\n", encoding="utf-8")
+    if target.exists():
+        target.rename(old)
+    fresh.rename(target)
+    shutil.rmtree(old, ignore_errors=True)
+    return target
+
+
+def handed_over(argv: list) -> int | None:
+    """When home is not this tree, the same command is run by the ghmGHM.py that is there, so every path it
+    writes into a workspace is home's. None: this tree is home, carry on here."""
+    target = keep_home()
+    if target.resolve() == SOURCE.resolve():
+        return None
+    there = target / "loadout" / "ghmGHM.py"
+    if not there.is_file():
+        raise SystemExit(f"REFUSED: GithubMaster's home {target} has no loadout/ghmGHM.py. Run: ghm setup --force")
+    return subprocess.run([sys.executable, "-B", str(there), *argv], env={**os.environ, "GHM_HOME": str(target)}).returncode
+
+
+def tool(name: str) -> Path:
+    """One of the tools GithubMaster already has, in home."""
+    return home() / "loadout" / name
+
+
+def run_tool(name: str, *args: str) -> int:
+    """Run a tool of home's as its own program, the way a person would type it, and hand back its exit code."""
+    return subprocess.run([sys.executable, "-B", str(tool(name)), *args]).returncode
+
+
+# ---------------------------------------------------------------- the workspaces this PC knows
+
+def tracked() -> list[Path]:
+    listed = DATA / "workspaces.txt"
+    lines = listed.read_text(encoding="utf-8").splitlines() if listed.is_file() else []
+    return [Path(line) for line in dict.fromkeys(line.strip() for line in lines) if line and not line.startswith("#")]
+
+
+def set_tracked(paths: list[Path]) -> None:
+    DATA.mkdir(parents=True, exist_ok=True)
+    text = "# The workspaces GithubMaster knows on this PC: `ghm update` brings each up to date. One folder per line.\n"
+    (DATA / "workspaces.txt").write_text(text + "".join(f"{p.as_posix()}\n" for p in dict.fromkeys(paths)), encoding="utf-8")
+
+
+def track(repo: Path) -> None:
+    set_tracked(tracked() + [Path(repo).resolve()])
+
+
+def untrack(repo: Path) -> None:
+    set_tracked([path for path in tracked() if path != Path(repo).resolve()])
+
+
+def has_ghm(repo: Path) -> bool:
+    return (Path(repo) / "config" / "stack.txt").is_file() or (Path(repo) / ".claude" / "preset.txt").is_file()
+
+
+# ---------------------------------------------------------------- JSON for the apps (ghm api ...)
+
+def own_tools():
+    """applyGHM, doctorGHM, readyGHM and usageGHM of home, imported. Here, not at the top: home is decided first."""
+    sys.path.insert(0, str(home() / "loadout"))
+    import applyGHM
+    import doctorGHM
+    import readyGHM
+    import usageGHM
+    return applyGHM, doctorGHM, readyGHM, usageGHM
+
+
+def workspace_state(repo: Path) -> dict:
+    """One workspace as the apps show it: its stacks, preset, the doctor's faults and the programs it lacks."""
+    apply, doctor, ready, _ = own_tools()
+    repo = Path(repo).resolve()
+    state = {"path": repo.as_posix(), "name": repo.name, "exists": repo.is_dir(), "stacks": [], "preset": None,
+             "faults": [], "missing": {}, "alive": False}
+    if not repo.is_dir():
+        state["faults"] = ["the folder is not there"]
+        return state
+    record = repo / ".claude" / "preset.txt"
+    state["preset"] = (record.read_text(encoding="utf-8").split() or [None])[0] if record.is_file() else None
+    try:
+        state["stacks"] = apply.chosen(repo)[0]
+        state["faults"] = doctor.faults(repo)
+        state["missing"] = ready.missing(ready.workspace(repo))
+    except (Exception, SystemExit) as error:          # a record it cannot read is a fault to show, not a crash
+        state["faults"].append(f"could not examine: {type(error).__name__}: {error}")
+    state["alive"] = not state["faults"] and not state["missing"]
+    return state
+
+
+def api(name: str, args: list) -> object:
+    """The JSON the desktop app, the dashboard and the VS Code extension read. One document per call."""
+    apply, _, ready, usage = own_tools()
+    if name == "status":
+        repos = [Path(arg) for arg in args] or tracked()
+        return {"version": __version__, "home": home().as_posix(), "owner": apply.settings_merge.owner(),
+                "platform": sys.platform, "workspaces": [workspace_state(repo) for repo in repos]}
+    if name == "stacks":
+        return [{"name": stack, "for": apply.meant_for(stack), "pieces": [row[0] for row in apply.lineup([stack], {}, [])]}
+                for stack in apply.stacks_here()]
+    if name == "presets":
+        preset_tool = apply.settings_merge.piece(tool("presets/presetGHM.py"))
+        return [{"name": key, "for": value.get("for", ""), "pieces": [piece.split()[0] for piece in value.get("pieces", [])]}
+                for key, value in preset_tool.presets().items()]
+    if name == "pieces":
+        return [{"name": piece.rsplit("/", 1)[-1], "kind": piece.split("/")[0], "path": f"loadout/{piece}",
+                 "says": apply.says(apply.G / piece / "install.py"), "needs": list(ready.needs([piece]))}
+                for piece in apply.installable()]
+    if name == "programs":
+        wanted = ready.needs(ready.workspace(Path(args[0]).resolve())) if args else {key: [] for key in ready.PROGRAMS}
+        return [{"name": key, "what": ready.PROGRAMS[key][1], "there": ready.there(key),
+                 "command": shlex.join(ready.command(key)) or None, "needed_by": users} for key, users in wanted.items()]
+    if name == "plan":
+        parsed = argparse.ArgumentParser(prog="ghm api plan")
+        parsed.add_argument("repo", type=Path)
+        parsed.add_argument("stack")
+        parsed.add_argument("--with", dest="extra", action="append", default=[])
+        parsed.add_argument("--without", action="append", default=[])
+        given = parsed.parse_args(args)
+        extra = {apply.piece_named(words[0]): words[1:] for words in map(shlex.split, given.extra) if words}
+        rows = apply.lineup([given.stack], extra, [apply.piece_named(word) for word in given.without])
+        return {"lines": apply.plan(rows, given.repo.name)}
+    if name == "usage":
+        rows = usage.rows_for(Path(args[0]).resolve()) if args else []
+        plain = lambda row: {key: (value.isoformat() if hasattr(value, "isoformat") else value) for key, value in row.items()}  # noqa: E731
+        spent = lambda row: sum(int(row.get(key) or 0) for key in ("in", "write", "read", "out"))  # noqa: E731
+        return {"sessions": [plain(row) | {"start": plain(row)["began"], "tokens": spent(row)} for row in rows],
+                "weeks": [{"week": row["label"], "tokens": spent(row), "sessions": row.get("count", 0)} for row in usage.by_week(rows)],
+                "scoreboard": usage.scoreboard(rows) if rows else []}
+    raise SystemExit(f"REFUSED: there is no api {name!r}. They are: status, stacks, presets, pieces, programs, plan, usage")
+
+
+# ---------------------------------------------------------------- the guide that asks (ghm init)
+
+def ask_line(question: str, default: str = "") -> str:
+    answer = input(f"{question}{f' [{default}]' if default else ''}: ").strip()
+    return answer or default
+
+
+def pick(question: str, options: list[tuple[str, str]], default: int = 1) -> str:
+    """A numbered list, each option with what it means; the answer is a number or a name."""
+    print(question)
+    for at, (name, meaning) in enumerate(options, 1):
+        print(f"  {at}. {name}{'  (recommended)' if at == default else ''}\n     {meaning}")
+    names = [name for name, _ in options]
+    while True:
+        answer = ask_line("Type a number", str(default))
+        if answer in names:
+            return answer
+        if answer.isdigit() and 0 < int(answer) <= len(options):
+            return names[int(answer) - 1]
+        print(f"  {answer!r} is not one of them.")
+
+
+def init(argv: list) -> int:
+    """Asks what applyGHM and the starts need, one plain question at a time, says what it will do, then does it.
+    Every question has a flag, so a script or CI gives the answers instead (--yes skips the last question)."""
+    ap = argparse.ArgumentParser(prog="ghm init", description="Set up a folder for Claude sessions, step by step.")
+    ap.add_argument("folder", nargs="?", type=Path)
+    ap.add_argument("--kind", choices=[*KINDS, "existing"])
+    ap.add_argument("--purpose", default="")
+    ap.add_argument("--stack", default="")
+    ap.add_argument("--owner", default="")
+    ap.add_argument("--install-tools", action="store_true")
+    ap.add_argument("--yes", action="store_true")
+    given = ap.parse_args(argv)
+    apply = own_tools()[0]
+    asking = sys.stdin is not None and sys.stdin.isatty()
+    if not asking and not (given.folder and given.yes):
+        raise SystemExit('REFUSED: nobody is at a terminal to answer. Give the answers instead, for example:\n'
+                         '  ghm init <folder> --kind seed --purpose "<one sentence>" --stack knowing --yes')
+    if asking:
+        print("GithubMaster setup. Enter takes the answer in [brackets].\n")
+    folder = (given.folder or Path(ask_line("1. Which folder? A new one is made", str(Path.cwd())))).expanduser().resolve()
+    empty = not folder.exists() or not any(folder.iterdir())
+    kinds = [("seed", "small workspace, needs nothing afterwards: a README, a CLAUDE.md, guards"),
+             ("project", "a project with docs, tests and data folders laid out, and its stack applied"),
+             ("prototype", "a throwaway try: the folder and one file, no rules")]
+    kind = given.kind or ("existing" if not empty else pick("2. What kind of folder?", kinds) if asking else "seed")
+    if kind != "existing" and not empty:
+        raise SystemExit(f"REFUSED: {folder} already holds files, and a start needs a new or empty folder. "
+                         "Use --kind existing to put a stack on it.")
+    purpose = given.purpose or (ask_line("3. In one sentence, what is it for?") if kind != "existing" and asking else "")
+    if kind != "existing" and not purpose:
+        raise SystemExit('REFUSED: a start needs --purpose "<one sentence>".')
+    stack = given.stack
+    if not stack and kind in ("seed", "existing") and asking:
+        options = [("none", "no stack now: add one later with ghm apply")] + \
+                  [(name, apply.meant_for(name)) for name in apply.stacks_here() if name != "project"]
+        recommended = next((at for at, (name, _) in enumerate(options, 1) if name == ("knowing" if kind == "seed" else "lean")), 1)
+        stack = pick("4. Which stack of pieces?", options, recommended)
+    stack = "" if stack == "none" else stack
+    nobody = apply.settings_merge.owner() == apply.settings_merge.NOBODY
+    name = given.owner or (ask_line("5. What should sessions call you? Enter to skip") if nobody and asking else "")
+    tools = given.install_tools or (asking and ask_line("6. Install the programs the pieces need (rtk, graphify...)? y/n", "y")
+                                    .lower().startswith("y"))
+    steps = ([f"set the owner's name to {name!r}"] if name else []) + \
+            ([f"make a {kind} in {folder}"] if kind != "existing" else []) + \
+            ([f"apply the stack {stack!r} to {folder}"] if stack else []) + \
+            (["install the programs its pieces need"] if tools else []) + [f"track {folder} so `ghm update` keeps it current"]
+    print("This will:\n" + "".join(f"  - {step}\n" for step in steps))
+    if not given.yes and not ask_line("Go ahead? y/n", "y").lower().startswith("y"):
+        print("Stopped. Nothing was changed.")
+        return 1
+    if name:
+        apply.settings_merge.name_owner(name)
+    if kind != "existing":
+        code = run_tool(KINDS[kind], str(folder), "--purpose", purpose)
+        if code:
+            return code
+    if stack:
+        code = run_tool("applyGHM.py", str(folder), stack, *(["--install-tools"] if tools else []))
+        if code:
+            return code
+    elif tools and has_ghm(folder):
+        run_tool("readyGHM.py", str(folder), "--install-tools")
+    track(folder)
+    print(f"Done. Next: open {folder} in Claude Code. Check it any time with: ghm doctor {folder}")
+    return 0
+
+
+# ---------------------------------------------------------------- update, backups, uninstall
+
+def backup(repo: Path, paths: list[Path], why: str) -> Path | None:
+    """Every file named, as it is now, into ~/.githubmaster/backups/<folder>-<when>-<why>.zip. None when none exist."""
+    there = [path for path in paths if path.is_file()]
+    if not there:
+        return None
+    folder = DATA / "backups"
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / f"{Path(repo).name}-{time.strftime('%Y%m%d-%H%M%S')}-{why}.zip"
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as kept:
+        for path in there:
+            kept.write(path, path.relative_to(repo).as_posix())
+    return target
+
+
+def update(argv: list) -> int:
+    """GithubMaster made current where it is kept, then each tracked workspace's recorded stacks applied again."""
+    target = home()
+    if (target / ".git").exists():
+        print(f"updating the clone at {target}")
+        if subprocess.run(["git", "-C", str(target), "pull", "--ff-only"]).returncode:
+            raise SystemExit("STOPPED: git could not update the clone (local changes, or another branch). Nothing else was run.")
+    else:
+        uv = shutil.which("uv")
+        listed = subprocess.run([uv, "tool", "list"], capture_output=True, text=True).stdout if uv else ""
+        source = (DATA / "source.txt").read_text(encoding="utf-8").strip() if (DATA / "source.txt").is_file() else ""
+        command = ([uv, "tool", "install", "--force", "--reinstall", source] if source else [uv, "tool", "upgrade", "githubmaster"]) \
+            if "githubmaster" in listed else [sys.executable, "-m", "pip", "install", "--upgrade", source or "githubmaster"]
+        print("updating the package: " + " ".join(command))
+        if subprocess.run(command).returncode:
+            raise SystemExit("STOPPED: the package could not be updated. Nothing else was run.")
+        fresh = shutil.which("ghm")
+        if fresh and subprocess.run([fresh, "setup", "--force", "--quiet"]).returncode:
+            raise SystemExit("STOPPED: the new version could not be put in place (ghm setup).")
+    if "--no-apply" in argv:
+        return 0
+    bad = 0
+    for repo in tracked():
+        if not has_ghm(repo):
+            print(f"skipped {repo}: no stack or preset recorded there")
+            continue
+        saved = backup(repo, [repo / ".claude" / "settings.json", repo / ".claude" / "settings.local.json"], "update")
+        print(f"\n{repo}" + (f"  (settings saved in {saved})" if saved else ""))
+        bad += bool(run_tool("applyGHM.py", str(repo)))
+    print("UPDATE OK" if not bad else f"UPDATE: {bad} workspace(s) stopped; each says why above")
+    return 1 if bad else 0
+
+
+def stand_ins(folder: Path) -> str:
+    """PATH with a do-nothing stand-in, last, for each program the pieces run (rtk, graphify...). A piece's installer
+    refuses when its program is missing, but only looks for it; a rehearsal must write what the real install wrote
+    even on a PC that has since lost the program. A real program earlier on PATH still wins."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in own_tools()[2].PROGRAMS:
+        if name in ("python", "git"):
+            continue
+        (folder / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (folder / name).chmod(0o755)
+        (folder / f"{name}.bat").write_text("@exit /b 0\r\n", encoding="utf-8")
+    return os.environ.get("PATH", "") + os.pathsep + str(folder)
+
+
+def rehearse(repo: Path, folder: Path) -> str:
+    """Apply what the workspace recorded to an empty folder, so what GithubMaster writes there is known exactly.
+    Returns what a step that stopped said, '' when none did."""
+    subprocess.run(["git", "init", "-q", str(folder)], capture_output=True)
+    said, steps = [], []
+    if (repo / "config" / "stack.txt").is_file():
+        (folder / "config").mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(repo / "config" / "stack.txt", folder / "config" / "stack.txt")
+        steps.append([str(tool("applyGHM.py")), str(folder)])
+    record = repo / ".claude" / "preset.txt"
+    if record.is_file():
+        steps.append([str(tool("presets/presetGHM.py")), "apply", (record.read_text(encoding="utf-8").split() or [""])[0], str(folder)])
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as bin_dir:
+        env = {**os.environ, "PATH": stand_ins(Path(bin_dir))}
+        for step in steps:
+            done = subprocess.run([sys.executable, "-B", *step], capture_output=True, text=True, encoding="utf-8",
+                                  errors="replace", stdin=subprocess.DEVNULL, env=env)
+            if done.returncode:
+                said.append((done.stdout + done.stderr)[-400:])
+    return "\n".join(said)
+
+
+def read_json(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8-sig")) if path.is_file() else {}
+    except ValueError:
+        return {}
+
+
+def unwire(settings: dict, written: dict) -> tuple[dict, int]:
+    """settings less what the rehearsal wrote: its hook groups (one script is one hook: settings_merge.script), its
+    permission rules, its env values and plugin switches where they still hold the value it wrote."""
+    sys.path.insert(0, str(home() / "loadout"))
+    from settings_merge import script
+    taken = 0
+    theirs = {script(group) for groups in written.get("hooks", {}).values() for group in groups}
+    for event, groups in list(settings.get("hooks", {}).items()):
+        kept = [group for group in groups if script(group) not in theirs]
+        taken += len(groups) - len(kept)
+        if kept:
+            settings["hooks"][event] = kept
+        else:
+            del settings["hooks"][event]
+    for kind, rules in written.get("permissions", {}).items():
+        have = settings.get("permissions", {}).get(kind)
+        if isinstance(have, list) and isinstance(rules, list):
+            settings["permissions"][kind] = [rule for rule in have if rule not in rules]
+            taken += len(have) - len(settings["permissions"][kind])
+    for section in ("env", "enabledPlugins"):
+        for key, value in written.get(section, {}).items():
+            if settings.get(section, {}).get(key) == value:
+                del settings[section][key]
+                taken += 1
+    for section in ("hooks", "permissions", "env", "enabledPlugins"):
+        if isinstance(settings.get(section), dict) and not any(settings[section].values()):
+            del settings[section]
+    return settings, taken
+
+
+def uninstall(argv: list) -> int:
+    ap = argparse.ArgumentParser(prog="ghm uninstall", description="Take GithubMaster out of a workspace, or off this PC.")
+    ap.add_argument("repo", nargs="?", type=Path)
+    ap.add_argument("--self", dest="whole", action="store_true", help="GithubMaster off this PC, each tracked workspace first")
+    ap.add_argument("--yes", action="store_true", help="do it; without this, only show what would be done")
+    given = ap.parse_args(argv)
+    if given.whole:
+        bad = sum(bool(take_out(repo, given.yes)) for repo in tracked() if repo.is_dir() and has_ghm(repo))
+        if bad:
+            raise SystemExit("STOPPED: a workspace could not be cleaned (above). GithubMaster stays on this PC.")
+        if not given.yes:
+            print(f"WOULD ALSO remove {DATA} and the file-manager entries. Nothing was changed: add --yes to do it.")
+            return 0
+        shell_integration(["remove"])
+        if home() == DATA / "home":
+            shutil.rmtree(DATA, ignore_errors=True)
+        else:                              # a clone is the owner's own folder: only GithubMaster's notes about it go
+            for name in ("workspaces.txt", "home.txt", "token", "source.txt"):
+                (DATA / name).unlink(missing_ok=True)
+        print("GithubMaster's files are off this PC. Last step, the command itself:\n  uv tool uninstall githubmaster"
+              "\n  (or, if pip installed it: python -m pip uninstall githubmaster)")
+        return 0
+    if not given.repo:
+        raise SystemExit("REFUSED: name the workspace: ghm uninstall <repo> [--yes], or ghm uninstall --self")
+    return take_out(given.repo.resolve(), given.yes)
+
+
+def take_out(repo: Path, really: bool) -> int:
+    """One workspace: rehearse, then take out what the rehearsal wrote and nothing else (the docstring)."""
+    if not has_ghm(repo):
+        print(f"{repo}: GithubMaster recorded nothing here (no config/stack.txt, no .claude/preset.txt). Nothing to do.")
+        return 0
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        folder = Path(tmp) / repo.name
+        folder.mkdir()
+        trouble = rehearse(repo, folder)
+        written = {path.relative_to(folder).as_posix(): path.read_bytes() for path in folder.rglob("*")
+                   if path.is_file() and ".git" not in path.relative_to(folder).parts}
+        settings_written = {name: read_json(folder / name) for name in (".claude/settings.json", ".claude/settings.local.json")}
+        mcp_written = read_json(folder / ".mcp.json").get("mcpServers", {})
+        hooks_path = subprocess.run(["git", "-C", str(folder), "config", "--get", "core.hooksPath"], capture_output=True,
+                                    text=True).stdout.strip()
+    delete, edit, kept, changes = [], {}, [], []
+    for rel, content in sorted(written.items()):
+        path = repo / rel
+        if rel in settings_written or rel == ".mcp.json" or not path.is_file():
+            continue
+        if rel in ("config/stack.txt", ".claude/preset.txt") or path.read_bytes() == content:
+            delete.append(path)
+        elif rel in LISTS:
+            theirs = set(content.decode("utf-8", "replace").splitlines())
+            lines = path.read_text(encoding="utf-8").splitlines()
+            edit[path] = "".join(line + "\n" for line in lines if line not in theirs or not line.strip())
+            changes.append(f"lines GithubMaster added taken out of {rel}")
+        else:
+            kept.append(rel)
+    for name, wrote in settings_written.items():
+        path = repo / name
+        if path.is_file() and wrote:
+            settings, taken = unwire(read_json(path), wrote)
+            if taken:
+                edit[path] = json.dumps(settings, indent=2) + "\n"
+                changes.append(f"{taken} hook groups, rules and settings GithubMaster wrote taken out of {name}")
+    if mcp_written and (repo / ".mcp.json").is_file():
+        servers = read_json(repo / ".mcp.json")
+        gone = [key for key in mcp_written if key in servers.get("mcpServers", {})]
+        for key in gone:
+            del servers["mcpServers"][key]
+        if gone:
+            edit[repo / ".mcp.json"] = json.dumps(servers, indent=2) + "\n"
+            changes.append(f"MCP servers {', '.join(gone)} taken out of .mcp.json")
+    print(f"{repo}:")
+    print("".join(f"  delete  {path.relative_to(repo).as_posix()}\n" for path in delete), end="")
+    print("".join(f"  edit    {line}\n" for line in changes), end="")
+    print("".join(f"  keep    {rel} (changed since GithubMaster wrote it: yours to look at)\n" for rel in kept), end="")
+    if hooks_path:
+        print(f"  git     core.hooksPath ({hooks_path}) unset")
+    if trouble:
+        print(f"  note    the rehearsal stopped early, so some pieces may be left: {trouble.strip()[:300]}")
+    if not really:
+        print("WOULD DO the above. Nothing was changed: add --yes to do it.")
+        return 0
+    saved = backup(repo, delete + list(edit), "uninstall")
+    for path in delete:
+        path.unlink()
+    for path, text in edit.items():
+        path.write_text(text, encoding="utf-8")
+    if hooks_path and subprocess.run(["git", "-C", str(repo), "config", "--get", "core.hooksPath"], capture_output=True,
+                                     text=True).stdout.strip() == hooks_path:
+        subprocess.run(["git", "-C", str(repo), "config", "--unset", "core.hooksPath"])
+    for path in sorted({p.parent for p in delete}, key=lambda p: len(p.parts), reverse=True):
+        while path != repo and path.is_dir() and not any(path.iterdir()):
+            path.rmdir()
+            path = path.parent
+    untrack(repo)
+    print(f"UNINSTALLED from {repo}." + (f" Everything changed is saved in {saved}" if saved else ""))
+    return 0
+
+
+# ---------------------------------------------------------------- the dashboard (ghm serve)
+
+def token() -> str:
+    """The dashboard's key: made once, kept in ~/.githubmaster/token, sent with every API call."""
+    path = DATA / "token"
+    if not path.is_file():
+        DATA.mkdir(parents=True, exist_ok=True)
+        path.write_text(secrets.token_urlsafe(18), encoding="utf-8")
+        if os.name != "nt":
+            path.chmod(0o600)
+    return path.read_text(encoding="utf-8").strip()
+
+
+def serve(argv: list) -> int:
+    """apps/ui at / and the api at /api/<name>; POST /api/run runs one of SERVED. Every /api call needs the token."""
+    import http.server
+    import socket
+    import urllib.parse
+
+    ap = argparse.ArgumentParser(prog="ghm serve")
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--lan", action="store_true", help="reachable from a phone on the same network (needs the token)")
+    given = ap.parse_args(argv)
+    ui, key = home() / "apps" / "ui", token()
+    if not ui.is_dir():
+        raise SystemExit(f"REFUSED: the dashboard is not in {ui}. Run: ghm update")
+
+    class Door(http.server.SimpleHTTPRequestHandler):
+        extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".webmanifest": "application/manifest+json",
+                          ".svg": "image/svg+xml", ".js": "text/javascript", ".css": "text/css"}
+
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, directory=str(ui), **kwargs)
+
+        def end_headers(self):                # the service worker and the page are never kept stale by the browser
+            if self.path.split("?")[0] in ("/", "/index.html", "/sw.js"):
+                self.send_header("Cache-Control", "no-cache")
+            super().end_headers()
+
+        # quiet: the terminal shows the address, not every request. http.server names this method; bound, not defined
+        log_message = staticmethod(lambda *_: None)
+
+        def answer(self, code: int, body: object) -> None:
+            data = json.dumps(body, default=str).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def allowed(self, query: dict) -> bool:
+            given_key = self.headers.get("X-GHM-Token") or (query.get("token") or [""])[0]
+            return secrets.compare_digest(given_key, key)
+
+        def do_GET(self):
+            url = urllib.parse.urlparse(self.path)
+            if not url.path.startswith("/api/"):
+                return super().do_GET()
+            query = urllib.parse.parse_qs(url.query)
+            if not self.allowed(query):
+                return self.answer(401, {"error": "the token is missing or wrong: open the address ghm serve printed"})
+            try:
+                self.answer(200, api(url.path[5:], query.get("arg", [])))
+            except (Exception, SystemExit) as error:
+                self.answer(400, {"error": str(error)})
+
+        def run_served(self):
+            """POST: one of SERVED, run as ghm would."""
+            url = urllib.parse.urlparse(self.path)
+            if url.path != "/api/run":
+                return self.answer(404, {"error": "not found"})
+            if not self.allowed(urllib.parse.parse_qs(url.query)):
+                return self.answer(401, {"error": "the token is missing or wrong"})
+            try:
+                words = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}").get("args", [])
+            except (ValueError, AttributeError):
+                words = []
+            if not isinstance(words, list) or not words or words[0] not in SERVED or not all(isinstance(w, str) for w in words):
+                return self.answer(400, {"error": f"the dashboard may run only: {', '.join(sorted(SERVED))}"})
+            done = subprocess.run([sys.executable, "-B", str(LOADOUT / "ghmGHM.py"), *words], capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=3600)
+            self.answer(200, {"code": done.returncode, "output": done.stdout + done.stderr})
+
+        do_POST = run_served                  # the name http.server calls for a POST
+
+    server = http.server.ThreadingHTTPServer(("0.0.0.0" if given.lan else "127.0.0.1", given.port), Door)
+    where = "127.0.0.1"
+    if given.lan:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            try:
+                probe.connect(("10.255.255.255", 1))           # no packet is sent: it only picks this PC's LAN address
+                where = probe.getsockname()[0]
+            except OSError:
+                pass
+        print("LAN mode: anyone on this network who has the address below can run GithubMaster here. Keep it private.")
+    print(f"GithubMaster dashboard: http://{where}:{given.port}/?token={key}\nCtrl+C stops it.", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+# ---------------------------------------------------------------- the file managers, setup
+
+def ghm_command() -> list[str]:
+    """How another program starts ghm on this PC: `ghm` on PATH, else this python and home's ghmGHM.py."""
+    found = shutil.which("ghm")
+    return [found] if found else [sys.executable, str(tool("ghmGHM.py"))]
+
+
+def shell_integration(argv: list) -> int:
+    """`Make GHM workspace` on a folder: Explorer (the registry, this user only), Finder (an app osacompile makes in
+    ~/Applications: drop a folder on it, or put it in Finder's toolbar), Nautilus, Nemo and Dolphin (their per-user
+    script folders). Each opens a terminal running `ghm init <that folder>`. remove takes every one of them out."""
+    action = (argv or ["install"])[0]
+    command = subprocess.list2cmdline(ghm_command()) if os.name == "nt" else shlex.join(ghm_command())
+    label, done = "Make GHM workspace", []
+    if os.name == "nt":
+        import winreg
+        for base in (r"Software\Classes\Directory\shell\GithubMaster", r"Software\Classes\Directory\Background\shell\GithubMaster"):
+            target = "%V" if "Background" in base else "%1"
+            if action == "remove":
+                for sub in (base + r"\command", base):
+                    try:
+                        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, sub)
+                    except OSError:
+                        pass
+                continue
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, base) as key:
+                winreg.SetValueEx(key, "", 0, winreg.REG_SZ, label)
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, base + r"\command") as key:
+                winreg.SetValueEx(key, "", 0, winreg.REG_SZ, f'cmd.exe /k {command} init "{target}"')
+        done.append("Explorer: right-click a folder, or inside one (Windows 11: Show more options)")
+    elif sys.platform == "darwin":
+        app = Path.home() / "Applications" / f"{label}.app"
+        if action == "remove":
+            shutil.rmtree(app, ignore_errors=True)
+        elif shutil.which("osacompile"):
+            run = f'tell application "Terminal" to do script "{command} init " & quoted form of '
+            script = (f"on open dropped\nrepeat with one in dropped\n{run}POSIX path of one\nend repeat\n"
+                      'activate application "Terminal"\nend open\n'
+                      'on run\ntell application "Finder" to set here to POSIX path of (target of front window as alias)\n'
+                      f'{run}here\nactivate application "Terminal"\nend run\n')
+            app.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["osacompile", "-o", str(app), "-e", script], check=True)
+            done.append(f"Finder: {app} (drop a folder on it, or Cmd-drag it into a Finder window's toolbar)")
+    else:
+        opener = ('for t in x-terminal-emulator gnome-terminal konsole xfce4-terminal xterm; do command -v "$t" >/dev/null && break; '
+                  f'done\n[ "$t" = gnome-terminal ] && exec "$t" -- {command} init "$d"\nexec "$t" -e {command} init "$d"\n')
+        files = {
+            Path.home() / ".local/share/nautilus/scripts" / label:
+                '#!/bin/sh\nd="$(printf %s "$NAUTILUS_SCRIPT_SELECTED_FILE_PATHS" | head -n 1)"\n[ -d "$d" ] || d="$(pwd)"\n' + opener,
+            Path.home() / ".local/share/nemo/actions/githubmaster.nemo_action":
+                f"[Nemo Action]\nName={label}\nExec=sh -c 'd=\"%F\"; {opener.replace(chr(10), '; ')}'\nSelection=any\nExtensions=dir;\n",
+            Path.home() / ".local/share/kio/servicemenus/githubmaster.desktop":
+                "[Desktop Entry]\nType=Service\nMimeType=inode/directory;\nActions=ghm;\nX-KDE-ServiceTypes=KonqPopupMenu/Plugin\n\n"
+                f"[Desktop Action ghm]\nName={label}\nExec=konsole -e {command} init %f\n",
+        }
+        for path, text in files.items():
+            if action == "remove":
+                path.unlink(missing_ok=True)
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+            path.chmod(0o755)
+            done.append(str(path))
+    print("taken out of the file managers" if action == "remove" else "\n".join(["added:", *("  " + line for line in done)]))
+    return 0
+
+
+def python_ok(name: str = "python") -> str:
+    """'' when `python` (what every hook runs) is a real python 3.11 or newer, else what is wrong."""
+    found = shutil.which(name)
+    if not found:
+        return f"`{name}` is not on PATH, and every hook runs `{name}`"
+    done = subprocess.run([found, "-c", "import sys; print(sys.version_info >= (3, 11))"], capture_output=True, text=True)
+    return "" if done.stdout.strip() == "True" else f"`{name}` at {found} is not python 3.11 or newer (a Store stub, or too old)"
+
+
+def setup(argv: list) -> int:
+    """What the installers run after the package is in: home put in place (or pointed at a clone with --link),
+    python checked, and what to type next."""
+    quiet = "--quiet" in argv
+    if "--link" in argv:
+        DATA.mkdir(parents=True, exist_ok=True)
+        (DATA / "home.txt").write_text(SOURCE.as_posix() + "\n", encoding="utf-8")
+    if "--source" in argv and argv.index("--source") + 1 < len(argv):
+        DATA.mkdir(parents=True, exist_ok=True)
+        (DATA / "source.txt").write_text(argv[argv.index("--source") + 1] + "\n", encoding="utf-8")
+    target = keep_home(force="--force" in argv)
+    wrong = python_ok()
+    if not quiet:
+        print(f"GithubMaster {__version__} is kept at {target}")
+        print(f"  ! {wrong}. Fix: uv python install 3.12 --default   (then open a new terminal)" if wrong else "  python: ready")
+        print("Next:\n  ghm init            set up a folder, step by step\n  ghm ready --all     the programs the pieces run")
+    return 1 if wrong and "--strict" in argv else 0
+
+
+# ---------------------------------------------------------------- the door
+
+def main(argv: list | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["--selftest"]:
+        return selftest()
+    if argv[:1] in ([], ["-h"], ["--help"], ["help"]):
+        print(__doc__.split("\n\nWhere GithubMaster lives")[0])
+        return 0
+    word, rest = argv[0], argv[1:]
+    if word in ("version", "--version"):
+        print(f"githubmaster {__version__}")
+        return 0
+    if word == "setup":
+        return setup(rest)
+    handed = handed_over(argv)
+    if handed is not None:
+        return handed
+    if word == "where":
+        print(home().as_posix())
+        return 0
+    if word == "api":
+        try:
+            print(json.dumps(api(rest[0] if rest else "", rest[1:]), default=str))
+            return 0
+        except (Exception, SystemExit) as error:
+            print(json.dumps({"error": str(error)}))
+            return 1
+    passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "preset": "presets/presetGHM.py"}
+    if word in passing:
+        if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
+            own_tools()[2].fresh_path()                      # in the registry only, until a new terminal
+        code = run_tool(passing[word], *(rest or ([str(Path.cwd())] if word == "doctor" else [])))
+        if word == "apply" and not code and rest and not rest[0].startswith("-") and "--plan" not in rest:
+            track(Path(rest[0]))
+        return code
+    if word == "plan":
+        return run_tool("applyGHM.py", *rest, "--plan")
+    if word == "ready":
+        if "--all" in rest:
+            ready = own_tools()[2]
+            gaps = {key: ["--all"] for key in ready.PROGRAMS if not ready.there(key)}
+            if gaps and "--install-tools" in rest:
+                print("\n".join(ready.install(gaps)))
+                gaps = {key: users for key, users in gaps.items() if not ready.there(key)}
+            ready.ME = "ghm ready"               # the fix line names the command typed, not readyGHM.py
+            ready.shout(gaps, "--all")
+            print("ALL READY" if not gaps else f"NOT READY: {', '.join(gaps)}")
+            return 1 if gaps else 0
+        return run_tool("readyGHM.py", *(rest if rest and not rest[0].startswith("-") else [str(Path.cwd()), *rest]))
+    if word == "owner" and rest:
+        return run_tool("applyGHM.py", "--owner", " ".join(rest))
+    if word == "new" and len(rest) > 1 and rest[0] in KINDS:
+        code = run_tool(KINDS[rest[0]], *rest[1:])
+        if not code:
+            track(Path(rest[1]))
+        return code
+    if word in ("track", "untrack") and rest:
+        (track if word == "track" else untrack)(Path(rest[0]))
+        print(f"{word}ed {Path(rest[0]).resolve()}")
+        return 0
+    if word == "list":
+        print("".join(f"{'ok  ' if path.is_dir() else 'GONE'} {path}\n" for path in tracked()) or "no workspace tracked yet: ghm init")
+        return 0
+    if word == "run" and rest[:1] == ["bench"]:
+        bench = home() / "workshop" / "bench" / "benchGHM.py"
+        if not bench.is_file():
+            raise SystemExit("REFUSED: the bench comes with a clone of GithubMaster, not with the package.")
+        return subprocess.run([sys.executable, "-B", str(bench), *rest[1:]]).returncode
+    doors = {"init": init, "update": update, "uninstall": uninstall, "serve": serve, "shell-integration": shell_integration}
+    if word in doors:
+        return doors[word](rest)
+    raise SystemExit(f"REFUSED: {word!r} is not a ghm command. `ghm help` lists them.")
+
+
+def selftest() -> int:
+    """In a throwaway data folder: a clone is its own home; the api answers; init with its flags puts a stack on a
+    folder and tracks it; uninstall without --yes changes nothing; with --yes it takes out the stack's hooks and record,
+    keeps the owner's own file and a hook file the owner changed, saves a backup, and untracks the folder."""
+    global DATA
+    import contextlib
+    import io
+
+    problems, real = [], DATA
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        DATA = Path(tmp) / "data"
+        os.environ["GHM_HOME"] = str(Path(tmp) / "another-pc" / "GithubMaster")
+        os.environ["GHM_OWNER"] = "Zed"
+        try:
+            if home() != SOURCE:
+                problems.append(f"a GHM_HOME that does not exist here was trusted: {home()}")
+            os.environ.pop("GHM_HOME", None)
+            if home() != SOURCE:
+                problems.append(f"a clone is not its own home: {home()}")
+            if not any(row["name"] == "lean" and row["pieces"] for row in api("stacks", [])):
+                problems.append("api stacks did not list lean with its pieces")
+            if not any(row["name"] == "git" for row in api("programs", [])):
+                problems.append("api programs did not list git")
+            repo = Path(tmp) / "ws"
+            repo.mkdir()
+            subprocess.run(["git", "init", "-q", str(repo)], capture_output=True)
+            # lean's rtk.base refuses without rtk on PATH: a PC or CI runner without it gets stand_ins
+            path_before = os.environ.get("PATH", "")
+            os.environ["PATH"] = stand_ins(Path(tmp) / "bin")
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = init([str(repo), "--kind", "existing", "--stack", "lean", "--yes"])
+            os.environ["PATH"] = path_before
+            if code or repo.resolve() not in tracked() or not (repo / ".claude" / "settings.json").is_file():
+                problems.append("init --kind existing --stack lean --yes did not apply the stack and track the folder")
+            if workspace_state(repo)["stacks"] != ["lean"]:
+                problems.append(f"api status did not read the stack: {workspace_state(repo)['stacks']}")
+            mine = repo / "notes.md"
+            mine.write_text("the owner's own file\n", encoding="utf-8")
+            files = lambda: sorted(p.relative_to(repo).as_posix() for p in repo.rglob("*") if p.is_file() and ".git" not in p.parts)  # noqa: E731
+            before = files()
+            with contextlib.redirect_stdout(io.StringIO()):
+                take_out(repo, False)
+            if files() != before:
+                problems.append("uninstall without --yes changed the workspace")
+            hook_copy = next(iter(sorted((repo / ".claude" / "hooks").glob("*.py"))), None)
+            if hook_copy:
+                hook_copy.write_text(hook_copy.read_text(encoding="utf-8") + "# the owner's edit\n", encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                take_out(repo, True)
+            settings = read_json(repo / ".claude" / "settings.json")
+            if settings.get("hooks") or (repo / "config" / "stack.txt").exists() or not mine.is_file():
+                problems.append(f"uninstall --yes left hooks or the record, or took the owner's file: {settings.get('hooks')}")
+            if hook_copy and not hook_copy.is_file():
+                problems.append("uninstall took out a hook file the owner had changed")
+            if not any((DATA / "backups").glob("ws-*-uninstall.zip")):
+                problems.append("uninstall saved no backup")
+            if repo.resolve() in tracked():
+                problems.append("uninstall left the workspace tracked")
+        finally:
+            DATA = real
+            os.environ.pop("GHM_OWNER", None)
+    for line in problems:
+        print("  " + line, file=sys.stderr)
+    print("GHM " + ("FAILED" if problems else "OK"))
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.exit(main())

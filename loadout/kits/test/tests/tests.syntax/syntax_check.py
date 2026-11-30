@@ -43,7 +43,8 @@ def problem(path: Path) -> str:
             tomllib.loads(text)
         elif kind in (".js", ".mjs", ".cjs", ".sh", ".bash"):
             program = ["node", "--check"] if kind.endswith("js") else ["bash", "-n"]
-            if not shutil.which(program[0]):
+            program[0] = shutil.which(program[0]) or ""      # as PATH says: Windows itself runs System32's WSL bash first
+            if not program[0]:
                 return ""
             done = subprocess.run([*program, str(path)], capture_output=True, text=True, timeout=SECONDS,
                                   encoding="utf-8", errors="replace")
