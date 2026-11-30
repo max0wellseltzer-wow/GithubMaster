@@ -1,24 +1,13 @@
 # GithubMaster's proof on every push and pull request: on Windows, macOS and Linux, on every Python it supports,
 # the repo's own checks pass, the package builds, the one-line installer installs it into a clean home, and `ghm`
 # then sets up a workspace, checks it and takes itself out again. The apps are built too.
-#
-# Kept inside GitHub's free minutes for a private repo (2,000 a month; macOS minutes count 10x, Windows 2x):
-# a pull request runs Linux only, on the oldest and newest Python. The full run (every system, every Python)
-# is started by hand: Actions tab, "ci", "Run workflow", tick "full". Max, 2026-11-30: "do 2".
 name: ci
 
 on:
+  push:
+    branches: [master]
   pull_request:
   workflow_dispatch:
-    inputs:
-      full:
-        description: "every system (Windows, macOS, Linux) and every Python: Mac minutes count 10x"
-        type: boolean
-        default: false
-
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -30,8 +19,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.full && '["ubuntu-latest", "macos-latest", "windows-latest"]' || '["ubuntu-latest"]') }}
-        python: ${{ fromJSON(inputs.full && '["3.11", "3.12", "3.13", "3.14"]' || '["3.11", "3.14"]') }}
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -63,7 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.full && '["ubuntu-latest", "macos-latest", "windows-latest"]' || '["ubuntu-latest"]') }}
+        os: [ubuntu-latest, macos-latest, windows-latest]
     defaults:
       run:
         shell: bash
@@ -99,7 +88,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.full && '["ubuntu-latest", "macos-latest", "windows-latest"]' || '["ubuntu-latest"]') }}
+        os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
