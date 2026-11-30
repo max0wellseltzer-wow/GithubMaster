@@ -75,7 +75,7 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `safe` | on top of any: secrets, huge files, a push to main and env dumps refused; conflict markers and an unbacked "tests pass" sent back; an undo ring for every edit |
 | `plain` | on top of any: plain words (numbered steps, coined words explained, a slower answer when stuck) and at start what arrived, where work stopped, what failed last |
 | `top5` | on top of any: Max's top 5 savers (unused tool schemas denied, a cache-breaking start hook named, a predicted output said in two words, tests and a syntax check after each edit, what searches did not find). Opt-in |
-| `orbit` | on top of any: pieces built beside 7 others (hook errors hookkit swallowed named at start, a session that keeps apologizing sent back, a claimed file that does not exist sent back, the way back said after a command that throws work away, why some lines exist) |
+| `orbit` | on top of any: pieces built beside 7 others (hook errors hookkit swallowed named at start, a session that keeps apologizing sent back, a claimed file that does not exist sent back, the way back said after a command that throws work away, why some lines exist; a question left unanswered sent back, 5 silent minutes broken, a slow command sent to the background, `__pycache__` swept, a plugin's rebuild named) |
 
 Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 
@@ -123,9 +123,16 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `workshop/bench/benchGHM.py` | proves every pair of pieces and every stack, and measures what a stack costs |
 | `workshop/bench/armsGHM.py` | ranks bench arms by cost, from `usage.txt`: an arm wins only if every one of its runs was right; reads only |
 | `workshop/bench/evolveGHM.py` | the loop that improves a piece: write a bet (what failed, why, the fix, which questions it fixes and risks) before the edit; the next bench run settles it as EFFECTIVE, PARTLY, MIXED, HARMFUL or NO EFFECT and says keep or roll back. Bets in `workshop/bench/changes.txt` |
-| `workshop/bench/checkupGHM.py` | 33 checks on GithubMaster's own parts and whole; the doctor runs them here |
+| `workshop/bench/checkupGHM.py` | 34 checks on GithubMaster's own parts and whole; the doctor runs them here |
 | `workshop/vaults/sources/distillGHM.py` | distills a transcript or article into a short note |
 | `loadout/mirrorGHM.py` | applyGHM turned around: `unapply` a piece (plan first, `--yes` to do it), `adopt` a hand-wired workspace, `diff` two, `explain` its hooks in plain words, `badge`, a preset's `card`, check a new piece's `name`, `catalog` every piece as JSON |
+
+## The law and the next run
+
+`CONSTITUTION.md` writes down what GithubMaster holds true, 17 articles, each with the file and name in the code that
+holds it. The checkup's 30th check reads it: a holder renamed or deleted, an article with none, or a false tally is a
+fault. `workshop/bench/nextGHM.py` reads usage.txt and says which bench run to buy next: per exam sheet, the leader,
+how sure, the risk of stopping now, which verdicts rest on pieces changed since, and the runs worth most per dollar.
 
 ## The kinds in `loadout/`
 
@@ -157,9 +164,9 @@ A piece is found by its name alone (`rtk.base`), so a stack or workspace that re
 | `kits/find/` | read less to find things | fractal, graphify, index, reads, recall, route, gravity, orphans, entropy, words, recent, firstlook, coupling |
 | `kits/shrink/` | shorter output and replies | rtk, trim, caveman, ansi, trace, json |
 | `kits/remember/` | state across clears and sessions | memory, packet, savepoint, compact, shutdown, obsidian, templates, capsule, prompts, decide, recipe, tombstone, undo, rescue |
-| `kits/limit/` | what a session may spend or use | budget, cache, deny, goal, plugins, tools, skills, subagents, run, dry, wip, scope, timebox, breath |
+| `kits/limit/` | what a session may spend or use | budget, cache, deny, goal, plugins, tools, skills, subagents, run, dry, wip, scope, timebox, breath, slow |
 | `kits/test/` | tests, bug hunting, run records | tests, lift, bisect, ledger, stop, mutate, twice, golden, chaos |
-| `kits/watch/` | the repo across time: what arrived, hotspots, age, rhythm, reverts, the week, the owner's mood, the session's own mood, hook errors swallowed | watch |
+| `kits/watch/` | the repo across time: what arrived, hotspots, age, rhythm, reverts, the week, the owner's mood, the session's own mood, hook errors swallowed, minutes of silence | watch |
 | `kits/guide/` | plain words for the owner: steps, coined words, why a file exists, why some lines exist | guide |
 | `kits/mirror/` | this workspace's rules shown to agents that are not Claude | mirror |
 
@@ -199,12 +206,13 @@ response is shut down there and Max is shown why.
 ## Installing
 
 Four plugins carry pieces as hooks into any repo (no fixed context cost: a hook adds text only when it has something to say). Each piece is in one plugin only, so any mix
-installs without a hook running twice. From this private repo:
+installs without a hook running twice. From this private repo, add the marketplace once, then install any of them:
 
-    /plugin install ghm-lean --marketplace max0wellseltzer-wow/GithubMaster     # savers and the orbit checks
-    /plugin install ghm-guard --marketplace max0wellseltzer-wow/GithubMaster    # guards, limits, the way back
-    /plugin install ghm-find --marketplace max0wellseltzer-wow/GithubMaster     # no reread or search paid twice
-    /plugin install ghm-guide --marketplace max0wellseltzer-wow/GithubMaster    # goal, time box, picked up where left
+    /plugin marketplace add max0wellseltzer-wow/GithubMaster
+    /plugin install ghm-lean@githubmaster   # savers and the orbit checks
+    /plugin install ghm-guard@githubmaster  # guards, limits, the way back
+    /plugin install ghm-find@githubmaster   # no reread or search paid twice
+    /plugin install ghm-guide@githubmaster  # goal, time box, picked up where left
 
 A repo that has a piece installed runs its own copy; the plugin's hook for it stands aside.
 

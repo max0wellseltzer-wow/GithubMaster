@@ -20,6 +20,16 @@ import sys
 import time
 from pathlib import Path
 
+# The files a tool call writes, shell writes included: kits/hookkit.py, beside this script (the installer copies it)
+# or in the source tree. Without it (an install older than 2026-11-30), the editing tools only.
+sys.path[:0] = [str(Path(__file__).resolve().parent)] + [str(p / "kits") for p in Path(__file__).resolve().parents
+                                                         if p.name == "loadout"][:1]
+try:
+    from hookkit import block_writes as _writes
+except ImportError:
+    _writes = lambda block: [str((block.get("input") or {}).get("file_path"))] * bool(  # noqa: E731
+        block.get("name") in ("Edit", "Write", "MultiEdit", "NotebookEdit") and (block.get("input") or {}).get("file_path"))
+
 MATCH, KEEP, SIZE = 0.34, 300, 900
 TESTS = re.compile(r"\b(pytest|unittest|tox|nox|npm (run )?test|yarn test|pnpm test|go test|cargo test|check\.py|make test)\b")
 PASSED, FAILED = re.compile(r"\b\d+ passed\b|\bOK\b|\bPASS\b|ok\s+\S+\s+\d"), re.compile(r"\b\d+ (failed|errors?)\b|\bFAILED\b|\bFAIL\b")
@@ -62,9 +72,8 @@ def steps_of(path: str | None) -> dict:
                 asked, edited, commands, tests = block["text"], [], [], []
             elif block.get("type") == "tool_use":
                 given = block.get("input") or {}
-                if block.get("name") in ("Edit", "Write", "NotebookEdit") and given.get("file_path") not in edited:
-                    edited.append(str(given.get("file_path")))
-                elif block.get("name") in ("Bash", "PowerShell"):
+                edited.extend(name for name in _writes(block) if name not in edited)
+                if block.get("name") in ("Bash", "PowerShell"):
                     command = str(given.get("command") or "").strip()
                     calls[block.get("id")] = command
                     if command and command not in commands:

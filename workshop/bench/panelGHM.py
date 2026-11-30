@@ -63,6 +63,11 @@ PIECE = {
     "chaos.env": [9],             # finds what a command quietly depends on: time zone, locale, cwd
     "claims.tests": [9],          # 'tests pass' is not said without a test run after the last edit
     "claims.files": [9],          # "I created x" is not said about a file that does not exist
+    "claims.answers": [9],        # a question the owner asked this turn that no reply touched is sent back
+    "docs.commands": [9],         # a command written in a .md file is run-checked the moment the file is written
+    "review.diff": [9],           # 20 or more lines changed since the last independent review: sent back once for one
+    "sweep.hookfiles": [],        # files hooks write under .claude/ are kept out of git status: housekeeping, not a slot
+    "sweep.pycache": [],          # __pycache__ folders a Python command left are removed: housekeeping, not a slot
     "conflict.markers": [9],      # no merge-conflict marker left in a tracked file
     "logs.append": [9],           # an append-only file (a bench log) never loses a line it had at HEAD
     "golden.snap": [9],           # golden snapshots of a command's output, rechecked before a session ends
@@ -86,6 +91,7 @@ PIECE = {
     "secrets.write": [],          # refuses a file edit that would put a secret in the repo; a safety, not a slot
     "undo.edit": [],              # copies a file aside before every Write or Edit: an undo, not a slot
     "rescue.reflog": [],          # after a command that throws work away, the way back is said: a safety, not a slot
+    "cut.ask": [],                # a cutting edit is refused once, then put to the owner: a safety, not a slot
     # kits/find/: locate and read less
     "fractal.base": [2],          # one small card at every scale: a question costs cards, not files
     "fractal.herdr": [2],         # one subtree out, one card back: a helper reads one subtree
@@ -163,11 +169,13 @@ PIECE = {
     "timebox.minutes": [11, 12],  # `timebox: <minutes>` limits a session's time, then every prompt says wrap up
     "plugins.lean": [1],          # switches off plugins a repo has no use for: their skill lists stop loading
     "plugins.on": [],             # switches plugins on; the slot depends on the plugin, see PLUGIN below
+    "plugins.drift": [],          # an edit to a plugin's source says which plugin to rebuild: a setup fault, not a slot
     "run.lean": [8],              # a headless run that starts small: the cheap model does the step
     "skills.base": [1],           # SessionStart hook for skills: the listing is kept small
     "skills.cap": [2],            # a skill's body small enough to read whole
     "skills.forced": [7],         # the forced saving languages' rules, every session
     "skills.harness": [1],        # one harness on a workspace, costing nothing until needed
+    "slow.background": [4],       # a shell command slow here before is sent to the background: no cut-off retry turn
     "skills.lang": [7],           # the saving languages become skills a session can use by name
     "skills.shelf": [1],          # takes skills a repo never uses out of the listing
     "skills.skeleton": [1, 7],    # the Skeleton output style: the long built-in instructions out, five rules in
@@ -184,7 +192,7 @@ PIECE = {
     "compact.probe": [10],        # what a session cannot recall after a compaction or /clear
     "compact.rejected": [6],      # ideas turned down, kept through compaction and /clear
     "compact.seal": [10],         # one line telling the owner to /clear at a mark
-    "compact.window": [10],       # compacts a long conversation near 270,000 tokens
+    "compact.window": [10],       # compacts a long conversation near 288,000 tokens (window 333,000)
     # kits/remember/memory: long-term memory, loaded at start
     "memory.base": [6],           # one dated note per thing remembered
     "memory.changelog": [6],      # a memory file with what is true now and every change
@@ -210,6 +218,8 @@ PIECE = {
     "templates.base": [],         # note templates: a form for notes, not a carried memory
     "capsule.date": [6],          # a dated note left for a later session, shown on or after its date
     "decide.log": [6],            # 'decide: <text>' appends a dated line; new sessions see the last five
+    "owner.todo": [6],            # what the session asked the owner to do is kept and shown again in later sessions
+    "memory.fractal": [6, 10],    # the owner's rulings kept at four sizes, said again at spaced turns, given back after a compaction
     "prompts.log": [6],           # the last 30 prompts kept; the last three are given back after /clear
     "recipe.bash": [6],           # each shell command that succeeded, kept so a session can be replayed as a script
     "mirror.agents": [],          # the workspace's rules as a block for other agents' AGENTS.md: a view, not a slot
@@ -253,6 +263,9 @@ PIECE = {
     "tests.prefetch": [4],        # failing lines and their files handed over at start: no turns spent finding them
     "tests.syntax": [4, 9],       # an unparsable file is said at once, in the same turn
     "tests.lastfail": [4],        # the tests that failed last run handed over at start: no turns spent finding them
+    "tests.flaky": [4],           # a failed test run is run once more: a flaky failure is not chased for turns
+    "tests.near": [4],            # a Python file read names its tests once: no turns spent finding them
+    "deep.check": [9],            # at a stop, the tests of changed Python files run twice and against flipped operators
     "guide.steps": [4],           # a how-to prompt is told to answer in exact numbered steps: no back-and-forth
     "guide.terms": [4],           # README-defined words are explained when a prompt uses them: no question turn
     "situations.router": [4],     # the one short harness that fits each prompt, given once
@@ -268,6 +281,9 @@ PIECE = {
     "watch.timeline": [],         # commit timeline on demand: a report for the owner, no hook
     "watch.selfmood": [4],        # a session that keeps apologizing is sent back once to change approach
     "watch.swallowed": [],        # names at start the hooks whose errors hookkit swallowed: a report, no slot
+    "watch.ci": [4],              # at start, why CI failed on this commit, in one line: no turns spent finding it
+    "watch.merge": [9],           # can the owner merge now: 7 checks by code before the session says it is ready
+    "watch.silence": [],          # a session silent to the owner for 5 minutes is told to say what it is doing: talk, not a slot
 }
 
 # environment variables and settings keys a preset sets -> slots

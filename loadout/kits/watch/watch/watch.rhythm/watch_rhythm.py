@@ -45,14 +45,17 @@ def render(cells) -> str:
 
 def selftest() -> int:
     top = kit.sandbox()
-    for i, when in enumerate(["2024-01-01T09:10:00", "2024-01-01T09:40:00", "2024-01-02T14:00:00"]):
+    # The sandbox's own first commit is dated now: three commits at Monday 09:xx keep 09:00 and Monday the busiest
+    # whenever the test runs (it failed on a Monday at 09:02 UTC, 2026-11-30, when "now" tied the hour).
+    for i, when in enumerate(["2024-01-01T09:10:00", "2024-01-01T09:40:00", "2024-01-01T09:50:00",
+                              "2024-01-02T14:00:00"]):
         churn.put(top, f"f{i}.txt", "x\n", f"c{i}", date=when)
     cells = grid(top)
-    # the sandbox's own first commit is dated now: taken out, or the test fails whenever it runs between 09:00 and 10:00
+    # and taken out again, so the counts are exact: three at 09:00, whatever hour the test runs
     first = datetime.fromisoformat(next(c["iso"] for c in churn.history(top) if c["subject"] == "first"))
     cells[first.weekday()][first.hour] -= 1
     text = render(cells)
-    bad = ["busiest hour wrong"] * ("busiest hour: 09:00 (2)" not in text)
+    bad = ["busiest hour wrong"] * ("busiest hour: 09:00 (3)" not in text)
     bad += ["busiest day wrong"] * ("busiest day: Mon" not in text)
     bad += ["grid not 7 rows"] * (len([r for r in text.splitlines() if r[2:5] in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")]) != 7)
     bad += ["empty not said"] * ("no commits" not in render([[0] * 24] * 7))

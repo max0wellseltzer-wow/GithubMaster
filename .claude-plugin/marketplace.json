@@ -26,7 +26,7 @@
     {
       "name": "ghm-lean",
       "source": "./",
-      "description": "GithubMaster's savers and catches as hooks in any repo: shorter output, a state packet and compaction that keep the work, a warm cache, tests without a turn, what was not found, and the orbit checks (swallowed hook errors, apology loops, claimed files, unbacked test claims, the way back after a destructive command).",
+      "description": "GithubMaster's savers and catches as hooks in any repo: shorter output, a state packet and compaction that keep the work, a warm cache, tests without a turn, what was not found, and the orbit checks (swallowed hook errors, apology loops, claimed files, unbacked test claims, the way back after a destructive command, a question left unanswered, a long silence, stray __pycache__).",
       "version": "1.0.0",
       "author": {
         "name": "max0wellseltzer-wow"
@@ -101,6 +101,35 @@
                 "timeout": 1800
               }
             ]
+          },
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/watch_silence.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/watch/watch/watch.silence/watch_silence.py\"",
+                "timeout": 1800
+              }
+            ]
+          },
+          {
+            "matcher": "Bash",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/sweep_pycache.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/sweep/sweep.pycache/sweep_pycache.py\"",
+                "timeout": 1800
+              }
+            ]
+          },
+          {
+            "matcher": "Edit|Write|MultiEdit",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/docs_commands.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/docs/docs.commands/docs_commands.py\"",
+                "timeout": 1800
+              }
+            ]
           }
         ],
         "PostToolUseFailure": [
@@ -120,6 +149,16 @@
               {
                 "type": "command",
                 "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/absent.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/recall/recall.absent/absent.py\"",
+                "timeout": 1800
+              }
+            ]
+          },
+          {
+            "matcher": "Bash",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/tests_flaky.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/test/tests/tests.flaky/tests_flaky.py\"",
                 "timeout": 1800
               }
             ]
@@ -180,6 +219,15 @@
                 "timeout": 1800
               }
             ]
+          },
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/sweep_hookfiles.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/sweep/sweep.hookfiles/sweep_hookfiles.py\"",
+                "timeout": 1800
+              }
+            ]
           }
         ],
         "Stop": [
@@ -215,6 +263,24 @@
               {
                 "type": "command",
                 "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_tests.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/claims/claims.tests/claims_tests.py\"",
+                "timeout": 1800
+              }
+            ]
+          },
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_answers.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/claims/claims.answers/claims_answers.py\"",
+                "timeout": 1800
+              }
+            ]
+          },
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/sweep_hookfiles.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/sweep/sweep.hookfiles/sweep_hookfiles.py\"",
                 "timeout": 1800
               }
             ]
@@ -416,7 +482,7 @@
     {
       "name": "ghm-guard",
       "source": "./",
-      "description": "GithubMaster's guards as hooks in any repo: no push to main, no secret written or printed, no huge or binary write, no command failing the same way again and again, no edit going in circles; scope, dry and work-in-progress limits; and the way back (undo of any edit, a savepoint at every prompt, a warning when a deleted file is made again).",
+      "description": "GithubMaster's guards as hooks in any repo: no push to main, no secret written or printed, no huge or binary write, no command failing the same way again and again, no slow command cut by its time limit, no edit going in circles; scope, dry and work-in-progress limits; and the way back (undo of any edit, a savepoint at every prompt, a warning when a deleted file is made again).",
       "version": "1.0.0",
       "author": {
         "name": "max0wellseltzer-wow"
@@ -493,6 +559,16 @@
             ]
           },
           {
+            "matcher": "Bash",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/slow_background.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/limit/slow/slow.background/slow_background.py\"",
+                "timeout": 1800
+              }
+            ]
+          },
+          {
             "matcher": "Write|Edit|MultiEdit",
             "hooks": [
               {
@@ -553,6 +629,16 @@
                 "timeout": 1800
               }
             ]
+          },
+          {
+            "matcher": "Bash",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/slow_background.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/limit/slow/slow.background/slow_background.py\"",
+                "timeout": 1800
+              }
+            ]
           }
         ],
         "PostToolUse": [
@@ -572,6 +658,16 @@
               {
                 "type": "command",
                 "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/loop_cycle.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/guards/loop/loop.cycle/loop_cycle.py\"",
+                "timeout": 1800
+              }
+            ]
+          },
+          {
+            "matcher": "Bash",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/slow_background.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/limit/slow/slow.background/slow_background.py\"",
                 "timeout": 1800
               }
             ]
@@ -709,6 +805,24 @@
                 "timeout": 90
               }
             ]
+          },
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/owner_todo.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/owner/owner.todo/owner_todo.py\"",
+                "timeout": 90
+              }
+            ]
+          },
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/watch_merge.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/watch/watch/watch.merge/watch_merge.py\"",
+                "timeout": 90
+              }
+            ]
           }
         ],
         "SessionStart": [
@@ -778,6 +892,26 @@
                 "timeout": 1800
               }
             ]
+          },
+          {
+            "matcher": "startup|clear|resume",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/owner_todo.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/owner/owner.todo/owner_todo.py\"",
+                "timeout": 1800
+              }
+            ]
+          },
+          {
+            "matcher": "startup|clear|resume",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/watch_ci.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/watch/watch/watch.ci/watch_ci.py\"",
+                "timeout": 1800
+              }
+            ]
           }
         ],
         "PreCompact": [
@@ -815,6 +949,24 @@
               {
                 "type": "command",
                 "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/watch_since.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/watch/watch/watch.since/watch_since.py\"",
+                "timeout": 1800
+              }
+            ]
+          },
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/owner_todo.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/owner/owner.todo/owner_todo.py\"",
+                "timeout": 1800
+              }
+            ]
+          },
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/watch_merge.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/watch/watch/watch.merge/watch_merge.py\"",
                 "timeout": 1800
               }
             ]

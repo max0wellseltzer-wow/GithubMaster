@@ -351,7 +351,7 @@ def handoff_pointer() -> dict:
     return named if isinstance(named, dict) else {}
 
 
-def same_place(a, b) -> bool:
+def same_path(a, b) -> bool:
     try:
         return os.path.normcase(str(Path(a).resolve())) == os.path.normcase(str(Path(b).resolve()))
     except (OSError, ValueError):
@@ -376,13 +376,13 @@ def newest_handoff():
     whose front matter names this repo (a note naming none counts only in the repo's own folders)."""
     named = handoff_pointer()
     path = Path(str(named.get("file") or ""))
-    if path.name and path.is_file() and (not named.get("repo") or same_place(named["repo"], ROOT)):
+    if path.name and path.is_file() and (not named.get("repo") or same_path(named["repo"], ROOT)):
         return path
     notes = [note for folder in handoff_dirs() for note in folder.glob("*.md") if DATED.match(note.name)]
     for note in sorted(notes, key=lambda p: p.name, reverse=True):
         text = note.read_text(encoding="utf-8", errors="replace")
         repo = note_repo(text)
-        if EMPTY not in text and (same_place(repo, ROOT) if repo else ROOT in note.resolve().parents):
+        if EMPTY not in text and (same_path(repo, ROOT) if repo else ROOT in note.resolve().parents):
             return note
     return None
 
@@ -429,7 +429,7 @@ def given_by_packet(event, note=None) -> bool:
         found = packet.handoff(ROOT)
     except Exception:                                   # a packet that cannot say: print the note here
         return False
-    return bool(found) and same_place(found[0], note)
+    return bool(found) and same_path(found[0], note)
 
 
 def startup_load(override=None) -> int:
@@ -624,7 +624,7 @@ def target_relative(target):
     if not candidate.is_absolute():
         candidate = ROOT / candidate
     try:
-        return candidate.resolve().relative_to(ROOT).as_posix()
+        return candidate.resolve().relative_to(ROOT.resolve()).as_posix()   # both resolved: macOS /var is /private/var
     except (ValueError, OSError):
         return None
 

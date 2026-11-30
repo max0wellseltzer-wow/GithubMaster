@@ -24,18 +24,21 @@ rewrite the piece exists to avoid, so it starts the note by code only and record
 on, was cleared or ended says nothing. Measured on Max's transcripts 2026-11-23: 294 returns after an hour or more
 wrote 91,760,705 tokens again; a handoff at that point with a fresh session after it prices at 25.0% of all cost
 saved, idle compaction at 23.1% (simulated).
-Size: the stop is held once at SIZE tokens, which is GHM_HANDOFF_SIZE (270,000) or, where the repo sets a window
-(autoCompactWindow), 40,000 under the size at which that window compacts ((window - 20,000) x 0.92), whichever is
-lower: the handoff must come first. It is told again each 100,000 tokens later; a conversation that shrank by 50,000
-(it was compacted) starts over. Before an automatic compaction the note is started by code in any case.
+Size: the stop is held once at SIZE tokens, which is GHM_HANDOFF_SIZE (290,000: under where a 333,000 window
+compacts; a 300,000 window was seen to compact at 271,080, 258,246 and 257,638 tokens, live) or, where the repo sets
+a window (autoCompactWindow), 40,000 under the size at which that window compacts ((window - 20,000) x 0.92),
+whichever is lower: the handoff must come first. It is told again each 100,000 tokens later; a conversation that
+shrank by 50,000 (it was compacted) starts over. Before an automatic compaction the note is started by code in any
+case.
 The note is started by code, so nothing the owner asked can be forgotten: every prompt typed, the commits made, the
-files edited (with what the code graph knows of each), values the session used more than once, what is left to do
-and what is uncommitted are taken from the transcript and git, above a line the session may not edit. Typed secrets
-are left out. Above the block are three 'Start here' lines and under it the sections, all of which the session
-fills. When the session next stops, the closing check reads the file: the block by code unchanged, the title and the
-three lines written, each section there with a body, and every commit id and path it names existing. A note that
-fails is sent back, twice at most. A session's word that it wrote the note is not taken for it. A note that passes is
-named in <git dir>/ghm-handoff-pointer.json, which packet.state and layout.project read first.
+files edited (shell writes too, read by kits/hookkit.py; with what the code graph knows of each), values the session
+used more than once, what is left to do and what is uncommitted are taken from the transcript and git, above a line
+the session may not edit. Typed secrets are left out. Above the block are three 'Start here' lines and under it the
+sections, all of which the session fills. When the session next stops, the closing check reads the file: the block by
+code unchanged, the title and the three lines written, each section there with a body, and every commit id and path
+it names existing. A note that fails is sent back, twice at most. A session's word that it wrote the note is not
+taken for it. A note that passes is named in <git dir>/ghm-handoff-pointer.json, which packet.state and
+layout.project read first.
 The sections come from Max's own harnesses: the state packet (live things only, rewritten never appended, code
 regenerates it), the branch ledger (every fork with how to re-enter it), the do-not-reopen list, the rent ledger,
 the goal-drift detector's anchor and honest ledger, the revive packets (gates with a meanwhile, non-actions, how
@@ -59,9 +62,19 @@ import tempfile
 import time
 from pathlib import Path
 
+# The files a tool call writes, shell writes included: kits/hookkit.py, beside this script (the installer copies it)
+# or in the source tree. Without it (an install older than 2026-11-30), the editing tools only.
+sys.path[:0] = [str(Path(__file__).resolve().parent)] + [str(p / "kits") for p in Path(__file__).resolve().parents
+                                                         if p.name == "loadout"][:1]
+try:
+    from hookkit import block_writes as _writes
+except ImportError:
+    _writes = lambda block: [str((block.get("input") or {}).get("file_path"))] * bool(  # noqa: E731
+        block.get("name") in ("Edit", "Write", "MultiEdit", "NotebookEdit") and (block.get("input") or {}).get("file_path"))
+
 WAIT = int(os.environ.get("GHM_HANDOFF_WAIT", "3000"))
 FLOOR = int(os.environ.get("GHM_HANDOFF_FLOOR", "100000"))
-SIZE = int(os.environ.get("GHM_HANDOFF_SIZE", "270000"))
+SIZE = int(os.environ.get("GHM_HANDOFF_SIZE", "290000"))
 SETTLE, STEP, QUIET, AGAIN = 20, 30, 1200, 100000    # s for the last message to land; s between looks; s a stop is its own; tokens
 SHRUNK, UNDER, HARD, HOLDS = 50000, 40000, 25000, 8  # tokens lost that mean a compaction; under the threshold; under the window; refusals a step
 OWNER = os.environ.get("GHM_OWNER") or "the owner"   # what this PC's owner is called: an installer writes it into the settings
@@ -177,10 +190,10 @@ def session_facts(transcript: str) -> tuple[list[str], list[str], str]:
                 and not b.get("text", "").lstrip().startswith(("<", "[SYSTEM")))
         elif row.get("type") == "assistant" and isinstance(content, list):
             for block in content:
-                if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name") in ("Edit", "Write", "NotebookEdit"):
-                    name = str((block.get("input") or {}).get("file_path") or (block.get("input") or {}).get("notebook_path") or "")
-                    if name and name not in edited:
-                        edited.append(name)
+                if isinstance(block, dict) and block.get("type") == "tool_use":
+                    for name in _writes(block):
+                        if name and name not in edited:
+                            edited.append(name)
         text = redact(text.strip())
         if (text and not text.startswith(("<", "[SYSTEM", "Base directory for this skill", "Stop hook feedback"))
                 and "cache.handoff:" not in text and text not in typed[-2:]):
@@ -965,7 +978,7 @@ def selftest() -> int:
     log.write_text(asked + row("a", 40000), encoding="utf-8")                   # r04 probe G: held at 300,000, then compacted
     note(name, spoke=0, checked=True)
     at_stop(told)
-    log.write_text(asked + row("a", 280000), encoding="utf-8")
+    log.write_text(asked + row("a", SIZE + 10000), encoding="utf-8")
     bad += ["after a compaction the size check never spoke again"] * bool(at_stop(told) is None)
     told = fresh(name, row("a", SIZE + 5))
     bad += ["a conversation just over the size was not held"] * bool(at_stop(told) is None)

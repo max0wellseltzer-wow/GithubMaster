@@ -52,6 +52,16 @@ sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402   find_piece: a piece by its name, at any depth
 
 
+# The memory pieces sure-quality holds on top of lean-long's (Max, 2026-11-30); order matters: memory.graph needs
+# memory.base's script, and memory.tiers installs memory.indra.
+MEMORY_SET = ["memory.base", "memory.graph", "memory.tiers", "memory.clock", "memory.decay", "memory.changelog",
+              "decide.log", "compact.probe", "memory.fractal"]
+# The checking pieces on top of those (Max, 2026-11-30, quality 40 kind A): a reply's claims are checked at Stop.
+CHECK_SET = ["claims.tests", "claims.files", "review.diff",
+             # Max, 2026-11-30, "build the list that is worth building": the pieces that already did a quality idea
+             "lift.changed", "lift.decider", "tests.lastfail", "memory.errors", "compact.rejected", "memory.recipes",
+             "cache.handoff", "guide.whyline", "tests.near", "deep.check"]
+
 def preset_path(name: str) -> Path:
     """`lean-long` -> loadout/presets/use/lean-long.json. Presets sit in use/ (ways of working) and experiments/<family>/
     (bench arms); a name is the file's stem, unique across both, so the folder never has to be typed."""
@@ -211,16 +221,18 @@ def compacts_at(window: int, pct: int = 92) -> int:
 
 
 def handoff_first(preset: dict) -> str:
-    """'' or why a preset with cache.handoff would compact before the handoff speaks: the threshold its window gives
-    is at or under GHM_HANDOFF_SIZE (270,000 by default). A preset that sets no window or turns compaction off is
-    not judged here; `live` judges the workspace as it really is."""
+    """'' or why a preset with cache.handoff would compact before the handoff speaks. The handoff holds the stop at
+    GHM_HANDOFF_SIZE (290,000 by default) or 40,000 under where the window compacts, whichever is lower
+    (idle_handoff.limit()); so only a window too small to leave it room is a clash. A preset that sets no window or
+    turns compaction off is not judged here; `live` judges the workspace as it really is."""
     names = [piece.split()[0] for piece in preset.get("pieces", [])]
     window, on = preset.get("settings", {}).get("autoCompactWindow"), preset.get("settings", {}).get("autoCompactEnabled", True)
     if "cache.handoff" not in names or not window or on is False:
         return ""
     env = preset.get("env", {})
-    size, at = int(env.get("GHM_HANDOFF_SIZE", 270000)), compacts_at(int(window), int(env.get("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", 92)))
-    return "" if at > size else f"window {window} compacts at {at:,}, at or under the handoff's {size:,}: compaction comes first"
+    at = compacts_at(int(window), int(env.get("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", 92)))
+    size = min(int(env.get("GHM_HANDOFF_SIZE", 290000)), at - 40000)
+    return "" if size > 0 else f"window {window} compacts at {at:,}: no room for the handoff 40,000 under it, compaction comes first"
 
 
 def read_live(lines: list[str]) -> dict:
@@ -295,7 +307,7 @@ def live(repo: Path, model: str = "haiku", run=None) -> tuple[int, list[str]]:
         ask = subprocess.run([sys.executable, "-S", "-B", "-c", "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
                               "import idle_handoff; print(idle_handoff.limit(Path(sys.argv[2])))", str(repo / ".claude" / "hooks"), str(repo)],
                              capture_output=True, text=True, env={**os.environ, **{k: str(v) for k, v in env.items()}})
-        size = int(ask.stdout.strip()) if ask.stdout.strip().isdigit() else int(env.get("GHM_HANDOFF_SIZE", 270000))
+        size = int(ask.stdout.strip()) if ask.stdout.strip().isdigit() else int(env.get("GHM_HANDOFF_SIZE", 290000))
         if state["threshold"] <= size:
             return 1, rows + [f"CLASH      compaction at {state['threshold']:,} comes before cache.handoff's {size:,}"]
         rows.append(f"handoff    at {size:,}, before compaction at {state['threshold']:,}")
@@ -508,10 +520,10 @@ def selftest() -> int:
         [line.split()[1] for line in checked] != ["ok", "MISSING", "BY"] or not checked[1].endswith("turn it on"))
     bad += ["compacts_at() is not the threshold seen live"] * ([compacts_at(300000), compacts_at(400000), compacts_at(300000, 70)]
                                                                != [257600, 349600, 196000])
-    clash = {"pieces": ["cache.handoff"], "settings": {"autoCompactWindow": 300000}, "env": {}}
-    bad += ["a window of 300000 with cache.handoff was not called a clash"] * (not handoff_first(clash))
-    bad += ["a window of 400000 with cache.handoff was called a clash"] * bool(
-        handoff_first({**clash, "settings": {"autoCompactWindow": 400000}}))
+    clash = {"pieces": ["cache.handoff"], "settings": {"autoCompactWindow": 60000}, "env": {}}   # compacts at 36,800
+    bad += ["a window of 60000 with cache.handoff was not called a clash"] * (not handoff_first(clash))
+    bad += ["a window of 300000 with cache.handoff was called a clash (the handoff moves to 217,600)"] * bool(
+        handoff_first({**clash, "settings": {"autoCompactWindow": 300000}}))
     stream = "\n".join(json.dumps(e) for e in [
         {"type": "system", "subtype": "hook_started", "hook_event": "SessionStart"},
         {"type": "system", "subtype": "init", "output_style": "Concise", "tools": ["Read"] * 16, "mcp_servers": [], "claude_code_version": "2"},
@@ -588,9 +600,11 @@ def selftest() -> int:
     # settings. A change to lean-long must reach it too, or the default falls behind as lean-talk once did.
     if "sure-quality" in real and "lean-long" in real:
         sure, long_ = real["sure-quality"], real["lean-long"]
-        # every piece, cave.hook too (Max, 2026-11-30: "sure-quality has all the bells and whistles lean-long has");
-        # its own steps 7-9 stay its own ("keeping the best unique parts of each unmolested")
-        bad += ["sure-quality's pieces are not lean-long's: copy lean-long's change into it"] * (sure["pieces"] != long_["pieces"])
+        # every lean-long piece, cave.hook too (Max, 2026-11-30: "sure-quality has all the bells and whistles lean-long
+        # has"), then MEMORY_SET, then CHECK_SET (Max, 2026-11-30: all memory pieces in the default); its own steps 7-9
+        # stay its own ("keeping the best unique parts of each unmolested")
+        bad += ["sure-quality's pieces are not lean-long's plus the memory and check sets: copy lean-long's change into it"] * (
+            sure["pieces"] != long_["pieces"] + MEMORY_SET + CHECK_SET)
         bad += ["sure-quality's steps lost lean-long's TOLL line or the PC path"] * (
             not any(line.startswith("TOLL =") for line in sure["workflow"]) or not any("(PC: C:/brain)" in line for line in sure["workflow"]))
         bad += ["sure-quality's env is not lean-long's: copy lean-long's change into it"] * (sure["env"] != long_["env"])

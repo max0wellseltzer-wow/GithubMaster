@@ -1,4 +1,4 @@
-"""Stop a long conversation from being sent whole again: compact it near 257,600 tokens, and while it sits idle.
+"""Stop a long conversation from being sent whole again: compact it near 288,000 tokens, and while it sits idle.
 
     python <GithubMaster>/loadout/kits/remember/compact/compact.window/install.py <repo>
     python install.py --selftest
@@ -8,7 +8,9 @@ the next message writes all of it again at the 1-hour write price. Measured 2026
 Max's PC (2026-10-04 to 2026-11-23; a token weighed by its list-price multiplier): 294 returns
 after an hour or more wrote 91,760,705 tokens again, 10.4% of all cost and 25.5% of the last 14 days. His user
 settings had `autoCompactEnabled` and `idleCompaction` off. This piece turns both on for the repo and sets:
-  autoCompactWindow 300000                     compaction fires 42,400 under it: (window - 20,000) x 0.92 = 257,600
+  autoCompactWindow 333000                     compaction fires 45,040 under it: (window - 20,000) x 0.92 = 287,960
+                                               (Max, 2026-11-30: 333,000, for quality; the reasons below are for
+                                               300,000, where it fired at 257,600: 257,638 and 258,246 seen live)
   CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS 100000   the smallest conversation idle compaction will shrink (the floor)
 Where it fires: with the window at 150,000, 203 real automatic compactions fired at a median of 118,064 tokens
 (117,018 to 129,561 for the middle 80%), each 21.5 requests after the last. Why 300,000: the same main sessions
@@ -21,8 +23,10 @@ Seen live 2026-11-23, one opus session with Max's user settings loaded and this 
 once, at 271,080 tokens, and then listed 60 of 60 codes it had been told to keep, 39 of them from before the
 compaction. Idle compaction is not seen: no headless run can show it. Read in the 2.1.331 binary (not seen): it needs
 the 1-hour prompt cache and fires at minute 54 of it, it is skipped when the plan's usage limit is nearly used up,
-and its default floor is 200,000 (this piece sets 100,000, the lowest it takes). A `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` in the repo's own settings changes the
-0.92 (70 makes it (300,000 - 20,000) x 0.70 = 196,000, seen live). A value the repo already set is kept. Safe to run again.
+and its default floor is 200,000 (this piece sets 100,000, the lowest it takes). A `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`
+in the repo's own settings changes the 0.92 (70 makes it (300,000 - 20,000) x 0.70 = 196,000, seen live). Claude Code
+ignores a window under 100,000 without a word (its minimum; round 1 of the compaction exam, 2026-11-30, set 80,000
+and no arm compacted). A value the repo already set is kept. Safe to run again.
 """
 
 import json
@@ -33,7 +37,7 @@ G = next(p for p in Path(__file__).resolve().parents if p.name == "loadout")   #
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
-KEYS = {"autoCompactEnabled": True, "idleCompaction": True, "autoCompactWindow": 300000}
+KEYS = {"autoCompactEnabled": True, "idleCompaction": True, "autoCompactWindow": 333000}
 FLOOR = {"CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS": "100000"}
 
 

@@ -106,6 +106,7 @@ def install(repo: Path, handoffs: str = "", commands: bool = False, cold: bool =
     dest = repo / ".claude" / "hooks" / "idle_handoff.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "idle_handoff.py", dest)
+    settings_merge.place(settings_merge.LOADOUT / "kits", repo, "hookkit.py")   # its shell-write reader
     hooks = {"Stop": [{"hooks": [
                 {"type": "command", "command": HOOK},
                 {"type": "command", "command": HOOK + " --wait", "async": True, "asyncRewake": True}]}],   # an hour: settings_merge.LONGER

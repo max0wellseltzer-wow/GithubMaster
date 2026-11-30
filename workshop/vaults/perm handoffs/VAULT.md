@@ -36,6 +36,7 @@ filled ends in `_handoff.md`.
 | `2026-11-30_0336_012R3Cnc_pc-copy-out-of-sync.md` | no folder. Saved on Max's word. Max's PC copy C:\GithubMaster has old git state under new-layout files: backup first, then `git reset --mixed origin/master`, sort what is left with Max, re-run the Windows selftests (4 failed) |
 | `2026-11-30_0328_66faf068_handoff.md` | no folder. Written by cache.handoff in the sq-fix worktree. sure-quality made the default, PR #99 merged, 45-run exam tournament (bare, lean-long, sure-quality, x-apex, lean-talk; sonnet) running; only Max picks the winner |
 | `2026-11-30_0638_012R3Cnb_four-plugins.md` | no folder. Asked for by Max. ghm-guard, ghm-find and ghm-guide join ghm-lean: one repo, four plugins, one piece in one plugin; what was proven and what is next |
+| `2026-11-30_1000_012R3Cnb_native-floor-and-owner-hooks.md` | no folder. Asked for by Max. The C++ floor (parity-proven ports), 6 owner-facing hooks (owner.todo, watch.merge, watch.ci, tests.flaky, sweep.hookfiles, docs.commands), the ideas behind them and the ones not built |
 
 It sits under `workshop/vaults/` because GithubMaster's layout allows a new page only there. A folder at the
 root needs a line in `config/allowed-new.txt`, which is Max's to add.
