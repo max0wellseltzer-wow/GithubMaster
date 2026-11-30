@@ -1,0 +1,143 @@
+{
+ "description": "GithubMaster's finders as hooks in any repo: a reread, a repeated search or a big whole-file read costs one line, not the file; a question already answered, an error already fixed, the files that change together and the files touched last come back on their own.",
+ "hooks": {
+  "PostToolUse": [
+   {
+    "matcher": "Read",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_once.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/reads/reads.once/read_once.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "Glob|Grep",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_search.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/reads/reads.search/read_search.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "Bash|PowerShell|Edit|Write|MultiEdit",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/error_atlas.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/memory/memory.errors/error_atlas.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "Edit|Write|MultiEdit",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/coupling_git.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/coupling/coupling.git/coupling_git.py\"",
+      "timeout": 1800
+     }
+    ]
+   }
+  ],
+  "SessionStart": [
+   {
+    "matcher": "startup",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" --check"
+     }
+    ]
+   },
+   {
+    "matcher": "compact|clear",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_once.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/reads/reads.once/read_once.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "compact|clear",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_search.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/reads/reads.search/read_search.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "startup|clear",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/recent_files.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/recent/recent.files/recent_files.py\"",
+      "timeout": 1800
+     }
+    ]
+   }
+  ],
+  "PreCompact": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_once.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/reads/reads.once/read_once.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_search.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/reads/reads.search/read_search.py\"",
+      "timeout": 1800
+     }
+    ]
+   }
+  ],
+  "PreToolUse": [
+   {
+    "matcher": "Read",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_outline.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/reads/reads.outline/read_outline.py\"",
+      "timeout": 1800
+     }
+    ]
+   }
+  ],
+  "UserPromptSubmit": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/again.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/recall/recall.again/again.py\"",
+      "timeout": 90
+     }
+    ]
+   }
+  ],
+  "PostToolUseFailure": [
+   {
+    "matcher": "Bash|PowerShell",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/error_atlas.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/memory/memory.errors/error_atlas.py\"",
+      "timeout": 1800
+     }
+    ]
+   }
+  ]
+ }
+}
