@@ -103,6 +103,7 @@ it: `workshop/vaults/wayfinder/first-whole-preset/23-every-saver-saved.md`.
 | `scratch/` | saved long tool output (`scratch/out/`, written by `trim_pointer.py`) and scratch notes; untracked (in `.git/info/exclude`), safe to delete |
 | `graphify-out/` | the code graph, rebuilt by `graph_fresh.py` (`graphify update . --force` by hand); untracked (`.gitignore`), safe to delete and rebuild |
 | `.claude-plugin/` | the manifests that make this repo a Claude Code plugin marketplace (`ghm-lean`). Written by `loadout/plugins/pluginGHM.py build`; never edited by hand |
+| `LICENSE` | MIT, copyright THESLOPCompiler. The repository stays private until Max makes it public; the license applies from then |
 
 A handoff note that must outlive its session goes in the `perm handoffs` vault under `workshop/vaults/`, named as its `VAULT.md`
 says; a file left in Windows Temp can be deleted by disk cleanup. It is GithubMaster's one handoff folder:
