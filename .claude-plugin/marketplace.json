@@ -4,7 +4,7 @@
     "name": "GithubMaster"
   },
   "metadata": {
-    "description": "GithubMaster's plugin marketplace: one plugin that brings ghm into Claude Code as slash commands, a skill and a start check."
+    "description": "GithubMaster's plugin marketplace: githubmaster (ghm as slash commands, a skill and a start check) and caveman (GithubMaster's reply style for Max, with its switches)."
   },
   "plugins": [
     {
@@ -12,6 +12,14 @@
       "source": "./apps/claude-plugin",
       "description": "Set up, check, update and take out GithubMaster workspaces from inside Claude Code: /githubmaster:init, :doctor, :apply, :ready, :usage, :update, :uninstall, :dashboard, :install.",
       "version": "0.1.0",
+      "category": "productivity",
+      "homepage": "https://github.com/max0wellseltzer-wow/GithubMaster"
+    },
+    {
+      "name": "caveman",
+      "source": "./apps/caveman-plugin",
+      "description": "GithubMaster's reply style for Max: short, plain and exact, with full numbered steps whenever he must act. /caveman:caveman, :off, :steps, :explain, :status.",
+      "version": "1.0.0",
       "category": "productivity",
       "homepage": "https://github.com/max0wellseltzer-wow/GithubMaster"
     }

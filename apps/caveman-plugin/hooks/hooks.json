@@ -1,0 +1,38 @@
+{
+  "description": "GithubMaster's caveman: the rules at a start, /clear and compaction; switches and a one-line reminder on each prompt; numbered steps when Max asks how; a cut report for helpers.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "P=python3; command -v python3 >/dev/null 2>&1 || P=python; \"$P\" -S -B \"${CLAUDE_PLUGIN_ROOT}/hooks/cave.py\" --start",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "P=python3; command -v python3 >/dev/null 2>&1 || P=python; \"$P\" -S -B \"${CLAUDE_PLUGIN_ROOT}/hooks/cave.py\" --prompt",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "P=python3; command -v python3 >/dev/null 2>&1 || P=python; \"$P\" -S -B \"${CLAUDE_PLUGIN_ROOT}/hooks/cave.py\" --sub",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

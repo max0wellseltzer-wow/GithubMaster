@@ -393,13 +393,14 @@
     "GHM_HANDOFF_DIR": "workshop/vaults/perm handoffs"
   },
   "enabledPlugins": {
-    "caveman@caveman": true,
+    "caveman@caveman": false,
     "tokeneconomizer@tokeneconomizer": true,
     "token-optimizer@alexgreensh-token-optimizer": true,
     "vercel@claude-plugins-official": false,
     "expo@claude-plugins-official": false,
     "frontend-design@claude-plugins-official": false,
-    "context7@claude-plugins-official": false
+    "context7@claude-plugins-official": false,
+    "caveman@githubmaster": false
   },
   "extraKnownMarketplaces": {
     "caveman": {
@@ -412,6 +413,12 @@
       "source": {
         "source": "github",
         "repo": "alexgreensh/token-optimizer"
+      }
+    },
+    "githubmaster": {
+      "source": {
+        "source": "github",
+        "repo": "max0wellseltzer-wow/GithubMaster"
       }
     }
   },
