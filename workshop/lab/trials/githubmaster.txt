@@ -13,3 +13,7 @@ repo:. | run: python loadout/kits/find/fractal/fractal.base/fractal.py build | e
 repo:. | run: python loadout/kits/find/fractal/fractal.base/fractal.py find "lab" | exit 0; has workshop/lab | the card index finds the lab
 repo:. | run: git log -1 --format=%B | lacks claude-(opus\|sonnet\|haiku\|fable)-\d | no model id in a commit message (session rule)
 repo:. | run: python -B loadout/kits/watch/watch/watch.rhythm/watch_rhythm.py --selftest | times 20; exit 0 | 2026-11-30: failed once ("busiest hour wrong") in the gate, then passed; cause not found. Watched here
+repo:. | docs: loadout/**/*.md | has ^0 problems in [1-9] | every script the pieces' own docs tell a reader to run exists
+repo:. | docs: workshop/lab/**/*.md | has ^0 problems in [1-9] | the lab's own docs, the same
+repo:. | docs: workshop/bench/**/*.md | has ^0 problems in [1-9] | the bench's docs, the same
+repo:. | docs: .claude/preset.md | has ^0 problems in 1 | 2026-11-30, found by this lab: sure-quality step 6 names brain/skill-library/librarian/find.py; brain/ is archived, the librarian is .claude/skills/librarian/find.py
