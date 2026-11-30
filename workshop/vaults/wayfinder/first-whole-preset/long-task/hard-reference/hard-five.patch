@@ -51,7 +51,7 @@ index 35a197d4..6cd59261 100644
          print("  " + line, file=sys.stderr)
      print("APPLY " + ("FAILED" if problems else "OK"))
 diff --git a/loadout/presets/presetGHM.py b/loadout/presets/presetGHM.py
-index 278adf04..cd179a0d 100644
+index f3542a7c..8aff7a78 100644
 --- a/loadout/presets/presetGHM.py
 +++ b/loadout/presets/presetGHM.py
 @@ -5,6 +5,7 @@
@@ -62,7 +62,7 @@ index 278adf04..cd179a0d 100644
      python <GithubMaster>/loadout/presets/presetGHM.py --selftest
  
  A stack is a list of pieces you may add to. A preset is not: it is one file (<preset>.json beside this
-@@ -40,6 +41,11 @@ sys.path.insert(0, str(G))
+@@ -41,6 +42,11 @@ sys.path.insert(0, str(G))
  import settings_merge  # noqa: E402   find_piece: a piece by its name, at any depth
  
  
@@ -74,7 +74,7 @@ index 278adf04..cd179a0d 100644
  def preset_path(name: str) -> Path:
      """`lean-long` -> loadout/presets/use/lean-long.json. Presets sit in use/ (ways of working) and experiments/<family>/
      (bench arms); a name is the file's stem, unique across both, so the folder never has to be typed."""
-@@ -248,6 +254,8 @@ def selftest() -> int:
+@@ -254,6 +260,8 @@ def selftest() -> int:
          (folder / "install.py").write_text(
              f"import sys\nfrom pathlib import Path\n(Path(sys.argv[1]) / 'got-{kind}-{piece}').write_text('x')\n", encoding="utf-8")
      real = presets()
@@ -83,7 +83,7 @@ index 278adf04..cd179a0d 100644
      globals()["presets"] = lambda: {"one": {"pieces": ["a.base", "b.base+opt"], "env": {"X": "1", "Y": "2"}, "workflow": ["ONE"],
                                              "settings": {"promptCacheTtl": "1h", "model": "theirs"}},
                                      "two": {"pieces": ["a.base"], "env": {"Y": "9", "Z": "3"}, "workflow": ["TWO"]},
-@@ -355,6 +363,13 @@ if __name__ == "__main__":
+@@ -406,6 +414,13 @@ if __name__ == "__main__":
      if args[:1] == ["list"]:
          for name, preset in presets().items():
              print(f"{name:14} {len(preset['pieces']):2} pieces  {preset['for']}")
@@ -98,7 +98,7 @@ index 278adf04..cd179a0d 100644
          preset = presets()[args[1]]
          print(f"{args[1]}: {preset['for']}\npieces: " + " + ".join(preset["pieces"]) + "\nlimits: "
 diff --git a/loadout/readyGHM.py b/loadout/readyGHM.py
-index 4928ecd7..fa9e6023 100644
+index 9f36c5b7..f9adc68f 100644
 --- a/loadout/readyGHM.py
 +++ b/loadout/readyGHM.py
 @@ -3,6 +3,7 @@
@@ -109,7 +109,7 @@ index 4928ecd7..fa9e6023 100644
  
  A piece is files and hooks; the program it runs is not GithubMaster's to ship (rtk, graphify, Obsidian...).
  The programs, the pieces that need each and the commands that install them are one table, loadout/README.md.
-@@ -89,6 +90,11 @@ def needs(pieces: list[str]) -> dict[str, list[str]]:
+@@ -113,6 +114,11 @@ def needs(pieces: list[str]) -> dict[str, list[str]]:
      return {name: found[name] for name in PROGRAMS if found.get(name)}
  
  
@@ -121,16 +121,16 @@ index 4928ecd7..fa9e6023 100644
  def workspace(repo: Path) -> list[str]:
      """Every piece a workspace recorded: its stacks less what it left out, plus what it added, plus its preset's."""
      pieces = [piece for piece, _, _ in apply.lineup(*apply.chosen(repo))]
-@@ -230,6 +236,8 @@ def selftest() -> int:
-             cases.append(("the hook says nothing when all is ready", start(repo) == ""))
+@@ -294,6 +300,8 @@ def selftest() -> int:
      finally:
          there = real
+         PROGRAMS.update(real_programs)
 +    counts = program_counts()
 +    cases.append(("program_counts lists every program, in the table's order", list(counts) == list(PROGRAMS) and all(counts[n] >= 0 for n in counts)))
      problems = [label for label, held in cases if not held]
      for line in problems:
          print("  " + line, file=sys.stderr)
-@@ -241,6 +249,13 @@ if __name__ == "__main__":
+@@ -305,6 +313,13 @@ if __name__ == "__main__":
      sys.stdout.reconfigure(encoding="utf-8")
      if "--selftest" in sys.argv:
          sys.exit(selftest())
@@ -145,18 +145,18 @@ index 4928ecd7..fa9e6023 100644
      if "--start" in sys.argv:
          try:
 diff --git a/loadout/settings_merge.py b/loadout/settings_merge.py
-index 86ea6385..78ef4b7e 100644
+index 5984335c..bb28f3ee 100644
 --- a/loadout/settings_merge.py
 +++ b/loadout/settings_merge.py
-@@ -16,6 +16,7 @@ another's entries.
-     unhook(repo, needle, matcher)  .claude/settings.json: a piece removes its own retired hook; with `matcher`,
-                                    only the groups on exactly that matcher
+@@ -18,6 +18,7 @@ another's entries.
      piece(path)                    another piece's install.py, imported by path
+     kit(piece, repo, script, hooks) a small kit's whole install: its script and kits/hookkit.py copied to
+                                    .claude/hooks/, then each event's matcher -> hook running the script
 +    --hooks <repo>                 prints the command hooks of that repo's settings, one a line: event, a tab, command
      find_piece(name)               a piece's folder by its name (`rtk.base`), at any depth under loadout/; the old
                                     path form (`kits/shrink/rtk/rtk.base`) a stack.txt records is read by its last part
      allow_new(repo, patterns)      config/allowed-new.txt: where a kit's files may go, which
-@@ -160,6 +161,14 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask:
+@@ -162,6 +163,14 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask:
      return settings
  
  
@@ -171,7 +171,7 @@ index 86ea6385..78ef4b7e 100644
  def limits(repo: Path) -> int:
      """Give every hook already in the settings the time limit. For a workspace wired by hand, whose hooks
      no installer writes (`python settings_merge.py --limits <repo>`). Returns how many hooks got one."""
-@@ -484,6 +493,14 @@ def selftest() -> int:
+@@ -498,6 +507,14 @@ def selftest() -> int:
          held = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"]
          if [h["command"] for g in held for h in g["hooks"]] != [copy["hooks"][0]["command"]]:
              problems.append("a hook at another PC's path was not replaced in place by the copy's hook")
@@ -186,7 +186,7 @@ index 86ea6385..78ef4b7e 100644
      for line in problems:
          print("  " + line, file=sys.stderr)
      print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
-@@ -491,6 +508,14 @@ def selftest() -> int:
+@@ -505,6 +522,14 @@ def selftest() -> int:
  
  
  if __name__ == "__main__":
