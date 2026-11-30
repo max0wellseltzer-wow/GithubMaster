@@ -13,3 +13,10 @@ kits/watch/watch/watch.silence
 kits/limit/slow/slow.background
 checks/sweep/sweep.pycache
 kits/limit/plugins/plugins.drift
+# Third ring, for the owner: what only they can do kept and shown, "can I merge?" answered by code, CI's
+# failure reason said once, a flaky test re-run once, hook-written files kept out of "uncommitted".
+kits/remember/owner/owner.todo
+kits/watch/watch/watch.merge
+kits/watch/watch/watch.ci
+kits/test/tests/tests.flaky
+checks/sweep/sweep.hookfiles
