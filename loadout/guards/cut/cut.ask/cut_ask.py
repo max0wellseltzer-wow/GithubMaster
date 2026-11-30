@@ -19,22 +19,27 @@ Watched:
                     existing file of CUT or more lines that keeps less than half of them
     a weaker test   in a test file (test_*.py, *_test.py, *.test.*, *.spec.*, or under tests/, test/, __tests__/):
                     a skip or xfail marker, a .only, or `assert True` added; fewer asserts or expects; fewer tests
-    a silenced check  in any file: more `except: pass`, `# noqa`, `# type: ignore`, `@ts-ignore`, `@ts-nocheck`,
+    a silenced check  in a code or config file (not .md, .txt, .rst): more `except: pass`, `# noqa`, `# type: ignore`, `@ts-ignore`, `@ts-nocheck`,
                     `eslint-disable`, `|| true`, `continue-on-error: true` or `--deselect` than before
-    a deleted file  a shell `rm`, `unlink` or `git rm` naming a file git tracks (a test file is said as one)
-    thrown-away work  a shell `git checkout [<ref>] -- <file>` or `git restore <file>` (not --staged) naming a file
-                    with uncommitted changes
-    a skipped hook  a shell `git commit` or `git push` with `--no-verify` or `-n`
+    a deleted file  a shell `rm`, `unlink` or `git rm` naming a file git tracks (a test file is said as one), also
+                    behind sudo, env, xargs, command, nohup, time or VAR=value
+    thrown-away work  a shell `git checkout [<ref>] -- <path>` or `git restore <path>` (not --staged) naming a path,
+                    `.` included, with uncommitted changes
+    a skipped hook  a shell `git commit` with `--no-verify` or `-n`, or `git push` with `--no-verify`
+Git's own options before the command (`git -C <dir>`, `git -c x=y`) are skipped. A test file is judged by its path
+inside the checkout, so a checkout that itself sits in a folder named test/ does not make every file a test.
 
-A prompt from the owner that holds `cut: ok` lets such edits through without asking for that turn only; the next
+A prompt from the owner with a line that starts with `cut: ok` lets such edits through without asking for that turn only; the next
 prompt without it brings the question back. GHM_CUT_LINES in the session's environment sets CUT. Max, 2026-11-30:
 "sometimes big chunks of code have to go so just give the warning message lots of alert emojis and proceed with
 putting it into the hands of the user", then "maybe a refusal at first", "hybrid system?".
 
-Not seen: files changed by a shell command other than those above (sed, a script, a redirect), and a test weakened in a
+Not seen: files changed by a shell command other than those above (sed, a script, a redirect), paths a
+command reaches after its own `cd`, and a test weakened in a
 way that keeps every count (an assert loosened to a weaker one). Where permissions are bypassed the question may
 not be shown. Silent while nothing is cut. Cost: no model, no network, no output on a clean edit; one small JSON
-file per checkout in its git folder (cut-ask.json: the turns `cut: ok` allows, and the cuts already refused once).
+file per checkout in its git folder (cut-ask.json: the turns `cut: ok` allows, and the cuts already refused once,
+for the last SESSIONS (20) sessions only). A malformed event leaves the guard silent, never the session stuck.
 """
 
 from __future__ import annotations
@@ -51,7 +56,10 @@ import hookkit as kit  # noqa: E402
 
 STATE = "cut-ask.json"
 ALARM = "🚨🚨🚨"
-OK = re.compile(r"\bcut:\s*ok\b", re.I)
+OK = re.compile(r"^\s*cut:\s*ok\b", re.I | re.M)
+SESSIONS = 20
+DOCS = re.compile(r"\.(md|markdown|txt|rst|adoc)$", re.I)
+WRAPPERS = {"sudo", "env", "xargs", "command", "nohup", "time", "exec", "builtin"}
 TESTFILE = re.compile(r"(^|/)(tests?|__tests__)/|(^|/)test_[^/]*\.py$|_test\.py$|\.(test|spec)\.[a-z]+$", re.I)
 SKIPS = re.compile(r"mark\.skip|mark\.xfail|pytest\.skip\(|unittest\.skip|@skip\b|\b(it|test|describe)\.(skip|only)\("
                    r"|\bx(it|describe|test)\(|\bassert\s+True\b")
@@ -113,12 +121,13 @@ def why_edit(ev: dict, top: Path) -> tuple[str, str]:
     elif lines(old) - lines(new) >= cut:
         found.append(f"it removes {lines(old) - lines(new)} lines net from {name}")
         kinds.append("cut")
+    rel = inside(top, path)
     o, n = len(SILENCE.findall(old)), len(SILENCE.findall(new))
-    if n > o:
+    if n > o and not DOCS.search(rel):
         found.append(f"it adds {n - o} silenced check(s) (except: pass, noqa, type: ignore, ts-ignore, "
                      f"eslint-disable, || true, continue-on-error, --deselect) to {name}")
         kinds.append("silence")
-    if TESTFILE.search(path.resolve().as_posix()):
+    if TESTFILE.search(rel):
         for what, pattern, worse in (("skip, xfail, .only or `assert True` marks", SKIPS, lambda o, n: n > o),
                                      ("asserts or expects", ASSERTS, lambda o, n: n < o),
                                      ("tests", TESTS, lambda o, n: n < o)):
@@ -129,6 +138,15 @@ def why_edit(ev: dict, top: Path) -> tuple[str, str]:
     return "; ".join(found), f"{path.resolve().as_posix()}|{'+'.join(kinds)}" if found else ""
 
 
+def inside(top: Path, path: Path) -> str:
+    """The path as seen from the checkout (posix), or its absolute form when it lies outside."""
+    full = path.resolve()
+    try:
+        return full.relative_to(Path(top).resolve()).as_posix()
+    except ValueError:
+        return full.as_posix()
+
+
 def tracked(top: Path, name: str) -> bool:
     return bool(kit.git(top, "ls-files", "--error-unmatch", "--", name).strip())
 
@@ -137,26 +155,39 @@ def changed(top: Path, name: str) -> bool:
     return bool(kit.git(top, "status", "--porcelain", "--", name).strip())
 
 
+def words(part: str) -> list:
+    """One simple command split into words, backslashes kept as path separators, wrappers and VAR=x dropped."""
+    try:
+        argv = shlex.split(part.replace("\\", "/"))
+    except ValueError:
+        return []
+    while argv and (argv[0] in WRAPPERS or re.match(r"^\w+=", argv[0]) or (argv[0].startswith("-") and len(argv) > 1)):
+        argv = argv[1:]
+    if argv[:1] == ["git"]:                                     # git -C dir / -c k=v / --git-dir=x before the verb
+        rest = argv[1:]
+        while rest and rest[0].startswith("-"):
+            rest = rest[2:] if rest[0] in ("-C", "-c") else rest[1:]
+        argv = ["git", *rest]
+    return argv
+
+
 def why_shell(ev: dict, top: Path) -> tuple[str, str]:
     """What a shell command deletes, throws away or skips, said plainly, and a key for it; ("", "") when none."""
     found, keys = [], []
     for part in re.split(r"&&|\|\||;|\n|\|", kit.command(ev)):
-        try:
-            argv = shlex.split(part)
-        except ValueError:
+        argv = words(part)
+        if not argv:
             continue
-        while argv and re.match(r"^\w+=", argv[0]):            # VAR=x rm file
-            argv = argv[1:]
         files = [a for a in argv if not a.startswith("-")]
-        if argv[:2] == ["git", "rm"] or argv[:1] in (["rm"], ["unlink"]):
+        if argv[:2] == ["git", "rm"] or argv[0] in ("rm", "unlink"):
             gone = [a for a in files[2 if argv[0] == "git" else 1:] if tracked(top, a)]
-            tests = [a for a in gone if TESTFILE.search(a.replace("\\", "/"))]
+            tests = [a for a in gone if TESTFILE.search(a)]
             if gone:
                 found.append(f"it deletes the tracked {'test ' if tests == gone else ''}file(s) {', '.join(gone)}")
                 keys.append("rm|" + "|".join(sorted(gone)))
-        elif argv[:2] in (["git", "checkout"], ["git", "restore"]) and "--staged" not in argv:
+        elif argv[:2] in (["git", "checkout"], ["git", "restore"]) and "--staged" not in argv and "-S" not in argv:
             names = argv[argv.index("--") + 1:] if "--" in argv else files[2:] if argv[1] == "restore" else []
-            lost = [a for a in names if a != "." and changed(top, a)]
+            lost = [a for a in names if changed(top, a)]
             if lost:
                 found.append(f"it throws away the uncommitted edits in {', '.join(lost)}")
                 keys.append("undo|" + "|".join(sorted(lost)))
@@ -167,19 +198,28 @@ def why_shell(ev: dict, top: Path) -> tuple[str, str]:
     return "; ".join(found), "+".join(keys)
 
 
+def recent(table: dict, sid: str, value) -> dict:
+    """The table with sid set to value (or removed when value is falsy), moved last, and only the last SESSIONS kept."""
+    rest = {k: v for k, v in table.items() if k != sid}
+    return dict(list((rest | ({sid: value} if value else {})).items())[-SESSIONS:])
+
+
 def ask(text: str) -> dict:
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask",
                                    "permissionDecisionReason": text}}
 
 
 def reply(ev: dict) -> dict | None:
+    given = ev.get("tool_input")
+    ev = {**ev, "tool_input": given if isinstance(given, dict) else {}}
     top, sid = kit.root(ev), str(ev.get("session_id") or "")
     state = kit.load(top, STATE)
-    allowed, seen = state.get("ok", {}), state.get("seen", {})
+    state = state if isinstance(state, dict) else {}
+    allowed, seen = state.get("ok") or {}, state.get("seen") or {}
     if ev.get("hook_event_name") == "UserPromptSubmit":
         on = bool(OK.search(kit.prompt(ev)))
         if on != bool(allowed.get(sid)):
-            allowed = {k: v for k, v in allowed.items() if k != sid} | ({sid: True} if on else {})
+            allowed = recent(allowed, sid, on)
             kit.save(top, STATE, {"ok": allowed, "seen": seen})
         return kit.context("UserPromptSubmit", "[cut.ask] The owner allowed cuts, test changes and the rest for this "
                            "turn only.") if on else None
@@ -188,12 +228,12 @@ def reply(ev: dict) -> dict | None:
     why, key = why_shell(ev, top) if ev.get("tool_name") == "Bash" else why_edit(ev, top)
     if not why:
         return None
-    mine = seen.get(sid, [])
+    mine = seen.get(sid) if isinstance(seen.get(sid), list) else []
     if key in mine:
         return ask(f"{ALARM} [cut.ask] BIG CUT OR WEAKER TEST, SECOND TRY {ALARM} {why}. The session was refused "
                    "once and tried again. Allow only if you asked for exactly this; deny and the session keeps what "
                    "was there. `cut: ok` in your next prompt skips this for that turn.")
-    seen[sid] = (mine + [key])[-50:]
+    seen = recent(seen, sid, (mine + [key])[-50:])
     kit.save(top, STATE, {"ok": allowed, "seen": seen})
     return kit.deny(f"{ALARM} [cut.ask] REFUSED: BIG CUT OR WEAKER TEST {ALARM} {why}. That is the owner's call, not "
                     "a reading of the request. Keep what was there and make the smallest edit that does what was "
@@ -274,11 +314,37 @@ def selftest() -> int:
     bad += ["plain commit spoke"] * (tool("Bash", command="git commit -m 'no -n here'") is not None)
     bad += ["rm of untracked test asked"] * (tool("Bash", command="rm tests/test_new.py") is not None)
     bad += ["plain prompt spoke"] * (say("fix the bug") is not None)
-    bad += ["cut: ok not confirmed"] * ("this turn only" not in str(say("yes, cut: ok, delete it")))
+    bad += ["cut: ok not confirmed"] * ("this turn only" not in str(say("cut: ok, delete it")))
     bad += ["allowed cut asked"] * (tool("Write", file_path=bf, content="x\n") is not None)
     bad += ["allow leaked to another session"] * (not asked(tool("Write", file_path=bf, content="x\n", sid="s2")))
     say("next thing")
     bad += ["allow outlived its turn"] * (not asked(tool("Write", file_path=bf, content="x\n")))
+    (top / "app.py").write_text("x = 3\n", encoding="utf-8")
+    bad += ["git checkout -- . not refused"] * (decision(tool("Bash", command="git checkout -- .", sid="t1")) != "deny")
+    bad += ["git -C not refused"] * (decision(tool("Bash", command=f"git -C {top} restore app.py", sid="t2")) != "deny")
+    bad += ["backslash path missed"] * (decision(tool("Bash", command="rm tests\\test_x.py", sid="t3")) != "deny")
+    bad += ["sudo/xargs wrapper missed"] * (decision(tool("Bash", command="echo x | xargs rm tests/test_x.py",
+                                                         sid="t4")) != "deny" or
+                                            decision(tool("Bash", command="sudo rm big.py", sid="t4")) != "deny")
+    bad += ["push -n (dry run) spoke"] * (tool("Bash", command="git push -n origin main", sid="t5") is not None)
+    bad += ["odd tool_input crashed"] * any(reply({"cwd": str(top), "session_id": "t6", "hook_event_name": "PreToolUse",
+                                                   "tool_name": t, "tool_input": x}) is not None
+                                            for t in ("Write", "Bash") for x in ("str", ["x"], None, 5))
+    (top / "notes.md").write_text("# notes\n", encoding="utf-8")
+    bad += ["silence in a doc refused"] * (tool("Edit", file_path=str(top / "notes.md"), old_string="# notes\n",
+                                                 new_string="# notes\nrun `make || true`\n", sid="t7") is not None)
+    nest = top / "test" / "proj"
+    nest.mkdir(parents=True)
+    for args in (("init", "-q"), ("config", "user.email", "t@t"), ("config", "user.name", "t")):
+        kit.git(nest, *args)
+    (nest / "main.py").write_text("assert ok\n", encoding="utf-8")
+    bad += ["checkout inside test/ made every file a test"] * (reply({"cwd": str(nest), "session_id": "t8",
+        "hook_event_name": "PreToolUse", "tool_name": "Edit", "tool_input": {"file_path": str(nest / "main.py"),
+        "old_string": "assert ok\n", "new_string": ""}}) is not None)
+    bad += ["quoted cut: ok mid-line allowed"] * (say("he wrote cut: ok once", sid="t9") is not None)
+    for n in range(SESSIONS + 5):
+        tool("Write", file_path=bf, content="z\n", sid=f"many{n}")
+    bad += ["state not pruned"] * (len(kit.load(top, STATE).get("seen", {})) > SESSIONS)
     return kit.report("CUT.ASK", bad)
 
 
