@@ -7,7 +7,7 @@ hook, run by Claude Code on your machine; a hook adds text to the session only w
 
     /plugin install ghm-lean --marketplace max0wellseltzer-wow/ghm-lean
 
-Needs Python 3.8 or newer (found as `python3`, `python` or `py -3`; the Windows Store stub is skipped) and `git`. Works on Windows (in Git Bash, which Claude Code runs hooks in), macOS and Linux. With no working Python, the first session says how to install it, and the hooks stay off.
+Needs Python 3.9 or newer (found as `python3`, `python` or `py -3`; the Windows Store stub is skipped) and `git`. Works on Windows (in Git Bash, which Claude Code runs hooks in), macOS and Linux. With no working Python, the first session says how to install it, and the hooks stay off.
 
 ## What it does
 
