@@ -1,4 +1,4 @@
-"""Install guide_terms.py: words the README defines in its | Word | Means | tables are explained when a prompt uses them.
+"""Install guide_terms.py: words the README defines in its `| Word | Means |` tables are explained when a prompt uses them.
 
     python <GithubMaster>/loadout/kits/guide/guide/guide.terms/install.py <repo>
 

@@ -1,0 +1,32 @@
+"""Install cut.ask (cut_ask.py): an edit that cuts a large part of an existing file, or weakens a test, is put to
+the owner at Claude Code's permission prompt, with a warning in alarm emojis.
+
+    python <GithubMaster>/loadout/guards/cut/cut.ask/install.py <repo>
+
+Why: a session that reads a request too widely can make things worse while meaning well, by deleting most of a file
+to "simplify" it or by getting a failing test to pass with a skip, a deleted assert or a deleted test file. Max,
+2026-11-30: "we need an anti 'sabotage' code for our crazy claude sessions who are smarter then me but are overly
+interpretive and wrong sometimes", then "sometimes big chunks of code have to go so just give the warning message
+lots of alert emojis and proceed with putting it into the hands of the user".
+
+Copies cut_ask.py and kits/hookkit.py to .claude/hooks/ and adds it as a UserPromptSubmit hook (reads `cut: ok`)
+and a PreToolUse hook on Write, Edit, MultiEdit and Bash. Cost every session: nothing read at start; one hook run
+per prompt and per matching tool call, no output while nothing is cut. Measured: not measured. Stacks on anything.
+Safe to run again.
+"""
+
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
+import settings_merge  # noqa: E402
+
+
+def install(repo: Path) -> None:
+    settings_merge.kit(HERE, repo, "cut_ask.py", {"UserPromptSubmit": "", "PreToolUse": "Write|Edit|MultiEdit|Bash"})
+
+
+if __name__ == "__main__":
+    install(Path(sys.argv[1]))
+    print("cut.ask installed")

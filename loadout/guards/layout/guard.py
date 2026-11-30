@@ -438,7 +438,7 @@ def target_relative(target):
     if not candidate.is_absolute():
         candidate = ROOT / candidate
     try:
-        return candidate.resolve().relative_to(ROOT).as_posix()
+        return candidate.resolve().relative_to(ROOT.resolve()).as_posix()   # both resolved: macOS /var is /private/var
     except (ValueError, OSError):
         return None
 
@@ -515,8 +515,12 @@ def names_refusal(command: str, cwd=None):
 
 
 def names_staged():
-    """Staged renames and deletes of frozen paths that are not listed: a list of (old, new)."""
+    """Staged renames and deletes of frozen paths that are not listed: a list of (old, new).
+
+    In a merge, a move the merged-in branch already made (its tree lacks the old name and holds the
+    new one) is that branch's, checked when it was made: it is not counted again here."""
     out = git("diff", "--cached", "--name-status", "-M")
+    theirs = set(git("ls-tree", "-r", "--name-only", "MERGE_HEAD").splitlines()) if git("rev-parse", "-q", "--verify", "MERGE_HEAD") else set()
     bad = []
     for line in out.splitlines():
         cols = line.split("\t")
@@ -525,6 +529,8 @@ def names_staged():
         elif cols[0] == "D" and len(cols) == 2:
             old, new = cols[1], DELETED
         else:
+            continue
+        if theirs and old not in theirs and (new == DELETED or new in theirs):
             continue
         if frozen(old) and not is_listed(old, new):
             bad.append((old, new))
@@ -554,7 +560,7 @@ def selftest() -> int:
         run("init", "-q")
         for relative in ("loadout/a.py", "loadout/old/b.py", "workshop/w.py"):
             (tmp / relative).parent.mkdir(parents=True, exist_ok=True)
-            (tmp / relative).write_text("x\n")
+            (tmp / relative).write_text(relative + "\n")       # each its own text: git pairs renames by content
         run("add", "-A")
         run("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base")
         (tmp / "scratch").mkdir()
@@ -582,6 +588,19 @@ def selftest() -> int:
         (tmp / RENAMES).write_text("loadout/a.py -> loadout/z.py\nworkshop/w.py -> (deleted)\n")
         expect("staged listed passes", names_staged(), [])
         expect("names_check exit", names_check(), 0)
+        (tmp / RENAMES).unlink()
+        commit = ("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m")
+        run(*commit, "moves")
+        run("branch", "-f", "moved")
+        run("checkout", "-q", "-b", "side", "HEAD~1")
+        (tmp / "workshop/side.txt").write_text("x\n")
+        run("add", "-A")
+        run(*commit, "side")
+        run("merge", "-q", "--no-commit", "--no-ff", "moved")
+        expect("merge: in a merge", bool(git("rev-parse", "-q", "--verify", "MERGE_HEAD")), True)
+        expect("merge: the other branch's moves are not counted", names_staged(), [])
+        run("mv", "loadout/old/b.py", "loadout/old/c.py")
+        expect("merge: a move of our own still fails", names_staged(), [("loadout/old/b.py", "loadout/old/c.py")])
     finally:
         ROOT = held
         shutil.rmtree(tmp, ignore_errors=True)

@@ -1,0 +1,212 @@
+{
+ "description": "GithubMaster's guards as hooks in any repo: no push to main, no secret written or printed, no huge or binary write, no command failing the same way again and again, no slow command cut by its time limit, no edit going in circles; scope, dry and work-in-progress limits; and the way back (undo of any edit, a savepoint at every prompt, a warning when a deleted file is made again).",
+ "hooks": {
+  "PreToolUse": [
+   {
+    "matcher": "Bash",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/mainpush_refuse.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/guards/mainpush/mainpush.refuse/mainpush_refuse.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "Write|Edit|MultiEdit",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/secrets_write.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/guards/secrets/secrets.write/secrets_write.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "Bash",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/envdump_refuse.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/guards/envdump/envdump.refuse/envdump_refuse.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "Write",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/bigwrite_cap.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/guards/bigwrite/bigwrite.cap/bigwrite_cap.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "Bash|PowerShell",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/breaker_trip.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/guards/breaker/breaker.trip/breaker_trip.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "Edit|Write|MultiEdit",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/loop_cycle.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/guards/loop/loop.cycle/loop_cycle.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "Bash",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/slow_background.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/limit/slow/slow.background/slow_background.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "Write|Edit|MultiEdit",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/scope_path.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/limit/scope/scope.path/scope_path.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/dry_switch.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/limit/dry/dry.switch/dry_switch.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "Write|Edit|MultiEdit",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/wip_cap.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/limit/wip/wip.cap/wip_cap.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "Write|Edit|MultiEdit",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/undo_edit.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/undo/undo.edit/undo_edit.py\" --hook",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "Write",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/tombstone_names.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/tombstone/tombstone.names/tombstone_names.py\" --hook",
+      "timeout": 1800
+     }
+    ]
+   }
+  ],
+  "PostToolUseFailure": [
+   {
+    "matcher": "Bash|PowerShell",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/breaker_trip.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/guards/breaker/breaker.trip/breaker_trip.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "Bash",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/slow_background.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/limit/slow/slow.background/slow_background.py\"",
+      "timeout": 1800
+     }
+    ]
+   }
+  ],
+  "PostToolUse": [
+   {
+    "matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/breaker_trip.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/guards/breaker/breaker.trip/breaker_trip.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "Edit|Write|MultiEdit",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/loop_cycle.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/guards/loop/loop.cycle/loop_cycle.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "Bash",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/slow_background.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/limit/slow/slow.background/slow_background.py\"",
+      "timeout": 1800
+     }
+    ]
+   }
+  ],
+  "UserPromptSubmit": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/scope_path.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/limit/scope/scope.path/scope_path.py\"",
+      "timeout": 90
+     }
+    ]
+   },
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_point.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/savepoint/savepoint.prompt/save_point.py\"",
+      "timeout": 90
+     }
+    ]
+   }
+  ],
+  "SessionStart": [
+   {
+    "matcher": "startup",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" --check"
+     }
+    ]
+   }
+  ]
+ }
+}
