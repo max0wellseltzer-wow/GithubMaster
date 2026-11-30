@@ -17,6 +17,9 @@ What it does, at a stop:
    still pass is a survivor, logic no test checks. The file is always put back (mutate_flip.flip's try/finally).
 5. Anything found: the stop is blocked once with the findings, so the session adds the missing tests or says why
    none are needed. Nothing found: silent.
+Each test run has a cap, so that a file's runs fit in what is left of the budget; a run past its cap is stopped
+with its whole process group. Before the flips, a copy of the file goes to the git folder (ghm-deep-check-backup/);
+if the check is killed mid-way, the next stop puts the file back from it and says so.
 The same changes are never checked twice (state: ghm-deep-check.json in the git folder, keyed by a hash of the
 diff), and it stops starting new work after BUDGET seconds, well inside the Stop hook's limit (1800 s, settings_merge.LIMIT). Silent when the event says
 stop_hook_active, or when pytest is not installed.
@@ -45,14 +48,38 @@ BUDGET = 420          # seconds; settings_merge gives a Stop hook 1800
 STATE = "ghm-deep-check.json"
 
 
-def changed(top: Path) -> list:
-    names = set(kit.git(top, "diff", "--name-only", "HEAD").split())
-    names |= set(kit.git(top, "ls-files", "--others", "--exclude-standard").split())
+def changed(top: Path) -> dict:
+    """{changed file: its tests}, for the first MAX_FILES changed files that have tests. -z: paths with spaces."""
+    names = set(kit.git(top, "diff", "-z", "--name-only", "HEAD").split("\0"))
+    names |= set(kit.git(top, "ls-files", "-z", "--others", "--exclude-standard").split("\0"))
     if kit.git(top, "rev-parse", "--abbrev-ref", "@{u}").strip():
-        names |= set(kit.git(top, "diff", "--name-only", "@{u}..HEAD").split())
+        names |= set(kit.git(top, "diff", "-z", "--name-only", "@{u}..HEAD").split("\0"))
     code = sorted(n for n in names if n.endswith(".py") and not tests_near.is_test(Path(n).name)
                   and not n.startswith(".claude/") and (top / n).is_file())[:MAX_SEEN]
-    return [n for n in code if tests_near.tests_of(top, top / n)][:MAX_FILES]
+    found = {}
+    for n in code:
+        tests = tests_near.tests_of(top, top / n)
+        if tests:
+            found[n] = tests
+        if len(found) == MAX_FILES:
+            break
+    return found
+
+
+BACKUP = "ghm-deep-check-backup"
+
+
+def restore(top: Path) -> list:
+    """Put back any file a killed check left flipped: its copy, taken before the flips, is in the git folder."""
+    folder, back = kit.home(top) / BACKUP, []
+    for copy in sorted(folder.rglob("*")) if folder.is_dir() else []:
+        if copy.is_file():
+            target = top / copy.relative_to(folder)
+            if target.is_file() and target.read_bytes() != copy.read_bytes():
+                target.write_bytes(copy.read_bytes())
+                back.append(str(copy.relative_to(folder)))
+            copy.unlink()
+    return back
 
 
 def stamp(top: Path, files: list) -> str:
@@ -69,22 +96,25 @@ def has_pytest(top: Path) -> bool:
         return False
 
 
-def check(top: Path, files: list, deadline: float) -> list:
-    """The findings, one line each."""
+def check(top: Path, files: dict, deadline: float) -> list:
+    """The findings, one line each. Each test run is capped so that a file's 2 + LIMIT + 1 runs fit in what is left
+    of the budget; a run past its cap counts as a failure (mutate_flip.run_capped kills its whole process group)."""
     found = []
-    for rel in files:
-        if time.time() > deadline:
+    for rel, tests in files.items():
+        left = deadline - time.time()
+        cap = left / (mutate_flip.LIMIT + 3)
+        if cap < 1:
             found.append(f"(time budget spent: {rel} and later files not checked)")
             break
-        tests = tests_near.tests_of(top, top / rel)
-        if not tests:
-            continue
         command = f'"{sys.executable}" -m pytest -q -p no:cacheprovider ' + " ".join(f'"{t}"' for t in tests)
         here = Path.cwd()
         try:
             import os
             os.chdir(top)
-            codes, diff = twice_diff.compare(command, 2)
+            if mutate_flip.run_capped(command, max(cap, min(left / 3, 120))) is None:
+                found.append(f"{rel}: its tests ran past {int(max(cap, min(left / 3, 120)))} s; not checked further")
+                continue
+            codes, diff = twice_diff.compare(command, 2, timeout=max(cap, min(left / 3, 120)))
             if len(set(codes)) > 1 or diff:
                 found.append(f"{rel}: its tests are not steady over two runs (exit codes {codes}); first difference: "
                              + (diff[0] if diff else "exit code only"))
@@ -92,7 +122,12 @@ def check(top: Path, files: list, deadline: float) -> list:
             if codes[0] != 0:
                 found.append(f"{rel}: its tests fail ({', '.join(tests)}); fix them first")
                 continue
-            alive, tried, problem = mutate_flip.flip(top / rel, command, timeout=max(30, int(deadline - time.time())))
+            copy = kit.home(top) / BACKUP / rel
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            copy.write_bytes((top / rel).read_bytes())
+            alive, tried, problem = mutate_flip.flip(top / rel, command, timeout=max(1.0, cap))
+            if not problem:
+                copy.unlink()
         finally:
             os.chdir(here)
         if problem:
@@ -106,10 +141,14 @@ def reply(ev: dict) -> dict | None:
     if ev.get("stop_hook_active"):
         return None
     top = kit.root(ev)
+    back = restore(top)
+    if back:
+        return kit.block(f"[deep.check] An earlier check was stopped mid-way; put back from its copy: {', '.join(back)}. "
+                         "Check those files are as you left them.")
     files = changed(top)
     if not files:
         return None
-    mark = stamp(top, files)
+    mark = stamp(top, list(files))
     if kit.load(top, STATE).get("checked") == mark:
         return None
     kit.save(top, STATE, {"checked": mark})
@@ -140,6 +179,11 @@ def selftest() -> int:
     (top / ".claude" / "hook.py").write_text("X = 1\n", encoding="utf-8")
     bad += ["spoke with nothing changed"] * (reply(ev) is not None)
     original = (top / "calc.py").read_bytes()
+    (top / "my dir").mkdir()
+    (top / "my dir" / "spaced.py").write_text("def neg(x):\n    return x < 0\n", encoding="utf-8")
+    (top / "my dir" / "test_spaced.py").write_text("import sys, pathlib\nsys.path.insert(0, str(pathlib.Path(__file__).parent))\n"
+                                                    "from spaced import neg\n\ndef test_neg():\n    neg(1)\n", encoding="utf-8")
+    kit.git(top, "add", "my dir/test_spaced.py")
     (top / "calc.py").write_text(original.decode() + "\ndef small(x):\n    return x < 3\n", encoding="utf-8")
     changed_bytes = (top / "calc.py").read_bytes()
     got = reply(ev)
@@ -147,9 +191,19 @@ def selftest() -> int:
     bad += ["the untested `>` survivor was not named"] * ("calc.py:2" not in text)
     bad += ["the untested new `<` was not named"] * ("calc.py:8" not in text)
     bad += ["a tested `==` was named"] * ("calc.py:5" in text)
+    bad += [f"a path with a space was skipped: {text[:300]}"] * ("my dir/spaced.py:2" not in text)
     bad += ["calc.py was not put back"] * ((top / "calc.py").read_bytes() != changed_bytes)
     bad += ["checked the same changes twice"] * (reply(ev) is not None)
     bad += ["blocked twice in a row"] * (reply({**ev, "stop_hook_active": True}) is not None)
+    bad += ["a backup copy was left behind"] * any((kit.home(top) / BACKUP).rglob("*.py"))
+    (kit.home(top) / BACKUP).mkdir(exist_ok=True)       # a check killed mid-flip: copy kept, file left flipped
+    (kit.home(top) / BACKUP / "calc.py").write_bytes(changed_bytes)
+    (top / "calc.py").write_text("broken\n", encoding="utf-8")
+    back = str((reply(ev) or {}).get("reason") or "")
+    bad += ["a flipped file left by a killed check was not put back"] * (
+        "put back" not in back or (top / "calc.py").read_bytes() != changed_bytes)
+    kit.git(top, "add", "my dir/spaced.py")
+    kit.git(top, "commit", "-q", "--no-verify", "-m", "spaced")
     (top / "test_calc.py").write_text((top / "test_calc.py").read_text() + "\ndef test_edges():\n    from calc import small\n"
                                       "    assert not big(10) and not big(9) and big(12)\n"
                                       "    assert small(2) and not small(3) and not small(4)\n", encoding="utf-8")
@@ -157,9 +211,10 @@ def selftest() -> int:
     bad += [f"spoke when every flip is caught: {last}"] * (last is not None)
     (top / "dice.py").write_text("import random\n\ndef roll():\n    return random.random()\n", encoding="utf-8")
     (top / "test_dice.py").write_text("from pathlib import Path\nfrom dice import roll\n\n"
-                                     "def test_roll():  # leftover state: passes once, then fails\n"
+                                     "def test_roll():  # leftover state: passes, then fails, then passes ...\n"
                                      "    mark = Path(__file__).with_name('ran.mark')\n"
-                                     "    assert not mark.exists() and roll() < 2\n    mark.write_text('x')\n", encoding="utf-8")
+                                     "    if mark.exists():\n        mark.unlink()\n        assert False\n"
+                                     "    mark.write_text('x')\n    assert roll() < 2\n", encoding="utf-8")
     kit.git(top, "add", "test_dice.py")
     flaky = str((reply(ev) or {}).get("reason") or "")
     bad += [f"unsteady tests not named: {flaky[:200]}"] * ("dice.py: its tests are not steady" not in flaky)
