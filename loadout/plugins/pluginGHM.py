@@ -31,6 +31,8 @@ LOADOUT = HERE.parent
 ROOT = LOADOUT.parent
 OWNER = "max0wellseltzer-wow"
 HOOKED = re.compile(r'"?(?:\$CLAUDE_PROJECT_DIR|\$\{CLAUDE_PROJECT_DIR[^}]*\})?/?\.claude/hooks/([\w.-]+)"?')
+RUN = 'sh "${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh" '
+CHECK = {"matcher": "startup", "hooks": [{"type": "command", "command": RUN + "--check"}]}
 ABOUT = {"ghm-lean": "GithubMaster's savers and catches as hooks in any repo: shorter output, a state packet and "
                      "compaction that keep the work, a warm cache, tests without a turn, what was not found, and "
                      "the orbit checks (swallowed hook errors, apology loops, claimed files, unbacked test claims, "
@@ -102,9 +104,8 @@ def take(line: str) -> tuple:
                     old = hook.get("command", "")
                     named = HOOKED.search(old)
                     hook["command"] = HOOKED.sub(to_plugin, old)
-                    if hook["command"].startswith("python "):     # macOS and Linux may have python3 alone:
-                        hook["command"] = ("{ P=python3; command -v python3 >/dev/null 2>&1 || P=python; "  # as apps/
-                                           '"$P" ' + hook["command"][len("python "):] + "; }")             # caveman-plugin
+                    if hook["command"].startswith("python "):     # run.sh finds a Python 3 that works on any
+                        hook["command"] = RUN + hook["command"][len("python "):]   # system (python3, python, py -3)
                     if named:       # a repo that has the piece installed runs its own copy: never the hook twice
                         hook["command"] = (f'[ -f "$CLAUDE_PROJECT_DIR/.claude/hooks/{named.group(1)}" ] || '
                                            + hook["command"])
@@ -133,6 +134,7 @@ def pages(only: str | None = None, say=print) -> dict:
                 say(f"  {'kept' if hooks else 'left out':9} {line}" + (f"   ({why})" if why else ""))
                 for event, groups in (hooks or {}).items():
                     merged.setdefault(event, []).extend(groups)
+            merged.setdefault("SessionStart", []).insert(0, CHECK)     # no Python: the owner is told how to get it
             out[folder / "hooks.json"] = json.dumps({"description": ABOUT.get(plugin, plugin), "hooks": merged},
                                                     indent=1) + "\n"
         entries.append({"name": plugin, "source": "./", "description": ABOUT.get(plugin, plugin), "version": "1.0.0",
@@ -173,8 +175,8 @@ def export(plugin: str, dest: Path, say=print) -> list:
             for hook in group["hooks"]:
                 hook["command"] = re.sub(r'^\[ -f "[^"]+" \] \|\| ', "", hook["command"])
     used = sorted({m for groups in hooks.values() for group in groups for hook in group["hooks"]
-                   for m in re.findall(r"PLUGIN_ROOT\}/([^\"]+)", hook["command"])})
-    files = {LOADOUT / "kits" / "hookkit.py"}
+                   for m in re.findall(r"PLUGIN_ROOT\}/([^\"]+)", hook["command"]) if not m.endswith("run.sh")})
+    files = {LOADOUT / "kits" / "hookkit.py", HERE / "run.sh"}
     for rel in used:
         files |= {p for p in (ROOT / rel).parent.iterdir() if p.is_file() and p.name != "install.py"
                   and p.suffix == ".py"}
@@ -247,8 +249,8 @@ def selftest() -> int:
     bad += ["path not made a plugin path"] * ("${CLAUDE_PLUGIN_ROOT}/loadout/kits/watch/watch/watch.selfmood/"
                                              "watch_selfmood.py" not in command)
     bad += ["no skip for a repo that has the piece"] * ('[ -f \\"$CLAUDE_PROJECT_DIR/.claude/hooks/watch_selfmood.py'
-                                                       '\\" ] || { P=python3' not in command)
-    bad += ["python3 is not tried first"] * ('|| P=python; \\"$P\\" -S -B' not in command)
+                                                       '\\" ] || sh \\"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\\" -S -B'
+                                                       not in command)
     bad += ["a .claude/hooks path is run"] * (command.count(".claude/hooks/") != 1)
     none, why = take("kits/nothing/here")
     bad += ["a missing piece was kept"] * (none is not None or why != "no such piece")
