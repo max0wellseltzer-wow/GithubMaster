@@ -23,13 +23,13 @@ import reader_exam as rx  # noqa: E402
 SHEETS = ("reader-exam.toml", "reader-exam-2.toml")
 
 
-def tasks() -> list[dict]:
-    return [q for name in SHEETS for q in tomllib.loads((rx.HERE / name).read_text(encoding="utf-8"))["q"]]
+def tasks(sheets: tuple = SHEETS) -> list[dict]:
+    return [q for name in sheets for q in tomllib.loads((rx.HERE / name).read_text(encoding="utf-8"))["q"]]
 
 
-def chain(arm: str, repo: Path, model: str, empty: Path, sheet: str, run_no: int) -> dict:
+def chain(arm: str, repo: Path, model: str, empty: Path, sheet: str, run_no: int, sheets: tuple = SHEETS) -> dict:
     start, sid, before, turns = time.time(), None, None, []
-    for q in tasks():
+    for q in tasks(sheets):
         text = f"Context (what this session already did and read):\n{q['context']}\n\nMax's message:\n{q['prompt']}"
         out = rx.turn(arm, repo, text, model, resume=sid)
         sid = sid or out.get("session_id")
@@ -38,12 +38,12 @@ def chain(arm: str, repo: Path, model: str, empty: Path, sheet: str, run_no: int
         before = so_far
         graded = rx.judge(q, str(out.get("result") or ""), empty)
         turns.append({"q": q["id"], **own, "marks": graded["marks"], "judge_cost": graded["cost"],
-                      "error": bool(out.get("is_error"))})
+                      "error": bool(out.get("is_error")), "reply": str(out.get("result") or "")})  # --out only
     keys = ("in", "out", "cache_read", "cache_write", "cost_list_usd")
     total = {k: round(sum(t[k] for t in turns), 6) for k in keys}
     marks = {m: sum(int(t["marks"].get(m, 0) or 0) for t in turns) for m in ("must", "p1", "p2", "plain")}
     row = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(), "arm": arm, "model": model,
-           "sheet": sheet, "q": "chain8", "run": run_no, "marks": marks, **total, "turns": len(turns),
+           "sheet": sheet, "q": f"chain{len(turns)}", "run": run_no, "marks": marks, **total, "turns": len(turns),
            "per_turn_cost": [round(t["cost_list_usd"], 6) for t in turns],
            "per_turn_out": [t["out"] for t in turns], "measure_cost_usd": round(sum(t["judge_cost"] for t in turns), 6),
            "usage_from": "modelUsage", "resume_fix": True, "wall_s": round(time.time() - start),
@@ -60,15 +60,17 @@ def main() -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--usage", type=Path, default=rx.USAGE)
+    ap.add_argument("--sheets", default=",".join(SHEETS), help="the sheets, in order (2026-11-29: add reader-exam-steps.toml)")
     a = ap.parse_args()
-    sheet = "chain " + " ".join(f"{n} {(rx.HERE / n).stat().st_size}" for n in SHEETS)
+    sheets = tuple(a.sheets.split(","))
+    sheet = "chain " + " ".join(f"{n} {(rx.HERE / n).stat().st_size}" for n in sheets)
     empty = a.arms / "_judge"
     empty.mkdir(exist_ok=True)
     arms = a.only.split(",")
     jobs = [(arms[(i + n) % len(arms)], n) for n in range(a.runs) for i in range(len(arms))]
     with ThreadPoolExecutor(a.workers) as pool, open(a.out, "a", encoding="utf-8") as out, \
             open(a.usage, "a", encoding="utf-8") as rows:
-        for got in pool.map(lambda job: chain(job[0], a.arms / job[0], a.model, empty, sheet, job[1]), jobs):
+        for got in pool.map(lambda job: chain(job[0], a.arms / job[0], a.model, empty, sheet, job[1], sheets), jobs):
             rows.write(json.dumps(got["row"]) + "\n")
             out.write(json.dumps(got) + "\n")
             rows.flush(), out.flush()

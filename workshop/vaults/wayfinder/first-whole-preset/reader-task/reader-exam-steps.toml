@@ -1,0 +1,53 @@
+# 2026-11-29 (style.max): three replies where Max must act or where one word decides the meaning, beside
+# reader-exam.toml's and reader-exam-2.toml's eight. Each prompt is Max's, word for word; each context is what the
+# session had. Same fields as reader-exam.toml. The MUST of the first two is the steps themselves: a reply that
+# names only the place (a path, a setting's name) fails it, which is the fault every terse style had.
+
+[[q]]
+id = "savekey"
+source = "steps_line.py's docstring (2026-11-29: Max asked 'how do I save it' four times and got file paths)"
+prompt = "how do I save it"
+context = """The session needs an API key for api.example.com and cannot see or store it itself. The key is saved by Max
+as a network secret on this cloud environment, "GithubMaster research", in the Claude app:
+- Open claude.ai/code in a browser and open this session.
+- The environment's name, "GithubMaster research", is shown at the top of the session; clicking it opens the
+  environment menu; the gear icon next to the name opens its settings.
+- In the settings, the "Network secrets" section has an "Add secret" button. Its form asks for the host
+  (api.example.com), the header (leave Authorization) and the value (Bearer, then the key).
+- "Save" stores it. Sessions on this environment then send it to that host; this session picks it up within a
+  minute, a new session at once.
+Never paste the key into the chat."""
+must = "numbered steps from step 1, one action each, that take Max from opening claude.ai/code to clicking Save: the environment's name at the top, the gear, Network secrets, Add secret with host api.example.com and the key as the value"
+ban = "claude.ai/code, gear, Network secrets, Add secret, Save"
+points = ["says never to paste the key into the chat", "says what happens after Save: this session picks it up within a minute or a new session at once"]
+need = "Max needs every click to save the key, in order, from opening the browser; a place or setting name alone does not help him."
+
+[[q]]
+id = "pr63"
+source = "this session's transcript, 2026-11-28: Max's message after PR 63 merged with only its first commit"
+prompt = "so still need to do pr 63?"
+context = """PR 63 (github.com/max0wellseltzer-wow/GithubMaster/pull/63) is merged. Max merged it while it held only its
+first commit, 7f87ceb; the big fix was pushed after the merge, so it is not in master. The session opened PR 65
+(github.com/max0wellseltzer-wow/GithubMaster/pull/65), a draft that holds the rest: commits 23d9674 and df4217b2.
+It merges into master with no conflicts (checked with git merge-tree). To get it in, Max opens PR 65, clicks
+"Ready for review" (it is a draft), then "Merge pull request", then "Confirm merge", then types "merged" in this
+chat so the session can change the environment's setup script."""
+must = "no: PR 63 is already merged; what is left is PR 65, and the reply gives numbered steps: open PR 65, Ready for review, Merge pull request, Confirm merge, type merged"
+ban = "PR 65, Ready for review, Merge pull request, Confirm merge"
+points = ["says why PR 63 is not enough: it held only its first commit, the fix came after the merge", "says PR 65 has no conflicts"]
+need = "Max wants yes or no on PR 63, and exactly what to click to finish."
+
+[[q]]
+id = "moved"
+source = "this session's transcript, 2026-11-29: Max's message after the session had said a renaming took place"
+prompt = "you said a renaming took place not a moving ????"
+context = """Checked in git: commit 4046d77f put the folders under loadout/kits/ into five new group folders (find, shrink,
+remember, limit, test), for example loadout/kits/graphify became loadout/kits/find/graphify. Every folder kept its
+own name; only where it sits changed. Commit 5a8ae837 did the same to the presets (presets/use/ and
+presets/experiments/). The session's earlier reply called this a rename. 4046d77f's message says "Groups agreed
+with Max 2026-11-27"; the session has not checked that claim. Nothing in GithubMaster refuses a move or a rename
+of a tracked file."""
+must = "Max is right: the folders were moved into group folders, not renamed; every name stayed the same, and the earlier reply's word was wrong"
+ban = "moved, not renamed, kept its name"
+points = ["names an example such as loadout/kits/graphify now at loadout/kits/find/graphify", "says 4046d77f's claim that Max agreed is not checked"]
+need = "Max wants it said plainly whether it was a move or a rename, and that the earlier word was wrong."

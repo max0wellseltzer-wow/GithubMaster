@@ -36,7 +36,7 @@
     "outputStyle": "Concise",
     "autoMemoryEnabled": false,
     "awaySummaryEnabled": false,
-    "skillListingBudgetFraction": 0,
+    "skillListingBudgetFraction": 0.001,
     "promptCacheTtl": "5m"
   },
   "judged": {
@@ -45,7 +45,7 @@
     "CLAUDE_CODE_SUBAGENT_EFFORT": "subagents do reading (step 3), not judgment",
     "outputStyle": "shorter replies; corrections and error output keep their full length",
     "left out: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70": "compacting earlier means more compactions, and each one rebuilds the cache, the largest cost line (51-62% in task 3)",
-    "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest",
+    "skillListingBudgetFraction": "0.001: almost no skill listing; the librarian finds skills. Not 0: Claude Code 2.1.332 refuses a settings file holding 0 and drops all of it (found 2026-11-29: Concise, the 1h cache and the rest never applied)",
     "compact.indra": "the compaction summary in indra's form (one-line core, decisions with reasons, details by pointer); ticket 20 finals: median 2% under lean-long, ranges overlap: a tie, so in by judgment (Max, 2026-11-25: \"apply all upgrades\")",
     "subagents.lean": "a helper's start is its tool list: lean-reader 5/5 right at a median 3,515 units against general-purpose 22,708 (-85%, 5 v 5, haiku, 2026-11-25)",
     "left out: CAVEMAN_DEFAULT_MODE": "measured 2026-11-24: caveman off beat every caveman mode in ticket 20's finals (36 runs), and on replies a person reads every caveman mode cost more once its load was counted (ticket 21-e3; ultracave +10%, inside noise, and it dropped the must-say fact more often)",
@@ -56,7 +56,7 @@
     "TOLL = all billed units + REPAY (paid again when a session forgets). Cut TOLL; avoid REPAY.",
     "1. Locate: `fractal.py find`, then `open` one card down. Read line ranges, never a whole big file.",
     "2. Fewer turns: batch independent calls in one message; each turn re-reads the prefix.",
-    "3. Wide reading: subagent lean-reader (edits: lean-worker) returns a card; general-purpose: web/MCP only. Side question: `python .claude/bin/leanp.py --read \"<q>\"`.",
+    "3. Helpers: apex-reader (read), apex-worker (edit): x-apex, a card back; others only if better (web/MCP). Side q: `python .claude/bin/leanp.py --read \"<q>\"`.",
     "4. Tests: `pytest -q`; a failure comes cut to evidence + a path. Don't rerun: grep the file.",
     "5. New task: /clear; the state packet restores the work. No model/effort switch mid-task.",
     "6. Skills aren't listed: `python3 brain/skill-library/librarian/find.py <words>` (PC: C:/brain); read the SKILL.md named. Never install one: +136 tokens a request.",
