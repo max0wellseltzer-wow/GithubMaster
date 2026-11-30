@@ -8,7 +8,8 @@ the next message writes all of it again at the 1-hour write price. Measured 2026
 Max's PC (2026-10-04 to 2026-11-23; a token weighed by its list-price multiplier): 294 returns
 after an hour or more wrote 91,760,705 tokens again, 10.4% of all cost and 25.5% of the last 14 days. His user
 settings had `autoCompactEnabled` and `idleCompaction` off. This piece turns both on for the repo and sets:
-  autoCompactWindow 300000                     compaction fires about 32,000 under it
+  autoCompactWindow 333000                     compaction fires about 30,000 to 42,000 under it (Max, 2026-11-30:
+                                               333,000, for quality; the reasons below are for 300,000)
   CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS 100000   the smallest conversation idle compaction will shrink (the floor)
 Where it fires: with the window at 150,000, 203 real automatic compactions fired at a median of 118,064 tokens
 (117,018 to 129,561 for the middle 80%), each 21.5 requests after the last. Why 300,000: the same main sessions
@@ -31,7 +32,7 @@ G = next(p for p in Path(__file__).resolve().parents if p.name == "loadout")   #
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
-KEYS = {"autoCompactEnabled": True, "idleCompaction": True, "autoCompactWindow": 300000}
+KEYS = {"autoCompactEnabled": True, "idleCompaction": True, "autoCompactWindow": 333000}
 FLOOR = {"CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS": "100000"}
 
 

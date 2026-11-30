@@ -39,9 +39,11 @@ CHECK = {"matcher": "startup", "hooks": [{"type": "command", "command": RUN + "-
 ABOUT = {"ghm-lean": "GithubMaster's savers and catches as hooks in any repo: shorter output, a state packet and "
                      "compaction that keep the work, a warm cache, tests without a turn, what was not found, and "
                      "the orbit checks (swallowed hook errors, apology loops, claimed files, unbacked test claims, "
-                     "the way back after a destructive command).",
+                     "the way back after a destructive command, a question left unanswered, a long silence, stray "
+                     "__pycache__).",
          "ghm-guard": "GithubMaster's guards as hooks in any repo: no push to main, no secret written or printed, "
-                      "no huge or binary write, no command failing the same way again and again, no edit going in "
+                      "no huge or binary write, no command failing the same way again and again, no slow command cut "
+                      "by its time limit, no edit going in "
                       "circles; scope, dry and work-in-progress limits; and the way back (undo of any edit, a "
                       "savepoint at every prompt, a warning when a deleted file is made again).",
          "ghm-find": "GithubMaster's finders as hooks in any repo: a reread, a repeated search or a big whole-file "
@@ -138,14 +140,24 @@ def plugins() -> list:
     return sorted(p.name for p in HERE.iterdir() if (p / "pieces.txt").is_file())
 
 
+def shared(listed: dict) -> list:
+    """Each piece {plugin: [lines]} names in two plugins: two plugins that both ran it would run it twice."""
+    owner, out = {}, []
+    for plugin, pieces in listed.items():
+        for line in pieces:
+            name = line.split()[0]
+            if name in owner:
+                out.append(f"{name} is in {owner[name]} and {plugin}: one plugin each")
+            owner.setdefault(name, plugin)
+    return out
+
+
 def pages(only: str | None = None, say=print) -> dict:
     """Every file build writes: {path: text}."""
-    out, entries, owner = {}, [], {}
-    for plugin in plugins():
-        for line in lines(HERE / plugin / "pieces.txt"):
-            if line.split()[0] in owner:
-                raise SystemExit(f"{line.split()[0]} is in {owner[line.split()[0]]} and {plugin}: one plugin each")
-            owner[line.split()[0]] = plugin
+    out, entries = {}, []
+    twice = shared({plugin: lines(HERE / plugin / "pieces.txt") for plugin in plugins()})
+    if twice:
+        raise SystemExit("; ".join(twice))
     for plugin in plugins():
         folder = HERE / plugin
         merged = {}
@@ -158,6 +170,7 @@ def pages(only: str | None = None, say=print) -> dict:
                 for event, groups in (hooks or {}).items():
                     merged.setdefault(event, []).extend(groups)
             merged.setdefault("SessionStart", []).insert(0, CHECK)     # no Python: the owner is told how to get it
+            out[folder / "public" / "README.md"] = readme(plugin)     # the public copy's README, kept current here
             out[folder / "hooks.json"] = json.dumps({"description": ABOUT.get(plugin, plugin), "hooks": merged},
                                                     indent=1) + "\n"
         entry = {"name": plugin, "source": "./", "description": ABOUT.get(plugin, plugin), "version": "1.0.0",
@@ -183,33 +196,109 @@ SECRET = re.compile(r"max0wellseltzer@|[A-Za-z]:[/\\]Users[/\\]\w{2,}|[A-Za-z]:[
 
 EVENT = {"PreToolUse": "before a tool", "PostToolUse": "after a tool", "PostToolUseFailure": "after a failed tool",
          "UserPromptSubmit": "at each prompt", "SessionStart": "at start", "SessionEnd": "at end", "Stop": "at stop",
-         "PreCompact": "before a compaction", "SubagentStart": "at a subagent's start"}
+         "PreCompact": "before a compaction", "SubagentStart": "at a subagent's start",
+         "PreModelSwitch": "before a /model switch"}
+
+
+def ported(plugin: str) -> list:
+    """The plugin's hooks that native/ holds in C++ (GHM_HOOK(<script stem>)): what runs fast for it."""
+    held = set(re.findall(r"^GHM_HOOK\((\w+)\)", "".join(f.read_text(encoding="utf-8") for f in
+                                                          sorted((HERE / "native").glob("*.cpp"))), re.M))
+    return sorted(held & set(re.findall(r"/(\w+)\.py", (HERE / plugin / "hooks.json").read_text(encoding="utf-8"))))
 
 
 def readme(plugin: str) -> str:
-    """A public README from the pieces' own first docstring lines, when the plugin has no public/README.md."""
+    """A public README from the pieces' own first docstring lines. build writes it to <plugin>/public/README.md."""
     rows = []
     for line in lines(HERE / plugin / "pieces.txt"):
         hooks, _ = take(line)
         if not hooks:
             continue
         doc = (LOADOUT / line.split()[0] / "install.py").read_text(encoding="utf-8").split('"""')[1].strip()
-        what = re.sub(r"^Install(s)? (the [\w-]+ \w+ )?\(?[\w.]+\.py\)?:\s*", "", doc.splitlines()[0]).rstrip(".")
+        what = re.sub(r"^Installs? [^:]*:\s*", "", doc.splitlines()[0]).rstrip(".")
+        what = what[:1].upper() + what[1:]                     # one style for every row: a sentence
         for pattern, plain in PRIVATE:
             what = pattern.sub(plain, what)
         when = ", ".join(dict.fromkeys(EVENT.get(e, e) for e in hooks))
         rows.append(f"| {line.split()[0].rsplit('/', 1)[-1]} | {when} | {what.replace('|', '/')} |")
-    return (f"# {plugin}\n\n{ABOUT.get(plugin, plugin)}\n\nNo fixed context cost: every part is a hook, run by Claude "
-            "Code on your machine; a hook adds text to the session only when it has something to say. "
-            "Standard-library Python 3 only; no network.\n\n## Install\n\n"
-            f"    /plugin install {plugin} --marketplace {OWNER}/{plugin}\n\n"
-            "Needs Python 3.8 or newer (found as `python3`, `python` or `py -3`; the Windows Store stub is skipped) "
+    return (f"# {plugin}\n\n[![ci](https://github.com/{OWNER}/{plugin}/actions/workflows/ci.yml/badge.svg)]"
+            f"(https://github.com/{OWNER}/{plugin}/actions/workflows/ci.yml) ![license: MIT](https://img.shields.io/"
+            f"badge/license-MIT-blue.svg)\n\n{ABOUT.get(plugin, plugin)}\n\nNo fixed context cost: every part is a "
+            "hook, run by Claude Code on your machine; a hook adds text to the session only when it has something to "
+            "say. Standard-library Python 3 only; no network.\n\n## Install\n\nIn Claude Code, type these two "
+            "commands, one after the other:\n\n"
+            f"    /plugin marketplace add {OWNER}/{plugin}\n    /plugin install {plugin}@{plugin}\n\n"
+            "Then start a new session: the hooks are on.\n\n"
+            "Needs Python 3.9 or newer (found as `python3`, `python` or `py -3`; the Windows Store stub is skipped) "
             "and `git`. Works on Windows (in Git Bash, which Claude Code runs hooks in), macOS and Linux. With no "
             "working Python, the first session says how to install it, and the hooks stay off.\n\n"
             "## What it does\n\n| Hook | When | What |\n|---|---|---|\n" + "\n".join(rows) + "\n\n"
             "Each script's docstring is its documentation; each runs `python <script> --selftest`.\n\n"
-            "## Data\n\nThe hooks read the session's transcript and the repo, and write small state files in the "
-            "repo's git folder (`.git/`). Nothing leaves your machine.\n\n## License\n\nMIT. See `LICENSE`.\n")
+            + (f"## Fast mode (automatic)\n\nWhen your machine has a C++ compiler (`c++`, `g++` or `clang++`), the "
+            f"first session builds `ghm`, a native program, in the background. {len(ported(plugin))} of these hooks "
+            "are in it; each then runs in about 6 ms in "
+            "place of about 45 ms for Python, with the same answers: `loadout/plugins/native/parity.py` proves it, "
+            "in CI on Linux, macOS and Windows. With no compiler, or until the build is done, every hook runs as "
+            "Python. `sh loadout/plugins/run.sh --native` shows what is native; `GHM_NATIVE=0` turns it off. See "
+            "`loadout/plugins/native/README.md`.\n\n" if ported(plugin) else "")
+            + "## Data\n\nThe hooks read the event Claude Code gives them, the repo and, for some, the session's "
+            "transcript. They keep small state files in the repo's git folder (`.git/`) or the system's temp folder, "
+            "and the native program in `~/.cache/ghm` (or the plugin's data folder). Nothing leaves your machine: no "
+            "hook uses the network.\n\n## License\n\nMIT. See `LICENSE`.\n")
+
+
+def public_files(plugin: str, tested: list) -> dict:
+    """The public repo's own files: line ends kept LF (sh fails on CRLF), its CI, its changelog."""
+    selftests = "\n".join(f"          python -S -B {rel} --selftest" for rel in tested)
+    native = """      - name: the native program gives the same answers as the Python hooks
+        run: |
+          case "$RUNNER_OS" in
+            Windows) g++ -O2 -std=c++17 -Wall -Wextra -Werror -static -o ghm.exe loadout/plugins/native/*.cpp ;;
+            *) c++ -O2 -std=c++17 -Wall -Wextra -Werror -o ghm loadout/plugins/native/*.cpp ;;
+          esac
+          python -B loadout/plugins/native/parity.py --exe "$PWD/ghm$([ "$RUNNER_OS" = Windows ] && echo .exe)"
+""" if ported(plugin) else ""
+    ci = f"""# {plugin}'s proof on every push, on Linux, macOS and Windows (Git Bash, which Claude Code runs hooks in):
+# each hook's selftest{", then the native program built and checked against the Python hooks" if native else ""}.
+name: ci
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ${{{{ matrix.os }}}}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.9", "3.13"]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{{{ matrix.python }}}}
+      - name: git identity for the selftests that commit
+        run: |
+          git config --global user.name ci
+          git config --global user.email ci@example.invalid
+          git config --global init.defaultBranch main
+      - name: every hook's selftest
+        run: |
+          set -e
+{selftests}
+{native}"""
+    changelog = (f"# Changelog\n\n## 1.0.0\n\nFirst public release of {plugin}, exported from GithubMaster.\n\n"
+                 "- Every hook as a standard-library Python 3.9+ script, with its own selftest.\n"
+                 "- `run.sh` finds a working Python on Windows, macOS and Linux, and says how to install one when "
+                 "there is none.\n" + ("- Fast mode: a C++ build of the hooks, made in the background when a "
+                 "compiler is there, checked against the Python hooks by `parity.py`.\n" if native else ""))
+    return {".gitattributes": "* text=auto eol=lf\n*.png binary\n", ".github/workflows/ci.yml": ci,
+            "CHANGELOG.md": changelog}
 
 
 def export(plugin: str, dest: Path, say=print) -> list:
@@ -229,10 +318,14 @@ def export(plugin: str, dest: Path, say=print) -> list:
     used = sorted({m for groups in hooks.values() for group in groups for hook in group["hooks"]
                    for m in re.findall(r"PLUGIN_ROOT\}/([^\"]+)", hook["command"]) if not m.endswith("run.sh")})
     files = {LOADOUT / "kits" / "hookkit.py", HERE / "run.sh"}
+    if ported(plugin):                     # a plugin with no hook in C++ yet ships no native/ at all
+        files |= {p for p in (HERE / "native").glob("*") if p.suffix in (".cpp", ".hpp") or p.name in ("README.md",
+                                                                                                        "parity.py")
+                  or (p.name.startswith("cases_") and p.suffix == ".py")}
     for rel in used:
         files |= {p for p in (ROOT / rel).parent.iterdir() if p.is_file() and p.name != "install.py"
                   and p.suffix == ".py"}
-    todo = list(files)
+    todo = [f for f in files if f.suffix == ".py"]
     while todo:         # a script that imports another piece's module (again.py: price_tag) gets that folder too
         src = todo.pop()
         for mod in re.findall(r"^\s*(?:import|from) (\w+)", src.read_text(encoding="utf-8"), re.M):
@@ -271,9 +364,13 @@ def export(plugin: str, dest: Path, say=print) -> list:
         {"name": plugin, "owner": {"name": OWNER}, "metadata": {"description": ABOUT.get(plugin, plugin)},
          "plugins": [{"name": plugin, "source": "./", "description": ABOUT.get(plugin, plugin)}]}, indent=1) + "\n",
         encoding="utf-8")
+    tested = [rel for rel in used if "--selftest" in (dest / rel).read_text(encoding="utf-8")]
+    for name, text in public_files(plugin, tested).items():
+        (dest / name).parent.mkdir(parents=True, exist_ok=True)
+        (dest / name).write_text(text, encoding="utf-8")
     for rel in used:
         script = dest / rel
-        if "--selftest" in script.read_text(encoding="utf-8"):
+        if rel in tested:
             run = subprocess.run([sys.executable, "-S", "-B", str(script), "--selftest"], capture_output=True,
                                  text=True, timeout=300, cwd=str(dest))
             say(f"  {'ok' if run.returncode == 0 else 'FAILED':7} {rel}")
@@ -325,6 +422,12 @@ def selftest() -> int:
     bad += ["a missing piece was kept"] * (none is not None or why != "no such piece")
     deny, why = take("kits/limit/deny/deny.base")
     bad += [f"a piece with deny rules was kept: {why}"] * (deny is not None)
+    bad += ["a piece in two plugins passed"] * (shared({"a": ["kits/x/y"], "b": ["kits/x/y --z"]}) == [])
+    bad += ["distinct pieces refused"] * (shared({"a": ["kits/x/y"], "b": ["kits/x/z"]}) != [])
+    page = readme("ghm-guard")
+    bad += ["readme has no row for a piece"] * ("| mainpush.refuse | before a tool |" not in page)
+    bad += ["readme names the owner"] * bool(re.search(r"\bMax\b", page))
+    bad += ["readme says what Python it needs"] * ("Python 3.9" not in page)
     for name in ("hookkit.py", "watch_selfmood.py"):
         bad += [f"no source for {name}"] * (source(LOADOUT / "kits/watch/watch/watch.selfmood", name) is None)
     for item in bad:
