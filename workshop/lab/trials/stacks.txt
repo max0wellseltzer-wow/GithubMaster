@@ -1,0 +1,27 @@
+# Every stack in loadout/stacks/, applied to a repo GithubMaster has nothing to do with, then GithubMaster's own
+# doctor asked whether its pieces are present, current and running there. No tokens; needs github.com.
+# python workshop/lab/labGHM.py workshop/lab/trials/stacks.txt
+#
+# subject | probe | want | note
+stack:full on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults; under ms 120000 | the full stack, on an outside repo
+stack:guarded on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults; under ms 120000 | the guarded stack, on an outside repo
+stack:handoff on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults; under ms 120000 | the handoff stack, on an outside repo
+stack:judged on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults; under ms 120000 | the judged stack, on an outside repo
+stack:knowing on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults; under ms 120000 | the knowing stack, on an outside repo
+stack:languages on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults; under ms 120000 | the languages stack, on an outside repo
+stack:lean on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults; under ms 120000 | the lean stack, on an outside repo
+stack:max on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults; under ms 120000 | the max stack, on an outside repo
+stack:memory-lab on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults; under ms 120000 | the memory-lab stack, on an outside repo
+stack:meters on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults; under ms 120000 | the meters stack, on an outside repo
+stack:orbit on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults; under ms 120000 | the orbit stack, on an outside repo
+stack:plain on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults; under ms 120000 | the plain stack, on an outside repo
+stack:project on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults; under ms 120000 | the project stack, on an outside repo
+stack:quality on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults; under ms 120000 | the quality stack, on an outside repo
+stack:recall on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults; under ms 120000 | the recall stack, on an outside repo
+stack:rhythm on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults; under ms 120000 | the rhythm stack, on an outside repo
+stack:safe on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults; under ms 120000 | the safe stack, on an outside repo
+stack:savers on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults; under ms 120000 | the savers stack, on an outside repo
+stack:swarm on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults; under ms 120000 | the swarm stack, on an outside repo
+stack:talk on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults; under ms 120000 | the talk stack, on an outside repo
+stack:toolbox on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults; under ms 120000 | the toolbox stack, on an outside repo
+stack:top5 on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults; under ms 120000 | the top5 stack, on an outside repo

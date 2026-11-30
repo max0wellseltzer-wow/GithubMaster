@@ -32,6 +32,16 @@ import sys
 import time
 from pathlib import Path
 
+# The files a tool call writes, shell writes included: kits/hookkit.py, beside this script (the installer copies it)
+# or in the source tree. Without it (an install older than 2026-11-30), the editing tools only.
+sys.path[:0] = [str(Path(__file__).resolve().parent)] + [str(p / "kits") for p in Path(__file__).resolve().parents
+                                                         if p.name == "loadout"][:1]
+try:
+    from hookkit import block_writes as _writes
+except ImportError:
+    _writes = lambda block: [str((block.get("input") or {}).get("file_path"))] * bool(  # noqa: E731
+        block.get("name") in ("Edit", "Write", "MultiEdit", "NotebookEdit") and (block.get("input") or {}).get("file_path"))
+
 FRESH, CAP, WEEK = 2 * 3600, 2000, 7 * 86400
 HANDOFFS = ("docs/80-sessions/handoffs", "brain/handoffs", "handoffs")     # where cache.handoff writes and layout.project reads
 PARTS = {"L0": 120, "Now": 520, "Changed": 180, "Open": 300, "Files": 150, "Do not redo": 200}     # bytes; 1,470 together
@@ -81,10 +91,10 @@ def transcript(path: str | None) -> tuple[str, str, list[str]]:
                     continue
                 if block.get("type") == "text" and block.get("text", "").strip():
                     said = block["text"]
-                if block.get("type") == "tool_use" and block.get("name") in ("Edit", "Write", "NotebookEdit"):
-                    name = str((block.get("input") or {}).get("file_path") or "")
-                    if name and name not in edited:
-                        edited.append(name)
+                if block.get("type") == "tool_use":
+                    for name in _writes(block):
+                        if name and name not in edited:
+                            edited.append(name)
     return asked, said, edited
 
 

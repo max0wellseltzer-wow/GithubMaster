@@ -44,7 +44,8 @@ EXPLAIN = re.compile(r"\bexplain\b|\bwhat does (that|this|it) mean\b|\bi don'?t 
                      r"\bwhat do you mean\b|\bwhy (is|did|does|do|are|was|were|would)\b|^\s*/caveman:explain\b", re.I)
 
 REMIND = ("caveman on (rules: /caveman:caveman). Short, plain, exact; fragments fine. Max must act or asks how: "
-          "numbered steps under 👉 YOUR TURN, none skipped. Safety, errors, test output, confirms: in full. "
+          "numbered steps under 👉 YOUR TURN, none skipped; nothing for Max to do: no YOUR TURN. Length fits the need. "
+          "No test costs. Safety, errors, test output, confirms: in full. "
           "Saved text (commits, PRs, docs): normal prose. Claim only what you checked.")
 STEPS = ("Steps asked (caveman; beats every short style for this reply): numbered steps from step 1 under "
          "👉 YOUR TURN, one action each (the exact click, key or command, and where it is), then what the screen "
