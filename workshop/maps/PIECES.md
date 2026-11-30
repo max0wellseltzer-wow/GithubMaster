@@ -9,6 +9,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `starts/project/project.base` | Start a new coding project: lay out the folders and starter files from skeleton/, then apply the `project` stack. | an empty folder |  |
 | `starts/prototype/prototype.base` | prototype - a folder and one file, for an idea that may not outlive the afternoon. | an empty folder |  |
 | `starts/seed/seed.base` | seed - start a repo that needs nothing afterwards. | an empty folder |  |
+| `checks/claims/claims.files` | Install the file-claim check (claims_files.py): "I created `x`" is not said about a file that does not exist. | not benched yet: run the full bench | orbit |
 | `checks/claims/claims.tests` | Install the test-claim check (claims_tests.py): "tests pass" is not said without a test run after the last edit. | not benched yet: run the full bench | safe |
 | `checks/conflict/conflict.markers` | Install the conflict-marker check (conflict_markers.py): no merge-conflict marker left in a tracked file. | not benched yet: run the full bench | safe |
 | `checks/doctor/doctor.base` | Install the doctor at session start: a workspace says for itself when one of its pieces is not working. |  | max |
@@ -64,8 +65,9 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/route/route.allowance` | A helper's allowance: every subagent is told how short its reply must be and when to stop, and every subagent that ends leaves one line. |  | toolbox |
 | `kits/find/words/words.coined` | Install words_coined.py: lists backticked terms used on 3+ pages that the README Words table does not define. | not benched yet: run the full bench |  |
 | `kits/guide/guide/guide.steps` | Install guide_steps.py: a prompt that asks how to do something gets told to answer in exact numbered steps. | not benched yet: run the full bench | plain |
-| `kits/guide/guide/guide.terms` | Install guide_terms.py: words the README defines in its \| Word \| Means \| tables are explained when a prompt uses them. | not benched yet: run the full bench | plain |
+| `kits/guide/guide/guide.terms` | Install guide_terms.py: words the README defines in its `\| Word \| Means \|` tables are explained when a prompt uses them. | not benched yet: run the full bench | plain |
 | `kits/guide/guide/guide.why` | Install guide_why.py: a tool that says why a file exists, from git history. | not benched yet: run the full bench |  |
+| `kits/guide/guide/guide.whyline` | Install guide_whyline.py: a tool that says why some lines of a file exist, from git blame. | not benched yet: run the full bench | orbit |
 | `kits/limit/breath/breath.commit` | Install breath_commit.py: after 8 turns with uncommitted changes and no commit, the session is told to commit a savepoint. | not benched yet: run the full bench | plain |
 | `kits/limit/budget/budget.bill` | Price a finished session from its transcript: tokens by kind, the turn the context jumped, where the cache broke, what each hook put in, and what each model cost. |  | meters |
 | `kits/limit/budget/budget.cap` | Tell the owner, once, when a session's spend passes the limit set for it, and name the handbrief. |  | meters |
@@ -131,6 +133,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/packet/packet.state` | The state packet: where the work stands, written by code at every reply's end, given back after a /clear. |  | handoff, rhythm |
 | `kits/remember/prompts/prompts.log` | Keeps the last 30 prompts, and after /clear or a compact reminds the session of the last three. | not benched yet: run the full bench | plain |
 | `kits/remember/recipe/recipe.bash` | Records each shell command that succeeded, per session, so the owner can replay what a session did as a script. | not benched yet: run the full bench |  |
+| `kits/remember/rescue/rescue.reflog` | After a Bash command that throws work away (reset --hard, branch -D, stash drop, rm -rf...), the way back is said. | not benched yet: run the full bench | orbit |
 | `kits/remember/savepoint/savepoint.prompt` | Take a savepoint of the whole working tree at every prompt, kept in git under refs/savepoints/; any one can be put back. |  | max, quality |
 | `kits/remember/shutdown/shutdown.stub` | End every session with a ready-to-resume note, written by a hook, and show it to the next session once. |  | full, knowing, max, rhythm |
 | `kits/remember/shutdown/shutdown.stub+ask` | shutdown.stub, plus one question at Stop: name what is open before leaving work uncommitted. |  |  |
@@ -182,6 +185,8 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/watch/watch/watch.retro` | Weekly retro on demand: commits, hot files, biggest commit, reverts, unmerged branches, new TODO lines. | not benched yet: run the full bench |  |
 | `kits/watch/watch/watch.reverts` | What was tried and backed out, on demand: explicit reverts and changes later undone exactly. | not benched yet: run the full bench |  |
 | `kits/watch/watch/watch.rhythm` | Commit rhythm on demand: a weekday by hour heat grid of when work happens. | not benched yet: run the full bench |  |
+| `kits/watch/watch/watch.selfmood` | A session whose last replies keep apologizing or agreeing is sent back once to change approach instead. | not benched yet: run the full bench | orbit |
 | `kits/watch/watch/watch.since` | A new session is told which commits arrived since the last session in this checkout ended, and their files. | not benched yet: run the full bench | plain |
+| `kits/watch/watch/watch.swallowed` | At session start, the hooks whose errors hookkit swallowed since the last start are named in one line. | not benched yet: run the full bench | orbit |
 | `kits/watch/watch/watch.timeline` | Commit timeline on demand: a sparkline of commits per day, first and last commit, longest streak. | not benched yet: run the full bench |  |
 | `kits/watch/watch/watch.todos` | A new session is told which TODO, FIXME, XXX or HACK lines the last 10 commits added. | not benched yet: run the full bench |  |
