@@ -64,6 +64,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/reads/reads.search` | A Glob or Grep asked again, with the same answer, in the same context: one line instead of the list. |  |  |
 | `kits/find/recall/recall.absent` | Negative space: what sessions searched for here and did not find, told to the next one at its start. |  | top5 |
 | `kits/find/recall/recall.again` | Asked before: a session whose first prompt an earlier session here already answered is handed that answer. |  |  |
+| `kits/find/recall/recall.exam` | recall.exam: Prints WIN, LOSS or TIE for two recall arms from the bench's --paired (card 005). | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.focus` | Each prompt gets the few memory passages that match it, verbatim, added after it: a small context built per question, so the memory is never read whole and the answer is in front of the session before it searches. |  |  |
 | `kits/find/recall/recall.ledger` | After a compaction or a /clear, tell the session which files it already read and edited, so it does not pay to learn them again. |  |  |
 | `kits/find/recall/recall.situate` | recall.focus with situated sections: each section is ranked with the line that says where it sits (its path, the heading chain above it, the def or class it is in), and is added under that line, so a passage that never names its own topic is still found by the words of its file and headings. |  |  |
@@ -85,13 +86,17 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/budget/budget.lean` | Make every interactive session in a repo lean: the levers of ticket 22-cards that have a settings form. |  |  |
 | `kits/limit/budget/budget.meter` | A price meter: once a conversation is long, each prompt is told what the next turn costs and that a /clear is cheaper. |  | meters |
 | `kits/limit/budget/budget.price` | A price tag on a task before it starts: what like tasks cost this repo's sessions before, when that was a lot. |  |  |
+| `kits/limit/budget/budget.startgate` | budget.startgate: Fails when a preset's start bytes pass its json budget, through the bench's --startgate (card 011). | not benched yet: run the full bench |  |
 | `kits/limit/budget/budget.window` | Tell a session, once, when this PC's five-hour usage window is near its own largest, and when it resets. |  |  |
-| `kits/limit/cache/cache.edit` | Name the cost to the cache before an edit to a file that loads at every start (CLAUDE.md, a rule with no `paths:`). | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.freeze` | Have a session well under way ask before it edits a file its prompt prefix is made of (settings, CLAUDE.md, skills). |  |  |
 | `kits/limit/cache/cache.handoff` | Have a session write its handoff before the prompt cache is lost, and at the size where it would be compacted. |  | handoff |
+| `kits/limit/cache/cache.headless` | cache.headless: Wraps `claude -p` with the flag that leaves per-machine prompt sections out (card 016). | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.keep` | Have /model ask, with the cost, before a mid-session switch empties a warm prompt cache. |  | full, knowing, max, recall, savers, swarm |
 | `kits/limit/cache/cache.lint` | Find the text a session is told at its start that changes from one start to the next, and so breaks the prompt cache. |  | meters, top5 |
+| `kits/limit/cache/cache.price` | cache.price: Say what breaking the warm cache costs before /compact, /model or a tool-list change. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.probe` | Measure how much of each session's start was read from cache, and so which runs paid to write their start. |  | meters |
+| `kits/limit/cache/cache.startfile` | cache.startfile: Warn once a file a session before an edit rewrites a file loaded at start. | not benched yet: run the full bench |  |
+| `kits/limit/cache/cache.tail` | cache.tail: One UserPromptSubmit place where other pieces drop changing text, best item last, capped at 1500 tokens. | not benched yet: run the full bench |  |
 | `kits/limit/deny/deny.base` | Deny rules for what cannot be taken back: secrets read into the transcript, rewritten or deleted GitHub history, thrown-away uncommitted work. |  | knowing, lean, max, project, recall, swarm, talk |
 | `kits/limit/deny/deny.tools` | Deny the tools a coding repo never calls, so their schemas leave every request of every session. |  |  |
 | `kits/limit/dry/dry.switch` | Install dry mode (dry_switch.py): a read-only switch for the checkout, flipped by a file, ended by the owner. | not benched yet: run the full bench |  |
@@ -183,8 +188,12 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/test/chaos/chaos.env` | Give a repo's sessions a tool that finds what a command quietly depends on: time zone, locale, hash seed, cwd, HOME. | not benched yet: run the full bench |  |
 | `kits/test/deep/deep.check` | The deep check: at a stop, the tests of the changed Python files are run twice (twice.diff) and against flipped operators (mutate.flip); what they miss sends the session back once. | not benched yet: run the full bench |  |
 | `kits/test/golden/golden.snap` | Give a repo golden snapshots: a command's output stored in tests/golden/, rechecked before every session end. | not benched yet: run the full bench |  |
+| `kits/test/ledger/ledger.armer` | ledger.armer: Reports whether a saver's hook acts on planted waste and stays quiet on none, from the bench's --armer (card 004). | not benched yet: run the full bench |  |
 | `kits/test/ledger/ledger.cite` | Every number tied to its row: a number written with its row's name is recomputed from that row before a commit. |  | meters |
+| `kits/test/ledger/ledger.control` | ledger.control: Prints the bench's verdict with a STALE or fresh mark on the control (card 010). | not benched yet: run the full bench |  |
 | `kits/test/ledger/ledger.record` | Keep every test run: one command records a run and what was decided from it, in a file the repo keeps. |  | meters |
+| `kits/test/ledger/ledger.refs` | ledger.refs: Reruns each exam sheet's reference solution through the bench's --refs (card 003). | not benched yet: run the full bench |  |
+| `kits/test/ledger/ledger.run` | ledger.run: One command appends a run and, with --decided, its decision to config/ledger.md (card 001). | not benched yet: run the full bench |  |
 | `kits/test/ledger/ledger.warm` | Did every arm start equally warm? Flags a bench row whose first request paid a cold prompt cache. |  | meters |
 | `kits/test/lift/lift.changed` | Before "done", the tests of the changed files are run: only the tests that import what changed, at session end. |  | quality |
 | `kits/test/lift/lift.decider` | The decider first: a session names the cheapest test that could prove its change wrong, and runs it before "done". |  | quality |

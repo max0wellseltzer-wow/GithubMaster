@@ -511,7 +511,12 @@ Wave 1 is built. Still owed on it:
 - every proof: no piece has a bench row, and the long tasks and many-question sheets a proof needs do not exist yet.
 - the headroom task: a first candidate is built (2026-11-27, `headroom-task/`, its README has the numbers): six changes
   to `loadout/usageGHM.py`, one a turn, scored by `checks`; `--refs` and `--keep` both pass on it. It is not at 3 in 10:
-  bare haiku was RIGHT in 6 of 10 sittings (45 of 60 checks), bare sonnet in 3 of 3. A harder sheet is still owed.
+  bare haiku was RIGHT in 6 of 10 sittings (45 of 60 checks), bare sonnet in 3 of 3.
+  A harder sheet, `headroom-deep-exam.toml` (2026-11-28, twelve changes, the same folder and README): bare haiku RIGHT in
+  1 of 10 (78 of 120 checks, 4/12 to 12/12), bare sonnet in 5 of 5. Between them, `headroom-mid-exam.toml` (2026-11-28, eight changes): bare
+  haiku RIGHT in 3 of 10 (52 of 80 checks, 3/8 to 8/8). **That is the headroom task for haiku.** Sonnet has no headroom
+  on the six or the twelve (the eight was not run on it): a headroom task for sonnet is still owed, and more changes of
+  this kind will not make one.
 
 - 2026-11-28 (wave-3 session, Part A; Max's rulings): card 007's floor is now Max's: "the published warm price is never
   more than 10% above the input side the next request is billed" (the 5% floor above stays as written). `budget_meter.py
@@ -521,7 +526,7 @@ Wave 1 is built. Still owed on it:
   for a hook that a live session shows not firing". The layer contract is built, first layer only: `budget.meter`
   publishes `.claude/layers/price.json` (its state file stays), and `settings_merge.layer(repo, role)` is the shared
   reader, with a selftest. Not built: the proof, night and codebook layers.
-- 2026-11-28 (wave 3, ticket 24): card 24 `cache.edit` built (`loadout/kits/limit/cache/cache.edit/`): OPEN, its trigger
+- 2026-11-28 (wave 3, ticket 24): card 24 `cache.edit` built (the piece folder `cache.edit` (removed 2026-11-30: master's `cache.startfile` does the same job)): OPEN, its trigger
   set is empty in both repos (0 of 15 real edits named). Cards 6 and 54 are SAVES-KNOWN (`memory.changelog`), card 75
   SAVES-KNOWN (`packet.handbrief`), card 23 COSTS (22-cards), card 87 UNMEASURABLE (its `cage.py` is not on this machine).
   Cards 7, 27 OPEN, not built. Cards 36, 37, 55, 71 built earlier, OPEN (no usage row). Card 62 SAVES-KNOWN. Tally in
@@ -584,3 +589,48 @@ them found (code.claude.com/docs, read 2026-11-24 by a helper; not tried in a se
 - The reference solution was remade once already (the bench changed under it). `--refs` now applies it with one
   line of context, so an edit a few lines away no longer makes it stale; the grade is what catches a wrong placement.
 
+
+
+## The third set: 280 bred cards (waves 11-38, written 2026-11-30)
+
+Max asked to grow the stackables three times "using the /skill breeding techniques in my /skills library /librarian
+as well as in the primordial soup". Fourteen breeding passes, one per family, each wrote two waves. Every card has a
+`bred:` line: its two parents (a piece, a card or a brain skill) and the reproduction operator from the brain's
+`skill-library/cross-breed/SKILL.md` (crossover, mediant, heterosis, pollination, grafting, conjugation,
+reassortment, symbiogenesis, meiosis). A child was kept only if it beats both parents on a named measure; the second
+wave of each pair ends with the culled candidates and the survival rate. Waves 37-38 are far crosses: a piece crossed
+with a skill from an unrelated field (immunology, markets, law, ecology, games). Nothing here is measured.
+
+Known gaps: most passes bred by hand with the operators, because `skill_soup.py` gave garbled child names; some
+cards in waves 13-14 and 33-34 name `[found]` skill parents by a made-up label.
+
+| Wave | File | What it holds | Cards | Survival (second wave of a pair) |
+|---|---|---|---|---|
+| 11 | `cards/wave-11.md` | ledger, claims, proof and receipts: checks on what an answer says it knew | 101-110 | |
+| 12 | `cards/wave-12.md` | ledger, claims, proof and receipts: tracing, rates, gates and copies | 111-120 | 20 of 42 candidates (47%). |
+| 13 | `cards/wave-13.md` | budget and meters, spend made visible | 121-130 | |
+| 14 | `cards/wave-14.md` | budget and meters, spend bounded | 131-140 | 20 of 41 candidates (49%). |
+| 15 | `cards/wave-15.md` | what keeps the cached prefix the same, found by code | 141-150 | |
+| 16 | `cards/wave-16.md` | small start and cache checks by session event | 151-160 | 20 of 38 candidates (53%). |
+| 17 | `cards/wave-17.md` | routing subagents: who gets the job, what it is told, what comes back | 161-170 | |
+| 18 | `cards/wave-18.md` | routing subagents: limits, records and resumes | 171-180 | 20 of 40 candidates (50%). |
+| 19 | `cards/wave-19.md` | index and search structures built by code, part one | 181-190 | |
+| 20 | `cards/wave-20.md` | index and search structures built by code, part two | 191-200 | 20 of 38 candidates (52.6%). |
+| 21 | `cards/wave-21.md` | memory that outlives a session, part 1 | 201-210 | |
+| 22 | `cards/wave-22.md` | memory that outlives a session, part 2 | 211-220 | 20 of 40 candidates (50%). |
+| 23 | `cards/wave-23.md` | trim, tools, reads: what enters the context (part 1) | 221-230 | |
+| 24 | `cards/wave-24.md` | trim, tools, reads: what enters the context (part 2) | 231-240 | 20 of 40 candidates (50%). |
+| 25 | `cards/wave-25.md` | what a handoff names, and whether it holds | 241-250 | |
+| 26 | `cards/wave-26.md` | what a handoff keeps, joins and hides | 251-260 | 20 of 40 candidates (50%). |
+| 27 | `cards/wave-27.md` | work done when nobody waits (Stop, SessionEnd, idle) | 261-270 | |
+| 28 | `cards/wave-28.md` | work done when nobody waits (Stop, SessionEnd, idle) | 271-280 | 20 of 40 candidates (50%). |
+| 29 | `cards/wave-29.md` | lift, tests and quality raised for little usage | 281-290 | |
+| 30 | `cards/wave-30.md` | lift, tests and quality raised for little usage | 291-300 | 20 of 40 candidates (50%). |
+| 31 | `cards/wave-31.md` | guards that refuse risky actions, and tests that prove they do | 301-310 | |
+| 32 | `cards/wave-32.md` | guards for the next layer: refusals as data, bypasses, and loops | 311-320 | 20 of 38 candidates (53%). |
+| 33 | `cards/wave-33.md` | breakers, retries, watchdogs and checkpoints | 321-330 | |
+| 34 | `cards/wave-34.md` | loops, leases, dead letters and reconciling | 331-340 | 20 of 38 candidates (53%). |
+| 35 | `cards/wave-35.md` | short, exact replies Max can follow (checks on length and words) | 341-350 | |
+| 36 | `cards/wave-36.md` | plain talk checks: units, paths, steps, windows, cuts | 351-360 | 20 of 37 candidates (54%). |
+| 37 | `cards/wave-37.md` | far crosses, part one: immunology, markets, auctions, viruses, information theory, ecology, law, linguistics, physics, games | 361-370 | |
+| 38 | `cards/wave-38.md` | far crosses, part two: tumors, ethograms, foraging, trace DNA, self and non-self, insurance, evidence, openings, caustics, blooms | 371-380 | 20 of 36 candidates (56%). |
