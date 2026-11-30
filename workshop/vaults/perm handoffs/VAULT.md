@@ -34,6 +34,7 @@ filled ends in `_handoff.md`.
 | `2026-11-25_0450_012R3Cnd_great-loadout-waves-and-the-four-sessions.md` | no folder. Written in the vault. The second run of the 04:50 session: great loadout waves 1-4 and the four sessions; the ledger is `wayfinder/first-whole-preset/22-the-great-loadout.md` |
 | `2026-11-28_0623_012R3CnZ_kits-regroup-done.md` | no folder. Written in the vault. The done note for the kits regroup: five groups, PR #58 |
 | `2026-11-30_0336_012R3Cnc_pc-copy-out-of-sync.md` | no folder. Saved on Max's word. Max's PC copy C:\GithubMaster has old git state under new-layout files: backup first, then `git reset --mixed origin/master`, sort what is left with Max, re-run the Windows selftests (4 failed) |
+| `2026-11-30_0328_66faf068_handoff.md` | no folder. Written by cache.handoff in the sq-fix worktree. sure-quality made the default, PR #99 merged, 45-run exam tournament (bare, lean-long, sure-quality, x-apex, lean-talk; sonnet) running; only Max picks the winner |
 
 It sits under `workshop/vaults/` because GithubMaster's layout allows a new page only there. A folder at the
 root needs a line in `config/allowed-new.txt`, which is Max's to add.

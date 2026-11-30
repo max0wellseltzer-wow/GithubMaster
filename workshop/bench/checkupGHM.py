@@ -491,6 +491,12 @@ def named(text: str) -> set:
     return {(word.removeprefix("C:/GithubMaster/"), word.startswith("C:/GithubMaster/")) for word in found}
 
 
+def spaced(word: str, text: str) -> list:
+    """The backtick spans of a text that go on past `word` after a space: `workshop/vaults/perm handoffs/` is one
+    folder, and named() splits it at the space. paths() takes the word as there when one of these is there."""
+    return [span.rstrip(".,;:)") for span in re.findall(r"`([^`\n]+)`", text) if span.startswith(word + " ")]
+
+
 def paths() -> list:
     """A page or docstring names a file or folder of GithubMaster that is not there: a rename or a move nobody followed."""
     out = []
@@ -507,7 +513,8 @@ def paths() -> list:
             if word.startswith(".git/"):                  # in a worktree .git is a file: .git/hooks/ is in the common git folder
                 if (common / word.removeprefix(".git/")).exists():
                     continue
-            if not any((base / word).exists() for base in (GM, G, GM / "workshop", (GM / page).parent)):
+            bases = (GM, G, GM / "workshop", (GM / page).parent)
+            if not any((base / path).exists() for base in bases for path in [word] + spaced(word, text)):
                 out.append(f"{page} names {word}, which is not there")
     return out
 
@@ -631,6 +638,9 @@ def selftest() -> int:
         for name, (check, _) in planted.items():
             bad += [f"{name} still faults a mended copy: {line}" for line in check(at)]
         bad += [f"pages() reads the result log {name} as a page" for name in LOGS if name in pages()]
+        bad += ["spaced() does not join a folder whose name has a space"] * (
+            spaced("workshop/vaults/perm", "see `workshop/vaults/perm handoffs/`.") != ["workshop/vaults/perm handoffs/"]
+            or spaced("loadout/x.py", "`loadout/x.py`") != [])
         bad += ["an edited incident with the same count was not caught, or a real one not replayed"] * (not replay_selftest())
     finally:
         shutil.rmtree(at, ignore_errors=True)
