@@ -75,12 +75,6 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `safe` | on top of any: secrets, huge files, a push to main and env dumps refused; conflict markers and an unbacked "tests pass" sent back; an undo ring for every edit |
 | `plain` | on top of any: plain words (numbered steps, coined words explained, a slower answer when stuck) and at start what arrived, where work stopped, what failed last |
 | `top5` | on top of any: Max's top 5 savers (unused tool schemas denied, a cache-breaking start hook named, a predicted output said in two words, tests and a syntax check after each edit, what searches did not find). Opt-in |
-| `handoff` | on top of any: long work carried across a lost cache, a full context and a new session, in place of automatic compaction |
-| `languages` | on top of any: Max's eight saving languages as skills of the repo (`sutra`, `indra`, `braid`, `receipt-cage` and four more) |
-| `recall` | one session in one repo that should find its way by cards, not by reading: `lean`, plus the code graph, the fractal cards and long output cut to a pointer |
-| `savers` | on top of any, with no graph and no herdr: long output cut to a pointer, a repeated output cut to one line, a warning before a warm prompt cache is thrown away |
-| `swarm` | a lead in herdr with helpers on subtrees: `recall`, plus the herdr guard and the brief that folds one helper's answer back into one card |
-| `talk` | a lean workspace for long talks (many questions in one session): `lean`, plus the caveman plugin; 13% cheaper over 8 replies, 28% more on a one-question session |
 | `orbit` | on top of any: pieces built beside 7 others (hook errors hookkit swallowed named at start, a session that keeps apologizing sent back, a claimed file that does not exist sent back, the way back said after a command that throws work away, why some lines exist) |
 
 Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.

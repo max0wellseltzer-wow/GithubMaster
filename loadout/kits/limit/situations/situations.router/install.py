@@ -9,6 +9,7 @@ Copies situation.py, model.json and harnesses/ to <repo>/.claude/hooks/situation
                                      when the situation did not change or the prompt is an ack
     SessionStart, matcher compact    situation.py --reset: after a compaction the harness is given again in full
 Adds `.claude/situations/` (the per-session state) to .gitignore.
+Not copied: bench_pick.py, a dev tool run from here that scores every picker and rebuilds model.json (README.md).
 
 nearest: skills.harness (one harness, loaded by file path or as a skill) and skills.forced (one rule at every
 start); delta: many harnesses, picked per prompt by what the prompt asks, paid once per situation per session.
