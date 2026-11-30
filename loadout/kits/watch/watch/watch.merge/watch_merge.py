@@ -13,9 +13,15 @@ A PR that is ready waits until someone notices; a PR that is not ready gets merg
                     A run still going: wait. A run that failed on the code: Claude fixes it first.
   6. no workers     no background agent or command the session started is still running (read from the transcript)
   7. owner first    no other 👉 YOU item is open in owner-todo.json (the owner.todo piece), except ones about merging
-At Stop, when all 7 hold, the owner is shown, once per HEAD commit, the numbered steps to merge (with "Ready for
-review" first when the PR is a draft). A prompt like "can I merge", "merge yet?", "ready to merge?" or "do I
-merge" gets the whole checklist, each line ✅, ⏳ (wait) or ❌ with who fixes it, for Claude to pass on as is.
+At Stop, when all 7 hold, the owner is shown, once per HEAD commit, what the merge ships (commits, files, lines)
+and the numbered steps to merge (with "Ready for review" first when the PR is a draft). Prompts it answers, from
+code, for Claude to pass on as is:
+  - "can I merge", "merge yet?", "ready to merge?", "do I merge": the checklist, each line ✅, ⏳ (wait) or ❌
+    with who fixes it, and what the merge ships;
+  - "merged", "I merged it", "done merging": GitHub is asked. Merged: owner.todo's merge items are ticked off and
+    Claude is told to restart the branch from the base. Not merged: the owner is told it is still open;
+  - "can I close", "ready to close", "can we stop": the same checklist for ending the session (committed, pushed,
+    no workers, nothing left for the owner, the PR merged or its merge left as the one open item).
 State: watch-merge.json in the git folder. Never blocks; at Stop silent unless ready; silent without `gh` or a
 github.com remote, and on any error.
 """
@@ -31,13 +37,18 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
 import hookkit as kit  # noqa: E402
 
-STATE, GOOD, TAIL = "watch-merge.json", ("success", "skipped", "neutral"), 2 * 1024 * 1024
+STATE, GOOD, TAIL = "watch-merge.json", ("success", "skipped", "neutral"), 64 * 1024 * 1024
 REMOTE = re.compile(r"github\.com[:/]([\w.-]+)/([\w.-]+?)(?:\.git)?/?$")
 BILLING = re.compile(r"spending limit|payments have failed", re.I)
 ASKS = re.compile(r"\b(can (i|we) merge|merge (it )?(yet|now)|ready to merge|(do|should) (i|we) merge|"
                   r"time to merge|is it mergeable)\b", re.I)
+MERGED = re.compile(r"^\W*(i\s+)?(merged|i merged it|merged it|done merging|it'?s merged)\W*$", re.I)
+CLOSE = re.compile(r"\b(can (i|we) (close|end|stop)( (it|this|the session|now))?|ready to (close|end)|"
+                   r"close (the|this) session)\b", re.I)
 STARTED = re.compile(r"agentId: ([0-9a-z]{8,})|running in background with ID: ([0-9a-z]{6,})")
-ENDED = re.compile(r"<task-id>([0-9a-z]{6,})</task-id>")
+# a real notification: task-id, then tool-use-id, then a final status (a quote of the tag in code is not one)
+ENDED = re.compile(r"<task-id>([0-9a-z]{6,})</task-id>(?:\\n|\n)<tool-use-id>[^<]{0,80}</tool-use-id>.{0,600}?"
+                   r"<status>(?:completed|failed|killed|stopped|cancelled)</status>", re.S)
 OK, WAIT, NO = "✅", "⏳", "❌"
 
 gh = kit.gh                                               # a selftest replaces this name
@@ -52,7 +63,8 @@ def asked(args: list):
 
 
 def workers(ev: dict) -> int:
-    """Background agents and commands the session started that have not reported back (transcript's last 2 MB)."""
+    """Background agents and commands the session started that have not reported back (transcript's last 64 MB:
+    a worker started hours ago is still a worker)."""
     try:
         with open(str(ev.get("transcript_path")), "rb") as f:
             f.seek(0, 2)
@@ -64,10 +76,50 @@ def workers(ev: dict) -> int:
     return len(started - set(ENDED.findall(text)))
 
 
-def owner_items(top) -> list:
-    """Open 👉 YOU items (owner.todo's state) that are not about merging."""
+def owner_items(top, merge: bool = False) -> list:
+    """Open 👉 YOU items (owner.todo's state): about merging when `merge`, else the others."""
     items = kit.load(top, "owner-todo.json").get("items", [])
-    return [i for i in items if isinstance(i, dict) and not i.get("done") and "merge" not in str(i.get("text")).lower()]
+    return [i for i in items if isinstance(i, dict) and not i.get("done") and
+            ("merge" in str(i.get("text")).lower()) == merge]
+
+
+def ships(top, pr: dict) -> str:
+    """What the merge brings into the base: commits, files and lines, and the newest 3 commit subjects."""
+    base = f"origin/{(pr.get('base') or {}).get('ref') or 'main'}"
+    subjects = [s for s in kit.git(top, "log", "--format=%s", f"{base}..HEAD").splitlines() if s.strip()]
+    if not subjects:
+        return ""
+    stat = kit.git(top, "diff", "--shortstat", f"{base}...HEAD").strip()
+    top3 = "; ".join(s[:70] for s in subjects[:3]) + (f" (+{len(subjects) - 3} more)" if len(subjects) > 3 else "")
+    return f"It ships {len(subjects)} commits ({stat or 'no file changes'}): {top3}"
+
+
+def pushed_as(top) -> tuple:
+    """(the remote branch this work goes to, its commit): the upstream; without one (pushed as
+    `git push origin local:other`), the newest origin branch already in HEAD's history that is not the base."""
+    up = kit.git(top, "rev-parse", "--abbrev-ref", "@{upstream}").strip()
+    if not up:
+        base = kit.git(top, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD").strip() or "origin/main"
+        refs = kit.git(top, "for-each-ref", "--merged", "HEAD", "--sort=-committerdate", "--count=10",
+                       "--format=%(refname:short)", "refs/remotes/origin").split()
+        up = next((r for r in refs if r not in (base, "origin/HEAD", "origin", "origin/main", "origin/master")), "")
+    if not up.startswith("origin/"):
+        return "", ""
+    return up[len("origin/"):], kit.git(top, "rev-parse", up).strip()
+
+
+def branch_pr(top, state: str = "open") -> tuple:
+    """(owner, repo, the newest PR with this branch as head in `state` or None); ("", "", None) without github."""
+    found = REMOTE.search(kit.git(top, "remote", "get-url", "origin").strip())
+    branch = pushed_as(top)[0] or kit.git(top, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    if not found or branch in ("", "HEAD"):
+        return "", "", None
+    owner, repo = found.group(1), found.group(2)
+    pulls = asked(["api", f"repos/{owner}/{repo}/pulls?head={owner}:{branch}&state={state}"])
+    if not isinstance(pulls, list) or not pulls or not isinstance(pulls[0], dict):
+        return owner, repo, None
+    pr = asked(["api", f"repos/{owner}/{repo}/pulls/{pulls[0].get('number')}"])
+    return owner, repo, pr if isinstance(pr, dict) else None
 
 
 def ci(owner: str, repo: str, head: str, top) -> tuple:
@@ -97,20 +149,14 @@ def check(top, ev: dict) -> tuple:
     """(rows, pr): rows are (mark, line) for the checklist; pr is the open PR's dict or None."""
     rows, pr = [], None
     dirty = [ln for ln in kit.git(top, "status", "--porcelain").splitlines() if ln.strip()]
-    rows.append((NO, f"committed: {len(dirty)} files are not: Claude commits them") if dirty else (OK, "committed"))
+    rows.append((NO, f"committed: {len(dirty)} file(s) not yet: Claude commits them") if dirty else (OK, "committed"))
     head = kit.git(top, "rev-parse", "HEAD").strip()
-    pushed = kit.git(top, "rev-parse", "@{upstream}").strip()
+    pushed = pushed_as(top)[1]
     rows.append((OK, "pushed") if head and head == pushed else (NO, "pushed: not all commits are: Claude pushes"))
-    found = REMOTE.search(kit.git(top, "remote", "get-url", "origin").strip())
-    branch = kit.git(top, "rev-parse", "--abbrev-ref", "HEAD").strip()
-    if found and branch not in ("", "HEAD"):
-        owner, repo = found.group(1), found.group(2)
-        pulls = asked(["api", f"repos/{owner}/{repo}/pulls?head={owner}:{branch}&state=open"])
-        if isinstance(pulls, list) and pulls and isinstance(pulls[0], dict):
-            pr = asked(["api", f"repos/{owner}/{repo}/pulls/{pulls[0].get('number')}"])
-            pr = pr if isinstance(pr, dict) else None
+    owner, repo, pr = branch_pr(top)
+    if owner:
         if pr is None:
-            rows.append((NO, f"PR open: none for {branch}: Claude opens one"))
+            rows.append((NO, "PR open: none for this branch: Claude opens one"))
         else:
             rows.append((OK, f"PR open: #{pr.get('number')}" + (" (a draft)" if pr.get("draft") else "")))
             rows.append({True: (OK, "no conflicts"), False: (NO, "no conflicts: there are: tell Claude \"fix conflicts\"")}
@@ -135,26 +181,75 @@ def steps(pr: dict) -> str:
 def reply(ev: dict) -> dict | None:
     top = kit.root(ev)
     if ev.get("hook_event_name") == "UserPromptSubmit":
-        if not ASKS.search(str(ev.get("prompt") or "")):
+        prompt = str(ev.get("prompt") or "")
+        if MERGED.search(prompt):
+            return kit.context("UserPromptSubmit", after_merge(top))
+        if CLOSE.search(prompt):
+            return kit.context("UserPromptSubmit", closing(top, ev))
+        if not ASKS.search(prompt):
             return None
         rows, pr = check(top, ev)
         ready = all(m == OK for m, _ in rows)
         text = "\n".join(f"{m} {line}" for m, line in rows)
         head = f"YES, merge PR #{pr.get('number')} now:" if ready else "NOT YET:"
-        body = f"[merge.ready] {head}\n{text}" + (f"\nSteps:\n{steps(pr)}" if ready else "")
+        shipped = ships(top, pr) if pr else ""
+        body = f"[merge.ready] {head}\n{text}" + (f"\n{shipped}" if shipped else "") + \
+            (f"\nSteps:\n{steps(pr)}" if ready else "")
         return kit.context("UserPromptSubmit", body + "\nGive the owner this checklist as it is, then do the ❌ items "
                                                        "that are Claude's.")
     # Stop: speak once per commit, only when ready; the cheap local checks go first
     head = kit.git(top, "rev-parse", "HEAD").strip()
     state = kit.load(top, STATE)
-    if not head or head in state.get("told", []) or head != kit.git(top, "rev-parse", "@{upstream}").strip():
+    if not head or head in state.get("told", []) or head != pushed_as(top)[1]:
         return None
     rows, pr = check(top, ev)
     if not pr or any(m != OK for m, _ in rows):
         return None
     state["told"] = (state.get("told", []) + [head])[-50:]
     kit.save(top, STATE, state)
-    return {"systemMessage": f"👉 YOU: PR #{pr.get('number')} is ready to merge.\n{steps(pr)}"}
+    shipped = ships(top, pr)
+    return {"systemMessage": f"👉 YOU: PR #{pr.get('number')} is ready to merge." + (f" {shipped}" if shipped else "")
+                             + f"\n{steps(pr)}"}
+
+
+def after_merge(top) -> str:
+    """The owner says "merged": GitHub decides. Merged: tick owner.todo's merge items, tell Claude what comes next."""
+    owner, repo, pr = branch_pr(top, "closed")
+    if pr and pr.get("merged_at"):
+        state = kit.load(top, "owner-todo.json")
+        ticked = owner_items(top, merge=True)
+        for item in state.get("items", []):
+            if isinstance(item, dict) and item in ticked:
+                item["done"] = True
+        if ticked:
+            kit.save(top, "owner-todo.json", state)
+        base = (pr.get("base") or {}).get("ref") or "main"
+        return (f"[merge.ready] GitHub confirms PR #{pr.get('number')} merged at {pr.get('merged_at')}"
+                + (f"; {len(ticked)} merge item(s) ticked off the owner's list" if ticked else "") + ". "
+                f"Claude: thank the owner in one line; before more work on this branch, restart it from "
+                f"origin/{base} (fetch, then reset the branch to it; unmerged commits rebased on top).")
+    _, _, still = branch_pr(top)
+    if still:
+        return (f"[merge.ready] GitHub says PR #{still.get('number')} is NOT merged yet (still open: "
+                f"{still.get('html_url')}). Tell the owner so, plainly: the merge did not go through; the steps are: "
+                f"open the link, click \"Merge pull request\", then \"Confirm merge\".")
+    return "[merge.ready] GitHub shows no merged and no open PR for this branch. Tell the owner so; ask which PR they mean."
+
+
+def closing(top, ev: dict) -> str:
+    """Can the session end? Committed, pushed, no workers, nothing open for the owner but (at most) the merge."""
+    rows, pr = check(top, ev)
+    keep = [r for r in rows if r[1].split(":")[0] in ("committed", "pushed", "no workers", "no workers running",
+                                                     "owner first", "no other 👉 YOU items open")]
+    merge_left = owner_items(top, merge=True)
+    keep.append((OK, f"left for the owner: the merge of PR #{pr.get('number')}") if pr else
+                (OK, "no open PR waiting"))
+    if merge_left and not pr:
+        keep.append((NO, f"{len(merge_left)} merge item(s) open with no open PR: say \"merged\" or \"done all\""))
+    ok = all(m == OK for m, _ in keep)
+    return (f"[merge.ready] {'YES, the session can end' if ok else 'NOT YET, before ending'}:\n"
+            + "\n".join(f"{m} {line}" for m, line in keep)
+            + "\nGive the owner this checklist as it is, then do the ❌ items that are Claude's.")
 
 
 def selftest() -> int:
@@ -163,6 +258,11 @@ def selftest() -> int:
     remote = Path(str(top) + "-remote.git")
     kit.git(top, "init", "--bare", "-q", str(remote))
     kit.git(top, "remote", "add", "origin", str(remote))
+    kit.git(top, "push", "-q", "origin", "HEAD:main")
+    kit.git(top, "fetch", "-q", "origin")
+    (top / "feature.txt").write_text("one\ntwo\n", encoding="utf-8")
+    kit.git(top, "add", "feature.txt")
+    kit.git(top, "commit", "-q", "-m", "Add the feature")
     kit.git(top, "push", "-q", "-u", "origin", "HEAD:feat")
     kit.git(top, "checkout", "-q", "-B", "feat", "--track", "origin/feat")
     kit.git(top, "remote", "set-url", "--push", "origin", str(remote))
@@ -172,7 +272,7 @@ def selftest() -> int:
     answers = {}
     gh = lambda args: next((v for k, v in answers.items() if k in args[-1]), "")  # noqa: E731
     pr = {"number": 12, "html_url": "https://github.com/acme/app/pull/12", "mergeable": True, "draft": True}
-    answers.update({"pulls?head=acme:feat": json.dumps([{"number": 12}]), "pulls/12": json.dumps(pr),
+    answers.update({"feat&state=open": json.dumps([{"number": 12}]), "pulls/12": json.dumps(pr),
                     "check-runs?": json.dumps({"check_runs": [
                         {"status": "completed", "conclusion": "success"},
                         {"status": "completed", "conclusion": "skipped"}]})})
@@ -188,6 +288,25 @@ def selftest() -> int:
     bad += ["told twice for one commit"] * (reply(ev) is not None)
     got = said(ask)
     bad += [f"ask not answered yes: {got}"] * ("YES, merge PR #12" not in got or got.count(OK) != 7)
+    bad += [f"what it ships not said: {got}"] * ("It ships 1 commits (1 file changed, 2 insertions(+)): Add the "
+                                                  "feature" not in got)
+    got = said(dict(ask, prompt="can I close the session?"))
+    bad += [f"close not answered yes: {got}"] * ("YES, the session can end" not in got or "merge of PR #12" not in got)
+    # "merged" while GitHub says it is still open: the owner is told it did not go through
+    got = said(dict(ask, prompt="merged"))
+    bad += [f"unmerged claim not caught: {got}"] * ("NOT merged yet" not in got)
+    # merged: merge items ticked, other items kept, Claude told to restart the branch
+    kit.save(top, "owner-todo.json", {"items": [{"n": 1, "text": "👉 YOU: merge #11", "done": False},
+                                                {"n": 2, "text": "👉 YOU: make 4 repos", "done": False}]})
+    answers["feat&state=closed"] = json.dumps([{"number": 11}])
+    answers["pulls/11"] = json.dumps({"number": 11, "merged_at": "2026-11-30T10:00:00Z", "base": {"ref": "main"}})
+    got = said(dict(ask, prompt="I merged it!"))
+    items = kit.load(top, "owner-todo.json")["items"]
+    bad += [f"merge not confirmed: {got}"] * ("confirms PR #11 merged" not in got or "origin/main" not in got)
+    bad += [f"merge item not ticked or other ticked: {items}"] * (not items[0]["done"] or items[1]["done"])
+    got = said(dict(ask, prompt="can we stop now"))
+    bad += [f"open owner item let the session end: {got}"] * ("NOT YET" not in got)
+    kit.save(top, "owner-todo.json", {})
     bad += ["other prompt answered"] * (reply(dict(ask, prompt="merge these two lists")) is not None)
     kit.save(top, STATE, {})
     # billing: failed runs that never started do not block
@@ -211,10 +330,14 @@ def selftest() -> int:
     bad += ["no runs without workflows not told"] * (reply(ev) is None)
     kit.save(top, STATE, {})
     # a worker still running waits; its notification ends the wait
-    log.write_text('{"x":"agentId: a5ff38010dc269a57 (internal"}\n', encoding="utf-8")
+    log.write_text('{"x":"agentId: f00dfeed0000beef (internal"}\n', encoding="utf-8")
     bad += ["running worker told ready"] * (reply(ev) is not None)
     bad += ["worker not in checklist"] * ("1 still running" not in said(ask))
-    log.write_text(log.read_text(encoding="utf-8") + '{"x":"<task-id>a5ff38010dc269a57</task-id>"}\n', encoding="utf-8")
+    log.write_text(log.read_text(encoding="utf-8") + '{"x":"<task-id>f00dfeed0000beef</task-id>"}\n', encoding="utf-8")
+    bad += ["a quoted tag ended a worker"] * (workers(ev) != 1)
+    log.write_text(log.read_text(encoding="utf-8") + '{"x":"<task-id>f00dfeed0000beef</task-id>\\n<tool-use-id>'
+                   'toolu_1</tool-use-id>\\n<output-file>/t/x.output</output-file>\\n<status>completed</status>"}\n',
+                   encoding="utf-8")
     bad += ["ended worker still waited on"] * (workers(ev) != 0)
     # another owner item waits; one about merging does not
     kit.save(top, "owner-todo.json", {"items": [{"n": 1, "text": "👉 YOU: make 4 repos", "done": False},
@@ -229,12 +352,18 @@ def selftest() -> int:
     answers["pulls/12"] = json.dumps(pr)
     (top / "dirty.txt").write_text("x", encoding="utf-8")
     bad += ["dirty tree told ready"] * (reply(ev) is not None)
-    bad += ["dirty not in checklist"] * ("1 files are not" not in said(ask))
+    bad += ["dirty not in checklist"] * ("1 file(s) not yet" not in said(ask))
     (top / "dirty.txt").unlink()
     kit.git(top, "commit", "-q", "--allow-empty", "-m", "unpushed")
     bad += ["unpushed commit told ready"] * (reply(ev) is not None)
     kit.git(top, "reset", "-q", "--hard", head)
-    answers["pulls?head=acme:feat"] = "[]"
+    # pushed with no upstream (`git push origin local:feat`): the origin branch in HEAD's history is found
+    kit.git(top, "checkout", "-q", "-b", "local-name")
+    bad += [f"no-upstream push not found: {pushed_as(top)}"] * (pushed_as(top) != ("feat", head))
+    kit.save(top, STATE, {})
+    bad += ["no-upstream ready PR not told"] * (reply(ev) is None)
+    kit.git(top, "checkout", "-q", "feat")
+    answers["feat&state=open"] = "[]"
     bad += ["no PR told ready"] * (reply(ev) is not None)
     answers.clear()
     bad += ["no answer from gh spoke"] * (reply(ev) is not None)
