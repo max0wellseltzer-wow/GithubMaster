@@ -1,5 +1,5 @@
 diff --git a/loadout/applyGHM.py b/loadout/applyGHM.py
-index 35a197d..5333dc5 100644
+index 35a197d4..5333dc56 100644
 --- a/loadout/applyGHM.py
 +++ b/loadout/applyGHM.py
 @@ -84,6 +84,12 @@ def read_stack(name: str, inside: tuple = ()) -> list[tuple[str, list]]:
@@ -29,10 +29,10 @@ index 35a197d..5333dc5 100644
          print(f'On this PC the owner is now called "{settings_merge.name_owner(a.owner)}". A workspace takes the name '
                "the next time a stack is applied to it.")
 diff --git a/loadout/readyGHM.py b/loadout/readyGHM.py
-index 4928ecd..3f005f6 100644
+index 9f36c5b7..581319f7 100644
 --- a/loadout/readyGHM.py
 +++ b/loadout/readyGHM.py
-@@ -89,6 +89,11 @@ def needs(pieces: list[str]) -> dict[str, list[str]]:
+@@ -113,6 +113,11 @@ def needs(pieces: list[str]) -> dict[str, list[str]]:
      return {name: found[name] for name in PROGRAMS if found.get(name)}
  
  
@@ -44,7 +44,7 @@ index 4928ecd..3f005f6 100644
  def workspace(repo: Path) -> list[str]:
      """Every piece a workspace recorded: its stacks less what it left out, plus what it added, plus its preset's."""
      pieces = [piece for piece, _, _ in apply.lineup(*apply.chosen(repo))]
-@@ -241,6 +246,9 @@ if __name__ == "__main__":
+@@ -305,6 +310,9 @@ if __name__ == "__main__":
      sys.stdout.reconfigure(encoding="utf-8")
      if "--selftest" in sys.argv:
          sys.exit(selftest())
@@ -55,10 +55,10 @@ index 4928ecd..3f005f6 100644
      if "--start" in sys.argv:
          try:
 diff --git a/loadout/settings_merge.py b/loadout/settings_merge.py
-index 5b649e8..2b24cb1 100644
+index 5984335c..77257c5c 100644
 --- a/loadout/settings_merge.py
 +++ b/loadout/settings_merge.py
-@@ -160,6 +160,14 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask:
+@@ -162,6 +162,14 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask:
      return settings
  
  
@@ -73,7 +73,7 @@ index 5b649e8..2b24cb1 100644
  def limits(repo: Path) -> int:
      """Give every hook already in the settings the time limit. For a workspace wired by hand, whose hooks
      no installer writes (`python settings_merge.py --limits <repo>`). Returns how many hooks got one."""
-@@ -457,6 +465,10 @@ def selftest() -> int:
+@@ -505,6 +513,10 @@ def selftest() -> int:
  
  
  if __name__ == "__main__":
