@@ -36,9 +36,9 @@ case "$1" in
   --check)
     if pick; then
       [ -n "$PYARG" ] && set -- "$PY" "$PYARG" || set -- "$PY"
-      "$@" -c "import sys; sys.exit(sys.version_info < (3, 8))" >/dev/null 2>&1 && exit 0
+      "$@" -c "import sys; sys.exit(sys.version_info < (3, 9))" >/dev/null 2>&1 && exit 0
       ver=$("$@" -c "import sys; print('%d.%d' % sys.version_info[:2])" 2>/dev/null)
-      printf '{"systemMessage":"GithubMaster plugin: Python %s is too old for its hooks (3.8 or newer). Update Python, then open a new terminal."}\n' "$ver"
+      printf '{"systemMessage":"GithubMaster plugin: Python %s is too old for its hooks (3.9 or newer). Update Python, then open a new terminal."}\n' "$ver"
       exit 0
     fi
     case "$(uname -s 2>/dev/null)" in

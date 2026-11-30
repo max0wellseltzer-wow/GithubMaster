@@ -140,14 +140,24 @@ def plugins() -> list:
     return sorted(p.name for p in HERE.iterdir() if (p / "pieces.txt").is_file())
 
 
+def shared(listed: dict) -> list:
+    """Each piece {plugin: [lines]} names in two plugins: two plugins that both ran it would run it twice."""
+    owner, out = {}, []
+    for plugin, pieces in listed.items():
+        for line in pieces:
+            name = line.split()[0]
+            if name in owner:
+                out.append(f"{name} is in {owner[name]} and {plugin}: one plugin each")
+            owner.setdefault(name, plugin)
+    return out
+
+
 def pages(only: str | None = None, say=print) -> dict:
     """Every file build writes: {path: text}."""
-    out, entries, owner = {}, [], {}
-    for plugin in plugins():
-        for line in lines(HERE / plugin / "pieces.txt"):
-            if line.split()[0] in owner:
-                raise SystemExit(f"{line.split()[0]} is in {owner[line.split()[0]]} and {plugin}: one plugin each")
-            owner[line.split()[0]] = plugin
+    out, entries = {}, []
+    twice = shared({plugin: lines(HERE / plugin / "pieces.txt") for plugin in plugins()})
+    if twice:
+        raise SystemExit("; ".join(twice))
     for plugin in plugins():
         folder = HERE / plugin
         merged = {}
@@ -205,7 +215,7 @@ def readme(plugin: str) -> str:
             "Code on your machine; a hook adds text to the session only when it has something to say. "
             "Standard-library Python 3 only; no network.\n\n## Install\n\n"
             f"    /plugin install {plugin} --marketplace {OWNER}/{plugin}\n\n"
-            "Needs Python 3.8 or newer (found as `python3`, `python` or `py -3`; the Windows Store stub is skipped) "
+            "Needs Python 3.9 or newer (found as `python3`, `python` or `py -3`; the Windows Store stub is skipped) "
             "and `git`. Works on Windows (in Git Bash, which Claude Code runs hooks in), macOS and Linux. With no "
             "working Python, the first session says how to install it, and the hooks stay off.\n\n"
             "## What it does\n\n| Hook | When | What |\n|---|---|---|\n" + "\n".join(rows) + "\n\n"
@@ -327,6 +337,12 @@ def selftest() -> int:
     bad += ["a missing piece was kept"] * (none is not None or why != "no such piece")
     deny, why = take("kits/limit/deny/deny.base")
     bad += [f"a piece with deny rules was kept: {why}"] * (deny is not None)
+    bad += ["a piece in two plugins passed"] * (shared({"a": ["kits/x/y"], "b": ["kits/x/y --z"]}) == [])
+    bad += ["distinct pieces refused"] * (shared({"a": ["kits/x/y"], "b": ["kits/x/z"]}) != [])
+    page = readme("ghm-guard")
+    bad += ["readme has no row for a piece"] * ("| mainpush.refuse | before a tool |" not in page)
+    bad += ["readme names the owner"] * bool(re.search(r"\bMax\b", page))
+    bad += ["readme says what Python it needs"] * ("Python 3.9" not in page)
     for name in ("hookkit.py", "watch_selfmood.py"):
         bad += [f"no source for {name}"] * (source(LOADOUT / "kits/watch/watch/watch.selfmood", name) is None)
     for item in bad:
