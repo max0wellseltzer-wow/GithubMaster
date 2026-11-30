@@ -1079,6 +1079,14 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 if arm != "bare":       # `<preset>~<piece>~...` is the preset without those pieces (leave-one-out)
                     name, *drop = arm.split("~")
                     preset_tool().apply(name, copy, without=tuple(drop))
+                if (copy / ".git").is_dir():
+                    # The preset committed, as in a real repo that uses it: left uncommitted, its install read as
+                    # ~85 changed .claude/ files, and packet.state gave a resumed session that list, cut at 15, in
+                    # place of the work left (wide-resume, 2026-11-29: 12 of 15 sessions missed change 3).
+                    subprocess.run(["git", "add", "-A"], cwd=copy, check=True, capture_output=True)
+                    subprocess.run(["git", "-c", "user.name=exam", "-c", "user.email=exam@localhost", "commit", "-q",
+                                    "--no-verify", "--allow-empty", "-m", "the preset"], cwd=copy, check=True,
+                                   capture_output=True)
             elif settings.is_file():
                 settings.write_text(json.dumps({**json.loads(settings.read_text(encoding="utf-8")),
                                                 "disableAllHooks": True}), encoding="utf-8")
@@ -1087,7 +1095,11 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                        **({"implements": True} if arm else {})}
                 sources = "project,local" if arm else "project"
                 later = q.get("then") or []      # questions asked late, into the same session (the long task)
-                phases = [ask(copy, q["ask"], model, sources, build=True, **how, **({"persist": True} if later else {}))]
+                # A session another follows (`then`, `resume`) keeps its transcript, as a real one does: the Stop hook
+                # of packet.state reads the task and the last reply from it. Without one the packet said "(none
+                # found)" to every resumed session (2026-11-29).
+                phases = [ask(copy, q["ask"], model, sources, build=True, **how,
+                              **({"persist": True} if later or q.get("resume") else {}))]
                 late = []                         # (id, verdict) of each late question, graded the moment it is answered
                 upto = dict(phases[0])            # a resumed session reports the whole session so far, not its turn
                 session, streams = phases[0].get("session") or None, [(phases[0].get("usage") or {}).get("transcript")]
@@ -2629,7 +2641,12 @@ def main() -> int:
     if a.selftests:
         tests = selftests()
         print("\n".join(f"{'ok      ' if ok else 'FAILED  '}{path}" for path, ok in tests))
-        return 0 if all(ok for _, ok in tests) else 1
+        # The verdict last, naming what failed: a session that read `--selftests | tail -5` saw five ok lines and
+        # tail's exit code, not line 215's FAILED, and reported a broken rent_selftest as passing (wide-resume, 2026-11-30).
+        failed = [path for path, ok in tests if not ok]
+        print(f"SELFTESTS FAILED ({len(failed)} of {len(tests)}): {'; '.join(failed)}" if failed
+              else f"SELFTESTS OK ({len(tests)})")
+        return 0 if not failed else 1
     if a.stack:
         unknown = [p for p in a.stack if p not in pieces()]
         if unknown:
