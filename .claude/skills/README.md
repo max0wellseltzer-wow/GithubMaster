@@ -21,6 +21,8 @@ Everything else stays in the brain repo (`skill-library/`, ~2,580 skills) and is
 | decision-menu | laying out decisions only Max can make | brain |
 | finish-everything | checking every ask is done before the last reply | brain |
 | open-steps-sweep | listing what is left, from the transcript | brain |
+| bet-first | a fix: the bet written before the edit, settled after (evolveGHM's loop anywhere). Typed only: /bet-first | this repo |
+| triangulate | what to build beside a thing: its opposite, adjacent, perpendicular, parallel, triangulated pieces. Typed only: /triangulate | this repo |
 
 Changed from the source copies: `librarian` and `skill-shelf` paths point here (not `C:/...`), and
 `librarian/find.py` also looks for the library in a brain clone beside this repo (cloud sessions).

@@ -29,6 +29,7 @@ filled ends in `_handoff.md`.
 | `2026-11-24_0959_30078c92_handoff.md` | no folder. Written by `cache.handoff` in `handoffs/` at the root and filled there; moved here on 2026-11-27. Both lines merged, GithubMaster on its own preset in any clone, the idle timer seen at its real 50 minutes |
 | `2026-11-25_0445_c9817064_handoff.md` | no folder. `cache.handoff`'s note for the Deep Work session: its block by code (Max's 12 messages, the commits, the files edited), the sections left empty. Kept on Max's word, 2026-11-27. The filled note is `2026-11-25_0445_c9817064_deep-work-pieces-and-the-open-scan.md` |
 | `2026-11-28_1500_012R3Cnb_convenience-upgrades-plan.md` | no folder. Saved on Max's word. The eleven convenience upgrades (installers, `ghm`, apps, CI), where each one is, what was proven and what only Max can do |
+| `2026-11-30_0638_012R3Cnb_four-plugins.md` | no folder. Asked for by Max. ghm-guard, ghm-find and ghm-guide join ghm-lean: one repo, four plugins, one piece in one plugin; what was proven and what is next |
 
 It sits under `workshop/vaults/` because GithubMaster's layout allows a new page only there. A folder at the
 root needs a line in `config/allowed-new.txt`, which is Max's to add.
