@@ -142,10 +142,11 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
             if not isinstance(hook, dict) or not isinstance(hook.get("command"), str)]
     # A hook may name its file by the whole path (doctor.base does, to run the doctor where GithubMaster keeps it).
     # When that file moves, the hook breaks, and it is the doctor's own hook that no longer runs to say so.
-    named = re.compile(r"(?<![\w$/])[A-Za-z]:/[^\"'\s]+\.py\b" if os.name == "nt" else r"(?<![\w$/])/[^\"'\s]+\.py\b")
+    root = r"[A-Za-z]:/" if os.name == "nt" else r"/"     # a quoted whole path may hold a space (C:/Users/Max Smith/...)
+    named = re.compile(r'"(' + root + r'[^"]+\.py)"|(?<![\w$/"])(' + root + r'[^"\'\s]+\.py)\b')
     out += [f"broken      a hook runs {name}, which is not there"
-            for name in sorted({name for hook in entries if isinstance(hook, dict) and isinstance(hook.get("command"), str)
-                                for name in named.findall(hook["command"])}) if not Path(name).is_file()]
+            for name in sorted({quoted or bare for hook in entries if isinstance(hook, dict) and isinstance(hook.get("command"), str)
+                                for quoted, bare in named.findall(hook["command"])}) if not Path(name).is_file()]
     bare = [hook["command"][-40:] for hook in entries
             if isinstance(hook, dict) and isinstance(hook.get("command"), str) and "timeout" not in hook]
     if bare:
@@ -656,7 +657,7 @@ def selftest() -> int:
                   ("a fault still there a day later is told again", alarm in told(repo, [a], "five", "startup", 1000 + REMIND + 1)),
                   ("a folder that is not a git repository is told every time", alarm in told(plain, [a], "six", "startup", 1000)
                    and alarm in told(plain, [a], "seven", "startup", 1060))]
-        gone = (Path(tmp) / "moved" / "doctorGHM.py").as_posix()     # a whole path, as doctor.base writes one
+        gone = (Path(tmp) / "Max Smith" / "doctorGHM.py").as_posix()  # a whole path, as doctor.base writes one; a space, as on Windows
         (plain / ".claude").mkdir()
         (plain / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
             {"type": "command", "command": f'python -B "{gone}" --start "$CLAUDE_PROJECT_DIR"', "timeout": 1800}]}]}}), encoding="utf-8")
