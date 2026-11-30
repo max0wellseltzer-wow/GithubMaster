@@ -1,6 +1,6 @@
 {
   "name": "lean-bone",
-  "for": "lean-long (which now holds tools.core) with the Skeleton output style on top: the built-in coding instructions swapped for five rules, so sessions take fewer turns (workshop/research/2026-11-25_stack-experiments). No subagents (tools.core --no-agents). Measured against the old lean-long (before tools.core): haiku recall -51% (15/15 right), sonnet edit -41% (2/2 passed).",
+  "for": "lean-long (which now holds tools.core) with the Skeleton output style on top: the built-in coding instructions swapped for five rules, so sessions take fewer turns (workshop/research/2026-11-25_stack-experiments). No subagents (tools.core --no-agents). Measured against the old lean-long (before tools.core): haiku recall -51% (15/15 right), sonnet edit -41% (2/2 passed). Re-measured 2026-11-28 against today's lean-long (run.py go): haiku recall -56% (15 runs each, 15/15 right), sonnet rent edit -62% (4 runs each, 4/4 right, every run under every lean-long run).",
   "start_bytes": 1900,
   "pieces": [
     "deny.base",
