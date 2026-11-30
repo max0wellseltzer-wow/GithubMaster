@@ -149,6 +149,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/tombstone/tombstone.names` | Warns, without refusing, when a Write recreates a file that git history shows was deleted. | not benched yet: run the full bench | safe |
 | `kits/remember/undo/undo.edit` | Copies a file aside before every Write or Edit, so the owner can put the previous bytes back, and undo the undo. | not benched yet: run the full bench | safe |
 | `kits/shrink/ansi/ansi.strip` | Shell output full of color codes and progress-bar rewrites reaches the session without them. | not benched yet: run the full bench |  |
+| `kits/shrink/briefs/briefs.base` | One owner for start text: fold every SessionStart hook under one runner with one byte budget and a resume diet. | not benched yet: run the full bench |  |
 | `kits/shrink/caveman/caveman.core` | Caveman made constant by a hook: about 70 tokens of reply rules at every start, /clear, resume and compaction. |  |  |
 | `kits/shrink/caveman/caveman.gate` | Caveman only where a person reads: a one-line style reminder on a prompt that asks something, none on a build order. |  |  |
 | `kits/shrink/caveman/caveman.later` | Caveman only once a session is long: nothing on the first two prompts, then caveman's full ultracave rules once and a one-line reminder on each prompt after. |  |  |

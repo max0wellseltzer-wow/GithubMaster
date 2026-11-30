@@ -143,7 +143,7 @@ A piece is found by its name alone (`rtk.base`), so a stack or workspace that re
 | Group | What it does | Kits |
 |---|---|---|
 | `kits/find/` | read less to find things | fractal, graphify, index, reads, recall, route, gravity, orphans, entropy, words, recent, firstlook, coupling |
-| `kits/shrink/` | shorter output and replies | rtk, trim, caveman, ansi, trace, json |
+| `kits/shrink/` | shorter output and replies | rtk, trim, caveman, ansi, trace, json, briefs |
 | `kits/remember/` | state across clears and sessions | memory, packet, savepoint, compact, shutdown, obsidian, templates, capsule, prompts, decide, recipe, tombstone, undo, rescue |
 | `kits/limit/` | what a session may spend or use | budget, cache, deny, goal, plugins, tools, skills, subagents, run, dry, wip, scope, timebox, breath, slow |
 | `kits/test/` | tests, bug hunting, run records | tests, lift, bisect, ledger, stop, mutate, twice, golden, chaos |
@@ -306,7 +306,12 @@ Newport's Deep Work (one task per block, a shutdown ritual) and what models meas
 The report's five session types are presets in `loadout/presets/experiments/rhythm/`: `plan`, `deep`, `batch`, `review`, `away`.
 All five fix the same pieces (the `rhythm` stack's, `shutdown.stub+ask` for `shutdown.stub`, plus deny, trim and the cache warning)
 and differ only in their steps and limits, so `presetGHM.py apply <type> .` switches type and leaves nothing behind
-(`presetGHM --selftest` holds them to that). Their limits are starting values, not measured: they move to `use/` after a bench row. Numbers come before any rule built on them: `loadout/usageGHM.py` and `benchGHM.py --meter` measure; the owner sets the lines.
+(`presetGHM --selftest` holds them to that). Their limits are starting values, not measured: they move to `use/` after a bench row.
+`briefs.base` (report rank 7) gives start text one owner: it folds every SessionStart hook into `.claude/briefs.json`
+and runs them from one hook, stable text first, under one byte budget, and on a resume shows only the parts that
+changed. On a `full` workspace (2026-11-30): a fresh start the same (7.0 KB, under the 9 KB budget); a resume
+2,623 B before, 752 B after, 0 B when nothing changed. It is the one installer that takes other pieces' hooks out of
+settings.json, so `install.py <repo> --undo` puts them all back; put it last in a stack. In no stack yet. Numbers come before any rule built on them: `loadout/usageGHM.py` and `benchGHM.py --meter` measure; the owner sets the lines.
 
 ## The doctor
 
