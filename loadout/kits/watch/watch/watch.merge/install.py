@@ -1,12 +1,11 @@
-"""Install the merge checklist (watch_merge.py): can the owner merge the PR now, answered by code from what GitHub
-and git say, and the same checklist for closing the session.
+"""The owner is told, from code, when the session's PR can be merged, and what the merge ships.
 
     python <GithubMaster>/loadout/kits/watch/watch/watch.merge/install.py <repo>
 
-Copies watch_merge.py and kits/hookkit.py to .claude/hooks/ and adds it as a Stop hook (shows the merge steps once,
-when all seven checks hold) and a UserPromptSubmit hook (answers "can I merge", "merged", "can I close"). It needs
-the `gh` CLI and a github.com origin; without them it stays silent. Never blocks. Stacks on anything. Safe to run
-again.
+Copies watch_merge.py and kits/hookkit.py to .claude/hooks/ and adds it as a Stop hook (at Stop, once per HEAD,
+the merge steps when all 7 checks hold) and a UserPromptSubmit hook (answers "can I merge", "merged", "can I
+close"). Never blocks. Silent without `gh` or a github.com remote. Reads owner.todo's list when it is there and
+needs nothing else. Stacks on anything. Safe to run again.
 """
 
 import sys
