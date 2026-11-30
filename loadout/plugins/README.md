@@ -9,7 +9,7 @@ Each folder here is one plugin. Its hooks run the pieces' own files in place, so
 | `<plugin>/pieces.txt` | the pieces the plugin carries, one per line, as a stack names them | hand |
 | `<plugin>/skills.txt` | optional: `.claude/skills/<name>` per line (each ~50 tokens a session) | hand |
 | `<plugin>/hooks.json` | the plugin's hooks | `build` only |
-| `<plugin>/public/` | LICENSE, README.md, icon.png for the public copy (ghm-lean's are shared) | hand |
+| `<plugin>/public/` | LICENSE and icon.png for the public copy (ghm-lean's are shared by all four). `public/README.md` is written by `pluginGHM.py build` from the pieces: do not edit it by hand | hand, README built |
 | `../../.claude-plugin/marketplace.json` | this repo as a marketplace; the ghm-* entries | `build` only |
 
 | Plugin | What |

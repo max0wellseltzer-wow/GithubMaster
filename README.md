@@ -179,12 +179,13 @@ response is shut down there and Max is shown why.
 ## Installing
 
 Four plugins carry pieces as hooks into any repo (no fixed context cost: a hook adds text only when it has something to say). Each piece is in one plugin only, so any mix
-installs without a hook running twice. From this private repo:
+installs without a hook running twice. From this private repo, add the marketplace once, then install any of them:
 
-    /plugin install ghm-lean --marketplace max0wellseltzer-wow/GithubMaster     # savers and the orbit checks
-    /plugin install ghm-guard --marketplace max0wellseltzer-wow/GithubMaster    # guards, limits, the way back
-    /plugin install ghm-find --marketplace max0wellseltzer-wow/GithubMaster     # no reread or search paid twice
-    /plugin install ghm-guide --marketplace max0wellseltzer-wow/GithubMaster    # goal, time box, picked up where left
+    /plugin marketplace add max0wellseltzer-wow/GithubMaster
+    /plugin install ghm-lean@githubmaster   # savers and the orbit checks
+    /plugin install ghm-guard@githubmaster  # guards, limits, the way back
+    /plugin install ghm-find@githubmaster   # no reread or search paid twice
+    /plugin install ghm-guide@githubmaster  # goal, time box, picked up where left
 
 A repo that has a piece installed runs its own copy; the plugin's hook for it stands aside.
 
