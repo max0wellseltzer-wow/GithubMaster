@@ -44,3 +44,9 @@ bypass-selection = true
 [tool.hatch.build.targets.sdist]
 include = ["loadout", "workshop/bench", "workshop/maps", "apps/ui", "README.md", "pyproject.toml", "install"]
 exclude = ["**/__pycache__"]
+
+# `pytest -q` from the repository root (conftest.py runs the script-style tests). Skeleton folders are templates
+# copied into new projects and fixtures are task folders the bench hands to sessions: their tests run there, not here;
+# workshop/archived/ is retired code kept for the record, not maintained.
+[tool.pytest.ini_options]
+norecursedirs = [".*", "__pycache__", "node_modules", "skeleton", "fixtures", "archived", "scratch"]
