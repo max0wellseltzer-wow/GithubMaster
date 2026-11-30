@@ -509,7 +509,12 @@ Wave 1 is built. Still owed on it:
 - every proof: no piece has a bench row, and the long tasks and many-question sheets a proof needs do not exist yet.
 - the headroom task: a first candidate is built (2026-11-27, `headroom-task/`, its README has the numbers): six changes
   to `loadout/usageGHM.py`, one a turn, scored by `checks`; `--refs` and `--keep` both pass on it. It is not at 3 in 10:
-  bare haiku was RIGHT in 6 of 10 sittings (45 of 60 checks), bare sonnet in 3 of 3. A harder sheet is still owed.
+  bare haiku was RIGHT in 6 of 10 sittings (45 of 60 checks), bare sonnet in 3 of 3.
+  A harder sheet, `headroom-deep-exam.toml` (2026-11-28, twelve changes, the same folder and README): bare haiku RIGHT in
+  1 of 10 (78 of 120 checks, 4/12 to 12/12), bare sonnet in 5 of 5. Between them, `headroom-mid-exam.toml` (2026-11-28, eight changes): bare
+  haiku RIGHT in 3 of 10 (52 of 80 checks, 3/8 to 8/8). **That is the headroom task for haiku.** Sonnet has no headroom
+  on the six or the twelve (the eight was not run on it): a headroom task for sonnet is still owed, and more changes of
+  this kind will not make one.
 
 ### Corrections to what is written above (2026-11-24, after a third second reading: 31 faults, 20 of 53 planted bugs missed)
 
