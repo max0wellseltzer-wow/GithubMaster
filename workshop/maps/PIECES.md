@@ -26,6 +26,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/sweep/sweep.pycache` | Install the pycache sweep (sweep_pycache.py): after a command runs Python, the __pycache__ it left is removed. | not benched yet: run the full bench | orbit |
 | `guards/bigwrite/bigwrite.cap` | Install the big-write guard (bigwrite_cap.py): a Write of over 1 MB, or of binary content, is refused. | not benched yet: run the full bench | safe |
 | `guards/breaker/breaker.trip` | Refuse a shell command that failed the same way three times running, until a file is edited or it is sent again. |  | guarded, judged, max, project, quality |
+| `guards/cut/cut.ask` | Install cut.ask (cut_ask.py): an edit that cuts a large part of an existing file, or weakens a test, is put to the owner at Claude Code's permission prompt, with a warning in alarm emojis. | not benched yet: run the full bench |  |
 | `guards/dupes/dupes.graph` | Install the duplicate guard (dupes_guard.py): no second copy of a file, folder, function or class the repo has. | graphify.base | full, guarded, judged, knowing, max, project, toolbox |
 | `guards/envdump/envdump.refuse` | Install the env-dump guard (envdump_refuse.py): a shell command that would print secrets is refused. | not benched yet: run the full bench | safe |
 | `guards/herdr/herdr.verbs` | Install the herdr guard (herdr_guard.py): through hc a session may run guarded Claude helpers and nothing else. |  | full, guarded, judged, knowing, lean, max, project, recall, swarm, talk |
@@ -120,7 +121,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/compact/compact.probe` | Measure what a session cannot recall after a summary: codes planted in real files, read early, asked after. |  | meters |
 | `kits/remember/compact/compact.rejected` | The counterfactual ledger: approaches turned down, kept through compaction and /clear so they are not weighed again. |  |  |
 | `kits/remember/compact/compact.seal` | Past a mark of context, tell the owner in one line to /clear: the handbrief is written and comes back, no summary paid. | packet.handbrief | rhythm |
-| `kits/remember/compact/compact.window` | Stop a long conversation from being sent whole again: compact it near 270,000 tokens, and while it sits idle. |  | rhythm |
+| `kits/remember/compact/compact.window` | Stop a long conversation from being sent whole again: compact it near 300,000 tokens, and while it sits idle. |  | rhythm |
 | `kits/remember/decide/decide.log` | A prompt 'decide: <text>' appends a dated line to docs/decisions.md; new sessions are shown the last five. | not benched yet: run the full bench | plain |
 | `kits/remember/memory/memory.base` | Give a repo a long-term memory: dated notes sorted by type, added and replaced, never edited. |  | full, knowing, max, memory-lab |
 | `kits/remember/memory/memory.changelog` | A memory file that code keeps: what is true now, every change with its reason, and what was true on any date. |  | memory-lab |
@@ -194,6 +195,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/watch/watch/watch.authors` | Who knows what on demand: the author with most current lines per folder, bus factor 1 flagged. | not benched yet: run the full bench |  |
 | `kits/watch/watch/watch.churn` | Hotspot report on demand: which files change most often and are biggest. | not benched yet: run the full bench |  |
 | `kits/watch/watch/watch.ci` | Install the CI explainer (watch_ci.py): at session start, why CI failed on HEAD, in one line, once per reason. | not benched yet: run the full bench | orbit |
+| `kits/watch/watch/watch.merge` | The owner is told, from code, when the session's PR can be merged, and what the merge ships. | not benched yet: run the full bench | orbit |
 | `kits/watch/watch/watch.mood` | When the owner sounds frustrated or repeats a prompt, the session is told to stop, restate and change approach. | not benched yet: run the full bench | plain |
 | `kits/watch/watch/watch.retro` | Weekly retro on demand: commits, hot files, biggest commit, reverts, unmerged branches, new TODO lines. | not benched yet: run the full bench |  |
 | `kits/watch/watch/watch.reverts` | What was tried and backed out, on demand: explicit reverts and changes later undone exactly. | not benched yet: run the full bench |  |

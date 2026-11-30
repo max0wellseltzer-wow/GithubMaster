@@ -592,6 +592,12 @@ def selftests_in() -> list[tuple[str, bool]]:
                 child_selftest()))
     out.append(("bench --exam: the gate runs first", preflight_selftest()))
     out.append(("bench --exam: a copy has no remote", remotes_selftest()))
+    here = Path(__file__).resolve().parent
+    out.append(("bench next (nextGHM)", subprocess.run([sys.executable, "-B", str(here / "nextGHM.py"), "--selftest"],
+                                                     capture_output=True).returncode == 0))
+    out.append(("checkup constitution", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                                        "import checkupGHM; sys.exit(not checkupGHM.constitution_selftest())", str(here)],
+                                                       capture_output=True).returncode == 0))
     return out
 
 

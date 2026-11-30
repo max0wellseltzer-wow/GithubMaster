@@ -187,7 +187,7 @@
    "x": 780,
    "y": -60,
    "width": 340,
-   "height": 1050
+   "height": 1140
   },
   {
    "id": "guards/bigwrite/bigwrite.cap",
@@ -208,11 +208,20 @@
    "height": 70
   },
   {
+   "id": "guards/cut/cut.ask",
+   "type": "text",
+   "text": "**cut.ask**\nInstall cut.ask (cut_ask.py): an edit that cuts a large part of an existing file",
+   "x": 800,
+   "y": 180,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "guards/dupes/dupes.graph",
    "type": "text",
    "text": "**dupes.graph**\nInstall the duplicate guard (dupes_guard.py): no second copy of a file, folder, ",
    "x": 800,
-   "y": 180,
+   "y": 270,
    "width": 300,
    "height": 70
   },
@@ -221,7 +230,7 @@
    "type": "text",
    "text": "**envdump.refuse**\nInstall the env-dump guard (envdump_refuse.py): a shell command that would print",
    "x": 800,
-   "y": 270,
+   "y": 360,
    "width": 300,
    "height": 70
   },
@@ -230,7 +239,7 @@
    "type": "text",
    "text": "**herdr.verbs**\nInstall the herdr guard (herdr_guard.py): through hc a session may run guarded C",
    "x": 800,
-   "y": 360,
+   "y": 450,
    "width": 300,
    "height": 70
   },
@@ -239,7 +248,7 @@
    "type": "text",
    "text": "**layout.project**\nInstall the layout guard with the project layout (the folders starts/project/pro",
    "x": 800,
-   "y": 450,
+   "y": 540,
    "width": 300,
    "height": 70
   },
@@ -248,7 +257,7 @@
    "type": "text",
    "text": "**loop.cycle**\nRefuse, once, an edit that would put a file back a third time into content it al",
    "x": 800,
-   "y": 540,
+   "y": 630,
    "width": 300,
    "height": 70
   },
@@ -257,7 +266,7 @@
    "type": "text",
    "text": "**mainpush.refuse**\nInstall the main-push guard (mainpush_refuse.py): `git push` to main or master i",
    "x": 800,
-   "y": 630,
+   "y": 720,
    "width": 300,
    "height": 70
   },
@@ -266,7 +275,7 @@
    "type": "text",
    "text": "**rebuild.notice**\nMake sure the owner knows: they are shown every refusal before their next messag",
    "x": 800,
-   "y": 720,
+   "y": 810,
    "width": 300,
    "height": 70
   },
@@ -275,7 +284,7 @@
    "type": "text",
    "text": "**rules.base**\nInstall rule_guard.py: sessions cannot write a CLAUDE.md-type file; protected fi",
    "x": 800,
-   "y": 810,
+   "y": 900,
    "width": 300,
    "height": 70
   },
@@ -284,7 +293,7 @@
    "type": "text",
    "text": "**secrets.write**\nInstall the secret-write guard (secrets_write.py): a file edit that would put a ",
    "x": 800,
-   "y": 900,
+   "y": 990,
    "width": 300,
    "height": 70
   },
@@ -295,7 +304,7 @@
    "x": 1180,
    "y": -60,
    "width": 340,
-   "height": 15270
+   "height": 15360
   },
   {
    "id": "kits/find/coupling/coupling.git",
@@ -1065,7 +1074,7 @@
   {
    "id": "kits/remember/compact/compact.window",
    "type": "text",
-   "text": "**compact.window**\nStop a long conversation from being sent whole again: compact it near 270,000 to",
+   "text": "**compact.window**\nStop a long conversation from being sent whole again: compact it near 300,000 to",
    "x": 1200,
    "y": 7650,
    "width": 300,
@@ -1729,11 +1738,20 @@
    "height": 70
   },
   {
+   "id": "kits/watch/watch/watch.merge",
+   "type": "text",
+   "text": "**watch.merge**\nThe owner is told, from code, when the session's PR can be merged, and what the ",
+   "x": 1200,
+   "y": 14310,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/watch/watch/watch.mood",
    "type": "text",
    "text": "**watch.mood**\nWhen the owner sounds frustrated or repeats a prompt, the session is told to sto",
    "x": 1200,
-   "y": 14310,
+   "y": 14400,
    "width": 300,
    "height": 70
   },
@@ -1742,7 +1760,7 @@
    "type": "text",
    "text": "**watch.retro**\nWeekly retro on demand: commits, hot files, biggest commit, reverts, unmerged br",
    "x": 1200,
-   "y": 14400,
+   "y": 14490,
    "width": 300,
    "height": 70
   },
@@ -1751,7 +1769,7 @@
    "type": "text",
    "text": "**watch.reverts**\nWhat was tried and backed out, on demand: explicit reverts and changes later und",
    "x": 1200,
-   "y": 14490,
+   "y": 14580,
    "width": 300,
    "height": 70
   },
@@ -1760,7 +1778,7 @@
    "type": "text",
    "text": "**watch.rhythm**\nCommit rhythm on demand: a weekday by hour heat grid of when work happens.",
    "x": 1200,
-   "y": 14580,
+   "y": 14670,
    "width": 300,
    "height": 70
   },
@@ -1769,7 +1787,7 @@
    "type": "text",
    "text": "**watch.selfmood**\nA session whose last replies keep apologizing or agreeing is sent back once to c",
    "x": 1200,
-   "y": 14670,
+   "y": 14760,
    "width": 300,
    "height": 70
   },
@@ -1778,7 +1796,7 @@
    "type": "text",
    "text": "**watch.silence**\nInstall the silence watch (watch_silence.py): after 5 silent minutes the session",
    "x": 1200,
-   "y": 14760,
+   "y": 14850,
    "width": 300,
    "height": 70
   },
@@ -1787,7 +1805,7 @@
    "type": "text",
    "text": "**watch.since**\nA new session is told which commits arrived since the last session in this check",
    "x": 1200,
-   "y": 14850,
+   "y": 14940,
    "width": 300,
    "height": 70
   },
@@ -1796,7 +1814,7 @@
    "type": "text",
    "text": "**watch.swallowed**\nAt session start, the hooks whose errors hookkit swallowed since the last start ",
    "x": 1200,
-   "y": 14940,
+   "y": 15030,
    "width": 300,
    "height": 70
   },
@@ -1805,7 +1823,7 @@
    "type": "text",
    "text": "**watch.timeline**\nCommit timeline on demand: a sparkline of commits per day, first and last commit",
    "x": 1200,
-   "y": 15030,
+   "y": 15120,
    "width": 300,
    "height": 70
   },
@@ -1814,7 +1832,7 @@
    "type": "text",
    "text": "**watch.todos**\nA new session is told which TODO, FIXME, XXX or HACK lines the last 10 commits a",
    "x": 1200,
-   "y": 15120,
+   "y": 15210,
    "width": 300,
    "height": 70
   }
