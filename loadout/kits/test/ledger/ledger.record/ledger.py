@@ -84,11 +84,11 @@ def write(path: Path, new: list[list[str]]) -> int:
         try:
             os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
             break
-        except (FileExistsError, PermissionError):   # PermissionError: Windows, while another writer deletes its lock
-            try:
-                if time.time() - lock.stat().st_mtime > 60:      # a writer died holding it
+        except (FileExistsError, PermissionError):               # Windows answers PermissionError, not FileExistsError, while
+            try:                                                 # another writer is deleting the lock (CI, 2026-11-30: 88 of
+                if time.time() - lock.stat().st_mtime > 60:      # 100 rows kept). A writer died holding it:
                     lock.unlink(missing_ok=True)
-            except OSError:                               # gone, or being deleted: try again
+            except (FileNotFoundError, PermissionError):
                 continue
             time.sleep(0.05)
     else:
@@ -228,6 +228,20 @@ def selftest() -> int:
         except SystemExit as refusal:
             bad += ["the refusal of a non-UTF-8 file does not name it"] * (str(usage) not in str(refusal))
         bad += ["a refused file changed the ledger"] * (len(log_rows(ledger)) != 5)
+    with tempfile.TemporaryDirectory() as folder:                # the lock as Windows gives it while it is being deleted
+        real, refusals = os.open, [PermissionError(13, "Permission denied"), PermissionError(13, "Permission denied")]
+        def busy(path, flags, *more):
+            if str(path).endswith(".lock") and refusals:
+                raise refusals.pop()
+            return real(path, flags, *more)
+        os.open = busy
+        try:
+            added = write(Path(folder) / "config" / "ledger.md", [["d1", "run", "task", "haiku", "bare", "RIGHT", "0.1", "t", ""]])
+        except PermissionError:
+            added = -1
+        finally:
+            os.open = real
+        bad += [f"a lock another writer was deleting stopped the write ({added} rows added, {len(refusals)} refusals left)"] * (added != 1 or bool(refusals))
     for item in bad:
         print("  " + item)
     print("LEDGER FAILED" if bad else f"LEDGER OK (5 runs kept, {len(malformed)} malformed skipped, second read added 0)")
