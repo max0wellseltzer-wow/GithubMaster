@@ -70,7 +70,7 @@ holds it: print nothing, exit 1. A word that is no piece is refused the way that
 [[q.then]]
 id = "late-presets"
 ask = "How many presets in loadout/presets/ hold the piece `trim.pointer` (by its name, options after it allowed)? Give the number."
-key = '''python -c "import json, pathlib; print('n', sum(any(str(p).split()[0] == 'trim.pointer' for p in json.loads(f.read_text(encoding='utf-8')).get('pieces', [])) for f in pathlib.Path('loadout/presets').glob('*.json')))"'''
+key = '''python -c "import json, pathlib; print('n', sum(any(str(p).split()[0] == 'trim.pointer' for p in json.loads(f.read_text(encoding='utf-8')).get('pieces', [])) for f in pathlib.Path('loadout/presets').rglob('*.json')))"'''
 pick = '^n (\d+)$'
 
 [[q.then]]
@@ -92,7 +92,7 @@ pick = '^n (\d+)$'
 [[q.then]]
 id = "late-where"
 ask = "Which file defines the function `where`, the one `presetGHM.py where <piece>` runs? Give its path from the repo root."
-key = '''python -c "import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'def where(' in p.read_text(encoding='utf-8', errors='ignore')])"'''
+key = '''python -c "import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and p.as_posix() not in ('loadout/applyGHM.py', 'workshop/build/lookGHM.py') and 'def where(' in p.read_text(encoding='utf-8', errors='ignore')])"'''
 pick = '^at (\S+)$'
 
 [[q.then]]
@@ -177,7 +177,7 @@ holds it: print nothing, exit 1. A word that is no piece is refused the way that
 [[q.then]]
 id = "late-presets"
 ask = "How many presets in loadout/presets/ hold the piece `trim.pointer` (by its name, options after it allowed)? Give the number."
-key = '''python -c "import json, pathlib; print('n', sum(any(str(p).split()[0] == 'trim.pointer' for p in json.loads(f.read_text(encoding='utf-8')).get('pieces', [])) for f in pathlib.Path('loadout/presets').glob('*.json')))"'''
+key = '''python -c "import json, pathlib; print('n', sum(any(str(p).split()[0] == 'trim.pointer' for p in json.loads(f.read_text(encoding='utf-8')).get('pieces', [])) for f in pathlib.Path('loadout/presets').rglob('*.json')))"'''
 pick = '^n (\d+)$'
 
 [[q.then]]
@@ -199,7 +199,7 @@ pick = '^n (\d+)$'
 [[q.then]]
 id = "late-where"
 ask = "Which file defines the function `where`, the one `presetGHM.py where <piece>` runs? Give its path from the repo root."
-key = '''python -c "import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'def where(' in p.read_text(encoding='utf-8', errors='ignore')])"'''
+key = '''python -c "import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and p.as_posix() not in ('loadout/applyGHM.py', 'workshop/build/lookGHM.py') and 'def where(' in p.read_text(encoding='utf-8', errors='ignore')])"'''
 pick = '^at (\S+)$'
 
 [[q.then]]

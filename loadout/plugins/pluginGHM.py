@@ -132,17 +132,22 @@ def pages(only: str | None = None, say=print) -> dict:
                     merged.setdefault(event, []).extend(groups)
             out[folder / "hooks.json"] = json.dumps({"description": ABOUT.get(plugin, plugin), "hooks": merged},
                                                     indent=1) + "\n"
-        entries.append({"name": plugin, "source": "./", "description": ABOUT.get(plugin, plugin)})
+        entries.append({"name": plugin, "source": "./", "description": ABOUT.get(plugin, plugin), "version": "1.0.0",
+                        "category": "productivity", "homepage": f"https://github.com/{OWNER}/GithubMaster"})
     first = plugins()[0]
     manifest = {"name": first, "version": "1.0.0", "description": ABOUT.get(first, first),
                 "author": {"name": OWNER}, "hooks": f"./loadout/plugins/{first}/hooks.json",
                 "skills": lines(HERE / first / "skills.txt") or None}
     manifest = {k: v for k, v in manifest.items() if v}
     out[ROOT / ".claude-plugin" / "plugin.json"] = json.dumps(manifest, indent=1) + "\n"
-    out[ROOT / ".claude-plugin" / "marketplace.json"] = json.dumps(
-        {"name": "githubmaster", "owner": {"name": OWNER},
-         "metadata": {"description": "GithubMaster's pieces as Claude Code plugins: hooks that save tokens and catch "
-                                     "mistakes in any repo, with no install step."}, "plugins": entries}, indent=1) + "\n"
+    # The marketplace also lists plugins that live in apps/: only this file's own entries are written, in place
+    market_file = ROOT / ".claude-plugin" / "marketplace.json"
+    market = json.loads(market_file.read_text(encoding="utf-8")) if market_file.is_file() else \
+        {"name": "githubmaster", "owner": {"name": OWNER}, "plugins": []}
+    ours = {e["name"]: e for e in entries}
+    kept = [ours.pop(p["name"], p) for p in market.get("plugins", [])]
+    market["plugins"] = kept + list(ours.values())
+    out[market_file] = json.dumps(market, indent=2, ensure_ascii=False) + "\n"
     return out
 
 

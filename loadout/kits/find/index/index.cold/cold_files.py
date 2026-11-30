@@ -1,8 +1,8 @@
 """Folders no commit has touched in a year, kept out of a session's searches until someone needs them.
 
     python cold_files.py <repo> [--days N] [--min M]      the plan: each cold folder, its files and its last commit
-    python cold_files.py <repo> --write                    put them in the repo's .ignore, in one block of its own
-    python cold_files.py <repo> --undo                     take that block out again
+    python cold_files.py <repo> --write                    put them in the repo's .ignore and .graphifyignore, in one block
+    python cold_files.py <repo> --undo                     take that block out of both again
     python cold_files.py --selftest
 
 A Grep or a Glob over a repo that holds old vendored code, a frozen archive or last year's experiments returns their
@@ -11,7 +11,9 @@ ripgrep, and ripgrep skips what a `.ignore` file names (it is ripgrep's own file
 leaves the repo). This tool finds the folders where every file git tracks was last committed more than N days ago
 (default 365) and that hold at least M files (default 5), keeps only the highest such folder of each branch, and
 with --write puts them between two marker lines in <repo>/.ignore; --undo removes exactly that block and nothing
-else. A hidden folder is still there: Read opens any file in it, and `rg -uu` or the shell see it. The block's first
+else. The same block goes in <repo>/.graphifyignore (gitignore lines, as graphify.base writes there), so the graph
+and the map printed at start leave the cold folders out too; graphify.base's graph_fresh.py calls the graph stale
+when that file is newer than it ("what the graph leaves out was changed"). A hidden folder is still there: Read opens any file in it, and `rg -uu` or the shell see it. The block's first
 line says so, for whoever opens .ignore. A repo that is no git repo, or has no cold folder, gets nothing written.
 nearest: graphify's graph and index.trigram (what exists, by word); delta: this one decides what a search should not
 see, by age. Cost every session: none (a file, no hook); fewer search hits wherever it acts. Standard library only.
@@ -61,8 +63,17 @@ def block(text: str) -> tuple[str, str, str]:
     return text, "", ""
 
 
-def write(repo: Path, names: list[str]) -> Path:
-    path = repo / ".ignore"
+FILES = (".ignore", ".graphifyignore")     # ripgrep's (Glob, Grep), then graphify's (the graph and its map)
+
+
+def write(repo: Path, names: list[str]) -> str:
+    """The block, in each of FILES. Returns the files written, for the line that says so."""
+    for name in FILES:
+        write_one(repo / name, names)
+    return ", ".join(FILES)
+
+
+def write_one(path: Path, names: list[str]) -> Path:
     head, _, tail = block(path.read_text(encoding="utf-8") if path.is_file() else "")
     lines = [START, *(f"/{name}/" for name in names), END]
     path.write_text(head.rstrip("\n") + ("\n" if head.strip() else "") + "\n".join(lines) + "\n" + tail.lstrip("\n"), encoding="utf-8")
@@ -70,7 +81,11 @@ def write(repo: Path, names: list[str]) -> Path:
 
 
 def undo(repo: Path) -> bool:
-    path = repo / ".ignore"
+    """The block taken out of each of FILES. True when one held it."""
+    return any([undo_one(repo / name) for name in FILES])
+
+
+def undo_one(path: Path) -> bool:
     if not path.is_file():
         return False
     head, inside, tail = block(path.read_text(encoding="utf-8"))
@@ -106,8 +121,11 @@ def selftest() -> int:
     bad += ["the block was written twice"] * (text.count(START) != 1)
     bad += ["the owner's own line was lost"] * ("node_modules/" not in text)
     bad += ["the folder was not written"] * ("/vendor/" not in text)
+    graph = (repo / ".graphifyignore").read_text(encoding="utf-8") if (repo / ".graphifyignore").is_file() else ""
+    bad += ["the folder was not kept out of the graph too"] * ("/vendor/" not in graph or graph.count(START) != 1)
     undo(repo)
     bad += ["--undo left the block or took the owner's line"] * ((repo / ".ignore").read_text(encoding="utf-8") != "node_modules/\n")
+    bad += ["--undo left the block in .graphifyignore"] * (repo / ".graphifyignore").exists()
     for item in bad:
         print("  " + item)
     print("INDEX COLD FAILED" if bad else "INDEX COLD OK")
@@ -123,7 +141,7 @@ if __name__ == "__main__":
     if not (repo / ".git").exists():
         sys.exit(f"REFUSED: {repo} is no git repo. Nothing was written.")
     if "--undo" in rest:
-        print("index.cold block taken out of .ignore" if undo(repo) else "no index.cold block in .ignore")
+        print("index.cold block taken out of .ignore and .graphifyignore" if undo(repo) else "no index.cold block in either")
         sys.exit(0)
     days = int(rest[rest.index("--days") + 1]) if "--days" in rest else DAYS
     least = int(rest[rest.index("--min") + 1]) if "--min" in rest else MIN
@@ -135,4 +153,4 @@ if __name__ == "__main__":
     elif "--write" in rest:
         print(f"written to {write(repo, [row[0] for row in rows])}")
     else:
-        print(f"{len(rows)} cold folders. --write puts them in .ignore; --undo takes them out.")
+        print(f"{len(rows)} cold folders. --write puts them in .ignore and .graphifyignore; --undo takes them out.")

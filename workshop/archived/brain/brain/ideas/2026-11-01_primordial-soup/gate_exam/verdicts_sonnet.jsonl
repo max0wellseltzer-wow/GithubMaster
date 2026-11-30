@@ -1,0 +1,48 @@
+{"id": 1, "verdict": "DIFFERENT", "why": "a tests persistence claim against shuffled nulls; b just estimates H"}
+{"id": 2, "verdict": "DIFFERENT", "why": "forward-test sample size vs dynamical equilibria"}
+{"id": 3, "verdict": "DIFFERENT", "why": "handoff item carry-forward vs text priming measure"}
+{"id": 4, "verdict": "SAME", "why": "both predict outcome before running and grade surprise"}
+{"id": 5, "verdict": "DIFFERENT", "why": "DECISIONS hash diff vs live-trading go-live checklist"}
+{"id": 6, "verdict": "SAME", "why": "both measure feed bar revisions by bar age"}
+{"id": 7, "verdict": "SAME", "why": "both tabulate costs and benefits per party, name top payer"}
+{"id": 8, "verdict": "SAME", "why": "both find tests that cannot fail"}
+{"id": 9, "verdict": "DIFFERENT", "why": "a prices hidden vs listed skills; b tests cost claims generally"}
+{"id": 10, "verdict": "SAME", "why": "both find repeated passages across notes for pointers"}
+{"id": 11, "verdict": "DIFFERENT", "why": "kills-per-find tally vs speedup timing with dark frame"}
+{"id": 12, "verdict": "DIFFERENT", "why": "plan status vs handoff conflicts vs presupposition inventory"}
+{"id": 13, "verdict": "DIFFERENT", "why": "unanswered asks in session vs asks missing from notes"}
+{"id": 14, "verdict": "SAME", "why": "both check control arm contains treatment"}
+{"id": 15, "verdict": "SAME", "why": "both purge and embargo time-series splits"}
+{"id": 16, "verdict": "DIFFERENT", "why": "claim verify/novelty gates vs skill search ranking"}
+{"id": 17, "verdict": "SAME", "why": "both gate heavy job on free RAM"}
+{"id": 18, "verdict": "DIFFERENT", "why": "number sourcing in descriptions vs vendored code drift"}
+{"id": 19, "verdict": "DIFFERENT", "why": "co-changing files vs rule-edit hook gate"}
+{"id": 20, "verdict": "SAME", "why": "both compare extreme deciles with central 80 percent"}
+{"id": 21, "verdict": "DIFFERENT", "why": "skill duplicate detection vs interval merge toolkit"}
+{"id": 22, "verdict": "DIFFERENT", "why": "unused skill pricing vs removing hooks from settings"}
+{"id": 23, "verdict": "DIFFERENT", "why": "compute-before-report discipline vs live go-live checklist"}
+{"id": 24, "verdict": "DIFFERENT", "why": "tool validity domain vs remote file-copy challenge check"}
+{"id": 25, "verdict": "SAME", "why": "both measure rank IC decay over horizons"}
+{"id": 26, "verdict": "DIFFERENT", "why": "colosseum results reading vs interval toolkit"}
+{"id": 27, "verdict": "DIFFERENT", "why": "paper claim extraction vs decision row removal sweep"}
+{"id": 28, "verdict": "DIFFERENT", "why": "external grading of commitments vs listing own promises"}
+{"id": 29, "verdict": "DIFFERENT", "why": "pick falsifiable next step vs prompt reading modes"}
+{"id": 30, "verdict": "DIFFERENT", "why": "verify-before-novelty gates vs discovery saturation curve"}
+{"id": 31, "verdict": "DIFFERENT", "why": "probing brain search refusals vs action permission check"}
+{"id": 32, "verdict": "SAME", "why": "both report strategy edge per regime with bootstrap CI"}
+{"id": 33, "verdict": "SAME", "why": "both measure real API limit cap and UTF-8 decode"}
+{"id": 34, "verdict": "DIFFERENT", "why": "session obedience ladder vs metaphor-skill dedupe"}
+{"id": 35, "verdict": "DIFFERENT", "why": "brain question set vs extractor scoring with holdout"}
+{"id": 36, "verdict": "SAME", "why": "both find mailbox red reports lacking later green"}
+{"id": 37, "verdict": "SAME", "why": "both check rows cite only earlier-defined ids"}
+{"id": 38, "verdict": "SAME", "why": "both test finder ranks intended skill in top eight"}
+{"id": 39, "verdict": "DIFFERENT", "why": "checks prohibitions obeyed vs defines a reading mode"}
+{"id": 40, "verdict": "SAME", "why": "both plant mutants and count kills against tests"}
+{"id": 41, "verdict": "SAME", "why": "both show headroom under tv-exec limits"}
+{"id": 42, "verdict": "DIFFERENT", "why": "refusal counts by family vs full daily audit page"}
+{"id": 43, "verdict": "SAME", "why": "both cold-read a handoff note for continuability"}
+{"id": 44, "verdict": "SAME", "why": "both look up idea in graveyard/decisions before testing"}
+{"id": 45, "verdict": "DIFFERENT", "why": "joint deletion of notes vs of prompt lines scored"}
+{"id": 46, "verdict": "DIFFERENT", "why": "mailbox vs brain diff vs last-N-events verdict windows"}
+{"id": 47, "verdict": "DIFFERENT", "why": "id meaning drift across versions vs plan card receipts"}
+{"id": 48, "verdict": "DIFFERENT", "why": "crystal diffraction consistency vs projected beliefs check"}

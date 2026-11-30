@@ -1,0 +1,300 @@
+{
+ "n": 5,
+ "recipe": {
+  "n": 3,
+  "at": 995,
+  "low": 0,
+  "recipe": [
+   "deck2",
+   "frontier"
+  ],
+  "twist": "Change the method: every skill must compare two dates or two versions of the object, never one snapshot.",
+  "writer": "claude-sonnet-5-5",
+  "batch": 10,
+  "files": [],
+  "objects": []
+ },
+ "cost": 0.16732800000000003,
+ "candidates": [
+  {
+   "name": "ack-line-kinds-old-versus-new",
+   "cell": "c673775485200618",
+   "d": "Use this whenever plans/silent_branches_ack.txt changes. It compares the oldest and newest committed versions by line kind, then passes one candidate through VERIFY and NOVELTY against tv-forge/errata.md and reports correct-but-already-known as usual.",
+   "steps": [
+    "1. Run `git log --format='%h %ad' --date=short -- plans/silent_branches_ack.txt` and note the oldest and newest hashes.",
+    "2. Count line kinds with `awk '/^#/{c++} /^origin\\//{b++} END{print \"comment\",c+0,\"branch\",b+0}' plans/silent_branches_ack.txt`, then repeat on the oldest version via git show.",
+    "3. Candidate: one kind of line or property exists only in the newer version. VERIFY by recount, then NOVELTY by grepping tv-forge/errata.md for it.",
+    "4. Report the bin. Correct-but-already-known is the common result."
+   ],
+   "reactor": "math-discovery",
+   "track": "memory",
+   "object": "plans/silent_branches_ack.txt",
+   "lens": "Vaisheshika | categories of what exists | What are the irreducible kinds here, and which properties belong to each?",
+   "material": "`tv-forge/errata.md`, facts: 30730 bytes, 220 lines. First: '# errata (append-only: every mistake found in tv-forge, its cause and its fix; each carries a [CLASS])'. Last: 'proposals.disguised_retry_of.'.",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 2, 'err': '', 'secs': 0.4, 'cmd': \"git log --format='%h %ad' --date=short -- plans/silent_branches_ack.txt\"}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.6, 'cmd': 'awk \\'/^#/{c++} /^origin\\\\//{b++} END{print \"comment\",c+0,\"branch\",b+0}\\' plans/silent_branches_ack.txt'}], 'refused': []}",
+   "parents": [
+    "blink-comparator",
+    "branch-harvester"
+   ],
+   "matches": [
+    "blink-comparator: Flip between two versions of a report, receipt, README, memory file or brief the way astronomers blinked two photographic plates to find what moved - every sentence with a number becomes a claim keyed",
+    "branch-harvester: For every branch not merged into main, blob-match each file it added or changed against main - ON_MAIN (same content at main's tip, or MOVED to another path), IN_HISTORY (main had this content once), ",
+    "silent-branch-niche-map: Use this whenever plans/silent_branches_ack.txt needs review. It counts acknowledged branches per niche and compares with tv-ledger/errata.md kill lines."
+   ]
+  },
+  {
+   "name": "ledger-time-order-vs-errata-claim",
+   "cell": "c673775714200911",
+   "d": "Use this whenever shared/skill-maestro/ledger.jsonl is said to follow the append-only, newest-last rule of tv-forward/errata.md. It prints whether the t stamps ever step backward and whether the oldest committed version is still a prefix of today's.",
+   "steps": [
+    "1. Read the claim in line one of tv-forward/errata.md, \"append-only; newest last\".",
+    "2. Run `python -c \"import json;t=[json.loads(l)['t'] for l in open('shared/skill-maestro/ledger.jsonl')];print(len(t),'rows, backward steps',sum(b<a for a,b in zip(t,t[1:])))\"`.",
+    "3. Run `git log --format='%h %ad' --date=short -- shared/skill-maestro/ledger.jsonl`, then compare the oldest version's row count with today's using git show piped to wc -l.",
+    "4. Draw the t sequence and name the row, if any, that sits out of order."
+   ],
+   "reactor": "apex",
+   "track": "memory",
+   "object": "shared/skill-maestro/ledger.jsonl",
+   "lens": "Leonardo's saper vedere | looking as interrogation | What is actually there when drawn, and what question does the drawing raise?",
+   "material": "`tv-forward/errata.md`, facts: 3674 bytes, 6 lines. First: '# Errata (append-only; newest last)'. Last: \"- E5 [TEST-GAP] (2026-10-20, session beadd1d3): 729f6db appended the phase-3 CONFIRM config to config/forward_gemini.toml's screener_configs line without updating tests/p\".",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 4, 'err': '', 'secs': 0.4, 'cmd': \"git log --format='%h %ad' --date=short -- shared/skill-maestro/ledger.jsonl\"}], 'refused': ['placeholder or private path']}",
+   "parents": [
+    "skill-maestro",
+    "ledger-run-key-condition-check"
+   ],
+   "matches": [
+    "skill-maestro: SKILL Maestro - pick and actually use the best skills from whatever skills you have (even just Claude Code's built-in ones), fairly and at a known cost. It triages first (SKIP when a plan card already",
+    "ledger-run-key-condition-check: Checks whether every row in shared/skill-maestro/ledger.jsonl carries the run key that grouping depends on, and looks in tv-core/errata.md for a record of that. Use this whenever you group ledger rows",
+    "errata-order-and-index-width: Tests the errata claim newest last and the index claim of ten columns. Use this whenever either file is cited as ordered or well formed."
+   ]
+  },
+  {
+   "name": "colosseum-row-sums-across-two-reports",
+   "cell": "c673775855700416",
+   "d": "Use this whenever brain/ideas/2026-10-31_prompt-colosseum/results.md is regenerated. Unlike a provenance tagger, it checks which row sums stay constant between two committed versions and which rows change or reorder.",
+   "steps": [
+    "1. Run `head -8 brain/ideas/2026-10-31_prompt-colosseum/results.md` and confirm from the headers whether the first number column equals the next two.",
+    "2. Run `awk -F'|' 'NF>4 && $3+0>0 {n++; if ($3+0 != $4+$5) bad++} END{print n+0,\"rows, broken sums\",bad+0}' brain/ideas/2026-10-31_prompt-colosseum/results.md`.",
+    "3. Run `git log --format='%h %ad' --date=short -- brain/ideas/2026-10-31_prompt-colosseum/results.md`, then repeat step 2 on the oldest version via git show.",
+    "4. Report what stayed constant and what changed."
+   ],
+   "reactor": "rebirth",
+   "track": "general",
+   "object": "brain/ideas/2026-10-31_prompt-colosseum/results.md",
+   "lens": "Noether | symmetry and what it conserves | What can be transformed with nothing changing, so what must stay constant?",
+   "material": "Use this whenever a number from brain/ideas/2026-10-29_token-cuts.md is reused. It tags each percentage by how it was known and reports the missing record of method, date and source.",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 8, 'err': '', 'secs': 0.1, 'cmd': 'head -8 brain/ideas/2026-10-31_prompt-colosseum/results.md'}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.1, 'cmd': 'awk -F\\'|\\' \\'NF>4 && $3+0>0 {n++; if ($3+0 != $4+$5) bad++} END{print n+0,\"rows, broken sums\",bad+0}\\' brain/ideas/2026-10-31_prompt-colosseum/results.md'}, {'code': 0, 'lines': 2, 'err': '', 'secs': 0.5, 'cmd': \"git log --format='%h %ad' --date=short -- brain/ideas/2026-10-31_prompt-colosseum/results.md\"}], 'refused': []}",
+   "parents": [
+    "colosseum-regeneration-ledger",
+    "colosseum-zero-row-receipt-check"
+   ],
+   "matches": [
+    "colosseum-regeneration-ledger: Use this whenever prompt-colosseum results need turning into pairings that cap the population and keep every losing view on record.",
+    "colosseum-zero-row-receipt-check: Counts results rows that end in zero and checks whether the file records when and how much ran. Use this whenever a generated results table reports success by showing nothing, so the reader can tell a",
+    "crucible-errata-colosseum-check: Use this whenever you need a crucible check of two claims, one from tv-harvest/errata.md and one from the colosseum results, where a null result counts as full success and each claim is graded S0 to S"
+   ]
+  },
+  {
+   "name": "mutation-survivors-first-versus-last-run",
+   "cell": "c673776049900547",
+   "d": "Use this whenever shared/mutation.chain.jsonl gains a row. It compares planted, caught and listed survivors at each time_utc, then checks tv-desk/progress.txt for any record that a first survivor halted work, as one candidate through VERIFY and NOVELTY.",
+   "steps": [
+    "1. Run `python -c \"import json;[print(r['time_utc'],r['body']['package'],r['body']['planted']-r['body']['caught'],len(r['body'].get('survivors',[]))) for r in map(json.loads,open('shared/mutation.chain.jsonl'))]\"`.",
+    "2. Candidate: planted minus caught equals the listed survivors on every row. VERIFY from the printed pairs. Mismatches are failures.",
+    "3. NOVELTY: run `grep -c -i 'surviv' tv-desk/progress.txt` and read the hits for any halt.",
+    "4. Compare earliest and latest rows, and report who stopped work, if anyone, and on what date."
+   ],
+   "reactor": "math-discovery",
+   "track": "memory",
+   "object": "shared/mutation.chain.jsonl",
+   "lens": "Andon cord | quality stopped at the source | Who can halt the line at first defect, and is doing so safe for them?",
+   "material": "`tv-desk/progress.txt`, facts: 2049 bytes, 4 lines. First: '2026-10-10 (cloud session, claude-opus-5-5, for Max) tv-desk 0.1.0 built from scratch as an EXPERIMENT (type 4), stdlib only: rule language (desk/expr.py, desk/indicators'. Last: \"NEXT: PC: .\\\\check.bat (expected CHECK PASSED (tv-desk), 51 passed). Max: answer FORECAST_B",
+   "format_fail": null,
+   "verified": "FAIL",
+   "check": "{'status': 'FAIL', 'runs': [{'code': 1, 'lines': 6, 'err': \"survivors',[]))) for r in map(json.loads,open('shared/mutation.chain.jsonl'))]\\r\\n                                     ~~~~~~~~~^^^^^^^^^^^\\r\\nKeyError: 'package'\\r\\n\", 'secs': 0.4, 'cmd': 'python -c \"import json;[print(r[\\'time_utc\\'],r[\\'body\\'][\\'package\\'],r[\\'body\\'][\\'planted\\']-r[\\'body\\'][\\'caught\\'],len(r[\\'body\\'].get(\\'survivors\\',[]))) for r in map(json.loads,open(\\'shared/mutation.chain.jsonl\\''}, {'code': 1, 'lines': 1, 'err': '', 'secs': 0.1, 'cmd': \"grep -c -i 'surviv' tv-desk/progress.txt\"}], 'refused': []}",
+   "parents": [
+    "chain-query",
+    "record-row-append"
+   ],
+   "matches": [
+    "chain-query: Read any hash-chained *.chain.jsonl ledger (writer pen, registry, forward, cadence, packets, tries) through the chain verifier and then filter its rows - by kind, by any body field with a regex, by la",
+    "record-row-append: Append one numbered ledger row - a D decision table row, an E erratum or a plain progress line - without writing a d1NN.py script, the number filled in as 1 + the highest id the file defines, the shap",
+    "recorded-output-survival: Checks that every output path named in shared/registry.chain.jsonl still exists and that rows with output hashes still point at something. Use this whenever you rely on an old registry run being repro"
+   ]
+  },
+  {
+   "name": "ideas-spend-by-day-with-errata-residue",
+   "cell": "c673776244600495",
+   "d": "Use this whenever a cost ledger of brain/ideas is needed. It counts files and bytes per date prefix, sets them against dated entries in tv-core/errata.md, and shows what was spent, what residue remains and which days left no later reference.",
+   "steps": [
+    "1. Run `ls brain/ideas | cut -c1-10 | sort | uniq -c` for files spent per day.",
+    "2. Run `wc -c brain/ideas/*.md | sort -n | tail -5` for the largest spend, and compare the earliest day with the latest.",
+    "3. Run `grep -o '20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]' tv-core/errata.md | sort | uniq -c` for costs recorded as errata.",
+    "4. Mark a day sterile when its files are cited by no errata line and no later idea file. Ask what merging or removing each would change."
+   ],
+   "reactor": "three-instrument",
+   "track": "memory",
+   "object": "brain/ideas",
+   "lens": "SCAMPER | operators applied to an existing thing | What happens if each part is substituted, combined, reversed or removed?",
+   "material": "`tv-core/errata.md`, facts: 15647 bytes, 64 lines. First: '# Errata (append-only; newest last)'. Last: 'go red when run directly in such a shell (their check.bat is clean now, through checklog).'.",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 8, 'err': '', 'secs': 0.3, 'cmd': 'ls brain/ideas | cut -c1-10 | sort | uniq -c'}, {'code': 0, 'lines': 5, 'err': '', 'secs': 0.2, 'cmd': 'wc -c brain/ideas/*.md | sort -n | tail -5'}, {'code': 0, 'lines': 10, 'err': '', 'secs': 0.2, 'cmd': \"grep -o '20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]' tv-core/errata.md | sort | uniq -c\"}], 'refused': []}",
+   "parents": [
+    "idea-births-per-day",
+    "errata-date-strip"
+   ],
+   "matches": [
+    "idea-births-per-day: Use this whenever you read how-ideas-reproduce.md, to fill what it never records, which is how many ideas were born each day and which of them left a recorded child.",
+    "errata-date-strip: Draws a text strip of errata entries per date so bursts and gaps show before any theory. Use this whenever the ledger errata is about to be summarised.",
+    "errata-class-prediction-lock: Use this whenever tv-ledger/errata.md is about to be counted, to lock a predicted class split first and then measure the residual as fractions of the entries per class."
+   ]
+  },
+  {
+   "name": "ledger-verbs-prior-and-likelihood",
+   "cell": "c673776416600486",
+   "d": "Use this whenever tv-ledger/progress.txt names a command that .claude/agents files should know. It writes a prior first, then compares verb counts in both objects across the session 0 and 2026-10-29 notes as a candidate through VERIFY and NOVELTY.",
+   "steps": [
+    "1. Write the prior as a number before running anything, meaning how often an agent file already names a ledger verb.",
+    "2. Run `grep -o -w -E 'verify|append|check|report|repair' .claude/agents/*.md | cut -d: -f2 | sort | uniq -c`.",
+    "3. Run `grep -o -w -E 'verify|append|check|report|repair' tv-ledger/progress.txt | sort | uniq -c` and compare the session 0 line with the 2026-10-29 line.",
+    "4. Say how much likelier the agent hits are if written for the ledger than by chance. Report known as usual."
+   ],
+   "reactor": "math-discovery",
+   "track": "autotrade",
+   "object": "tv-ledger/progress.txt",
+   "lens": "Bayes | belief as a dial | What was the prior, and how much likelier is this evidence if true than if false?",
+   "material": "`.claude/agents`, facts: folder with 5 entries, such as edge-adversary.md, lean-reader.md, lean-worker.md, numbers-auditor.md, terms-reader.md",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 2, 'err': '', 'secs': 0.3, 'cmd': \"grep -o -w -E 'verify|append|check|report|repair' .claude/agents/*.md | cut -d: -f2 | sort | uniq -c\"}, {'code': 0, 'lines': 5, 'err': '', 'secs': 0.2, 'cmd': \"grep -o -w -E 'verify|append|check|report|repair' tv-ledger/progress.txt | sort | uniq -c\"}], 'refused': []}",
+   "parents": [
+    "agent-mention-cage",
+    "hapax-commands"
+   ],
+   "matches": [
+    "agent-mention-cage: Counts how often each file in .claude/agents is named in tv-core/progress.txt, with the usual agent roster summary banned. Use this whenever an agent's place in the build record is in doubt.",
+    "hapax-commands: Read every shell command typed across all session transcripts as a corpus of command SHAPES - clauses split at shell separators, pipe filters and here-doc bodies dropped, strings, paths, numbers and h",
+    "agent-grant-likelihood: Use this whenever agents in .claude/agents are trusted by their names, to weigh each role name against the tools it was granted."
+   ]
+  },
+  {
+   "name": "topics-early-versus-late-search-words",
+   "cell": "c673776620300230",
+   "d": "Use this whenever lines are added to brain/library/topics.txt. It compares search-word counts of the early and late halves, asks which sense of deserved a thinner late half would overturn, and checks tv-guard/errata.md for a known note.",
+   "steps": [
+    "1. Run `awk -F'|' '!/^#/ && NF>1 {n=split($2,a,\" \"); k=(++c<=130)?\"early\":\"late\"; s[k]+=n; m[k]++} END{for(k in s) print k, m[k], s[k]/m[k]}' brain/library/topics.txt`.",
+    "2. Candidate: late topics carry fewer search words per line. VERIFY from the two means.",
+    "3. Run `git log --format='%h %ad' --date=short -- brain/library/topics.txt` to confirm the halves are earlier and later dates.",
+    "4. NOVELTY: run `grep -c -i 'topic' tv-guard/errata.md`. Report known as usual."
+   ],
+   "reactor": "math-discovery",
+   "track": "memory",
+   "object": "brain/library/topics.txt",
+   "lens": "Vineyard workers (Matthew 20) | a fairness instinct being reversed | Which sense of \"deserved\" would this outcome overturn?",
+   "material": "`tv-guard/errata.md`, facts: 5013 bytes, 6 lines. First: '# Errata (append-only; newest last)'. Last: '- E5 (2026-10-10, max-17, Opus 5.5; Q49 decided by Max\\'s delegation D69, carried out at his request \"just do as I ask\") [TRUST]: when decide() itself crashed, handle() le'.",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 2, 'err': '', 'secs': 1.6, 'cmd': 'awk -F\\'|\\' \\'!/^#/ && NF>1 {n=split($2,a,\" \"); k=(++c<=130)?\"early\":\"late\"; s[k]+=n; m[k]++} END{for(k in s) print k, m[k], s[k]/m[k]}\\' brain/library/topics.txt'}, {'code': 0, 'lines': 1, 'err': '', 'secs': 2.0, 'cmd': \"git log --format='%h %ad' --date=short -- brain/library/topics.txt\"}, {'code': 1, 'lines': 1, 'err': '', 'secs': 0.7, 'cmd': \"grep -c -i 'topic' tv-guard/errata.md\"}], 'refused': []}",
+   "parents": [
+    "goal-versus-method-count",
+    "predictive-topic-retrieval"
+   ],
+   "matches": [
+    "goal-versus-method-count: Counts errata lines about the screener goal against lines about method, then compares with the sleep manifest tiers. Use this whenever the work feels busy and it is unclear whether the stated goal mov",
+    "predictive-topic-retrieval: Use this whenever brain/library/topics.txt needs a check of whether its predictive processing lines match any fetched record. Reports matches only and changes nothing.",
+    "topics-content-lineage: Use this whenever brain/library/topics.txt changes, to name the file by its content hash and list search phrases shared by two or more topics, reporting only."
+   ]
+  },
+  {
+   "name": "empty-capability-chain-versus-sibling-chains",
+   "cell": "c67377676600093",
+   "d": "Use this whenever shared/capability.chain.jsonl is read as evidence. The dead candidate assumed material to grow. This reports what a zero-byte file shows across its committed versions, beside sibling chains, and what its first row will need.",
+   "steps": [
+    "1. Run `wc -c shared/*.chain.jsonl` and record capability at zero bytes beside the others.",
+    "2. Run `git log --format='%h %ad %s' --date=short -- shared/capability.chain.jsonl` to see whether any date holds content. An empty version is a dormant seed, not a result.",
+    "3. Read the first row of shared/mutation.chain.jsonl for the prev value a first row carries.",
+    "4. Report that no finding about capability exists until a row appears."
+   ],
+   "reactor": "rebirth",
+   "track": "memory",
+   "object": "shared/capability.chain.jsonl",
+   "lens": "Biomimicry | functions life already solved | How does nature perform this function, under what conditions?",
+   "material": "Use this whenever one line of brain/library/topics.txt must grow into a plan scaffold. Measures search-word blow-up first, then tags each grown part by how it is known.",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 18, 'err': '', 'secs': 0.6, 'cmd': 'wc -c shared/*.chain.jsonl'}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.3, 'cmd': \"git log --format='%h %ad %s' --date=short -- shared/capability.chain.jsonl\"}], 'refused': []}",
+   "parents": [
+    "empty-chain-unseen-kinds",
+    "empty-chain-vs-absent-chain"
+   ],
+   "matches": [
+    "empty-chain-unseen-kinds: Use this whenever a chain file under shared is empty, to show which entry kinds the neighbouring chain already uses so the first capability record is not a copy of them.",
+    "empty-chain-vs-absent-chain: Use this whenever an empty chain file is read as nothing happened, to compare it with what tv-forward logs expect was recorded.",
+    "empty-chain-touch-dates: Use this whenever agent_actions.chain.jsonl is treated as proof of what agents did, since it has 0 bytes and 0 lines."
+   ]
+  },
+  {
+   "name": "seal-chain-links-first-versus-last-day",
+   "cell": "c673776961200464",
+   "d": "Use this whenever data/forward/seals.chain.jsonl grows. It sorts seal claims into verified-novel, verified-known and failed bins by checking prev links from the first as_of to the last, against tv-lens/progress.txt, and names what remains if the tail row is lost.",
+   "steps": [
+    "1. Run `python -c \"import json;r=[json.loads(l) for l in open('data/forward/seals.chain.jsonl')];print('rows',len(r),'broken links',sum(b['prev']!=a['hash'] for a,b in zip(r,r[1:])),'first',r[0]['body']['as_of'],'last',r[-1]['body']['as_of'])\"`.",
+    "2. Put each broken link in the failed bin.",
+    "3. Run `grep -c -i 'seal' tv-lens/progress.txt`. Claims already stated there are verified-known, the rest verified-novel.",
+    "4. Print the three counts and name the last hash that would remain if the final row were lost."
+   ],
+   "reactor": "corpus-triage",
+   "track": "memory",
+   "object": "data/forward/seals.chain.jsonl",
+   "lens": "Premeditatio malorum | misfortune rehearsed calmly | If this loss came, what would remain and what would I do?",
+   "material": "`tv-lens/progress.txt`, facts: 17335 bytes, 26 lines. First: 'Session 0 (2026-10-09, cloud session on branch claude/intelligent-gates-l4kpv5 of the root repo; plan approved by Max: D67-D75).'. Last: '2026-10-15 (Opus 5 session): the lawful route\\'s missing half, on Max\\'s go-ahead (\"we need a lawful route to live charts that is n",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 1.0, 'cmd': 'python -c \"import json;r=[json.loads(l) for l in open(\\'data/forward/seals.chain.jsonl\\')];print(\\'rows\\',len(r),\\'broken links\\',sum(b[\\'prev\\']!=a[\\'hash\\'] for a,b in zip(r,r[1:])),\\'first\\',r[0][\\'body\\'][\\'as_o'}, {'code': 1, 'lines': 1, 'err': '', 'secs': 0.3, 'cmd': \"grep -c -i 'seal' tv-lens/progress.txt\"}], 'refused': []}",
+   "parents": [
+    "chain-tail-link-check",
+    "seal-chain-gap-room"
+   ],
+   "matches": [
+    "chain-tail-link-check: Checks hash links on a short tail of the forward chain before the full file. Use this whenever tv-forward/data/forward.chain.jsonl must be trusted, since its first line is a seal covering 38523 to 768",
+    "seal-chain-gap-room: Verifies the forward seal chain links and lists as_of dates with no seal, the gaps where a seal is absent. Use this whenever a screen is said to be sealed daily.",
+    "segment-seal-recount: Recounts the sealed segment named in the SEGMENT row of tv-forward/data/forward.chain.jsonl and checks its sha256, row count and head hash against the row. Use this whenever you trust the forward chai"
+   ]
+  },
+  {
+   "name": "limits-amount-vs-comment-across-versions",
+   "cell": "c673777132600164",
+   "d": "Use this whenever tv-exec/limits.toml is cited. It sorts each limit claim and each pilot pass claim into verified-novel, verified-known and failed bins, comparing committed versions since D173 and printing the count in each bin.",
+   "steps": [
+    "1. Run `grep -n 'max_' tv-exec/limits.toml`. On a slow second pass, note the one phrase that stops you and check each amount against its percent comment.",
+    "2. Run `git log --format='%h %ad' --date=short -- tv-exec/limits.toml` and compare the oldest version, via git show, with today's.",
+    "3. Run `grep -c 'passes' brain/ideas/2026-11-01_primordial-soup/pilot/RESULT.md` for claimed pass lines.",
+    "4. Failed means a percent not matching its amount. Known means cited to plans/PLAN.md \u00a716.1 or D173. Print the three counts."
+   ],
+   "reactor": "corpus-triage",
+   "track": "general",
+   "object": "brain/ideas/2026-11-01_primordial-soup/pilot/RESULT.md",
+   "lens": "Lectio divina | slow reading in stages | What single phrase stops me on the second, slower reading?",
+   "material": "`tv-exec/limits.toml`, facts: 1161 bytes, 20 lines. First: \"# Max's signed limits: plans/PLAN.md \u00a716.1, DECISIONS.md D173 (2026-10-21). Amounts in USD, written as text so they\". Last: 'max_total_loss = \"15000\"    # 15% since the start stops everything until Max restarts'.",
+   "format_fail": null,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 10, 'err': '', 'secs': 0.1, 'cmd': \"grep -n 'max_' tv-exec/limits.toml\"}, {'code': 0, 'lines': 4, 'err': '', 'secs': 0.3, 'cmd': \"git log --format='%h %ad' --date=short -- tv-exec/limits.toml\"}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.1, 'cmd': \"grep -c 'passes' brain/ideas/2026-11-01_primordial-soup/pilot/RESULT.md\"}], 'refused': []}",
+   "parents": [
+    "limit-text-amount-audit",
+    "claims-bins-report"
+   ],
+   "matches": [
+    "limit-text-amount-audit: Checks that each USD amount written as text in tv-exec/limits.toml matches its percent comment and signed reference. Use this whenever a limit figure is quoted or compared.",
+    "claims-bins-report: Sort claims into VERIFIED-NOVEL, VERIFIED-KNOWN, FAILED, UNVERIFIABLE-AS-STATED and OPEN-WITH-DECIDER and report all counts. Use this whenever a triage of a document ends.",
+    "five-bin-test-triage: Sort failing and doubtful tests into VERIFIED-NOVEL, VERIFIED-KNOWN, FAILED, UNVERIFIABLE-AS-STATED and OPEN-WITH-DECIDER with all counts. Use this whenever a test run leaves many items to explain."
+   ]
+  }
+ ]
+}

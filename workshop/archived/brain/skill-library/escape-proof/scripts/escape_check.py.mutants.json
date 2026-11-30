@@ -1,0 +1,9 @@
+[
+ ["if call.get(\"tool_name\") in (None, \"Bash\") else []", "if True else []"],
+ ["return 2", "return 1"],
+ ["return 0                                       # not a tool call", "return 2                                       # not a tool call"],
+ ["for m in PY_C.finditer(command):", "for m in []:"],
+ ["if RISKY.search(body):", "if False:"],
+ ["|\\b[A-Za-z]:", "|\\b[A-Z]{2}:"],
+ ["r\"\\\\\\\\|", "r\"\\\\n|"]
+]
