@@ -157,7 +157,7 @@ Most small kits share `loadout/kits/hookkit.py` (read the event, find the checko
 
 A saving is not universal: what pays on a long session can cost more on a two-prompt one.
 `loadout/presets/use/` holds these; `loadout/presets/experiments/<family>/` holds bench arms (race, cross, heir, syn, x, x22, lean-max,
-t20, t22, helpers), each testing one idea against a `use/` preset. A preset is named by its file name alone, in any folder.
+t20, t22, helpers, rhythm), each testing one idea against a `use/` preset. A preset is named by its file name alone, in any folder.
 
 | Situation | Preset | Why (its own `for`) |
 |---|---|---|
@@ -302,7 +302,11 @@ Newport's Deep Work (one task per block, a shutdown ritual) and what models meas
 | `shutdown.stub` | at session end and at `/clear`, writes facts to resume from (goal, commits, uncommitted files, the last reply's OPEN lines) into the checkout's git folder; the next fresh session is shown it once |
 | `shutdown.stub+ask` | the same, and at Stop sends a session back once when it leaves files uncommitted and its last reply has no RESULT / FILES / OPEN / Next line, so the stub carries the session's own words on what is left |
 
-Both are in the `rhythm` stack, not in `full`: whether they join `full` is the owner's call (merge 6152384). Numbers come before any rule built on them: `loadout/usageGHM.py` and `benchGHM.py --meter` measure; the owner sets the lines.
+`goal.line` and `shutdown.stub` are in `full` (so in `knowing`) and in `rhythm`: Max's ruling, 2026-11-20, said again 2026-11-27.
+The report's five session types are presets in `loadout/presets/experiments/rhythm/`: `plan`, `deep`, `batch`, `review`, `away`.
+All five fix the same pieces (the `rhythm` stack's, `shutdown.stub+ask` for `shutdown.stub`, plus deny, trim and the cache warning)
+and differ only in their steps and limits, so `presetGHM.py apply <type> .` switches type and leaves nothing behind
+(`presetGHM --selftest` holds them to that). Their limits are starting values, not measured: they move to `use/` after a bench row. Numbers come before any rule built on them: `loadout/usageGHM.py` and `benchGHM.py --meter` measure; the owner sets the lines.
 
 ## The doctor
 
