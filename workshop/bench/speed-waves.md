@@ -38,7 +38,7 @@ are in big tool outputs, things loaded that are not needed, extra turns and help
 | 16 | Cache the doctor's result per commit | SKIPPED | saves time (about 7 s a start), not tokens: the doctor adds 0 bytes when healthy |
 | 17 | Fix preset mismatch | DONE | 2026-11-30: setup had run on commit 1f641222 (preset.txt `lean-talk`), then the session moved to f97bc045 (`sure-quality`). Re-ran `loadout/cloudGHM.py`: all steps ok, receipt `sure-quality`, doctor `ALIVE: 0 faults` |
 | 18 | RTK only on big outputs | SKIPPED (keep rtk) | contest: rtk alone cost more (`race-rtk` +21% to +71% against bare, deleted by rule 6), but inside lean-long it pays: `lean-long` $0.299 a run (5 runs) against `heir-long-dry`, lean-long without rtk, $0.329 (3 runs). This session: rtk saved 1.8K tokens, 33.4%, over 45 commands |
-| 19 | Shorter per-prompt reminder | MAX'S CALL | the caveman plugin adds about 300 B to every prompt (`CAVEMAN_REINFORCE=1` in `.claude/settings.json`); it stays in history, so about 15 KB over 50 turns, mostly cache reads. Turning it off may let the style drift |
+| 19 | Shorter per-prompt reminder | SKIPPED | Max, 2026-11-30: the caveman reminder does real work; it stays |
 | 20 | Lazy card index | SKIPPED | the contest bench shows `fractal.rules` saves (-$0.044 a run); the hook is 2,213 B |
 
 ## Wave 3: tools and context
@@ -46,7 +46,7 @@ are in big tool outputs, things loaded that are not needed, extra turns and help
 | # | Idea | Status | Checked / measured, why |
 |---|---|---|---|
 | 21 | Turn off unused MCP servers | ALREADY | 2026-11-30: `.mcp.json` is empty; the repo adds only graphify (connected). `ENABLE_TOOL_SEARCH=true`, so MCP tools load only by name until used. The other servers (github, Claude_Docs, claude-code-remote) come from claude.ai, not the repo; Claude_Docs' instructions (about 1.3 KB) ride in every request. Max found no off switch for it in claude.ai connector settings (2026-11-30); it may be a built-in feature, not a connector he added (not checked) |
-| 22 | One index tool (fractal or graphify) | MAX'S CALL | 2026-11-30, from `workshop/vaults/wayfinder/first-whole-preset/17-the-contest.md` (82 bench runs, a two-minute task): `fractal.rules` saves (-$0.044 a run, 90% range -0.067 to -0.004); `race-map` (graphify map at start) was one of the two dearest single runs ($0.744). Lead only: not measured on long work or on quality. Dropping the map would undo Max's 16k choice, so nothing changed |
+| 22 | One index tool (fractal or graphify) | ALREADY | `sure-quality` (the default) already leaves out graphify's map at start ("cards do it") and graphify's MCP server. Contest leads: `fractal.rules` -$0.044 a run; `race-map` among the two dearest runs ($0.744). Bench 2026-11-30 (race-map, race-cards, sure-quality on wide-exam, 3 runs each): result pending |
 | 23 | Trim CLAUDE.md files and skill list | ALREADY | 2026-11-30: no CLAUDE.md loads (only copies in `workshop/archived/`); skill listing capped at `skillListingBudgetFraction: 0.001` |
 | 24 | Shorter skill descriptions | ALREADY | 20 skills, 7,357 B of descriptions, under the 0.1% listing cap |
 | 25 | Remove unused agent types | SKIPPED | the 4 repo agents are installed by `sure-quality` and named by other presets; about 100 B each in context; the 6 built-in types cannot be removed by a repo |
@@ -66,7 +66,7 @@ are in big tool outputs, things loaded that are not needed, extra turns and help
 | 34 | Large files out of the clone | SKIPPED | saves time and disk, not tokens |
 | 35 | Fractal index built in CI | SKIPPED | as 32 |
 | 36 | `/fast` when speed matters | SKIPPED | costs more; savings are the goal |
-| 37 | Cheaper main model | MAX'S CALL | the main session runs Opus. Pick: Sonnet for routine work, Opus for hard work; choose at session start (preset step 5: no switch mid-task) |
+| 37 | Cheaper main model | CLOSED | Max, 2026-11-30: not to be raised again |
 | 38 | Bench: time and tokens per session | ALREADY | `workshop/bench/benchGHM.py --exam` writes `usage.txt` rows (billed cost, tokens of each kind, turns) |
 | 39 | Undo a wave that hurts quality | ALREADY | contest rule 6: an entry that does not beat `bare` in two rounds is deleted; a wrong answer loses whatever it cost |
 | 40 | Monthly check for unused pieces | ALREADY | `doctorGHM.py` runs at every session start; `checkupGHM.py` on demand |
@@ -75,4 +75,5 @@ are in big tool outputs, things loaded that are not needed, extra turns and help
 
 | # | Idea | Status | Checked / measured, why |
 |---|---|---|---|
-| 41 | Lower `autoCompactWindow` (now 300000) | MAX'S CALL | contest: `race-early` (lean-long compacting at 70%) $0.270 a run, -40% against bare, against `lean-long` $0.299, -33% (5 runs each, all right); the lever `compact at 70%` -$0.028 a run (90% range -0.047 to -0.002). On a two-minute task only: compacting earlier can lose detail on long work |
+| 41 | Lower `autoCompactWindow` (now 300000) | NO | Max, 2026-11-30: "compaction is not worth the quality trade off"; maximum quality first. Reopen only if idea 42 shows a compaction that keeps quality. Contest lead for the record: `race-early` (70%) $0.270 against `lean-long` $0.299, on a two-minute task |
+| 42 | A real test of compaction quality on long sessions | BUILT, NOT RUN | `workshop/vaults/wayfinder/first-whole-preset/long-task/compact-exam.toml`: five rulings and a correction said only in chat, big reads to fill the context, then late questions graded by code. Arms `sure-quality` (window 300,000: the ceiling), `cx-keep` and `cx-plain` (window 80,000, with and without the compact hooks; `loadout/presets/experiments/cx/`). All 14 keys run (2026-11-30). Found and fixed before any run: an answer written `7,610` graded WRONG (the grader takes the first digits), so the questions ask for digits with no commas. Paid runs wait for Max's OK |

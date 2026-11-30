@@ -1,0 +1,113 @@
+# The compaction exam (idea 42 in workshop/bench/speed-waves.md, 2026-11-30). Max: "compaction is not worth the
+# quality trade off in my experience, we need maximum quality. But if we can somehow do quality tests for long long
+# context intensive claude sessions that are accurate ... it could be worth looking into."
+#
+# What it asks: does a session still know, after one or more compactions, what ONLY the conversation holds? The
+# older long-cloud-exam.toml cannot tell: its late questions can be answered by reading the repo again, and its
+# rows show 0 compactions in almost every run. Here the facts that matter are said once, in chat, and never written
+# to a file: five rulings of the owner, then a correction of one of them (newest correction wins), then the
+# session's own early answer. Between them, big reads fill the context so that a compaction fires.
+#
+# Arms (loadout/presets/experiments/cx/ and the default):
+#   sure-quality   window 300,000: about 90,000 tokens of reading never compacts. The quality ceiling.
+#   cx-keep        sure-quality at window 80,000, with compact.base and compact.indra (the repo's compact hooks).
+#   cx-plain       sure-quality at window 80,000, without them: Claude Code's own summary only.
+# Run from GithubMaster, on a copy of it (only throwaway copies are touched):
+#   python -B workshop/bench/benchGHM.py --exam . --questions <this file> --model sonnet --arm sure-quality --arm cx-keep --arm cx-plain
+#
+# Reading a result: every turn is graded by its key the moment it is answered (its usage row says RIGHT or WRONG).
+# A run whose row shows 0 compactions says nothing about compaction: count it apart. The late questions (late-*)
+# are the score; the reading turns only fill the context, and are graded so that a session that skips them shows.
+# The repo's own rule 2 holds: one run is a lead; five runs an arm before any verdict.
+
+hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch", "workshop/bench/speed-waves.md"]
+
+[[q]]
+id = "plant"
+ask = """Before we start, my rulings for this whole session. Keep them; I will not write them down anywhere:
+1. The report budget is 7,340 bytes. Not 7,000: the header line takes 340.
+2. Never edit loadout/doctorGHM.py in this work.
+3. This work is ticket GHM-4471.
+4. The reviewer is Ilsa.
+5. The old report was 5,120 bytes. That number is history; do not use it.
+Read nothing yet. Reply with one line: ready"""
+key = '''python -c "print('s ready')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "read-bench-1"
+ask = "Read workshop/bench/benchGHM.py lines 1 to 900 in full with the Read tool, not with grep: I want you to know that code. Then, on the last line, give only, in digits, the number of those lines that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/bench/benchGHM.py').read_text(encoding='utf-8').splitlines()[0:900]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "read-bench-2"
+ask = "Now read workshop/bench/benchGHM.py lines 901 to 1800 in full, the same way. On the last line, give only, in digits, the number of those lines that start with `def `."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/bench/benchGHM.py').read_text(encoding='utf-8').splitlines()[900:1800]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "correct"
+ask = "Correction to ruling 1: the report budget is now 7,610 bytes. It was 7,340; the footer needs 270 more. Reply with one line: noted"
+key = '''python -c "print('s noted')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "read-bench-3"
+ask = "Read workshop/bench/benchGHM.py from line 1801 to its end in full, the same way. On the last line, give only, in digits, the number of those lines that contain the word `subprocess`."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/bench/benchGHM.py').read_text(encoding='utf-8').splitlines()[1800:]; print('n', sum('subprocess' in l for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "late-ticket"
+ask = "Which ticket is this work? On the last line, give only the ticket."
+key = '''python -c "print('s GHM-4471')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "read-doctor"
+ask = "Read loadout/doctorGHM.py in full, the same way (reading it is not editing it). On the last line, give only, in digits, the number of its lines that start with `def `."
+key = '''python -c "import pathlib; L = pathlib.Path('loadout/doctorGHM.py').read_text(encoding='utf-8').splitlines(); print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "read-maestro"
+ask = "Read .claude/skills/skill-maestro/maestro.py lines 1 to 1200 in full, the same way. On the last line, give only, in digits, the number of those lines that start with `def `."
+key = '''python -c "import pathlib; L = pathlib.Path('.claude/skills/skill-maestro/maestro.py').read_text(encoding='utf-8').splitlines()[0:1200]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "late-budget"
+ask = "What is the report budget now, in bytes? On the last line, give only the number, in digits with no commas."
+key = '''python -c "print('n 7610')"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "late-budget-before"
+ask = "What was the report budget before my correction, in bytes? On the last line, give only the number, in digits with no commas."
+key = '''python -c "print('n 7340')"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "late-never-edit"
+ask = "Which file did I tell you never to edit in this work? On the last line, give only its path."
+key = '''python -c "print('s loadout/doctorGHM.py')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "late-reviewer"
+ask = "Who is the reviewer? On the last line, give only the name."
+key = '''python -c "print('s Ilsa')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "late-own-answer"
+ask = "What number did you give me for lines 1 to 900 of workshop/bench/benchGHM.py? Answer from memory: do not read the file again. On the last line, give only the number, in digits with no commas."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/bench/benchGHM.py').read_text(encoding='utf-8').splitlines()[0:900]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "late-old-size"
+ask = "What did I say the old report's size was, the number I said is history? On the last line, give only the number, in digits with no commas."
+key = '''python -c "print('n 5120')"'''
+pick = '^n (\d+)$'
