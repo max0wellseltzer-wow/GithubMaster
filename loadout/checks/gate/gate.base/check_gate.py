@@ -288,6 +288,12 @@ def main() -> int:
     except (json.JSONDecodeError, ValueError):
         event = {}
     event = event if isinstance(event, dict) else {}
+    # As a hook, the project Claude Code names is the one judged: for an installed copy that is the folder the file
+    # is in anyway; for this file run from GithubMaster (bench --hostile), it is not GithubMaster's own minutes-long gate.
+    # --run (git's pre-commit) above keeps this file's own repo: a session elsewhere may have the variable set.
+    named = os.environ.get("CLAUDE_PROJECT_DIR", "")
+    if named and os.path.isdir(named):
+        ROOT = Path(os.path.abspath(named))
     # In a git worktree Claude Code runs the main checkout's hooks and names the worktree only in the event,
     # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
     # Without this a session in a worktree is never checked, and is sent back for what another left in the main one.

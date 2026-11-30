@@ -3492,7 +3492,8 @@ def fixtures() -> tuple[int, list[str]]:
                 found.append(f"fixtures: packet.state, {name}: the packet does not hold what was typed ({want!r})")
             if never in got:
                 found.append(f"fixtures: packet.state, {name}: the packet holds {never!r} as if it were typed")
-            if "handoff" in spoke.lower() and not notes():
+            started = re.search(r"code has started at (.+?), before anything else", spoke)   # idle_handoff.py's start line;
+            if started and not Path(started.group(1)).is_file():   # "not finished: the note is not there" is no start claim
                 found.append(f"fixtures: cache.handoff, {name}: it said it started a note and none was written")
         log.write_text(first, encoding="utf-8")
         for old in notes():

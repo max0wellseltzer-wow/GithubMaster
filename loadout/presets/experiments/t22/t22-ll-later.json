@@ -1,6 +1,6 @@
 {
   "name": "t22-ll-later",
-  "for": "Ticket 22 arm: lean-long plus caveman.later: nothing for two prompts, then caveman ultracave rules once (UserPromptSubmit). An arm, not a way of working: measured against lean-long on the long task.",
+  "for": "Ticket 22 arm: lean-long (as it was when this preset was made) plus caveman.later: nothing for two prompts, then caveman ultracave rules once (UserPromptSubmit). An arm, not a way of working: measured against lean-long on the long task.",
   "pieces": [
     "deny.base",
     "tools.lean",
