@@ -343,9 +343,10 @@ def decide(prompt: str, st: dict, how: str = PICKER):
 
 def _input() -> dict:
     try:
-        return json.load(sys.stdin)
+        told = json.load(sys.stdin)
     except ValueError:
         return {}
+    return told if isinstance(told, dict) else {}     # a list, string or null is no hook input: say nothing
 
 
 def hook() -> int:
@@ -395,6 +396,12 @@ def selftest() -> int:
     if not (a and a.startswith("HARNESS debug") and b is None and c and c.startswith("HARNESS gitops")
             and d and "again" in d and e and f is None):
         bad.append(f"decide sequence wrong: {seen}")
+    import subprocess
+    for odd in ("[]", '"x"', "null"):                 # JSON that is no object: the hook stays quiet, never exit 1
+        run = subprocess.run([sys.executable, "-S", "-B", __file__], input=odd, capture_output=True, text=True,
+                             env={**os.environ, "SITUATIONS_OFF": ""})
+        if run.returncode or run.stdout.strip():
+            bad.append(f"stdin {odd} gave exit {run.returncode}: {(run.stderr or run.stdout).strip()[-80:]}")
     for line in bad:
         print("FAIL", line)
     print("selftest:", "PASS" if not bad else f"{len(bad)} failed")

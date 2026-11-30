@@ -403,7 +403,7 @@ def hook() -> int:
         print(f"fractal: first build started; `python {me} root` in a minute.")
     preset = repo / ".claude" / "preset.md"
     if preset.is_file():
-        print(preset.read_text(encoding="utf-8", errors="replace").strip()[:900])
+        print(preset.read_text(encoding="utf-8", errors="replace").strip()[:1200])   # the steps: presetGHM and checkup hold them to 1,200 bytes
     return 0
 
 

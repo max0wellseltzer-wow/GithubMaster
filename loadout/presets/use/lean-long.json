@@ -1,7 +1,7 @@
 {
   "name": "lean-long",
   "for": "Long, context-heavy work where time is cheap and usage is not (Max, 2026-11-23: \"longer and cheaper\", the one he will use the most). solo-recall plus code doing what a model would: failing tests come cut to their evidence, a /clear resumes from a packet written by code. Holds every saving lever of the long-cheap draft, merged in 2026-11-23; levers in it by judgment, not by a bench row, are named in `judged`. Upgraded 2026-11-25 on Max's \"apply all upgrades\": caveman and context7 switched off in its repos (measured), compact.indra added (judged); see `measured`. Caveman by hook, not by plugin (ticket 22-cave; Max, 2026-11-27: \"I choose A\"): cave.hook micro gives one 396-byte terse rule at start, the plugin is off.",
-  "start_bytes": 1900,
+  "start_bytes": 2390,
   "pieces": [
     "deny.base",
     "tools.lean",

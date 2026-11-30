@@ -105,7 +105,7 @@ STEPS = {
   6. The gate, then commit.""",
     "preset": """A NEW PRESET, finished. A preset is a whole way of working: pieces + limits (env) + steps, measured together.
   1. Open the .json just made. Fill `for` (the situation, in Max's words where he gave them), `pieces`, `env`,
-     `workflow` (the steps a session follows; at most 900 bytes, shown at every start), `leaves_out` (what it
+     `workflow` (the steps a session follows; at most 1,200 bytes, shown at every start), `leaves_out` (what it
      does not do), `outside` (plugin:/hand: needs, each with a `how`).
   2. python -B workshop/build/makeGHM.py check-preset <name>        lint: names, pieces, sizes, TODOs
   3. python -B loadout/presets/presetGHM.py show <name>

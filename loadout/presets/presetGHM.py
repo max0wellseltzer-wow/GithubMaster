@@ -13,7 +13,7 @@ one) that fixes the pieces, the limits (environment variables for Claude Code) a
 follows, chosen together and measured together. `apply` first finds every piece the preset names; if
 one is missing or two folders carry the name, it stops and nothing is changed. Then it runs each piece's
 installer in order, writes the steps to .claude/preset.md (fractal.base shows them at session start,
-at most 900 bytes), and sets the limits under `env` in .claude/settings.local.json, removing the limits
+at most 1,200 bytes), and sets the limits under `env` in .claude/settings.local.json, removing the limits
 the previous preset set. A workspace has one preset at a time: .claude/preset.txt names it.
 Before the first piece, the programs the pieces run are looked for (loadout/readyGHM.py): one that is missing
 is shown in a banner, and --install-tools installs it first. The workspace gets readyGHM's SessionStart hook,
@@ -541,7 +541,7 @@ def selftest() -> int:
     for name, preset in real.items():
         bad += [f"{name}: {handoff_first(preset)}"] * bool(handoff_first(preset))
         size = len("\n".join(preset["workflow"]).encode())
-        bad += [f"{name}: its steps are {size} bytes, over the 900 shown at start"] * (size > 900)
+        bad += [f"{name}: its steps are {size} bytes, over the 1,200 shown at start"] * (size > 1200)
         bad += [f"{name}: the file's name and its `name` differ"] * (preset.get("name") != name)
         bad += [f"{name}: `{key}` is missing" for key in ("for", "pieces", "env", "workflow", "leaves_out") if key not in preset]
         bad += [f"{name}: an `outside` entry is not plugin:/hand: with a how" for need in preset.get("outside", [])
@@ -588,10 +588,11 @@ def selftest() -> int:
     # settings. A change to lean-long must reach it too, or the default falls behind as lean-talk once did.
     if "sure-quality" in real and "lean-long" in real:
         sure, long_ = real["sure-quality"], real["lean-long"]
-        # less cave.hook: lean-long's terse rule (ticket 22-cave) is left out of sure-quality, whose quality lines ask
-        # for full answers (Max, 2026-11-30: "don't ruin sure-quality just so we can test it")
-        bad += ["sure-quality's pieces are not lean-long's (less cave.hook): copy lean-long's change into it"] * (
-            sure["pieces"] != [p for p in long_["pieces"] if not p.startswith("cave.hook")])
+        # every piece, cave.hook too (Max, 2026-11-30: "sure-quality has all the bells and whistles lean-long has");
+        # its own steps 7-9 stay its own ("keeping the best unique parts of each unmolested")
+        bad += ["sure-quality's pieces are not lean-long's: copy lean-long's change into it"] * (sure["pieces"] != long_["pieces"])
+        bad += ["sure-quality's steps lost lean-long's TOLL line or the PC path"] * (
+            not any(line.startswith("TOLL =") for line in sure["workflow"]) or not any("(PC: C:/brain)" in line for line in sure["workflow"]))
         bad += ["sure-quality's env is not lean-long's: copy lean-long's change into it"] * (sure["env"] != long_["env"])
         bad += ["sure-quality's settings differ from lean-long's"] * (sure.get("settings") != long_.get("settings"))
     for item in bad:

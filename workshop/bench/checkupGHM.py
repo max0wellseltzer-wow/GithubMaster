@@ -394,7 +394,7 @@ def stack_table(at: Path = GM) -> list:
 
 
 def preset(at: Path = GM) -> list:
-    """Every preset holds up as written. The static half of presetGHM's selftest (steps within the 900 bytes shown at
+    """Every preset holds up as written. The static half of presetGHM's selftest (steps within the 1,200 bytes shown at
     start, its file name is its `name`, its keys, its `outside` entries, every piece found once); a preset that says it
     is '<preset> plus ...' holds every piece, limit and setting of that preset; and a preset with `judged` names there
     every lever it holds by judgment and not by a bench row (no arm '<any>~<lever>' ran, and the preset it is 'plus'
@@ -404,7 +404,7 @@ def preset(at: Path = GM) -> list:
     levers = lambda one: {piece.split()[0] for piece in one.get("pieces", [])} | set(one.get("env", {})) | set(one.get("settings", {}))  # noqa: E731
     for name, one in every.items():
         size = len("\n".join(one.get("workflow", [])).encode())
-        out += [f"{name}: its steps are {size} bytes, over the 900 shown at start"] * (size > 900)
+        out += [f"{name}: its steps are {size} bytes, over the 1,200 shown at start"] * (size > 1200)
         out += [f"{name}: the file's name and its `name` differ"] * (one.get("name") != name)
         out += [f"{name}: `{key}` is missing" for key in ("for", "pieces", "env", "workflow", "leaves_out") if key not in one]
         out += [f"{name}: an `outside` entry is not plugin:/hand: with a how" for need in one.get("outside", [])
