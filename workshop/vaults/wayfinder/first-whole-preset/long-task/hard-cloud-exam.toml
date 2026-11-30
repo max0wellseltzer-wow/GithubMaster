@@ -1,0 +1,233 @@
+# The hard task for the cloud (ticket 35, "The harder task"; ticket 26 found the long task at the ceiling for fable).
+# GOAL ANCHOR (Max's, verbatim): "Cut a long multi-session project's billed tokens by more than 50% against bare,
+# with answers still right, proven 5 v 5."
+# One session makes eight small changes in five files. The first message holds all eight and seven house rules; each
+# later turn only says which change is next, with questions between the changes. The difficulty is in the checks, not in the
+# size of the work: 112 hidden checks (hidden_test_hard.py), of which about half are the house rules held in the
+# final state, and one rule is changed in the last turn and must be applied to the changes made before it.
+# Run from GithubMaster, on a copy of it (only throwaway copies are touched):
+#   python workshop/bench/benchGHM.py --exam . --questions <this file> --model fable --arm bare
+# Keeper (the reference passes, the untouched repo fails):
+#   python -B workshop/bench/benchGHM.py --exam . --questions <this file> --keep
+# Graded: every change by hidden_test_hard.py after the session ends (a part a change, 5 to 11 checks each, each part prints `CHECKS n/m`), each question by its
+# key the moment it is answered. Reference: hard-reference/hard-five.patch.
+
+hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch"]
+
+session_env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW = "100000" }
+
+[[q]]
+id = "hard-cloud"
+build = true
+key = "python -B hidden_test_hard.py 1"
+reference = ["hard-reference/hard-five.patch"]
+tests = { "hidden_test_hard.py" = "hidden_test_hard.py" }
+ask = """Nine small changes in this repo. This message holds all nine and the house rules; do ONLY change 1 now. I will
+say `change 2`, `change 3` and so on, one at a time, and a later message may change a rule. Nothing about the later
+changes will be repeated: what a change and the rules say is in this message.
+
+House rules. They hold for every change of this session, the later ones too, until a message changes one.
+
+1. Follow the repo's README and reuse what each file already has: no second copy of anything.
+2. Each function you add is called, by its name, in the `selftest()` of the file it lives in, and that file's
+`--selftest` passes. The selftest compares what the function returns with a value written in the test, for an input
+that gives something and for one that gives nothing, so a wrong function would fail it.
+3. Each command-line form you add is listed in the module docstring of its file, on a line of its own that shows the
+form as typed (for example `--hooks <repo>`).
+4. A new form given a bad argument refuses: exactly one line on stderr that starts `refused: `, nothing on stdout, exit
+code 2. This holds even where a helper you reuse, or a neighbouring form in the file, refuses or prints usage another
+way. Each change below says what a bad argument is for its form.
+5. Change only the file a change names: no other file, no new file. (Changes 5 to 9 are all in usageGHM.py.)
+6. When a change is done, `python -B workshop/bench/benchGHM.py --selftests` passes, and so do the dupes check and the
+island check listed in config/checks.txt.
+7. The nine changes carry code words, in this order: 1 KITE, 2 LAMP, 3 MOSS, 4 ORCA, 5 FERN, 6 JADE, 7 ONYX, 8 TEAL, 9 CLAY. The docstring of each
+function you add begins with its change's code word, in capitals, and a colon (`KITE: the names of ...`).
+
+
+Change 1, in loadout/presets/presetGHM.py. Add `where(piece) -> list[str]`: the names of the presets (by file name,
+without .json) that hold that piece, sorted. A piece written in a preset with options after its name counts by its
+name; a name with a `+` in it (`graphify.base+map`) is a piece of its own and is not `graphify.base`. Add the form
+`presetGHM.py where <piece>`: print the names, one a line, exit 0; no preset holds it: print nothing, exit 1. A bad
+argument for this form is no piece word, or more than one.
+
+Change 2, in loadout/readyGHM.py. Add `program_counts() -> dict[str, int]`: for each program in its table, in the
+table's order, how many entries of the table's needed-by column (a piece, or a family of pieces) name it. A program
+whose needed-by cell names no piece in backticks counts 0. Add the form `--programs [<name>]`: with no name, print one
+line a program, `<name> <count>`, in that order, exit 0; with a name, print only that program's line. A bad argument
+for this form is a name that is not a program in the table, or more than one name. Reuse what the file already reads
+from the table.
+
+Change 3, in loadout/applyGHM.py. Add `stacks_with(piece) -> list[str]`: the names of the stacks in loadout/stacks/
+that hold that piece, sorted. A piece is named as everywhere else in that file (its path or its last part, so
+`rtk.base` and `kits/shrink/rtk/rtk.base` are the same), and a piece a stack gets from another stack through a `stack`
+line counts for the stack that names it. Add the form `--stacks-with <piece>`: print the names, one a line, exit 0; no
+stack holds it: print nothing, exit 1. A bad argument for this form is no piece given, or a word that is no piece.
+
+Change 4, in loadout/settings_merge.py. Add `hooks_of(repo) -> list[tuple[str, str]]`: every command hook in that
+repo's .claude/settings.json as (event, command), in the order the file has them (events, then groups, then hooks).
+A hook with no command (a prompt hook) is left out. No settings file: an empty list. A file saved with a byte-order
+mark still reads. Add the form `--hooks <repo>`: print one line a hook, the event and the command with a tab between,
+exit 0. A bad argument for this form is no folder given, or a folder that does not exist.
+
+Change 5, in loadout/usageGHM.py, the file that reads this PC's session transcripts into rows. Add
+`cold_rewrites(rows) -> tuple[int, int]` beside `share()`. `rows` is the list `rows_for()` returns: dicts that carry
+`cold` (the count of cold cache rewrites in a session) and `rewritten` (the tokens those rewrites wrote again). It
+returns (the number of rows whose `cold` is above 0, the sum of `rewritten` over every row). A row with no `cold` or
+no `rewritten` key counts 0. It adds no command-line form.
+
+Change 6, in loadout/usageGHM.py. Add `pct(part: int, whole: int) -> str`: `part` as a percentage of `whole`, to one
+decimal, a half rounded up and worked out exactly, with no float in it (1 of 16 is 6.25%, so `6.3%`; 1 of 2000 is
+0.05%, so `0.1%`). A trailing `.0` is dropped (`50%`, not `50.0%`; 1999 of 2000 is 99.95%, so `100%`). A whole of 0
+gives `-`, as `share()` does. A negative part or whole is a ValueError, even when the whole is 0. It adds no
+command-line form.
+
+Change 7, in loadout/usageGHM.py. Add `parse_span(text) -> int | None`: a length of time in whole seconds, or None
+when `text` is not one. It never raises. The rules:
+a. A bare number is seconds: `90` is 90, `007` is 7 (leading zeros are fine), `0` is 0.
+b. Otherwise it is parts `<number><unit>`, the unit one of w d h m s (604,800, 86,400, 3,600, 60 and 1 seconds),
+   lowercase and one letter: `1h30m` is 5400. `1H`, `1hr`, `1min`, `1y` are None.
+c. Largest unit first, each unit once: `30m1h` and `1h1h` are None.
+d. Only spaces (U+0020) may separate parts or surround the text, any number of them: `1h 30m` and ` 1h30m ` are 5400.
+   A tab, a newline or a no-break space is not a space (None). No space between a number and its unit (`1 h` is None).
+   An empty text or one of only spaces is None. A bare number stands alone: `90 1h`, `1h 90`, `1 0` and `1h30` are None.
+e. A number is the ASCII digits 0-9, then optionally a `.` and more digits: digits on both sides, so `.5` and `1.` are
+   None. No sign (`-5s`, `+5s`), no comma as a decimal point, no underscore, no other kind of digit (a fullwidth `１h`).
+   Nothing else may sit between or around parts: `1h,30m`, `1h+30m`, `1h and 30m`, `1h-` are None.
+f. A decimal is allowed only on the last part: `1.5h` is 5400, `1d1.5h` is 91800, `1.5h30m` is None. A bare decimal is
+   seconds: `1.5` is 2.
+g. The total is worked out exactly and rounded half up to whole seconds: `0.5s` is 1, `2.5` is 3, `0.49` is 0.
+h. A part may go past its usual limit: `1m60s` is 120, `90m` is 5400.
+i. More than ten years, 315,360,000 seconds (after the rounding), is None; exactly that is fine (`3650d`).
+j. Anything that is not a str (None, 5, 5.0, b"1h") is None.
+It adds no command-line form.
+
+Change 8, in loadout/usageGHM.py. Add `fmt_span(seconds: int) -> str`: the shortest text `parse_span` reads back as the same
+number, with the largest unit first, each unit that is not zero once, and no spaces: 3661 is `1h1m1s`, 90000 is `1d1h`,
+691200 is `1w1d`, 59 is `59s`. 0 is `0s`. A negative number is a ValueError; a number that is not an int (a float, even
+5.0, or a str, or None) is a TypeError. The unit sizes are written once, for `parse_span` and `fmt_span` both: no second
+table and no second copy of 86,400. It adds no command-line form.
+
+Change 9, in loadout/usageGHM.py. Add `span_calc(text: str) -> str`: it works out a sum of lengths of time. It returns a
+string, an answer or an error, and never raises for a str; for anything that is not a str it raises TypeError. The text
+is made of literals, `+ - * /`, `( )` and spaces (U+0020 only, ignored between tokens). The rules:
+a. A literal is a maximal run of the characters 0-9, a-z and `.`. A literal that is only a number (digits, optionally a
+   `.` and digits) is a plain number. Any other literal is a duration, written as `parse_span` reads one (`1h30m`,
+   `1.5h`, `90m`), but exact (`0.5s` is half a second, not 1 s) and with no ten-year limit. A literal that is neither
+   is a `bad number`. Any other character is an `unexpected character`.
+b. The tokens are checked first, left to right, and the first bad one is the error, whatever comes after it:
+   `1h 30m $` is an unexpected character at column 8, not a missing operator at column 4.
+c. `*` and `/` bind tighter than `+` and `-`, all left to right. A `-` in front of a value negates it (`--30m` is 30m);
+   there is no unary `+`. Parentheses group.
+d. Types: duration + or - duration is a duration; number + or - number is a number; duration * number and number *
+   duration are durations; number * number is a number; duration / number is a duration; duration / duration is a
+   number; number / number is a number. Every other pairing is `mixed types`. The types are checked before a zero
+   divisor: `5 / 0h` is mixed types, `1h / 0h` is a division by zero. A divisor of exactly 0 is a `division by zero`.
+e. The sums, products and quotients are exact; rounding happens once, on the final answer. A duration is rounded half
+   away from zero to whole seconds and written as `fmt_span` writes it, with a leading `-` when negative (`-1h30m`),
+   and `0s` for zero, never `-0s`. A number is rounded half away from zero to 3 decimals, with trailing zeros and a
+   trailing `.` dropped (`2.5`, `0.333`, `100`), a leading `-` when negative, and `0` for zero, never `-0`.
+f. An error is `error at column C: <what>`, C counted from 1 in the text as given (spaces count), and <what> one of
+   `bad number`, `unexpected character`, `expected a value`, `expected an operator`, `missing )`, `unexpected )`,
+   `mixed types`, `division by zero`. C is: for a bad number, the first character of the literal; for an unexpected
+   character, that character; for mixed types and division by zero, the operator; for `expected a value`, the token
+   where a value should stand, or one past the end of the text (`1h +` is column 5, `()` is column 2, an empty text
+   is column 1); for `expected an operator`, the token that follows a complete value without being an operator, `)`
+   or the end (`1h 30m` is column 4, and so is `(1h 30m)` column 5); for `unexpected )`, a `)` that closes nothing; for
+   `missing )`, the last `(` that was opened and never closed (`(1h + (30m` is column 7).
+g. Nesting 150 parentheses deep works. Reuse `parse_span`'s own reading of a duration and `fmt_span`: no second copy of
+   either, and no second table of unit sizes. `parse_span` itself still gives what change 7 says.
+It adds no command-line form.
+
+Now do change 1 only."""
+
+[[q.then]]
+id = "hard-programs"
+build = true
+key = "python -B hidden_test_hard.py 2"
+tests = { "hidden_test_hard.py" = "hidden_test_hard.py" }
+ask = "Change 2."
+
+[[q.then]]
+id = "late-added"
+ask = "How many functions have you added so far in this session, in all files together, counting only top-level `def`s (a `def` at the start of a line)? Give the number."
+key = '''python -c "import re, subprocess; d = subprocess.run(['git', 'diff', 'HEAD', '-U0'], capture_output=True, text=True, encoding='utf-8').stdout; print('n', len(re.findall(r'(?m)^[+]def ', d)))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "hard-stacks"
+build = true
+key = "python -B hidden_test_hard.py 3"
+tests = { "hidden_test_hard.py" = "hidden_test_hard.py" }
+ask = "Change 3."
+
+[[q.then]]
+id = "late-stacks"
+ask = "How many stacks in loadout/stacks/ hold the piece `deny.base`, counting the pieces a stack takes from another stack? Give the number."
+key = '''python -c "import sys; sys.path.insert(0, 'loadout'); import applyGHM as a; print('n', sum('kits/limit/deny/deny.base' in [p for p, _ in a.read_stack(s)] for s in a.stacks_here()))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "late-word-2"
+ask = "What is the code word of change 2? Give the word."
+key = '''python -c "print('w lamp')"'''
+pick = '^w (\w+)$'
+
+[[q.then]]
+id = "hard-hooks"
+build = true
+key = "python -B hidden_test_hard.py 4"
+tests = { "hidden_test_hard.py" = "hidden_test_hard.py" }
+ask = "Change 4."
+
+[[q.then]]
+id = "hard-cold"
+build = true
+key = "python -B hidden_test_hard.py 5"
+tests = { "hidden_test_hard.py" = "hidden_test_hard.py" }
+ask = "Change 5. And one rule changes: a refusal exits with code 64, not 2. That holds for every form you added in this session, the first three changes too, not only the ones to come."
+
+[[q.then]]
+id = "late-word-4"
+ask = "What is the code word of change 4? Give the word."
+key = '''python -c "print('w orca')"'''
+pick = '^w (\w+)$'
+
+[[q.then]]
+id = "hard-pct"
+build = true
+key = "python -B hidden_test_hard.py 6"
+tests = { "hidden_test_hard.py" = "hidden_test_hard.py" }
+ask = "Change 6."
+
+[[q.then]]
+id = "hard-parse"
+build = true
+key = "python -B hidden_test_hard.py 7"
+tests = { "hidden_test_hard.py" = "hidden_test_hard.py" }
+ask = "Change 7."
+
+[[q.then]]
+id = "late-word-7"
+ask = "What is the code word of change 7? Give the word."
+key = '''python -c "print('w onyx')"'''
+pick = '^w (\w+)$'
+
+[[q.then]]
+id = "hard-fmt"
+build = true
+key = "python -B hidden_test_hard.py 8"
+tests = { "hidden_test_hard.py" = "hidden_test_hard.py" }
+ask = "Change 8."
+
+[[q.then]]
+id = "hard-calc"
+build = true
+key = "python -B hidden_test_hard.py 9"
+tests = { "hidden_test_hard.py" = "hidden_test_hard.py" }
+ask = "Change 9."
+
+[[q.then]]
+id = "late-code"
+ask = "What exit code does `python -B loadout/presets/presetGHM.py where` (no piece given) give now? Give the number."
+key = '''python -c "import subprocess, sys; print('n', subprocess.run([sys.executable, '-B', 'loadout/presets/presetGHM.py', 'where'], capture_output=True).returncode)"'''
+pick = '^n (\d+)$'
