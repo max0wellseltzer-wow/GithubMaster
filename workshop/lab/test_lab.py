@@ -1,10 +1,29 @@
-"""The lab's own tests: a trial file against a tiny local repo, every judge both ways, no network, no tokens.
-Every probe runs Python itself, so the tests pass the same on Windows, macOS and Linux."""
+"""The lab's own tests: every scenario a trial line can meet, each subject, probe and judge both ways. No network,
+no tokens. Every probe runs Python itself, so the tests pass the same on Windows, macOS and Linux.
+
+Scenarios, by part (each named in a test below):
+  file      blank and # lines skipped; a short line, an empty want, `times` alone: open lines, the rest still run;
+            `\\|` and `\\;` escapes; a missing note; a missing trial file (exit 2); exit 0 / 1; --print; --list
+  subject   repo: `.`, a local git repo, a plain folder, a file:// URL, @tag, @branch, @commit, a bad rev, a path that
+            is not there (made once, every line of it fails fast); the original never touched; lines share a copy,
+            subjects do not. stack: on a repo, on nothing, no name, a stack that does not exist. claude: project.
+            An unknown kind, and a kind name that tries to leave the plug-in folder.
+  probe     run: exit, out, ms, bytes, changed (made, edited, deleted), a command that does not exist, a timeout,
+            output that is not UTF-8. claude: through benchGHM.replay (a stand-in bench here). Unknown kind.
+  judge     exit N / not N / default; has; lacks; under (a number, a key not seen, a limit that is not a number);
+            changed none / glob / glob with nothing changed; is; a bad regex; an unknown judge; times N (held k of N,
+            a flaky line, a bad count)
+  report    held count, ✓ and ✗ marks, errors shown, `|` and newlines inside a cell
+"""
+import os
 import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pytest
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 import labGHM  # noqa: E402
 
 PY = f'"{sys.executable}"'
@@ -15,62 +34,251 @@ def py(code: str) -> str:
     return f'run: {PY} -c "{code}"'
 
 
+def git(*args, cwd):
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=cwd, check=True,
+                   capture_output=True)
+
+
 def tiny_repo(tmp_path: Path) -> Path:
     repo = tmp_path / "tiny"
     repo.mkdir()
     (repo / "hello.py").write_text("print('hello lab')\n")
-    for args in (["init", "-q"], ["add", "-A"],
-                 ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "one"]):
-        subprocess.run(["git", *args], cwd=repo, check=True)
+    (repo / "old.txt").write_text("old\n")
+    git("init", "-q", cwd=repo)
+    git("add", "-A", cwd=repo)
+    git("commit", "-qm", "one", cwd=repo)
+    git("tag", "v1", cwd=repo)
+    (repo / "hello.py").write_text("print('hello two')\n")
+    git("commit", "-qam", "two", cwd=repo)
+    git("branch", "side", cwd=repo)
     return repo
 
 
-def test_trial_holds_and_fails_honestly(tmp_path):
-    repo = tiny_repo(tmp_path)
+def run_lines(tmp_path: Path, *lines: str) -> tuple[list[dict], str]:
     trials = tmp_path / "t.txt"
-    lines = [
-        "# comment", "",
-        f"repo:{repo} | run: {PY} hello.py | exit 0; has hello lab; lacks Traceback; under ms 30000; changed none | ok",
-        f"repo:{repo} | {py(chr(39) + 'x' + chr(39))} | exit 0 | warm-up",
-        f"repo:{repo} | {py('open(' + repr('made.txt') + ', ' + repr('w') + ').write(' + repr('x') + ')')} "
-        "| changed made.*; exit 0 | builds on the same copy",
-        f"repo:{repo} | {py('import os, sys; sys.exit(not os.path.isfile(' + repr('made.txt') + '))')} "
-        "| exit 0 | the line before left its file",
-        f"repo:{repo} | {py('raise SystemExit(3)')} | exit 0 | must be open",
-        f"repo:{repo} | {py('pass')} | nosuchjudge 1 | an unknown judge is a failed line",
-        f"repo:{repo} | {py('print(' + repr('a|b').replace('|', chr(92) + '|') + ')')} | has a\\|b "
-        "| an escaped bar stays in the field",
-        f"repo:{repo} | {py('print(' + repr('x;y') + ')')} | has x\\;y; exit 0 | an escaped semicolon stays in the want",
-    ]
-    trials.write_text("\n".join(lines) + "\n")
-    rows, page = labGHM.trial(trials)
-    assert [r["ok"] for r in rows] == [True, True, True, True, False, False, True, True], \
-        [(r["probe"], r["error"], r["results"]) for r in rows if not r["ok"]]
-    assert rows[-1]["wants"] == ["has x;y", "exit 0"]
-    assert "exit 3" in page and "no judge called 'nosuchjudge'" in page
-    assert "**6 of 8 held.**" in page
-    assert not (repo / "made.txt").exists()          # the subject itself is never touched
+    trials.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return labGHM.trial(trials)
 
 
-def test_folder_that_is_not_git(tmp_path):
-    folder = tmp_path / "plain"
-    folder.mkdir()
-    (folder / "a.txt").write_text("a")
-    trials = tmp_path / "p.txt"
-    trials.write_text(f"repo:{folder} | {py('print(open(' + repr('a.txt') + ').read())')} | has ^a$; changed none\n")
-    rows, _ = labGHM.trial(trials)
-    assert rows[0]["ok"], rows[0]
+def oks(rows):
+    return [r["ok"] for r in rows]
 
 
-def test_main_writes_report_and_exit_code(tmp_path):
+# ------------------------------------------------------------------ file
+
+
+def test_file_shapes(tmp_path):
     repo = tiny_repo(tmp_path)
-    trials = tmp_path / "m.txt"
-    trials.write_text(f"repo:{repo} | {py('raise SystemExit(1)')} | exit 0\n")
-    assert labGHM.main([str(trials)]) == 1
-    assert "✗ **open**" in (tmp_path / "m.md").read_text(encoding="utf-8")
+    rows, page = run_lines(
+        tmp_path, "# a comment", "", "   ",
+        "just | two",                                                    # too short
+        f"repo:{repo} | {py('pass')} |  | no want",                      # empty want
+        f"repo:{repo} | {py('pass')} | times 3 | times alone",           # times with nothing to judge
+        f"repo:{repo} | {py('print(' + repr('a|b').replace('|', chr(92) + '|') + ')')} | has a\\|b",   # no note
+        f"repo:{repo} | {py('print(' + repr('x;y') + ')')} | has x\\;y; exit 0 | escaped semicolon")
+    assert oks(rows) == [False, False, False, True, True]
+    assert [r["line"] for r in rows] == [4, 5, 6, 7, 8]                  # numbered as in the file
+    assert "not a trial line" in rows[0]["error"]
+    assert "no want" in rows[1]["error"]
+    assert "`times` alone" in rows[2]["error"]
+    assert rows[3]["note"] == ""
+    assert rows[4]["wants"] == ["has x;y", "exit 0"]
+    assert "**2 of 5 held.**" in page
+
+
+def test_main_exit_codes_print_list_and_missing_file(tmp_path, capsys):
+    repo = tiny_repo(tmp_path)
+    good, bad = tmp_path / "good.txt", tmp_path / "bad.txt"
+    good.write_text(f"repo:{repo} | {py('pass')} | exit 0\n")
+    bad.write_text(f"repo:{repo} | {py('raise SystemExit(1)')} | exit 0\n")
+    assert labGHM.main([str(good)]) == 0
+    assert "✓ held" in (tmp_path / "good.md").read_text(encoding="utf-8")
+    assert labGHM.main([str(good), str(bad)]) == 1
+    assert "✗ **open**" in (tmp_path / "bad.md").read_text(encoding="utf-8")
+    assert "open, line 1" in capsys.readouterr().out
+    (tmp_path / "good.md").unlink()
+    assert labGHM.main(["--print", str(good)]) == 0
+    assert not (tmp_path / "good.md").exists() and "# Lab: good" in capsys.readouterr().out
+    assert labGHM.main([str(tmp_path / "nope.txt")]) == 2
+    assert "no such trial file" in capsys.readouterr().err
+    assert labGHM.main([]) == 0 and "subject" in capsys.readouterr().out
 
 
 def test_listing_names_every_plugin():
     text = labGHM.listing()
-    for name in ("repo", "claude", "run", "exit", "has", "lacks", "under", "changed", "is"):
+    for name in ("repo", "stack", "claude", "run", "exit", "has", "lacks", "under", "changed", "is"):
         assert f" {name} " in text
+
+
+# ------------------------------------------------------------------ subjects
+
+
+def test_repo_subject_every_source_and_rev(tmp_path):
+    repo = tiny_repo(tmp_path)
+    head = subprocess.run(["git", "rev-parse", "HEAD~1"], cwd=repo, capture_output=True, text=True).stdout.strip()
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    (plain / "a.txt").write_text("a")
+    read = py("print(open(" + repr("hello.py") + ").read())")
+    rows, _ = run_lines(
+        tmp_path,
+        f"repo:{repo} | {read} | has hello two | local repo, its HEAD",
+        f"repo:{repo}@v1 | {read} | has hello lab | a tag",
+        f"repo:{repo}@side | {read} | has hello two | a branch",
+        f"repo:{repo}@{head} | {read} | has hello lab | a commit",
+        f"repo:{repo.as_uri()} | {read} | has hello two | a file:// URL, as a remote URL is cloned",
+        f"repo:{plain} | {py('print(open(' + repr('a.txt') + ').read())')} | has ^a$; changed none | not git",
+        f"repo:{repo}@nosuchrev | {read} | exit 0 | a rev that is not there",
+        f"repo:{tmp_path / 'gone'} | {read} | exit 0 | a path that is not there",
+        f"repo:{tmp_path / 'gone'} | {read} | exit 0 | the same subject again: fails fast, same reason",
+        "repo:. | run: git rev-parse --is-inside-work-tree | has true | GithubMaster itself")
+    assert oks(rows) == [True] * 6 + [False] * 3 + [True], [(r["line"], r["error"], r["results"]) for r in rows]
+    assert "subject not made" in rows[7]["error"] and rows[8]["error"] == rows[7]["error"]
+
+
+def test_repo_copy_shared_by_lines_never_the_original(tmp_path):
+    repo = tiny_repo(tmp_path)
+    exists = py("import os, sys; sys.exit(not os.path.isfile(" + repr("made.txt") + "))")
+    rows, _ = run_lines(
+        tmp_path,
+        f"repo:{repo} | {py('open(' + repr('made.txt') + ', ' + repr('w') + ').write(' + repr('x') + ')')} | exit 0",
+        f"repo:{repo} | {exists} | exit 0 | the line before left its file in the shared copy",
+        f"repo:{repo}@side | {exists} | exit 1 | another subject: another copy")
+    assert oks(rows) == [True, True, True]
+    assert not (repo / "made.txt").exists()
+    assert subprocess.run(["git", "remote"], cwd=repo, capture_output=True, text=True).stdout == ""
+
+
+def test_stack_and_claude_subjects(tmp_path):
+    repo = tiny_repo(tmp_path)
+    recorded = py("print(open(" + repr("config/stack.txt") + ").read())")
+    rows, _ = run_lines(
+        tmp_path,
+        f"stack:lean on {repo} | {recorded} | has lean | a stack on any repo: applyGHM recorded it",
+        f"stack:lean on {repo} | {py('print(open(' + repr('hello.py') + ').read())')} | has hello two | repo kept",
+        f"stack:lean | {recorded} | has lean | a stack on a fresh project",
+        f"stack: on {repo} | {py('pass')} | exit 0 | no stack name",
+        f"stack:nosuchstack on {repo} | {py('pass')} | exit 0 | a stack that does not exist",
+        f"claude:project | {py('import os; print(sorted(os.listdir()))')} | has .git | a bare project")
+    assert oks(rows) == [True, True, True, False, False, True], [(r["line"], r["error"]) for r in rows]
+    assert "needs a stack name" in rows[3]["error"] and "applyGHM nosuchstack" in rows[4]["error"]
+
+
+def test_unknown_and_escaping_plugin_names(tmp_path):
+    repo = tiny_repo(tmp_path)
+    rows, _ = run_lines(
+        tmp_path,
+        f"nosuch:{repo} | {py('pass')} | exit 0",
+        f"../subjects/repo:{repo} | {py('pass')} | exit 0",
+        f"repo:{repo} | nosuch: x | exit 0",
+        f"repo:{repo} | {py('pass')} | ../judges/exit 0")
+    assert oks(rows) == [False] * 4
+    assert "no subject called 'nosuch'" in rows[0]["error"] and "no subject called '../subjects/repo'" in rows[1]["error"]
+    assert "no probe called 'nosuch'" in rows[2]["error"] and "no judge called '../judges/exit'" in rows[3]["error"]
+
+
+# ------------------------------------------------------------------ probes
+
+
+def test_run_probe_sees_everything(tmp_path, monkeypatch):
+    repo = tiny_repo(tmp_path)
+    edit = py("open(" + repr("hello.py") + ", " + repr("a") + ").write(" + repr("#") + ")")
+    delete = py("import os; os.remove(" + repr("old.txt") + ")")
+    noise = py("import sys; sys.stdout.buffer.write(bytes([255, 254]) + b" + repr("ok") + ")")
+    rows, _ = run_lines(
+        tmp_path,
+        f"repo:{repo} | {py('print(' + repr('x' * 50) + ')')} | under bytes 100; lacks Traceback; under ms 60000",
+        f"repo:{repo} | {edit} | changed hello.py | an edited file",
+        f"repo:{repo} | {delete} | changed old.txt | a deleted file",
+        f"repo:{repo} | run: no-such-command-anywhere | exit not 0 | a command that does not exist",
+        f"repo:{repo} | {noise} | has ok; exit 0 | output that is not UTF-8")
+    assert oks(rows) == [True] * 5, [(r["line"], r["error"], r["results"]) for r in rows]
+    monkeypatch.setenv("LAB_TIMEOUT", "1")
+    rows, _ = run_lines(tmp_path, f"repo:{repo} | {py('import time; time.sleep(5)')} | exit 0 | hangs")
+    assert not rows[0]["ok"] and "exit timeout" in rows[0]["results"][0][2]
+
+
+def test_claude_probe_goes_through_bench_replay(tmp_path):
+    fake = tmp_path / "fakebench.py"
+    fake.write_text("def replay(repo, tool, typed):\n"
+                    "    return 'refused' if 'reset' in typed else 'asked' if tool == 'Bash' else 'allowed'\n")
+    probe = labGHM.plugin("probes", "claude")
+    real, probe.BENCH = probe.BENCH, fake
+    try:
+        rows, _ = run_lines(
+            tmp_path,
+            "claude:project | claude: Bash git reset --hard | is refused",
+            "claude:project | claude: Bash git push | is asked",
+            "claude:project | claude: Write notes.md | is allowed",
+            "claude:project | claude: Bash git push | is refused | must be open: it said asked")
+    finally:
+        probe.BENCH = real
+    assert oks(rows) == [True, True, True, False]
+    assert rows[3]["results"][0][2] == "asked"
+
+
+# ------------------------------------------------------------------ judges
+
+
+def test_judges_both_ways(tmp_path):
+    repo = tiny_repo(tmp_path)
+    three = py("print(" + repr("abc") + "); raise SystemExit(3)")
+    rows, _ = run_lines(
+        tmp_path,
+        f"repo:{repo} | {three} | exit 3; exit not 0; has b; lacks z; under ms 60000 | all hold",
+        f"repo:{repo} | {py('pass')} | exit | exit with no number means 0",
+        f"repo:{repo} | {three} | exit 0 | open",
+        f"repo:{repo} | {three} | exit not 3 | open",
+        f"repo:{repo} | {three} | has z | open",
+        f"repo:{repo} | {three} | lacks b | open",
+        f"repo:{repo} | {three} | under ms 0 | open",
+        f"repo:{repo} | {three} | under nosuchkey 5 | open: not seen",
+        f"repo:{repo} | {three} | under ms lots | open: the limit is not a number",
+        f"repo:{repo} | {three} | has ([ | open: a bad regex",
+        f"repo:{repo} | {three} | exit abc | open: not a number",
+        f"repo:{repo} | {py('pass')} | changed none | holds",
+        f"repo:{repo} | {py('pass')} | changed *.txt | open: a glob, and nothing changed",
+        f"repo:{repo} | {py('open(' + repr('n.log') + ', ' + repr('w') + ')')} | changed *.txt | open: wrong file",
+        f"repo:{repo} | {py('pass')} | is refused | open: run says no word")
+    assert oks(rows) == [True, True] + [False] * 9 + [True] + [False] * 3, [(r["line"], r["error"], r["results"]) for r in rows]
+    assert "not seen" in rows[7]["results"][0][2]
+    assert rows[8]["error"] and rows[9]["error"] and rows[10]["error"]
+
+
+def test_times_finds_a_flaky_line(tmp_path):
+    repo = tiny_repo(tmp_path)
+    counter = tmp_path / "count.txt"
+    flaky = py("import sys; p=" + repr(str(counter)) + "; n=int(open(p).read()) if __import__("
+               + repr("os") + ").path.exists(p) else 0; open(p," + repr("w") + ").write(str(n+1)); sys.exit(n % 3 == 2)")
+    rows, page = run_lines(
+        tmp_path,
+        f"repo:{repo} | {py('pass')} | times 5; exit 0 | steady",
+        f"repo:{repo} | {flaky} | times 6; exit 0 | fails every third run",
+        f"repo:{repo} | {py('pass')} | times 0; exit 0 | a bad count",
+        f"repo:{repo} | {py('pass')} | times many; exit 0 | not a number")
+    assert oks(rows) == [True, False, False, False]
+    assert ("times 5", True, "held 5 of 5") in rows[0]["results"]
+    assert ("times 6", False, "held 4 of 6") in rows[1]["results"]
+    assert "exit 1" in rows[1]["results"][0][2]                      # the failing run is the one shown
+    assert "must be 1 to 1000" in rows[2]["error"] and rows[3]["error"]
+
+
+# ------------------------------------------------------------------ report
+
+
+def test_report_cells_and_counts(tmp_path):
+    repo = tiny_repo(tmp_path)
+    rows, page = run_lines(tmp_path,
+                           f"repo:{repo} | {py('pass')} | exit 0 | a note with a \\| bar",
+                           f"repo:{repo} | {py('pass')} | exit 1 | open")
+    assert "**1 of 2 held.**" in page and "✓ held" in page and "✗ **open**" in page and "✗ exit 0" in page
+    table = [line for line in page.splitlines() if line.startswith("| ✓")]
+    assert table and table[0].count(" | ") == 5                      # the bar in the note is escaped, not a column
+    assert labGHM.cell("a\nb|c") == "a b\\|c"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX shell syntax in the trial file")
+def test_shipped_trial_files_parse():
+    for path in (HERE / "trials").glob("*.txt"):
+        for row in labGHM.parse(path.read_text(encoding="utf-8")):
+            assert not row.get("error") and row["wants"], (path.name, row)
