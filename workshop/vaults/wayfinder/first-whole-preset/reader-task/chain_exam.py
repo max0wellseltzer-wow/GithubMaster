@@ -38,7 +38,7 @@ def chain(arm: str, repo: Path, model: str, empty: Path, sheet: str, run_no: int
         before = so_far
         graded = rx.judge(q, str(out.get("result") or ""), empty)
         turns.append({"q": q["id"], **own, "marks": graded["marks"], "judge_cost": graded["cost"],
-                      "error": bool(out.get("is_error"))})
+                      "error": bool(out.get("is_error")), "reply": str(out.get("result") or "")})  # --out only
     keys = ("in", "out", "cache_read", "cache_write", "cost_list_usd")
     total = {k: round(sum(t[k] for t in turns), 6) for k in keys}
     marks = {m: sum(int(t["marks"].get(m, 0) or 0) for t in turns) for m in ("must", "p1", "p2", "plain")}

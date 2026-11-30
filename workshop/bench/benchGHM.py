@@ -558,6 +558,9 @@ def selftests_in() -> list[tuple[str, bool]]:
             if done.returncode:                 # why, on stderr: a CI log otherwise shows only FAILED and the name
                 print(f"--- {name} (exit {done.returncode}) ---\n"
                       + "\n".join((done.stdout + done.stderr).strip().splitlines()[-25:]), file=sys.stderr, flush=True)
+    # the names freeze at commit time: staged renames/deletes under loadout/, workshop/, .claude/ must be in config/renames.txt
+    out.append(("names freeze (staged)", subprocess.run([sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--names-staged"],
+                                                       cwd=G.parent).returncode == 0))
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))
