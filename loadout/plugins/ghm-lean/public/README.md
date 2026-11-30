@@ -37,6 +37,8 @@ Needs Python 3.9 or newer (found as `python3`, `python` or `py -3`; the Windows 
 | claims.answers | at stop | A question the owner asked this turn is not left unanswered |
 | watch.silence | after a tool | After 5 silent minutes the session tells the owner what it is doing |
 | sweep.pycache | after a tool | After a command runs Python, the __pycache__ it left is removed |
+| tests.flaky | after a failed tool | A failed test run is run once more; passing then, it is called flaky |
+| sweep.hookfiles | at stop, at start | Files hooks write under .claude/ stop showing in `git status` |
 
 Each script's docstring is its documentation; each runs `python <script> --selftest`.
 

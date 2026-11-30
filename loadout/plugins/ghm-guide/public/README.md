@@ -34,8 +34,14 @@ Needs Python 3.9 or newer (found as `python3`, `python` or `py -3`; the Windows 
 | shutdown.stub | at end, before a compaction, at start | End every session with a ready-to-resume note, written by a hook, and show it to the next session once |
 | capsule.date | at each prompt, at start | A prompt 'capsule: <YYYY-MM-DD> <message>' leaves a note that a later session is shown on or after that date |
 | prompts.log | at each prompt, at start | Keeps the last 30 prompts, and after /clear or a compact reminds the session of the last three |
+| owner.todo | at stop, at each prompt, at start | What a session asks the owner to do ("👉 YOU: ...") is kept and shown again |
+| watch.ci | at start | At session start, why CI failed on HEAD, in one line, once per reason |
 
 Each script's docstring is its documentation; each runs `python <script> --selftest`.
+
+## Fast mode (automatic)
+
+When your machine has a C++ compiler (`c++`, `g++` or `clang++`), the first session builds `ghm`, a native program, in the background. 9 of these hooks are in it; each then runs in about 6 ms in place of about 45 ms for Python, with the same answers: `loadout/plugins/native/parity.py` proves it, in CI on Linux, macOS and Windows. With no compiler, or until the build is done, every hook runs as Python. `sh loadout/plugins/run.sh --native` shows what is native; `GHM_NATIVE=0` turns it off. See `loadout/plugins/native/README.md`.
 
 ## Data
 
