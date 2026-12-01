@@ -20,6 +20,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/gate/gate.base` | Install the gate (check_gate.py): the commands in config/checks.txt must pass before a session ends. |  | guarded, judged, project |
 | `checks/rebuild/rebuild.island` | Install the island check (island_check.py): new code that uses nothing the repo had is reported as a rebuild. | dupes.graph | full, guarded, judged, knowing, max, project |
 | `checks/rebuild/rebuild.judge` | Install the judge (judge_check.py): a small model says whether a new code file redoes an existing one. | dupes.graph | judged |
+| `checks/review/review.diff` | Install the diff review check (review_diff.py): 20 or more lines written since the last independent review, and the session is sent back once to have a fresh helper review the diff. | not benched yet: run the full bench |  |
 | `checks/sweep/sweep.hookfiles` | Install the hook-file sweep (sweep_hookfiles.py): files hooks write under .claude/ stop showing in `git status`. | not benched yet: run the full bench | orbit |
 | `checks/sweep/sweep.project` | Install the stray-file check (stray_check.py): no new file outside the layout when a session ends. | layout.project | guarded, judged, project |
 | `checks/sweep/sweep.pycache` | Install the pycache sweep (sweep_pycache.py): after a command runs Python, the __pycache__ it left is removed. | not benched yet: run the full bench | orbit |
@@ -54,6 +55,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/index/index.count` | Count a text's real tokens, as the model's own side counts them; estimate only with a fit whose error is known. |  | meters |
 | `kits/find/index/index.defs` | A map of the definitions most referred to, cut to a token budget: what code is used most, found by code, no model. | dupes.graph | toolbox |
 | `kits/find/index/index.hash` | Say which files changed since a named job last digested them, from content hashes kept in one file, with no model. |  | toolbox |
+| `kits/find/index/index.sessions` | Where did a past session see that line? A trigram index over kept transcripts, found exactly (ticket 19, card 39). | not benched yet: run the full bench |  |
 | `kits/find/index/index.trigram` | A trigram index of the workspace: "which files hold this word" answered as a few path lines from one SQLite file, instead of a Grep over the tree whose matching lines all enter the context. |  | toolbox |
 | `kits/find/orphans/orphans.unref` | Install orphans_unref.py: lists tracked code and notes that no other tracked file names. | not benched yet: run the full bench |  |
 | `kits/find/reads/reads.fence` | Deny reads of what no session should spend context on: virtual environments, installed packages, caches, minified bundles and git's object store. |  |  |
@@ -62,12 +64,14 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/reads/reads.search` | A Glob or Grep asked again, with the same answer, in the same context: one line instead of the list. |  |  |
 | `kits/find/recall/recall.absent` | Negative space: what sessions searched for here and did not find, told to the next one at its start. |  | top5 |
 | `kits/find/recall/recall.again` | Asked before: a session whose first prompt an earlier session here already answered is handed that answer. |  |  |
+| `kits/find/recall/recall.exam` | recall.exam: Prints WIN, LOSS or TIE for two recall arms from the bench's --paired (card 005). | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.focus` | Each prompt gets the few memory passages that match it, verbatim, added after it: a small context built per question, so the memory is never read whole and the answer is in front of the session before it searches. |  |  |
 | `kits/find/recall/recall.ledger` | After a compaction or a /clear, tell the session which files it already read and edited, so it does not pay to learn them again. |  |  |
 | `kits/find/recall/recall.situate` | recall.focus with situated sections: each section is ranked with the line that says where it sits (its path, the heading chain above it, the def or class it is in), and is added under that line, so a passage that never names its own topic is still found by the words of its file and headings. |  |  |
 | `kits/find/recall/recall.sugram` | recall.focus over notes kept short: a section is ranked with the definitions of the coined terms it uses written after it, so a question that describes an idea in plain words finds the note that only names it; the passage added to the session stays as short as it was written. |  |  |
 | `kits/find/recent/recent.files` | Install recent_files.py: a new session is shown the files touched last, and how long ago. | not benched yet: run the full bench | plain |
 | `kits/find/route/route.allowance` | A helper's allowance: every subagent is told how short its reply must be and when to stop, and every subagent that ends leaves one line. |  | toolbox |
+| `kits/find/route/route.card` | A helper's work that outlives its session: a patch to the fractal cards, checked before it is applied (card 28). | not benched yet: run the full bench |  |
 | `kits/find/words/words.coined` | Install words_coined.py: lists backticked terms used on 3+ pages that the README Words table does not define. | not benched yet: run the full bench |  |
 | `kits/guide/guide/guide.steps` | Install guide_steps.py: a prompt that asks how to do something gets told to answer in exact numbered steps. | not benched yet: run the full bench | plain |
 | `kits/guide/guide/guide.terms` | Install guide_terms.py: words the README defines in its `\| Word \| Means \|` tables are explained when a prompt uses them. | not benched yet: run the full bench | plain |
@@ -77,16 +81,22 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/budget/budget.bill` | Price a finished session from its transcript: tokens by kind, the turn the context jumped, where the cache broke, what each hook put in, and what each model cost. |  | meters |
 | `kits/limit/budget/budget.cap` | Tell the owner, once, when a session's spend passes the limit set for it, and name the handbrief. |  | meters |
 | `kits/limit/budget/budget.count` | Real token counts for a workspace: Anthropic's own counter asked once a text, the answer kept, never an estimate. |  | meters |
+| `kits/limit/budget/budget.dead` | The dead weight of a session, measured from its transcript: the file reads it never named again, in bytes x turns. | not benched yet: run the full bench |  |
 | `kits/limit/budget/budget.fresh` | budget.fresh: tell the owner, once, when a fresh session with a handoff has become cheaper than going on. |  | rhythm |
 | `kits/limit/budget/budget.lean` | Make every interactive session in a repo lean: the levers of ticket 22-cards that have a settings form. |  |  |
 | `kits/limit/budget/budget.meter` | A price meter: once a conversation is long, each prompt is told what the next turn costs and that a /clear is cheaper. |  | meters |
 | `kits/limit/budget/budget.price` | A price tag on a task before it starts: what like tasks cost this repo's sessions before, when that was a lot. |  |  |
+| `kits/limit/budget/budget.startgate` | budget.startgate: Fails when a preset's start bytes pass its json budget, through the bench's --startgate (card 011). | not benched yet: run the full bench |  |
 | `kits/limit/budget/budget.window` | Tell a session, once, when this PC's five-hour usage window is near its own largest, and when it resets. |  |  |
 | `kits/limit/cache/cache.freeze` | Have a session well under way ask before it edits a file its prompt prefix is made of (settings, CLAUDE.md, skills). |  |  |
 | `kits/limit/cache/cache.handoff` | Have a session write its handoff before the prompt cache is lost, and at the size where it would be compacted. |  | handoff |
+| `kits/limit/cache/cache.headless` | cache.headless: Wraps `claude -p` with the flag that leaves per-machine prompt sections out (card 016). | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.keep` | Have /model ask, with the cost, before a mid-session switch empties a warm prompt cache. |  | full, knowing, max, recall, savers, swarm |
 | `kits/limit/cache/cache.lint` | Find the text a session is told at its start that changes from one start to the next, and so breaks the prompt cache. |  | meters, top5 |
+| `kits/limit/cache/cache.price` | cache.price: Say what breaking the warm cache costs before /compact, /model or a tool-list change. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.probe` | Measure how much of each session's start was read from cache, and so which runs paid to write their start. |  | meters |
+| `kits/limit/cache/cache.startfile` | cache.startfile: Warn once a file a session before an edit rewrites a file loaded at start. | not benched yet: run the full bench |  |
+| `kits/limit/cache/cache.tail` | cache.tail: One UserPromptSubmit place where other pieces drop changing text, best item last, capped at 1500 tokens. | not benched yet: run the full bench |  |
 | `kits/limit/deny/deny.base` | Deny rules for what cannot be taken back: secrets read into the transcript, rewritten or deleted GitHub history, thrown-away uncommitted work. |  | knowing, lean, max, project, recall, swarm, talk |
 | `kits/limit/deny/deny.tools` | Deny the tools a coding repo never calls, so their schemas leave every request of every session. |  |  |
 | `kits/limit/dry/dry.switch` | Install dry mode (dry_switch.py): a read-only switch for the checkout, flipped by a file, ended by the owner. | not benched yet: run the full bench |  |
@@ -113,6 +123,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/tools/tools.unused` | Deny the tools this repo's own sessions are offered and never call: the list comes from its transcripts, not from a fixed list. |  | top5 |
 | `kits/limit/wip/wip.cap` | Install the work-in-progress cap (wip_cap.py): too many uncommitted files, no new file is touched. | not benched yet: run the full bench |  |
 | `kits/mirror/mirror/mirror.agents` | Other agents (Codex, Cursor, Gemini) get the rules this workspace's Claude follows, as a block for AGENTS.md. | not benched yet: run the full bench |  |
+| `kits/remember/antigram/antigram.base` | Give a repo an immune memory: a shell command like one that went wrong here gets that mistake's lesson as context. | not benched yet: run the full bench |  |
 | `kits/remember/capsule/capsule.date` | A prompt 'capsule: <YYYY-MM-DD> <message>' leaves a note that a later session is shown on or after that date. | not benched yet: run the full bench | plain |
 | `kits/remember/compact/compact.base` | Make a long session's summary keep what matters: the owner's rulings in their own words, open questions, unfinished files. |  | full, knowing, max |
 | `kits/remember/compact/compact.drop` | Before a compaction, name the tool outputs nothing later referred to, so the summary leaves them out. |  |  |
@@ -120,13 +131,15 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/compact/compact.probe` | Measure what a session cannot recall after a summary: codes planted in real files, read early, asked after. |  | meters |
 | `kits/remember/compact/compact.rejected` | The counterfactual ledger: approaches turned down, kept through compaction and /clear so they are not weighed again. |  |  |
 | `kits/remember/compact/compact.seal` | Past a mark of context, tell the owner in one line to /clear: the handbrief is written and comes back, no summary paid. | packet.handbrief | rhythm |
-| `kits/remember/compact/compact.window` | Stop a long conversation from being sent whole again: compact it near 270,000 tokens, and while it sits idle. |  | rhythm |
+| `kits/remember/compact/compact.window` | Stop a long conversation from being sent whole again: compact it near 300,000 tokens, and while it sits idle. |  | rhythm |
 | `kits/remember/decide/decide.log` | A prompt 'decide: <text>' appends a dated line to docs/decisions.md; new sessions are shown the last five. | not benched yet: run the full bench | plain |
 | `kits/remember/memory/memory.base` | Give a repo a long-term memory: dated notes sorted by type, added and replaced, never edited. |  | full, knowing, max, memory-lab |
 | `kits/remember/memory/memory.changelog` | A memory file that code keeps: what is true now, every change with its reason, and what was true on any date. |  | memory-lab |
 | `kits/remember/memory/memory.clock` | A commit clock for memory files: a fact names the commit it was set at, and git says what was believed when. |  | memory-lab |
+| `kits/remember/memory/memory.cloud` | Say at the end of each turn which memory notes a cloud session would lose: not committed, or not pushed. | not benched yet: run the full bench |  |
 | `kits/remember/memory/memory.decay` | Count every Read of a memory note, so the notes nobody reads can be found and let go. |  |  |
 | `kits/remember/memory/memory.errors` | The error atlas: an error this repo's sessions already fixed comes back with what fixed it. |  |  |
+| `kits/remember/memory/memory.fractal` | The fractal memory: the owner's rulings in chat kept at four sizes, said again at spaced turns, given back whole after a compaction. | not benched yet: run the full bench |  |
 | `kits/remember/memory/memory.graph` | memory.base, plus each note tied to the files it names: a session meets a file's notes when it touches it. | memory.base | max |
 | `kits/remember/memory/memory.indra` | Hold a memory file to indra form by code: a session cannot end with a memory that grew a second value for a fact. |  | memory-lab |
 | `kits/remember/memory/memory.recipes` | Workflow memory: a task solved here leaves its recipe (files, commands, the test that passed); a like prompt later is handed it, so the session goes to the files instead of searching for them. |  |  |
@@ -174,9 +187,14 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/shrink/trim/trim.shell` | A whole big file printed through the shell (`cat`, a whole `sed -n`) reaches the session as its outline. |  |  |
 | `kits/test/bisect/bisect.gallop` | Give a repo's sessions a tool that finds the commit that broke a command, by code, in one call (the first-bad skill). |  | max, quality |
 | `kits/test/chaos/chaos.env` | Give a repo's sessions a tool that finds what a command quietly depends on: time zone, locale, hash seed, cwd, HOME. | not benched yet: run the full bench |  |
+| `kits/test/deep/deep.check` | The deep check: at a stop, the tests of the changed Python files are run twice (twice.diff) and against flipped operators (mutate.flip); what they miss sends the session back once. | not benched yet: run the full bench |  |
 | `kits/test/golden/golden.snap` | Give a repo golden snapshots: a command's output stored in tests/golden/, rechecked before every session end. | not benched yet: run the full bench |  |
+| `kits/test/ledger/ledger.armer` | ledger.armer: Reports whether a saver's hook acts on planted waste and stays quiet on none, from the bench's --armer (card 004). | not benched yet: run the full bench |  |
 | `kits/test/ledger/ledger.cite` | Every number tied to its row: a number written with its row's name is recomputed from that row before a commit. |  | meters |
+| `kits/test/ledger/ledger.control` | ledger.control: Prints the bench's verdict with a STALE or fresh mark on the control (card 010). | not benched yet: run the full bench |  |
 | `kits/test/ledger/ledger.record` | Keep every test run: one command records a run and what was decided from it, in a file the repo keeps. |  | meters |
+| `kits/test/ledger/ledger.refs` | ledger.refs: Reruns each exam sheet's reference solution through the bench's --refs (card 003). | not benched yet: run the full bench |  |
+| `kits/test/ledger/ledger.run` | ledger.run: One command appends a run and, with --decided, its decision to config/ledger.md (card 001). | not benched yet: run the full bench |  |
 | `kits/test/ledger/ledger.warm` | Did every arm start equally warm? Flags a bench row whose first request paid a cold prompt cache. |  | meters |
 | `kits/test/lift/lift.changed` | Before "done", the tests of the changed files are run: only the tests that import what changed, at session end. |  | quality |
 | `kits/test/lift/lift.decider` | The decider first: a session names the cheapest test that could prove its change wrong, and runs it before "done". |  | quality |
@@ -185,6 +203,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/test/tests/tests.autotest` | Run a repo's tests after every .py edit and hand the session the short result, so it needs no turn of its own to run them. |  | top5 |
 | `kits/test/tests/tests.flaky` | Install the flaky-test check (tests_flaky.py): a failed test run is run once more; passing then, it is called flaky. | not benched yet: run the full bench | orbit |
 | `kits/test/tests/tests.lastfail` | A new session is told which tests failed on the last pytest run in this checkout, and how to rerun them first. | not benched yet: run the full bench | plain |
+| `kits/test/tests/tests.near` | When a session reads a Python file, tell it once which tests cover that file (quality 40, Q19). | not benched yet: run the full bench |  |
 | `kits/test/tests/tests.prefetch` | When a session starts with failing tests, hand it the failing lines and the repo files those tests import, so it reads those first instead of exploring. |  |  |
 | `kits/test/tests/tests.syntax` | A file an edit left unparsable (Python, JSON, TOML, JavaScript, shell) is said in the edit's own turn. |  | top5 |
 | `kits/test/twice/twice.diff` | Give a repo's sessions a tool that finds nondeterminism: it runs a command twice and shows what differs. | not benched yet: run the full bench |  |

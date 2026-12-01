@@ -1,5 +1,5 @@
 type: experiment (synergy lab: Max's languages cross-bred into stacks, tested across a /clear)
-status: open (written 2026-11-24 by experiment agent `syn`, cloud session 012R3Cnd; pre-registration first, results below)
+status: closed 2026-11-27 (written 2026-11-24 by experiment agent `syn`, cloud session 012R3Cnd; pre-registration first, results below)
 blocked-by: 17, 20 (their results are not redone here)
 
 # Synergy: the languages bred together, tested where they claim to save (across sessions)
@@ -84,3 +84,19 @@ plus bench dollars. "Built" = a preset of this ticket, from pieces on this branc
   crosses did not change the compaction count. The delta chain added tokens in every run (2.2-3.1M).
 - Next: the same five arms on sonnet (bare passes this task on sonnet), 3 runs each, about $8-10: only there can
   RUIN be read.
+
+## Results on sonnet (2026-11-25 and 2026-11-27, cloud session 012R3Cnc; same sheet, label `fd814c2aa64f`)
+
+3 valid runs an arm, every run RIGHT (both phases). Runs that hit Max's weekly limit (2026-11-25 06:20 UTC) or
+copied the broken grade are left out; one top-up run each for bare and the three crosses was made 2026-11-27.
+
+| arm | runs ($, phase 1 + phase 2) | median | vs lean-long | verdict |
+|---|---|---|---|---|
+| syn-focus-brief | 0.452 0.452 0.540 | 0.452 | -7% | TIE (ranges overlap) |
+| lean-long | 0.399 0.484 0.523 | 0.484 | 0 | - |
+| syn-indra-receipts | 0.415 0.528 0.537 | 0.528 | +9% | TIE |
+| syn-delta-brief | 0.442 0.602 0.624 | 0.602 | +24% | TIE, leans costlier (as on haiku: the delta chain adds tokens) |
+| bare | 0.658 0.859 1.141 | 0.859 | +77% | lean-long WINS (every lean-long run under every bare run) |
+
+- RUIN read: none. Every arm keeps the right answer on sonnet; haiku's 15 WRONGs were the broken grade.
+- Verdict, against the pre-registration ("no arm wins"): held. No cross beats lean-long; nothing goes into it.

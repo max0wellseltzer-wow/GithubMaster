@@ -50,6 +50,8 @@ settings, by more than one measure.
 - [Where the cost goes](10-where-the-cost-goes.md): on Max's real transcripts, 10.4% of all cost (25.5% of the last 14 days) was conversations left an hour and written again, with compaction switched off in his settings; `compact.window` turns it on with a window of 300,000, seen live to fire at 271,080.
 - [Every saver saved](23-every-saver-saved.md): every technique from the handoffs and tickets 01-22 in one table, by verdict, with its install command; 34 pieces no command installed are in five new stacks (rhythm, meters, quality, memory-lab, toolbox).
 - [24-lead-helpers-measured](24-lead-helpers-measured.md): lead-helpers does not pay as shipped (-1% vs bare, 0 helpers in 6 runs): moved to experiments/helpers/; several folders -> lean-long (-29%)
+- [TOLL and REPAY](25-toll-and-repay.md): 77 arms on the long task; only the 5-minute cache wins, on runs nobody pauses (lean-short, -27%); not for cloud sessions with a person in them (+17%).
+- [REPAY under compaction](26-repay-under-compaction.md): a task that compacts 5-9 times; compact.indra saves 19%; the read ledger costs (its recall feeds the next compaction).
 
 ## Not yet specified
 

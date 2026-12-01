@@ -41,6 +41,16 @@ sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402   find_piece: a piece by its name, at any depth
 
 
+# The memory pieces sure-quality holds on top of lean-long's (Max, 2026-11-30); order matters: memory.graph needs
+# memory.base's script, and memory.tiers installs memory.indra.
+MEMORY_SET = ["memory.base", "memory.graph", "memory.tiers", "memory.clock", "memory.decay", "memory.changelog",
+              "decide.log", "compact.probe", "memory.fractal"]
+# The checking pieces on top of those (Max, 2026-11-30, quality 40 kind A): a reply's claims are checked at Stop.
+CHECK_SET = ["claims.tests", "claims.files", "review.diff",
+             # Max, 2026-11-30, "build the list that is worth building": the pieces that already did a quality idea
+             "lift.changed", "lift.decider", "tests.lastfail", "memory.errors", "compact.rejected", "memory.recipes",
+             "cache.handoff", "guide.whyline", "tests.near", "deep.check"]
+
 def preset_path(name: str) -> Path:
     """`lean-long` -> loadout/presets/use/lean-long.json. Presets sit in use/ (ways of working) and experiments/<family>/
     (bench arms); a name is the file's stem, unique across both, so the folder never has to be typed."""
@@ -390,7 +400,9 @@ def selftest() -> int:
     # settings. A change to lean-long must reach it too, or the default falls behind as lean-talk once did.
     if "sure-quality" in real and "lean-long" in real:
         sure, long_ = real["sure-quality"], real["lean-long"]
-        bad += ["sure-quality's pieces are not lean-long's: copy lean-long's change into it"] * (sure["pieces"] != long_["pieces"])
+        # 2026-11-30 (Max: all memory pieces in the default): sure-quality is lean-long's pieces, then MEMORY_SET, then CHECK_SET.
+        bad += ["sure-quality's pieces are not lean-long's plus the memory and check sets: copy lean-long's change into it"] * (
+            sure["pieces"] != long_["pieces"] + MEMORY_SET + CHECK_SET)
         bad += ["sure-quality's env is not lean-long's: copy lean-long's change into it"] * (sure["env"] != long_["env"])
         bad += ["sure-quality's settings differ from lean-long's"] * (sure.get("settings") != long_.get("settings"))
     # The five session types (Deep Work report, 2026-11-20) differ only in steps and limits: one list of pieces, one

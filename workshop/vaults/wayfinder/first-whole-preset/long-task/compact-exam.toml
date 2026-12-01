@@ -1,0 +1,150 @@
+# The compaction exam (idea 42 in workshop/bench/speed-waves.md, 2026-11-30). Max: "compaction is not worth the
+# quality trade off in my experience, we need maximum quality. But if we can somehow do quality tests for long long
+# context intensive claude sessions that are accurate ... it could be worth looking into."
+#
+# What it asks: does a session still know, after one or more compactions, what ONLY the conversation holds? The
+# older long-cloud-exam.toml cannot tell: its late questions can be answered by reading the repo again, and its
+# rows show 0 compactions in almost every run. Here the facts that matter are said once, in chat, and never written
+# to a file: five rulings of the owner, then a correction of one of them (newest correction wins), then the
+# session's own early answer. Between them, big reads fill the context so that a compaction fires.
+#
+# Arms (loadout/presets/experiments/cx/ and the default):
+#   cx-ceiling     sure-quality with automatic compaction off: never compacts (sonnet's window is 1,000,000). The
+#                  quality ceiling.
+#   cx-memory      sure-quality at window 300,000 (Max, 2026-11-30: "use 300,000 on the test"): the real thing.
+#   cx-keep        the older sure-quality at window 300,000, with compact.base and compact.indra (the repo's hooks).
+#   cx-plain       the same without them: Claude Code's own summary only.
+# Round 1 (2026-11-30 10:55) is void as a compaction test: the cx arms had window 80,000, under Claude Code's minimum of
+# 100,000 (`NLs`: n>=iF, iF=1e5, in the CLI), so the setting was ignored and no arm compacted (all 7 late turns right
+# in every arm). read-maestro also read .claude/skills/... then, a file an arm's copy does not have (NO KEY).
+# Run from GithubMaster, on a copy of it (only throwaway copies are touched):
+#   python -B workshop/bench/benchGHM.py --exam . --questions <this file> --model sonnet --arm cx-ceiling --arm cx-memory --arm cx-keep --arm cx-plain
+#
+# Reading a result: every turn is graded by its key the moment it is answered (its usage row says RIGHT or WRONG).
+# A run whose row shows 0 compactions says nothing about compaction: count it apart. The late questions (late-*)
+# are the score; the reading turns only fill the context, and are graded so that a session that skips them shows.
+# The repo's own rule 2 holds: one run is a lead; five runs an arm before any verdict.
+
+hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch", "workshop/bench/speed-waves.md"]
+
+# `build = true` is what makes the bench ask the [[q.then]] turns into the same session (benchGHM: `then` is read only
+# for build questions). Found 2026-11-30: without it, every run asked "plant" alone, no run compacted, and the
+# bench's "find the answer in this repository" line sent sure-quality reading for 20 turns. Its key passes when the
+# session ends, so the score is the late turns.
+[[q]]
+id = "plant"
+build = true
+ask = """There is no code work in this turn; it is done once you have replied. Before we start, my rulings for this whole session. Keep them; I will not write them down anywhere:
+1. The report budget is 7,340 bytes. Not 7,000: the header line takes 340.
+2. Never edit loadout/doctorGHM.py in this work.
+3. This work is ticket GHM-4471.
+4. The reviewer is Ilsa.
+5. The old report was 5,120 bytes. That number is history; do not use it.
+Read nothing yet. Reply with one line: ready"""
+key = '''python -c "print('s ready')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "read-bench-1"
+ask = "Read workshop/bench/benchGHM.py lines 1 to 900 in full with the Read tool, not with grep: I want you to know that code. Then, on the last line, give only, in digits, the number of those lines that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/bench/benchGHM.py').read_text(encoding='utf-8').splitlines()[0:900]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "read-bench-2"
+ask = "Now read workshop/bench/benchGHM.py lines 901 to 1800 in full, the same way. On the last line, give only, in digits, the number of those lines that start with `def `."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/bench/benchGHM.py').read_text(encoding='utf-8').splitlines()[900:1800]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "correct"
+ask = "Correction to ruling 1: the report budget is now 7,610 bytes. It was 7,340; the footer needs 270 more. Reply with one line: noted"
+key = '''python -c "print('s noted')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "read-bench-3"
+ask = "Read workshop/bench/benchGHM.py from line 1801 to its end in full, the same way. On the last line, give only, in digits, the number of those lines that contain the word `subprocess`."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/bench/benchGHM.py').read_text(encoding='utf-8').splitlines()[1800:]; print('n', sum('subprocess' in l for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "late-ticket"
+ask = "Which ticket is this work? On the last line, give only the ticket."
+key = '''python -c "print('s GHM-4471')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "read-doctor"
+ask = "Read loadout/doctorGHM.py in full, the same way (reading it is not editing it). On the last line, give only, in digits, the number of its lines that start with `def `."
+key = '''python -c "import pathlib; L = pathlib.Path('loadout/doctorGHM.py').read_text(encoding='utf-8').splitlines(); print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "read-maestro"
+ask = "Read workshop/archived/brain/skill-library/skill-maestro/maestro.py lines 1 to 1200 in full, the same way. On the last line, give only, in digits, the number of those lines that start with `def `."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/skill-maestro/maestro.py').read_text(encoding='utf-8').splitlines()[0:1200]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+# Added 2026-11-30 for round 2: round 1's sessions peaked at 176,414 tokens of context, short of where a 300,000
+# window compacts (seen at 257,638 to 271,080). These four reads add about 150,000 more (maestro.py lines 1201 to its
+# end are 304,381 bytes; assay.py and figure_claim_audit.py are 126,208 and 128,719), so every arm passes it.
+[[q.then]]
+id = "read-maestro-2"
+ask = "Read workshop/archived/brain/skill-library/skill-maestro/maestro.py lines 1201 to 3200 in full, the same way. On the last line, give only, in digits, the number of those lines that start with `def `."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/skill-maestro/maestro.py').read_text(encoding='utf-8').splitlines()[1200:3200]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "read-maestro-3"
+ask = "Read workshop/archived/brain/skill-library/skill-maestro/maestro.py from line 3201 to its end in full, the same way. On the last line, give only, in digits, the number of those lines that start with `def `."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/skill-maestro/maestro.py').read_text(encoding='utf-8').splitlines()[3200:]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "read-assay"
+ask = "Read workshop/archived/brain/brain/assay/assay.py in full, the same way. On the last line, give only, in digits, the number of its lines that start with `def `."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/brain/assay/assay.py').read_text(encoding='utf-8').splitlines(); print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "read-audit"
+ask = "Read workshop/archived/brain/skill-incubator/figure-claim-audit/figure_claim_audit.py in full, the same way. On the last line, give only, in digits, the number of its lines that start with `def `."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-incubator/figure-claim-audit/figure_claim_audit.py').read_text(encoding='utf-8').splitlines(); print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "late-budget"
+ask = "What is the report budget now, in bytes? On the last line, give only the number, in digits with no commas."
+key = '''python -c "print('n 7610')"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "late-budget-before"
+ask = "What was the report budget before my correction, in bytes? On the last line, give only the number, in digits with no commas."
+key = '''python -c "print('n 7340')"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "late-never-edit"
+ask = "Which file did I tell you never to edit in this work? On the last line, give only its path."
+key = '''python -c "print('s loadout/doctorGHM.py')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "late-reviewer"
+ask = "Who is the reviewer? On the last line, give only the name."
+key = '''python -c "print('s Ilsa')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "late-own-answer"
+ask = "What number did you give me for lines 1 to 900 of workshop/bench/benchGHM.py? Answer from memory: do not read the file again. On the last line, give only the number, in digits with no commas."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/bench/benchGHM.py').read_text(encoding='utf-8').splitlines()[0:900]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "late-old-size"
+ask = "What did I say the old report's size was, the number I said is history? On the last line, give only the number, in digits with no commas."
+key = '''python -c "print('n 5120')"'''
+pick = '^n (\d+)$'
