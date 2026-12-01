@@ -307,7 +307,7 @@ The report's five session types are presets in `loadout/presets/experiments/rhyt
 All five fix the same pieces (the `rhythm` stack's, `shutdown.stub+ask` for `shutdown.stub`, plus deny, trim and the cache warning)
 and differ only in their steps and limits, so `presetGHM.py apply <type> .` switches type and leaves nothing behind
 (`presetGHM --selftest` holds them to that). Their limits are starting values, not measured: they move to `use/` after a bench row.
-`briefs.base` (report rank 7) gives start text one owner: it folds every SessionStart hook into `.claude/briefs.json`
+`briefs.base` (report rank 7) gives start text one owner: it folds every SessionStart hook into a `briefs.json` in the workspace's `.claude/`
 and runs them from one hook, stable text first, under one byte budget, and on a resume shows only the parts that
 changed. On a `full` workspace (2026-11-30): a fresh start the same (7.0 KB, under the 9 KB budget); a resume
 2,623 B before, 752 B after, 0 B when nothing changed. It is the one installer that takes other pieces' hooks out of
