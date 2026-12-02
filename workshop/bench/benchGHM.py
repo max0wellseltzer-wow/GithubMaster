@@ -1247,6 +1247,19 @@ def preflight(copy: Path) -> list[str]:
     return [] if done.returncode == 0 else [line for line in done.stdout.splitlines() if line.strip()][-40:]
 
 
+def sheet_of(path: Path, text: str) -> dict:
+    """A sheet as exam, keep and refs read it: its toml, its folder (`_dir`), and the commit its copies are made
+    from, read from base.txt beside it, never from the sheet: the sheet's label is the hash of its text, so pinning
+    it there would start a new round and part its rows from every row before (Max, 2026-12-02). base.txt holds
+    `<sheet file name> = <commit>` lines, `* = <commit>` for every sheet in the folder, `#` comments. None: no base."""
+    sheet = {**tomllib.loads(text), "_dir": str(path.parent)}
+    pins = path.parent / "base.txt"
+    lines = pins.read_text(encoding="utf-8").splitlines() if pins.is_file() else []
+    named = dict(tuple(part.strip() for part in line.split("=", 1)) for line in lines if "=" in line and not line.lstrip().startswith("#"))
+    base = named.get(path.name) or named.get("*")
+    return {**sheet, "base": base} if base else sheet
+
+
 def exam_base(repo: Path, base: str, copy: Path, hidden: set) -> bool:
     """Make `copy` the repo's files as commit `base` has them (git archive), with the `hidden` folders left out and
     a fresh git repo in it (exam commits it). A shallow clone that lacks the commit fetches it once. False, with a
@@ -1297,7 +1310,9 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     With `gate_first`, the arm's commit gate is run on the first copy (preflight) and the exam does not start, exit
     2, when it fails.
 
-    With `base` (a commit), each copy is the repo's files as that commit has them, not as they stand now: a sheet
+    With `base` (a commit; sheet_of reads it from base.txt beside the sheet, so the sheet's own text and its label
+    do not change and its rows pool with the rows before it), each copy is the repo's files as that commit has them,
+    not as they stand now: a sheet
     whose task edits a file (usageGHM.py, for four of them) is not broken by the next change to that file, and its
     reference patches go on fitting. The arm's preset still comes from GithubMaster as it is now: the exam measures
     today's pieces on a fixed task. A base this clone does not have is fetched once; when it still cannot be read,
@@ -2791,7 +2806,12 @@ def base_selftest() -> bool:
             exam(repo, {"_dir": str(repo / "side"), "base": base, "q": [{"id": "b", "build": True, "ask": "x", "key": key}]},
                  "none", record, ask=idle, quiet=True)
             return "| 1/1 right |" in record.read_text(encoding="utf-8").splitlines()[-1]
-        return right(first) and not right("0" * 40)
+        side = Path(tmp) / "sheets"
+        side.mkdir()
+        (side / "base.txt").write_text(f"# pins\n* = {first}\nother.toml = abc\n", encoding="utf-8")
+        read = sheet_of(side / "a.toml", 'q = []')
+        return right(first) and not right("0" * 40) and read.get("base") == first and \
+            sheet_of(side / "other.toml", "")["base"] == "abc" and "base" not in sheet_of(Path(tmp) / "a.toml", "")
 
 
 def render_grid(names: list[str], cells: dict[tuple[str, str], str]) -> list[str]:
@@ -3037,7 +3057,7 @@ def main() -> int:
             if not path.is_file():
                 print(f"REFUSED: not a file: {path}")
                 return 2
-            found = refs(G.parent, {**tomllib.loads(path.read_text(encoding="utf-8")), "_dir": str(path.parent)})
+            found = refs(G.parent, sheet_of(path, path.read_text(encoding="utf-8")))
             faults += [f"{path.name}: {fault}" for fault in found]
             print(f"{path.name}: " + ("the grade fails as committed and passes with its reference" if not found else f"{len(found)} faults"))
         print("\n".join(faults))
@@ -3091,7 +3111,7 @@ def main() -> int:
         if unknown:
             print("REFUSED: no preset named " + ", ".join(unknown), file=sys.stderr)
             return 1
-        loaded = {**tomllib.loads(text), "_dir": str(sheet.parent)}
+        loaded = sheet_of(sheet, text)
         if a.keep:
             held = keep(repo, loaded)
             print("\n".join(held + [f"KEEP {'FAILED' if held else 'OK'} ({sheet.name}: {len(held)} faults)"]))
