@@ -54,6 +54,7 @@ from pathlib import Path
 
 G = Path(__file__).resolve().parent        # loadout/
 STACKS = G / "stacks"                      # where the stack files are
+INSTALL_TIMEOUT = 1800                     # seconds one piece's installer may take (graphify.base maps a repo)
 sys.dont_write_bytecode = True     # it loads other tools, and must leave no cache among the code, even when run without -B
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
@@ -289,7 +290,12 @@ def main(argv: list | None = None, ask=None) -> int:
     if (repo / RECORD).is_file():
         remember(repo, recorded, had_extra, had_without)    # one note, and a true one, even if a piece stops below
     for at, (piece, arguments, _) in enumerate(rows):
-        done = subprocess.run([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *arguments])
+        try:                          # no installer asks anything: one that reads stdin, or never ends, stops here
+            done = subprocess.run([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *arguments],
+                                  stdin=subprocess.DEVNULL, timeout=INSTALL_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            raise SystemExit(f"STOPPED at {piece}: still running after {INSTALL_TIMEOUT} seconds. {at} of "
+                             f"{how_many(len(rows))} installed. Run its install.py yourself to see what it waits for.") from None
         if done.returncode:
             raise SystemExit(f"STOPPED at {piece}: {at} of {how_many(len(rows))} installed. Fix what it says and run "
                              "this again; nothing is installed twice.")

@@ -29,7 +29,8 @@ compacts; a 300,000 window was seen to compact at 271,080, 258,246 and 257,638 t
 a window (autoCompactWindow), 40,000 under the size at which that window compacts ((window - 20,000) x 0.92),
 whichever is lower: the handoff must come first. It is told again each 100,000 tokens later; a conversation that
 shrank by 50,000 (it was compacted) starts over. Before an automatic compaction the note is started by code in any
-case.
+case. When the note's write comes back refused for want of permission (a headless session has nobody to grant it),
+the hook stands down for that session.
 The note is started by code, so nothing the owner asked can be forgotten: every prompt typed, the commits made, the
 files edited (shell writes too, read by kits/hookkit.py; with what the code graph knows of each), values the session
 used more than once, what is left to do and what is uncommitted are taken from the transcript and git, above a line
@@ -302,6 +303,22 @@ def folder(repo: Path) -> Path:
     vaults = sorted(p for p in repo.glob("*/vaults/*handoffs") if p.is_dir()) + sorted(p for p in repo.glob("vaults/*handoffs") if p.is_dir())
     have = [repo / k for k in KNOWN if (repo / k).is_dir()] + vaults + [repo / KNOWN[2]]
     return have[0]
+
+
+def refused(transcript: str, path: str) -> bool:
+    """Whether a write of `path` came back refused for want of permission, in the transcript's last 2 MB. Seen
+    2026-11-30 in a headless exam session (`claude -p`, nobody to answer a prompt): "Claude requested permissions to
+    write to <note>, but you haven't granted it yet", at every hold, so each later hold spent a whole turn on a note
+    that could not be written, and four of its answers were about the note instead of the question."""
+    name = Path(path).name
+    for row in rows(transcript, 2_000_000):
+        for block in ((row.get("message") or {}).get("content") or []) if row.get("type") == "user" else []:
+            if isinstance(block, dict) and block.get("type") == "tool_result" and block.get("is_error"):
+                text = block.get("content")
+                text = text if isinstance(text, str) else json.dumps(text)
+                if name and name in text and re.search(r"permission|haven't granted|denied", text, re.I):
+                    return True
+    return False
 
 
 def said(session: str) -> Path:
@@ -609,11 +626,16 @@ def at_stop(told: dict) -> dict | None:
     """At once, each stop: first the closing check of a note in flight, then the size check."""
     session, repo = str(told.get("session_id") or ""), home(told)
     have = note(session)
+    if have.get("refused"):                 # the note cannot be written here: holding again only costs the turn
+        return None
     upto, size = newest(told.get("transcript_path"))
     if have.get("ended"):
         have = note(session, ended=None)                            # it stopped, so it lives: a resumed session's timer may speak again
     if have.get("file") and have.get("asked") and not have.get("checked"):
         wrong = closing(have)
+        if wrong and refused(told.get("transcript_path"), have["file"]):
+            note(session, refused=True)
+            return None
         lost = "" if wrong or have.get("receipts") else receipts(have, repo)
         if (wrong or lost) and have.get("sent", 0) < 2:
             note(session, sent=have.get("sent", 0) + 1, receipts=True if lost else have.get("receipts"))
@@ -663,7 +685,7 @@ def when_idle(told: dict, wait: int = WAIT, sleep=time.sleep, clock=time.time) -
     session = str(told.get("session_id") or "")
     if wait <= 0 or os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk"):
         return None          # 2026-11-27: a headless run (claude -p, the SDK, the bench) has no one to idle; waiting held it open up to an hour
-    if clock() - note(session).get("spoke", 0) < QUIET:              # this stop is the end of the handoff's own turn
+    if note(session).get("refused") or clock() - note(session).get("spoke", 0) < QUIET:   # refused, or the end of the handoff's own turn
         return None
     beat(session, f"start wait={wait}", fresh=True)
     sleep(min(SETTLE, wait))
@@ -1161,6 +1183,19 @@ def selftest() -> int:
     (tmp / "docs" / "80-sessions" / "handoffs").mkdir(parents=True, exist_ok=True)
     bad += ["the repo's own handoff folder was not used"] * ("docs/80-sessions/handoffs/" not in ask(told, "x"))
     said(name).unlink(missing_ok=True)
+    told = fresh(name, asked, row("a", SIZE + 5))         # from #134: a hold whose note the session may not write stands down
+    at_stop(told)
+    file = note(name).get("file", "")
+    denied = json.dumps({"type": "user", "uuid": "d", "message": {"content": [{"type": "tool_result", "is_error": True,
+        "content": f"Claude requested permissions to write to {file}, but you haven't granted it yet."}]}}) + "\n"
+    Path(told["transcript_path"]).write_text(row("a", SIZE + 5) + denied + row("e", SIZE + AGAIN + 5), encoding="utf-8")
+    bad += ["a note refused for permission was never written (the test did not hold)"] * (not file)
+    bad += ["a note refused for permission was sent back"] * (at_stop(told) is not None)
+    note(name, spoke=0)
+    bad += ["it held again after its note was refused"] * (at_stop(told) is not None)
+    bad += ["the idle timer spoke after its note was refused"] * (when_idle(told, 60, lambda s: None) is not None)
+    said(name).unlink(missing_ok=True)
+    told = fresh(name, asked, row("a", 300000))
     os.environ["GHM_HANDOFF_DIR"] = "vault/perm handoffs"
     ask(told, "x")       # a relative folder is the repo's, whatever folder the hook runs in
     bad += ["a relative GHM_HANDOFF_DIR was not read from the repo"] * (not list((tmp / "vault" / "perm handoffs").glob("*.md")))

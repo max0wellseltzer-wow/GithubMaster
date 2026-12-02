@@ -44,6 +44,7 @@ or a project's folders and files) is the workspace's own and stays.
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import secrets
@@ -133,9 +134,21 @@ def tool(name: str) -> Path:
     return home() / "loadout" / name
 
 
-def run_tool(name: str, *args: str) -> int:
-    """Run a tool of home's as its own program, the way a person would type it, and hand back its exit code."""
-    return subprocess.run([sys.executable, "-B", str(tool(name)), *args]).returncode
+def run_tool(name: str, *args: str, alone: bool = False) -> int:
+    """Run a tool of home's as its own program, the way a person would type it, and hand back its exit code.
+    alone: nobody is there to answer, so the tool gets no stdin and an hour at most; one that waits stops loudly."""
+    if not alone:
+        return subprocess.run([sys.executable, "-B", str(tool(name)), *args]).returncode
+    try:
+        return subprocess.run([sys.executable, "-B", str(tool(name)), *args], stdin=subprocess.DEVNULL,
+                              timeout=ALONE_TIMEOUT).returncode
+    except subprocess.TimeoutExpired:
+        raise SystemExit(f"STOPPED: {name} {' '.join(args)} was still running after {ALONE_TIMEOUT} seconds with "
+                         "nobody to answer it. Run it yourself to see what it waits for.") from None
+
+
+ALONE_TIMEOUT = 3600      # seconds a tool run with nobody there may take (a stack's installers, graphify's first map)
+GIT_TIMEOUT = 120         # seconds a local git command may take
 
 
 # ---------------------------------------------------------------- the workspaces this PC knows
@@ -263,7 +276,9 @@ def pick(question: str, options: list[tuple[str, str]], default: int = 1) -> str
 
 def init(argv: list) -> int:
     """Asks what applyGHM and the starts need, one plain question at a time, says what it will do, then does it.
-    Every question has a flag, so a script or CI gives the answers instead (--yes skips the last question)."""
+    Every question has a flag, so a script or CI gives the answers instead. A folder and --yes ask nothing, even at
+    a terminal: the flags are the answers and the rest take their defaults (2026-12-01: question 6 was still asked,
+    unseen, at Max's console, and `ghmGHM.py --selftest` waited for it for ever)."""
     ap = argparse.ArgumentParser(prog="ghm init", description="Set up a folder for Claude sessions, step by step.")
     ap.add_argument("folder", nargs="?", type=Path)
     ap.add_argument("--kind", choices=[*KINDS, "existing"])
@@ -274,7 +289,7 @@ def init(argv: list) -> int:
     ap.add_argument("--yes", action="store_true")
     given = ap.parse_args(argv)
     apply = own_tools()[0]
-    asking = sys.stdin is not None and sys.stdin.isatty()
+    asking = sys.stdin is not None and sys.stdin.isatty() and not (given.folder and given.yes)
     if not asking and not (given.folder and given.yes):
         raise SystemExit('REFUSED: nobody is at a terminal to answer. Give the answers instead, for example:\n'
                          '  ghm init <folder> --kind seed --purpose "<one sentence>" --stack knowing --yes')
@@ -314,15 +329,15 @@ def init(argv: list) -> int:
     if name:
         apply.settings_merge.name_owner(name)
     if kind != "existing":
-        code = run_tool(KINDS[kind], str(folder), "--purpose", purpose)
+        code = run_tool(KINDS[kind], str(folder), "--purpose", purpose, alone=not asking)
         if code:
             return code
     if stack:
-        code = run_tool("applyGHM.py", str(folder), stack, *(["--install-tools"] if tools else []))
+        code = run_tool("applyGHM.py", str(folder), stack, *(["--install-tools"] if tools else []), alone=not asking)
         if code:
             return code
     elif tools and has_ghm(folder):
-        run_tool("readyGHM.py", str(folder), "--install-tools")
+        run_tool("readyGHM.py", str(folder), "--install-tools", alone=not asking)
     track(folder)
     print(f"Done. Next: open {folder} in Claude Code. Check it any time with: ghm doctor {folder}")
     return 0
@@ -394,7 +409,7 @@ def stand_ins(folder: Path) -> str:
 def rehearse(repo: Path, folder: Path) -> str:
     """Apply what the workspace recorded to an empty folder, so what GithubMaster writes there is known exactly.
     Returns what a step that stopped said, '' when none did."""
-    subprocess.run(["git", "init", "-q", str(folder)], capture_output=True)
+    subprocess.run(["git", "init", "-q", str(folder)], capture_output=True, stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
     said, steps = [], []
     if (repo / "config" / "stack.txt").is_file():
         (folder / "config").mkdir(parents=True, exist_ok=True)
@@ -406,8 +421,12 @@ def rehearse(repo: Path, folder: Path) -> str:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as bin_dir:
         env = {**os.environ, "PATH": stand_ins(Path(bin_dir))}
         for step in steps:
-            done = subprocess.run([sys.executable, "-B", *step], capture_output=True, text=True, encoding="utf-8",
-                                  errors="replace", stdin=subprocess.DEVNULL, env=env)
+            try:
+                done = subprocess.run([sys.executable, "-B", *step], capture_output=True, text=True, encoding="utf-8",
+                                      errors="replace", stdin=subprocess.DEVNULL, env=env, timeout=ALONE_TIMEOUT)
+            except subprocess.TimeoutExpired:
+                said.append(f"{Path(step[0]).name} was still running after {ALONE_TIMEOUT} seconds and was stopped")
+                continue
             if done.returncode:
                 said.append((done.stdout + done.stderr)[-400:])
     return "\n".join(said)
@@ -491,7 +510,7 @@ def take_out(repo: Path, really: bool) -> int:
         settings_written = {name: read_json(folder / name) for name in (".claude/settings.json", ".claude/settings.local.json")}
         mcp_written = read_json(folder / ".mcp.json").get("mcpServers", {})
         hooks_path = subprocess.run(["git", "-C", str(folder), "config", "--get", "core.hooksPath"], capture_output=True,
-                                    text=True).stdout.strip()
+                                    text=True, stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT).stdout.strip()
     delete, edit, kept, changes = [], {}, [], []
     for rel, content in sorted(written.items()):
         path = repo / rel
@@ -538,8 +557,9 @@ def take_out(repo: Path, really: bool) -> int:
     for path, text in edit.items():
         path.write_text(text, encoding="utf-8")
     if hooks_path and subprocess.run(["git", "-C", str(repo), "config", "--get", "core.hooksPath"], capture_output=True,
-                                     text=True).stdout.strip() == hooks_path:
-        subprocess.run(["git", "-C", str(repo), "config", "--unset", "core.hooksPath"])
+                                     text=True, stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT).stdout.strip() == hooks_path:
+        subprocess.run(["git", "-C", str(repo), "config", "--unset", "core.hooksPath"], stdin=subprocess.DEVNULL,
+                       timeout=GIT_TIMEOUT)
     for path in sorted({p.parent for p in delete}, key=lambda p: len(p.parts), reverse=True):
         while path != repo and path.is_dir() and not any(path.iterdir()):
             path.rmdir()
@@ -829,6 +849,20 @@ def main(argv: list | None = None) -> int:
     raise SystemExit(f"REFUSED: {word!r} is not a ghm command. `ghm help` lists them.")
 
 
+class AtATerminal(io.StringIO):
+    """A stdin that says it is a terminal and fails loudly when read: the selftest's person who never answers."""
+    class Asked(Exception):
+        pass
+
+    def isatty(self) -> bool:
+        return True
+
+    def readline(self, *_) -> str:
+        raise self.Asked("something read stdin")
+
+    read = readline
+
+
 def selftest() -> int:
     """In a throwaway data folder: a clone is its own home; the api answers; init with its flags puts a stack on a
     folder and tracks it; uninstall without --yes changes nothing; with --yes it takes out the stack's hooks and record,
@@ -854,12 +888,20 @@ def selftest() -> int:
                 problems.append("api programs did not list git")
             repo = Path(tmp) / "ws"
             repo.mkdir()
-            subprocess.run(["git", "init", "-q", str(repo)], capture_output=True)
+            subprocess.run(["git", "init", "-q", str(repo)], capture_output=True, stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
             # lean's rtk.base refuses without rtk on PATH: a PC or CI runner without it gets stand_ins
             path_before = os.environ.get("PATH", "")
             os.environ["PATH"] = stand_ins(Path(tmp) / "bin")
-            with contextlib.redirect_stdout(io.StringIO()):
-                code = init([str(repo), "--kind", "existing", "--stack", "lean", "--yes"])
+            # at a terminal, as on Max's PC: a folder and --yes must ask nothing (a question here once waited for ever)
+            stdin_before, sys.stdin = sys.stdin, AtATerminal()
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    code = init([str(repo), "--kind", "existing", "--stack", "lean", "--yes"])
+            except AtATerminal.Asked as asked:
+                code = 1
+                problems.append(f"init with a folder and --yes asked a question at a terminal: {asked}")
+            finally:
+                sys.stdin = stdin_before
             os.environ["PATH"] = path_before
             if code or repo.resolve() not in tracked() or not (repo / ".claude" / "settings.json").is_file():
                 problems.append("init --kind existing --stack lean --yes did not apply the stack and track the folder")

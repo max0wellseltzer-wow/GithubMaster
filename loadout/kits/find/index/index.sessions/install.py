@@ -16,7 +16,6 @@ test and needs a paid session pair (see ticket 33).
 """
 
 import json
-import re
 import shutil
 import subprocess
 import sys
@@ -86,10 +85,11 @@ def selftest() -> int:
     if real:
         ran = cli("check", str(real[-1]))
         note = "real transcript: " + ran.stdout.strip()
-        asked = re.search(r"\d+ of (\d+) lines", ran.stdout)
-        young = bool(asked) and int(asked.group(1)) < 20 and not ran.stderr.strip()   # under 20 usable lines: too young to check
-        note += " (too short to check)" * young
-        bad += [f"the floor failed on a real transcript: {ran.stdout.strip()!r} {ran.stderr[-100:]!r}"] * (ran.returncode != 0 and not young)
+        asked = ran.stdout.split(" lines seen")[0].split(" of ")[-1]
+        if ran.returncode != 0 and asked.isdigit() and int(asked) < 20:     # a young machine: too short to grade
+            note = f"real transcript too short to grade ({asked} usable lines, 20 needed)"
+        else:
+            bad += [f"the floor failed on a real transcript: {ran.stdout.strip()!r} {ran.stderr[-100:]!r}"] * (ran.returncode != 0)
     for item in bad:
         print("  " + item)
     print("INDEX SESSIONS FAILED" if bad else f"INDEX SESSIONS OK (made-up talk of 40 turns, decoy dropped, 20 of 20; {note})")
