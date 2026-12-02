@@ -214,10 +214,12 @@ def unshared(groups: list, have: set) -> list:
     return out
 
 
-def compacts_at(window: int, pct: int = 92) -> int:
-    """The size a window compacts at: (window - 20,000) x 0.92, or x PCT with CLAUDE_AUTOCOMPACT_PCT_OVERRIDE under 92.
-    Seen live 2026-11-24 (2.1.331): 300,000 -> 257,600; 400,000 -> 349,600; 300,000 with PCT 70 -> 196,000."""
-    return (window - 20000) * min(pct, 92) // 100
+def compacts_at(window: int, pct: int | None = None) -> int:
+    """The size a window compacts at, the CLI's own rule (the same one doctorGHM.py uses): the window less 20,000, then
+    13,000 under that, or that times CLAUDE_AUTOCOMPACT_PCT_OVERRIDE where it is lower. Read off the CLI's
+    autocompact_state event 2026-11-28 (2.1.332): 100,000 -> 67,000; 300,000 -> 267,000, at 92% 257,600, at 70% 196,000."""
+    whole = window - 20000
+    return whole - 13000 if pct is None else min(whole - 13000, whole * pct // 100)
 
 
 def handoff_first(preset: dict) -> str:
@@ -230,7 +232,8 @@ def handoff_first(preset: dict) -> str:
     if "cache.handoff" not in names or not window or on is False:
         return ""
     env = preset.get("env", {})
-    at = compacts_at(int(window), int(env.get("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", 92)))
+    pct = str(env.get("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", ""))
+    at = compacts_at(int(window), int(pct) if pct.isdigit() else None)
     size = min(int(env.get("GHM_HANDOFF_SIZE", 290000)), at - 40000)
     return "" if size > 0 else f"window {window} compacts at {at:,}: no room for the handoff 40,000 under it, compaction comes first"
 
@@ -518,9 +521,9 @@ def selftest() -> int:
                                    {"needs": "hand:type a skill", "how": "/x"}]}, repo, home)
     bad += ["`outside` judged a plugin or a step by hand wrongly: " + "; ".join(checked)] * (
         [line.split()[1] for line in checked] != ["ok", "MISSING", "BY"] or not checked[1].endswith("turn it on"))
-    bad += ["compacts_at() is not the threshold seen live"] * ([compacts_at(300000), compacts_at(400000), compacts_at(300000, 70)]
-                                                               != [257600, 349600, 196000])
-    clash = {"pieces": ["cache.handoff"], "settings": {"autoCompactWindow": 60000}, "env": {}}   # compacts at 36,800
+    bad += ["compacts_at() is not the threshold seen live"] * ([compacts_at(100000), compacts_at(300000), compacts_at(300000, 92), compacts_at(300000, 70)]
+                                                               != [67000, 267000, 257600, 196000])
+    clash = {"pieces": ["cache.handoff"], "settings": {"autoCompactWindow": 60000}, "env": {}}   # compacts at 27,000
     bad += ["a window of 60000 with cache.handoff was not called a clash"] * (not handoff_first(clash))
     bad += ["a window of 300000 with cache.handoff was called a clash (the handoff moves to 217,600)"] * bool(
         handoff_first({**clash, "settings": {"autoCompactWindow": 300000}}))

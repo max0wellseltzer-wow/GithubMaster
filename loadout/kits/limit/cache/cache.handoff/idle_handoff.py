@@ -580,7 +580,7 @@ def passed(told: dict, have: dict, upto: str) -> None:
     """A note passed the closing check: mark it finished, name it in the pointer, list it."""
     repo, session, path = home(told), str(told.get("session_id") or ""), Path(have["file"])
     try:
-        head, mark, rest = path.read_text(encoding="utf-8", errors="replace", newline="").partition("## By code")
+        head, mark, rest = path.read_bytes().decode("utf-8", "replace").partition("## By code")   # bytes: line ends kept, and read_text(newline=) is 3.13 only
         path.write_bytes((head.replace('status: "started"', 'status: "finished"', 1) + mark + rest).encode("utf-8", "replace"))
     except OSError:
         pass
