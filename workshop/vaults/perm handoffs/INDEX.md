@@ -2,7 +2,7 @@
 
 Rewritten whole by cache.handoff each time a note is started or finished: not to be edited.
 
-- 2026-12-02 [(a title to write)](<2026-12-02_065240_30078c92_handoff.md>), started, branch claude/festive-pascal-q7zel7, 217807 tokens
+- 2026-12-02 [session finished: three waves built, PR 53 closed, work carried in PR 110, one fix handed over](<2026-12-02_065240_30078c92_handoff.md>), finished, branch claude/festive-pascal-q7zel7, 217807 tokens
 - 2026-11-28 [still waiting on waves 2 and 3, counts refreshed](<2026-11-28_1525_30078c92_handoff.md>), branch claude/festive-pascal-q7zel7
 - 2026-11-28 [wave 1 merged except the gate package (waits on Max), waves 2 and 3 running](<2026-11-28_1412_30078c92_handoff.md>), branch claude/festive-pascal-q7zel7
 - 2026-11-28 [wave 1 built, 10 of 19 packages merged onto master, 10 more being rebased, waves 2 and 3 not started](<2026-11-28_1231_30078c92_handoff.md>), branch claude/festive-pascal-q7zel7
