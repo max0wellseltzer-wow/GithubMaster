@@ -103,7 +103,14 @@ def write(path: Path, new: list[list[str]]) -> int:
                 fresh.append(row)
         temp = path.with_suffix(".tmp")
         temp.write_text(render(rows + fresh), encoding="utf-8", newline="\n")
-        os.replace(temp, path)
+        for attempt in range(40):                         # Windows: a reader holding the log open blocks the swap
+            try:
+                os.replace(temp, path)
+                break
+            except PermissionError:
+                if attempt == 39:
+                    raise
+                time.sleep(0.05)
         return len(fresh)
     finally:
         lock.unlink(missing_ok=True)
