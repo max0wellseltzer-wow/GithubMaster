@@ -67,6 +67,7 @@ settings, by more than one measure.
 - [TOLL and REPAY](25-toll-and-repay.md): 77 arms on the long task; only the 5-minute cache wins, on runs nobody pauses (lean-short, -27%); not for cloud sessions with a person in them (+17%).
 - [REPAY under compaction](26-repay-under-compaction.md): a task that compacts 5-9 times; compact.indra saves 19%; the read ledger costs (its recall feeds the next compaction).
 
+## Not yet specified
 
 - Cycles of creation and destruction: sessions in parallel worktrees that build, attack, cut and cultivate a
   preset, and how a cycle decides what survives.
