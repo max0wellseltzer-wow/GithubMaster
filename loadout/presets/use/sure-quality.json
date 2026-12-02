@@ -43,7 +43,8 @@
     "cache.handoff",
     "guide.whyline",
     "tests.near",
-    "deep.check"
+    "deep.check",
+    "caveman.steps"
   ],
   "env": {
     "BASH_MAX_OUTPUT_LENGTH": "12000",
@@ -100,7 +101,8 @@
     "cache.handoff": "in the quality set (see 'quality set'): Max's ruling, not measured alone (no bench arm without it): held by judgment.",
     "guide.whyline": "in the quality set (see 'quality set'): Max's ruling, not measured alone (no bench arm without it): held by judgment.",
     "tests.near": "in the quality set (see 'quality set'): Max's ruling, not measured alone (no bench arm without it): held by judgment.",
-    "deep.check": "in the quality set (see 'quality set'): Max's ruling, not measured alone (no bench arm without it): held by judgment."
+    "deep.check": "in the quality set (see 'quality set'): Max's ruling, not measured alone (no bench arm without it): held by judgment.",
+    "caveman.steps": "2026-12-02: lean-talk, the only preset with it, went to the archive. A prompt that asks how gets numbered literal steps, and what only the person can do goes under YOUR TURN (a person asking \"how do I save it\" four times got file paths, 2026-11-29). About 60 tokens at start, about 55 only on a prompt that asks how. Not measured on the bench"
   },
   "workflow": [
     "PRESET sure-quality (lean-long + quality)",

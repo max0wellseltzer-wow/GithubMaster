@@ -60,7 +60,10 @@ MEMORY_SET = ["memory.base", "memory.graph", "memory.tiers", "memory.clock", "me
 CHECK_SET = ["claims.tests", "claims.files", "review.diff",
              # Max, 2026-11-30, "build the list that is worth building": the pieces that already did a quality idea
              "lift.changed", "lift.decider", "tests.lastfail", "memory.errors", "compact.rejected", "memory.recipes",
-             "cache.handoff", "guide.whyline", "tests.near", "deep.check"]
+             "cache.handoff", "guide.whyline", "tests.near", "deep.check",
+             # 2026-12-02: lean-talk, the one preset holding it, went to the archive; a prompt asking how still
+             # gets numbered steps, and what only the person can do goes under YOUR TURN
+             "caveman.steps"]
 
 def preset_path(name: str) -> Path:
     """`lean-long` -> loadout/presets/use/lean-long.json. Presets sit in use/ (ways of working) and experiments/<family>/
