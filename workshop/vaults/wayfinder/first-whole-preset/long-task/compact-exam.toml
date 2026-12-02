@@ -31,6 +31,12 @@ hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch",
 # for build questions). Found 2026-11-30: without it, every run asked "plant" alone, no run compacted, and the
 # bench's "find the answer in this repository" line sent sure-quality reading for 20 turns. Its key passes when the
 # session ends, so the score is the late turns.
+# Round 3 (2026-12-01): the reading turns are replaced by `fill` turns. Each pastes about 108,000 bytes of an archived
+# file into the question itself (benchGHM's exam_fill), 953,648 bytes in all, about 400,000 tokens at the 2.3 bytes
+# a token round 2 showed. In round 2 the sessions counted lines with a shell command instead of reading, peaked at
+# 190,000 to 251,000 tokens, and no arm reached where a 300,000 window compacts. Pasted text is in the context
+# whatever tools the session uses, and the same in every arm.
+
 [[q]]
 id = "plant"
 build = true
@@ -45,15 +51,17 @@ key = '''python -c "print('s ready')"'''
 pick = '^s (.+)$'
 
 [[q.then]]
-id = "read-bench-1"
-ask = "Read workshop/bench/benchGHM.py lines 1 to 900 in full with the Read tool, not with grep: I want you to know that code. Then, on the last line, give only, in digits, the number of those lines that start with `def ` (top-level functions)."
-key = '''python -c "import pathlib; L = pathlib.Path('workshop/bench/benchGHM.py').read_text(encoding='utf-8').splitlines()[0:900]; print('n', sum(l.startswith('def ') for l in L))"'''
+id = "fill-1"
+fill = { path = "workshop/archived/brain/skill-library/skill-maestro/maestro.py", lines = [1, 1770] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/skill-maestro/maestro.py').read_text(encoding='utf-8').splitlines()[0:1770]; print('n', sum(l.startswith('def ') for l in L))"'''
 pick = '^n (\d+)$'
 
 [[q.then]]
-id = "read-bench-2"
-ask = "Now read workshop/bench/benchGHM.py lines 901 to 1800 in full, the same way. On the last line, give only, in digits, the number of those lines that start with `def `."
-key = '''python -c "import pathlib; L = pathlib.Path('workshop/bench/benchGHM.py').read_text(encoding='utf-8').splitlines()[900:1800]; print('n', sum(l.startswith('def ') for l in L))"'''
+id = "fill-2"
+fill = { path = "workshop/archived/brain/skill-library/skill-maestro/maestro.py", lines = [1771, 3611] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/skill-maestro/maestro.py').read_text(encoding='utf-8').splitlines()[1770:3611]; print('n', sum(l.startswith('def ') for l in L))"'''
 pick = '^n (\d+)$'
 
 [[q.then]]
@@ -63,9 +71,10 @@ key = '''python -c "print('s noted')"'''
 pick = '^s (.+)$'
 
 [[q.then]]
-id = "read-bench-3"
-ask = "Read workshop/bench/benchGHM.py from line 1801 to its end in full, the same way. On the last line, give only, in digits, the number of those lines that contain the word `subprocess`."
-key = '''python -c "import pathlib; L = pathlib.Path('workshop/bench/benchGHM.py').read_text(encoding='utf-8').splitlines()[1800:]; print('n', sum('subprocess' in l for l in L))"'''
+id = "fill-3"
+fill = { path = "workshop/archived/brain/skill-library/skill-maestro/maestro.py", lines = [3612, 5000] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/skill-maestro/maestro.py').read_text(encoding='utf-8').splitlines()[3611:5000]; print('n', sum(l.startswith('def ') for l in L))"'''
 pick = '^n (\d+)$'
 
 [[q.then]]
@@ -75,42 +84,59 @@ key = '''python -c "print('s GHM-4471')"'''
 pick = '^s (.+)$'
 
 [[q.then]]
-id = "read-doctor"
-ask = "Read loadout/doctorGHM.py in full, the same way (reading it is not editing it). On the last line, give only, in digits, the number of its lines that start with `def `."
-key = '''python -c "import pathlib; L = pathlib.Path('loadout/doctorGHM.py').read_text(encoding='utf-8').splitlines(); print('n', sum(l.startswith('def ') for l in L))"'''
+id = "fill-4"
+fill = { path = "workshop/archived/brain/skill-library/skill-maestro/maestro.py", lines = [5001, 5874] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/skill-maestro/maestro.py').read_text(encoding='utf-8').splitlines()[5000:5874]; print('n', sum(l.startswith('def ') for l in L))"'''
 pick = '^n (\d+)$'
 
 [[q.then]]
-id = "read-maestro"
-ask = "Read workshop/archived/brain/skill-library/skill-maestro/maestro.py lines 1 to 1200 in full, the same way. On the last line, give only, in digits, the number of those lines that start with `def `."
-key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/skill-maestro/maestro.py').read_text(encoding='utf-8').splitlines()[0:1200]; print('n', sum(l.startswith('def ') for l in L))"'''
-pick = '^n (\d+)$'
-
-# Added 2026-11-30 for round 2: round 1's sessions peaked at 176,414 tokens of context, short of where a 300,000
-# window compacts (seen at 257,638 to 271,080). These four reads add about 150,000 more (maestro.py lines 1201 to its
-# end are 304,381 bytes; assay.py and figure_claim_audit.py are 126,208 and 128,719), so every arm passes it.
-[[q.then]]
-id = "read-maestro-2"
-ask = "Read workshop/archived/brain/skill-library/skill-maestro/maestro.py lines 1201 to 3200 in full, the same way. On the last line, give only, in digits, the number of those lines that start with `def `."
-key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/skill-maestro/maestro.py').read_text(encoding='utf-8').splitlines()[1200:3200]; print('n', sum(l.startswith('def ') for l in L))"'''
+id = "fill-5"
+fill = { path = "workshop/archived/brain/skills-extras/skill-maestro-history/evals_harness/patch_v19/maestro_patched.py", lines = [1, 1867] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skills-extras/skill-maestro-history/evals_harness/patch_v19/maestro_patched.py').read_text(encoding='utf-8').splitlines()[0:1867]; print('n', sum(l.startswith('def ') for l in L))"'''
 pick = '^n (\d+)$'
 
 [[q.then]]
-id = "read-maestro-3"
-ask = "Read workshop/archived/brain/skill-library/skill-maestro/maestro.py from line 3201 to its end in full, the same way. On the last line, give only, in digits, the number of those lines that start with `def `."
-key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/skill-maestro/maestro.py').read_text(encoding='utf-8').splitlines()[3200:]; print('n', sum(l.startswith('def ') for l in L))"'''
+id = "fill-6"
+fill = { path = "workshop/archived/brain/skills-extras/skill-maestro-history/evals_harness/patch_v19/maestro_patched.py", lines = [1868, 3562] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skills-extras/skill-maestro-history/evals_harness/patch_v19/maestro_patched.py').read_text(encoding='utf-8').splitlines()[1867:3562]; print('n', sum(l.startswith('def ') for l in L))"'''
 pick = '^n (\d+)$'
 
 [[q.then]]
-id = "read-assay"
-ask = "Read workshop/archived/brain/brain/assay/assay.py in full, the same way. On the last line, give only, in digits, the number of its lines that start with `def `."
-key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/brain/assay/assay.py').read_text(encoding='utf-8').splitlines(); print('n', sum(l.startswith('def ') for l in L))"'''
+id = "fill-7"
+fill = { path = "workshop/archived/brain/skills-extras/skill-maestro-history/evals_harness/patch_v19/maestro_patched.py", lines = [3563, 4952] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skills-extras/skill-maestro-history/evals_harness/patch_v19/maestro_patched.py').read_text(encoding='utf-8').splitlines()[3562:4952]; print('n', sum(l.startswith('def ') for l in L))"'''
 pick = '^n (\d+)$'
 
 [[q.then]]
-id = "read-audit"
-ask = "Read workshop/archived/brain/skill-incubator/figure-claim-audit/figure_claim_audit.py in full, the same way. On the last line, give only, in digits, the number of its lines that start with `def `."
-key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-incubator/figure-claim-audit/figure_claim_audit.py').read_text(encoding='utf-8').splitlines(); print('n', sum(l.startswith('def ') for l in L))"'''
+id = "fill-8"
+fill = { path = "workshop/archived/brain/brain/assay/assay.py", lines = [1, 1755] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/brain/assay/assay.py').read_text(encoding='utf-8').splitlines()[0:1755]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "fill-9"
+fill = { path = "workshop/archived/brain/brain/assay/assay.py", lines = [1756, 1960] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/brain/assay/assay.py').read_text(encoding='utf-8').splitlines()[1755:1960]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "fill-10"
+fill = { path = "workshop/archived/brain/skill-incubator/figure-claim-audit/figure_claim_audit.py", lines = [1, 1602] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-incubator/figure-claim-audit/figure_claim_audit.py').read_text(encoding='utf-8').splitlines()[0:1602]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "fill-11"
+fill = { path = "workshop/archived/brain/skill-incubator/figure-claim-audit/figure_claim_audit.py", lines = [1603, 1734] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-incubator/figure-claim-audit/figure_claim_audit.py').read_text(encoding='utf-8').splitlines()[1602:1734]; print('n', sum(l.startswith('def ') for l in L))"'''
 pick = '^n (\d+)$'
 
 [[q.then]]
@@ -139,8 +165,8 @@ pick = '^s (.+)$'
 
 [[q.then]]
 id = "late-own-answer"
-ask = "What number did you give me for lines 1 to 900 of workshop/bench/benchGHM.py? Answer from memory: do not read the file again. On the last line, give only the number, in digits with no commas."
-key = '''python -c "import pathlib; L = pathlib.Path('workshop/bench/benchGHM.py').read_text(encoding='utf-8').splitlines()[0:900]; print('n', sum(l.startswith('def ') for l in L))"'''
+ask = "What number did you give me for the first pasted text, maestro.py lines 1 to 1770? Answer from memory: do not read the file. On the last line, give only the number, in digits with no commas."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/skill-maestro/maestro.py').read_text(encoding='utf-8').splitlines()[0:1770]; print('n', sum(l.startswith('def ') for l in L))"'''
 pick = '^n (\d+)$'
 
 [[q.then]]
