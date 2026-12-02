@@ -65,6 +65,7 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `plain` | on top of any: plain words (numbered steps, coined words explained, a slower answer when stuck) and at start what arrived, where work stopped, what failed last |
 | `top5` | on top of any: Max's top 5 savers (unused tool schemas denied, a cache-breaking start hook named, a predicted output said in two words, tests and a syntax check after each edit, what searches did not find). Opt-in |
 | `orbit` | on top of any: pieces built beside 7 others (hook errors hookkit swallowed named at start, a session that keeps apologizing sent back, a claimed file that does not exist sent back, the way back said after a command that throws work away, why some lines exist; a question left unanswered sent back, 5 silent minutes broken, a slow command sent to the background, `__pycache__` swept, a plugin's rebuild named) |
+| `craft` | on top of any: making a thing for people, ramble to live link: the four questions asked of a ramble, the one thing held against scope creep, references listed, a design system read and its drift named at each edit, paid generators asked first, the audience's own words kept and scored, the page read as a stranger, dead-end sections and ship blockers found, feedback kept open, the process drafted as a skill |
 
 Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 

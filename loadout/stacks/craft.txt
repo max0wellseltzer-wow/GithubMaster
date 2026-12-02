@@ -1,0 +1,19 @@
+# Making a thing for people (a site, an app, a page, a course), from a ramble to a live link and a skill, to stack
+# on any other stack. Max's notes of 2026-12-02 (a video on shipping with Claude Code) in order: ramble and answer
+# the four questions (goal.four); hold the one thing and name scope creep (scope.onething); design from references
+# (firstlook.refs) into a system that does not drift (index.design, watch.design); ask before paid generators
+# (budget.spend); keep the audience's own words and score copy against them (decide.voice); read the page as a
+# stranger, find sections that lead nowhere, check it ships (deep.stranger, deep.cta, deep.ship); log what people
+# say after it ships (decide.feedback); turn the process into a skill (recipe.skill). No saving measured as a stack.
+kits/limit/goal/goal.four
+kits/limit/scope/scope.onething
+kits/find/firstlook/firstlook.refs
+kits/find/index/index.design
+kits/watch/watch/watch.design
+kits/limit/budget/budget.spend
+kits/remember/decide/decide.voice
+kits/test/deep/deep.stranger
+kits/test/deep/deep.cta
+kits/test/deep/deep.ship
+kits/remember/decide/decide.feedback
+kits/remember/recipe/recipe.skill
