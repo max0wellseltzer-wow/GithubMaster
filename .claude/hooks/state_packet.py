@@ -621,7 +621,7 @@ def selftest() -> int:
     marked = json.loads((saved.parent / POINTER).read_text(encoding="utf-8"))
     bad += ["the pointer was not marked offered_to the new session"] * (marked.get("offered_to") != "new2" or set(marked) != {
         "session", "file", "repo", "finished", "at", "offered_to"})
-    elsewhere = Path(tempfile.mkdtemp())
+    elsewhere = Path(tempfile.mkdtemp()).resolve()
     (elsewhere / mine.name).write_text(mine.read_text(encoding="utf-8").replace("rsi landed", "rsi in the vault"), encoding="utf-8")
     (saved.parent / POINTER).unlink()
     os.environ["GHM_HANDOFF_DIR"] = str(elsewhere)
@@ -671,7 +671,7 @@ def selftest() -> int:
     bad += ["a handoff in scratch/ was not named"] * ("scratch/handoff.md ; read it first" not in packet(repo, str(log)))
     if told_dir is not None:
         os.environ["GHM_HANDOFF_DIR"] = told_dir
-    top = Path(tempfile.mkdtemp())                        # a folder of repos (a multi-repo session's folder)
+    top = Path(tempfile.mkdtemp()).resolve()              # a folder of repos (a multi-repo session's folder)
     subprocess.run(["git", "init", "-q", str(top)], capture_output=True)
     shutil.move(str(repo), str(top / "one"))
     many = packet(top)

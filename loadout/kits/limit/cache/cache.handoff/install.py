@@ -140,7 +140,7 @@ def install(repo: Path, handoffs: str = "", commands: bool = False, cold: bool =
 
 def selftest() -> int:
     import tempfile
-    bad, tmp = [], Path(tempfile.mkdtemp())
+    bad, tmp = [], Path(tempfile.mkdtemp()).resolve()   # Windows: the 8.3 short name otherwise
     home = tmp / "home"
     home.mkdir()
     # Windows reads the home folder from USERPROFILE, never HOME (Path.home, expanduser): set both, or the

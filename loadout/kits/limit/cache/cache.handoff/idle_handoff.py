@@ -388,10 +388,14 @@ def graph_lines(repo: Path, edited: list) -> list[str]:
     there is no graph. GHM_HANDOFF_LINKS=wiki writes each path as [[path]] for an Obsidian vault."""
     inside, outside = [], 0
     for name in edited:
+        whole = Path(os.path.abspath(name if os.path.isabs(name) else repo / name))
         try:
-            inside.append(Path(os.path.abspath(name if os.path.isabs(name) else repo / name)).relative_to(repo).as_posix())
+            inside.append(whole.relative_to(repo).as_posix())
         except ValueError:
-            outside += 1
+            try:                            # one folder, two spellings (Windows' RUNNER~1 short name, a symlinked home)
+                inside.append(whole.resolve().relative_to(repo.resolve()).as_posix())
+            except (ValueError, OSError):
+                outside += 1
     try:
         graph = json.loads((repo / "graphify-out" / "graph.json").read_text(encoding="utf-8"))
         nodes, links = graph.get("nodes") or [], graph.get("links") or graph.get("edges") or []
@@ -1081,7 +1085,7 @@ def selftest() -> int:
     repo = tmp / "repo"
     (repo / "src").mkdir(parents=True)
     if git(repo, "init", "-q") is not None:                                     # r04 probe D: the session cd'ed into a subfolder
-        (repo / "src" / "a.py").write_text("x = 1\n", encoding="utf-8")
+        (repo / "src" / "a.py").write_bytes(b"x = 1\n")         # bytes: write_text makes it 7 on Windows (\r\n)
         git(repo, "add", "src/a.py")
         git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "first: a subject with a colon")
         sha = git(repo, "log", "-1", "--format=%h") or ""

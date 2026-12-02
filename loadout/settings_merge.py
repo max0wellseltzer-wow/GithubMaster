@@ -200,13 +200,30 @@ def find_piece(name: str, root: Path = LOADOUT) -> Path:
     A path (`kits/shrink/rtk/rtk.base`, as old stacks and workspaces record it) is read by its last part.
     A name with a `+option` falls back to the piece without it. Names are unique: two hits are an error."""
     name = name.replace("\\", "/").rstrip("/").split("/")[-1]
-    for want in dict.fromkeys([name, name.split("+")[0]]):
-        hits = sorted(path.parent for path in root.rglob(f"{want}/install.py") if "__pycache__" not in path.parts)
-        if len(hits) == 1:
-            return hits[0]
-        if len(hits) > 1:
-            raise LookupError(f"{name}: {len(hits)} pieces carry that name: " + ", ".join(h.relative_to(root).as_posix() for h in hits))
+    for fresh in (False, True):             # a miss looks again, so a piece made since the last look is found
+        found = pieces_under(root, fresh)
+        for want in dict.fromkeys([name, name.split("+")[0]]):
+            hits = sorted(folder for folder in found.get(want, []) if (folder / "install.py").is_file())
+            if len(hits) == 1:
+                return hits[0]
+            if len(hits) > 1:
+                raise LookupError(f"{name}: {len(hits)} pieces carry that name: " + ", ".join(h.relative_to(root).as_posix() for h in hits))
     raise LookupError(f"{name}: no piece of that name under {root}")
+
+
+_PIECES: dict = {}
+
+
+def pieces_under(root: Path, fresh: bool = False) -> dict:
+    """Every piece folder under `root` by its name, from one walk kept for the process. A walk per lookup made
+    presetGHM's selftest walk the tree 2,793 times (39 s here, past CI's 300 s on Windows, 2026-12-02)."""
+    if fresh or str(root) not in _PIECES:
+        found: dict = {}
+        for path in root.rglob("install.py"):
+            if "__pycache__" not in path.parts:
+                found.setdefault(path.parent.name, []).append(path.parent)
+        _PIECES[str(root)] = found
+    return _PIECES[str(root)]
 
 
 def piece(path: Path):
