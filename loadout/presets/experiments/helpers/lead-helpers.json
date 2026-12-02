@@ -1,6 +1,7 @@
 {
   "name": "lead-helpers",
   "for": "A lead in herdr that hands subtrees to cheap helpers and reads one card back from each. For work that spans several folders.",
+  "start_bytes": 3800,
   "pieces": [
     "deny.base",
     "rtk.base",

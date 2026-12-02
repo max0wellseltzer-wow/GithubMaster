@@ -496,7 +496,7 @@ def section(note: str, title: str) -> str:
 
 def selftest() -> int:
     import tempfile
-    bad, repo = [], Path(tempfile.mkdtemp())
+    bad, repo = [], Path(tempfile.mkdtemp()).resolve()  # resolved: Windows gives the 8.3 short name (RUNNER~1), the code resolves it
     held_env = {k: os.environ.pop(k) for k in ("CLAUDE_PROJECT_DIR", "GHM_HANDOFF_DIR") if k in os.environ}    # each case names its own
     run = lambda *a: subprocess.run(["git", *a], cwd=repo, capture_output=True)  # noqa: E731
     run("init", "-q"); run("config", "user.email", "t@t"); run("config", "user.name", "t")

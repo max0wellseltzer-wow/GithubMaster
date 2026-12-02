@@ -141,9 +141,12 @@ def install(repo: Path, handoffs: str = "", commands: bool = False, cold: bool =
 def selftest() -> int:
     import tempfile
     bad, tmp = [], Path(tempfile.mkdtemp())
-    home, was = tmp / "home", os.environ.get("HOME")
+    home = tmp / "home"
     home.mkdir()
-    os.environ["HOME"] = str(home)
+    # Windows reads the home folder from USERPROFILE, never HOME (Path.home, expanduser): set both, or the
+    # note goes to the real home and the test looks for it in vain (Windows CI, 2026-12-02).
+    was = {name: os.environ.get(name) for name in ("HOME", "USERPROFILE")}
+    os.environ.update(HOME=str(home), USERPROFILE=str(home))
     try:
         repo = tmp / "repo"
         repo.mkdir()
@@ -186,10 +189,11 @@ def selftest() -> int:
         bad += ["--base wrote no Handoffs.base, or did not say it is not checked"] * (
             "Not checked" not in (home / "notes" / "handoffs" / "Handoffs.base").read_text(encoding="utf-8"))
     finally:
-        if was is None:
-            os.environ.pop("HOME", None)
-        else:
-            os.environ["HOME"] = was
+        for name, value in was.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
         shutil.rmtree(tmp, ignore_errors=True)
     for item in bad:
         print("  " + item)

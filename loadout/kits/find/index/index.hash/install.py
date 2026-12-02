@@ -83,7 +83,9 @@ def small(tool: Path) -> list:
 
 def selftest() -> int:
     bad, clone = [], Path(tempfile.mkdtemp()) / "repo"
-    subprocess.run(["git", "clone", "-q", "--depth", "1", G.parent.resolve().as_uri(), str(clone)], check=True)
+    # core.longpaths: the clone sits deep in the temp folder and some skill evals are 160+ characters long, past
+    # Windows' 260 (Windows CI, 2026-12-02: "Filename too long"); kept in the clone for the git calls below
+    subprocess.run(["git", "clone", "-q", "--depth", "1", "--config", "core.longpaths=true", G.parent.resolve().as_uri(), str(clone)], check=True)
     tool = install(clone)
     install(clone)
     bad += ["the record is not ignored exactly once"] * ((clone / ".gitignore").read_text(encoding="utf-8").count(digests.KEPT) != 1)

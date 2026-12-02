@@ -899,7 +899,7 @@ def late(log: Path, repo: Path) -> tuple[Path, str, float]:
 
 
 def selftest() -> int:
-    bad, tmp = [], Path(tempfile.mkdtemp())
+    bad, tmp = [], Path(tempfile.mkdtemp()).resolve()  # resolved: Windows gives the 8.3 short name (RUNNER~1), the code resolves it
     keep = {name: os.environ.pop(name, None) for name in ("CLAUDE_PROJECT_DIR", "GHM_HANDOFF_DIR", "GHM_CACHE_TTL", "CLAUDE_CODE_PROMPT_CACHE_TTL",
                                                          "CLAUDE_CODE_AUTO_COMPACT_WINDOW", "GHM_HANDOFF_HOLD_COMPACT", "GHM_HANDOFF_AT_END",
                                                          "GHM_COLD", "GHM_COLD_AFTER", "GHM_COLD_FLOOR", "GHM_HANDOFF_LINKS", "GHM_HANDOFF_INDEX")}
@@ -1044,7 +1044,9 @@ def selftest() -> int:
         held = None
     bad += ["a lone surrogate in a prompt lost the handoff"] * bool(not held or not Path(note(name).get("file", tmp / "none")).is_file())
     told = fresh(name, asked, row("a", 300000))
-    os.environ["GHM_HANDOFF_DIR"] = "/proc/nope/handoffs"                       # r04 probe N: a folder that cannot be made
+    (tmp / "blocker").write_text("a file, so no folder can be made under it", encoding="utf-8")
+    os.environ["GHM_HANDOFF_DIR"] = str(tmp / "blocker" / "handoffs")          # r04 probe N: a folder that cannot be made
+                                                                               # (/proc/nope is not even absolute on Windows)
     held = at_stop(told)
     bad += ["a handoff folder that cannot be made lost the handoff"] * bool(not held or tmp not in Path(note(name).get("file", "/none")).parents)
     os.environ["GHM_HANDOFF_DIR"], os.environ["CLAUDE_PROJECT_DIR"] = "notes/kept", str(tmp)
