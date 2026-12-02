@@ -52,8 +52,9 @@ def start_scripts(repo: Path) -> set:
             continue
         for group in hooks.get("SessionStart") or []:
             for hook in (group or {}).get("hooks") or []:
-                command = str((hook or {}).get("command") or "").replace("$CLAUDE_PROJECT_DIR", str(repo)).replace('"', " ")
-                for word in command.split():
+                command = str((hook or {}).get("command") or "")
+                for one in re.finditer(r"\"([^\"]*)\"|'([^']*)'|(\S+)", command):   # a quoted word stays whole
+                    word = next(g for g in one.groups() if g is not None).replace("$CLAUDE_PROJECT_DIR", str(repo))  # the project path may hold a space
                     if re.search(r"\.(py|sh|ps1|js|mjs|cjs|ts|rb)$", word):
                         path = Path(word) if Path(word).is_absolute() else repo / word
                         try:
@@ -137,7 +138,7 @@ def reply(told: dict, repo: Path) -> dict | None:
 
 def selftest() -> int:
     import tempfile
-    repo, bad = Path(tempfile.mkdtemp()), []
+    repo, bad = Path(tempfile.mkdtemp(prefix="with space ")), []   # a project path with a space, as on Windows
     (repo / ".claude" / "hooks").mkdir(parents=True)
     (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
         {"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/packet.py"'}]}]}}), encoding="utf-8")

@@ -1,0 +1,312 @@
+{"prompt": "fix test", "label": "debug"}
+{"prompt": "pytest tests/test_auth.py::test_refresh fails with AssertionError: 401 != 200, no idea why, was passing yesterday", "label": "debug"}
+{"prompt": "TypeError: Cannot read properties of undefined (reading 'map') at ProductList.jsx:42 -- help", "label": "debug"}
+{"prompt": "why does the build fail on CI but not locally?? same node version", "label": "debug"}
+{"prompt": "the app crashes whenever i click save twice quick. can you find out whats going on", "label": "debug"}
+{"prompt": "Traceback (most recent call last):\n  File \"etl/load.py\", line 88, in <module>\n    df = pd.read_csv(path)\nUnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 0\nfix it", "label": "debug"}
+{"prompt": "my websocket server drops connections after exactly 60 seconds. nginx maybe? check", "label": "debug"}
+{"prompt": "this regex returns None for 'abc-123' and i expected a match: re.match(r'\\d+-[a-z]+', s)", "label": "debug"}
+{"prompt": "ugh the docker container exits immediately with code 137, fix it already", "label": "debug"}
+{"prompt": "login works in dev but in prod the cookie never gets set, session is always empty. investigate", "label": "debug"}
+{"prompt": "cargo build -> error[E0382]: borrow of moved value: `config`. src/main.rs:31", "label": "debug"}
+{"prompt": "The sprite flickers when the player jumps in the unity scene, only on slopes. figure out the cause", "label": "debug"}
+{"prompt": "tests are flaky, test_queue_drain fails about 1 in 5 runs", "label": "debug"}
+{"prompt": "npm run dev gives 'EADDRINUSE :::3000' but nothing is running on 3000 i checked", "label": "debug"}
+{"prompt": "output is off by one, the last row of the report is missing. look at report/export.py", "label": "debug"}
+{"prompt": "hook pre-commit is hanging forever when i commit, what is it stuck on", "label": "debug"}
+{"prompt": "explain how to fix the memory leak in worker.js, it grows 50MB/hour", "label": "debug"}
+{"prompt": "why is my sql query returning duplicates? SELECT u.id FROM users u JOIN orders o ON o.user_id=u.id", "label": "debug"}
+{"prompt": "can you please take a look at why the migration fails with 'relation \"accounts\" does not exist'? thanks", "label": "debug"}
+{"prompt": "the graph map hook prints nothing now after i edited settings.json, it used to list files", "label": "debug"}
+{"prompt": "500 error on POST /api/upload when file > 5mb. logs say nothing useful", "label": "debug"}
+{"prompt": "so the cron job just doesnt run, i added it to crontab like yesturday and no output at all", "label": "debug"}
+{"prompt": "git hook post-checkout throws 'permission denied' and breaks every checkout", "label": "debug"}
+{"prompt": "ValueError: shapes (32,10) and (32,10) not aligned in model.fit, training script train.py broke after i changed the loss", "label": "debug"}
+{"prompt": "what does this function do", "label": "question"}
+{"prompt": "how does the fractal find command rank its results?", "label": "question"}
+{"prompt": "whats the difference between useMemo and useCallback, and which one are we using in Cart.tsx", "label": "question"}
+{"prompt": "where is the retry logic for the http client defined", "label": "question"}
+{"prompt": "so in the folder their should be 7 things right? or did i miss one", "label": "question"}
+{"prompt": "can you explain how the pre-commit hook decides which files to check?", "label": "question"}
+{"prompt": "what happens if two sessions write to the same worktree at once", "label": "question"}
+{"prompt": "is this repo using async or threads for the bench runner", "label": "question"}
+{"prompt": "why do we have both utils.py and helpers.py?", "label": "question"}
+{"prompt": "how do python decorators with arguments work, i never get the nesting", "label": "question"}
+{"prompt": "what port does the dev server use", "label": "question"}
+{"prompt": "explain the flow from the login form to the jwt being stored. no code changes just explain", "label": "question"}
+{"prompt": "which tests cover the payment module?", "label": "question"}
+{"prompt": "does `git rebase -i` rewrite the commit hashes of the commits i dont touch?", "label": "question"}
+{"prompt": "what is a mutex vs a semaphore, quick", "label": "question"}
+{"prompt": "how is the graph built, is it incremental or full every time", "label": "question"}
+{"prompt": "what would break if i deleted the legacy/ folder", "label": "question"}
+{"prompt": "hey whats the meaning of the exit code 2 in our deploy script", "label": "question"}
+{"prompt": "why is this loop O(n^2)? for a in xs: for b in xs: if a==b: ...", "label": "question"}
+{"prompt": "how should i read the output of `graphify affected`? what do the numbers mean", "label": "question"}
+{"prompt": "explain what this SQL does:\nWITH r AS (SELECT *, row_number() OVER (PARTITION BY u ORDER BY ts DESC) rn FROM e) SELECT * FROM r WHERE rn=1", "label": "question"}
+{"prompt": "whats left to do in the TODO.md, summarize", "label": "question"}
+{"prompt": "what does RTK do exactly", "label": "question"}
+{"prompt": "is it safe to run this script twice? does it overwrite", "label": "question"}
+{"prompt": "add a /health endpoint", "label": "build"}
+{"prompt": "write a python script that renames all .jpeg files in a folder to .jpg", "label": "build"}
+{"prompt": "create a react component for a paginated table with sortable columns, typescript, no external libs", "label": "build"}
+{"prompt": "i need a cli tool called logtail that follows a file and colorizes lines containing ERROR in red", "label": "build"}
+{"prompt": "add dark mode toggle to the settings page and persist it in localStorage", "label": "build"}
+{"prompt": "build a rate limiter middleware for our express app, 100 req/min per ip", "label": "build"}
+{"prompt": "make a hook that blocks any bash command containing 'rm -rf /' and add it under loadout/guards", "label": "build"}
+{"prompt": "implement the POST /api/users endpoint with validation using zod, return 422 on bad input", "label": "build"}
+{"prompt": "can you write me a discord bot that posts the daily weather at 8am", "label": "build"}
+{"prompt": "new feature: export the dashboard as pdf. button top right", "label": "build"}
+{"prompt": "write a bash script to back up ~/projects to an external drive with rsync", "label": "build"}
+{"prompt": "add pagination to the issues list, 20 per page, with next/prev", "label": "build"}
+{"prompt": "create a unity script for a 2D player controller w/ coyote time and jump buffering", "label": "build"}
+{"prompt": "please generate a dockerfile-based dev environment script that spins up postgres and seeds it", "label": "build"}
+{"prompt": "scaffold a new fastapi service called billing with a /invoices route and a sqlite model", "label": "build"}
+{"prompt": "add a --json flag to the cli so the output is machine readable", "label": "build"}
+{"prompt": "add a skill that summarizes the git log since last tag. put it in .claude", "label": "build"}
+{"prompt": "need a sudoku solver in rust, backtracking is fine", "label": "build"}
+{"prompt": "make a small web page where i can drop a csv and see the first 20 rows", "label": "build"}
+{"prompt": "implement OAuth login with github for the app", "label": "build"}
+{"prompt": "write the missing unit tests for parser.py", "label": "build"}
+{"prompt": "add a retry with exponential backoff to fetch_user()", "label": "build"}
+{"prompt": "build me a simple kanban board in vanilla js, drag and drop", "label": "build"}
+{"prompt": "hook up stripe webhooks, handle invoice.paid and write the status to the db", "label": "build"}
+{"prompt": "review my diff", "label": "review"}
+{"prompt": "can you look over src/payments/charge.py and tell me whats risky", "label": "review"}
+{"prompt": "audit this PR for security problems, especially the file upload part", "label": "review"}
+{"prompt": "do a code review of the last 3 commits", "label": "review"}
+{"prompt": "is this migration safe to run on a table with 40M rows? ALTER TABLE events ADD COLUMN src text NOT NULL DEFAULT 'x';", "label": "review"}
+{"prompt": "check my plan in PLAN.md for holes before i start", "label": "review"}
+{"prompt": "find any race conditions in worker/queue.go", "label": "review"}
+{"prompt": "here is my implementation of an LRU cache, am i missing edge cases?\nclass LRU:\n  def __init__(s,n): s.d={}; s.n=n", "label": "review"}
+{"prompt": "critique the error handling across the api folder, be harsh", "label": "review"}
+{"prompt": "look at this PR https://github.com/acme/app/pull/118 and leave comments on anything sketchy", "label": "review"}
+{"prompt": "sanity check my sql indexes, do they make sense for these queries", "label": "review"}
+{"prompt": "is there anything wrong with how i handle tokens in auth.ts? be honest", "label": "review"}
+{"prompt": "grill-me on this design before i send it to the team", "label": "review"}
+{"prompt": "/review the staged changes", "label": "review"}
+{"prompt": "are there any n+1 queries in the views", "label": "review"}
+{"prompt": "does this dockerfile follow good practices? any layers i should worry about", "label": "review"}
+{"prompt": "read through the test suite and tell me which tests are worthless", "label": "review"}
+{"prompt": "check if the new hook could ever block a legit command, look for false positives", "label": "review"}
+{"prompt": "look for secrets accidentally committed in the repo", "label": "review"}
+{"prompt": "give feedback on my readme structure and whether the api example is correct", "label": "review"}
+{"prompt": "how bad is the tech debt in the billing module? rate it and justify", "label": "review"}
+{"prompt": "proofread the diff for typos in user-facing strings and wrong variable names", "label": "review"}
+{"prompt": "double check this regex for catastrophic backtracking: (a+)+b", "label": "review"}
+{"prompt": "verify that the refactor in PR 52 really didnt change behavior", "label": "review"}
+{"prompt": "what's the best python library for parsing pdfs right now", "label": "research"}
+{"prompt": "compare drizzle vs prisma, pros and cons, for a small saas", "label": "research"}
+{"prompt": "look up the stripe api docs for idempotency keys and tell me how to use them", "label": "research"}
+{"prompt": "search the web: what are people using for vector databases in 2026", "label": "research"}
+{"prompt": "find out if sqlite supports json indexes and since which version", "label": "research"}
+{"prompt": "which is faster for a game server, rust tokio or go, any real benchmarks out there?", "label": "research"}
+{"prompt": "whats the current recommended way to do auth in next.js app router?", "label": "research"}
+{"prompt": "survey open source alternatives to datadog that i can self host", "label": "research"}
+{"prompt": "read the docs of the anthropic api and tell me how prompt caching ttl works", "label": "research"}
+{"prompt": "is there a maintained fork of the abandoned 'request' npm package", "label": "research"}
+{"prompt": "what do other projects do for feature flags? find 3 examples with links", "label": "research"}
+{"prompt": "research best practices for storing refresh tokens in a mobile app", "label": "research"}
+{"prompt": "does postgres 17 change anything about vacuum i should know", "label": "research"}
+{"prompt": "look online for how chess engines do move ordering", "label": "research"}
+{"prompt": "what are the licensing implications of using the faker library in a commercial product", "label": "research"}
+{"prompt": "find me a good lightweight markdown renderer for react, check bundle size and last release", "label": "research"}
+{"prompt": "can you check what mcp servers exist for browsing sqlite databases", "label": "research"}
+{"prompt": "how does terraform compare to pulumi for a team that only knows typescript", "label": "research"}
+{"prompt": "find the changelog for pandas 2.2 and list the breaking changes", "label": "research"}
+{"prompt": "which headless cms has the best free tier? check pricing pages", "label": "research"}
+{"prompt": "what does the OWASP top 10 say about ssrf and how do people mitigate it in practice", "label": "research"}
+{"prompt": "look up the cron syntax that github actions supports, is seconds allowed", "label": "research"}
+{"prompt": "whats the state of webgpu support across browsers", "label": "research"}
+{"prompt": "see how kubernetes ingress-nginx handles websocket timeouts per the official docs", "label": "research"}
+{"prompt": "brainstorm 10 names for a CLI that tidies up messy download folders", "label": "creative"}
+{"prompt": "give me a wild game idea where the core mechanic is gravity that flips every 10 seconds", "label": "creative"}
+{"prompt": "think outside the box: how could we make code review fun for a team of 4", "label": "creative"}
+{"prompt": "need a project name, something short, punny, related to bees", "label": "creative"}
+{"prompt": "come up with an unusual way to visualize git history, not a graph", "label": "creative"}
+{"prompt": "invent a new kind of puzzle that could be played in a terminal", "label": "creative"}
+{"prompt": "what if the readme was an interactive text adventure? sketch some wild options", "label": "creative"}
+{"prompt": "ideas for an onboarding experience that doesnt suck", "label": "creative"}
+{"prompt": "design a roguelike where the dungeon is generated from your own source code. be weird", "label": "creative"}
+{"prompt": "i want a mascot and tone of voice for our dev tool, give me 5 totally different directions", "label": "creative"}
+{"prompt": "nobody has done a to-do app that punishes you, how would that work", "label": "creative"}
+{"prompt": "suggest creative ways to compress context for an llm agent, things no one has tried", "label": "creative"}
+{"prompt": "come up with a tagline for the hook system, 15 options, some silly", "label": "creative"}
+{"prompt": "what is a novel way to detect flaky tests without rerunning them?", "label": "creative"}
+{"prompt": "help me dream up a feature that would make users say wow", "label": "creative"}
+{"prompt": "brainstorm april fools features for our app", "label": "creative"}
+{"prompt": "make up a fantasy-themed naming scheme for our microservices", "label": "creative"}
+{"prompt": "propose a strange but plausible architecture for a game where every npc is its own agent", "label": "creative"}
+{"prompt": "how about an audio-only interface for debugging? riff on that", "label": "creative"}
+{"prompt": "give me unconventional sorting visualizations for a teaching site", "label": "creative"}
+{"prompt": "/brainstorm things we can do with the leftover 3 days of the hackathon", "label": "creative"}
+{"prompt": "think of a new type of benchmark for coding agents that is not just pass/fail", "label": "creative"}
+{"prompt": "what's a cool easter egg to hide in the cli? surprise me", "label": "creative"}
+{"prompt": "new approach idea: what if tests wrote themselves from user bug reports? explore how it might work, go wild", "label": "creative"}
+{"prompt": "rename getUsr to getUser everywhere", "label": "refactor"}
+{"prompt": "split utils.py into smaller modules by topic, no behavior change", "label": "refactor"}
+{"prompt": "dedupe the three copies of the date formatting code", "label": "refactor"}
+{"prompt": "convert these class components to function components with hooks", "label": "refactor"}
+{"prompt": "move everything in src/lib/db into src/db and fix imports", "label": "refactor"}
+{"prompt": "extract the validation logic from the controller into its own service", "label": "refactor"}
+{"prompt": "clean up api.js, its a mess. keep it working the same", "label": "refactor"}
+{"prompt": "replace all var with const/let in the legacy folder", "label": "refactor"}
+{"prompt": "change the callbacks in fs_helpers.js to async/await", "label": "refactor"}
+{"prompt": "make main() in cli.py shorter, pull the arg parsing out", "label": "refactor"}
+{"prompt": "switch from requests to httpx across the codebase, same behavior", "label": "refactor"}
+{"prompt": "turn this 300 line function into smaller ones: process_order() in orders.py", "label": "refactor"}
+{"prompt": "reorder the imports and remove unused ones in all .ts files", "label": "refactor"}
+{"prompt": "inline the single-use helper functions in config.go", "label": "refactor"}
+{"prompt": "can you rename the folder loadout/checks to loadout/guards and update every reference", "label": "refactor"}
+{"prompt": "use dataclasses instead of the dicts we pass around in pipeline.py", "label": "refactor"}
+{"prompt": "pls remove the dead code, i think everything under old/ is unused", "label": "refactor"}
+{"prompt": "convert the project from commonjs to esm", "label": "refactor"}
+{"prompt": "flatten the nested if's in validate() with early returns", "label": "refactor"}
+{"prompt": "move magic numbers into constants.py", "label": "refactor"}
+{"prompt": "rewrite this loop as a list comprehension: out=[]\nfor x in xs:\n  if x>0: out.append(x*2)", "label": "refactor"}
+{"prompt": "fix the type hints, replace all Any with real types where obvious. dont change logic", "label": "refactor"}
+{"prompt": "split the giant settings.json handling script into read and write parts", "label": "refactor"}
+{"prompt": "consolidate the two logger setups into one", "label": "refactor"}
+{"prompt": "how should we approach migrating from mongo to postgres? dont code yet", "label": "plan"}
+{"prompt": "make a step by step plan to add multi-tenant support", "label": "plan"}
+{"prompt": "plan the rollout of the new auth system with minimal downtime", "label": "plan"}
+{"prompt": "what are the trade offs between a monolith and microservices for our team of 3? recommend one", "label": "plan"}
+{"prompt": "/plan the refactor of the billing module", "label": "plan"}
+{"prompt": "before touching anything, outline how you would add offline mode to the mobile app", "label": "plan"}
+{"prompt": "roadmap for the next 4 sprints, we need search, notifications, and an admin panel", "label": "plan"}
+{"prompt": "design the architecture for a realtime leaderboard, 100k concurrent players", "label": "plan"}
+{"prompt": "how would you break this epic into tickets?", "label": "plan"}
+{"prompt": "i want to add caching, where should it live and what order do we do things in?", "label": "plan"}
+{"prompt": "lets figure out the order of work to upgrade from react 17 to 19", "label": "plan"}
+{"prompt": "propose a testing strategy for the data pipeline, what to cover first", "label": "plan"}
+{"prompt": "plan only: how would we make the bench run in parallel across worktrees", "label": "plan"}
+{"prompt": "what's the safest sequence to rename the main branch and update all CI and hooks", "label": "plan"}
+{"prompt": "think through how to structure the plugin system, interfaces first, then give me phases", "label": "plan"}
+{"prompt": "draft an approach for moving our cron jobs to a proper queue", "label": "plan"}
+{"prompt": "ok so what are the steps to ship v2 by friday", "label": "plan"}
+{"prompt": "i need a migration strategy for a breaking api change, clients are in the wild", "label": "plan"}
+{"prompt": "should we use sqlite or postgres for this? lay out the decision", "label": "plan"}
+{"prompt": "plan how to add i18n to the whole frontend, estimate effort per area", "label": "plan"}
+{"prompt": "give me a plan to cut cold start time in half", "label": "plan"}
+{"prompt": "explain how to add oauth to this app, step by step plan only", "label": "plan"}
+{"prompt": "decide with me how to split the work between the 3 agents so they dont conflict", "label": "plan"}
+{"prompt": "what is the right way to structure the monorepo, packages and boundaries?", "label": "plan"}
+{"prompt": "commit this", "label": "gitops"}
+{"prompt": "commit the changes with a good message and push", "label": "gitops"}
+{"prompt": "create a new branch feature/search and switch to it", "label": "gitops"}
+{"prompt": "open a PR to main with a summary of what changed", "label": "gitops"}
+{"prompt": "rebase my branch on main, resolve conflicts if any", "label": "gitops"}
+{"prompt": "merge the PR #77 once checks pass", "label": "gitops"}
+{"prompt": "delete all local branches that are already merged", "label": "gitops"}
+{"prompt": "tag v1.4.0 and write the release notes on github", "label": "gitops"}
+{"prompt": "revert the last commit, it broke prod", "label": "gitops"}
+{"prompt": "git stash my stuff and pull latest", "label": "gitops"}
+{"prompt": "squash my last 5 commits into one", "label": "gitops"}
+{"prompt": "deploy to staging", "label": "gitops"}
+{"prompt": "cherry pick abc1234 onto the release branch", "label": "gitops"}
+{"prompt": "push --force to my fork's branch, i know what i am doing", "label": "gitops"}
+{"prompt": "undo the merge i just did, i havent pushed yet", "label": "gitops"}
+{"prompt": "/commit", "label": "gitops"}
+{"prompt": "create a draft pr titled 'wip: new parser' and request copilot review", "label": "gitops"}
+{"prompt": "why not just commit everything in 2 commits, first the refactor then the feature", "label": "gitops"}
+{"prompt": "update the branch from main and push", "label": "gitops"}
+{"prompt": "ship it: bump version, tag, push, publish to npm", "label": "gitops"}
+{"prompt": "checkout the pr 204 locally so i can test it", "label": "gitops"}
+{"prompt": "amend the last commit message to say 'fix: handle empty input'", "label": "gitops"}
+{"prompt": "close issue #12 with a comment that its fixed in the latest release", "label": "gitops"}
+{"prompt": "remove that file from git history, it has a password in it", "label": "gitops"}
+{"prompt": "write a README for this project", "label": "docs"}
+{"prompt": "add docstrings to all public functions in api/", "label": "docs"}
+{"prompt": "update the changelog for 1.3", "label": "docs"}
+{"prompt": "the readme is outdated, installation steps changed. fix it", "label": "docs"}
+{"prompt": "organize the notes folder, sort them by topic and delete dups", "label": "docs"}
+{"prompt": "add comments explaining the tricky parts of scheduler.py", "label": "docs"}
+{"prompt": "document the env vars the app reads, in a table", "label": "docs"}
+{"prompt": "write a CONTRIBUTING.md, keep it short", "label": "docs"}
+{"prompt": "put the loose files in /docs into subfolders that make sense", "label": "docs"}
+{"prompt": "create an architecture overview doc with a mermaid diagram", "label": "docs"}
+{"prompt": "write api docs for each endpoint, with curl examples", "label": "docs"}
+{"prompt": "summarize what we did today into notes.md so next session knows", "label": "docs"}
+{"prompt": "add a troubleshooting section to the docs about the 3 errors we just hit", "label": "docs"}
+{"prompt": "rewrite the intro paragraph, its too wordy", "label": "docs"}
+{"prompt": "generate jsdoc for utils.js", "label": "docs"}
+{"prompt": "write release notes from the commits since v1.2", "label": "docs"}
+{"prompt": "the notes in workshop/research are all over the place, restructure them and add an index", "label": "docs"}
+{"prompt": "document how to add a new piece to the loadout", "label": "docs"}
+{"prompt": "write a tutorial for new devs: how to run the project locally", "label": "docs"}
+{"prompt": "add inline comments to this sql query so the analysts get it", "label": "docs"}
+{"prompt": "make a FAQ page from the questions people keep asking in issues", "label": "docs"}
+{"prompt": "fix the typos and broken links in all markdown files", "label": "docs"}
+{"prompt": "save a memory note: we decided to use pnpm not npm", "label": "docs"}
+{"prompt": "add a license header to every source file", "label": "docs"}
+{"prompt": "analyze results.csv and tell me which model had the best f1", "label": "data"}
+{"prompt": "parse the nginx access log and show the top 10 slowest endpoints", "label": "data"}
+{"prompt": "plot the training loss from logs/train.log", "label": "data"}
+{"prompt": "how many unique users signed up per week in users.csv?", "label": "data"}
+{"prompt": "compute p50 p95 p99 latency from bench_out.json", "label": "data"}
+{"prompt": "find patterns in the errors in app.log, group them by message", "label": "data"}
+{"prompt": "compare benchmark run A and run B, is the speedup real or noise?", "label": "data"}
+{"prompt": "what is the correlation between price and sales in sales.xlsx", "label": "data"}
+{"prompt": "summarize token usage per session from the metrics folder, which sessions cost the most", "label": "data"}
+{"prompt": "measure how long the test suite takes per file and rank them", "label": "data"}
+{"prompt": "clean and dedupe this csv then give me row counts before and after", "label": "data"}
+{"prompt": "make a histogram of response sizes from the har file", "label": "data"}
+{"prompt": "look at the cohort retention numbers and tell me where users drop off", "label": "data"}
+{"prompt": "count how many hook invocations failed last week from hooks.log", "label": "data"}
+{"prompt": "calculate the mean and std dev for each column in measurements.tsv", "label": "data"}
+{"prompt": "which commits changed the most files? give me a table", "label": "data"}
+{"prompt": "chart memory usage over time from the prof output", "label": "data"}
+{"prompt": "there are 40k rows of crash reports, cluster them by stack trace", "label": "data"}
+{"prompt": "are the scores different between group a and b? run a t-test", "label": "data"}
+{"prompt": "go through the bench results in workshop/bench and tell me which stacks cost the most tokens", "label": "data"}
+{"prompt": "extract all the timestamps from the log and find gaps over 5 minutes", "label": "data"}
+{"prompt": "build a pivot of revenue by region and month", "label": "data"}
+{"prompt": "how many lines of code per language in this repo", "label": "data"}
+{"prompt": "graph the number of PRs merged per month this year", "label": "data"}
+{"prompt": "install dependencies", "label": "setup"}
+{"prompt": "set up a python venv and install requirements.txt", "label": "setup"}
+{"prompt": "configure eslint and prettier for this repo", "label": "setup"}
+{"prompt": "add a github actions workflow that runs tests on every push", "label": "setup"}
+{"prompt": "how do i get the mcp server for postgres running in claude code? set it up", "label": "setup"}
+{"prompt": "add ANTHROPIC_API_KEY to the .env and make sure its gitignored", "label": "setup"}
+{"prompt": "write a docker compose for redis and postgres for local dev", "label": "setup"}
+{"prompt": "install the rtk tool and hook it in", "label": "setup"}
+{"prompt": "pls configure the settings.json so bash commands matching 'git status' dont ask permission", "label": "setup"}
+{"prompt": "upgrade node to 22 and update the nvmrc and ci", "label": "setup"}
+{"prompt": "set up pre-commit hooks for black and ruff", "label": "setup"}
+{"prompt": "my machine doesnt have cargo, install rust toolchain", "label": "setup"}
+{"prompt": "enable the graphify plugin for this workspace", "label": "setup"}
+{"prompt": "configure vscode launch.json to debug the flask app", "label": "setup"}
+{"prompt": "add a husky pre-push hook that runs the linter", "label": "setup"}
+{"prompt": "change the CI to cache node_modules", "label": "setup"}
+{"prompt": "setup tailwind in the nextjs project", "label": "setup"}
+{"prompt": "can you get postgres running locally, i get connection refused", "label": "setup"}
+{"prompt": "add a statusline command to the claude settings", "label": "setup"}
+{"prompt": "set the timezone env var for the container", "label": "setup"}
+{"prompt": "pin all deps in package.json to exact versions", "label": "setup"}
+{"prompt": "install playwright browsers and set up the e2e config", "label": "setup"}
+{"prompt": "register a new mcp server in .mcp.json for the github tool", "label": "setup"}
+{"prompt": "bootstrap a fresh dev machine for this repo: git, node, python, pnpm, docker", "label": "setup"}
+{"prompt": "ok", "label": "none"}
+{"prompt": "thanks!", "label": "none"}
+{"prompt": "yes do it", "label": "none"}
+{"prompt": "continue", "label": "none"}
+{"prompt": "go ahead", "label": "none"}
+{"prompt": "hi", "label": "none"}
+{"prompt": "lol nice", "label": "none"}
+{"prompt": "sounds good", "label": "none"}
+{"prompt": "no wait, nevermind", "label": "none"}
+{"prompt": "k", "label": "none"}
+{"prompt": "perfect, thats what i wanted", "label": "none"}
+{"prompt": "hmm", "label": "none"}
+{"prompt": "yes", "label": "none"}
+{"prompt": "you there?", "label": "none"}
+{"prompt": "cool cool. ill be back in 10 min", "label": "none"}
+{"prompt": "great job", "label": "none"}
+{"prompt": "proceed", "label": "none"}
+{"prompt": "ya the first one", "label": "none"}
+{"prompt": "hello claude", "label": "none"}
+{"prompt": "ugh fine", "label": "none"}
+{"prompt": "do that", "label": "none"}
+{"prompt": "ok thanks bye", "label": "none"}
+{"prompt": "sure", "label": "none"}
+{"prompt": "hm let me think about it", "label": "none"}

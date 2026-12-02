@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: batch-after-yes
+expected_outcome: |
+  SESSION TYPE: batch -> lean-short, with limits, BY HAND and MISSING lines.
+context:
+  scaffold_script: place-files.sh

@@ -4,6 +4,8 @@ name = "githubmaster-desktop"
 version = "0.1.0"
 description = "GithubMaster desktop app: tray, background checks, OS keychain and updates around apps/ui."
 edition = "2021"
+license = "MIT"
+authors = ["THESLOPCompiler"]
 rust-version = "1.92"
 
 [lib]

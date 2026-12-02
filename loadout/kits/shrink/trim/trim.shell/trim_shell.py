@@ -32,7 +32,7 @@ WHOLE = re.compile(r"(1,\$|1,(\d+))?p")
 
 def printed(command: str, cwd: str) -> Path | None:
     """The file `command` prints from line 1 to its end, or None."""
-    lead = re.match(r"\s*cd\s+(\S+)\s*&&\s*", command)
+    lead = re.match(r"""\s*cd\s+("[^"]*"|'[^']*'|\S+)\s*&&\s*""", command)   # a quoted DIR may hold spaces
     rest = command[lead.end():] if lead else command
     if re.search(r"[|;&<>`#\n]|\$\(", rest.replace("1,$p", "")):
         return None
@@ -81,14 +81,14 @@ def reply(told: dict) -> dict | None:
 
 def selftest() -> int:
     import tempfile
-    bad, tmp = [], Path(tempfile.mkdtemp())
+    bad, tmp = [], Path(tempfile.mkdtemp(prefix="with space "))   # a path with a space, as on Windows (C:\Users\Max Smith)
     big = tmp / "big.py"
     big.write_text("".join(f"def f{i}():\n    '''Does {i}.'''\n    return {i}\n\n" for i in range(150)), encoding="utf-8")
     body = big.read_text(encoding="utf-8")
     ask = lambda command, stdout=body, **more: reply({"tool_name": "Bash", "cwd": str(tmp), "tool_input": {"command": command},  # noqa: E731
                                                        "tool_response": {"stdout": stdout, "stderr": "", "interrupted": False, **more}})
-    for command in ("cat big.py", "cat -n big.py", f"cd {tmp} && cat big.py", "sed -n '1,$p' big.py", "sed -n p big.py",
-                    "sed -n 1,900p big.py", f"cat {big}"):
+    for command in ("cat big.py", "cat -n big.py", f'cd "{tmp}" && cat big.py', "sed -n '1,$p' big.py", "sed -n p big.py",
+                    "sed -n 1,900p big.py", f'cat "{big}"'):
         got = ask(command)
         told = (got or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
         bad += [f"{command!r} was passed whole"] * ("1-3  def f0  - Does 0." not in told or "sed -n 'A,Bp' big.py" not in told)

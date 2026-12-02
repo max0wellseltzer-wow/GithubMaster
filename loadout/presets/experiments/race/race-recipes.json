@@ -1,6 +1,6 @@
 {
   "name": "race-recipes",
-  "for": "Contest entry (2026-11-24), one question: Does a solved task's recipe, offered on a like task, save turns? Judged by the bench against bare and lean-long; not measured yet.",
+  "for": "Contest entry (2026-11-24), one question: Does a solved task's recipe, offered on a like task, save turns? Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.370 (0.307-0.373) over 3 runs, 3/3 right, -17% against bare. Every run under every bare run. Not apart from lean-long.",
   "pieces": [
     "tools.lean",
     "trim.pointer",

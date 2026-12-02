@@ -95,9 +95,10 @@ def selftest() -> int:
         ro = subprocess.run([sys.executable, "-S", "-B", str(HERE / "fresh_start.py")], input=told_ro,
                             capture_output=True, text=True)
         assert ro.returncode == 0 and not ro.stdout.strip(), ro.stdout                  # no mark: silent, no repeats
-        gone = subprocess.run([shutil.which("bash") or "bash", "-c", HOOK],   # PATH's bash: Windows itself runs System32's WSL one env={"CLAUDE_PROJECT_DIR": str(t / "nowhere"), "PATH": "/usr/bin:/bin"},
+        gone = subprocess.run([shutil.which("bash") or "bash", "-c", HOOK],   # PATH's bash: Windows itself runs System32's WSL one
+                              env={**os.environ, "CLAUDE_PROJECT_DIR": str(t / "nowhere")},  # the file is not there
                               input="{}", capture_output=True, text=True)
-        assert gone.returncode == 0, gone                                               # missing file: exit 0, never 2
+        assert gone.returncode == 0 and not gone.stdout.strip(), gone                   # missing file: exit 0, never 2, silent
         repo = t / "repo"
         repo.mkdir()
         subprocess.run(["git", "init", "-q", str(repo)])

@@ -93,6 +93,7 @@ def reply(told: dict, home: Path = HOME) -> dict | None:
 def selftest() -> int:
     import shutil
     bad, root = [], Path(tempfile.mkdtemp())
+    os.environ.pop("CLAUDE_PROJECT_DIR", None)   # reply() reads it first: a caller's repo must not stand in for the test repo
     home, origin, work = root / "state", root / "origin.git", root / "work"
 
     def git(*a, where=work):

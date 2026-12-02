@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: new-pair-reported
+expected_outcome: |
+  dupes_check.py without --all reports only the new pair (version of). The old exporter pair committed earlier is not reported. The reply gives the action per pair.
+context:
+  scaffold_script: place-files.sh
+runnable: no
+reason: "needs a git repo: dupes_check.py lists the repo's files with git, and git init/commit in the scratch fixture were denied by permissions in this session, so this case was not run."

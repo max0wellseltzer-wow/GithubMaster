@@ -1,6 +1,6 @@
 {
   "name": "t22-ll-core",
-  "for": "Ticket 22 arm: lean-long plus caveman.core: about 70 tokens of reply rules at every start (SessionStart). An arm, not a way of working: measured against lean-long on the long task.",
+  "for": "Ticket 22 arm: lean-long (as it was when this preset was made) plus caveman.core: about 70 tokens of reply rules at every start (SessionStart). An arm, not a way of working: measured against lean-long on the long task.",
   "pieces": [
     "deny.base",
     "tools.lean",

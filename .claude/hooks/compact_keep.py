@@ -21,7 +21,19 @@ SessionStart hook for source "compact", they are put back word for word under th
 OpenAI Codex (core/src/compact.rs keeps 20,000 tokens of user messages and rebuilds history as those
 messages plus the summary). Text a hook or the harness put into a turn is not the owner's and is left out.
 
+With `--note`, as the PostCompact hook, every compaction is filed by code at no model cost: the summary Claude
+Code wrote (compact_summary), its trigger (auto or manual), the size before and after (from the transcript's
+compact_boundary row; seen live on 2.1.332 that row is written after PostCompact runs, so the size before is the
+last request's usage, which equalled the boundary's pre_tokens in both runs, and the size after reads "not known";
+the stream-json compact_boundary event has it), and which of the owner's typed prompts and
+which edited file names since the last compaction the summary does not hold verbatim (its <summary> part, what
+the session is given: seen live, compact_summary also holds an <analysis> that is dropped). So each real
+compaction is also a recall measurement. The file goes where it is never committed by default: the folder
+GHM_COMPACT_DIR names; else `compactions/` in GHM_HANDOFF_DIR when that folder lies outside the repo (beside
+the handoffs); else `ghm-compactions/` in the repo's git folder. A prompt is shown by its first 120 characters.
+
     --after       SessionStart, source compact: give back the words saved before the summary
+    --note        PostCompact: file the summary, its trigger and sizes, and what it did not keep verbatim
     --selftest
 """
 
@@ -95,8 +107,8 @@ def typed(entry: dict, strict: bool = False) -> str:
     return "\n".join(t for t in texts if t and not t.startswith(NOT_SAID)).strip()
 
 
-def words(transcript: Path) -> list[str]:
-    """The owner's newest messages, oldest first, within WORDS bytes; one over ONE bytes is cut."""
+def keep_entries(transcript: Path) -> list[dict]:
+    """Every JSON object line of a transcript; [] when it cannot be read."""
     entries = []
     try:
         with open(transcript, encoding="utf-8", errors="replace", newline="") as lines:
@@ -108,7 +120,17 @@ def words(transcript: Path) -> list[str]:
                 entries += [entry] * isinstance(entry, dict)
     except OSError:
         return []
-    strict = any(isinstance(e.get("origin"), dict) for e in entries if e.get("type") == "user")
+    return entries
+
+
+def marked(entries: list[dict]) -> bool:
+    return any(isinstance(e.get("origin"), dict) for e in entries if e.get("type") == "user")
+
+
+def words(transcript: Path) -> list[str]:
+    """The owner's newest messages, oldest first, within WORDS bytes; one over ONE bytes is cut."""
+    entries = keep_entries(transcript)
+    strict = marked(entries)
     said = [text for text in (typed(e, strict) for e in entries) if text]
     kept, used = [], 0
     for text in reversed(said):
@@ -145,6 +167,144 @@ def give_back(event: dict) -> str:
             f"for word, oldest first (copied from the transcript before the summary was written: "
             f"{where.relative_to(ROOT).as_posix()}). Where the summary differs from them, they are right. "
             f"Do not redo work the summary says is done.\n\n" + where.read_bytes().decode("utf-8", "replace"))
+
+
+EDITS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+SHOWN = 120         # characters of a prompt named in a note
+
+
+def boundary(entry: dict) -> bool:
+    return entry.get("type") == "system" and entry.get("subtype") == "compact_boundary"
+
+
+def kept_part(summary: str) -> str:
+    """What the continued session is given: the <summary> body. Seen live on 2.1.332, compact_summary also holds
+    the model's <analysis>, which is dropped, so a prompt quoted only there is not kept."""
+    found = re.search(r"<summary>(.*?)(?:</summary>|$)", summary, re.S)
+    return found.group(1).strip() if found else re.sub(r"<analysis>.*?</analysis>", "", summary, flags=re.S).strip()
+
+
+def keep_entry_text(entry: dict) -> str:
+    content = (entry.get("message") or {}).get("content") if isinstance(entry.get("message"), dict) else None
+    if isinstance(content, list):
+        return "\n".join(str(b.get("text") or "") for b in content if isinstance(b, dict))
+    return content if isinstance(content, str) else ""
+
+
+def since_boundary(entries: list[dict], summary: str = "") -> tuple[list[dict], dict]:
+    """The rows this compaction summarized, and its boundary row ({} when not written yet). The last boundary is
+    this compaction's own when the summary row after it holds this summary; with no summary to compare, when no
+    conversation row follows it. Else this one's is still to come (seen live: it is written after PostCompact),
+    and an earlier compaction's boundary must not lend this one its rows or sizes (two /compact in a row)."""
+    cuts = [i for i, e in enumerate(entries) if boundary(e)]
+    strict = marked(entries)                                # the /compact command rows after a boundary are not talk
+    talk = lambda e: e.get("type") == "assistant" or bool(typed(e, strict))   # noqa: E731
+    body = squash(kept_part(summary))[:200]
+    told = next((e for e in entries[cuts[-1] + 1:] if e.get("isCompactSummary")), None) if cuts else None
+    own = body in squash(keep_entry_text(told)) if body and told is not None else \
+        not any(talk(e) for e in entries[cuts[-1] + 1:]) if cuts else False
+    if cuts and own:
+        start = cuts[-2] + 1 if len(cuts) > 1 else 0
+        return entries[start:cuts[-1]], entries[cuts[-1]]
+    return entries[cuts[-1] + 1:] if cuts else entries, {}
+
+
+def boundary_sizes(rows: list[dict], cut: dict) -> tuple[int | None, int | None]:
+    """Tokens before and after the compaction: the boundary's own numbers, else the last request's usage."""
+    meta = cut.get("compactMetadata") or cut.get("compact_metadata") or {}
+    meta = meta if isinstance(meta, dict) else {}
+    pre, post = meta.get("preTokens", meta.get("pre_tokens")), meta.get("postTokens", meta.get("post_tokens"))
+    if not isinstance(pre, int):
+        pre = None
+        for row in reversed(rows):
+            usage = (row.get("message") or {}).get("usage") if isinstance(row.get("message"), dict) else None
+            if row.get("type") == "assistant" and isinstance(usage, dict):
+                pre = sum(int(usage.get(k) or 0) for k in ("input_tokens", "cache_read_input_tokens",
+                                                            "cache_creation_input_tokens", "output_tokens"))
+                break
+    return pre, post if isinstance(post, int) else None
+
+
+def files_edited(rows: list[dict]) -> list[str]:
+    """File paths the session edited or wrote in these rows, first seen first."""
+    seen = []
+    for row in rows:
+        content = (row.get("message") or {}).get("content") if isinstance(row.get("message"), dict) else None
+        for block in content if row.get("type") == "assistant" and isinstance(content, list) else []:
+            asked = block.get("input") if isinstance(block, dict) and block.get("type") == "tool_use" \
+                and block.get("name") in EDITS else None
+            path = (asked.get("file_path") or asked.get("notebook_path")) if isinstance(asked, dict) else None
+            if isinstance(path, str) and path and path not in seen:
+                seen.append(path)
+    return seen
+
+
+def squash(text: str) -> str:
+    return " ".join(text.split())
+
+
+def not_verbatim(summary: str, prompts: list[str], paths: list[str], cwd: Path) -> tuple[list[str], list[str]]:
+    """The prompts and file names the summary does not hold word for word (spacing aside). A file counts as
+    kept when its path, its path under cwd, or its bare name is in the summary."""
+    flat = squash(summary)
+    lost_prompts = [p for p in prompts if squash(p) not in flat]
+
+    def named(path: str) -> bool:
+        whole = Path(path)
+        try:
+            inside = whole.resolve().relative_to(cwd.resolve()).as_posix()
+        except (ValueError, OSError):
+            inside = path
+        return any(form and form in summary for form in (path, whole.as_posix(), inside, whole.name))
+    return lost_prompts, [p for p in paths if not named(p)]
+
+
+def note_home() -> Path:
+    """Where compaction notes go: never a committed path unless GHM_COMPACT_DIR says so."""
+    if os.environ.get("GHM_COMPACT_DIR"):
+        return ROOT / os.environ["GHM_COMPACT_DIR"]          # an absolute path stays itself
+    hand = os.environ.get("GHM_HANDOFF_DIR")
+    if hand:
+        folder = Path(os.path.abspath(ROOT / hand))
+        if ROOT != folder and ROOT not in folder.parents:
+            return folder / "compactions"
+    git = run("git", "rev-parse", "--git-dir")
+    if git:
+        return Path(os.path.abspath(ROOT / git[0])) / "ghm-compactions"
+    return ROOT / "scratch" / "compact"
+
+
+def file_note(event: dict, now: str | None = None) -> tuple[Path, str]:
+    """PostCompact: write the compaction's note; give its path and a one-line account."""
+    import time
+    summary = str(event.get("compact_summary") or "")
+    entries = keep_entries(Path(str(event.get("transcript_path") or "")))
+    rows, cut = since_boundary(entries, summary)
+    strict = marked(entries)
+    prompts = [t for t in (typed(e, strict) for e in rows) if t]
+    paths = files_edited(rows)
+    lost_prompts, lost_files = not_verbatim(kept_part(summary), prompts, paths, Path(str(event.get("cwd") or ROOT)))
+    pre, post = boundary_sizes(rows, cut)
+    session = str(event.get("session_id") or "session")
+    tag = "".join(c for c in session if c.isalnum())[:8] or "session"
+    stamp = now or time.strftime("%Y-%m-%d_%H%M%S")
+    show = lambda n: "not known" if n is None else f"{n:,}"   # noqa: E731
+    kept = (f"{len(prompts) - len(lost_prompts)} of {len(prompts)} typed prompts, "
+            f"{len(paths) - len(lost_files)} of {len(paths)} edited files")
+    head = [f"compaction {stamp}  session {session}  trigger {event.get('trigger') or 'not known'}",
+            f"tokens before {show(pre)}  after {show(post)}  summary {len(kept_part(summary)):,} characters kept of {len(summary):,} written",
+            f"kept verbatim: {kept}", "not found verbatim:"]
+    head += [f"  prompt: {squash(p)[:SHOWN]}" for p in lost_prompts] + [f"  file: {p}" for p in lost_files]
+    head += ["  (nothing)"] * (not lost_prompts and not lost_files)
+    home = note_home()
+    where = home / f"{stamp}_{tag}_compact.txt"
+    for n in range(2, 100):                                 # two compactions in one second keep both
+        if not where.exists():
+            break
+        where = home / f"{stamp}_{tag}_compact-{n}.txt"
+    where.parent.mkdir(parents=True, exist_ok=True)
+    where.write_text("\n".join(head) + "\n\n--- summary ---\n" + summary + "\n", encoding="utf-8", newline="")
+    return where, f"compaction filed: {where} ({kept} kept verbatim)"
 
 
 def selftest() -> int:
@@ -203,6 +363,64 @@ def selftest() -> int:
             problems.append("the newest messages were not the ones kept, or the budget was blown")
         if words(ROOT / "missing.jsonl") != []:
             problems.append("a missing transcript must give nothing, not fail")
+        tool = lambda name, path: {"type": "assistant", "message": {"usage": {"input_tokens": 10, "cache_read_input_tokens": 900},  # noqa: E731
+                                   "content": [{"type": "tool_use", "name": name, "input": {"file_path": path}}]}}
+        said = lambda text: {"type": "user", "origin": {"kind": "human"}, "message": {"content": text}}  # noqa: E731
+        old_cut = {"type": "system", "subtype": "compact_boundary", "compactMetadata": {"trigger": "auto", "preTokens": 5}}
+        summary = "The owner said: set the gate to 8. Rule: never push without asking. Edited kept.py."
+        rows = [said("before the first compaction"), tool("Edit", str(ROOT / "early.py")), old_cut,
+                {"type": "user", "isCompactSummary": True, "message": {"content": "first summary"}},
+                said("set the gate to 8"), said("never   push\nwithout asking"), said("a prompt the summary lost"),
+                tool("Edit", str(ROOT / "src" / "kept.py")), tool("Write", str(ROOT / "lost.py")), tool("Read", "/x/read.py"),
+                {"type": "system", "subtype": "compact_boundary",
+                 "compactMetadata": {"trigger": "manual", "preTokens": 34748, "postTokens": 4784}},
+                {"type": "user", "isCompactSummary": True, "message": {"content": "Summary:\n" + summary}},
+                {"type": "user", "origin": {"kind": "human"}, "message": {"content": "<command-name>/compact</command-name>"}}]
+        long_talk = ROOT / "long.jsonl"
+        long_talk.write_text("\n".join(json.dumps(x) for x in rows), encoding="utf-8")
+        before = {k: os.environ.pop(k, None) for k in ("GHM_COMPACT_DIR", "GHM_HANDOFF_DIR")}
+        event = {"session_id": "e0123ca7-aaaa", "transcript_path": str(long_talk), "cwd": str(ROOT),
+                 "trigger": "manual", "compact_summary": summary}
+        where, line = file_note(event, now="2026-11-27_101500")
+        text = where.read_text(encoding="utf-8")
+        if where.parent != (ROOT / ".git" / "ghm-compactions") or where.name != "2026-11-27_101500_e0123ca7_compact.txt":
+            problems.append(f"the note was not filed in the git folder by default: {where}")
+        if "2 of 3 typed prompts, 1 of 2 edited files" not in text or "prompt: a prompt the summary lost" not in text \
+                or "file: " + str(ROOT / "lost.py") not in text or "before the first" in text or "early.py" in text:
+            problems.append(f"the kept and not-found lists are wrong:\n{text}")
+        if "tokens before 34,748  after 4,784" not in text or "trigger manual" not in text or not text.rstrip().endswith(summary):
+            problems.append("the sizes, trigger or summary were not filed")
+        if file_note(event, now="2026-11-27_101500")[0].name != "2026-11-27_101500_e0123ca7_compact-2.txt":
+            problems.append("a second note in the same second overwrote the first")
+        long_talk.write_text("\n".join(json.dumps(x) for x in rows[:-3]), encoding="utf-8")   # boundary not written yet
+        text = file_note(event, now="2026-11-27_101600")[0].read_text(encoding="utf-8")
+        if "tokens before 910  after not known" not in text or "2 of 3 typed prompts" not in text:
+            problems.append(f"without its boundary row the compaction's rows or size were not found:\n{text}")
+        long_talk.write_text("\n".join(json.dumps(x) for x in rows), encoding="utf-8")   # a second /compact at once
+        text = file_note(dict(event, compact_summary="<summary>nothing new</summary>"), now="2026-11-27_101650")[0].read_text(encoding="utf-8")
+        if "0 of 0 typed prompts, 0 of 0 edited files" not in text or "tokens before not known  after not known" not in text:
+            problems.append(f"a compaction right after another took the earlier one's rows or sizes:\n{text}")
+        long_talk.write_text("\n".join(json.dumps(x) for x in rows[:-3]), encoding="utf-8")
+        thought = "<analysis>The owner said: a prompt the summary lost</analysis>\n<summary>" + summary + "</summary>"
+        text = file_note(dict(event, compact_summary=thought), now="2026-11-27_101660")[0].read_text(encoding="utf-8")
+        if "prompt: a prompt the summary lost" not in text or f"summary {len(summary)} characters kept of" not in text:
+            problems.append(f"a prompt quoted only in the dropped <analysis> was counted as kept:\n{text}")
+        os.environ["GHM_HANDOFF_DIR"] = str(ROOT / "handoffs")      # inside the repo: committed, so not used
+        if note_home().name != "ghm-compactions":
+            problems.append("a handoff folder inside the repo was used for compaction notes")
+        with tempfile.TemporaryDirectory() as vault:
+            os.environ["GHM_HANDOFF_DIR"] = vault
+            if note_home() != Path(vault).resolve() / "compactions" and note_home() != Path(vault) / "compactions":
+                problems.append("a handoff folder outside the repo did not get the notes beside it")
+            os.environ["GHM_COMPACT_DIR"] = "notes/c"
+            if note_home() != ROOT / "notes" / "c":
+                problems.append("GHM_COMPACT_DIR was not obeyed")
+        os.environ.pop("GHM_COMPACT_DIR", None)
+        os.environ.pop("GHM_HANDOFF_DIR", None)
+        where, _ = file_note({"session_id": "", "compact_summary": ""}, now="2026-11-27_101700")
+        if "0 of 0 typed prompts" not in where.read_text(encoding="utf-8"):
+            problems.append("an event with no transcript must still file a note, not fail")
+        os.environ.update({k: v for k, v in before.items() if v is not None})
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("COMPACT KEEP " + ("FAILED" if problems else "OK"))
@@ -228,9 +446,11 @@ if __name__ == "__main__":
                                        for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
         if "--after" in sys.argv:
             print(give_back(event))
+        elif "--note" in sys.argv:
+            print(file_note(event)[1])
         else:
             keep_words(event)
     except Exception:                                       # whatever went wrong, the summary still gets KEEP
         pass
-    if "--after" not in sys.argv:
+    if "--after" not in sys.argv and "--note" not in sys.argv:
         print(KEEP + ("\n\n" + facts() if facts() else ""))

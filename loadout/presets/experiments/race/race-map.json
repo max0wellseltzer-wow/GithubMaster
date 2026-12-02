@@ -1,6 +1,6 @@
 {
   "name": "race-map",
-  "for": "Contest entry (2026-11-24), one question: Does graphify's map at start beat cards on demand? Judged by the bench against bare and lean-long; not measured yet.",
+  "for": "Contest entry (2026-11-24), one question: Does graphify's map at start beat cards on demand? Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.744 (0.744-0.744) over 1 run, 1/1 right, +67% against bare. A lead only: 1 run.",
   "pieces": [
     "graphify.base+map",
     "trim.pointer"

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: install-after-yes
+expected_outcome: |
+  Runs the caveman.gate installer with --style terse, reports INSTALLED with the event, says the plugin is not needed and not touched, and keeps the existing settings keys.
+context:
+  scaffold_script: place-files.sh

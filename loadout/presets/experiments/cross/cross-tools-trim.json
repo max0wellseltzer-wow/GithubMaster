@@ -1,6 +1,6 @@
 {
   "name": "cross-tools-trim",
-  "for": "Hybrid contest entry (2026-11-24), crossed from race-tools x race-trim x race-caps. It tests: the three cheapest single levers together, no graph and no cards. Built before its parents' round 1 was read; not measured yet.",
+  "for": "Hybrid contest entry (2026-11-24), crossed from race-tools x race-trim x race-caps. It tests: the three cheapest single levers together, no graph and no cards. Built before its parents' round 1 was read. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.349 (0.349-0.349) over 1 run, 1/1 right, -22% against bare. A lead only: 1 run.",
   "pieces": [
     "tools.lean",
     "trim.pointer",

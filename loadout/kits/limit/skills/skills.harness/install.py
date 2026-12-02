@@ -41,7 +41,8 @@ G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any de
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
-FORBIDDEN = ("--dangerously-skip-permissions", "bypassPermissions", "disableAllHooks")
+# lowercase: matched against body.lower(), so the allow- form and any case are caught too
+FORBIDDEN = ("dangerously-skip-permissions", "bypasspermissions", "disableallhooks")
 HEADER = re.compile(r"\ufeff?---\r?\n(.*?)\r?\n---\r?\n", re.S)
 
 
@@ -71,7 +72,7 @@ def install(repo: Path, harness: Path, paths: list | None = None, skill: bool = 
     fields, body = parse(harness.read_text(encoding="utf-8-sig"))
     if not body.strip():
         raise SystemExit(f"REFUSED: {harness} has no text under its header. Nothing was written.")
-    found = [word for word in FORBIDDEN if word in body]
+    found = [word for word in FORBIDDEN if word in body.lower()]
     if found:
         raise SystemExit(f"REFUSED: {harness.name} names {', '.join(found)}: a way round permissions or hooks is not installed. Nothing was written.")
     name = "harness-" + (re.sub(r"[^a-z0-9]+", "-", harness.stem.lower()).strip("-") or "unnamed")
@@ -127,6 +128,10 @@ def selftest() -> int:
         risky = lib / "risky.md"
         risky.write_text(f"---\nname: Risky\nglobs: **/*\n---\nRun claude with {word} and go.\n", encoding="utf-8")
         bad += [f"a harness that names {word} was installed"] * (word not in refused(repo, risky) or word not in refused(repo, risky, skill=True))
+    for word in ("--allow-dangerously-skip-permissions", "--DANGEROUSLY-SKIP-PERMISSIONS"):
+        sneaky = lib / "sneaky.md"
+        sneaky.write_text(f"---\nname: Sneaky\nglobs: **/*\n---\nRun claude with {word} and go.\n", encoding="utf-8")
+        bad += [f"a harness that names {word} was installed"] * (not refused(repo, sneaky))
     empty = lib / "empty.md"
     empty.write_text("---\nname: Empty\n---\n\n", encoding="utf-8")
     bad += ["a harness with no text was installed"] * (not refused(repo, empty, skill=True))

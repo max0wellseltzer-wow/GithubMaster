@@ -110,6 +110,9 @@ def selftest() -> int:
     line.write_text("term: drift = scope creep\nterm: drift = a fact that slowly stops being true\n", encoding="utf-8")  # sutra's example
     bad += ["sutra's coined term, defined twice, did not keep both meanings"] * (
         sugram.glossary([line]).get(("drift",)) != "scope creep a fact that slowly stops being true")
+    short = repo / "short.md"
+    short.write_text("| Term | Meaning |\n|---|---|\n| PR | merge |\n", encoding="utf-8")  # a 5-letter definition
+    bad += ["a table row with a short definition was dropped"] * (sugram.glossary([short]).get(("pr",)) != "merge")
     rows = focus.load([str(repo / "README.md")], 300)
     multi = [t for t in terms if len(t) > 1 and any(" ".join(t) in " ".join(focus.W(s[2])) for s in rows)]
     bad += ["a term of several words (memory.graph) was not given its meaning"] * (("memory", "graph") not in multi or any(

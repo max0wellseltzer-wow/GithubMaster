@@ -1,6 +1,6 @@
 {
   "name": "race-reads",
-  "for": "Contest entry (2026-11-24), one question: Do the three read savers pay on their own, where a model reads with Read? Judged by the bench against bare and lean-long; not measured yet.",
+  "for": "Contest entry (2026-11-24), one question: Do the three read savers pay on their own, where a model reads with Read? Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.476 (0.476-0.476) over 1 run, 1/1 right, +7% against bare. A lead only: 1 run.",
   "pieces": [
     "reads.once",
     "reads.outline",

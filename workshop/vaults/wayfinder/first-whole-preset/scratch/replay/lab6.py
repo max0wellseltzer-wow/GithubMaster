@@ -18,8 +18,22 @@ wm = lambda r: 2.0 if r["cw1h"] else 1.25  # noqa: E731
 prompt = lambda r: r["inp"] + r["cr"] + r["cw"]  # noqa: E731
 inside = lambda r: r["inp"] + rm(r) * r["cr"] + 1.25 * (r["cw"] - r["cw1h"]) + 2.0 * r["cw1h"]  # noqa: E731
 ok = lambda r: r["fresh"] and "inp" in r  # noqa: E731
+
+
+def scant(n: int, what: str) -> None:
+    """A corpus too small to price: say so and stop cleanly, not with a StatisticsError."""
+    print(f"not enough data: n={n} ({what})")
+    sys.exit(0)
+
+
+for model in sorted({r["model"] for c in table for r in c["requests"] if r["model"] not in READ and "inp" in r}):
+    print(f"FAULT: model {model!r} has no price in READ; priced at the general 0.1x read", file=sys.stderr)
 total = sum(inside(r) + 5.0 * r["out"] for c in table for r in c["requests"] if ok(r))
 summ = [c["summary"] * fit["user text bytes"] for c in comps if c["where"] == "main" and c["summary"]]
+if not total:
+    scant(0, "requests with usage")
+if not summ:
+    scant(0, "compaction summaries in main sessions")
 SUMMARY = statistics.median(summ)
 mains = [c for c in table if c["where"] == "main"]
 written, above = [], []
@@ -29,6 +43,8 @@ for c in mains:
         if 0 < n < len(rs) and "inp" in rs[n] and "inp" in rs[0] and prompt(rs[n]):
             written.append(rs[n]["cw"] / prompt(rs[n]))
             above.append(prompt(rs[n]) - prompt(rs[0]))
+if not written:
+    scant(0, "real compactions in main sessions with a request after them")
 WRITTEN, KEPT = statistics.median(written), statistics.median(above)
 
 
@@ -83,5 +99,8 @@ for tokens in (2000, 4000, 8000, 16000):
     print(f"  handoff of {tokens:,} tokens, fresh session, floor 100,000: {pct(run('handoff, fresh session', handoff_tokens=tokens)[0])}%")
 gaps = sorted((r["ts"] - c["requests"][i - 1]["ts"]) / 3600 for c in mains for i, r in enumerate(c["requests"])
               if i and ok(r) and r["ts"] and c["requests"][i - 1].get("ts") and r["ts"] - c["requests"][i - 1]["ts"] > 3600)
-print("gaps over an hour between requests of one main session: n", len(gaps), "median hours", round(statistics.median(gaps), 1),
-      "p90", round(gaps[int(len(gaps) * 0.9)], 1), "| over 24 h:", sum(g > 24 for g in gaps))
+if not gaps:
+    print("gaps over an hour between requests of one main session: not enough data: n=0")
+else:
+    print("gaps over an hour between requests of one main session: n", len(gaps), "median hours", round(statistics.median(gaps), 1),
+          "p90", round(gaps[int(len(gaps) * 0.9)], 1), "| over 24 h:", sum(g > 24 for g in gaps))
