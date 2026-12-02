@@ -1237,3 +1237,15 @@
 2026-12-02T07:11 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 3,689,344 tokens | 797 s | $2.19 | compact-exam.toml 6ce4f28a5b85 | arm cx-memory
 2026-12-02T07:30 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 3,624,957 tokens | 174 s | $2.14 | compact-exam.toml 6ce4f28a5b85 | arm cx-keep
 2026-12-02T07:57 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 3,590,093 tokens | 170 s | $2.12 | compact-exam.toml 6ce4f28a5b85 | arm cx-plain
+2026-12-02T14:57 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 5,897,382 tokens | 154 s | $2.32 | compact-exam.toml 6ce4f28a5b85 | arm cx-ceiling~cache.handoff
+2026-12-02T15:40 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 3,689,887 tokens | 778 s | $2.18 | compact-exam.toml 6ce4f28a5b85 | arm cx-memory
+2026-12-02T15:43 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 3,606,848 tokens | 164 s | $2.11 | compact-exam.toml 6ce4f28a5b85 | arm cx-keep
+2026-12-02T15:47 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 3,587,274 tokens | 181 s | $2.11 | compact-exam.toml 6ce4f28a5b85 | arm cx-plain
+2026-12-02T15:52 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 5,902,724 tokens | 183 s | $2.32 | compact-exam.toml 6ce4f28a5b85 | arm cx-ceiling~cache.handoff
+2026-12-02T16:08 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 3,683,774 tokens | 779 s | $2.18 | compact-exam.toml 6ce4f28a5b85 | arm cx-memory
+2026-12-02T16:11 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 3,619,175 tokens | 169 s | $2.13 | compact-exam.toml 6ce4f28a5b85 | arm cx-keep
+2026-12-02T16:14 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 3,588,173 tokens | 163 s | $2.11 | compact-exam.toml 6ce4f28a5b85 | arm cx-plain
+2026-12-02T16:20 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 5,908,237 tokens | 168 s | $2.33 | compact-exam.toml 6ce4f28a5b85 | arm cx-ceiling~cache.handoff
+2026-12-02T16:35 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 3,685,500 tokens | 777 s | $2.17 | compact-exam.toml 6ce4f28a5b85 | arm cx-memory
+2026-12-02T16:38 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 3,637,122 tokens | 181 s | $2.15 | compact-exam.toml 6ce4f28a5b85 | arm cx-keep
+2026-12-02T16:42 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 3,579,386 tokens | 172 s | $2.10 | compact-exam.toml 6ce4f28a5b85 | arm cx-plain
