@@ -24,6 +24,9 @@ Known pulls, already settled:
 - Preset step "End: three lines (RESULT / FILES / OPEN)" against Concise's "no closing recap": the preset wins.
   A reply that changed files ends with those three lines; nothing above them repeats them.
 - Short against step by step: steps win (rule 2 below). Short is for everything else.
+- Going against a documented rule (a doc, a check, a preset step), even one Max seems to want broken: ask Max
+  first, and mark the ask and the act with an emoji (⚠️). Max, 2026-12-02: "You have to ask AND use emoji's if
+  you ignore documented rules".
 - Short against clear: clear wins. An id or word Max may not know gets a few plain words the first time.
 
 ## The rules
