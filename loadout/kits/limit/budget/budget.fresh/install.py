@@ -60,6 +60,20 @@ def install(repo: Path, handoff: int | None = None, reread: int | None = None) -
     return dest
 
 
+def _bash() -> str | None:
+    """A real bash: PATH's, else Git for Windows' (<git>/../bin/bash.exe); never System32's WSL one."""
+    found = shutil.which("bash")
+    if found and "system32" not in found.lower():
+        return found
+    git = shutil.which("git")
+    if git:
+        for b in (Path(git).resolve().parent.parent / "bin" / "bash.exe",
+                  Path(git).resolve().parent.parent / "usr" / "bin" / "bash.exe"):
+            if b.is_file():
+                return str(b)
+    return None
+
+
 def selftest() -> int:
     # a hook's CLAUDE_PROJECT_DIR (the Stop gate runs this from one) points the hooks below at the real repo, not
     # the test folder: every session was sent back by the gate for it (2026-11-25)
@@ -95,9 +109,14 @@ def selftest() -> int:
         ro = subprocess.run([sys.executable, "-S", "-B", str(HERE / "fresh_start.py")], input=told_ro,
                             capture_output=True, text=True)
         assert ro.returncode == 0 and not ro.stdout.strip(), ro.stdout                  # no mark: silent, no repeats
-        gone = subprocess.run([shutil.which("bash") or "bash", "-c", HOOK],   # PATH's bash: Windows itself runs System32's WSL one env={"CLAUDE_PROJECT_DIR": str(t / "nowhere"), "PATH": "/usr/bin:/bin"},
-                              input="{}", capture_output=True, text=True)
-        assert gone.returncode == 0, gone                                               # missing file: exit 0, never 2
+        bash = _bash()                      # never System32's WSL bash: Windows itself would run that one
+        if bash:
+            gone = subprocess.run([bash, "-c", HOOK], input="{}", capture_output=True, text=True,
+                                  env={"CLAUDE_PROJECT_DIR": str(t / "nowhere"), "PATH": "/usr/bin:/bin",
+                                       **{k: os.environ[k] for k in ("SYSTEMROOT",) if k in os.environ}})
+            assert gone.returncode == 0, gone                                           # missing file: exit 0, never 2
+        else:
+            print("note: no bash found (PATH or Git for Windows): skipped the missing-file hook check")
         repo = t / "repo"
         repo.mkdir()
         subprocess.run(["git", "init", "-q", str(repo)])
