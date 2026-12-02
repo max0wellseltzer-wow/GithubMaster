@@ -1,6 +1,6 @@
 {
   "name": "race-lean-map",
-  "for": "Contest arm (2026-11-28, Max: test the code map): lean-long plus graphify's map at start, capped at 9,500 B so it arrives whole. Judged against lean-long on the same sheet.",
+  "for": "Contest arm (2026-11-28, Max: test the code map): lean-long (as it was when this preset was made) plus graphify's map at start, capped at 9,500 B so it arrives whole. Judged against lean-long on the same sheet.",
   "pieces": [
     "deny.base",
     "tools.lean",

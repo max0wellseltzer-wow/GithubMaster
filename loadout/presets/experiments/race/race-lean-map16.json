@@ -1,6 +1,6 @@
 {
   "name": "race-lean-map16",
-  "for": "Contest arm (2026-11-28, Max: test the code map): lean-long plus graphify's map at start at the old 16,000 B cap (cut by Claude Code to a 2 KB preview). Judged against lean-long on the same sheet.",
+  "for": "Contest arm (2026-11-28, Max: test the code map): lean-long (as it was when this preset was made) plus graphify's map at start at the old 16,000 B cap (cut by Claude Code to a 2 KB preview). Judged against lean-long on the same sheet.",
   "pieces": [
     "deny.base",
     "tools.lean",
