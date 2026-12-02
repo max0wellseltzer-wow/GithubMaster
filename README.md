@@ -120,6 +120,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/blessGHM.py` | GithubMaster's blessings: the proven defaults it keeps for its own sessions, each with its receipt; HELD or MISSING, `--apply` fixes what it can |
 | `loadout/usageGHM.py` | what a workspace's sessions spent, read from Claude Code's transcripts: tokens, cold resumes, goals, stubs, helpers, and a scoreboard. On command; writes nothing |
 | `loadout/skillsGHM.py` | the skill catalogue: `list`, `check` (every SKILL.md valid) and `install <repo> <name or theme>` into `<repo>/.claude/skills/` |
+| `loadout/scoreGHM.py` | the scoreboard week by week, from usageGHM's counts: % of sessions with one goal, with a shutdown stub, whose last reply said what is left; cold resumes; this week against the week before. On command; writes nothing |
 | `workshop/bench/benchGHM.py` | proves every pair of pieces and every stack, and measures what a stack costs |
 | `workshop/bench/armsGHM.py` | ranks bench arms by cost, from `usage.txt`: an arm wins only if every one of its runs was right; reads only |
 | `workshop/bench/evolveGHM.py` | the loop that improves a piece: write a bet (what failed, why, the fix, which questions it fixes and risks) before the edit; the next bench run settles it as EFFECTIVE, PARTLY, MIXED, HARMFUL or NO EFFECT and says keep or roll back. Bets in `workshop/bench/changes.txt` |
