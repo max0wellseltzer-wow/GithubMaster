@@ -121,7 +121,8 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
     # what runs a copied file: a hook, a check, a server .mcp.json starts (graph_serve.py), or a person by hand
     # settings.local.json too: a --local apply wires its hooks there only (compact_indra.py was called unrun, 2026-11-28)
     runs = wired + "".join(place.read_text(encoding="utf-8", errors="replace")
-                           for place in (checks, repo / ".mcp.json", repo / ".claude" / "settings.local.json") if place.is_file())
+                           for place in (checks, repo / ".mcp.json", repo / ".claude" / "settings.local.json",
+                                         repo / ".claude" / "briefs.json") if place.is_file())   # briefs.base runs the start hooks it holds
     for path in sorted(hooks.glob("*.py")) if hooks.is_dir() else []:
         source = G / RENAMED[path.name] if path.name in RENAMED else SHIPPED.get(path.name)
         if path.name in RENAMED and not ours(path, source):

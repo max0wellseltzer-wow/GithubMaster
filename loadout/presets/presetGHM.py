@@ -609,6 +609,11 @@ def selftest() -> int:
             not any(line.startswith("TOLL =") for line in sure["workflow"]) or not any("(PC: C:/brain)" in line for line in sure["workflow"]))
         bad += ["sure-quality's env is not lean-long's: copy lean-long's change into it"] * (sure["env"] != long_["env"])
         bad += ["sure-quality's settings differ from lean-long's"] * (sure.get("settings") != long_.get("settings"))
+    # The five session types (Deep Work report, 2026-11-20) differ only in steps and limits: one list of pieces, one
+    # set of setting keys, so switching type leaves nothing behind (no piece has an uninstaller).
+    kinds = [real[name] for name in ("plan", "deep", "batch", "review", "away") if name in real]
+    bad += ["the session-type presets (plan, deep, batch, review, away) do not share one list of pieces and setting keys"] * (
+        any(k["pieces"] != kinds[0]["pieces"] or set(k.get("settings", {})) != set(kinds[0].get("settings", {})) for k in kinds))
     for item in bad:
         print("  " + item)
     print("PRESETS FAILED" if bad else f"PRESETS OK ({len(real)} presets)")
