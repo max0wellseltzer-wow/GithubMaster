@@ -200,10 +200,10 @@ def find_piece(name: str, root: Path = LOADOUT) -> Path:
     A path (`kits/shrink/rtk/rtk.base`, as old stacks and workspaces record it) is read by its last part.
     A name with a `+option` falls back to the piece without it. Names are unique: two hits are an error."""
     name = name.replace("\\", "/").rstrip("/").split("/")[-1]
-    for fresh in (False, True):             # a miss looks again, so a piece made since the last look is found
-        found = pieces_under(root, fresh)
-        for want in dict.fromkeys([name, name.split("+")[0]]):
-            hits = sorted(folder for folder in found.get(want, []) if (folder / "install.py").is_file())
+    for want in dict.fromkeys([name, name.split("+")[0]]):
+        for fresh in (False, True):         # a miss looks again before falling back, so a piece made since is found
+            hits = sorted(folder for folder in pieces_under(root, fresh).get(os.path.normcase(want), [])
+                          if (folder / "install.py").is_file())
             if len(hits) == 1:
                 return hits[0]
             if len(hits) > 1:
@@ -215,13 +215,15 @@ _PIECES: dict = {}
 
 
 def pieces_under(root: Path, fresh: bool = False) -> dict:
-    """Every piece folder under `root` by its name, from one walk kept for the process. A walk per lookup made
-    presetGHM's selftest walk the tree 2,793 times (39 s here, past CI's 300 s on Windows, 2026-12-02)."""
+    """Every piece folder under `root` by its name (in the OS's case: Windows matches any case, as the walk per
+    lookup did), from one walk kept for the process. A walk per lookup made presetGHM's selftest walk the tree
+    2,793 times (39 s here, past CI's 300 s on Windows, 2026-12-02). A duplicate made after the walk is not seen
+    until a miss walks again; every new process (each hook, each checkup) walks afresh and raises on it."""
     if fresh or str(root) not in _PIECES:
         found: dict = {}
         for path in root.rglob("install.py"):
             if "__pycache__" not in path.parts:
-                found.setdefault(path.parent.name, []).append(path.parent)
+                found.setdefault(os.path.normcase(path.parent.name), []).append(path.parent)
         _PIECES[str(root)] = found
     return _PIECES[str(root)]
 
@@ -427,6 +429,17 @@ def selftest() -> int:
     global OWNER_FILE
     problems = []
     os.environ.pop("GHM_OWNER", None)                  # this PC's own name stays out of the test
+    with tempfile.TemporaryDirectory() as tmp:       # find_piece keeps one walk: what is made after it is still found
+        kit = Path(tmp) / "kits"
+        (kit / "a" / "x.base").mkdir(parents=True)
+        (kit / "a" / "x.base" / "install.py").write_text("", encoding="utf-8")
+        first = find_piece("x.base+opt", kit)        # no x.base+opt yet: the piece without the option
+        (kit / "b" / "x.base+opt").mkdir(parents=True)
+        (kit / "b" / "x.base+opt" / "install.py").write_text("", encoding="utf-8")
+        (kit / "c" / "y.base").mkdir(parents=True)
+        (kit / "c" / "y.base" / "install.py").write_text("", encoding="utf-8")
+        if first.name != "x.base" or find_piece("x.base+opt", kit).name != "x.base+opt" or find_piece("y.base", kit).name != "y.base":
+            problems.append("a piece made after find_piece's walk was not found, or its option fell back to the plain piece")
     with tempfile.TemporaryDirectory() as tmp:
         OWNER_FILE, repo = Path(tmp) / "home" / "owner.txt", Path(tmp) / "repo"
         nameless = merge(repo, deny=["Read(.env)"]).get("env")

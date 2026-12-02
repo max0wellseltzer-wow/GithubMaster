@@ -392,9 +392,11 @@ def graph_lines(repo: Path, edited: list) -> list[str]:
         try:
             inside.append(whole.relative_to(repo).as_posix())
         except ValueError:
-            try:                            # one folder, two spellings (Windows' RUNNER~1 short name, a symlinked home)
+            try:                            # Windows only: one folder, two spellings (the 8.3 short name RUNNER~1)
+                if os.name != "nt":
+                    raise ValueError
                 inside.append(whole.resolve().relative_to(repo.resolve()).as_posix())
-            except (ValueError, OSError):
+            except (ValueError, OSError, RuntimeError):     # RuntimeError: a symlink loop, before Python 3.13
                 outside += 1
     try:
         graph = json.loads((repo / "graphify-out" / "graph.json").read_text(encoding="utf-8"))
