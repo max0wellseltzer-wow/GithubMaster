@@ -50,6 +50,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import math
 import os
@@ -58,6 +59,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import tomllib
@@ -581,6 +583,7 @@ def selftests_in() -> list[tuple[str, bool]]:
                                                        cwd=G.parent).returncode == 0))
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
+    out.append(("bench --exam base", base_selftest()))
     out.append(("bench --exam --plan-stop", plan_held_selftest()))
     out.append(("bench --exam grade checks", checks_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))
@@ -1244,6 +1247,30 @@ def preflight(copy: Path) -> list[str]:
     return [] if done.returncode == 0 else [line for line in done.stdout.splitlines() if line.strip()][-40:]
 
 
+def exam_base(repo: Path, base: str, copy: Path, hidden: set) -> bool:
+    """Make `copy` the repo's files as commit `base` has them (git archive), with the `hidden` folders left out and
+    a fresh git repo in it (exam commits it). A shallow clone that lacks the commit fetches it once. False, with a
+    line on stderr, when it still cannot be read: the caller copies the files as they stand instead, so a sheet
+    never stops on a missing base."""
+    def archive() -> subprocess.CompletedProcess:
+        return subprocess.run(["git", "-C", str(repo), "archive", "--format=tar", base], capture_output=True)
+    got = archive()
+    if got.returncode != 0:
+        subprocess.run(["git", "-C", str(repo), "fetch", "-q", "origin", base], capture_output=True)
+        got = archive()
+    if got.returncode != 0:
+        print(f"exam: base {base} cannot be read here ({got.stderr.decode(errors='replace').strip()[-160:]}); "
+              "the copy is the files as they stand", file=sys.stderr)
+        return False
+    root = repo.resolve()
+    with tarfile.open(fileobj=io.BytesIO(got.stdout)) as tar:
+        kept = [m for m in tar.getmembers() if not any(
+            p in hidden for p in ((root / m.name).resolve(), *(root / m.name).resolve().parents))]
+        tar.extractall(copy, members=kept, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
+    subprocess.run(["git", "init", "-q"], cwd=copy, check=True)
+    return True
+
+
 def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask, label: str = "",
          quiet: bool = False, arm: str | None = None, gate_first: bool = False) -> int:
     """The memory exam. Each question is put to a fresh session in its own copy of `repo`, hooks off (the stacks
@@ -1268,7 +1295,13 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     carries `grade_passed` and `grade_of` (the sums over its graded parts that print one; none when none does).
 
     With `gate_first`, the arm's commit gate is run on the first copy (preflight) and the exam does not start, exit
-    2, when it fails."""
+    2, when it fails.
+
+    With `base` (a commit), each copy is the repo's files as that commit has them, not as they stand now: a sheet
+    whose task edits a file (usageGHM.py, for four of them) is not broken by the next change to that file, and its
+    reference patches go on fitting. The arm's preset still comes from GithubMaster as it is now: the exam measures
+    today's pieces on a fixed task. A base this clone does not have is fetched once; when it still cannot be read,
+    the copy falls back to the files as they stand, and says so (exam_base)."""
     env = {name: str(value) for name, value in (sheet.get("env") or {}).items()}
     try:                                  # a fill that cannot be pasted stops the exam before any session is asked
         for item in (i for q in sheet.get("q") or [] for i in q.get("then") or []):
@@ -1285,8 +1318,9 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             # names under `hide` (pages that describe the task) stay out. On 2026-11-24, 7 of 43 sessions opened the
             # hidden test where it lay in the repo's vault.
             hidden = {Path(p).resolve() for p in [sheet.get("_dir") or tmp, *((repo / h) for h in sheet.get("hide", []))]}
-            shutil.copytree(repo, copy, ignore=lambda folder, names: {
-                n for n in names if n in COPY_SKIP or n == "index.lock" or (Path(folder) / n).resolve() in hidden})
+            if not (sheet.get("base") and exam_base(repo, str(sheet["base"]), copy, hidden)):
+                shutil.copytree(repo, copy, ignore=lambda folder, names: {
+                    n for n in names if n in COPY_SKIP or n == "index.lock" or (Path(folder) / n).resolve() in hidden})
             if (copy / ".git").is_file():      # a worktree's pointer: left in, an installer wrote into the real repo's .git
                 (copy / ".git").unlink()
                 subprocess.run(["git", "init", "-q"], cwd=copy, check=True)
@@ -2731,6 +2765,33 @@ def keep_selftest() -> bool:
             return len(keep(repo, {"_dir": str(side), "q": [{"id": ident, "build": True, "ask": "x", "key": key, **q}]}))
         return (faults("good") == 0 and faults("stale") == 1 and faults("none-kept") == 1
                 and faults("good", key="python -c \"pass\"") == 1)
+
+
+def base_selftest() -> bool:
+    """A sheet with `base` grades the files as that commit has them, not as they stand (a.txt: committed `old`,
+    then `new`, and the key wants `old`), never holds the hidden folder even where the base committed it, and a base
+    that cannot be read falls back to the files as they stand (the key sees `new`: WRONG) without stopping."""
+    key = "python -c \"import os; raise SystemExit(open('a.txt').read().strip() != 'old' or os.path.exists('side'))\""
+    with tempfile.TemporaryDirectory(prefix="base-test-", ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp) / "repo"
+        (repo / "side").mkdir(parents=True)
+        (repo / "side" / "answer.txt").write_text("hidden\n", encoding="utf-8")
+        (repo / "a.txt").write_text("old\n", encoding="utf-8")
+        run = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@localhost", *a], cwd=repo,  # noqa: E731
+                                        check=True, capture_output=True, text=True).stdout.strip()
+        run("init", "-q")
+        run("add", "-A")
+        run("commit", "-q", "--no-verify", "-m", "old")
+        first = run("rev-parse", "HEAD")
+        (repo / "a.txt").write_text("new\n", encoding="utf-8")
+        run("commit", "-q", "--no-verify", "-am", "new")
+        idle = lambda copy, text, model, sources, **how: {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}  # noqa: E731
+        def right(base: str) -> bool:
+            record = Path(tmp) / "record.txt"
+            exam(repo, {"_dir": str(repo / "side"), "base": base, "q": [{"id": "b", "build": True, "ask": "x", "key": key}]},
+                 "none", record, ask=idle, quiet=True)
+            return "| 1/1 right |" in record.read_text(encoding="utf-8").splitlines()[-1]
+        return right(first) and not right("0" * 40)
 
 
 def render_grid(names: list[str], cells: dict[tuple[str, str], str]) -> list[str]:
