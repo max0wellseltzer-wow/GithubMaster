@@ -375,7 +375,7 @@ def finder():
 
 def benched(at: Path = GM) -> list:
     """Every piece in PIECES.md and every preset has a bench receipt. A piece the map says is 'not benched yet', or a
-    preset no row of usage.txt or exams.txt ran as its arm, is claimed and not measured: it stays a fault until the
+    preset no row of usage.txt or exams.txt ran as its arm, is claimed and not measured: it is a warning (WARN_ONLY), printed every run, until the
     bench runs it. One line for the pieces and one for the presets, so a session start is not buried under them."""
     rows = re.findall(r"^\| `([^`]+)` \|.*not benched yet", read("workshop/maps/PIECES.md", at), re.M)
     arms = logged(at)
@@ -656,10 +656,16 @@ CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, 
           checklist, root, text, backup, paths, retired, tables, generated, constitution]
 
 
-def faults() -> list[str]:
+WARN_ONLY = {"benched"}    # Max, 2026-12-02 ("un bench the check"): printed every run, never a fault; only paid bench runs clear it
+
+
+def faults(warnings: bool = False) -> list[str]:
+    """The checks' lines: the faults, or with `warnings` the lines of the WARN_ONLY checks, which do not fail the run."""
     out = []
     ask()
     for check in CHECKS:
+        if (check.__name__ in WARN_ONLY) != warnings:
+            continue
         try:
             out += [f"{check.__name__.strip('_').replace('_', ' '):11} {line}" for line in check()]
         except Exception as error:          # a check that cannot run is itself a fault, never a silent pass
@@ -739,6 +745,7 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     if "--selftest" in sys.argv:
         sys.exit(selftest())
-    found = faults()
-    print("".join(line + "\n" for line in found) + f"{len(CHECKS)} checks, {len(found)} faults")
+    found, warned = faults(), faults(warnings=True)
+    print("".join(line + "\n" for line in found) + "".join(f"warning: {line}\n" for line in warned)
+          + f"{len(CHECKS)} checks, {len(found)} faults, {len(warned)} warnings")
     sys.exit(1 if found else 0)
