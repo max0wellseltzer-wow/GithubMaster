@@ -1,49 +1,85 @@
-# Forge: a spoken idea to one proven piece
+# Forge: an idea's whole life, from a wish said once to a piece the bench has measured
 
-A loose idea, said out loud, goes in. Out comes one piece that a stranger has checked and a bet has settled, or a plan
-that stops for Max's review. The workflow is `.claude/workflows/ramble-forge.js`. This folder holds its helper and its
-records. Nothing here is read at session start. Nothing is wired to a hook.
+GithubMaster guards space: where files go, what may run. The forge guards the *time* of ideas. A wish Max said does
+not evaporate. A plan does not sit unread. A piece built does not stall before it reaches a stack. The same mistake
+is not made twice. The ideas behind it: a ramble, the four questions, references, a plan read before building, an
+MVP, a stranger's eyes, and the process kept so nothing starts from zero.
+
+```
+          well ──► heat ──► FORGE (the workflow) ──► card ──► life ──► lessons ─┐
+   Max's wishes    where the    distill scout plan     the run's    rambled → planned →   what strangers  │
+   already in the  conviction   build stranger refine  record       built → merged →      sent back twice │
+   repo, ranked    is                                               reachable → measured                  │
+          ▲                                                                                               │
+          └──────────────── the next ramble starts with all of it ◄───────────────────────────────────────┘
+```
+
+Everything around the workflow is code reading the repo: **no tokens** until the forge itself runs.
+Nothing here is read at session start. Nothing is wired to a hook. It writes only `cards/`.
 
 | File | Holds |
 |---|---|
-| `forgeGHM.py` | builds the workflow's args from a profile, names pieces that already sound like the idea (zero tokens), keeps cards |
-| `deck.json` | the profiles (how far a run goes) and the stranger deck (who walks the result). Edit it to add your own |
-| `cards/` | one card per run (`record`) and `ledger.jsonl`. Made on first use |
+| `.claude/workflows/ramble-forge.js` | the forge: six phases, each running a house recipe (below) |
+| `forgeGHM.py` | the one command: `well`, `heat`, `args`, `record`, `life`, `lessons`, `deck` |
+| `cycle.py` | the cycle's reading: well, heat, life, lessons (uses lookGHM, presetGHM and watch.mood, never copies them) |
+| `deck.json` | profiles (how far a run goes) and strangers (who walks the result). Yours to edit |
+| `cards/` | one card per run and `ledger.jsonl`. Made on first use |
 
-## Use it
+## A run
 
-1. `python -B workshop/build/forge/forgeGHM.py args "<the idea, as loose as you said it>"`.
-   It prints the args. It also lists any piece that already sounds close. Read those first (recipes/find-before-build.md).
-2. In Claude Code, run the workflow `ramble-forge` with those args. By default it stops after the plan.
-3. Read the plan. To change it, run `args` again with `--notes "<what to change>"`. Pass `resumeFromRunId` too,
-   so Distill and Scout come back from cache.
-4. Happy with it: `--profile build` (or `--stop refine`). The piece is built and committed on a `forge-<slug>` worktree
-   branch. It is never pushed or merged.
-5. Save the returned object to a file, then run `forgeGHM.py record <file>`. `forgeGHM.py ledger` lists every run.
-   A run that stopped at `plan` is marked as waiting on Max's review.
+    python -B workshop/build/forge/forgeGHM.py well               # what Max already asked for, unanswered first
+    python -B workshop/build/forge/forgeGHM.py args well:1        # or args "<a new ramble>"
 
-## The phases, and the house recipe each one runs
+`args` prints the workflow's args. It also lists pieces, presets and recipes that already sound close; read those
+first. Run the workflow `ramble-forge` with those args. It stops after the plan. To revise, add `--notes "<what to change>"`
+and pass `resumeFromRunId`. To build, use `--profile build`. The result lands on a `forge-<slug>` worktree branch. It is
+never pushed or merged. Save the returned object, then `forgeGHM.py record <file>`.
+
+## The four readings
+
+**well:** the quoted wishes in `loadout/practices/`, the handoffs and the wayfinder maps. Each wish shows where and when
+it was said. When the same wish is said in several files, those count as one wish with several echoes: saying it again
+is how a wish shows demand. A wish that a piece, preset or recipe seems to answer sinks down the list. So does one already forged. `well:<n>` draws one
+as the ramble, and Distill is told where Max said it, so it quotes him instead of rewording him.
+
+**heat:** each clause is marked *pain*, *hot*, *plain* or *tentative*. The pain signs are watch.mood's (how the owner
+sounds when stuck), plus words like "I don't like". Hot means need, must, really, literally, or a word said twice.
+Tentative means maybe, sort of, something like. Distill must find the one thing in a hot or pain clause. Tentative
+clauses become questions. Try `forgeGHM.py heat "<anything you said>"`.
+
+**life:** where every forged idea is now, read from git, lookGHM and the bench. The stages are
+`●ramb ●plan ●buil ○merg ○reac ○meas`, then what comes next. An idea still waiting after 7 days is marked STALLED.
+Being built is not shipped. Reachable (in a stack or preset) is. Measured is done.
+
+**lessons:** a stranger finding that comes back in two or more runs. The next run's Plan and Build are told to prevent it.
+This is the forge learning from its own reviews.
+
+## The forge's phases, and the house recipe each runs
 
 | Phase | Does | Runs |
 |---|---|---|
-| Distill | the four questions (outcome, output, done, good enough), the one thing, the kind, who it is for. Too big becomes a map | `recipes/grill-and-quote.md` (open questions, worded for Max's quoted reply) |
-| Scout | is it built already; where it sits beside what exists; 2-4 reference pieces as the design system | `recipes/find-before-build.md`, `/triangulate` |
-| Plan | the bet (Failed, Why, Change, Moves, Risks), then the MVP, the checks and the claude-usage cost | `/bet-first`, `makeGHM.py steps piece` |
-| Build | scaffold and fill, in a worktree, then run the checks and commit there | `makeGHM.py piece`, the main-folder guard |
-| Stranger | every stranger in the deck walks it; none sees the others' notes | `deck.json` |
-| Refine | fixes what blocks or should change, leaves taste notes for Max, settles the bet in one word | evolveGHM's verdicts |
+| Distill | the four questions, the one thing (from the heat), who it is for. Too big becomes a map | `recipes/grill-and-quote.md` |
+| Scout | is it built already; where it sits beside what exists; references on top of the templates | `recipes/find-before-build.md`, `/triangulate` |
+| Plan | the bet (Failed, Why, Change, Moves, Risks), the MVP, its checks and claude-usage, the lessons | `/bet-first`, `makeGHM.py steps piece` |
+| Build | scaffold and fill in a worktree; checks; commit there | `makeGHM.py piece`, the main-folder guard |
+| Stranger | each stranger in the deck, blind to the others | `deck.json` |
+| Refine | fix what blocks; taste notes left for Max; the bet settled in one word | evolveGHM's verdicts |
 
-## Profiles and strangers
+Profiles (`forgeGHM.py deck`):
 
-`forgeGHM.py deck` lists them. The profiles are `sketch` (1 agent), `scout` (2), `plan` (3, the default), `build` (7),
-`gauntlet` (10, with a recipe draft) and `blend`. Strangers you can add with `--strangers a,b`: newcomer, cost, breaker,
-future, plain, twin, constitution, other-agent.
+| Profile | Agents | What it runs |
+|---|---|---|
+| `sketch` | 1 | Distill only |
+| `scout` | 2 | up to Scout |
+| `plan` | 3 | up to the plan; the default |
+| `well` | 3 | up to the plan, for a wish drawn with `well:<n>` |
+| `build` | 7 | all the way |
+| `gauntlet` | 10 | all the way, with four strangers and a recipe draft |
+| `blend` | 3 | up to the plan, from two ideas |
 
-**Blend** (`args --blend "<idea A>" "<idea B>"`) takes two ideas and finds the third idea between them
-(word1-word2=word3). It coins a word for it and forges that.
-
-**Drift**, shown in the ledger, measures how far the one thing moved from the words of the ramble. 0 means the same
-words; 1 means none shared. A high drift is worth a second look: was the idea sharpened, or replaced?
+The strangers are newcomer, cost, **max-taste**, breaker, future, plain, twin, constitution and other-agent.
+max-taste holds the work to Max's rulings in `loadout/practices/README.md` and quotes the row it breaks.
+`--blend "<A or well:n>" "<B or well:n>"` finds the third idea between two: word1-word2=word3.
 
 ## Check
 

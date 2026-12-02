@@ -83,7 +83,16 @@ const FINDINGS = S({
 })
 const SETTLED = S({ fixed: list('finding -> file:line'), not_fixed: list('finding -> why'), check: str('the check command and its result lines'), verdict: { type: 'string', enum: ['EFFECTIVE', 'PARTLY', 'MIXED', 'HARMFUL', 'NO EFFECT'] } })
 
-const out = { ramble: A.ramble || null, blend, stop_after: STOP, deck: DECK.map(d => d.key) }
+const out = { ramble: A.ramble || null, blend, stop_after: STOP, deck: DECK.map(d => d.key),
+  heat: A.heat || [], source: A.source || [], lessons: A.lessons || [] }
+// The cycle (workshop/build/forge/cycle.py) reads three things by code, at zero tokens, before any agent runs:
+const FEEL = out.heat.length ? `The ramble's feeling, read by code (forgeGHM heat). PAIN and HOT clauses carry the conviction:
+the one thing must answer one of them. TENTATIVE clauses become open questions or are left out, never the core:
+${out.heat.map(h => `- ${h.mark}: ${h.clause}`).join('\n')}` : ''
+const SAID = out.source.length ? `These are Max's own words, said at ${out.source.map(s => `${s.file}:${s.line}`).join(', ')}.
+Read those lines for what was around them. Quote him; never reword him.` : ''
+const LEARNED = out.lessons.length ? `Past forge runs were sent back for these. Plan and build so they cannot happen again:
+- ${out.lessons.join('\n- ')}` : ''
 const done = stage => (log(`stopped after ${stage} (stop_after=${STOP})`), Object.assign(out, { stage }))
 
 // ---- Distill ----
@@ -94,9 +103,11 @@ A: """${blend[0]}"""
 B: """${blend[1]}"""
 Name the third idea in a coined word (blend_word), then treat that third idea as the ramble.`
   : `A ramble, as loose as it was spoken:\n"""${A.ramble}"""`
+const feeling = [FEEL, SAID].filter(Boolean).join('\n\n')
 out.brief = await agent(`${RULES}
 
 ${source}
+${feeling}
 
 Answer the four questions it reaches for: the final outcome, what the output looks like, what counts as done,
 what is good enough. Then narrow: if it could do only ONE thing really well, what is it? Name the kind of
@@ -118,7 +129,8 @@ The one thing: ${out.brief.one_thing}. Kind: ${out.brief.kind}. Output: ${out.br
 Follow workshop/build/recipes/find-before-build.md: is it built already, wholly or in part? Evidence as file:line.
 If it exists, name what to extend. Then place it with the /triangulate relations (.claude/skills/triangulate/SKILL.md):
 which existing thing is it opposite, adjacent, perpendicular, parallel to, or a join of? Pick 2-4 reference pieces
-of the same kind and write their shared conventions as a short design system. Give the makeGHM.py piece path,
+of the same kind. The house design system already exists: workshop/build/templates/ and \`makeGHM.py steps piece\`.
+Start from it; write down only what the references add to it. Give the makeGHM.py piece path,
 inside a kit group or family that exists.`,
   { label: 'scout', phase: 'Scout', schema: SCOUT, effort: E.scout })
 if (!out.scout) throw new Error('scout returned nothing')
@@ -140,7 +152,8 @@ ${A.notes ? `Max's notes on the last plan, which win over anything above:\n"""${
 3. Left out on purpose, kept for after feedback.
 4. The checks, from \`python -B workshop/build/makeGHM.py steps piece\`: the selftest, checkupGHM, the bench pair.
 5. claude-usage: what it adds to every session start and to each call. Prefer the version that adds nothing at start.
-6. Open questions for Max, if any.`,
+6. Open questions for Max, if any.
+${LEARNED}`,
   { label: 'plan', phase: 'Plan', effort: E.plan })
 if (!out.plan) throw new Error('plan returned nothing')
 if (!reaches('build')) return done('plan')
@@ -156,6 +169,7 @@ ${out.plan}
 Work in a worktree: from the repo root run \`git worktree add ${WT} -b forge-${out.brief.slug}\` (reuse it if it
 exists) and make every edit there. Scaffold with makeGHM.py as the plan says; follow these conventions:
 ${out.scout.conventions}
+${LEARNED}
 After the last edit run the plan's checks, then commit on the worktree branch. Do not push, merge or install.`,
   { label: 'build', phase: 'Build', schema: BUILT, effort: E.build })
 if (!out.built) throw new Error('build returned nothing')
