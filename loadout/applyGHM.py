@@ -9,7 +9,8 @@
 
 A stack is stacks/<name>.txt. One piece per line, `<kind>/<thing>/<variant> [arguments]`; `#`
 starts a comment, and the comment at the top says what the stack is for; `stack <name>` puts another stack's
-pieces first. Each piece is installed by its own install.py, so a stack holds no logic. Installers only add,
+pieces first. Each piece is installed by its own install.py, so a stack holds no logic. Installers only add
+(briefs.base alone moves other pieces' start hooks under its runner, and --undo puts them back),
 so applying a stack twice changes nothing, and applying it again from a newer GithubMaster is how a workspace
 is updated.
 
