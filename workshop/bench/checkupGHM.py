@@ -656,7 +656,8 @@ CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, 
           checklist, root, text, backup, paths, retired, tables, generated, constitution]
 
 
-WARN_ONLY = {"benched"}    # Max, 2026-12-02 ("un bench the check"): printed every run, never a fault; only paid bench runs clear it
+WARN_ONLY = {"benched"}    # Max, 2026-12-02 ("un bench the check"): printed every checkup run, never a fault; only paid bench runs clear it.
+                           # doctorGHM counts every line it gets as a fault and tells each session start, so it takes faults() only.
 
 
 def faults(warnings: bool = False) -> list[str]:

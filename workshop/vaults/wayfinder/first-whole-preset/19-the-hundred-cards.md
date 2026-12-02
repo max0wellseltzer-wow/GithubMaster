@@ -71,7 +71,7 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | 21 | `cache.probe` | 2 | How much of a start is read from cache across sessions? | bench measure: cached share of request 1, a preset | 0 | ticket 17 (start cached by an earlier run) | equals the row's own counts | none: a measure |
 | 22 | `cache.static` | 2 | Do headless runs still carry per-machine text? | sets the exclude-dynamic-sections switch for the repo's own one-shot calls | 0 | T16 row 5 (-1,234 tokens, probe) | the judge's answers unchanged on its selftest | start tokens do not fall |
 | 23 | `cache.order` | 3 | Does stable text sit before changing text at start? | orders the repo's SessionStart hooks: byte-stable first | 0 | S4, S2 | every hook still runs; same text, new order | cached share of the start does not rise over 5 sessions |
-| 24 | `cache.edit` | 3 | Is a file loaded at start about to be edited mid-task? | PreToolUse on Edit, Write and shell: one warning naming the price | 0 unless it fires | T16 row 10 | never blocks; warns only on files that load at start | it warns on a file that does not load at start |
+| 24 | cache.edit | 3 | Is a file loaded at start about to be edited mid-task? | PreToolUse on Edit, Write and shell: one warning naming the price | 0 unless it fires | T16 row 10 | never blocks; warns only on files that load at start | it warns on a file that does not load at start |
 | 25 | `cache.price` | 6 | What does breaking the warm cache cost, in dollars, now? | before /compact, a model switch or a tool-list change: the price from `budget.meter` | one line at the decision | `cachekeet` | price within 10% of what the next request then bills | off by more than 10% |
 | 26 | `cache.same` | 6 | Did the tool list change since the last session here? | SessionStart: hash of tools, servers and plugins against the last one; one line only on a change | one hook run; 0 bytes when equal | S2 | byte-stable when nothing changed | it speaks when nothing changed |
 
@@ -526,7 +526,7 @@ Wave 1 is built. Still owed on it:
   for a hook that a live session shows not firing". The layer contract is built, first layer only: `budget.meter`
   publishes `.claude/layers/price.json` (its state file stays), and `settings_merge.layer(repo, role)` is the shared
   reader, with a selftest. Not built: the proof, night and codebook layers.
-- 2026-11-28 (wave 3, ticket 24): card 24 `cache.edit` built (the piece folder `cache.edit` (removed 2026-11-30: master's `cache.startfile` does the same job)): OPEN, its trigger
+- 2026-11-28 (wave 3, ticket 24): card 24 cache.edit built (the piece folder cache.edit (removed 2026-11-30: master's `cache.startfile` does the same job)): OPEN, its trigger
   set is empty in both repos (0 of 15 real edits named). Cards 6 and 54 are SAVES-KNOWN (`memory.changelog`), card 75
   SAVES-KNOWN (`packet.handbrief`), card 23 COSTS (22-cards), card 87 UNMEASURABLE (its `cage.py` is not on this machine).
   Cards 7, 27 OPEN, not built. Cards 36, 37, 55, 71 built earlier, OPEN (no usage row). Card 62 SAVES-KNOWN. Tally in
