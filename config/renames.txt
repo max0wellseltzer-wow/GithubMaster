@@ -46,3 +46,6 @@ loadout/presets/experiments/t20/t20-plug-token-reducer.json -> loadout/presets/a
 loadout/presets/experiments/t20/t20-plug-tokeneconomizer.json -> loadout/presets/archive/t20/t20-plug-tokeneconomizer.json
 loadout/presets/experiments/t20/t20-tokenopt.json -> loadout/presets/archive/t20/t20-tokenopt.json
 loadout/presets/experiments/x/x-cross-small-effort.json -> loadout/presets/archive/x/x-cross-small-effort.json
+# 2026-12-02, Max (asked in chat about cache.edit): "I add the lines; drop it", then "Stop with the laziness": master removed it 2026-11-30, cache.startfile does the same job
+loadout/kits/limit/cache/cache.edit/cache_edit.py -> (deleted)
+loadout/kits/limit/cache/cache.edit/install.py -> (deleted)

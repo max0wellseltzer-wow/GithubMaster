@@ -149,7 +149,6 @@ PIECE = {
     "cache.keep": [5],            # asks before a model switch throws a warm cache away
     "cache.lint": [5],            # exits 1 when a session's start changes from one start to the next
     "cache.probe": [5],           # how much of a start was read from a cache
-    "cache.edit": [5],            # names the cost to the cache before an edit to a file loaded at every start
     "cache.freeze": [5],          # a session under way asks before editing a file its prompt prefix is made of
     "cache.price": [5],           # says what breaking the warm cache costs before /compact, /model or a tool-list change
     "cache.startfile": [5],       # warns once when an edit rewrites a file loaded at start
