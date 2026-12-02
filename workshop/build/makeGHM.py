@@ -17,6 +17,7 @@ its README.md row.
     python -B workshop/build/makeGHM.py check-preset <preset>             lint one preset before it is benched
     python -B workshop/build/makeGHM.py promote <preset> "<situation>"    experiments/ -> use/ + README row (needs `measured`)
     python -B workshop/build/makeGHM.py prompt <map> <NN>                 the message that starts a new session on a ticket
+    python -B workshop/build/makeGHM.py flow <name> "<what it does>"      a workflow script (.claude/workflows/<name>.js)
     python -B workshop/build/makeGHM.py --selftest
 
 Why it exists: before it, every new piece, stack, preset and map was copied by hand from an old one, the steps that
@@ -45,6 +46,8 @@ GM = HERE.parents[1]                                  # the GithubMaster checkou
 TEMPLATES = HERE / "templates"
 sys.path.insert(0, str(GM / "loadout"))
 import settings_merge  # noqa: E402   find_piece: one piece by its name, at any depth
+sys.path.insert(0, str(HERE))
+import flowGHM  # noqa: E402   lint: a made workflow fails it until its TODOs are filled
 
 KINDS = ("kits", "guards", "checks")
 TICKET_TYPES = ("research", "prototype", "grilling", "task", "brief", "experiment", "spec")
@@ -145,8 +148,34 @@ STEPS = {
   6. Measure against bare:               benchGHM.py --exam ... --arm       recipes/bench-arms.md
   7. Change a piece only after a bet:    evolveGHM.py bet, then settle      recipes/bet-then-settle.md
   8. Promote what pays:                  makeGHM.py steps promote
-  9. Leave a handoff that outlives you:  recipes/handoff-note.md""",
+  9. Leave a handoff that outlives you:  recipes/handoff-note.md
+  (A multi-agent Workflow-tool script is a different thing: makeGHM.py steps flow)""",
+    "flow": """A NEW WORKFLOW SCRIPT (.claude/workflows/<name>.js, run by the Workflow tool: many agents in a fixed shape):
+  Fastest: let the designer do it. Workflow {name: "githubmaster", args: {ramble: "<the idea>"}}; read its plan;
+  re-run with go:true (and resumeFromRunId) to write, check and stranger-test the script.
+  By hand:
+  1. Ramble, then answer: the outcome; what the output looks like; what counts as done (a check you can run);
+     what is good enough; the ONE thing it must do well.        recipes/design-a-workflow.md
+  2. Look first: python -B workshop/build/flowGHM.py list      (a saved workflow may do it, or be composed)
+  3. makeGHM.py flow <name> "<what it does>"                    then fill every TODO in the file
+     Walk the 17-point checklist in recipes/design-a-workflow.md; pick shapes from its pattern catalog.
+  4. python -B workshop/build/flowGHM.py check <name> --args '<json>'   lint + 0-token dry run; until FLOW OK
+     Dry-run each path: args that stop at the gate, args with go, an empty list.
+  5. Run it once small (a canary: one item, or plan mode), read what came back, then at full size.
+  6. python -B workshop/build/flowGHM.py --selftest   (every saved workflow must lint clean), the gate, commit.""",
 }
+
+
+def make_flow(name: str, says: str) -> int:
+    """A workflow script from templates/workflow.js.tmpl. It fails flowGHM's lint (TODOs) until it is filled in."""
+    if not re.fullmatch(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*", name):
+        raise SystemExit(f"REFUSED: {name!r} is not a kebab-case name (like doubt-sieve).")
+    if "'" in says or "\\" in says:
+        raise SystemExit("REFUSED: the description may not hold ' or a backslash (it goes in a JS string).")
+    path = ROOT / ".claude" / "workflows" / f"{name}.js"
+    write_new(path, fill("workflow.js.tmpl", name=name, says=says, date=today()))
+    print(STEPS["flow"])
+    return 0
 
 
 def steps(kind: str) -> int:
@@ -545,6 +574,7 @@ def main(args: list[str]) -> int:
         "check-preset": (1, lint),
         "promote": (2, promote),
         "prompt": (2, prompt),
+        "flow": (2, make_flow),
     }
     if verb not in commands:
         raise SystemExit(f"REFUSED: no command {verb!r}. Run makeGHM.py alone for the list.")
@@ -673,6 +703,17 @@ def selftest() -> int:
             prompt("trial", "2")
         bad += ["the session prompt does not name its ticket"] * ("workshop/vaults/wayfinder/trial/02-second.md" not in said.getvalue())
         bad += ["the session prompt does not say how to close"] * ("makeGHM.py close trial 02-second" not in said.getvalue())
+        bad += ["flow was not made"] * (not runs("flow", "doubt-sieve", "Checks every claim twice."))
+        flow = ROOT / ".claude/workflows/doubt-sieve.js"
+        lint_flow = flowGHM.lint(flow.read_text(encoding="utf-8")) if flow.is_file() else []
+        bad += ["a made workflow does not fail its lint on TODO"] * (not any("TODO" in m for _, m in lint_flow))
+        filled = flow.read_text(encoding="utf-8").replace("TODO", "filled") if flow.is_file() else ""
+        bad += ["a filled-in workflow template does not lint clean: " + str(flowGHM.lint(filled))] * bool(
+            [m for level, m in flowGHM.lint(filled) if level != "NOTE"])
+        bad += ["a workflow was made twice"] * runs("flow", "doubt-sieve", "again")
+        bad += ["a bad workflow name was allowed"] * runs("flow", "Doubt Sieve", "x")
+        with contextlib.redirect_stdout(io.StringIO()):
+            bad += ["flowGHM.py --selftest fails (a saved workflow no longer lints clean?)"] * (flowGHM.selftest() != 0)
         bad += ["a step list is missing"] * (not all(runs("steps", k) for k in STEPS))
         bad += ["a bad name was allowed"] * runs("stack", "Bad Name", "x")
         bad += ["`..` in a piece path was allowed"] * runs("piece", "kits/../x/x.y", "x", "--new-family")
@@ -710,7 +751,7 @@ def selftest() -> int:
         ROOT = real
     for item in bad:
         print("  " + item)
-    print("MAKEGHM FAILED" if bad else f"MAKEGHM OK (piece, hook piece, stack, preset, promote, map, ticket, frontier, close, prompt, lint; {len(STEPS)} checklists)")
+    print("MAKEGHM FAILED" if bad else f"MAKEGHM OK (piece, hook piece, stack, preset, promote, map, ticket, frontier, close, prompt, flow, lint; {len(STEPS)} checklists)")
     return 1 if bad else 0
 
 

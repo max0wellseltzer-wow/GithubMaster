@@ -1,0 +1,429 @@
+"""flowGHM.py: check a Claude Code workflow script (.claude/workflows/<name>.js) before it spends a token.
+
+    python -B workshop/build/flowGHM.py check <file.js|name> [--args '<json>']   lint, then a dry run with stub agents
+    python -B workshop/build/flowGHM.py list                                       the saved workflows: name, phases, what for
+    python -B workshop/build/flowGHM.py --selftest
+
+A workflow script runs many agents; a mistake in it is paid for once per agent. This finds the mistakes that cost
+nothing to find: the rules the Workflow tool refuses (meta not a plain literal, Date.now, TypeScript), the ones it
+does not refuse but that burn claude-usage (a while loop with no bound, a budget loop with no budget.total guard,
+results used without .filter(Boolean), an outward step with no human gate, phases that do not match meta, a
+cheaper model than Max allows), and then RUNS the script under node with stub agents: every agent() returns a value
+shaped by its schema, so the control flow, the schemas (required within properties) and the agent count per phase
+are seen for 0 tokens.
+
+ERROR lines make it exit 1; WARN and NOTE lines do not. A TODO left in the script is an ERROR, so a workflow made by
+`makeGHM.py flow` fails here until it is filled in. node is needed for the dry run only; without it the dry run is
+skipped and said so. The design rules behind every check: workshop/build/recipes/design-a-workflow.md.
+Cost to a session: 0 bytes at start, no hooks; run on command. Not measured.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+
+HERE = Path(__file__).resolve().parent
+GM = HERE.parents[1]
+FLOWS = GM / ".claude" / "workflows"
+
+OUTWARD = re.compile(r"\bgit push\b|\bgit commit\b|\brm -rf\b|\bdeploy\b|\bpublish\b|\bforce-push\b|\bDROP TABLE\b"
+                     r"|\bsend (?:an? )?(?:email|message)\b|\bpost (?:a )?comment\b", re.I)
+GATE = re.compile(r"\b(?:A|args|opts)\.(?:go|confirm|approve|apply|ship)\b")
+TYPESCRIPT = [
+    (re.compile(r"^\s*(?:export\s+)?interface\s+\w+", re.M), "an interface"),
+    (re.compile(r"^\s*(?:export\s+)?type\s+\w+\s*=", re.M), "a type alias"),
+    (re.compile(r"\b(?:const|let|var)\s+\w+\s*:\s*[A-Za-z][\w<>\[\]|]*\s*="), "a typed variable"),
+    (re.compile(r"\)\s*:\s*(?:string|number|boolean|any|void|unknown|Promise<)"), "a return type"),
+    (re.compile(r"\bas\s+(?:any|string|number|const|unknown)\b"), "an `as` cast"),
+]
+
+# The dry run. node reads {script, args} on stdin, runs the body as an async function with stub hooks, prints JSON.
+HARNESS = r"""
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+const calls = [], logs = [], phases = [], problems = []
+let current = null
+function fake(schema, path) {
+  if (!schema || typeof schema !== 'object') return 'stub'
+  if (schema.enum) return schema.enum[0]
+  const t = Array.isArray(schema.type) ? schema.type[0] : schema.type
+  if (t === 'object' || schema.properties) {
+    const props = schema.properties || {}
+    for (const r of schema.required || []) if (!(r in props)) problems.push(`schema at ${path}: required "${r}" is not in properties`)
+    const out = {}
+    for (const [k, v] of Object.entries(props)) out[k] = fake(v, path + '.' + k)
+    return out
+  }
+  if (t === 'array') return [fake(schema.items, path + '[]')]
+  if (t === 'number' || t === 'integer') return 0
+  if (t === 'boolean') return false
+  return 'stub'
+}
+async function agent(prompt, opts) {
+  opts = opts || {}
+  if (typeof prompt !== 'string') problems.push(`agent() #${calls.length + 1}: prompt is not a string`)
+  if (calls.length >= 300) throw new Error('RUNAWAY: more than 300 agents in a dry run; a loop never ends')
+  if (opts.schema && opts.schema.type !== 'object') problems.push(`agent "${opts.label || calls.length + 1}": schema root must be {type: 'object'}`)
+  calls.push({ label: opts.label || '', phase: opts.phase || current || '', schema: !!opts.schema,
+               model: opts.model || '', bytes: String(prompt).length })
+  return opts.schema ? fake(opts.schema, opts.label || 'schema') : 'stub text'
+}
+async function parallel(thunks) {
+  return Promise.all(thunks.map(t => Promise.resolve().then(t).catch(e => { problems.push('parallel thunk threw: ' + e.message); return null })))
+}
+async function pipeline(items, ...stages) {
+  return Promise.all(items.map(async (item, i) => {
+    let v = item
+    for (const s of stages) { try { v = await s(v, item, i) } catch (e) { problems.push('pipeline stage threw: ' + e.message); return null } }
+    return v
+  }))
+}
+function phase(t) { current = t; phases.push(t) }
+function log(m) { logs.push(String(m)) }
+async function workflow() { calls.push({ label: 'workflow()', phase: current || '', schema: false, bytes: 0 }); return null }
+const budget = { total: null, spent: () => 0, remaining: () => Infinity }
+const body = input.script.replace(/^\s*export\s+const\s+meta\s*=/m, 'const meta =')
+const Async = Object.getPrototypeOf(async function () {}).constructor
+let fn
+try { fn = new Async('agent', 'parallel', 'pipeline', 'phase', 'log', 'args', 'budget', 'workflow', body) }
+catch (e) { console.log(JSON.stringify({ syntax: e.message })); process.exit(0) }
+fn(agent, parallel, pipeline, phase, log, input.args, budget, workflow)
+  .then(r => console.log(JSON.stringify({ calls, logs, phases, problems,
+          returned: r === undefined || r === null ? null : (typeof r === 'object' ? Object.keys(r) : typeof r) })))
+  .catch(e => console.log(JSON.stringify({ calls, logs, phases, problems, threw: String(e && e.message || e) })))
+"""
+
+
+def strip_strings(text: str) -> str:
+    """Strings, regex literals and comments blanked out (same length, newlines kept), so a check looks at code only.
+    A template literal's ${...} stays code, nested templates included."""
+    out, i, n = list(text), 0, len(text)
+    stack: list[int] = []                 # brace depth at each open ${ ... } inside a template
+    depth, last = 0, ""                   # last significant code character, to tell a regex from a division
+
+    def blank(a: int, b: int) -> None:
+        for k in range(a, min(b, n)):
+            if out[k] != "\n":
+                out[k] = " "
+
+    def template(at: int) -> int:         # at: just after an opening backtick or a closing } of ${}; returns end
+        k = at
+        while k < n:
+            if text[k] == "\\":
+                k += 2
+            elif text[k] == "`":
+                return k + 1
+            elif text.startswith("${", k):
+                return -(k + 2)           # code resumes after ${
+            else:
+                k += 1
+        return n
+
+    while i < n:
+        c = text[i]
+        if text.startswith("//", i):
+            end = text.find("\n", i)
+            end = n if end < 0 else end
+            blank(i, end); i = end
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            end = n if end < 0 else end + 2
+            blank(i, end); i = end
+        elif c in "'\"":
+            k = i + 1
+            while k < n and text[k] != c and text[k] != "\n":
+                k += 2 if text[k] == "\\" else 1
+            blank(i, k + 1); i = k + 1; last = "s"
+        elif c == "`" or (c == "}" and stack and stack[-1] == depth):
+            if c == "}":
+                stack.pop()
+            end = template(i + 1)
+            if end < 0:
+                blank(i, -end - 2); stack.append(depth); i = -end; last = "("
+            else:
+                blank(i, end); i = end; last = "s"
+        elif c == "/" and (last == "" or last in "(,=:[!&|?{};+-*%<>~^"):
+            k, klass = i + 1, False
+            while k < n and text[k] != "\n":
+                if text[k] == "\\":
+                    k += 2; continue
+                if text[k] == "[":
+                    klass = True
+                elif text[k] == "]":
+                    klass = False
+                elif text[k] == "/" and not klass:
+                    break
+                k += 1
+            blank(i, k + 1); i = k + 1; last = "s"
+        else:
+            if c == "{":
+                depth += 1
+            elif c == "}":
+                depth -= 1
+            if not c.isspace():
+                last = c if not (c.isalnum() or c in "_$") else "a"
+            i += 1
+    return "".join(out)
+
+
+def in_code(text: str, code: str, pattern: str) -> bool:
+    """A match of pattern in text whose first character is code, not inside a string or comment."""
+    return any(code[m.start()] == text[m.start()] for m in re.finditer(pattern, text))
+
+
+def meta_block(text: str) -> str | None:
+    """The `export const meta = {...}` literal, braces matched outside strings; None when the script does not begin with it."""
+    lead = re.match(r"\s*export\s+const\s+meta\s*=\s*\{", text)
+    if not lead:
+        return None
+    code, depth = strip_strings(text), 0
+    for at in range(lead.end() - 1, len(text)):
+        depth += {"{": 1, "}": -1}.get(code[at], 0)
+        if depth == 0:
+            return text[lead.end() - 1:at + 1]
+    return text[lead.end() - 1:]
+
+
+def lint(text: str) -> list[tuple[str, str]]:
+    """(level, message) for every static fault. Levels: ERROR, WARN, NOTE."""
+    out: list[tuple[str, str]] = []
+    code = strip_strings(text)
+    meta = meta_block(text)
+    titles: list[str] = []
+    if meta is None:
+        out.append(("ERROR", "the script must begin with `export const meta = {...}` (the Workflow tool refuses it otherwise)"))
+    else:
+        bare = strip_strings(meta)
+        if "${" in meta or "..." in bare or re.search(r"[A-Za-z_$][\w$]*\s*\(", bare):
+            out.append(("ERROR", "meta is not a pure literal: no variables, calls, spreads or ${} inside it"))
+        for key in ("name", "description"):
+            if not re.search(rf"\b{key}\s*:", bare):
+                out.append(("ERROR", f"meta has no `{key}`"))
+        titles = re.findall(r"\btitle\s*:\s*['\"`]([^'\"`]+)['\"`]", meta)
+    if re.search(r"\bTODO\b", text):
+        out.append(("ERROR", "a TODO is left in the script: fill it in first"))
+    for pattern, said in ((r"\bDate\.now\s*\(", "Date.now()"), (r"\bMath\.random\s*\(", "Math.random()"),
+                          (r"\bnew\s+Date\s*\(\s*\)", "argless new Date()")):
+        if re.search(pattern, code):
+            out.append(("ERROR", f"{said} throws in a workflow (it would break resume); pass a time in args"))
+    for pattern, said in TYPESCRIPT:
+        if pattern.search(code):
+            out.append(("ERROR", f"TypeScript ({said}): workflow scripts are plain JavaScript"))
+    used = set(re.findall(r"\bphase\s*\(\s*['\"`]([^'\"`$]+)['\"`]", text)) | set(
+        re.findall(r"\bphase\s*:\s*['\"`]([^'\"`$]+)['\"`]", text))
+    if meta is not None:
+        out += [("WARN", f"phase {name!r} is used but not in meta.phases (titles must match exactly)")
+                for name in sorted(used - set(titles))]
+        out += [("WARN", f"meta phase {name!r} is never used") for name in titles if name not in used]
+    for cond in re.findall(r"\bwhile\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)", code):
+        if "budget.remaining" in cond and "budget.total" not in cond:
+            out.append(("WARN", f"while ({cond.strip()}): remaining() is Infinity with no budget set; guard with budget.total"))
+        elif cond.strip() in ("true", "1") or not re.search(r"[<>]|!==|===|!=|==|budget|\.length", cond):
+            out.append(("WARN", f"while ({cond.strip()}): no bound in sight; cap it with a counter or budget.total"))
+    if re.search(r"\b(?:parallel|pipeline)\s*\(", code) and "filter(Boolean)" not in code and "?." not in code:
+        out.append(("WARN", "parallel()/pipeline() results can hold null (a skipped or failed agent); filter(Boolean) them"))
+    if len(re.findall(r"\bawait\s+parallel\s*\(", code)) >= 2 and "pipeline(" not in code:
+        out.append(("NOTE", "two or more parallel() barriers and no pipeline(): unless a stage needs ALL earlier results, pipeline them"))
+    for hit in OUTWARD.finditer(text):
+        before = text[max(0, hit.start() - 60):hit.start()]
+        if not re.search(r"(?i)\b(?:do not|don't|never|no|without)\b[^.\n]*$", before) and not GATE.search(code):
+            out.append(("WARN", f"`{hit.group(0)}` is in a prompt but no args.go/confirm gate guards it: an outward step needs a human yes"))
+            break
+    if in_code(text, code, r"\bmodel\s*:\s*['\"]haiku['\"]"):
+        out.append(("WARN", "model 'haiku' on a subagent: Max ruled subagents stay Sonnet or better (archived DECISIONS D199)"))
+    if re.search(r"\bargs\b", code) and not re.search(r"\bargs\s*(?:\|\||\?\?|===?|!==?|\?\.)|typeof\s+args|!\s*args\b", code):
+        out.append(("NOTE", "args is used unchecked: it is undefined when the run passes none; default it"))
+    worktrees = sum(code[m.start()] == text[m.start()] for m in re.finditer(r"\bisolation\s*:\s*['\"]worktree['\"]", text))
+    if worktrees:
+        out.append(("NOTE", f"{worktrees} agent call(s) in a worktree: ~0.2-0.5 s and disk each; only for agents that edit in parallel"))
+    return out
+
+
+def dry_run(text: str, args) -> tuple[list[tuple[str, str]], dict | None]:
+    node = shutil.which("node")
+    if not node:
+        return [("NOTE", "node is not on PATH: the dry run was skipped")], None
+    try:
+        done = subprocess.run([node, "-e", HARNESS], input=json.dumps({"script": text, "args": args}),
+                              capture_output=True, text=True, timeout=20)
+    except subprocess.TimeoutExpired:
+        return [("ERROR", "the dry run took over 20 s: a loop that awaits nothing never ends")], None
+    try:
+        got = json.loads(done.stdout.strip().splitlines()[-1])
+    except (IndexError, json.JSONDecodeError):
+        return [("ERROR", "the dry run printed nothing readable: " + (done.stderr.strip()[-300:] or "no output"))], None
+    if "syntax" in got:
+        return [("ERROR", "syntax: " + got["syntax"])], got
+    out = [("WARN" if p.startswith(("parallel thunk", "pipeline stage")) else "ERROR", "dry run: " + p)
+           for p in got.get("problems", [])]
+    if got.get("threw"):
+        hard = any(word in got["threw"] for word in ("RUNAWAY", "is not a function", "is not defined", "of undefined", "of null"))
+        out.append(("ERROR" if hard else "NOTE", f"dry run stopped: {got['threw']} (stubs return 'stub', 0, false, "
+                                                 "first enum value and one-item arrays; pass --args to steer)"))
+    return out, got
+
+
+def report(got: dict | None) -> list[str]:
+    if not got or "calls" not in got:
+        return []
+    calls, by_phase = got["calls"], {}
+    for call in calls:
+        by_phase[call["phase"] or "(no phase)"] = by_phase.get(call["phase"] or "(no phase)", 0) + 1
+    lines = [f"dry run: {len(calls)} agent(s) with these args; " + ", ".join(f"{p} {n}" for p, n in by_phase.items())]
+    untyped = [c["label"] or "?" for c in calls if not c["schema"]]
+    if untyped:
+        lines.append(f"  free-text results (no schema): {', '.join(untyped[:8])}{' ...' if len(untyped) > 8 else ''}")
+    biggest = max(calls, key=lambda c: c.get("bytes", 0), default=None)
+    if biggest:
+        lines.append(f"  largest prompt: {biggest['label'] or '?'} ~{biggest.get('bytes', 0)} bytes with stub values")
+    if got.get("logs"):
+        lines.append(f"  last log: {got['logs'][-1][:120]}")
+    lines.append(f"  returns: {got.get('returned')}")
+    return lines
+
+
+def resolve(path: str) -> Path:
+    file = Path(path)
+    if not file.is_file():
+        file = FLOWS / (path if path.endswith(".js") else path + ".js")
+    if not file.is_file():
+        raise SystemExit(f"REFUSED: no workflow script at {path}")
+    return file
+
+
+def check(path: str, args_json: str | None = None) -> int:
+    file = resolve(path)
+    text = file.read_text(encoding="utf-8")
+    try:
+        args = json.loads(args_json) if args_json else None
+    except json.JSONDecodeError as bad:
+        raise SystemExit(f"REFUSED: --args is not JSON: {bad}")
+    found = lint(text)
+    more, got = dry_run(text, args)
+    found += more
+    for level, message in found:
+        print(f"{level:5} {message}")
+    for line in report(got):
+        print(line)
+    errors = sum(level == "ERROR" for level, _ in found)
+    print(f"{'FLOW FAILED' if errors else 'FLOW OK'}: {file.name}, {errors} error(s), "
+          f"{sum(level == 'WARN' for level, _ in found)} warning(s)")
+    return 1 if errors else 0
+
+
+def listing(folder: Path = FLOWS) -> int:
+    if not folder.is_dir():
+        print(f"no {folder} folder")
+        return 0
+    for file in sorted(folder.glob("*.js")):
+        meta = meta_block(file.read_text(encoding="utf-8")) or ""
+        name = re.search(r"\bname\s*:\s*['\"`]([^'\"`]+)", meta)
+        says = re.search(r"\bdescription\s*:\s*['\"`]([^'\"`]+)", meta)
+        titles = re.findall(r"\btitle\s*:\s*['\"`]([^'\"`]+)['\"`]", meta)
+        print(f"{name.group(1) if name else file.stem:16} {' > '.join(titles)}")
+        print(f"{'':16} {says.group(1) if says else '(no description)'}")
+    return 0
+
+
+GOOD = """export const meta = {
+  name: 'tiny',
+  description: 'one finder, one checker per finding',
+  phases: [{ title: 'Find' }, { title: 'Check' }],
+}
+const A = args || {}
+const FOUND = { type: 'object', properties: { items: { type: 'array', items: { type: 'string' } } }, required: ['items'] }
+const VERDICT = { type: 'object', properties: { real: { type: 'boolean' } }, required: ['real'] }
+phase('Find')
+const found = await agent('find things in ' + (A.where || '.'), { label: 'find', schema: FOUND })
+phase('Check')
+const checked = await pipeline(found.items, item => agent('is this real? ' + item, { phase: 'Check', schema: VERDICT }))
+return { real: checked.filter(Boolean).filter(v => v.real).length }
+"""
+
+
+def selftest() -> int:
+    bad: list[str] = []
+
+    def said(text: str) -> str:
+        return " ".join(f"{level}:{message}" for level, message in lint(text))
+
+    bad += ["a good script was faulted: " + said(GOOD)] * bool(lint(GOOD))
+    cases = {
+        "no meta": ("const x = 1\n", "must begin"),
+        "meta call": (GOOD.replace("'tiny'", "make('tiny')"), "pure literal"),
+        "meta ${}": (GOOD.replace("'tiny'", "`t${1}`"), "pure literal"),
+        "Date.now": (GOOD + "const t = Date.now()\n", "Date.now()"),
+        "TypeScript": (GOOD + "const n: number = 1\n", "TypeScript"),
+        "phase not in meta": (GOOD + "phase('Ship')\n", "'Ship' is used"),
+        "meta phase unused": (GOOD.replace("{ title: 'Check' }", "{ title: 'Check' }, { title: 'Ghost' }"), "'Ghost' is never"),
+        "budget loop unguarded": (GOOD + "while (budget.remaining() > 5) { await agent('x') }\n", "budget.total"),
+        "endless loop": (GOOD + "while (true) { await agent('x') }\n", "no bound"),
+        "push ungated": (GOOD + "await agent('then git push the branch')\n", "human yes"),
+        "haiku": (GOOD + "await agent('x', { model: 'haiku' })\n", "Sonnet"),
+        "TODO": (GOOD + "// TODO: more\n", "TODO"),
+    }
+    for name, (text, want) in cases.items():
+        bad += [f"lint missed: {name}"] * (want not in said(text))
+    bad += ["a gated push was faulted"] * ("human yes" in said(GOOD + "if (A.go) await agent('git push it')\n"))
+    bad += ["'do not git push' was read as a push"] * ("human yes" in said(GOOD + "await agent('Do not commit or git push.')\n"))
+    nested = GOOD.replace("return {", "const s = `a ${A.go ? `b ${'c'}` : 'd'} e`\nconst q = 'x'.replace(/'/g, \"\\\\'\")\n"
+                                       "if (A.go) await agent('then git push')\nreturn {")
+    bad += ["a nested template or a regex with a quote broke the scanner: " + said(nested)] * bool(
+        [m for level, m in lint(nested) if level != "NOTE"])
+    bad += ["model: 'haiku' named in a prompt was read as code"] * ("Sonnet" in said(GOOD + "log(\"no model: 'haiku'\")\n"))
+    bad += ["a string with a while in it was read as a loop"] * ("no bound" in said(GOOD + "log('while (true) waits')\n"))
+    if shutil.which("node"):
+        found, got = dry_run(GOOD, {"where": "src"})
+        bad += ["the dry run faulted a good script: " + str(found)] * bool(found)
+        bad += ["the dry run did not count 2 agents"] * (not got or len(got.get("calls", [])) != 2)
+        bad += ["the dry run lost the return value"] * (not got or got.get("returned") != ["real"])
+        broken = GOOD.replace("required: ['real']", "required: ['real', 'why']")
+        bad += ["the dry run missed required outside properties"] * (
+            not any("required" in m for _, m in dry_run(broken, None)[0]))
+        bad += ["the dry run missed a syntax error"] * (
+            not any("syntax" in m for _, m in dry_run(GOOD + "const = ;\n", None)[0]))
+        runaway = GOOD.replace("return {", "let n = 0\nwhile (n >= 0) { await agent('x'); n++ }\nreturn {")
+        bad += ["the dry run missed a runaway loop"] * (not any("RUNAWAY" in m for _, m in dry_run(runaway, None)[0]))
+        typo = GOOD.replace("found.items", "found.itemz")
+        bad += ["the dry run missed a field the schema does not have"] * (
+            not any(level == "ERROR" for level, _ in dry_run(typo, None)[0]))
+        with tempfile.TemporaryDirectory() as tmp:
+            spot = Path(tmp) / "t.js"
+            spot.write_text(GOOD, encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                bad += ["check failed a good file"] * (check(str(spot)) != 0)
+    else:
+        print("  (node not on PATH: dry-run checks skipped)")
+    for flow in sorted(FLOWS.glob("*.js")) if FLOWS.is_dir() else []:
+        bad += [f"{flow.name}: {m}" for level, m in lint(flow.read_text(encoding="utf-8")) if level == "ERROR"]
+    for item in bad:
+        print("  " + item)
+    print("FLOWGHM FAILED" if bad else "FLOWGHM OK (lint, dry run; every saved workflow lints clean)")
+    return 1 if bad else 0
+
+
+def main(argv: list[str]) -> int:
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print(__doc__.split("\n\n")[1])
+        return 0
+    if argv[0] == "--selftest":
+        return selftest()
+    if argv[0] == "list":
+        return listing()
+    if argv[0] == "check" and len(argv) >= 2:
+        at = argv.index("--args") if "--args" in argv else -1
+        return check(argv[1], argv[at + 1] if 0 <= at < len(argv) - 1 else None)
+    raise SystemExit("REFUSED: flowGHM.py check <file.js|name> [--args '<json>'] | list | --selftest")
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

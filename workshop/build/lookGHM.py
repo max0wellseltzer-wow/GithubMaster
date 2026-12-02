@@ -347,7 +347,9 @@ def map_check(slug: str | None = None) -> int:
 
 
 def recipe(words: str) -> int:
-    want = [w for w in re.findall(r"[a-z0-9]+", words.lower()) if len(w) > 2]
+    filler = {"the", "that", "and", "for", "with", "this", "from", "are", "was", "what", "how", "who", "which", "into",
+              "its", "you", "your", "not", "but", "one", "all", "can", "will", "has", "have", "when", "then", "than"}
+    want = [w for w in re.findall(r"[a-z0-9]+", words.lower()) if len(w) > 2 and w not in filler]   # "the" made long pages win
     scored = []
     for stem, r in recipes().items():
         head, body = (r["title"] + " " + r["use"] + " " + stem).lower(), r["text"].lower()
