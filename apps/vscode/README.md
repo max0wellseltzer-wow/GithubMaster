@@ -70,5 +70,4 @@ uninstall, install GithubMaster) need a trusted folder, and they ask first.
 
 ## License
 
-No license file exists in the repository yet, so no license is granted in this file. The `license` field in
-`package.json` points here until one is chosen.
+MIT, copyright THESLOPCompiler: `LICENSE` at the repository's root.
