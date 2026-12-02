@@ -7,7 +7,8 @@ race designs, loop until nothing new turns up. A job one session can do in a few
 `{ramble: "<the idea, as loose as it comes>"}`; it stops at a plan for you to read (plan mode), and builds, lints,
 dry-runs and stranger-tests the script when re-run with `go: true` (and `resumeFromRunId`, so the plan is reused).
 By hand: `python -B workshop/build/makeGHM.py flow <name> "<what it does>"`, fill the TODOs, then
-`python -B workshop/build/flowGHM.py check <name>` until FLOW OK.
+`python -B workshop/build/flowGHM.py check <name>` until FLOW OK (from anywhere: `ghm run flow check <name>`).
+What exists: `python -B workshop/build/lookGHM.py what <name>` names a saved workflow like any piece or preset.
 
 **Why:** a workflow multiplies every mistake by its agent count. A loop with no bound, a barrier that idles ten
 agents, a schema whose `required` names a missing field, an unguarded `git push`: each is paid per agent and per

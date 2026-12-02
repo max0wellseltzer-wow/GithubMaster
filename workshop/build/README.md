@@ -17,7 +17,7 @@ Every command is run from the GithubMaster folder.
 | which pieces nobody can get with one command (in no stack, no preset) | `python -B workshop/build/lookGHM.py unused` |
 | whether a map's tickets are well formed | `python -B workshop/build/lookGHM.py map-check [<map>]` |
 | which recipe fits | `python -B workshop/build/lookGHM.py recipe "<words>"` |
-| the saved workflow scripts (`.claude/workflows/`): name, phases, what for | `python -B workshop/build/flowGHM.py list` |
+| the saved workflow scripts (`.claude/workflows/`): name, phases, what for | `python -B workshop/build/flowGHM.py list` (also in `lookGHM.py catalog` and `what <name>`; from anywhere: `ghm run flow list`) |
 
 ## Make (writes one new file or folder, never overwrites)
 

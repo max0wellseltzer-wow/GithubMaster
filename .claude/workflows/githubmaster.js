@@ -193,9 +193,10 @@ const scout = await agent(`${RULES}
 A new workflow is wanted. Its one thing: ${brief.one_thing}
 Its inputs: ${brief.inputs}. Done when: ${brief.done}
 
-1. Is it built already? Run \`python -B workshop/build/flowGHM.py list\` (the saved workflows) and read
-   workshop/build/recipes/README.md (the recipes). If a saved workflow does this, name it to extend or to call
-   with workflow().
+1. Is it built already? Run \`python -B workshop/build/flowGHM.py list\` (the saved workflows),
+   \`python -B workshop/build/lookGHM.py recipe "<words>"\` (the recipes) and, for anything named,
+   \`python -B workshop/build/lookGHM.py what <name>\` (pieces, stacks, presets, workflows). If a saved workflow
+   does this, name it to extend or to call with workflow() (ramble-forge already turns a ramble into ONE piece).
 2. Name the 1-3 closest references (saved workflows or recipes) whose shape the new one should copy.
 3. Name the commands, checks and agent types (.claude/agents/) its agents should use, with paths, and above all
    any command that can PROVE its output right (a test, a selftest, a checker): executed checks beat a judge.
@@ -271,7 +272,9 @@ phase('Write')
 const written = await agent(`${RULES}
 
 Write ONE new file, ${path}: a Claude Code workflow script that implements this design exactly, nothing more.
-If ${path} exists already, stop and say so: never overwrite.
+If ${path} exists already, stop and say so: never overwrite. If a hook refuses the write (GithubMaster keeps its
+main folder read-only for sessions), do what its message says (a git worktree), write the same relative path
+there, and report the path you actually wrote; run the check on that path.
 Design: ${JSON.stringify(spec)}
 
 ${API}
@@ -289,6 +292,7 @@ Then run \`python -B workshop/build/flowGHM.py check ${path} --args '<example ar
 every WARN you can, and run it again; at most 3 runs. Report the last run's lines verbatim.`,
   { label: 'write', phase: 'Write', schema: WRITTEN, effort: 'high' })
 if (!written) throw new Error('write returned nothing')
+const at = written.path || path                     // a worktree path when the main folder refused the write
 if (!written.passed) log(`flowGHM check still fails after ${written.rounds} run(s): the strangers will see why`)
 
 // ---- Stranger: two independent passes, no shared notes ----
@@ -296,14 +300,14 @@ phase('Stranger')
 const passes = (await parallel([
   () => agent(`${RULES}
 
-You know nothing about this work. Read ONLY ${path}. You are about to run it.
+You know nothing about this work. Read ONLY ${at}. You are about to run it.
 From meta.whenToUse and the header comment alone, can you run it? Are the args clear, with defaults? Is each
 agent's prompt understandable by an agent that sees nothing but that prompt (no "the above", no unexplained
 names)? Is the return value what the person who runs it needs to act? Report blocks / should / taste. Edit nothing.`,
     { label: 'stranger:newcomer', phase: 'Stranger', schema: FINDINGS, effort: 'medium' }),
   () => agent(`${RULES}
 
-Break ${path}. Run \`python -B workshop/build/flowGHM.py check ${path} --args '${written.example_args.replace(/'/g, "\\'")}'\`
+Break ${at}. Run \`python -B workshop/build/flowGHM.py check ${at} --args '${written.example_args.replace(/'/g, "\\'")}'\`
 and once more with edge args (an empty list, a missing optional arg). Then look for: a field read that its schema
 does not promise; a null not filtered; a loop or fan-out with no cap; a barrier no cross-item need justifies; a
 changing value in an early prompt (breaks resume); untrusted text that could steer an outward step; an outward step
@@ -320,10 +324,10 @@ phase('Refine')
 const refined = toFix.length || !written.passed
   ? await agent(`${RULES}
 
-Fix these findings in ${path}, each one or say why not:
+Fix these findings in ${at}, each one or say why not:
 ${JSON.stringify(toFix, null, 1)}
 ${written.passed ? '' : `The last check failed:\n${written.check_lines.join('\n')}`}
-Edit only ${path}. Then run \`python -B workshop/build/flowGHM.py check ${path} --args '<example args JSON>'\` and
+Edit only ${at}. Then run \`python -B workshop/build/flowGHM.py check ${at} --args '<example args JSON>'\` and
 report the last run's lines verbatim.`,
       { label: 'refine', phase: 'Refine', schema: WRITTEN, effort: 'high' })
   : null
@@ -331,7 +335,7 @@ report the last run's lines verbatim.`,
 const last = refined || written
 return {
   stage: last.passed ? 'written_and_checked' : 'written_check_failing',
-  path, plan: spec, check: last.check_lines, example_args: last.example_args,
+  path: at, plan: spec, check: last.check_lines, example_args: last.example_args,
   fixed: toFix, taste,
-  next: `Read ${path}, then commit it. Run it: Workflow {scriptPath: "${path}", args: ${last.example_args}}.`,
+  next: `Read ${at}, then commit it. Run it: Workflow {scriptPath: "${at}", args: ${last.example_args}}.`,
 }

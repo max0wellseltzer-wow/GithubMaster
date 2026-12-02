@@ -320,17 +320,25 @@ def check(path: str, args_json: str | None = None) -> int:
     return 1 if errors else 0
 
 
-def listing(folder: Path = FLOWS) -> int:
-    if not folder.is_dir():
-        print(f"no {folder} folder")
-        return 0
-    for file in sorted(folder.glob("*.js")):
+def flows(folder: Path = FLOWS) -> dict[str, dict]:
+    """The saved workflow scripts by meta name: path, description, whenToUse, phase titles."""
+    out = {}
+    for file in sorted(folder.glob("*.js")) if folder.is_dir() else []:
         meta = meta_block(file.read_text(encoding="utf-8")) or ""
-        name = re.search(r"\bname\s*:\s*['\"`]([^'\"`]+)", meta)
-        says = re.search(r"\bdescription\s*:\s*['\"`]([^'\"`]+)", meta)
-        titles = re.findall(r"\btitle\s*:\s*['\"`]([^'\"`]+)['\"`]", meta)
-        print(f"{name.group(1) if name else file.stem:16} {' > '.join(titles)}")
-        print(f"{'':16} {says.group(1) if says else '(no description)'}")
+        field = {k: re.search(rf"\b{k}\s*:\s*['\"`]([^'\"`]+)", meta) for k in ("name", "description", "whenToUse")}
+        out[field["name"].group(1) if field["name"] else file.stem] = {
+            "path": file, "description": field["description"].group(1) if field["description"] else "(no description)",
+            "when": field["whenToUse"].group(1) if field["whenToUse"] else "",
+            "phases": re.findall(r"\btitle\s*:\s*['\"`]([^'\"`]+)['\"`]", meta)}
+    return out
+
+
+def listing(folder: Path = FLOWS) -> int:
+    found = flows(folder)
+    for name, flow in found.items():
+        print(f"{name:16} {' > '.join(flow['phases'])}")
+        print(f"{'':16} {flow['description']}")
+    print(f"{len(found)} workflow(s) in {folder}" if found else f"no workflow scripts in {folder}")
     return 0
 
 
@@ -405,6 +413,7 @@ def selftest() -> int:
         print("  (node not on PATH: dry-run checks skipped)")
     for flow in sorted(FLOWS.glob("*.js")) if FLOWS.is_dir() else []:
         bad += [f"{flow.name}: {m}" for level, m in lint(flow.read_text(encoding="utf-8")) if level == "ERROR"]
+    bad += ["flows() does not find the designer by its meta name"] * (FLOWS.is_dir() and "githubmaster" not in flows())
     for item in bad:
         print("  " + item)
     print("FLOWGHM FAILED" if bad else "FLOWGHM OK (lint, dry run; every saved workflow lints clean)")
