@@ -45,10 +45,11 @@ HOME = GRAPH      # the graph of the checkout this file is in: a new git worktre
 # Max, 2026-11-19: "I am doubling the start maps budget" (16,000). Measured 2026-11-25 (haiku, one-turn start,
 # GithubMaster): Claude Code cuts a hook's output over ~10,000 characters to a short preview and a file path, so the
 # 16,000 map never reached a session whole: 25,029 start tokens at 16,000, 27,998 at 9,800 (whole), 25,236 at 3,000.
-# 2,500 keeps the map whole, under the cut, at the cost the cut preview had. The fractal card index prints the tree;
-# `graphify query` answers the rest. GHM_MAP_CAP=<bytes> overrides (keep it under 10,000 or it is cut again).
+# 2026-11-30, Max: "I want maximum savings". Rebuilt master, 250-char skill descriptions: 12,343 start tokens at
+# 16,000 (cut preview), 12,485 at 2,500, 11,767 at 900 (twice each, same to the token). 900 keeps the opening that
+# says "ask the graph before you build", which is the map's job. GHM_MAP_CAP=<bytes> overrides (under 10,000).
 import os  # noqa: E402
-CAP = int(os.environ.get("GHM_MAP_CAP") or 2_500)
+CAP = int(os.environ.get("GHM_MAP_CAP") or 900)
 NAMES = 12        # functions and classes named per file (40 with the doubled CAP, 2026-11-19): more files fit in 8,000
 COMMON = 3        # a name defined in this many files is in none of their lines
 SKIP = ("archived/", "graphify-out/", "scratch/", "node_modules/")

@@ -62,9 +62,11 @@
     "outputStyle": "Concise",
     "autoMemoryEnabled": false,
     "awaySummaryEnabled": false,
-    "skillListingBudgetFraction": 0.001
+    "skillListingBudgetFraction": 0.001,
+    "skillListingMaxDescChars": 250
   },
   "judged": {
+    "skillListingMaxDescChars": "each skill's description in the listing cut to 250 characters (Claude Code default 1,536). Measured (haiku, one-turn start, GithubMaster): 2026-11-27, 87 skills: 36,296 -> 24,913 tokens; 2026-11-30 rebuilt master, 67 skills: 13,237 -> 11,836. 150 and 80 saved nothing more. skillOverrides does not reach account-synced plugin skills",
     "compact.base": "a compaction's summary is told what to keep (Max's rulings word for word, what is open), so less is read again after it",
     "subagents.base": "every subagent pays up to 4,000 bytes; it is told the card index, so it reads less than it would by grepping",
     "CLAUDE_CODE_SUBAGENT_EFFORT": "subagents do reading (step 3), not judgment",
