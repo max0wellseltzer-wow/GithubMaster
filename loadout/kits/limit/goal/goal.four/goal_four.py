@@ -8,7 +8,8 @@ questions turn it into a brief: the outcome (what it is for), the output (what i
 it) and good enough (where polish stops); a fifth narrows it: if it could do one thing well, which. A prompt of
 WORDS words or more, or one that starts `ramble:`, is read for each with a few plain phrases; when two or more are
 missing the session is told which, and to answer them in its plan or ask the owner, one question each.
-Silent on short prompts, slash commands, a ramble that answers them, and after it has spoken once this session.
+When done is open, the answer is pointed at goal.line's form (`goal: <one line> | done: <command>`), which
+holds the goal through compactions: this asks, goal.line keeps. Silent on short prompts, slash commands, a ramble that answers them, and after it has spoken once this session.
 """
 
 from __future__ import annotations
@@ -59,7 +60,8 @@ def reply(ev: dict) -> dict | None:
     lines = [f"  - {QUESTIONS[name][0]}" for name in missing]
     return kit.context("UserPromptSubmit", "[goal.four] This ramble leaves open:\n" + "\n".join(lines) +
                        "\nAnswer each in one line at the top of your plan, or ask the owner (one short question each), "
-                       "before building.")
+                       "before building." + (" Then fence the session with goal.line's form: "
+                       "`goal: <one line> | done: <command>`." if "done" in missing else ""))
 
 
 def selftest() -> int:
@@ -72,6 +74,7 @@ def selftest() -> int:
     text = said["hookSpecificOutput"]["additionalContext"] if said else ""
     bad += ["missed the open questions"] * (not ("what counts as done" in text and "good enough" in text))
     bad += ["named an answered one"] * ("looks like" in text)
+    bad += ["did not point at goal.line"] * ("`goal: <one line> | done: <command>`" not in text)
     bad += ["spoke twice in a session"] * (reply(ev("I want a website. " + filler)) is not None)
     whole = ("ramble: the outcome is more sign-ups so that runners reserve one. It should be a one-page site. "
              "Done when it is live on a link. A first pass is good enough. The one thing: reserve.")

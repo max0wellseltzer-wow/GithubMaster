@@ -21,8 +21,13 @@ from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+KITS = [p for p in HERE.parents if p.name == "kits"][:1]
+sys.path[:0] = [str(HERE)] + [str(p) for p in KITS] + [str(p / "remember" / "recipe" / "recipe.bash") for p in KITS]
 import hookkit as kit  # noqa: E402
+try:
+    import recipe_bash  # noqa: E402   when recipe.bash is installed: the commands that worked, as its script
+except ImportError:
+    recipe_bash = None
 
 DRAFTS = Path("docs") / "skill-drafts"
 WRITERS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
@@ -51,7 +56,15 @@ def asks(rows: list) -> list:
     return out
 
 
-def draft(name: str, rows: list, top: Path) -> str:
+def commands(top: Path, session: str) -> str:
+    """recipe.bash's replayable script for this session, or '' when it is not installed or kept nothing."""
+    if not recipe_bash or not session:
+        return ""
+    steps = kit.load(top, recipe_bash.STATE).get("runs", {}).get(session) or []
+    return recipe_bash.script(steps) if steps else ""
+
+
+def draft(name: str, rows: list, top: Path, session: str = "") -> str:
     steps, tools, helpers, made = asks(rows), Counter(), Counter(), []
     for _, tool, ask in kit.tool_uses(rows):
         tools[tool] += 1
@@ -69,6 +82,8 @@ def draft(name: str, rows: list, top: Path) -> str:
     lines += ["", "## What it used", "", "- tools: " + (", ".join(f"{t} {n}" for t, n in tools.most_common()) or "none")]
     lines += ["- helpers: " + ", ".join(f"{h} {n}" for h, n in helpers.most_common())] * bool(helpers)
     lines += ["", "## What it made", ""] + [f"- {m}" for m in made[:40]] + ["(nothing written)"] * (not made)
+    worked = commands(top, session)
+    lines += ["", "## Commands that worked (recipe.bash)", "", "```bash", worked.strip(), "```"] * bool(worked)
     lines += ["", "## Before this is a skill", "",
               "- [ ] Replace this project's names (product, brand, audience) with inputs the skill asks for.",
               "- [ ] Cut the steps that were corrections of a mistake, not part of the process.",
@@ -94,7 +109,7 @@ def main(argv: list) -> int:
         print(f"REFUSED: {folder / 'SKILL.md'} exists; a draft is never overwritten. Pick another name or --out.")
         return 1
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "SKILL.md").write_text(draft(names[0], rows, top), encoding="utf-8")
+    (folder / "SKILL.md").write_text(draft(names[0], rows, top, source.stem if source else ""), encoding="utf-8")
     print(f"drafted: {folder / 'SKILL.md'} ({len(asks(rows))} step(s)). Generalize it with its checklist, then move it.")
     return 0
 
@@ -119,6 +134,11 @@ def selftest() -> int:
     bad += ["description wrong"] * ("description: Use when asked to research the audience for a running band." not in text)
     bad += ["tools wrong"] * ("Write 1" not in text or "helpers: Explore 1" not in text)
     bad += ["made wrong"] * (text.count("- site/index.html") != 1)
+    if recipe_bash:
+        kit.save(top, recipe_bash.STATE, {"order": ["t"], "runs": {"t": [{"cwd": str(top), "cmd": "npm run build"}]}})
+        with_bash = draft("launch-site", kit.transcript({"transcript_path": str(source)}), top, "t")
+        bad += ["recipe.bash commands left out"] * ("npm run build" not in with_bash)
+    bad += ["recipe.bash missing in GithubMaster"] * (recipe_bash is None and bool(KITS))
     with contextlib.redirect_stdout(io.StringIO()):
         out = top / "drafts"
         first = main(["launch-site", str(source), "--out", str(out)])
