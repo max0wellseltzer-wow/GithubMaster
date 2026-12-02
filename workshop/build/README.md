@@ -57,6 +57,7 @@ selftest until every TODO is filled, so the commit gate stops a half-made piece.
 | `makeGHM.py` | the maker: `piece` (`--hook`), `stack`, `preset` (`--from`), `promote`, `map`, `ticket`, `frontier`, `close`, `prompt`, `check-preset`, `steps` |
 | `lookGHM.py` | the looker: `catalog`, `what`, `diff`, `unused`, `map-check`, `recipe`. Reads only |
 | `templates/` | what makeGHM fills in (its README lists each) |
+| `forge/` | ramble-forge's helper: a spoken idea to one proven piece (`forge/README.md`). The workflow: `.claude/workflows/ramble-forge.js` |
 | `recipes/` | 14 ways of working, one page each: when, why, steps, a real example (its README is the index) |
 
 ## Rules that refuse you if you forget them
