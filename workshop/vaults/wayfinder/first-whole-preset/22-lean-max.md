@@ -10,7 +10,7 @@ Max: "cut our token-context-byte-usage usage down by 68% or more". Baseline: tod
 ## How
 
 - Arms: `22-loadout/sit_stacks.py` (49 arms = lean-max + pieces / env / steps, minus pieces). Score: `22-loadout/score_runs.py long-cloud --since 2026-11-25T06:00`.
-- Exam: `workshop/bench/long-task/long-cloud-exam.toml`, 10 phases, 10 checks, haiku.
+- Exam: `workshop/vaults/wayfinder/first-whole-preset/long-task/long-cloud-exam.toml`, 10 phases, 10 checks, haiku.
 - Screen: 1 run per arm. Confirm: 5 runs per top arm, medians.
 
 ## Result: 5 v 5 (haiku, medians of 5 runs)
