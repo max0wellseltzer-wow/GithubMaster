@@ -13,7 +13,7 @@ State before = ticket 19 "Built so far" and the page named. Receipt = the real-d
 
 | Card | Name | State before | Bin now | Piece or why not | Receipt (real data, this session) |
 |---|---|---|---|---|---|
-| 45 | `recall.edges` | not built (ticket 19: experiment 03 "no support") | OPEN-WITH-DECIDER | not built. Experiment 03 (`19-small-experiments.md`, row 03) put the answer passage in a 20-passage context, haiku, n=10 a cell: both ends 2/10, first 1/10, last 5/10, middle 3/10, 11/40 overall: not separable. `recall.focus` never builds a 20-passage context | `focus.build` (the packer on `workshop/vaults/languages/longrun.md`) over `workshop/vaults/perm handoffs` (909 sections), budget 1,000, on the 6 real prompts of 8 to 40 words in this machine's transcripts: 2 contexts held 2 passages, 2 held 3, 2 held 4. A lead (n=6): a "middle" exists in 4 of 6 and holds 1 or 2 passages |
+| 45 | `recall.edges` | not built (ticket 19: experiment 03 "no support") | OPEN-WITH-DECIDER | not built. Experiment 03 (`19-small-experiments.md`, row 03) put the answer passage in a 20-passage context, haiku, n=10 a cell: both ends 2/10, first 1/10, last 5/10, middle 3/10, 11/40 overall: not separable. `recall.focus` never builds a 20-passage context | `focus.build` (the packer on `workshop/vaults/languages/longrun.md`) over the `perm handoffs` vault (909 sections), budget 1,000, on the 6 real prompts of 8 to 40 words in this machine's transcripts: 2 contexts held 2 passages, 2 held 3, 2 held 4. A lead (n=6): a "middle" exists in 4 of 6 and holds 1 or 2 passages |
 | 56 | `memory.cloud` | untouched | UNMEASURABLE-AS-STATED | built: `loadout/kits/remember/memory/memory.cloud/` (Stop hook; names memory files not committed and commits touching them not pushed; a systemMessage, no token in the context; never commits). No billed token is saved, so the goal's number cannot say anything about it | `memory_cloud.py --say . workshop/vaults/wayfinder` on this worktree with this ticket written and uncommitted: "1 memory file not committed (workshop/vaults/wayfinder/first-whole-preset/34-cards-wave-4b.md)". `git clone` of the same worktree: the file is not there (ls: no such file). That is the card's kill test ("memory is lost in a fresh clone") shown on a real file |
 | 63 | `trim.chunk` | untouched | OPEN-WITH-DECIDER | not built. Nearest: `trim.same` (exact repeat of a shell output), `trim.novel` (shell lines already in context), `trim.diff` (a changed Read), `reads.once` (COSTS, `TESTS.md` line `[reads]`). Free kill test run first, `repeatsGHM.py` (new): see below | 28 transcripts: results of 400 bytes or more that equal an earlier result of the same session: Bash 0 of 1,069, Read 0 of 116, Grep 0 of 12, WebFetch 0 of 15. Lines already seen earlier in the session: Bash 8.0% of line bytes, Read 10.7%, Grep 1.4% |
 | 64 | `trim.diff` | built 2026-11-24 (ticket 19) | OPEN-WITH-DECIDER | built before; selftest made harder this round (below) | `trim_diff.py --real <repo> 100`, the last 100 commits of this repo: 339 modified text files, the hook acted on 294, the diff rebuilt the new file exactly in 294 of 294, 8,570,764 -> 1,412,318 bytes (6.1x). brain: 30 files, 24 acted, 24 of 24 exact, 519,348 -> 86,195 (6.0x). In this machine's 28 transcripts: 123 Reads, 2 were a repeat of the same file, offset and limit, both changed, none unchanged (`rd.py`, scratch) |
@@ -60,3 +60,23 @@ Card 63's free kill test and card 64's premise count rest on 28 transcripts on t
 - `memory.cloud` on a branch with an upstream, for real (the unpushed count is selftested on a temp bare remote only; this worktree has no upstream); and in a cloud container.
 - `recall.edges`: experiment 03 was read from its page, not rerun; the 6-prompt count is a lead.
 - `sleep.*`: whether a `sleep` kit should exist at all is Max's call; not built.
+
+## Re-check, 2026-11-30
+
+This ticket was written on 2026-11-28 against the master of that day. The work was then ported onto a master that had changed a great deal (206 pieces against 128, other presets, a longer usage file). A second pass re-ran the free commands behind this ticket's claims on the ported branch, and a skeptic re-ran each mismatch before it was kept. Where a line below and the text above disagree, the line below is the later reading. Unless a line says FIXED, nothing above was edited.
+
+- Claim: trim_diff.py --real over the last 100 commits: 339 modified text files, hook acted on 294, rebuilt exactly 294 of 294, 8,570,764 -> 1,412,318 bytes
+  Later reading: FIXED 2026-11-30. On the new master 2 of 224 rebuilds were not exact: where the old text had no final newline and the new one had, the diff's rows ran together and the last line was lost. The diff now carries git's own no-newline marker and the rebuilder reads it; three selftest cases added. The same command now prints: rebuilt exactly 224 of 224.
+- Claim: lift.changed: 'this repo has 3 test_*.py files'
+  Later reading: 'At 2026-11-28 this repo had 3 test_*.py files; at b7f376a8 it has 36 tracked, and a change to workshop/bench/benchGHM.py still picks 0.'
+- Claim: grep -rln SessionEnd loadout: 3 files, all shutdown.stub and shutdown.stub+ask
+  Later reading: 'grep -rln SessionEnd loadout at b7f376a8: 6 files; loadout/plugins/ghm-guide/hooks.json also registers a SessionEnd hook, so the one-client argument for sleep.runner must be rechecked.'
+- Claim: 'the five groups' under loadout/kits/ are find, shrink, remember, limit, test
+  Later reading: 'The five job groups from commit b26a1381 are find, shrink, remember, limit, test. At b7f376a8 loadout/kits also has guide, mirror and watch, plus hookkit.py.'
+- Claim: '1,034 tracked' files in this repo
+  Later reading: '1,034 tracked files at 2026-11-28; 9,233 at b7f376a8.'
+- Claim: '36 of 1,034 tracked' files differ over the last 10 commits (git diff --name-only HEAD~10 HEAD)
+  Later reading: 'At 2026-11-28 HEAD, 36 of 1,034 tracked files differed over the last 10 commits. At b7f376a8, 147 of 9,233.'
+- Claim: trigram_index.py build . on this repo: 1,028 files in 1.61 s
+  Later reading: 'At 2026-11-28, 1,028 files in 1.61 s. At b7f376a8, 9,131 files in about 16 s (scratch clone).'
+

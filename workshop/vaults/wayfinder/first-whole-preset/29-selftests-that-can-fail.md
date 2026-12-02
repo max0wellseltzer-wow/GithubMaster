@@ -567,3 +567,17 @@ A `num` survivor is often a literal that changes nothing a selftest reads (a tim
 
 ## Spend
 $0. No paid model runs.
+
+## Re-check, 2026-11-30
+
+This ticket was written on 2026-11-28 against the master of that day. The work was then ported onto a master that had changed a great deal (206 pieces against 128, other presets, a longer usage file). A second pass re-ran the free commands behind this ticket's claims on the ported branch, and a skeptic re-ran each mismatch before it was kept. Where a line below and the text above disagree, the line below is the later reading. Unless a line says FIXED, nothing above was edited.
+
+- Claim: kits/find/index/index.cold: 25 tried, 9 caught (36%), 16 survivors (line 74)
+  Later reading: Add a dated note to line 74 or the section header: 'measured 2026-11-28 on the pre-port master; on the ported master the same command gives 10 of 25 caught (40%), 15 survived.'
+- Claim: Windows-trap lint reads every .py under loadout/ and workshop/bench/ (247 files) (line 498)
+  Later reading: Change to '(247 files at the 2026-11-28 measurement; 421 on the ported master)'.
+- Claim: Counts by rule total 145 hits: shlex-split 15, rename-no-retry 8, no-encoding 1, print-content 2, stdin-text 54, posix-path 3, python3-mode 8, newline-hash 54 (lines 506-516)
+  Later reading: Prefix the table: 'Counts by rule, measured 2026-11-28 on the pre-port master (total 145). Ported master: 231 candidate hits in 98 files (shlex-split 19, rename-no-retry 12, no-encoding 4, print-content 3, stdin-text 61, posix-path 8, python3-mode 19, newline-hash 105).'
+- Claim: workshop/bench/benchGHM.py has 41 hits (newline-hash 30, shlex-split 7, posix-path 3, rename-no-retry 1) (lines 522, 543)
+  Later reading: Change to '41 hits at the 2026-11-28 measurement (newline-hash 30, shlex-split 7, posix-path 3, rename-no-retry 1); 53 on the ported master (newline-hash 40, shlex-split 7, posix-path 4, no-encoding 1, rename-no-retry 1).'
+

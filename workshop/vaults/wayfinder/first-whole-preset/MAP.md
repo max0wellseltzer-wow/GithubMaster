@@ -51,7 +51,7 @@ settings, by more than one measure.
 - [Skills on long sessions](20-skills-on-long-sessions.md): no skill or plugin beat lean-long on the long task; lean-long 24% under bare; caveman and context7 switched off in it.
 - [Cross-bred stacks across a /clear](21-syn.md): on sonnet no cross beats lean-long; lean-long 44% under bare.
 - [Caveman by hook](22-caveman-by-hook.md): the plugin wins only on long talks (lean-talk); ties on build work.
-- [TOLL and REPAY](23-toll-and-repay.md): 77 arms; only the 5-minute cache wins, on runs nobody pauses: lean-short, 19% under lean-long.
+- [TOLL and REPAY](25-toll-and-repay.md): 77 arms on the long task; only the 5-minute cache wins, on runs nobody pauses (lean-short, -27%); not for cloud sessions with a person in them (+17%).
 - [What the prefix costs](15-what-the-prefix-costs.md) (closed): five runs an arm on the long task; a 5-minute cache is cheaper with no person in the run (lean-long median $0.160 against $0.213), the 1-hour default is right for Max's interactive sessions; on resume after /clear lean-long is 36% cheaper than bare over both sessions (measured 2026-11-23, sonnet).
 - lean-long's receipt: `benchGHM.py --rent` (run 2026-11-28) gives the whole of lean-long against bare a RECEIPT on the long task with a 5-minute cache (momentum, 3/3 runs, +$0.144 a run), on the momentum rows from before the pieces hash was kept (6/6, +$0.160), on task 4's session 1 (4/5, +$0.197), and packet.state one on task 4's session 2 (4/4, +$0.077). No other single piece has one. lean-long also has RECEIPT rows on long-cloud phases 1-3 (4/3 runs), on wide-four (sonnet, 3/10 and 5/10) and on wide-resume (haiku, 3/3); a RECEIPT is cost only: on wide-four 7291633797a3 lean-long was right 0/3 against bare's 7/10, and every wide-resume run in both arms was wrong (re-run 2026-11-28 by the DOCS verify). Receipts are list price, not plan usage.
 - [What a compaction costs](23-what-a-compaction-costs.md): a compaction is a request and costs usage (seen live); idle compaction needs a 1-hour cache and is skipped near the plan's limit; the threshold is min(window - 33,000, (window - 20,000) x override): 257,600 at 300,000 with this host's 92, 267,000 with no override, 67,000 at 100,000 (six runs, seen live 2026-11-28, CLI 2.1.332). After a 400 s gap on a 5-minute cache at about 100,000 tokens, `/compact` sent 71,329-72,031 tokens as plain input; a return after a handoff note wrote about 8,450 (3 seeds, haiku: a range; ghm/run-idle usage.txt lines 3458-3577).
@@ -65,7 +65,7 @@ settings, by more than one measure.
 - [For Max](FOR-MAX.md): every decision the 2026-11-24 build plan leaves to him, the prepared settings diff and the 0.03 table.
 - [Every saver saved](23-every-saver-saved.md): every technique from the handoffs and tickets 01-22 in one table, by verdict, with its install command; 34 pieces no command installed are in five new stacks (rhythm, meters, quality, memory-lab, toolbox).
 - [24-lead-helpers-measured](24-lead-helpers-measured.md): lead-helpers does not pay as shipped (-1% vs bare, 0 helpers in 6 runs): moved to experiments/helpers/; several folders -> lean-long (-29%)
-- [REPAY under compaction](24-repay-under-compaction.md): a task that compacts 5-9 times; compact.indra saves 19%; the read ledger costs (its recall feeds the next compaction).
+- [REPAY under compaction](26-repay-under-compaction.md): a task that compacts 5-9 times; compact.indra saves 19%; the read ledger costs (its recall feeds the next compaction).
 
 - [17 the contest](17-the-contest.md) (resulted; its status line still says "open", which is stale): clean contest on 2026-11-24, 82 runs, 36 arms, sonnet, wide task, cloud. race-short median $0.267 against bare $0.447 (-40%, 5 of 5 right); lean-long $0.299 (-33%). Records: RECEIPT for both, with ranges that touch. Re-read today with benchGHM's rule of 2026-11-27 (dealt chance, `--rent`): race-short 0.0001 and lean-long 0.0 against a 0.05 bar, so both are still RECEIPT. Round 1 rows on the two sheets with the hidden test are void (TESTS.md).
 - [18 the stackable brief](18-the-stackable-brief.md) (answered): Max answered its eight questions on 2026-11-24 (at the end of the ticket). Records: grilling, no number.
@@ -125,6 +125,7 @@ Claims: `workshop/bench/claimGHM.py` (ticket 25). No claim was on the board when
 
 Not yet specified (themes, from the first charting):
 
+## Not yet specified
 
 - Cycles of creation and destruction: sessions in parallel worktrees that build, attack, cut and cultivate a
   preset, and how a cycle decides what survives.

@@ -1,6 +1,6 @@
 type: result (wave 3 of ticket 19's primary set, plus Part A of Max's 2026-11-28 decisions)
 status: open (13 cards classed; 1 built this round; 7 OPEN with a named decider; no paid run spent)
-files: `loadout/kits/limit/budget/budget.meter/`, `loadout/settings_merge.py` (`layer`), `loadout/kits/limit/cache/cache.edit/`, `loadout/presets/use/*.json` (start_bytes), `workshop/bench/benchGHM.py` (`--armer` kill test)
+files: `loadout/kits/limit/budget/budget.meter/`, `loadout/settings_merge.py` (`layer`), the piece folder `cache.edit` (removed 2026-11-30: master's `cache.startfile` does the same job), `loadout/presets/use/*.json` (start_bytes), `workshop/bench/benchGHM.py` (`--armer` kill test)
 
 # 24: cards wave 3, and Max's five decisions of 2026-11-28
 
@@ -25,7 +25,7 @@ State before = from ticket 19 "Built so far" and `22-cards.md`. Piece path or wh
 | 6 | `ledger.asof` | untouched | SAVES-KNOWN | not built: `memory.changelog` (`asof`) already answers "as of DATE" in the codebook form | its selftest: 20 of 20 dated questions (ticket 19, 002) |
 | 7 | `ledger.control` | untouched | OPEN-WITH-DECIDER | not built: a bench change, not a piece. The premise holds: 23 of 56 rounds in `usage.txt` have no bare arm | the kill test (bare drift between days vs runs) cannot run: no sheet+model has bare on 2 days with 3+ runs |
 | 23 | `cache.order` | decided (22-cards) | COSTS | not built: measured, saves 0 | 22-cards.md: -0.04% with the exclude switch, 5 v 5 |
-| 24 | `cache.edit` | untouched | OPEN-WITH-DECIDER | built: `loadout/kits/limit/cache/cache.edit/` | 15 real Edit and Write calls in this session replayed: 0 named; no CLAUDE.md or rule file in either repo |
+| 24 | `cache.edit` | untouched | OPEN-WITH-DECIDER | built: the piece folder `cache.edit` (removed 2026-11-30: master's `cache.startfile` does the same job) | 15 real Edit and Write calls in this session replayed: 0 named; no CLAUDE.md or rule file in either repo |
 | 27 | `route.reader` | untouched | OPEN-WITH-DECIDER | not built: its kill test is a paid helper comparison (3 v 3), not spent. No existing counter nudges a lead, so it is not a rebuild | this session's lead read 7 distinct targets; not enough to set N |
 | 36 | `index.trigram` | built (`kits/find/index/`) | OPEN-WITH-DECIDER | no usage row; PIECES.md says "not benched" | none run this round |
 | 37 | `index.defs` | built (`kits/find/index/`) | OPEN-WITH-DECIDER | no usage row (the "defs" hits in usage.txt are not arms); ticket 19 has a real-data receipt (20 of 20 names, 2,375 tokens against 6,471) | ticket 19, card 37 |
@@ -59,3 +59,23 @@ Second: a paid bare run per round for `ledger.control` (about $2 cap), to measur
 - The meter floor on any transcript other than this session's.
 - `cache.edit` on a workspace with a start-loaded file: none exists here.
 - `presetGHM` apply on a Windows machine: the start budgets were measured on Linux only.
+
+## Re-check, 2026-11-30
+
+This ticket was written on 2026-11-28 against the master of that day. The work was then ported onto a master that had changed a great deal (206 pieces against 128, other presets, a longer usage file). A second pass re-ran the free commands behind this ticket's claims on the ported branch, and a skeptic re-ran each mismatch before it was kept. Where a line below and the text above disagree, the line below is the later reading. Unless a line says FIXED, nothing above was edited.
+
+- Claim: start_bytes budgets for presets/use/: done, 12 of 12
+  Later reading: Change to: 'start_bytes budgets: NOT written. presets/use/ has 10 json files and 0 carry start_bytes; benchGHM.startgate reads the key from the json, so the gate checks nothing yet. Measured figures (deep-read 4,212 etc.) are in the run log only.'
+- Claim: presetGHM selftest OK (178 presets)
+  Later reading: Append a dated note: '(178 presets on 2026-11-28, pre-port; 190 on 2026-11-30)'.
+- Claim: trim/tools.unused receipt: ticket 19: 39 to 8 tools, -54%
+  Later reading: Change to: 'trim/tools.unused receipt (ticket 19): 39 to 8 tools (-79%); the empty-folder start went from 39,782 to 18,472 tokens (-54%, one real haiku start).'
+- Claim: cache.order: 22-cards.md: -0.04% with the exclude switch, 5 v 5
+  Later reading: Change the receipt to: 'cache.order: COSTS (saves 0) per 22-cards.md line 38; the -0.04% exclude-switch figure is on the cache.static row (line 37).'
+- Claim: bare drift kill test cannot run: no sheet+model has bare on 2 days with 3+ runs
+  Later reading: Replace with: 'bare drift kill test: as of 2026-11-30, 3 sheet+model pairs qualify (recall-exam a26603da0168 haiku, wide-exam c8fc1f123a30 sonnet, headroom-exam d0d6ea331103 haiku). As of 2026-11-28 none did.'
+- Claim: PIECES.md says 'not benched' for index.trigram, memory.clock, tools.unused
+  Later reading: Either add 'not benched' to the three PIECES.md rows, or change the ticket to say their bench-status column is empty.
+
+- Claim: card 24 `cache.edit` built.
+  Later reading: REMOVED 2026-11-30. Master gained `cache.startfile` (card 013 of the second set), which warns on the same thing: an edit to a file loaded at start. Two pieces for one job break the repo's no-second-copy rule, and the dupes check caught it (`start_files` in both). The later piece is on master, so this one went.

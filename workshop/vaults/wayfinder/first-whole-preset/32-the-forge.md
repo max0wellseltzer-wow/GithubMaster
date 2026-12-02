@@ -388,3 +388,15 @@ safety claim is "no refusal", and that holds. The lesson's value rests on it bei
 - The meter's rule counts a base name; a common name (README.md) can hide a dead read. Not measured on other transcripts.
 - Windows: the traps the reader named were checked as strings and encodings on Linux, not on a Windows machine.
 - The `/compact` value of the meter is not measured (no 5 v 5).
+
+## Re-check, 2026-11-30
+
+This ticket was written on 2026-11-28 against the master of that day. The work was then ported onto a master that had changed a great deal (206 pieces against 128, other presets, a longer usage file). A second pass re-ran the free commands behind this ticket's claims on the ported branch, and a skeptic re-ran each mismatch before it was kept. Where a line below and the text above disagree, the line below is the later reading. Unless a line says FIXED, nothing above was edited.
+
+- Claim: panelGHM.py selftest passes (Part 4; mutated three ways)
+  Later reading: FIXED 2026-11-30. The selftest crashed on the new master (KeyError on a piece the table does not place; 76 pieces were unplaced and the count of presets was fixed at 12). It now reports unplaced pieces and keys and fails only on a stale name. It prints: PANEL OK (127 of 203 pieces placed, 10 presets, 9 preset keys not placed).
+- Claim: antigram.py --bench (no path argument) runs the test (Part 2: python loadout/kits/remember/antigram/antigram.base/antigram.py --bench)
+  Later reading: FIXED 2026-11-30. With no path the tool looked for the incidents file one folder too high and stopped with FileNotFoundError. The default now points at the bench folder's incidents file; the command as written runs.
+- Claim: panel reads the 12 presets in loadout/presets/use/ and prints 12 columns; slot 9 EMPTY in 10 of 12 (Part 4)
+  Later reading: Add a dated note to Part 4: 'Panel on 2026-11-28: 12 presets, slot 9 empty in 10 of 12. On 2026-11-30 use/ holds 10 presets; the panel prints 10 columns; slot 9 empty in 8 of 10.' Medium severity.
+

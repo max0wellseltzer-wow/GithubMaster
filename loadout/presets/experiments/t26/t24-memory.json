@@ -1,6 +1,6 @@
 {
-  "name": "t24-ledger",
-  "for": "Ticket 24 arm, on the REPAY task (repay-exam.toml, compacting 3+ times): lean-long (merged 2026-11-27) with recall.ledger: after each compaction the files already read and edited, with their ranges, come back. Everything else is lean-long.",
+  "name": "t24-memory",
+  "for": "Ticket 26 arm, on the REPAY task (repay-exam.toml, compacting 3+ times): lean-long (merged 2026-11-27) with recall.ledger and packet.handbrief: the read ledger and a short brief of the state packet after a compaction. Everything else is lean-long.",
   "pieces": [
     "deny.base",
     "tools.lean",
@@ -18,7 +18,8 @@
     "compact.base",
     "compact.indra",
     "subagents.base",
-    "recall.ledger"
+    "recall.ledger",
+    "packet.handbrief"
   ],
   "env": {
     "BASH_MAX_OUTPUT_LENGTH": "12000",
@@ -39,7 +40,7 @@
     "skillListingBudgetFraction": 0.03
   },
   "workflow": [
-    "PRESET t24-ledger (ticket 24 arm on lean-long)",
+    "PRESET t24-memory (ticket 24 arm on lean-long)",
     "TOLL = all Anthropic bills (input, output, cache, thinking, subagents, plan window, context); REPAY = paying again after forgetting.",
     "1. Find with cards: `fractal.py find`, then `open` one card down; read by line range, never a whole big file.",
     "2. Batch independent reads and commands into one message: every turn re-reads the whole prefix.",

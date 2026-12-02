@@ -2,7 +2,7 @@
 Installed by stop.decider as .claude/hooks/stop_decider.py. Standard library only.
 
 A session that has made its checks pass often goes on: it runs them again, re-reads what it changed, writes a recap.
-Each of those turns re-reads the whole context (TOLL, ticket 22). This hook watches each shell command: when it is a
+Each of those turns re-reads the whole context (TOLL, ticket 25). This hook watches each shell command: when it is a
 check (CHECK: tests, selftests, a gate, a lint) and its output shows a pass and no failure, it adds one line telling
 the session that its checks pass and that, if every part of the task is done, it should stop now with one line. It
 says so once per passing output (a later run that prints the same pass is not told again). It never refuses a call.

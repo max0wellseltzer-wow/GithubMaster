@@ -100,4 +100,3 @@ copied the broken grade are left out; one top-up run each for bare and the three
 
 - RUIN read: none. Every arm keeps the right answer on sonnet; haiku's 15 WRONGs were the broken grade.
 - Verdict, against the pre-registration ("no arm wins"): held. No cross beats lean-long; nothing goes into it.
-

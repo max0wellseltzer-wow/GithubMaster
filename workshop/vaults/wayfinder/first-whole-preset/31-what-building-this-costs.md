@@ -146,3 +146,15 @@ cost, and assumes no file is read again after a cut. A session that re-reads fil
 ## Next decider
 A paid 5 v 5 (not run here: $0 cap): the same long task, once in one session and once cut at 200k with a 5,000-token
 handoff, on fable, priced by bill.py. It can kill the 25%.
+
+## Re-check, 2026-11-30
+
+This ticket was written on 2026-11-28 against the master of that day. The work was then ported onto a master that had changed a great deal (206 pieces against 128, other presets, a longer usage file). A second pass re-ran the free commands behind this ticket's claims on the ported branch, and a skeptic re-ran each mismatch before it was kept. Where a line below and the text above disagree, the line below is the later reading. Unless a line says FIXED, nothing above was edited.
+
+- Claim: The 13 measured pieces (reads.*, trim.*, budget.fresh, packet.*, compact.indra, memory.recipes) have rows only on sheet x-stacks long-cloud-exam.toml, so they are leads
+  Later reading: Replace 'have rows only on sheet x-stacks long-cloud-exam.toml' with a per-piece sheet list: x-stacks for budget.fresh, packet.delta, compact.indra, memory.recipes, trim.diff and most reads.*; void b3d04 and c8fc for reads.*; long-exam 65a30be80a6f for trim.pointer and reads.once; two-session-carry and resume-exam for packet.state.
+- Claim: workshop/maps/ATLAS.html (49 KB, inline CSS and SVG)
+  Later reading: Change '49 KB' to '52,661 bytes (51 KiB)'.
+- Claim: the largest transcript is over 10 MB: the main file is 5.1 MB; with its subagents/ folder it is 12.7 MB
+  Later reading: Change to 'with its subagents/ folder it is 15.9 MB at the 13:47 UTC snapshot (subagents 10.75 MB)'.
+

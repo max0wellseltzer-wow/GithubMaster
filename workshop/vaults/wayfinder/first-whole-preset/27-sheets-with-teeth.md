@@ -93,3 +93,11 @@ runs. I did not create it on purpose and removed it.
 - The keys read the repo as it is at grading time: an edit that changes an answer changes the sheet's truth. A sheet is
   valid for one commit of the repo.
 - The brain sheet is not calibrated and not committed.
+
+## Re-check, 2026-11-30
+
+This ticket was written on 2026-11-28 against the master of that day. The work was then ported onto a master that had changed a great deal (206 pieces against 128, other presets, a longer usage file). A second pass re-ran the free commands behind this ticket's claims on the ported branch, and a skeptic re-ran each mismatch before it was kept. Where a line below and the text above disagree, the line below is the later reading. Unless a line says FIXED, nothing above was edited.
+
+- Claim: TESTS.md [headroom] says no sheet in the vault has room for a sonnet arm to lose, and [next] asks for one (line 6)
+  Later reading: Line 6: say the claim is as of the 2026-11-28 ticket, e.g. 'TESTS.md [headroom] said (at writing) that no sheet has room for a sonnet arm to lose, and [next] asked for one. Both have since changed: [headroom] is now a Nov 27 wide-resume haiku result, and [next] is about ticket 23.'
+

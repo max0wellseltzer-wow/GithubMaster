@@ -23,6 +23,8 @@ Everything else stays in the brain repo (`skill-library/`, ~2,580 skills) and is
 | prove-then-fix | fixing bugs or acting on idea lists: repro first, a test that fails then passes, a receipt; fan-out across builders | this repo (2026-11-28) |
 | open-steps-sweep | listing what is left, from the transcript | brain |
 | bet-first | a fix: the bet written before the edit, settled after (evolveGHM's loop anywhere). Typed only: /bet-first | this repo |
+| leave-ready | Max is leaving a long run: get every approval now, plan the waits. Typed: /leave-ready | this repo |
+| merge-queue | merging many sessions' PRs into master one at a time; `queue_status.py` says which PR is READY | this repo |
 | triangulate | what to build beside a thing: its opposite, adjacent, perpendicular, parallel, triangulated pieces. Typed only: /triangulate | this repo |
 
 Changed from the source copies: `librarian` and `skill-shelf` paths point here (not `C:/...`), and

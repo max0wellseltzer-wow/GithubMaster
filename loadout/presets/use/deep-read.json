@@ -1,7 +1,6 @@
 {
   "name": "deep-read",
   "for": "Answering a question about a large corpus (a brain, a library of notes) without editing it. Breadth first over cards, depth by helper.",
-  "start_bytes": 5100,
   "pieces": [
     "deny.base",
     "plugins.lean",
