@@ -1252,7 +1252,7 @@ def sheet_of(path: Path, text: str) -> dict:
     from, read from base.txt beside it, never from the sheet: the sheet's label is the hash of its text, so pinning
     it there would start a new round and part its rows from every row before (Max, 2026-12-02). base.txt holds
     `<sheet file name> = <commit>` lines, `* = <commit>` for every sheet in the folder, `#` comments. None: no base."""
-    sheet = {**tomllib.loads(text), "_dir": str(path.parent)}
+    sheet = {**tomllib.loads(text), "_dir": str(path.parent), "_name": path.name}
     pins = path.parent / "base.txt"
     lines = pins.read_text(encoding="utf-8").splitlines() if pins.is_file() else []
     named = dict(tuple(part.strip() for part in line.split("=", 1)) for line in lines if "=" in line and not line.lstrip().startswith("#"))
@@ -1529,15 +1529,22 @@ def refs(repo: Path, sheet: dict) -> list[str]:
     for q in sheet.get("q") or []:
         if not q.get("build"):
             continue
-        alias = same.get(q["id"], q["id"])     # an id, or a patch path from here (e7 shares read-task's rent-csv.patch)
-        patch = (folder / (alias if alias.endswith(".patch") else f"{alias}.patch")).resolve()
+        # an id, or patch paths from here (e7 shares read-task's rent-csv.patch); `<sheet file>:<id>` first, for the one
+        # sheet whose grade wants more than the shared work (e7's trip also wants its planted file)
+        alias = same.get(f"{sheet.get('_name')}:{q['id']}") or same.get(q["id"], q["id"])
+        patches = [(folder / (one if one.endswith(".patch") else f"{one}.patch")).resolve() for one in alias.split()]
+        if q.get("reference") and f"{sheet.get('_name')}:{q['id']}" not in same:   # the sheet names its own, as keep reads it
+            named = q["reference"]
+            patches = [(Path(sheet["_dir"]) / one).resolve() for one in ([named] if isinstance(named, str) else named)]
+        patch = next((one for one in patches if not one.is_file()), patches[0])
         if not patch.is_file():
             faults.append(f"{q['id']}: no reference solution ({patch.name} is not in the sheet's reference/ folder)")
             continue
         applied = []
         def solve(copy: Path, text: str, model: str, sources: str, **how) -> dict:
             if not applied:                                   # a resumed question is one piece of work: applied once
-                done = subprocess.run(["git", "apply", "-C1", "--whitespace=nowarn", str(patch)], cwd=copy, capture_output=True, text=True)
+                done = subprocess.run(["git", "apply", "-C1", "--whitespace=nowarn", *map(str, patches)], cwd=copy,
+                                      capture_output=True, text=True)
                 applied.append(done.returncode == 0 or done.stderr.strip()[-300:])
             return {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}
         idle = lambda copy, text, model, sources, **how: {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}  # noqa: E731
@@ -1580,11 +1587,19 @@ def refs_selftest() -> bool:
         lost = refs(repo, {"_dir": str(sheets), "q": [{**q("no-test", (2,)), "tests": {"missing_test.py": "missing_test.py"}}]})
         found = refs(repo, sheet)
         resumed = refs(repo, {"_dir": str(sheets), "q": [{**q("sound", (2,)), "resume": "go on"}]})
+        (sheets / "reference" / "flag.patch").write_text("--- /dev/null\n+++ b/flag.txt\n@@ -0,0 +1 @@\n+up\n", encoding="utf-8")
+        with (sheets / "reference" / "same.txt").open("a", encoding="utf-8") as more:
+            more.write("trip.toml:sound = sound flag\n")
+        both = {**q("sound", (2,)), "key": "python -c \"import os, tool; raise SystemExit(tool.VALUE != 2 or not os.path.exists('flag.txt'))\""}
+        listed = refs(repo, {"_dir": str(sheets), "q": [{**both, "id": "own", "reference": ["reference/sound.patch", "reference/flag.patch"]}]})
+        tripped = (refs(repo, {"_dir": str(sheets), "_name": "trip.toml", "q": [both]}),
+                   refs(repo, {"_dir": str(sheets), "_name": "plain.toml", "q": [both]}))
     said = lambda name, words: any(line.startswith(name + ":") and words in line for line in found)  # noqa: E731
     return (len(found) == 4 and not any(line.startswith(("sound:", "sound-again:", "a-question:")) for line in found) and resumed == []
             and len(lost) == 1 and "could not be run" in lost[0]
             and said("cannot-fail", "cannot fail") and said("fails", "fails with the reference") and said("stale", "no longer applies")
-            and said("none", "no reference solution"))
+            and said("none", "no reference solution")
+            and listed == [] and tripped[0] == [] and len(tripped[1]) == 1 and "fails with the reference" in tripped[1][0])
 
 
 def armer_cases(repo: Path) -> dict[str, tuple[str, list, list]]:
