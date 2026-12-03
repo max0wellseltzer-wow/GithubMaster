@@ -89,6 +89,10 @@ const out = { ramble: A.ramble || null, blend, stop_after: STOP, deck: DECK.map(
 const FEEL = out.heat.length ? `The ramble's feeling, read by code (forgeGHM heat). PAIN and HOT clauses carry the conviction:
 the one thing must answer one of them. TENTATIVE clauses become open questions or are left out, never the core:
 ${out.heat.map(h => `- ${h.mark}: ${h.clause}`).join('\n')}` : ''
+out.gap = A.gap || ''
+const GAP = out.gap ? `workshop/maps/ASKED.md says this ask is already answered in part. Forge ONLY what is still missing:
+"${out.gap}"
+Extend what answers the rest; never rebuild it.` : ''
 const SAID = out.source.length ? `These are Max's own words, said at ${out.source.map(s => `${s.file}:${s.line}`).join(', ')}.
 Read those lines for what was around them. Quote him; never reword him.` : ''
 const LEARNED = out.lessons.length ? `Past forge runs were sent back for these. Plan and build so they cannot happen again:
@@ -103,7 +107,7 @@ A: """${blend[0]}"""
 B: """${blend[1]}"""
 Name the third idea in a coined word (blend_word), then treat that third idea as the ramble.`
   : `A ramble, as loose as it was spoken:\n"""${A.ramble}"""`
-const feeling = [FEEL, SAID].filter(Boolean).join('\n\n')
+const feeling = [GAP, FEEL, SAID].filter(Boolean).join('\n\n')
 out.brief = await agent(`${RULES}
 
 ${source}
