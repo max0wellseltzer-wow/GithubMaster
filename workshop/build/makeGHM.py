@@ -161,6 +161,8 @@ STEPS = {
      Walk the 17-point checklist in recipes/design-a-workflow.md; pick shapes from its pattern catalog.
   4. python -B workshop/build/flowGHM.py check <name> --args '<json>'   lint + 0-token dry run; until FLOW OK
      Dry-run each path: args that stop at the gate, args with go, an empty list.
+     Save the args (and --stubs where schema stubs stop it early) as .claude/workflows/<name>.fixture.json
+     ({"args": ..., "stubs": ...}): check then uses it, and --selftest makes it reach every phase.
   5. Run it once small (a canary: one item, or plan mode), read what came back, then at full size.
   6. python -B workshop/build/flowGHM.py --selftest   (every saved workflow must lint clean), the gate, commit.""",
 }

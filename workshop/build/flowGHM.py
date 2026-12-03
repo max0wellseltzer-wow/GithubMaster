@@ -1,6 +1,10 @@
 """flowGHM.py: check a Claude Code workflow script (.claude/workflows/<name>.js) before it spends a token.
 
-    python -B workshop/build/flowGHM.py check <file.js|name> [--args '<json>']   lint, then a dry run with stub agents
+    python -B workshop/build/flowGHM.py check <file.js|name> [--args '<json>'] [--stubs <file.json>]   lint, then a dry run
+                     --stubs: canned results by agent label (longest label prefix wins), to steer the dry run
+                     through every phase: {"survey": {"ok": true, "sha": "abc"}, "check:": {"items": []}}
+                     A saved workflow's <name>.fixture.json ({"args": ..., "stubs": ...}) is used when neither is given,
+                     and --selftest makes every fixture reach all its phases: a regression test for orchestration.
     python -B workshop/build/flowGHM.py list                                       the saved workflows: name, phases, what for
     python -B workshop/build/flowGHM.py --selftest
 
@@ -68,6 +72,17 @@ function fake(schema, path) {
   if (t === 'boolean') return false
   return 'stub'
 }
+const stubs = input.stubs || {}
+function canned(label) {
+  const keys = Object.keys(stubs).filter(k => (label || '').startsWith(k)).sort((a, b) => b.length - a.length)
+  return keys.length ? stubs[keys[0]] : undefined
+}
+function merge(base, over) {
+  if (!over || typeof over !== 'object' || Array.isArray(over) || !base || typeof base !== 'object') return over
+  const out = { ...base }
+  for (const [k, v] of Object.entries(over)) out[k] = merge(base[k], v)
+  return out
+}
 async function agent(prompt, opts) {
   opts = opts || {}
   if (typeof prompt !== 'string') problems.push(`agent() #${calls.length + 1}: prompt is not a string`)
@@ -75,7 +90,9 @@ async function agent(prompt, opts) {
   if (opts.schema && opts.schema.type !== 'object') problems.push(`agent "${opts.label || calls.length + 1}": schema root must be {type: 'object'}`)
   calls.push({ label: opts.label || '', phase: opts.phase || current || '', schema: !!opts.schema,
                model: opts.model || '', bytes: String(prompt).length })
-  return opts.schema ? fake(opts.schema, opts.label || 'schema') : 'stub text'
+  const given = canned(opts.label)
+  const made = opts.schema ? fake(opts.schema, opts.label || 'schema') : 'stub text'
+  return given === undefined ? made : (opts.schema ? merge(made, given) : given)
 }
 async function parallel(thunks) {
   return Promise.all(thunks.map(t => Promise.resolve().then(t).catch(e => { problems.push('parallel thunk threw: ' + e.message); return null })))
@@ -248,12 +265,12 @@ def lint(text: str) -> list[tuple[str, str]]:
     return out
 
 
-def dry_run(text: str, args) -> tuple[list[tuple[str, str]], dict | None]:
+def dry_run(text: str, args, stubs: dict | None = None) -> tuple[list[tuple[str, str]], dict | None]:
     node = shutil.which("node")
     if not node:
         return [("NOTE", "node is not on PATH: the dry run was skipped")], None
     try:
-        done = subprocess.run([node, "-e", HARNESS], input=json.dumps({"script": text, "args": args}),
+        done = subprocess.run([node, "-e", HARNESS], input=json.dumps({"script": text, "args": args, "stubs": stubs or {}}),
                               capture_output=True, text=True, timeout=20)
     except subprocess.TimeoutExpired:
         return [("ERROR", "the dry run took over 20 s: a loop that awaits nothing never ends")], None
@@ -270,6 +287,19 @@ def dry_run(text: str, args) -> tuple[list[tuple[str, str]], dict | None]:
         out.append(("ERROR" if hard else "NOTE", f"dry run stopped: {got['threw']} (stubs return 'stub', 0, false, "
                                                  "first enum value and one-item arrays; pass --args to steer)"))
     return out, got
+
+
+def coverage(text: str, got: dict | None) -> list[tuple[str, str]]:
+    """A dry run that never reached some meta phases proved nothing about them: say which, so FLOW OK is not read as all."""
+    if not got or "calls" not in got:
+        return []
+    titles = re.findall(r"\btitle\s*:\s*['\"`]([^'\"`]+)['\"`]", meta_block(text) or "")
+    reached = set(got.get("phases", [])) | {c["phase"] for c in got["calls"]}
+    missed = [t for t in titles if t not in reached]
+    if not missed:
+        return [("NOTE", f"dry run reached all {len(titles)} phases")] if titles else []
+    return [("WARN", f"dry run reached {len(titles) - len(missed)} of {len(titles)} phases; never: {', '.join(missed)}. "
+                     "Steer it with --args, or --stubs <file.json> (canned results by agent label)")]
 
 
 def report(got: dict | None) -> list[str]:
@@ -300,16 +330,32 @@ def resolve(path: str) -> Path:
     return file
 
 
-def check(path: str, args_json: str | None = None) -> int:
+def fixture(file: Path) -> dict | None:
+    """<name>.fixture.json beside a workflow: {"args": ..., "stubs": {...}}, the dry run that reaches every phase."""
+    beside = file.with_name(file.stem + ".fixture.json")
+    return json.loads(beside.read_text(encoding="utf-8")) if beside.is_file() else None
+
+
+def check(path: str, args_json: str | None = None, stubs_path: str | None = None) -> int:
     file = resolve(path)
     text = file.read_text(encoding="utf-8")
     try:
         args = json.loads(args_json) if args_json else None
     except json.JSONDecodeError as bad:
         raise SystemExit(f"REFUSED: --args is not JSON: {bad}")
+    fixed = fixture(file) if args_json is None and stubs_path is None else None
+    if fixed:
+        print(f"using {file.stem}.fixture.json")
+        args = fixed.get("args")
+    stubs = fixed.get("stubs") if fixed else None
+    if stubs_path:
+        try:
+            stubs = json.loads(Path(stubs_path).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as bad:
+            raise SystemExit(f"REFUSED: --stubs {stubs_path}: {bad}")
     found = lint(text)
-    more, got = dry_run(text, args)
-    found += more
+    more, got = dry_run(text, args, stubs)
+    found += more + coverage(text, got)
     for level, message in found:
         print(f"{level:5} {message}")
     for line in report(got):
@@ -404,6 +450,12 @@ def selftest() -> int:
         typo = GOOD.replace("found.items", "found.itemz")
         bad += ["the dry run missed a field the schema does not have"] * (
             not any(level == "ERROR" for level, _ in dry_run(typo, None)[0]))
+        gated = GOOD.replace("phase('Check')", "if (found.items[0] !== 'real') return { stopped: true }\nphase('Check')")
+        _, early = dry_run(gated, None)
+        bad += ["coverage missed a phase the dry run never reached"] * ("never: Check" not in str(coverage(gated, early)))
+        steered, got = dry_run(gated, None, {"find": {"items": ["real"]}})
+        bad += ["--stubs did not steer the dry run past a gate: " + str(steered)] * (
+            "all 2 phases" not in str(coverage(gated, got)) or not got or len(got.get("calls", [])) != 2)
         with tempfile.TemporaryDirectory() as tmp:
             spot = Path(tmp) / "t.js"
             spot.write_text(GOOD, encoding="utf-8")
@@ -412,7 +464,12 @@ def selftest() -> int:
     else:
         print("  (node not on PATH: dry-run checks skipped)")
     for flow in sorted(FLOWS.glob("*.js")) if FLOWS.is_dir() else []:
-        bad += [f"{flow.name}: {m}" for level, m in lint(flow.read_text(encoding="utf-8")) if level == "ERROR"]
+        text = flow.read_text(encoding="utf-8")
+        bad += [f"{flow.name}: {m}" for level, m in lint(text) if level == "ERROR"]
+        fixed = fixture(flow)
+        if fixed and shutil.which("node"):
+            found, got = dry_run(text, fixed.get("args"), fixed.get("stubs"))
+            bad += [f"{flow.name} with its fixture: {m}" for level, m in found + coverage(text, got) if level != "NOTE"]
     bad += ["flows() does not find the designer by its meta name"] * (FLOWS.is_dir() and "githubmaster" not in flows())
     for item in bad:
         print("  " + item)
@@ -429,8 +486,10 @@ def main(argv: list[str]) -> int:
     if argv[0] == "list":
         return listing()
     if argv[0] == "check" and len(argv) >= 2:
-        at = argv.index("--args") if "--args" in argv else -1
-        return check(argv[1], argv[at + 1] if 0 <= at < len(argv) - 1 else None)
+        def value(flag: str) -> str | None:
+            at = argv.index(flag) if flag in argv else -1
+            return argv[at + 1] if 0 <= at < len(argv) - 1 else None
+        return check(argv[1], value("--args"), value("--stubs"))
     raise SystemExit("REFUSED: flowGHM.py check <file.js|name> [--args '<json>'] | list | --selftest")
 
 

@@ -60,7 +60,7 @@ selftest until every TODO is filled, so the commit gate stops a half-made piece.
 |---|---|
 | `makeGHM.py` | the maker: `piece` (`--hook`), `stack`, `preset` (`--from`), `promote`, `map`, `ticket`, `frontier`, `close`, `prompt`, `check-preset`, `steps` |
 | `flowGHM.py` | the workflow-script checker: `check` (lint, then a 0-token dry run under node with stub agents: agents per phase, schemas, loops, gates), `list` |
-| `../../.claude/workflows/` | the saved workflow scripts: `githubmaster` (designs new workflows), `ramble-forge` (a ramble to one piece) |
+| `../../.claude/workflows/` | the saved workflow scripts: `githubmaster` (designs new workflows), `ramble-forge` (a ramble to one piece), `branch-sieve` (a pre-PR review against the house rules); each `<name>.fixture.json` drives its dry run through every phase |
 | `lookGHM.py` | the looker: `catalog`, `what`, `diff`, `unused`, `map-check`, `recipe`. Reads only |
 | `templates/` | what makeGHM fills in (its README lists each) |
 | `recipes/` | 15 ways of working, one page each: when, why, steps, a real example (its README is the index) |

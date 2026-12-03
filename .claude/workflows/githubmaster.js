@@ -23,6 +23,7 @@ export const meta = {
 //   notes   your comments on the plan after a plan-mode run; only the Judge reads them, so a resume reuses the rest
 //   go      false (default) = plan mode: stop after Judge and return the plan. true = write, check, test, refine
 //   dir     where the script goes (default .claude/workflows)
+// Every script it writes comes with <name>.fixture.json, so `flowGHM.py check <name>` dry-runs all its phases for 0 tokens.
 // Agents: 6 to the plan; 4 more with go (Write, 2 Stranger, Refine only when there are findings). At most 10.
 // It never commits, pushes or installs: the main session reads the diff and does that.
 
@@ -293,8 +294,11 @@ House conventions (copy them from .claude/workflows/githubmaster.js and the refe
 - no outward step without args.go; leave commits and pushes to the main session; no model: 'haiku';
 - a header comment: what it does, the args, the most agents a run starts.
 
-Then run \`python -B workshop/build/flowGHM.py check ${path} --args '<example args JSON>'\`. Fix every ERROR and
-every WARN you can, and run it again; at most 3 runs. Report the last run's lines verbatim.`,
+Beside it write its fixture, ${path.replace(/\.js$/, '.fixture.json')}: {"args": <example args>, "stubs": {<agent label
+prefix>: <canned result>}}, canned results only where the schema stubs ('stub', 0, false, first enum, one-item arrays)
+would stop the run early, so the dry run reaches EVERY phase. Then run \`python -B workshop/build/flowGHM.py check ${path}\`
+(it uses the fixture). Fix every ERROR and every WARN you can, until it prints "dry run reached all N phases" and
+FLOW OK; at most 3 runs. Report the last run's lines verbatim.`,
   { label: 'write', phase: 'Write', schema: WRITTEN, effort: 'high' })
 if (!written) throw new Error('write returned nothing')
 const at = written.path || path                     // a worktree path when the main folder refused the write
@@ -332,8 +336,8 @@ const refined = toFix.length || !written.passed
 Fix these findings in ${at}, each one or say why not:
 ${JSON.stringify(toFix, null, 1)}
 ${written.passed ? '' : `The last check failed:\n${written.check_lines.join('\n')}`}
-Edit only ${at}. Then run \`python -B workshop/build/flowGHM.py check ${at} --args '<example args JSON>'\` and
-report the last run's lines verbatim.`,
+Edit only ${at} and its .fixture.json. Then run \`python -B workshop/build/flowGHM.py check ${at}\` (it uses the
+fixture; every phase must be reached) and report the last run's lines verbatim.`,
       { label: 'refine', phase: 'Refine', schema: WRITTEN, effort: 'high' })
   : null
 

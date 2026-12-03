@@ -83,6 +83,10 @@ One run costs about: agents × (each agent's start context + its prompt + what i
 - So: fewest agents that do the job; pass findings, not files; schemas keep returns small; plain code for every
   filter; the plan gate stops spend before the expensive half; the dry run is free; resume reuses what is done.
 - The session's default guideline is under 10 agents per workflow unless the user asks for more.
+- Measured, 2026-12-02, the first live `githubmaster` run (it designed `branch-sieve`): plan mode, 6 agents,
+  455,279 tokens and 35 tool calls; the build half (resumed, the 6 served from cache), 4 agents, 442,125 tokens and
+  75 tool calls. About 0.9M tokens for one workflow designed, written, checked and stranger-tested; roughly 75k
+  tokens per planning agent and 110k per building agent. Plan mode alone is half the bill: stop there when unsure.
 
 ## Pattern catalog
 
@@ -113,7 +117,10 @@ One run costs about: agents × (each agent's start context + its prompt + what i
   gate; agents only judge. Push every decision you can into code.
 - The positional cache makes a workflow an editable experiment: change stage 5's prompt, resume, and stages 1-4
   come back free.
-- A stub dry run (flowGHM) runs the control flow with fake answers: it is a unit test for orchestration.
+- A stub dry run (flowGHM) runs the control flow with fake answers: it is a unit test for orchestration. Generic
+  stubs stop at a script's own validation (branch-sieve's reached 1 of 6 phases), so a saved workflow ships
+  `<name>.fixture.json` ({args, stubs by agent label}) that drives it through every phase; `check` reports
+  "reached N of M phases", and the gate makes every fixture reach all of them.
 - Workflows can design workflows: `githubmaster.js` is one; its output is checked by the same linter it obeys.
 - Naming: Max's word-blend rule (word1-word2 = a word for what lies between and is shared by both) makes good
   workflow names: "ramble-forge", "scout-fan", "doubt-sieve".
@@ -123,3 +130,6 @@ One run costs about: agents × (each agent's start context + its prompt + what i
 - `.claude/workflows/githubmaster.js`: the designer (Distill, Scout, Design x3, Judge, plan gate, Write with a
   self-repair loop on `flowGHM.py check`, Stranger x2, Refine).
 - `.claude/workflows/ramble-forge.js`: ramble to one GithubMaster piece (plan gate, MVP, stranger passes).
+- `.claude/workflows/branch-sieve.js`: `githubmaster`'s first product: a pre-PR review of a branch against the house
+  rules, every finding re-tested by a separate disproving agent, a planted canary in every run. Dry-run through all
+  6 phases by its fixture; not yet run live.
