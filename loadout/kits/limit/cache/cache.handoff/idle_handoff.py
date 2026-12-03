@@ -597,7 +597,8 @@ def passed(told: dict, have: dict, upto: str) -> None:
     """A note passed the closing check: mark it finished, name it in the pointer, list it."""
     repo, session, path = home(told), str(told.get("session_id") or ""), Path(have["file"])
     try:
-        head, mark, rest = path.read_text(encoding="utf-8", errors="replace", newline="").partition("## By code")
+        with path.open(encoding="utf-8", errors="replace", newline="") as f:
+            head, mark, rest = f.read().partition("## By code")
         path.write_bytes((head.replace('status: "started"', 'status: "finished"', 1) + mark + rest).encode("utf-8", "replace"))
     except OSError:
         pass
