@@ -62,8 +62,25 @@ def note(logs: Path, what: str, **fields) -> None:
     """One JSON line in the probe's log."""
     logs.mkdir(parents=True, exist_ok=True)
     row = {"t": round(time.time(), 1), "at": time.strftime("%Y-%m-%d %H:%M:%S"), "what": what, **fields}
-    with open(logs / "log.jsonl", "a", encoding="utf-8") as f:
-        f.write(json.dumps(row) + "\n")
+    # One writer at a time: the timers of one Stop all start together, and on Windows two appends at once can land
+    # on the same spot, so one line is lost (CI 2026-12-02, windows: the 30s timer's "armed" line was gone).
+    lock, held = logs / "log.lock", None
+    for _ in range(300):                                  # up to 3 s; a lock left by a killed writer is then passed over
+        try:
+            held = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            break
+        except OSError:
+            time.sleep(0.01)
+    try:
+        with open(logs / "log.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(row) + "\n")
+    finally:
+        if held is not None:
+            os.close(held)
+        try:
+            os.unlink(lock)                               # also clears a stale lock once its wait is over
+        except OSError:
+            pass
 
 
 def logs_here() -> Path:
@@ -241,7 +258,7 @@ def selftest() -> int:
         again.communicate("{}")
         bad += ["an armed timer armed twice"] * (again.returncode != 0)
         run("stop").communicate('{"session_id": "abcdef1234", "stop_hook_active": true, "last_assistant_message": "WOKE-1s"}')
-        for _ in range(50):
+        for _ in range(300):                              # up to 30 s: a slow runner starts a process slowly
             if (folder / LOGS / "beat-30s.json").is_file():
                 break
             time.sleep(0.1)
@@ -266,6 +283,19 @@ def selftest() -> int:
         said = verdicts(dropped, now=3400)
         bad += [f"a dropped wake claimed another timer's turn: {said}"] * (
             not any(s.startswith("timer 20m: FIRED") for s in said) or not any(s.startswith("timer 55m: WOKE") for s in said))
+    with tempfile.TemporaryDirectory() as tmp:            # many writers at once lose no line of the log
+        code = ("import sys, importlib.util as u; s = u.spec_from_file_location('wp', sys.argv[1]); m = u.module_from_spec(s); "
+                "s.loader.exec_module(m); [m.note(m.Path(sys.argv[2]), 'row', n=n, who=sys.argv[3]) for n in range(40)]")
+        writers = [subprocess.Popen([sys.executable, "-S", "-B", "-c", code, str(Path(__file__).resolve()), tmp, str(w)])
+                   for w in range(6)]
+        codes = [w.wait() for w in writers]
+        lines = (Path(tmp) / "log.jsonl").read_text(encoding="utf-8").splitlines()
+        whole = sum(1 for line in lines if line.startswith("{") and line.endswith("}"))
+        bad += [f"6 writers x 40 lines: {whole} whole lines of {len(lines)}, exits {codes}"] * (whole != 240 or any(codes))
+        bad += ["the log's lock was left behind"] * (Path(tmp) / "log.lock").exists()
+        os.close(os.open(Path(tmp) / "log.lock", os.O_CREAT | os.O_WRONLY))      # a killed writer's lock
+        note(Path(tmp), "after a stale lock")
+        bad += ["a stale lock stopped the log"] * ("after a stale lock" not in (Path(tmp) / "log.jsonl").read_text(encoding="utf-8"))
     try:
         parse_at("1h")
         bad.append("an hour unit was taken")
