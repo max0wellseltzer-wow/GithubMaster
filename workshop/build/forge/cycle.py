@@ -116,10 +116,11 @@ def well(root: Path = GM, pieces: dict | None = None, ledger: list | None = None
     for w in wishes:
         ask = next((a for a in mapped if " ".join(a["quote"].split()) == " ".join(w["text"].split())), None)
         if ask:
-            w.update(mapped=True, kind=ask["kind"], answered=ask["answered"], answered_by="; ".join(ask["by"]), gap=ask["gap"])
+            w.update(mapped=True, kind=ask["kind"], answered=ask["answered"], answered_by="; ".join(ask["by"]), gap=ask["gap"],
+                     where=ask.get("where", []))
         else:
             best = max(((len(words(w["text"]) & words(p + " " + r["what"])), p) for p, r in answers.items()), default=(0, ""))
-            w.update(mapped=False, kind="", answered="guess" if best[0] >= 4 else "", answered_by=best[1] if best[0] >= 4 else "", gap="")
+            w.update(mapped=False, kind="", answered="guess" if best[0] >= 4 else "", answered_by=best[1] if best[0] >= 4 else "", gap="", where=[])
         w["forged"] = next((e["slug"] for e in ledger or [] if close(e.get("ramble", ""), w["text"])), "")
         w["echoes"], w["heat"] = len(w["said"]), heat_score(w["text"])
         open_ask = w["kind"] in ("", "wish") and w["answered"] in ("", "no", "partly", "guess")

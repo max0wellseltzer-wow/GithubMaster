@@ -53,6 +53,8 @@ was said. The same wish said in several files counts once, with its echoes: sayi
 Each one is looked up in `workshop/maps/ASKED.md`, the demand map, which says whether it is a wish, a ruling, a task or a question; whether it is answered, and by what; and what gap is left. Open
 gaps come first. `args well:<n>` forges only the gap, and Distill is told where Max said it, so it quotes him instead
 of rewording him. An ask not in the map yet falls back to a word-match guess, shown as a guess.
+When the ask has a `where` (the functions that answer it), `args` asks graphify what depends on each one and
+hands that to Scout: the existing code it starts from, found at zero tokens.
 
 **heat:** each clause is marked *pain*, *hot*, *plain* or *tentative*. The pain signs are watch.mood's (how the owner
 sounds when stuck), plus words like "I don't like". Hot means need, must, really, literally, or a word said twice.
