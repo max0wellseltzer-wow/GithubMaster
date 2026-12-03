@@ -1,10 +1,10 @@
-"""deep.ship: says whether a static site is ready to ship, and what stops it.
+"""page.ship: says whether a static site is ready to ship, and what stops it.
 
-    python -S -B .claude/hooks/deep_ship.py [site folder]      exit 1 when anything FAILs; WARNs do not stop it
-    python deep_ship.py --selftest
+    python -S -B .claude/hooks/page_ship.py [site folder]      exit 1 when anything FAILs; WARNs do not stop it
+    python page_ship.py --selftest
 
 The last step before a link goes to people is the one most often done by eye. This reads every HTML page under the
-folder (dependencies and .git skipped) with deep.stranger's Page and checks what a visitor or a link preview meets:
+folder (dependencies and .git skipped) with page.stranger's Page and checks what a visitor or a link preview meets:
   FAIL  no index.html; a page without <title>; placeholder text left in (lorem ipsum, TODO, TBD, "your headline");
         a link or asset at localhost or 127.0.0.1; a local link or asset whose file is not there
   WARN  no meta description, viewport or lang; no og:title or og:image (the link preview); no favicon; an asset of
@@ -20,9 +20,9 @@ from urllib.parse import unquote, urlparse
 
 HERE = Path(__file__).resolve().parent
 KITS = [p for p in HERE.parents if p.name == "kits"][:1]
-sys.path[:0] = [str(HERE)] + [str(p) for p in KITS] + [str(p / "test" / "deep" / "deep.stranger") for p in KITS]
+sys.path[:0] = [str(HERE)] + [str(p) for p in KITS] + [str(p / "test" / "page" / "page.stranger") for p in KITS]
 import hookkit as kit  # noqa: E402
-import deep_stranger as stranger  # noqa: E402   Page, read: one reading of a page, shared with deep.stranger
+import page_stranger as stranger  # noqa: E402   Page, read: one reading of a page, shared with page.stranger
 
 BIG = 2_000_000
 SKIP = {"node_modules", ".git", ".vercel", ".next", "vendor"}
@@ -101,7 +101,7 @@ def selftest() -> int:
                  "WARN no og:image"):
         bad += [f"missed: {want}"] * (not any(s.startswith(want) for s in said))
     bad += ["FAILs not first"] * (not said[0].startswith("FAIL"))
-    return kit.report("deep.ship", bad)
+    return kit.report("page.ship", bad)
 
 
 if __name__ == "__main__":

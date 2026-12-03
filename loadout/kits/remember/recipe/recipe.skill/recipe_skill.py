@@ -87,7 +87,7 @@ def draft(name: str, rows: list, top: Path, session: str = "") -> str:
     lines += ["", "## Before this is a skill", "",
               "- [ ] Replace this project's names (product, brand, audience) with inputs the skill asks for.",
               "- [ ] Cut the steps that were corrections of a mistake, not part of the process.",
-              "- [ ] Say what done looks like: the check that ends a run (live link, tests, a page that passes deep.ship).",
+              "- [ ] Say what done looks like: the check that ends a run (live link, tests, a page that passes page.ship).",
               "- [ ] Name where it asks before it spends money or publishes.",
               f"- [ ] Move this folder to .claude/skills/{name}/ when it reads true for the next product.", ""]
     return "\n".join(lines)

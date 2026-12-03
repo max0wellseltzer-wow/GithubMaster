@@ -9,6 +9,9 @@ its README.md row.
     python -B workshop/build/makeGHM.py piece guards/<thing>/<thing>.<variant> "<...>"     (or checks/...)
     python -B workshop/build/makeGHM.py piece <...> "<...>" --hook UserPromptSubmit,SessionStart:startup   a hook on hookkit
     python -B workshop/build/makeGHM.py stack <name> "<pick it when ...>"
+    python -B workshop/build/makeGHM.py plan <plan.txt> [--make] [--new-family]   many pieces and their stack from one
+                                                                          file: each line judged and its near pieces named
+                                                                          first; --make writes them all, or nothing
     python -B workshop/build/makeGHM.py preset <name> "<for ...>" [--family drafts] [--from <preset>]
     python -B workshop/build/makeGHM.py map <slug> "<where the map ends>"
     python -B workshop/build/makeGHM.py ticket <map> <slug> "<question>" [--type research] [--blocked-by 1,2]
@@ -135,11 +138,24 @@ STEPS = {
   Keep the three top lines (type/status/blocked-by) exactly: frontier and close read them.
   Work it only when makeGHM.py frontier <map> lists it. Claim it first: status: claimed by <session>.
   Done: write ## Resolution (the answer, with where its proof is), then makeGHM.py close <map> <NN> "<decision>".""",
+    "plan": """A PLAN (many pieces and the stack that holds them, from one file; recipes/source-to-stack.md):
+  1. Write <plan.txt> in scratch/: `# lines` say what the stack is for (they head the stack file);
+     `stack: <name> | <pick it when>`; then one piece a line: `kits/<group>/<thing>/<thing>.<variant> | <one
+     sentence> | <hook events, optional, as --hook takes them>`. A line that is only a piece that exists, or
+     `stack <other>`, is reused in the stack as it is: the plan says what is new and what is already there.
+  2. makeGHM.py plan <plan.txt>             each line: ok or why it is refused, and the 3 pieces nearest in meaning.
+     A near piece that does the job: drop the line and name that piece in the stack. One that half does it:
+     extend it, or join yours to it (import it), and say so in the docstring. Rerun until every line is ok.
+  3. makeGHM.py plan <plan.txt> --make      writes every piece and the stack file, or nothing if one line is refused.
+  4. Each piece: makeGHM.py steps piece, from step 1 (fill the TODOs, its selftest). Then, once for all of them:
+     benchGHM.py --map; benchGHM.py --stacks (writes the stack's STACKS.md row); checkupGHM.py; a README row for
+     the stack; the gate; commit.""",
     "workflow": """A WHOLE NEW WORKFLOW, from idea to something anyone can apply (the way lean-long was built):
   1. Chart it:   makeGHM.py map <slug> "<the preset this ends at>"          recipes/wayfinder-map.md
   2. Ask Max what he wants in his words:  a grilling ticket                recipes/grill-and-quote.md
   3. Find what exists before building:   lookGHM.py what / catalog / diff   recipes/find-before-build.md
   4. Missing parts become pieces:        makeGHM.py piece ...               (makeGHM.py steps piece)
+     Many at once, from a source:        makeGHM.py plan <plan.txt>         recipes/source-to-stack.md
   5. Group them:                         makeGHM.py stack ... or preset ... (steps stack / steps preset)
      A variant of a preset that exists:  preset <new> --from <old>, then lookGHM.py diff <old> <new>
   6. Measure against bare:               benchGHM.py --exam ... --arm       recipes/bench-arms.md
@@ -159,10 +175,21 @@ def steps(kind: str) -> int:
 # ------------------------------------------------------------------ makers
 
 
-def make_piece(where: str, says: str, new_family: bool = False, hook: str | None = None) -> int:
-    """Two shapes. Plain: install.py does the work and holds the selftest (reads.fence). With --hook: a hook script
-    on loadout/kits/hookkit.py holds the work and the selftest, and install.py is two lines (decide.log)."""
-    parts = where.replace("\\", "/").strip("/").removeprefix("loadout/").split("/")
+def piece_parts(where: str) -> list[str]:
+    return where.replace("\\", "/").strip("/").removeprefix("loadout/").split("/")
+
+
+def piece_refusal(where: str, new_family: bool = False) -> str:
+    """Why a piece cannot be made at `where`, or "": the one set of rules make_piece and plan both apply."""
+    try:
+        check_piece(where, new_family)
+    except SystemExit as stop:
+        return str(stop)
+    return ""
+
+
+def check_piece(where: str, new_family: bool = False) -> None:
+    parts = piece_parts(where)
     kits = parts[:1] == ["kits"]
     if parts[0] not in KINDS or len(parts) != (4 if kits else 3):
         raise SystemExit("REFUSED: a piece is kits/<group>/<thing>/<thing>.<variant>, guards/<thing>/<thing>.<variant>"
@@ -186,6 +213,14 @@ def make_piece(where: str, says: str, new_family: bool = False, hook: str | None
         raise SystemExit(f"REFUSED: a piece named {piece} exists: {found.relative_to(ROOT).as_posix()}. Names are unique.")
     except LookupError:
         pass
+
+
+def make_piece(where: str, says: str, new_family: bool = False, hook: str | None = None) -> int:
+    """Two shapes. Plain: install.py does the work and holds the selftest (reads.fence). With --hook: a hook script
+    on loadout/kits/hookkit.py holds the work and the selftest, and install.py is two lines (decide.log)."""
+    check_piece(where, new_family)
+    parts, loadout = piece_parts(where), ROOT / "loadout"
+    piece = parts[-1]
     folder, says = loadout.joinpath(*parts), docstring_safe(says.rstrip("."))
     if hook is None:
         write_new(folder / "install.py", fill("install.py.tmpl", PIECE=piece, SAYS=says, DATE=today()))
@@ -219,6 +254,84 @@ def hook_events(spec: str) -> dict[str, str]:
     if not out:
         raise SystemExit("REFUSED: --hook needs at least one event, e.g. --hook UserPromptSubmit,SessionStart:startup")
     return out
+
+
+def read_plan(path: Path) -> tuple[list[str], tuple[str, str] | None, list[tuple[str, str, str | None]]]:
+    """A plan file -> (its # lines, (stack name, pick it when) or None, [(piece path, sentence, hook spec or None)])."""
+    notes, stack, pieces = [], None, []
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        text = line.strip()
+        if not text:
+            continue
+        if text.startswith("#"):
+            notes.append(text)
+            continue
+        cells = [c.strip() for c in text.split("|")]
+        if cells[0].lower().startswith("stack:"):
+            stack = (cells[0][6:].strip(), cells[1] if len(cells) > 1 else "")
+        elif len(cells) == 1 and (cells[0].startswith("stack ") or "/" in cells[0] or "." in cells[0]):
+            pieces.append((cells[0].removeprefix("loadout/"), "", None))       # reused as it is, not made
+        elif len(cells) in (2, 3) and cells[1]:
+            pieces.append((cells[0].removeprefix("loadout/"), cells[1], cells[2] if len(cells) == 3 and cells[2] else None))
+        else:
+            raise SystemExit(f"REFUSED: {path.name} line {n} is not `<piece path> | <one sentence> [| <hook events>]`, "
+                             "a piece that exists, or `stack <other>`.")
+    return notes, stack, pieces
+
+
+def plan(source: str, make: bool = False, new_family: bool = False) -> int:
+    """Judge every line of a plan, name what is near each one, and with make write them all, or nothing."""
+    import lookGHM   # lazily: lookGHM imports this file
+    path = Path(source)
+    if not path.is_file():
+        raise SystemExit(f"REFUSED: no plan file {source}. makeGHM.py steps plan says what one holds.")
+    notes, stack, pieces = read_plan(path)
+    if not pieces:
+        raise SystemExit(f"REFUSED: {path.name} names no piece.")
+    refused, names = [], [piece_parts(p)[-1] for p, says, _ in pieces if says]
+    for where, says, hook in pieces:
+        name = piece_parts(where)[-1]
+        if not says:
+            found = (ROOT / "loadout" / "stacks" / f"{where[6:].strip()}.txt").is_file() if where.startswith("stack ") \
+                else lookGHM.where(name) is not None
+            refused += [where] * (not found)
+            print(f"{'use ' if found else 'NO  '} {where}" + ("" if found else ": nothing of that name to reuse"))
+            continue
+        why = piece_refusal(where, new_family) or ("REFUSED: named twice in this plan." if names.count(name) > 1 else "")
+        if not why and hook:
+            try:
+                hook_events(hook)
+            except SystemExit as stop:
+                why = str(stop)
+        refused += [why] * bool(why)
+        print(f"{'ok  ' if not why else 'NO  '} {where}  ({hook or 'no hook'})\n      {says}")
+        if why:
+            print(f"      {why}")
+        for score, near, what in lookGHM.near_rows(says, 3, skip=name):
+            print(f"      near {score:>2} {near}: {what[:110]}")
+    if stack:
+        check_name(stack[0])
+        taken = (ROOT / "loadout" / "stacks" / f"{stack[0]}.txt").is_file()
+        refused += ["stack taken"] * taken
+        print(f"{'NO  ' if taken else 'ok  '} stack {stack[0]}" + (": a stack of that name exists" if taken else ""))
+    print(f"\n{len(pieces)} piece(s), {len(refused)} refused.")
+    if not make or refused:
+        print("Fix the refused lines, weigh each near piece (makeGHM.py steps plan), then run again with --make."
+              if refused else "Weigh each near piece (makeGHM.py steps plan); then run again with --make.")
+        return 1 if refused else 0
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        for where, says, hook in pieces:
+            if says:
+                make_piece(where, says, new_family, hook)
+    lines = [*(notes or [f"# {stack[1] if stack else path.stem}"]),
+             f"# Made {today()} by workshop/build/makeGHM.py plan {path.name}.", *(p for p, _, _ in pieces)]
+    if stack:
+        write_new(ROOT / "loadout" / "stacks" / f"{stack[0]}.txt", "\n".join(lines) + "\n")
+    print(f"made {sum(bool(says) for _, says, _ in pieces)} piece(s), reused {sum(not says for _, says, _ in pieces)}" + (f" and loadout/stacks/{stack[0]}.txt" if stack else "") + ".\n")
+    print("Now, step 4 of makeGHM.py steps plan:\n  4. " + STEPS["plan"].split("\n  4. ", 1)[1])
+    return 0
 
 
 def make_stack(name: str, says: str) -> int:
@@ -527,8 +640,8 @@ def main(args: list[str]) -> int:
         return menu()
     if args[0] == "--selftest":
         return selftest()
-    new_family = "--new-family" in args
-    args = [a for a in args if a != "--new-family"]
+    new_family, make = "--new-family" in args, "--make" in args
+    args = [a for a in args if a not in ("--new-family", "--make")]
     family, start_from = option(args, "--family", "drafts"), option(args, "--from")
     kind, blocked = option(args, "--type", "research"), option(args, "--blocked-by", "none")
     hook = option(args, "--hook")
@@ -537,6 +650,7 @@ def main(args: list[str]) -> int:
         "steps": (1, steps),
         "piece": (2, lambda *a: make_piece(*a, new_family=new_family, hook=hook)),
         "stack": (2, make_stack),
+        "plan": (1, lambda *a: plan(*a, make=make, new_family=new_family)),
         "preset": (2, lambda *a: make_preset(*a, family=family, start_from=start_from, new_family=new_family)),
         "map": (2, make_map),
         "ticket": (3, lambda *a: make_ticket(*a, kind=kind, blocked=blocked)),
@@ -593,6 +707,21 @@ def selftest() -> int:
         bad += ["a bad piece folder name was allowed"] * runs("piece", "kits/find/reads/slim", "x")
         bad += ["a missing kit group was allowed"] * runs("piece", "kits/nope/reads/reads.y", "x")
         bad += ["stack was not made"] * (not runs("stack", "tiny", "a test"))
+        sheet = ROOT / "plan.txt"
+        sheet.write_text("# For a test.\nstack: planned | a test\nreads.fence\nkits/find/reads/reads.one | Reads one."
+                         "\nkits/find/reads/reads.two | Reads two. | UserPromptSubmit\nkits/find/zap/zap.x | x\n", encoding="utf-8")
+        bad += ["a plan with a refused line was made"] * runs("plan", str(sheet), "--make")
+        bad += ["a refused plan wrote something"] * (ROOT / "loadout/kits/find/reads/reads.one").exists()
+        sheet.write_text("\n".join(sheet.read_text(encoding="utf-8").splitlines()[:-1]) + "\n", encoding="utf-8")
+        bad += ["a good plan was refused"] * (not runs("plan", str(sheet)))
+        bad += ["a plan without --make wrote something"] * (ROOT / "loadout/kits/find/reads/reads.one").exists()
+        bad += ["a plan was not made"] * (not runs("plan", str(sheet), "--make"))
+        planned = ROOT / "loadout/stacks/planned.txt"
+        lines = planned.read_text(encoding="utf-8").splitlines() if planned.is_file() else []
+        bad += ["the plan's stack is wrong"] * (lines[:1] != ["# For a test."] or lines[-3:] != [
+            "reads.fence", "kits/find/reads/reads.one", "kits/find/reads/reads.two"])
+        bad += ["the plan's hook piece was not made"] * (not (ROOT / "loadout/kits/find/reads/reads.two/reads_two.py").is_file())
+        bad += ["a plan was made twice"] * runs("plan", str(sheet), "--make")
         bad += ["a stack was made twice"] * runs("stack", "tiny", "a test")
         bad += ["preset was not made"] * (not runs("preset", "draft-one", "testing"))
         draft = ROOT / "loadout/presets/experiments/drafts/draft-one.json"
@@ -710,7 +839,7 @@ def selftest() -> int:
         ROOT = real
     for item in bad:
         print("  " + item)
-    print("MAKEGHM FAILED" if bad else f"MAKEGHM OK (piece, hook piece, stack, preset, promote, map, ticket, frontier, close, prompt, lint; {len(STEPS)} checklists)")
+    print("MAKEGHM FAILED" if bad else f"MAKEGHM OK (piece, hook piece, stack, plan, preset, promote, map, ticket, frontier, close, prompt, lint; {len(STEPS)} checklists)")
     return 1 if bad else 0
 
 

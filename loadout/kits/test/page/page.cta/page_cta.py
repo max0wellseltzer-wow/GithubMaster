@@ -1,7 +1,7 @@
-"""deep.cta: names each section of a page that leads nowhere near its main action.
+"""page.cta: names each section of a page that leads nowhere near its main action.
 
-    python -S -B .claude/hooks/deep_cta.py <page.html> [--goal "#reserve"] [--strict]
-    python deep_cta.py --selftest
+    python -S -B .claude/hooks/page_cta.py <page.html> [--goal "#reserve"] [--strict]
+    python page_cta.py --selftest
 
 Every section and every visual should point a visitor at the one action the page is for. The main action is the
 one named with --goal (an href), or else the href the page's actions point at most. Each top-level section (header,
@@ -10,7 +10,7 @@ section, main, footer, article, aside; nav is skipped) is then one of:
   points on    it has an action, but to somewhere else
   dead end     no action at all: a visitor who stops reading here has nowhere to go
 An in-page goal (#id) that no element carries is named too: a button that scrolls nowhere. --strict exits 1 on a
-dead end or a missing target. Pages are read with deep.stranger's Page, so both read a page the same way.
+dead end or a missing target. Pages are read with page.stranger's Page, so both read a page the same way.
 """
 
 from __future__ import annotations
@@ -23,9 +23,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 KITS = [p for p in HERE.parents if p.name == "kits"][:1]
-sys.path[:0] = [str(HERE)] + [str(p) for p in KITS] + [str(p / "test" / "deep" / "deep.stranger") for p in KITS]
+sys.path[:0] = [str(HERE)] + [str(p) for p in KITS] + [str(p / "test" / "page" / "page.stranger") for p in KITS]
 import hookkit as kit  # noqa: E402
-import deep_stranger as stranger  # noqa: E402   Page, read: one reading of a page, shared with deep.stranger
+import page_stranger as stranger  # noqa: E402   Page, read: one reading of a page, shared with page.stranger
 
 
 def goal(page, given: str = "") -> str:
@@ -52,7 +52,7 @@ def verdicts(page, target: str) -> list:
 def main(argv: list) -> int:
     names = [a for a in argv if not a.startswith("--") and (argv.index(a) == 0 or argv[argv.index(a) - 1] != "--goal")]
     if not names or not Path(names[0]).is_file():
-        print("Name a page: deep_cta.py <page.html> [--goal \"#reserve\"] [--strict]")
+        print("Name a page: page_cta.py <page.html> [--goal \"#reserve\"] [--strict]")
         return 2
     page = stranger.read(Path(names[0]))
     target = goal(page, argv[argv.index("--goal") + 1] if "--goal" in argv[:-1] else "")
@@ -93,7 +93,7 @@ def selftest() -> int:
     bad += ["missing target not said"] * ("scrolls nowhere" not in said.getvalue())
     path.write_text("<main><section><a href='/buy'>Buy</a></section><section><p>inner</p></section></main>", encoding="utf-8")
     bad += ["nested sections judged alone"] * (len(verdicts(stranger.read(path), "/buy")) != 1)
-    return kit.report("deep.cta", bad)
+    return kit.report("page.cta", bad)
 
 
 if __name__ == "__main__":

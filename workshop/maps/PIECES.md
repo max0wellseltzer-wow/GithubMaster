@@ -196,9 +196,6 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/test/bisect/bisect.gallop` | Give a repo's sessions a tool that finds the commit that broke a command, by code, in one call (the first-bad skill). |  | max, quality |
 | `kits/test/chaos/chaos.env` | Give a repo's sessions a tool that finds what a command quietly depends on: time zone, locale, hash seed, cwd, HOME. | not benched yet: run the full bench |  |
 | `kits/test/deep/deep.check` | The deep check: at a stop, the tests of the changed Python files are run twice (twice.diff) and against flipped operators (mutate.flip); what they miss sends the session back once. | not benched yet: run the full bench |  |
-| `kits/test/deep/deep.cta` | deep.cta: names each section of a page that leads nowhere near its main action. | not benched yet: run the full bench | craft |
-| `kits/test/deep/deep.ship` | deep.ship: says whether a static site is ready to ship: placeholders, localhost, broken links, meta. | not benched yet: run the full bench | craft |
-| `kits/test/deep/deep.stranger` | deep.stranger: reads a page the way a stranger does: headline, first screen, actions, proof, alt text. | not benched yet: run the full bench | craft |
 | `kits/test/golden/golden.snap` | Give a repo golden snapshots: a command's output stored in tests/golden/, rechecked before every session end. | not benched yet: run the full bench |  |
 | `kits/test/ledger/ledger.armer` | ledger.armer: Reports whether a saver's hook acts on planted waste and stays quiet on none, from the bench's --armer (card 004). | not benched yet: run the full bench |  |
 | `kits/test/ledger/ledger.cite` | Every number tied to its row: a number written with its row's name is recomputed from that row before a commit. |  | meters |
@@ -210,6 +207,9 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/test/lift/lift.changed` | Before "done", the tests of the changed files are run: only the tests that import what changed, at session end. |  | quality |
 | `kits/test/lift/lift.decider` | The decider first: a session names the cheapest test that could prove its change wrong, and runs it before "done". |  | quality |
 | `kits/test/mutate/mutate.flip` | Give a repo's sessions a tool that finds logic its tests do not check, by flipping operators one at a time. | not benched yet: run the full bench |  |
+| `kits/test/page/page.cta` | page.cta: names each section of a page that leads nowhere near its main action. | not benched yet: run the full bench | craft |
+| `kits/test/page/page.ship` | page.ship: says whether a static site is ready to ship: placeholders, localhost, broken links, meta. | not benched yet: run the full bench | craft |
+| `kits/test/page/page.stranger` | page.stranger: reads a page the way a stranger does: headline, first screen, actions, proof, alt text. | not benched yet: run the full bench | craft |
 | `kits/test/stop/stop.decider` | When a session's checks pass, tell it once that it may be done, so no turns go to proving the same pass again. |  |  |
 | `kits/test/tests/tests.autotest` | Run a repo's tests after every .py edit and hand the session the short result, so it needs no turn of its own to run them. |  | top5 |
 | `kits/test/tests/tests.flaky` | Install the flaky-test check (tests_flaky.py): a failed test run is run once more; passing then, it is called flaky. | not benched yet: run the full bench | orbit |

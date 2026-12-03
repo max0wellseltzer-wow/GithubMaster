@@ -1747,38 +1747,11 @@
    "height": 70
   },
   {
-   "id": "kits/test/deep/deep.cta",
-   "type": "text",
-   "text": "**deep.cta**\ndeep.cta: names each section of a page that leads nowhere near its main action.",
-   "x": 1200,
-   "y": 14400,
-   "width": 300,
-   "height": 70
-  },
-  {
-   "id": "kits/test/deep/deep.ship",
-   "type": "text",
-   "text": "**deep.ship**\ndeep.ship: says whether a static site is ready to ship: placeholders, localhost,",
-   "x": 1200,
-   "y": 14490,
-   "width": 300,
-   "height": 70
-  },
-  {
-   "id": "kits/test/deep/deep.stranger",
-   "type": "text",
-   "text": "**deep.stranger**\ndeep.stranger: reads a page the way a stranger does: headline, first screen, act",
-   "x": 1200,
-   "y": 14580,
-   "width": 300,
-   "height": 70
-  },
-  {
    "id": "kits/test/golden/golden.snap",
    "type": "text",
    "text": "**golden.snap**\nGive a repo golden snapshots: a command's output stored in tests/golden/, rechec",
    "x": 1200,
-   "y": 14670,
+   "y": 14400,
    "width": 300,
    "height": 70
   },
@@ -1787,7 +1760,7 @@
    "type": "text",
    "text": "**ledger.armer**\nledger.armer: Reports whether a saver's hook acts on planted waste and stays qui",
    "x": 1200,
-   "y": 14760,
+   "y": 14490,
    "width": 300,
    "height": 70
   },
@@ -1796,7 +1769,7 @@
    "type": "text",
    "text": "**ledger.cite**\nEvery number tied to its row: a number written with its row's name is recomputed",
    "x": 1200,
-   "y": 14850,
+   "y": 14580,
    "width": 300,
    "height": 70
   },
@@ -1805,7 +1778,7 @@
    "type": "text",
    "text": "**ledger.control**\nledger.control: Prints the bench's verdict with a STALE or fresh mark on the con",
    "x": 1200,
-   "y": 14940,
+   "y": 14670,
    "width": 300,
    "height": 70
   },
@@ -1814,7 +1787,7 @@
    "type": "text",
    "text": "**ledger.record**\nKeep every test run: one command records a run and what was decided from it, in ",
    "x": 1200,
-   "y": 15030,
+   "y": 14760,
    "width": 300,
    "height": 70
   },
@@ -1823,7 +1796,7 @@
    "type": "text",
    "text": "**ledger.refs**\nledger.refs: Reruns each exam sheet's reference solution through the bench's --r",
    "x": 1200,
-   "y": 15120,
+   "y": 14850,
    "width": 300,
    "height": 70
   },
@@ -1832,7 +1805,7 @@
    "type": "text",
    "text": "**ledger.run**\nledger.run: One command appends a run and, with --decided, its decision to confi",
    "x": 1200,
-   "y": 15210,
+   "y": 14940,
    "width": 300,
    "height": 70
   },
@@ -1841,7 +1814,7 @@
    "type": "text",
    "text": "**ledger.warm**\nDid every arm start equally warm? Flags a bench row whose first request paid a c",
    "x": 1200,
-   "y": 15300,
+   "y": 15030,
    "width": 300,
    "height": 70
   },
@@ -1850,7 +1823,7 @@
    "type": "text",
    "text": "**lift.changed**\nBefore \"done\", the tests of the changed files are run: only the tests that impor",
    "x": 1200,
-   "y": 15390,
+   "y": 15120,
    "width": 300,
    "height": 70
   },
@@ -1859,7 +1832,7 @@
    "type": "text",
    "text": "**lift.decider**\nThe decider first: a session names the cheapest test that could prove its change",
    "x": 1200,
-   "y": 15480,
+   "y": 15210,
    "width": 300,
    "height": 70
   },
@@ -1867,6 +1840,33 @@
    "id": "kits/test/mutate/mutate.flip",
    "type": "text",
    "text": "**mutate.flip**\nGive a repo's sessions a tool that finds logic its tests do not check, by flippi",
+   "x": 1200,
+   "y": 15300,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/test/page/page.cta",
+   "type": "text",
+   "text": "**page.cta**\npage.cta: names each section of a page that leads nowhere near its main action.",
+   "x": 1200,
+   "y": 15390,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/test/page/page.ship",
+   "type": "text",
+   "text": "**page.ship**\npage.ship: says whether a static site is ready to ship: placeholders, localhost,",
+   "x": 1200,
+   "y": 15480,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/test/page/page.stranger",
+   "type": "text",
+   "text": "**page.stranger**\npage.stranger: reads a page the way a stranger does: headline, first screen, act",
    "x": 1200,
    "y": 15570,
    "width": 300,

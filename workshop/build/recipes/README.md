@@ -17,6 +17,7 @@ The tool that makes the files: `../makeGHM.py`; the one that only looks: `../loo
 | build dozens of candidates without building on unproven ones | `waves-of-cards.md` |
 | leave a handoff that survives the session | `handoff-note.md` |
 | keep a source's ideas without carrying the source | `distill-source.md` |
+| turn a source's way of working into a stack, many pieces in one plan | `source-to-stack.md` |
 | make a way of working repeatable on any PC | `one-place-settings.md` |
 | make a variant of a preset and know what the one change does | `vary-a-preset.md` |
 | make sure nobody has to hunt for a piece | `reach-every-piece.md` |

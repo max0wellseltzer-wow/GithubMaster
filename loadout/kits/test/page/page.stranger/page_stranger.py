@@ -1,7 +1,7 @@
-"""deep.stranger: reads a page the way a stranger does, and says what they cannot tell from it.
+"""page.stranger: reads a page the way a stranger does, and says what they cannot tell from it.
 
-    python -S -B .claude/hooks/deep_stranger.py <page.html> [--strict]     --strict: exit 1 when a question fails
-    python deep_stranger.py --selftest
+    python -S -B .claude/hooks/page_stranger.py <page.html> [--strict]     --strict: exit 1 when a question fails
+    python page_stranger.py --selftest
 
 The builder knows the product; a visitor knows nothing. This reads one HTML page as text, the way they meet it,
 and answers five questions from what is on the page, not from intent:
@@ -10,7 +10,7 @@ and answers five questions from what is on the page, not from intent:
   what do I do    an action (a button or a link whose words ask for one) within the first FOLD words
   why believe     a number, a quote, a review or a name a stranger can check
   can everyone    every image has alt text; the page has a title and a description
-Page, the parser, is shared: deep.cta and deep.ship read pages with it.
+Page, the parser, is shared: page.cta and page.ship read pages with it.
 """
 
 from __future__ import annotations
@@ -135,7 +135,7 @@ def questions(page: Page) -> list:
 def main(argv: list) -> int:
     names = [a for a in argv if not a.startswith("--")]
     if not names or not Path(names[0]).is_file():
-        print("Name a page: deep_stranger.py <page.html> [--strict]")
+        print("Name a page: page_stranger.py <page.html> [--strict]")
         return 2
     rows = questions(read(Path(names[0])))
     print(f"A stranger reads {names[0]}:")
@@ -163,7 +163,7 @@ def selftest() -> int:
     rows = {q: (ok, shows) for ok, q, shows in questions(read(poor))}
     bad += [f"poor page passed {q}" for q in ("what is it", "what do I do", "why believe", "can everyone") if rows[q][0]]
     bad += ["late action not named"] * ("only at word" not in rows["what do I do"][1])
-    return kit.report("deep.stranger", bad)
+    return kit.report("page.stranger", bad)
 
 
 if __name__ == "__main__":
