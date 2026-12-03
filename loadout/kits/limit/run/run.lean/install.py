@@ -5,11 +5,12 @@
 
 Copies leanp.py to <repo>/.claude/bin/leanp.py. Then, from the repo: python .claude/bin/leanp.py [--read] "task".
 For batch work, bench runs and side questions whose answer is a line: it prints only the answer.
-Why (wave 7, 2026-11-25, headless haiku in GithubMaster, 5 tasks with known answers, list-price $ per run, each arm
-against the same repo's default session): no setting sources (no hooks, plugins, MCP), no skill or slash listing,
-a 3-sentence system prompt, Bash only: -81%, 15/15 right (first 3 runs of 5 a task; the full table is in ticket 22).
-The default system prompt kept, the same cuts: -75%. Read tools instead of Bash only: -70%.
-Single parts alone: skill/slash listing off -42%, no setting sources -34%, Max's KERNEL appended +9%.
+Why (wave 7, 2026-11-25, headless haiku in GithubMaster, 5 tasks with known answers x 5 runs, list-price $ per run,
+each arm against the same repo's default session; runs that hit the account's weekly limit or timed out are left
+out, not counted wrong): this runner's flags -81%, 19/20 right (one wrong piece name on t4); the same cuts without
+the deny rules -81%, 25/25. The default system prompt kept, the same cuts: -77% 25/25. Read tools instead of Bash
+only: -68% 25/25. Single parts alone: skill/slash listing off -45%, no setting sources -35%, Max's KERNEL
+appended +9%. On sonnet the same cuts: $0.0093 against $0.0633 a run on t1 (-85%). The full table is in ticket 22.
 Not measured: long tasks, edits, tasks that need a skill, web or MCP (this runner has none of them).
 Safe to run again: a leanp.py already there with other text is left as it is and said.
 """
