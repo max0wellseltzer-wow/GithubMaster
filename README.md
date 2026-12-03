@@ -77,7 +77,7 @@ it: `workshop/vaults/wayfinder/first-whole-preset/23-every-saver-saved.md`.
 |---|---|
 | `loadout/` | everything applied to a workspace, by kind (below). At its root: the tools that work on a workspace, `settings_merge.py`, the one library every installer imports, and `README.md`, the programs the pieces run and how each is installed |
 | `workshop/` | what serves GithubMaster itself: `build/` (START HERE to make a new piece, stack, preset, map or whole workflow: `makeGHM.py`, templates, 12 recipes), `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page), `vaults/` (the pieces as a picture; what was kept from sources; handoffs that must outlive a session; `upkeep/`, the commands to remember when updating GithubMaster; `wayfinder/`, maps being charted toward a preset; `languages/`, Max's saving languages, one page each, and which to use when), `archived/` (old versions kept whole: `repo-kit-v2/`, `repo-kit-v3/`, and `brain/`, a copy of `C:/brain` taken 2026-11-28; the live brain is still `C:/brain`) |
-| `cloud-environment/` | a versioned copy of the Claude cloud environment (setup script, network hosts, variables). Every change is a new version folder; old ones are never edited |
+| `cloud-environment/` | versioned copies of what lives outside git: the Claude cloud environments and the scheduled tasks. `record.py` adds a version only when something changed; old ones are never edited |
 | `install/` | the one-line installers for every system and the cloud setup script |
 | `apps/` | GithubMaster outside a terminal: desktop app, phone dashboard, VS Code extension, Claude Code plugins (ghm, caveman) |
 | `.github/workflows/` | CI on Windows, macOS and Linux, and the release that builds every download |
