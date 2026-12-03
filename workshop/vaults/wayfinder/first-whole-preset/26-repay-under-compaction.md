@@ -54,11 +54,24 @@ a run and still passes all 10 checks. Sheet label `repay-exam.toml 5b4bd66fa907`
   a candidate to merge into compact.indra if a second task shows the same.
 - recall.ledger and packet.handbrief: not added. They stay stackables marked as costing on this task.
 - Built 2026-11-30 on Max's "proceed": `recall.ledger --edits` gives back only the files edited since the last
-  compaction, at most 10 (the ledger now marks each compaction). Arm `t26-edits` (lean-long as of 2026-11-30 plus it).
-  Not run yet: Max's week read 75% that day, over the bench's `--plan-stop` 70%. Run it after the week resets, 3 runs
-  against lean-long on this sheet (about $8):
-  `python -B workshop/bench/benchGHM.py --exam . --questions workshop/vaults/wayfinder/first-whole-preset/long-task/repay-exam.toml --model sonnet --arm lean-long --arm t26-edits`
+  compaction, at most 10 (the ledger now marks each compaction). Arm `t26-edits` (lean-long as of 2026-12-02 plus it).
+
+## The smaller ledger (2026-12-02, Max: "no start it now"; the week read 86%, so `--plan-stop 0.9` for this run)
+
+3 runs each, sonnet, this sheet, lean-long as on master that day; every run 10/10 after a regrade (below).
+
+| arm | runs ($) | median | compactions | turns | verdict |
+|---|---|---|---|---|---|
+| t26-edits | 1.182 1.296 1.440 | 1.296 | 6 7 7 | 80 78 41 | TIE (-7%, ranges overlap) |
+| lean-long | 1.041 1.398 1.800 | 1.398 | 5 7 10 | 70 93 123 | - |
+
+- The short ledger does not feed the next compaction as the full one did (+35%): a tie, and a narrower range
+  ($0.26 wide against lean-long's $0.76). Not in any preset; it stays a stackable.
+- Regrade: `late-where`'s key found four more `def where(` in `workshop/archived/brain/` (added to master
+  2026-11-30), so it gave no single truth and every run read 9/10. Every session answered
+  `loadout/presets/presetGHM.py`, the true file. The key now skips `archived/` in this sheet, `long-cloud-exam.toml`
+  and both race sheets; the 60 rows carry `regraded`.
 
 ## Spend
 
-About $22 list (15 runs and 3 calibrations), Max's week from 21% to 24%.
+About $22 list (15 runs and 3 calibrations), Max's week from 21% to 24%. The smaller ledger: about $8.5 (6 runs), 2026-12-02.
