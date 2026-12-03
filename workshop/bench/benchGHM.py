@@ -1553,7 +1553,10 @@ def refs(repo: Path, sheet: dict) -> list[str]:
             for ask in (idle, solve):
                 with tempfile.TemporaryDirectory(prefix="refs-", ignore_cleanup_errors=True) as tmp:
                     record = Path(tmp) / "exams.txt"
-                    exam(repo, {**sheet, "q": [q]}, "none", record, ask=ask, quiet=True)
+                    # later questions are a session's words, which no patch writes: only later build turns are graded
+                    # here, as keep does (a long sheet's nine questions failed every reference, 2026-12-02)
+                    work = {**q, "then": [item for item in q.get("then") or [] if item.get("build")]}
+                    exam(repo, {**sheet, "q": [work]}, "none", record, ask=ask, quiet=True)
                     verdicts.append("| 1/1 right |" in record.read_text(encoding="utf-8").splitlines()[-1])
         except OSError as error:              # a `tests` file that is not beside the sheet, a key whose program is not there
             faults.append(f"{q['id']}: the grade could not be run: {type(error).__name__}: {error}")
@@ -1591,6 +1594,7 @@ def refs_selftest() -> bool:
         with (sheets / "reference" / "same.txt").open("a", encoding="utf-8") as more:
             more.write("trip.toml:sound = sound flag\n")
         both = {**q("sound", (2,)), "key": "python -c \"import os, tool; raise SystemExit(tool.VALUE != 2 or not os.path.exists('flag.txt'))\""}
+        asked = refs(repo, {"_dir": str(sheets), "q": [{**q("sound", (2,)), "then": [{"id": "why", "ask": "why 2?", "key": "python -c \"raise SystemExit(1)\""}]}]})
         listed = refs(repo, {"_dir": str(sheets), "q": [{**both, "id": "own", "reference": ["reference/sound.patch", "reference/flag.patch"]}]})
         tripped = (refs(repo, {"_dir": str(sheets), "_name": "trip.toml", "q": [both]}),
                    refs(repo, {"_dir": str(sheets), "_name": "plain.toml", "q": [both]}))
@@ -1599,7 +1603,7 @@ def refs_selftest() -> bool:
             and len(lost) == 1 and "could not be run" in lost[0]
             and said("cannot-fail", "cannot fail") and said("fails", "fails with the reference") and said("stale", "no longer applies")
             and said("none", "no reference solution")
-            and listed == [] and tripped[0] == [] and len(tripped[1]) == 1 and "fails with the reference" in tripped[1][0])
+            and asked == [] and listed == [] and tripped[0] == [] and len(tripped[1]) == 1 and "fails with the reference" in tripped[1][0])
 
 
 def armer_cases(repo: Path) -> dict[str, tuple[str, list, list]]:
