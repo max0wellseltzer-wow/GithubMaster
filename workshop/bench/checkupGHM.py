@@ -654,7 +654,9 @@ def constitution_selftest() -> bool:
 def memory_sheet() -> list:
     """The committed memory exam sheet is there and its plant questions fill (memory_plant.sheet_faults). It lives
     here, not in memory_plant's selftest, because an exam's copy hides the vaults and grades every selftest."""
-    sys.path.insert(0, str(GM / "workshop" / "bench"))
+    bench = str(GM / "workshop" / "bench")
+    if bench not in sys.path:
+        sys.path.insert(0, bench)
     import memory_plant
     return memory_plant.sheet_faults()
 

@@ -65,21 +65,32 @@ def note(logs: Path, what: str, **fields) -> None:
     logs.mkdir(parents=True, exist_ok=True)
     row = {"t": round(time.time(), 1), "at": time.strftime("%Y-%m-%d %H:%M:%S"), "what": what, **fields}
     lock, held = logs / "log.lock", None
-    for _ in range(200):
+
+    def take():
         try:
-            held = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-            break
+            return os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         except (FileExistsError, PermissionError):    # Windows says PermissionError while the lock is being deleted
-            time.sleep(0.01)
+            return None
+
+    def drop():
+        try:
+            lock.unlink(missing_ok=True)
+        except OSError:                                 # Windows: another process has it open; the row still goes in
+            pass
+    for _ in range(200):
+        if (held := take()) is not None:
+            break
+        time.sleep(0.01)
     else:
-        lock.unlink(missing_ok=True)                    # stale: the next row does not wait it out again
+        drop()                                          # stale (a write takes microseconds, not 2 s): removed, then taken
+        held = take()
     try:
         with open(logs / "log.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps(row) + "\n")
     finally:
         if held is not None:
             os.close(held)
-            lock.unlink(missing_ok=True)
+            drop()
 
 
 def logs_here() -> Path:
@@ -293,7 +304,7 @@ def selftest() -> int:
         (crowd / "log.lock").write_text("")               # left by a killed process: waited out, not forever
         began = time.time()
         note(crowd, "after-stale")
-        bad += ["a stale lock blocked the log"] * (time.time() - began > 10 or "after-stale" not in (crowd / "log.jsonl").read_text(encoding="utf-8"))
+        bad += ["a stale lock blocked the log"] * (time.time() - began > 5 or "after-stale" not in (crowd / "log.jsonl").read_text(encoding="utf-8"))
     try:
         parse_at("1h")
         bad.append("an hour unit was taken")
