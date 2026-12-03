@@ -227,6 +227,24 @@ lean-short stays for runs nobody pauses (scheduled tasks, bench copies, headless
 - Max has no recurring scheduled task: his two scheduled tasks are one-shot check-ins that wake a session
   a person uses, so they stay on 1h.
 
+## Finals and lean-short again (2026-12-03, Max: "Do all 7 steps now tests included"; week at 94%, `--plan-stop 0.99`)
+
+Sonnet, this sheet as on master that day, lean-long as on master that day; every run 10/10.
+
+| arm | runs ($) | median | vs lean-long | verdict |
+|---|---|---|---|---|
+| lean-short | 0.663 0.692 0.756 | 0.692 | -12% | TIE by $0.003 (lean-long's cheapest run is 0.753); cheaper in 8 of 9 pairs |
+| x22b-quiet-decider | 0.740 0.756 0.821 | 0.756 | -3% | TIE |
+| x22-stopwaste-drill-low | 0.719 0.798 | 0.759 | -3% | TIE (2 runs: the guard stopped the third at 99% of the week) |
+| lean-long | 0.753 0.782 0.989 | 0.782 | 0 | - |
+| x22b-scaffold-drill | 0.772 0.787 0.856 | 0.787 | +1% | TIE |
+| x22b-budget-meter | 0.730 0.814 0.822 | 0.814 | +4% | TIE |
+
+- The four one-run leads of the screen (-9% to -10%) were noise: on 3 runs each they tie. Nothing is applied.
+- lean-short stays cheaper at the median (-12% now, -27% on 2026-11-27) but this time one lean-short run
+  touches lean-long's cheapest. It stays the preset for runs nobody pauses; the one-shot launchers' 5-minute
+  default (above) rests on the price per write, which does not depend on this race.
+
 ## Not done (next, if wanted)
 
 - The 1-run leads inside lean-long's noise (scaffold-drill, stopwaste-drill-low, budget-meter, quiet-decider, all

@@ -72,6 +72,17 @@ a run and still passes all 10 checks. Sheet label `repay-exam.toml 5b4bd66fa907`
   `loadout/presets/presetGHM.py`, the true file. The key now skips `archived/` in this sheet, `long-cloud-exam.toml`
   and both race sheets; the 60 rows carry `regraded`.
 
+## Fold compact.base into compact.indra? (2026-12-03, same run as ticket 25's finals)
+
+| arm | runs ($) | median | verdict |
+|---|---|---|---|
+| lean-long~compact.base | 1.228 1.241 1.509 | 1.241 | TIE (lean-long 1.172 1.246 1.687, median 1.246) |
+| lean-long | 1.172 1.246 1.687 | 1.246 | - |
+
+- A tie again (2026-11-28: -3%; now 0%). Removing compact.base saves nothing measurable, and it carries what
+  the bench cannot price: Max's rulings word for word through a compaction. Not folded; it stays in every
+  preset that has it.
+
 ## Spend
 
 About $22 list (15 runs and 3 calibrations), Max's week from 21% to 24%. The smaller ledger: about $8.5 (6 runs), 2026-12-02.
