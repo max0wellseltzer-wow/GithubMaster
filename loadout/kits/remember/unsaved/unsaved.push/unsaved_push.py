@@ -361,7 +361,7 @@ def selftest() -> int:
     git(nest, "init", "-q", "--bare", str(origin))
     git(nest, "clone", "-q", str(origin), str(nest / "work"))
     top = nest / "work"
-    for args in (("config", "user.email", "t@t"), ("config", "user.name", "t"), ("config", "commit.gpgsign", "false")):
+    for args in (("symbolic-ref", "HEAD", "refs/heads/master"), ("config", "user.email", "t@t"), ("config", "user.name", "t"), ("config", "commit.gpgsign", "false")):
         git(top, *args)
     (top / "README.md").write_text("# t\n", encoding="utf-8")
     git(top, "add", "README.md")
