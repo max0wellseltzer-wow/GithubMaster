@@ -63,7 +63,8 @@ selftest until every TODO is filled, so the commit gate stops a half-made piece.
 | `../../.claude/workflows/` | the saved workflow scripts: `githubmaster` (designs new workflows), `ramble-forge` (a ramble to one piece), `branch-sieve` (a pre-PR review against the house rules); each `<name>.fixture.json` drives its dry run through every phase |
 | `lookGHM.py` | the looker: `catalog`, `what`, `diff`, `unused`, `map-check`, `recipe`. Reads only |
 | `templates/` | what makeGHM fills in (its README lists each) |
-| `recipes/` | 15 ways of working, one page each: when, why, steps, a real example (its README is the index) |
+| `forge/` | an idea's whole life: Max's wishes already said (`well`), a ramble's heat, the ramble-forge workflow's args, and where each forged idea is now (`forge/README.md`) |
+| `recipes/` | 16 ways of working, one page each: when, why, steps, a real example (its README is the index) |
 
 ## Rules that refuse you if you forget them
 

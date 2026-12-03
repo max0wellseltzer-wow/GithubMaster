@@ -8,6 +8,7 @@ The tool that makes the files: `../makeGHM.py`; the one that only looks: `../loo
 |---|---|
 | know whether it exists already (always first) | `find-before-build.md` |
 | design a multi-agent workflow script (or have `githubmaster` design it) | `design-a-workflow.md` |
+| turn a loose spoken idea into one proven piece | `ramble-forge.md` |
 | run big work across many sessions as tickets | `wayfinder-map.md` |
 | get a decision from Max and keep his exact words | `grill-and-quote.md` |
 | hand a whole assignment to another session | `brief-another-session.md` |

@@ -70,9 +70,10 @@ def path_fixtures(root: str) -> list:
 
 
 def loopback_fixtures() -> list:
+    AT = "@"   # joined in code: a host after a userinfo part reads as an email address, and a scrub blanks those
     t = ["127.0.0.1", "localhost", "LOCALHOST", "::1", "[::1]", "127.0.0.2", "::ffff:127.0.0.1", "localhost."]
-    f = ["localhost.evil.com", "127.0.0.1.nip.io", "evil-localhost", "0.0.0.0", "128.0.0.1", "[email removed]",
-         "10.0.0.1", "::", "[::]", "localhost:[email removed]"]
+    f = ["localhost.evil.com", "127.0.0.1.nip.io", "evil-localhost", "0.0.0.0", "128.0.0.1", "127.0.0.1" + AT + "evil.com",
+         "10.0.0.1", "::", "[::]", "localhost:80" + AT + "evil.com"]
     return [{"input": h, "expect": True, "why": "loopback spelling"} for h in t] + \
            [{"input": h, "expect": False, "why": "not loopback"} for h in f]
 
