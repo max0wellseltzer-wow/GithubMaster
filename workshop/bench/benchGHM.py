@@ -1276,11 +1276,16 @@ def exam_base(repo: Path, base: str, copy: Path, hidden: set) -> bool:
               "the copy is the files as they stand", file=sys.stderr)
         return False
     root = repo.resolve()
-    with tarfile.open(fileobj=io.BytesIO(got.stdout)) as tar:
-        kept = [m for m in tar.getmembers() if not any(
-            p in hidden for p in ((root / m.name).resolve(), *(root / m.name).resolve().parents))]
-        tar.extractall(copy, members=kept, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
-    subprocess.run(["git", "init", "-q"], cwd=copy, check=True)
+    try:
+        with tarfile.open(fileobj=io.BytesIO(got.stdout)) as tar:
+            kept = [m for m in tar.getmembers() if not set(Path(m.name).parts) & set(COPY_SKIP) and not any(
+                p in hidden for p in ((root / m.name).resolve(), *(root / m.name).resolve().parents))]
+            tar.extractall(copy, members=kept, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
+        subprocess.run(["git", "init", "-q"], cwd=copy, check=True, capture_output=True)
+    except (tarfile.TarError, OSError, subprocess.CalledProcessError) as error:
+        shutil.rmtree(copy, ignore_errors=True)     # half a copy would stop the caller's copytree
+        print(f"exam: base {base} could not be unpacked ({error}); the copy is the files as they stand", file=sys.stderr)
+        return False
     return True
 
 
@@ -1325,6 +1330,8 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
         if not quiet:
             print(f"EXAM REFUSED: {e}", file=sys.stderr)
         return 2
+    if sheet.get("_name") and not sheet.get("base") and not quiet:      # a sheet from a file, with no pin
+        print(f"exam: {sheet['_name']} names no base in base.txt; the copy is the files as they stand", file=sys.stderr)
     rows, verdicts, spent = [], [], {"tokens": 0, "seconds": 0, "cost": 0.0}
     with tempfile.TemporaryDirectory(prefix="exam-", ignore_cleanup_errors=True) as tmp:
         for q in sheet.get("q") or []:
@@ -1512,7 +1519,8 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
 
 def refs(repo: Path, sheet: dict) -> list[str]:
     """Grades kept like code (ticket 19, card 003). For every `build` question of a sheet: the grade must FAIL on the
-    repo as it stands in its folder (uncommitted edits included: it is what a session's copy would hold) and PASS once the question's reference solution is applied, in the same copy `exam` makes for
+    files a session's copy would hold (the sheet's base commit where base.txt names one, else the repo as it stands,
+    uncommitted edits included) and PASS once the question's reference solution is applied, in the same copy `exam` makes for
     a session and by the same key. The reference is `reference/<question id>.patch` beside the sheet (the sheet's
     folder is never in a copy, so no session sees it), applied with `git apply -C1`: one line of context is enough to
     place a hunk, so an edit a few lines away does not make the reference stale, and a hunk placed wrongly shows as a
@@ -2804,17 +2812,21 @@ def keep_selftest() -> bool:
 def base_selftest() -> bool:
     """A sheet with `base` grades the files as that commit has them, not as they stand (a.txt: committed `old`,
     then `new`, and the key wants `old`), never holds the hidden folder even where the base committed it, and a base
-    that cannot be read falls back to the files as they stand (the key sees `new`: WRONG) without stopping."""
-    key = "python -c \"import os; raise SystemExit(open('a.txt').read().strip() != 'old' or os.path.exists('side'))\""
+    that cannot be read falls back to the files as they stand (the key sees `new`: WRONG) without stopping. A folder
+    in COPY_SKIP stays out though the base committed it, and a base that cannot be unpacked leaves no half copy."""
+    key = ("python -c \"import os; raise SystemExit(open('a.txt').read().strip() != 'old' or os.path.exists('side') "
+           "or os.path.exists('__pycache__'))\"")
     with tempfile.TemporaryDirectory(prefix="base-test-", ignore_cleanup_errors=True) as tmp:
         repo = Path(tmp) / "repo"
         (repo / "side").mkdir(parents=True)
         (repo / "side" / "answer.txt").write_text("hidden\n", encoding="utf-8")
         (repo / "a.txt").write_text("old\n", encoding="utf-8")
+        (repo / "__pycache__").mkdir()
+        (repo / "__pycache__" / "x.txt").write_text("skip\n", encoding="utf-8")
         run = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@localhost", *a], cwd=repo,  # noqa: E731
                                         check=True, capture_output=True, text=True).stdout.strip()
         run("init", "-q")
-        run("add", "-A")
+        run("add", "-A", "-f")
         run("commit", "-q", "--no-verify", "-m", "old")
         first = run("rev-parse", "HEAD")
         (repo / "a.txt").write_text("new\n", encoding="utf-8")
@@ -2829,7 +2841,14 @@ def base_selftest() -> bool:
         side.mkdir()
         (side / "base.txt").write_text(f"# pins\n* = {first}\nother.toml = abc\n", encoding="utf-8")
         read = sheet_of(side / "a.toml", 'q = []')
-        return right(first) and not right("0" * 40) and read.get("base") == first and \
+        from unittest import mock
+        half = Path(tmp) / "half"
+        def broke(*args, **how):      # some files out, then the unpack fails
+            (half / "part").mkdir(parents=True)
+            raise tarfile.TarError("planted")
+        with mock.patch.object(tarfile.TarFile, "extractall", broke):
+            unpacked = exam_base(repo, first, half, set())
+        return not unpacked and not half.exists() and right(first) and not right("0" * 40) and read.get("base") == first and \
             sheet_of(side / "other.toml", "")["base"] == "abc" and "base" not in sheet_of(Path(tmp) / "a.toml", "")
 
 
