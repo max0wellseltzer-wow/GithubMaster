@@ -1,4 +1,4 @@
-# GithubMaster's proof on every push and pull request: on Windows, macOS and Linux, on every Python it supports,
+# GithubMaster's proof on every push and pull request: on Windows, macOS and Linux (Linux on every Python it supports),
 # the repo's own checks pass, the package builds, the one-line installer installs it into a clean home, and `ghm`
 # then sets up a workspace, checks it and takes itself out again. The apps are built too.
 name: ci
@@ -27,9 +27,16 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
+      # Linux proves every Python; macOS and Windows prove the OS on one (2026-12-02, Max: CI used too many minutes).
+      # macOS minutes count 10x and Windows 2x, so the checks went from 12 runs to 6 and from 52 to 16 Linux-minute units.
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest]
         python: ["3.11", "3.12", "3.13", "3.14"]
+        include:
+          - os: macos-latest
+            python: "3.12"
+          - os: windows-latest
+            python: "3.12"
     steps:
       - uses: actions/checkout@v4
         with:

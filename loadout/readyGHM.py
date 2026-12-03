@@ -89,8 +89,11 @@ def there(name: str) -> bool:
     is started with (graphify.base writes that path into .mcp.json)."""
     if name == "python":              # what every hook runs: a Windows Store stub or an old python does not count
         found = shutil.which("python")
-        done = subprocess.run([found, "-c", "import sys; print(sys.version_info >= (3, 11))"], capture_output=True,
-                              text=True) if found else None
+        try:                          # a stub that opens the Store, or waits on the console, is no python either
+            done = subprocess.run([found, "-c", "import sys; print(sys.version_info >= (3, 11))"], capture_output=True,
+                                  text=True, stdin=subprocess.DEVNULL, timeout=60) if found else None
+        except subprocess.TimeoutExpired:
+            return False
         return bool(done) and done.stdout.strip() == "True"
     if name == "obsidian":
         return bool(shutil.which("obsidian")) or any(Path(place).expanduser().exists() for place in PROGRAMS[name][2])

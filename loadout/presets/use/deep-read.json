@@ -20,6 +20,9 @@
     "CLAUDE_CODE_SUBAGENT_MODEL": "haiku",
     "CLAUDE_CODE_SUBAGENT_MODEL_FORCE": "1"
   },
+  "settings": {
+    "skillListingMaxDescChars": 250
+  },
   "workflow": [
     "PRESET deep-read (whole; do not mix with another preset's steps). Nothing is edited in this preset.",
     "1. Breadth: `open` the root card and each of its children (about 13 cards). Write one line per child: can it hold the answer, yes/no/maybe.",

@@ -184,7 +184,8 @@ def selftest() -> int:
     (top / "my dir" / "test_spaced.py").write_text("import sys, pathlib\nsys.path.insert(0, str(pathlib.Path(__file__).parent))\n"
                                                     "from spaced import neg\n\ndef test_neg():\n    neg(1)\n", encoding="utf-8")
     kit.git(top, "add", "my dir/test_spaced.py")
-    (top / "calc.py").write_text(original.decode() + "\ndef small(x):\n    return x < 3\n", encoding="utf-8")
+    # bytes, not text: on Windows `original` already holds "\r\n", and write_text would make it "\r\r\n"
+    (top / "calc.py").write_bytes(original + "\ndef small(x):\n    return x < 3\n".encode())
     changed_bytes = (top / "calc.py").read_bytes()
     got = reply(ev)
     text = str((got or {}).get("reason") or "")
