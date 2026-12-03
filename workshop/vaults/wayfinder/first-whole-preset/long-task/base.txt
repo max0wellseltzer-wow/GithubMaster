@@ -8,3 +8,4 @@ long-cloud-exam.toml = 13fd8793d733b496cf348e3427dd51148459895f
 race-cloud-exam.toml = 13fd8793d733b496cf348e3427dd51148459895f
 race-wide-exam.toml = 13fd8793d733b496cf348e3427dd51148459895f
 repay-exam.toml = 13fd8793d733b496cf348e3427dd51148459895f
+# compact-exam is a memory exam: its build turn always passes, so --refs and --keep have nothing to prove there.
