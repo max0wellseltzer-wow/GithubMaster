@@ -1,0 +1,9 @@
+# The commit each sheet named below makes its copies from (bench --exam, --keep, --refs: sheet_of in benchGHM.py).
+# Kept here, not in the sheets, so each sheet's label (the hash of its text) and its rounds stay the same.
+# Only sheets in this folder; each subfolder (long-task, read-task, ...) has its own base.txt.
+# Each is the commit its sheet was written for: every key gives one answer there (all 5 and all 48, checked
+# 2026-12-03 with exam_truth). On master today 2 of recall-exam's keys and 9 of sheets-githubmaster's find no answer
+# or several (workshop/archived and later edits came after them). Move one only after every key of its sheet holds
+# at the new commit.
+recall-exam.toml = f8118f764ed212a41d421620f958edd7e0ee348c
+sheets-githubmaster.toml = 65fb046117c784e3d700a742913b8822360afc1d
