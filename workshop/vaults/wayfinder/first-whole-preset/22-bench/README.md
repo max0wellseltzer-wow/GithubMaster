@@ -14,4 +14,4 @@ Rules learned (do not repeat the mistakes):
 - Run starts one after another when cache matters: 8 identical starts at once hide cache reuse.
 - `GHM_HANDOFF_WAIT=5` in the environment, or idle_handoff can hang a headless run.
 - Sessions must work in a worktree (`clone()` makes one): the layout guard refuses edits in a main folder.
-- `ref/` is a passing answer to the long job (12/12), to check `hidden.py` itself.
+- `wave8-long/ref/` is a passing answer to the long job (12/12), to check `hidden.py` itself. Its files end in `.txt` on purpose: as `.py` the duplicate check sees a session's new `tally.py` as a twin of it, and the Stop gate sends the session back 8 times a message (it nearly tripled 5 of 12 chats on 2026-12-03). Rename to `.py` in a temp copy to use it.
