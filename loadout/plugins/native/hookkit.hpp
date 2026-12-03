@@ -242,7 +242,28 @@ inline Json block(const std::string& text) {
 
 // ---- the event --------------------------------------------------------------------------------------------
 inline std::string command(const Json& ev) { return ev["tool_input"]["command"].text(); }
-inline std::string prompt(const Json& ev) { return ev["prompt"].text(); }
+// hookkit.py's from_person: a machine-delivered prompt (task notice, GitHub wake, helper's report, system reminder)
+// is no person's words, and its blocks are taken out of a person's prompt.
+inline std::string from_person(std::string text) {
+    static const char* heads[] = {"[SYSTEM NOTIFICATION", "[Subagent hand-back]", "<task-notification", "<wake",
+                                  "<agent-message"};
+    static const char* tags[] = {"task-notification", "wake", "agent-message", "system-reminder", "webhook-payload"};
+    size_t lead = text.find_first_not_of(" \t\r\n\f\v");
+    for (const char* h : heads)
+        if (lead != std::string::npos && text.compare(lead, std::char_traits<char>::length(h), h) == 0) return "";
+    for (const char* tag : tags) {
+        std::string open = std::string("<") + tag, close = std::string("</") + tag + ">";
+        while (true) {
+            size_t start = text.find(open);
+            size_t end = start == std::string::npos ? std::string::npos : text.find(close, start + 1);
+            if (start == std::string::npos || end == std::string::npos) break;
+            text.erase(start, end + close.size() - start);
+        }
+    }
+    return text;
+}
+
+inline std::string prompt(const Json& ev) { return from_person(ev["prompt"].text()); }
 
 // ---- running programs ---------------------------------------------------------------------------------------
 #ifdef _WIN32

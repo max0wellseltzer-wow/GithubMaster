@@ -149,8 +149,30 @@ def replace(response: dict, text: str) -> dict:
                                    "updatedToolOutput": {**response, "stdout": text}}}
 
 
+# Text the harness delivers as a prompt that no person typed: a background task's notice, a GitHub wake, a helper
+# agent's report, a system reminder. Until 2026-12-03 every prompt hook read them as the owner's words: memory filed
+# commit messages as "said earlier by the owner", and a task notice was answered as "instructions asked".
+MACHINE_TAGS = ("task-notification", "wake", "agent-message", "system-reminder", "webhook-payload")
+MACHINE_HEADS = ("[SYSTEM NOTIFICATION", "[Subagent hand-back]", "<task-notification", "<wake", "<agent-message")
+
+
+def from_person(text: str) -> str:
+    """The part of a prompt a person wrote: nothing when the prompt is machine-delivered, else the prompt without
+    its machine-delivered blocks. Plain string search, so the native port (hookkit.hpp) is the same few lines."""
+    if text.lstrip().startswith(MACHINE_HEADS):
+        return ""
+    for tag in MACHINE_TAGS:
+        while True:
+            start = text.find("<" + tag)
+            end = text.find("</" + tag + ">", start + 1) if start >= 0 else -1
+            if start < 0 or end < 0:
+                break
+            text = text[:start] + text[end + len(tag) + 3:]
+    return text
+
+
 def prompt(ev: dict) -> str:
-    return str(ev.get("prompt") or "")
+    return from_person(str(ev.get("prompt") or ""))
 
 
 def command(ev: dict) -> str:
