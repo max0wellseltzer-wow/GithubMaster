@@ -8,6 +8,7 @@
                                                         the hybrid: if the check fails after the cheap run, the same
                                                         session is resumed once at effort high, told the check's tail
     python .claude/bin/leanp.py --cost "task"           also prints "[leanp $0.0005 2 turns]" to stderr
+    python .claude/bin/leanp.py --stack defsys "task"   a named stack (--stacks lists them with their numbers)
     python .claude/bin/leanp.py --selftest
     LEANP_LOG=<file> appends one JSON line per run (its $ and turns): the lead's own bill does not include it.
 
@@ -32,6 +33,21 @@ SYSTEM = ("You are a coding agent working in a git repository (the current direc
           "closing summary. Answer with one Bash command whenever one command can settle it (grep -c, wc, sed -n, "
           "python -c).")
 TOOLS = {"bash": "Bash", "read": "Bash,Read,Grep,Glob", "edit": "Bash,Read,Edit,Grep,Glob"}
+TERSE = "Reply in as few words as possible. No preamble, no explanation, no closing summary."
+ONECMD = "Answer with one Bash command whenever one command can settle it (grep -c, wc, sed -n, python -c)."
+# The wave 7 stacks (ticket 22; haiku, 5 tasks x 5 runs, median cost v the bare `claude -p`; right/answered).
+# Each changes only what differs from "e", the default. tools None = keep the --read/--edit choice.
+STACKS = {
+    "e":        dict(why="-81% 25/25: own short system prompt, Bash only (the default)"),
+    "lowthink": dict(why="-82% 21/21: e, effort low, thinking off", more=("--effort", "low"),
+                     env={"CLAUDE_CODE_DISABLE_THINKING": "1"}),
+    "defsys":   dict(why="-77% 25/25: Claude Code's own system prompt plus two short rules", system=None,
+                     append=TERSE + " " + ONECMD),
+    "f":        dict(why="-68% 25/25: own system prompt off, Bash/Read/Grep/Glob, dynamic sections cut", system=None,
+                     tools="read", more=("--exclude-dynamic-system-prompt-sections",)),
+    "d":        dict(why="-64% 25/25: the repo's local settings kept (its hooks run), Bash/Read/Grep/Glob, terse rule",
+                     system=None, tools="read", sources="local", append=TERSE),
+}
 # A lean run allows its tools without asking, so it carries its own floor on top of the repo's rules: it never
 # pushes, deletes trees or fetches (a test on 2026-11-25 pushed a branch: the repo's rules deny only force pushes).
 FLOOR = ["Bash(git push*)", "Bash(git -C * push*)", "Bash(* git push*)", "Bash(rm -rf*)", "Bash(* rm -rf*)",
@@ -50,13 +66,18 @@ def denies(repo: Path) -> list:
     return sorted(set(rules) | set(FLOOR))
 
 
-def command(task: str, repo: Path, model: str = "haiku", tools: str = "bash", more: tuple = ()) -> list:
+def command(task: str, repo: Path, model: str = "haiku", tools: str = "bash", more: tuple = (),
+            stack: str = "e") -> list:
     """more goes last, so a later flag wins (the retry's --effort high, --resume)."""
-    allowed = TOOLS[tools]
+    st = STACKS[stack]
+    allowed = TOOLS[tools if tools != "bash" else st.get("tools", "bash")]
+    system = st.get("system", SYSTEM)
     return ["claude", "-p", task, "--model", model, "--output-format", "json",
-            "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
-            "--system-prompt", SYSTEM, "--tools", allowed, "--allowedTools", *allowed.split(","),
-            "--settings", json.dumps({"permissions": {"deny": denies(repo)}}), *more]
+            "--setting-sources", st.get("sources", ""), "--strict-mcp-config", "--disable-slash-commands",
+            *(["--system-prompt", system] if system else []),
+            *(["--append-system-prompt", st["append"]] if st.get("append") else []),
+            "--tools", allowed, "--allowedTools", *allowed.split(","),
+            "--settings", json.dumps({"permissions": {"deny": denies(repo)}}), *st.get("more", ()), *more]
 
 
 def retry(tail: str, session: str) -> tuple:
@@ -69,8 +90,11 @@ def thinking_on() -> dict:
     return {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CODE_DISABLE_THINKING", "MAX_THINKING_TOKENS")}
 
 
-def once(task: str, repo: Path, model: str, tools: str, more: tuple = (), env: dict | None = None) -> dict | None:
-    p = subprocess.run(command(task, repo, model, tools, more), cwd=repo, capture_output=True, text=True,
+def once(task: str, repo: Path, model: str, tools: str, more: tuple = (), env: dict | None = None,
+         stack: str = "e") -> dict | None:
+    """env None = this process's environment plus the stack's; the retry passes thinking_on() (it thinks)."""
+    env = env if env is not None else {**os.environ, **STACKS[stack].get("env", {})}
+    p = subprocess.run(command(task, repo, model, tools, more, stack), cwd=repo, capture_output=True, text=True,
                        stdin=subprocess.DEVNULL, env=env)
     try:
         d = json.loads(p.stdout)
@@ -86,8 +110,8 @@ def once(task: str, repo: Path, model: str, tools: str, more: tuple = (), env: d
 
 
 def run(task: str, repo: Path, model: str = "haiku", tools: str = "bash", cost: bool = False,
-        check: str | None = None) -> int:
-    d = once(task, repo, model, tools)
+        check: str | None = None, stack: str = "e") -> int:
+    d = once(task, repo, model, tools, stack=stack)
     if d is None:
         return 1
     usd, said = d.get("total_cost_usd", 0), "cheap run only"
@@ -97,7 +121,7 @@ def run(task: str, repo: Path, model: str = "haiku", tools: str = "bash", cost: 
         code = c.returncode
         if code and d.get("session_id"):
             again, more = retry(c.stdout + c.stderr, d["session_id"])
-            d2 = once(again, repo, model, tools, more, thinking_on())
+            d2 = once(again, repo, model, tools, more, thinking_on(), stack)
             usd += (d2 or {}).get("total_cost_usd", 0)
             code = subprocess.run(check, shell=True, cwd=repo).returncode
             said = f"check failed, escalated once; check now {'passes' if code == 0 else 'still fails'}"
@@ -129,6 +153,12 @@ def selftest() -> int:
         os.environ["CLAUDE_CODE_DISABLE_THINKING"] = "1"
         assert "CLAUDE_CODE_DISABLE_THINKING" not in thinking_on()                       # the retry thinks
         os.environ.pop("CLAUDE_CODE_DISABLE_THINKING")
+        for name, st in STACKS.items():                          # every named stack builds; e is the default
+            c = command("q", repo, stack=name)
+            assert ("--system-prompt" in c) == ("system" not in st) and c[c.index("--setting-sources") + 1] == st.get("sources", "")
+            assert c[c.index("--tools") + 1] == TOOLS[st.get("tools", "bash")]
+        assert command("q", repo) == command("q", repo, stack="e")
+        assert command("q", repo, tools="edit", stack="f")[command("q", repo, tools="edit", stack="f").index("--tools") + 1] == TOOLS["edit"]
     print("selftest ok")
     return 0
 
@@ -137,7 +167,9 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a == ["--selftest"]:
         sys.exit(selftest())
-    model, tools, cost, check = "haiku", "bash", False, None
+    if a == ["--stacks"]:
+        sys.exit(print("\n".join(f"{k:9} {v['why']}" for k, v in STACKS.items())))
+    model, tools, cost, check, stack = "haiku", "bash", False, None, "e"
     while a and a[0].startswith("--"):
         flag = a.pop(0)
         if flag == "--model" and a:
@@ -148,10 +180,12 @@ if __name__ == "__main__":
             tools = "edit"
         elif flag == "--check" and a:
             check = a.pop(0)
+        elif flag == "--stack" and a and a[0] in STACKS:
+            stack = a.pop(0)
         elif flag == "--cost":
             cost = True
         else:
             sys.exit(__doc__)
     if len(a) != 1:
         sys.exit(__doc__)
-    sys.exit(run(a[0], Path.cwd(), model, tools, cost, check))
+    sys.exit(run(a[0], Path.cwd(), model, tools, cost, check, stack))
