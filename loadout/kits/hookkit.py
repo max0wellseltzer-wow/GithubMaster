@@ -153,21 +153,36 @@ def replace(response: dict, text: str) -> dict:
 # agent's report, a system reminder. Until 2026-12-03 every prompt hook read them as the owner's words: memory filed
 # commit messages as "said earlier by the owner", and a task notice was answered as "instructions asked".
 MACHINE_TAGS = ("task-notification", "wake", "agent-message", "system-reminder", "webhook-payload")
-MACHINE_HEADS = ("[SYSTEM NOTIFICATION", "[Subagent hand-back]", "<task-notification", "<wake", "<agent-message")
+MACHINE_HEADS = ("[SYSTEM NOTIFICATION", "[Subagent hand-back]")
+SPACE = " \t\r\n\f\v"          # the native port's set: str.lstrip() alone would also take U+00A0 and others
+
+
+def _block(text: str, tag: str) -> tuple[int, int]:
+    """(start, end) of the first <tag ...>...</tag> block, the tag name followed by '>' or a space so a person's
+    '<wakeup' or '<wake?' is not one; (-1, -1) when there is none."""
+    at = 0
+    while True:
+        start = text.find("<" + tag, at)
+        if start < 0:
+            return -1, -1
+        after = text[start + len(tag) + 1:start + len(tag) + 2]
+        if after == ">" or (after != "" and after in SPACE):
+            end = text.find("</" + tag + ">", start + 1)
+            return (start, end + len(tag) + 3) if end >= 0 else (-1, -1)
+        at = start + 1
 
 
 def from_person(text: str) -> str:
     """The part of a prompt a person wrote: nothing when the prompt is machine-delivered, else the prompt without
     its machine-delivered blocks. Plain string search, so the native port (hookkit.hpp) is the same few lines."""
-    if text.lstrip().startswith(MACHINE_HEADS):
+    if text.lstrip(SPACE).startswith(MACHINE_HEADS):
         return ""
     for tag in MACHINE_TAGS:
         while True:
-            start = text.find("<" + tag)
-            end = text.find("</" + tag + ">", start + 1) if start >= 0 else -1
-            if start < 0 or end < 0:
+            start, end = _block(text, tag)
+            if start < 0:
                 break
-            text = text[:start] + text[end + len(tag) + 3:]
+            text = text[:start] + text[end:]
     return text
 
 
