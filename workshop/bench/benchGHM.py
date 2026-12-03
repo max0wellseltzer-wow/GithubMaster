@@ -1480,16 +1480,26 @@ def refs(repo: Path, sheet: dict) -> list[str]:
     for q in sheet.get("q") or []:
         if not q.get("build"):
             continue
+        # A question's own `reference` (one path or a list, from the sheet's folder) names the patches it is built on,
+        # as keep() reads them: a long task that starts with another task's work. Without it, reference/<id>.patch.
         alias = same.get(q["id"], q["id"])     # an id, or a patch path from here (e7 shares read-task's rent-csv.patch)
-        patch = (folder / (alias if alias.endswith(".patch") else f"{alias}.patch")).resolve()
+        named = q.get("reference")
+        patches = ([(Path(sheet["_dir"]) / name).resolve() for name in ([named] if isinstance(named, str) else named)]
+                   if named else [(folder / (alias if alias.endswith(".patch") else f"{alias}.patch")).resolve()])
+        patch = next((p for p in patches if not p.is_file()), patches[-1])
         if not patch.is_file():
             faults.append(f"{q['id']}: no reference solution ({patch.name} is not in the sheet's reference/ folder)")
             continue
         applied = []
         def solve(copy: Path, text: str, model: str, sources: str, **how) -> dict:
             if not applied:                                   # a resumed question is one piece of work: applied once
-                done = subprocess.run(["git", "apply", "-C1", "--whitespace=nowarn", str(patch)], cwd=copy, capture_output=True, text=True)
-                applied.append(done.returncode == 0 or done.stderr.strip()[-300:])
+                for one in patches:
+                    done = subprocess.run(["git", "apply", "-C1", "--whitespace=nowarn", str(one)], cwd=copy, capture_output=True, text=True)
+                    if done.returncode:
+                        applied.append(f"{one.name}: " + done.stderr.strip()[-300:])
+                        break
+                else:
+                    applied.append(True)
             return {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}
         idle = lambda copy, text, model, sources, **how: {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}  # noqa: E731
         verdicts = []
@@ -1497,7 +1507,10 @@ def refs(repo: Path, sheet: dict) -> list[str]:
             for ask in (idle, solve):
                 with tempfile.TemporaryDirectory(prefix="refs-", ignore_cleanup_errors=True) as tmp:
                     record = Path(tmp) / "exams.txt"
-                    exam(repo, {**sheet, "q": [q]}, "none", record, ask=ask, quiet=True)
+                    # late turns that ask for an answer, not work, are graded on what a session says, and the stand-in
+                    # here says nothing: they are left out, as keep() leaves them out, so only the grades are judged
+                    built = {**q, "then": [i for i in q.get("then") or [] if i.get("build")]} if q.get("then") else q
+                    exam(repo, {**sheet, "q": [built]}, "none", record, ask=ask, quiet=True)
                     verdicts.append("| 1/1 right |" in record.read_text(encoding="utf-8").splitlines()[-1])
         except OSError as error:              # a `tests` file that is not beside the sheet, a key whose program is not there
             faults.append(f"{q['id']}: the grade could not be run: {type(error).__name__}: {error}")
