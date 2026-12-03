@@ -59,11 +59,27 @@ def parse_at(text: str) -> list[tuple[str, int]]:
 
 
 def note(logs: Path, what: str, **fields) -> None:
-    """One JSON line in the probe's log."""
+    """One JSON line in the probe's log. The timers of one Stop start together and log at once; on Windows an append
+    is a seek and then a write, so two at once can overwrite each other's row. A lock file (made with O_EXCL) puts
+    them one after the other; a lock left by a killed process is waited out for 2 s and then removed."""
     logs.mkdir(parents=True, exist_ok=True)
     row = {"t": round(time.time(), 1), "at": time.strftime("%Y-%m-%d %H:%M:%S"), "what": what, **fields}
-    with open(logs / "log.jsonl", "a", encoding="utf-8") as f:
-        f.write(json.dumps(row) + "\n")
+    lock, held = logs / "log.lock", None
+    for _ in range(200):
+        try:
+            held = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            break
+        except (FileExistsError, PermissionError):    # Windows says PermissionError while the lock is being deleted
+            time.sleep(0.01)
+    else:
+        lock.unlink(missing_ok=True)                    # stale: the next row does not wait it out again
+    try:
+        with open(logs / "log.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(row) + "\n")
+    finally:
+        if held is not None:
+            os.close(held)
+            lock.unlink(missing_ok=True)
 
 
 def logs_here() -> Path:
@@ -266,6 +282,18 @@ def selftest() -> int:
         said = verdicts(dropped, now=3400)
         bad += [f"a dropped wake claimed another timer's turn: {said}"] * (
             not any(s.startswith("timer 20m: FIRED") for s in said) or not any(s.startswith("timer 55m: WOKE") for s in said))
+        crowd = Path(tmp) / "crowd"                       # 6 processes log 40 rows each at once: no row is lost
+        code = (f"import sys; sys.path.insert(0, {str(Path(__file__).resolve().parent)!r}); import wake_probe as w; "
+                f"from pathlib import Path; [w.note(Path({str(crowd)!r}), 'x', n=i) for i in range(40)]")
+        for p in [subprocess.Popen([sys.executable, "-S", "-B", "-c", code]) for _ in range(6)]:
+            p.wait()
+        got = (crowd / "log.jsonl").read_text(encoding="utf-8").splitlines() if (crowd / "log.jsonl").is_file() else []
+        bad += [f"rows logged at once were lost: {len(got)} of 240"] * (len(got) != 240 or not all(json.loads(g) for g in got))
+        bad += ["the log lock was left behind"] * (crowd / "log.lock").exists()
+        (crowd / "log.lock").write_text("")               # left by a killed process: waited out, not forever
+        began = time.time()
+        note(crowd, "after-stale")
+        bad += ["a stale lock blocked the log"] * (time.time() - began > 10 or "after-stale" not in (crowd / "log.jsonl").read_text(encoding="utf-8"))
     try:
         parse_at("1h")
         bad.append("an hour unit was taken")
