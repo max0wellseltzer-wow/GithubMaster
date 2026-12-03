@@ -73,8 +73,9 @@ const SCOUT = {
     references: { type: 'array', items: { type: 'string' }, description: 'the 1-3 saved workflows or recipes whose shape is closest' },
     tools: { type: 'array', items: { type: 'string' }, description: 'commands, checks and agent types here the agents should use (with paths)' },
     executed_check: { type: 'string', description: 'a command that can PROVE the workflow\'s output right, if one exists' },
+    answered: { type: 'array', description: 'the brief\'s open questions the repo itself answers', items: { type: 'object', properties: { question: { type: 'string' }, answer: { type: 'string' }, evidence: { type: 'string', description: 'file:line or a command line' } }, required: ['question', 'answer', 'evidence'] } },
   },
-  required: ['already_exists', 'evidence', 'extend_instead', 'references', 'tools', 'executed_check'],
+  required: ['already_exists', 'evidence', 'extend_instead', 'references', 'tools', 'executed_check', 'answered'],
 }
 
 const STAGE = {
@@ -200,6 +201,9 @@ Its inputs: ${brief.inputs}. Done when: ${brief.done}
 2. Name the 1-3 closest references (saved workflows or recipes) whose shape the new one should copy.
 3. Name the commands, checks and agent types (.claude/agents/) its agents should use, with paths, and above all
    any command that can PROVE its output right (a test, a selftest, a checker): executed checks beat a judge.
+4. The brief left these open; answer each the repo itself answers (what a kind of thing is, where it lives,
+   which check exists), with evidence. Leave out the ones only the human can answer:
+   ${JSON.stringify(brief.open_questions)}
 Evidence as file:line or command lines.`,
   { label: 'scout', phase: 'Scout', schema: SCOUT, effort: 'medium' })
 if (!scout) throw new Error('scout returned nothing')
@@ -250,7 +254,8 @@ Score each design 0-5 on fit (the one thing, the done-check), cost (5 = cheapest
 gates, resume, untrusted input), proof (an executed check, not a same-tier judge) and delight. Pick the winner;
 graft the runners-up's best ideas onto it only where they do not cost more than they give; keep it under 10 agents
 unless the brief's scale demands more and says so. Write the final design whole, and the questions only the human
-can answer.`,
+can answer: drop every question the scout already answered (What exists: answered), and do not ask the human
+what the repo can tell.`,
   { label: 'judge', phase: 'Judge', schema: JUDGED, effort: 'high' })
 if (!judged || !judged.final) throw new Error('judge returned nothing')
 const spec = judged.final
@@ -263,7 +268,7 @@ if (!A.go) {
   return {
     stage: 'plan_for_review', path, brief, scout,
     scores: judged.scores, winner: judged.winner, grafts: judged.grafts, plan: spec,
-    notes_applied: judged.notes_applied, open_questions: [...brief.open_questions, ...judged.open_questions],
+    notes_applied: judged.notes_applied, answered_by_repo: scout.answered, open_questions: judged.open_questions,
   }
 }
 
