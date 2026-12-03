@@ -130,6 +130,7 @@ def asked(path: Path | None = None) -> list[dict]:
         out.append({"quote": head.strip().strip('"'), "kind": field.get("kind", ""), "answered": field.get("answered", ""),
                     "said": [x.strip() for x in field.get("said", "").split(";") if x.strip()],
                     "by": [x.strip() for x in field.get("by", "").split(";") if x.strip()],
+                    "where": [x.strip() for x in field.get("where", "").split(";") if x.strip()],
                     "gap": field.get("gap", ""), "verified": field.get("verified", "")})
     return out
 
@@ -151,6 +152,14 @@ def answer_exists(name: str) -> bool:
     return name in all_pieces()
 
 
+def where_exists(entry: str) -> bool:
+    """One `where` entry of ASKED.md: `path.py::name`, where the file defines name."""
+    m = re.fullmatch(r"`([^`:]+)::(\w+)`", entry)
+    file = GM / m.group(1) if m else None
+    return bool(file and file.is_file()) and re.search(
+        rf"^\s*(def|class) {m.group(2)}\b", file.read_text(encoding="utf-8"), re.M) is not None
+
+
 def asked_faults(path: Path | None = None) -> list[str]:
     """An ask whose words are not where `said` points, or whose answer does not exist, or a field out of its set."""
     bad = []
@@ -162,6 +171,8 @@ def asked_faults(path: Path | None = None) -> list[str]:
             if not file.is_file() or words not in " ".join(file.read_text(encoding="utf-8", errors="replace").split()):
                 bad.append(f'ASKED.md: "{a["quote"][:50]}" is not in {said[:90]}')
         bad += [f'ASKED.md: "{a["quote"][:50]}" names {b!r}, which does not exist' for b in a["by"] if not answer_exists(b)]
+        bad += [f'ASKED.md: "{a["quote"][:50]}" points where to {w!r}, which does not exist'
+                for w in a["where"] if not where_exists(w)]
         bad += [f'ASKED.md: "{a["quote"][:50]}" has kind {a["kind"]!r}'] * (a["kind"] not in ("wish", "ruling", "task", "question"))
         bad += [f'ASKED.md: "{a["quote"][:50]}" has answered {a["answered"]!r}'] * (a["answered"] not in ("yes", "partly", "no", "n/a"))
         bad += [f'ASKED.md: "{a["quote"][:50]}" is partly answered with no gap'] * (a["answered"] == "partly" and not a["gap"])
@@ -485,9 +496,11 @@ def selftest() -> int:
     bad += ["no ask names dupes.graph, the rebuild guard"] * (not asked_for("guards/dupes/dupes.graph"))
     fake = Path(tempfile.mkdtemp()) / "ASKED.md"
     fake.write_text('## "words Max never said anywhere"\n\n- said: loadout/practices/README.md:1\n- kind: wish\n'
-                    '- answered: partly\n- by: guards/nothing/nothing.here; preset lean-lang\n', encoding="utf-8")
+                    '- answered: partly\n- by: guards/nothing/nothing.here; preset lean-lang\n'
+                    '- where: `workshop/build/lookGHM.py::no_such_function`; `workshop/build/lookGHM.py::asked`\n', encoding="utf-8")
     caught = asked_faults(fake)
-    bad += [f"asked_faults missed a false quote, a missing piece or a gapless partly: {caught}"] * (len(caught) != 3)
+    bad += [f"asked_faults missed a false quote, a missing piece, a missing function or a gapless partly: {caught}"] * (
+        len(caught) != 4)
     said = io.StringIO()
     with contextlib.redirect_stdout(said):
         recipe("handoff that survives the session")

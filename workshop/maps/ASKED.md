@@ -15,6 +15,9 @@ Rules:
   - task: one session's job.
   - question: something he asked, not something he wants.
 - `answered`: yes, partly (then `gap` says what is missing), no or n/a. `by` names things that exist; the selftest checks each one.
+- `where`: the functions that do the answering, as `file.py::function`. graphify reads each as an edge from the
+  ask's heading, so `graphify affected "<file.py::function>"` names the asks a change touches. Code only: graphify ties a
+  markdown link to the whole page, not to one ask, so a recipe, map or preset answer stays in `by` alone.
 - A session that maps an ask leaves `verified:` empty. Only Max fills it.
 - New asks come from `python -B workshop/build/forge/forgeGHM.py well`. A mapped ask stops showing as unanswered there.
   When `answered` is partly, the gap is what `forgeGHM.py args well:<n>` forges.
@@ -25,6 +28,7 @@ Rules:
 - kind: wish
 - answered: partly
 - by: kits/remember/savepoint/savepoint.prompt; kits/remember/shutdown/shutdown.stub+ask; kits/remember/memory/memory.cloud; kits/remember/rescue/rescue.reflog; kits/remember/undo/undo.edit; kits/remember/packet/packet.state
+- where: `loadout/kits/remember/memory/memory.cloud/memory_cloud.py::unsaved`; `loadout/kits/remember/savepoint/savepoint.prompt/save_point.py::take`; `loadout/kits/remember/rescue/rescue.reflog/rescue_reflog.py::way_back`; `loadout/kits/remember/undo/undo.edit/undo_edit.py::keep`; `loadout/kits/remember/packet/packet.state/state_packet.py::packet`
 - gap: memory.cloud says at Stop which memory notes are not committed or not pushed. Nothing says the same for all other work: commits and worktree branches not pushed, which a cloud container loses when it is reclaimed.
 - mapped: 2026-12-03, a session, from each piece's PIECES.md line and a grep for "unpushed" in loadout/
 - verified:
@@ -90,6 +94,7 @@ Rules:
 - kind: ruling
 - answered: n/a
 - by: checks/claims/claims.tests
+- where: `loadout/checks/claims/claims.tests/claims_tests.py::scan`
 - mapped: 2026-12-03, a session. claims.tests is the nearest: "tests pass" is not said without a run
 - verified:
 
@@ -108,6 +113,7 @@ Rules:
 - kind: wish
 - answered: partly
 - by: file loadout/cloudGHM.py; file cloud-environment
+- where: `loadout/cloudGHM.py::steps`; `loadout/cloudGHM.py::run`
 - gap: on 2026-12-03 doctorGHM reported that the cloud setup failed a step ("preset sure-quality --local") in this container.
 - mapped: 2026-12-03, a session
 - verified:
@@ -118,6 +124,7 @@ Rules:
 - kind: wish
 - answered: yes
 - by: guards/dupes/dupes.graph; checks/dupes/dupes.clones; checks/rebuild/rebuild.island; checks/rebuild/rebuild.judge; guards/rebuild/rebuild.notice; recipe find-before-build
+- where: `loadout/guards/dupes/dupes.graph/dupes_guard.py::before_write`; `loadout/checks/dupes/dupes.clones/dupes_check.py::check`; `loadout/checks/rebuild/rebuild.island/island_check.py::islands`; `loadout/checks/rebuild/rebuild.judge/judge_check.py::check`; `loadout/guards/rebuild/rebuild.notice/rebuild_notice.py::hold`
 - mapped: 2026-12-03, a session. The same search failed in Max's words before this page existed, the root cause these guards only catch after the fact
 - verified:
 

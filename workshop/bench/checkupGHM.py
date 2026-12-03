@@ -376,6 +376,7 @@ def paths() -> list:
     common = common if common.is_absolute() else GM / common
     for page, text in pages().items():
         for word, rooted in sorted(named(text)):
+            word = word.split("::")[0]                    # `file.py::function`, a citation graphify reads; ASKED.md checks the function
             if not rooted and (word.startswith(ELSEWHERE) or word.split("/")[0] not in HERE):   # only a path written as here
                 continue
             if word.startswith(".claude/worktrees/"):     # a session's worktree is removed when its work is merged: a log names one that was
