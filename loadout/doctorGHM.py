@@ -304,6 +304,8 @@ def cloud_fault(repo: Path, remote: bool | None = None) -> list[str]:
                 "Its one line is in cloudGHM.py's docstring"]
     except ValueError:
         return ["cloud       the cloud setup's receipt (.git/cloudGHM.json) does not parse"]
+    if not isinstance(got, dict):
+        return ["cloud       the cloud setup's receipt (.git/cloudGHM.json) is not a JSON object"]
     record = Path(repo) / ".claude" / "preset.txt"
     named = (record.read_text(encoding="utf-8", errors="replace").splitlines() or [""])[0].strip() if record.is_file() else ""
     out = [f"cloud       the cloud setup applied {got.get('preset')}, and .claude/preset.txt names {named}: {got.get('told', '')}"[:300]

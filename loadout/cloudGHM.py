@@ -157,7 +157,7 @@ def run(folder: Path, dry: bool = False) -> int:
         try:
             if isinstance(do, list):
                 done = subprocess.run(do, capture_output=True, text=True)
-                ok, said = done.returncode == 0, (done.stderr or done.stdout).strip().splitlines()[-1:] if done.returncode else []
+                ok, said = done.returncode == 0, ((done.stderr or done.stdout).strip().splitlines()[-1:] or [f"exit {done.returncode}, nothing printed"]) if done.returncode else []
             else:
                 result, ok, said = do(), True, []
                 said = [f"{result}"] if result else []
