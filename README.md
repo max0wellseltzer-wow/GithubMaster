@@ -124,7 +124,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `workshop/bench/benchGHM.py` | proves every pair of pieces and every stack, and measures what a stack costs |
 | `workshop/bench/armsGHM.py` | ranks bench arms by cost, from `usage.txt`: an arm wins only if every one of its runs was right; reads only |
 | `workshop/bench/evolveGHM.py` | the loop that improves a piece: write a bet (what failed, why, the fix, which questions it fixes and risks) before the edit; the next bench run settles it as EFFECTIVE, PARTLY, MIXED, HARMFUL or NO EFFECT and says keep or roll back. Bets in `workshop/bench/changes.txt` |
-| `workshop/bench/checkupGHM.py` | 34 checks on GithubMaster's own parts and whole; the doctor runs them here. `benched` (no bench row yet) only warns: it never fails the run |
+| `workshop/bench/checkupGHM.py` | 35 checks on GithubMaster's own parts and whole; the doctor runs them here. `benched` (no bench row yet) only warns: it never fails the run |
 | `workshop/vaults/sources/distillGHM.py` | distills a transcript or article into a short note |
 | `loadout/mirrorGHM.py` | applyGHM turned around: `unapply` a piece (plan first, `--yes` to do it), `adopt` a hand-wired workspace, `diff` two, `explain` its hooks in plain words, `badge`, a preset's `card`, check a new piece's `name`, `catalog` every piece as JSON |
 

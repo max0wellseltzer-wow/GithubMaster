@@ -651,9 +651,17 @@ def constitution_selftest() -> bool:
             and "tally is not true" in " ".join(constitution(good.replace("1 checked", "1 refused"))))
 
 
+def memory_sheet() -> list:
+    """The committed memory exam sheet is there and its plant questions fill (memory_plant.sheet_faults). It lives
+    here, not in memory_plant's selftest, because an exam's copy hides the vaults and grades every selftest."""
+    sys.path.insert(0, str(GM / "workshop" / "bench"))
+    import memory_plant
+    return memory_plant.sheet_faults()
+
+
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
           blind, stacks, order, copies, map_, proof, benched, preset, incidents, kinds, stack_table, readme, guards,
-          checklist, root, text, backup, paths, retired, tables, generated, constitution]
+          checklist, root, text, backup, paths, retired, tables, generated, constitution, memory_sheet]
 
 
 WARN_ONLY = {"benched"}    # Max, 2026-12-02 ("un bench the check"): printed every checkup run, never a fault; only paid bench runs clear it.

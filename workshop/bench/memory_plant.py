@@ -194,12 +194,25 @@ def plant_sheet(sheet: dict, seed: int) -> dict:
     return {**sheet, "q": out}
 
 
-def selftest() -> int:
-    """Each seed plants every kind and place, a question matches exactly one truth, values differ per seed, the
-    talk-only values are nowhere in the folder and the disk ones are, the truth stays out of the folder, and the
-    committed sheet fills."""
+def sheet_faults(path: Path = SHEET) -> list[str]:
+    """What is wrong with a memory sheet: missing, or a `plant = true` question that does not fill. checkupGHM runs
+    it on the committed sheet; the selftest runs it on sample sheets, so it passes in an exam's copy, which hides
+    the vaults."""
     import tomllib
 
+    if not path.is_file():
+        return [f"no memory sheet at {path}"]
+    sheet = plant_sheet(tomllib.loads(path.read_text(encoding="utf-8")), 2)
+    filled = [q for q in sheet["q"] if q.get("plant")]
+    if not (filled and all(q["ask"] == make(2)["ask"] and len(q["turns"]) == 3 and q["truth"]["items"] for q in filled)):
+        return [f"{path.name}: its plant questions are not filled"]
+    return []
+
+
+def selftest() -> int:
+    """Each seed plants every kind and place, a question matches exactly one truth, values differ per seed, the
+    talk-only values are nowhere in the folder and the disk ones are, the truth stays out of the folder, and a sheet
+    with a plant question fills (sample sheets here; checkupGHM `memory_sheet` checks the committed one)."""
     fails = []
     check = lambda ok, what: ok or fails.append(what)  # noqa: E731
     token = lambda value, text: re.search(r"(?<![\w.])" + re.escape(value) + r"(?![\w]|\.\d)", text)  # noqa: E731
@@ -248,11 +261,14 @@ def selftest() -> int:
             fails.append("a truth file inside the folder is not refused")
         except SystemExit:
             pass
-    check(SHEET.is_file(), f"no sheet at {SHEET}")
-    sheet = plant_sheet(tomllib.loads(SHEET.read_text(encoding="utf-8")) if SHEET.is_file() else {"q": []}, 2)
-    filled = [q for q in sheet["q"] if q.get("plant")]
-    check(filled and all(q["ask"] == make(2)["ask"] and len(q["turns"]) == 3 and q["truth"]["items"] for q in filled),
-          "the sheet's plant questions are not filled")
+        sample = Path(tmp) / "sheet.toml"
+        sample.write_text('[[q]]\nid = "m1"\nplant = true\n\n[[q]]\nid = "other"\nask = "x"\n', encoding="utf-8")
+        check(sheet_faults(sample) == [], f"a good sample sheet: {sheet_faults(sample)}")
+        check(plant_sheet({"q": [{"id": "other", "ask": "x"}]}, 2)["q"] == [{"id": "other", "ask": "x"}],
+              "a question without plant is changed")
+        check(sheet_faults(Path(tmp) / "none.toml"), "a missing sheet is not caught")
+        sample.write_text('[[q]]\nid = "other"\nask = "x"\n', encoding="utf-8")
+        check(sheet_faults(sample), "a sheet with no plant question is not caught")
     for fail in fails:
         print("FAIL", fail)
     print("memory_plant selftest:", "ok" if not fails else f"{len(fails)} failed")
