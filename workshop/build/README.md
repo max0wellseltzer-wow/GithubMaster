@@ -37,6 +37,7 @@ Every command is run from the GithubMaster folder.
 | to close a ticket | `python -B workshop/build/makeGHM.py close <map> <NN> "<decision>"` | |
 | to check a preset before benching it | `python -B workshop/build/makeGHM.py check-preset <preset>` | |
 | to move a measured preset to `use/`, with its README row | `python -B workshop/build/makeGHM.py promote <preset> "<situation>"` | |
+| to move or rename a piece, its old names in `config/renames.txt` and every reference carried along | `python -B workshop/build/makeGHM.py move <piece> <new place> "<Max's words>" [--make]` | `makeGHM.py steps move` |
 | the message that starts a new session on one ticket | `python -B workshop/build/makeGHM.py prompt <map> <NN>` | paste it into a new session |
 
 makeGHM never overwrites a file and refuses a name that is taken. A new piece is made so that it FAILS its own
@@ -56,7 +57,7 @@ selftest until every TODO is filled, so the commit gate stops a half-made piece.
 
 | Folder / file | Holds |
 |---|---|
-| `makeGHM.py` | the maker: `piece` (`--hook`), `stack`, `plan` (`--make`), `preset` (`--from`), `promote`, `map`, `ticket`, `frontier`, `close`, `prompt`, `check-preset`, `steps` |
+| `makeGHM.py` | the maker: `piece` (`--hook`), `stack`, `plan` (`--make`), `preset` (`--from`), `promote`, `move` (`--make`), `map`, `ticket`, `frontier`, `close`, `prompt`, `check-preset`, `steps` |
 | `lookGHM.py` | the looker: `catalog`, `what`, `diff`, `unused`, `map-check`, `recipe`, `near`. Reads only |
 | `templates/` | what makeGHM fills in (its README lists each) |
 | `recipes/` | 15 ways of working, one page each: when, why, steps, a real example (its README is the index) |

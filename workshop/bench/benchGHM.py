@@ -586,6 +586,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench --rent, --startload", rent_selftest()))
     out.append(("bench --hindsight", hindsight_selftest()))
     out.append(("bench --odds", odds_selftest()))
+    out.append(("bench --stacks NAME: one row swapped, the rest kept", swap_row_selftest()))
     out.append(("bench --refs", refs_selftest()))
     out.append(("bench --armer", armer_selftest()))
     out.append(("bench --paired", paired_selftest()))
@@ -2776,6 +2777,44 @@ def render_stacks(results: dict) -> list[str]:
     return lines
 
 
+def swap_row(text: str, row: str) -> str:
+    """STACKS.md with one stack's row put in: over the row of the same name, else after the last stack row. The
+    other rows, the hostile and worktree lines and the grid stay as the last run wrote them."""
+    head, lines = row[:row.index("** |") + 4], text.splitlines()
+    at = [i for i, line in enumerate(lines) if line.startswith(head)]
+    if at:
+        lines[at[0]] = row
+    else:
+        rows = [i for i, line in enumerate(lines) if line.startswith("| **")]
+        lines.insert(rows[-1] + 1 if rows else len(lines), row)
+    return "\n".join(lines) + "\n"
+
+
+def swap_row_selftest() -> bool:
+    page = "# x\n\n| stack | pieces |\n|---|---|\n| **stack a** | old |\n| **stack b** | b |\n\n## Every pair\n| p |\n"
+    over, added = swap_row(page, "| **stack a** | new |"), swap_row(page, "| **stack c** | c |")
+    return ("| **stack a** | new |" in over and "old" not in over and "| **stack b** | b |" in over and "## Every pair" in over
+            and added.splitlines()[6] == "| **stack c** | c |" and "| **stack a** | old |" in added)
+
+
+def one_stack(name: str) -> int:
+    """--stacks NAME: prove one stack and rewrite only its STACKS.md row (one stack in seconds; the whole run is minutes).
+    Exit 1 if it fails; no row is written for a stack that fails, so a stale ✓ is never replaced by a guess."""
+    key = "stack " + name if "stack " + name in STACKS else name        # a stack file first; else a key such as "seed alone"
+    if key not in STACKS:
+        print(f"REFUSED: no stack {name}. Known: " + ", ".join(sorted({k.removeprefix("stack ") for k in STACKS})), file=sys.stderr)
+        return 2
+    order = STACKS[key]
+    verdict, at, m = stack(order, probe=measure, given=stack_args(key.removeprefix("stack ")))
+    print(f"stack {key:14} {verdict}" + (f" at {short(at)}" if at else ""), flush=True)
+    if verdict != "ok":
+        return 1
+    row = render_stacks({key: (order, verdict, at, m)})[-1]
+    OUT.write_text(swap_row(OUT.read_text(encoding="utf-8") if OUT.is_file() else "", row), encoding="utf-8", newline="\n")
+    print(f"wrote the {key} row of {OUT}")
+    return 0
+
+
 def saved_grid() -> dict[tuple[str, str], str]:
     """The grid of the last full run, read back from STACKS.md. The full run takes many minutes; with this the
     map is rewritten in under a second (--map), so it never waits for a full run to be true again."""
@@ -2919,7 +2958,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--hostile", action="store_true", help="only feed every hook hostile input and a damaged workspace")
     ap.add_argument("--stack", nargs="+", metavar="PIECE", help="install these pieces in order and report")
-    ap.add_argument("--stacks", action="store_true", help="only the named stacks; keep the grid already in STACKS.md")
+    ap.add_argument("--stacks", nargs="?", const="*", metavar="NAME", help="only the named stacks; keep the grid already "
+                    "in STACKS.md. With NAME (a stack file's name, else a key such as 'seed alone'): only that stack, and only its row")
     ap.add_argument("--selftests", action="store_true", help="only run every piece's --selftest (GithubMaster's own gate)")
     ap.add_argument("--incidents", action="store_true", help="only replay incidents.txt; writes INCIDENTS.md")
     ap.add_argument("--worktree", action="store_true", help="only ask every hook the same things in a checkout and in a worktree of it")
@@ -3081,6 +3121,8 @@ def main() -> int:
         print("STACK OK  " + " + ".join(short(p) for p in a.stack) if verdict == "ok"
               else f"STACK FAILS at {short(at)}: {verdict}")
         return 0 if verdict == "ok" else 1
+    if a.stacks and a.stacks != "*":
+        return one_stack(a.stacks)
     results = {}
     for name, order in STACKS.items():
         verdict, at, m = stack(order, probe=measure, given=stack_args(name.removeprefix("stack ")))

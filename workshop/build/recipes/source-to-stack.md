@@ -19,7 +19,7 @@ before anything is written. A new family or group is still Max's call; the plan 
 4. `python -B workshop/build/makeGHM.py plan scratch/<name>-plan.txt` until every line is ok and every near
    piece has been weighed, then add `--make`.
 5. Fill each piece (`makeGHM.py steps piece`). Pieces of one stack share code by import, never by copy (the gate
-   refuses a copied body). Then, once: `benchGHM.py --map`, `benchGHM.py --stacks`, `checkupGHM.py`, a README
+   refuses a copied body). Then, once: `benchGHM.py --map`, `benchGHM.py --stacks <name>`, `checkupGHM.py`, a README
    row, the gate.
 
 ## Real example

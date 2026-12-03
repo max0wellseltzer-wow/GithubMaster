@@ -4,7 +4,7 @@ map also adds a row to wayfinder/VAULT.md; close edits the ticket and its MAP.md
 its README.md row.
 
     python -B workshop/build/makeGHM.py                                   what can be made, one command each
-    python -B workshop/build/makeGHM.py steps <kind>                      the checklist: piece stack preset map ticket promote workflow
+    python -B workshop/build/makeGHM.py steps <kind>                      the checklist: piece stack preset map ticket promote move workflow
     python -B workshop/build/makeGHM.py piece kits/<group>/<thing>/<thing>.<variant> "<what it does, one sentence>"
     python -B workshop/build/makeGHM.py piece guards/<thing>/<thing>.<variant> "<...>"     (or checks/...)
     python -B workshop/build/makeGHM.py piece <...> "<...>" --hook UserPromptSubmit,SessionStart:startup   a hook on hookkit
@@ -19,6 +19,8 @@ its README.md row.
     python -B workshop/build/makeGHM.py close <map> <NN> "<one-line decision>"
     python -B workshop/build/makeGHM.py check-preset <preset>             lint one preset before it is benched
     python -B workshop/build/makeGHM.py promote <preset> "<situation>"    experiments/ -> use/ + README row (needs `measured`)
+    python -B workshop/build/makeGHM.py move <piece> <new place> "<Max's words>" [--make] [--new-family]
+                                                                          renames.txt lines + every reference; --make moves
     python -B workshop/build/makeGHM.py prompt <map> <NN>                 the message that starts a new session on a ticket
     python -B workshop/build/makeGHM.py --selftest
 
@@ -37,6 +39,7 @@ import datetime
 import json
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -100,7 +103,7 @@ STEPS = {
   1. Open loadout/stacks/<name>.txt. Keep the # lines: applyGHM.py shows them as what the stack is for.
      One piece a line, a name then its arguments. `stack <other>` pulls in another stack's pieces first.
      Names: python -B loadout/applyGHM.py   or   workshop/maps/PIECES.md
-  2. python -B workshop/bench/benchGHM.py --stacks                 every stack file is proven; writes STACKS.md
+  2. python -B workshop/bench/benchGHM.py --stacks <name>          proves this stack; writes only its STACKS.md row (seconds)
      (checkup's `proof` check needs your **stack <name>** row there; the bench writes it, never by hand)
   3. python -B workshop/bench/checkupGHM.py                        no fault
   4. Add one row to the Stack table in README.md ("| `<name>` | <pick it when> |").
@@ -117,6 +120,12 @@ STEPS = {
      python -B workshop/bench/benchGHM.py --exam <repo> --questions <FILE> --arm bare --arm <name>
      python -B workshop/bench/armsGHM.py <sheet>                    ranks the arms; a cheap WRONG run is a loss
   6. It stays in experiments/ until a bench row shows it pays. Then: makeGHM.py steps promote""",
+    "move": """MOVE OR RENAME A PIECE (only with Max's yes: the names freeze at commit, config/renames.txt):
+  1. python -B workshop/build/makeGHM.py move <piece> <new place> "<Max's words>"   prints the renames.txt lines
+     and every file a reference changes in; nothing moves. Show Max; a new family still needs his --new-family.
+  2. The same command with --make: the lines, the folder, its scripts and every reference, in one go.
+  3. git add the old and new folders, config/renames.txt and the files it named.
+  4. benchGHM.py --map; benchGHM.py --stacks <each stack it is in>; checkupGHM.py; the gate; commit.""",
     "promote": """MOVE A PRESET FROM experiments/ TO use/ (only with a bench row that shows it pays in its situation):
   1. Write the bench numbers into its `measured` (which sheet, which arms, cost against bare, all runs RIGHT).
   2. python -B workshop/build/makeGHM.py promote <name> "<situation>"   moves it to use/ and adds its README row
@@ -148,7 +157,7 @@ STEPS = {
      extend it, or join yours to it (import it), and say so in the docstring. Rerun until every line is ok.
   3. makeGHM.py plan <plan.txt> --make      writes every piece and the stack file, or nothing if one line is refused.
   4. Each piece: makeGHM.py steps piece, from step 1 (fill the TODOs, its selftest). Then, once for all of them:
-     benchGHM.py --map; benchGHM.py --stacks (writes the stack's STACKS.md row); checkupGHM.py; a README row for
+     benchGHM.py --map; benchGHM.py --stacks <name> (writes the stack's STACKS.md row); checkupGHM.py; a README row for
      the stack; the gate; commit.""",
     "workflow": """A WHOLE NEW WORKFLOW, from idea to something anyone can apply (the way lean-long was built):
   1. Chart it:   makeGHM.py map <slug> "<the preset this ends at>"          recipes/wayfinder-map.md
@@ -600,6 +609,75 @@ def promote(name: str, situation: str) -> int:
     return lint(str(target))
 
 
+def move_plan(old: str, new: str) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """What moving piece `old` to `new` renames, as (old, new) paths under loadout/ (the folder, then each script
+    named after it), and the text swaps that carry every reference along: its path, its path as quoted segments
+    ("page" / "page.stranger"), its name, its module name. Longest first, so a path is swapped before its name."""
+    a, b = piece_parts(old), piece_parts(new)
+    folder = ROOT / "loadout" / Path(*a)
+    mod_a, mod_b = re.sub(r"[.+-]", "_", a[-1]), re.sub(r"[.+-]", "_", b[-1])
+    moves = [("/".join(["loadout", *a]), "/".join(["loadout", *b]))]
+    moves += [(f"{moves[0][0]}/{f.name}", f"{moves[0][1]}/{mod_b}{f.name[len(mod_a):]}")
+              for f in sorted(folder.glob(mod_a + "*")) if f.is_file() and mod_a != mod_b]
+    swaps = [(join.join(q + x + q for x in a[-n:]), join.join(q + x + q for x in b[-n:]))
+             for n in range(len(a), 1, -1) for join, q in (("/", ""), (" / ", '"'))]
+    swaps += [(a[-1], b[-1]), (mod_a, mod_b)]
+    return moves, [(x, y) for x, y in swaps if x != y]
+
+
+def move(old: str, new: str, words: str, make: bool = False, new_family: bool = False) -> int:
+    """A piece to a new place or name, its old names kept in config/renames.txt (the layout guard refuses a move
+    without them). Without --make: prints the renames.txt lines and every file a reference would change in, so Max
+    can agree first. With --make: appends the lines, moves the folder and its scripts, rewrites the references."""
+    a, b = piece_parts(old), piece_parts(new)
+    folder = ROOT / "loadout" / Path(*a)
+    if not (folder / "install.py").is_file():
+        raise SystemExit(f"REFUSED: no piece at loadout/{'/'.join(a)} (no install.py there).")
+    refusal = piece_refusal(new, new_family)
+    if refusal and not (a[-1] == b[-1] and "Names are unique" in refusal):        # the same name in a new place
+        raise SystemExit(refusal)
+    if (ROOT / "loadout" / Path(*b)).exists():
+        raise SystemExit(f"REFUSED: loadout/{'/'.join(b)} exists.")
+    if len(words.strip()) < 3:
+        raise SystemExit("REFUSED: the renames.txt line quotes Max's own words agreeing to the move; give them.")
+    moves, swaps = move_plan(old, new)
+    lines = [f'# {today()}, Max: "{words.strip()}"'] + [f"{x} -> {y}" for x, y in moves]
+    listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True).stdout.split("\0")
+    touched = {}
+    for name in filter(None, listed):
+        path = ROOT / name
+        if name == "config/renames.txt" or not path.is_file():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        changed = text
+        for x, y in swaps:
+            changed = re.sub(r"(?<![\w.])" + re.escape(x) + r"(?![\w])", y, changed)
+        if changed != text:
+            touched[name] = changed
+    print("config/renames.txt gets:\n  " + "\n  ".join(lines))
+    print(f"references change in {len(touched)} file(s):\n  " + "\n  ".join(sorted(touched)))
+    if not make:
+        print("\nNothing moved. With Max's yes: the same command with --make.")
+        return 0
+    renames = ROOT / "config" / "renames.txt"
+    renames.write_text(renames.read_text(encoding="utf-8").rstrip("\n") + "\n" + "\n".join(lines) + "\n",
+                       encoding="utf-8", newline="\n")
+    target = ROOT / moves[0][1]
+    target.parent.mkdir(parents=True, exist_ok=True)
+    folder.rename(target)
+    for x, y in moves[1:]:
+        (target / Path(x).name).rename(ROOT / y)
+    for name, text in touched.items():                                                # a file inside moved with it
+        at = dict(moves[1:]).get(name) or (moves[0][1] + name[len(moves[0][0]):] if name.startswith(moves[0][0] + "/") else name)
+        (ROOT / at).write_text(text, encoding="utf-8", newline="\n")
+    print(f"\nmoved. Then: git add -A {moves[0][0]} {moves[0][1]} config/renames.txt and the files above; "
+          f"benchGHM.py --map; benchGHM.py --stacks <each stack it is in>; checkupGHM.py; the gate.")
+    return 0
+
+
 def prompt(slug: str, ref: str) -> int:
     """The message that starts a new session on one ticket, to paste into a new session (or send_message)."""
     ticket = find_ticket(slug, ref)
@@ -658,6 +736,7 @@ def main(args: list[str]) -> int:
         "close": (3, close),
         "check-preset": (1, lint),
         "promote": (2, promote),
+        "move": (3, lambda *a: move(*a, make=make, new_family=new_family)),
         "prompt": (2, prompt),
     }
     if verb not in commands:
@@ -802,6 +881,29 @@ def selftest() -> int:
             prompt("trial", "2")
         bad += ["the session prompt does not name its ticket"] * ("workshop/vaults/wayfinder/trial/02-second.md" not in said.getvalue())
         bad += ["the session prompt does not say how to close"] * ("makeGHM.py close trial 02-second" not in said.getvalue())
+        fence = ROOT / "loadout/kits/find/reads/reads.fence"
+        (fence / "reads_fence.py").write_text('"""reads.fence"""\n', encoding="utf-8")
+        (ROOT / "loadout/stacks/moving.txt").write_text("kits/find/reads/reads.fence\n", encoding="utf-8")
+        (ROOT / "user.py").write_text('p = K / "reads" / "reads.fence"\nimport reads_fence\nfind_piece("reads.fence")\n'
+                                      'not reads.fences\n', encoding="utf-8")
+        (ROOT / "config").mkdir(exist_ok=True)
+        (ROOT / "config/renames.txt").write_text("# old\n", encoding="utf-8")
+        subprocess.run(["git", "init", "-q"], cwd=ROOT)
+        subprocess.run(["git", "add", "-A"], cwd=ROOT)
+        bad += ["move moved without --make"] * (not runs("move", "kits/find/reads/reads.fence", "kits/find/reads/reads.gate", "yes")
+                                                or not fence.is_dir())
+        bad += ["move went without Max's words"] * runs("move", "kits/find/reads/reads.fence", "kits/find/reads/reads.gate", "", "--make")
+        bad += ["move made a new family without --new-family"] * runs("move", "kits/find/reads/reads.fence", "kits/find/other/other.x", "yes", "--make")
+        bad += ["move failed"] * (not runs("move", "kits/find/reads/reads.fence", "kits/find/reads/reads.gate", "yes move it", "--make"))
+        gate = ROOT / "loadout/kits/find/reads/reads.gate"
+        user = (ROOT / "user.py").read_text(encoding="utf-8")
+        bad += ["move left the folder or script behind"] * (fence.exists() or not (gate / "reads_gate.py").is_file())
+        bad += ["move missed a reference"] * (user != 'p = K / "reads" / "reads.gate"\nimport reads_gate\nfind_piece("reads.gate")\n'
+                                              'not reads.fences\n' or (gate / "reads_gate.py").read_text() != '"""reads.gate"""\n'
+                                              or (ROOT / "loadout/stacks/moving.txt").read_text() != "kits/find/reads/reads.gate\n")
+        bad += ["move's renames.txt lines are wrong"] * ((ROOT / "config/renames.txt").read_text().splitlines()[1:] != [
+            f'# {today()}, Max: "yes move it"', "loadout/kits/find/reads/reads.fence -> loadout/kits/find/reads/reads.gate",
+            "loadout/kits/find/reads/reads.fence/reads_fence.py -> loadout/kits/find/reads/reads.gate/reads_gate.py"])
         bad += ["a step list is missing"] * (not all(runs("steps", k) for k in STEPS))
         bad += ["a bad name was allowed"] * runs("stack", "Bad Name", "x")
         bad += ["`..` in a piece path was allowed"] * runs("piece", "kits/../x/x.y", "x", "--new-family")
@@ -839,7 +941,7 @@ def selftest() -> int:
         ROOT = real
     for item in bad:
         print("  " + item)
-    print("MAKEGHM FAILED" if bad else f"MAKEGHM OK (piece, hook piece, stack, plan, preset, promote, map, ticket, frontier, close, prompt, lint; {len(STEPS)} checklists)")
+    print("MAKEGHM FAILED" if bad else f"MAKEGHM OK (piece, hook piece, stack, plan, preset, promote, move, map, ticket, frontier, close, prompt, lint; {len(STEPS)} checklists)")
     return 1 if bad else 0
 
 
