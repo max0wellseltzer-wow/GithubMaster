@@ -218,6 +218,15 @@ context: 21.4M input-price units against 18.3M with the 1-hour cache, so 5m woul
 A cloud session with a person or long background waits in it is interactive work: lean-long (1h).
 lean-short stays for runs nobody pauses (scheduled tasks, bench copies, headless `claude -p`), as README says.
 
+## Applied 2026-12-03 (Max: "Do all 7 steps now")
+
+- The 5-minute cache is now the default for GithubMaster's own one-shot launchers, the runs nobody pauses:
+  `run.lean` (leanp.py, in lean-long), `cache.headless` and `budget.lean`. A value already set in
+  CLAUDE_CODE_PROMPT_CACHE_TTL wins (Claude Code reads that variable before any settings file).
+  `judge_check`, `index.count` and the bench's own calls already used it.
+- Max has no recurring scheduled task: his two scheduled tasks are one-shot check-ins that wake a session
+  a person uses, so they stay on 1h.
+
 ## Not done (next, if wanted)
 
 - The 1-run leads inside lean-long's noise (scaffold-drill, stopwaste-drill-low, budget-meter, quiet-decider, all
