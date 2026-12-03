@@ -593,11 +593,14 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"),
                 child_selftest()))
     out.append(("bench --exam: the gate runs first", preflight_selftest()))
+    out.append(("bench: copy_live survives a file that vanishes mid-copy", copy_live_selftest()))
     out.append(("bench --exam: a late question's fill is pasted, and checked first", fill_selftest()))
     out.append(("bench --exam: a copy has no remote", remotes_selftest()))
     here = Path(__file__).resolve().parent
     out.append(("bench next (nextGHM)", subprocess.run([sys.executable, "-B", str(here / "nextGHM.py"), "--selftest"],
                                                      capture_output=True).returncode == 0))
+    out.append(("bench series (seriesGHM)", subprocess.run([sys.executable, "-B", str(here / "seriesGHM.py"), "--selftest"],
+                                                         capture_output=True).returncode == 0))
     out.append(("checkup constitution", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                         "import checkupGHM; sys.exit(not checkupGHM.constitution_selftest())", str(here)],
                                                        capture_output=True).returncode == 0))
@@ -1213,6 +1216,49 @@ def exam_fill(repo: Path, item: dict) -> str:
             f"Read it here; do not open the file.\n\n```\n{text}\n```\n\n")
 
 
+def _copy_if_there(src, dst, *, follow_symlinks=True):
+    """shutil.copy2, except a file that vanished between the folder's listing and its copy is skipped, not an error."""
+    try:
+        return shutil.copy2(src, dst, follow_symlinks=follow_symlinks)
+    except FileNotFoundError:
+        return dst
+
+
+def copy_live(src: Path, dst: Path, _between=None) -> None:
+    """Copy a folder that other processes may still be writing in. Found 2026-12-02 (compaction exam, round 5): the
+    preflight's copy of an exam copy crashed because graphify, running in the copy, removed one of its
+    `graphify-out/cache/**.tmp` files between copytree's listing and its copy. graphify's `.tmp` files are skipped,
+    and any file that vanishes mid-copy is skipped too. `_between(folder, names)` is the selftest's hook: it runs
+    after a folder is listed and before its files are copied, which is where the race happens."""
+    def ignore(folder, names):
+        if _between:
+            _between(folder, names)
+        return {n for n in names if n.endswith(".tmp") and "graphify-out" in Path(folder).parts}
+    shutil.copytree(src, dst, symlinks=True, ignore=ignore, copy_function=_copy_if_there)
+
+
+def copy_live_selftest() -> bool:
+    """A file removed after its folder is listed is skipped, graphify's .tmp files are left out, the rest is copied.
+    Fails with plain shutil.copytree (that raises shutil.Error on the vanished file)."""
+    with tempfile.TemporaryDirectory(prefix="copylive-test-", ignore_cleanup_errors=True) as tmp:
+        src = Path(tmp) / "src"
+        (src / "graphify-out" / "cache").mkdir(parents=True)
+        (src / "graphify-out" / "cache" / "a.tmp").write_text("x")
+        (src / "graphify-out" / "cache" / "a.json").write_text("x")
+        (src / "keep.txt").write_text("x")
+        (src / "gone.txt").write_text("x")
+        def vanish(folder, names):
+            if Path(folder) == src:
+                (src / "gone.txt").unlink(missing_ok=True)
+        try:
+            copy_live(src, Path(tmp) / "dst", _between=vanish)
+        except (OSError, shutil.Error):
+            return False
+        dst = Path(tmp) / "dst"
+        return ((dst / "keep.txt").is_file() and (dst / "graphify-out" / "cache" / "a.json").is_file()
+                and not (dst / "graphify-out" / "cache" / "a.tmp").exists() and not (dst / "gone.txt").exists())
+
+
 def preflight(copy: Path) -> list[str]:
     """The copy's own commit gate, run once on a throwaway copy of it before any session sits the exam: [] when it
     passes (or the arm has no gate), else the gate's report. Found 2026-11-30: a check that failed only in an exam's
@@ -1233,7 +1279,7 @@ def preflight(copy: Path) -> list[str]:
         return []
     with tempfile.TemporaryDirectory(prefix="preflight-", ignore_cleanup_errors=True) as tmp:
         trial = Path(tmp) / copy.name
-        shutil.copytree(copy, trial, symlinks=True)
+        copy_live(copy, trial)
         env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "CLAUDE_PROJECT_DIR": str(trial)}
         try:
             done = subprocess.run([sys.executable, "-B", str(trial / GATE), "--run"], cwd=trial, env=env, timeout=3600,
