@@ -59,6 +59,7 @@ def selftest() -> int:
     bad += ["the start hook does not mark YOUR TURN"] * ("YOUR TURN" not in told)
     bad += ["the hook script's own test fails"] * subprocess.run([sys.executable, "-S", "-B", str(hook), "--selftest"],
                                                                  capture_output=True).returncode
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
     print("CAVEMAN.STEPS FAILED" if bad else "CAVEMAN.STEPS OK")
@@ -68,7 +69,5 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    if len(sys.argv) < 2:
-        sys.exit(__doc__)
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("caveman.steps: UserPromptSubmit and SessionStart hooks installed")
