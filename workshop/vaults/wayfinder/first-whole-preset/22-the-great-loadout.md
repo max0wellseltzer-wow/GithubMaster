@@ -259,6 +259,10 @@ that hands its job to leanp pays twice. No rule added to a preset.
 Thrown out, kept as lessons: rename r1 (all 6 runs 3/4: the grader grepped workshop/, which holds the grader itself,
 naming the old name; fixed). compact r1 (no compaction fired: Claude Code raises an autoCompactWindow under 100,000
 to 100,000, binary constant wL=1e5; context peaked ~42k; the job now reads four big files, window 100,000).
+And a bench bug every drop arm had: a session in the worktree reads the worktree's own .claude/settings.json, but
+jobGHM dropped hooks from the main checkout's, so a "nogate" chat was still sent back (gatefire nogate.0: twice).
+Now the arm's changes go in the worktree and are committed before message 1 (git status clean, the gate sees no
+work of the arm's). Wave 8's arms were set another way (22-bench/wave8-long) and are not touched by this.
 New: gatefire (setup breaks trim.style's selftest before message 1, so the Stop gate really fires; a small edit in
 the same file; grader proved 0/3 -> 3/3). jobGHM gained `setup`, `new`, `from` (a job from a real session's typed
 messages), `proof`, `preset`/`kits` arms and the verdict column.

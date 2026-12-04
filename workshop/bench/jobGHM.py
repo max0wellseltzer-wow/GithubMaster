@@ -85,8 +85,24 @@ def clone(dest: Path, repo: Path = ROOT) -> Path:
     return wt
 
 
+def arm_setup(wt: Path, arm: dict) -> None:
+    """The arm's changes, in the worktree (a session there reads the worktree's own .claude/settings.json: until
+    2026-12-04 they went to the main checkout's and every drop arm still ran its hooks), then committed, so the session
+    sees a clean git status and the gate no work of the arm's."""
+    if arm.get("preset"):
+        preset(wt, arm["preset"])
+    for kit in arm.get("kits", []):
+        install(wt, kit)
+    for rule in arm.get("drop", []):
+        drop(wt, rule)
+    if subprocess.run(["git", "-C", str(wt), "status", "--porcelain"], capture_output=True, text=True).stdout.strip():
+        subprocess.run(["git", "-C", str(wt), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(wt), "-c", "user.name=job", "-c", "user.email=job@localhost", "commit", "-q",
+                        "--no-verify", "-m", "the arm's setup"], check=True)
+
+
 def drop(top: Path, rule: str) -> None:
-    """Take hooks out of the clone's settings.json (the main checkout's: a worktree runs those)."""
+    """Take hooks out of a checkout's .claude/settings.json (Event, or Event:word in the hook's command)."""
     event, _, word = rule.partition(":")
     f = top / ".claude" / "settings.json"
     s = json.loads(f.read_text(encoding="utf-8"))
@@ -97,8 +113,8 @@ def drop(top: Path, rule: str) -> None:
 
 
 def install(top: Path, kit: str) -> None:
-    """Put a kit into the clone (the main checkout's settings: a worktree runs those), with the clone's own copy of
-    the kit, so a kit changed in the last commit is the one raced. kit = "tools/tools.cloudcut [--keep X]"."""
+    """Put a kit into a checkout with that checkout's own copy of the kit, so a kit changed in the last commit is the
+    one raced. kit = "tools/tools.cloudcut [--keep X]"."""
     path, *args = kit.split()
     subprocess.run([sys.executable, "-B", str(top / "loadout" / "kits" / path / "install.py"), str(top), *args],
                    check=True, capture_output=True, text=True)
@@ -278,13 +294,8 @@ def one(job: Path, name: str, i: int, model: str = "haiku", rows: Path | None = 
         return json.loads(out.read_text(encoding="utf-8"))
     top = Path(tempfile.mkdtemp(prefix=f"job-{job.name}-{name}-{i}-"))
     wt = clone(top / "repo")
-    for rule in arm.get("drop", []):
-        drop(top / "repo", rule)
+    arm_setup(wt, arm)
     prepare(job, wt)
-    if arm.get("preset"):
-        preset(top / "repo", arm["preset"])
-    for kit in arm.get("kits", []):
-        install(top / "repo", kit)
     ledger = top / "leanp.jsonl"
     env = {**os.environ, **ENV, **arm.get("env", {}), "LEANP_LOG": str(ledger)}
     cmd, msgs, t0 = command(arm, wt, model), spec["messages"], time.time()
