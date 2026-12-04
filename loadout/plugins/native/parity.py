@@ -291,6 +291,38 @@ def all_cases() -> dict:
     return found
 
 
+def person(exe: Path) -> list:
+    """hookkit.hpp's from_person against hookkit.py's: the cases by hand, random prompts built from pieces of machine
+    tags, and four heavy ones that must not take long (the search once began again after every cut: 47 s on
+    250,000 bytes)."""
+    import random
+    sys.path.insert(0, str(LOADOUT / "kits"))
+    import hookkit
+    rng, bad = random.Random(7), []
+    bits = ["<wake", "<wake>", "</wake>", "<wa", "ke>", "ke", ">", "<", "</", " ", "\n", "\r\n", "x", "wake", "</wa", "\u00e9",
+            "<task-notification", "<task-notification>", "</task-notification>", "<system-reminder>", "</system-reminder>",
+            "<agent-message ", "</agent-message>", "[SYSTEM NOTIFICATION", "<webhook-payload>", "</webhook-payload>", "\t"]
+    texts = ["", "fix the parser", "<wa<wake>x</wake>ke>y</wake>z", "  [SYSTEM NOTIFICATION - NOT USER INPUT]\nwords",
+             "<wake>never closed", "<wakeup>x</wake>", "<wake><system-reminder>y</wake></system-reminder>"]
+    texts += ["".join(rng.choice(bits[:15] if n % 2 else bits) for _ in range(rng.randint(0, 40))) for n in range(400)]
+    heavy = ["<wakeX" * 40_000 + "<wake></wake>" * 20_000, "<wake></wake>" * 80_000, "<wake" * 100_000 + "></wake>" * 100_000,
+             "<wa" * 50_000 + "<wake>x</wake>" + "ke>" * 50_000 + "</wake>"]
+    began = time.perf_counter()
+    for text in texts + heavy:
+        done = subprocess.run([str(exe), "--from-person"], input=json.dumps({"prompt": text}).encode(), capture_output=True)
+        try:
+            got = json.loads(done.stdout)["person"]
+        except (ValueError, KeyError, TypeError):
+            got = None
+        if got != hookkit.from_person(text):
+            bad.append(f"from_person: {text[:80]!r}\n    python: {hookkit.from_person(text)[:120]!r}\n    native: {str(got)[:120]!r}")
+            break
+    took = time.perf_counter() - began
+    bad += [f"from_person: {len(texts)} prompts and 4 heavy ones took {took:.0f} s natively"] * (took > 60)
+    print(f"{'ok ' if not bad else 'BAD'} {'from_person':24} {len(texts) + len(heavy):3} prompts, the same as hookkit.py's")
+    return bad
+
+
 def main() -> int:
     exe = Path(sys.argv[sys.argv.index("--exe") + 1]) if "--exe" in sys.argv else build()
     only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None
@@ -329,6 +361,8 @@ def main() -> int:
             shutil.rmtree(top, ignore_errors=True)
             shutil.rmtree(temp(top), ignore_errors=True)
     bad += [f"{s}: ported with no parity case" for s in sorted(set(listed) - {n.split()[0] for n in cases})]
+    if not only:
+        bad += person(exe)
     n = max(total["events"], 1)
     print(f"\n{total['events']} events. Mean per event: python {1000 * total['python'] / n:.1f} ms, "
           f"native {1000 * total['native'] / n:.1f} ms")

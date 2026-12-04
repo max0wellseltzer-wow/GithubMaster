@@ -29,6 +29,9 @@ import settings_merge  # noqa: E402   place: the one way a piece's file reaches 
 
 
 def install(repo: Path) -> Path:
+    if not Path(repo).is_dir():
+        raise SystemExit(f"REFUSED: {repo} is not a folder.")
+    settings_merge.ready(Path(repo).resolve(), ".claude/hooks/hookkit.py", ".claude/hooks/synapse.py")   # both, before either is copied
     settings_merge.place(G / "kits", repo, "hookkit.py")     # synapse.py asks it which part of a prompt a person typed
     return settings_merge.place(HERE, repo, "synapse.py")
 
@@ -52,6 +55,8 @@ def selftest() -> int:
     ran = subprocess.run([sys.executable, "-I", "-B", str(dest), "--selftest"], capture_output=True, encoding="utf-8")
     last = (ran.stdout.strip().splitlines() or [""])[-1]
     bad += [f"the installed synapse.py selftest did not pass: {last!r} {ran.stderr[-200:]!r}"] * (ran.returncode != 0 or not last.startswith("SYNAPSE OK"))
+    found = settings_merge.wrong_kinds(install, lambda: Path(tempfile.mkdtemp()))     # a folder or a pipe where it writes: whole or nothing
+    bad += [f"a wrong kind of thing where install writes: {line}" for line in found[:6]]
     for item in bad:
         print("  " + item)
     print("index.synapse FAILED" if bad else "index.synapse OK")

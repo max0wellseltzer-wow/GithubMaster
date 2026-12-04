@@ -21,6 +21,9 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
+    if not Path(repo).is_dir():
+        raise SystemExit(f"REFUSED: {repo} is not a folder.")
+    settings_merge.ready(Path(repo).resolve(), ".claude/hooks/reflex.py", ".claude/hooks/hookkit.py", ".claude/reflexes.json")   # all, before the first write
     settings_merge.kit(HERE, repo, "reflex.py", {"UserPromptSubmit": ""}, "--hook")
     table = Path(repo) / ".claude" / "reflexes.json"
     if not (table.exists() or table.is_symlink()):          # a link that points nowhere is not "missing"

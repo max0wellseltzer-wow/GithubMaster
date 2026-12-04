@@ -67,24 +67,34 @@ would spend tokens on (a prompt answered by a hook never reaches the model), and
 where past sessions like this one went, so it does not search. Each strand is one small proven piece. A cheap wrong
 answer is a loss, so a strand that cannot be shown to work is reported as such, never dressed up.`
 
-// Seven families of defect that four rounds of attackers kept finding in the first strands (2026-12-04). Each round
+// Eight families of defect that five rounds of attackers kept finding in the first strands (2026-12-04). Each round
 // found a new member of an old family, so builders are given the family's rule, and attackers hunt by family.
 // Round four showed a rule can be right and still applied too narrowly (law 1 held for options and not for the
-// shell's own rewriting of words), so each law now says how far it reaches.
+// shell's own rewriting of words), so each law now says how far it reaches. Round five found its two worst defects
+// in SHARED code the strands call (kits/hookkit.py, settings_merge.py), and found that a proof run had never looked
+// at a fifth of its own cases: law 8.
 const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an earlier strand; a strand that breaks one is broken):
 1. ALLOW, never ban. Decide what is safe by a list of what is ALLOWED (commands, options, shapes). A list of what is
    dangerous always misses one more spelling (a shortened long option, a flag inside a cluster). The rule reaches
    the grammar too: text written for a shell is accepted only when it means the same WITHOUT a shell (plain words,
    no quote, brace, glob, pipe), and a pattern is matched whole (fullmatch: a dollar sign at the end of a pattern
-   also matches before a final newline).
-2. Never write through a link. State files are written to a new file with a random name and moved into place, or
-   opened so that a link is refused. "Missing" means not there AND not a link that points nowhere.
+   also matches before a final newline). An allowed option whose VALUE is a small language of its own gets its own
+   allow list (git log --format=%GG runs gpg on a signed commit: the placeholders are listed, not the option).
+2. Never write through a link, and install whole or not at all. State files are written to a new file with a random
+   name and moved into place, or opened so that a link is refused. "Missing" means not there AND not a link that
+   points nowhere. Before its FIRST write an installer asks about every place it will write
+   (settings_merge.ready): no folder on the way is a link or a file, no place holds a folder or a pipe, and the
+   settings parse AND have the shape they are edited as. Its selftest calls settings_merge.wrong_kinds, which finds
+   the places from a clean install and tries each wrong kind. What came with a clone under a built file's name
+   (a program, a compiled table) is never taken as built here: it is built again or removed.
 3. Every number, length and count that comes from a file or from stdin has a bound, checked before it is used.
    A file a repo can carry is read only when it is a regular file (a link to a device or a pipe is not), and only
    up to a fixed number of bytes; a list read from it has a fixed longest length.
 4. No loop may cost more than its input: no slicing a list inside a loop over it, no pattern that backtracks on a
    long run, no call that walks the file system once per item of an unbounded list, no scoring pass over everything
-   learned so far for each new item. The selftest feeds 1 MB of each kind of input and must stay under a few seconds.
+   learned so far for each new item, no search that begins at the start again after every cut. A bound on one step
+   is not a bound on the whole: count what one step may do (links walked, files looked for) and pin the COUNT in a
+   selftest case, since a timing case is true only on a quiet machine. Say the measured worst case in the docstring.
 5. Silence must be proven. Code that decides to do nothing instead of asking a slower, surer path may rely only on
    bytes it reads again each time; anything else it trusts (a stored verdict, a file's size or time) is a defect.
 6. A selftest case must be able to fail. For every rule in the docstring, break that rule once in a copy and see the
@@ -95,7 +105,20 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
 7. A child process is boxed: no stdin; output read up to a fixed size, then it is stopped; a time limit that holds
    even when the child starts children (its own process group, killed whole; never wait on a pipe a grandchild
    holds); no network (for git: GIT_ALLOW_PROTOCOL=none, a partial clone otherwise fetches); none of the session's
-   GIT_* variables.`
+   GIT_* variables. The answer says what was SEEN (a child that left the group cannot be killed by group: say the
+   output is still held, not that it was stopped).
+8. A proof says what it never looked at. A run that compares a fast path with a sure one and prints "0 differences"
+   proves nothing about an input the fast path handed off unread. So the run counts, by machine, the reasons it
+   handed off and the cases it really judged, names every branch no case reaches, and fails when a case that was
+   meant to be judged was not (route.nerve: 114 of 627 events ran with no table; the main toll state was never
+   judged, and the run said 0 differences). The proof reaches the SHARED code a strand calls: what a strand's
+   hook runs on every prompt is attacked and mutated with it.
+9. A proof reads the clock once. Two runs that are compared happen a moment apart, so anything either reads off the
+   clock (an age, a count of minutes, "is it past the line yet") can fall on both sides of a tick and report a
+   difference that is not there, or only on a busy machine. Give the time as an input where the code allows it;
+   where it does not, stamp the file just before the pair that reads it, keep an edge case far enough from its line
+   that the whole run cannot carry it over, and compare text with the clock-read number masked (and count how often
+   the mask was needed). Found by the commit gate under load: "idle about 120 minutes" against "121".`
 
 const CENSUS = {
   type: 'object',

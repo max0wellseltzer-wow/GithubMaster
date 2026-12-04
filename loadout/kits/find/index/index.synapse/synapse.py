@@ -1,6 +1,8 @@
 """synapse: what fires together. A sparse table learned from past Claude Code transcripts, no model: prompt words -> the
 files and commands that sessions then used. Standard library, and kits/hookkit.py (copied beside it) for one question:
-which part of a prompt a person typed (from_person). A task notice, a wake or a reminder block teaches nothing.
+which part of a prompt a person typed (from_person). A task notice, a wake or a reminder block starts no episode and
+gives no words; so does text that still holds a machine tag after the blocks are cut (machine_left). The tool calls
+that follow such a line still belong to the last prompt a person typed: the work goes on for that ask.
 
     python -I -B synapse.py learn   [paths...]                 learn from transcripts; prints episodes, terms, targets
     python -I -B synapse.py ask     "<prompt>" [-k 3] [--json]  the targets this prompt's words lead to (exit 1, no output: none; exit 2: no or broken table)
@@ -31,8 +33,11 @@ before the first hit target was touched: the turns a right card could remove. Li
 and without a shell (words of letters, digits and _ @ % + = : , . / - with spaces between; no quote, brace, glob, pipe,
 `cd` or any other shell sign), at most 4,000 characters, a known head (ls, cat, git log, ...) and every option one
 that head is listed with; anything else is not offered. `ask` walks only habits (targets seen LAW_AT times), the terms
-that lead to the fewest first, and stops before 2,000 links (chosen, not tuned): its cost does not grow with the
-transcripts, and `replay` prints how many asks stopped there.
+that lead to the fewest first, and stops before 2,000 links (chosen, not tuned); it then looks on disk for at most
+64 of the best targets, best first. So one ask costs the same whatever the transcripts held, and `replay`, which
+asks once per episode, costs in step with its input; it prints how many asks stopped at either limit. (Measured
+2026-12-04: a 1 MB transcript built to cost the most, 4,400 one-line episodes that each walk 1,900 links, replays in
+about 5 s; this machine's real transcripts, 105 prompts, in 0.7 s.)
 Why: a session that is not told where past sessions like this one went searches for it first.
 Learned on this machine's transcripts only; it names what was touched, not why. Cost every session: nothing at start,
 no hook; it runs when a rule or a person calls it. Not measured on the bench: no token saving is claimed, and no hit@k
@@ -41,6 +46,7 @@ on real transcripts is claimed here: run `replay` and read its number.
 
 import argparse
 import atexit
+import heapq
 import json
 import math
 import os
@@ -69,6 +75,9 @@ READ_TOOLS = {"Read": "file_path", "Grep": "path", "Glob": "path"}
 SEARCH_BASH = {"ls", "find", "rg", "grep"}
 MAX_WALK = 2000                # links one `ask` may walk, the most specific terms first: chosen, not tuned (the largest real ask
                                # measured walked 1,135). It is what keeps replay's cost in step with its input.
+MAX_CHECK = 64                 # files one `ask` may look for on disk, best first: round five's attackers made every scored target a
+                               # stat call (1,900 an ask, 76 s of replay on a 1 MB transcript); an ask that finds 64 offered files gone stops
+MAX_STORE = 64 * 1024 * 1024   # bytes of the table that are read; a bigger file is not a table this tool wrote for real transcripts
 MAX_COMMAND = 4000             # a longer Bash command is read up to here for its head and is never a reflex candidate
 # What a read-only command may carry: (letters allowed in a short cluster such as -la, patterns for whole option
 # words). An option that is on no list is a refusal. So a new spelling of a writing option (file --comp, tail --f,
@@ -93,9 +102,16 @@ READ_ONLY = {
                              r"--max-count(=\d+)?")),
 }
 READ_ONLY_GIT = {"status", "log", "diff", "branch", "show", "remote", "rev-parse", "describe", "blame"}
+# The value of git's --format / --pretty is a small language of its own, so it has its own allow list: a built-in
+# name, or text whose % placeholders are all on the list below (hashes, names, dates, subject, body, refs). Not on it,
+# so refused: %G? %GG %GS %GK, which run gpg on a signed commit (a clone can carry one; round five), %N, %g, colours,
+# and a bare name that is no built-in (git looks such a name up in the repo's config).
+_GIT_HOLDER = r"%(?:[HhTtPpdDSesfbBn%]|[ac][nNeElLdDrtiIsh])"
+_GIT_FORMAT = (rf"(?:oneline|short|medium|full|fuller|reference|email|raw|t?format:(?:[^%]|{_GIT_HOLDER})*"
+               rf"|(?:[^%]|{_GIT_HOLDER})*{_GIT_HOLDER}(?:[^%]|{_GIT_HOLDER})*)")
 GIT_OPTION = re.compile(r"-[abnprsvwM]|-vv|-n?\d+|--(stat|shortstat|numstat|oneline|short|porcelain|name-only|name-status|cached|staged|graph|all|"
                         r"decorate|abbrev-ref|show-toplevel|show-current|list|remotes|verbose|follow|tags|always|dirty|word-diff|no-color|"
-                        r"since=.*|until=.*|author=.*|format=.*|pretty=.*|max-count=\d+|abbrev(=\d+)?)")
+                        rf"since=.*|until=.*|author=.*|(?:format|pretty)={_GIT_FORMAT}|max-count=\d+|abbrev(=\d+)?)")
 SKIP_PROMPT = ("<local-command", "[Request interrupted", "Caveat:", "<system-reminder")
 STOP = set("the and for that this with you your are was were has have had not but all can any from into out our its what "
            "when how why who they them then than there here will would should could just also now get got let use using "
@@ -188,8 +204,11 @@ def read_only_head(command: str) -> str:
     backslash, a brace, a glob, ~, $, a backtick, a redirect, a pipe, `;`, `&`, a tab, a newline and a leading `cd` or
     NAME=value all refuse it, as does a command over MAX_COMMAND characters. Then the first word must be in READ_ONLY
     (or `git` with a verb in READ_ONLY_GIT) and every option word on that command's list; `git branch NAME` and
-    `git remote add` are refused. Read-only means: it changes no file of the checkout and runs no other program.
-    (`git status` may refresh git's own index cache; route.reflex runs git with GIT_OPTIONAL_LOCKS=0, which stops that.)"""
+    `git remote add` are refused. Read-only means: it changes no file of the working tree, no ref and nothing git
+    tracks, and it runs no other program. One thing it may still rewrite is git's own cache of file times,
+    .git/index: `git status`, `git diff` and `git describe --dirty` refresh it when a file's time changed. Measured
+    with git 2.43 on 2026-12-04: GIT_OPTIONAL_LOCKS=0 (which route.reflex sets) stops that for status, and does NOT
+    stop it for diff or describe --dirty."""
     words = [w for w in command.split(" ") if w]
     if len(command) > MAX_COMMAND or not words or not all(PLAIN_WORD.fullmatch(w) for w in words):
         return ""
@@ -222,7 +241,7 @@ def prompt_of(event: dict):
             return None
         body = "\n".join(str(b.get("text", "")) for b in body if isinstance(b, dict) and b.get("type") == "text")
     body = kit.from_person(body) if isinstance(body, str) else ""     # measured here 2026-12-04: 4 of 18 "prompts" were task notices
-    if not body.strip() or body.lstrip().startswith(SKIP_PROMPT):
+    if not body.strip() or body.lstrip().startswith(SKIP_PROMPT) or kit.machine_left(body):
         return None
     return body
 
@@ -313,9 +332,9 @@ def episodes_of(paths, root: Path) -> list:
 
 # ---------------------------------------------------------------- the table
 
-def _is_file(path: Path) -> bool:
+def _is_file(path: str) -> bool:
     try:
-        return path.is_file()
+        return os.path.isfile(path)
     except (OSError, ValueError):          # a name too long for the system, a NUL in it: not a file
         return False
 
@@ -330,7 +349,7 @@ class Table:
         self.seen = Counter(data.get("seen", {}))
         # habits[term]: the targets of that term seen in LAW_AT episodes or more: the only ones ask may offer, so the
         # only ones it walks. young[target]: the terms of a target that is not a habit yet (it moves over when it is).
-        self.habits, self.young, self.cut = {}, {}, 0
+        self.habits, self.young, self.cut, self.lost = {}, {}, 0, 0
         for term, row in self.w.items():
             for target in row:
                 if self.seen[target] >= LAW_AT:
@@ -356,8 +375,9 @@ class Table:
     def ask(self, terms: list, k: int, root=None, floor=FLOOR) -> list:
         """[(score, target)] best first. root: offer a file only when it still exists there (None: do not check).
         Only habits are walked, the terms that lead to the fewest first, and the walk stops before it would pass
-        MAX_WALK links (self.cut counts the asks that stopped): the cost is bounded whatever the transcripts held."""
-        scores, walked = Counter(), 0
+        MAX_WALK links (self.cut counts the asks that stopped); then at most MAX_CHECK targets are looked for on disk,
+        best first (self.lost counts the asks that stopped there): the cost is bounded whatever the transcripts held."""
+        scores, walked = {}, 0
         for size, term in sorted((len(self.habits[t]), t) for t in dict.fromkeys(terms) if t in self.habits):
             if walked + size > MAX_WALK:
                 self.cut += 1
@@ -365,16 +385,22 @@ class Table:
             walked += size
             idf, row = math.log((self.n + 1) / (self.df[term] + 1)), self.w[term]
             for target in self.habits[term]:
-                scores[target] += idf * row[target]
-        out = []
-        for target, raw in scores.items():
-            score = raw / math.sqrt(1 + self.tw[target])
-            if score < floor or not target.isprintable():   # a name with a terminal escape is never printed
-                continue
-            if root is not None and not target.startswith("$ ") and not _is_file(Path(root) / target):
-                continue
-            out.append((score, target))
-        return sorted(out, key=lambda x: (-x[0], x[1]))[:k]
+                scores[target] = scores.get(target, 0.0) + idf * row[target]
+        tw, sqrt = self.tw, math.sqrt                       # (-score, target): best first, then by name; a name with a
+        ranked = [(-raw / sqrt(1 + tw[target]), target) for target, raw in scores.items() if target.isprintable()]   # terminal escape is never printed
+        out, looked = [], 0                                 # each entry read below is offered or is a file looked for and
+        for minus, target in heapq.nsmallest(k + MAX_CHECK, ranked):       # not found, so k + MAX_CHECK of the best are all it can read
+            if len(out) >= k or -minus < floor:             # nothing after this one is wanted, or clears the floor
+                break
+            if root is not None and not target.startswith("$ "):
+                if looked == MAX_CHECK:                     # MAX_CHECK offered files were looked for: the ask stops (self.lost counts)
+                    self.lost += 1
+                    break
+                looked += 1
+                if not _is_file(os.path.join(root, target)):
+                    continue
+            out.append((-minus, target))
+        return out
 
     def dump(self) -> dict:
         """Only targets seen LAW_AT times are kept: a one-off can never be offered."""
@@ -403,7 +429,11 @@ def load(path: Path) -> Table:
     if not path.is_file():
         raise SystemExit(f"synapse: no table at {path}; run: synapse.py learn")
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        with open(path, "rb") as handle:
+            raw = handle.read(MAX_STORE + 1)
+        if len(raw) > MAX_STORE:
+            raise ValueError(f"it is over {MAX_STORE:,} bytes")
+        data = json.loads(raw.decode("utf-8"))
         num = lambda m: isinstance(m, dict) and all(type(v) in (int, float) and 0 <= v <= MAX_COUNT for v in m.values())  # noqa: E731
         if not (isinstance(data, dict) and type(data.get("n", 0)) is int and 0 <= data.get("n", 0) <= MAX_COUNT and all(num(data.get(k, {})) for k in ("df", "tw", "seen"))
                 and isinstance(data.get("w", {}), dict) and all(num(c) for c in data.get("w", {}).values())):
@@ -458,6 +488,7 @@ def do_replay(paths: list, root: Path, k: int) -> list:
             f"hit@{k} not counting targets that over half the earlier episodes touched: {pct(hit_rare)} ({hit_rare}/{total}; {sum(1 for c in touched.values() if c >= LAW_AT and 2 * c > before)} such targets by the end)",
             f"no offer: {pct(none)} ({none}/{total})",
             f"asks that stopped at the {MAX_WALK:,}-link budget (their most common words were not heard): {table.cut}",
+            f"asks that stopped after looking for {MAX_CHECK} offered files (not all were there): {table.lost}",
             f"search calls before the first hit target was touched: {calls} in {hit_eps} hit episodes"]
 
 
@@ -843,8 +874,15 @@ def selftest() -> int:
         "find . -print0", "find . -name x -prune", "grep -e x .", "grep --include=a x .", "grep --exclude=a x .", "grep --exclude-dir=a x .",
         "rg --files", "rg --hidden x", "rg --no-ignore x", "rg --max-count=1 x", "rg -t py x", "rg --type=py x", "rg --glob=a x",
         "git blame x.py", "git describe --tags", "git rev-parse --show-toplevel", "git remote -v", "git remote --verbose", "git branch --all",
-        "git branch --list", "git branch --remotes", "git branch --show-current", "git branch -r", "git branch -v", "git branch -vv")
+        "git branch --list", "git branch --remotes", "git branch --show-current", "git branch -r", "git branch -v", "git branch -vv",
+        "git log --format=%H", "git log --pretty=oneline", "git log --pretty=format:%h,%an,%s", "git log --format=%ad:%s%n%b", "git show --format=%cI",
+        "git log --pretty=tformat:%H", "git log --format=100%%:%h", "git log --pretty=format:", "git log --pretty=fuller", "git log --format=%aN/%cE/%D")
         if not read_only_head(c)]
+    bad += [f"read_only_head accepts {c!r}: a format placeholder or name that is on no list" for c in (
+        "git log --format=%GG", "git log --pretty=format:%G?", "git show --format=%GS", "git log --format=%h%GK", "git log --pretty=%GG",
+        "git log --format=mine", "git log --pretty=", "git log --format=%", "git log --format=%h%", "git log --pretty=format:%N",
+        "git log --format=%gd", "git log --pretty=tformat:%Cred%h", "git log --format=%a", "git log --format=%aX", "git log --pretty=ONELINE",
+        "git log --format=%x41", "git log --pretty=format:%h%G", "git log --format=%ae%GF", "git log --format") if read_only_head(c)]
     user = lambda content: {"type": "user", "message": {"content": content}}  # noqa: E731
     for content, want in (([{"type": "image", "text": "hidden"}, {"type": "text", "text": "real words"}], "real words"),
                           (["a bare string block", {"type": "text", "text": "ok then"}], "ok then"), ("fix it", "fix it"),
@@ -855,7 +893,10 @@ def selftest() -> int:
                           ("[SYSTEM NOTIFICATION - NOT USER INPUT]\nfix the billing bug", None), (" \n[Subagent hand-back] fix it", None),
                           ("<system-reminder>be kind</system-reminder>fix the billing bug", "fix the billing bug"),
                           ("fix <wake reason=\"ci\">red</wake>it", "fix it"), ("<wakeup> call at nine", "<wakeup> call at nine"),
-                          ([{"type": "text", "text": "<agent-message from=\"a1\">done</agent-message>"}], None)):
+                          ([{"type": "text", "text": "<agent-message from=\"a1\">done</agent-message>"}], None),
+                          ("<task-notification>saw </task-notification> in the log</task-notification>", None),
+                          ("<task-notification>never closed: zebrafish", None), ("<TASK-NOTIFICATION>zebrafish</TASK-NOTIFICATION>", None),
+                          ("fix the parser </wake>", None), ("wake me at nine", "wake me at nine")):
         bad += [f"prompt_of({content!r}) is {prompt_of(user(content))!r}, wanted {want!r}"] * (prompt_of(user(content)) != want)
     for event, want in (({"timestamp": "2024-01-01T00:00:00Z"}, 1704067200.0), ({"timestamp": "2024-01-01T01:00:00+01:00"}, 1704067200.0),
                         ({}, 7.0), ({"timestamp": "not a time"}, 7.0)):
@@ -934,6 +975,32 @@ def selftest() -> int:
         bad += [f"the {MAX_WALK}-link walk over {sizes} for {terms}: cut {t.cut}, offered from {heads}"] * (
             t.cut != cut or heads != (sorted(sizes) if not cut else [first] if first else []))
 
+    # the files one ask looks for on disk: at most MAX_CHECK, best first, however many targets the walk scored
+    looks, real = [], _is_file
+    globals()["_is_file"] = lambda path: looks.append(os.path.basename(path)) or real(path)
+    try:
+        for there, k, want, lost in ((MAX_CHECK - 1, 1, 1, 0), (MAX_CHECK, 1, 0, 1), (None, 3, 0, 1), (0, 1, 1, 0), (2, 3, 1, 1)):
+            rank = scratch = tmp / f"rank{there}-{k}"
+            scratch.mkdir()
+            t = Table({"n": 10, "df": {"word": 1}, "w": {"word": {f"f{i:03}.py": 500 - i for i in range(500)}},
+                       "tw": {f"f{i:03}.py": 3 for i in range(500)}, "seen": {f"f{i:03}.py": 3 for i in range(500)}})
+            if there is not None:
+                (rank / f"f{there:03}.py").write_text("x", encoding="utf-8")     # the only offered file that exists is the there-th best
+            del looks[:]
+            got = t.ask(["word"], k, rank)
+            bad += [f"ask with only the {there}-th best of 500 targets on disk: offered {got[:2]}, looked for {len(looks)} files, lost {t.lost}"] * (
+                len(got) != want or t.lost != lost or len(looks) > MAX_CHECK or looks != sorted(looks) or (want and got[0][1] != f"f{there:03}.py"))
+        del looks[:]
+        t = Table({"n": 10, "df": {"word": 1}, "w": {"word": {"$ git log": 9, "gone.py": 8}}, "tw": {"$ git log": 3, "gone.py": 3}, "seen": {"$ git log": 3, "gone.py": 3}})
+        got = [x for _, x in t.ask(["word"], 3, tmp)]
+        bad += [f"ask looked on disk for a command, or lost it: {got}, looked for {looks}"] * (got != ["$ git log"] or looks != ["gone.py"])
+    finally:
+        globals()["_is_file"] = real
+    (tmp / "huge.json").write_bytes(b" " * (MAX_STORE + 1))
+    run = cli("--store", str(tmp / "huge.json"), "--root", str(repo), "ask", "invoice")
+    bad += [f"a table one byte over the size that is read: exit {run.returncode}, {run.stderr[:100]!r}"] * (run.returncode != 2 or "bytes" not in run.stderr)
+    (tmp / "huge.json").unlink()
+
     t = Table()                              # dump keeps no one-off; save makes a folder that does not exist yet
     for i in range(3):
         t.learn({"terms": ["keep", "shared"], "targets": {"habit.py": 1}})
@@ -995,6 +1062,7 @@ def selftest() -> int:
     want = ["episodes scored: 10 (of 13 with a prompt; 3 touched no file or command)", "hit@1: 0.200 (2/10)",
             "hit@1 not counting targets that over half the earlier episodes touched: 0.100 (1/10; 0 such targets by the end)", "no offer: 0.800 (8/10)",
             "asks that stopped at the 2,000-link budget (their most common words were not heard): 0",
+            "asks that stopped after looking for 64 offered files (not all were there): 0",
             "search calls before the first hit target was touched: 3 in 2 hit episodes"]
     bad += [f"replay (pinned corpus): {got.splitlines()}, wanted {want}"] * (got.splitlines() != want)
     got = replay_of("pinned2", [filler(), filler(), filler(), p1(), p1(), p1(), p2(), p2()])    # by the end: 3 of 5, over half

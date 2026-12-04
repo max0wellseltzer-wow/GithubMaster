@@ -25,6 +25,7 @@ so an installed hook imports it as a neighbour, the way `python -S` allows.
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import re
@@ -176,19 +177,43 @@ MACHINE_HEADS = ("[SYSTEM NOTIFICATION", "[Subagent hand-back]")
 SPACE = " \t\r\n\f\v"          # the native port's set: str.lstrip() alone would also take U+00A0 and others
 
 
-def _block(text: str, tag: str) -> tuple[int, int]:
-    """(start, end) of the first <tag ...>...</tag> block, the tag name followed by '>' or a space so a person's
-    '<wakeup' or '<wake?' is not one; (-1, -1) when there is none."""
-    at = 0
+def _ends_name(char: str) -> bool:
+    """'>' or a space after a tag's name: a person's '<wakeup' or '<wake?' opens no block."""
+    return char == ">" or (char != "" and char in SPACE)
+
+
+def _cut(text: str, tag: str) -> str:
+    """text without its <tag ...>...</tag> blocks: the first block is cut, again and again, until none is left, so a
+    block that a cut joins together goes too. One pass: the text is read once from left to right, what is kept is
+    collected in `kept`, and after a cut only the kept text's last len("<tag") characters are searched again (an
+    opening tag a cut joined together must cross the cut). The cost stays in step with the text. It was the square
+    of it (the search began at the start again after every cut): a pasted prompt of 250,000 bytes held every
+    UserPromptSubmit hook for 47 s (attack round 5 of the neural lace, 2026-12-04)."""
+    opening, closing, kept, size, at = "<" + tag, "</" + tag + ">", io.StringIO(), 0, 0
     while True:
-        start = text.find("<" + tag, at)
-        if start < 0:
-            return -1, -1
-        after = text[start + len(tag) + 1:start + len(tag) + 2]
-        if after == ">" or (after != "" and after in SPACE):
-            end = text.find("</" + tag + ">", start + 1)
-            return (start, end + len(tag) + 3) if end >= 0 else (-1, -1)
-        at = start + 1
+        kept.seek(max(0, size - len(opening)))
+        seam = kept.read()
+        head = seam + text[at:at + len(opening) + 1]
+        start = next((p for p in range(len(seam)) if head.startswith(opening, p)
+                      and _ends_name(head[p + len(opening):p + len(opening) + 1])), -1)
+        if start >= 0:                                   # an opening tag the last cut joined together
+            end = text.find(closing, at)
+            if end < 0:
+                break
+            size -= len(seam) - start
+            kept.seek(size)
+            kept.truncate()
+        else:
+            start = text.find(opening, at)
+            while start >= 0 and not _ends_name(text[start + len(opening):start + len(opening) + 1]):
+                start = text.find(opening, start + 1)
+            end = text.find(closing, start + 1) if start >= 0 else -1
+            if end < 0:                                  # no block, or an opening tag that is never closed
+                break
+            kept.seek(size)
+            size += kept.write(text[at:start])
+        at = end + len(closing)
+    return kept.getvalue() + text[at:]
 
 
 def from_person(text: str) -> str:
@@ -197,12 +222,24 @@ def from_person(text: str) -> str:
     if text.lstrip(SPACE).startswith(MACHINE_HEADS):
         return ""
     for tag in MACHINE_TAGS:
-        while True:
-            start, end = _block(text, tag)
-            if start < 0:
-                break
-            text = text[:start] + text[end:]
+        text = _cut(text, tag)
     return text
+
+
+def machine_left(text: str) -> bool:
+    """True when from_person(text) still holds a machine tag, opening or closing, in any letter case: a block that
+    quotes its own closing tag, two blocks that overlap, a tag never closed. Such text cannot be shown to be a
+    person's words, so a hook that acts on a person's words alone (a toll, a table that learns) leaves it alone.
+    As in _cut, the name ends at '>', a space or the end of the text: a person's '<wakeup>' is no machine tag."""
+    low = text.lower()
+    for tag in MACHINE_TAGS:
+        for mark in ("<" + tag, "</" + tag):
+            at = low.find(mark)
+            while at >= 0:
+                if at + len(mark) == len(low) or _ends_name(low[at + len(mark)]):
+                    return True
+                at = low.find(mark, at + 1)
+    return False
 
 
 def prompt(ev: dict) -> str:
@@ -363,6 +400,63 @@ def report(name: str, bad: list) -> int:
     return 1 if bad else 0
 
 
+def _plain_from_person(text: str) -> str:
+    """from_person as it is defined, written the plain slow way: cut the first block, look again from the start.
+    The selftest holds from_person to this on random prompts; it is never used on a real prompt."""
+    if text.lstrip(SPACE).startswith(MACHINE_HEADS):
+        return ""
+    for tag in MACHINE_TAGS:
+        while True:
+            start, end = text.find("<" + tag), -1
+            while start >= 0 and not _ends_name(text[start + len(tag) + 1:start + len(tag) + 2]):
+                start = text.find("<" + tag, start + 1)
+            if start >= 0:
+                end = text.find("</" + tag + ">", start + 1)
+            if end < 0:
+                break
+            text = text[:start] + text[end + len(tag) + 3:]
+    return text
+
+
+def _person_cases() -> list:
+    """from_person: the cases by hand, 6,000 random prompts against the plain definition, and the cost."""
+    import random
+    import time
+    bad = []
+    by_hand = {"": "", "fix the parser": "fix the parser", "<wake>x</wake>": "", "a<wake r='1'>x</wake>b": "ab",
+               "<wakeup>x</wake>": "<wakeup>x</wake>", "<wake>never closed": "<wake>never closed",
+               "  [SYSTEM NOTIFICATION - NOT USER INPUT]\nwords": "", "[Subagent hand-back] done": "",
+               "say [SYSTEM NOTIFICATION": "say [SYSTEM NOTIFICATION",
+               "<wa<wake>x</wake>ke>y</wake>z": "z",                           # a cut joins a new block together
+               "<system-reminder>a</system-reminder>hi<task-notification>b</task-notification>": "hi",
+               "<wake><system-reminder>y</wake></system-reminder>": "</system-reminder>",
+               "<wake>\r\nx</wake>\r\nkept": "\r\nkept"}
+    for text, want in by_hand.items():
+        bad += [f"from_person({text!r}) = {from_person(text)!r}, not {want!r}"] * (from_person(text) != want)
+    for text, want in {"hello": False, "a </wake> b": True, "<WAKE>x": True, "<wakeup": False, "</System-Reminder>": True,
+                       "wake up < 5": False, "cut off <wake": True, "<wake reason": True, "<wakeup> then </wake\n": True,
+                       "</wakeful> <task-notifications>": False, "<wakeX<wake\t": True}.items():
+        bad += [f"machine_left({text!r}) is not {want}"] * (machine_left(text) != want)
+    rng = random.Random(5)
+    bits = ["<wake", "<wake>", "</wake>", "<wa", "ke>", "ke", ">", "<", "</", " ", "\n", "\r\n", "x", "wake", "</wa", "é",
+            "<task-notification", "<task-notification>", "</task-notification>", "<system-reminder>", "</system-reminder>",
+            "<agent-message ", "</agent-message>", "[SYSTEM NOTIFICATION", "\ud800", "<webhook-payload>", "</webhook-payload>"]
+    for n in range(6000):
+        text = "".join(rng.choice(bits[:15] if n % 2 else bits) for _ in range(rng.randint(0, 40)))
+        if from_person(text) != _plain_from_person(text):
+            bad.append(f"from_person differs from its plain definition on {text!r}: {from_person(text)!r}, "
+                       f"plain {_plain_from_person(text)!r}")
+            break
+    heavy = ["<wakeX" * 40_000 + "<wake></wake>" * 20_000, "<wake></wake>" * 80_000, "<wake" * 100_000 + "></wake>" * 100_000,
+             "<wa" * 50_000 + "<wake>x</wake>" + "ke>" * 50_000 + "</wake>"]
+    began = time.monotonic()
+    sizes = [len(from_person(text)) for text in heavy]
+    took = time.monotonic() - began
+    bad += [f"from_person took {took:.1f} s on four prompts of up to 1.3 MB: its cost is not in step with the text"] * (took > 5)
+    bad += [f"the four heavy prompts left {sizes}, not [240000, 0, 0, 149997]"] * (sizes != [240_000, 0, 0, 149_997])
+    return bad
+
+
 def selftest() -> int:
     top = sandbox()
     bad = ["sandbox has no commit"] * (not git(top, "log", "--oneline").strip())
@@ -399,6 +493,7 @@ def selftest() -> int:
         {"type": "tool_use", "name": "Bash", "input": {"command": "ls"}}]}}) + "\nnot json\n", encoding="utf-8")
     got = list(tool_uses(transcript({"transcript_path": str(top / "t.jsonl")})))
     bad += [f"tool_uses read {got}"] * (got != [(0, "Bash", {"command": "ls"})])
+    bad += _person_cases()
     return report("HOOKKIT", bad)
 
 
