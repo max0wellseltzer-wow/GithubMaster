@@ -226,6 +226,14 @@ def selftest() -> int:
         ran = [arg for _, do in steps(Path(tmp)) if isinstance(do, list) for arg in do if arg.endswith(".py")]
         bad += [f"a step runs a file that is not there: {arg}" for arg in ran if not Path(arg).is_file()]
         bad += ["no step runs a GithubMaster file (the check above checked nothing)"] * (not ran)
+        # git keeps a hook's run bit; a hook committed without it is ignored by every Linux and Mac clone that
+        # did not run this setup (pre-push was, 2026-12-04: the push guard said nothing). No git, no case.
+        try:
+            kept = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-s", ".githooks"], capture_output=True, text=True).stdout
+        except OSError:
+            kept = ""
+        bad += [f"a git hook is kept in git without its run bit, so a plain clone ignores it: {line.split()[-1]}"
+                for line in kept.splitlines() if line.split() and line.split()[0] != "100755"]
         written = json.loads(receipt(repo, "lean-long", "preset      lean-long", ["x"], 5.0, {"x": "boom"}).read_text(encoding="utf-8"))
         bad += ["the receipt does not hold the preset and the failed steps"] * (written.get("preset") != "lean-long" or written.get("failed") != ["x"]
                 or written.get("why") != {"x": "boom"})
