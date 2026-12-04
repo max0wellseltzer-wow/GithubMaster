@@ -1,4 +1,4 @@
-"""checkupGHM, GithubMaster's own checkup: 30 ways the doctor examines its parts and its whole. It changes nothing.
+"""checkupGHM, GithubMaster's own checkup: 31 ways the doctor examines its parts and its whole. It changes nothing.
 
     python loadout/doctorGHM.py <GithubMaster>      runs these after the workspace checks
     python workshop/bench/checkupGHM.py                    only these; exit 1 if any fault
@@ -6,7 +6,8 @@
 The bench proves pieces stack by installing them (minutes). This reads the repo as it stands (about two
 seconds), so it can run at every session start. Each check is one function that returns its fault lines.
   Parts   compiles, loads, docstring, shape, stdlib, in place, worktree, wired, one name, protects, no cache, one limit
-  Whole   stacks, order, copies, map, proof, incidents, kinds, readme, guards, checklist, root, text, backup
+  Whole   stacks, order, copies, map, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
+          windows
   Words   paths, retired, tables, generated: what is written about the pieces is still true
   Law     constitution: every article of CONSTITUTION.md is still held by the code it names
 What each one means is the docstring of its function.
@@ -52,7 +53,8 @@ STACKS = {p.stem: [line.split()[0] for line in p.read_text(encoding="utf-8").spl
 rel = lambda path: path.relative_to(GM).as_posix()        # noqa: E731
 TREES: dict = {}                   # each code file is parsed once, however many checks read it
 ASKED = (("rev-parse", "--git-path", "hooks"), ("status", "--porcelain"), ("remote",),
-         ("log", "--diff-filter=RD", "--name-status", "--format=", "-M"))      # every name git saw renamed or deleted
+         ("log", "--diff-filter=RD", "--name-status", "--format=", "-M"),     # every name git saw renamed or deleted
+         ("ls-files", "-z"))                                                  # every path git tracks or has staged
 RUNNING: dict = {}                 # git asked at the start, so its wait overlaps the reading (a git start costs up to 1 s here)
 
 
@@ -317,6 +319,20 @@ def checklist() -> list:
             if line.strip() and not line.startswith("#") for name in re.findall(r"[\w./+-]+\.py", line) if not (GM / name).is_file()]
 
 
+WINDOWS_MAX = 200   # Windows refuses a path past 260 characters; the deepest place Max's PC holds this repo, a
+                    # worktree (C:\Users\Max\GithubMaster\.claude\worktrees\<name>\), takes about 55 of them
+
+
+def windows() -> list:
+    """Every file's path in the repo fits Windows: git for Windows cannot check out a longer one (CI 2026-12-04:
+    "Filename too long" on loadout/skills eval graders, 181 characters plus a temp folder)."""
+    listed = subprocess.run(["git", "-C", str(GM), "ls-files", "-z"], capture_output=True, text=True, encoding="utf-8")
+    names = listed.stdout.split("\0") if listed.returncode == 0 else [
+        p.relative_to(GM).as_posix() for p in GM.rglob("*") if p.is_file() and ".git" not in p.parts]
+    return [f"{name} is {len(name)} characters long; this repo keeps them to {WINDOWS_MAX} or fewer, so a Windows clone stays under its 260"
+            for name in names if len(name) > WINDOWS_MAX]
+
+
 def root() -> list:
     """Nothing lies at the root that git neither tracks nor ignores, and no cache folder sits among the code."""
     status = git(*ASKED[1])
@@ -326,8 +342,31 @@ def root() -> list:
     return out + [f"{rel(path)} is a cache folder among the code" for top in own for path in top.rglob("__pycache__")]
 
 
+WIN_BAD = re.compile(r'[:*?"<>|\\\x00-\x1f]')
+WIN_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"{p}{i}" for p in ("COM", "LPT") for i in range(1, 10))}
+
+
+def windows_unsafe(paths) -> list:
+    """Paths a Windows checkout cannot write: a name with : * ? " < > | \\ or a control byte, a name ending in a dot or
+    space, a reserved device name (CON, NUL, COM1...). One such path fails actions/checkout on windows-latest before any
+    test runs (2026-12-04: a grader named '05-the-reply-writes-nothing:-no-file-in.md' broke every Windows job of its branch)."""
+    out = []
+    for path in paths:
+        for seg in path.split("/"):
+            if WIN_BAD.search(seg) or seg.endswith((".", " ")) or seg.split(".")[0].upper() in WIN_RESERVED:
+                out.append(f"{path} cannot be checked out on Windows ({seg!r})")
+                break
+    return out
+
+
+def windows_selftest() -> bool:
+    return (windows_unsafe(["a/b.md", "a.b/c d.txt", "console.py"]) == []
+            and len(windows_unsafe(["x/05-nothing:-no-file.md", "aux.txt", "dir./f", "a/b?.md", "COM3"])) == 5)
+
+
 def text() -> list:
-    """A git hook has unix line ends (a CR breaks a sh hook), no code file starts with a byte-order mark, and the JSON parses."""
+    """A git hook has unix line ends (a CR breaks a sh hook), no code file starts with a byte-order mark, the JSON parses,
+    and no path git tracks is one a Windows checkout cannot write (windows_unsafe)."""
     out = [f".githooks/{p.name} has Windows line ends" for p in sorted((GM / ".githooks").glob("*")) if p.is_file() and b"\r\n" in p.read_bytes()]
     out += [f"{rel(path)} starts with a byte-order mark" for path in CODE if path.read_bytes().startswith(b"\xef\xbb\xbf")]
     for name in (".claude/settings.json", ".mcp.json", "workshop/vaults/pieces/pieces.canvas"):
@@ -335,7 +374,7 @@ def text() -> list:
             json.loads(read(name) or "{}")
         except ValueError:
             out.append(f"{name} is not valid JSON")
-    return out
+    return out + windows_unsafe(p for p in git(*ASKED[4]).split("\0") if p)
 
 
 def backup() -> list:
@@ -357,7 +396,7 @@ def pages() -> dict:
     """Every text a reader is sent to, by its repo path: the markdown and stack files, and each code file's docstrings."""
     if not WORDS:
         roots = (G, GM / "workshop" / "bench", GM / "workshop" / "maps", GM / "workshop" / "vaults")
-        skip = {"archived", "insights", "demo", "practices", "perm handoffs", "research"}
+        skip = {"archived", "insights", "demo", "practices", "perm handoffs", "research", "evals"}
         docs = [GM / "README.md"] + sorted(p for root in roots for kind in ("*.md", "*.txt") for p in root.rglob(kind)
                                            if not skip & set(p.parts))
         WORDS.update({rel(p): p.read_text(encoding="utf-8", errors="replace") for p in docs if p.is_file()})
@@ -522,7 +561,7 @@ def constitution_selftest() -> bool:
 
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
           stacks, order, copies, map_, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
-          paths, retired, tables, generated, constitution]
+          paths, retired, tables, generated, constitution, windows]
 
 
 # The checks split across processes, so the slowest one, not the sum, is the wait. loads (it runs every installer)

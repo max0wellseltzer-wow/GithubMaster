@@ -117,8 +117,8 @@ def needed(piece: str) -> list[str]:
 def installable() -> list[str]:
     """Every piece an install.py installs, as its path under loadout/: `<kind>/<thing>/<thing>.<variant>`, with a
     group folder or none between (`kits/<group>/<thing>/...`). A piece's folder sits in the one named for its thing."""
-    from settings_merge import piece_index  # one walk of loadout/ per process, shared with find_piece
-    return sorted(folder.relative_to(G).as_posix() for folders in piece_index(G).values() for folder in folders
+    from settings_merge import _pieces  # one walk of loadout/ per process, shared with find_piece
+    return sorted(folder.relative_to(G).as_posix() for folders in _pieces(G).values() for folder in folders
                   if folder.name.split(".")[0].split("+")[0] == folder.parent.name)
 
 

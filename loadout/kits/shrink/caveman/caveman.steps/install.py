@@ -3,7 +3,7 @@
     python <GithubMaster>/loadout/kits/shrink/caveman/caveman.steps/install.py <repo>
     python install.py --selftest
 
-Copies steps_line.py to .claude/hooks/ and adds a UserPromptSubmit and a SessionStart hook; steps_line.py's docstring says which
+Copies steps_line.py (and kits/hookkit.py, which says what a person typed) to .claude/hooks/ and adds a UserPromptSubmit and a SessionStart hook; steps_line.py's docstring says which
 prompts count. Why (2026-11-29): caveman, the Concise style and a lean preset all said "short", and a person
 asking "how do I save it" four times got file paths, never the clicks. nearest: caveman.gate (a terse line on a
 question); delta: the opposite line, on instructions only, so a terse workspace still answers "how" in full.
@@ -33,6 +33,7 @@ def install(repo: Path) -> Path:
     hooks = repo / ".claude" / "hooks"
     hooks.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "steps_line.py", hooks / "steps_line.py")
+    settings_merge.place(settings_merge.LOADOUT / "kits", repo, "hookkit.py")   # says what a person typed
     settings_merge.merge(repo, {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": HOOK}]}],
                                 "SessionStart": [{"hooks": [{"type": "command", "command": HOOK + " --start"}]}]})
     return hooks / "steps_line.py"
@@ -47,6 +48,10 @@ def selftest() -> int:
     said = subprocess.run([sys.executable, "-S", "-B", str(hook)], input=json.dumps({"prompt": "how do I save it?"}),
                           capture_output=True, text=True, encoding="utf-8").stdout
     bad += ["the installed hook says nothing to a how"] * ("numbered steps" not in said)
+    bad += ["hookkit.py (which says what a person typed) is not beside the installed hook"] * (not (hook.parent / "hookkit.py").is_file())
+    said = subprocess.run([sys.executable, "-S", "-B", str(hook)], capture_output=True, text=True, encoding="utf-8",
+                          input=json.dumps({"prompt": "<agent-message from=\"a\">the steps it took</agent-message>"})).stdout
+    bad += ["the installed hook speaks on a helper's report"] * bool(said.strip())
     starts = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"].get("SessionStart", [])
     bad += ["no single SessionStart hook"] * (len(starts) != 1)
     told = subprocess.run([sys.executable, "-S", "-B", str(hook), "--start"], input="{}", capture_output=True,
