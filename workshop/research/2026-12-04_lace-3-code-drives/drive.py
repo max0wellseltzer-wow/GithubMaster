@@ -1,6 +1,7 @@
 """drive - code drives Claude: the same bug fix done by an agentic session, and by a script that calls the model once.
 
-    python -I -B drive.py --fixtures <dir> --reps 3 --out rows.jsonl [--model haiku]
+    python -I -B drive.py --fixtures <dir> --reps 3 --out rows.jsonl [--model haiku] [--arms agentic,lean,driver,hybrid]
+                          [--only name,name]
     python -I -B drive.py --table rows.jsonl
     python -I -B drive.py --selftest
 
@@ -10,6 +11,8 @@ Arms, on a fresh copy of each fixture (a small Python project whose tests fail):
            (and the modules those import), and calls `claude -p` ONCE from an empty folder with no tools, no MCP, no
            slash commands and no settings sources. It parses the files the model returns, writes them, and reruns
            pytest. If tests still fail it retries once with the new failure text (at most 2 model calls).
+  lean     agentic, but only Read/Edit/Write/Bash/Grep/Glob, no MCP, no slash commands, no settings sources (hooks off).
+  hybrid   driver first; if tests are still red, an agentic session on the same copy (costs added).
 Right = every test passes AND every test file is byte-identical to the fixture's (a fix may not edit a test).
 Cost = the sum of each model call's total_cost_usd, and tokens = input + cache write + cache read + output, from the
 JSON each `claude -p` returns. Only this process's own children are ever stopped (subprocess timeout).
@@ -28,6 +31,7 @@ import tempfile
 from pathlib import Path
 
 FILE_BLOCK = re.compile(r"^=== FILE (\S+) ===\n(.*?)^=== END ===$", re.S | re.M)
+ARMS = ("agentic", "lean", "driver", "hybrid")
 BARE = ["--tools", "", "--strict-mcp-config", "--disable-slash-commands", "--setting-sources", ""]
 
 
@@ -108,12 +112,16 @@ def driver(copy: Path, model: str) -> dict:
     return {"calls": calls, "usd": usd, "tokens": tok}
 
 
-def agentic(copy: Path, model: str) -> dict:
+LEAN = ["--tools", "Read,Edit,Write,Bash,Grep,Glob", "--strict-mcp-config", "--disable-slash-commands",
+        "--setting-sources", ""]
+
+
+def agentic(copy: Path, model: str, lean: bool = False) -> dict:
     prompt = ("The tests in this folder fail. Fix the code so `python -m pytest -q` passes. Do not edit the tests. "
               "Stop when they pass.")
     run = subprocess.run(["claude", "-p", prompt, "--output-format", "json", "--model", model,
                           "--permission-mode", "acceptEdits", "--allowedTools", "Bash(python -m pytest*),Bash(python3 -m pytest*)",
-                          "--disallowedTools", "WebFetch,WebSearch,Agent,Task"],
+                          "--disallowedTools", "WebFetch,WebSearch,Agent,Task", *(LEAN if lean else [])],
                          cwd=str(copy), capture_output=True, text=True, timeout=600, stdin=subprocess.DEVNULL)
     try:
         res = json.loads(run.stdout.strip().splitlines()[-1])
@@ -128,7 +136,15 @@ def one(arm: str, fixture: Path, model: str) -> dict:
         shutil.copytree(fixture, copy)
         before = test_hashes(copy)
         try:
-            got = (driver if arm == "driver" else agentic)(copy, model)
+            if arm == "driver":
+                got = driver(copy, model)
+            elif arm == "hybrid":                     # the driver first; an agentic session only if tests stay red
+                got = driver(copy, model)
+                if not pytest(copy)[0]:
+                    more = agentic(copy, model)
+                    got = {k: (got[k] or 0) + (more[k] or 0) for k in ("calls", "usd", "tokens")} | {"fell_back": True}
+            else:
+                got = agentic(copy, model, lean=arm == "lean")
         except subprocess.TimeoutExpired as e:
             return {"arm": arm, "fixture": fixture.name, "error": f"timeout: {e.cmd[:2]}"}
         ok, tail = pytest(copy)
@@ -140,7 +156,7 @@ def one(arm: str, fixture: Path, model: str) -> dict:
 def table(rows: list[dict]) -> str:
     out = ["| fixture | arm | runs | right | median tokens | median calls | mean $ | $ per right |", "|---|---|---|---|---|---|---|---|"]
     for fx in sorted({r["fixture"] for r in rows}):
-        for arm in ("agentic", "driver"):
+        for arm in ARMS:
             rs = [r for r in rows if r["fixture"] == fx and r["arm"] == arm and "error" not in r]
             if not rs:
                 continue
@@ -185,9 +201,13 @@ def main(argv: list[str]) -> int:
         return 2
     fixtures = sorted(p for p in Path(opt("--fixtures")).iterdir() if p.is_dir())
     out, reps, model = Path(opt("--out")), int(opt("--reps", "3")), opt("--model", "haiku")
+    arms = tuple(opt("--arms", "agentic,driver").split(","))       # any of ARMS
+    only = opt("--only")                                            # comma list of fixture names
+    fixtures = [f for f in fixtures if not only or f.name in only.split(",")]
     for rep in range(reps):
         for i, fx in enumerate(fixtures):
-            for arm in (("agentic", "driver") if (rep + i) % 2 == 0 else ("driver", "agentic")):
+            k = (rep + i) % len(arms)
+            for arm in arms[k:] + arms[:k]:
                 row = {**one(arm, fx, model), "rep": rep}
                 with out.open("a", encoding="utf-8") as f:
                     f.write(json.dumps(row) + "\n")
