@@ -31,7 +31,7 @@ def install(repo: Path) -> None:
                          [f"Edit({FILE})", f"Write({FILE})"])
     settings_merge.allow_new(repo, [PICTURE], "obsidian.base+canvas")
     settings_merge.ignore(repo, [PICTURE], "obsidian.base+canvas: the picture is redrawn, never committed")
-    settings_merge.append_lines(repo / "VAULT.md", [LINE])
+    settings_merge.append_lines(repo / "VAULT.md", [LINE], repo=repo)
 
 
 if __name__ == "__main__":

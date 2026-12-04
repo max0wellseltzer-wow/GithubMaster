@@ -23,6 +23,7 @@ is shown and never guessed. "also found at" is where a program counts as install
 | rtk | `rtk.base` | `winget install -e --id rtk-ai.rtk` | shortens command output | |
 | claude | `rebuild.judge`, `fractal.herdr` | `powershell -NoProfile -Command "irm https://claude.ai/install.ps1 \| iex"` | the Claude Code command line: the judge's model call, herdr helpers | |
 | hc | `fractal.herdr` | none: install by hand | herdr-core: starts helper sessions | |
+| rustc | `route.nerve` | `winget install -e --id Rustlang.Rustup` | builds the native first layer on this PC; without it the same hook runs in Python, about 50 ms slower per prompt | `~/.cargo/bin/rustc`, `~/.cargo/bin/rustc.exe` |
 | obsidian | `obsidian.*`, `fractal.obsidian` | `winget install -e --id Obsidian.Obsidian` | the app that opens the vault | `~/AppData/Local/Programs/Obsidian/Obsidian.exe`, `~/AppData/Local/Obsidian/Obsidian.exe`, `C:/Program Files/Obsidian/Obsidian.exe`, `/Applications/Obsidian.app`, `/var/lib/flatpak/app/md.obsidian.Obsidian`, `~/.local/share/flatpak/app/md.obsidian.Obsidian`, `/snap/bin/obsidian` |
 
 | program | macos | linux |
@@ -34,4 +35,5 @@ is shown and never guessed. "also found at" is where a program counts as install
 | rtk | `sh -c "curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh \| sh"` | `sh -c "curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh \| sh"` |
 | claude | `sh -c "curl -fsSL https://claude.ai/install.sh \| bash"` | `sh -c "curl -fsSL https://claude.ai/install.sh \| bash"` |
 | hc | | |
+| rustc | `sh -c "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \| sh -s -- -y"` | `sh -c "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \| sh -s -- -y"` |
 | obsidian | `brew install --cask obsidian` | `flatpak install -y flathub md.obsidian.Obsidian` |

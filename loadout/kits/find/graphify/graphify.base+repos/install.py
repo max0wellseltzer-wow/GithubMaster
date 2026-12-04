@@ -30,9 +30,9 @@ def install(repo: Path, others: list) -> None:
         raise SystemExit("REFUSED: graphify.base+repos needs graphify.base installed first.")
     shutil.copyfile(HERE / "graph_repos.py", repo / ".claude" / "hooks" / "graph_repos.py")
     settings_merge.append_lines(repo / FILE, ["# One repo path per line. Their graphs and this repo's are kept as one.",
-                                              f"# {settings_merge.owner()} adds a line; a stack adds one with --repo. Sessions cannot edit this file."])
-    settings_merge.append_lines(repo / FILE, [Path(other).resolve().as_posix() for other in others])
-    settings_merge.append_lines(repo / "config" / "do-not-edit.txt", [FILE])
+                                              f"# {settings_merge.owner()} adds a line; a stack adds one with --repo. Sessions cannot edit this file."], repo=repo)
+    settings_merge.append_lines(repo / FILE, [Path(other).resolve().as_posix() for other in others], repo=repo)
+    settings_merge.append_lines(repo / "config" / "do-not-edit.txt", [FILE], repo=repo)
     settings_merge.allow_new(repo, [FILE], "graphify.base+repos")
     settings_merge.merge(repo, {
         "SessionStart": [{"hooks": [{"type": "command", "command": HOOK + " --start"}]}],

@@ -291,6 +291,75 @@ def all_cases() -> dict:
     return found
 
 
+def person(exe: Path) -> list:
+    """hookkit.hpp's from_person against hookkit.py's: the cases by hand, random prompts built from pieces of machine
+    tags, and four heavy ones that must not take long (the search once began again after every cut: 47 s on
+    250,000 bytes)."""
+    import random
+    sys.path.insert(0, str(LOADOUT / "kits"))
+    import hookkit
+    rng, bad = random.Random(7), []
+    bits = ["<wake", "<wake>", "</wake>", "<wa", "ke>", "ke", ">", "<", "</", " ", "\n", "\r\n", "x", "wake", "</wa", "\u00e9",
+            "<task-notification", "<task-notification>", "</task-notification>", "<system-reminder>", "</system-reminder>",
+            "<agent-message ", "</agent-message>", "[SYSTEM NOTIFICATION", "<webhook-payload>", "</webhook-payload>", "\t"]
+    texts = ["", "fix the parser", "<wa<wake>x</wake>ke>y</wake>z", "  [SYSTEM NOTIFICATION - NOT USER INPUT]\nwords",
+             "<wake>never closed", "<wakeup>x</wake>", "<wake><system-reminder>y</wake></system-reminder>"]
+    texts += ["".join(rng.choice(bits[:15] if n % 2 else bits) for _ in range(rng.randint(0, 40))) for n in range(400)]
+    # half a surrogate pair written as an escape, then a machine block: json.loads keeps the half as it is and reads
+    # the next escape on its own (attack round 6: the native reader joined the two and the block's "<" was lost)
+    texts += ["a\ud800<wake>x</wake>y", "\ud800\ud800<wake>x</wake>z", "\udc00<wake>x</wake>", "\udbff\udfff<wake>x</wake>", "a\ud83d\ude00<wake>x</wake>b",
+              "\ud800\u00e9<wake>x</wake>", "\udbff<system-reminder>q</system-reminder>!"]
+    heavy = ["<wakeX" * 40_000 + "<wake></wake>" * 20_000, "<wake></wake>" * 80_000, "<wake" * 100_000 + "></wake>" * 100_000,
+             "<wa" * 50_000 + "<wake>x</wake>" + "ke>" * 50_000 + "</wake>"]
+    began = time.perf_counter()
+    for text in texts + heavy:
+        done = subprocess.run([str(exe), "--from-person"], input=json.dumps({"prompt": text}).encode(), capture_output=True)
+        try:
+            got = json.loads(done.stdout.decode("utf-8", "surrogatepass"))["person"]   # half a pair comes back as it went in
+        except (ValueError, KeyError, TypeError):
+            got = None
+        text = json.loads(json.dumps(text))        # as the hook gets it: two halves written one after the other are one character
+        if got != hookkit.from_person(text):
+            bad.append(f"from_person: {text[:80]!r}\n    python: {hookkit.from_person(text)[:120]!r}\n    native: {str(got)[:120]!r}")
+            break
+    took = time.perf_counter() - began
+    bad += [f"from_person: {len(texts)} prompts and 4 heavy ones took {took:.0f} s natively"] * (took > 60)
+    import io
+    for depth, read in ((hookkit.MAX_NEST, True), (hookkit.MAX_NEST + 1, False), (200_000, False)):   # one nesting bound, both twins
+        body = '{"prompt": "hi", "x": ' + "[" * (depth - 1) + "]" * (depth - 1) + "}"
+        done = subprocess.run([str(exe), "--from-person"], input=body.encode(), capture_output=True)
+        kept, sys.stdin = sys.stdin, io.StringIO(body)
+        try:
+            ev = hookkit.event()
+        finally:
+            sys.stdin = kept
+        native = done.returncode == 0 and done.stdout.strip() == b'{"person": "hi"}'
+        if native != read or (ev.get("prompt") == "hi") != read or (not read and (done.returncode != 0 or done.stdout.strip() or ev)):
+            bad.append(f"an event nested {depth:,} deep: native read it {native} (exit {done.returncode}), python read it {bool(ev)}, wanted {read} from both")
+    # a prompt that is not text, and bytes that are JSON only up to a point: the same answer from both twins (round 7:
+    # ["a"] gave "" against "['a']", 1e5 gave "1e5" against "100000.0", and text after the JSON was read natively)
+    for body, want in (('{"prompt": ["a"]}', ""), ('{"prompt": -0}', ""), ('{"prompt": 1e5}', ""), ('{"prompt": true}', ""), ('{"prompt": 7}', ""),
+                       ('{"prompt": {"a": "b"}}', ""), ('{"prompt": null}', ""), ('{"prompt": "x"} junk', ""), ('{"prompt": "x"}{"prompt": "y"}', ""),
+                       ('{"prompt": "x"} \n\t\r ', "x"), (' {"prompt": "x"}', "x"), ('{"prompt": "x"}\f', ""), ('["x"]', ""), ('"x"', ""),
+                       ('{"prompt": "a\x01b"}', ""), ('{"prompt": "a\tb"}', ""), ('{"prompt": "\\x41"}', ""), ('{"prompt": "\\a"}', ""),
+                       ('{"prompt": "a\\/b\\\\c\\"d"}', 'a/b\\c"d'), ('{"prompt": "<wa<system-reminder>x</system-reminder>ke>P</wake>q"}', ""),
+                       ('{"prompt": "<system-reminder>r</system-reminder>[Subagent hand-back] do X"}', ""), ('{"prompt": "fix it </WAKE>"}', "")):
+        done = subprocess.run([str(exe), "--from-person"], input=body.encode(), capture_output=True)
+        kept, sys.stdin = sys.stdin, io.StringIO(body)
+        try:
+            ours = hookkit.prompt(hookkit.event())
+        finally:
+            sys.stdin = kept
+        try:
+            native = json.loads(done.stdout.decode("utf-8") or '{"person": ""}')["person"] if done.returncode == 0 else None
+        except (ValueError, KeyError, TypeError):
+            native = None
+        if (ours, native) != (want, want):
+            bad.append(f"the event {body!r}: python reads the prompt {ours!r}, native {native!r} (exit {done.returncode}), wanted {want!r} from both")
+    print(f"{'ok ' if not bad else 'BAD'} {'from_person':24} {len(texts) + len(heavy):3} prompts, the same as hookkit.py's")
+    return bad
+
+
 def main() -> int:
     exe = Path(sys.argv[sys.argv.index("--exe") + 1]) if "--exe" in sys.argv else build()
     only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None
@@ -329,6 +398,8 @@ def main() -> int:
             shutil.rmtree(top, ignore_errors=True)
             shutil.rmtree(temp(top), ignore_errors=True)
     bad += [f"{s}: ported with no parity case" for s in sorted(set(listed) - {n.split()[0] for n in cases})]
+    if not only:
+        bad += person(exe)
     n = max(total["events"], 1)
     print(f"\n{total['events']} events. Mean per event: python {1000 * total['python'] / n:.1f} ms, "
           f"native {1000 * total['native'] / n:.1f} ms")

@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <cctype>
+#include <random>
 #include <algorithm>
 #include <charconv>
 #include <cstdint>
@@ -87,9 +89,20 @@ struct Json {
     }
 };
 
+// Levels of nesting read from an event or a state file: hookkit.py MAX_NEST. value() calls itself once per level,
+// so text nested a few hundred thousand deep ended the program with a signal instead of an answer (found 2026-12-04
+// through a CI run on Python 3.14, where json.loads no longer stops at such text by itself).
+const int MAX_NEST = 900;
+
 struct Reader {
     const std::string& s;
     size_t i = 0;
+    int depth = 0;
+    struct Level {                           // one more level while it lives; more than MAX_NEST is unreadable text
+        int& d;
+        explicit Level(int& depth) : d(depth) { if (++d > MAX_NEST) { --d; throw 0; } }
+        ~Level() { --d; }
+    };
     explicit Reader(const std::string& text) : s(text) {}
     void ws() { while (i < s.size() && (s[i] == ' ' || s[i] == '\n' || s[i] == '\r' || s[i] == '\t')) ++i; }
     char peek() { if (i >= s.size()) throw 0; return s[i]; }
@@ -101,6 +114,8 @@ struct Reader {
     }
     unsigned hex4() {
         if (i + 4 > s.size()) throw 0;
+        for (size_t k = i; k < i + 4; ++k)           // four hex digits and nothing else, as json.loads reads it: stoul
+            if (!std::isxdigit(static_cast<unsigned char>(s[k]))) throw 0;      // alone takes " 1a" and "+1a2" too
         unsigned c = std::stoul(s.substr(i, 4), nullptr, 16);
         i += 4;
         return c;
@@ -110,23 +125,27 @@ struct Reader {
         ++i;
         while (i < s.size() && s[i] != '"') {
             char c = s[i++];
+            if (static_cast<unsigned char>(c) < 0x20) throw 0;      // a raw control character: json.loads refuses it
             if (c != '\\') { out += c; continue; }
             if (i >= s.size()) throw 0;
             char e = s[i++];
             switch (e) {
                 case 'n': out += '\n'; break;  case 't': out += '\t'; break;  case 'r': out += '\r'; break;
                 case 'b': out += '\b'; break;  case 'f': out += '\f'; break;
+                case '"': case '\\': case '/': out += e; break;
                 case 'u': {
                     unsigned c1 = hex4();
                     if (c1 >= 0xD800 && c1 < 0xDC00 && i + 6 <= s.size() && s[i] == '\\' && s[i + 1] == 'u') {
-                        i += 2;
-                        unsigned c2 = hex4();
-                        c1 = 0x10000 + ((c1 - 0xD800) << 10) + (c2 - 0xDC00);
+                        size_t back = i;             // a first half is joined only with a second half (DC00..DFFF), as
+                        i += 2;                      // json.loads does. Any other escape after it is its own character:
+                        unsigned c2 = hex4();        // joined blindly, "\ud800\u003cwake>" lost its "<" and the machine
+                        if (c2 >= 0xDC00 && c2 < 0xE000) c1 = 0x10000 + ((c1 - 0xD800) << 10) + (c2 - 0xDC00);   // block
+                        else i = back;               // stayed in the person's words (attack round 6)
                     }
                     utf8(out, c1);
                     break;
                 }
-                default: out += e;
+                default: throw 0;                   // no such escape ("\x41" was read as "x41"; json.loads refuses it)
             }
         }
         if (i >= s.size()) throw 0;
@@ -138,6 +157,7 @@ struct Reader {
         Json v;
         char c = peek();
         if (c == '{') {
+            Level level(depth);
             v.kind = Json::Obj; ++i; ws();
             if (peek() == '}') { ++i; return v; }
             while (true) {
@@ -155,6 +175,7 @@ struct Reader {
             }
         }
         if (c == '[') {
+            Level level(depth);
             v.kind = Json::Arr; ++i; ws();
             if (peek() == ']') { ++i; return v; }
             while (true) {
@@ -177,9 +198,11 @@ struct Reader {
     }
 };
 
-inline Json parse(const std::string& text) {
+inline Json parse(const std::string& text) {          // json.loads: one value, and nothing but blank space after it
     Reader r(text);
     Json v = r.value();
+    r.ws();
+    if (r.i != text.size()) throw 0;
     return v;
 }
 
@@ -242,35 +265,73 @@ inline Json block(const std::string& text) {
 
 // ---- the event --------------------------------------------------------------------------------------------
 inline std::string command(const Json& ev) { return ev["tool_input"]["command"].text(); }
+// hookkit.py's _cut: text without its <tag ...>...</tag> blocks, the first cut again and again until none is left.
+// One pass, as there: what is kept is collected, and after a cut only its last open.size() bytes are searched again.
+inline std::string cut_blocks(const std::string& text, const std::string& tag) {
+    static const std::string space = " \t\r\n\f\v";
+    const std::string open = "<" + tag, close = "</" + tag + ">";
+    auto ends_name = [&](const std::string& s, size_t i) {     // the name then '>' or a space
+        return i < s.size() && (s[i] == '>' || space.find(s[i]) != std::string::npos);
+    };
+    std::string kept;
+    size_t at = 0;
+    while (true) {
+        size_t seam = std::min(kept.size(), open.size()), base = kept.size() - seam, start = std::string::npos;
+        std::string head = kept.substr(base) + text.substr(at, open.size() + 1);
+        for (size_t p = 0; p < seam && start == std::string::npos; ++p)
+            if (head.compare(p, open.size(), open) == 0 && ends_name(head, p + open.size())) start = p;
+        size_t end;
+        if (start != std::string::npos) {                      // an opening tag the last cut joined together
+            if ((end = text.find(close, at)) == std::string::npos) break;
+            kept.resize(base + start);
+        } else {
+            start = text.find(open, at);
+            while (start != std::string::npos && !ends_name(text, start + open.size())) start = text.find(open, start + 1);
+            end = start == std::string::npos ? start : text.find(close, start + 1);
+            if (end == std::string::npos) break;               // no block, or an opening tag that is never closed
+            kept.append(text, at, start - at);
+        }
+        at = end + close.size();
+    }
+    return kept.append(text, at, std::string::npos);
+}
+
 // hookkit.py's from_person: a machine-delivered prompt (task notice, GitHub wake, helper's report, system reminder)
 // is no person's words, and its blocks are taken out of a person's prompt.
+inline const char* const MACHINE_TAGS[] = {"task-notification", "wake", "agent-message", "system-reminder", "webhook-payload"};
+// hookkit.py's machine_left: the text still holds a machine tag, opening or closing, in any case of the letters A to Z
+// (bytes are lowered one by one, so no other character changes). The name ends at '>', a space or the end of the text.
+inline bool machine_left(const std::string& text) {
+    static const std::string space = " \t\r\n\f\v";
+    std::string low = text;
+    for (char& c : low) if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
+    for (const char* tag : MACHINE_TAGS)
+        for (const std::string& mark : {std::string("<") + tag, std::string("</") + tag})
+            for (size_t at = low.find(mark); at != std::string::npos; at = low.find(mark, at + 1)) {
+                size_t next = at + mark.size();
+                if (next == low.size() || low[next] == '>' || space.find(low[next]) != std::string::npos) return true;
+            }
+    return false;
+}
 inline std::string from_person(std::string text) {
     static const char* heads[] = {"[SYSTEM NOTIFICATION", "[Subagent hand-back]"};
     static const std::string space = " \t\r\n\f\v";
-    static const char* tags[] = {"task-notification", "wake", "agent-message", "system-reminder", "webhook-payload"};
-    size_t lead = text.find_first_not_of(space);
-    for (const char* h : heads)
-        if (lead != std::string::npos && text.compare(lead, std::char_traits<char>::length(h), h) == 0) return "";
-    for (const char* tag : tags) {
-        std::string open = std::string("<") + tag, close = std::string("</") + tag + ">";
-        while (true) {                       // hookkit.py's _block: the name then '>' or a space, then its close
-            size_t start = std::string::npos, end = std::string::npos, at = 0;
-            while ((start = text.find(open, at)) != std::string::npos) {
-                size_t next = start + open.size();
-                if (next < text.size() && (text[next] == '>' || space.find(text[next]) != std::string::npos)) {
-                    end = text.find(close, start + 1);
-                    break;
-                }
-                at = start + 1;
-            }
-            if (start == std::string::npos || end == std::string::npos) break;
-            text.erase(start, end + close.size() - start);
-        }
-    }
-    return text;
+    auto headed = [&](const std::string& t) {
+        size_t lead = t.find_first_not_of(space);
+        for (const char* h : heads)
+            if (lead != std::string::npos && t.compare(lead, std::char_traits<char>::length(h), h) == 0) return true;
+        return false;
+    };
+    if (headed(text)) return "";
+    for (const char* tag : MACHINE_TAGS) text = cut_blocks(text, tag);
+    // what is left is a person's words only when nothing machine is left in it (hookkit.py from_person, round 7)
+    return headed(text) || machine_left(text) ? "" : text;
 }
 
-inline std::string prompt(const Json& ev) { return from_person(ev["prompt"].text()); }
+inline std::string prompt(const Json& ev) {            // hookkit.prompt: a prompt that is not text is no prompt
+    const Json& said = ev["prompt"];
+    return said.kind == Json::Str ? from_person(said.str) : "";
+}
 
 // ---- running programs ---------------------------------------------------------------------------------------
 #ifdef _WIN32
@@ -360,15 +421,43 @@ inline bool write_file(const fs::path& p, const std::string& text) {
     return bool(f);
 }
 
-inline Json load(const fs::path& top, const std::string& name) {     // hookkit.load: {} when missing or broken
-    bool ok = false;
-    std::string text = read_file(home(top) / name, &ok);
-    if (!ok) return Json::object();
-    try { Json j = parse(text); return j.kind == Json::Null ? Json::object() : j; } catch (...) { return Json::object(); }
+const std::uintmax_t MAX_STATE = 16u * 1024u * 1024u;          // hookkit.MAX_STATE: bytes of one state file that are ever read
+
+// hookkit.load: {} when missing or broken. As hookkit.state_bytes: only a plain file of its own (not a link, a pipe or a
+// device: a clone or an archive can carry anything at a name in .claude/, where the state sits when git names no folder)
+// and never one over MAX_STATE bytes. The kind and size are asked before the file is opened; the Python side asks
+// the open file itself, which this portable code cannot.
+// hookkit.own_home: where the state folder is a LINK (git names none and an archive carried `.claude` as one) there is
+// no state: nothing is read, nothing written.
+inline bool own_home(const fs::path& where) {
+    std::error_code e;
+    return fs::symlink_status(where, e).type() != fs::file_type::symlink;
 }
 
+inline Json load(const fs::path& top, const std::string& name) {
+    if (!own_home(home(top))) return Json::object();
+    fs::path p = home(top) / name;
+    std::error_code e;
+    if (fs::symlink_status(p, e).type() != fs::file_type::regular || e) return Json::object();
+    std::uintmax_t size = fs::file_size(p, e);
+    if (e || size > MAX_STATE) return Json::object();
+    bool ok = false;
+    std::string text = read_file(p, &ok);
+    if (!ok) return Json::object();
+    try { Json j = parse(text); return j.is_obj() ? j : Json::object(); } catch (...) { return Json::object(); }   // another kind
+}                                                                                  // of JSON is the default, as in hookkit.load
+
+// hookkit.save / hookkit.put: written whole to a new file beside it, then moved into place: never through a link
+// someone left at the name, never into a pipe.
 inline void save(const fs::path& top, const std::string& name, const Json& value) {
-    write_file(home(top) / name, dump(value));
+    if (!own_home(home(top))) return;
+    fs::path p = home(top) / name, fresh = p;
+    std::random_device seed;
+    fresh += "." + std::to_string(seed()) + std::to_string(seed()) + ".tmp";
+    std::error_code e;
+    if (!write_file(fresh, dump(value))) { fs::remove(fresh, e); return; }
+    fs::rename(fresh, p, e);
+    if (e) fs::remove(fresh, e);
 }
 
 inline std::string rel_to(const fs::path& path, const fs::path& top, bool* inside) {   // relative_to().as_posix()

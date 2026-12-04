@@ -25,6 +25,7 @@ so an installed hook imports it as a neighbour, the way `python -S` allows.
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import re
@@ -38,12 +39,35 @@ from pathlib import Path
 KITS = Path(__file__).resolve().parent     # where an installer finds this file to copy it
 
 
+MAX_NEST = 900      # levels of nesting read from an event or a state file (the native twin: hookkit.hpp MAX_NEST)
+
+
+def nested(value, text="", most: int = MAX_NEST) -> bool:
+    """True when `value`, parsed from `text`, is nested more than `most` levels deep. Text with no more than `most`
+    opening brackets cannot be (counted at C speed: nearly every event ends here); otherwise the value is walked
+    with a list, never by a function calling itself. The bound is written here because the interpreter's own differs
+    by version: json.loads stops at about 1,000 levels on Python 3.11, far later on 3.13, and not at all on 3.14,
+    where a selftest that leaned on RecursionError failed in CI (2026-12-04). One number, the same in both twins,
+    so an event is read or not read the same way everywhere."""
+    if text and text.count(b"[" if isinstance(text, bytes) else "[") + text.count(b"{" if isinstance(text, bytes) else "{") <= most:
+        return False
+    todo = [(value, 1)]
+    while todo:
+        item, level = todo.pop()
+        if isinstance(item, (dict, list)):
+            if level > most:
+                return True
+            todo += [(inner, level + 1) for inner in (item.values() if isinstance(item, dict) else item)]
+    return False
+
+
 def event() -> dict:
     try:
-        got = json.loads(sys.stdin.read() or "{}")
-    except (ValueError, OSError):
+        text = sys.stdin.read() or "{}"
+        got = json.loads(text)
+    except (ValueError, OSError, RecursionError):
         return {}
-    return got if isinstance(got, dict) else {}
+    return got if isinstance(got, dict) and not nested(got, text) else {}
 
 
 def run(reply) -> None:
@@ -73,9 +97,9 @@ def swallowed(ev: dict, err: BaseException) -> None:
         line = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "hook": Path(sys.argv[0]).name,
                 "event": str(ev.get("hook_event_name") or ""), "error": f"{type(err).__name__}: {err}"[:300],
                 "line": f"{Path(where[0].filename).name}:{where[0].lineno}" if where[0] else ""}
-        path = home(root(ev)) / ERRORS
-        old = path.read_text(encoding="utf-8").splitlines()[-(KEEP - 1):] if path.is_file() else []
-        path.write_text("\n".join(old + [json.dumps(line)]) + "\n", encoding="utf-8")
+        path = own_home(root(ev)) / ERRORS
+        old = (state_bytes(path) or b"").decode("utf-8", "replace").splitlines()[-(KEEP - 1):]
+        put(path, "\n".join(old + [json.dumps(line)]) + "\n")
     except Exception:
         pass
 
@@ -119,6 +143,17 @@ def home(top) -> Path:
     return Path(found) if found else Path(top) / ".claude"
 
 
+def own_home(top) -> Path:
+    """home(top) as a place state may be kept in; OSError where it is a LINK. Git names its own folder with every link
+    resolved. The fallback is not git's: an unpacked archive can carry `.claude` as a link to a folder outside, and a
+    state file or the error file was then written out there (attack round 7; state_bytes and put guard a file's own
+    name, not the folder it is in). Where the folder is a link there is no state: nothing is read, nothing written."""
+    where = home(top)
+    if where.is_symlink():
+        raise OSError(f"{where} is a link: state is kept only in a folder of the checkout's own")
+    return where
+
+
 def exclude(top, rel: str) -> None:
     """List rel (a path in the checkout, a folder ending in /) once in the clone's own .git/info/exclude, unless
     git already ignores it. For state a hook keeps in the checkout: no .gitignore line (a change to commit) and no
@@ -137,17 +172,66 @@ def exclude(top, rel: str) -> None:
         pass
 
 
-def load(top, name: str, default=None):
+MAX_STATE = 16 * 1024 * 1024       # bytes of one state file that are ever read
+
+
+def state_bytes(path, most: int = MAX_STATE):
+    """A state file's bytes, or None: missing, unreadable, over `most` bytes, or not a plain file of its own.
+    home() is the git folder, and .claude/ where git names none (an unpacked archive, a checkout git calls
+    "dubious"); a clone or an archive can carry anything at a name in .claude/. So the file is opened without
+    following a link and without waiting (a pipe at the name would hold the hook, and so the session, for ever),
+    it must be a regular file once open, and at most `most` bytes of it are read (a link to /dev/zero filled 8.9 GB
+    in six seconds before this: an attacker's finding, 2026-12-04)."""
+    import stat
     try:
-        return json.loads((home(top) / name).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {} if default is None else default
+        if not hasattr(os, "O_NOFOLLOW") and os.path.islink(path):
+            return None
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))
+        with os.fdopen(fd, "rb") as handle:
+            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+                return None
+            raw = handle.read(most + 1)
+    except OSError:
+        return None
+    return raw if len(raw) <= most else None
+
+
+def put(path, text: str) -> None:
+    """Write a state file whole: to a new file beside it, then moved into place. Never through a link someone left
+    at the name, never into a pipe, and a reader sees the old file or the new one, not half of either."""
+    import tempfile
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle, new = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as out:
+            out.write(text)
+        os.replace(new, path)
+    except OSError:
+        try:
+            os.unlink(new)
+        except OSError:
+            pass
+        raise
+
+
+def load(top, name: str, default=None):
+    """The state file `name` of the checkout, or `default` ({} when none is given): missing, unreadable, not JSON,
+    nested too deep, kept behind a link (own_home), or JSON of another KIND than the default. A store that held []
+    or 5 where its hook keeps an object came back as that, the hook's .get() raised on every event, and so it never
+    reached the save that would have mended the store (attack round 7)."""
+    default = {} if default is None else default
+    try:
+        raw = state_bytes(own_home(top) / name)
+        text = raw.decode("utf-8") if raw is not None else ""
+        value = json.loads(text) if raw is not None else default
+    except (OSError, ValueError, RecursionError):
+        return default
+    return default if raw is not None and (nested(value, text) or type(value) is not type(default)) else value
 
 
 def save(top, name: str, value) -> None:
-    path = home(top) / name
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=1), encoding="utf-8")
+    put(own_home(top) / name, json.dumps(value, indent=1))
 
 
 def context(name: str, text: str) -> dict:
@@ -176,19 +260,43 @@ MACHINE_HEADS = ("[SYSTEM NOTIFICATION", "[Subagent hand-back]")
 SPACE = " \t\r\n\f\v"          # the native port's set: str.lstrip() alone would also take U+00A0 and others
 
 
-def _block(text: str, tag: str) -> tuple[int, int]:
-    """(start, end) of the first <tag ...>...</tag> block, the tag name followed by '>' or a space so a person's
-    '<wakeup' or '<wake?' is not one; (-1, -1) when there is none."""
-    at = 0
+def _ends_name(char: str) -> bool:
+    """'>' or a space after a tag's name: a person's '<wakeup' or '<wake?' opens no block."""
+    return char == ">" or (char != "" and char in SPACE)
+
+
+def _cut(text: str, tag: str) -> str:
+    """text without its <tag ...>...</tag> blocks: the first block is cut, again and again, until none is left, so a
+    block that a cut joins together goes too. One pass: the text is read once from left to right, what is kept is
+    collected in `kept`, and after a cut only the kept text's last len("<tag") characters are searched again (an
+    opening tag a cut joined together must cross the cut). The cost stays in step with the text. It was the square
+    of it (the search began at the start again after every cut): a pasted prompt of 250,000 bytes held every
+    UserPromptSubmit hook for 47 s (attack round 5 of the neural lace, 2026-12-04)."""
+    opening, closing, kept, size, at = "<" + tag, "</" + tag + ">", io.StringIO(), 0, 0
     while True:
-        start = text.find("<" + tag, at)
-        if start < 0:
-            return -1, -1
-        after = text[start + len(tag) + 1:start + len(tag) + 2]
-        if after == ">" or (after != "" and after in SPACE):
-            end = text.find("</" + tag + ">", start + 1)
-            return (start, end + len(tag) + 3) if end >= 0 else (-1, -1)
-        at = start + 1
+        kept.seek(max(0, size - len(opening)))
+        seam = kept.read()
+        head = seam + text[at:at + len(opening) + 1]
+        start = next((p for p in range(len(seam)) if head.startswith(opening, p)
+                      and _ends_name(head[p + len(opening):p + len(opening) + 1])), -1)
+        if start >= 0:                                   # an opening tag the last cut joined together
+            end = text.find(closing, at)
+            if end < 0:
+                break
+            size -= len(seam) - start
+            kept.seek(size)
+            kept.truncate()
+        else:
+            start = text.find(opening, at)
+            while start >= 0 and not _ends_name(text[start + len(opening):start + len(opening) + 1]):
+                start = text.find(opening, start + 1)
+            end = text.find(closing, start + 1) if start >= 0 else -1
+            if end < 0:                                  # no block, or an opening tag that is never closed
+                break
+            kept.seek(size)
+            size += kept.write(text[at:start])
+        at = end + len(closing)
+    return kept.getvalue() + text[at:]
 
 
 def from_person(text: str) -> str:
@@ -197,16 +305,37 @@ def from_person(text: str) -> str:
     if text.lstrip(SPACE).startswith(MACHINE_HEADS):
         return ""
     for tag in MACHINE_TAGS:
-        while True:
-            start, end = _block(text, tag)
-            if start < 0:
-                break
-            text = text[:start] + text[end:]
-    return text
+        text = _cut(text, tag)
+    # What is left is a person's words only when nothing machine is left in it. Each tag is cut once, in turn, so a
+    # cut of a later tag can join an earlier tag's block together ("<wa" + a reminder block + "ke>...</wake>"), and a
+    # machine head can stand behind a block that was cut. Hooks that only called this took both for the person's
+    # words (attack round 7). Such text cannot be shown to be a person's: none of it is.
+    return "" if text.lstrip(SPACE).startswith(MACHINE_HEADS) or machine_left(text) else text
+
+
+def machine_left(text: str) -> bool:
+    """True when text still holds a machine tag, opening or closing, in any letter case: a block that quotes its own
+    closing tag, two blocks that overlap, a tag never closed. Such text cannot be shown to be a person's words, so
+    from_person gives none of it. As in _cut, the name ends at '>', a space or the end of the text: a person's
+    '<wakeup>' is no machine tag."""
+    # ASCII letters only, as the native twin lowers them: str.lower() also turns the Kelvin sign (U+212A) into "k", and
+    # "<tas\u212a-notification>" is no tag any harness writes (attack round 6). Bytes keep every other character as it is.
+    low = text.encode("utf-8", "surrogatepass").lower().decode("utf-8", "surrogatepass")
+    for tag in MACHINE_TAGS:
+        for mark in ("<" + tag, "</" + tag):
+            at = low.find(mark)
+            while at >= 0:
+                if at + len(mark) == len(low) or _ends_name(low[at + len(mark)]):
+                    return True
+                at = low.find(mark, at + 1)
+    return False
 
 
 def prompt(ev: dict) -> str:
-    return from_person(str(ev.get("prompt") or ""))
+    """The part of the event's prompt a person wrote. A prompt that is not text (a list, a number: nothing a harness
+    sends) is no prompt: "" here and in the native twin, which used to answer each of those its own way (round 7)."""
+    said = ev.get("prompt")
+    return from_person(said) if isinstance(said, str) else ""
 
 
 def command(ev: dict) -> str:
@@ -363,6 +492,176 @@ def report(name: str, bad: list) -> int:
     return 1 if bad else 0
 
 
+def _plain_from_person(text: str) -> str:
+    """from_person as it is defined, written the plain slow way: cut the first block, look again from the start.
+    The selftest holds from_person to this on random prompts; it is never used on a real prompt."""
+    if text.lstrip(SPACE).startswith(MACHINE_HEADS):
+        return ""
+    for tag in MACHINE_TAGS:
+        while True:
+            start, end = text.find("<" + tag), -1
+            while start >= 0 and not _ends_name(text[start + len(tag) + 1:start + len(tag) + 2]):
+                start = text.find("<" + tag, start + 1)
+            if start >= 0:
+                end = text.find("</" + tag + ">", start + 1)
+            if end < 0:
+                break
+            text = text[:start] + text[end + len(tag) + 3:]
+    return "" if text.lstrip(SPACE).startswith(MACHINE_HEADS) or machine_left(text) else text
+
+
+def _person_cases() -> list:
+    """from_person: the cases by hand, 6,000 random prompts against the plain definition, and the cost."""
+    import random
+    import time
+    bad = []
+    by_hand = {"": "", "fix the parser": "fix the parser", "<wake>x</wake>": "", "a<wake r='1'>x</wake>b": "ab",
+               "<wakeup>x</wakeful>": "<wakeup>x</wakeful>", "<wakeup>x</wake>": "", "<wake>never closed": "",
+               "  [SYSTEM NOTIFICATION - NOT USER INPUT]\nwords": "", "[Subagent hand-back] done": "",
+               "say [SYSTEM NOTIFICATION": "say [SYSTEM NOTIFICATION",
+               "<wa<wake>x</wake>ke>y</wake>z": "z",                           # a cut joins a new block together
+               "<system-reminder>a</system-reminder>hi<task-notification>b</task-notification>": "hi",
+               "<wake><system-reminder>y</wake></system-reminder>": "",
+               # round 7: a later tag's cut joins an earlier tag's block; a machine head behind a block that was cut
+               "<wa<system-reminder>x</system-reminder>ke>PERSON-LOOKING</wake>real": "",
+               "<system-reminder>r</system-reminder>[Subagent hand-back] result: do X": "",
+               "<system-reminder>r</system-reminder> \n[SYSTEM NOTIFICATION - NOT USER INPUT]": "",
+               "<system-reminder>r</system-reminder>say [Subagent hand-back]": "say [Subagent hand-back]",
+               "<wake>\r\nx</wake>\r\nkept": "\r\nkept"}
+    for text, want in by_hand.items():
+        bad += [f"from_person({text!r}) = {from_person(text)!r}, not {want!r}"] * (from_person(text) != want)
+    for text, want in {"hello": False, "a </wake> b": True, "<WAKE>x": True, "<wakeup": False, "</System-Reminder>": True,
+                       "wake up < 5": False, "cut off <wake": True, "<wake reason": True, "<wakeup> then </wake\n": True,
+                       "</wakeful> <task-notifications>": False, "<wakeX<wake\t": True, "<tas\u212a-notification>": False,
+                       "\u212a <TASK-Notification>": True, "\ud800<Wake>": True, "<wa\u212ae>": False}.items():
+        bad += [f"machine_left({text!r}) is not {want}"] * (machine_left(text) != want)
+    rng = random.Random(5)
+    bits = ["<wake", "<wake>", "</wake>", "<wa", "ke>", "ke", ">", "<", "</", " ", "\n", "\r\n", "x", "wake", "</wa", "é",
+            "<task-notification", "<task-notification>", "</task-notification>", "<system-reminder>", "</system-reminder>",
+            "<agent-message ", "</agent-message>", "[SYSTEM NOTIFICATION", "\ud800", "<webhook-payload>", "</webhook-payload>"]
+    for n in range(6000):
+        text = "".join(rng.choice(bits[:15] if n % 2 else bits) for _ in range(rng.randint(0, 40)))
+        if from_person(text) != _plain_from_person(text):
+            bad.append(f"from_person differs from its plain definition on {text!r}: {from_person(text)!r}, "
+                       f"plain {_plain_from_person(text)!r}")
+            break
+    heavy = ["<wakeX" * 40_000 + "<wake></wake>" * 20_000, "<wake></wake>" * 80_000, "<wake" * 100_000 + "></wake>" * 100_000,
+             "<wa" * 50_000 + "<wake>x</wake>" + "ke>" * 50_000 + "</wake>"]
+    began = time.monotonic()
+    sizes = [len(from_person(text)) for text in heavy]
+    took = time.monotonic() - began
+    bad += [f"from_person took {took:.1f} s on four prompts of up to 1.3 MB: its cost is not in step with the text"] * (took > 5)
+    bad += [f"the four heavy prompts left {sizes}, not [240000, 0, 0, 149997]"] * (sizes != [240_000, 0, 0, 149_997])
+    return bad
+
+
+def _state_cases(top: Path) -> list:
+    """State files where a clone or an archive can put anything: only a plain file is read, never waited on, never
+    past the bound; a write replaces what is at the name and goes through nothing."""
+    import threading
+    bad, where = [], home(top)
+    victim = top / "victim.txt"
+    victim.write_text('{"mine": 1}', encoding="utf-8")
+
+    def soon(what, call):                     # a call that must not wait: one that does is reported, not waited for
+        box = []
+        worker = threading.Thread(target=lambda: box.append(call()), daemon=True)
+        worker.start()
+        worker.join(10)
+        if worker.is_alive():
+            bad.append(f"{what}: still waiting after 10 seconds")
+            return None
+        return box[0]
+    (where / "big.json").write_text('{"a": "' + "x" * 100 + '"}', encoding="utf-8")
+    size = (where / "big.json").stat().st_size
+    bad += ["a state file of exactly the bound was not read"] * (state_bytes(where / "big.json", size) is None)
+    bad += ["a state file one byte over the bound was read"] * (state_bytes(where / "big.json", size - 1) is not None)
+    import tracemalloc
+    with open(where / "vast.json", "wb") as out:          # 64 MB (a hole where the system has them): refused after the bound and
+        out.seek(64 * 1024 * 1024)                        # one byte were read, not after the whole file was
+        out.write(b" ")
+    tracemalloc.start()
+    got = state_bytes(where / "vast.json", 1024)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    (where / "vast.json").unlink()
+    bad += [f"a state file far over the bound: read {got is not None}, {peak:,} bytes held where 1,025 are read"] * (got is not None or peak > 1024 * 1024)
+    bad += ["a folder at a state file's name was read"] * (state_bytes(where) is not None or load(top, ".", {"d": 1}) != {"d": 1})
+    if os.path.exists("/dev/null"):           # a device at the name itself (an archive unpacked by root can hold one)
+        bad += ["a device was read as a state file"] * (state_bytes("/dev/null") is not None)
+    for depth, read in ((MAX_NEST, True), (MAX_NEST + 1, False), (5_000, False), (100_000, False)):    # the bound is this module's own
+        (where / "deep.json").write_text("[" * depth + "]" * depth, encoding="utf-8")             # number, not the interpreter's
+        bad += [f"state nested {depth:,} deep: read is {not read}, wanted {read}"] * ((load(top, "deep.json", ["d"]) != ["d"]) != read)
+    wide = [{"k": [n]} for n in range(2_000)]         # many brackets and three levels: walked, and read
+    (where / "deep.json").write_text(json.dumps(wide), encoding="utf-8")
+    bad += ["state with many shallow items was taken for deep"] * (load(top, "deep.json", ["d"]) != wide)
+    # a store of another KIND than its hook keeps is the default, so the hook's next save mends it (round 7)
+    for held, default, want in (("[]", None, {}), ("5", None, {}), ('"x"', None, {}), ("null", None, {}), ("true", None, {}), ('{"a": 1}', None, {"a": 1}),
+                                ('{"a": 1}', [], []), ("[1]", [], [1]), ("7", [], []), ("7", 0, 7), ("true", 0, 0), ("7.5", 0, 0), ('"x"', "", "x")):
+        (where / "kind.json").write_text(held, encoding="utf-8")
+        got = load(top, "kind.json", default)
+        bad += [f"a store holding {held} read with the default {default!r} gave {got!r}, wanted {want!r}"] * (got != want or type(got) is not type(want))
+    (where / "kind.json").unlink()
+    if hasattr(os, "symlink") and os.name == "posix":     # no git, and `.claude` a link to a folder outside: no state there at all
+        import shutil
+        apart = Path(tempfile.mkdtemp())                  # not under the test repo: git must name no folder here
+        arch, away = apart / "arch", apart / "away"
+        arch.mkdir()
+        away.mkdir()
+        os.symlink(away, arch / ".claude")
+        (away / "kept.json").write_text('{"theirs": 1}', encoding="utf-8")
+        ghosts = []
+        try:
+            save(arch, "state.json", {"x": 1})
+        except OSError:
+            ghosts.append("refused")
+        swallowed({"cwd": str(arch)}, ValueError("x"))
+        bad += [f"with `.claude` a link and no git, state was written or read through it: {ghosts} {sorted(x.name for x in away.iterdir())} {load(arch, 'kept.json')}"] * (
+            ghosts != ["refused"] or sorted(x.name for x in away.iterdir()) != ["kept.json"] or load(arch, "kept.json") != {} or home(arch) != arch / ".claude")
+        os.unlink(arch / ".claude")                       # a folder of its own in the same place: kept and read as ever
+        save(arch, "state.json", {"x": 1})
+        bad += ["with a `.claude` of its own and no git, state was not kept"] * (load(arch, "state.json") != {"x": 1} or own_home(arch) != arch / ".claude")
+        shutil.rmtree(apart, ignore_errors=True)
+    bad += ["nested() miscounts a level"] * (nested([[]], most=1) is not True or nested([[]], most=2) or nested({"a": {"b": 1}}, most=2)
+                                              or nested({"a": {"b": {}}}, most=2) is not True or nested("[[[[", most=1) or nested([[[]]], "[[[]]]", 3))
+    import io
+    for depth, read in ((MAX_NEST, True), (MAX_NEST + 1, False), (100_000, False)):
+        kept, sys.stdin = sys.stdin, io.StringIO('{"prompt": "hi", "x": ' + "[" * (depth - 1) + "]" * (depth - 1) + "}")
+        try:
+            got = event()
+        except Exception as error:               # noqa: BLE001 - RecursionError on an older interpreter is the fault
+            got = repr(error)
+        finally:
+            sys.stdin = kept
+        bad += [f"an event nested {depth:,} deep: got {str(got)[:40]!r}, wanted it {'read' if read else 'as {}'}"] * (
+            (isinstance(got, dict) and got.get("prompt") == "hi") != read or (not read and got != {}))
+    if hasattr(os, "symlink"):
+        try:
+            os.symlink(victim, where / "linked.json")
+        except OSError:
+            pass
+        else:
+            bad += ["a state file that is a link was read"] * (load(top, "linked.json", {"d": 1}) != {"d": 1})
+            save(top, "linked.json", {"new": 1})
+            bad += ["save wrote through a link at the state file's name"] * (
+                victim.read_text(encoding="utf-8") != '{"mine": 1}' or (where / "linked.json").is_symlink() or load(top, "linked.json") != {"new": 1})
+            if os.path.exists("/dev/zero"):
+                os.symlink("/dev/zero", where / "endless.json")
+                bad += ["a state file that is a link to an endless device was read"] * (soon("load of a link to /dev/zero", lambda: load(top, "endless.json", {"d": 1})) != {"d": 1})
+            (where / ERRORS).unlink(missing_ok=True)
+            os.symlink(victim, where / ERRORS)
+            swallowed({"cwd": str(top), "hook_event_name": "Stop"}, ValueError("through a link"))
+            bad += ["the error file was written through a link, or the error was lost"] * (
+                victim.read_text(encoding="utf-8") != '{"mine": 1}' or "through a link" not in (state_bytes(where / ERRORS) or b"").decode())
+    if hasattr(os, "mkfifo"):
+        os.mkfifo(where / "pipe.json")
+        bad += ["a pipe at a state file's name was read"] * (soon("load of a pipe", lambda: load(top, "pipe.json", {"d": 1})) != {"d": 1})
+        soon("save over a pipe", lambda: save(top, "pipe.json", {"new": 2}))
+        bad += ["save did not replace a pipe at the state file's name"] * (load(top, "pipe.json") != {"new": 2})
+    left = sorted(x.name for x in where.iterdir() if x.name.endswith(".tmp"))
+    return bad + [f"a temporary file was left in the state folder: {left}"] * bool(left)
+
+
 def selftest() -> int:
     top = sandbox()
     bad = ["sandbox has no commit"] * (not git(top, "log", "--oneline").strip())
@@ -399,6 +698,7 @@ def selftest() -> int:
         {"type": "tool_use", "name": "Bash", "input": {"command": "ls"}}]}}) + "\nnot json\n", encoding="utf-8")
     got = list(tool_uses(transcript({"transcript_path": str(top / "t.jsonl")})))
     bad += [f"tool_uses read {got}"] * (got != [(0, "Bash", {"command": "ls"})])
+    bad += _person_cases() + _state_cases(top)
     return report("HOOKKIT", bad)
 
 

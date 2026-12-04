@@ -129,7 +129,7 @@ def install(repo: Path, templates: str, new_notes: str, hide: list, dest: str = 
     vault = repo / "VAULT.md"            # said once: a vault that has these lines keeps them as they were written
     if "Dashboards in `" not in (vault.read_text(encoding="utf-8") if vault.is_file() else ""):
         said = {"{dest}": dest.rstrip("/"), "{owner}": OWNER, "{key}": OWNER.lower()}
-        settings_merge.append_lines(vault, [re.sub(r"\{\w+\}", lambda found: said[found.group()], line) for line in ABOUT[1:]])
+        settings_merge.append_lines(vault, [re.sub(r"\{\w+\}", lambda found: said[found.group()], line) for line in ABOUT[1:]], repo=repo)
     plugins = repo / ".obsidian" / "core-plugins.json"
     switches = json.loads(plugins.read_text(encoding="utf-8"))
     if "bases" not in switches:                      # add only: a switch Max set is kept

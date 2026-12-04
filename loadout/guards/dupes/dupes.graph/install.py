@@ -36,8 +36,8 @@ def install(repo: Path) -> None:
     shutil.copyfile(HERE / "dupes_guard.py", dest)
     settings_merge.unhook(repo, 'dupes_guard.py" --stop')
     settings_merge.append_lines(repo / LIST, [
-        f"# One name, file or folder pattern per line: a twin {settings_merge.owner()} decided to allow. Sessions cannot edit this file."])
-    settings_merge.append_lines(repo / "config" / "do-not-edit.txt", [LIST])
+        f"# One name, file or folder pattern per line: a twin {settings_merge.owner()} decided to allow. Sessions cannot edit this file."], repo=repo)
+    settings_merge.append_lines(repo / "config" / "do-not-edit.txt", [LIST], repo=repo)
     settings_merge.allow_new(repo, [LIST], "dupes.graph")
     settings_merge.merge(repo, {
         "PreToolUse": [{"matcher": "Edit|Write|MultiEdit", "hooks": [{"type": "command", "command": HOOK}]}],
