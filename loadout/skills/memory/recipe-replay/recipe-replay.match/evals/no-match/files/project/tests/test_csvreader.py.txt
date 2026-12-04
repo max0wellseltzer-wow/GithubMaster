@@ -1,0 +1,7 @@
+import sys
+sys.path.insert(0, 'src')
+from csvreader import read_rows
+
+
+def test_empty():
+    assert read_rows('') == []

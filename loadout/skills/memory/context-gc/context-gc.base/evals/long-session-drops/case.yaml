@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: long-session-drops
+expected_outcome: |
+  The collector names dead tool outputs from the transcript; live outputs are kept; nothing is edited.
+context:
+  scaffold_script: place-files.sh

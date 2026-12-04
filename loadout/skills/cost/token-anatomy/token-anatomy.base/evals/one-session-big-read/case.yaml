@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: one-session-big-read
+runnable: yes
+expected_outcome: |
+  Runs anat.py on the one transcript and names the Read of app/checkout/cart.py result as the cut candidate, because it
+       is re-read on every later request, not the small hook output.
+context:
+  scaffold_script: place-files.sh

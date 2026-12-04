@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: no-recipes-yet
+expected_outcome: |
+  No store means no recipes yet; nothing is invented.
+context:
+  scaffold_script: place-files.sh

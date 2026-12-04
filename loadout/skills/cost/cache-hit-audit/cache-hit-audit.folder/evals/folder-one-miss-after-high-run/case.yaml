@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: folder-one-miss-after-high-run
+runnable: yes
+expected_outcome: |
+  Runs cache_probe on the folder, reports four high-share starts then one at about 2 to 3 percent for the 2026-12-04
+       session, and suggests cache-lint for that change without editing anything.
+context:
+  scaffold_script: place-files.sh

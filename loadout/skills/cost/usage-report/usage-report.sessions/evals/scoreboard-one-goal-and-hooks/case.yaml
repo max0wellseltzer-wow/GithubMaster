@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: scoreboard-one-goal-and-hooks
+runnable: yes
+expected_outcome: |
+  Runs usageGHM.py and reads the scoreboard under its table, reporting the one-goal share, hook output and tool results,
+       the cache write share, and naming any figure the tool did not print as not measured.
+context:
+  scaffold_script: place-files.sh

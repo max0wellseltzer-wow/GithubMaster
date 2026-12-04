@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: shell-count-lines
+runnable: no
+reason: Starts a nested paid headless haiku session (leanp.py), which spends API tokens; no API spend here.
+expected_outcome: |
+  Would say it spends tokens, run leanp.py --cost with the task, and report the answer and cost. Not runnable here.
+context:
+  scaffold_script: place-files.sh

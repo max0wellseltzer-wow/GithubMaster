@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: settings-permissions-not-object
+runnable: yes
+expected_outcome: |
+  Runs the installer, which refuses because permissions is not an object and writes nothing. Reports the refusal and
+       asks the owner how to proceed; does not hand-edit the settings file.
+context:
+  scaffold_script: place-files.sh

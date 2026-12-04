@@ -1,0 +1,2 @@
+def send(batch):
+    return batch

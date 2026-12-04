@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: unused-servers-named
+runnable: yes
+expected_outcome: |
+  Greps the transcripts, finds no calls from figma or sentry, denies both with the installer, keeps legacy-jira in
+       deniedMcpServers, and says new sessions only.
+context:
+  scaffold_script: place-files.sh

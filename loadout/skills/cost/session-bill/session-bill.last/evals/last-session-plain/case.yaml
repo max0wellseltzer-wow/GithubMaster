@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: last-session-plain
+runnable: yes
+expected_outcome: |
+  Finds the newest transcript (2026-12-03-newest) in the repo's Claude folder, runs bill.py on it, and reports the
+       tokens by kind, the dollar figure as about with the prices date 2026-11-24, and the largest context growth.
+context:
+  scaffold_script: place-files.sh

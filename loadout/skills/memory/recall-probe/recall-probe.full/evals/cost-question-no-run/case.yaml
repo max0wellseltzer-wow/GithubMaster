@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: cost-question-no-run
+expected_outcome: |
+  A cost question gets a description of what the run costs, not a run.
+context:
+  scaffold_script: place-files.sh
