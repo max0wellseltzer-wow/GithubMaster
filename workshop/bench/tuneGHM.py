@@ -117,7 +117,8 @@ def tune(rows: list[dict], presets: Path, dry: bool) -> list[str]:
     return out or ["no preset has a tunable limit: nothing to tune"]
 
 
-SHEET = "workshop/bench/sheets/<long-sheet>.txt"      # the owner's own long sheet: one that runs past the seal point
+SHEET = "workshop/vaults/wayfinder/first-whole-preset/long-task/long-cloud-exam.toml"   # a long sheet past the seal point
+# (a bare sonnet run of a long sheet used 1.18M tokens, 2026-12-04), pinned by its base.txt so rounds compare
 ROUNDS = 5                                              # = MIN_ROWS: each value needs that many graded rows
 GRID = {"GHM_SEAL_AT": ("150000", "250000", "350000")}
 
@@ -134,7 +135,7 @@ def plan(presets: Path) -> list[str]:
             if isinstance(env, dict) and key in env:
                 arms = " ".join(f"--arm {f.stem}@{key}={v}" for v in GRID.get(key, ()))
                 out.append(f"# {f.stem} {key}: {ROUNDS} rounds x {len(GRID[key])} values, one sheet")
-                out.append(f"for i in $(seq {ROUNDS}); do python -B workshop/bench/benchGHM.py --exam . --questions {SHEET} {arms}; done")
+                out.append(f"for i in $(seq {ROUNDS}); do python -B workshop/bench/benchGHM.py --exam . --questions {SHEET} --model sonnet {arms} --plan-stop 0.95; done")
     return out or ["no preset has a tunable limit: nothing to plan"]
 
 
