@@ -336,8 +336,18 @@ requests and context to 45k-57k, against 31-41 and 35k-39k resumed. The real idl
 FLOOR is 100,000 tokens, and the bench forced it. So this confirms the floor (under it a handoff costs); it does
 not test the hook's own case. And on haiku the case cannot happen: a 100,000 window compacts near 68k, so a haiku
 conversation never reaches the floor (and over 100k it would pay 5x).
-Next, running: idlebig, the compact job's 16 messages on sonnet with the pause after message 10 (~118k, over the
-floor): idle_handoff's real case. RESULTS PENDING.
+idlebig, idle_handoff's real case (sonnet, the compact job's 16 messages, a real pause after message 10 of 65
+minutes, 72 for this round: a worker restart stopped the race in its pause and it went on from its checkpoint;
+no run had started its second half). Context at the pause 110k-126k, over the hook's 100,000 floor. 3 v 3, 12/12:
+
+| arm | median $ | v resume (paired) | after the pause | first write after it | context after it |
+|---|---|---|---|---|---|
+| resume (the same session goes on) | 1.5568 | | $0.86-0.87 | 111k-119k (all of it again) | to 129k-137k |
+| handoff (idle_handoff's note, a fresh session) | 1.0882 | -30%, SAVES | $0.23-0.31 | 16k | to 32k-40k |
+
+So idle_handoff saves where it fires: past its floor a cold cache rewrites the whole conversation, and the fresh
+session carries on from the note at an eighth of the size. Under the floor (idle, ~25k, haiku) it cost +74%: the
+floor is right, and the hook is measured on both sides of it.
 
 Wave 9, second half (2026-12-04): eight more, chosen for what they make measurable.
 1. repowin (compact job, haiku, no window setting: GithubMaster's own compact.window, 300,000): $0.2691, +313%,
