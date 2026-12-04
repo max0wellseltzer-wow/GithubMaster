@@ -39,7 +39,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDg3RTc4MENERkRBRjdDODMKUldTRGZLLzl6WURuaDlFdE5Ndk82aGpmTWRtU2V2OFpQTWN2U2ZyN3U5QnBRMTE0TWJ6TDBLWjkK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE3QjAyM0ZCN0VFNzFCNDMKUldSREcrZCsreU93cDUvbDc2R01iNTFQUmE0eVBiMEUwYWx2WVBTYkpnUC9ENUNpT3JhcVFvak4K",
       "endpoints": [
         "https://github.com/max0wellseltzer-wow/GithubMaster/releases/latest/download/latest.json"
       ]

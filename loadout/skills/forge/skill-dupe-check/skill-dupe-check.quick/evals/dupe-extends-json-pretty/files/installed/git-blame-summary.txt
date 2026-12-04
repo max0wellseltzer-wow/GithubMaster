@@ -1,0 +1,8 @@
+---
+name: git-blame-summary
+description: Summarise who last changed each line of a file, grouped by author.
+---
+
+# Git blame summary
+
+Runs git blame on a file and prints a count of lines per author.

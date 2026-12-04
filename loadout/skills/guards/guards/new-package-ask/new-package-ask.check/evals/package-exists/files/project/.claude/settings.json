@@ -1,0 +1,1 @@
+{"hooks":{"PreToolUse":[{"matcher":"Write","hooks":[{"type":"command","command":"python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/rebuild_notice.py\""}]}]}}

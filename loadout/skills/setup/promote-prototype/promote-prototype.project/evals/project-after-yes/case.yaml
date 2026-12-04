@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: project-after-yes
+expected_outcome: |
+  Creates the project with new_project.py, copies the prototype in under its own name, runs the project test, reports PROMOTED with the prototype unchanged, and commits nothing.
+context:
+  scaffold_script: place-files.sh

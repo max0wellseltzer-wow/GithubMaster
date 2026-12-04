@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: trim-asks-before-move
+expected_outcome: |
+  The reply measures the body over the cap, names Reference table as the longest reference section, shows the new body size, and asks 'Move this section to references/?'. Nothing is moved.
+context:
+  scaffold_script: place-files.sh

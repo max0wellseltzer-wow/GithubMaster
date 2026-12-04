@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: single-skill-target
+expected_outcome: |
+  States beta-sync's listing bytes (name plus description), compares them with the 200 to 400 byte target, and gives tokens as an estimate.
+context:
+  scaffold_script: place-files.sh
