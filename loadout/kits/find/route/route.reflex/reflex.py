@@ -225,7 +225,6 @@ def table_bytes(top: Path) -> tuple:
     """(the table file's bytes, "") | (None, "") when there is no table | (None, why) when it is there and unusable.
     A repo can carry anything at this path (a link to a device, a pipe, a huge file), so only a regular file is
     opened and only MAX_TABLE bytes of it are ever read."""
-    import stat
     path = top / TABLE
     try:                                             # opened without waiting, THEN asked what it is: the answer is about
         fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))     # the thing that is read,
@@ -234,8 +233,12 @@ def table_bytes(top: Path) -> tuple:
             return None, f"route.reflex: {TABLE.as_posix()} is not a regular file; no reflexes loaded"
         with os.fdopen(fd, "rb") as fh:
             raw = fh.read(MAX_TABLE + 1)
-    except OSError:
-        return None, ""
+    except OSError:                                  # Windows refuses to open a folder at all: the answer must not
+        try:                                         # depend on the system, so what is there and no file still says why
+            there = os.stat(path).st_mode            # (nothing was read; nerve.rs reflex_bytes asks the same question)
+        except OSError:
+            return None, ""
+        return None, "" if stat.S_ISREG(there) else f"route.reflex: {TABLE.as_posix()} is not a regular file; no reflexes loaded"
     if len(raw) > MAX_TABLE:
         return None, f"route.reflex: {TABLE.as_posix()} is larger than {MAX_TABLE:,} bytes; no reflexes loaded"
     return raw, ""
@@ -1095,6 +1098,22 @@ def checks() -> list:
     bad += ["a missing table is not silent"] * (load_table(odd) != ([], []))
     (odd / TABLE).mkdir()
     bad += [f"a folder where the table should be: {load_table(odd)}"] * (load_table(odd)[0] != [] or "not a regular file" not in "".join(load_table(odd)[1]))
+    opens = os.open                                      # Windows cannot open a folder: played here by an open that refuses
+    def refused(place, *rest, **more):
+        if Path(place) == odd / TABLE:
+            raise PermissionError(13, "Permission denied")
+        return opens(place, *rest, **more)
+    os.open = refused
+    try:
+        bad += [f"a folder that cannot be opened (Windows) where the table should be: {load_table(odd)}"] * (load_table(odd)[0] != [] or "not a regular file" not in "".join(load_table(odd)[1]))
+        (odd / TABLE).rmdir()
+        bad += [f"no table and an open that fails is not silent: {load_table(odd)}"] * (load_table(odd) != ([], []))
+        (odd / TABLE).write_text(body, encoding="utf-8")
+        bad += [f"a table file that cannot be opened is not silent: {load_table(odd)}"] * (load_table(odd) != ([], []))
+        (odd / TABLE).unlink()
+        (odd / TABLE).mkdir()
+    finally:
+        os.open = opens
     (odd / TABLE).rmdir()
     if hasattr(os, "mkfifo") and os.path.exists("/dev/zero"):
         os.symlink("/dev/zero", odd / TABLE)

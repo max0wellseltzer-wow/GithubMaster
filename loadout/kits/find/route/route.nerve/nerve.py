@@ -68,7 +68,7 @@ import os
 import shutil
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1] + [str(HERE.parent / "route.reflex")]
@@ -1049,7 +1049,9 @@ def _wiring(base: Path) -> list:
         done = subprocess.run(["sh", "-c", line], input=json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": str(odd_top), "prompt": "what changed"}),
                               capture_output=True, text=True, cwd=str(odd_top), env={**env, "CLAUDE_PROJECT_DIR": str(odd_top)}, timeout=120)
         bad += [f"in a folder with {word} in its name the wired line did not answer: {done.stdout[:80]!r} {done.stderr[:120]!r}"] * ("untracked.txt" not in done.stdout)
-    bad += [f"unfit() of an ordinary path gave a reason: {unfit(Path('/home/me/repo'))!r}"] * bool(unfit(Path("/home/me/repo")))
+    plain = PurePosixPath("/home/me/repo")                # the rule reads TEXT: on Windows Path() would spell this with backslashes
+    bad += [f"unfit() of an ordinary path gave a reason: {unfit(plain)!r}"] * bool(unfit(plain))
+    bad += ["unfit() of a Windows spelling gave no reason"] * (not unfit(PureWindowsPath("C:/Users/me/repo")))
     bad += ["compile_table outside the checkout's own hooks folder did not say so"] * (compile_table(w, base) or "own folder" not in TABLE_SAID[0])
     u = _repo(base / "u")                                # an old table that is no text (a clone can carry one): replaced, never a traceback
     (u / ".claude" / "hooks").mkdir(parents=True)
@@ -1180,10 +1182,12 @@ def _wiring(base: Path) -> list:
     # round 7: the install touches its own line only. A hook that merely mentions the program is someone else's; a
     # tuned time limit and the hook's place in the list are kept; an old and a new spelling together leave one.
     wrapper = 'sh -c \'"$CLAUDE_PROJECT_DIR/.claude/hooks/lace-nerve" --trace\''
-    settings = {"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": wrapper, "timeout": 7}]},
-                                               {"hooks": [{"type": "command", "command": old, "timeout": 200}]},
+    def tuned(command: str, seconds: int) -> dict:          # a limit a PERSON set: a value here, never a literal a piece writes
+        return {"type": "command", "command": command, "timeout": seconds}
+    settings = {"hooks": {"UserPromptSubmit": [{"hooks": [tuned(wrapper, 7)]},
+                                               {"hooks": [tuned(old, 200)]},
                                                {"hooks": [{"type": "command", "command": "python -B my_reflex.py"}]},
-                                               {"hooks": [{"type": "command", "command": LINE, "timeout": 33},
+                                               {"hooks": [tuned(LINE, 33),
                                                           {"type": "command", "command": "python -B beside.py"}]}]}}
     for turn in range(2):                                   # the second install changes nothing more
         if turn == 0:
