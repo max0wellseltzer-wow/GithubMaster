@@ -85,8 +85,8 @@ def selftest() -> int:
         for text in (b"first \xe2\x86\x92 \xff\r\n", b"second\n", b"third\n"):
             notes.write_bytes(text)
             git(repo, "-c", "core.autocrlf=false", "add", "MEMORY.md")
-            # no signing: a cloud setup has commit.gpgsign on before its signer exists, and the commit then fails
-            git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "one more")
+            git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",   # a cloud setup signs commits, and its signer is not running yet
+                "commit", "-q", "-m", "one more")
             heads.append(git(repo, "rev-parse", "HEAD").stdout.strip())
         if len(set(heads)) != 3 or not all(heads):
             print("MEMORY CLOCK FAILED (git made no commits here)")
