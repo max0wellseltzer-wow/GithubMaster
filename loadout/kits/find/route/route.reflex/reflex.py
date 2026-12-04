@@ -1,6 +1,7 @@
 """route.reflex: A UserPromptSubmit hook that answers an exact read-only phrase with a command's output and blocks the prompt, so no model request is made.
 
-    UserPromptSubmit hook:  python -S -B .claude/hooks/reflex.py --hook
+    UserPromptSubmit hook:  python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/reflex.py" --hook      (the line install.py wires;
+                            a line wired by hand in another spelling is not its own and is left beside it)
     python reflex.py --selftest
 
 What it does. Two reflexes, both on UserPromptSubmit, both answered with {"decision": "block", "reason": ...}.
@@ -28,6 +29,8 @@ this folder; the live run below is what settles it.)
      when it ends and leaves something running, so the wait never passes 20 s plus a second. (A listed script that
      starts a child in a new session takes it out of that group: the answer says so while that child holds the
      command's output, the only way it can be seen from here. Listing a script is trust in it.)
+     A git row answers only where git has a repository: outside one, `git diff --stat a b` compares any two files
+     it is given, links followed, so there the answer is one fixed line and git is not run.
      A prompt starting with `claude:` always goes to the model:
      neither the phrase reflex nor the idle toll touches it (and it leaves the toll marker as it was).
      The answer ends with: [lace reflex: answered by code, 0 model tokens. Start with "claude:" to send it to the model.]
@@ -43,13 +46,17 @@ this folder; the live run below is what settles it.)
      prompt of that transcript goes through. Each session has a marker of its own (lace-idle-toll-<sum of its
      transcript's path>.json, marker_name), so a second session in the checkout neither spends the first one's
      marker nor is let through by it. A marker its session has moved past is cleared by that session's next prompt;
-     one whose session never came back (a /clear starts a new transcript) is cleared at a later toll, a day old.
+     a marker more than a day old is cleared when ANY session of the checkout is next tolled. That is a rule about
+     time and nothing else: a session its owner left for good (a /clear starts a new transcript) and one the owner
+     has not answered yet look the same from here, both still at the row they were tolled for. So "once" has one
+     stated exception: a session resumed more than a day after its toll, with another session tolled in between, is
+     told once more (attack round 8 read the old wording, "a session that never came back", as a promise it was not).
      A line near the end that cannot be read as JSON and could be an assistant line (it holds the
      word assistant or a backslash) means no toll: an older line never stands in for it.
      Text no person typed is never blocked: the hook reads the prompt as hookkit.prompt gives it (without the task
      notices, wakes, helper reports and reminder blocks the harness delivers as prompts), and when nothing a person
      typed is left, or what is left still holds a machine tag (a notice that quotes its own closing tag, a tag
-     never closed, hookkit.machine_left), neither reflex acts and no marker or ledger line is written. A notice that arrived after an hour's
+     never closed: hookkit.prompt gives nothing for it), neither reflex acts and no marker or ledger line is written. A notice that arrived after an hour's
      wait would otherwise be blocked, and a machine cannot send it again (found 2026-12-04, before any session ran it).
      Known gap: when the rows after the last assistant line are bigger than 256 KB (a huge paste), no row is found
      and there is no toll. Only a regular file is read (a pipe or a device is no transcript). A phrase reflex that answers does not touch the marker. Only the last 256 KB of the transcript is read.
@@ -97,8 +104,8 @@ import hookkit as kit  # noqa: E402
 
 TABLE = Path(".claude") / "reflexes.json"
 LEDGER, MARKER = "lace-ledger.jsonl", "lace-idle-toll.json"       # MARKER: the stem every session's marker_name() is made from
-OLD_MARKER, MAX_SWEEP = 24 * 60 * 60, 4096     # a marker this old belongs to a session that never came back; names of the
-                                               # state folder looked at for such markers, at a toll and only then
+OLD_MARKER, MAX_SWEEP = 24 * 60 * 60, 4096     # a marker this old is cleared at the next toll (its session left for good,
+                                               # or will be told once more); names of the state folder looked at then
 _MARKERS = re.compile(re.escape(MARKER[:-5]) + r"(-[0-9a-f]{16})?\.json")
 DEFAULT = [
     {"say": ["status", "what changed"], "run": ["git", "status", "--short"], "why": "working tree changes"},
@@ -114,6 +121,7 @@ MAX_TABLE = 64 * 1024                               # bytes of .claude/reflexes.
 MAX_WORDS, MAX_RUN, MAX_PHRASE = 20, 400, 200       # words in one `run` and phrases in one `say`; characters of a run; of a phrase
 MAX_TOKENS = 10 ** 12                               # a usage count over this is damage, not a count: the row is unreadable
 GRACE = 1                                           # seconds a finished command's output may still arrive (a child it left holds the pipe)
+NO_REPO = "(git has no repository here, so no git reflex runs: outside one, git compares any two files it is given)"
 
 _BARE = re.compile(r"[\w./~^@{}:+,=-]+")            # a revision or a path: no shell characters, no leading dash
 _NUM = re.compile(r"-[0-9]+|-n[0-9]+|--max-count=[0-9]+")   # every pattern here is used with fullmatch: `$` also matches before a final newline
@@ -179,7 +187,9 @@ def allowed(top: Path, run) -> str:
                     after_n = arg == "-n"
                 elif not (bare and _BARE.fullmatch(arg) and not arg.startswith(("-", "/")) and ".." not in arg.split("/")
                           and not _DRIVE.match(arg)):   # not a revision, a range or a path. `C:/x` is a path outside the
-                    # repo on Windows, and `git diff --stat` given two paths with one outside compares the two FILES
+                    # repo on Windows, and `git diff --stat` given two paths with one outside compares the two FILES.
+                    # (A LINK that leads out is not seen here: execute() runs a git row only inside a repository,
+                    # where a path is a pathspec and no link is followed.)
                     return f"git {' '.join(prefix)}: argument {arg!r} is not on the allowlist"
             return "" if not after_n else f"git {' '.join(prefix)}: -n needs a whole number after it"
         return "git: only status, diff --stat, log and branch are allowed"
@@ -262,8 +272,13 @@ def load_table(top: Path) -> tuple[list, list]:
         refused.append(f"route.reflex: {TABLE.as_posix()} has {len(rows)} rows; only the first {MAX_ROWS} are read")
     for n, row in enumerate(rows[:MAX_ROWS]):
         say = row.get("say") if isinstance(row, dict) else None
-        if not (isinstance(say, list) and 0 < len(say) <= MAX_WORDS and all(isinstance(x, str) and len(x) <= MAX_PHRASE and squash(x) for x in say)):
+        if not (isinstance(say, list) and 0 < len(say) <= MAX_WORDS and all(isinstance(x, str) and len(x) <= MAX_PHRASE for x in say)):
             refused.append(f"route.reflex: row {n} refused: say must be a list of 1 to {MAX_WORDS} phrases of at most {MAX_PHRASE} characters")
+            continue
+        empty = [x for x in say if not squash(x)]
+        if empty:                                  # "please", "?", " ": no prompt is ever equal to what is left of it
+            refused.append(f"route.reflex: row {n} refused: the phrase {empty[0][:40]!r} has nothing left to match "
+                           "(case, spacing, one final ? . or ! and one final please are dropped before it is compared)")
             continue
         why = allowed(top, row.get("run"))
         if why:
@@ -310,9 +325,16 @@ def execute(top: Path, run: list) -> str:
     OUT of the group (a new session) is beyond a kill by group. It is SEEN only while it holds one of the command's
     two output pipes: the answer then says the output is still held and something may still be running, however the
     command itself ended (in time, at the time limit, at the output bound), and the wait is the same. A child that
-    left the group and holds neither pipe cannot be seen from here, and nothing is said of it."""
+    left the group and holds neither pipe cannot be seen from here, and nothing is said of it.
+    A git row runs only where git has a repository (NO_REPO is the answer elsewhere). The allowlist keeps a git
+    argument in the checkout as TEXT (no `..`, no leading `/`, no drive), which is enough inside a repository: there
+    a path is a pathspec, and git does not follow a link for one. Where there is no repository `git diff --stat a b`
+    compares the two FILES, links followed: an unpacked archive with a link `sub` to a folder outside and the row
+    `git diff --stat sub/a sub/b` printed the names and line counts of two files outside it (attack round 8)."""
     import signal
     import threading
+    if run[0] == "git" and not kit.git(top, "rev-parse", "--show-toplevel").strip():
+        return NO_REPO
     argv = [sys.executable if run[0] in ("python", "python3") else run[0], *run[1:]]
     group = hasattr(os, "killpg")
     try:
@@ -468,8 +490,10 @@ def marker_name(transcript: str) -> str:
 
 
 def sweep(home: Path, keep: str) -> None:
-    """Remove the markers of sessions that never came back: marker files in `home` (not `keep`) last written more than
-    OLD_MARKER seconds ago. Called when a toll is shown and never else: a prompt that is let through removes at most
+    """Remove the markers that are more than a day old: marker files in `home` (not `keep`) last written more than
+    OLD_MARKER seconds ago. Most belong to a session that never came back; one whose owner is still away cannot be
+    told from those, and is told once more if it is resumed (the docstring's stated exception). Called when a toll
+    is shown and never else: a prompt that is let through removes at most
     its own session's marker, which is what the native layer's proof of silence leans on. At most MAX_SWEEP names of
     the folder are looked at; only a regular file is removed."""
     now = time.time()
@@ -529,10 +553,10 @@ def reply(ev: dict) -> dict | None:
     top, text = kit.root(ev), kit.prompt(ev)
     if not top.is_dir():                                # a folder that is not there: nothing to read, nowhere to keep state
         return None
-    if not text.strip() or kit.machine_left(text):      # nothing a person typed (a task notice, a wake), or text that
-        return None                                     # still holds a machine tag (a notice that quotes its own closing
-                                                        # tag): it cannot send itself again, so never answered, never tolled,
-                                                        # and the table is not read (no refusal lines for a prompt nobody typed)
+    if not text.strip():                                # nothing a person typed (a task notice, a wake, and text that still
+        return None                                     # holds a machine tag: kit.prompt gives "" for all of them): it cannot
+                                                        # send itself again, so never answered, never tolled, and the table
+                                                        # is not read (no refusal lines for a prompt nobody typed)
     rows, refused = load_table(top)
     for line in refused[:MAX_REFUSALS]:              # a damaged table must not flood every prompt
         print(line[:300], file=sys.stderr)
@@ -1017,6 +1041,88 @@ def checks() -> list:
     bad += ["a shown toll left no ledger line"] * (not tolls)
     bad += ["a failing command's exit code is not shown"] * ("[exit 128]" not in say(reply(ev("badrev"))))
 
+    # ---- attack round 8: rules that held, and had no case that could fail
+    # a git row runs only where git has a repository: outside one `git diff --stat a b` compares two FILES, links followed
+    loose, far = scratch(), scratch()
+    (loose / ".claude").mkdir()
+    (loose / "a.txt").write_text("one\ntwo\n", encoding="utf-8")
+    (loose / "b.txt").write_text("one\n", encoding="utf-8")
+    (far / "a").write_text("line1\nline2\nSECRET\n", encoding="utf-8")
+    (far / "b").write_text("line1\nOTHER\n", encoding="utf-8")
+    rows = DEFAULT + [{"say": ["cmp"], "run": ["git", "diff", "--stat", "a.txt", "b.txt"]}, {"say": ["leak"], "run": ["git", "diff", "--stat", "sub/a", "sub/b"]}]
+    (loose / TABLE).write_text(json.dumps(rows), encoding="utf-8")
+    try:
+        os.symlink(far, loose / "sub", target_is_directory=True)
+    except OSError:
+        (loose / "sub").mkdir()                          # no links here: the rule is the same, the row still must not run
+    for phrase in ("cmp", "leak", "status", "recent commits", "which branch"):
+        got = say(reply({**ev(phrase), "cwd": str(loose)})).split("\n")
+        bad += [f"with no repository the git row {phrase!r} ran, or the answer is not the one line: {got}"] * (got[1:] != [NO_REPO, FOOTER])
+    bad += ["the case above tested nothing: git compares two files where it has no repository"] * (
+        "changed" not in subprocess.run(["git", "diff", "--stat", "a.txt", "b.txt"], cwd=str(loose), capture_output=True, text=True, env=boxed_env()).stdout)
+    inrepo = scratch(kit.sandbox)                        # inside a repository the same row is a pathspec: nothing outside is read
+    (inrepo / ".claude").mkdir()
+    (inrepo / TABLE).write_text(json.dumps(rows), encoding="utf-8")
+    try:
+        os.symlink(far, inrepo / "sub", target_is_directory=True)
+    except OSError:
+        (inrepo / "sub").mkdir()
+    got = say(reply({**ev("leak"), "cwd": str(inrepo)}))
+    bad += [f"inside a repository a git row read through a link that leads out: {got!r}"] * (
+        not got.startswith("$ git diff --stat sub/a sub/b\n") or NO_REPO in got or "changed" in got or "SECRET" in got)
+    # a plain name that is a LINK out of the checkout is outside it; a link that stays inside is inside
+    if (loose / "sub").is_symlink():
+        (inrepo / "docs").mkdir()
+        os.symlink(inrepo / "docs", inrepo / "near", target_is_directory=True)
+        os.symlink(far / "a", inrepo / "out.py")
+        (inrepo / "docs" / "ok.py").write_text("print('ok')\n", encoding="utf-8")
+        bad += ["inside() let a link that leads out stand for a path of the checkout"] * (inside(inrepo, "sub") or inside(inrepo, "sub/a") or inside(inrepo, "out.py"))
+        bad += ["inside() refused a link that stays in the checkout"] * (not inside(inrepo, "near") or not inside(inrepo, "near/ok.py"))
+        bad += ["ls took a link that leads out"] * ("is outside the repo" not in allowed(inrepo, ["ls", "-l", "sub"]) or allowed(inrepo, ["ls", "-l", "near"]) != "")
+        bad += ["python took a script that is a link out"] * ("inside the repo" not in allowed(inrepo, ["python", "-B", "out.py", "list"])
+                                                               or allowed(inrepo, ["python", "-B", "near/ok.py", "list"]) != "")
+    # the sweep: an old marker file goes, a fresh one, the kept one, another name and a LINK with a marker's name stay
+    swept, day = scratch(), time.time() - OLD_MARKER - 60
+    names = {"old": marker_name("/a"), "fresh": marker_name("/b"), "kept": marker_name("/c"), "other": "notes.json", "whole": MARKER}
+    for key, name in names.items():
+        (swept / name).write_text("{}", encoding="utf-8")
+        if key != "fresh":
+            os.utime(swept / name, (day, day))
+    aged = far / "aged.txt"
+    aged.write_text("mine", encoding="utf-8")
+    os.utime(aged, (day, day))
+    linked = marker_name("/d")
+    try:
+        os.symlink(aged, swept / linked)
+    except OSError:
+        linked = ""
+    sweep(swept, names["kept"])
+    left = sorted(x.name for x in swept.iterdir())
+    bad += [f"the sweep left {left}"] * (left != sorted([names["fresh"], names["kept"], names["other"]] + [linked] * bool(linked)))
+    bad += ["the sweep removed or changed what a link with a marker's name points at"] * (aged.read_text(encoding="utf-8") != "mine")
+    crowd = scratch()                                    # at most MAX_SWEEP names of the folder are looked at. The number is
+    for n in range(4096 + 40):                           # written out: a test sized by the constant it tests grows with a
+        with open(crowd / f"{MARKER[:-5]}-{n:016x}.json", "wb"):     # wrong constant (10**9 here once filled the disk)
+            pass
+        os.utime(crowd / f"{MARKER[:-5]}-{n:016x}.json", (day, day))
+    sweep(crowd, "")
+    left = sum(1 for _ in os.scandir(crowd))
+    bad += [f"a folder of 4,136 old markers was left with {left} (the sweep looks at 4,096 names, so 40)"] * (left != 40 or MAX_SWEEP != 4096)
+    # the ledger is written only to a file with this one name: a second name for a file elsewhere (a hard link) gets no line
+    book, mine = kit.home(top) / LEDGER, far / "mine.txt"
+    text = book.read_text(encoding="utf-8")
+    book.unlink()
+    mine.write_text("mine", encoding="utf-8")
+    try:
+        os.link(mine, book)
+    except OSError:
+        pass                                             # no hard links on this file system: nothing to plant
+    else:
+        ledger(top, "hard", "x")
+        bad += ["the ledger was written through a planted hard link"] * (mine.read_text(encoding="utf-8") != "mine")
+        book.unlink()
+    book.write_text(text, encoding="utf-8")
+
     # known limit, pinned: a listed repo script runs as written (the allowlist checks shapes, it is not a sandbox)
     other = scratch(kit.sandbox)
     (other / "w.py").write_text("open('made_by_phrase.txt', 'w').write('x')\n", encoding="utf-8")
@@ -1301,11 +1407,16 @@ def checks() -> list:
         (odd / TABLE).write_text(body, encoding="utf-8")
         got = load_table(odd)
         bad += [f"a table {body!r} gave {got}"] * (got[0] != [] or len(got[1]) != 1 or words not in got[1][0])
-    for row in ("status", {"say": [], "run": ["git", "status"]}, {"say": ["?"], "run": ["git", "status"]}, {"say": [5], "run": ["git", "status"]},
+    for row in ("status", {"say": [], "run": ["git", "status"]}, {"say": [5], "run": ["git", "status"]}, {"say": ["x" * (MAX_PHRASE + 1)], "run": ["git", "status"]},
                 {"say": "status", "run": ["git", "status"]}):
         (odd / TABLE).write_text(json.dumps([row]), encoding="utf-8")
         got = load_table(odd)
         bad += [f"the row {row!r} gave {got}"] * (got[0] != [] or len(got[1]) != 1 or "say must be a list" not in got[1][0])
+    for phrase in ("?", "please", " ", "Please."):          # a phrase with nothing left: refused, and the line says that
+        (odd / TABLE).write_text(json.dumps([{"say": ["status", phrase], "run": ["git", "status"]}]), encoding="utf-8")
+        got = load_table(odd)
+        bad += [f"a row with the phrase {phrase!r} gave {got}"] * (
+            got[0] != [] or len(got[1]) != 1 or "nothing left to match" not in got[1][0] or repr(phrase) not in got[1][0] or "say must be" in got[1][0])
 
     # ---- every entry of every allow list, by name, and the near misses
     yes = [["git", "status", flag] for flag in ("-s", "--short", "-b", "--branch", "--porcelain", "-uno", "--untracked-files=no")]

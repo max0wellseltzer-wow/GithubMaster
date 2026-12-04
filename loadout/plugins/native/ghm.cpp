@@ -18,7 +18,7 @@ int main(int argc, char** argv) {
     if (found == kit::hooks().end() && args[0] != "--from-person") return 0;
     try {
         std::string text((std::istreambuf_iterator<char>(std::cin)), std::istreambuf_iterator<char>());
-        kit::Json ev = text.empty() ? kit::Json::object() : kit::parse(text);
+        kit::Json ev = text.empty() || !kit::utf8_ok(text) ? kit::Json::object() : kit::parse(text);   // not UTF-8: {} (hookkit.py event)
         if (!ev.is_obj()) ev = kit::Json::object();
         if (found == kit::hooks().end()) {               // parity.py's probe: what hookkit.py's prompt() gives
             kit::Json said = kit::Json::object();

@@ -93,6 +93,9 @@ struct Json {
 // so text nested a few hundred thousand deep ended the program with a signal instead of an answer (found 2026-12-04
 // through a CI run on Python 3.14, where json.loads no longer stops at such text by itself).
 const int MAX_NEST = 900;
+// Digits of a whole number json.loads reads: Python's int() refuses a longer one (sys.int_max_str_digits, 4300 as
+// shipped), and the event is then {} there. A number with a fraction or an exponent is a float and has no such bound.
+const size_t MAX_INT_DIGITS = 4300;
 
 struct Reader {
     const std::string& s;
@@ -191,12 +194,53 @@ struct Reader {
         if (s.compare(i, 4, "true") == 0) { v.kind = Json::Bool; v.b = true; i += 4; return v; }
         if (s.compare(i, 5, "false") == 0) { v.kind = Json::Bool; i += 5; return v; }
         if (s.compare(i, 4, "null") == 0) { i += 4; return v; }
-        v.kind = Json::Num;
-        while (i < s.size() && std::string("+-0123456789.eE").find(s[i]) != std::string::npos) v.str += s[i++];
-        if (v.str.empty()) throw 0;
+        v.kind = Json::Num;                  // a number as json.loads reads one, no more and no less (attack round 8: any
+        size_t from = i;                     // run of +-0123456789.eE was taken, so `-`, `01` and `1.` were numbers here
+        auto digits = [&] { size_t at = i; while (i < s.size() && s[i] >= '0' && s[i] <= '9') ++i; return i - at; };
+        if (s.compare(i, 3, "NaN") == 0) { i += 3; v.str = "NaN"; return v; }       // and the three words Python's reader
+        if (s.compare(i, 8, "Infinity") == 0) { i += 8; v.str = "Infinity"; return v; }       // takes beyond the standard
+        if (s.compare(i, 9, "-Infinity") == 0) { i += 9; v.str = "-Infinity"; return v; }
+        if (i < s.size() && s[i] == '-') ++i;
+        if (i < s.size() && s[i] == '0') ++i;                      // a lone 0, or 1-9 and then digits: no leading zero
+        else if (digits() == 0) throw 0;
+        bool whole = true;
+        if (i < s.size() && s[i] == '.') { ++i; whole = false; if (digits() == 0) throw 0; }
+        if (i < s.size() && (s[i] == 'e' || s[i] == 'E')) {
+            ++i; whole = false;
+            if (i < s.size() && (s[i] == '+' || s[i] == '-')) ++i;
+            if (digits() == 0) throw 0;
+        }
+        v.str = s.substr(from, i - from);
+        if (whole && v.str.size() - (v.str[0] == '-') > MAX_INT_DIGITS) throw 0;    // int() of more digits is an error there
         return v;
     }
 };
+
+// True when `text` is UTF-8 as Python's strict decoder reads it: no stray or missing continuation byte, no longer
+// form of a shorter character, no half of a surrogate pair, nothing past U+10FFFF. An event comes in on stdin and
+// Python decodes it before json.loads sees it (in a UTF-8 locale: any other byte is an error there and the event is
+// {}); a state file is decoded the same way by hookkit.load. Bytes that are not UTF-8 were acted on here as they
+// came (attack round 8).
+inline bool utf8_ok(const std::string& text) {
+    size_t i = 0, n = text.size();
+    auto cont = [&](size_t at) { return at < n && (static_cast<unsigned char>(text[at]) & 0xC0) == 0x80; };
+    while (i < n) {
+        unsigned char c = static_cast<unsigned char>(text[i]);
+        if (c < 0x80) { ++i; continue; }
+        unsigned char next = i + 1 < n ? static_cast<unsigned char>(text[i + 1]) : 0;
+        if (c >= 0xC2 && c <= 0xDF) { if (!cont(i + 1)) return false; i += 2; }
+        else if (c >= 0xE0 && c <= 0xEF) {
+            if (!cont(i + 1) || !cont(i + 2) || (c == 0xE0 && next < 0xA0) || (c == 0xED && next > 0x9F)) return false;
+            i += 3;
+        }
+        else if (c >= 0xF0 && c <= 0xF4) {
+            if (!cont(i + 1) || !cont(i + 2) || !cont(i + 3) || (c == 0xF0 && next < 0x90) || (c == 0xF4 && next > 0x8F)) return false;
+            i += 4;
+        }
+        else return false;
+    }
+    return true;
+}
 
 inline Json parse(const std::string& text) {          // json.loads: one value, and nothing but blank space after it
     Reader r(text);
@@ -444,6 +488,7 @@ inline Json load(const fs::path& top, const std::string& name) {
     bool ok = false;
     std::string text = read_file(p, &ok);
     if (!ok) return Json::object();
+    if (!utf8_ok(text)) return Json::object();           // hookkit.load decodes strictly: bytes that are not UTF-8 are no store
     try { Json j = parse(text); return j.is_obj() ? j : Json::object(); } catch (...) { return Json::object(); }   // another kind
 }                                                                                  // of JSON is the default, as in hookkit.load
 

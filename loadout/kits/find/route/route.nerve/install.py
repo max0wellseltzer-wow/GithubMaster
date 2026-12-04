@@ -57,16 +57,20 @@ def install(repo: Path):
     if not (table.exists() or table.is_symlink()):          # a link that points nowhere is not "missing"
         table.write_text(json.dumps(nerve.reflex.DEFAULT, indent=1) + "\n", encoding="utf-8")
     settings_merge.ignore(repo, [nerve.IGNORE], by="route.nerve")
-    built = None if nerve.unfit(repo) else nerve.build(dest)     # where it could never be silent it is not built
-    if nerve.unfit(repo):
-        nerve.BUILD_SAID[0] = nerve.unfit(repo)
+    never = nerve.unfit(repo) or nerve.unsure(repo)          # where it could never be silent it is not built
+    built = None if never else nerve.build(dest)
+    if never:
+        nerve.BUILD_SAID[0] = never
     if built:
         nerve.compile_table(repo, dest)                     # made new: a table that came with a clone proves nothing
     keep = (built.name, nerve.TAB) if built else ()
-    for found in list(dest.iterdir()):                       # what a clone carried under a name the wired line could run (the
-        if found.name.startswith("lace-nerve") and found.name not in keep and (found.is_symlink() or not found.is_dir()):
-            found.unlink(missing_ok=True)                    # program's name on either system), read, or that only looks built
-    wire(repo)
+    for name in (*nerve.PROGRAMS, nerve.TAB, nerve.NEW):     # what a clone carried under a name the wired line could run (the
+        found = dest / name                                  # program's name on either system) or read, or that the build
+        if name not in keep and (found.is_symlink() or (found.exists() and not found.is_dir())):     # writes: its OWN names,
+            found.unlink(missing_ok=True)                    # each WHOLE. (Round 8: every file whose name STARTED lace-nerve
+    wire(repo)                                               # was removed, a person's lace-nerve-guard.sh with them.) Asked by
+                                                             # path, so the file system says what the same name is (LACE-NERVE.EXE
+                                                             # where the case of a letter does not count).
     return built
 
 
@@ -76,19 +80,22 @@ def wire(repo: Path) -> None:
     in the list and a time limit someone tuned are kept, and any later one is removed. A hook whose command only
     mentions the program's name (a wrapper, a second tool) is someone else's and is left as it is (round 7: the
     needle given to settings_merge.unhook was part of the line wired NOW, so every install removed such hooks, reset
-    the limit and moved the hook to the end)."""
+    the limit and moved the hook to the end). A group is removed only when THIS run took its last hook out: a group
+    someone left with no hooks is theirs (round 8: every empty group after the first own hook went, matcher and all)."""
     import nerve
     settings = settings_merge.sound(repo)
     groups, found = settings.get("hooks", {}).get("UserPromptSubmit", []), False
     for group in list(groups):
+        emptied = False
         for hook in list(group.get("hooks", [])):
             if hook.get("command") in (nerve.LINE, *nerve.OLD_LINES):
                 if found:
                     group["hooks"].remove(hook)
+                    emptied = not group["hooks"]
                 else:
                     hook["command"], found = nerve.LINE, True
                     hook.setdefault("timeout", settings_merge.limit("UserPromptSubmit", hook))
-        if found and not group.get("hooks"):
+        if emptied:
             groups.remove(group)
     if found:
         settings_merge.save(Path(repo) / ".claude" / "settings.json", settings)

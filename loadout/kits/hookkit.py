@@ -62,6 +62,10 @@ def nested(value, text="", most: int = MAX_NEST) -> bool:
 
 
 def event() -> dict:
+    """The event on stdin as a dict; {} when it is not JSON, not an object, nested deeper than MAX_NEST, or bytes the
+    machine's setting cannot decode. Read whole: the cost is linear (42 MB of prompt: 3.2 s here, 1.3 s natively),
+    and there is no bound on purpose. A hook that stops reading leaves the rest in the pipe, and what the harness
+    does with a hook that closed its stdin early is not written down anywhere this was checked (2026-12-04)."""
     try:
         text = sys.stdin.read() or "{}"
         got = json.loads(text)
@@ -157,18 +161,29 @@ def own_home(top) -> Path:
 def exclude(top, rel: str) -> None:
     """List rel (a path in the checkout, a folder ending in /) once in the clone's own .git/info/exclude, unless
     git already ignores it. For state a hook keeps in the checkout: no .gitignore line (a change to commit) and no
-    installer needed, so it works run from a plugin, where no installer runs. Nothing where there is no git."""
-    if git(top, "check-ignore", rel).strip():
-        return
-    where = git(top, "rev-parse", "--git-path", "info/exclude").strip()
-    if not where:
-        return
-    path = Path(where) if Path(where).is_absolute() else Path(top) / where
+    installer needed, so it works run from a plugin, where no installer runs. Nothing where there is no git.
+    The list is a file lines are added to, so it is handled as one (settings_merge.append_lines is the same rule for
+    an installer): read as BYTES and kept byte for byte, whatever its encoding (it was read as UTF-8 text, and a
+    list holding `# caf\xe9` in another encoding raised an error run() swallowed on every event; attack round 8);
+    written whole under a new name and moved into place, never where it lies (a second name, a hard link, of a file
+    elsewhere is left as it was); and nothing is added where the name holds a link, a folder, a pipe or more than
+    MAX_STATE bytes. Never raises."""
     try:
+        if git(top, "check-ignore", rel).strip():
+            return
+        where = git(top, "rev-parse", "--git-path", "info/exclude").strip()
+        if not where:
+            return
+        path = Path(where) if Path(where).is_absolute() else Path(top) / where
         path.parent.mkdir(parents=True, exist_ok=True)
-        old = path.read_text(encoding="utf-8") if path.is_file() else ""
-        path.write_text(old + ("\n" if old and not old.endswith("\n") else "") + rel + "\n", encoding="utf-8")
-    except OSError:
+        old = state_bytes(path) if os.path.lexists(path) else b""
+        if old is None:
+            return
+        mode = os.stat(path).st_mode & 0o777 if os.path.lexists(path) else None
+        put(path, old + (b"\n" if old and not old.endswith(b"\n") else b"") + rel.encode("utf-8") + b"\n")
+        if mode is not None:
+            os.chmod(path, mode)                         # the list keeps the mode it had: put() makes a file only its owner reads
+    except (OSError, ValueError):
         pass
 
 
@@ -196,18 +211,20 @@ def state_bytes(path, most: int = MAX_STATE):
     return raw if len(raw) <= most else None
 
 
-def put(path, text: str) -> None:
+def put(path, text) -> None:
     """Write a state file whole: to a new file beside it, then moved into place. Never through a link someone left
-    at the name, never into a pipe, and a reader sees the old file or the new one, not half of either."""
+    at the name, never into a pipe, and a reader sees the old file or the new one, not half of either. `text` is
+    text (written as UTF-8) or bytes (written as they are). Whatever stops it (a full disk, a folder at the name,
+    text that cannot be written as UTF-8), the unfinished file does not stay behind."""
     import tempfile
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, new = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
     try:
-        with os.fdopen(handle, "w", encoding="utf-8") as out:
-            out.write(text)
+        with os.fdopen(handle, "wb") as out:
+            out.write(text if isinstance(text, bytes) else text.encode("utf-8"))
         os.replace(new, path)
-    except OSError:
+    except BaseException:
         try:
             os.unlink(new)
         except OSError:
@@ -589,7 +606,9 @@ def _state_cases(top: Path) -> list:
     bad += ["a folder at a state file's name was read"] * (state_bytes(where) is not None or load(top, ".", {"d": 1}) != {"d": 1})
     if os.path.exists("/dev/null"):           # a device at the name itself (an archive unpacked by root can hold one)
         bad += ["a device was read as a state file"] * (state_bytes("/dev/null") is not None)
-    for depth, read in ((MAX_NEST, True), (MAX_NEST + 1, False), (5_000, False), (100_000, False)):    # the bound is this module's own
+    bad += [f"MAX_NEST is {MAX_NEST}: the cases below, the C++ twin and three pieces' docstrings say 900"] * (MAX_NEST != 900)
+    for depth, read in ((900, True), (901, False), (5_000, False), (100_000, False)):    # the bound is this module's own, and the
+                                                                                         # cases name it as a number (round 8: 901 passed)
         (where / "deep.json").write_text("[" * depth + "]" * depth, encoding="utf-8")             # number, not the interpreter's
         bad += [f"state nested {depth:,} deep: read is {not read}, wanted {read}"] * ((load(top, "deep.json", ["d"]) != ["d"]) != read)
     wide = [{"k": [n]} for n in range(2_000)]         # many brackets and three levels: walked, and read
@@ -635,17 +654,20 @@ def _state_cases(top: Path) -> list:
     bad += ["nested() of a shallow value is not False"] * (nested([[]], most=2) is not False)
     full = Path(tempfile.mkdtemp())
     put(str(full / "named.json"), "[1]")                           # a place given as text
-    (full / "to-named.json").symlink_to(full / "named.json")
-    flags = {name: getattr(os, name) for name in ("O_NOFOLLOW", "O_NONBLOCK")}
-    for name in flags:                                             # Windows has neither flag: played here by taking them away
-        delattr(os, name)
     try:
+        (full / "to-named.json").symlink_to(full / "named.json")
+    except OSError:                                                # no links for this user (Windows without the right)
+        pass
+    flags = {name: getattr(os, name) for name in ("O_NOFOLLOW", "O_NONBLOCK") if hasattr(os, name)}
+    for name in flags:                                             # Windows has neither flag: played here by taking away the
+        delattr(os, name)                                          # ones this system has (the first writing of this case read
+    try:                                                           # os.O_NOFOLLOW itself, and so failed on Windows only)
         bad += [f"with no O_NOFOLLOW a plain state file read {state_bytes(full / 'named.json')!r} and a link to it {state_bytes(full / 'to-named.json')!r}"] * (
-            state_bytes(full / "named.json") != b"[1]" or state_bytes(full / "to-named.json") is not None)
+            state_bytes(full / "named.json") != b"[1]" or (full / "to-named.json").is_symlink() and state_bytes(full / "to-named.json") is not None)
     finally:
         for name, value in flags.items():
             setattr(os, name, value)
-    (full / "to-named.json").unlink()
+    (full / "to-named.json").unlink(missing_ok=True)
     (full / "named.json").unlink()
     (full / "taken.json" / "inside").mkdir(parents=True)            # a folder that is not empty: nothing can be moved onto it
     try:
@@ -656,7 +678,7 @@ def _state_cases(top: Path) -> list:
     bad += [f"put() left its unfinished file behind: {sorted(x.name for x in full.iterdir())}"] * (sorted(x.name for x in full.iterdir()) != ["taken.json"])
     shutil.rmtree(full, ignore_errors=True)
     import io
-    for depth, read in ((MAX_NEST, True), (MAX_NEST + 1, False), (100_000, False)):
+    for depth, read in ((900, True), (901, False), (100_000, False)):
         kept, sys.stdin = sys.stdin, io.StringIO('{"prompt": "hi", "x": ' + "[" * (depth - 1) + "]" * (depth - 1) + "}")
         try:
             got = event()
@@ -693,6 +715,57 @@ def _state_cases(top: Path) -> list:
     return bad + [f"a temporary file was left in the state folder: {left}"] * bool(left)
 
 
+def _exclude_cases() -> list:
+    """exclude(): the clone's own ignore list is a file lines are added to (attack round 8: no case at all)."""
+    bad, top, out = [], sandbox(), Path(tempfile.mkdtemp(prefix="hookkit-"))
+    try:
+        listed = top / ".git" / "info" / "exclude"
+        listed.parent.mkdir(exist_ok=True)
+        listed.write_bytes(b"# caf\xe9 in another encoding\nbuild/")       # not UTF-8, and its last line left open
+        os.chmod(listed, 0o644)
+        exclude(top, ".state/")
+        exclude(top, ".state/")                          # git ignores it now: not added twice
+        bad += [f"exclude() did not keep a list that is not UTF-8 byte for byte and add its line once: {listed.read_bytes()!r}"] * (
+            listed.read_bytes() != b"# caf\xe9 in another encoding\nbuild/\n.state/\n")
+        bad += ["exclude() changed the mode of the list"] * (os.name == "posix" and listed.stat().st_mode & 0o777 != 0o644)
+        bad += [f"exclude() left a file beside the list: {sorted(x.name for x in listed.parent.iterdir())}"] * (
+            [x.name for x in listed.parent.iterdir()] != ["exclude"])
+        listed.unlink()
+        exclude(top, "made/")                            # no list yet: made
+        bad += ["exclude() did not make a list where there was none"] * (not listed.is_file() or listed.read_bytes() != b"made/\n")
+        theirs = out / "theirs.txt"
+        for plant in (os.link, os.symlink):              # a second name of a file elsewhere, then a link to it
+            theirs.write_bytes(b"theirs\n")
+            listed.unlink(missing_ok=True)
+            try:
+                plant(theirs, listed)
+            except (OSError, AttributeError, NotImplementedError):
+                continue
+            exclude(top, "planted/")
+            bad += [f"exclude() wrote into a file outside the checkout through {plant.__name__}"] * (theirs.read_bytes() != b"theirs\n")
+            bad += ["exclude() added to a list that is a link"] * (plant is os.symlink and not listed.is_symlink())
+        listed.unlink(missing_ok=True)
+        listed.mkdir()
+        exclude(top, "folder/")                          # a folder where the list goes: nothing, and no error
+        listed.rmdir()
+        exclude(out, "nowhere/")                         # no git: nothing
+        bad += ["exclude() wrote where there is no git"] * (sorted(x.name for x in out.iterdir()) != ["theirs.txt"])
+        full = out / "enc"
+        full.mkdir()
+        try:
+            put(full / "st.json", "x\ud800")             # text that cannot be written as UTF-8: an error, and nothing left behind
+            bad += ["put() of text that is not UTF-8 said nothing"]
+        except ValueError:
+            pass
+        bad += [f"put() left its unfinished file behind after text it could not write: {sorted(x.name for x in full.iterdir())}"] * bool(list(full.iterdir()))
+        put(full / "raw.bin", b"\xff\x00raw")
+        bad += ["put() did not write bytes as they are"] * ((full / "raw.bin").read_bytes() != b"\xff\x00raw")
+    finally:
+        shutil.rmtree(top, ignore_errors=True)
+        shutil.rmtree(out, ignore_errors=True)
+    return bad
+
+
 def selftest() -> int:
     top = sandbox()
     bad = ["sandbox has no commit"] * (not git(top, "log", "--oneline").strip())
@@ -711,6 +784,13 @@ def selftest() -> int:
     swallowed({"cwd": str(top), "hook_event_name": "Stop"}, ValueError("boom"))
     logged = (home(top) / ERRORS).read_text(encoding="utf-8") if (home(top) / ERRORS).is_file() else ""
     bad += ["a swallowed error was not logged"] * ("ValueError: boom" not in logged or '"Stop"' not in logged)
+    for n in range(60):                                  # the newest 50 are kept: the number written out, both sides of it
+        swallowed({"cwd": str(top), "hook_event_name": "Stop"}, ValueError(f"error {n}"))
+        count = (home(top) / ERRORS).read_text(encoding="utf-8").count("\n")
+        bad += [f"after {n + 2} swallowed errors the file holds {count} lines (the newest 50 are kept)"] * (count != min(n + 2, 50))
+    logged = (home(top) / ERRORS).read_text(encoding="utf-8").splitlines()
+    bad += ["the errors kept are not the newest 50, oldest first"] * ("error 10" not in logged[0] or "error 59" not in logged[-1])
+    bad += _exclude_cases()
     cases = {"cat > a.py <<'EOF'\nx = 1\ny = 2\nEOF": (["a.py"], 2),
              "cat >> 'my file.txt' <<EOF\nhello > world.txt\nEOF": (["my file.txt"], 1),
              "pytest -q 2>&1 | tail -5": ([], 0), "ls > /dev/null": ([], 0), "echo hi >out.txt": (["out.txt"], 1),

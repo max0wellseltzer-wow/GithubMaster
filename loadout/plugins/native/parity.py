@@ -356,6 +356,47 @@ def person(exe: Path) -> list:
             native = None
         if (ours, native) != (want, want):
             bad.append(f"the event {body!r}: python reads the prompt {ours!r}, native {native!r} (exit {done.returncode}), wanted {want!r} from both")
+    # a number is what json.loads reads as one, no more and no less (attack round 8: the native reader took any run of
+    # +-0123456789.eE, and none of Python's three words). "hi" when the event is read, "" when it is not.
+    numbers = {"0": "hi", "-0": "hi", "7": "hi", "-12": "hi", "1.5": "hi", "-0.5e+3": "hi", "1E5": "hi", "1e-2": "hi", "0.0": "hi", "0e0": "hi",
+               "NaN": "hi", "Infinity": "hi", "-Infinity": "hi", "1e999": "hi", "1" * 4300: "hi", "-" + "1" * 4300: "hi", "1." + "0" * 5000: "hi",
+               "1" * 4301: "", "-" + "1" * 4301: "", "-": "", "01": "", "-01": "", "1.": "", ".5": "", "+1": "", "1e": "", "1e+": "", "--1": "",
+               "1.2.3": "", "0x1": "", "1e5.5": "", "0.e1": "", "-.5": "", "1e1.5": "", "00": "", "-": "", "-NaN": "", "+Infinity": "", "nan": "", "Inf": "", "infinity": "", "1 2": "", "": ""}
+    for written, want in numbers.items():
+        body = '{"a": ' + written + ', "prompt": "hi"}'
+        done = subprocess.run([str(exe), "--from-person"], input=body.encode(), capture_output=True)
+        kept, sys.stdin = sys.stdin, io.StringIO(body)
+        try:
+            ours = hookkit.prompt(hookkit.event())
+        finally:
+            sys.stdin = kept
+        try:
+            native = json.loads(done.stdout.decode("utf-8") or '{"person": ""}')["person"] if done.returncode == 0 else None
+        except (ValueError, KeyError, TypeError):
+            native = None
+        if (ours, native) != (want, want):
+            bad.append(f"the number {written[:40]!r} ({len(written)} characters): python reads the prompt {ours!r}, native {native!r}, wanted {want!r} from both")
+    # bytes that are not UTF-8: Python decodes stdin before json.loads sees it, and in a UTF-8 locale that is an error
+    # and the event is {}. The native side is held to that rule on every system; Python is asked the same way.
+    for raw, want in ((b'{"prompt": "\xff"}', ""), (b'{"prompt": "a\xc3"}', ""), (b'{"prompt": "\xc0\xaf"}', ""), (b'{"prompt": "\xed\xa0\x80"}', ""),
+                      (b'{"prompt": "\xf4\x90\x80\x80"}', ""), (b'{"prompt": "\xe0\x80\xaf"}', ""), (b'{"prompt": "hi", "x": "\x80"}', ""),
+                      (b'\xef\xbb\xbf{"prompt": "hi"}', ""), ('{"prompt": "caf\u00e9 \u4e2d \U0001f600"}'.encode("utf-8"), "caf\u00e9 \u4e2d \U0001f600"),
+                      (b'{"prompt": "\xf4\x8f\xbf\xbf"}', "\U0010ffff"), (b'{"prompt": "\xed\x9f\xbf\xee\x80\x80"}', "\ud7ff\ue000")):
+        done = subprocess.run([str(exe), "--from-person"], input=raw, capture_output=True)
+        try:
+            kept, sys.stdin = sys.stdin, io.StringIO(raw.decode("utf-8"))
+            try:
+                ours = hookkit.prompt(hookkit.event())
+            finally:
+                sys.stdin = kept
+        except UnicodeDecodeError:
+            ours = ""
+        try:
+            native = json.loads(done.stdout.decode("utf-8") or '{"person": ""}')["person"] if done.returncode == 0 else None
+        except (ValueError, KeyError, TypeError):
+            native = None
+        if (ours, native) != (want, want):
+            bad.append(f"the bytes {raw!r}: python reads the prompt {ours!r}, native {native!r}, wanted {want!r} from both")
     print(f"{'ok ' if not bad else 'BAD'} {'from_person':24} {len(texts) + len(heavy):3} prompts, the same as hookkit.py's")
     return bad
 
