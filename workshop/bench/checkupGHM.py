@@ -33,7 +33,7 @@ KINDS = ("starts", "guards", "checks", "kits")
 # A skill's evals/ hold the projects an eval seeds and what a run in that sandbox wrote (2026-12-04: 7 faults from
 # loadout/skills): another project's files, not GithubMaster's, so no check here reads them.
 CODE = [p for root in (G, GM / "workshop" / "bench", GM / "workshop" / "vaults") for p in sorted(root.rglob("*.py"))
-        if "skeleton" not in p.parts and "evals" not in p.parts]
+        if "skeleton" not in p.parts and not {"skills", "evals"} <= set(p.parts)]
 def piece_dirs(kind: str) -> list[Path]:
     """A kind's piece folders: `<kind>/<thing>/<piece>`, or one group folder deeper (`kits/<group>/<thing>/<piece>`):
     a folder holding folders named for it (`deny/deny.base`) is a thing folder, and its pieces are those."""
@@ -320,7 +320,7 @@ def windows() -> list:
     listed = subprocess.run(["git", "-C", str(GM), "ls-files", "-z"], capture_output=True, text=True, encoding="utf-8")
     names = listed.stdout.split("\0") if listed.returncode == 0 else [
         p.relative_to(GM).as_posix() for p in GM.rglob("*") if p.is_file() and ".git" not in p.parts]
-    return [f"{name} is {len(name)} characters long; Windows needs {WINDOWS_MAX} or fewer"
+    return [f"{name} is {len(name)} characters long; this repo keeps them to {WINDOWS_MAX} or fewer, so a Windows clone stays under its 260"
             for name in names if len(name) > WINDOWS_MAX]
 
 
