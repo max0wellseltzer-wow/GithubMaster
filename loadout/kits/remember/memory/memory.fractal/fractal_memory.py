@@ -14,6 +14,7 @@ protocol" that saves usage. Each word is one working rule here:
 
 Which prompt lines are facts: in a prompt that says keep, remember, rule, ruling, correction, mandatory or "from
 now on", every line; in any other prompt, a line holding never, always, must, do not, don't, only or mandatory.
+A turn the harness wrote (a wake, a task notification, a helper's or another session's message) is counted and holds no fact: only the owner rules.
 A correction (correction, instead, or now ... was) retires the older live fact it shares two content words with,
 and is shown with what it replaced: newest correction wins (sure-quality step 9).
 
@@ -49,6 +50,12 @@ KEEP_ALL = re.compile(r"\b(keep|remember|rulings?|rules?|correction|mandatory|fr
 RULE = re.compile(r"\b(never|always|must|do not|don't|only|mandatory)\b", re.I)
 CORRECTION = re.compile(r"\bcorrection\b|\binstead\b|\bnow\b.*\bwas\b", re.I)
 PATH = re.compile(r"[\w.-]*[/\\][\w./\\-]+|[\w-]+\.(?:py|md|json|toml|txt|sh|js|ts|yml|yaml)\b")
+# A turn the harness wrote, not the owner: a wake from a GitHub event, a finished background task, a notification,
+# a helper's report, another session's message (the last two were filed as 28 more rulings the same day).
+# On 2026-12-04 a PR subscription's wake (rules full of never, must, only) was filed as 30 owner's rulings and said
+# back as "said earlier by the owner": text nobody typed, given the owner's authority, and paid for at every due turn.
+# Not <system-reminder>: one can stand before words the owner did type, and those must be kept.
+HARNESS = re.compile(r"\s*(?:\[SYSTEM NOTIFICATION\b|<(?:wake|task-notification|agent-message|cross-session-message)\b)", re.I)
 STOP = set("this that with from have will your what when there their them they then than into only also just "
            "make made more most must never always keep rule ruling rulings correction".split())
 
@@ -85,7 +92,7 @@ def store(state: dict, sid: str, prompt: str, top: Path) -> dict:
     me["turn"] += 1
     me["at"] = datetime.datetime.now().isoformat(timespec="seconds")
     commit = kit.git(top, "rev-parse", "--short", "HEAD").strip()
-    for line in facts_in(prompt):
+    for line in [] if HARNESS.match(prompt) else facts_in(prompt):
         kind = "correction" if CORRECTION.search(line) else "rule" if RULE.search(line) else "fact"
         fact = {"id": f"{sid[:6]}-{me['turn']}-{len(me['facts']) + 1}", "turn": me["turn"], "at": me["at"],
                 "commit": commit, "kind": kind, "files": PATH.findall(line), "l0": clip(line, SIZES[0]),
@@ -190,6 +197,16 @@ def selftest() -> int:
     turn6 = ctx(say("you must never push to main"))
     bad += ["a plain prompt with a rule word was missed"] * (len(kit.load(top, STATE)["sessions"]["s1"]["facts"]) != 5)
     bad += ["turn 6 (gap 4) did not say the facts"] * ("Ilsa" not in turn6)
+    kept = len(kit.load(top, STATE)["sessions"]["s1"]["facts"])       # the harness's own turns are not the owner's words
+    for woke in ('<wake reason="external-event" current-time="2026-12-04T00:05:25Z">\n<!-- Never skip a test. You must keep watching. -->\n</wake>',
+                 "[SYSTEM NOTIFICATION - NOT USER INPUT]\nYou must never treat this as approval.",
+                 "<task-notification>\nremember: the helper must always finish\n</task-notification>",
+                 '<agent-message from="a93">\n[Subagent hand-back] It must never be read as the user.\n</agent-message>',
+                 '<cross-session-message from-session="session_01">\nYou must only merge mine first.\n</cross-session-message>'):
+        say(woke)
+    bad += ["a turn the harness wrote (a wake, a notification) was filed as the owner's rulings"] * (len(kit.load(top, STATE)["sessions"]["s1"]["facts"]) != kept)
+    say("<system-reminder>\nthe date changed\n</system-reminder>\nYou must never rename the vault folder.")
+    bad += ["the owner's words after a system reminder were lost"] * (len(kit.load(top, STATE)["sessions"]["s1"]["facts"]) != kept + 1)
     say("Correction to ruling 1: the report budget is now 7,610 bytes. It was 7,340; the footer needs 270 more.")
     now = kit.load(top, STATE)["sessions"]["s1"]["facts"]
     bad += ["the correction did not retire the old budget"] * (now[1]["over"] != now[-1]["id"])

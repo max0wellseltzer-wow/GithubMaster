@@ -85,7 +85,7 @@ def prefix_blocks(body: dict) -> list[tuple[str, object, object]]:
     return out
 
 
-def session_of(body: dict) -> str:
+def session_in_body(body: dict) -> str:
     """The session id the CLI names in metadata.user_id (a JSON string), or ''."""
     try:
         return str(json.loads((body.get("metadata") or {}).get("user_id") or "{}").get("session_id") or "")
@@ -140,7 +140,7 @@ def request_summary(path: str, headers: dict, raw: bytes) -> dict:
     except ValueError as why:
         return {**rec, "error": f"not json: {str(why)[:80]}"}
     tools = body.get("tools") or []
-    session = session_of(body)
+    session = session_in_body(body)
     points = prefix_hashes(body, session)
     holds = [w for w, block, _ in prefix_blocks(body) if session and session in json.dumps(block, ensure_ascii=False)]
     rec.update({
