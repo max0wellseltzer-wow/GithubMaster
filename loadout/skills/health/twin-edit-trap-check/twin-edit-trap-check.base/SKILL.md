@@ -27,7 +27,7 @@ copy that drifted from the source is a fix that never reached the source. This c
 4. Report in this shape:
    ```
    TRAP in <repo>: CLEAN | <n> copies differ
-   differs: <file name>: the copy is <newer | older> than the source (say which, from the diff)
+   differs: <file name>: the copy has <n> lines the source lacks, or lacks <n> the source has (from the diff; a diff does not show which file is newer)
    twice: <names, or none>
    rule: edit the source under loadout/, then apply the stack again so the copy is put back
    ```
