@@ -1,5 +1,6 @@
 {
   "name": "sure-quality",
+  "start_bytes": 2500,
   "for": "The default since 2026-11-29 (Max: \"new preset replaces lean-long as default\"; lean-long itself is kept as it was): lean-long plus five quality lines taken from Max's saving languages (longrun's quote-or-NOT-IN-CONTEXT rule, the only measured one: 0 invented answers in 36; braid's proof words, dead and gate; receipt-cage's checkable claims, as prose, no script; indra's was/now/because; sutra's never-compress list). Max, 2026-11-29: \"the quality of responses to be tripled well keeping usage where it is at or lower\".",
   "pieces": [
     "deny.base",

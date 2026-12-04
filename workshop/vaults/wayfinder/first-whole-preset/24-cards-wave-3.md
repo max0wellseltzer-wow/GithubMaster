@@ -15,7 +15,7 @@ No card in this wave cuts billed tokens by a measured amount against bare. None 
 | 2 | `--armer` kill test replaced | done | benchGHM docstring and ticket 19 (dated line; the 2026-11-24 wording kept) |
 | 3 | Layer contract: price layer built, shared reader | done | `budget.meter` writes `.claude/layers/price.json` (state file kept); `settings_merge.layer(repo, role)` with selftest |
 | 4 | API key for api.anthropic.com, one real count | not done | `ANTHROPIC_API_KEY` is not set in this shell; nothing was run |
-| 5 | start_bytes budgets for `presets/use/` | done, 12 of 12 | measured total plus 20%, rounded to 100; `deep-read` 4,212 (see repairs); presetGHM selftest OK (178 presets) |
+| 5 | start_bytes budgets for `presets/use/` | done, 10 of 10 (2026-12-04; the earlier '12 of 12' was false: none carried the key) | `"start_bytes"` = highest measured +20%, rounded up to 100: deep-read 5,100 (4,242), lean-bone 1,900 (1,515), lean-deep 1,800 (1,459), lean-lang 3,400 (2,814), lean-long 1,900 (1,514), lean-short 1,900 (1,515), lean-skeleton 1,800 (1,497), ship-guarded 1,700 (1,392), solo-recall 1,600 (1,293), sure-quality 2,500 (2,015). `--startgate` is not stable: 7 of 10 presets measured two values about 375 bytes apart across runs (e.g. lean-long 1,139 and 1,514), so each budget uses the high one; cause not found. presetGHM selftest OK (200 presets) |
 
 ## Part B: the 13 cards of wave 3
 State before = from ticket 19 "Built so far" and `22-cards.md`. Piece path or why cut. Receipt = the real-data check run for this card.
@@ -65,7 +65,7 @@ Second: a paid bare run per round for `ledger.control` (about $2 cap), to measur
 This ticket was written on 2026-11-28 against the master of that day. The work was then ported onto a master that had changed a great deal (206 pieces against 128, other presets, a longer usage file). A second pass re-ran the free commands behind this ticket's claims on the ported branch, and a skeptic re-ran each mismatch before it was kept. Where a line below and the text above disagree, the line below is the later reading. Unless a line says FIXED, nothing above was edited.
 
 - Claim: start_bytes budgets for presets/use/: done, 12 of 12
-  Later reading: Change to: 'start_bytes budgets: NOT written. presets/use/ has 10 json files and 0 carry start_bytes; benchGHM.startgate reads the key from the json, so the gate checks nothing yet. Measured figures (deep-read 4,212 etc.) are in the run log only.'
+  Later reading (fixed 2026-12-04, row 5 now true): Change to: 'start_bytes budgets: NOT written. presets/use/ has 10 json files and 0 carry start_bytes; benchGHM.startgate reads the key from the json, so the gate checks nothing yet. Measured figures (deep-read 4,212 etc.) are in the run log only.'
 - Claim: presetGHM selftest OK (178 presets)
   Later reading: Append a dated note: '(178 presets on 2026-11-28, pre-port; 190 on 2026-11-30)'.
 - Claim: trim/tools.unused receipt: ticket 19: 39 to 8 tools, -54%
