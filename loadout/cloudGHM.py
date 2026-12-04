@@ -137,9 +137,10 @@ def cloud_cut(where: Path) -> str:
     rules = settings_merge.piece(settings_merge.find_piece("tools.connectors") / "install.py").CLOUD_UNUSED
     target = Path(where) / ".claude" / "settings.local.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
-    if not isinstance(settings, dict) or not isinstance(settings.setdefault("permissions", {}), dict):
-        raise ValueError(f"{target}: its permissions are not an object; nothing written")
-    have = settings["permissions"].setdefault("deny", [])
+    if not isinstance(settings, dict) or not isinstance(settings.setdefault("permissions", {}), dict) \
+            or not isinstance(settings["permissions"].setdefault("deny", []), list):
+        raise ValueError(f"{target}: the file, its permissions or its deny list is not the kind it must be; nothing written")
+    have = settings["permissions"]["deny"]
     new = [rule for rule in rules if rule not in have]
     have.extend(new)
     if new:
@@ -239,12 +240,13 @@ def selftest() -> int:
         bad += ["a second cloud cut added rules again"] * (again != "0 rules added" or len(deny) != len(set(deny)))
         bad += ["the cloud cut lost what the file held"] * ("Read(.env)" not in deny or kept.get("outputStyle") != "Concise")
         bad += ["the cloud cut wrote a tracked settings.json"] * (repo / ".claude" / "settings.json").exists()
-        local.write_text('{"permissions": []}', encoding="utf-8")       # planted: permissions that are not an object
-        try:
-            cloud_cut(repo)
-            bad.append("permissions that are not an object were written over")
-        except ValueError:
-            bad += ["the refusal changed the file"] * (local.read_text(encoding="utf-8") != '{"permissions": []}')
+        for planted in ('{"permissions": []}', '{"permissions": {"deny": "Read(.env)"}}', '[]'):   # not an object, not a list
+            local.write_text(planted, encoding="utf-8")
+            try:
+                cloud_cut(repo)
+                bad.append(f"a settings file of the wrong kind was written over: {planted}")
+            except ValueError:
+                bad += [f"the refusal changed the file: {planted}"] * (local.read_text(encoding="utf-8") != planted)
         local.unlink()
         cmds = [do for _, do in steps(Path(tmp)) if isinstance(do, list)]
         own = [i for i, c in enumerate(cmds) if c[:3] == ["claude", "plugin", "install"] and c[3] == "caveman@githubmaster"]
