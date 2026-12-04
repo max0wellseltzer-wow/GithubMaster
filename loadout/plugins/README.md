@@ -35,4 +35,7 @@ Rules:
 6. Deleting a plugin's folder and running `build` takes its entry out of `marketplace.json`.
 7. After a build, `python -B loadout/plugins/pluginGHM.py smoke` runs every hook as Claude Code runs a plugin's
    (from here, for a fresh sandbox repo) and fails on a crash or on a file written in GithubMaster instead of the
-   sandbox. A selftest runs where its script lies and cannot see that. About 5 seconds.
+   sandbox. A selftest runs where its script lies and cannot see that. About 7 seconds. Each tool event is sent
+   once per tool the hook's matcher names, on a real file; stdout that starts like JSON must parse and name its own
+   event; a hook over 1 s is named. `--export` runs each fresh public copy instead (a file the export left out shows
+   as a crash); `--native` builds the C++ program first, as a session start does, so its hooks run native.

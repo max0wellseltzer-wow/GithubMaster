@@ -4,7 +4,8 @@
     python loadout/plugins/pluginGHM.py check [plugin]    write nothing; exit 1 if build would change a file
     python loadout/plugins/pluginGHM.py export <plugin> <folder>   a standalone copy for the public directory
     python loadout/plugins/pluginGHM.py from-stack <stack> [--name <plugin>] [--plan]   a stack as a plugin
-    python loadout/plugins/pluginGHM.py smoke [plugin]   every hook run as a plugin runs it, against a sandbox repo
+    python loadout/plugins/pluginGHM.py smoke [plugin] [--export] [--native]   every hook run as a plugin runs it, against
+               a sandbox repo; --export: from a fresh public copy of each; --native: with the C++ program built first
     python loadout/plugins/pluginGHM.py --selftest
 
 A plugin is `loadout/plugins/<plugin>/pieces.txt` (one piece per line, as a stack names it) plus its optional
@@ -551,7 +552,8 @@ def main(argv: list) -> int:
         name = rest[rest.index("--name") + 1] if "--name" in rest[:-1] else None
         return from_stack(argv[1], name, plan="--plan" in rest)
     if argv[:1] == ["smoke"]:
-        return smoke(argv[1] if len(argv) > 1 else None)
+        named = [a for a in argv[1:] if not a.startswith("--")]
+        return smoke(named[0] if named else None, exported="--export" in argv, native="--native" in argv)
     if argv[:1] not in (["build"], ["check"]):
         print(__doc__)
         return 2
@@ -606,8 +608,60 @@ SMOKE_EVENTS = {
     "SubagentStart": {"agent_type": "Explore"}, "PreModelSwitch": {"model": "haiku"}}
 
 
-def smoke_hooks(plugin: str, hooks: dict, say=print) -> list:
-    """Run one plugin's hooks as Claude Code runs them, against a sandbox repo. Returns what went wrong."""
+def smoke_tools(repo: Path) -> dict:
+    """One real call of each tool a matcher names: {tool: (tool_input, tool_response)}, on files in `repo`."""
+    a, b = str(repo / "a.py"), str(repo / "b.py")
+    edit = ({"file_path": a, "old_string": "x = 1", "new_string": "x = 2"}, {"filePath": a, "structuredPatch": []})
+    return {"Bash": ({"command": "ls -la"}, {"stdout": "a.py", "stderr": "", "interrupted": False}),
+            "PowerShell": ({"command": "Get-ChildItem"}, {"stdout": "a.py", "stderr": "", "interrupted": False}),
+            "Edit": edit, "MultiEdit": ({"file_path": a, "edits": [edit[0]]}, edit[1]),
+            "Write": ({"file_path": b, "content": "y = 2\n"}, {"type": "create", "filePath": b}),
+            "NotebookEdit": ({"notebook_path": str(repo / "n.ipynb"), "new_source": "1"}, {}),
+            "Read": ({"file_path": a}, {"type": "text", "file": {"filePath": a, "content": "x = 1\n"}}),
+            "Glob": ({"pattern": "*.py"}, {"filenames": [a], "numFiles": 1}),
+            "Grep": ({"pattern": "x"}, {"filenames": [a], "numFiles": 1})}
+
+
+def smoke_events(event: str, matcher: str | None, repo: Path) -> list:
+    """The events one hook group is run with: for a tool event, one per tool its matcher names (Bash with none);
+    for SessionStart, the first source its matcher names."""
+    base = SMOKE_EVENTS.get(event, {})
+    names = [m for m in re.split(r"\|", matcher or "") if m]
+    if event in ("PreToolUse", "PostToolUse", "PostToolUseFailure"):
+        tools = smoke_tools(repo)
+        out = []
+        for tool in [n for n in names if n in tools] or ["Bash"]:
+            given, answer = tools[tool]
+            ev = {**base, "tool_name": tool, "tool_input": given}
+            ev.update({"tool_response": answer} if event == "PostToolUse" else {})
+            out.append(ev)
+        return out
+    if event == "SessionStart" and names:
+        return [{**base, "source": names[0]}]
+    return [base]
+
+
+def spoke_wrong(event: str, out: str) -> str:
+    """What is wrong with a hook's stdout as Claude Code reads it, or "": JSON that does not parse is dropped
+    without a word, and a hookSpecificOutput naming another event is refused."""
+    text = out.strip()
+    if not text.startswith("{"):
+        return ""
+    try:
+        said = json.loads(text)
+    except ValueError:
+        return "stdout starts like JSON and does not parse: " + text[:80]
+    named = (said.get("hookSpecificOutput") or {}).get("hookEventName") if isinstance(said, dict) else None
+    return f"hookSpecificOutput names {named}, not {event}" if named and named != event else ""
+
+
+SLOW = 1.0         # seconds: a hook this slow is named; it is paid on every event it runs on
+
+
+def smoke_hooks(plugin: str, hooks: dict, say=print, root: Path | None = None, native: bool = False) -> list:
+    """Run one plugin's hooks as Claude Code runs them, against a sandbox repo. Returns what went wrong.
+    `root`: an exported copy to run them from (its every file watched), in place of this repo. `native`: with the
+    C++ program built first, as run.sh --check builds it at a session's start, so its hooks run native."""
     def stamps(root: Path) -> dict:
         return {p: p.stat().st_mtime for p in root.rglob("*") if p.is_file()} if root.is_dir() else {}
 
@@ -625,24 +679,44 @@ def smoke_hooks(plugin: str, hooks: dict, say=print) -> list:
         transcript = repo / ".git" / "smoke.jsonl"
         transcript.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": "hi"}}) + "\n",
                               encoding="utf-8")
-        before, started = {**stamps(LOADOUT), **stamps(git_dir)}, time.time() - 1
-        env = {**os.environ, "CLAUDE_PLUGIN_ROOT": str(ROOT), "CLAUDE_PROJECT_DIR": str(repo), "HOME": str(home),
-               "USERPROFILE": str(home), "GHM_NATIVE": "0"}
+        watched = [Path(root)] if root else [LOADOUT, git_dir]
+        before, started = {k: v for w in watched for k, v in stamps(w).items()}, time.time() - 1
+        env = {**os.environ, "CLAUDE_PLUGIN_ROOT": str(root or ROOT), "CLAUDE_PROJECT_DIR": str(repo), "HOME": str(home),
+               "USERPROFILE": str(home), "GHM_NATIVE": "1" if native else "0", "CLAUDE_PLUGIN_DATA": str(top / "data")}
+        if native:
+            run_sh = Path(root or ROOT) / "loadout" / "plugins" / "run.sh"
+            subprocess.run(["sh", str(run_sh), "--check"], cwd=repo, env=env, capture_output=True, timeout=60)
+            for _ in range(240):        # the build runs in the background, as at a real start
+                if (top / "data" / "native" / "current").is_file():
+                    break
+                time.sleep(0.5)
+            using = subprocess.run(["sh", str(run_sh), "--native"], cwd=repo, env=env, capture_output=True,
+                                   text=True).stdout.strip()
+            if not using:
+                return [f"{plugin}: the native program was not built in 2 minutes; nothing run"]
+            say(f"  native  {using[:150]}")
         for event, groups in hooks.items():
             for group in groups:
                 for hook in group.get("hooks", []):
-                    ev = {"session_id": "smoke", "cwd": str(repo), "hook_event_name": event,
-                          "transcript_path": str(transcript), **SMOKE_EVENTS.get(event, {})}
-                    run = subprocess.run(["bash", "-c", hook["command"]], input=json.dumps(ev), cwd=repo, env=env,
-                                         capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                         timeout=hook.get("timeout", 120))
-                    name = re.findall(r"/([\w.-]+\.(?:py|sh))", hook["command"])
-                    what = f"{plugin} {event} {name[-1] if name else hook['command'][:60]}"
-                    if "Traceback" in run.stderr or run.returncode not in (0, 2):
-                        last = (run.stderr.strip().splitlines() or [""])[-1][:160]
-                        problems.append(f"{what}: exit {run.returncode} {last}")
-        after = {**stamps(LOADOUT), **stamps(git_dir)}
-        problems += [f"{plugin}: a hook wrote {p} in GithubMaster, not in the session's repo"
+                    for given in smoke_events(event, group.get("matcher"), repo):
+                        ev = {"session_id": "smoke", "cwd": str(repo), "hook_event_name": event,
+                              "transcript_path": str(transcript), **given}
+                        began = time.time()
+                        run = subprocess.run(["bash", "-c", hook["command"]], input=json.dumps(ev), cwd=repo,
+                                             env=env, capture_output=True, text=True, encoding="utf-8",
+                                             errors="replace", timeout=hook.get("timeout", 120))
+                        took = time.time() - began
+                        name = re.findall(r"/([\w.-]+\.(?:py|sh))", hook["command"])
+                        what = f"{plugin} {event} {given.get('tool_name', '')} {name[-1] if name else hook['command'][:60]}"
+                        if "Traceback" in run.stderr or run.returncode not in (0, 2):
+                            last = (run.stderr.strip().splitlines() or [""])[-1][:160]
+                            problems.append(f"{what}: exit {run.returncode} {last}")
+                        wrong = spoke_wrong(event, run.stdout)
+                        problems += [f"{what}: {wrong}"] * bool(wrong)
+                        if took > SLOW:
+                            say(f"  slow    {what}: {took:.1f} s")
+        after = {k: v for w in watched for k, v in stamps(w).items()}
+        problems += [f"{plugin}: a hook wrote {p} in {'the export' if root else 'GithubMaster'}, not in the session's repo"
                      for p in sorted(after) if p not in before or after[p] > max(before[p], started)][:10]
     finally:
         shutil.rmtree(top, ignore_errors=True)
@@ -650,12 +724,25 @@ def smoke_hooks(plugin: str, hooks: dict, say=print) -> list:
     return problems
 
 
-def smoke(only: str | None = None, say=print) -> int:
+def smoke(only: str | None = None, say=print, exported: bool = False, native: bool = False) -> int:
+    """Every built plugin's hooks run as a plugin; with `exported`, from a fresh `export` of each, as the public
+    copy runs them, so a file the export left out shows as a crash."""
     problems = []
     for plugin in plugins():
         built = HERE / plugin / "hooks.json"
-        if only in (None, plugin) and built.is_file():
-            problems += smoke_hooks(plugin, json.loads(built.read_text(encoding="utf-8"))["hooks"], say)
+        if only not in (None, plugin) or not built.is_file():
+            continue
+        if not exported:
+            problems += smoke_hooks(plugin, json.loads(built.read_text(encoding="utf-8"))["hooks"], say, native=native)
+            continue
+        dest = Path(tempfile.mkdtemp(prefix=f"export-{plugin}-")) / plugin
+        try:
+            made = export(plugin, dest, say=lambda *_: None)
+            problems += [f"{plugin} export: {m}" for m in made]
+            hooks = json.loads((dest / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+            problems += smoke_hooks(plugin, hooks, say, root=dest, native=native)
+        finally:
+            shutil.rmtree(dest.parent, ignore_errors=True)
     for item in problems:
         say("  " + item)
     say(f"SMOKE FAILED ({len(problems)})" if problems else "SMOKE OK")
@@ -677,6 +764,14 @@ def selftest_smoke() -> list:
         probe.unlink(missing_ok=True)
     bad += [f"a hook exiting 5 was not caught: {found}"] * ("exit 5" not in found)
     bad += [f"a write into loadout/ was not caught: {found}"] * (".smoke-probe in GithubMaster" not in found)
+    bad += ["bad JSON on stdout passed"] * (not spoke_wrong("Stop", '{"decision": '))
+    bad += ["a wrong hookEventName passed"] * (not spoke_wrong("Stop", '{"hookSpecificOutput": {"hookEventName": "PreToolUse"}}'))
+    bad += ["plain text or a right event was refused"] * bool(spoke_wrong("Stop", "hello") or spoke_wrong(
+        "Stop", '{"hookSpecificOutput": {"hookEventName": "Stop"}}'))
+    tools = [e["tool_name"] for e in smoke_events("PreToolUse", "Write|Edit|Nope", Path("/r"))]
+    bad += [f"a matcher's tools were not each sent: {tools}"] * (tools != ["Write", "Edit"])
+    bad += ["a SessionStart matcher's source was not sent"] * (smoke_events("SessionStart", "compact|clear",
+                                                                              Path("/r"))[0]["source"] != "compact")
     return bad
 
 
