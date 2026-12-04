@@ -60,6 +60,21 @@ PIECE = {
     "rebuild.island": [9],        # check: new code joined to the code already there
     "rebuild.judge": [9],         # check: a small model says whether new code redoes an existing job
     "sweep.project": [9],         # check: no new file outside the layout, at the end
+    "chaos.env": [9],             # finds what a command quietly depends on: time zone, locale, cwd
+    "claims.tests": [9],          # 'tests pass' is not said without a test run after the last edit
+    "claims.files": [9],          # "I created x" is not said about a file that does not exist
+    "claims.answers": [9],        # a question the owner asked this turn that no reply touched is sent back
+    "docs.commands": [9],         # a command written in a .md file is run-checked the moment the file is written
+    "review.diff": [9],           # 20 or more lines changed since the last independent review: sent back once for one
+    "sweep.hookfiles": [],        # files hooks write under .claude/ are kept out of git status: housekeeping, not a slot
+    "sweep.pycache": [],          # __pycache__ folders a Python command left are removed: housekeeping, not a slot
+    "conflict.markers": [9],      # no merge-conflict marker left in a tracked file
+    "logs.append": [9],           # an append-only file (a bench log) never loses a line it had at HEAD
+    "golden.snap": [9],           # golden snapshots of a command's output, rechecked before a session ends
+    "mutate.flip": [9],           # finds logic the tests do not check, by flipping operators
+    "tombstone.names": [9],       # warns when a Write recreates a file git history shows was deleted
+    "twice.diff": [9],            # finds nondeterminism: a command run twice, what differs
+    "words.coined": [9],          # terms used on 3+ pages that the README Words table does not define
     # guards/: refusals and hooks on the tools
     "antigram.base": [4],         # a command like a past mistake gets its lesson as context: the repeat turn is not spent
     "breaker.trip": [4],          # refuses a command that failed the same way three times: no wasted turns
@@ -69,6 +84,14 @@ PIECE = {
     "loop.cycle": [4],            # refuses an edit that puts a file back into bytes it held: a loop cut short
     "rebuild.notice": [9],        # tells the owner when code is a rebuild
     "rules.base": [9],            # two guards that cost nothing while nothing is wrong
+    "bigwrite.cap": [],           # refuses a Write over 1 MB or of binary content; a safety, not a slot
+    "dry.switch": [],             # a read-only switch for the checkout; a safety, not a slot
+    "envdump.refuse": [],         # refuses a shell command that would print secrets; a safety, not a slot
+    "mainpush.refuse": [],        # refuses git push to main or master; a safety, not a slot
+    "secrets.write": [],          # refuses a file edit that would put a secret in the repo; a safety, not a slot
+    "undo.edit": [],              # copies a file aside before every Write or Edit: an undo, not a slot
+    "rescue.reflog": [],          # after a command that throws work away, the way back is said: a safety, not a slot
+    "cut.ask": [],                # a cutting edit is refused once, then put to the owner: a safety, not a slot
     # kits/find/: locate and read less
     "fractal.base": [2],          # one small card at every scale: a question costs cards, not files
     "fractal.herdr": [2],         # one subtree out, one card back: a helper reads one subtree
@@ -90,12 +113,25 @@ PIECE = {
     "reads.once": [2],            # a file read again, unchanged, costs a line
     "reads.outline": [2],         # a whole read of a big file is its outline
     "reads.search": [2],          # a Glob or Grep asked again costs a line
+    "coupling.git": [2],          # editing a file names the files that usually change with it
+    "entropy.zlib": [2],          # flags generated, minified and data files a session should not read whole
+    "firstlook.repo": [2],        # one-screen orientation to a repo: find without reading
+    "gravity.fanin": [2],         # ranks code files by how many files import them
+    "guide.why": [2],             # says why a file exists, from git history
+    "guide.whyline": [2],         # says why some lines of a file exist, from git blame
+    "index.sessions": [2],        # a trigram index over kept transcripts: found exactly, not re-read
+    "orphans.unref": [2],         # lists tracked files no other file names
+    "recent.files": [2],          # a new session is shown the files touched last
+    "glossary.compile": [3],      # a short code for each long string tool outputs keep repeating
     # kits/find/recall, route: what a session looked for, what it knew
     "recall.absent": [2],         # what was searched for and not found, so it is not searched again
     "recall.focus": [6],          # memory passages matching the prompt, after a /clear as well
     "recall.ledger": [6],         # what was read and edited, given back after a /clear or compaction
     "recall.situate": [6],        # memory sections that say where they sit
     "recall.sugram": [7],         # terse notes found by meaning: written short, read whole
+    "recall.again": [6, 4],       # a session whose first prompt was answered before is handed that answer
+    "recall.exam": [9],           # WIN, LOSS or TIE for two recall arms from the bench's --paired
+    "route.card": [8],            # a helper's work that outlives its session: a checked patch to the cards
     "route.allowance": [8],       # a helper's allowance: which helper may spend how much
     # kits/limit/budget: the meter, the caps, the cheaper start
     "budget.bill": [12],          # the bill of one finished session, from its transcript
@@ -107,22 +143,39 @@ PIECE = {
     "budget.meter": [12],         # the price of the next turn
     "budget.price": [12],         # a price tag on a task before it starts
     "budget.window": [12],        # the five-hour usage window
+    "budget.startgate": [1],      # fails when a preset's start bytes pass its json budget (bench --startgate)
     # kits/limit/cache
     "cache.handoff": [5, 10],     # a handoff written before the cache is lost, at the size where it would compact
     "cache.keep": [5],            # asks before a model switch throws a warm cache away
     "cache.lint": [5],            # exits 1 when a session's start changes from one start to the next
     "cache.probe": [5],           # how much of a start was read from a cache
+    "cache.edit": [5],            # names the cost to the cache before an edit to a file loaded at every start
+    "cache.freeze": [5],          # a session under way asks before editing a file its prompt prefix is made of
+    "cache.price": [5],           # says what breaking the warm cache costs before /compact, /model or a tool-list change
+    "cache.startfile": [5],       # warns once when an edit rewrites a file loaded at start
+    "cache.tail": [5],            # one UserPromptSubmit place for changing text, best last, so the prefix stays cached
+    "cache.headless": [1, 5],     # `claude -p` without the per-machine prompt sections: a smaller start, the same on every machine
+    "breath.commit": [10],        # after 8 turns with uncommitted changes, told to commit a savepoint
+    "wip.cap": [11],              # too many uncommitted files: no new file is touched
     # kits/limit: deny, goal, plugins, run, skills, subagents, tools
     "deny.base": [],              # rules for what cannot be taken back: a safety, not a slot
     "deny.tools": [1],            # denies the tools a repo never calls: their schemas leave every request
     "goal.line": [11],            # one goal, said once and kept through compaction
+    "agent.lead": [1],            # the main session runs as a lead agent with a short tool list
+    "tools.noskill": [1],         # denies the Skill tool: the skills listing leaves every start
+    "subagents.card": [3, 8],     # a subagent's long reply goes to a file: the parent gets the path and findings
+    "run.hint": [8],              # a one-line lookup is told run.lean's leanp can answer it cheaply
+    "scope.path": [11],           # a prompt `scope: <path>` limits the session's edits to that path
+    "timebox.minutes": [11, 12],  # `timebox: <minutes>` limits a session's time, then every prompt says wrap up
     "plugins.lean": [1],          # switches off plugins a repo has no use for: their skill lists stop loading
     "plugins.on": [],             # switches plugins on; the slot depends on the plugin, see PLUGIN below
+    "plugins.drift": [],          # an edit to a plugin's source says which plugin to rebuild: a setup fault, not a slot
     "run.lean": [8],              # a headless run that starts small: the cheap model does the step
     "skills.base": [1],           # SessionStart hook for skills: the listing is kept small
     "skills.cap": [2],            # a skill's body small enough to read whole
     "skills.forced": [7],         # the forced saving languages' rules, every session
     "skills.harness": [1],        # one harness on a workspace, costing nothing until needed
+    "slow.background": [4],       # a shell command slow here before is sent to the background: no cut-off retry turn
     "skills.lang": [7],           # the saving languages become skills a session can use by name
     "skills.shelf": [1],          # takes skills a repo never uses out of the listing
     "skills.skeleton": [1, 7],    # the Skeleton output style: the long built-in instructions out, five rules in
@@ -139,7 +192,7 @@ PIECE = {
     "compact.probe": [10],        # what a session cannot recall after a compaction or /clear
     "compact.rejected": [6],      # ideas turned down, kept through compaction and /clear
     "compact.seal": [10],         # one line telling the owner to /clear at a mark
-    "compact.window": [10],       # compacts a long conversation near 270,000 tokens
+    "compact.window": [10],       # compacts a long conversation near 288,000 tokens (window 333,000)
     # kits/remember/memory: long-term memory, loaded at start
     "memory.base": [6],           # one dated note per thing remembered
     "memory.changelog": [6],      # a memory file with what is true now and every change
@@ -150,6 +203,7 @@ PIECE = {
     "memory.indra": [6],          # a memory file in indra form, checked by code
     "memory.recipes": [6, 4],     # a task solved here leaves its recipe, given to a like prompt
     "memory.tiers": [1, 6],       # which memory is loaded at every start, and how big
+    "memory.cloud": [6],          # says which memory notes a cloud session would lose: not committed or pushed
     # kits/remember: obsidian, packet, savepoint, shutdown, templates
     "obsidian.base": [6],         # SessionStart: what this vault is for
     "obsidian.base+canvas": [6],  # the repo drawn for Obsidian from the graph
@@ -162,11 +216,24 @@ PIECE = {
     "shutdown.stub": [6],         # the shutdown ritual, run by a hook: the work is written down before leaving
     "shutdown.stub+ask": [6],     # the shutdown ritual plus one question: what is open
     "templates.base": [],         # note templates: a form for notes, not a carried memory
+    "capsule.date": [6],          # a dated note left for a later session, shown on or after its date
+    "decide.log": [6],            # 'decide: <text>' appends a dated line; new sessions see the last five
+    "owner.todo": [6],            # what the session asked the owner to do is kept and shown again in later sessions
+    "memory.fractal": [6, 10],    # the owner's rulings kept at four sizes, said again at spaced turns, given back after a compaction
+    "prompts.log": [6],           # the last 30 prompts kept; the last three are given back after /clear
+    "recipe.bash": [6],           # each shell command that succeeded, kept so a session can be replayed as a script
+    "mirror.agents": [],          # the workspace's rules as a block for other agents' AGENTS.md: a view, not a slot
     # kits/shrink: caveman (writing), rtk and trim (tool output)
     "caveman.core": [7, 5],       # caveman made constant by a hook: the start stays the same, so the cache holds
     "caveman.gate": [7],          # caveman only where a person reads
     "caveman.later": [7],         # caveman once a session is long
     "caveman.sub": [7, 8],        # caveman for helpers: a helper's final report in fragments
+    "cave.hook": [7],             # caveman by hook: terse rule at start, full rules once a session runs long
+    "caveman.steps": [7],         # a prompt that asks how gets numbered literal steps; what only the person can do is marked
+    "caveman.style": [7],         # the Max output style: short, plain, exact, full steps when the reader must act
+    "ansi.strip": [3],            # shell output without color codes and progress-bar rewrites
+    "json.skeleton": [3],         # a big JSON output as its skeleton: keys, types, lengths
+    "trace.frames": [3],          # a Python traceback with its own frames whole, library frames counted
     "rtk.base": [3],              # a shell command's output shortened by a PreToolUse hook
     "trim.blob": [3],             # unreadable lines reach the session as a tag and a path
     "trim.checkline": [7],        # a check line for a compressed note
@@ -185,12 +252,38 @@ PIECE = {
     "ledger.cite": [9],           # a number that names its row says what the row says
     "ledger.record": [9],         # the ledger of runs: a test run and what was decided from it
     "ledger.warm": [12],          # did every arm start equally warm (a bench check)
+    "ledger.run": [9],            # one command appends a run and its decision to config/ledger.md
+    "ledger.control": [9],        # the bench verdict with a STALE or fresh mark on the control
+    "ledger.refs": [9],           # reruns each exam sheet's reference solution (bench --refs)
+    "ledger.armer": [9],          # a saver's hook acts on planted waste and stays quiet on none (bench --armer)
     "lift.changed": [9],          # the tests of what changed pass
     "lift.decider": [9],          # the cheapest falsifying test named before a change, run before the reply ends
     "stop.decider": [4, 9],       # when the checks just passed, say once that the work may be done
     "tests.autotest": [9],        # a hook that runs the tests of what changed
     "tests.prefetch": [4],        # failing lines and their files handed over at start: no turns spent finding them
     "tests.syntax": [4, 9],       # an unparsable file is said at once, in the same turn
+    "tests.lastfail": [4],        # the tests that failed last run handed over at start: no turns spent finding them
+    "tests.flaky": [4],           # a failed test run is run once more: a flaky failure is not chased for turns
+    "tests.near": [4],            # a Python file read names its tests once: no turns spent finding them
+    "deep.check": [9],            # at a stop, the tests of changed Python files run twice and against flipped operators
+    "guide.steps": [4],           # a how-to prompt is told to answer in exact numbered steps: no back-and-forth
+    "guide.terms": [4],           # README-defined words are explained when a prompt uses them: no question turn
+    "situations.router": [4],     # the one short harness that fits each prompt, given once
+    "watch.mood": [4],            # when the owner sounds frustrated, the session stops, restates and changes approach
+    "watch.since": [6],           # a new session is told which commits arrived since the last one ended
+    "watch.todos": [6],           # a new session is told which TODO lines the last 10 commits added
+    "watch.reverts": [6],         # what was tried and backed out, on demand
+    "watch.age": [],              # code age on demand: a report for the owner, no hook
+    "watch.authors": [],          # who knows what on demand: a report for the owner, no hook
+    "watch.churn": [],            # hotspot report on demand: a report for the owner, no hook
+    "watch.retro": [],            # weekly retro on demand: a report for the owner, no hook
+    "watch.rhythm": [],           # commit rhythm on demand: a report for the owner, no hook
+    "watch.timeline": [],         # commit timeline on demand: a report for the owner, no hook
+    "watch.selfmood": [4],        # a session that keeps apologizing is sent back once to change approach
+    "watch.swallowed": [],        # names at start the hooks whose errors hookkit swallowed: a report, no slot
+    "watch.ci": [4],              # at start, why CI failed on this commit, in one line: no turns spent finding it
+    "watch.merge": [9],           # can the owner merge now: 7 checks by code before the session says it is ready
+    "watch.silence": [],          # a session silent to the owner for 5 minutes is told to say what it is doing: talk, not a slot
 }
 
 # environment variables and settings keys a preset sets -> slots
@@ -214,6 +307,7 @@ SETTINGS = {
     "autoMemoryEnabled": [6],
     "awaySummaryEnabled": [12],
     "skillListingBudgetFraction": [1],
+    "skillListingMaxDescChars": [1],
 }
 # a plugin switched on (`--on`) fills the slot its job is; switched off fills nothing
 PLUGIN = {

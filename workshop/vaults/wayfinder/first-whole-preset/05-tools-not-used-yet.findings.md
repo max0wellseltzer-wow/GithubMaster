@@ -64,7 +64,10 @@ Also seen, not ranked: **jCodeMunch MCP** (symbol retrieval; own figure 99.6% ag
 listing says free for personal use only, and one PyPI version page is marked quarantined [S]);
 **Gemini CLI** as a free large-context reader (free sign-in tiers reported ended 2026-06-18, moved to
 Antigravity CLI [S], geminicli.com/docs/resources/quota-and-pricing); **API context editing**
-`clear_tool_uses_20250919` (API only; clearing invalidates the cached prefix [S],
+`clear_tool_uses_20250919` (reachable from Claude Code itself: it sends it when `CLAUDE_CODE_EXTRA_BODY` in the shell
+environment or in a `--settings` file names it, not from a project settings.json `env`; seen live 2026-11-24,
+CLI 2.1.331, haiku, one run, 8,541 tokens cleared, research note r18 findings 14-16 in the session scratchpad;
+an undocumented door, a lead only; clearing invalidates the cached prefix [S],
 platform.claude.com/docs/en/build-with-claude/context-editing); Claude Code's own microcompact (clears old
 tool results, no model call; only reverse-engineered descriptions found, settings UNVERIFIED [S]).
 

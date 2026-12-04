@@ -37,7 +37,7 @@ def usage_file_rows(path: Path = USAGE) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
-def runs_of(rows: list[dict]) -> list[list[dict]]:
+def phase_runs(rows: list[dict]) -> list[list[dict]]:
     """A run is a list of rows in phase order, starting at phase 1. A row whose phase does not go up starts a new run:
     the bench split one session into two processes (their timestamps are one second apart)."""
     ordered = sorted(rows, key=lambda r: (r["t"], r.get("phase") or 0))
@@ -86,7 +86,7 @@ def table(rows: list[dict], bench) -> tuple[list[str], dict]:
     for r in on_sheet:
         if r.get("model") == model:
             by_arm[r["arm"]].append(r)
-    arms = {arm: runs_of(v) for arm, v in by_arm.items()}
+    arms = {arm: phase_runs(v) for arm, v in by_arm.items()}
     base_runs = arms.get(BASE, [])
     base_costs = [run_cost(run) for run in base_runs]
     base_med = statistics.median(base_costs) if base_costs else None
@@ -164,11 +164,11 @@ def selftest() -> int:
         return {"arm": "a", "phase": phase, "t": t, "cost_list_usd": cost, "verdict": verdict}
 
     one = [row(p, "2026-11-25T05:00:00", 0.1) for p in range(1, 11)]
-    check("ten phases in order make one run", len(runs_of(one)) == 1)
+    check("ten phases in order make one run", len(phase_runs(one)) == 1)
     two = [row(p, "2026-11-25T05:00:00", 0.1) for p in range(1, 3)] + [row(p, "2026-11-25T05:00:01", 0.1) for p in range(3, 11)]
-    check("a session split after phase 2 into a second process joins into one run", len(runs_of(two)) == 1)
+    check("a session split after phase 2 into a second process joins into one run", len(phase_runs(two)) == 1)
     twice = one + [row(p, "2026-11-25T06:00:00", 0.1) for p in range(1, 11)]
-    check("a second pass from phase 1 is a second run", len(runs_of(twice)) == 2)
+    check("a second pass from phase 1 is a second run", len(phase_runs(twice)) == 2)
     check("run cost is the sum of its rows", abs(run_cost(one) - 1.0) < 1e-9)
     check("a run with one wrong row is not right", not run_right(one[:9] + [row(10, "2026-11-25T05:00:00", 0.1, "WRONG")]))
     check("the sheet is the one the most x22 rows ran on",

@@ -152,8 +152,9 @@ def replace(response: dict, text: str) -> dict:
 # Text the harness delivers as a prompt that no person typed: a background task's notice, a GitHub wake, a helper
 # agent's report, a system reminder. Until 2026-12-03 every prompt hook read them as the owner's words: memory filed
 # commit messages as "said earlier by the owner", and a task notice was answered as "instructions asked".
-MACHINE_TAGS = ("task-notification", "wake", "agent-message", "system-reminder", "webhook-payload")
-MACHINE_HEADS = ("[SYSTEM NOTIFICATION", "[Subagent hand-back]")
+MACHINE_TAGS = ("task-notification", "wake", "agent-message", "system-reminder", "webhook-payload",
+                "cross-session-message", "other-session")    # another session's words are not this person's
+MACHINE_HEADS = ("[SYSTEM NOTIFICATION", "[Subagent hand-back]", "[MESSAGE FROM NON-USER SOURCE")
 SPACE = " \t\r\n\f\v"          # the native port's set: str.lstrip() alone would also take U+00A0 and others
 
 

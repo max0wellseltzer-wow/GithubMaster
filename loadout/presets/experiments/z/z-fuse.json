@@ -1,6 +1,6 @@
 {
   "name": "z-fuse",
-  "for": "Experiment 2026-11-28: lean-bone (best measured base) plus every s22 saver that is not a subagent piece. Question: do the s22 savers stack on the bone? An experiment, not for use.",
+  "for": "Experiment 2026-11-28: lean-bone (best measured base, as it was when this preset was made) plus every s22 saver that is not a subagent piece. Question: do the s22 savers stack on the bone? An experiment, not for use.",
   "pieces": [
     "deny.base",
     "tools.lean",

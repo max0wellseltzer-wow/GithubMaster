@@ -1,6 +1,7 @@
 {
   "name": "solo-recall",
   "for": "One session, one repo, everyday work. The cheapest whole setup: cards before files, filtered shell output, capped reads.",
+  "start_bytes": 1600,
   "pieces": [
     "deny.base",
     "deny.tools",

@@ -41,14 +41,14 @@ def rank(part: dict) -> tuple:
     return 1, 0
 
 
-def settings_of(repo: Path) -> tuple:
+def briefs_settings(repo: Path) -> tuple:
     target = repo / ".claude" / "settings.json"
     return target, json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
 
 
 def install(repo: Path, budget: int = 0) -> dict:
     repo = Path(repo).resolve()
-    target, settings = settings_of(repo)
+    target, settings = briefs_settings(repo)
     parts_file = repo / ".claude" / "briefs.json"
     held = json.loads(parts_file.read_text(encoding="utf-8")) if parts_file.is_file() else {"budget": 9000, "parts": []}
     seen = {(p["command"], p.get("matcher", "")) for p in held["parts"]}
@@ -76,7 +76,7 @@ def undo(repo: Path) -> int:
     parts_file = repo / ".claude" / "briefs.json"
     held = json.loads(parts_file.read_text(encoding="utf-8")) if parts_file.is_file() else {"parts": []}
     settings_merge.unhook(repo, f".claude/hooks/{SCRIPT}")
-    target, settings = settings_of(repo)
+    target, settings = briefs_settings(repo)
     settings.setdefault("hooks", {}).setdefault("SessionStart", []).extend(
         {**({"matcher": p["matcher"]} if p.get("matcher") else {}),
          "hooks": [{"type": "command", "command": p["command"], **({"timeout": p["timeout"]} if p.get("timeout") else {})}]}
@@ -106,7 +106,7 @@ def selftest() -> int:
                                                  {"matcher": "compact", "hooks": [{"type": "command", "command": run("after")}]}]})
     install(repo)
     install(repo)
-    _, settings = settings_of(repo)
+    _, settings = briefs_settings(repo)
     starts = settings["hooks"].get("SessionStart", [])
     held = json.loads((repo / ".claude" / "briefs.json").read_text(encoding="utf-8"))
     bad += ["SessionStart does not hold the runner alone"] * (len(starts) != 1 or SCRIPT not in json.dumps(starts))
@@ -136,11 +136,11 @@ def selftest() -> int:
     install(repo, budget=300)
     small = start("startup", "s3")
     bad += ["a hook added after the install was not folded in by a second run"] * (
-        len(settings_of(repo)[1]["hooks"]["SessionStart"]) != 1)
+        len(briefs_settings(repo)[1]["hooks"]["SessionStart"]) != 1)
     bad += ["the part over the budget was not left out whole and named"] * ("B" * 400 in small or "big" not in small)
     bad += ["the parts under the budget were dropped with it"] * ("CARD stable" not in small or "PACKET two" not in small)
     back = undo(repo)
-    starts = settings_of(repo)[1]["hooks"]["SessionStart"]
+    starts = briefs_settings(repo)[1]["hooks"]["SessionStart"]
     bad += ["--undo did not put every folded hook back"] * (back != 4 or len(starts) != 4 or SCRIPT in json.dumps(starts)
                                                              or (repo / ".claude" / "briefs.json").exists())
     for item in bad:

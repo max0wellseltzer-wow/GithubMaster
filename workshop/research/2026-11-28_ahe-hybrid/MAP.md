@@ -54,7 +54,7 @@ not put into anything until he says so).
 | retention rate, net = flips - regressions | none | **built** |
 | "regressions first, protect stable passes" | `checkup proof()`: STACKS.md has no ✗; INCIDENTS.md has no OPEN | **built**: diff lists REGRESSED first, stable passes as "protect" |
 | `evolution_history.md`, `task_history.json`: memory of what was tried | `TESTS.md` (indra memory of tests), `ledger.py decide` "was ... until ... because" | **built**: `changes.txt` plus `show` |
-| best-ever snapshot | `presets/use/` vs `experiments/`; `blessGHM` receipts | **built** (half): `show` prints a receipt line for an EFFECTIVE bet that a blessing can cite. open: `blessGHM` checks that the receipt really reads EFFECTIVE |
+| best-ever snapshot | `presets/use/` vs `experiments/`; `blessGHM` receipts | **built**: `show` prints a receipt only for an EFFECTIVE bet that also held on its `--transfer` sheet; `blessGHM` fails a blessing whose `chg-N` receipt does not hold (`receipt_holds`) |
 | stop at target pass rate / max iterations | an exam is run by hand, one at a time | not needed: Max runs each loop |
 | best-of-N variants in git worktrees with strategy hints | arms `<preset>~<piece>`; `benchGHM --worktree` | here; open: a bet across 2 variants |
 | explore agent (reads source and web once, at iteration 1) | `workshop/research/`, `wayfinder/` notes, the cards | here (done by people and sessions, not a tool) |
@@ -68,7 +68,7 @@ not put into anything until he says so).
 | don't reverse-engineer tests from traces | hidden `tests`; "no weak nonapplicable tests" (practices) | here |
 | don't touch the LLM config: broad, untraceable regressions | `.claude/settings.json` deny list protects config | here; a bet at `--level setting` is allowed but named |
 | don't delete the original rules | `dupes` / `island` checks; owner-only `config/checks.txt` | here |
-| no held-out split during evolution; transfer test after | several sheets per question family (wide, long, resume, cloud) | open: settle on one sheet, check the same arm on a second sheet before blessing |
+| no held-out split during evolution; transfer test after | several sheets per question family (wide, long, resume, cloud) | **built**: `bet --transfer <sheet>`; the receipt waits until the arm is benched there under both versions with no regression |
 
 ## 4. What GithubMaster gives back to AHE (the other half of the hybrid)
 
@@ -81,11 +81,13 @@ not put into anything until he says so).
 | append-only records, generated pages never hand-edited | AHE rewrites `iteration_scores` on resume | **built**: `changes.txt` append-only |
 | "rolling back is Max's decision" | AHE's agent rolls back itself | **built**: settle advises, never acts |
 
-## 5. Open, in the order they would pay
+## 5. The four Max approved (2026-11-28), and what is left
 
-1. `blessGHM`: accept a `changes.txt chg-N EFFECTIVE` receipt and check it against the file (receipts are prose today).
-2. Incidents as a sheet: give `--incidents` replays rows with `pieces_sha`, so a guard edit can be bet on and settled
-   the way an exam piece is (guards are the pieces most likely to regress silently).
-3. Transfer before blessing: settle a bet on a second sheet of the same family before it counts as a receipt.
-4. A digest per failed question (AHE's Agent Debugger), only after `--why` proves too thin: it costs tokens.
-5. Wire `evolveGHM.py --selftest` into `config/checks.txt`: Max's file; the bench's `--selftests` already runs it.
+| # | item | status |
+|---|---|---|
+| 1 | blessGHM checks a `changes.txt chg-N` receipt | **built**: `false_receipts()`; a false one prints `FALSE RECEIPT` and exits 1. Prose receipts unchecked |
+| 2 | incidents as a sheet | **built**: `benchGHM --incidents` writes a usage row per replay (arm `incidents:<where>`, sheet `incidents.txt`, sha `incident_sha`, q = the id column in INCIDENTS.md); `bet` on an `incidents:` arm uses that sha. INCIDENTS.md is regenerated only by the next real replay |
+| 3 | transfer before blessing | **built**: see section 3 |
+| 4 | evolveGHM in `config/checks.txt` | **not done by a session**: the file is Max's. `evolveGHM.py audit` (locks intact, ids once) is ready for it |
+
+Still open: a digest per failed question (AHE's Agent Debugger), only after `--why` proves too thin: it costs tokens.

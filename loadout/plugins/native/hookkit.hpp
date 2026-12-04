@@ -245,9 +245,10 @@ inline std::string command(const Json& ev) { return ev["tool_input"]["command"].
 // hookkit.py's from_person: a machine-delivered prompt (task notice, GitHub wake, helper's report, system reminder)
 // is no person's words, and its blocks are taken out of a person's prompt.
 inline std::string from_person(std::string text) {
-    static const char* heads[] = {"[SYSTEM NOTIFICATION", "[Subagent hand-back]"};
+    static const char* heads[] = {"[SYSTEM NOTIFICATION", "[Subagent hand-back]", "[MESSAGE FROM NON-USER SOURCE"};
     static const std::string space = " \t\r\n\f\v";
-    static const char* tags[] = {"task-notification", "wake", "agent-message", "system-reminder", "webhook-payload"};
+    static const char* tags[] = {"task-notification", "wake", "agent-message", "system-reminder", "webhook-payload",
+                                  "cross-session-message", "other-session"};
     size_t lead = text.find_first_not_of(space);
     for (const char* h : heads)
         if (lead != std::string::npos && text.compare(lead, std::char_traits<char>::length(h), h) == 0) return "";

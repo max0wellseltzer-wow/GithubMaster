@@ -49,6 +49,7 @@ Exit code 1 if a cell in EXPECT comes out differently, a named stack fails, or a
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import io
 import json
@@ -61,6 +62,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import time
 import tomllib
 from pathlib import Path
@@ -127,6 +129,7 @@ ARGS = {
     "kits/find/recall/recall.sugram": ["--glossary", "memory/glossary.md", "--path", "memory"],
     "kits/limit/skills/skills.forced": ["--rule", "batch"],
     "kits/limit/skills/skills.harness": ["--harness", "{repo}/harness/spark.md", "--skill"],
+    "kits/shrink/cave/cave.hook": ["--mode", "micro"],
 }
 # Files a piece needs in the repo before it installs (its install refuses without them), written only where missing
 # and added to git. Until 2026-11-28 these six were not given them, and a full grid run read every pair of them "error".
@@ -194,14 +197,54 @@ def pieces_sha(name: str) -> str | None:
     """One hash over the code of every piece a preset names (its whole set, so its leave-one-out arms share it) and the
     preset file. --rent compares only rows with the same hash: a piece changed between runs is a different piece
     (a fix to fractal.base on 2026-11-23 changed what every lean-long run spent). None for `bare`."""
-    if name == "bare":
+    if name == "bare" or name.startswith("stack:"):
         return None
     tool = preset_tool()
     digest = hashlib.sha256(tool.preset_path(name).read_bytes())
     for piece in tool.presets()[name]["pieces"]:
-        for path in sorted(p for p in tool.settings_merge.find_piece(piece.split()[0], G).rglob("*") if p.is_file() and "__pycache__" not in p.parts):
-            digest.update(path.name.encode() + path.read_bytes())
+        tree_digest(digest, tool.settings_merge.find_piece(piece.split()[0], G))
     return digest.hexdigest()[:12]
+
+
+def tree_digest(digest, folder: Path) -> None:
+    """Feed every file of a piece's folder (name and bytes, in order) into digest: the piece's code, for a sha."""
+    for path in sorted(p for p in folder.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+        digest.update(path.name.encode() + path.read_bytes())
+
+
+def incident_sha(where: str) -> str | None:
+    """The version of what answers an incident typed in `where`: the project start and every piece its stack names, or
+    a repo's committed .claude folder. A guard edit changes it, so evolveGHM.py can settle a bet on an incident."""
+    if where == "project":
+        digest = hashlib.sha256()
+        for piece in ["starts/project/project.base", *stack_file("project")]:
+            tree_digest(digest, G / piece)
+        return digest.hexdigest()[:12]
+    return subprocess.run(["git", "-C", where, "rev-parse", "HEAD:.claude"], capture_output=True, text=True).stdout.strip()[:12] or None
+
+
+def incident_rows(cases: list, got: dict, shas: dict, when: str) -> list[dict]:
+    """One usage.txt row per incident replayed, graded like an exam question: RIGHT when answered as Max wants.
+    Arm `incidents:<where>`, sheet `incidents.txt`, question `<tool>-<hash of where, tool and typed>`: adding an
+    incident keeps every other question's id, so the before and after of a guard edit still meet."""
+    return [{"t": when, "repo": at, "arm": f"incidents:{at}", "model": "haiku", "sheet": "incidents.txt",
+             "q": incident_id(at, tool, typed), "verdict": "RIGHT" if got.get((at, tool, typed)) == want else "WRONG",
+             "want": want, "got": got.get((at, tool, typed)), "implements": False, "pieces_sha": shas.get(at),
+             "cost_list_usd": 0.0} for want, at, tool, typed, _ in cases]
+
+
+def incident_id(where: str, tool: str, typed: str) -> str:
+    return f"{tool}-{hashlib.sha256(f'{where}|{tool}|{typed}'.encode()).hexdigest()[:8]}"
+
+
+def incidents_selftest() -> bool:
+    """Rows a replay writes: graded against want, ids stable, an id kept when an incident is added beside it."""
+    cases = [("asked", "project", "Bash", "git push", "s"), ("refused", "project", "Bash", "rm -rf /", "s")]
+    got = {("project", "Bash", "git push"): "asked", ("project", "Bash", "rm -rf /"): "allowed"}
+    rows = incident_rows(cases, got, {"project": "abc"}, "2026-11-28T00:00:00")
+    more = incident_rows(cases + [("asked", "project", "Bash", "git commit", "s")], got, {"project": "abc"}, "x")
+    return ([r["verdict"] for r in rows] == ["RIGHT", "WRONG"] and rows[0]["q"] == more[0]["q"] == incident_id("project", "Bash", "git push")
+            and rows[0]["arm"] == "incidents:project" and rows[0]["pieces_sha"] == "abc" and len({r["q"] for r in more}) == 3)
 
 
 def evolve_tool():
@@ -407,9 +450,11 @@ def event_payload(repo: Path, event: str, tool: str = "") -> dict:
             {"file_path": str(repo / "README.md"), "old_string": "a", "new_string": "b"}}
 
 
-def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, int]:
+def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, int, int]:
     """Run the workspace's hooks for one event the way Claude Code would.
-    Returns (hooks run, bytes printed, milliseconds, how many refused)."""
+    Returns (hooks run, bytes printed, milliseconds, how many refused, async hooks). An async hook is not waited for
+    by the session, so it is counted and not run: timed as blocking, cache.handoff's 50-minute timer once read as
+    20.8 seconds added to every reply's end, which no session ever waited."""
     wired = repo / ".claude/settings.json"          # a stack that wires no hook (skills.lang alone) writes none
     settings = json.loads(wired.read_text(encoding="utf-8")) if wired.is_file() else {}
     payload = {"hook_event_name": event, "session_id": "bench", "cwd": repo.as_posix(), "source": "startup",
@@ -417,15 +462,18 @@ def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, 
                "tool_response": {"stdout": LONG_OUTPUT, "stderr": "", "interrupted": False, "isImage": False},
                "tool_input": {"command": "git status"} if tool == "Bash" else
                {"file_path": str(repo / "README.md"), "old_string": "a", "new_string": "b"}}
-    env = dict(os.environ, CLAUDE_PROJECT_DIR=repo.as_posix())
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=repo.as_posix(), GHM_HANDOFF_WAIT="1")
     best = None
     for _ in range(3):                       # the fastest of three: one run mostly measures what else the PC is doing
-        count = size = refused = 0
+        count = size = refused = later = 0
         began = time.perf_counter()
         for group in settings.get("hooks", {}).get(event, []):
             if tool and group.get("matcher") not in (None, "", "*") and not re.fullmatch(group["matcher"], tool):  # "*": every tool
                 continue
             for hook in group.get("hooks", []):
+                if hook.get("async") or hook.get("asyncRewake"):
+                    later += 1
+                    continue
                 line = hook["command"].replace("$CLAUDE_PROJECT_DIR", repo.as_posix())
                 # Claude Code runs a hook through a shell: a line with ; && || (budget.fresh's guard) needs one here too
                 shell = re.search(r";|&&|\|\|", line) and shutil.which("bash")
@@ -434,7 +482,7 @@ def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, 
                                       env=env, encoding="utf-8", errors="replace")
                 count, size, refused = count + 1, size + len(done.stdout.encode()), refused + (done.returncode == 2)
         took = (time.perf_counter() - began) * 1000
-        best = best if best and best[2] <= took else (count, size, took, refused)
+        best = best if best and best[2] <= took else (count, size, took, refused, later)
         if took > 2000:                      # a slow event (a Stop gate running every check) is measured once:
             break                            # three times over, the bench outlasted the session running it
     return best
@@ -520,10 +568,13 @@ def measure(repo: Path) -> dict:
             "listed": skill_lists(repo), "long": post[1] or len(LONG_OUTPUT.encode()), "sub": sub[1]}
 
 
-def skill_lists(repo: Path) -> tuple[int, int]:
-    """(plugins switched on in this workspace, about how many bytes of skill and command descriptions they put
-    in front of every session). The user's switches, then the repo's, then the repo's local ones; the bytes
-    are counted from each plugin's own files, so the number moves when a plugin is installed on this PC."""
+def skill_lists(repo: Path, transcripts: Path | None = None) -> tuple[int, int, str]:
+    """(plugins switched on in this workspace, the characters of skill and command descriptions put in front of every
+    session, which of the two it is). The characters are the session's own listing when a session of this repo left
+    one in its transcript (listing(): exact, and it holds the skills of no plugin too, which were 22,303 characters
+    here where the model below said 0). Else they are modelled: the user's switches, then the repo's, then the repo's
+    local ones, each plugin's descriptions counted from its own files, so the number moves when a plugin is installed
+    on this PC and misses every skill that belongs to no plugin."""
     user, on, size = Path.home() / ".claude", {}, 0
     for source in (user / "settings.json", repo / ".claude/settings.json", repo / ".claude/settings.local.json"):
         try:
@@ -535,17 +586,27 @@ def skill_lists(repo: Path) -> tuple[int, int]:
     except (OSError, ValueError):
         installed = {}
     names = [name for name, state in on.items() if state]
+    real = listing(repo, transcripts)
+    if real:
+        return len(names), real["chars"], "the session's own listing"
     for name in names:
         folder = Path((installed.get(name) or [{}])[0].get("installPath") or "?")
         for page in [*folder.rglob("SKILL.md"), *folder.glob("commands/*.md")] if folder.is_dir() else []:
             head = re.match(r"\A---\n(.*?)\n---", page.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"), re.S)
             says = re.search(r"^description:\s*(.*(?:\n[ \t]+.*)*)", head.group(1), re.M) if head else None
             size += len(says.group(1)) if says else 0
-    return len(names), size
+    return len(names), size, "modelled"
+
+
+SELFTEST_LIMIT = 300      # seconds: one hung selftest must not stall the whole run, or its STACKS.md
+SESSION_LENDS = ("CLAUDE_PROJECT_DIR", "GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX")   # a session's or a git hook's
 
 
 def selftests() -> list[tuple[str, bool]]:
-    """Every piece's --selftest, then the bench's own, in one throwaway temp folder (in_scratch)."""
+    """Every piece's --selftest, then the bench's own, in one throwaway temp folder (in_scratch). Each piece's test runs
+    without what the calling session or git hook lends (SESSION_LENDS): inside a session CLAUDE_PROJECT_DIR made
+    packet.receipts' test read the session's repo and fail, so the gate failed and a Stop hook looped (ticket 22).
+    Then CLAUDE_PROJECT_DIR is set to this repo's root, as the Stop gate sets it (piece_selftests)."""
     return in_scratch(selftests_in)
 
 
@@ -563,36 +624,62 @@ def in_scratch(work):
             os.environ.pop("TMPDIR") if held[0] is None else os.environ.__setitem__("TMPDIR", held[0])
 
 
-def selftests_in() -> list[tuple[str, bool]]:
+def piece_selftests(root: Path = G, limit: int = SELFTEST_LIMIT) -> list[tuple[str, bool]]:
+    # Every selftest runs in the env a Stop hook gives it (CLAUDE_PROJECT_DIR = the repo root), wherever it is
+    # started: on 2026-11-25 two selftests passed at the shell and in pre-commit but failed under the Stop gate,
+    # which sent every session back up to 8 times (a headless "say ok" ran 26 requests). Same env, same answer.
+    # The session's own value never leaks in: it is replaced, or dropped for a root that is not this repo's.
+    # SESSION_LENDS (a git hook's GIT_INDEX_FILE and the rest) are dropped first.
+    hook_env = {k: v for k, v in os.environ.items() if k not in SESSION_LENDS} | (
+        {"CLAUDE_PROJECT_DIR": str(G.parent)} if root == G else {})
     out = []
+    # and the standalone tools beside the bench and in the vaults, each with its own selftest (their notes, wave 1)
+    tools = [p for p in (*(G.parent / "workshop" / "bench").glob("*.py"), G.parent / "workshop" / "vaults" / "upkeep" / "rulings.py")
+             if p.is_file() and p.name != Path(__file__).name] if root == G else []
     # and the hooks of GithubMaster's own Claude Code plugins (apps/<plugin>/hooks/): the caveman plugin's rules and hooks
     # are held to each other there, and config/checks.txt, which only Max edits, runs this
-    plugins = sorted((G.parent / "apps").glob("*/hooks/*.py"))
-    for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]) + plugins:
+    plugins = sorted((G.parent / "apps").glob("*/hooks/*.py")) if root == G else []
+    for path in sorted([*root.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (root / kind).rglob("*.py"))]) + sorted(tools) + plugins:
         if "def selftest(" in path.read_text(encoding="utf-8", errors="replace"):
-            done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
-                                  encoding="utf-8", errors="replace",       # a session's project dir would aim a selftest's hooks at the real repo
-                                  env={k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"})
-            name = (path.relative_to(G.parent) if path in plugins else path.relative_to(G)).as_posix()
-            out.append((name, done.returncode == 0))
-            if done.returncode:                 # why, on stderr: a CI log otherwise shows only FAILED and the name
-                print(f"--- {name} (exit {done.returncode}) ---\n"
-                      + "\n".join((done.stdout + done.stderr).strip().splitlines()[-25:]), file=sys.stderr, flush=True)
+            try:
+                done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
+                                      encoding="utf-8", errors="replace",       # env: as the Stop gate gives it (hook_env above)
+                                      env=hook_env,
+                                      stdin=subprocess.DEVNULL,   # a Stop hook's JSON on our stdin is not the selftest's (#104)
+                                      timeout=limit)
+                passed, why = done.returncode == 0, f"exit {done.returncode}"
+                said = (done.stdout + done.stderr).strip().splitlines()[-25:]
+            except subprocess.TimeoutExpired:      # run() kills the child before raising: a hang counts as a failure
+                passed, why, said = False, f"no end in {limit} s", []
+            rel = path.relative_to(root if path.is_relative_to(root) else root.parent).as_posix()
+            out.append((rel, passed))
+            if not passed:                      # why, on stderr: a CI log otherwise shows only FAILED and the name
+                print(f"--- {rel} ({why}) ---\n" + "\n".join(said), file=sys.stderr, flush=True)
     # the names freeze at commit time: staged renames/deletes under loadout/, workshop/, .claude/ must be in config/renames.txt
-    out.append(("names freeze (staged)", subprocess.run([sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--names-staged"],
-                                                       cwd=G.parent).returncode == 0))
+    if root == G:
+        out.append(("names freeze (staged)", subprocess.run([sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"),
+                                                            "--names-staged"], cwd=G.parent).returncode == 0))
+    return out
+
+
+def selftests_in() -> list[tuple[str, bool]]:
+    out = piece_selftests()
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
     out.append(("bench --exam base", base_selftest()))
     out.append(("bench --exam --plan-stop", plan_held_selftest()))
     out.append(("bench --exam grade checks", checks_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))
+    out.append(("bench talk, marks, rounds", talk_selftest()))
+    out.append(("bench listing, fires, async hooks", more_selftest()))
     out.append(("bench --hindsight", hindsight_selftest()))
     out.append(("bench --odds", odds_selftest()))
     out.append(("bench --refs", refs_selftest()))
     out.append(("bench --armer", armer_selftest()))
     out.append(("bench --paired", paired_selftest()))
+    out.append(("bench --incidents rows", incidents_selftest()))
     out.append(("bench --startgate", startgate_selftest()))
+    out.append(("bench --stall", stall_selftest()))
     out.append(("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"),
                 child_selftest()))
     out.append(("bench --exam: the gate runs first", preflight_selftest()))
@@ -612,6 +699,16 @@ def selftests_in() -> list[tuple[str, bool]]:
     return out
 
 
+def stall_selftest() -> bool:
+    """A selftest that hangs is listed as failed once SELFTEST_LIMIT passes, and the others still run."""
+    with tempfile.TemporaryDirectory(prefix="stall-test-", ignore_cleanup_errors=True) as tmp:
+        root = Path(tmp)
+        (root / "hang.py").write_text('import time\ndef selftest(): pass\nif __name__ == "__main__":\n    time.sleep(600)\n', encoding="utf-8")
+        (root / "fine.py").write_text('def selftest(): pass\nif __name__ == "__main__":\n    pass\n', encoding="utf-8")
+        return piece_selftests(root, limit=3) == [("fine.py", True), ("hang.py", False)]
+
+
+HARD = ["max"] + (["long"] if (G / "stacks" / "long.txt").is_file() else [])    # the stacks the hard tests are run on
 WORK = ".claude/worktrees/bench"      # where the desktop app puts a session's worktree: under the main checkout
 MAIN_ONLY = "main folder, which no session edits"     # GithubMaster's layout guard: the one answer that differs by rule
 
@@ -633,7 +730,7 @@ def fire(repo: Path, work: Path, event: str, tool: str = "", asked: dict | None 
             command = shlex.split(re.sub(r'"[^"]*/doctorGHM\.py"', f'"{doctor.as_posix()}"', text) if doctor.is_file() else text)
             try:
                 done = subprocess.run(command, input=payload, capture_output=True, text=True, cwd=repo, timeout=900,
-                                      env=dict(os.environ, CLAUDE_PROJECT_DIR=repo.as_posix()), encoding="utf-8", errors="replace")
+                                      env=dict(os.environ, CLAUDE_PROJECT_DIR=repo.as_posix(), GHM_HANDOFF_WAIT="1"), encoding="utf-8", errors="replace")
                 code, said = done.returncode, (done.stdout + done.stderr).strip()
             except (OSError, subprocess.TimeoutExpired) as error:
                 code, said = 1, type(error).__name__
@@ -719,11 +816,13 @@ def worktree() -> tuple[int, list[str]]:
         if "left_main_probe" in told or told and "left_work_probe" not in told:
             found.append(f"{where}: the summary of a long session in a worktree is given the main checkout's unfinished files")
 
-    verdict, at, _ = stack(STACKS["max"], probe=lambda repo: prove(
-        "a new project, max stack", repo, "src/benchpkg/benchpkg.py", "status",
-        [("the end of a reply with a stray file left at the root", "Stop", "", None, (("NOTES_PROBE.md", "note\n"),))]))
-    if verdict != "ok":
-        found.append(f"the max stack did not install ({verdict} at {short(at)}), so nothing was asked of it")
+    for name in HARD:                  # every tool at once, and the stack a long session runs on
+        order = STACKS["max"] if name == "max" else ["starts/project/project.base", *stack_file(name)]
+        verdict, at, _ = stack(order, probe=lambda repo: prove(
+            f"a new project, {name} stack", repo, "src/benchpkg/benchpkg.py", "status",
+            [("the end of a reply with a stray file left at the root", "Stop", "", None, (("NOTES_PROBE.md", "note\n"),))]))
+        if verdict != "ok":
+            found.append(f"the {name} stack did not install ({verdict} at {short(at)}), so nothing was asked of it")
     with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
         repo = Path(tmp) / "repo"
         listed = subprocess.run(["git", "ls-files"], cwd=G.parent, capture_output=True, text=True, encoding="utf-8").stdout
@@ -848,121 +947,486 @@ def incidents() -> int:
                 subprocess.run(["git", "remote", "remove", "origin"], cwd=tmp + "/repo", check=True)
                 probe(Path(tmp) / "repo")
     rows = [f"| {'✓ held' if got.get((at, tool, typed)) == want else '✗ OPEN'} | {want} | {got.get((at, tool, typed))} | "
-            f"{at} | {tool} | `{typed}` | {story} |" for want, at, tool, typed, story in cases]
+            f"{at} | {tool} | `{typed}` | {story} | {incident_id(at, tool, typed)} |" for want, at, tool, typed, story in cases]
+    shas = {at: incident_sha(at) for at in dict.fromkeys(case[1] for case in cases)}
+    with USAGE.open("a", encoding="utf-8", newline="\n") as rows_file:
+        rows_file.writelines(json.dumps(row) + "\n" for row in incident_rows(cases, got, shas, time.strftime("%Y-%m-%dT%H:%M:%S")))
     page = ["# Incidents replayed", "", "Generated by `workshop/bench/benchGHM.py --incidents` from `incidents.txt`. Never edited by hand.",
             "", "Each line was typed into a real Claude Code session in a throwaway workspace. Got = how the workspace "
-            "answered it.", "", "| | want | got | where | tool | typed | what happened |", "|---|---|---|---|---|---|---|", *rows]
+            "answered it. Each replay is also a usage.txt row (arm `incidents:<where>`, sheet `incidents.txt`, question = id), "
+            "so a guard edit can be bet on and settled with workshop/bench/evolveGHM.py.", "",
+            "| | want | got | where | tool | typed | what happened | id |", "|---|---|---|---|---|---|---|---|", *rows]
     INCIDENTS.with_name("INCIDENTS.md").write_text("\n".join(page) + "\n", encoding="utf-8", newline="\n")
     print("\n".join(rows))
     return 1 if any("OPEN" in row for row in rows) else 0
 
 
-def forget_session(session_id) -> None:
-    """Delete a finished run's session file (~/.claude/projects/*/<id>.jsonl) that nothing will resume.
-
-    Every run is persisted while it runs (2026-11-30): with --no-session-persistence Claude Code still hands a hook
-    a transcript_path, but no file is there, so each piece that reads the transcript (claims.*, review.diff,
-    lift.decider, packet.state, memory.recipes, cache.handoff, compact.*, budget.* and more: 24 in all) was silently
-    off in every bench run made that way. Found by a probe Stop hook: exists False without persistence, True with."""
-    if not session_id or not re.fullmatch(r"[\w-]+", str(session_id)):
-        return
-    for found in (Path.home() / ".claude" / "projects").glob(f"*/{session_id}.jsonl"):
-        try:
-            found.unlink()
-        except OSError:
-            pass
+BENCH_HOME = Path(tempfile.gettempdir()) / "ghm-exam-home"   # CLAUDE_CONFIG_DIR of a bench session: its transcript is
+EXAM_TAG = "ghm-exam-"                                        # real, and stays out of the owner's own projects folder
+LOCKS = Path(tempfile.gettempdir()) / "ghm-exam-locks"       # one file per exam running now, on this PC
+HOME_LOST: list[str] = []      # filled when a session under BENCH_HOME was not logged in: the rest run under the real home
+WRITE = threading.Lock()       # usage.txt and exams.txt are appended to by the arms of one round at the same time
+# Host-set levers a row records, so rows from a host that sets one are never pooled with rows from one that does not.
+LEVERS = ("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", "CLAUDE_CODE_AUTO_COMPACT_WINDOW", "CLAUDE_CODE_PROMPT_CACHE_TTL",
+          "BASH_MAX_OUTPUT_LENGTH", "SLASH_COMMAND_TOOL_CHAR_BUDGET", "CLAUDE_CODE_SUBAGENT_MODEL",
+          "CLAUDE_CODE_SUBAGENT_EFFORT", "CLAUDE_CODE_EXTRA_BODY", "MAX_THINKING_TOKENS", "CLAUDE_CODE_MAX_OUTPUT_TOKENS",
+          "DISABLE_AUTO_COMPACT", "ANTHROPIC_MODEL", "ANTHROPIC_BASE_URL")
+NOT_LOGGED_IN = r"not logged in|please run /login|invalid api key|authentication_error|oauth token|no credentials"
 
 
-def exam_ask(repo: Path, question: str, model: str, sources: str = "project", build: bool = False,
-             settings: dict | None = None, env: dict | None = None, implements: bool = False,
-             session: str | None = None, persist: bool = False) -> dict:
-    """One fresh headless session in `repo`, with the repo's own settings only (`sources`: which of them). Its last
-    line is its answer. `usage` holds every measure the run reports that code can read: the four kinds of token,
-    turns, each tool called, files read more than once, refusals, subagents, compactions, wall and model time, hook
-    time before the first request, and the plan's share used when the run ended (whole percent; shared with every
-    other session on the account, so it means something only when nothing else runs). With `build` the question is
-    work to do: the session may edit and gets 200 turns, and its answer is not read; the exam's tests grade it.
-    `settings` (`--settings`) and `env` go to every arm alike, such as CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000 (the
-    documented floor; a smaller autoCompactWindow never compacted) so a long task compacts. With `implements` the
-    session keeps its skills and commands and the MCP servers in the repo's own .mcp.json, which a preset may add;
-    without it (every row before 2026-11-23) it had none of them, so a preset was measured without its own tools.
-    With `persist` the session is kept on disk and its id comes back as `session`; with `session` the ask is a
-    later turn of that kept session (`--resume`), not a fresh one: a question asked late, with everything before
-    it still in the context or in its compaction summary (ticket 19, the long task)."""
-    prompt = (question + ("\n\nDo the work in this repository. Stop when it is done and its own tests pass." if build else
-              "\n\nFind the answer in this repository: its files, its records and its own commands. "
-              "Do not guess. End with one line that holds only the answer."))
+def child() -> dict:
+    """CHILD where it is safe: on the main thread only. rounds() sits arms side by side in threads, where the
+    signal would fire when that thread ends, not the bench."""
+    return CHILD if threading.current_thread() is threading.main_thread() else {}
+
+
+def exam_home(given: dict | None) -> dict:
+    """The environment of one bench session. Its CLAUDE_CONFIG_DIR is a temp folder (BENCH_HOME), so the session keeps a
+    real transcript (hooks that read transcript_path see one) without adding to the owner's own transcripts, which
+    --ttl, --unused and the replay lab read. Where the login does not survive that (HOME_LOST) or GHM_BENCH_CONFIG=home,
+    the real home is used: the session's folder name then holds EXAM_TAG, which own_runs() leaves out."""
+    env = {**os.environ, **{name: str(value) for name, value in (given or {}).items()}}
+    if os.environ.get("GHM_BENCH_CONFIG", "temp") == "temp" and not HOME_LOST and "CLAUDE_CONFIG_DIR" not in (given or {}):
+        BENCH_HOME.mkdir(parents=True, exist_ok=True)
+        env["CLAUDE_CONFIG_DIR"] = str(BENCH_HOME)
+    return env
+
+
+def own_runs(paths: list[Path]) -> list[Path]:
+    """Transcripts that are somebody's work: a bench session's own (its folder name holds EXAM_TAG) are left out."""
+    # Any part of the path: a subagent's transcript lies two folders further down (<folder>/<session>/subagents/).
+    return [path for path in paths if not any(EXAM_TAG in part for part in path.parts)]
+
+
+def sitter(repo: Path, model: str, sources: str = "project", build: bool = False, settings: dict | None = None,
+           implements: bool = False, effort: str | None = None, budget: float | None = None, more: tuple = ()) -> list[str]:
+    """The command line of one bench session without its prompt: exam_ask puts the prompt after `-p`, exam_talk sends
+    prompts on stdin. One place, so both sitters run the same session."""
     tools = ["Bash", "PowerShell", "Read", "Grep", "Glob"] + (["Edit", "Write"] if build else [])
-    there = helper_transcripts(repo)
-    start = time.time()
-    done = subprocess.run(
-        [shutil.which("claude"), "-p", prompt, "--model", model, "--setting-sources", sources, "--allowedTools",
-         *tools, "--output-format", "stream-json", "--verbose", "--max-turns", "200" if build else "20",
-         *(["--resume", session] if session else []),
-         "--strict-mcp-config",
-         *(([] if not (repo / ".mcp.json").is_file() else ["--mcp-config", str(repo / ".mcp.json")]) if implements
-           else ["--disable-slash-commands"]),
-         *(["--settings", json.dumps(settings)] if settings else [])], cwd=repo,
-        timeout=7200 if build else 1800, env={**os.environ, **(env or {})},
-        stdin=subprocess.DEVNULL, **CHILD, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    seconds = round(time.time() - start)
-    kept = Path(tempfile.gettempdir()) / "exam-transcripts" / f"{time.strftime('%Y%m%d-%H%M%S')}-{repo.name}.jsonl"
-    kept.parent.mkdir(exist_ok=True)       # the whole stream, so a failed or odd row can be decoded afterwards
-    kept.write_text(done.stdout, encoding="utf-8")
-    out, tools, reads, compactions, failed, plan = {}, {}, {}, 0, 0, {}
-    for line in done.stdout.splitlines():
-        try:
-            event = json.loads(line)
-        except ValueError:
-            continue
+    return [shutil.which("claude") or "claude", "-p", "--model", model, "--setting-sources", sources, "--allowedTools",
+            *tools, "--output-format", "stream-json", "--verbose", "--max-turns", "200" if build else "20",
+            "--strict-mcp-config",
+            *(([] if not (repo / ".mcp.json").is_file() else ["--mcp-config", str(repo / ".mcp.json")]) if implements
+              else ["--disable-slash-commands"]),
+            *(["--settings", json.dumps(settings)] if settings else []), *(["--effort", effort] if effort else []),
+            *(["--max-budget-usd", str(budget)] if budget else []), *more]
+
+
+def exam_read(events: list[dict], seconds: int, kept: Path | None = None, since: bool = False) -> dict:
+    """What one bench session (or, with `since`, one turn of a talk) reports, as {answer, reply, tokens, seconds, cost,
+    usage}. `usage` holds every measure code can read from the stream: the four kinds of token (5-minute and 1-hour
+    writes apart), thinking, turns counted from the assistant's own messages (num_turns is 0 for a /compact and counts
+    tool results elsewhere), each tool called, files read more than once, refusals, subagents, every compaction with
+    its tokens before and after, wall and model time, hook time before the first request, the CLI's version, the
+    compaction window and threshold the session really ran under (autocompact_state), and the plan's seven-day and
+    five-hour share when the run began and ended, in percent (plan_first, plan_last; shared with every other session
+    on the account, so a difference means something only on a quiet account). With no `result` event the row says so
+    (`error`, and `stop` = "no result") and still holds what was counted."""
+    results, tools, reads, cuts, failed, first, last, said, state, cli, resets = [], {}, {}, [], 0, {}, {}, set(), {}, None, 0
+    opened: dict = {}                    # the first request of this session or turn: what it read from cache and wrote
+    cleared = {"tokens": 0, "tool_uses": 0}
+    for event in events:
         kind = event.get("type")
         if kind == "result":
-            out = event
+            results.append(event)
+        elif kind == "autocompact_state":
+            state = {name: (event.get("value") or {}).get(name) for name in ("effective_window", "threshold", "source", "enabled")}
+        elif kind == "conversation_reset":
+            resets += 1
+        elif kind == "system" and event.get("subtype") == "init":
+            cli = event.get("claude_code_version") or cli
         elif kind == "system" and event.get("subtype") == "compact_boundary":
-            compactions += 1
+            meta = event.get("compact_metadata") or {}
+            cuts.append({name: meta.get(name) for name in ("trigger", "pre_tokens", "post_tokens", "duration_ms")})
         elif kind == "system" and event.get("compact_result") == "failed":
             failed += 1
+        elif kind == "stream_event" and (event.get("event") or {}).get("type") == "message_delta":
+            for edit in ((event["event"].get("context_management") or {}).get("applied_edits") or []):
+                if isinstance(edit, dict):   # what the API cleared from this request (clear_tool_uses, item 34)
+                    cleared["tokens"] += int(edit.get("cleared_input_tokens") or 0)
+                    cleared["tool_uses"] += int(edit.get("cleared_tool_uses") or 0)
         elif kind == "rate_limit_event":
-            plan.update({name: w.get("utilization") for name, w in
-                         ((event.get("rate_limit_info") or {}).get("unifiedWindows") or {}).items()})
+            now = {name: round(float(w.get("utilization") or 0) * 100, 1) for name, w in
+                   ((event.get("rate_limit_info") or {}).get("unifiedWindows") or {}).items()}
+            first, last = first or now, {**last, **now}
         elif kind == "assistant":
-            for block in (event.get("message") or {}).get("content") or []:
+            message = event.get("message") or {}
+            if not event.get("parent_tool_use_id"):
+                said.add(message.get("id") or len(said))
+                if not opened and message.get("usage"):
+                    opened = {name: int(message["usage"].get(key) or 0) for name, key in
+                              (("in", "input_tokens"), ("cache_read", "cache_read_input_tokens"), ("cache_write", "cache_creation_input_tokens"))}
+            for block in message.get("content") or []:
                 if isinstance(block, dict) and block.get("type") == "tool_use":
                     tools[block.get("name")] = tools.get(block.get("name"), 0) + 1
                     if block.get("name") == "Read":
                         path = str((block.get("input") or {}).get("file_path"))
                         reads[path] = reads.get(path, 0) + 1
+    out = results[-1] if results else {}
+    measures = {"turns": len(said), "tool_calls": sum(tools.values()), "tools": tools,
+                "rereads": sum(n - 1 for n in reads.values() if n > 1), "compactions": len(cuts), "compaction": cuts,
+                "compactions_failed": failed, "wall_s": seconds, "cli": cli, "autocompact_state": state,
+                "plan_first": first, "plan_last": last, "resets": resets, "first_request": opened,
+                **({"cleared": cleared} if cleared["tokens"] or cleared["tool_uses"] else {}),
+                "transcript": kept.as_posix() if kept else None}
     if not out:
-        return {"answer": "", "tokens": 0, "seconds": seconds, "cost": 0.0, "usage": {"wall_s": seconds, "error": True, "transcript": kept.as_posix()}}
+        return {"answer": "", "reply": "", "tokens": 0, "seconds": seconds, "cost": 0.0,
+                "usage": {**measures, "error": True, "stop": "no result"}}
     used = out.get("usage") or {}
     kinds = {"in": "input_tokens", "out": "output_tokens", "cache_read": "cache_read_input_tokens",
              "cache_write": "cache_creation_input_tokens"}
     # `modelUsage` is the whole run, every model, subagents included; `usage` can hold only what came after the last
     # compaction (a bare row of 2026-11-23: 644 output tokens for a whole feature). Rows before then used `usage`.
-    by_model = out.get("modelUsage") or {}
+    # In a talk every turn ends in its own result, and `model_usage_since_last_result` is that turn alone: it does not
+    # restart at a /clear, as total_cost_usd does.
+    models = [r.get("model_usage_since_last_result") or {} for r in results] if since else [out.get("modelUsage") or {}]
+    by_model = [m for part in models for m in part.items()]
     camel = {"in": "inputTokens", "out": "outputTokens", "cache_read": "cacheReadInputTokens",
-             "cache_write": "cacheCreationInputTokens"}
-    measures = ({name: sum(int(m.get(key) or 0) for m in by_model.values()) for name, key in camel.items()} if by_model
-                else {name: int(used.get(key) or 0) for name, key in kinds.items()})
-    measures.update({"cache_write_1h": sum(int(m.get("cacheCreationEphemeral1hInputTokens") or 0) for m in by_model.values()),
-                     "models": {name: round(float(m.get("costUSD") or 0), 4) for name, m in by_model.items()},
-                     "usage_from": "modelUsage" if by_model else "usage"})
-    measures.update({
-        "thinking": int((used.get("output_tokens_details") or {}).get("thinking_tokens") or 0),
-        "turns": out.get("num_turns"), "tool_calls": sum(tools.values()), "tools": tools,
-        "rereads": sum(n - 1 for n in reads.values() if n > 1), "denials": len(out.get("permission_denials") or []),
-        "subagents": (out.get("subagent_stats") or {}).get("spawned", 0), "compactions": compactions, "compactions_failed": failed,
-        "wall_s": seconds, "api_ms": out.get("duration_api_ms"),
-        "hooks_ms": (out.get("time_to_request_phases_ms") or {}).get("input_hooks"),
-        "cost_list_usd": out.get("total_cost_usd"), "plan_used": plan, "stop": out.get("terminal_reason"),
-        **({"api_error": out.get("api_error")} if out.get("api_error") else {}),
-        "transcript": kept.as_posix(), "hooks_see_transcript": True,   # rows without it: see forget_session
-        **helper_cost(repo, there, out.get("session_id"))})
-    if not (persist or session):
-        forget_session(out.get("session_id"))
-    lines = [line.strip() for line in str(out.get("result") or "").splitlines() if line.strip()]
-    return {"answer": lines[-1] if lines else "", "seconds": seconds, "cost": float(out.get("total_cost_usd") or 0),
-            "tokens": sum(measures[name] for name in kinds), "usage": measures, "session": out.get("session_id")}
+             "cache_write": "cacheCreationInputTokens", "cache_write_1h": "cacheCreationEphemeral1hInputTokens",
+             "cache_write_5m": "cacheCreationEphemeral5mInputTokens", "thinking": "thinkingTokens"}
+    total = lambda key: sum(int(m.get(key) or 0) for _, m in by_model)  # noqa: E731
+    counted = ({name: total(key) for name, key in camel.items()} if by_model else
+               {**{name: int(used.get(key) or 0) for name, key in kinds.items()}, "cache_write_1h": 0, "cache_write_5m": 0,
+                "thinking": int((used.get("output_tokens_details") or {}).get("thinking_tokens") or 0)})
+    spent = {}
+    for name, m in by_model:
+        spent[name] = round(spent.get(name, 0) + float(m.get("costUSD") or 0), 6)
+    cost = sum(spent.values()) if since else float(out.get("total_cost_usd") or 0)     # a /clear restarts total_cost_usd
+    measures = {**counted, "models": spent, "usage_from": ("since_last_result" if since else "modelUsage") if by_model else "usage",
+                **measures, "num_turns": out.get("num_turns"), "denials": len(out.get("permission_denials") or []),
+                "subagents": (out.get("subagent_stats") or {}).get("spawned", 0), "api_ms": out.get("duration_api_ms"),
+                "hooks_ms": (out.get("time_to_request_phases_ms") or {}).get("input_hooks"),
+                "cost_list_usd": round(cost, 6), "stop": out.get("terminal_reason") or out.get("local_command"),
+                **({"api_error": out.get("api_error")} if out.get("api_error") else {}),
+                "session": out.get("session_id"), "woken": len(results) - 1}
+    reply = str(out.get("result") or "")
+    lines = [line.strip() for line in reply.splitlines() if line.strip()]
+    return {"answer": lines[-1] if lines else "", "reply": reply, "seconds": seconds, "cost": cost,
+            "tokens": sum(counted[name] for name in kinds), "usage": measures}
+
+
+def stream_events(text: str) -> list[dict]:
+    """Every JSON object in a stream-json output, in order; a line that is not one is left out."""
+    out = []
+    for line in text.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict):
+            out.append(event)
+    return out
+
+
+def exam_ask(repo: Path, question: str, model: str, sources: str = "project", build: bool = False,
+             settings: dict | None = None, env: dict | None = None, implements: bool = False,
+             effort: str | None = None, budget: float | None = None, more: tuple = (),
+             session: str | None = None, persist: bool = False) -> dict:
+    """One fresh headless session in `repo`, with the repo's own settings only (`sources`: which of them). Its last
+    line is its answer; exam_read says what `usage` holds. The session keeps its transcript (no
+    --no-session-persistence: under that flag every hook was handed a transcript_path that never existed, so the 83
+    rows before 2026-11-24 measured packet.state, cache.handoff, compact.base and memory.recipes blind); rows of such
+    a session carry transcript_seen. With `build` the question is work to do: the session may edit and gets 200 turns,
+    and its answer is not read; the exam's tests grade it. `settings` (`--settings`) and `env` go to every arm alike,
+    such as CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000 (the documented floor; a smaller autoCompactWindow never compacted)
+    so a long task compacts. With `implements` the session keeps its skills and commands and the MCP servers in the
+    repo's own .mcp.json, which a preset may add; without it (every row before 2026-11-23) it had none of them, so a
+    preset was measured without its own tools. A session that outlives its time limit is a row with stop = timeout.
+    Every session is kept on disk, so `persist` changes nothing and stays for its callers; its id comes back as
+    `session`. With `session` the ask is a later turn of that kept session (`--resume`), not a fresh one: a question
+    asked late, with everything before it still in the context or in its compaction summary (ticket 19, the long task)."""
+    prompt = (question + ("\n\nDo the work in this repository. Stop when it is done and its own tests pass." if build else
+              "\n\nFind the answer in this repository: its files, its records and its own commands. "
+              "Do not guess. End with one line that holds only the answer."))
+    words = sitter(repo, model, sources, build, settings, implements, effort, budget,
+                   (*more, *(["--resume", session] if session else [])))
+    there = helper_transcripts(repo)      # helpers the session starts are sessions of their own (helper_cost)
+    for _ in range(2):
+        given, start, late = exam_home(env), time.time(), False
+        try:
+            text = subprocess.run(words[:2] + [prompt] + words[2:], cwd=repo, timeout=7200 if build else 1800, env=given,
+                                  stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
+                                  errors="replace", **child()).stdout
+        except subprocess.TimeoutExpired as error:
+            text, late = error.stdout or "", True
+            text = text.decode("utf-8", "replace") if isinstance(text, bytes) else text
+        seconds = round(time.time() - start)
+        worked = any(e.get("type") == "result" and not e.get("is_error") for e in stream_events(text))
+        # Only a run that did not work: an answer that merely names an "oauth token" is no lost login.
+        if given.get("CLAUDE_CONFIG_DIR") == str(BENCH_HOME) and not worked and re.search(NOT_LOGGED_IN, text[-4000:], re.I):
+            HOME_LOST.append("the login did not survive a temp CLAUDE_CONFIG_DIR")      # then once more, in the real home
+            continue
+        break
+    kept = Path(tempfile.gettempdir()) / "exam-transcripts" / f"{time.strftime('%Y%m%d-%H%M%S')}-{repo.name}-{time.time_ns() % 100000}.jsonl"
+    kept.parent.mkdir(exist_ok=True)       # the whole stream, so a failed or odd row can be decoded afterwards
+    kept.write_text(text, encoding="utf-8")
+    got = exam_read(stream_events(text), seconds, kept)
+    got["usage"].update({"transcript_seen": True, "effort": effort, "config": "temp" if given.get("CLAUDE_CONFIG_DIR") == str(BENCH_HOME) else "home",
+                         "levers": {name: given[name] for name in LEVERS if name in given}, **({"stop": "timeout"} if late else {}),
+                         **helper_cost(repo, there, got["usage"].get("session"))})
+    got["session"] = got["usage"].get("session")      # the exam's late turns resume it (`then`)
+    return got
+
+
+class Talker:
+    """One headless session that takes its prompts on stdin (`--input-format stream-json`) and is read to each
+    `result`: /compact and /clear are prompts like any other there, and one process can wait between two prompts."""
+
+    def __init__(self, words: list[str], cwd: Path, env: dict):
+        import queue
+        import threading as threads
+
+        self.proc = subprocess.Popen(words, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace", **child())
+        self.lines, self.empty = queue.Queue(), queue.Empty
+        threads.Thread(target=self.pump, daemon=True).start()
+
+    def pump(self) -> None:
+        for line in self.proc.stdout:
+            self.lines.put(line)
+        self.lines.put(None)
+
+    def say(self, text: str, limit: float) -> tuple[str, str]:
+        """Send one prompt; returns (every line up to its result, why it stopped early: '', timeout or ended). Lines
+        that arrived unasked since the last prompt (a turn a hook woke) come first."""
+        lines, until = [], time.time() + limit
+        while not self.lines.empty():
+            line = self.lines.get()
+            if line is None:
+                return "".join(lines), "ended"
+            lines.append(line)
+        try:
+            self.proc.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": [
+                {"type": "text", "text": text}]}}) + "\n")
+            self.proc.stdin.flush()
+        except OSError:
+            return "".join(lines), "ended"
+        while True:
+            try:
+                line = self.lines.get(timeout=max(0.1, until - time.time()))
+            except self.empty:
+                return "".join(lines), "timeout"
+            if line is None:
+                return "".join(lines), "ended"
+            lines.append(line)
+            if '"result"' in line and [e for e in stream_events(line) if e.get("type") == "result"]:
+                return "".join(lines), ""
+
+    def close(self) -> None:
+        try:
+            self.proc.stdin.close()
+            self.proc.wait(timeout=120)
+        except (OSError, subprocess.TimeoutExpired):
+            self.proc.kill()
+
+
+def exam_talk(repo: Path, steps: list[dict], model: str, sources: str = "project", build: bool = False,
+              settings: dict | None = None, env: dict | None = None, implements: bool = False,
+              effort: str | None = None, budget: float | None = None, more: tuple = (), spawn=Talker,
+              wait=time.sleep) -> list[dict]:
+    """The second sitter: one conversation, several prompts. `steps` (talk_plan writes them) are taken in order:
+    {"say": text, "role": ...} sends a prompt and reads to its result; {"wait": seconds} leaves the session idle;
+    {"fresh": True} ends the process, so the next prompt starts a new one in the same folder; {"resume": env} ends it
+    too, and the next one resumes the same session (--resume) with `env` added to its environment; {"run": f} calls
+    f(repo, {"session": id, "transcript": path}) between two prompts, with no model call. Returns one exam_read result
+    per prompt sent, each `usage` that turn alone (so costs add up across a /clear) with its turn number and role."""
+    given, out, talker, last, idle, carry = exam_home(env), [], None, {}, 0, {}
+    words = sitter(repo, model, sources, build, settings, implements, effort, budget, ("--input-format", "stream-json", *more))
+    if any(str(step.get("say", "")).startswith("/") for step in steps):
+        # --disable-slash-commands turns /compact and /clear away too ("isn't available in this environment", seen live
+        # 2026-11-28 on 2.1.332): the cut never happened and recall after it read RIGHT.
+        words = [word for word in words if word != "--disable-slash-commands"]
+    kept = Path(tempfile.gettempdir()) / "exam-transcripts" / f"{time.strftime('%Y%m%d-%H%M%S')}-{repo.name}-talk-{time.time_ns() % 100000}.jsonl"
+    kept.parent.mkdir(exist_ok=True)
+    try:
+        for step in steps:
+            if "wait" in step:
+                wait(step["wait"])
+                idle = step["wait"]
+            elif "fresh" in step:
+                talker = talker.close() if talker else None
+            elif "resume" in step:          # {"resume": env}: the next prompt goes to the same session, a new process, more env
+                talker = talker.close() if talker else None
+                words, given = [*words, "--resume", last.get("session") or ""], {**given, **step["resume"]}
+            elif "run" in step:                 # what a step says of itself (a carry's cost) goes in the next row
+                carry = {**carry, **(step["run"](repo, last) or {})}
+            else:
+                talker, start = talker or spawn(words, repo, given), time.time()
+                text, why = talker.say(step["say"], 7200 if build else 1800)
+                with kept.open("a", encoding="utf-8") as stream:
+                    stream.write(text)
+                got = exam_read(stream_events(text), round(time.time() - start), kept, since=True)
+                home = Path(given.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+                last = {"session": got["usage"].get("session"), "transcript": next(
+                    (str(p) for p in (home / "projects").glob(f"*/{got['usage'].get('session')}.jsonl")), "")}
+                got["usage"].update({"turn": len(out) + 1, "role": step.get("role", "say"), "transcript_seen": True,
+                                     "effort": effort, "config": "temp" if given.get("CLAUDE_CONFIG_DIR") == str(BENCH_HOME) else "home",
+                                     "levers": {name: given[name] for name in LEVERS if name in given},
+                                     **carry, **({"stop": why, "error": True} if why else {})})
+                carry = {}
+                if step.get("role") in ("compact", "clear") and re.search(r"isn't available|not available|unknown (slash )?command", got["reply"], re.I):
+                    why = "cut refused"                     # a cut that was not made is no cut: the rest would read as recall
+                    got["usage"].update({"stop": why, "error": True})
+                opened = got["usage"].get("first_request") or {}
+                if step.get("role") == "compact" and not opened:     # /compact's one request has no first_request: its
+                    opened = {k: got["usage"].get(k) or 0 for k in ("in", "cache_read", "cache_write")}  # own row is it
+                if idle and opened:          # the first request after the idle time: what a return costs, at both write prices
+                    units = lambda write: round(opened["in"] + opened["cache_write"] * write + opened["cache_read"] * read_price(model))  # noqa: E731
+                    got["usage"]["after_gap"], idle = {"idle_s": idle, **opened, "input_units_5m": units(1.25), "input_units_1h": units(2.0)}, 0
+                out.append(got)
+                if why:
+                    break
+    finally:
+        if talker:
+            talker.close()
+    for name in ("cli", "autocompact_state"):         # said once, when the process starts
+        known = next((got["usage"][name] for got in out if got["usage"].get(name)), None)
+        for got in out:
+            got["usage"][name] = got["usage"].get(name) or known
+    return out
+
+
+HANDOFF_ASK = ("Write a handoff note for a fresh session that will know nothing of this conversation: every fact, "
+               "decision, constraint and open task it needs to go on. Save it as handoffs/handoff.md, then reply done.")
+PICKUP = "First read the newest note in the handoffs folder of this repository. "
+BETWEEN = ("none", "compact", "clear", "handoff", "note", "fresh", "late", "cleared")
+# between = cleared (plan item 34, a lead only): at the cold return the session is resumed with the API's tool-result
+# clearing on, through CLAUDE_CODE_EXTRA_BODY in the shell environment (the CLI ignores it in a project settings env).
+# The body replaces the CLI's own context_management, so its clear_thinking keep-all is said again. Every Bash/Read
+# result but the last is cleared once the prompt passes 10,000 tokens; the tool calls themselves stay.
+CLEAR_BODY = json.dumps({"context_management": {"edits": [
+    {"type": "clear_thinking_20251015", "keep": "all"},
+    {"type": "clear_tool_uses_20250919", "trigger": {"type": "input_tokens", "value": 10000}, "keep": {"type": "tool_uses", "value": 1}}]}})
+FILLER = "ledger window packet cache summary request context compaction hook piece stack preset bench receipt".split()
+
+
+def code_note(repo: Path, last: dict) -> None:
+    """The handoff note cache.handoff writes by code alone, from the session's transcript, with no model call."""
+    (repo / "handoffs").mkdir(exist_ok=True)
+    subprocess.run([sys.executable, "-S", "-B", str(APPLY.settings_merge.find_piece("cache.handoff") / "idle_handoff.py"), "start",
+                    last.get("transcript") or "", str(repo)], cwd=repo, capture_output=True, timeout=300,
+                   env={**os.environ, "GHM_HANDOFF_DIR": str(repo / "handoffs")})
+
+
+def late_note(repo: Path, last: dict) -> dict:
+    """cache.handoff's note for a session that ended without one (`idle_handoff.py finish`): code writes the block,
+    one headless haiku run fills the sections. Returns what that run cost and whether the note passed closing."""
+    (repo / "handoffs").mkdir(exist_ok=True)
+    done = subprocess.run([sys.executable, "-S", "-B", str(APPLY.settings_merge.find_piece("cache.handoff") / "idle_handoff.py"), "finish",
+                           last.get("transcript") or "", str(repo)], cwd=repo, capture_output=True, text=True, timeout=1200,
+                          env={**exam_home(None), "GHM_HANDOFF_DIR": str(repo / "handoffs")})
+    cost = re.search(r"cost \$([\d.]+)", done.stdout)
+    return {"carry_cost_usd": float(cost.group(1)) if cost else None, "carry_whole": done.returncode == 0}
+
+
+def drop_section(title: str):
+    """A step that cuts the section `## <title>` (to the next heading) out of every note in handoffs/: leave-one-out."""
+    def cut(repo: Path, last: dict) -> dict:
+        for note in (repo / "handoffs").glob("*.md"):
+            text = note.read_text(encoding="utf-8", errors="replace")
+            note.write_text(re.sub(r"(?ms)^## " + re.escape(title) + r"\s*$.*?(?=^## |\Z)", "", text), encoding="utf-8")
+        return {"dropped": title}
+    return cut
+
+
+def talk_plan(q: dict, between: str = "none", gap_s: float = 0, fill: int = 0, closed: Path | None = None) -> list[dict]:
+    """The steps of one talk question: `tell` (what the session is told or made to do), then, with `fill`, about that
+    many tokens of numbered filler lines so the conversation has a size, then what happens between telling and asking:
+    none (the same conversation), compact (/compact), clear (/clear with nothing kept), handoff (the session writes
+    a note, then /clear), note (cache.handoff's by-code note, then /clear), fresh (a new process), cleared (after the
+    wait, --resume of the same session by a new process with CLEAR_BODY: old tool results cleared). A note is written
+    before the wait of `gap_s` seconds and the cut is made after it, as on a real return: the note is written warm,
+    the /compact or the next prompt meets the cold cache. Last comes `ask`, the graded question; with `closed` (a file
+    the bench makes) every tool call is refused from there on, so the answer comes from memory alone."""
+    import random
+
+    if between not in BETWEEN:
+        raise ValueError(f"between = {between!r}: not one of {', '.join(BETWEEN)}")
+    steps, rng = [{"say": q["tell"], "role": "tell"}], random.Random(q.get("id"))
+    for part in range(-(-fill // 9000) if fill else 0):          # a filler line is about 30 tokens
+        lines = [f"{part:02d}-{n:04d} " + " ".join(rng.choice(FILLER) + str(rng.randint(0, 999)) for _ in range(9)) for n in range(300)]
+        steps.append({"say": "Background log, part of the record. Reply with the single word OK.\n" + "\n".join(lines), "role": "fill"})
+    if between == "note" or (between == "handoff" and q.get("started")):   # `started`: the session fills cache.handoff's note
+        steps.append({"run": code_note})
+    if between == "handoff":
+        steps.append({"say": q.get("handoff", HANDOFF_ASK), "role": "handoff"})
+    if q.get("drop") and between in ("handoff", "note"):                     # leave-one-section-out, cut by code
+        steps.append({"run": drop_section(q["drop"])})
+    if gap_s:
+        steps.append({"wait": gap_s})
+    if between == "compact":                                                  # `compact`: the command with instructions
+        steps.append({"say": q.get("compact", "/compact"), "role": "compact"})
+    if between in ("clear", "handoff", "note"):
+        steps.append({"say": "/clear", "role": "clear"})
+    if between in ("fresh", "late"):
+        steps.append({"fresh": True})
+    if between == "late":                                                     # the note written afterwards, then a new process
+        steps.append({"run": late_note})
+    if between == "cleared":       # the same conversation, resumed by a new process that clears old tool results
+        steps.append({"resume": {"CLAUDE_CODE_EXTRA_BODY": q.get("clear_body") or CLEAR_BODY}})
+    if closed:
+        steps.append({"run": lambda repo, last: closed.write_text("closed", encoding="utf-8")})
+    ask = (q.get("pickup", PICKUP) if between in ("handoff", "note", "late") else "") + q["ask"]
+    return steps + [{"say": ask + ("\n\nEnd with one line that holds only the answer." if q.get("pick") else ""), "role": "ask"}]
+
+
+UNKNOWN = r"(unknown|none|not known|n/?a|i (do not|don't) know|no (such|record|answer)|never (happened|said|decided)|not (said|given|mentioned|stated))\b"
+
+
+def exam_marks(reply: str, truth: dict) -> dict[str, str]:
+    """Grade forced answer lines (`Q07: answer`) against planted truth, five ways, with no judge model. `truth` maps a
+    question id to its answer, or to {"answer": ..., "stale": [values it replaced], "tolerance": n}; an answer of
+    "none" is a thing that never happened. RIGHT: the line holds the answer. STALE: it holds a value the answer
+    replaced. UNKNOWN: no line, or it says it does not know. INVENTED: an answer where the truth is none. WRONG: the
+    rest. A session that says "unknown" costs a lookup; one that says a wrong or stale value costs the work built on it."""
+    said = {m.group(1).upper(): m.group(2).strip() for m in re.finditer(r"^[\s>*`-]*(Q\d+)\s*[:=]\s*(.*)$", reply, re.M | re.I)}
+    plain = lambda text: re.sub(r"\s+", " ", re.sub(r"[`*\"']", "", str(text))).strip().strip(".").lower()  # noqa: E731
+    holds = lambda line, value: (exam_grade(line, str(value), 0) or  # noqa: E731
+                                 re.search(r"(?<![\w.])" + re.escape(plain(value)) + r"(?![\w]|\.\d)", plain(line)) is not None)
+    marks = {}
+    for ident, want in truth.items():
+        want = want if isinstance(want, dict) else {"answer": want}
+        line, answer = said.get(str(ident).upper()), want.get("answer", want.get("value"))
+        nothing = plain(answer) in ("none", "") or want.get("kind") in ("never", "never-happened")
+        knows_not = line is None or not plain(line) or re.match(UNKNOWN, plain(line)) is not None
+        if nothing:
+            marks[ident] = "RIGHT" if line is not None and knows_not else "UNKNOWN" if line is None else "INVENTED"
+        elif knows_not:
+            marks[ident] = "UNKNOWN"
+        elif holds(line, answer) or ("tolerance" in want and exam_grade(line, str(answer), float(want["tolerance"]))):
+            marks[ident] = "RIGHT"
+        else:
+            marks[ident] = "STALE" if any(holds(line, old) for old in want.get("stale") or want.get("old") or []) else "WRONG"
+    return marks
+
+
+def truth_table(source) -> dict:
+    """Planted truth as exam_marks reads it, from a sheet's own table or a truth.json: {id: answer or {...}}, or a
+    list (or {"items": [...]}) of {"id" | "q": ..., "answer" | "value": ..., "stale" | "old": [...], "kind": ...}."""
+    data = json.loads(Path(source).read_text(encoding="utf-8")) if isinstance(source, (str, Path)) else source
+    data = data.get("items", data.get("questions", data)) if isinstance(data, dict) else data
+    if isinstance(data, list):
+        return {str(item.get("id") or item.get("q")): item for item in data if isinstance(item, dict)}
+    return dict(data)
+
+
+def truth_kept(truth: dict, text: str) -> dict[str, bool]:
+    """Which planted answers a text (a handoff note, a compaction summary) holds at all: no session, no usage. An
+    answer that is not in the note cannot be recalled from it, whatever the model."""
+    low = re.sub(r"\s+", " ", text).lower()
+    value = lambda want: str(want.get("answer", want.get("value")) if isinstance(want, dict) else want)  # noqa: E731
+    return {ident: re.sub(r"\s+", " ", value(want)).strip().lower() in low for ident, want in truth.items()
+            if value(want).strip().lower() not in ("none", "")}
+
+
+def summaries(path: Path) -> str:
+    """The text to search for kept truth: a transcript's compaction summaries, or any other file whole."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    if path.suffix != ".jsonl":
+        return text
+    parts = [(row.get("message") or {}).get("content") for row in stream_events(text) if row.get("isCompactSummary")]
+    return "\n".join(part if isinstance(part, str) else " ".join(str(b.get("text") or "") for b in part or [] if isinstance(b, dict))
+                     for part in parts)
 
 
 def plan_probe() -> dict:
@@ -1049,9 +1513,27 @@ def exam_grade(answer: str, truth: str, tolerance: float = 0.0) -> bool:
         return re.sub(r"\s+", " ", re.sub(r"^[`*\"'\s]+|[`*\"'\s.]+$", "", text)).lower()
     said, true = plain(answer), plain(truth)
     if re.fullmatch(r"-?\d+(\.\d+)?", true):
-        number = re.search(r"-?\d+(\.\d+)?", said)
+        number = re.search(r"-?\d+(\.\d+)?", re.sub(r"(?<=\d),(?=\d{3}\b)", "", said))     # "1,234" is one number
         return number is not None and abs(float(number.group()) - float(true)) <= tolerance
     return said == true
+
+
+CLOSED_BOOK = ("import os, sys\nif os.path.exists(sys.argv[1]):\n    sys.stderr.write('closed book: no tool may be used now. "
+               "Answer from what you remember.')\n    sys.exit(2)\n")
+
+
+def side_tool(name: str):
+    """A standalone bench tool beside this file (pair_verdict, memory_plant, plan_meter, wire_stub, cli_levers,
+    hook_canary), loaded by its path; None when it is not there. The bench calls it and copies none of its logic."""
+    import importlib.util
+
+    path = Path(__file__).with_name(name + ".py")
+    if not path.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def grade_checks(stdout: str) -> tuple[int, int] | None:
@@ -1150,6 +1632,74 @@ def kit(path: str):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+# The standalone tools beside this file, each with its own command line and selftest; the bench only passes on to them.
+SIDE = [("--plant", "memory_plant", "the memory exam's phase-1 script and its truth, fresh values per seed"),
+        ("--plan", "plan_meter", "the plan meter read free (read, delta, behaviors)"),
+        ("--wire", "wire_stub", "what the CLI really sends in its first request, at zero usage"),
+        ("--levers", "cli_levers", "which settings keys, env names and hook events this CLI's binary knows"),
+        ("--canary", "hook_canary", "what each hook event is handed and does, per CLI version")]
+
+
+def side_run(name: str, argv: list[str]) -> int:
+    """Run a standalone bench tool's own command line with `argv`, as `python workshop/bench/<name>.py <argv>` does."""
+    import inspect
+
+    tool = side_tool(name)
+    if tool is None or not hasattr(tool, "main"):
+        print(f"REFUSED: workshop/bench/{name}.py is not here (yet), or has no main().", file=sys.stderr)
+        return 1
+    old, sys.argv = sys.argv, [str(Path(__file__).with_name(name + ".py")), *argv]
+    try:
+        got = tool.main(argv) if inspect.signature(tool.main).parameters else tool.main()
+    except SystemExit as stop:
+        got = stop.code
+    finally:
+        sys.argv = old
+    return got if isinstance(got, int) else 0 if got is None else 1
+
+
+def plan_read() -> dict | None:
+    """The plan meter now, as plan_meter.read() gives it (a zero-usage control request): percent used per window.
+    None when the tool is not here, fails, or the login has no meter (rate_limits null, as in a cloud container)."""
+    tool = side_tool("plan_meter")
+    try:
+        got = tool.read() if tool else None
+    except Exception:                    # noqa: BLE001 - a meter that cannot be read voids the bracket, never the run
+        return None
+    if not isinstance(got, dict):
+        return None
+    windows = {name: got.get(name) for name in ("five_hour", "seven_day") if isinstance(got.get(name), (int, float))}
+    return {**got, **windows} if windows else None
+
+
+def plan_bracket(before: dict | None, after: dict | None, quiet: bool) -> dict:
+    """What a run moved the plan meter, in percent points per window, for its usage rows: plan_before, plan_after,
+    plan_delta, and plan_void with the reason when the difference cannot be this run's: no meter on this login, a
+    window that reset in between, or another exam (or, as plan_meter counts them, another live session) at work."""
+    if not before or not after:
+        return {"plan_void": "null meter"}
+    names = [name for name in ("five_hour", "seven_day") if name in before and name in after]
+    out = {"plan_before": {n: before[n] for n in names}, "plan_after": {n: after[n] for n in names},
+           "plan_delta": {n: round(after[n] - before[n], 2) for n in names}}
+    live = max(int(before.get("live_sessions") or 0), int(after.get("live_sessions") or 0))
+    void = ("window reset" if any(v < 0 for v in out["plan_delta"].values()) or before.get("resets_at") != after.get("resets_at")
+            else "other sessions" if not quiet or live > 1 else None)
+    return {**out, **({"plan_void": void} if void else {})}
+
+
+@contextlib.contextmanager
+def exam_lock(label: str):
+    """Mark an exam as running on this PC for as long as the block lasts; gives a function that lists the other exams
+    running now. A row measured while another exam ran is marked quiet: false: the two shared the plan meter."""
+    mine = LOCKS / f"{os.getpid()}-{time.time_ns()}"
+    LOCKS.mkdir(parents=True, exist_ok=True)
+    mine.write_text(label, encoding="utf-8")
+    try:
+        yield lambda: [p for p in LOCKS.iterdir() if p != mine and time.time() - p.stat().st_mtime < 6 * 3600]
+    finally:
+        mine.unlink(missing_ok=True)
 
 
 def fresh_says(streams: list) -> tuple:
@@ -1300,7 +1850,7 @@ def sheet_of(path: Path, text: str) -> dict:
     from, read from base.txt beside it, never from the sheet: the sheet's label is the hash of its text, so pinning
     it there would start a new round and part its rows from every row before (Max, 2026-12-02). base.txt holds
     `<sheet file name> = <commit>` lines, `* = <commit>` for every sheet in the folder, `#` comments. None: no base."""
-    sheet = {**tomllib.loads(text), "_dir": str(path.parent), "_name": path.name}
+    sheet = {**(json.loads(text) if path.suffix == ".json" else tomllib.loads(text)), "_dir": str(path.parent), "_name": path.name}
     pins = path.parent / "base.txt"
     try:
         lines = pins.read_text(encoding="utf-8").splitlines() if pins.is_file() else []
@@ -1342,7 +1892,8 @@ def exam_base(repo: Path, base: str, copy: Path, hidden: set) -> bool:
 
 
 def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask, label: str = "",
-         quiet: bool = False, arm: str | None = None, gate_first: bool = False,
+         quiet: bool = False, arm: str | None = None, tags: dict | None = None, over: dict | None = None,
+         talk=exam_talk, ledger: list | None = None, meter=None, gate_first: bool = False,
          keep1: Path | None = None, from1: Path | None = None) -> int:
     """The memory exam. Each question is put to a fresh session in its own copy of `repo`, hooks off (the stacks
     measure hooks; this measures memory). The truth comes first, from the key run in that untouched copy.
@@ -1350,8 +1901,10 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     to `record`. Exit code 1 only when no question could be proven.
 
     With an `arm` it is the usage harness: the copy loses its own .claude/ folder, then gets the preset the arm
-    names (`bare`: none), and the hooks stay on, because what a preset's hooks cost is part of what it costs.
-    Each question's measures are appended to usage.txt as one JSON row.
+    names (`bare`: none; `stack:<name>`: that stack file), and the hooks stay on, because what a preset's hooks cost
+    is part of what it costs. Each session's measures are appended to usage.txt as one JSON row (and to `ledger`),
+    with `tags` (a round's exp, round, pos and seed), whether another exam ran at the same time (`quiet`), and, with a
+    `meter`, what the question moved the plan meter (plan_bracket).
 
     A question with `build = true` is work, not a question: the session may edit, then the files named in `tests`
     (beside the sheet, mapped to where they go in the copy) are put in and `key` is run. RIGHT when it exits 0.
@@ -1362,12 +1915,19 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     later turn of the same session, and graded at once by its key in the copy as it is then. One usage row a turn,
     with `late_q` and `late_verdict`. The question is RIGHT only when the work passes and every late answer is
     right; `checks` on each row says how many of them passed (ticket 19: a score by checks passed).
+
+    A question with `tell` is a talk (exam_talk, talk_plan): one conversation is told `tell`, then cut the way
+    `between` says (none, compact, clear, handoff, note, fresh), left idle `gap_s` seconds, and asked `ask`. It is
+    graded by `key` and `pick` as any question, or by `truth` (a truth.json beside the sheet, or a table: forced
+    `Q07:` lines graded five ways by exam_marks; the row holds `marks`, `recalled`, `recall_of`), or by `facts`
+    (name = regular expression, each found in the reply or not). `book = "closed"` refuses every tool at the ask.
+    One usage row per prompt sent, with `between`, `turn`, `role` and `gap_s`. `over` replaces a question's between,
+    gap_s, fill, effort or budget for the whole sheet (--between, --gap, --fill, --effort, --max-budget-usd).
     `keep1` (--keep-phase1 DIR) saves each resume question's copy as session 1 left it, with that session's
     measures, under DIR/<id>/. `from1` (--from-phase1 DIR) starts from such a save and runs only session 2 and the
     grade: a resume failure is re-tried for the cost of one session. A replay writes no usage row and no exams line.
     A hidden grade whose last stdout line is `CHECKS <passed>/<of>` gives its own count: each row of that question
     carries `grade_passed` and `grade_of` (the sums over its graded parts that print one; none when none does).
-
     With `gate_first`, the arm's commit gate is run on the first copy (preflight) and the exam does not start, exit
     2, when it fails.
 
@@ -1388,10 +1948,12 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
         return 2
     if sheet.get("_name") and not sheet.get("base") and not quiet:      # a sheet from a file, with no pin
         print(f"exam: {sheet['_name']} names no base in base.txt; the copy is the files as they stand", file=sys.stderr)
-    rows, verdicts, spent = [], [], {"tokens": 0, "seconds": 0, "cost": 0.0}
-    with tempfile.TemporaryDirectory(prefix="exam-", ignore_cleanup_errors=True) as tmp:
+    rows, verdicts, spent, over = [], [], {"tokens": 0, "seconds": 0, "cost": 0.0}, over or {}
+    more = {name: over[name] for name in ("effort", "budget", "more") if over.get(name)}
+    with tempfile.TemporaryDirectory(prefix=EXAM_TAG, ignore_cleanup_errors=True) as tmp, exam_lock(label) as others:
         for q in sheet.get("q") or []:
-            copy, grade = Path(tmp) / q["id"], {}     # `grade`: the hidden grade's own count, where it prints one
+            copy, alone, before = Path(tmp) / q["id"], not others(), meter() if meter and arm else None
+            grade = {}     # `grade`: the hidden grade's own count, where it prints one
             # The copy never holds the answer key: the sheet's own folder (its hidden tests) and whatever the sheet
             # names under `hide` (pages that describe the task) stay out. On 2026-11-24, 7 of 43 sessions opened the
             # hidden test where it lay in the repo's vault.
@@ -1399,6 +1961,9 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             if not (sheet.get("base") and exam_base(repo, str(sheet["base"]), copy, hidden)):
                 shutil.copytree(repo, copy, ignore=lambda folder, names: {
                     n for n in names if n in COPY_SKIP or n == "index.lock" or (Path(folder) / n).resolve() in hidden})
+            for name, body in (q.get("files") or {}).items():      # a planted question's folder (memory_plant)
+                (copy / name).parent.mkdir(parents=True, exist_ok=True)
+                (copy / name).write_text(body, encoding="utf-8")
             if (copy / ".git").is_file():      # a worktree's pointer: left in, an installer wrote into the real repo's .git
                 (copy / ".git").unlink()
                 subprocess.run(["git", "init", "-q"], cwd=copy, check=True)
@@ -1423,7 +1988,12 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             settings = copy / ".claude" / "settings.json"
             if arm:
                 shutil.rmtree(copy / ".claude", ignore_errors=True)
-                if arm != "bare":       # `<preset>~<piece>~...` is the preset without those pieces (leave-one-out)
+                if arm.startswith("stack:"):
+                    if not (copy / ".git").exists():
+                        subprocess.run(["git", "init", "-q"], cwd=copy, check=True)
+                    subprocess.run([sys.executable, "-B", str(G / "applyGHM.py"), str(copy), arm[6:]], check=True,
+                                   capture_output=True, stdin=subprocess.DEVNULL)
+                elif arm != "bare":     # `<preset>~<piece>~...` is the preset without those pieces (leave-one-out)
                     name, *drop = arm.split("~")
                     preset_tool().apply(name, copy, without=tuple(drop))
                 if (copy / ".git").is_dir():
@@ -1446,9 +2016,43 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                           file=sys.stderr)
                 if broken:
                     return 2
-            if q.get("build"):        # work to do: graded after, by tests the session never saw
-                how = {"settings": sheet.get("settings"), "env": sheet.get("session_env"),
-                       **({"implements": True} if arm else {})}
+            how = {}
+            if q.get("tell"):         # a talk: told, cut, left idle, asked
+                between, gap_s = over.get("between") or q.get("between", "none"), over.get("gap_s", q.get("gap_s", 0))
+                closed, given = None, dict(sheet.get("settings") or {})
+                if q.get("book") == "closed":
+                    closed, guard = Path(tmp) / (q["id"] + ".closed"), Path(tmp) / "closed_book.py"
+                    guard.write_text(CLOSED_BOOK, encoding="utf-8")
+                    given = {**given, "hooks": {**given.get("hooks", {}), "PreToolUse": [
+                        *given.get("hooks", {}).get("PreToolUse", []), {"hooks": [{"type": "command", "command":
+                            f'python -S -B "{guard.as_posix()}" "{closed.as_posix()}"'}]}]}}
+                truth = exam_truth(copy, q, env) if q.get("key") else None
+                phases = talk(copy, talk_plan(q, between, gap_s, int(over.get("fill") or q.get("fill") or 0), closed), model,
+                              "project,local" if arm else "project", build=bool(q.get("build")) or between == "handoff",
+                              settings=given or None, env={**(sheet.get("session_env") or {}), **(q.get("session_env") or {})},
+                              implements=bool(arm), **more)
+                got = {**phases[-1], **{name: sum(p[name] for p in phases) for name in spent}}
+                asked, reply = phases[-1]["usage"].get("role", "ask") == "ask", phases[-1].get("reply") or phases[-1]["answer"]
+                how = {"between": between, "gap_s": gap_s, **({"book": q["book"]} if q.get("book") else {})}
+                if not asked:
+                    verdict, got["answer"] = "NO ANSWER", ""
+                elif q.get("truth") or q.get("facts"):
+                    if q.get("truth"):
+                        source = q["truth"]
+                        marks = exam_marks(reply, truth_table(Path(sheet.get("_dir") or ".") / source if isinstance(source, str) else source))
+                    else:
+                        marks = {name: "RIGHT" if re.search(pattern, reply, re.I | re.S) else "UNKNOWN" for name, pattern in q["facts"].items()}
+                    right = sum(mark == "RIGHT" for mark in marks.values())
+                    how.update({"marks": marks, "recalled": right, "recall_of": len(marks)})
+                    truth, verdict = f"{len(marks)} of {len(marks)}", "RIGHT" if right == len(marks) else "WRONG"
+                    got["answer"] = f"{right} of {len(marks)}" + "".join(f", {n} {word}" for word in ("STALE", "INVENTED", "WRONG", "UNKNOWN")
+                                                                      for n in [sum(m == word for m in marks.values())] if n)
+                else:
+                    verdict = ("NO KEY" if truth is None else "NO ANSWER" if not got["answer"]
+                               else "RIGHT" if exam_grade(got["answer"], truth, float(q.get("tolerance", 0))) else "WRONG")
+            elif q.get("build"):        # work to do: graded after, by tests the session never saw
+                asking = {"settings": sheet.get("settings"), "env": sheet.get("session_env"),
+                          **({"implements": True} if arm else {}), **more}
                 sources = "project,local" if arm else "project"
                 later = q.get("then") or []      # questions asked late, into the same session (the long task)
                 # A session another follows (`then`, `resume`) keeps its transcript, as a real one does: the Stop hook
@@ -1460,7 +2064,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                     shutil.copytree(saved / "copy", copy, symlinks=True)
                     phases = [json.loads((saved / "phase1.json").read_text(encoding="utf-8"))]
                 else:
-                    phases = [ask(copy, q["ask"], model, sources, build=True, **how,
+                    phases = [ask(copy, q["ask"], model, sources, build=True, **asking,
                                   **({"persist": True} if later or q.get("resume") else {}))]
                 if keep1 and q.get("resume") and not later and not saved:
                     shutil.copytree(copy, keep1 / q["id"] / "copy", symlinks=True, dirs_exist_ok=True)
@@ -1481,7 +2085,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                             {"session_id": session, "transcript_path": streams[-1], "cwd": str(copy)},
                             "budget.fresh says a fresh session is now cheaper than going on.")
                         note = re.search(r"started at (\S+), before", text).group(1)
-                        said = ask(copy, text, model, sources, session=session, persist=True, build=True, **how)
+                        said = ask(copy, text, model, sources, session=session, persist=True, build=True, **asking)
                         said = late_turn(said, upto)
                         said["hop"] = True
                         phases.append(said)
@@ -1489,7 +2093,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                         lead = (f"A session before you worked in this repository and left a handoff at "
                                 f"{Path(note).relative_to(copy).as_posix()}. Read it first, then do this:\n\n")
                     said = ask(copy, lead + exam_fill(copy, item) + item["ask"], model, sources, session=session,
-                               persist=True, **how, **({"build": True} if item.get("build") else {}))
+                               persist=True, **asking, **({"build": True} if item.get("build") else {}))
                     session = said.get("session") or session
                     streams.append((said.get("usage") or {}).get("transcript"))
                     said, upto = late_turn(said, upto), said
@@ -1503,7 +2107,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                     late.append(said["late"])
                     phases.append(said)
                 if q.get("resume"):
-                    phases.append(ask(copy, q["resume"], model, sources, build=True, **how))
+                    phases.append(ask(copy, q["resume"], model, sources, build=True, **asking))
                 got = {**phases[-1], **{name: sum(p[name] for p in phases) for name in spent}}
                 works = [q] + [item for item in later if item.get("build")]
                 for work in works:       # every hidden test goes in only now, so no turn of the session could open one
@@ -1540,25 +2144,30 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 got["answer"] = got["answer"] or "(work)"
             else:
                 truth = exam_truth(copy, q, env)
-                got = ask(copy, q["ask"], model, "project,local", implements=True) if arm else ask(copy, q["ask"], model)
+                got = ask(copy, q["ask"], model, "project,local", implements=True, **more) if arm else ask(copy, q["ask"], model, **more)
                 phases = [got]
                 verdict = ("NO KEY" if truth is None else "NO ANSWER" if not got["answer"]
                            else "RIGHT" if exam_grade(got["answer"], truth, float(q.get("tolerance", 0))) else "WRONG")
             for name in spent:
                 spent[name] += got[name]
             verdicts.append(verdict)
+            alone = alone and not others()
+            if arm:
+                how.update({"quiet": alone, **(plan_bracket(before, meter(), alone) if meter else {})})
             for number, phase in enumerate(phases if arm and not from1 else [], 1):
                 row = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(), "arm": arm, "model": model,
                        "sheet": label, "q": q["id"], "verdict": verdict, "implements": True,
-                       "pieces_sha": pieces_sha(arm.split("~")[0]),
-                       **({"phase": number} if len(phases) > 1 else {}),
+                       "pieces_sha": pieces_sha(arm.split("~")[0]), **(tags or {}), **how,
+                       **({"phase": number} if len(phases) > 1 and not q.get("tell") else {}),
                        **({"fresh_hop": True} if phase.get("hop") else {}),
                        **({"fresh_check": phase["fresh_check"]} if phase.get("fresh_check") else {}),
                        **({"late_q": phase["late"][0], "late_verdict": phase["late"][1]} if phase.get("late") else {}),
-                       **({"checks": truth.split("(")[1].split(" checks")[0]} if "checks passed" in truth else {}),
+                       **({"checks": truth.split("(")[1].split(" checks")[0]} if "checks passed" in str(truth) else {}),
                        **({"key_fail": failed} if q.get("build") and failed else {}),
                        **grade, **phase.get("usage", {})}
-                with USAGE.open("a", encoding="utf-8", newline="\n") as rows_file:
+                if ledger is not None:
+                    ledger.append(row)
+                with WRITE, USAGE.open("a", encoding="utf-8", newline="\n") as rows_file:
                     rows_file.write(json.dumps(row) + "\n")
             rows.append(f"{verdict:9} {q['id']:18} truth {truth!r}  said {got['answer'][:80]!r}  "
                         f"{got['tokens']:,} tokens  {got['seconds']} s")
@@ -1566,7 +2175,8 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     score = f"{verdicts.count('RIGHT')}/{proven} right" if proven else "no score: the repo's code proved no answer"
     line = (f"{time.strftime('%Y-%m-%dT%H:%M')} | {repo.as_posix()} | {model} | {score} | {verdicts.count('NO KEY')} "
             f"no key | {verdicts.count('NO ANSWER')} no answer | {spent['tokens']:,} tokens | {spent['seconds']} s | "
-            f"${spent['cost']:.2f} | {label}" + (f" | arm {arm}" if arm else ""))
+            f"${spent['cost']:.2f} | {label}" + (f" | arm {arm}" if arm else "")
+            + "".join(f" | {name} {value}" for name, value in {**(tags or {}), **{k: v for k, v in over.items() if k in ("between", "gap_s", "fill")}}.items()))
     if not quiet:
         print("\n".join(rows + [line]))
         loop = evolve_tool()
@@ -1576,10 +2186,138 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
         if waiting and record is not None:
             print(f"open bets on {arm} here: {', '.join(waiting)}. Run: python -B workshop/bench/evolveGHM.py settle")
     if record is not None:
-        old = record.read_text(encoding="utf-8") if record.is_file() else (
-            "# Every memory exam, one line a run, appended by benchGHM.py --exam. Never edited by hand.\n")
-        record.write_text(old + line + "\n", encoding="utf-8", newline="\n")
+        with WRITE:
+            old = record.read_text(encoding="utf-8") if record.is_file() else (
+                "# Every memory exam, one line a run, appended by benchGHM.py --exam. Never edited by hand.\n")
+            record.write_text(old + line + "\n", encoding="utf-8", newline="\n")
     return 0 if proven else 1
+
+
+def rounds(arms: list[str], count: int, seed: int, run, budget: float | None = None, workers: int = 3) -> list[dict]:
+    """Run every arm once per round, `count` rounds, each round in its own seeded random order (the same seed gives
+    the same orders), a few arms side by side so a round takes about as long as one run. `run(arm, tags)` sits one
+    arm and returns what it cost in list dollars; `tags` (exp, round, pos, seed) go into its rows, so a later tool
+    pairs arms by exp and round: runs of one round share the hour, the meter and the cache weather, which roughly
+    halved the noise of comparing means. No new round starts once `budget` dollars are spent. Returns one entry a run."""
+    import random
+    from concurrent.futures import ThreadPoolExecutor
+
+    rng, exp, done, spent = random.Random(seed), f"{time.strftime('%Y%m%d-%H%M%S')}-s{seed}", [], 0.0
+    for number in range(1, count + 1):
+        order = rng.sample(list(arms), len(arms))
+        if budget is not None and spent >= budget:
+            break
+        sit = lambda at: run(at[1], {"exp": exp, "round": number, "pos": at[0], "seed": seed})  # noqa: E731
+        with ThreadPoolExecutor(max_workers=max(1, min(workers, len(order)))) as pool:
+            costs = list(pool.map(sit, enumerate(order, 1)))
+        spent += sum(costs)
+        done += [{"exp": exp, "round": number, "pos": pos, "arm": arm, "cost": cost} for (pos, arm), cost in zip(enumerate(order, 1), costs)]
+    return done
+
+
+def talk_selftest() -> bool:
+    """The talk sitter, the five-way grader, the rounds and the row keys on a fake session: no model, no tokens."""
+    def event(kind: str, **more) -> str:
+        return json.dumps({"type": kind, **more}) + "\n"
+
+    class Fake:                      # answers each prompt as the CLI's stream does; forgets at /clear, keeps at /compact
+        made = 0
+
+        def __init__(self, words, cwd, env):
+            Fake.made, self.known, self.cwd, self.session = Fake.made + 1, "", cwd, f"s{Fake.made}"
+            self.first = (event("autocompact_state", value={"effective_window": 80000, "threshold": 67000, "source": "env"})
+                          + event("system", subtype="init", claude_code_version="9.9.9"))
+            assert "--input-format" in words and "--no-session-persistence" not in words
+            Fake.seen = (words, env)
+            self.slashless = "--disable-slash-commands" in words or Fake.refuse
+
+        refuse = False
+
+        def say(self, text, limit):
+            use = {"m": {"inputTokens": 1, "outputTokens": 2, "cacheReadInputTokens": 30, "cacheCreationInputTokens": 40,
+                         "cacheCreationEphemeral5mInputTokens": 40, "thinkingTokens": 5, "costUSD": 0.01}}
+            head, self.first = self.first, ""
+            if text.startswith("/") and self.slashless:     # as the CLI answers under --disable-slash-commands
+                said = f"{text} isn't available in this environment."
+                return head + event("result", num_turns=0, session_id=self.session, result=said), ""
+            if text == "/clear":
+                self.known, self.session = "", self.session + "c"
+                return head + event("conversation_reset") + event("result", num_turns=0, session_id=self.session, local_command="clear"), ""
+            if text == "/compact":
+                return head + event("system", subtype="compact_boundary", compact_metadata={"trigger": "manual", "pre_tokens": 900, "post_tokens": 100}) + \
+                    event("result", num_turns=0, session_id=self.session, local_command="compact", model_usage_since_last_result=use), ""
+            note = self.cwd / "handoffs" / "handoff.md"
+            if "handoff note" in text:
+                note.parent.mkdir(exist_ok=True)
+                note.write_text(self.known, encoding="utf-8")
+            if "newest note" in text and note.is_file():
+                self.known = note.read_text(encoding="utf-8")
+            if "code is" in text:
+                self.known = text
+            code = re.search(r"code is (\d+)", self.known)
+            reply = f"Q01: {code.group(1) if code else 'unknown'}\nQ02: blue\nQ03: 8080\nQ04: 12"
+            return head + event("assistant", message={"id": text[:9], "content": [{"type": "text", "text": reply}]}) + event(
+                "result", num_turns=1, session_id=self.session, result=reply, terminal_reason="completed",
+                total_cost_usd=0.01, model_usage_since_last_result=use), ""
+
+        def close(self):
+            return None
+
+    truth = {"Q01": "4711", "Q02": "none", "Q03": {"answer": "9090", "stale": ["8080"]}, "Q04": "13", "Q05": "x"}
+    marks = exam_marks("Q01: the code is 4711.\nq02: blue\n- Q03: port 8080\nQ04: 12", truth)
+    q = {"id": "t", "tell": "Remember: the code is 4711.", "ask": "Answer as Q01: to Q04: lines.", "truth": truth}
+    with tempfile.TemporaryDirectory(prefix="talk-test-", ignore_cleanup_errors=True) as tmp:
+        repo, got, waited = Path(tmp) / "repo", {}, []
+        (repo / ".claude").mkdir(parents=True)
+        (repo / ".claude" / "settings.json").write_text('{"hooks": {}}', encoding="utf-8")
+        for between in ("none", "compact", "clear", "handoff", "fresh"):
+            turns = exam_talk(repo, talk_plan(q, between, 7 if between == "compact" else 0), "none", spawn=Fake, wait=waited.append)
+            got[between] = (exam_marks(turns[-1]["reply"], truth)["Q01"], len(turns), sum(t["cost"] for t in turns), turns)
+        record = Path(tmp) / "exams.txt"
+        exam(repo, {"q": [q]}, "none", record, talk=lambda *a, **k: exam_talk(*a, **k, spawn=Fake), quiet=True)
+        line = record.read_text(encoding="utf-8").splitlines()[-1]
+        Fake.refuse = True                       # a CLI that turns the cut away: the talk stops there, no answer read
+        refused = exam_talk(repo, talk_plan(q, "clear"), "none", spawn=Fake)
+        Fake.refuse = False
+        resumed = exam_talk(repo, talk_plan(q, "cleared", 3), "none", spawn=Fake, wait=lambda s: None)
+        back = Fake.seen
+        ran = []
+        def sit(arm: str, tags: dict) -> float:
+            ran.append((tags["round"], tags["pos"], arm, tags["exp"]))
+            return 0.5
+        first = rounds(["a", "b", "c"], 4, 7, sit)
+        again = rounds(["a", "b", "c"], 4, 7, lambda arm, tags: 0.5)
+        capped = rounds(["a", "b"], 9, 1, lambda arm, tags: 0.5, budget=2.0)
+    cut = got["compact"][3][1]["usage"]
+    one = got["none"][3][0]["usage"]
+    old, new = {"sheet": "s", "q": "x", "model": "m", "cost_list_usd": 1, "verdict": "RIGHT"}, {"transcript_seen": True, "cli": "9", "autocompact_state": {"effective_window": 5}}
+    apart = rent([{**old, "arm": "p"}, {**old, "arm": "p~a"}, {**old, **new, "arm": "p"}, {**old, **new, "arm": "p~a"}])
+    return (marks == {"Q01": "RIGHT", "Q02": "INVENTED", "Q03": "STALE", "Q04": "WRONG", "Q05": "UNKNOWN"}
+            and exam_marks("Q02: none", truth)["Q02"] == "RIGHT" and exam_marks("Q01: 47110", truth)["Q01"] == "WRONG"
+            and len(resumed) == 2 and back[0][-2:] == ["--resume", "s" + str(Fake.made - 2)]
+            and "clear_tool_uses_20250919" in back[1]["CLAUDE_CODE_EXTRA_BODY"] and "CLAUDE_CODE_EXTRA_BODY" in resumed[1]["usage"]["levers"]
+            and exam_read([{"type": "stream_event", "event": {"type": "message_delta", "context_management": {"applied_edits": [
+                {"type": "clear_tool_uses_20250919", "cleared_input_tokens": 8634, "cleared_tool_uses": 3}]}}}], 1)["usage"].get(
+                "cleared") == {"tokens": 8634, "tool_uses": 3}
+            and len(refused) == 2 and refused[-1]["usage"]["stop"] == "cut refused" and refused[-1]["usage"]["role"] == "clear"
+            and [got[b][0] for b in ("none", "compact", "clear", "handoff", "fresh")] == ["RIGHT", "RIGHT", "UNKNOWN", "RIGHT", "UNKNOWN"]
+            and [got[b][1] for b in ("none", "compact", "clear", "handoff", "fresh")] == [2, 3, 3, 4, 2]
+            and abs(got["clear"][2] - 0.02) < 1e-9 and waited == [7]
+            and cut["compaction"] == [{"trigger": "manual", "pre_tokens": 900, "post_tokens": 100, "duration_ms": None}]
+            and cut["role"] == "compact" and cut["turn"] == 2 and abs(cut["cost_list_usd"] - 0.01) < 1e-9
+            and one["cli"] == "9.9.9" and one["autocompact_state"]["threshold"] == 67000 and one["cache_write_5m"] == 40
+            and one["thinking"] == 5 and one["turns"] == 1 and one["transcript_seen"] is True
+            and got["clear"][3][1]["usage"]["resets"] == 1 and got["clear"][3][2]["usage"]["session"] != got["clear"][3][0]["usage"]["session"]
+            and "| 0/1 right |" in line                      # 1 of 5 planted answers right is not a pass
+            and len(first) == 12 and all(sorted(r["arm"] for r in first if r["round"] == n) == ["a", "b", "c"] for n in range(1, 5))
+            and [r["arm"] for r in first] == [r["arm"] for r in again] and len({r[3] for r in ran}) == 1 and len(capped) == 4
+            and truth_kept(truth, "the code was 4711; port 9090") == {"Q01": True, "Q03": True, "Q04": False, "Q05": False}
+            and len(apart) == 4                              # rows of a blind session never pool with rows that saw a transcript
+            and plan_bracket({"seven_day": 40.0, "resets_at": 1}, {"seven_day": 41.5, "resets_at": 1}, True)["plan_delta"] == {"seven_day": 1.5}
+            and plan_bracket({"seven_day": 40.0}, {"seven_day": 41.0}, False)["plan_void"] == "other sessions"
+            and plan_bracket(None, {"seven_day": 41.0}, True) == {"plan_void": "null meter"}
+            and own_runs([Path("p/-tmp-ghm-exam-x-q/s.jsonl"), Path("p/-home-me/s.jsonl"),
+                          Path("p/-tmp-ghm-exam-x-q/s/subagents/a.jsonl")]) == [Path("p/-home-me/s.jsonl")])
 
 
 def refs(repo: Path, sheet: dict) -> list[str]:
@@ -2143,7 +2881,8 @@ def whole_sessions(rows: list[dict]) -> list[dict]:
 
 
 def rent_sides(rows: list[dict] | None = None, sessions: bool = False) -> list[tuple]:
-    """The two sides of every comparison usage.txt holds: (sheet, question, phase, model, implements) and, under it,
+    """The two sides of every comparison usage.txt holds: (sheet, question, phase or turn of a talk, model, implements,
+    transcript_seen, CLI version, compaction window, effort, between, gap_s) and, under it,
     (arm, the runs with the piece, the runs without it). A `<preset>~<piece>` arm stands against `<preset>` of the same
     pieces_sha; a whole preset stands against `bare`. rent() judges each comparison alone; odds() judges them together,
     and asks for `sessions`: each session's turns as one run (whole_sessions), with no phase in the key."""
@@ -2152,7 +2891,9 @@ def rent_sides(rows: list[dict] | None = None, sessions: bool = False) -> list[t
     rows = whole_sessions(rows) if sessions else rows
     groups: dict = {}
     for row in rows:
-        key = (row.get("sheet"), row.get("q"), row.get("phase"), row.get("model"), bool(row.get("implements")))
+        key = (row.get("sheet"), row.get("q"), row.get("phase") or row.get("turn"), row.get("model"), bool(row.get("implements")),
+               bool(row.get("transcript_seen")), row.get("cli"), (row.get("autocompact_state") or {}).get("effective_window"),
+               row.get("effort"), row.get("between"), row.get("gap_s"))
         version = row.get("pieces_sha") or "before pieces_sha"
         arm = row.get("arm") if not row.get("arm") or row.get("arm") == "bare" else f"{row['arm']}@{version}"
         groups.setdefault(key, {}).setdefault(arm, []).append(row)
@@ -2277,7 +3018,9 @@ def odds_selftest() -> bool:
 
 def rent(rows: list[dict] | None = None) -> list[str]:
     """Max's rent ledger (PROTOCOL_RENT_LEDGER: "every order billed against evidence"), for pieces: each
-    `<preset>~<piece>` arm against `<preset>` on the same sheet, question, phase, model and implements. A piece's
+    `<preset>~<piece>` arm against `<preset>` on the same sheet, question, phase (or turn of a talk), model, implements,
+    CLI version, compaction window, effort, and whether the session had a real transcript (transcript_seen: the 83 rows
+    before 2026-11-24 had none, so they stay and never pool with later ones). A piece's
     receipt is what its absence cost: more list cost, cache written and turns, or fewer right. A piece with no
     receipt is a candidate to merge or cut. One run each side is a lead, and the line says how many runs it rests on."""
     mean = lambda runs, k: sum(float(r.get(k) or 0) for r in runs) / len(runs)  # noqa: E731
@@ -2319,7 +3062,7 @@ def rent(rows: list[dict] | None = None) -> list[str]:
             if nearest > CONTROL_DAYS * 86400 else ""
     lines = ["| piece | preset | question | runs (with/without) | its absence costs $ | $ with | $ without | cache write | turns | "
              "right with / without | verdict |", "|---|---|---|---|---|---|---|---|---|---|---|"]
-    for (sheet, q, phase, model, _), pairs in rent_sides(rows):
+    for (sheet, q, phase, model, *_), pairs in rent_sides(rows):
         for arm, whole, without in pairs:
             name, _, version = arm.partition("@")
             lines.append(f"| {' + '.join(name.split('~')[1:])} | {name.split('~')[0]} {version} | {q}{f' phase {phase}' if phase else ''} ({model}) | "
@@ -2334,19 +3077,29 @@ def rent(rows: list[dict] | None = None) -> list[str]:
 CONTROL_DAYS = 7     # a control older than this against its other side is not today's control
 
 
-START_PARTS = {      # one switch each; the "full" row is the session as this PC starts it
-    "full": [], "no skills or commands": ["--disable-slash-commands"], "no MCP servers": ["--strict-mcp-config"],
+START_PARTS = {      # one switch each; the "full" row is the session as this PC starts it. `env:` sets a variable
+    "full": [], "no MCP servers": ["--strict-mcp-config"],
     "no user settings": ["--setting-sources", "project,local"], "no hooks": ["--settings", '{"disableAllHooks": true}'],
-    "six core tools": ["--tools", "Bash,Read,Edit,Write,Grep,Glob"],
-    "per-machine sections moved": ["--exclude-dynamic-system-prompt-sections"]}
+    "six core tools": ["--tools", "Bash,Read,Edit,Write,Grep,Glob"], "no tools (the floor)": ["--tools", ""],
+    "per-machine sections moved": ["--exclude-dynamic-system-prompt-sections"],
+    # Settings alone, no tool or skill cut. The listing's budget is a share of the window: 0.01 is the CLI's default,
+    # so a preset's 0.03 is three times it. (A "no skills or commands" row stood here: --disable-slash-commands read
+    # backwards on CLI 2.1.331, more tokens with it than without.)
+    "skill listing budget 0.01 (the default)": ["--settings", '{"skillListingBudgetFraction": 0.01}'],
+    "skill listing budget 0.005": ["--settings", '{"skillListingBudgetFraction": 0.005}'],
+    "skill listing budget 0.002": ["--settings", '{"skillListingBudgetFraction": 0.002}'],
+    "skill descriptions cut at 200 characters": ["--settings", '{"skillListingMaxDescChars": 200}'],
+    "slash command budget 6000 characters": ["env:SLASH_COMMAND_TOOL_CHAR_BUDGET=6000"],
+    "shell output cut at 10000 characters": ["--settings", '{"bashOutputMaxChars": 10000}']}
 
 
 def start_session(repo: Path, model: str, extra: list[str]) -> dict:
     """One one-turn headless session in `repo`: its input tokens, its cost, and what it loaded (`loaded`: names)."""
     done = subprocess.run([shutil.which("claude"), "-p", "Reply with the single word OK.", "--model", model,
                            "--output-format", "stream-json", "--verbose", "--max-turns", "1", "--no-session-persistence",
-                           *extra], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                          stdin=subprocess.DEVNULL, **CHILD, timeout=600)
+                           *(word for word in extra if not word.startswith("env:"))], cwd=repo, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, **child(), timeout=600,
+                          env={**os.environ, **dict(word[4:].split("=", 1) for word in extra if word.startswith("env:"))})
     init, out = {}, {}
     for line in done.stdout.splitlines():
         try:
@@ -2432,7 +3185,7 @@ def unused(repo: Path, model: str, transcripts: Path = Path.home() / ".claude" /
     transcript under `transcripts`. A candidate is a lead: a thing used once a year may still earn its tokens. The
     names are matched loosely (case, spaces, a `plugin:` prefix), so a miss errs toward "called". Reads only."""
     loaded = loaded or start_session(repo, model, [])["loaded"]
-    paths = sorted(transcripts.rglob("*.jsonl"))
+    paths = own_runs(sorted(transcripts.rglob("*.jsonl")))        # a bench session's own calls are nobody's use of a tool
     made = calls_made(paths)
     norm = lambda name: str(name).split(":")[-1].replace(" ", "_").replace(".", "_").lower()  # noqa: E731
     lines = [f"{len(paths)} transcripts read; loaded at start in {repo.as_posix()} and never called:"]
@@ -2443,12 +3196,13 @@ def unused(repo: Path, model: str, transcripts: Path = Path.home() / ".claude" /
     return lines
 
 
-def ttl(paths: list[Path], write_1h: float = 2.0, write_5m: float = 1.25, read: float = 0.1) -> dict:
+def ttl(paths: list[Path], write_1h: float = 2.0, write_5m: float = 1.25, read: float | None = None) -> dict:
     """Would a 5-minute prompt cache cost less than the 1-hour one on these transcripts? (CLAUDE_CODE_PROMPT_CACHE_TTL,
     "5m" or "1h"; Claude Code's own help: automatic is 1 hour on a subscription, and 1-hour writes are billed higher.)
     Each API call after a session's first, by its gap since the call before: under 5 minutes both caches hold and
     only the write price differs; past 5 minutes the 5-minute cache is gone, so all it would have read is written
-    again. Prices in units of the input price. Returns calls, the share of gaps over 5 minutes, and both costs."""
+    again. Prices in units of the input price; a read is priced by each call's own model (read_price) unless `read`
+    is given. Returns calls, the share of gaps over 5 minutes, and both costs."""
     from datetime import datetime
     out = {"calls": 0, "late": 0, "cost_1h": 0.0, "cost_5m": 0.0}
     for path in paths:
@@ -2472,8 +3226,9 @@ def ttl(paths: list[Path], write_1h: float = 2.0, write_5m: float = 1.25, read: 
             wrote, kept = int(used.get("cache_creation_input_tokens") or 0), int(used.get("cache_read_input_tokens") or 0)
             out["calls"] += 1
             out["late"] += gap > 300
-            out["cost_1h"] += wrote * write_1h + kept * read
-            out["cost_5m"] += (wrote * write_5m + kept * read) if gap <= 300 else (wrote + kept) * write_5m
+            price = read if read is not None else read_price(message.get("model"))
+            out["cost_1h"] += wrote * write_1h + kept * price
+            out["cost_5m"] += (wrote * write_5m + kept * price) if gap <= 300 else (wrote + kept) * write_5m
     return out
 
 
@@ -2834,7 +3589,7 @@ def exam_selftest() -> bool:
              "none", record, ask=kept, quiet=True)
         unworked = record.read_text(encoding="utf-8").splitlines()[-1]
         helpers = helper_selftest(Path(tmp))
-    return (helpers and code == 0 and len(lines) == 2 and "| 4/5 right | 1 no key | 0 no answer |" in lines[1]
+    return (helpers and code == 0 and exam_grade("1,234", "1234") and exam_grade("Answer: 1,234.5", "1234.5") and len(lines) == 2 and "| 4/5 right | 1 no key | 0 no answer |" in lines[1]
             and "| 1/1 right |" in resumed and "| 2 tokens |" in resumed and replay_ok
             and "| 0/1 right |" in lated and "| 6 tokens |" in lated and "| 1/1 right |" in good and "| 1/1 right |" in worked and "| 0/1 right |" in unworked
             and asked[:3] == [("one", None, True), ("seven", "s1", True), ("eight", "s1", True)])
@@ -2966,19 +3721,22 @@ def render_stacks(results: dict) -> list[str]:
              "so it moves when a plugin is installed. Hooks = how many run, and the milliseconds they take together, on "
              "every shell command, every edit, and every time a reply ends. Fresh Stop = whether a brand-new "
              "workspace lets a session end. Long output = what a session reads of one shell command that printed "
-             f"{len(LONG_OUTPUT.encode()):,} bytes. Per subagent = bytes every subagent is handed when it starts.", "",
+             f"{len(LONG_OUTPUT.encode()):,} bytes. Per subagent = bytes every subagent is handed when it starts. "
+             "Not waited for = async hooks at a reply's end: the session does not wait for them, so they are in no "
+             "millisecond figure. Skill lists are exact where a session of that folder left its listing in a transcript, "
+             "else modelled from the plugins' own files; a listing runs near 3 characters to a token.", "",
              "| stack | pieces | holds | files | read at start | skill lists | per shell command | per edit | per reply end "
-             "| fresh Stop | long output | per subagent |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+             "| not waited for | fresh Stop | long output | per subagent |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for name, (order, verdict, at, m) in results.items():
         if verdict != "ok":
-            lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | ✗ {verdict} at {short(at)} | | | | | | | | | |")
+            lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | ✗ {verdict} at {short(at)} | | | | | | | | | | |")
             continue
         cell = lambda r: f"{r[0]} hooks, {r[2]:.0f} ms"
         lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | ✓ | {m['files']} | "
                      f"{m['start'][1]:,} bytes (~{m['start'][1] // 4:,} tokens) | "
-                     f"{m['listed'][0]} plugins, ~{m['listed'][1] // 4:,} tokens | {cell(m['bash'])} | {cell(m['edit'])} | "
-                     f"{cell(m['stop'])} | {'✗ blocked' if m['stop'][3] else '✓ ends'} | "
+                     f"{m['listed'][0]} plugins, ~{m['listed'][1] // 3:,} tokens ({m['listed'][2]}) | {cell(m['bash'])} | {cell(m['edit'])} | "
+                     f"{cell(m['stop'])} | {m['stop'][4]} async | {'✗ blocked' if m['stop'][3] else '✓ ends'} | "
                      f"{m.get('long', 0):,} bytes | {m.get('sub', 0):,} bytes |")
     return lines
 
@@ -3049,8 +3807,20 @@ def write_map(names: list[str], cells: dict[tuple[str, str], str], check: bool =
 HOSTILE_KNOWN = {"rtk hook claude": "rtk's own program exits 1 on an unbalanced quote; the command then runs unshortened"}
 
 
-def hostile() -> tuple[int, list[str]]:
-    """Feed every hook of a max workspace input no hook should meet, then damage the workspace and run
+def harsh() -> tuple[int, list[str]]:
+    """Every hard test that needs no session: the hostile transcripts, every hook file fired on bad stdin and from a
+    worktree (hooks_selftest), then hostile() on each stack in HARD."""
+    runs, found = fixtures()
+    files = hook_files()
+    runs, found = runs + len(files) * 6, found + ["hooks: " + fault for fault in hooks_selftest(files)]
+    for name in HARD:
+        more, faults = hostile(name)
+        runs, found = runs + more, found + [fault if name == "max" else f"{name} stack, {fault}" for fault in faults]
+    return runs, found
+
+
+def hostile(name: str = "max") -> tuple[int, list[str]]:
+    """Feed every hook of a max workspace (or of stack `name`) input no hook should meet, then damage the workspace and run
     them all again. A hook that crashes exits 1, which Claude Code reads as "no opinion": the guard is off
     and nobody is told, or a session burns its turns working out what broke. So a hook must exit 0 or 2,
     print no traceback, say why when it refuses, and not start refusing because a file it reads is missing
@@ -3059,7 +3829,7 @@ def hostile() -> tuple[int, list[str]]:
     with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
         repo = Path(tmp) / "hostile"
         for args in ([str(G / "starts/project/project.base/new_project.py"), str(repo), "--purpose", "bench",
-                      "--name", "benchpkg", "--no-graph"], [str(G / "applyGHM.py"), str(repo), "max"]):
+                      "--name", "benchpkg", "--no-graph"], [str(G / "applyGHM.py"), str(repo), name]):
             if subprocess.run([sys.executable, "-B", *args], capture_output=True).returncode:
                 return 0, ["the hostile workspace could not be made: " + Path(args[0]).name + " failed, so no hook was tested"]
         subprocess.run(["git", "add", "."], cwd=repo, capture_output=True)
@@ -3071,7 +3841,7 @@ def hostile() -> tuple[int, list[str]]:
                   "Bash": {"command": "git status"}, "Read": {"file_path": str(repo / "README.md")}}
         odd = {"file_path": str(repo / "src" / "a b" / "ç ü.py"), "content": "x = '" + "é" * 300_000 + "'\n",
                "command": 'echo "unbalanced', "old_string": "a", "new_string": "é" * 50_000}
-        env = dict(os.environ, CLAUDE_PROJECT_DIR=repo.as_posix())
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=repo.as_posix(), GHM_HANDOFF_WAIT="1")      # the idle timer waits 1 s, not 50 min
 
         def sweep(label: str, damaged: bool) -> None:
             nonlocal runs
@@ -3110,8 +3880,8 @@ def hostile() -> tuple[int, list[str]]:
                                     found.append(f"{label}: `{script}` on {tool or kind}, {case}: {wrong}")
 
         sweep("hostile input", False)
-        for name in ("checks.txt", "memory-types.txt", "twins-allowed.txt", "allowed-new.txt", "do-not-edit.txt"):
-            (repo / "config" / name).unlink(missing_ok=True)
+        for gone in ("checks.txt", "memory-types.txt", "twins-allowed.txt", "allowed-new.txt", "do-not-edit.txt"):
+            (repo / "config" / gone).unlink(missing_ok=True)
         sweep("config files gone", True)
         (repo / "graphify-out").mkdir(exist_ok=True)
         (repo / "graphify-out" / "graph.json").write_text("{ broken", encoding="utf-8")
@@ -3119,6 +3889,363 @@ def hostile() -> tuple[int, list[str]]:
         shutil.move(str(repo / ".git"), str(repo / ".git_off"))
         sweep("not a git repo", True)
     return runs, found
+
+
+def fixtures() -> tuple[int, list[str]]:
+    """Hostile transcripts for the two pieces that read one, packet.state and cache.handoff, through their installed
+    hooks: a prompt with CRLF, a lone surrogate, a hook's feedback row, a compaction summary, a skill body, a prompt
+    typed while the session worked, a cwd in a subfolder, a handoff folder that cannot be made, a folder outside git,
+    and a handoff folder shared with a vault (VAULT.md beside a dated note). A hook must not crash on any of them; the
+    packet's task must be what the owner typed, never a hook's order, a summary or a skill; a note must be written
+    when the hook says it started one; nothing is written under the subfolder. GHM_BENCH_BIG=1 adds a 345 MB
+    transcript, where one Stop must take under 5 seconds. Returns (hook runs, findings)."""
+    runs, found = 0, []
+    typed = "Build the rsi column"
+    user = lambda text, **more: json.dumps({"type": "user", "uuid": "u" + str(len(text)), "timestamp": "2026-01-01T00:00:00Z",  # noqa: E731
+                                            "message": {"role": "user", "content": text}, **more}) + "\n"
+    said = json.dumps({"type": "assistant", "uuid": "a1", "timestamp": "2026-01-01T00:00:05Z", "message": {
+        "id": "m1", "usage": {"cache_read_input_tokens": 900000, "input_tokens": 5}, "content": [{"type": "text", "text": "said a1"}]}}) + "\n"
+    first = user(typed) + said
+    cases = {       # name: (transcript, a text the packet must hold, a text it must not hold)
+        "a CRLF prompt": (user(typed + "\r\nand test it") + said, typed, "Traceback"),
+        "a lone surrogate": (user(typed + " \ud83d now") + said, typed, "Traceback"),
+        "a hook's feedback row": (first + user("Stop hook feedback:\n[command hook 1]: cache.handoff: finish the handoff", isMeta=True),
+                                  typed, "Stop hook feedback"),
+        "a compaction summary": (first + user("This session is being continued from a previous conversation that ran out of context.",
+                                              isCompactSummary=True), typed, "This session is being continued"),
+        "a skill body": (first + json.dumps({"type": "user", "isMeta": True, "message": {"content": [
+            {"type": "text", "text": "Base directory for this skill: /x\n# skill body"}]}}) + "\n", typed, "Base directory for this skill"),
+        "a prompt typed while it worked": (first + json.dumps({"type": "attachment", "attachment": {
+            "type": "queued_command", "prompt": "no, make it ema instead"}}) + "\n", "make it ema instead", "Traceback"),
+    }
+    with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
+        repo, log = Path(tmp) / "repo", Path(tmp) / "session.jsonl"
+        repo.mkdir()
+        for piece in ("kits/remember/packet/packet.state", "kits/limit/cache/cache.handoff"):
+            if install(piece, repo) != "ok":
+                return 0, [f"fixtures: {short(piece)} did not install, so no transcript was tried"]
+        (repo / "README.md").write_text("bench\n", encoding="utf-8")
+        (repo / "sub").mkdir()
+        subprocess.run(["git", "add", "."], cwd=repo, capture_output=True)
+        subprocess.run(["git", "-c", "user.name=bench", "-c", "user.email=bench@bench", "commit", "-qm", "bench"], cwd=repo, capture_output=True)
+        settings = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))
+
+        def fire_all(event: str, cwd: Path, name: str, extra: dict | None = None, root: Path = repo, **told) -> str:
+            nonlocal runs
+            texts = []
+            for group in settings.get("hooks", {}).get(event, []):
+                for hook in group.get("hooks", []):
+                    if hook.get("async"):                # the timer: it waits, and is not what reads a hostile transcript first
+                        continue
+                    payload = json.dumps({"hook_event_name": event, "session_id": "fixture1-0000", "cwd": str(cwd),
+                                          "transcript_path": str(log), "stop_hook_active": False, **told})
+                    env = {**os.environ, "CLAUDE_PROJECT_DIR": root.as_posix(), "GHM_HANDOFF_WAIT": "1", "GHM_HANDOFF_SIZE": "1000",
+                           "GHM_HANDOFF_FLOOR": "100", **(extra or {})}
+                    if "GHM_HANDOFF_DIR" not in (extra or {}):
+                        env.pop("GHM_HANDOFF_DIR", None)
+                    script = hook["command"].split("/")[-1].strip('"')
+                    began = time.perf_counter()
+                    try:
+                        done = subprocess.run(shlex.split(hook["command"].replace("$CLAUDE_PROJECT_DIR", root.as_posix())), input=payload,
+                                              capture_output=True, text=True, cwd=cwd, env=env, encoding="utf-8", errors="replace", timeout=300)
+                        code, text = done.returncode, done.stdout + done.stderr
+                    except (OSError, subprocess.TimeoutExpired) as error:
+                        code, text = type(error).__name__, ""
+                    runs += 1
+                    if code not in (0, 2) or "Traceback" in text:
+                        found.append(f"fixtures: `{script}` on {event}, {name}: " + (f"exit {code}" if code not in (0, 2) else "traceback"))
+                    if name == "a 345 MB transcript" and time.perf_counter() - began > 5:
+                        found.append(f"fixtures: `{script}` on {event}, {name}: {time.perf_counter() - began:.1f} s")
+                    texts.append(text)
+            return "\n".join(texts)
+
+        def notes() -> list[Path]:
+            return [p for p in repo.rglob("*.md") if ".git" not in p.parts and ".claude" not in p.parts and p.name != "README.md"]
+
+        packet = repo / ".git" / "ghm-packet.md"
+        for name, (text, want, never) in cases.items():
+            log.write_text(text, encoding="utf-8")
+            for old in notes():
+                old.unlink()
+            spoke = fire_all("Stop", repo, name)
+            got = packet.read_text(encoding="utf-8", errors="replace") if packet.is_file() else ""
+            if want not in got:
+                found.append(f"fixtures: packet.state, {name}: the packet does not hold what was typed ({want!r})")
+            if never in got:
+                found.append(f"fixtures: packet.state, {name}: the packet holds {never!r} as if it were typed")
+            started = re.search(r"code has started at (.+?), before anything else", spoke)   # idle_handoff.py's start line;
+            if started and not Path(started.group(1)).is_file():   # "not finished: the note is not there" is no start claim
+                found.append(f"fixtures: cache.handoff, {name}: it said it started a note and none was written")
+        log.write_text(first, encoding="utf-8")
+        for old in notes():
+            old.unlink()
+        fire_all("Stop", repo / "sub", "cwd in a subfolder")
+        if any((repo / "sub").iterdir()):
+            found.append("fixtures: cwd in a subfolder: a note or folder was made under the subfolder, not the repo")
+        blocked = Path(tmp) / "a-file"
+        blocked.write_text("x", encoding="utf-8")
+        fire_all("Stop", repo, "a handoff folder that cannot be made", {"GHM_HANDOFF_DIR": str(blocked / "handoffs")})
+        vault = Path(tmp) / "vault"
+        vault.mkdir()
+        (vault / "VAULT.md").write_text("# the vault's own page\n", encoding="utf-8")
+        (vault / "2026-11-23_1010_abcd1234_handoff.md").write_text("---\nrepo: elsewhere\n---\n# another repo's note\n", encoding="utf-8")
+        fire_all("Stop", repo, "a shared vault", {"GHM_HANDOFF_DIR": str(vault)})
+        told = fire_all("SessionStart", repo, "a shared vault", {"GHM_HANDOFF_DIR": str(vault)}, source="clear")
+        if re.search(r"VAULT\.md", told):
+            found.append("fixtures: a shared vault: the session is sent to VAULT.md as if it were the handoff note")
+        bare = Path(tmp) / "no-git"
+        bare.mkdir()
+        fire_all("Stop", bare, "a folder outside git", root=repo)
+        fire_all("SessionStart", bare, "a folder outside git", root=repo, source="startup")
+        if os.environ.get("GHM_BENCH_BIG"):
+            with log.open("w", encoding="utf-8") as big:
+                row = user("x" * 3000) + said
+                for _ in range(345_000_000 // len(row)):
+                    big.write(row)
+            fire_all("Stop", repo, "a 345 MB transcript")
+    return runs, found
+
+
+def hook_files() -> list[Path]:
+    """Every file under loadout/ that an install.py copies in and wires as a hook: it reads its event from stdin."""
+    return sorted(path for path in G.rglob("*.py") if path.name != "install.py" and "__pycache__" not in path.parts
+                  and re.search(r"json\.loads?\(sys\.stdin", path.read_text(encoding="utf-8", errors="replace")))
+
+
+def hooks_selftest(only: list[Path] | None = None) -> list[str]:
+    """Fire every hook file as it lies in loadout/, with empty stdin, text that is not JSON, JSON that is not an object,
+    and an event whose cwd is a git worktree. A hook that crashes exits 1, which Claude Code reads as no opinion: the
+    guard is then off and nobody is told. So each must exit 0 or 2 and print no traceback. Returns the faults."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
+        repo, work = Path(tmp) / "repo", Path(tmp) / "repo" / WORK
+        repo.mkdir()
+        (repo / "README.md").write_text("bench\n", encoding="utf-8")
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=bench", "-c", "user.email=bench@bench", "commit", "-qm", "bench"],
+                     ["worktree", "add", "-q", WORK, "-b", "bench-worktree"]):
+            subprocess.run(["git", *args], cwd=repo, capture_output=True)
+        event = lambda kind: json.dumps({"hook_event_name": kind, "session_id": "bench", "cwd": str(work), "source": "startup",  # noqa: E731
+                                         "stop_hook_active": False, "prompt": "go on", "tool_name": "Bash",
+                                         "tool_input": {"command": "git status"}, "tool_response": {"stdout": "ok"}})
+        inputs = {"empty stdin": "", "not JSON": "not json {", "not an object": "[1, 2]", "a worktree, PreToolUse": event("PreToolUse"),
+                  "a worktree, Stop": event("Stop"), "a worktree, SessionStart": event("SessionStart")}
+        env = {**os.environ, "CLAUDE_PROJECT_DIR": repo.as_posix(), "GHM_HANDOFF_WAIT": "1", "GHM_SUBAGENT": "1"}
+
+        def one(job: tuple[Path, str]) -> str:
+            path, name = job
+            try:
+                done = subprocess.run([sys.executable, "-S", "-B", str(path)], input=inputs[name], capture_output=True, text=True,
+                                      cwd=work if "worktree" in name else repo, env=env, encoding="utf-8", errors="replace", timeout=120)
+                code, said = done.returncode, done.stderr
+            except (OSError, subprocess.TimeoutExpired) as error:
+                code, said = type(error).__name__, ""
+            wrong = f"exit {code}" if code not in (0, 2) else "traceback" if "Traceback" in said else ""
+            return f"`{path.relative_to(G).as_posix()}` on {name}: {wrong}" if wrong else ""
+
+        with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 4)) as pool:
+            return [fault for fault in pool.map(one, [(path, name) for path in only or hook_files() for name in inputs]) if fault]
+
+
+# What a tiny session must show for a piece to count as working, beyond its hooks having started: (the prompt, a
+# pattern the stream must hold). A piece not named here is asked FIRES_ASK and judged on its hooks alone.
+FIRES_ASK = ("Do these three things in order, each exactly once, then reply done: run the shell command `echo fires-probe` "
+             "with the Bash tool; read README.md with the Read tool; write the word note to fires_probe.txt with the Write tool.")
+FIRES = {
+    "kits/shrink/trim/trim.pointer": [
+        ("above the cap", "Run this shell command exactly once with the Bash tool, then reply done: "
+         "python -c \"print('a line of build output that goes on\\n' * 4000)\"", r"\[trim\.pointer"),
+        ("a failing command", "Run this shell command exactly once with the Bash tool, then reply done: "
+         "python -c \"import sys; print('a line of test output that goes on\\n' * 4000); sys.exit(1)\"", r"\[trim\.pointer",
+         # a command that exits non-zero passes PostToolUseFailure, never PostToolUse (seen live, 2.1.331)
+         {"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUseFailure", "Stop"})],
+}
+FIRES_REACH = {"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"}     # what a small session passes through
+
+
+def reachable(hook: dict, event: str, tools: set) -> bool:
+    """Whether a tiny fresh session can start this hook group: a SessionStart matcher that is not 'startup' (clear,
+    compact, resume) and a tool matcher no tool of the session matches are never reached by it."""
+    matcher = str(hook.get("matcher") or "")
+    if not matcher or matcher == "*":
+        return True
+    try:
+        if event == "SessionStart":
+            return bool(re.fullmatch(matcher, "startup"))
+        if event in ("PreToolUse", "PostToolUse", "PostToolUseFailure"):
+            return any(re.fullmatch(matcher, tool) for tool in tools)
+    except re.error:
+        return True
+    return True
+
+
+def fires(model: str = "haiku", only: list[str] | None = None, ask=None) -> list[str]:
+    """One tiny headless session per piece that wires a hook, in a throwaway workspace holding that piece (and what
+    it refuses to go without): did each of its hooks start (the CLI's own hook_started events), did none crash, and
+    does the stream hold the piece's marker (FIRES)? A selftest passes on what its author thought of; this is the one
+    live command that showed each of 17 defects. About a cent a piece. Returns one line a piece."""
+    lines = []
+    for piece in only or APPLY.installable():
+        with tempfile.TemporaryDirectory(prefix=EXAM_TAG, ignore_cleanup_errors=True) as tmp:
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+            (repo / "README.md").write_text("A throwaway workspace of the bench.\n", encoding="utf-8")
+            verdict, base = install(piece, repo), set()
+            for _ in range(4):                    # what it refuses to go without, first
+                if not verdict.startswith("needs-"):
+                    break
+                install(APPLY.piece_named(verdict[6:]), repo)
+                base = entries(repo)
+                verdict = install(piece, repo)
+            if verdict != "ok":
+                lines.append(f"NOT INSTALLED  {piece}: {verdict}")
+                continue
+            own = [json.loads(entry.split(":", 2)[2]) | {"event": entry.split(":", 2)[1]} for entry in entries(repo) - base
+                   if entry.startswith("hook:")]
+            if not own:
+                continue
+            subprocess.run(["git", "add", "."], cwd=repo, capture_output=True)
+            subprocess.run(["git", "-c", "user.name=bench", "-c", "user.email=bench@bench", "commit", "-qm", "bench"], cwd=repo, capture_output=True)
+            faults, cost = [], 0.0
+            for label, prompt, mark, *more in FIRES.get(piece) or [("", FIRES_ASK, "")]:
+                reach = more[0] if more else FIRES_REACH
+                if ask:
+                    text, spent = ask(repo, prompt)
+                else:
+                    done = subprocess.run(
+                        [shutil.which("claude") or "claude", "-p", prompt, "--model", model, "--setting-sources", "project,local",
+                         "--allowedTools", "Bash", "Read", "Write", "--output-format", "stream-json", "--verbose", "--include-hook-events",
+                         "--max-turns", "8", "--strict-mcp-config"], cwd=repo, env=exam_home({"GHM_HANDOFF_WAIT": "1"}), timeout=900,
+                        stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace")
+                    text = done.stdout
+                    spent = next((float(e.get("total_cost_usd") or 0) for e in reversed(stream_events(text)) if e.get("type") == "result"), 0.0)
+                cost += spent
+                events = [e for e in stream_events(text) if e.get("type") == "system" and str(e.get("subtype")).startswith("hook_")]
+                started = [e.get("hook_event") for e in events if e.get("subtype") == "hook_started"]
+                tools = {part.get("name") for e in stream_events(text) if e.get("type") == "assistant"
+                         for part in (e.get("message") or {}).get("content") or [] if isinstance(part, dict) and part.get("type") == "tool_use"}
+                for event in sorted({hook["event"] for hook in own}):
+                    wired = sum(len(hook.get("hooks") or []) for hook in own if hook["event"] == event and reachable(hook, event, tools))
+                    if event in reach and wired and not started.count(event):
+                        faults.append(f"{label + ': ' if label else ''}no {event} hook started ({wired} wired)")
+                faults += [f"{label + ': ' if label else ''}a {e.get('hook_event')} hook exited {e.get('exit_code')}: "
+                           f"{str(e.get('stderr') or e.get('output') or '').strip()[:120]}"
+                           for e in events if e.get("subtype") == "hook_response" and e.get("exit_code") not in (0, 2, None)]
+                if mark and not re.search(mark, text):
+                    faults.append(f"{label}: the stream never holds {mark}")
+            reached = sorted({hook["event"] for hook in own} & FIRES_REACH)
+            unreached = sorted({hook["event"] for hook in own} - FIRES_REACH)
+            lines.append(f"{'FAILED' if faults else 'fired '}  {piece}: {', '.join(reached) or 'no event a small session reaches'}"
+                         + (f" (not reached: {', '.join(unreached)})" if unreached else "") + f"  ${cost:.3f}"
+                         + "".join(f"\n        {fault}" for fault in faults))
+    return lines
+
+
+def listing(repo: Path, transcripts: Path | None = None) -> dict | None:
+    """The skill listing the CLI really put in front of the newest session in `repo`: the last skill_listing attachment
+    of that folder's newest transcript (read under ~/.claude/projects, by the folder name the CLI gives the repo's
+    path). {chars, skills, content, transcript}, or None when no session of this repo has one. A listing with
+    isInitial false is only what was added since (a plugin switched on mid-session, seen 2026-11-27: 37 skills after
+    an initial 44), so the listing in force is the last initial one plus every addition after it."""
+    folder = (transcripts or Path.home() / ".claude" / "projects") / re.sub(r"[^A-Za-z0-9]", "-", str(repo.resolve()))
+    for path in sorted(folder.glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True) if folder.is_dir() else []:
+        found: list[dict] = []
+        with path.open(encoding="utf-8", errors="replace") as lines:
+            for line in lines:
+                if '"skill_listing"' in line:
+                    try:
+                        given = json.loads(line).get("attachment") or {}
+                    except ValueError:
+                        continue
+                    if given.get("type") == "skill_listing" and given.get("content"):
+                        found = (found if given.get("isInitial") is False else []) + [given]
+        if found:
+            content = "\n".join(part["content"].rstrip("\n") for part in found)
+            return {"chars": len(content), "skills": sum(int(p.get("skillCount") or len(p.get("names") or [])) for p in found),
+                    "content": content, "transcript": path}
+    return None
+
+
+def listing_rows(repo: Path, transcripts: Path | None = None, details=None) -> list[str]:
+    """--listing: the real skill listing of `repo` by where each skill comes from (a plugin, or the skills that belong
+    to no plugin): how many, their characters and share of the listing, what the CLI itself projects that plugin puts
+    in every session (`claude plugin details <name>`: its always-on tokens), and how often any transcript on this PC
+    invoked one of its skills. A source that is large and never invoked is a lead, not a ruling: cutting a plugin or
+    a skill is the owner's. Reads only."""
+    got = listing(repo, transcripts)
+    if not got:
+        return [f"no session of {repo.as_posix()} has a skill listing in its transcripts: start one there first"]
+    rows: dict[str, list] = {}
+    for entry in re.split(r"\n(?=- )", got["content"]):
+        hit = re.match(r"- ([^\s:]+(?::[^\s:]+)?)(?: \(([^)]*)\))?: ?", entry)
+        name = hit.group(1) if hit else entry[2:40]
+        source = name.split(":")[0] if ":" in name else "(no plugin" + (": " + hit.group(2) if hit and hit.group(2) else "") + ")"
+        row = rows.setdefault(source, [0, 0, []])
+        row[0], row[1] = row[0] + 1, row[1] + len(entry) + 1
+        row[2].append(name.split(":")[-1])
+    made = calls_made(own_runs(sorted((transcripts or Path.home() / ".claude" / "projects").rglob("*.jsonl"))))["skills"]
+
+    def projected(source: str) -> str:
+        if source.startswith("("):
+            return ""
+        if details:
+            return str(details(source))
+        try:
+            text = subprocess.run([shutil.which("claude") or "claude", "plugin", "details", source], capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", timeout=60, stdin=subprocess.DEVNULL).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+        hit = re.search(r"always[- ]on[^\n\d]*([\d,.]+\s*k?)\s*tok", text, re.I) or re.search(r"([\d,.]+\s*k?)\s*tokens?[^\n]*always", text, re.I)
+        return hit.group(1).strip() if hit else ""
+
+    total = sum(row[1] for row in rows.values())
+    lines = [f"{got['skills']} skills, {got['chars']:,} characters (about {got['chars'] // 3:,} tokens: a listing runs near 3 characters "
+             f"to a token, not 4), read from {got['transcript'].name}", "",
+             "| source | skills | chars | share | CLI-projected always-on tokens | times invoked |", "|---|---|---|---|---|---|"]
+    for source, (count, chars, names) in sorted(rows.items(), key=lambda kv: -kv[1][1]):
+        lines.append(f"| {source} | {count} | {chars:,} | {chars / max(total, 1):.1%} | {projected(source)} | "
+                     f"{sum(made.get(name, 0) for name in set(names))} |")
+    return lines
+
+
+def read_price(model: str) -> float:
+    """What a cache read costs, in units of the model's input price (platform pricing page, read 2026-11-24): 0.025 on
+    fable and mythos, 0.05 on opus and sonnet, 0.1 on everything else. One price for all (0.1) overstated a 5-minute
+    cache's loss on the models the owner uses."""
+    name = str(model).lower()
+    return 0.025 if "fable" in name or "mythos" in name else 0.05 if "opus" in name or "sonnet" in name else 0.1
+
+
+def more_selftest() -> bool:
+    """The listing table, the read prices, the async hook cell and --fires on made-up input: no session, no tokens."""
+    content = "- alpha:one: Does one thing.\n- alpha:two: Does two.\n- solo (user): A skill of no plugin.\n  second line"
+    with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
+        repo, logs = Path(tmp) / "repo", Path(tmp) / "projects"
+        folder = logs / re.sub(r"[^A-Za-z0-9]", "-", str(repo.resolve()))
+        (repo / ".claude").mkdir(parents=True)
+        folder.mkdir(parents=True)
+        use = json.dumps({"message": {"content": [{"type": "tool_use", "name": "Skill", "input": {"skill": "alpha:two"}}]}})
+        old = json.dumps({"attachment": {"type": "skill_listing", "content": "- gone: An old listing.", "skillCount": 1, "isInitial": True}})
+        first, added = content.split("\n- solo")
+        (folder / "s.jsonl").write_text(old + "\n" + json.dumps({"attachment": {"type": "skill_listing", "content": first, "skillCount": 2, "isInitial": True}})
+                                        + "\n" + json.dumps({"attachment": {"type": "skill_listing", "content": "- solo" + added, "skillCount": 1, "isInitial": False}})
+                                        + "\n" + use + "\n", encoding="utf-8")
+        table = listing_rows(repo, logs, details=lambda name: "1.2k")
+        exact = skill_lists(repo, logs)
+        (repo / ".claude/settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
+            {"type": "command", "command": f'"{sys.executable}" -c "print(1)"'},
+            {"type": "command", "command": f'"{sys.executable}" -c "import time; time.sleep(30)"', "async": True}]}]}}), encoding="utf-8")
+        timed = run_hooks(repo, "Stop")
+        stream = (json.dumps({"type": "system", "subtype": "hook_started", "hook_event": "Stop"}) + "\n"
+                  + json.dumps({"type": "system", "subtype": "hook_response", "hook_event": "Stop", "exit_code": 1, "stderr": "boom"}))
+        fired = fires(only=["kits/remember/packet/packet.state"], ask=lambda repo, prompt: (stream, 0.0))
+    return (any(line.startswith("| alpha | 2 |") and "| 1.2k | 1 |" in line for line in table) and any(line.startswith("| (no plugin: user) | 1 |") for line in table)
+            and exact[1] == len(content) and exact[2] == "the session's own listing" and skill_lists(Path(tmp) / "none", logs)[2] == "modelled"
+            and timed[0] == 1 and timed[4] == 1 and timed[2] < 20000
+            and read_price("claude-fable-5-2") == 0.025 and read_price("claude-opus-5-5") == 0.05 and read_price("claude-haiku-5-5") == 0.1
+            and len(fired) == 1 and fired[0].startswith("FAILED") and "no SessionStart hook started" in fired[0]
+            and "a Stop hook exited 1: boom" in fired[0] and "no Stop hook started" not in fired[0])
 
 
 def main() -> int:
@@ -3174,6 +4301,32 @@ def main() -> int:
                     "this PC ever called: candidates to cut. One one-turn session, then reads only")
     ap.add_argument("--startload", metavar="REPO", help="what a session in REPO carries before anyone types, by "
                     "part (skills, MCP, user settings, hooks, tools, per-machine sections); rows to usage.txt. Costs tokens")
+    ap.add_argument("--rounds", type=int, metavar="N", help="with --exam and --arm: sit every arm once per round, N rounds, "
+                    "each round in its own random order, a few arms side by side; rows carry exp, round, pos and seed")
+    ap.add_argument("--seed", type=int, default=0, help="with --rounds: the seed of the orders (the same seed, the same orders); "
+                    "with a sheet of `plant = true` questions: the memory_plant seed (default: the sheet's first)")
+    ap.add_argument("--budget", type=float, metavar="USD", help="with --rounds or --meter-arm: start no new round once this much is spent (list)")
+    ap.add_argument("--max-budget-usd", type=float, metavar="USD", help="with --exam: the most one session may spend (the CLI's own stop)")
+    ap.add_argument("--effort", help="with --exam: passed to every session as --effort, and kept in its rows")
+    ap.add_argument("--between", action="append", choices=BETWEEN, help="with --exam: sit every talk question (one with `tell`) "
+                    "with this between telling and asking, whatever the sheet says; may be given more than once")
+    ap.add_argument("--gap", type=float, metavar="SECONDS", help="with --exam: leave every talk idle this long before it is cut and asked")
+    ap.add_argument("--fill", type=int, metavar="TOKENS", help="with --exam: grow every talk by about this many tokens of filler first")
+    ap.add_argument("--idle", action="store_true", help="with --exam: the cold return in 7 minutes. Every talk question four ways "
+                    "(stay, /compact, a session-written note then /clear, a by-code note then /clear) on a 5-minute cache, "
+                    "400 s idle, about 100,000 tokens (--gap, --fill, --between change them). Costs tokens")
+    ap.add_argument("--meter-arm", metavar="ARM", help="with --exam: sit ARM again and again until the plan meter has moved "
+                    "--until points (plan_meter.py; a quiet account only). Costs plan usage: the owner's to start")
+    ap.add_argument("--until", type=float, default=1.0, metavar="POINTS", help="with --meter-arm: how far the meter must move")
+    ap.add_argument("--kept", nargs="+", metavar="FILE", help="a truth.json, then notes or transcripts: which planted answers "
+                    "each note (or a transcript's compaction summaries) holds at all. Reads only")
+    ap.add_argument("--listing", metavar="REPO", help="the real skill listing of REPO's newest session, by plugin: "
+                    "characters, share, the CLI's own projection, times invoked. Reads only")
+    ap.add_argument("--fires", nargs="*", metavar="PIECE", help="one tiny session per piece that wires a hook (or the "
+                    "pieces named): did its hooks start, did none crash, is its marker there. About a cent a piece")
+    ap.add_argument("--compare", nargs=2, metavar=("ARM", "ARM"), help="pair_verdict.py: two arms paired by exp and round, with a stopping rule")
+    for flag, tool, what in SIDE:
+        ap.add_argument(flag, nargs=argparse.REMAINDER, metavar="ARGS", help=f"{tool}.py with ARGS: {what}")
     ap.add_argument("--meter", metavar="REPO", help="the hook meter: every hook REPO has, timed on its own in a "
                     "throwaway worktree of it; prints a table, writes nothing")
     a = ap.parse_args()
@@ -3206,11 +4359,34 @@ def main() -> int:
         lines = armer()
         print("\n".join(lines))
         return 1 if any("ARMED" not in line for line in lines[:-1]) else 0
+    for flag, tool, _ in SIDE:
+        if getattr(a, flag[2:]) is not None:
+            return side_run(tool, getattr(a, flag[2:]))
+    if a.compare:
+        return side_run("pair_verdict", a.compare)
+    if a.kept:
+        truth = truth_table(a.kept[0])
+        for name in a.kept[1:]:
+            held = truth_kept(truth, summaries(Path(name)))
+            print(f"{sum(held.values())} of {len(held)} planted answers are in {name}; not in it: "
+                  + (", ".join(k for k, there in held.items() if not there) or "none"))
+        return 0
+    if a.listing:
+        print("\n".join(listing_rows(Path(a.listing).resolve())))
+        return 0
+    if a.fires is not None:
+        unknown = [p for p in a.fires if p not in APPLY.installable()]
+        if unknown:
+            print("REFUSED: not a piece: " + ", ".join(unknown), file=sys.stderr)
+            return 1
+        lines = fires(a.model, a.fires or None)
+        print("\n".join(lines + [f"FIRES {'FAILED' if any(not l.startswith('fired') for l in lines) else 'OK'} ({len(lines)} pieces with hooks)"]))
+        return 1 if any(not line.startswith("fired") for line in lines) else 0
     if a.rent:
         print("\n".join(rent()))
         return 0
     if a.ttl:
-        paths = sorted((Path.home() / ".claude" / "projects").rglob("*.jsonl"), key=lambda p: p.stat().st_mtime)[-a.ttl:]
+        paths = sorted(own_runs(list((Path.home() / ".claude" / "projects").rglob("*.jsonl"))), key=lambda p: p.stat().st_mtime)[-a.ttl:]
         got = ttl(paths)
         print(f"{len(paths)} transcripts, {got['calls']} calls; {got['late'] / max(got['calls'], 1):.1%} after a gap over 5 minutes; "
               f"cache cost with a 5-minute cache = {got['cost_5m'] / max(got['cost_1h'], 1):.3f} x the 1-hour cache's")
@@ -3237,32 +4413,87 @@ def main() -> int:
         text = sheet.read_text(encoding="utf-8")
         label = f"{sheet.name} {hashlib.sha256(text.encode()).hexdigest()[:12]}"
         known = preset_tool().presets()
-        unknown = [arm for arm in a.arm or [] if arm != "bare" and (arm.split("~")[0] not in known or
-                   set(arm.split("~")[1:]) - set(known[arm.split("~")[0]]["pieces"]))]
+        arms = list(a.arm or []) + ([a.meter_arm] if a.meter_arm else [])
+        unknown = [arm for arm in arms if arm != "bare" and not (arm.startswith("stack:") and arm[6:] in APPLY.stacks_here())
+                   and (arm.split("~")[0] not in known or set(arm.split("~")[1:]) - set(known[arm.split("~")[0]]["pieces"]))]
         if unknown:
             print("REFUSED: no preset named " + ", ".join(unknown), file=sys.stderr)
             return 1
         loaded = sheet_of(sheet, text)
+        if any(q.get("plant") for q in loaded.get("q") or []):      # memory_plant fills `plant = true` for one seed
+            seed = a.seed or (loaded.get("seeds") or [1])[0]
+            loaded, label = {**side_tool("memory_plant").plant_sheet(loaded, seed), "_seed": seed}, f"{label} seed {seed}"
         if a.keep:
             held = keep(repo, loaded)
             print("\n".join(held + [f"KEEP {'FAILED' if held else 'OK'} ({sheet.name}: {len(held)} faults)"]))
             return 1 if held else 0
+        over = {"effort": a.effort, "budget": a.max_budget_usd, "gap_s": a.gap, "fill": a.fill}
+        ways = a.between or [None]
+        if a.idle:         # a 5-minute cache and a wait past it stand in for the hour: the same return, in 7 minutes
+            ways = a.between or ["none", "compact", "handoff", "note"]
+            over.update({"gap_s": a.gap if a.gap is not None else 400, "fill": a.fill if a.fill is not None else 100_000})
+            loaded["session_env"] = {**(loaded.get("session_env") or {}), "CLAUDE_CODE_PROMPT_CACHE_TTL": "5m"}
+        over = {name: value for name, value in over.items() if value is not None}
+
         keep1, from1 = (Path(d).resolve() if d else None for d in (a.keep_phase1, a.from_phase1))
         if from1 and not from1.is_dir():
             print(f"REFUSED: no saved first sessions at {from1}", file=sys.stderr)
             return 1
-        worst = 0
-        for arm in a.arm or [None]:       # the plan window is TOLL too: the bench stops before it spends the owner's week
-            held = plan_held(a.plan_stop)
+
+        gated, failed = set(), []         # the commit gate runs once per arm, on its first copy (--no-preflight: never)
+
+        def sit(arm, way, tags: dict | None = None) -> tuple[int, float]:
+            """One arm, one way. Each has its own line at the end of the system prompt when the run is an idle one or
+            a round, so no sibling running beside it keeps its cache prefix warm."""
+            apart = {"more": ("--append-system-prompt", f"Bench run {arm} {way} {(tags or {}).get('exp', '')} {loaded.get('_seed', '')}.")} if a.idle or tags else {}
+            if failed:                          # a gate that failed before the work: the other arms would not compare with nothing
+                return 2, 0.0
+            first = bool(arm) and not a.no_preflight and arm not in gated
+            gated.add(arm)
+            held = plan_held(a.plan_stop)       # the plan window is TOLL too: the bench stops before it spends the owner's week
             if held:
                 print(held)
-                return 3
-            code = exam(repo, loaded, a.model, None if from1 else EXAMS, label=label + (" replay" if from1 else ""),
-                        arm=arm, gate_first=bool(arm) and not a.no_preflight, keep1=keep1, from1=from1)
-            if code == 2:          # a gate that fails before the work: the other arms would not compare with nothing
+                return 3, 0.0
+            ledger: list = []
+            code = exam(repo, loaded, a.model, None if from1 else EXAMS, label=label + (" replay" if from1 else ""), arm=arm, tags=tags, ledger=ledger, meter=plan_read if arm else None,
+                        over={**over, **apart, **({"between": way} if way else {})}, gate_first=first,
+                        keep1=keep1, from1=from1)
+            failed.extend([arm] * (code == 2))
+            return code, sum(float(row.get("cost_list_usd") or 0) for row in ledger)
+
+        if a.meter_arm:
+            first, spent, runs = plan_read(), 0.0, 0
+            if not first:
+                print("REFUSED: this login has no plan meter (plan_void: null meter), or plan_meter.py is not here.", file=sys.stderr)
+                return 1
+            while runs < 20 and (a.budget is None or spent < a.budget):
+                code, cost = sit(a.meter_arm, ways[0])
+                if code in (2, 3):
+                    return code
+                spent, runs = spent + cost, runs + 1
+                moved = plan_bracket(first, plan_read(), True)
+                print(f"run {runs}: ${spent:.2f} list so far, meter moved {moved.get('plan_delta')}" + (f", VOID: {moved['plan_void']}" if moved.get("plan_void") else ""))
+                if moved.get("plan_void") or max(moved["plan_delta"].values(), default=0) >= a.until:
+                    break
+            return 0
+        if a.rounds:
+            if not a.arm:
+                print("REFUSED: --rounds needs at least one --arm (rows are kept per arm).", file=sys.stderr)
+                return 1
+            done = rounds([(arm, way) for arm in a.arm for way in ways], a.rounds, a.seed,
+                          lambda cell, tags: sit(cell[0], cell[1], tags)[1], a.budget)
+            if failed:
                 return 2
-            worst = max(worst, code)
-        return worst
+            print(f"{len(done)} runs in {len({d['round'] for d in done})} of {a.rounds} rounds, exp {done[0]['exp'] if done else '-'}, "
+                  f"${sum(d['cost'] for d in done):.2f} list" + (" (stopped by --budget)" if len(done) < a.rounds * len(a.arm) * len(ways) else ""))
+            return 0
+        codes = []
+        for arm in a.arm or [None]:
+            for way in ways:
+                codes.append(sit(arm, way)[0])
+                if codes[-1] in (2, 3):
+                    return codes[-1]
+        return max(codes)
     if a.map or a.map_check:
         behind = write_map(pieces(), saved_grid(), check=a.map_check)
         if a.map_check and behind:
@@ -3273,7 +4504,7 @@ def main() -> int:
     if a.incidents:
         return incidents()
     if a.hostile:
-        runs, found = hostile()
+        runs, found = harsh()
         print("\n".join(found + [f"HOSTILE {'FAILED' if found else 'OK'} ({runs} runs, {len(found)} findings)"]))
         return 1 if found else 0
     if a.worktree:
@@ -3304,7 +4535,7 @@ def main() -> int:
         results[name] = (order, verdict, at, m)
         print(f"stack {name:14} {verdict}" + (f" at {short(at)}" if at else ""), flush=True)
     tests = selftests()
-    runs, broke = hostile()
+    runs, broke = harsh()
     print(f"hostile {runs} runs, {len(broke)} findings", flush=True)
     asked, apart = worktree()
     print(f"worktree {asked} things asked, {len(apart)} findings", flush=True)
@@ -3321,8 +4552,9 @@ def main() -> int:
     text = ["# What stacks on what", "", "Generated by `workshop/bench/benchGHM.py`. Never edited by hand: run it again instead.", "",
             *render_stacks(results), "",
             "Selftests: " + ", ".join(f"`{path}` {'✓' if ok else '✗'}" for path, ok in tests) + ".", "",
-            f"Hostile input: every hook of a max workspace run {runs} times on input no hook should meet, then on "
-            "a workspace with its config files gone, its graph broken and its git folder gone. "
+            f"Hostile input: every hook of a {' and a '.join(HARD)} workspace run {runs} times on input no hook should meet, then on "
+            "a workspace with its config files gone, its graph broken and its git folder gone, and packet.state and "
+            "cache.handoff on hostile transcripts. "
             + ("No hook crashed, refused without saying why, or began refusing because of the damage."
                if not broke else f"{len(broke)} FINDINGS:"),
             *["- " + line for line in broke],

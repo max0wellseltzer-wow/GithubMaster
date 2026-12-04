@@ -1,0 +1,28 @@
+# Explain exam (2026-11-28, Max: "test caveman extensively"). Ticket 20 found caveman did not shorten output on
+# build work, where no person reads a reply. These four questions ask for an explanation a person reads, then one
+# checkable fact, so a shorter reply is only a saving when the fact is still right.
+# Run from GithubMaster: python workshop/bench/benchGHM.py --exam . --questions <this file> --model sonnet --arm lean-long --arm race-lean-cave
+
+[[q]]
+id = "explain-merge"
+ask = "Explain to me, as a person new to this repo, what `settings_merge.merge` does and why the pieces use it instead of writing .claude/settings.json themselves. Your last line: how many Python files under loadout/ call `settings_merge.merge(`."
+key = "python -c \"import pathlib; print('n', sum('settings_merge.merge(' in p.read_text(encoding='utf-8', errors='ignore') for p in pathlib.Path('loadout').rglob('*.py')))\""
+pick = '^n (\d+)$'
+
+[[q]]
+id = "explain-deny-tools"
+ask = "Explain to me what the deny.tools piece does to a repo, and why denying a tool saves tokens. Your last line: how many tool names are in its UNUSED list."
+key = "python -c \"import ast, pathlib; t = ast.parse(next(pathlib.Path('loadout').rglob('deny.tools/install.py')).read_text(encoding='utf-8')); print('n', next(len(n.value.elts) for n in ast.walk(t) if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'UNUSED'))\""
+pick = '^n (\d+)$'
+
+[[q]]
+id = "explain-map-cap"
+ask = "Explain to me what graphify's code map hook (graph_map.py, from the graphify.base+map piece) prints when a session starts, and why its byte cap has the value it has. Your last line: its default cap in bytes, as a plain number."
+key = '''python -c "import re, pathlib; t = next(pathlib.Path('loadout').rglob('graph_map.py')).read_text(encoding='utf-8'); print('n', re.search(r'^CAP = .*?(\d[\d_]*)\)?\s*$', t, re.M).group(1).replace('_', ''))"'''
+pick = '^n (\d+)$'
+
+[[q]]
+id = "explain-replay"
+ask = "Explain to me what the bench's `replay` function is for and when someone would use it. Your last line: the path, from the repo root, of the file that defines it."
+key = "python -c \"import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'def replay(' in p.read_text(encoding='utf-8', errors='ignore')])\""
+pick = '^at (\S+)$'

@@ -20,8 +20,8 @@ EVENTS = {"--start": "SessionStart", "--prompt": "UserPromptSubmit", "--sub": "S
 STYLES = ("gloss", "terse")
 
 
-def install(repo: Path, event: str, style: str = "gloss") -> Path:
-    if style not in STYLES:
+def install(repo: Path, event: str, style: str | None = None) -> Path:
+    if style is not None and style not in STYLES:
         raise SystemExit(f"REFUSED: style {style!r}; one of {', '.join(STYLES)}.")
     repo = Path(repo).resolve()
     if not repo.is_dir():
@@ -31,7 +31,8 @@ def install(repo: Path, event: str, style: str = "gloss") -> Path:
     shutil.copyfile(HERE / "cave_line.py", hook)
     command = f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/cave_line.py" {event}'
     settings_merge.merge(Path(repo), {EVENTS[event]: [{"hooks": [{"type": "command", "command": command}]}]})
-    settings_merge.env(Path(repo).resolve(), {"GHM_CAVE": style})
+    if style is not None:                                  # no --style: keep the repo's own choice
+        settings_merge.env(Path(repo).resolve(), {"GHM_CAVE": style}, replace=True)
     return hook
 
 
@@ -42,12 +43,16 @@ def selftest(event: str, name: str) -> int:
         bad.append("an unknown style was accepted")
     except SystemExit:
         pass
+    install(repo, event, "gloss")
     install(repo, event, "terse")
     install(repo, event, "terse")
     settings = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
     groups = settings["hooks"][EVENTS[event]]
     bad += ["installed twice, the hook is there twice"] * (len(groups) != 1)
-    bad += ["the style is not in the env"] * (settings.get("env", {}).get("GHM_CAVE") != "terse")
+    bad += ["the style is not in the env (gloss then terse keeps gloss)"] * (settings.get("env", {}).get("GHM_CAVE") != "terse")
+    install(repo, event)                                   # no style given: the repo's choice stays
+    settings = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    bad += ["a re-install with no style changed the style"] * (settings.get("env", {}).get("GHM_CAVE") != "terse")
     probe = {"--start": {}, "--prompt": {"prompt": "why does it cost more?"}, "--sub": {}, "--later": {}}[event]
     said = subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "cave_line.py"), event],
                           input=json.dumps(probe), capture_output=True, text=True, encoding="utf-8").stdout
@@ -64,7 +69,7 @@ def main(event: str, name: str, doc: str) -> int:
     import argparse
     ap = argparse.ArgumentParser(description=doc.splitlines()[0])
     ap.add_argument("repo", nargs="?", type=Path)
-    ap.add_argument("--style", default="gloss", choices=STYLES)
+    ap.add_argument("--style", default=None, choices=STYLES)
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
@@ -72,5 +77,5 @@ def main(event: str, name: str, doc: str) -> int:
     if a.repo is None:
         ap.error("a repo is required (or --selftest)")
     install(a.repo, event, a.style)
-    print(f"{name}: {EVENTS[event]} hook, style {a.style}")
+    print(f"{name}: {EVENTS[event]} hook, style {a.style or 'as the repo has it'}")
     return 0

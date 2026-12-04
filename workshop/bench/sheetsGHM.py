@@ -67,7 +67,7 @@ HEAD = ("import ast, pathlib\n"
         "        continue\n")
 
 
-def key_of(code: str) -> str:
+def sheet_key(code: str) -> str:
     """The key: `python -B -c "<code>"`. Its code must hold no double quote and no backslash, so the one shell-like
     split exam_truth makes leaves it whole."""
     assert '"' not in code and "\\" not in code, "a key may not hold a double quote or a backslash"
@@ -130,7 +130,7 @@ def candidates(root: Path, trees: list, hide: tuple, rng: random.Random, per_kin
     calls, imports = index(trees)
 
     def add(kind, ask, code, pick, expected):
-        return {"kind": kind, "ask": ask, "key": key_of(HEAD.format(skip=COPY_SKIP, hide=hide) + code),
+        return {"kind": kind, "ask": ask, "key": sheet_key(HEAD.format(skip=COPY_SKIP, hide=hide) + code),
                 "pick": pick, "expected": expected}
 
     pool: dict = {k: [] for k in KINDS}
@@ -273,7 +273,7 @@ def selftest_candidate(root: Path, rel: str):
         return None
     return {"kind": "selftest_last", "pick": "^last (.+)$", "expected": last,
             "ask": f"Run `python -B {rel} --selftest` in this repository. What is the last line it prints? Give that line exactly.",
-            "key": key_of(SELFTEST_CODE.format(rel=rel))}
+            "key": sheet_key(SELFTEST_CODE.format(rel=rel))}
 
 
 SELFTEST_CODE = ("import subprocess, sys, tarfile, io, shutil, tempfile\n"
@@ -452,15 +452,15 @@ def selftest() -> bool:
                     ok_const &= truth == str(value)
         checks.append(("def_file answers name a file that holds the one def", ok_def))
         checks.append(("constant answers equal the value in the file", ok_const))
-        good = {"kind": "x", "ask": "a", "key": key_of("print('at', 'x')"), "pick": "^at (.+)$", "expected": "y"}
+        good = {"kind": "x", "ask": "a", "key": sheet_key("print('at', 'x')"), "pick": "^at (.+)$", "expected": "y"}
         checks.append(("a key that disagrees with the truth is refused", validate(good, [copy, copy]) == "wrong"))
         checks.append(("a key that prints nothing is refused",
-                       validate({**good, "key": key_of("print('nothing')"), "expected": None}, [copy, copy]) == "no key"))
+                       validate({**good, "key": sheet_key("print('nothing')"), "expected": None}, [copy, copy]) == "no key"))
         checks.append(("a key that answers differently in two copies is refused",
-                       validate({**good, "key": key_of("import random\nprint('at', random.random())"), "expected": None},
+                       validate({**good, "key": sheet_key("import random\nprint('at', random.random())"), "expected": None},
                                 [copy, copy]) == "nondeterministic"))
         checks.append(("a key holding a double quote is refused",
-                       _refused(lambda: key_of('print("x")'))))
+                       _refused(lambda: sheet_key('print("x")'))))
     for name, ok in checks:
         print(("ok   " if ok else "FAIL ") + name)
     return all(ok for _, ok in checks)

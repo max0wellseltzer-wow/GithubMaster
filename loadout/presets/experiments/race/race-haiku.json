@@ -1,6 +1,6 @@
 {
   "name": "race-haiku",
-  "for": "Contest entry (2026-11-24), one question: Do haiku subagents for wide reading pay with no helper tool and no cards? Judged by the bench against bare and lean-long; not measured yet.",
+  "for": "Contest entry (2026-11-24), one question: Do haiku subagents for wide reading pay with no helper tool and no cards? Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.437 (0.437-0.437) over 1 run, 1/1 right, -2% against bare. A lead only: 1 run.",
   "pieces": [
     "subagents.base"
   ],

@@ -14,7 +14,7 @@ Max: *"so many prompts you just choose to prematurely quit on"* (10-07). *"Conti
 
 ## The tool (ships with this skill)
 
-`finish_check.py` - pure stdlib (uses literal-execution), selftest 7/7:
+`finish_check.py` - pure stdlib (uses literal-execution when installed, else splits sentences), selftest 8/8:
 
 ```
 from finish_check import finish_report
@@ -44,12 +44,12 @@ section) and exits 2 with the open list on stderr when an ask is NOT DONE and na
 Max's decision). A missing ledger never blocks; after 3 blocks with an unchanged list it lets the stop through
 (progress resets the count), so it cannot trap a stuck session.
 ```
-python stop_hook_open_asks.py --list --ledger C:\Autotrade\SESSION_LEDGER_2026-10-16_x.md
+python stop_hook_open_asks.py --list --ledger scratch/SESSION_LEDGER_2026-10-16_x.md
 OPEN     write E77
 BLOCKED  delete branches  [Max's decision (D153)]                       # exit 1
-python stop_hook_open_asks.py --selftest                                 # 10 PASS lines, exit 0
+python stop_hook_open_asks.py --selftest                                 # 11 PASS lines, exit 0
 ```
 Install (Max's call - NOT installed; run hook-preflight first): add to `.claude/settings.json`
-`"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python C:\\Users\\Max\\.claude\\skills\\finish-everything\\stop_hook_open_asks.py --ledger C:\\Autotrade\\SESSION_LEDGER_<this session>.md"}]}]}`.
+`"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python $CLAUDE_PROJECT_DIR/.claude/skills/finish-everything/stop_hook_open_asks.py --ledger $CLAUDE_PROJECT_DIR/scratch/SESSION_LEDGER_<this session>.md"}]}]}`.
 Point it at THIS session's ledger (a glob over old ledgers would block on their stale rows). The ledger must hold an ask table for it to do anything; a session without one passes freely.
-Proof: selftest 10/10 (benign exits 0, open ask exits 2, loop cap, progress reset, normalised keys); planted 5, caught 5.
+Proof: selftest 11/11 (benign exits 0, open ask exits 2, loop cap, progress reset, normalised keys); planted 5, caught 5.

@@ -28,7 +28,8 @@ import hookkit as kit  # noqa: E402
 WRITES = re.compile(r">|\btee\b|\bsed\s+-\S*i|\bmv\b|\bcp\b|\brm\b|\btruncate\b|\bperl\s+-\S*i")
 
 
-def start_files(top: Path) -> list[str]:
+def start_paths(top: Path) -> list[str]:
+    """Paths, from the repo root, that a start can load or run: CLAUDE.md files, rule files and SessionStart hooks."""
     found = [n for n in ("CLAUDE.md", "CLAUDE.local.md") if (top / n).is_file()]
     found += [p.relative_to(top).as_posix() for p in sorted((top / ".claude" / "rules").glob("**/*.md"))]
     try:
@@ -42,7 +43,7 @@ def start_files(top: Path) -> list[str]:
 
 def hit(ev: dict, top: Path) -> list[str]:
     ask = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
-    files = start_files(top)
+    files = start_paths(top)
     if ev.get("tool_name") == "Bash":
         cmd = kit.command(ev)
         return [f for f in files if f in cmd and WRITES.search(cmd)]

@@ -149,3 +149,6 @@ Hence later2's reminder. Facts kept: must-say about equal in every arm (6-8 of 8
   (needs Max's yes). On Max's PC caveman is already on at user level, so there lean-long is already this.
 - `loadout/stacks/talk.txt`: the lean stack plus the plugin on.
 - The four hook pieces stay in `loadout/kits/shrink/caveman/` as stackable pieces, marked TIE: no preset uses them.
+- 2026-11-29: Max's yes came on the parallel ticket [22-cave](22-cave.md) ("I choose A"). lean-long, lean-short, lean-lang,
+  ultra-cloud and the three syn-* presets now run `kits/shrink/cave/cave.hook --mode micro` (a terse rule by hook, plugin off).
+  lean-talk keeps the plugin and not the hook.

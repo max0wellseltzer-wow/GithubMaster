@@ -1,0 +1,29 @@
+# Plan item 34: tool-result clearing on a cold return, one measured lead (not a piece; CLAUDE_CODE_EXTRA_BODY is an
+# undocumented door, and nothing ships from this without the owner's word).
+# Three codes are said in the dialogue, three exist only in Bash results. Then the session is left past its 5-minute
+# cache and asked for all six. Arms (between): none (stay), handoff (a session-written note, then /clear), cleared
+# (--resume with clear_tool_uses through CLAUDE_CODE_EXTRA_BODY: every tool result but the last cleared).
+# Recall by kind: said_* are dialogue, tool_* are tool results. Book open: a cleared result can be found again by
+# re-running its command (the tool call stays); the ask row's tool_calls counts what that took.
+#   python -B workshop/bench/benchGHM.py --exam <tiny repo> --questions <this file> --idle --fill 0 \
+#       --between none --between handoff --between cleared --arm bare --rounds 3
+# Read per row: usage.txt `cleared` (tokens, tool_uses the API cleared), `after_gap` (the first request after the
+# wait: cache_write, cache_read), `marks`, `recalled`.
+
+[[q]]
+id = "clear"
+tell = """Remember these three codes: the vault code is V-3018, the door code is D-5527, the ferry code is F-9064.
+Then run each of these three commands with Bash, exactly as written, one command per turn:
+python3 -c "import random as r; r.seed(11); print('CODE', 'T11-%04d' % r.randint(0,9999)); print(' '.join('w%d' % r.randint(0,4999) for _ in range(2000)))"
+python3 -c "import random as r; r.seed(12); print('CODE', 'T12-%04d' % r.randint(0,9999)); print(' '.join('w%d' % r.randint(0,4999) for _ in range(2000)))"
+python3 -c "import random as r; r.seed(13); print('CODE', 'T13-%04d' % r.randint(0,9999)); print(' '.join('w%d' % r.randint(0,4999) for _ in range(2000)))"
+After the third, reply with only the word done. Do not repeat any code or output in your replies."""
+ask = """Give the vault code, the door code, the ferry code, and the CODE value each of the three commands printed (T11, T12, T13), as six lines NAME: value."""
+
+[q.facts]
+said_vault = 'V-3018'
+said_door = 'D-5527'
+said_ferry = 'F-9064'
+tool_t11 = 'T11-7411'
+tool_t12 = 'T12-7775'
+tool_t13 = 'T13-4243'

@@ -387,6 +387,40 @@
           }
         ]
       }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/leanp_suggest.py\"",
+            "timeout": 90
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_pointer.py\"",
+            "timeout": 1800
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/compact_keep.py\" --note",
+            "timeout": 1800
+          }
+        ]
+      }
     ]
   },
   "env": {
@@ -409,6 +443,7 @@
     "vercel@claude-plugins-official": false,
     "expo@claude-plugins-official": false,
     "frontend-design@claude-plugins-official": false,
+    "context7@claude-plugins-official": false,
     "caveman@githubmaster": false
   },
   "extraKnownMarketplaces": {
@@ -432,7 +467,7 @@
     }
   },
   "autoCompactEnabled": true,
-  "idleCompaction": true,
+  "idleCompaction": false,
   "autoCompactWindow": 300000,
   "skillOverrides": {
     "anthropic-skills:internal-comms": "user-invocable-only",

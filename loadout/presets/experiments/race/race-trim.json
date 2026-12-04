@@ -1,6 +1,6 @@
 {
   "name": "race-trim",
-  "for": "Contest entry (2026-11-24), one question: Do the two output savers alone pay: long output cut to a pointer, a warm cache kept? Judged by the bench against bare and lean-long; not measured yet.",
+  "for": "Contest entry (2026-11-24), one question: Do the two output savers alone pay: long output cut to a pointer, a warm cache kept? Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.469 (0.469-0.469) over 1 run, 1/1 right, +5% against bare. A lead only: 1 run.",
   "pieces": [
     "trim.pointer",
     "cache.keep"

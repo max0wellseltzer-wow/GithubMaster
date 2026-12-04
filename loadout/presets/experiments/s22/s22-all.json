@@ -1,6 +1,6 @@
 {
   "name": "s22-all",
-  "for": "Bench arm, 2026-11-28: lean-long plus every saver built from the 22-idea list, 2026-11-28. Everything else is lean-long. An experiment, not for use.",
+  "for": "Bench arm, 2026-11-28: lean-long (as it was when this preset was made) plus every saver built from the 22-idea list, 2026-11-28. Everything else is lean-long. An experiment, not for use.",
   "pieces": [
     "deny.base",
     "tools.lean",

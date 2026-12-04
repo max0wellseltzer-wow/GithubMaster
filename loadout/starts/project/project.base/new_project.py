@@ -66,6 +66,8 @@ def main() -> int:
               f"is {owner}'s decision: they add `{repo.name}` to {dupes_guard.MACHINE_ALLOWED}.", file=sys.stderr)
         return 1
     name = a.name or re.sub(r"\W", "_", repo.name.lower())
+    if not a.name and name[:1].isdigit():      # a legal folder name such as 2024-app: a package name cannot start with a digit
+        name = "p_" + name
     if not re.fullmatch(r"[a-z_][a-z0-9_]*", name):
         print(f"REFUSED: {name!r} is not a Python package name; pass --name.", file=sys.stderr)
         return 1

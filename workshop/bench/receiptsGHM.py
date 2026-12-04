@@ -179,7 +179,7 @@ def use_presets() -> dict:
 
 def bare_deciders(rows: list[dict]) -> dict:
     """{(sheet, model): {runs, right, median, void}} for every sheet and model with bare rows. A run is a session
-    through the sheet's phases (x22GHM.runs_of), its cost the sum of its phases; the median is the rough price of
+    through the sheet's phases (x22GHM.phase_runs), its cost the sum of its phases; the median is the rough price of
     one run there. A sheet TESTS.md voids is kept, marked, and never chosen."""
     import statistics
     x22 = load_sibling("x22GHM")
@@ -189,7 +189,7 @@ def bare_deciders(rows: list[dict]) -> dict:
             groups.setdefault((row.get("sheet"), row.get("model")), []).append(row)
     out = {}
     for key, v in groups.items():
-        sessions = x22.runs_of(v)
+        sessions = x22.phase_runs(v)
         out[key] = {"runs": len(sessions), "right": sum(x22.run_right(x) for x in sessions),
                     "median": statistics.median(x22.run_cost(x) for x in sessions), "void": void_reason(key[0])}
     return out
@@ -199,7 +199,7 @@ def proof_queue(bench, rows: list[dict], result: dict, presets_in_use: dict | No
     """The proof queue: every preset in use/ and every piece in them whose standing is not RECEIPT (COSTS is left out:
     it is not a proof to run). Each line names its decider: the cheapest headroom sheet and model (bare right some of
     the time, not every time, so a lost answer would show; not void; at least three bare sessions; a run is a session
-    through the phases, x22GHM.runs_of). Five runs a side. Per preset: the preset side and the bare side, counting only
+    through the phases, x22GHM.phase_runs). Five runs a side. Per preset: the preset side and the bare side, counting only
     the sessions not already in usage.txt on that sheet. Per piece: its `<preset>~<piece>` side, five sessions less
     what is already there. Cost = sessions to run x the median bare session on that sheet (an upper bound)."""
     x22 = load_sibling("x22GHM")
@@ -212,7 +212,7 @@ def proof_queue(bench, rows: list[dict], result: dict, presets_in_use: dict | No
     for row_group in _groups(rows, "arm").items():
         arm, members = row_group
         for key, v in _groups(members, "sheet_model").items():
-            have[(arm, key)] = len(x22.runs_of(v))
+            have[(arm, key)] = len(x22.phase_runs(v))
     out = []
     chosen = {}
     for name in sorted(presets_in_use):

@@ -1,6 +1,6 @@
 {
   "name": "cross-cards-helper",
-  "for": "Hybrid contest entry (2026-11-24), crossed from race-cards x race-helper x race-tools. It tests: find by card, hand wide reading to a haiku helper, with the tool cut under both. Built before its parents' round 1 was read; not measured yet.",
+  "for": "Hybrid contest entry (2026-11-24), crossed from race-cards x race-helper x race-tools. It tests: find by card, hand wide reading to a haiku helper, with the tool cut under both. Built before its parents' round 1 was read. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.348 (0.348-0.348) over 1 run, 1/1 right, -22% against bare. A lead only: 1 run.",
   "pieces": [
     "tools.lean",
     "graphify.base",

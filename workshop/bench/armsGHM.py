@@ -41,6 +41,8 @@ def table(rows, want=""):
     for r in rows:
         if want and want not in r["sheet"]:
             continue
+        if r.get("stop") == "api_error":      # an infrastructure failure, not the arm's answer: it never counts
+            continue
         k = (r["sheet"], r.get("model", "?"))
         groups[k][r["arm"]].append(r)
         newest[k] = max(newest.get(k, ""), r.get("t", ""))
@@ -52,14 +54,16 @@ def table(rows, want=""):
         lines = []
         for arm, rs in arms.items():
             costs = [cost(x) for x in rs]
-            right = sum(1 for x in rs if x.get("verdict") == "RIGHT")
+            graded = [x for x in rs if x.get("verdict")]      # a row with no verdict was never graded: not a WRONG run
+            right = sum(1 for x in graded if x["verdict"] == "RIGHT")
             mean = statistics.mean(costs)
+            turns = [x["turns"] for x in rs if x.get("turns") is not None]
             lines.append({
-                "arm": arm, "n": len(rs), "right": right, "mean": mean,
+                "arm": arm, "n": len(graded), "right": right, "mean": mean,
                 "min": min(costs), "max": max(costs),
-                "turns": statistics.mean(x.get("turns") or 0 for x in rs),
+                "turns": statistics.mean(turns) if turns else None,
                 "vs_bare": (mean / base_mean - 1) if base_mean else None,
-                "winner": right == len(rs),
+                "winner": bool(graded) and right == len(graded),
             })
         lines.sort(key=lambda d: (not d["winner"], d["mean"]))
         out.append((k, lines))
@@ -74,13 +78,14 @@ def show(groups, md=False):
             print("|---|---|---|---|---|---|---|")
         for d in lines:
             vb = f"{d['vs_bare']:+.0%}" if d["vs_bare"] is not None else "-"
-            mark = "" if d["winner"] else " LOSES (a WRONG run)"
+            turns = "-" if d["turns"] is None else f"{d['turns']:.0f}"
+            mark = "" if d["winner"] else " LOSES (a WRONG run)" if d["n"] else " ungraded"
             if md:
                 print(f"| {d['arm']}{mark} | {d['n']} | {d['right']}/{d['n']} | {d['mean']:.3f} | "
-                      f"{d['min']:.3f}-{d['max']:.3f} | {d['turns']:.0f} | {vb} |")
+                      f"{d['min']:.3f}-{d['max']:.3f} | {turns} | {vb} |")
             else:
                 print(f"  {d['arm']:38} {d['right']}/{d['n']} right  mean ${d['mean']:.3f}  "
-                      f"({d['min']:.3f}-{d['max']:.3f})  turns {d['turns']:.0f}  vs bare {vb}{mark}")
+                      f"({d['min']:.3f}-{d['max']:.3f})  turns {turns}  vs bare {vb}{mark}")
 
 
 def selftest():
@@ -88,10 +93,15 @@ def selftest():
         {"arm": "bare", "sheet": "s", "model": "m", "cost_list_usd": 1.0, "verdict": "RIGHT", "turns": 10, "t": "1"},
         {"arm": "a", "sheet": "s", "model": "m", "cost_list_usd": 0.5, "verdict": "RIGHT", "turns": 5, "t": "2"},
         {"arm": "cheap", "sheet": "s", "model": "m", "cost_list_usd": 0.1, "verdict": "WRONG", "turns": 2, "t": "3"},
+        {"arm": "e", "sheet": "s", "model": "m", "cost_list_usd": 0.01, "verdict": "WRONG", "turns": 0, "t": "4", "stop": "api_error"},
+        {"arm": "a", "sheet": "s", "model": "m", "cost_list_usd": 0.5, "t": "5"},          # ungraded, no turns key
+        {"arm": "u", "sheet": "s", "model": "m", "cost_list_usd": 0.3, "t": "6"},          # ungraded only
     ]
     (_, lines), = table(rows)
-    assert [d["arm"] for d in lines] == ["a", "bare", "cheap"], lines  # a WRONG run never ranks as a winner
+    assert [d["arm"] for d in lines] == ["a", "bare", "cheap", "u"], lines  # a WRONG run never ranks as a winner; api_error rows never count
     assert abs(lines[0]["vs_bare"] + 0.5) < 1e-9
+    assert lines[0]["right"] == 1 and lines[0]["n"] == 1 and lines[0]["winner"] and lines[0]["turns"] == 5, lines[0]  # ungraded rows are not wrong
+    assert lines[3]["n"] == 0 and not lines[3]["winner"], lines[3]
     rows.append({"arm": "lead", "sheet": "s", "model": "m", "cost_list_usd": 0.3, "helpers_usd": 0.9, "verdict": "RIGHT",
                  "turns": 3, "t": "4"})
     (_, lines), = table(rows)

@@ -1,6 +1,6 @@
 {
   "name": "heir-all-trimmed",
-  "for": "Contest entry of the third set (2026-11-24), built after round 1 was read. It follows race-all without the four pieces that cost more than they bought (rtk.base +21% alone in round 1; the read savers on opus). One run each stood behind those leads; not measured itself.",
+  "for": "Contest entry of the third set (2026-11-24), built after round 1 was read. It follows race-all without the four pieces that cost more than they bought (rtk.base +21% alone in round 1; the read savers on opus). One run each stood behind those leads. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.283 (0.243-0.322) over 5 runs, 5/5 right, -37% against bare. Every run under every bare run. Not apart from lean-long.",
   "pieces": [
     "deny.base",
     "tools.lean",
