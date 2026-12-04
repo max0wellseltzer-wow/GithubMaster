@@ -233,7 +233,11 @@ def replay(transcript: Path, name: str, first: int = 12, jobs: Path = JOBS) -> P
 
 def command(arm: dict, wt: Path, model: str) -> list:
     if arm.get("leanp"):
-        return leanp.stream_command(wt, model, arm["leanp"], arm.get("stack", "e"))
+        c = leanp.stream_command(wt, model, arm["leanp"], arm.get("stack", "e"))
+        if arm.get("settings"):          # an arm's settings go over leanp's own (one --settings: the last would win)
+            i = c.index("--settings") + 1
+            c[i] = json.dumps({**json.loads(c[i]), **arm["settings"]})
+        return c
     c = ["claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
          "--model", model, "--permission-mode", "bypassPermissions"]
     c += ["--settings", json.dumps(arm["settings"])] if arm.get("settings") else []

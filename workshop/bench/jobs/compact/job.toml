@@ -27,3 +27,8 @@ settings = {autoCompactWindow = 100000}
 drop = ["PreCompact:compact_keep", "SessionStart:compact_keep"]
 [arms.nocompact]
 settings = {autoCompactWindow = 100000, autoCompactEnabled = false}
+[arms.leanp]
+leanp = "edit"                                           # leanp's own session: haiku compacts at 100,000 (leanp.settings)
+[arms.leanpwide]
+leanp = "edit"
+settings = {autoCompactWindow = 1000000}                 # leanp as it was before: no window, compacts only near 1M
