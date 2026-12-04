@@ -25,7 +25,7 @@ DEFAULT_TRANSCRIPTS = Path.home() / ".claude" / "projects"
 
 
 def install(repo: Path, incidents: Path | None = None, transcripts: Path | None = None) -> dict:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     hooks = repo / ".claude" / "hooks"
     hooks.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "antigram.py", hooks / "antigram.py")

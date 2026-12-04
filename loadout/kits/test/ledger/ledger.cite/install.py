@@ -42,7 +42,7 @@ LINE = "| `race-denytools` | yes | 0.356 | -25% | 48,654 | 728,369 | 8,831 | 22 
 
 
 def install(repo: Path, usage: list[str] | None = None) -> list[str]:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "hooks" / "cite_check.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes((HERE / "cite_check.py").read_bytes())

@@ -27,7 +27,7 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/memory_cloud.py"'
 
 
 def install(repo: Path) -> None:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     hooks = repo / ".claude" / "hooks"
     hooks.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "memory_cloud.py", hooks / "memory_cloud.py")
@@ -50,6 +50,15 @@ def selftest() -> int:
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
-        sys.exit(selftest())
-    install(Path(sys.argv[1]))
+        import json
+        import tempfile
+        repo = Path(tempfile.mkdtemp())
+        install(repo)
+        install(repo)
+        stops = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["Stop"]
+        if len(stops) != 1 or "memory_cloud.py" not in stops[0]["hooks"][0]["command"] or not (repo / ".claude" / "hooks" / "memory_cloud.py").is_file():
+            print("MEMORY CLOUD INSTALL FAILED:", stops)
+            sys.exit(1)
+        sys.exit(subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "memory_cloud.py"), "--selftest"]).returncode)
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("memory.cloud installed")
