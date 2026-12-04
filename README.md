@@ -134,7 +134,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 ## The law and the next run
 
 `CONSTITUTION.md` writes down what GithubMaster holds true, 17 articles, each with the file and name in the code that
-holds it. The checkup's 30th check reads it: a holder renamed or deleted, an article with none, or a false tally is a
+holds it. The checkup's `constitution` check reads it: a holder renamed or deleted, an article with none, or a false tally is a
 fault. `workshop/bench/nextGHM.py` reads usage.txt and says which bench run to buy next: per exam sheet, the leader,
 how sure, the risk of stopping now, which verdicts rest on pieces changed since, and the runs worth most per dollar.
 `workshop/bench/trimGHM.py <repo>` is the trim loop: it measures what a session carries at start, tries each trim (skills and tools no transcript called, the description cap) with `--settings`, keeps only savings above the noise, and logs every DEAD trim to `trims.txt` so it is never paid for twice. `--apply` writes the kept ones to `settings.local.json`; `--ledger` shows what was tried.

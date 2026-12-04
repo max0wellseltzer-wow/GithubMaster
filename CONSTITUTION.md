@@ -53,7 +53,7 @@ A cheap claim costs Max a wrong decision later, which is the dearest token there
 A piece adds one thing to a workspace and leaves what was there. That is what lets any set of pieces stack in any
 order, in a repo nobody here has seen.
 
-- built `loadout/settings_merge.py` `merge`: the one way a piece writes shared settings; it adds hooks and rules and removes none.
+- built `loadout/settings_merge.py` `merge`: the one way a piece writes shared settings; it adds hooks and rules and removes none (a hook group that runs the same script is replaced in place, never doubled).
 - built `loadout/mirrorGHM.py` `unapply`: taking a piece out is its own command, shown as a plan first, never a side effect.
 
 ### 3. Nothing is trusted until it is proved to stack.

@@ -820,7 +820,10 @@ def main(argv: list | None = None) -> int:
             print("ALL READY" if not gaps else f"NOT READY: {', '.join(gaps)}")
             return 1 if gaps else 0
         return run_tool("readyGHM.py", *(rest if rest and not rest[0].startswith("-") else [str(Path.cwd()), *rest]))
-    if word == "owner" and rest:
+    if word == "owner":
+        if not rest or rest[0].startswith("-"):       # `ghm owner`, `ghm owner --help`: say who, and how to change it
+            print("owner: " + own_tools()[0].settings_merge.owner() + "\nusage: ghm owner <name>   what sessions call this PC's owner")
+            return 0
         return run_tool("applyGHM.py", "--owner", " ".join(rest))
     if word == "new" and len(rest) > 1 and rest[0] in KINDS:
         code = run_tool(KINDS[rest[0]], *rest[1:])

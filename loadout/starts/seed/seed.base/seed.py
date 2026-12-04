@@ -838,7 +838,8 @@ def selftest() -> int:
         def rule_run(mode, payload):
             return subprocess.run([sys.executable, "-B", str(rule_hook)] + mode, cwd=repo,
                                   input=json.dumps(payload), capture_output=True, text=True,
-                                  env={**os.environ, "CLAUDE_PROJECT_DIR": str(repo)})   # as Claude Code names it
+                                  env={**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+                                       "CLAUDE_PROJECT_DIR": str(repo)})   # as Claude Code names it; a git hook's GIT_DIR dropped
 
         if "deny" not in rule_run([], write_event("CLAUDE.md")).stdout:
             problems.append("the rule guard let the editing tools write a CLAUDE.md")

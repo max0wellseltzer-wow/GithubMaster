@@ -52,8 +52,10 @@ def denies(repo: Path) -> list:
         f = repo / ".claude" / name
         try:
             rules += json.loads(f.read_text(encoding="utf-8-sig")).get("permissions", {}).get("deny", [])
-        except (OSError, ValueError):
+        except FileNotFoundError:
             pass
+        except (OSError, ValueError) as err:     # a broken file is said, not dropped in silence: its rules are not held
+            print(f"leanp: {f} not read ({err}); its deny rules are not applied", file=sys.stderr)
     return sorted(set(rules) | set(FLOOR))
 
 

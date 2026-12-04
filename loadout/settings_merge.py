@@ -203,13 +203,36 @@ def find_piece(name: str, root: Path = LOADOUT) -> Path:
     A path (`kits/shrink/rtk/rtk.base`, as old stacks and workspaces record it) is read by its last part.
     A name with a `+option` falls back to the piece without it. Names are unique: two hits are an error."""
     name = name.replace("\\", "/").rstrip("/").split("/")[-1]
-    for want in dict.fromkeys([name, name.split("+")[0]]):
-        hits = sorted(path.parent for path in root.rglob(f"{want}/install.py") if "__pycache__" not in path.parts)
-        if len(hits) == 1:
-            return hits[0]
-        if len(hits) > 1:
-            raise LookupError(f"{name}: {len(hits)} pieces carry that name: " + ", ".join(h.relative_to(root).as_posix() for h in hits))
+    for fresh in (False, True):                  # a miss or a moved piece reads the folder again before it is believed
+        index = _pieces(root, fresh)
+        for want in dict.fromkeys([name, name.split("+")[0]]):
+            hits = index.get(want, [])
+            if len(hits) == 1 and (hits[0] / "install.py").is_file():
+                return hits[0]
+            if len(hits) > 1 and fresh:
+                raise LookupError(f"{name}: {len(hits)} pieces carry that name: " + ", ".join(h.relative_to(root).as_posix() for h in hits))
+            if hits:
+                break                            # two hits, or one that is gone: read again
+        else:
+            if fresh:
+                break
     raise LookupError(f"{name}: no piece of that name under {root}")
+
+
+_INDEX: dict = {}
+
+
+def _pieces(root: Path, fresh: bool = False) -> dict:
+    """Every piece folder under root by name, read in one walk and kept: find_piece was called thousands of times by
+    the checkup, each a walk of all of loadout/ (2026-12-04: 104 of doctor --start's 124 s)."""
+    key = Path(root).resolve()
+    if fresh or key not in _INDEX:
+        index: dict = {}
+        for path in sorted(Path(root).rglob("install.py")):
+            if "__pycache__" not in path.parts:
+                index.setdefault(path.parent.name, []).append(path.parent)
+        _INDEX[key] = index
+    return _INDEX[key]
 
 
 def piece(path: Path):
