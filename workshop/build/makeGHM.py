@@ -373,6 +373,22 @@ def make_ticket(slug: str, name: str, question: str, kind: str = "research", blo
     return 0
 
 
+KNOWN_WORDS = ("open", "claimed") + CLOSED_WORDS
+
+
+def stuck(slug: str) -> dict[str, list[str]]:
+    """Tickets whose status starts with no known word (`measured ...`, `run ...`, `written ...`), by stem, with the
+    open tickets each holds back. The frontier reads them as neither open nor closed, so they hide and block in
+    silence (2026-12-04: 9 on first-whole-preset; 18 held back 19-the-hundred-cards, 19 held back 20)."""
+    known = tickets(slug)
+    out = {}
+    for stem, t in known.items():
+        word = re.match(r"[a-z]*", t.get("status", "").strip().lower()).group()
+        if "status" in t and word not in KNOWN_WORDS:
+            out[stem] = [s for s, other in known.items() if t["number"] in blockers(other) and not is_closed(other)]
+    return out
+
+
 def frontier(slug: str, show: bool = True) -> list[str]:
     """The tickets that can be worked now: status open (not claimed) and every blocker number closed. A number
     several tickets share counts as closed only when all of them are."""
@@ -390,6 +406,10 @@ def frontier(slug: str, show: bool = True) -> list[str]:
             mark = "READY " if stem in ready else "      "
             print(f"  {mark}{t.get('type', '(no head)')[:12]:<12} {t.get('status', '-')[:38]:<38} {stem}")
         print("frontier: " + (", ".join(ready) or "none (every open ticket waits on another)"))
+        for stem, held in stuck(slug).items():
+            print(f"STUCK: {stem}: its status starts with no word of {'/'.join(KNOWN_WORDS)}, so it is neither open "
+                  f"nor closed" + (f"; it holds back {', '.join(held)}" if held else "")
+                  + f". Close it (`makeGHM.py close {slug} {stem} \"<decision>\"`) or set it open.")
     return ready
 
 
@@ -674,6 +694,10 @@ def selftest() -> int:
         bad += ["a shared number counted as closed while one of its tickets is open"] * ("04-late" in ready)
         bad += ["close took a number two tickets share"] * runs("close", "trial", "3", "x")
         (vault / "trial" / "05-nohead.md").write_text("# 05 a page with no head lines\n")
+        (vault / "trial" / "06-measured.md").write_text("type: task\nstatus: measured 2026-12-04\nblocked-by: none\n")
+        (vault / "trial" / "07-after.md").write_text("type: task\nstatus: open\nblocked-by: 6\n")
+        bad += [f"a status of no known word was not named stuck: {stuck('trial')}"] * (
+            stuck("trial") != {"06-measured": ["07-after"]})
         bad += ["a ticket with no head lines was read as open"] * ("05-nohead" in frontier("trial", False))
         bad += ["the decision is not in MAP.md"] * ("Max said yes" not in (vault / "trial" / "MAP.md").read_text())
         bad += ["hook piece was not made"] * (not runs("piece", "kits/find/reads/reads.hooked", "Says hi.",
