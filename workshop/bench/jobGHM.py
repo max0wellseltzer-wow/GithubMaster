@@ -280,6 +280,15 @@ def chat(cmd: list, wt: Path, env: dict, messages: list) -> tuple:
     return turns, err, compactions, sid
 
 
+def sent_backs(path: Path | None) -> int:
+    """The check gate's send-backs: its feedback lines (a send-back also writes a system line; counting the text
+    counted each twice until 2026-12-04)."""
+    if not path:
+        return 0
+    return sum(1 for line in path.read_text(errors="replace").splitlines()
+               if "CHECK FAILED" in line and json.loads(line).get("type") == "user")
+
+
 def transcript(sid: str | None) -> Path | None:
     return next((Path.home() / ".claude" / "projects").glob(f"*/{sid}.jsonl"), None) if sid else None
 
@@ -367,7 +376,7 @@ def run_one(job: Path, spec: dict, arm: dict, name: str, i: int, model: str, top
         turns += more
         compactions += c
         sid = sid2 or sid
-    sent_back = transcript(sid).read_text(errors="replace").count("CHECK FAILED") if transcript(sid) else 0
+    sent_back = sent_backs(transcript(sid))
     graded = grade(job, wt)
     child = sum(json.loads(x).get("usd") or 0 for x in ledger.read_text().splitlines()) if ledger.is_file() else 0
     row = {"job": job.name, "arm": name, "i": i, "model": model,

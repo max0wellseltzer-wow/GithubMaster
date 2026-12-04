@@ -1,6 +1,6 @@
 {
   "name": "lean-chat",
-  "for": "lean-long plus tools.cloudcut: the four cloud-session tools a coding job never calls are denied (SendUserFile, ReadNotifications, ListAgents, ShowOnboardingRolePicker). Ticket 22 wave 9, 2026-12-04: one real 8-message job as one chat, haiku, 4 v 4 paired, all 12/12: -21% against lean-long (each pair -9% to -27%). Costs: no file cards, no PR or session notices, no session list; keep one with tools.cloudcut --keep <Tool>. Long jobs: python .claude/bin/leanp.py --edit --job <file> (run.lean; -35% to -49% on the same job, wave 8).",
+  "for": "lean-long plus tools.cloudcut and run.long. tools.cloudcut: the four cloud-session tools a coding job never calls are denied (SendUserFile, ReadNotifications, ListAgents, ShowOnboardingRolePicker). Ticket 22 wave 9, 2026-12-04: one real 8-message job as one chat, haiku, 4 v 4 paired, all 12/12: -21% against lean-long (each pair -9% to -27%). Costs: no file cards, no PR or session notices, no session list; keep one with tools.cloudcut --keep <Tool>. Long jobs: start the message with long: (run.long: leanp does it, this session's model is not called; route job 3 v 3, 12/12: $0.0057 v $0.0108, -45%), or python .claude/bin/leanp.py --edit --job <file> from a terminal.",
   "pieces": [
     "deny.base",
     "tools.lean",
@@ -18,7 +18,8 @@
     "compact.base",
     "subagents.base",
     "subagents.lean",
-    "run.lean"
+    "run.lean",
+    "run.long"
   ],
   "env": {
     "BASH_MAX_OUTPUT_LENGTH": "12000",

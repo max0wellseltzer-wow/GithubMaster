@@ -266,17 +266,37 @@ work of the arm's). Wave 8's arms were set another way (22-bench/wave8-long) and
 New: gatefire (setup breaks trim.style's selftest before message 1, so the Stop gate really fires; a small edit in
 the same file; grader proved 0/3 -> 3/3). jobGHM gained `setup`, `new`, `from` (a job from a real session's typed
 messages), `proof`, `preset`/`kits` arms and the verdict column.
-gatefire (3 v 3): as-is $0.0134, 4.0 minutes, sent back 32 times a run, 0/3 fixed; nogate $0.0037 (-73%),
+gatefire (3 v 3): as-is $0.0134, 4.0 minutes, sent back 16 times a run (8 a message), 0/3 fixed; nogate $0.0037 (-73%),
 0.6 minutes, 0/3. The broken file was not the session's own, so it said each time that the fix was Max's decision
 (right: the gate's own text tells it to ask) and the gate sent it back 7 more times, twice (once a message). The
 gate's cost here is that loop: 3.6x the job for no change. Asked of Max, not done: stop sending back when the same
 checks fail and nothing changed since the last send-back (Max is shown the failure, as after 8 now).
-gateown (the gate's real case: the job's own edit breaks a selftest, which it does not name): racing.
+gateown (the gate's real case: the job's own edit breaks a selftest it does not name), 3 v 3: both arms 3/3, the gate
+never fired: haiku ran the selftest itself and fixed it in the turn. nogate -3% $, 0.8 v 1.8 minutes.
+rename (fixed grader, drop fixed), 3 v 3: both 4/4, the gate never fired; nogate -2% $, 2.0 v 2.9 minutes.
+Gate, so far: on three jobs it caught nothing the session had not; it costs time, not tokens; when it fires on a
+change not the session's own it loops (gatefire). Bin: OPEN-WITH-DECIDER (a job where a slip goes unseen).
+Lean-long mode, literal (item 1): kits/run/run.long. A message that starts with `long:` is taken by a
+UserPromptSubmit hook, run by `leanp --edit --job` (blocks split by ---, optional last line `check: <cmd>`), and
+the prompt is blocked, so the session's model is never called for it (headless test: total_cost_usd 0; Claude Code
+shows leanp's answers and cost). Route, 3 runs (as-is rows from the earlier round): longmode $0.0058 median v as-is $0.0108, -45%, 12/12 every run,
+0.7 v 1.7 minutes; the session's part $0 in each run, leanp's $0.0056-0.0059. Bin: SAVES-NEW. Added to preset
+lean-chat (applied nowhere); lean-long, the default, untouched until Max says.
+jobGHM sweep: one arm on every job, each against its own as-is (`SAVES on k of n jobs`). First: tools.cloudcut on
+tally, rename, route, gateown, gatefire.
 Worker restarts, found: in this cloud session every commit restarted the worker within 1 second of graphify's
 post-commit rebuild writing graph.json (commit 05:40:47, graph 05:41:35, up 05:41:36; same at 04:52, 05:13); a push
 alone did not. A restart kills every background job (races, waits). Bench commits now set GRAPHIFY_SKIP_HOOK=1 (the
 hook's own switch); jobGHM keeps a checkpoint for paused runs and removes clones of dead runs (44 were left, ~9 GB).
-Hook races still running (rename, compact, idle, gateown): RESULTS PENDING.
+Haiku's long-prompt price, found: Claude Code's price table (in its binary, `haiku_55`) prices a haiku-5-5 request
+over 100,000 tokens at 5 times (cache read $0.01 -> $0.05 a million, output $0.5 -> $2.5, 1-hour write $0.2 -> $1);
+no other model has such a tier. It is why autoCompactWindow's floor is 100,000. compact job, run 0: compaction off
+$0.2907 (context to 135k; the token counts priced flat give $0.084, with the 5x tier past 100k they give $0.29),
+window 100,000 $0.0605, both 12/12. leanp now sets autoCompactWindow 100000 on haiku (it ran with no setting sources,
+so its long jobs compacted only near the 1M window). GithubMaster's own window (compact.window, 300,000) was set
+for opus and fable; a haiku main session there would pay 5x from 100k to ~268k.
+jobGHM counted each send-back twice (a feedback line and a system line); recounted from the transcripts.
+Still running: compact (3 runs), idle, the cloudcut sweep: RESULTS PENDING.
 
 ## Open, next waves
 - w2 reverse-engineer: classify every catalogued skill's mechanism by reading (rule / check / format / script /

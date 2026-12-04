@@ -81,6 +81,18 @@ def denies(repo: Path) -> list:
     return sorted(set(rules) | set(FLOOR))
 
 
+LONG_PROMPT = 100000   # haiku-5-5 costs 5 times as much for a request over this many tokens (Claude Code's price table)
+
+
+def settings(repo: Path, model: str) -> dict:
+    """The repo's deny rules; on haiku also the smallest compaction window Claude Code allows (100,000: it fires about
+    32,000 under), so a long job never sends a request past haiku's long-prompt price. Without it (no setting sources)
+    compaction waits for the 1M window. Ticket 22 wave 9, the compact job (16 messages, haiku): no compaction $0.29
+    a run, window 100,000 $0.06, both 12/12; every request of the dear run past 100,000 was priced 5 times."""
+    s = {"permissions": {"deny": denies(repo)}}
+    return {**s, "autoCompactWindow": LONG_PROMPT} if "haiku" in model else s
+
+
 def command(task: str, repo: Path, model: str = "haiku", tools: str = "bash", more: tuple = (),
             stack: str = "e") -> list:
     """more goes last, so a later flag wins (the retry's --effort high, --resume)."""
@@ -92,7 +104,7 @@ def command(task: str, repo: Path, model: str = "haiku", tools: str = "bash", mo
             *(["--system-prompt", system] if system else []),
             *(["--append-system-prompt", st["append"]] if st.get("append") else []),
             "--tools", allowed, "--allowedTools", *allowed.split(","),
-            "--settings", json.dumps({"permissions": {"deny": denies(repo)}}), *st.get("more", ()), *more]
+            "--settings", json.dumps(settings(repo, model)), *st.get("more", ()), *more]
 
 
 def retry(tail: str, session: str) -> tuple:
@@ -263,7 +275,8 @@ def selftest() -> int:
         assert c[c.index("--setting-sources") + 1] == "" and "--strict-mcp-config" in c and "--disable-slash-commands" in c
         assert c[c.index("--tools") + 1] == "Bash,Read,Grep,Glob" and "bypassPermissions" not in c
         s = json.loads(c[c.index("--settings") + 1])
-        assert set(s) == {"permissions"} and set(FLOOR) <= set(s["permissions"]["deny"]), s   # rules carried, hooks not
+        assert s.get("autoCompactWindow") == LONG_PROMPT or "haiku" not in c[c.index("--model") + 1], "haiku runs past 100k"
+        assert set(s) <= {"permissions", "autoCompactWindow"} and set(FLOOR) <= set(s["permissions"]["deny"]), s   # rules carried, hooks not
         e = command("q", repo, tools="edit")                    # a headless edit is refused unless allowed (2026-11-27)
         assert e[e.index("--tools") + 1] == TOOLS["edit"] and "Edit" in e[e.index("--allowedTools"):]
         task, more = retry("1 failed", "sid")
