@@ -18,32 +18,39 @@ import sys
 import tempfile
 from pathlib import Path
 
-DONE = ("closed", "done", "measured")
+DONE = ("closed", "done")        # status words that mean finished; past sessions wrote both (as makeGHM.py)
 
 
 def tickets(folder: Path) -> dict[str, dict]:
+    """Every ticket by its file's stem, not its number: past sessions gave several tickets one number (21-e0 ...
+    21-syn), and keying by number hid all but the last. `.findings.md` files are companions, not tickets."""
     out = {}
-    for path in sorted(folder.glob("[0-9][0-9]-*.md")):
-        head = path.read_text(encoding="utf-8").split("## Question")[0]
-        fields = dict(re.findall(r"^(type|status|blocked-by):\s*(.*)$", head, re.M))
-        out[path.name[:2]] = {"path": path, "slug": path.stem[3:], "status": fields.get("status", ""),
-                              "type": fields.get("type", ""), "blocked": re.findall(r"\d{2}", fields.get("blocked-by", ""))}
+    for path in sorted(folder.glob("[0-9][0-9]*-*.md")):
+        if path.name.endswith(".findings.md"):
+            continue
+        top = path.read_text(encoding="utf-8").split("\n## ", 1)[0]       # head lines sit above the first section
+        fields = dict(re.findall(r"^(type|status|blocked-by):[ \t]*(.*)$", top, re.M))
+        lead = re.match(r"\s*\d+(?:\s*,\s*\d+)*", fields.get("blocked-by", ""))   # `4 (see 2024)` is [4]
+        out[path.stem] = {"path": path, "slug": path.stem.split("-", 1)[1], "status": fields.get("status", ""),
+                          "type": fields.get("type", ""), "number": int(re.match(r"\d+", path.name).group()),
+                          "blocked": [int(n) for n in re.findall(r"\d+", lead.group())] if lead else []}
     return out
 
 
 def closed_like(status: str) -> bool:
-    return bool(status) and status.split()[0] in DONE
+    return status.lower().startswith(DONE)
 
 
 def frontier(folder: Path) -> list[str]:
+    """Open, unclaimed tickets whose every blocker number is closed; a number several tickets share is closed only
+    when all of them are."""
     found = tickets(folder)
-    ready = []
-    for num, info in found.items():
-        if not info["status"].startswith("open"):
-            continue
-        if all(closed_like(found.get(blocker, {}).get("status", "")) for blocker in info["blocked"]):
-            ready.append(f"{num}  {info['type']:<10} {info['slug']}")
-    return ready
+    by_number: dict[int, list] = {}
+    for info in found.values():
+        by_number.setdefault(info["number"], []).append(info)
+    done = {n for n, group in by_number.items() if all(closed_like(t["status"]) for t in group)}
+    return [f"{info['number']:02d}  {info['type']:<10} {info['slug']}" for info in found.values()
+            if info["status"].lower().startswith("open") and all(b in done for b in info["blocked"])]
 
 
 def selftest() -> int:
@@ -57,6 +64,13 @@ def selftest() -> int:
     (folder / "02-b.md").write_text("type: task\nstatus: closed 2026-11-28\nblocked-by: 01\n## Question\nq\n")
     if [line[:2] for line in frontier(folder)] != ["03"]:
         problems.append("03 did not come to the frontier after 02 closed")
+    # two tickets share 04: both are listed, and 05 waits until both are closed
+    (folder / "04-d.md").write_text("type: task\nstatus: closed\nblocked-by: none\n## Question\nq\n")
+    (folder / "04-e.md").write_text("type: task\nstatus: open\nblocked-by: none\n## Question\nq\n")
+    (folder / "05-f.md").write_text("type: task\nstatus: open\nblocked-by: 04 (see 2024 notes)\n## Question\nq\n")
+    (folder / "04-d.findings.md").write_text("# findings\n")
+    if sorted(line.split()[-1] for line in frontier(folder)) != ["c", "e"]:
+        problems.append(f"a shared number hid a ticket or freed its blocked one: {frontier(folder)}")
     print("\n".join(problems) or "selftest: ok")
     return 1 if problems else 0
 
@@ -77,13 +91,13 @@ def main(argv: list[str]) -> int:
         folder, slug, question = Path(argv[1]), argv[2], argv[3]
         blocked = argv[argv.index("--blocked-by") + 1] if "--blocked-by" in argv else "none"
         kind = argv[argv.index("--type") + 1] if "--type" in argv else "research"
-        num = f"{max([int(n) for n in tickets(folder)] or [0]) + 1:02d}"
+        num = f"{max([t['number'] for t in tickets(folder).values()] or [0]) + 1:02d}"
         path = folder / f"{num}-{slug}.md"
         text = (f"type: {kind}\nstatus: open\nblocked-by: {blocked}\n\n## Question\n\n{question}\n")
         print(f"PLANNED: {path}\n{text}")
     else:
         path = Path(argv[1])
-        info = tickets(path.parent)[path.name[:2]]
+        info = tickets(path.parent)[path.stem]
         status = info["status"].split()[0] if info["status"] else ""
         if argv[0] == "claim":
             if status != "open":
