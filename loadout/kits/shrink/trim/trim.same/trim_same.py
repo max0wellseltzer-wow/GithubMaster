@@ -15,8 +15,12 @@ A different output, a different command, an image, an interrupted command and an
 untouched. A compaction or a /clear takes the first copy out of the context, so SessionStart (compact, clear) and
 PreCompact forget. The line says how to get the bytes anyway: end the command with ` # again`, which makes it another
 command. Seen live on 2026-11-24 (one haiku session): a second `cat` of a 3,091-byte file reached the model as the
-line alone. With trim.pointer on the same workspace a long repeated output is answered by both hooks; which answer
-Claude Code keeps has not been seen in a live session, and either is true (one line, or head and tail and a path).
+line alone. With trim.pointer on the same workspace a long repeated output is answered by both hooks, and
+which answer Claude Code keeps is not settled by which hook stands first in the settings: in 8 live sessions
+(2026-12-04, haiku, a 6,491-byte `cat` run twice) the line was kept 4 times and the pointer's head and tail 4 times,
+3 to 1 for whichever stood first, which 4 runs a side cannot tell from chance. The hooks of one event are run at the
+same time, so it is a race. Either answer is true; the dearer one costs about 4 KB where the line costs 300 bytes.
+An output Claude Code itself saves to a file (seen at 12.8 KB) reaches the model as its 2 KB preview of the winner.
 State: one small JSON per session in the system temp folder; nothing is written in the repo. Standard library only.
 """
 
