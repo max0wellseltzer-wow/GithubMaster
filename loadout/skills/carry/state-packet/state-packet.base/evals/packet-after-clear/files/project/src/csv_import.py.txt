@@ -1,0 +1,2 @@
+def parse_row(line):
+    return [c.strip() for c in line.rstrip("\n").split(",")]

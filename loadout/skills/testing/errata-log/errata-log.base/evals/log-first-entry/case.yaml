@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: log-first-entry
+runnable: yes
+expected_outcome: |
+  ERRATA.md is created with '# Errata' and one entry with the error line quoting 'return price + price * pct', the fix,
+  the catch command and class 'wrong sign'. The catch is run against the old version in a throwaway copy and fails
+  there. No commit is made.
+context:
+  scaffold_script: place-files.sh

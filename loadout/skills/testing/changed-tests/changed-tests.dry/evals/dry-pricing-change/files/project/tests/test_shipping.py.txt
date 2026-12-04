@@ -1,0 +1,5 @@
+from src.shipping import ship
+
+
+def test_ship():
+    assert ship(2) == 6.0

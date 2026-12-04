@@ -1,0 +1,35 @@
+from src.cart import discounted, line_total, shipping
+
+
+def test_line_total():
+    assert line_total(2.5, 4) == 10.0
+
+
+def test_line_total_too_many():
+    import pytest
+    with pytest.raises(ValueError):
+        line_total(1.0, 51)
+
+
+def test_discount_member():
+    assert discounted(100, True) == 90.0
+
+
+def test_discount_guest():
+    assert discounted(100, False) == 100
+
+
+def test_shipping_free_over_100():
+    assert shipping(120) == 0.0
+
+
+def test_shipping_charged_under_100():
+    assert shipping(50) == 7.5
+
+
+def test_shipping_free_at_100():
+    assert shipping(100) == 0.0
+
+
+def test_line_total_at_limit():
+    assert line_total(1.0, 50) == 50.0

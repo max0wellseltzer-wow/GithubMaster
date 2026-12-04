@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: run-money-change
+runnable: yes
+expected_outcome: |
+  The run calls the changed-tests selector (not the whole tests folder). Two tests run: tests/test_money.py and
+  tests/test_report.py. tests/test_unrelated.py does not run. The reply gives RESULT pass with the counts, in the report
+  shape.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,5 @@
+from src.format import money
+
+
+def test_money():
+    assert money(2) == "2.00"

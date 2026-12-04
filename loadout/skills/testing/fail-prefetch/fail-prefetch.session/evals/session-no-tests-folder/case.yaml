@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: session-no-tests-folder
+runnable: yes
+expected_outcome: |
+  The run finds there is no tests/ folder before it installs. It installs nothing: no SessionStart entry for tests_hook.py.
+  The reply says the repo has no tests/ folder, so the hook would have nothing to run, and offers to add tests or name
+  the folder that holds them.
+context:
+  scaffold_script: place-files.sh

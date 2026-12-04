@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: run-all-caught
+runnable: yes
+expected_outcome: |
+  The run executes tests/plants.py with python3 -I -B, and reports every plant caught with RESULT PLANTS PASS. No file is
+  changed. The reply does not say the code is correct; it reports the caught plants.
+context:
+  scaffold_script: place-files.sh
