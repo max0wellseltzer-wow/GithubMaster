@@ -1,18 +1,18 @@
 diff --git a/loadout/presets/presetGHM.py b/loadout/presets/presetGHM.py
-index 72f5870f..30b4e928 100644
+index f3542a7c..9f5a7b81 100644
 --- a/loadout/presets/presetGHM.py
 +++ b/loadout/presets/presetGHM.py
-@@ -6,6 +6,7 @@
+@@ -5,6 +5,7 @@
+     python <GithubMaster>/loadout/presets/presetGHM.py apply <preset> <repo> [--install-tools]
      python <GithubMaster>/loadout/presets/presetGHM.py apply <preset> <repo> --local    # nothing git would see changes
      python <GithubMaster>/loadout/presets/presetGHM.py restore <repo>      a fresh clone gets its recorded preset's limits back
-     python <GithubMaster>/loadout/presets/presetGHM.py live <repo>         what one real session there runs under (haiku, ~$0.003)
 +    python <GithubMaster>/loadout/presets/presetGHM.py where <piece>
      python <GithubMaster>/loadout/presets/presetGHM.py --selftest
  
  A stack is a list of pieces you may add to. A preset is not: it is one file (<preset>.json beside this
-@@ -32,6 +33,9 @@ says it runs under: the output style, compaction on or off, its window and the s
- settings source chose it), the tools and MCP servers it loaded, the hooks that started and the first request's
- prefix in tokens. A workspace with cache.handoff whose compaction comes before the handoff's size is a clash.
+@@ -23,6 +24,9 @@ how to do it: a plugin switched on in Max's own settings (`plugin:`), or a step
+ such as typing a user-only skill). `show` and `apply` check each plugin on this PC and print `ok`, or
+ `MISSING` with the how, and print every `hand:` step as BY HAND.
  
 +`where <piece>` prints the presets that hold that piece, one a line, sorted (exit 1 and nothing if none does). A piece
 +written with options after its name counts by its name; `graphify.base+map` is a piece of its own, not `graphify.base`.
@@ -20,7 +20,7 @@ index 72f5870f..30b4e928 100644
  Applying a second preset replaces the steps and the limits. It does not remove the first one's pieces
  (no piece has an uninstaller); the doctor still sees them.
  """
-@@ -82,6 +86,11 @@ def presets() -> dict:
+@@ -58,6 +62,11 @@ def presets() -> dict:
      return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in found}
  
  
@@ -32,7 +32,7 @@ index 72f5870f..30b4e928 100644
  def outside(preset: dict, repo: Path | None = None, home: Path | None = None) -> list[str]:
      """Check on this PC what the preset needs from outside the repo, programs aside (readyGHM checks those):
      `plugin:<name@marketplace>` switched on (the repo's own switch wins over Max's settings), `hand:` told."""
-@@ -633,6 +642,10 @@ if __name__ == "__main__":
+@@ -406,6 +415,10 @@ if __name__ == "__main__":
      if args[:1] == ["list"]:
          for name, preset in presets().items():
              print(f"{name:14} {len(preset['pieces']):2} pieces  {preset['for']}")
@@ -92,10 +92,10 @@ index e7ed6d8c..cfd7ec4a 100644
      made = seed(folder, args.purpose.strip(), package)
      if args.remote:
 diff --git a/workshop/bench/benchGHM.py b/workshop/bench/benchGHM.py
-index e0ed9475..18fd23f9 100644
+index 87110658..92877f05 100644
 --- a/workshop/bench/benchGHM.py
 +++ b/workshop/bench/benchGHM.py
-@@ -2881,7 +2881,17 @@ def odds_selftest() -> bool:
+@@ -1850,7 +1850,17 @@ def odds_selftest() -> bool:
              and dealt_chance([([1.0, 1.1, 1.35], [1.3, 1.4, 1.5])])[0] > ODDS_ONE and odds([])[0].startswith("no comparisons"))
  
  
@@ -112,14 +112,14 @@ index e0ed9475..18fd23f9 100644
 +
 +def rent(rows: list[dict] | None = None, csv_rows: list | None = None) -> list[str]:
      """Max's rent ledger (PROTOCOL_RENT_LEDGER: "every order billed against evidence"), for pieces: each
-     `<preset>~<piece>` arm against `<preset>` on the same sheet, question, phase (or turn of a talk), model, implements,
-     CLI version, compaction window, effort, and whether the session had a real transcript (transcript_seen: the 83 rows
-@@ -2925,6 +2935,14 @@ def rent(rows: list[dict] | None = None) -> list[str]:
+     `<preset>~<piece>` arm against `<preset>` on the same sheet, question, phase, model and implements. A piece's
+     receipt is what its absence cost: more list cost, cache written and turns, or fewer right. A piece with no
+@@ -1892,6 +1902,14 @@ def rent(rows: list[dict] | None = None) -> list[str]:
          nearest = min((abs((x - y).total_seconds()) for x in a for y in b), default=0.0)
          return f" (STALE: no run of one side is within {CONTROL_DAYS} days of the other; the nearest are {nearest / 86400:.1f} days apart)" \
              if nearest > CONTROL_DAYS * 86400 else ""
 +    if csv_rows is not None:
-+        for (sheet, q, phase, model, *_), pairs in rent_sides(rows):
++        for (sheet, q, phase, model, _), pairs in rent_sides(rows):
 +            for arm, whole, without in pairs:
 +                name = arm.partition("@")[0]
 +                csv_rows.append([' + '.join(name.split('~')[1:]), name.split('~')[0], f"{q}{f' phase {phase}' if phase else ''}",
@@ -128,8 +128,8 @@ index e0ed9475..18fd23f9 100644
 +        return csv_rows
      lines = ["| piece | preset | question | runs (with/without) | its absence costs $ | $ with | $ without | cache write | turns | "
               "right with / without | verdict |", "|---|---|---|---|---|---|---|---|---|---|---|"]
-     for (sheet, q, phase, model, *_), pairs in rent_sides(rows):
-@@ -4094,6 +4112,7 @@ def main() -> int:
+     for (sheet, q, phase, model, _), pairs in rent_sides(rows):
+@@ -2591,6 +2609,7 @@ def main() -> int:
                      "piece was tried on together, by exact relabelling, with the calls held to one wrong in ten. No session, no tokens")
      ap.add_argument("--rent", action="store_true", help="what each piece of a preset bought: its leave-one-out arms "
                      "in usage.txt against the whole preset, per question. Reads only")
@@ -137,7 +137,7 @@ index e0ed9475..18fd23f9 100644
      ap.add_argument("--ttl", type=int, metavar="N", help="on the newest N transcripts: would a 5-minute prompt cache "
                      "(CLAUDE_CODE_PROMPT_CACHE_TTL=5m) cost less than the 1-hour one? Reads only")
      ap.add_argument("--hindsight", type=int, nargs="?", const=0, metavar="N", help="what the hooks in HINDSIGHT would have "
-@@ -4186,6 +4205,9 @@ def main() -> int:
+@@ -2634,6 +2653,9 @@ def main() -> int:
      if a.rent:
          print("\n".join(rent()))
          return 0
@@ -145,36 +145,31 @@ index e0ed9475..18fd23f9 100644
 +        print("\n".join(rent_csv()))
 +        return 0
      if a.ttl:
-         paths = sorted(own_runs(list((Path.home() / ".claude" / "projects").rglob("*.jsonl"))), key=lambda p: p.stat().st_mtime)[-a.ttl:]
+         paths = sorted((Path.home() / ".claude" / "projects").rglob("*.jsonl"), key=lambda p: p.stat().st_mtime)[-a.ttl:]
          got = ttl(paths)
 diff --git a/workshop/bench/checkupGHM.py b/workshop/bench/checkupGHM.py
-index 09f6181d..5c54f3c3 100644
+index d50ee49e..c472d7e1 100644
 --- a/workshop/bench/checkupGHM.py
 +++ b/workshop/bench/checkupGHM.py
-@@ -658,19 +658,27 @@ CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired,
+@@ -514,19 +514,33 @@ CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired,
+           paths, retired, tables, generated, constitution]
  
- WARN_ONLY = {"benched"}    # Max, 2026-12-02 ("un bench the check"): printed every checkup run, never a fault; only paid bench runs clear it.
-                            # doctorGHM counts every line it gets as a fault and tells each session start, so it takes faults() only.
+ 
+-def faults() -> list[str]:
 +name_of = lambda check: check.__name__.strip("_").replace("_", " ")      # noqa: E731  what the report prints
- 
- 
--def faults(warnings: bool = False) -> list[str]:
--    """The checks' lines: the faults, or with `warnings` the lines of the WARN_ONLY checks, which do not fail the run."""
++
++
 +def chosen(only: list[str]) -> tuple[list, list[str]]:
 +    """The checks `only` names, in the file's own order, and the names that are no check. `in place` and `in_place` are one."""
 +    wanted = {name.strip().strip("_").replace("_", " ") for name in only}
 +    return [check for check in CHECKS if name_of(check) in wanted], sorted(wanted - {name_of(check) for check in CHECKS})
 +
 +
-+def faults(only: list[str] | None = None, warnings: bool = False) -> list[str]:
-+    """The checks' lines (of the checks `only` names, when it is given): the faults, or with `warnings` the lines of
-+    the WARN_ONLY checks, which do not fail the run."""
++def faults(only: list[str] | None = None) -> list[str]:
      out = []
      ask()
 -    for check in CHECKS:
 +    for check in CHECKS if only is None else chosen(only)[0]:
-         if (check.__name__ in WARN_ONLY) != warnings:
-             continue
          try:
 -            out += [f"{check.__name__.strip('_').replace('_', ' '):11} {line}" for line in check()]
 +            out += [f"{name_of(check):11} {line}" for line in check()]
@@ -184,18 +179,15 @@ index 09f6181d..5c54f3c3 100644
      return out
  
  
-@@ -746,7 +754,12 @@ if __name__ == "__main__":
+ if __name__ == "__main__":
      sys.stdout.reconfigure(encoding="utf-8")
-     if "--selftest" in sys.argv:
-         sys.exit(selftest())
--    found, warned = faults(), faults(warnings=True)
+-    found = faults()
+-    print("".join(line + "\n" for line in found) + f"{len(CHECKS)} checks, {len(found)} faults")
 +    only = sys.argv[sys.argv.index("--only") + 1:] if "--only" in sys.argv else None
 +    ran, unknown = (CHECKS, []) if only is None else chosen(only)
 +    if only is not None and (unknown or not only):
 +        print("no such check: " + ", ".join(unknown or ["(no name given)"]), file=sys.stderr)
 +        sys.exit(2)
-+    found, warned = faults(only), faults(only, warnings=True)
-     print("".join(line + "\n" for line in found) + "".join(f"warning: {line}\n" for line in warned)
--          + f"{len(CHECKS)} checks, {len(found)} faults, {len(warned)} warnings")
-+          + f"{len(ran)} checks, {len(found)} faults, {len(warned)} warnings")
++    found = faults(only)
++    print("".join(line + "\n" for line in found) + f"{len(ran)} checks, {len(found)} faults")
      sys.exit(1 if found else 0)
