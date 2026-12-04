@@ -14,7 +14,11 @@ does not refuse but that burn claude-usage (a while loop with no bound, a budget
 results used without .filter(Boolean), an outward step with no human gate, phases that do not match meta, a
 cheaper model than Max allows), and then RUNS the script under node with stub agents: every agent() returns a value
 shaped by its schema, so the control flow, the schemas (required within properties) and the agent count per phase
-are seen for 0 tokens.
+are seen for 0 tokens. Then, still for 0 tokens: chaos (the dry run again once per agent, that agent dead: a death
+must end in the script's own Error or be filtered, never a TypeError), a resume probe (at which agent args.notes
+first enters: a re-run with new notes reuses every agent before it), prompts that point outside themselves ("the
+above": a subagent sees only its prompt), 3+ identical prompts (votes from clones share errors), over 25 agents in
+one run, and a rough cost line from the one measured run.
 
 ERROR lines make it exit 1; WARN and NOTE lines do not. A TODO left in the script is an ERROR, so a workflow made by
 `makeGHM.py flow` fails here until it is filled in. node is needed for the dry run only; without it the dry run is
@@ -54,8 +58,11 @@ TYPESCRIPT = [
 # The dry run. node reads {script, args} on stdin, runs the body as an async function with stub hooks, prints JSON.
 HARNESS = r"""
 const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
-const calls = [], logs = [], phases = [], problems = []
-let current = null
+const calls = [], logs = [], phases = [], problems = [], hints = []
+let current = null, notesAt = null
+const seen = {}
+const OUTSIDE = /(?<!["'`])\b(?:the above|see above|as (?:discussed|mentioned) (?:above|earlier|before)|the previous (?:message|conversation|turn)|earlier in (?:this|the) conversation)\b/i
+const NOTES = input.args && typeof input.args === 'object' && typeof input.args.notes === 'string' && input.args.notes.length >= 6 ? input.args.notes : null
 function fake(schema, path) {
   if (!schema || typeof schema !== 'object') return 'stub'
   if (schema.enum) return schema.enum[0]
@@ -90,6 +97,13 @@ async function agent(prompt, opts) {
   if (opts.schema && opts.schema.type !== 'object') problems.push(`agent "${opts.label || calls.length + 1}": schema root must be {type: 'object'}`)
   calls.push({ label: opts.label || '', phase: opts.phase || current || '', schema: !!opts.schema,
                model: opts.model || '', bytes: String(prompt).length })
+  const said = String(prompt)
+  const dangling = said.match(OUTSIDE)
+  if (dangling) hints.push(`prompt of "${opts.label || calls.length}" points outside itself ("${dangling[0]}"): a subagent sees only its prompt`)
+  if (notesAt === null && NOTES && said.includes(NOTES)) notesAt = calls.length
+  seen[said] = (seen[said] || 0) + 1
+  if (seen[said] === 3) hints.push(`3+ agents got the identical prompt (label "${opts.label || calls.length}"): votes from clones share their errors; give each a different lens`)
+  if (input.killAt === calls.length) return null      // chaos: this agent "died"
   const given = canned(opts.label)
   const made = opts.schema ? fake(opts.schema, opts.label || 'schema') : 'stub text'
   return given === undefined ? made : (opts.schema ? merge(made, given) : given)
@@ -114,9 +128,9 @@ let fn
 try { fn = new Async('agent', 'parallel', 'pipeline', 'phase', 'log', 'args', 'budget', 'workflow', body) }
 catch (e) { console.log(JSON.stringify({ syntax: e.message })); process.exit(0) }
 fn(agent, parallel, pipeline, phase, log, input.args, budget, workflow)
-  .then(r => console.log(JSON.stringify({ calls, logs, phases, problems,
+  .then(r => console.log(JSON.stringify({ calls, logs, phases, problems, hints, notesAt,
           returned: r === undefined || r === null ? null : (typeof r === 'object' ? Object.keys(r) : typeof r) })))
-  .catch(e => console.log(JSON.stringify({ calls, logs, phases, problems, threw: String(e && e.message || e) })))
+  .catch(e => console.log(JSON.stringify({ calls, logs, phases, problems, hints, notesAt, threw: String(e && e.message || e) })))
 """
 
 
@@ -265,12 +279,12 @@ def lint(text: str) -> list[tuple[str, str]]:
     return out
 
 
-def dry_run(text: str, args, stubs: dict | None = None) -> tuple[list[tuple[str, str]], dict | None]:
+def dry_run(text: str, args, stubs: dict | None = None, kill_at: int | None = None) -> tuple[list[tuple[str, str]], dict | None]:
     node = shutil.which("node")
     if not node:
         return [("NOTE", "node is not on PATH: the dry run was skipped")], None
     try:
-        done = subprocess.run([node, "-e", HARNESS], input=json.dumps({"script": text, "args": args, "stubs": stubs or {}}),
+        done = subprocess.run([node, "-e", HARNESS], input=json.dumps({"script": text, "args": args, "stubs": stubs or {}, "killAt": kill_at}),
                               capture_output=True, text=True, timeout=20)
     except subprocess.TimeoutExpired:
         return [("ERROR", "the dry run took over 20 s: a loop that awaits nothing never ends")], None
@@ -282,11 +296,74 @@ def dry_run(text: str, args, stubs: dict | None = None) -> tuple[list[tuple[str,
         return [("ERROR", "syntax: " + got["syntax"])], got
     out = [("WARN" if p.startswith(("parallel thunk", "pipeline stage")) else "ERROR", "dry run: " + p)
            for p in got.get("problems", [])]
+    out += [("WARN", "dry run: " + h) for h in dict.fromkeys(got.get("hints", []))]
     if got.get("threw"):
-        hard = any(word in got["threw"] for word in ("RUNAWAY", "is not a function", "is not defined", "of undefined", "of null"))
+        hard = crashed(got["threw"])
         out.append(("ERROR" if hard else "NOTE", f"dry run stopped: {got['threw']} (stubs return 'stub', 0, false, "
                                                  "first enum value and one-item arrays; pass --args to steer)"))
     return out, got
+
+
+HARD = ("RUNAWAY", "is not a function", "is not defined", "of undefined", "of null", "is not iterable", "Cannot read")
+
+
+def crashed(threw: str) -> bool:
+    """A crash (a TypeError the script never meant) rather than the script's own `throw new Error('<stage> ...')`."""
+    return any(word in threw for word in HARD)
+
+
+def chaos(text: str, args, stubs: dict | None, got: dict | None, cap: int = 40) -> list[tuple[str, str]]:
+    """Fault injection, 0 tokens: re-run the dry run once per agent call with THAT agent dead (null). A live run loses
+    agents (skipped, timed out, died); each death must end in the script's own clear Error or be filtered away,
+    never in a TypeError deep in the code. Netflix's chaos engineering, applied to one script."""
+    if not got or not got.get("calls") or got.get("threw"):
+        return []
+    total = len(got["calls"])
+    out, survived = [], 0
+    for k in range(1, min(total, cap) + 1):
+        _, hit = dry_run(text, args, stubs, kill_at=k)
+        label = got["calls"][k - 1]["label"] or f"#{k}"
+        if hit and hit.get("threw") and crashed(hit["threw"]):
+            out.append(("WARN", f"chaos: agent #{k} ({label}) dead -> the run crashes: {hit['threw'][:120]}. Guard it: "
+                                "`if (!x) throw new Error('<stage> returned nothing')` or .filter(Boolean)"))
+        else:
+            survived += 1
+    if total > cap:
+        out.append(("NOTE", f"chaos: only the first {cap} of {total} agent calls were killed (the cap)"))
+    out.append(("NOTE", f"chaos: {survived} of {min(total, cap)} single-agent deaths end cleanly"))
+    return out
+
+
+def resume_probe(text: str, args, stubs: dict | None) -> list[tuple[str, str]]:
+    """The resume cache is positional: human notes must enter LATE, so a re-run with notes reuses every agent before.
+    Re-run the dry run with a marked args.notes and say at which agent it first appears."""
+    if not re.search(r"\.notes\b", text) or (args is not None and not isinstance(args, dict)):
+        return []
+    probe = dict(args or {}, notes="NOTES-PROBE-7f3a")
+    _, got = dry_run(text, probe, stubs)
+    if not got or not got.get("calls"):
+        return []
+    at, total = got.get("notesAt"), len(got["calls"])
+    if at is None:
+        return [("NOTE", "resume: args.notes reaches no prompt in the dry run")]
+    level = "WARN" if at == 1 and total >= 2 else "NOTE"
+    return [(level, f"resume: args.notes first enters agent #{at} of {total}; a re-run with new notes reuses {at - 1} from cache")]
+
+
+def scale(got: dict | None) -> list[tuple[str, str]]:
+    """The /usage warning, ahead of time: over 25 agents in one run is a claude-usage event; say so before it spends."""
+    n = len(got.get("calls", [])) if got else 0
+    return [("WARN", f"{n} agents in one dry run (over 25): ~{n * 75 // 1000}M+ tokens; cap the fan-out or gate it on args.go")] if n > 25 else []
+
+
+def estimate(got: dict | None) -> str | None:
+    """A rough claude-usage line from the one measured githubmaster run (recipe "The cost model"): ~75k tokens per
+    planning-style agent, ~110k per agent that builds or edits. A floor-and-ceiling, not a promise."""
+    if not got or not got.get("calls"):
+        return None
+    n = len(got["calls"])
+    k = lambda t: f"{t / 1000:.1f}M" if t >= 1000 else f"{t}k"
+    return f"  rough cost: {n} agent(s) x ~75-110k tokens = ~{k(n * 75)} to ~{k(n * 110)} (one measured run, 2026-12-02; recipe 'The cost model')"
 
 
 def coverage(text: str, got: dict | None) -> list[tuple[str, str]]:
@@ -318,6 +395,7 @@ def report(got: dict | None) -> list[str]:
     if got.get("logs"):
         lines.append(f"  last log: {got['logs'][-1][:120]}")
     lines.append(f"  returns: {got.get('returned')}")
+    lines += [estimate(got)] if estimate(got) else []
     return lines
 
 
@@ -355,7 +433,7 @@ def check(path: str, args_json: str | None = None, stubs_path: str | None = None
             raise SystemExit(f"REFUSED: --stubs {stubs_path}: {bad}")
     found = lint(text)
     more, got = dry_run(text, args, stubs)
-    found += more + coverage(text, got)
+    found += more + coverage(text, got) + chaos(text, args, stubs, got) + resume_probe(text, args, stubs) + scale(got)
     for level, message in found:
         print(f"{level:5} {message}")
     for line in report(got):
@@ -456,6 +534,21 @@ def selftest() -> int:
         steered, got = dry_run(gated, None, {"find": {"items": ["real"]}})
         bad += ["--stubs did not steer the dry run past a gate: " + str(steered)] * (
             "all 2 phases" not in str(coverage(gated, got)) or not got or len(got.get("calls", [])) != 2)
+        bad += ["chaos missed a dead agent that crashes the run"] * (
+            not any(m.startswith("chaos: agent #1") for _, m in chaos(GOOD, None, None, dry_run(GOOD, None)[1])))
+        safe = GOOD.replace("phase('Check')", "if (!found) throw new Error('find returned nothing')\nphase('Check')")
+        bad += ["chaos faulted a script that guards its nulls"] * any(
+            level == "WARN" for level, _ in chaos(safe, None, None, dry_run(safe, None)[1]))
+        pointer = GOOD.replace("'find things in '", "'using the above, find things in '")
+        bad += ["a prompt pointing outside itself was missed"] * (not any("outside itself" in m for _, m in dry_run(pointer, None)[0]))
+        quoted = GOOD.replace("'find things in '", "'never write \"the above\"; find things in '")
+        bad += ["a quoted 'the above' was faulted"] * any("outside itself" in m for _, m in dry_run(quoted, None)[0])
+        early = GOOD.replace("'find things in ' + (A.where || '.')", "'find things in ' + (A.where || '.') + (A.notes || '')")
+        bad += ["resume_probe missed notes in the first prompt"] * (not any(level == "WARN" for level, _ in resume_probe(early, {}, None)))
+        clones = GOOD.replace("return {", "await parallel([1, 2, 3].map(() => () => agent('vote', { label: 'v' })))\nreturn {")
+        bad += ["identical prompts voting were missed"] * (not any("identical prompt" in m for _, m in dry_run(clones, None)[0]))
+        many = GOOD.replace("return {", "await parallel(Array.from({ length: 30 }, (_, i) => () => agent('n' + i)))\nreturn {")
+        bad += ["over 25 agents was not warned"] * (not scale(dry_run(many, None)[1]))
         with tempfile.TemporaryDirectory() as tmp:
             spot = Path(tmp) / "t.js"
             spot.write_text(GOOD, encoding="utf-8")
@@ -469,6 +562,7 @@ def selftest() -> int:
         fixed = fixture(flow)
         if fixed and shutil.which("node"):
             found, got = dry_run(text, fixed.get("args"), fixed.get("stubs"))
+            found += chaos(text, fixed.get("args"), fixed.get("stubs"), got)
             bad += [f"{flow.name} with its fixture: {m}" for level, m in found + coverage(text, got) if level != "NOTE"]
     bad += ["flows() does not find the designer by its meta name"] * (FLOWS.is_dir() and "githubmaster" not in flows())
     for item in bad:
