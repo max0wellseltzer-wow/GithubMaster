@@ -1,7 +1,7 @@
 # Every tool at its fullest on a project that has its folders (starts/project/project.base makes them): full,
 # plus the fractal cards and their rules, the vault drawn as a canvas, one graph across the repos in
-# config/repos.txt, memory notes tied to the files they name, the library skills the work needs, the doctor at
-# every start, long output cut to a pointer and a warning before a warm prompt cache is thrown away.
+# config/repos.txt, memory notes tied to the files they name, the library skills the work needs, the doctor and
+# the acupuncturist at every start, long output cut to a pointer and a warning before a warm prompt cache is thrown away.
 stack full
 kits/limit/deny/deny.base
 kits/find/fractal/fractal.base
@@ -15,6 +15,7 @@ kits/limit/skills/skills.base
 kits/shrink/trim/trim.pointer
 kits/limit/cache/cache.keep
 checks/doctor/doctor.base
+checks/acupuncturist/acupuncturist.base
 # The five from computer science (Max, 2026-11-27: into a stack, "Yes"): a failing command and a file going round
 # in a circle stopped once, a repeated output cut to one line, the whole tree saved at every prompt, and the
 # first-bad skill that finds the commit that broke a command.
