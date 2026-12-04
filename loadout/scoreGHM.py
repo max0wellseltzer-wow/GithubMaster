@@ -72,7 +72,8 @@ def board(rows: list[dict], weeks: int = 8) -> list[str]:
         now, was = shown[-1], shown[-2]
         moved = [f"{name} {pct(now[key], now)} (was {pct(was[key], was)})" for name, key in
                  (("one goal", "one"), ("stub", "stub"), ("said what is left", "said"))]
-        out += ["", "This week against the week before: " + ", ".join(moved) + f"; cold resumes {now['cold']} (was {was['cold']})."]
+        out += ["", f"Week of {now['label'][8:]} against week of {was['label'][8:]} (the last week before it with "
+                f"sessions): " + ", ".join(moved) + f"; cold resumes {now['cold']} (was {was['cold']})."]
     return out
 
 
@@ -98,7 +99,8 @@ def selftest() -> int:
         text = "\n".join(board(rows, weeks=2))
         for want in ("| 2026-11-23 | 1 | 100% | 0% | 100% | 100% | 0 | 0 | 0 |",
                      "| 2026-12-21 | 1 | 0% | 0% | 0% | 0% | 0 | 0 | 0 |",
-                     "one goal 0% (was 100%), stub 0% (was 100%), said what is left 0% (was 100%)"):
+                     "one goal 0% (was 100%), stub 0% (was 100%), said what is left 0% (was 100%)",
+                     "Week of 2026-12-21 against week of 2026-11-23 (the last week before it with sessions)"):
             if want not in text:
                 problems.append(f"the board does not say {want!r}")
         if "2026-11-16" in text:
