@@ -68,7 +68,7 @@ import os
 import shutil
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1] + [str(HERE.parent / "route.reflex")]
@@ -1049,7 +1049,9 @@ def _wiring(base: Path) -> list:
         done = subprocess.run(["sh", "-c", line], input=json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": str(odd_top), "prompt": "what changed"}),
                               capture_output=True, text=True, cwd=str(odd_top), env={**env, "CLAUDE_PROJECT_DIR": str(odd_top)}, timeout=120)
         bad += [f"in a folder with {word} in its name the wired line did not answer: {done.stdout[:80]!r} {done.stderr[:120]!r}"] * ("untracked.txt" not in done.stdout)
-    bad += [f"unfit() of an ordinary path gave a reason: {unfit(Path('/home/me/repo'))!r}"] * bool(unfit(Path("/home/me/repo")))
+    plain = PurePosixPath("/home/me/repo")                # the rule reads TEXT: on Windows Path() would spell this with backslashes
+    bad += [f"unfit() of an ordinary path gave a reason: {unfit(plain)!r}"] * bool(unfit(plain))
+    bad += ["unfit() of a Windows spelling gave no reason"] * (not unfit(PureWindowsPath("C:/Users/me/repo")))
     bad += ["compile_table outside the checkout's own hooks folder did not say so"] * (compile_table(w, base) or "own folder" not in TABLE_SAID[0])
     u = _repo(base / "u")                                # an old table that is no text (a clone can carry one): replaced, never a traceback
     (u / ".claude" / "hooks").mkdir(parents=True)
