@@ -10,3 +10,7 @@ apps/**
 .github/**
 .devcontainer/*
 .claude-plugin/*
+
+# added by memory.base
+memory/*
+config/memory-types.txt
