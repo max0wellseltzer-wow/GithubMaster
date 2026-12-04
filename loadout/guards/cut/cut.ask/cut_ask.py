@@ -321,7 +321,7 @@ def selftest() -> int:
     bad += ["allow outlived its turn"] * (not asked(tool("Write", file_path=bf, content="x\n")))
     (top / "app.py").write_text("x = 3\n", encoding="utf-8")
     bad += ["git checkout -- . not refused"] * (decision(tool("Bash", command="git checkout -- .", sid="t1")) != "deny")
-    bad += ["git -C not refused"] * (decision(tool("Bash", command=f"git -C {top} restore app.py", sid="t2")) != "deny")
+    bad += ["git -C not refused"] * (decision(tool("Bash", command=f"git -C {shlex.quote(str(top))} restore app.py", sid="t2")) != "deny")
     bad += ["backslash path missed"] * (decision(tool("Bash", command="rm tests\\test_x.py", sid="t3")) != "deny")
     bad += ["sudo/xargs wrapper missed"] * (decision(tool("Bash", command="echo x | xargs rm tests/test_x.py",
                                                          sid="t4")) != "deny" or

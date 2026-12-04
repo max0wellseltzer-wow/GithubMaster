@@ -58,10 +58,16 @@ def selftest() -> int:
     line = "check: decisions=%s sum=%s neg=%s words=%s\n" % counted
 
     def run(command, body=None, path=note, isolated=("-I",), **env):
+        name = str(path)
+        try:
+            name.encode(sys.getfilesystemencoding())
+        except UnicodeEncodeError:                          # an ASCII-only machine (LC_ALL=C): hand the name over as bytes (2026-12-04)
+            name = name.encode("utf-8")
         if body is not None:
-            path.write_bytes(body.encode("utf-8"))          # bytes: the line ends are the test's, not the platform's
-        done = subprocess.run([sys.executable, "-S", "-B", *isolated, str(repo / TOOL), command, str(path)],
-                              capture_output=True, text=True, env=dict(os.environ, **env))
+            with open(name, "wb") as handle:
+                handle.write(body.encode("utf-8"))          # bytes: the line ends are the test's, not the platform's
+        done = subprocess.run([sys.executable, "-S", "-B", *isolated, str(repo / TOOL), command, name],
+                              capture_output=True, text=True, encoding="utf-8", env=dict(os.environ, **env))
         return done.returncode, done.stdout
 
     def held(path=note):

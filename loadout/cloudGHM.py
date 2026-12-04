@@ -121,6 +121,12 @@ def steps(folder: Path) -> list[tuple[str, object]]:
     return out
 
 
+def unsigned_env() -> dict:
+    sys.path.insert(0, str(LOADOUT))
+    import settings_merge
+    return settings_merge.unsigned()
+
+
 def untwin(repo: Path) -> list[str]:
     sys.path.insert(0, str(LOADOUT))
     import doctorGHM
@@ -156,7 +162,7 @@ def run(folder: Path, dry: bool = False) -> int:
             continue
         try:
             if isinstance(do, list):
-                done = subprocess.run(do, capture_output=True, text=True)
+                done = subprocess.run(do, capture_output=True, text=True, env=unsigned_env())   # a step's own test commits: no signer needed
                 ok, said = done.returncode == 0, ((done.stderr or done.stdout).strip().splitlines()[-1:] or [f"exit {done.returncode}, nothing printed"]) if done.returncode else []
             else:
                 result, ok, said = do(), True, []
@@ -218,6 +224,8 @@ def selftest() -> int:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    for lent in ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX"):   # settings_merge.LENT: the folder given is the repo
+        os.environ.pop(lent, None)
     if "--selftest" in sys.argv:
         sys.exit(selftest())
     args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]

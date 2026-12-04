@@ -77,11 +77,12 @@ def selftest() -> int:
     notes, heads, decoy = repo / "MEMORY.md", [], Path(tempfile.mkdtemp()) / "decoy"
     os.environ["GIT_DIR"] = str(decoy)                       # planted: a git hook's environment, naming another repo
     try:
-        git(repo, "init", "-q")
+        git(repo, "init", "-q", "--template=")               # 2026-12-04: no machine template (its hooks) in the fixture
         for text in (b"first \xe2\x86\x92 \xff\r\n", b"second\n", b"third\n"):
             notes.write_bytes(text)
             git(repo, "-c", "core.autocrlf=false", "add", "MEMORY.md")
-            git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "one more")
+            git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",   # nor the machine's signing, hooks
+                "-c", "core.hooksPath=" + os.devnull, "commit", "-q", "-m", "one more")
             heads.append(git(repo, "rev-parse", "HEAD").stdout.strip())
         if len(set(heads)) != 3 or not all(heads):
             print("MEMORY CLOCK FAILED (git made no commits here)")

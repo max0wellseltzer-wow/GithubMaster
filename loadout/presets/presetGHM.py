@@ -111,7 +111,8 @@ def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) 
     said = []
     for folder, options in found:
         # each installer is run as its own program, as applyGHM.py runs it: some have no install() to call
-        if subprocess.run([sys.executable, "-B", str(folder / "install.py"), str(repo), *options]).returncode:
+        if subprocess.run([sys.executable, "-B", str(folder / "install.py"), str(repo), *options],
+                          env=settings_merge.unsigned()).returncode:
             raise SystemExit(f"STOPPED at {folder.relative_to(root).as_posix()}: fix what it says and apply again; nothing is installed twice.")
         said.append(f"installed  {folder.relative_to(root).as_posix()}")
     sys.path.insert(0, str(G))
@@ -187,6 +188,7 @@ def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
         # path excluded, so it can carry the preset and git sees nothing (proven live 2026-11-24: in such a folder
         # the hooks fired, SessionStart and Stop; git status empty in the folder and in each repo).
         subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        (repo / ".git" / "info").mkdir(exist_ok=True)    # an init.templateDir without info/ leaves none (2026-12-04)
         with open(repo / ".git" / "info" / "exclude", "a", encoding="utf-8") as exclude:
             exclude.write("*\n")
         common = subprocess.run(["git", "-C", str(repo), "rev-parse", "--git-common-dir"], capture_output=True, text=True)
@@ -194,7 +196,7 @@ def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
         raise SystemExit(f"{repo} is not a git repository, nor a folder of repos: nothing was changed")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         stage = Path(tmp) / "stage"
-        subprocess.run(["git", "init", "-q", str(stage)], check=True)
+        subprocess.run(["git", "init", "-q", "--template=", str(stage)], check=True)
         said = [line for line in apply(name, stage, root) if not line.startswith("outside")]
         local = repo / ".claude" / "settings.local.json"
         mine = json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}
@@ -222,8 +224,29 @@ def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
                     mine.setdefault(key, value)
         mine, _ = prune(mine, committed)                     # and a twin an older apply left here: it runs twice too
         carried = [".claude/settings.local.json"]
+        # A file git tracks here is the repo's own: writing the piece's copy over it is a change git sees, the one
+        # thing a local apply promises not to make (found 2026-12-04: this clone's leanp.py and preset.txt came out
+        # modified under "no tracked file touched"). It stays as committed, and a copy that differs is said.
+        listed = subprocess.run(["git", "-C", str(repo), "ls-files", "-z", "--full-name", "--", ".claude"],
+                                capture_output=True, text=True, encoding="utf-8", errors="replace")
+        top = subprocess.run(["git", "-C", str(repo), "rev-parse", "--show-toplevel"], capture_output=True, text=True,
+                             encoding="utf-8", errors="replace")
+        if listed.returncode or top.returncode:
+            raise SystemExit(f"STOPPED: git could not list the files it tracks in {repo}; nothing was carried over")
+        tracked = {(Path(top.stdout.strip()) / path).resolve() for path in listed.stdout.split("\0") if path}
+        if local.resolve() in tracked:
+            raise SystemExit(f"STOPPED: git tracks {local.relative_to(repo).as_posix()} in {repo}, so a local apply "
+                             "would change a tracked file; nothing was carried over")
         for item in sorted(p for p in (stage / ".claude").rglob("*") if p.is_file() and not p.name.startswith("settings")):
             target = repo / item.relative_to(stage)
+            if target.resolve() in tracked:
+                if not target.is_file():                  # deleted here, not committed yet: writing it back is a change too
+                    said.append(f"kept       {item.relative_to(stage).as_posix()}: git tracks it here and it is deleted "
+                                "in this folder; it is not written back")
+                elif target.read_bytes() != item.read_bytes():
+                    said.append(f"kept       {item.relative_to(stage).as_posix()}: git tracks it here and it differs "
+                                f"from {name}'s copy; the committed one stays")
+                continue
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(item, target)
             carried.append(item.relative_to(stage).as_posix())
@@ -250,7 +273,12 @@ def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
     exclude = Path(common.stdout.strip() if Path(common.stdout.strip()).is_absolute() else repo / common.stdout.strip()) / "info" / "exclude"
     exclude.parent.mkdir(parents=True, exist_ok=True)
     have = exclude.read_text(encoding="utf-8").splitlines() if exclude.is_file() else []
-    wanted = [f"/{path}" for path in carried] + ["/graphify-out/", "/scratch/"]     # and where the pieces write as they run
+    # An exclude line is read from the top of the repo. A folder inside a repo (a package of a monorepo) is not that
+    # top: `/.claude/x` named nothing there and git showed every carried file as new (review, 2026-12-04).
+    where = subprocess.run(["git", "-C", str(repo), "rev-parse", "--show-prefix"], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace").stdout.strip()
+    where = "".join("\\" + c if c in "\\*?[!#" else c for c in where)   # the folder's name is a name, not a pattern
+    wanted = [f"/{where}{path}" for path in [*carried, "graphify-out/", "scratch/"]]   # and where the pieces write as they run
     exclude.write_text("\n".join(have + [line for line in wanted if line not in have]) + "\n", encoding="utf-8")
     return said + [f"local      {len(carried)} files carried, all ignored by this clone (.git/info/exclude); no tracked file touched"] \
         + [f"left out   {path} (a local apply writes nothing git would see)" for path in left] + outside(presets()[name], repo)
@@ -295,11 +323,12 @@ def selftest() -> int:
             pass
     bad += ["a refused preset still changed the workspace"] * ((repo / ".claude" / "preset.txt").read_text(encoding="utf-8").split()[0] != "two"
                                                              or "Q" in local()["env"])
+    LF = ["-c", "core.autocrlf=false", "-c", "core.safecrlf=false"]     # a fixture add answers to no machine's line-ending choice
     kept = tmp / "kept"                                   # a repo whose own files must not change
     kept.mkdir()
-    subprocess.run(["git", "init", "-q", str(kept)], check=True)
+    subprocess.run(["git", "init", "-q", "--template=", str(kept)], check=True)
     (kept / "tracked.txt").write_text("x", encoding="utf-8")
-    subprocess.run(["git", "-C", str(kept), "add", "tracked.txt"], check=True)
+    subprocess.run(["git", "-C", str(kept), *LF, "add", "tracked.txt"], check=True)
     apply_local("one", kept, root)
     apply_local("one", kept, root)
     seen = subprocess.run(["git", "-C", str(kept), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
@@ -321,9 +350,31 @@ def selftest() -> int:
     bad += ["a local apply kept a hook file its preset takes out"] * (kept / ".claude" / "hooks" / "left.py").exists()
     bad += ["a local apply removed a hook file that was edited by hand"] * (not (kept / ".claude" / "hooks" / "edited.py").exists())
     (kept / ".claude" / "hooks" / "edited.py").unlink(missing_ok=True)      # not carried, so git would see it below
+    own = tmp / "own"                                     # a repo that tracks a file the preset also carries
+    (own / ".claude").mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", "--template=", str(own)], check=True)
+    (own / ".claude" / "preset.md").write_text("THE REPO'S OWN\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(own), *LF, "add", ".claude/preset.md"], check=True)
+    told = apply_local("one", own, root)
+    seen = subprocess.run(["git", "-C", str(own), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
+    bad += [f"a local apply wrote over a file git tracks: {seen!r}"] * (
+        seen != "A  .claude/preset.md" or (own / ".claude" / "preset.md").read_text(encoding="utf-8") != "THE REPO'S OWN\n")
+    bad += ["a tracked file that was kept was not said"] * (not any(line.startswith("kept") and "preset.md" in line for line in told))
+    bad += ["a tracked file was named in the clone's exclude file"] * (
+        "/.claude/preset.md" in (own / ".git" / "info" / "exclude").read_text(encoding="utf-8").splitlines())
+    bad += ["beside a tracked file, the untracked ones were not carried"] * (not (own / ".claude" / "preset.txt").is_file())
+    (own / ".claude" / "preset.md").unlink()             # tracked, deleted in the folder: not written back, and no crash
+    told = apply_local("one", own, root)
+    bad += ["a tracked file deleted in the folder was written back, or not said"] * (
+        (own / ".claude" / "preset.md").exists() or not any(line.startswith("kept") and "deleted" in line for line in told))
+    inner = own / "packages" / "app [1]#x"                      # a folder inside a repo: its carried files must be ignored too
+    inner.mkdir(parents=True)
+    apply_local("one", inner, root)
+    seen = subprocess.run(["git", "-C", str(own), "status", "--porcelain", "--untracked-files=all"], capture_output=True, text=True).stdout
+    bad += [f"a local apply in a folder inside a repo left files git sees: {seen!r}"] * ("packages/" in seen)
     shared = tmp / "shared"                              # a repo whose committed settings.json already runs readyGHM
     (shared / ".claude").mkdir(parents=True)
-    subprocess.run(["git", "init", "-q", str(shared)], check=True)
+    subprocess.run(["git", "init", "-q", "--template=", str(shared)], check=True)
     (shared / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command",
         "command": 'python -B "$CLAUDE_PROJECT_DIR/loadout/readyGHM.py" --start "$CLAUDE_PROJECT_DIR"'}]}]}}), encoding="utf-8")
     apply_local("one", shared, root)
@@ -420,6 +471,7 @@ def selftest() -> int:
 
 
 if __name__ == "__main__":
+    settings_merge.own_repo()          # started from a hook: the folder given is the repo, not the one git lent the hook
     args = sys.argv[1:]
     if args[:1] == ["--selftest"]:
         sys.exit(selftest())
