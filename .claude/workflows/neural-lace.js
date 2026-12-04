@@ -161,6 +161,9 @@ const PROOF = {
   required: ['strands'],
 }
 
+// A blocked field is often filled with a caveat ("Not blocked; ...", "none for the design"): it stops work only when
+// it does not begin by saying there is no block. (2026-12-04: all 5 designs were killed unjudged by such notes.)
+const stuck = b => !!(b && String(b).trim()) && !/^\W*(none|no\b|n\/a|not blocked|nothing|not built|empty)/i.test(String(b))
 const out = { stage: 'survey', sites: [], rest: [], dropped: [], strands: [], built: [], proof: [], blocked: [] }
 
 // ---- Survey: where the model work goes, and what lace already exists ----
