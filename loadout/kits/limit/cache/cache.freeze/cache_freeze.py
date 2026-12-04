@@ -17,7 +17,8 @@ When the tool is about to write one of those files (Bash: a command with a write
 its own prompts (counted in `transcript_path`; a young session has little cache to lose), the hook answers "ask":
 editing this file mid-session may make the rest of this session's requests cache writes; cheaper to note the
 change and make it at the session's end, or in a new session. Each file is asked about once per session (the
-session ids and files asked are kept in .claude/cache-freeze.json); a second edit of the same file passes. It never
+session ids and files asked are kept in .claude/cache-freeze.json, which the hook lists once in the clone's
+.git/info/exclude); a second edit of the same file passes. It never
 refuses by itself; where nobody can be asked (`-p` runs), Claude Code treats "ask" as a refusal, which is the
 intent: an unattended run does not rebuild its own prefix. `CACHE_FREEZE=off` in the environment turns it off.
 
@@ -32,8 +33,13 @@ the session itself. Cost: one Python start per Edit/Write/Bash call, no text unl
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+import hookkit as kit  # noqa: E402
 
 GRACE = 3
 STATE = Path(".claude") / "cache-freeze.json"
@@ -124,6 +130,8 @@ def reply(told: dict, repo: Path) -> dict | None:
         return None
     state = {session: sorted(asked | set(new))} | {k: v for k, v in state.items() if k != session}
     try:
+        if not state_file.exists():
+            kit.exclude(repo, STATE.as_posix())
         state_file.parent.mkdir(parents=True, exist_ok=True)
         state_file.write_text(json.dumps(dict(list(state.items())[:20]), indent=1), encoding="utf-8")
     except OSError:
@@ -171,6 +179,18 @@ def selftest() -> int:
     bad += ["CACHE_FREEZE=off was not heeded"] * (ask("Edit", {"file_path": ".mcp.json"}, session="s10") is not None)
     del os.environ["CACHE_FREEZE"]
     bad += ["garbage was answered"] * (reply({"tool_name": "Edit", "tool_input": "x"}, repo) is not None)
+    clone = Path(tempfile.mkdtemp())
+    subprocess.run(["git", "init", "-q", str(clone)], capture_output=True)
+    (clone / "CLAUDE.md").write_text("x", encoding="utf-8")
+    for _ in range(2):
+        reply({"hook_event_name": "PreToolUse", "tool_name": "Edit", "tool_input": {"file_path": "CLAUDE.md"},
+               "transcript_path": str(old), "session_id": f"g{_}"}, clone)
+    status = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=clone, capture_output=True,
+                            text=True).stdout
+    bad += [f"the state file is not kept out of git: {status!r}"] * ("cache-freeze" in status or not (clone / STATE).is_file())
+    bad += ["the state file is listed in .gitignore"] * (clone / ".gitignore").exists()
+    excluded = (clone / ".git" / "info" / "exclude").read_text(encoding="utf-8")
+    bad += ["the exclude line is there more than once"] * (excluded.count(STATE.as_posix()) != 1)
     for item in bad:
         print("  " + item)
     print("CACHE FREEZE FAILED" if bad else "CACHE FREEZE OK")
