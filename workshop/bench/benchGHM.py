@@ -619,6 +619,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench: copy_live survives a file that vanishes mid-copy", copy_live_selftest()))
     out.append(("bench --exam: a late question's fill is pasted, and checked first", fill_selftest()))
     out.append(("bench --exam: a copy has no remote", remotes_selftest()))
+    out.append(("bench --exam: denials by tool, repeats counted", denied_selftest()))
     here = Path(__file__).resolve().parent
     out.append(("bench next (nextGHM)", subprocess.run([sys.executable, "-B", str(here / "nextGHM.py"), "--selftest"],
                                                      capture_output=True).returncode == 0))
@@ -974,6 +975,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         "thinking": int((used.get("output_tokens_details") or {}).get("thinking_tokens") or 0),
         "turns": out.get("num_turns"), "tool_calls": sum(tools.values()), "tools": tools,
         "rereads": sum(n - 1 for n in reads.values() if n > 1), "denials": len(out.get("permission_denials") or []),
+        **denied(out.get("permission_denials") or []),
         "subagents": (out.get("subagent_stats") or {}).get("spawned", 0), "compactions": compactions, "compactions_failed": failed,
         "wall_s": seconds, "api_ms": out.get("duration_api_ms"),
         "hooks_ms": (out.get("time_to_request_phases_ms") or {}).get("input_hooks"),
@@ -986,6 +988,27 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
     lines = [line.strip() for line in str(out.get("result") or "").splitlines() if line.strip()]
     return {"answer": lines[-1] if lines else "", "seconds": seconds, "cost": float(out.get("total_cost_usd") or 0),
             "tokens": sum(measures[name] for name in kinds), "usage": measures, "session": out.get("session_id")}
+
+
+def denied(denials: list) -> dict:
+    """What a row's permission denials hit: `denied`, the count by tool name, and `denied_again`, how many were the
+    same tool with the same input as an earlier denial in the run (a retry a gate could stop). Rows before
+    2026-12-04 carry only the `denials` count (lace map, ticket 05)."""
+    seen, again, by = set(), 0, {}
+    for item in denials:
+        item = item if isinstance(item, dict) else {}
+        name = str(item.get("tool_name") or "?")
+        by[name] = by.get(name, 0) + 1
+        key = (name, json.dumps(item.get("tool_input"), sort_keys=True, default=str))
+        again += key in seen
+        seen.add(key)
+    return {"denied": by, "denied_again": again} if denials else {}
+
+
+def denied_selftest() -> bool:
+    same = {"tool_name": "Bash", "tool_input": {"command": "rm -rf x"}}
+    got = denied([same, dict(same), {"tool_name": "Write", "tool_input": {"file_path": "a"}}, "odd"])
+    return got == {"denied": {"Bash": 2, "Write": 1, "?": 1}, "denied_again": 1} and denied([]) == {}
 
 
 def plan_probe() -> dict:

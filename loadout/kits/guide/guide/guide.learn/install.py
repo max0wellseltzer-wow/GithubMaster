@@ -27,6 +27,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any depth
+sys.path.insert(0, str(G))
+import settings_merge  # noqa: E402   repo_arg: a flag or a mistyped path is refused, nothing written
 PAGE = HERE / "SKILL.md"
 LIMIT = 2600      # bytes: read whole each time /learn is typed
 RUNGS = 7         # 0, a question ... 6, the whole answer
@@ -61,6 +64,7 @@ def selftest() -> int:
     bad += [f"the ladder's rungs are {rungs}, not 0 to {RUNGS - 1} in order"] * (rungs != [str(n) for n in range(RUNGS)])
     bad += ["the whole answer is not the last rung, or is given unasked"] * ("Only when they ask" not in text.split(f"{RUNGS - 1}. ")[1].splitlines()[0])
     bad += ["the mode cannot be left"] * ('"ship it"' not in text)
+    bad += settings_merge.unmade_repo(Path(__file__))
     for item in bad:
         print("  " + item)
     print("guide.learn FAILED" if bad else f"guide.learn OK ({len(text.encode())} bytes, {RUNGS} rungs)")
@@ -70,8 +74,4 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
-    import settings_merge  # noqa: E402
-
-    # repo_arg: `--help` or a mistyped path is refused, not made into a folder (bench: "no piece makes a repo that is no folder")
     print(f"guide.learn installed: {install(settings_merge.repo_arg(sys.argv[1:], __doc__))} (type /learn)")
