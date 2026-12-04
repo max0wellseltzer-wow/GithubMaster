@@ -185,7 +185,10 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    it is called done: that run, not an attack on one piece alone, found this and a card line that was only noise.
    (f) A rule that looks for a word looks for it where the thing it guards against can stand, by the grammar of
    whoever reads it (the word worktree anywhere in a git config switched the native layer off for every checkout
-   whose remote url or branch name held it; git reads a KEY of that name, and the key's grammar is the rule).`
+   whose remote url or branch name held it; git reads a KEY of that name, and the key's grammar is the rule).
+   (g) Checked here, checked there: a check is run where the change will LAND before it is called green. The
+   duplicate-name check reads the repo's graph where one exists; the main checkout has one and a worktree has
+   none, so a helper inside a selftest that shared a name passed the commit and stopped the merge.`
 
 const CENSUS = {
   type: 'object',

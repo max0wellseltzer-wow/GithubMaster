@@ -1784,7 +1784,7 @@ def selftest() -> int:
     ledger_file = repo / ".git" / LEDGER
     first = card("S1", T + 10000, ["billing.py"])
 
-    def on_disk(data=None, how="file"):
+    def ledger_read_how(data=None, how="file"):
         """What read_ledger gives for the ledger as `how` made it."""
         if ledger_file.is_symlink() or ledger_file.is_file():
             ledger_file.unlink()
@@ -1808,18 +1808,18 @@ def selftest() -> int:
         return read_ledger(repo)
     for pad, want in ((2_097_152 - len(first) - 2, True), (2_097_152 - len(first) - 1, False)):
         raw = b"x" * pad + b"\n" + first + b"\n"
-        got = on_disk(raw)
+        got = ledger_read_how(raw)
         bad += [f"a ledger of {len(raw):,} bytes (the bound is 2,097,152): read {None if got is None else len(got)} bytes"] * (
             (got is None) == want or (want and len(ledger_cards(got)) != 1))
-    bad += ["a ledger that is a regular file was not read"] * (on_disk(first + b"\n") != first + b"\n")
+    bad += ["a ledger that is a regular file was not read"] * (ledger_read_how(first + b"\n") != first + b"\n")
     for how in ("link", "folder", "pipe"):
         try:
-            got = on_disk(how=how)
+            got = ledger_read_how(how=how)
         except OSError as err:
             got = "NOT MADE"
             print(f"synapse: NOT TRIED here: a ledger that is {how} ({err})", file=sys.stderr)
         bad += [f"a ledger that is a {how} was read: {got!r}"] * (got is not None and got != "NOT MADE")
-    on_disk(first + b"\n")
+    ledger_read_how(first + b"\n")
     done = with_store("learn", str(led))
     store_w = json.loads(store.read_text(encoding="utf-8"))["w"]
     bad += [f"learn with a ledger said {done.stdout!r} {done.stderr[-120:]!r}"] * (
