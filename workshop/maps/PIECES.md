@@ -18,6 +18,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/dupes/dupes.clones` | Install the duplicate check (dupes_check.py): a session cannot end with something new that exists twice. | dupes.graph | full, guarded, judged, knowing, max, project |
 | `checks/dupes/dupes.hooks` | dupes.hooks: nothing to install into a repo's settings; run the check. |  |  |
 | `checks/gate/gate.base` | Install the gate (check_gate.py): the commands in config/checks.txt must pass before a session ends. |  | guarded, judged, project |
+| `checks/logs/logs.append` | Install the append-only check (append_check.py): a listed file never loses a line it had at HEAD. | not benched yet: run the full bench |  |
 | `checks/rebuild/rebuild.island` | Install the island check (island_check.py): new code that uses nothing the repo had is reported as a rebuild. | dupes.graph | full, guarded, judged, knowing, max, project |
 | `checks/rebuild/rebuild.judge` | Install the judge (judge_check.py): a small model says whether a new code file redoes an existing one. | dupes.graph | judged |
 | `checks/review/review.diff` | Install the diff review check (review_diff.py): 20 or more lines written since the last independent review, and the session is sent back once to have a fresh helper review the diff. | not benched yet: run the full bench |  |
@@ -26,7 +27,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/sweep/sweep.pycache` | Install the pycache sweep (sweep_pycache.py): after a command runs Python, the __pycache__ it left is removed. | not benched yet: run the full bench | orbit |
 | `guards/bigwrite/bigwrite.cap` | Install the big-write guard (bigwrite_cap.py): a Write of over 1 MB, or of binary content, is refused. | not benched yet: run the full bench | safe |
 | `guards/breaker/breaker.trip` | Refuse a shell command that failed the same way three times running, until a file is edited or it is sent again. |  | guarded, judged, max, project, quality |
-| `guards/cut/cut.ask` | Install cut.ask (cut_ask.py): an edit that cuts a large part of an existing file, or weakens a test, is put to the owner at Claude Code's permission prompt, with a warning in alarm emojis. | not benched yet: run the full bench |  |
+| `guards/cut/cut.ask` | Install cut.ask (cut_ask.py): an edit that cuts a large part of an existing file, or weakens a test, is put to the owner at Claude Code's permission prompt, with a warning in alarm emojis. | not benched yet: run the full bench | safe |
 | `guards/dupes/dupes.graph` | Install the duplicate guard (dupes_guard.py): no second copy of a file, folder, function or class the repo has. | graphify.base | full, guarded, judged, knowing, max, project, toolbox |
 | `guards/envdump/envdump.refuse` | Install the env-dump guard (envdump_refuse.py): a shell command that would print secrets is refused. | not benched yet: run the full bench | safe |
 | `guards/herdr/herdr.verbs` | Install the herdr guard (herdr_guard.py): through hc a session may run guarded Claude helpers and nothing else. |  | full, guarded, judged, knowing, lean, max, project, recall, swarm, talk |
