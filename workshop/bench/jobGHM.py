@@ -30,6 +30,10 @@ A job is a folder (workshop/bench/jobs/<name>/) with job.toml and a grader:
     [arms.long]
     kits = ["run/run.long"]
     prefix = "long: "                                    # put before every message (lean-long mode's trigger)
+    [arms.longjob]
+    kits = ["run/run.long"]
+    join = "long: "                                      # ALL the messages as one, blocks split by --- lines: one
+                                                         # long: job for one leanp session (no pause with join)
     [arms.chat]
     preset = "lean-chat"                                 # a whole preset applied over the clone first (before kits)
     stack = "e"                                          # one of leanp's --stacks
@@ -349,15 +353,21 @@ def clones() -> Path:
 def run_one(job: Path, spec: dict, arm: dict, name: str, i: int, model: str, top: Path, out: Path) -> dict:
     held = out.with_suffix(".paused.json")
     msgs, cut = [arm.get("prefix", "") + m for m in spec["messages"]], spec.get("pause_after") or len(spec["messages"])
+    if arm.get("join"):
+        msgs = [arm["join"] + "\n---\n".join(spec["messages"])]
+        cut = 1
     ledger = top / "leanp.jsonl"
     env = {**os.environ, **ENV, **arm.get("env", {}), "LEANP_LOG": str(ledger)}
     if held.is_file():      # a worker restart killed this run in its pause: carry on from the checkpoint
         k = json.loads(held.read_text(encoding="utf-8"))
         wt, t0, turns, err, compactions, sid, note = (Path(k["wt"]), k["t0"], k["turns"], k["err"], k["compactions"],
                                                       k["sid"], k["note"])
+        rev = k.get("rev", "?")
         cmd = command(arm, wt, model)
     else:
         wt = clone(top / "repo")
+        rev = subprocess.run(["git", "-C", str(top / "repo"), "rev-parse", "--short", "HEAD"], capture_output=True,
+                             text=True).stdout.strip()
         arm_setup(wt, arm)
         prepare(job, wt)
         cmd, t0 = command(arm, wt, model), time.time()
@@ -368,7 +378,7 @@ def run_one(job: Path, spec: dict, arm: dict, name: str, i: int, model: str, top
         note = asked[0].split(" at ", 1)[1].split(", before", 1)[0] if asked else None
         if cut < len(msgs) and not err:
             held.write_text(json.dumps({"wt": str(wt), "t0": t0, "turns": turns, "err": err, "compactions": compactions,
-                                        "sid": sid, "note": note, "paused_at": time.time()}), encoding="utf-8")
+                                        "sid": sid, "note": note, "paused_at": time.time(), "rev": rev}), encoding="utf-8")
     carried = 0.0
     if cut < len(msgs) and not err:
         carried = (turns[-1]["usd"] or 0) if turns else 0
@@ -391,7 +401,7 @@ def run_one(job: Path, spec: dict, arm: dict, name: str, i: int, model: str, top
            "usd": carried + ((turns[-1]["usd"] or 0) if turns else 0), "note": note,
            "child_usd": child, "secs": round(time.time() - t0), "grade": (graded.splitlines() or ["?"])[-1],
            "detail": graded[-800:], "turns": turns, "err": err, "compactions": compactions, "sent_back": sent_back,
-           "sid": sid}
+           "sid": sid, "rev": rev}
     out.write_text(json.dumps(row), encoding="utf-8")
     held.unlink(missing_ok=True)
     return row
@@ -451,6 +461,10 @@ def score(job: Path, rows: Path | None = None) -> str:
                      f"{st.median(cost(r) for r in rs):.4f} | {'' if a == names[0] else f'{st.median(pair):+.0%}' if pair else '?'} | "
                      f"{st.median(r['secs'] for r in rs) / 60:.1f} | {sum(r['compactions'] for r in rs)} | "
                      f"{sum(r['sent_back'] for r in rs)} | {verdict(pair, rs) if a != names[0] else 'base'} |")
+    revs = {a: sorted({r.get("rev") or "?" for r in got[a].values()}) for a in names}
+    mixed = {a: v for a, v in revs.items() if len(v) > 1}
+    if mixed:       # rows made by different code: a fix between rounds can make a pair compare two programs
+        lines.append("rows from more than one commit: " + "; ".join(f"{a} {', '.join(v)}" for a, v in mixed.items()))
     return "\n".join(lines)
 
 
