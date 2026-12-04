@@ -50,6 +50,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import math
 import os
@@ -58,6 +59,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import tomllib
@@ -581,6 +583,7 @@ def selftests_in() -> list[tuple[str, bool]]:
                                                        cwd=G.parent).returncode == 0))
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
+    out.append(("bench --exam base", base_selftest()))
     out.append(("bench --exam --plan-stop", plan_held_selftest()))
     out.append(("bench --exam grade checks", checks_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))
@@ -1290,6 +1293,52 @@ def preflight(copy: Path) -> list[str]:
     return [] if done.returncode == 0 else [line for line in done.stdout.splitlines() if line.strip()][-40:]
 
 
+def sheet_of(path: Path, text: str) -> dict:
+    """A sheet as exam, keep and refs read it: its toml, its folder (`_dir`), and the commit its copies are made
+    from, read from base.txt beside it, never from the sheet: the sheet's label is the hash of its text, so pinning
+    it there would start a new round and part its rows from every row before (Max, 2026-12-02). base.txt holds
+    `<sheet file name> = <commit>` lines, `* = <commit>` for every sheet in the folder, `#` comments. None: no base."""
+    sheet = {**tomllib.loads(text), "_dir": str(path.parent), "_name": path.name}
+    pins = path.parent / "base.txt"
+    try:
+        lines = pins.read_text(encoding="utf-8").splitlines() if pins.is_file() else []
+    except (OSError, UnicodeDecodeError) as error:     # never stops a sheet: no pin, the files as they stand
+        print(f"exam: {pins} cannot be read ({error}); no base for {path.name}", file=sys.stderr)
+        lines = []
+    named = dict(tuple(part.strip() for part in line.split("=", 1)) for line in lines if "=" in line and not line.lstrip().startswith("#"))
+    base = named.get(path.name) or named.get("*")
+    return {**sheet, "base": base} if base else sheet
+
+
+def exam_base(repo: Path, base: str, copy: Path, hidden: set) -> bool:
+    """Make `copy` the repo's files as commit `base` has them (git archive), with the `hidden` folders left out and
+    a fresh git repo in it (exam commits it). A shallow clone that lacks the commit fetches it once. False, with a
+    line on stderr, when it still cannot be read: the caller copies the files as they stand instead, so a sheet
+    never stops on a missing base."""
+    def archive() -> subprocess.CompletedProcess:
+        return subprocess.run(["git", "-C", str(repo), "archive", "--format=tar", base], capture_output=True)
+    got = archive()
+    if got.returncode != 0:
+        subprocess.run(["git", "-C", str(repo), "fetch", "-q", "origin", base], capture_output=True)
+        got = archive()
+    if got.returncode != 0:
+        print(f"exam: base {base} cannot be read here ({got.stderr.decode(errors='replace').strip()[-160:]}); "
+              "the copy is the files as they stand", file=sys.stderr)
+        return False
+    root = repo.resolve()
+    try:
+        with tarfile.open(fileobj=io.BytesIO(got.stdout)) as tar:
+            kept = [m for m in tar.getmembers() if not set(Path(m.name).parts) & set(COPY_SKIP) and not any(
+                p in hidden for p in ((root / m.name).resolve(), *(root / m.name).resolve().parents))]
+            tar.extractall(copy, members=kept, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
+        subprocess.run(["git", "init", "-q"], cwd=copy, check=True, capture_output=True)
+    except (tarfile.TarError, OSError, subprocess.CalledProcessError) as error:
+        shutil.rmtree(copy, ignore_errors=True)     # half a copy would stop the caller's copytree
+        print(f"exam: base {base} could not be unpacked ({error}); the copy is the files as they stand", file=sys.stderr)
+        return False
+    return True
+
+
 def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask, label: str = "",
          quiet: bool = False, arm: str | None = None, gate_first: bool = False) -> int:
     """The memory exam. Each question is put to a fresh session in its own copy of `repo`, hooks off (the stacks
@@ -1314,7 +1363,15 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     carries `grade_passed` and `grade_of` (the sums over its graded parts that print one; none when none does).
 
     With `gate_first`, the arm's commit gate is run on the first copy (preflight) and the exam does not start, exit
-    2, when it fails."""
+    2, when it fails.
+
+    With `base` (a commit; sheet_of reads it from base.txt beside the sheet, so the sheet's own text and its label
+    do not change and its rows pool with the rows before it), each copy is the repo's files as that commit has them,
+    not as they stand now: a sheet
+    whose task edits a file (usageGHM.py, for four of them) is not broken by the next change to that file, and its
+    reference patches go on fitting. The arm's preset still comes from GithubMaster as it is now: the exam measures
+    today's pieces on a fixed task. A base this clone does not have is fetched once; when it still cannot be read,
+    the copy falls back to the files as they stand, and says so (exam_base)."""
     env = {name: str(value) for name, value in (sheet.get("env") or {}).items()}
     try:                                  # a fill that cannot be pasted stops the exam before any session is asked
         for item in (i for q in sheet.get("q") or [] for i in q.get("then") or []):
@@ -1323,6 +1380,8 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
         if not quiet:
             print(f"EXAM REFUSED: {e}", file=sys.stderr)
         return 2
+    if sheet.get("_name") and not sheet.get("base") and not quiet:      # a sheet from a file, with no pin
+        print(f"exam: {sheet['_name']} names no base in base.txt; the copy is the files as they stand", file=sys.stderr)
     rows, verdicts, spent = [], [], {"tokens": 0, "seconds": 0, "cost": 0.0}
     with tempfile.TemporaryDirectory(prefix="exam-", ignore_cleanup_errors=True) as tmp:
         for q in sheet.get("q") or []:
@@ -1331,8 +1390,9 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             # names under `hide` (pages that describe the task) stay out. On 2026-11-24, 7 of 43 sessions opened the
             # hidden test where it lay in the repo's vault.
             hidden = {Path(p).resolve() for p in [sheet.get("_dir") or tmp, *((repo / h) for h in sheet.get("hide", []))]}
-            shutil.copytree(repo, copy, ignore=lambda folder, names: {
-                n for n in names if n in COPY_SKIP or n == "index.lock" or (Path(folder) / n).resolve() in hidden})
+            if not (sheet.get("base") and exam_base(repo, str(sheet["base"]), copy, hidden)):
+                shutil.copytree(repo, copy, ignore=lambda folder, names: {
+                    n for n in names if n in COPY_SKIP or n == "index.lock" or (Path(folder) / n).resolve() in hidden})
             if (copy / ".git").is_file():      # a worktree's pointer: left in, an installer wrote into the real repo's .git
                 (copy / ".git").unlink()
                 subprocess.run(["git", "init", "-q"], cwd=copy, check=True)
@@ -1509,7 +1569,8 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
 
 def refs(repo: Path, sheet: dict) -> list[str]:
     """Grades kept like code (ticket 19, card 003). For every `build` question of a sheet: the grade must FAIL on the
-    repo as it stands in its folder (uncommitted edits included: it is what a session's copy would hold) and PASS once the question's reference solution is applied, in the same copy `exam` makes for
+    files a session's copy would hold (the sheet's base commit where base.txt names one, else the repo as it stands,
+    uncommitted edits included) and PASS once the question's reference solution is applied, in the same copy `exam` makes for
     a session and by the same key. The reference is `reference/<question id>.patch` beside the sheet (the sheet's
     folder is never in a copy, so no session sees it), applied with `git apply -C1`: one line of context is enough to
     place a hunk, so an edit a few lines away does not make the reference stale, and a hunk placed wrongly shows as a
@@ -1527,11 +1588,15 @@ def refs(repo: Path, sheet: dict) -> list[str]:
         if not q.get("build"):
             continue
         # A question's own `reference` (one path or a list, from the sheet's folder) names the patches it is built on,
-        # as keep() reads them: a long task that starts with another task's work. Without it, reference/<id>.patch.
-        alias = same.get(q["id"], q["id"])     # an id, or a patch path from here (e7 shares read-task's rent-csv.patch)
-        named = q.get("reference")
+        # as keep() reads them: a long task that starts with another task's work. Without it, reference/<id>.patch, or
+        # what same.txt maps the id to: an id, or patch paths from here (e7 shares read-task's rent-csv.patch).
+        # `<sheet file>:<id>` there comes first, for the one sheet whose grade wants more than the shared work (e7's
+        # trip also wants its planted file), and wins over the question's own `reference`.
+        own = f"{sheet.get('_name')}:{q['id']}"
+        alias = same.get(own) or same.get(q["id"], q["id"])
+        named = q.get("reference") if own not in same else None
         patches = ([(Path(sheet["_dir"]) / name).resolve() for name in ([named] if isinstance(named, str) else named)]
-                   if named else [(folder / (alias if alias.endswith(".patch") else f"{alias}.patch")).resolve()])
+                   if named else [(folder / (one if one.endswith(".patch") else f"{one}.patch")).resolve() for one in alias.split()])
         patch = next((p for p in patches if not p.is_file()), patches[-1])
         if not patch.is_file():
             faults.append(f"{q['id']}: no reference solution ({patch.name} is not in the sheet's reference/ folder)")
@@ -1590,11 +1655,20 @@ def refs_selftest() -> bool:
         lost = refs(repo, {"_dir": str(sheets), "q": [{**q("no-test", (2,)), "tests": {"missing_test.py": "missing_test.py"}}]})
         found = refs(repo, sheet)
         resumed = refs(repo, {"_dir": str(sheets), "q": [{**q("sound", (2,)), "resume": "go on"}]})
+        (sheets / "reference" / "flag.patch").write_text("--- /dev/null\n+++ b/flag.txt\n@@ -0,0 +1 @@\n+up\n", encoding="utf-8")
+        with (sheets / "reference" / "same.txt").open("a", encoding="utf-8") as more:
+            more.write("trip.toml:sound = sound flag\n")
+        both = {**q("sound", (2,)), "key": "python -c \"import os, tool; raise SystemExit(tool.VALUE != 2 or not os.path.exists('flag.txt'))\""}
+        asked = refs(repo, {"_dir": str(sheets), "q": [{**q("sound", (2,)), "then": [{"id": "why", "ask": "why 2?", "key": "python -c \"raise SystemExit(1)\""}]}]})
+        listed = refs(repo, {"_dir": str(sheets), "q": [{**both, "id": "own", "reference": ["reference/sound.patch", "reference/flag.patch"]}]})
+        tripped = (refs(repo, {"_dir": str(sheets), "_name": "trip.toml", "q": [both]}),
+                   refs(repo, {"_dir": str(sheets), "_name": "plain.toml", "q": [both]}))
     said = lambda name, words: any(line.startswith(name + ":") and words in line for line in found)  # noqa: E731
     return (len(found) == 4 and not any(line.startswith(("sound:", "sound-again:", "a-question:")) for line in found) and resumed == []
             and len(lost) == 1 and "could not be run" in lost[0]
             and said("cannot-fail", "cannot fail") and said("fails", "fails with the reference") and said("stale", "no longer applies")
-            and said("none", "no reference solution"))
+            and said("none", "no reference solution")
+            and asked == [] and listed == [] and tripped[0] == [] and len(tripped[1]) == 1 and "fails with the reference" in tripped[1][0])
 
 
 def armer_cases(repo: Path) -> dict[str, tuple[str, list, list]]:
@@ -2792,6 +2866,52 @@ def keep_selftest() -> bool:
                 and faults("good", key="python -c \"pass\"") == 1)
 
 
+def base_selftest() -> bool:
+    """A sheet with `base` grades the files as that commit has them, not as they stand (a.txt: committed `old`,
+    then `new`, and the key wants `old`), never holds the hidden folder even where the base committed it, and a base
+    that cannot be read falls back to the files as they stand (the key sees `new`: WRONG) without stopping. A folder
+    in COPY_SKIP stays out though the base committed it, and a base that cannot be unpacked leaves no half copy."""
+    key = ("python -c \"import os; raise SystemExit(open('a.txt').read().strip() != 'old' or os.path.exists('side') "
+           "or os.path.exists('__pycache__'))\"")
+    with tempfile.TemporaryDirectory(prefix="base-test-", ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp) / "repo"
+        (repo / "side").mkdir(parents=True)
+        (repo / "side" / "answer.txt").write_text("hidden\n", encoding="utf-8")
+        (repo / "a.txt").write_text("old\n", encoding="utf-8")
+        (repo / "__pycache__").mkdir()
+        (repo / "__pycache__" / "x.txt").write_text("skip\n", encoding="utf-8")
+        run = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@localhost", *a], cwd=repo,  # noqa: E731
+                                        check=True, capture_output=True, text=True).stdout.strip()
+        run("init", "-q")
+        run("add", "-A", "-f")
+        run("commit", "-q", "--no-verify", "-m", "old")
+        first = run("rev-parse", "HEAD")
+        (repo / "a.txt").write_text("new\n", encoding="utf-8")
+        run("commit", "-q", "--no-verify", "-am", "new")
+        idle = lambda copy, text, model, sources, **how: {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}  # noqa: E731
+        def right(base: str) -> bool:
+            record = Path(tmp) / "record.txt"
+            exam(repo, {"_dir": str(repo / "side"), "base": base, "q": [{"id": "b", "build": True, "ask": "x", "key": key}]},
+                 "none", record, ask=idle, quiet=True)
+            return "| 1/1 right |" in record.read_text(encoding="utf-8").splitlines()[-1]
+        side = Path(tmp) / "sheets"
+        side.mkdir()
+        (side / "base.txt").write_text(f"# pins\n* = {first}\nother.toml = abc\n", encoding="utf-8")
+        read = sheet_of(side / "a.toml", 'q = []')
+        from unittest import mock
+        half = Path(tmp) / "half"
+        def broke(*args, **how):      # some files out, then the unpack fails
+            (half / "part").mkdir(parents=True)
+            raise tarfile.TarError("planted")
+        with mock.patch.object(tarfile.TarFile, "extractall", broke):
+            unpacked = exam_base(repo, first, half, set())
+        broken = Path(tmp) / "broken"
+        broken.mkdir()
+        (broken / "base.txt").write_bytes(b"\xff\xfe* = abc\n")
+        return not unpacked and not half.exists() and "base" not in sheet_of(broken / "a.toml", "") and right(first) and not right("0" * 40) and read.get("base") == first and \
+            sheet_of(side / "other.toml", "")["base"] == "abc" and "base" not in sheet_of(Path(tmp) / "a.toml", "")
+
+
 def render_grid(names: list[str], cells: dict[tuple[str, str], str]) -> list[str]:
     lines = ["Row = installed first. Column = installed on top of it. ✓ = both installed, nothing of the "
              "first was dropped or overwritten, a second install changed nothing, and the start's own check "
@@ -3035,7 +3155,7 @@ def main() -> int:
             if not path.is_file():
                 print(f"REFUSED: not a file: {path}")
                 return 2
-            found = refs(G.parent, {**tomllib.loads(path.read_text(encoding="utf-8")), "_dir": str(path.parent)})
+            found = refs(G.parent, sheet_of(path, path.read_text(encoding="utf-8")))
             faults += [f"{path.name}: {fault}" for fault in found]
             print(f"{path.name}: " + ("the grade fails as committed and passes with its reference" if not found else f"{len(found)} faults"))
         print("\n".join(faults))
@@ -3089,7 +3209,7 @@ def main() -> int:
         if unknown:
             print("REFUSED: no preset named " + ", ".join(unknown), file=sys.stderr)
             return 1
-        loaded = {**tomllib.loads(text), "_dir": str(sheet.parent)}
+        loaded = sheet_of(sheet, text)
         if a.keep:
             held = keep(repo, loaded)
             print("\n".join(held + [f"KEEP {'FAILED' if held else 'OK'} ({sheet.name}: {len(held)} faults)"]))
