@@ -13,6 +13,7 @@
 //
 // Why each silent step is sound is written beside it, against reflex.py (route.reflex) as of 2026-12-04:
 //   reply(): not UserPromptSubmit -> None | folder gone -> None | load_table (refusals go to stderr) |
+//            the prompt is hookkit.prompt(ev): the text without machine-delivered blocks, "" for a machine notice |
 //            "claude:" -> None | squash(prompt) in a row's say -> block | starts with "/" -> None |
 //            toll(): a marker file -> maybe unlink | the last main-chain assistant row in the last 256 KB of a
 //            regular transcript file: a line that is not JSON and may be that row, or an unreadable time or usage
@@ -43,6 +44,9 @@ const IDLE_SECONDS: i64 = 60 * 60; // reflex.py IDLE_SECONDS
 const MARGIN: i64 = 120; // silent only when clearly younger than the idle limit; the edge is Python's to judge
 const BIG_PROMPT: u128 = 150_000; // reflex.py BIG_PROMPT
 const MAX_DEPTH: usize = 64;
+// hookkit.from_person: tags of text the harness delivers as a prompt that no person typed. Python's hook reads the
+// prompt without such blocks. Copied from hookkit.py; nerve.py's selftest fails when the two lists differ.
+const MACHINE_TAGS: [&str; 5] = ["task-notification", "wake", "agent-message", "system-reminder", "webhook-payload"];
 const MAX_NUMBER: usize = 300; // Python refuses a whole number of more than 4300 digits; a longer one here: defer
 const MAX_REFLEX_FILE: u64 = 64 * 1024; // reflex.py MAX_TABLE: a bigger reflexes.json is refused there, with a line
 
@@ -589,6 +593,12 @@ fn decide(input: &[u8]) -> Result<(), &'static str> {
     let prompt = text_field(&ev, "prompt")?;
     if !prompt.is_ascii() {
         return Err("non-ascii");
+    }
+    // reply reads hookkit.from_person(prompt). It cuts a block out only where the prompt holds "<" + a machine tag:
+    // then a phrase may stand in what is left, and Python, which cuts, decides. (Its other case, a prompt that
+    // starts with a machine head, leaves no text at all: no phrase, no slash, and the toll below reads no text.)
+    if MACHINE_TAGS.iter().any(|tag| prompt.contains(&format!("<{tag}"))) {
+        return Err("machine-text");
     }
     let trimmed: &[u8] = {
         let b = prompt.as_bytes();

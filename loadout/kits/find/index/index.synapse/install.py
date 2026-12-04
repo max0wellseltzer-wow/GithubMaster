@@ -3,7 +3,7 @@
     python <GithubMaster>/loadout/kits/find/index/index.synapse/install.py <repo>
     python install.py --selftest
 
-Copies synapse.py to <repo>/.claude/hooks/synapse.py (settings_merge.place: a link at that name is replaced, never
+Copies synapse.py and kits/hookkit.py to <repo>/.claude/hooks/ (settings_merge.place: a link at that name is replaced, never
 written through; a `.claude` that is a link is refused). Only adds; safe to run twice. Its docstring says how it works: a
 sparse table (prompt words -> files and commands, learned by count from the Claude Code transcripts under
 ~/.claude/projects, no model) with `learn`, `ask`, `replay`, `reflexes`. The table is one JSON file in the git common
@@ -29,6 +29,7 @@ import settings_merge  # noqa: E402   place: the one way a piece's file reaches 
 
 
 def install(repo: Path) -> Path:
+    settings_merge.place(G / "kits", repo, "hookkit.py")     # synapse.py asks it which part of a prompt a person typed
     return settings_merge.place(HERE, repo, "synapse.py")
 
 
@@ -37,7 +38,7 @@ def selftest() -> int:
     dest = install(repo)
     install(repo)                                        # twice: nothing may be added twice
     bad += ["the installed copy differs from synapse.py"] * (dest.read_bytes() != (HERE / "synapse.py").read_bytes())
-    bad += ["install wrote something besides the script"] * (sorted(p.name for p in repo.rglob("*") if p.is_file()) != ["synapse.py"])
+    bad += ["install wrote something besides the script"] * (sorted(p.name for p in repo.rglob("*") if p.is_file()) != ["hookkit.py", "synapse.py"])
     victim = Path(tempfile.mkdtemp()) / "victim"
     victim.write_text("mine", encoding="utf-8")
     dest.unlink()

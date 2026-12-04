@@ -560,6 +560,18 @@ def _differential(base: Path, count: int, note: list) -> list:
     quiet = {len(events) + n for n in range(2)}          # no prompt event: the native program must not even start Python
     events += [("a Stop event", json.dumps({"hook_event_name": "Stop", "cwd": "{TOP}", "prompt": "status"})),
                ("an event with no name", json.dumps({"cwd": "{TOP}", "prompt": "status"}))]
+    # text no person typed (hookkit.from_person): Python's hook reads the prompt without it, so a phrase can stand
+    # behind a block the model was sent; the native program reads the whole prompt and must hand these off
+    for mark in kit.MACHINE_TAGS:
+        for n, shape in enumerate((f"<{mark}>x</{mark}>status", f"<{mark} id=1>\nx\n</{mark}>\nwhat changed?", f"status<{mark}>x</{mark}>",
+                                   f"sta<{mark}>x</{mark}>tus", f"<{mark}>x status", f"<{mark}up>x</{mark}up>status",
+                                   f"<{mark}>a</{mark}><{mark}>b</{mark}> status ", f"fix the parser <{mark}>status</{mark}>")):
+            step(f"machine text <{mark}> shape {n}", shape, transcript_path=paths["fresh_big"])
+    for head in kit.MACHINE_HEADS:
+        for n, shape in enumerate((head + " status", " \t\r\n\f\v" + head + "]\nstatus", "\x1c" + head + " status", "status " + head, head[:-1])):
+            step(f"machine head {head!r} shape {n}", shape, transcript_path=paths["fresh_big"])
+    step("machine text behind an idle, large session", f"<{kit.MACHINE_TAGS[0]}>done</{kit.MACHINE_TAGS[0]}>", transcript_path=paths["idle_big"])
+    step("after the machine text", "fix the parser", transcript_path=paths["fresh_big"])
     # nesting: the native reader stops at 64 levels and hands anything deeper to Python, whose own reader gives up
     # further on, and then writes its error file (a file changed: the native program may never be silent there)
     deep = lambda n: '{"hook_event_name": "Stop", "cwd": "{TOP}", "x": ' + "[" * n + "]" * n + "}"   # noqa: E731
@@ -621,6 +633,18 @@ def _differential(base: Path, count: int, note: list) -> list:
         bad.append(1)
     note.append(f"differential: {len(events)} events, {len(bad)} differences; native silent {traces.get('silent', 0)}, handed off {traces.get('defer', 0)}")
     return [f"{len(bad)} of {len(events)} events differ; first: {first}"] if bad else []
+
+
+def _mirrored() -> list:
+    """The lists the native program copies from hookkit.py, compared with hookkit's own: a tag added there and not
+    here would leave the native program silent on a prompt Python reads differently."""
+    import re
+    source, bad = (HERE / "nerve.rs").read_text(encoding="utf-8"), []
+    for name, mine in (("MACHINE_TAGS", list(kit.MACHINE_TAGS)),):
+        found = re.search(r"const %s: [^=]+= (\[.*?\]);" % name, source)
+        theirs = json.loads(found.group(1)) if found else None
+        bad += [f"nerve.rs {name} is {theirs}, hookkit.py has {mine}"] * (theirs != mine)
+    return bad
 
 
 def _grammar(base: Path, note: list) -> list:
@@ -902,7 +926,7 @@ def selftest(count: int = 330, only_differential: bool = False) -> int:
         else:
             bad = _differential(base, count, note)
             if not only_differential:
-                bad += _speed(base, note) + _wiring(base) + _grammar(base, note)
+                bad += _speed(base, note) + _wiring(base) + _grammar(base, note) + _mirrored()
     finally:
         shutil.rmtree(base, ignore_errors=True)
     for line in note:

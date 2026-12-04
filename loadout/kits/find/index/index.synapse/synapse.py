@@ -1,5 +1,6 @@
 """synapse: what fires together. A sparse table learned from past Claude Code transcripts, no model: prompt words -> the
-files and commands that sessions then used. Standard library only.
+files and commands that sessions then used. Standard library, and kits/hookkit.py (copied beside it) for one question:
+which part of a prompt a person typed (from_person). A task notice, a wake or a reminder block teaches nothing.
 
     python -I -B synapse.py learn   [paths...]                 learn from transcripts; prints episodes, terms, targets
     python -I -B synapse.py ask     "<prompt>" [-k 3] [--json]  the targets this prompt's words lead to (exit 1, no output: none; exit 2: no or broken table)
@@ -52,6 +53,10 @@ import tempfile
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+import hookkit as kit  # noqa: E402   from_person: the one list of what the harness sends as a prompt
 
 LAW_AT = 3                     # assay's threshold: seen in this many episodes is a habit, fewer is a one-off
 FLOOR = 0.1                    # lowest score offered by `ask`: chosen, not tuned
@@ -216,7 +221,8 @@ def prompt_of(event: dict):
         if any(isinstance(b, dict) and b.get("type") == "tool_result" for b in body):
             return None
         body = "\n".join(str(b.get("text", "")) for b in body if isinstance(b, dict) and b.get("type") == "text")
-    if not isinstance(body, str) or not body.strip() or body.lstrip().startswith(SKIP_PROMPT):
+    body = kit.from_person(body) if isinstance(body, str) else ""     # measured here 2026-12-04: 4 of 18 "prompts" were task notices
+    if not body.strip() or body.lstrip().startswith(SKIP_PROMPT):
         return None
     return body
 
@@ -844,7 +850,12 @@ def selftest() -> int:
                           (["a bare string block", {"type": "text", "text": "ok then"}], "ok then"), ("fix it", "fix it"),
                           ("", None), ("   ", None), ([{"type": "text", "text": "  "}], None), ("<local-command-stdout>x", None),
                           ("[Request interrupted by user]", None), ("Caveat: the messages below", None), ("<system-reminder>x</system-reminder>", None),
-                          ("  Caveat: leading space", None)):
+                          ("  Caveat: leading space", None), ("<system-reminder>never closed", None),
+                          ("<task-notification>\n<task-id>b1</task-id> fix the billing bug</task-notification>", None),
+                          ("[SYSTEM NOTIFICATION - NOT USER INPUT]\nfix the billing bug", None), (" \n[Subagent hand-back] fix it", None),
+                          ("<system-reminder>be kind</system-reminder>fix the billing bug", "fix the billing bug"),
+                          ("fix <wake reason=\"ci\">red</wake>it", "fix it"), ("<wakeup> call at nine", "<wakeup> call at nine"),
+                          ([{"type": "text", "text": "<agent-message from=\"a1\">done</agent-message>"}], None)):
         bad += [f"prompt_of({content!r}) is {prompt_of(user(content))!r}, wanted {want!r}"] * (prompt_of(user(content)) != want)
     for event, want in (({"timestamp": "2024-01-01T00:00:00Z"}, 1704067200.0), ({"timestamp": "2024-01-01T01:00:00+01:00"}, 1704067200.0),
                         ({}, 7.0), ({"timestamp": "not a time"}, 7.0)):
