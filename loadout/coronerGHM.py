@@ -251,6 +251,12 @@ def selftest() -> int:
         f.write_text("x")
         edit = [use("e", "Write", file_path=str(f)), res("e")]
         cases.append(("edits left dirty are orphaned", names(edit + [use("z", "Bash", command="ls")]) == ["cut", "orphaned"]))
+        try:                                             # the same file named through a link to the repo, as macOS names /var
+            (t / "link").symlink_to(repo, target_is_directory=True)
+            linked = [use("e", "Write", file_path=str(t / "link" / "p.py")), res("e")]
+            cases.append(("an edit named through a link is the same file", names(linked + [use("z", "Bash", command="ls")]) == ["cut", "orphaned"]))
+        except OSError:                                  # Windows without the right to make links: its short names are the same case
+            pass
         cases.append(("a clean end ignores dirty files", names(edit + [say("done")]) == []))
         commit = [use("g", "Bash", command="git commit -m x"), res("g")]
         cases.append(("a commit after the edit clears orphaned", names(edit + commit + [use("z", "Bash", command="ls")]) == ["cut"]))
