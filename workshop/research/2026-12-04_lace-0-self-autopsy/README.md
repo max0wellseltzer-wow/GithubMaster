@@ -42,6 +42,33 @@ out that the bench, the research folder, `budget.meter`, `fresh_start` and `lean
 the cost domain of a few hundred tokens might have saved most of those 13 calls. That is unmeasured, and it is the
 test to run next.
 
+## The discovery tax, over 18 transcripts
+
+`python -I -B roundtrips.py --tax ~/.claude/projects/` scores every transcript on this machine: this session, 13
+helper agents of the job-1 workflow (measuring, ranking, verifying) and 4 one-call headless probes. Each model call is
+`find` (only reads), `act` (writes, runs, spawns), `wait` or `talk`, and priced in fresh-input tokens (the formula is
+in the script's docstring). Hand-checked on a sample of 18 calls from two agents. Two kinds of label were wrong, and
+both are fixed and covered by the selftest: shell builtins such as `set -u` and `ps`, and `Monitor` waits.
+
+| Measure | Value |
+|---|---|
+| Discovery tax (find calls' share of priced cost, weighted by session cost) | **55%** |
+| Share that was batchable (FREE: a find call after a find call, not naming its result), upper bound | **7.6%** |
+| Find calls that named something the call before had just shown (CHAINED) | 120 of 175 |
+| Verifier agents (asked to refute a claim) | 73-93% find |
+
+So more than half of what these sessions spent went on learning what is there, and at most a seventh of that could
+have been saved by batching. The rest is chained: each answer decides the next question. Only knowing more before
+the first call can shrink it. That is the test the "map before the first call" experiment (task #1) runs.
+
+## Found on the way: agents that share a machine must not kill by pattern
+
+The commit of this folder failed twice with `pre-commit died of signal 15`. The cause was in a job-1 helper agent's
+transcript (`agent-a7f913d1…`): at 05:19:01 it ran `pkill -f "check_gate.py"` and `kill -TERM` on every
+`claude -p`, to stop its own measurement sessions. Those sessions were firing GithubMaster's 6-minute Stop gate. The
+patterns matched this session's commit gate as well. Rule for every later workflow brief: kill only the process IDs
+you started yourself, never by name.
+
 ## Limits
 
 - One session, one model. The read weight (0.05 for 5.5 models, from `loadout/usageGHM.py`) is GithubMaster's
