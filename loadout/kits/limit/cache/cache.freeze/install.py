@@ -7,7 +7,8 @@ Copies cache_freeze.py to .claude/hooks/ and adds one PreToolUse hook for Edit, 
 Bash and PowerShell (its docstring says which files, when it asks and when it stays silent). It keeps which files it
 asked about, per session, in .claude/cache-freeze.json, which the installer adds to the repo's .gitignore. Cost: one
 Python start per such tool call; no text unless it asks; nothing at session start. Not in any stack. Stacks on
-anything. Safe to run again. To undo: delete the hook's line from .claude/settings.json.
+anything. Safe to run again. To undo: delete the hook's line from .claude/settings.json. No repo, a flag
+(`--help`) or a path that is no folder is refused: nothing is written and the two lines above are printed.
 """
 
 import json
@@ -49,6 +50,7 @@ def selftest() -> int:
     bad += ["the hook did not exit 0 in silence on garbage"] * (run.returncode != 0 or run.stdout.strip() != "")
     own = subprocess.run([sys.executable, "-S", "-B", str(HERE / "cache_freeze.py"), "--selftest"], capture_output=True, text=True)
     bad += ["cache_freeze.py --selftest failed: " + own.stdout.strip()] * (own.returncode != 0)
+    bad += settings_merge.unmade_repo(Path(__file__))    # `install.py --help` once made ./--help/
     for item in bad:
         print("  " + item)
     print("CACHE FREEZE INSTALL FAILED" if bad else "CACHE FREEZE INSTALL OK")
@@ -58,5 +60,5 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("cache.freeze installed")

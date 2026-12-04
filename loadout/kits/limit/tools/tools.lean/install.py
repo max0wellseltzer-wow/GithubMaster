@@ -15,8 +15,9 @@ denied started at 58,533). Kept: Bash, PowerShell, Read, Edit, Write, Glob, Grep
 SendMessage, ListAgents, and WebSearch, WebFetch and Monitor where the session has them. A repo that wants one back
 names it with --keep: the name goes to config/tools-kept.txt, its rule is taken out, and no later run of this piece
 or of a preset puts it back (GithubMaster keeps Workflow: Max runs many-agent work in it). Merged with the repo's
-own rules; safe to run again. A first argument that is a flag (`--help`) or no folder is refused: nothing is
-written and the two lines above are printed (selftest).
+own rules; safe to run again. A first argument that is a flag (`--help`) or no folder is refused, and so is a
+later argument that starts with `-` and is not --keep, --more or --min (`<repo> --help` once kept a tool named
+`--help`): nothing is written and the two lines above are printed (selftest).
 
 deny.tools (kits/limit/deny) is the other tool cut, and both stay as stackables. Max, 2026-11-23: "Keep tools.lean" (for
 lean-long), then "have one that still runs deny.tools" (solo-recall does). deny.tools denies 14 of these 16 and also
@@ -74,6 +75,7 @@ def install(repo: Path, keep: tuple[str, ...] = (), more: bool = False, least: b
 
 
 def selftest() -> int:
+    import subprocess
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
     bad += [f"{name} would be denied" for name in NEVER & set(OFF)]
@@ -95,7 +97,13 @@ def selftest() -> int:
     install(repo, least=True)
     deny = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"]
     bad += ["--min did not deny Grep and Task"] * (not {"Grep", "Task"} <= set(deny))
-    bad += settings_merge.unmade_repo(Path(__file__))    # `install.py --help` once made ./--help/.claude/settings.json
+    bad += settings_merge.unmade_repo(Path(__file__), flags=True)   # `install.py --help` once made ./--help/.claude/settings.json
+    for flag, some in (("--more", MORE), ("--min", MIN)):           # presets call it with these two
+        told = Path(tempfile.mkdtemp())
+        done = subprocess.run([sys.executable, "-B", __file__, str(told), flag, "--keep", "Workflow"], capture_output=True, text=True)
+        rules = json.loads((told / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"] if done.returncode == 0 else []
+        bad += [f"`install.py <repo> {flag} --keep Workflow` did not deny its tools and keep only Workflow: exit {done.returncode}"] * (
+            not set(some) <= set(rules) or "Workflow" in rules or (told / KEPT).read_text(encoding="utf-8").split() != ["Workflow"])
     for item in bad:
         print("  " + item)
     print("TOOLS LEAN FAILED" if bad else f"TOOLS LEAN OK ({len(OFF)} tools out)")
@@ -105,6 +113,7 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    kept = install(settings_merge.repo_arg(sys.argv[1:], __doc__), tuple(arg for arg in sys.argv[2:] if arg not in ("--keep", "--more", "--min")),
+    given = settings_merge.repo_arg(sys.argv[1:], __doc__, ("--keep", "--more", "--min"))
+    kept = install(given, tuple(arg for arg in sys.argv[2:] if not arg.startswith("-")),
                    more="--more" in sys.argv[2:], least="--min" in sys.argv[2:])
     print("tools.lean installed" + (f" (kept: {', '.join(kept)})" if kept else ""))

@@ -22,6 +22,8 @@ Agent (Task) is kept: Max runs many-agent work, and it costs about 20% on a 6-st
 recall -55% with --no-agents, -44% without; sonnet edit -44% and -39%, every run right.
 Kept tools are the ones in config/tools-kept.txt, shared with tools.lean (GithubMaster keeps Workflow), so a
 tool one piece keeps the other never denies. Stacks on tools.lean, deny.tools and anything; safe to run again.
+No repo, a first argument that is a flag or no folder, or a later flag that is not --no-agents or --keep is
+refused: nothing is written and the two lines above are printed (selftest).
 """
 
 import json
@@ -76,6 +78,7 @@ def selftest() -> int:
     install(repo, no_agents=True)
     deny = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"]
     bad += ["--no-agents left Task or Agent"] * (not set(AGENTS) <= set(deny))
+    bad += settings_merge.unmade_repo(Path(__file__), flags=True)
     for item in bad:
         print("  " + item)
     print("TOOLS CORE FAILED" if bad else f"TOOLS CORE OK ({len(KNOWN)} tools out, {len(KEEP)} kept)")
@@ -86,8 +89,7 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
     args = sys.argv[1:]
-    if not args or args[0].startswith("-") or not Path(args[0]).is_dir():
-        sys.exit("usage: install.py <repo> [--keep <Tool> ...]   |   install.py --selftest")
+    given = settings_merge.repo_arg(args, __doc__, ("--no-agents", "--keep"))
     keep = tuple(a for a in args[args.index("--keep") + 1:] if a != "--no-agents") if "--keep" in args else ()
     print("tools.core installed; kept beyond the core:",
-          ", ".join(install(Path(args[0]), keep, "--no-agents" in args)) or "none")
+          ", ".join(install(given, keep, "--no-agents" in args)) or "none")

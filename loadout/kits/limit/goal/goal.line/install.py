@@ -1,6 +1,7 @@
 """Give each session one goal, said once when it is set and again after a compaction, never on every prompt.
 
     python <GithubMaster>/loadout/kits/limit/goal/goal.line/install.py <repo>
+    python install.py --selftest
 
 Deep Work's time block, for a session: one task inside the wall. The owner starts a message with
 `goal: <one line> | done: <command>`; the hook says it back once, keeps it in the checkout's git folder, puts it
@@ -8,6 +9,8 @@ in front of the session again right after a compaction, and tells the compaction
 word. A second goal in the same session is named as one, with the reminder that /clear is free. It refuses
 nothing and calls no model. What each hook does: goal_line.py's docstring. kits/remember/shutdown/shutdown.stub carries
 the goal into the next session when both are installed. Stacks on anything. Safe to run again.
+No repo, a flag (`--help`) or a path that is no folder is refused: nothing is written and the two lines above are
+printed (selftest).
 """
 
 import shutil
@@ -34,6 +37,26 @@ def install(repo: Path) -> None:
     })
 
 
+def selftest() -> int:
+    import json
+    import tempfile
+    bad, repo = [], Path(tempfile.mkdtemp())
+    install(repo)
+    install(repo)
+    hooks = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+    for event, flag in (("UserPromptSubmit", "--prompt"), ("SessionStart", "--start"), ("PreCompact", "--compact")):
+        commands = [hook["command"] for group in hooks.get(event, []) for hook in group["hooks"]]
+        bad += [f"{event} holds {commands} after two installs, not the hook once with {flag}"] * (commands != [f"{HOOK} {flag}"])
+    bad += ["goal_line.py was not copied"] * (not (repo / ".claude" / "hooks" / "goal_line.py").is_file())
+    bad += settings_merge.unmade_repo(Path(__file__))    # `install.py --help` once made ./--help/.claude/hooks/
+    for item in bad:
+        print("  " + item)
+    print("GOAL LINE INSTALL FAILED" if bad else "GOAL LINE INSTALL OK (3 hooks, each once)")
+    return 1 if bad else 0
+
+
 if __name__ == "__main__":
-    install(Path(sys.argv[1]))
+    if sys.argv[1:2] == ["--selftest"]:
+        sys.exit(selftest())
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("goal.line installed")

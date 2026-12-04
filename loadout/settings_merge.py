@@ -33,7 +33,9 @@ another's entries.
     name_owner(name)               sets that name for this PC (applyGHM.py --owner)
     repo_arg(args, doc)            an install.py's first argument as its repo; no argument, a flag (`--help`)
                                    or a path that is no folder is refused with the piece's usage lines, and
-                                   nothing is written. unmade_repo(script) is the selftest case for it
+                                   nothing is written. unmade_repo(script) is the selftest case for it.
+                                   repo_arg(args, doc, flags) also refuses a later argument that starts with
+                                   `-` and is none of `flags`; unmade_repo(script, flags=True) tests that
 
     python settings_merge.py --selftest
     python settings_merge.py --limits <repo>    every hook already in a hand-wired workspace gets the limit
@@ -378,25 +380,31 @@ def layer(repo: Path, role: str) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
-def repo_arg(args: list, doc: str | None) -> Path:
+def repo_arg(args: list, doc: str | None, flags: tuple | None = None) -> Path:
     """The repo an install.py was given: its first argument. Refused before anything is written: no argument, a
     flag (`--help` is not a folder to make) or a path that is no folder. The piece's own usage lines (the indented
-    `python ...` lines of its docstring) are printed instead."""
-    if args and not args[0].startswith("-") and Path(args[0]).is_dir():
+    `python ...` lines of its docstring) are printed instead. With `flags`, the flags the piece takes after its
+    repo, a later argument that starts with `-` and is none of them is refused the same way (`<repo> --help`
+    is not a tool to keep)."""
+    repo = bool(args) and not args[0].startswith("-") and Path(args[0]).is_dir()
+    unknown = [arg for arg in args[1:] if arg.startswith("-") and arg not in flags] if flags is not None else []
+    if repo and not unknown:
         return Path(args[0])
+    why = "no repo was given" if not args else f"{args[0]} is not a folder" if not repo else f"{unknown[0]} is not an argument this piece takes"
     usage = [line.strip() for line in (doc or "").splitlines() if line.startswith("    python ")]
-    raise SystemExit(f"REFUSED: {args[0] + ' is not a folder' if args else 'no repo was given'}. Nothing was written.\n"
-                     "usage: " + "\n       ".join(usage))
+    raise SystemExit(f"REFUSED: {why}. Nothing was written.\nusage: " + "\n       ".join(usage))
 
 
-def unmade_repo(script: Path) -> list:
+def unmade_repo(script: Path, flags: bool = False) -> list:
     """For an install.py's selftest: what went wrong when it was run with no repo, with a flag and with a path that
-    is no folder, each from an empty folder. A refused run exits 1, prints its usage and leaves no folder behind."""
+    is no folder, each from an empty folder. A refused run exits 1, prints its usage and leaves no folder behind.
+    With `flags` (a piece that takes flags after its repo) also with the empty folder as its repo and `--help`
+    after it: refused too, and the folder stays empty."""
     import subprocess
     import tempfile
 
     bad = []
-    for args in ([], ["--help"], ["no/such"]):
+    for args in [[], ["--help"], ["no/such"]] + [[".", "--help"]] * flags:
         with tempfile.TemporaryDirectory() as empty:
             done = subprocess.run([sys.executable, "-B", str(script), *args], cwd=empty, capture_output=True,
                                   encoding="utf-8", errors="replace")
@@ -542,6 +550,14 @@ def selftest() -> int:
                     problems.append(f"repo_arg refused {args} without the usage lines: {stop}")
         if absent.parent.exists():
             problems.append("repo_arg made a folder for a path it refused")
+        if repo_arg([str(repo), "Workflow", "--more"], doc, ("--keep", "--more")) != repo:
+            problems.append("repo_arg refused a flag the piece takes")
+        try:
+            repo_arg([str(repo), "--more", "--help"], doc, ("--keep", "--more"))
+            problems.append("repo_arg let through a flag the piece does not take")
+        except SystemExit as stop:
+            if not str(stop).startswith("REFUSED: --help is not an argument") or "usage: python install.py <repo>" not in str(stop):
+                problems.append(f"repo_arg refused an unknown flag without naming it or without the usage lines: {stop}")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
