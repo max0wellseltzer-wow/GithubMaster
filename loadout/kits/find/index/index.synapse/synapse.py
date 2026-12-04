@@ -251,6 +251,13 @@ def local(name: str) -> bool:
     return not name.startswith(("//", "\\\\"))
 
 
+def rooted(folder: str) -> bool:
+    """True for a folder written from a root (/x, C:\\x, \\\\server). A session folder written any other way (`work`,
+    `../x`, `C:x`) is no place: only the process that wrote it knew where it stood, and asking this system about it
+    would read this process's own folder instead."""
+    return folder.startswith("/") or bool(_DRIVE.match(folder))
+
+
 def resolved(folder: str) -> str:
     """`folder` as this system resolves it (links, Windows short names) when it is a folder here and differs; else "".
     One lookup for each different cwd a transcript names (kept; at most 1,000 at a time), none for a name not local().
@@ -286,9 +293,10 @@ def _slashed(path: str, bases: tuple) -> tuple:
 def _norm(x: str, windows: bool) -> str:
     """x with `.`, `..` and doubled slashes worked out. A Windows drive (C:) or share (//server/share) is kept apart
     first: `..` never climbs above it (C:/../x is C:/x, as Windows reads it), where plain normpath took `C:` for a
-    folder's name and gave the repo-relative looking `x` (round 7). POSIX: //x is /x."""
+    folder's name and gave the repo-relative looking `x` (round 7). POSIX: read from the root, always (//x is /x, and
+    a name with no root is given one), so what this returns can never be taken for a repo-relative name."""
     if not windows:
-        return posixpath.normpath("/" + x.lstrip("/") if x.startswith("//") else x)
+        return posixpath.normpath("/" + x.lstrip("/"))
     if x.startswith("//"):
         parts = x.split("/", 4)
         drive, rest = "/".join(parts[:4]), "/" + (parts[4] if len(parts) > 4 else "")
@@ -312,7 +320,8 @@ def relative(path: str, bases: tuple) -> str:
     C:/); the name kept is the path's own. A drive-relative name (D:foo.py) is read from the cwd when the cwd is on
     that drive, and is left as it was written when it is not: only the system that wrote it knows that drive's
     current folder. Not folded: a trailing dot or space and a `:stream`, which Windows reads as the same file (such
-    a spelling is learned as its own name)."""
+    a spelling is learned as its own name). A cwd or a root with no root of its own (`work`, `.`) is no place: the path
+    comes back normalised and rooted, never as a repo-relative name."""
     path, cwd, root, windows = _slashed(path, bases)
     if windows and _DRIVE_ONLY.match(path):
         if path[:2].translate(_FOLD) != cwd[:2].translate(_FOLD):
@@ -320,6 +329,8 @@ def relative(path: str, bases: tuple) -> str:
         path = path[2:]
     if not (path.startswith("/") or re.match(r"[A-Za-z]:/", path)):
         path = cwd.rstrip("/") + "/" + path
+    if not (rooted(cwd) and rooted(root)):             # no place to read it from: never a repo-relative name
+        return _norm(path, windows)
     path, cwd, root = _norm(path, windows), _base(cwd, windows), _base(root, windows)
     same = (lambda x: x.translate(_FOLD)) if windows else (lambda x: x)        # noqa: E731   length is kept: the cuts below are exact
     under = lambda p, base: same(p) == same(base) or same(p).startswith(same(base).rstrip("/") + "/")  # noqa: E731
@@ -443,7 +454,7 @@ def episodes_of(paths, root: Path) -> list:
             if text is not None:
                 cwd = event.get("cwd")
                 cur = {"prompt": text, "terms": terms_of(text), "targets": {}, "calls": [], "cmds": [], "key": (when_of(event, mtime), order, i),
-                       "bases": (cwd, root, resolved(cwd)) if isinstance(cwd, str) and cwd and len(cwd) <= MAX_PATH else (root, root)}
+                       "bases": (cwd, root, resolved(cwd)) if isinstance(cwd, str) and len(cwd) <= MAX_PATH and rooted(cwd) else (root, root)}
                 eps.append(cur)
             elif cur is not None:
                 cur["cmds"] += commands_of(event)
@@ -775,6 +786,26 @@ def selftest() -> int:
         len(got_wide) < 3 or sorted(got_wide[1]["targets"]) != ["$ ls " + "y" * (MAX_NAME - 3), "seen.py"])
     bad += [f"a cwd of exactly MAX_PATH characters was not kept as the cwd: {got_wide[2]['bases'][0][:20] if len(got_wide) > 2 else None!r}"] * (
         len(got_wide) < 3 or got_wide[2]["bases"][0] != long_cwd[:-1] or bool(got_wide[2]["targets"]))     # x.py lies under that cwd: outside the repo, and its name is over MAX_NAME
+    # A session folder with no root is no place (found by a planted bug that nothing caught): its paths are read from
+    # the repo, this process's own folder is never asked about it, and no path comes out of relative() looking
+    # repo-relative when it lies outside the cwd.
+    loose = tmp / "loose"
+    for n, odd_cwd in enumerate(("work", "../x", ".", "C:work", "")):
+        write(loose, f"l{n}.jsonl", [{"type": "user", "cwd": odd_cwd, "message": {"content": "a session folder with no root"}},
+                                     {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Read", "input": {"file_path": "seen.py"}},
+                                                                                   {"type": "tool_use", "name": "Read", "input": {"file_path": "../out.py"}}]}}])
+        asked, real_isdir = [], os.path.isdir
+        os.path.isdir = lambda x: asked.append(x) or real_isdir(x)
+        try:
+            got_loose = episodes_of([loose / f"l{n}.jsonl"], repo.resolve())
+        finally:
+            os.path.isdir = real_isdir
+        bad += [f"a session folder {odd_cwd!r} was used as a place: bases {got_loose[0]['bases'] if got_loose else None}, targets {sorted(got_loose[0]['targets']) if got_loose else None}, asked the disk about {asked}"] * (
+            len(got_loose) != 1 or got_loose[0]["bases"] != (repo.resolve(), repo.resolve()) or sorted(got_loose[0]["targets"]) != sorted(["seen.py", (repo.resolve().parent / "out.py").as_posix()]) or odd_cwd in asked)
+    bad += [f"rooted() is wrong: {[x for x in ('/a', 'C:/a', 'c:' + chr(92) + 'a', chr(92) * 2 + 'srv') if not rooted(x)]} {[x for x in ('', 'a', './a', '../a', 'C:a', 'C:') if rooted(x)]}"] * (
+        not all(rooted(x) for x in ("/a", "C:/a", "c:\\a", "\\\\srv")) or any(rooted(x) for x in ("", "a", "./a", "../a", "C:a", "C:")))
+    for path_, bases_, want_ in (("../b.py", ("work/sub", "work/sub"), "/work/b.py"), ("a.py", ("work", "work"), "/work/a.py"), ("../../etc/x", ("a", "a"), "/etc/x"), ("../x.py", (".", "."), "/x.py")):
+        bad += [f"relative({path_!r}, {bases_}) gave {relative(path_, bases_)!r}, wanted {want_!r}: a path outside its folder must not look repo-relative"] * (relative(path_, bases_) != want_)
     told = tmp / "told"                      # a prompt a person typed that begins like a harness line starts its own episode
     write(told, "t.jsonl", [e for n in range(3) for e in episode("login redirect loop", [("Edit", {"file_path": str(repo / "auth.py")})])
                             + episode("Caveat: fix the invoice total", [("Edit", {"file_path": str(repo / "billing.py")})])

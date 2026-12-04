@@ -54,6 +54,18 @@ def common(repo: Path) -> Path | None:
     return Path(out.strip()) if code == 0 and out.strip() else None
 
 
+def real(path: Path) -> str:
+    """The path as this system resolves it, the way git names the checkout: a transcript can name a file through a
+    link (macOS: /var is /private/var) or a Windows short name (RUNNER~1), and then no dirty file matched it. A name
+    on another machine's share is left as written: asking about it would be a network request."""
+    if str(path).startswith(("\\\\", "//")):
+        return path.as_posix()
+    try:
+        return path.resolve().as_posix()
+    except (OSError, ValueError, RuntimeError):
+        return path.as_posix()
+
+
 def one(text: str, n: int) -> str:
     text = " ".join(str(text).split())
     return text if len(text) <= n else text[: n - 1] + "…"
@@ -144,7 +156,7 @@ def autopsy(path: Path, repo: Path) -> list[str]:
             dirty.append((top / row[3:].split(" -> ")[-1].strip().strip('"')).as_posix())
         hit = []
         for f in dict.fromkeys(files):
-            full = (Path(f) if Path(f).is_absolute() else top / f).as_posix()
+            full = real(Path(f) if Path(f).is_absolute() else top / f)
             if any(full == d or (d.endswith("/") and full.startswith(d)) for d in dirty):
                 hit.append(full[len(top.as_posix()) + 1:] if full.startswith(top.as_posix() + "/") else full)
         if hit:
@@ -249,6 +261,12 @@ def selftest() -> int:
         f.write_text("x")
         edit = [use("e", "Write", file_path=str(f)), res("e")]
         cases.append(("edits left dirty are orphaned", names(edit + [use("z", "Bash", command="ls")]) == ["cut", "orphaned"]))
+        try:                                    # the same file named through a link, as macOS names every temp folder
+            (t / "by-link").symlink_to(repo, target_is_directory=True)
+            linked = [use("e", "Write", file_path=str(t / "by-link" / "p.py")), res("e")]
+            cases.append(("an edit named through a link is orphaned", names(linked + [use("z", "Bash", command="ls")]) == ["cut", "orphaned"]))
+        except OSError:                         # Windows without the right to make links
+            pass
         cases.append(("a clean end ignores dirty files", names(edit + [say("done")]) == []))
         commit = [use("g", "Bash", command="git commit -m x"), res("g")]
         cases.append(("a commit after the edit clears orphaned", names(edit + commit + [use("z", "Bash", command="ls")]) == ["cut"]))

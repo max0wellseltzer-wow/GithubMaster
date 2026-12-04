@@ -302,8 +302,8 @@ def _cut(text: str, tag: str) -> str:
 def from_person(text: str) -> str:
     """The part of a prompt a person wrote: nothing when the prompt is machine-delivered, else the prompt without
     its machine-delivered blocks. Plain string search, so the native port (hookkit.hpp) is the same few lines."""
-    if text.lstrip(SPACE).startswith(MACHINE_HEADS):
-        return ""
+    if text.lstrip(SPACE).startswith(MACHINE_HEADS):     # only saves the cutting: the last line gives the same answer,
+        return ""                                        # since no cut can take a head away (a head holds no "<")
     for tag in MACHINE_TAGS:
         text = _cut(text, tag)
     # What is left is a person's words only when nothing machine is left in it. Each tag is cut once, in turn, so a
@@ -624,6 +624,37 @@ def _state_cases(top: Path) -> list:
         shutil.rmtree(apart, ignore_errors=True)
     bad += ["nested() miscounts a level"] * (nested([[]], most=1) is not True or nested([[]], most=2) or nested({"a": {"b": 1}}, most=2)
                                               or nested({"a": {"b": {}}}, most=2) is not True or nested("[[[[", most=1) or nested([[[]]], "[[[]]]", 3))
+    # Found by planted bugs nothing caught (2026-12-04): the text may be bytes (reflex and synapse give the file's own);
+    # text with few brackets is believed without walking the value; prompt() had no case of its own here; put() must
+    # say when it could not write.
+    bad += ["nested() cannot count the brackets of bytes"] * (nested([[[]]], b"[[[]]]", 3) or nested([[[[]]]], b"[[[[]]]]", 3) is not True)
+    bad += ["nested() walked a value its text already cleared"] * nested([[[[[]]]]], "[]", 2)
+    bad += [f"prompt() of {ask!r} gave {prompt(ask)!r}, wanted {want!r}"
+            for ask, want in (({"prompt": "hi"}, "hi"), ({"prompt": ["hi"]}, ""), ({"prompt": 5}, ""), ({}, ""), ({"prompt": None}, ""),
+                              ({"prompt": "<system-reminder>x</system-reminder>go"}, "go")) if prompt(ask) != want]
+    bad += ["nested() of a shallow value is not False"] * (nested([[]], most=2) is not False)
+    full = Path(tempfile.mkdtemp())
+    put(str(full / "named.json"), "[1]")                           # a place given as text
+    (full / "to-named.json").symlink_to(full / "named.json")
+    flags = {name: getattr(os, name) for name in ("O_NOFOLLOW", "O_NONBLOCK")}
+    for name in flags:                                             # Windows has neither flag: played here by taking them away
+        delattr(os, name)
+    try:
+        bad += [f"with no O_NOFOLLOW a plain state file read {state_bytes(full / 'named.json')!r} and a link to it {state_bytes(full / 'to-named.json')!r}"] * (
+            state_bytes(full / "named.json") != b"[1]" or state_bytes(full / "to-named.json") is not None)
+    finally:
+        for name, value in flags.items():
+            setattr(os, name, value)
+    (full / "to-named.json").unlink()
+    (full / "named.json").unlink()
+    (full / "taken.json" / "inside").mkdir(parents=True)            # a folder that is not empty: nothing can be moved onto it
+    try:
+        put(full / "taken.json", "{}")
+        bad += ["put() onto a folder said nothing"]
+    except OSError:
+        pass
+    bad += [f"put() left its unfinished file behind: {sorted(x.name for x in full.iterdir())}"] * (sorted(x.name for x in full.iterdir()) != ["taken.json"])
+    shutil.rmtree(full, ignore_errors=True)
     import io
     for depth, read in ((MAX_NEST, True), (MAX_NEST + 1, False), (100_000, False)):
         kept, sys.stdin = sys.stdin, io.StringIO('{"prompt": "hi", "x": ' + "[" * (depth - 1) + "]" * (depth - 1) + "}")
