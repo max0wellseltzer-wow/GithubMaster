@@ -581,12 +581,22 @@ def selftests_in() -> list[tuple[str, bool]]:
     from concurrent.futures import ThreadPoolExecutor
     jobs = int(os.environ.get("GHM_SELFTEST_JOBS") or min(8, (os.cpu_count() or 2) * 2))
     with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
-        for path, done in pool.map(one, paths):
-            name = (path.relative_to(G.parent) if path in plugins else path.relative_to(G)).as_posix()
-            out.append((name, done.returncode == 0))
-            if done.returncode:                 # why, on stderr: a CI log otherwise shows only FAILED and the name
-                print(f"--- {name} (exit {done.returncode}) ---\n"
-                      + "\n".join((done.stdout + done.stderr).strip().splitlines()[-25:]), file=sys.stderr, flush=True)
+        ran = list(pool.map(one, paths))
+    for i, (path, done) in enumerate(ran):
+        # The standard stays the serial one: a piece passes when its selftest passes run alone. A selftest that times
+        # its own hooks (physiotherapistGHM's 600 ms 'heavy' line) failed on Windows CI under the pool's load, where serial
+        # runs had passed it (PR #220, 2026-12-04); so a failure in the pool is run once more alone, and only that verdict counts. A real fault fails both.
+        if done.returncode and jobs > 1:
+            alone = one(path)[1]
+            if not alone.returncode:
+                print(f"note: {path.name} failed beside the others and passed alone (load-sensitive)", file=sys.stderr, flush=True)
+            ran[i] = (path, alone)
+    for path, done in ran:
+        name = (path.relative_to(G.parent) if path in plugins else path.relative_to(G)).as_posix()
+        out.append((name, done.returncode == 0))
+        if done.returncode:                     # why, on stderr: a CI log otherwise shows only FAILED and the name
+            print(f"--- {name} (exit {done.returncode}) ---\n"
+                  + "\n".join((done.stdout + done.stderr).strip().splitlines()[-25:]), file=sys.stderr, flush=True)
     # the names freeze at commit time: staged renames/deletes under loadout/, workshop/, .claude/ must be in config/renames.txt
     out.append(("names freeze (staged)", subprocess.run([sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--names-staged"],
                                                        cwd=G.parent).returncode == 0))
