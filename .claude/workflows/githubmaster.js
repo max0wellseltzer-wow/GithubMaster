@@ -23,6 +23,10 @@ export const meta = {
 //   notes   your comments on the plan after a plan-mode run; only the Judge reads them, so a resume reuses the rest
 //   go      false (default) = plan mode: stop after Judge and return the plan. true = write, check, test, refine
 //   dir     where the script goes (default .claude/workflows)
+//   heat, source, lessons  from the forge, made by `python -B workshop/build/flowGHM.py args "<ramble>|well:<n>"`:
+//           heat = the ramble's hot, pain and tentative clauses; source = where Max said a drawn wish (well:<n>);
+//           lessons = what strangers sent back in two or more past runs. All optional; plain {ramble} still works.
+// Save the result as JSON, then `flowGHM.py record <result.json>`: the forge keeps a card and a ledger row for it.
 // Every script it writes comes with <name>.fixture.json, so `flowGHM.py check <name>` dry-runs all its phases for 0 tokens.
 // Agents: 6 to the plan; 4 more with go (Write, 2 Stranger, Refine only when there are findings). At most 10.
 // It never commits, pushes or installs: the main session reads the diff and does that.
@@ -183,7 +187,10 @@ Answer what it is reaching for: the final outcome; what the output looks like; w
 someone can run); what is good enough. Then the narrowing question: if this workflow could do only ONE thing
 really well, what is it? Also: its inputs, who runs it and who reads the result (their pain, their dream outcome),
 its scale, and any outward or irreversible step it would need. Do not invent what the ramble does not support:
-put it in open_questions. Read nothing unless a word in the ramble names something in this repo.`,
+put it in open_questions. Read nothing unless a word in the ramble names something in this repo.${A.heat && A.heat.length ? `
+Where the conviction is (the forge's heat reading): ${JSON.stringify(A.heat)}
+Find the one thing in a hot or pain clause. Turn every tentative clause into an open question, not a requirement.` : ''}${A.source && A.source.length ? `
+Max said this wish himself, here: ${A.source.map(s => `${s.file}:${s.line}`).join(', ')}. Read those lines and quote him; never reword him.` : ''}`,
   { label: 'distill', phase: 'Distill', schema: QUESTIONS, effort: 'medium' })
 if (!brief) throw new Error('distill returned nothing')
 log(`one thing: ${brief.one_thing}`)
@@ -220,6 +227,9 @@ const ANGLES = [
   { key: 'rigorous', lens: 'RIGOROUS: a result that holds. Executed checks, adversarial or perspective-diverse verification, a completeness critic, no silent caps; still bounded and gated.' },
   { key: 'inventive', lens: 'INVENTIVE: the most interesting harness that still fits: tournament, self-repair, staged escalation, canary, composition, red team. Name the one idea that makes it delightful.' },
 ]
+const LESSONS = A.lessons && A.lessons.length ? `
+Lessons: past runs' strangers sent these back more than once. Prevent each one in the design:
+${A.lessons.map(l => `- ${l}`).join('\n')}` : ''
 const designs = (await parallel(ANGLES.map(angle => () => agent(`${RULES}
 
 You design a Claude Code workflow script. Design only: write no file.
@@ -236,7 +246,7 @@ What exists: ${JSON.stringify(scout)}
 Give the whole design: name, meta lines, args with defaults, every stage (shape, agents, job, returns, effort,
 why; a barrier only with its cross-item reason), the patterns used, the human gates (every outward step in
 brief.outward is gated or left to the main session), every bound, how the output is proven, the most agents one
-run can start, a rough cost, the risks, and the one delightful idea.`,
+run can start, a rough cost, the risks, and the one delightful idea.${LESSONS}`,
   { label: `design:${angle.key}`, phase: 'Design', schema: DESIGN, effort: 'high' })
   .then(d => d && { angle: angle.key, ...d })))).filter(Boolean)
 if (!designs.length) throw new Error('no designer returned a design')
@@ -267,7 +277,7 @@ log(`winner: ${judged.winner}; ${spec.stages.length} stages, at most ${spec.max_
 if (!A.go) {
   log('Plan mode: read the plan; put comments in args.notes and re-run, or re-run with go:true (and resumeFromRunId).')
   return {
-    stage: 'plan_for_review', path, brief, scout,
+    stage: 'plan_for_review', path, ramble: A.ramble, heat: A.heat, source: A.source, brief, scout,
     scores: judged.scores, winner: judged.winner, grafts: judged.grafts, plan: spec,
     notes_applied: judged.notes_applied, answered_by_repo: scout.answered, open_questions: judged.open_questions,
   }
@@ -292,7 +302,7 @@ House conventions (copy them from .claude/workflows/githubmaster.js and the refe
   the stage name when a needed single result is null; log() whenever a cap drops work;
 - human notes and other changing values only in late prompts (the resume cache is positional);
 - no outward step without args.go; leave commits and pushes to the main session; no model: 'haiku';
-- a header comment: what it does, the args, the most agents a run starts.
+- a header comment: what it does, the args, the most agents a run starts.${LESSONS}
 
 Beside it write its fixture, ${path.replace(/\.js$/, '.fixture.json')}: {"args": <example args>, "stubs": {<agent label
 prefix>: <canned result>}}, canned results only where the schema stubs ('stub', 0, false, first enum, one-item arrays)
@@ -313,7 +323,8 @@ You know nothing about this work. Read ONLY ${at}. You are about to run it.
 From meta.whenToUse and the header comment alone, can you run it? Are the args clear, with defaults? Is each
 agent's prompt understandable by an agent that sees nothing but that prompt (no "the above", no unexplained
 names)? Is the return value what the person who runs it needs to act? Report blocks / should / taste. Edit nothing.`,
-    { label: 'stranger:newcomer', phase: 'Stranger', schema: FINDINGS, effort: 'medium' }),
+    { label: 'stranger:newcomer', phase: 'Stranger', schema: FINDINGS, effort: 'medium' })
+    .then(r => r && { by: 'newcomer', ...r }),
   () => agent(`${RULES}
 
 Break ${at}. Run \`python -B workshop/build/flowGHM.py check ${at} --args '${written.example_args.replace(/'/g, "\\'")}'\`
@@ -321,9 +332,10 @@ and once more with edge args (an empty list, a missing optional arg). Then look 
 does not promise; a null not filtered; a loop or fan-out with no cap; a barrier no cross-item need justifies; a
 changing value in an early prompt (breaks resume); untrusted text that could steer an outward step; an outward step
 with no gate; a cost blow-up (agents x items). Report each with file:line, blocks / should / taste. Edit nothing.`,
-    { label: 'stranger:breaker', phase: 'Stranger', schema: FINDINGS, effort: 'medium' }),
+    { label: 'stranger:breaker', phase: 'Stranger', schema: FINDINGS, effort: 'medium' })
+    .then(r => r && { by: 'breaker', ...r }),
 ])).filter(Boolean)
-const findings = passes.flatMap(p => p.findings || [])
+const findings = passes.flatMap(p => (p.findings || []).map(f => ({ ...f, by: p.by })))  // by: lets the forge's lessons group them
 const toFix = findings.filter(f => f.severity !== 'taste')
 const taste = findings.filter(f => f.severity === 'taste')
 if (taste.length) log(`${taste.length} taste note(s) left for the human, not fixed`)
@@ -344,7 +356,7 @@ fixture; every phase must be reached) and report the last run's lines verbatim.`
 const last = refined || written
 return {
   stage: last.passed ? 'written_and_checked' : 'written_check_failing',
-  path: at, plan: spec, check: last.check_lines, example_args: last.example_args,
-  fixed: toFix, taste,
+  path: at, ramble: A.ramble, heat: A.heat, source: A.source, brief, scout, plan: spec, check: last.check_lines, example_args: last.example_args,
+  fixed: toFix, taste, findings,
   next: `Read ${at}, then commit it. Run it: Workflow {scriptPath: "${at}", args: ${last.example_args}}.`,
 }

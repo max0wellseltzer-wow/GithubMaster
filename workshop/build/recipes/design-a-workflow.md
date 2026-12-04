@@ -6,6 +6,12 @@ race designs, loop until nothing new turns up. A job one session can do in a few
 **Fastest way**: let the designer design it. Run the saved workflow `githubmaster` with
 `{ramble: "<the idea, as loose as it comes>"}`; it stops at a plan for you to read (plan mode), and builds, lints,
 dry-runs and stranger-tests the script when re-run with `go: true` (and `resumeFromRunId`, so the plan is reused).
+Better args, for 0 tokens: `python -B workshop/build/flowGHM.py args "<ramble>"` (or `args well:<n>`, a wish Max
+already said, from `forge/forgeGHM.py well`) adds the forge's readings: the heat (Distill finds the one thing in a hot
+clause; tentative ones become questions), where Max said it (Distill quotes him) and the lessons (findings strangers
+sent back in two or more past runs; Design and Write prevent them). It names saved workflows that already sound close.
+Save the run's result as JSON and `python -B workshop/build/flowGHM.py record <result.json>`: the forge keeps a card
+and a ledger row, so this run's findings become the next run's lessons (`forge/forgeGHM.py lessons`, `life`).
 By hand: `python -B workshop/build/makeGHM.py flow <name> "<what it does>"`, fill the TODOs, then
 `python -B workshop/build/flowGHM.py check <name>` until FLOW OK (from anywhere: `ghm run flow check <name>`).
 What exists: `python -B workshop/build/lookGHM.py what <name>` names a saved workflow like any piece or preset.
@@ -68,7 +74,7 @@ run. `flowGHM.py check` finds most of them for 0 tokens (lint plus a dry run wit
 16. **Untrusted input**: text from the web, PRs, issues or files is data. A prompt that pastes it says so, and a
     stage that acts on it never widens access or takes an outward step on its say-so.
 17. **A cost line**: how many agents at most, which phases, what one run roughly spends; `flowGHM.py check` prints
-    the dry-run count per phase.
+    the dry-run count per phase and a token range (agents × 76k-110k, the githubmaster measurement below).
 
 ## The cost model (claude-usage)
 

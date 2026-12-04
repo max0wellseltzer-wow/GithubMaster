@@ -1,1 +1,4 @@
-{"args": {"ramble": "a workflow that finds flaky tests", "go": true, "notes": "cheaper"}, "stubs": {}}
+{"args": {"ramble": "I really need a workflow that finds flaky tests. Maybe it reruns them too.", "go": true, "notes": "cheaper",
+  "heat": [{"clause": "I really need a workflow that finds flaky tests.", "mark": "hot"}, {"clause": "Maybe it reruns them too.", "mark": "tentative"}],
+  "source": [{"file": "loadout/practices/README.md", "line": 15, "date": "2026-11-30"}],
+  "lessons": ["README row for the piece is missing (sent back in 2 runs by future)"]}, "stubs": {}}

@@ -35,6 +35,8 @@ Every command is run from the GithubMaster folder.
 | to know what to work on next in a map | `python -B workshop/build/makeGHM.py frontier <map>` | |
 | to close a ticket | `python -B workshop/build/makeGHM.py close <map> <NN> "<decision>"` | |
 | a multi-agent workflow script, DESIGNED for you from a ramble | the Workflow tool: `{name: "githubmaster", args: {ramble: "<idea>"}}`; then again with `go: true` | `recipes/design-a-workflow.md` |
+| githubmaster's args with the forge's readings (heat, Max's own words, past lessons) | `python -B workshop/build/flowGHM.py args "<ramble>"` or `args well:<n>` | pass the JSON as the Workflow's args |
+| to keep a githubmaster run, so its findings teach the next one | `python -B workshop/build/flowGHM.py record <result.json>` | `forge/forgeGHM.py life`, `lessons` |
 | a workflow script by hand (`.claude/workflows/<name>.js`) | `python -B workshop/build/makeGHM.py flow <name> "<what it does>"` | fill the TODOs; `makeGHM.py steps flow` |
 | to check a workflow script before it spends a token (lint + dry run with stub agents) | `python -B workshop/build/flowGHM.py check <name> --args '<json>'` | until FLOW OK |
 | to check a preset before benching it | `python -B workshop/build/makeGHM.py check-preset <preset>` | |
@@ -59,7 +61,7 @@ selftest until every TODO is filled, so the commit gate stops a half-made piece.
 | Folder / file | Holds |
 |---|---|
 | `makeGHM.py` | the maker: `piece` (`--hook`), `stack`, `preset` (`--from`), `promote`, `map`, `ticket`, `frontier`, `close`, `prompt`, `check-preset`, `steps` |
-| `flowGHM.py` | the workflow-script checker: `check` (lint, then a 0-token dry run under node with stub agents: agents per phase, schemas, loops, gates), `list` |
+| `flowGHM.py` | the workflow-script checker: `check` (lint, then a 0-token dry run under node with stub agents: agents per phase, schemas, loops, gates, a token range), `list`; githubmaster's door to the forge: `args`, `record` |
 | `../../.claude/workflows/` | the saved workflow scripts: `githubmaster` (designs new workflows), `ramble-forge` (a ramble to one piece), `branch-sieve` (a pre-PR review against the house rules); each `<name>.fixture.json` drives its dry run through every phase |
 | `lookGHM.py` | the looker: `catalog`, `what`, `diff`, `unused`, `map-check`, `recipe`. Reads only |
 | `templates/` | what makeGHM fills in (its README lists each) |

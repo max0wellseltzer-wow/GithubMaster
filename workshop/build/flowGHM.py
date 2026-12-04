@@ -6,6 +6,11 @@
                      A saved workflow's <name>.fixture.json ({"args": ..., "stubs": ...}) is used when neither is given,
                      and --selftest makes every fixture reach all its phases: a regression test for orchestration.
     python -B workshop/build/flowGHM.py list                                       the saved workflows: name, phases, what for
+    python -B workshop/build/flowGHM.py args "<ramble>|well:<n>" [--notes "..."] [--go]   githubmaster's args, from the forge:
+                     the ramble's heat, where Max said a drawn wish, and lessons from past runs; saved workflows that
+                     already sound close are named on stderr. 0 tokens
+    python -B workshop/build/flowGHM.py record <result.json>                       keep a githubmaster run in the forge's
+                     cards/ and ledger.jsonl, so its strangers' findings become the next run's lessons
     python -B workshop/build/flowGHM.py --selftest
 
 A workflow script runs many agents; a mistake in it is paid for once per agent. This finds the mistakes that cost
@@ -39,6 +44,9 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 GM = HERE.parents[1]
 FLOWS = GM / ".claude" / "workflows"
+# Measured 2026-12-02 on githubmaster runs (recipes/design-a-workflow.md, "The cost model"): plan half 6 agents
+# 455,279 tokens (~76k each, they read and answer); build half 4 agents 442,125 tokens (~110k each, they write and run).
+PER_AGENT = (76_000, 110_000)
 
 OUTWARD = re.compile(r"\bgit push\b|\bgit commit\b|\brm -rf\b|\bdeploy\b|\bpublish\b|\bforce-push\b|\bDROP TABLE\b"
                      r"|\bsend (?:an? )?(?:email|message)\b|\bpost (?:a )?comment\b", re.I)
@@ -315,6 +323,9 @@ def report(got: dict | None) -> list[str]:
     biggest = max(calls, key=lambda c: c.get("bytes", 0), default=None)
     if biggest:
         lines.append(f"  largest prompt: {biggest['label'] or '?'} ~{biggest.get('bytes', 0)} bytes with stub values")
+    low, high = (len(calls) * k for k in PER_AGENT)
+    lines.append(f"  cost if run for real: ~{low / 1e6:.2f}M-{high / 1e6:.2f}M tokens ({PER_AGENT[0] // 1000}k-"
+                 f"{PER_AGENT[1] // 1000}k per agent, measured on githubmaster); what agents read moves it")
     if got.get("logs"):
         lines.append(f"  last log: {got['logs'][-1][:120]}")
     lines.append(f"  returns: {got.get('returned')}")
@@ -471,10 +482,72 @@ def selftest() -> int:
             found, got = dry_run(text, fixed.get("args"), fixed.get("stubs"))
             bad += [f"{flow.name} with its fixture: {m}" for level, m in found + coverage(text, got) if level != "NOTE"]
     bad += ["flows() does not find the designer by its meta name"] * (FLOWS.is_dir() and "githubmaster" not in flows())
+    forge = _forge()
+    made = forge_args("I really need a guard that stops rebuilds. Maybe a counter too.", forge=forge)
+    bad += [f"args lost the ramble's heat: {made.get('heat')}"] * ([h["mark"] for h in made["heat"]] != ["hot", "tentative"])
+    bad += ["args set go without --go"] * ("go" in made)
+    bad += ["near_flows did not name the designer for its own words"] * (
+        FLOWS.is_dir() and "githubmaster" not in near_flows("designs workflows workflow scripts ramble judged"))
+    ran = {"stage": "written_and_checked", "path": ".claude/workflows/flake-hunt.js", "ramble": "find flaky tests",
+           "brief": {"one_thing": "names the flaky tests"}, "plan": {"name": "flake-hunt", "max_agents": 3,
+                                                                   "stages": [{"name": "Rerun", "shape": "parallel", "agents": 2}]},
+           "findings": [{"by": "breaker", "severity": "should", "problem": "no cap", "where": "a:1"}]}
+    shaped = forge_result(ran)
+    bad += ["record shape lost slug, kind, plan stages or files"] * (
+        shaped["brief"].get("slug") != "flake-hunt" or shaped["brief"]["kind"] != "workflow" or "Rerun" not in shaped["plan"]
+        or ".claude/workflows/flake-hunt.fixture.json" not in shaped["built"]["files"])
+    with tempfile.TemporaryDirectory() as tmp:
+        forge.record(shaped, Path(tmp))
+        kept = forge.ledger(Path(tmp))[0]
+        bad += ["the forge did not keep the run's findings by stranger"] * (kept["findings"][0]["by"] != "breaker")
+    bad += ["report has no cost estimate"] * (not any("cost if run for real" in x for x in report(
+        {"calls": [{"label": "a", "phase": "P", "schema": True, "bytes": 1}], "returned": []})))
     for item in bad:
         print("  " + item)
-    print("FLOWGHM FAILED" if bad else "FLOWGHM OK (lint, dry run; every saved workflow lints clean)")
+    print("FLOWGHM FAILED" if bad else "FLOWGHM OK (lint, dry run, cost; forge args and record; every saved workflow lints clean)")
     return 1 if bad else 0
+
+
+def _forge():
+    """The forge (workshop/build/forge), imported only when asked: githubmaster reuses its readings, never copies them."""
+    sys.path.insert(0, str(HERE / "forge"))
+    import forgeGHM  # noqa: PLC0415
+    return forgeGHM
+
+
+def forge_args(ramble: str, notes: str | None = None, go: bool = False, forge=None) -> dict:
+    """githubmaster's args from the forge: heat (where the conviction is), source (where Max said a drawn wish), lessons."""
+    forge = forge or _forge()
+    ramble, source = forge.draw(ramble)
+    lessons = [f"{g['problem']} (sent back in {g['runs']} runs by {', '.join(g['by'])})"
+               for g in forge.cycle.lessons(forge.ledger())][:5]
+    out = {"ramble": ramble, "heat": [h for h in forge.cycle.heat(ramble) if h["mark"] != "plain"]}
+    out.update({k: v for k, v in (("source", source), ("lessons", lessons), ("notes", notes), ("go", go)) if v})
+    return out
+
+
+def near_flows(ramble: str, folder: Path = FLOWS, need: int = 3) -> list[str]:
+    """Saved workflows whose name, description or whenToUse share `need`+ words with the ramble: read them first."""
+    said = set(re.findall(r"[a-z]{4,}", ramble.lower()))
+    return [name for name, f in flows(folder).items()
+            if len(said & set(re.findall(r"[a-z]{4,}", f"{name} {f['description']} {f.get('when', '')}".lower()))) >= need]
+
+
+def forge_result(result: dict) -> dict:
+    """A githubmaster result in the forge's shape: slug from the path, kind workflow, the plan as text, findings by stranger."""
+    brief = dict(result.get("brief") or {})
+    brief.setdefault("slug", Path(result.get("path") or "untitled").stem)
+    brief["kind"] = "workflow"
+    plan = result.get("plan") or {}
+    text = plan if isinstance(plan, str) else "\n".join(
+        [f"{plan.get('name', '')}: {plan.get('description', '')}"] +
+        [f"{n}. {s.get('name', '')} ({s.get('shape', '')}, {s.get('agents', '')} agents): {s.get('job', '')}"
+         for n, s in enumerate(plan.get("stages") or [], 1)] + [f"At most {plan.get('max_agents', '?')} agents."])
+    built = {"branch": "", "files": [result["path"], result["path"].replace(".js", ".fixture.json")]} \
+        if result.get("stage", "").startswith("written") else None
+    return {k: v for k, v in {"stage": result.get("stage"), "ramble": result.get("ramble"), "heat": result.get("heat"),
+                              "source": result.get("source"), "brief": brief, "plan": text, "built": built,
+                              "findings": result.get("findings"), "taste": result.get("taste")}.items() if v}
 
 
 def main(argv: list[str]) -> int:
@@ -485,12 +558,22 @@ def main(argv: list[str]) -> int:
         return selftest()
     if argv[0] == "list":
         return listing()
+    if argv[0] == "args" and len(argv) >= 2:
+        notes = argv[argv.index("--notes") + 1] if "--notes" in argv[:-1] else None
+        got = forge_args(argv[1], notes, "--go" in argv)
+        for name in near_flows(got["ramble"]):
+            print(f"already sounds close: workflow {name} (flowGHM.py check {name}; read it first)", file=sys.stderr)
+        print(json.dumps(got, indent=1))
+        return 0
+    if argv[0] == "record" and len(argv) >= 2:
+        print(_forge().record(forge_result(json.loads(Path(argv[1]).read_text(encoding="utf-8")))))
+        return 0
     if argv[0] == "check" and len(argv) >= 2:
         def value(flag: str) -> str | None:
             at = argv.index(flag) if flag in argv else -1
             return argv[at + 1] if 0 <= at < len(argv) - 1 else None
         return check(argv[1], value("--args"), value("--stubs"))
-    raise SystemExit("REFUSED: flowGHM.py check <file.js|name> [--args '<json>'] | list | --selftest")
+    raise SystemExit("REFUSED: flowGHM.py check <file.js|name> [--args '<json>'] | list | args <ramble|well:n> | record <result.json> | --selftest")
 
 
 if __name__ == "__main__":
