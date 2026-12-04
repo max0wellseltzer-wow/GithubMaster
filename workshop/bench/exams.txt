@@ -1414,3 +1414,15 @@
 2026-12-03T03:52 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 2,223,423 tokens | 1065 s | $0.69 | long-cloud-exam.toml e421333d6a2b | arm lean-short
 2026-12-03T04:11 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 2,566,475 tokens | 1045 s | $0.66 | long-cloud-exam.toml e421333d6a2b | arm lean-short
 2026-12-03T04:11 | /home/user/GithubMaster/.claude/worktrees/long-skills | sonnet | 1/1 right | 0 no key | 0 no answer | 2,744,080 tokens | 947 s | $0.86 | long-cloud-exam.toml e421333d6a2b | arm x22b-scaffold-drill
+2026-11-30T13:50 | /home/user/GithubMaster/.claude/worktrees/agent-a50920b4f872abd37 | sonnet | 1/1 right | 0 no key | 0 no answer | 798,238 tokens | 103 s | $0.39 | hard2-exam.toml 4ec385f57b26 | arm bare
+2026-11-30T13:51 | /home/user/GithubMaster/.claude/worktrees/agent-a50920b4f872abd37 | sonnet | 1/1 right | 0 no key | 0 no answer | 499,669 tokens | 163 s | $0.24 | hard2-exam.toml 4ec385f57b26 | arm lean-long
+2026-11-30T13:51 | /home/user/GithubMaster/.claude/worktrees/agent-a50920b4f872abd37 | sonnet | 1/1 right | 0 no key | 0 no answer | 625,929 tokens | 176 s | $0.30 | hard2-exam.toml 4ec385f57b26 | arm x-apex
+2026-11-30T13:51 | /home/user/GithubMaster/.claude/worktrees/agent-a50920b4f872abd37 | sonnet | 1/1 right | 0 no key | 0 no answer | 817,133 tokens | 181 s | $0.31 | hard2-exam.toml 4ec385f57b26 | arm sure-quality
+2026-11-30T13:58 | /home/user/GithubMaster/.claude/worktrees/agent-a50920b4f872abd37 | haiku | 1/1 right | 0 no key | 0 no answer | 927,259 tokens | 199 s | $0.03 | hard2-exam.toml 4ec385f57b26 | arm x-apex
+2026-11-30T13:58 | /home/user/GithubMaster/.claude/worktrees/agent-a50920b4f872abd37 | haiku | 1/1 right | 0 no key | 0 no answer | 913,908 tokens | 203 s | $0.02 | hard2-exam.toml 4ec385f57b26 | arm x-apex
+2026-11-30T13:58 | /home/user/GithubMaster/.claude/worktrees/agent-a50920b4f872abd37 | haiku | 1/1 right | 0 no key | 0 no answer | 2,148,599 tokens | 263 s | $0.06 | hard2-exam.toml 4ec385f57b26 | arm bare
+2026-11-30T13:58 | /home/user/GithubMaster/.claude/worktrees/agent-a50920b4f872abd37 | haiku | 1/1 right | 0 no key | 0 no answer | 1,993,576 tokens | 277 s | $0.06 | hard2-exam.toml 4ec385f57b26 | arm bare
+2026-11-30T13:58 | /home/user/GithubMaster/.claude/worktrees/agent-a50920b4f872abd37 | haiku | 1/1 right | 0 no key | 0 no answer | 1,129,190 tokens | 240 s | $0.03 | hard2-exam.toml 4ec385f57b26 | arm lean-long
+2026-11-30T13:59 | /home/user/GithubMaster/.claude/worktrees/agent-a50920b4f872abd37 | haiku | 1/1 right | 0 no key | 0 no answer | 1,539,509 tokens | 312 s | $0.05 | hard2-exam.toml 4ec385f57b26 | arm sure-quality
+2026-11-30T13:59 | /home/user/GithubMaster/.claude/worktrees/agent-a50920b4f872abd37 | haiku | 1/1 right | 0 no key | 0 no answer | 1,588,868 tokens | 310 s | $0.05 | hard2-exam.toml 4ec385f57b26 | arm lean-long
+2026-11-30T14:00 | /home/user/GithubMaster/.claude/worktrees/agent-a50920b4f872abd37 | haiku | 1/1 right | 0 no key | 0 no answer | 1,649,307 tokens | 326 s | $0.05 | hard2-exam.toml 4ec385f57b26 | arm sure-quality

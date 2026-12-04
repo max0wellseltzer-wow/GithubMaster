@@ -37,8 +37,7 @@ EDIT_TOOLS = "Bash,Read,Edit,Grep,Glob"
 
 def env(thinking: bool = False) -> dict:
     # one run nobody pauses: a 5-minute cache write bills 1.25x input, a 1-hour one 2x (ticket 25); a set value wins
-    e = {**os.environ, "CLAUDE_CODE_DISABLE_THINKING": "1",
-         "CLAUDE_CODE_PROMPT_CACHE_TTL": os.environ.get("CLAUDE_CODE_PROMPT_CACHE_TTL") or "5m"}
+    e = {**os.environ, "CLAUDE_CODE_DISABLE_THINKING": "1", "CLAUDE_CODE_PROMPT_CACHE_TTL": os.environ.get("CLAUDE_CODE_PROMPT_CACHE_TTL") or "5m"}
     if thinking:
         e.pop("CLAUDE_CODE_DISABLE_THINKING")
     return e

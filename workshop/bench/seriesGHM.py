@@ -8,6 +8,9 @@ has --runs. Relaunching it after a restart is all a session has to do.
 
     python workshop/bench/seriesGHM.py --sheet <exam.toml> --arm A --arm B --runs 5 [--since 2026-12-02T04:50]
         [--model sonnet] [-- more benchGHM --exam flags]
+    python workshop/bench/seriesGHM.py --grade --sheet <exam.toml> --arm A --arm B [--runs 5] [--since ...]
+        [--min-compactions 1 --ceiling A]      the grade by code: per arm, runs counted, score, compactions a run,
+                                               and VERDICT or NO VERDICT YET (rule 2: five counted runs an arm)
 
 In a cloud session, keep the session's turn busy while it runs (a blocking wait that returns every few minutes), or
 the container is reclaimed: a scheduled check-in alone wakes a fresh container with the runner dead.
@@ -17,6 +20,7 @@ not retried forever. Prints `SERIES DONE` when every arm has its runs. --selftes
 with a fake bench: no session, no tokens.
 """
 import argparse
+import json
 import subprocess
 import sys
 import tempfile
@@ -26,6 +30,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 EXAMS = HERE / "exams.txt"
 BENCH = HERE / "benchGHM.py"
+USAGE = HERE / "usage.txt"
 
 
 def count(exams: Path, sheet: str, arms: list[str], since: str) -> dict[str, int]:
@@ -62,6 +67,61 @@ def series(sheet: str, arms: list[str], runs: int, since: str, run_one, exams: P
             return 1
 
 
+def series_runs(usage: Path, sheet: str, arms: list[str], since: str) -> list[list[dict]]:
+    """usage.txt rows of the sheet after `since`, cut into runs. A run is a stretch of rows of one arm; a build exam's
+    rows carry `phase` (1, 2, 3 ... per turn), so a phase that does not rise starts the next run of the same arm."""
+    name, runs, prev = Path(sheet).name, [], None
+    try:
+        lines = usage.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    for line in lines:
+        try:
+            r = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(r, dict) or r.get("arm") not in arms or str(r.get("t", "")) <= since \
+                or str(r.get("sheet", "")).split(" ")[0] != name:
+            continue
+        if prev is None or r["arm"] != prev["arm"] or ("phase" in r and r["phase"] <= prev.get("phase", 0)):
+            runs.append([])
+        runs[-1].append(r)
+        prev = r
+    return runs
+
+
+def grade(usage: Path, sheet: str, arms: list[str], since: str, need: int = 5, min_compactions: int = 0,
+          ceilings: tuple = ()) -> tuple[list[str], dict]:
+    """The series' grade, by code: per arm, its runs, how many count, the score and the compactions of each run.
+    The score is the late questions (rows with `late_q`) where the sheet has them, else every row's verdict.
+    A run of an arm not in `ceilings` with fewer than `min_compactions` compactions is void (it says nothing about
+    compaction). Returns the report's lines and {arm: (right, asked, counted runs)}."""
+    out, table = [], {}
+    for arm in arms:
+        mine = [run for run in series_runs(usage, sheet, [arm], since) if run[0]["arm"] == arm]
+        counted, right, asked, notes = 0, 0, 0, []
+        for run in mine:
+            late = [r for r in run if str(r.get("late_q", "")).startswith("late")]
+            scored = [(r.get("late_verdict") == "RIGHT") for r in late] if late else [(r.get("verdict") == "RIGHT") for r in run]
+            comp = sum(int(r.get("compactions") or 0) for r in run)
+            void = arm not in ceilings and comp < min_compactions
+            notes.append(f"{sum(scored)}/{len(scored)} c{comp}" + (" VOID" if void else ""))
+            if not void:
+                counted, right, asked = counted + 1, right + sum(scored), asked + len(scored)
+        table[arm] = (right, asked, counted)
+        share = f"{right}/{asked}" if asked else "-"
+        out.append(f"{arm}: {share} right over {counted} counted run(s) of {len(mine)}  [{', '.join(notes)}]")
+    short = [a for a, (_, _, n) in table.items() if n < need]
+    if short:
+        out.append(f"NO VERDICT YET: under {need} counted runs for " + ", ".join(short) + " (rule 2)")
+    else:
+        best = max(table, key=lambda a: (table[a][0] / table[a][1]) if table[a][1] else -1)
+        tied = [a for a in table if table[a][1] and table[a][0] * table[best][1] == table[best][0] * table[a][1]]
+        out.append("VERDICT: " + (f"tie at the top: {', '.join(tied)} (the sheet cannot rank them)" if len(tied) > 1
+                                  else f"{best} leads"))
+    return out, table
+
+
 def selftest() -> bool:
     """A fake bench that writes a line per run: the series runs each arm to N, fewest first, and resumes from what
     exams.txt holds; an arm whose run writes nothing stops it with 1; lines before --since and other sheets don't count."""
@@ -79,7 +139,16 @@ def selftest() -> bool:
         done = series("dir/x.toml", ["a", "b"], 2, "2026-05-01", run_one, exams, say=lambda s: None)
         resumed = series("dir/x.toml", ["a", "b"], 2, "2026-05-01", run_one, exams, say=lambda s: None)
         stopped = series("x.toml", ["a", "broken"], 3, "2026-05-01", run_one, exams, say=lambda s: None)
-        return (done, order[:3], resumed, stopped, order[3:]) == (0, ["a", "a", "b"], 0, 1, ["broken"])
+        usage = Path(tmp) / "usage.txt"
+        row = lambda arm, phase, ok, comp=0, late="late-x": json.dumps({"t": "2026-06-02T00:00", "arm": arm,
+              "sheet": "x.toml abc", "phase": phase, "late_q": late, "late_verdict": "RIGHT" if ok else "WRONG",
+              "compactions": comp})
+        usage.write_text("\n".join([row("a", 1, True, 1, "fill-1"), row("a", 2, True), row("a", 3, False),   # run 1
+                                    row("a", 1, True, 0, "fill-1"), row("a", 2, True),                     # run 2: no compaction
+                                    row("c", 1, True), row("c", 2, True)]) + "\n", encoding="utf-8")
+        lines, table = grade(usage, "x.toml", ["a", "c"], "2026-05-01", need=1, min_compactions=1, ceilings=("c",))
+        graded = table == {"a": (1, 2, 1), "c": (2, 2, 1)} and "VOID" in lines[0] and lines[-1] == "VERDICT: c leads"
+        return graded and (done, order[:3], resumed, stopped, order[3:]) == (0, ["a", "a", "b"], 0, 1, ["broken"])
 
 
 def main() -> int:
@@ -97,7 +166,15 @@ def main() -> int:
     ap.add_argument("--since", default="", help="count only runs after this time (YYYY-MM-DDTHH:MM), to start fresh")
     ap.add_argument("--model", default="sonnet")
     ap.add_argument("--repo", default=".", help="the checkout to examine (the main one: a worktree copy lacks core.hooksPath)")
+    ap.add_argument("--grade", action="store_true", help="grade the series from usage.txt instead of running it")
+    ap.add_argument("--min-compactions", type=int, default=0,
+                    help="with --grade: a run with fewer compactions is void (for compaction exams)")
+    ap.add_argument("--ceiling", action="append", default=[], help="with --grade: an arm that never compacts by design")
     a = ap.parse_args(argv)
+    if a.grade:
+        lines, _ = grade(USAGE, a.sheet, a.arm, a.since, a.runs, a.min_compactions, tuple(a.ceiling))
+        print("\n".join(lines))
+        return 0
     def run_one(arm):
         return subprocess.run([sys.executable, "-B", str(BENCH), "--exam", a.repo, "--questions", a.sheet,
                                "--model", a.model, "--arm", arm, *extra]).returncode

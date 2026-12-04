@@ -35,6 +35,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)   # copied, or where it lives
+_SESSION = os.environ.get("CLAUDE_PROJECT_DIR")   # run from a plugin, this file is in none of the session's folders:
+if _SESSION and Path(_SESSION).is_dir() and Path(_SESSION).resolve() not in (ROOT, *HERE.parents):
+    ROOT = Path(_SESSION).resolve()               # the session's repo, which Claude Code names to every hook
 GOALS = "ghm-goal"          # in the checkout's git folder: never tracked, one per worktree
 SET = re.compile(r"\A\s*goal\s*:\s*(.+?)\s*(?:\|\s*done\s*:\s*(.+?)\s*)?$", re.I | re.M)
 LONGEST = 300               # characters of a goal kept
