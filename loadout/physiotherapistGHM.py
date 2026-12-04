@@ -253,9 +253,11 @@ def selftest() -> int:
             cases.append(("a SessionStart hook is skipped and listed", len(skipped) == 1 and "SessionStart" in skipped[0]
                           and all(r["event"] != "SessionStart" for r in rows)))
             cases.append(("the table is slowest first", [r["ms"] for r in rows] == sorted((r["ms"] for r in rows), reverse=True)))
-            cases.append(("heavy needs the Bash total over HEAVY_MS", "heavy" not in names))
             global HEAVY_MS
-            old, HEAVY_MS = HEAVY_MS, 300
+            total = sum(r["ms"] for r in rows if r["event"] in PER_CALL and r["tool"] == "Bash")
+            old, HEAVY_MS = HEAVY_MS, total + 1      # set from the measured total: a slow machine must not decide this case
+            cases.append(("heavy needs the Bash total over HEAVY_MS", not any(l.startswith("heavy") for l in findings(rows))))
+            HEAVY_MS = 300
             cases.append(("heavy is found when the Bash total is over it", any(l.startswith("heavy") for l in findings(rows))))
             HEAVY_MS = old
             rows_all, skipped_all = measure(repo, everything=True)
