@@ -4,6 +4,7 @@ only: no hook, no model, nothing written anywhere.
     python <GithubMaster>/loadout/usageGHM.py <repo>              # the last 15 sessions, then the scoreboard
     python <GithubMaster>/loadout/usageGHM.py <repo> --last 40
     python <GithubMaster>/loadout/usageGHM.py <repo> --week       # one row per week instead of per session
+    python <GithubMaster>/loadout/usageGHM.py <repo> --anatomy [<session id>]    # one session: where its context came from
     python <GithubMaster>/loadout/usageGHM.py --selftest
 
 Why it exists. People misjudge their own time: METR's developers felt 20% faster with AI and measured 19% slower
@@ -113,6 +114,18 @@ def calls(lines: list[dict]) -> list[tuple[datetime | None, dict, str]]:
     return sorted(last.values(), key=lambda call: (call[0] is not None, call[0].timestamp() if call[0] else 0))
 
 
+def cold_calls(called: list[tuple]) -> list[tuple[datetime, int]]:
+    """(when, tokens written) of each call that came after the cache had died and wrote FLOOR or more."""
+    out, before = [], None
+    for at, usage, _model in called:
+        wrote = int(usage.get("cache_creation_input_tokens") or 0)
+        split = usage.get("cache_creation") if isinstance(usage.get("cache_creation"), dict) else {}
+        if before and at and before[0] and (at - before[0]).total_seconds() > (TTL_1H if before[1] else TTL_5M) and wrote >= FLOOR:
+            out.append((at, wrote))
+        before = (at, int(split.get("ephemeral_1h_input_tokens") or 0) > 0)
+    return out
+
+
 def message_text(content) -> str:
     if isinstance(content, str):
         return content
@@ -127,8 +140,10 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
            "cold": 0, "rewritten": 0, "weight_write": 0.0, "weight_read": 0.0, "helpers": 0, "helper_tokens": 0,
            "goals": 0, "stub": path.stem[:8] in done_stubs, "back": 0, "hooks": 0, "results": 0, "skills": 0,
            "unread": bad, "start": 0, "peak": 0}
-    before = None
-    for at, usage, model in calls(lines):
+    called = calls(lines)
+    for _at, wrote in cold_calls(called):
+        row["cold"], row["rewritten"] = row["cold"] + 1, row["rewritten"] + wrote
+    for at, usage, model in called:
         get = lambda key: int(usage.get(key) or 0)      # noqa: E731
         wrote = get("cache_creation_input_tokens")
         split = usage.get("cache_creation") if isinstance(usage.get("cache_creation"), dict) else {}
@@ -140,12 +155,6 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
         row["start"], row["peak"] = row["start"] or carried, max(row["peak"], carried)
         row["weight_write"] += WRITE_1H * hour + WRITE_5M * (wrote - hour)
         row["weight_read"] += (0.05 if "5-5" in model else 0.1) * get("cache_read_input_tokens")
-        if before and at and before[0]:
-            life = TTL_1H if before[1] else TTL_5M
-            if (at - before[0]).total_seconds() > life and wrote >= FLOOR:
-                row["cold"] += 1
-                row["rewritten"] += wrote
-        before = (at, hour > 0)
         row["began"] = row["began"] or at
     for item in lines:
         kind, message = item.get("type"), item.get("message") if isinstance(item.get("message"), dict) else {}
@@ -194,7 +203,11 @@ def held_by(repo: Path) -> tuple[Path, list[Path]]:
 
 
 def hook_added(said: dict) -> int:
-    """Characters one hook attachment added to the context: its additionalContext, or its plain output."""
+    return len(hook_text(said))
+
+
+def hook_text(said: dict) -> str:
+    """What one hook attachment added to the context: its additionalContext, or its plain output."""
     content = said.get("content") or said.get("stdout") or ""
     text = "".join(str(part) for part in content) if isinstance(content, list) else str(content)
     try:
@@ -202,8 +215,64 @@ def hook_added(said: dict) -> int:
     except ValueError:
         told = None
     if isinstance(told, dict) and isinstance(told.get("hookSpecificOutput"), dict):
-        return len(str(told["hookSpecificOutput"].get("additionalContext") or "")) + len(str(told.get("systemMessage") or ""))
-    return len(text)
+        return str(told["hookSpecificOutput"].get("additionalContext") or "") + str(told.get("systemMessage") or "")
+    return text
+
+
+HIGH = 100_000          # tokens: the anatomy says how much was carried past a context of this size
+
+
+def anatomy(path: Path, high: int = HIGH) -> dict:
+    """Where one session's context came from, in characters put in (each is read again by every later call), and
+    what its calls carried. Facts only; which of them is waste is the owner's to say."""
+    lines, _ = read_jsonl(path)
+    names, asked, results, biggest, hooks, sent = {}, {}, {}, [], {}, {}
+    for item in lines:
+        kind, message = item.get("type"), item.get("message") if isinstance(item.get("message"), dict) else {}
+        content = message.get("content")
+        if kind == "assistant" and isinstance(content, list):
+            for part in content:
+                if isinstance(part, dict) and part.get("type") == "tool_use":
+                    given = part.get("input") if isinstance(part.get("input"), dict) else {}
+                    names[part.get("id")] = str(part.get("name"))
+                    asked[part.get("id")] = " ".join(str(given.get("command") or given.get("file_path") or given.get("pattern")
+                                                         or given.get("description") or "").split())[:60]
+        elif kind == "user" and isinstance(content, list):
+            for part in content:
+                if isinstance(part, dict) and part.get("type") == "tool_result":
+                    size, name = len(message_text(part.get("content", ""))), names.get(part.get("tool_use_id"), "?")
+                    results[name] = results.get(name, 0) + size
+                    biggest.append((size, name, asked.get(part.get("tool_use_id"), "")))
+        elif kind == "user" and isinstance(content, str) and not item.get("isMeta") and not item.get("isSidechain"):
+            sent.setdefault(content, 1)
+        elif kind == "attachment" and isinstance(item.get("attachment"), dict) and str(item["attachment"].get("type", "")).startswith("hook"):
+            text = hook_text(item["attachment"])
+            label = text.strip().split(":")[0].strip()[:24]
+            if text:
+                hooks[label] = hooks.get(label, 0) + len(text)
+        elif kind == "queue-operation" and item.get("operation") == "enqueue" and isinstance(item.get("content"), str):
+            sent[item["content"]] = sent.get(item["content"], 0) + 1      # a message queued while a turn ran; a restart queues it again
+    called = calls(lines)
+    carried = [sum(int(usage.get(key) or 0) for key in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+               for _, usage, _ in called]
+    return {"session": path.stem[:8], "calls": len(called), "start": carried[0] if carried else 0, "peak": max(carried, default=0),
+            "read": sum(int(usage.get("cache_read_input_tokens") or 0) for _, usage, _ in called),
+            "above": sum(max(0, size - high) for size in carried), "results": results, "biggest": sorted(biggest, reverse=True)[:3],
+            "hooks": hooks, "typed": sum(len(text) for text in sent),
+            "again": sum(len(text) * (count - 1) for text, count in sent.items()),
+            "cold": [(at.strftime("%H:%M"), wrote) for at, wrote in cold_calls(called)]}
+
+
+def anatomy_lines(parts: dict, high: int = HIGH) -> list[str]:
+    ranked = lambda counts: ", ".join(f"{name} {k(size)}B" for name, size in sorted(counts.items(), key=lambda pair: -pair[1])[:6]) or "-"   # noqa: E731
+    return [f"Where session {parts['session']}'s context came from (characters put in; every later call reads them again):",
+            f"  calls           {parts['calls']}; the first carried {k(parts['start'])} tokens, the largest {k(parts['peak'])}",
+            f"  tool results    {k(sum(parts['results'].values()))}B: {ranked(parts['results'])}",
+            "  the biggest     " + ("; ".join(f"{k(size)}B {name} `{what}`" for size, name, what in parts["biggest"]) or "-"),
+            f"  hooks added     {k(sum(parts['hooks'].values()))}B: {ranked(parts['hooks'])}",
+            f"  typed or sent   {k(parts['typed'])}B; delivered again (a restart queues a message again) {k(parts['again'])}B",
+            "  cold calls      " + ("; ".join(f"{at} wrote {k(wrote)} tokens again" for at, wrote in parts["cold"]) or "none"),
+            f"  past {k(high)} tokens {k(parts['above'])} tokens were carried above a {k(high)} context, of {k(parts['read'])} read from cache"]
 
 
 def k(number: float) -> str:
@@ -283,11 +352,15 @@ def selftest() -> int:
                  {"type": "assistant", "timestamp": "2026-11-20T09:59:40Z", "message": {"id": "s1", "model": "<synthetic>",
                   "content": [], "usage": {"input_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 0}}},
                  call("m3", "2026-11-20T10:00:00Z", 31_000, 0),            # two hours later, past the 1-hour cache: cold
-                 {"type": "user", "message": {"content": [{"type": "tool_result", "content": "x" * 400}]}},
+                 {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "pytest -q tests"}}]}},
+                 {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "x" * 400}]}},
+                 {"type": "queue-operation", "operation": "enqueue", "content": "q" * 50},       # typed once ...
+                 {"type": "queue-operation", "operation": "enqueue", "content": "q" * 50},       # ... delivered again by a restart
+                 {"type": "queue-operation", "operation": "remove", "content": "q" * 50},
                  {"type": "user", "message": {"content": "Stop hook feedback: a check failed"}},
                  {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Skill"}]}},
                  {"type": "attachment", "attachment": {"type": "hook_success", "content": "y" * 120}},
-                 {"type": "attachment", "attachment": {"type": "hook_additional_context", "content": ["z" * 30]}},
+                 {"type": "attachment", "attachment": {"type": "hook_additional_context", "content": ["lift.decider: " + "z" * 16]}},
                  # a hook that REPLACES (a trimmed result, a rewritten command, an ask) adds nothing of its own
                  {"type": "attachment", "attachment": {"type": "hook_success", "content": json.dumps({"hookSpecificOutput": {
                      "hookEventName": "PostToolUse", "updatedToolOutput": "t" * 500}})}},
@@ -310,6 +383,15 @@ def selftest() -> int:
         if share(row) != "99%":          # writes 123,000 x2 against reads 30,000 x0.05 = 1,500
             problems.append(f"the cache writes' share came out {share(row)}, not 99%")
         rendered = "\n".join(table([row], "session") + table(by_week([row]), "week") + scoreboard([row]))
+        parts = anatomy(record, high=30_500)
+        for key, want in (("results", {"Bash": 400}), ("biggest", [(400, "Bash", "pytest -q tests")]), ("again", 50), ("typed", 107),      # typed: the 50 queued, and the two prompts of 23 and 34
+                          ("hooks", {"lift.decider": 30, "y" * 24: 120, "c" * 24: 40}), ("above", 506), ("cold", [("10:00", 31_000)])):
+            if parts[key] != want:
+                problems.append(f"anatomy {key}: wanted {want}, got {parts[key]}")
+        told = "\n".join(anatomy_lines(parts, 30_500))
+        for want in ("Bash", "lift.decider", "delivered again", "10:00", "506"):
+            if want not in told:
+                problems.append(f"the anatomy does not say {want!r}")
         both = by_week([row, dict(row, start=10_003, peak=90_000)])[0]
         if (both["start"], both["peak"], both["calls"]) != (40_006, 90_000, 6):
             problems.append(f"a week's start is not the sum to average and its peak not the largest: {both['start']}, {both['peak']}")
@@ -344,6 +426,8 @@ def main() -> int:
     ap.add_argument("repo")
     ap.add_argument("--last", type=int, default=15, help="sessions shown (default 15)")
     ap.add_argument("--week", action="store_true", help="one row per week")
+    ap.add_argument("--anatomy", nargs="?", const="", metavar="SESSION",
+                    help="where one session's context came from (the newest, or the one whose id starts with SESSION)")
     a = ap.parse_args()
     repo = Path(a.repo).resolve()
     rows = rows_for(repo)
@@ -353,6 +437,11 @@ def main() -> int:
     if held_by(repo)[0] != repo:
         print(f"No session began in {repo.as_posix()}. These began in {held_by(repo)[0].as_posix()}, which holds it "
               "(a session over several repos); what they spent is not split by repo.\n")
+    if a.anatomy is not None:
+        paths = sorted((path for folder in held_by(repo)[1] for path in folder.glob("*.jsonl") if path.stem.startswith(a.anatomy)),
+                       key=lambda path: path.stat().st_mtime)
+        print("\n".join(anatomy_lines(anatomy(paths[-1]))) if paths else f"No session whose id starts with {a.anatomy!r}.")
+        return 0
     shown = rows[-a.last:]
     print("\n".join(table(by_week(rows), "week") if a.week else table(shown, "session")))
     unread = sum(row["unread"] for row in rows)
