@@ -568,11 +568,20 @@ def selftests_in() -> list[tuple[str, bool]]:
     # and the hooks of GithubMaster's own Claude Code plugins (apps/<plugin>/hooks/): the caveman plugin's rules and hooks
     # are held to each other there, and config/checks.txt, which only Max edits, runs this
     plugins = sorted((G.parent / "apps").glob("*/hooks/*.py"))
-    for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]) + plugins:
-        if "def selftest(" in path.read_text(encoding="utf-8", errors="replace"):
-            done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
-                                  encoding="utf-8", errors="replace",       # a session's project dir would aim a selftest's hooks at the real repo
-                                  env={k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"})
+    paths = [path for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]) + plugins
+             if "def selftest(" in path.read_text(encoding="utf-8", errors="replace")]
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}   # a session's project dir would aim a selftest's hooks at the real repo
+
+    def one(path):
+        return path, subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
+                                    encoding="utf-8", errors="replace", env=env)
+    # Side by side, results kept in file order: each selftest is its own process in its own temp folders. Serial, the
+    # whole --selftests took 4m37s on 4 CPUs, past a session's 2-minute command limit, so a commit through the gate
+    # looked like a hang (2026-12-04). GHM_SELFTEST_JOBS=1 runs them one at a time again.
+    from concurrent.futures import ThreadPoolExecutor
+    jobs = int(os.environ.get("GHM_SELFTEST_JOBS") or min(8, (os.cpu_count() or 2) * 2))
+    with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
+        for path, done in pool.map(one, paths):
             name = (path.relative_to(G.parent) if path in plugins else path.relative_to(G)).as_posix()
             out.append((name, done.returncode == 0))
             if done.returncode:                 # why, on stderr: a CI log otherwise shows only FAILED and the name
