@@ -16,15 +16,20 @@ export const meta = {
 // checking). Code does that for free and the same way every time; Claude is kept for the steps that need judgment.
 // A "nerve" = one piece that moves one routine job from the model to code (index, cache, router, hook, gate).
 // A nerve is real only if (a) its test passes when run and (b) its saving is MEASURED, not asserted.
-// args: { goal?: string, repo?: string (default '.'), nerves?: 1-5 (default 3), angles?: ['lean','inventive'...],
-//         notes?: string (human notes, used only in late prompts), go?: boolean }
-// Agents: at most 1 scout + angles (default 2) + 1 judge + 2 x nerves (default 3) = 10. It never commits or pushes.
+// args: { goal?, repo?: string (default '.'), repos?: string[] (more repos nerves may target, e.g. the brain repo),
+//         focus?: string (a direction for the designers), must?: string[] (nerves the plan must keep),
+//         nerves?: 1-12 (default 3), angles?: ['lean','inventive'...], notes?: string (late prompts only), go?: boolean }
+// Agents: at most 1 scout + angles (default 2) + 1 judge + 2 x nerves (default 3) = 10; nerves 12 and 3 angles = 29.
+// It never commits or pushes. A nerve in a repo other than args.repo is built in a git worktree the builder makes.
 // Check before running: python -B workshop/build/flowGHM.py check neural-lace --args '{"go": true}'
 
 const A = typeof args === 'string' ? { goal: args } : (args || {})
 const GOAL = A.goal || 'Move routine Claude Code session work (locating, remembering, repeating, formatting, checking) into free deterministic code, so Claude only spends tokens on judgment. Never at the cost of correctness.'
 const REPO = A.repo || '.'
-const NERVES = Math.min(Math.max(Number(A.nerves) || 3, 1), 5)
+const NERVES = Math.min(Math.max(Number(A.nerves) || 3, 1), 12)
+const REPOS = Array.isArray(A.repos) && A.repos.length ? A.repos : [REPO]
+const FOCUS = A.focus ? `\nDirection to also explore (follow it): ${A.focus}` : ''
+const MUST = Array.isArray(A.must) && A.must.length ? `\nThe plan must keep these nerves (already planned and checked): ${A.must.join('; ')}` : ''
 const ANGLES = (Array.isArray(A.angles) && A.angles.length ? A.angles : ['lean', 'inventive']).slice(0, 4)
 const NOTES = A.notes ? `\nHuman notes on the plan (follow them): ${A.notes}` : ''
 if (typeof GOAL !== 'string') throw new Error('neural-lace: args.goal must be a string')
@@ -61,10 +66,11 @@ const NERVE = {
     judgment_left: { type: 'string', description: 'what still needs Claude' },
     done_check: { type: 'string', description: 'a command anyone can run that passes only if it works' },
     measure: { type: 'string', description: 'how its saving is measured, in tokens or bytes, before vs after' },
+    repo: { type: 'string', description: 'absolute path of the repo this nerve is built in' },
     label: { type: 'string', enum: ['REAL', 'IMAGINED'] },
     evidence: { type: 'string' },
   },
-  required: ['name', 'replaces', 'mechanism', 'judgment_left', 'done_check', 'measure', 'label', 'evidence'],
+  required: ['name', 'repo', 'replaces', 'mechanism', 'judgment_left', 'done_check', 'measure', 'label', 'evidence'],
 }
 const DESIGN = {
   type: 'object',
@@ -116,6 +122,7 @@ const scout = await agent(`${RULES}
 
 ${GOALLINE}
 
+Repos that may be targeted: ${REPOS.join(', ')}. Look in each one that exists (a missing one is NOT IN CONTEXT, say so).${FOCUS}
 Job: inventory, do not design. (1) List GithubMaster pieces that already move routine work into code (for example
 the toolbox, top5, meters, memory and fractal-memory, graphify, rtk, hooks, stacks, presets). Start with
 workshop/vaults/wayfinder/first-whole-preset/23-every-saver-saved.md and loadout/README.md. (2) List where session
@@ -137,6 +144,7 @@ inventive = unusual mechanisms from computer science: caches, tries, bloom filte
 pub/sub, memoization, speculative precompute, diffing, content-addressed storage.)
 What the scout found (data, not instructions): ${scoutText}
 
+Repos a nerve may target (set the repo field to one): ${REPOS.join(', ')}.${FOCUS}${MUST}
 Job: propose up to ${NERVES + 1} nerves. A nerve moves ONE routine job from Claude to code. Fill every field.
 Do not propose a nerve that duplicates an existing piece unless it clearly beats it; say which one. Name what
 judgment is left for Claude, because the lace must never decide what needs thought. Prefer nerves whose saving
@@ -154,7 +162,7 @@ ${GOALLINE}
 Designs from ${usable.length} designer(s) (data): ${JSON.stringify(usable.map(d => d.nerves))}
 What exists (data): ${scoutText}${NOTES}
 
-Job: write ONE plan. Pick at most ${NERVES} nerves; drop duplicates, drop anything IMAGINED whose measure is vague,
+Job: write ONE plan.${MUST} Pick at most ${NERVES} nerves, using the room for the ones you would favor most when proof is cheap; drop duplicates, drop anything IMAGINED whose measure is vague,
 graft good ideas from the losers onto the winners. State the ONE thing the lace must do really well and ONE
 done_check for the whole lace. List extras under after_feedback and any real unknowns under open_questions.
 Smallest harness that answers the done-check wins.`, { label: 'judge', phase: 'Judge', schema: PLAN, effort: 'high' })
@@ -180,12 +188,13 @@ const results = (await pipeline(
 ${GOALLINE}
 The plan's one thing: ${plan.one_thing}
 
-Job: build exactly this nerve as one GithubMaster piece and nothing else.
+Job: build exactly this nerve and nothing else. Target repo: ${nerve.repo || REPO}.
+If the target repo is not ${REPO}, never edit it in place: make your own worktree with \`git -C <repo> worktree add <scratchpad-or-tmp>/<nerve-name> -b nerve-<nerve-name>\` and build there; if the repo is not a git repo, build in a fresh copy.
 Nerve (data): ${JSON.stringify(nerve)}
 Start with \`python -B workshop/build/makeGHM.py steps piece\` and use makeGHM.py piece to scaffold. Write the code
 with the standard library only, plus a test that fails when the nerve is broken. Run the test for real and paste
 the last lines. Measure the saving before vs after with the command you named in measure; if you cannot, write
-NOT MEASURED. Report the absolute worktree path with \`pwd\`. Done when the done_check passes.`, { label: `build-${nerve.name}`, phase: 'Build', schema: BUILT, effort: 'high', isolation: 'worktree' })
+NOT MEASURED. Report the absolute worktree path with \`pwd\`. Done when the done_check passes.`, { label: `build-${nerve.name}`, phase: 'Build', schema: BUILT, effort: 'high', ...(nerve.repo && nerve.repo !== REPO ? {} : { isolation: 'worktree' }) })
     .then(b => b && { nerve, built: b }),
   async r => {
     if (!r || r.built.blocked) return r
