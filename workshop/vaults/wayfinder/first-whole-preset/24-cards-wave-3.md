@@ -44,7 +44,7 @@ State before = from ticket 19 "Built so far" and `22-cards.md`. Piece path or wh
 - OPEN-WITH-DECIDER: 7 (7, 24, 27, 36, 37, 55, 71)
 
 ## Repairs, filed apart (bugs and measurement faults, not levers)
-- `benchGHM.py --startgate`: the first run of this round gave `deep-read` 3,803 bytes; four later runs gave 4,212. The cause is not found. The budget was set from the stable 4,212 (5,100), not the outlier. Open.
+- `benchGHM.py --startgate`: the first run of this round gave `deep-read` 3,803 bytes; four later runs gave 4,212. The budget was set from the stable 4,212 (5,100), not the outlier. CAUSE FOUND (2026-12-04): `fractal.py hook` (SessionStart) prints one line, "fractal: first build started...", while the repo has no card index, and starts the build in the background; once built it prints the root card plus help (about 1,335 bytes). `graph_fresh.py` likewise printed 92 bytes only on its first run ("The code graph was rebuilt"). Evidence: five hook runs on one throwaway deep-read repo gave fractal 834, 1335, 1335, 1335, 1335 and graph_fresh 92, 0, 0, 0, 0; totals 3,805 then 4,214. `run_hooks` keeps the fastest of three runs, so which of the first-run (short) or settled (long) output was counted depended on timing against the background build: a race, not a measuring fault in the preset. FIXED: `start_bytes` now repeats the SessionStart hooks (0.5 s apart, at most 10 times) until two runs in a row print the same size, so it reports the settled workspace; `startgate_selftest` has a hook that is brief on its first run only and asserts 100 bytes. Budgets set from the 4,212 figure stand.
 - Nothing else was repaired here. No bug turned up in the code this round.
 
 ## Single point of failure

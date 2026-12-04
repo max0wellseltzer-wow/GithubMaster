@@ -1901,7 +1901,16 @@ def start_bytes(repo: Path) -> dict:
     (those load at every start), and its CLAUDE.md. NOT in it, because only a real start shows them: the tool
     definitions (the largest part: `--startload` read 32,998 start tokens against 16,027 with the tool cut, ticket
     16), the system prompt, plugins and connectors."""
+    # A hook may print less on its first run in a fresh repo (fractal: "first build started" while its index builds in
+    # the background; ticket 24: deep-read 3,803 once, 4,212 four times). So run until two runs in a row print the
+    # same size: that is what a session in a settled workspace is told.
     hooks = run_hooks(repo, "SessionStart")[1]
+    for _ in range(10):
+        time.sleep(0.5)
+        again = run_hooks(repo, "SessionStart")[1]
+        settled, hooks = again == hooks, again
+        if settled:
+            break
     skills = 0
     for page in sorted((repo / ".claude" / "skills").glob("*/SKILL.md")):
         head = re.match(r"\A\ufeff?---\n(.*?)\n---", page.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"), re.S)
@@ -1994,9 +2003,12 @@ def startgate_selftest() -> bool:
         (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
             {"type": "command", "command": f'"{Path(sys.executable).as_posix()}" -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/say.py"'}]}]}}), encoding="utf-8")
         parts = start_bytes(repo)
+        (repo / ".claude" / "hooks" / "say.py").write_text(      # a hook that is brief on its first run only (fractal's first build)
+            "import pathlib\nm = pathlib.Path(__file__).with_name('seen')\nprint('x' * (99 if m.exists() else 5))\nm.touch()\n", encoding="utf-8")
+        first = start_bytes(repo)["hooks"]
     made = lambda name, repo: (repo / "CLAUDE.md").write_text("q" * 300, encoding="utf-8")  # noqa: E731
     lines, faults = startgate(["over", "within", "open"], apply=made, known={"over": {"start_bytes": 299}, "within": {"start_bytes": 300}, "open": {}})
-    return (parts == {"hooks": 100, "skills": 9 + 27, "rules": 40, "claude_md": 7, "total": 183}
+    return (first == 100 and parts == {"hooks": 100, "skills": 9 + 27, "rules": 40, "claude_md": 7, "total": 183}
             and len(faults) == 1 and faults[0].startswith("over: 300 start bytes, 1 over its budget of 299")
             and "within its budget of 300" in lines[1] and "no budget set" in lines[2])
 
