@@ -57,6 +57,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/gravity/gravity.fanin` | Install gravity_fanin.py: ranks code files by how many other files import them. | not benched yet: run the full bench |  |
 | `kits/find/index/index.bits` | index.bits: rerank a shortlist of chunks by the popcount distance between bit codes hashed from words and trigrams. | not benched yet: run the full bench |  |
 | `kits/find/index/index.bloom` | Count how much of what tools give a session it was already given: a Bloom filter of the lines, no copy kept. |  | toolbox |
+| `kits/find/index/index.bm25` | index.bm25: ranks the sections of the markdown notes by BM25 for a query, where index.words lists them unranked. | not benched yet: run the full bench |  |
 | `kits/find/index/index.changed` | index.changed: Answers whether a file or a tree is unchanged since it was last digested, from a table of content hashes kept across sessions. | not benched yet: run the full bench |  |
 | `kits/find/index/index.chunk` | Store a text once by content: cuts chosen by the content, each chunk kept once under its hash, a text as a list. |  | toolbox |
 | `kits/find/index/index.chunks` | index.chunks: Content-defined chunk store: each chunk kept once by SHA-256 under scratch/chunks/; put, get, has. | not benched yet: run the full bench |  |
@@ -64,9 +65,14 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/index/index.count` | Count a text's real tokens, as the model's own side counts them; estimate only with a fit whose error is known. |  | meters |
 | `kits/find/index/index.defs` | A map of the definitions most referred to, cut to a token budget: what code is used most, found by code, no model. | dupes.graph | toolbox |
 | `kits/find/index/index.finder` | index.finder: One finder over tools, skills, pieces and memory sections, one ranking, with one line at start. | not benched yet: run the full bench |  |
+| `kits/find/index/index.fuzzy` | index.fuzzy: the 3 known names nearest a misspelt word, by edit distance of 2 or less. | not benched yet: run the full bench |  |
 | `kits/find/index/index.hash` | Say which files changed since a named job last digested them, from content hashes kept in one file, with no model. |  | toolbox |
+| `kits/find/index/index.prefix` | index.prefix: lists up to 8 known names that start with the letters typed, by binary search over a sorted names file. | not benched yet: run the full bench |  |
+| `kits/find/index/index.ring` | index.ring: a hash ring that puts each key in one shard file, so adding a shard moves about 1/n of the keys, not all. | not benched yet: run the full bench |  |
 | `kits/find/index/index.sections` | index.sections: Pages the best-matching section of memory into a prompt, from an index of headings built by code. | not benched yet: run the full bench |  |
 | `kits/find/index/index.sessions` | Where did a past session see that line? A trigram index over kept transcripts, found exactly (ticket 19, card 39). | not benched yet: run the full bench |  |
+| `kits/find/index/index.shard` | index.shard: a trigram index split by top-level folder, so a one-file edit rebuilds one shard, not the whole index. | not benched yet: run the full bench |  |
+| `kits/find/index/index.stale` | index.stale: names the notes an index misses, and the index lines that point at nothing. | not benched yet: run the full bench |  |
 | `kits/find/index/index.sugram` | index.sugram: Notes kept terse on disk with the search index holding their expansion. | not benched yet: run the full bench |  |
 | `kits/find/index/index.trigram` | A trigram index of the workspace: "which files hold this word" answered as a few path lines from one SQLite file, instead of a Grep over the tree whose matching lines all enter the context. |  | toolbox |
 | `kits/find/index/index.words` | index.words: Chunk names drawn from a word list whose words are far apart in spelling. | not benched yet: run the full bench |  |
@@ -89,23 +95,33 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/recent/recent.files` | Install recent_files.py: a new session is shown the files touched last, and how long ago. | not benched yet: run the full bench | plain |
 | `kits/find/route/route.allowance` | A helper's allowance: every subagent is told how short its reply must be and when to stop, and every subagent that ends leaves one line. |  | toolbox |
 | `kits/find/route/route.bargain` | Prints the runs of the fable-lead against opus-alone question before they start, then writes its verdict as one line. | not benched yet: run the full bench |  |
+| `kits/find/route/route.briefsize` | route.briefsize: Counts the bytes of each subagent brief and flags a brief over 4000 bytes or with no file path in it. | not benched yet: run the full bench |  |
 | `kits/find/route/route.card` | A helper's work that outlives its session: a patch to the fractal cards, checked before it is applied (card 28). | not benched yet: run the full bench |  |
 | `kits/find/route/route.cardpatch` | route.cardpatch: A helper returns a patch to the card index; a script applies it after checking the paths it names exist. | not benched yet: run the full bench |  |
 | `kits/find/route/route.cheapfirst` | route.cheapfirst: classifies a prompt by its verbs and prints one line naming the ladder's setting for that kind. | not benched yet: run the full bench |  |
+| `kits/find/route/route.cwdpin` | route.cwdpin: rewrites the relative paths in a Task brief to absolute ones under the session's folder, when they exist. | not benched yet: run the full bench |  |
 | `kits/find/route/route.delegid` | route.delegid: stamps each Task spawn with an id, logs it, and adds [d:<id>] to the brief. | not benched yet: run the full bench |  |
 | `kits/find/route/route.dispatch` | Names one preset for a task from a table of rules, before the first request. | not benched yet: run the full bench |  |
 | `kits/find/route/route.dupspawn` | route.dupspawn: refuses a Task whose brief, with ids and spaces removed, was already sent this session. | not benched yet: run the full bench |  |
 | `kits/find/route/route.echo` | route.echo: prints one line when a subagent's report runs over the `at most N lines` its brief set. | not benched yet: run the full bench |  |
+| `kits/find/route/route.fanout` | route.fanout: Counts the live subagents and refuses a spawn once six are running. | not benched yet: run the full bench |  |
 | `kits/find/route/route.handoff` | route.handoff: before a compaction writes scratch/route/handoff.md (model, open subagents, files given), at most 800 bytes; after one, shows it. | not benched yet: run the full bench |  |
 | `kits/find/route/route.helpcost` | route.helpcost: A wrapper records a helper's usage as a ledger line, or exits non-zero. | not benched yet: run the full bench |  |
 | `kits/find/route/route.ladder` | The bookkeeping of a haiku-first ladder: each attempt is recorded, a failed grade names the next rung, the sum is shown. | not benched yet: run the full bench |  |
+| `kits/find/route/route.pastecap` | route.pastecap: Finds big pasted blocks in a subagent brief that match a file in the repo, and names the path to send instead. | not benched yet: run the full bench |  |
 | `kits/find/route/route.pool` | route.pool: One helper per top folder in parallel; a script merges the cards and prints the summed cost. | not benched yet: run the full bench |  |
+| `kits/find/route/route.preamble` | route.preamble: Puts the session's rules block once, at the top of each subagent brief that lacks it. | not benched yet: run the full bench |  |
 | `kits/find/route/route.reader` | route.reader: Past N distinct files read in a task, it tells the lead once to hand the rest to a helper. | not benched yet: run the full bench |  |
+| `kits/find/route/route.readonce` | route.readonce: tells a Task worker which files in its brief the lead already read this session, so it need not read them again. | not benched yet: run the full bench |  |
+| `kits/find/route/route.resumepin` | route.resumepin: on a resumed session, says the cost-rate ratio when the model's price moved by 20% or more. | not benched yet: run the full bench |  |
 | `kits/find/route/route.retrylimit` | route.retrylimit: counts failed reports per job and says stop and ask at the third. | not benched yet: run the full bench |  |
 | `kits/find/route/route.returncap` | route.returncap: saves a subagent report over 3,000 bytes whole to scratch/route/returns and hands the parent its head. | not benched yet: run the full bench |  |
 | `kits/find/route/route.rolecard` | route.rolecard: adds the per-role card from route/roles.toml to a Task brief that names the role; `route_rolecard.py <role>` prints it. | not benched yet: run the full bench |  |
 | `kits/find/route/route.scopefence` | route.scopefence: flags a write by a subagent outside the paths its delegation row named; exits as a refusal in strict mode. | not benched yet: run the full bench |  |
+| `kits/find/route/route.stamp` | route.stamp: Records the model and effort at each session start, and says one line when a resumed session differs. | not benched yet: run the full bench |  |
 | `kits/find/route/route.stoploss` | route.stoploss: tells one subagent once when its tool-result bytes pass its cap (60,000). | not benched yet: run the full bench |  |
+| `kits/find/route/route.survival` | route.survival: Counts the helpers that returned a kept result, and the bytes each kept result cost. | not benched yet: run the full bench |  |
+| `kits/find/route/route.tierbook` | route.tierbook: keeps one book of measured rows (job, model, effort, cost, passed) and answers a job with the cheapest setting that passed. | not benched yet: run the full bench |  |
 | `kits/find/route/route.twophase` | route.twophase: A card is prepared outside the lead's context, checked claim by claim, and shown only if it passes. | not benched yet: run the full bench |  |
 | `kits/find/words/words.coined` | Install words_coined.py: lists backticked terms used on 3+ pages that the README Words table does not define. | not benched yet: run the full bench |  |
 | `kits/guide/guide/guide.steps` | Install guide_steps.py: a prompt that asks how to do something gets told to answer in exact numbered steps. | not benched yet: run the full bench | plain |
@@ -134,19 +150,29 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/cache/cache.depth` | cache.depth: saves each start's source dump so the first differing byte and kept share can be read. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.fence` | cache.fence: warns when an Edit or Write changes a start file above its `<!-- volatile below -->` marker. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.freeze` | Have a session well under way ask before it edits a file its prompt prefix is made of (settings, CLAUDE.md, skills). |  |  |
+| `kits/limit/cache/cache.gap` | cache.gap: Says once a prompt starts after the prompt cache window has lapsed since the last Stop. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.handoff` | Have a session write its handoff before the prompt cache is lost, and at the size where it would be compacted. |  | handoff |
 | `kits/limit/cache/cache.headless` | cache.headless: Wraps `claude -p` with the flag that leaves per-machine prompt sections out (card 016). | not benched yet: run the full bench |  |
+| `kits/limit/cache/cache.hookbytes` | cache.hookbytes: Adds up the bytes each hook injects into a session transcript, split into stable and changing. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.keep` | Have /model ask, with the cost, before a mid-session switch empties a warm prompt cache. |  | full, knowing, max, recall, savers, swarm |
+| `kits/limit/cache/cache.knee` | cache.knee: Finds the start size past which the cache-read figure falls below half its best, from the proof log. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.lint` | Find the text a session is told at its start that changes from one start to the next, and so breaks the prompt cache. |  | meters, top5 |
+| `kits/limit/cache/cache.mcporder` | cache.mcporder: Says once when the key order of the MCP server and settings files changes, since a reorder rewrites the prompt prefix. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.order` | cache.order: ranks start sources by how often they changed, stable first; advice only. | not benched yet: run the full bench |  |
+| `kits/limit/cache/cache.paths` | cache.paths: Finds text in start files that only this machine has: a home path, a user name, a host name, a /tmp name. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.pins` | cache.pins: finds version, date and count claims in start files that go stale by themselves. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.price` | cache.price: Say what breaking the warm cache costs before /compact, /model or a tool-list change. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.probe` | Measure how much of each session's start was read from cache, and so which runs paid to write their start. |  | meters |
 | `kits/limit/cache/cache.proof` | cache.proof: logs a sha per start chunk and the cache-read figure, so a cache miss can be tied to a chunk. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.rerun` | cache.rerun: runs each allowed SessionStart hook twice and names those whose output differs. | not benched yet: run the full bench |  |
+| `kits/limit/cache/cache.resetlog` | cache.resetlog: Logs the bytes of the start set before and after each compaction, to show what a compaction cost the cache. | not benched yet: run the full bench |  |
+| `kits/limit/cache/cache.resume` | cache.resume: Says once when a resumed or cleared session starts with a different start set from the first start. | not benched yet: run the full bench |  |
+| `kits/limit/cache/cache.siblings` | cache.siblings: Counts how many of the last 10 subagent briefs share their first 2 KB, and prints that share. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.startfile` | cache.startfile: Warn once a file a session before an edit rewrites a file loaded at start. | not benched yet: run the full bench |  |
+| `kits/limit/cache/cache.stub` | cache.stub: Moves the long sections of a start file into docs/ and leaves a one-line pointer in their place. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.tail` | cache.tail: One UserPromptSubmit place where other pieces drop changing text, best item last, capped at 1500 tokens. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.twins` | cache.twins: finds a paragraph that appears twice in the start files, by hash. | not benched yet: run the full bench |  |
+| `kits/limit/cache/cache.unused` | cache.unused: Lists start-file sections whose heading words never appear in the last N session transcripts. | not benched yet: run the full bench |  |
 | `kits/limit/deny/deny.base` | Deny rules for what cannot be taken back: secrets read into the transcript, rewritten or deleted GitHub history, thrown-away uncommitted work. |  | knowing, lean, max, project, recall, swarm, talk |
 | `kits/limit/deny/deny.tools` | Deny the tools a coding repo never calls, so their schemas leave every request of every session. |  |  |
 | `kits/limit/dry/dry.switch` | Install dry mode (dry_switch.py): a read-only switch for the checkout, flipped by a file, ended by the owner. | not benched yet: run the full bench |  |
@@ -314,10 +340,14 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/test/lift/lift.tests` | lift.tests: at Stop, run the workspace's one test command; a failure sends the session back with the trimmed evidence. | not benched yet: run the full bench |  |
 | `kits/test/lift/lift.triage` | lift.triage: `triage.py <file>` lists every numeric claim in a file by code, with the five-bin sheet for a second reader. | not benched yet: run the full bench |  |
 | `kits/test/mutate/mutate.flip` | Give a repo's sessions a tool that finds logic its tests do not check, by flipping operators one at a time. | not benched yet: run the full bench |  |
+| `kits/test/proof/proof.assay` | proof.assay: Re-checks three random cited path:line marks of an answer and prints how many quoted texts are really there. | not benched yet: run the full bench |  |
 | `kits/test/proof/proof.fatigue` | proof.fatigue: After 5 reads of one receipt, say re-run before citing. | not benched yet: run the full bench |  |
 | `kits/test/proof/proof.gate` | proof.gate: Block an edit to a ledger file unless a receipt id was logged this turn. | not benched yet: run the full bench |  |
 | `kits/test/proof/proof.inverse` | proof.inverse: Flip one == per run in a temp copy of a test and count asserts that change the result. | not benched yet: run the full bench |  |
+| `kits/test/proof/proof.red` | proof.red: Checks that a test log shows a run with failures, then a run with none, and that the same tests failed then passed. | not benched yet: run the full bench |  |
 | `kits/test/proof/proof.regulator` | proof.regulator: List required parts missing from a packet folder. | not benched yet: run the full bench |  |
+| `kits/test/receipts/receipts.census` | receipts.census: Counts failed tool steps by kind, from a ledger that gets one row per failed call. | not benched yet: run the full bench |  |
+| `kits/test/receipts/receipts.pair` | receipts.pair: Checks that every receipt in a packet has a second artifact behind it, and names the lone stems. | not benched yet: run the full bench |  |
 | `kits/test/receipts/receipts.recall` | receipts.recall: Show the last failed claim whose words match the prompt. | not benched yet: run the full bench |  |
 | `kits/test/stop/stop.decider` | When a session's checks pass, tell it once that it may be done, so no turns go to proving the same pass again. |  |  |
 | `kits/test/tests/tests.autotest` | Run a repo's tests after every .py edit and hand the session the short result, so it needs no turn of its own to run them. |  | top5 |
