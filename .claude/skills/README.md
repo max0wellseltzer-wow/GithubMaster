@@ -25,6 +25,9 @@ Everything else stays in the brain repo (`skill-library/`, ~2,580 skills) and is
 | leave-ready | Max is leaving a long run: get every approval now, plan the waits. Typed: /leave-ready | this repo |
 | merge-queue | merging many sessions' PRs into master one at a time; `queue_status.py` says which PR is READY | this repo |
 | triangulate | what to build beside a thing: its opposite, adjacent, perpendicular, parallel, triangulated pieces. Typed only: /triangulate | this repo |
+| steward | a PR of yours is red, conflicted or waiting: `ci_triage.py` sorts every check (never ran, red on base, external, macOS-only, Windows-only) with the next step | this repo |
+| profile-first | a command is slow or "hangs": `hot.py` names where the time goes before anything is parallelized | this repo |
+| already-done | before a fix: `already.py FILE...` lists base commits and open PRs already touching those files | this repo |
 
 Changed from the source copies: `librarian` and `skill-shelf` paths point here (not `C:/...`), and
 `librarian/find.py` also looks for the library in a brain clone beside this repo (cloud sessions).
