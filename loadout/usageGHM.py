@@ -115,6 +115,23 @@ def message_text(content) -> str:
     return ""
 
 
+def hook_said(said: dict) -> int:
+    """The bytes a hook attachment put in context of its own. A PostToolUse hook that hands back a tool's output in
+    place of the real one (hookSpecificOutput.updatedToolOutput: trim.pointer, the shell trims) put nothing more:
+    the transcript's tool_result already holds that replacement and is counted under results. Counting it here too
+    made the pieces that shorten output look like they cost hook bytes (18 KB of 31 KB in one session, 2026-12-04)."""
+    text = str(said.get("content") or said.get("stdout") or "")
+    if '"updatedToolOutput"' in text:
+        try:
+            output = json.loads(text).get("hookSpecificOutput", {})
+        except (ValueError, AttributeError):
+            output = {}
+        if isinstance(output, dict) and "updatedToolOutput" in output:
+            rest = {key: value for key, value in output.items() if key not in ("updatedToolOutput", "hookEventName")}
+            return len(json.dumps(rest)) if rest else 0
+    return len(text)
+
+
 def session_row(path: Path, done_stubs: set[str]) -> dict:
     lines, bad = read_jsonl(path)
     row = {"session": path.stem[:8], "began": None, "calls": 0, "in": 0, "write": 0, "read": 0, "out": 0,
@@ -157,7 +174,7 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
         elif kind == "attachment" and isinstance(item.get("attachment"), dict):
             said = item["attachment"]
             if str(said.get("type", "")).startswith("hook"):
-                row["hooks"] += len(str(said.get("content") or said.get("stdout") or ""))
+                row["hooks"] += hook_said(said)
     for helper in sorted((path.parent / path.stem / "subagents").glob("*.jsonl")):
         row["helpers"] += 1
         for _, usage, _ in calls(read_jsonl(helper)[0]):
@@ -249,6 +266,9 @@ def selftest() -> int:
                  {"type": "user", "message": {"content": "Stop hook feedback: a check failed"}},
                  {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Skill"}]}},
                  {"type": "attachment", "attachment": {"type": "hook_success", "content": "y" * 120}},
+                 {"type": "attachment", "attachment": {"type": "hook_success", "content": json.dumps(     # a replaced
+                     {"hookSpecificOutput": {"hookEventName": "PostToolUse",                            # output: counted
+                                             "updatedToolOutput": {"stdout": "z" * 900}}})}},           # in results only
                  "not json"]
         record.write_text("\n".join(line if isinstance(line, str) else json.dumps(line) for line in lines), encoding="utf-8")
         (Path(tmp) / "abcdef1234" / "subagents").mkdir(parents=True)
