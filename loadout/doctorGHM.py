@@ -536,6 +536,14 @@ def selftest() -> int:
     return 1 if problems else 0
 
 
+def leave(code: int) -> None:
+    """Exit without freeing what the run built: the checkup's parse trees are over a million objects, and Python
+    spent 1 to 3 s handing them back one by one at exit, longer than the checks took. Output is flushed first."""
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(code)
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     if "--selftest" in sys.argv:
@@ -575,7 +583,7 @@ if __name__ == "__main__":
         said = "\n".join(line for line in (busy, report(repo, found, event)) if line)
         if said:
             print(said)
-        sys.exit(0)
+        leave(0)
     bad = 0
     for repo in map(Path, args):
         found = faults(repo.resolve())
@@ -583,4 +591,4 @@ if __name__ == "__main__":
         print(f"{repo}: " + ("alive" if not found else f"{len(found)} faults"))
         print("".join(f"    {line}\n" for line in found), end="")
     print(__doc__ if not args else f"{'ALIVE' if not bad else 'NOT ALIVE'}: {bad} faults")
-    sys.exit(1 if bad else 0)
+    leave(1 if bad else 0)
