@@ -12,4 +12,4 @@
    (`makeGHM.py preset <new> "..." --from <old>`, then add it; recipe vary-a-preset.md).
 3. Is it a tool run by hand, not a lever (a check, a report)? Leave it out of stacks; it is reachable as a command.
    Say so in its docstring so the next session does not ask again.
-4. A stack changed: `python -B workshop/bench/benchGHM.py --stacks`, then the gate.
+4. A stack changed: `python -B workshop/bench/benchGHM.py --stacks <name>`, then the gate.

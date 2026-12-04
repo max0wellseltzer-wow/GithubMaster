@@ -17,6 +17,7 @@ Every command is run from the GithubMaster folder.
 | which pieces nobody can get with one command (in no stack, no preset) | `python -B workshop/build/lookGHM.py unused` |
 | whether a map's tickets are well formed | `python -B workshop/build/lookGHM.py map-check [<map>]` |
 | which recipe fits | `python -B workshop/build/lookGHM.py recipe "<words>"` |
+| which pieces already do something like it, from a sentence | `python -B workshop/build/lookGHM.py near "<what it would do>"` |
 
 ## Make (writes one new file or folder, never overwrites)
 
@@ -27,6 +28,7 @@ Every command is run from the GithubMaster folder.
 | a piece (a guard, check or kit) | `python -B workshop/build/makeGHM.py piece kits/<group>/<thing>/<thing>.<variant> "<what it does>"` | the steps it prints |
 | a piece that is a hook (on `hookkit.py`) | the same, plus `--hook UserPromptSubmit,SessionStart:startup` | the steps it prints |
 | a stack (a list of pieces anyone can add to) | `python -B workshop/build/makeGHM.py stack <name> "<pick it when>"` | the steps it prints |
+| many pieces and their stack from one plan file (a source's way of working) | `python -B workshop/build/makeGHM.py plan <plan.txt> [--make]` | `makeGHM.py steps plan`, recipe `source-to-stack.md` |
 | a preset (a whole fixed way of working) | `python -B workshop/build/makeGHM.py preset <name> "<for>" [--from <preset>]` | the steps it prints |
 | a map (big work as tickets across sessions) | `python -B workshop/build/makeGHM.py map <slug> "<where it ends>"` | the steps it prints |
 | a ticket on a map | `python -B workshop/build/makeGHM.py ticket <map> <slug> "<question>" --type <type>` | |
@@ -35,6 +37,7 @@ Every command is run from the GithubMaster folder.
 | to close a ticket | `python -B workshop/build/makeGHM.py close <map> <NN> "<decision>"` | |
 | to check a preset before benching it | `python -B workshop/build/makeGHM.py check-preset <preset>` | |
 | to move a measured preset to `use/`, with its README row | `python -B workshop/build/makeGHM.py promote <preset> "<situation>"` | |
+| to move or rename a piece, its old names in `config/renames.txt` and every reference carried along | `python -B workshop/build/makeGHM.py move <piece> <new place> "<Max's words>" [--make]` | `makeGHM.py steps move` |
 | the message that starts a new session on one ticket | `python -B workshop/build/makeGHM.py prompt <map> <NN>` | paste it into a new session |
 
 makeGHM never overwrites a file and refuses a name that is taken. A new piece is made so that it FAILS its own
@@ -54,11 +57,11 @@ selftest until every TODO is filled, so the commit gate stops a half-made piece.
 
 | Folder / file | Holds |
 |---|---|
-| `makeGHM.py` | the maker: `piece` (`--hook`), `stack`, `preset` (`--from`), `promote`, `map`, `ticket`, `frontier`, `close`, `prompt`, `check-preset`, `steps` |
-| `lookGHM.py` | the looker: `catalog`, `what`, `diff`, `unused`, `map-check`, `recipe`. Reads only |
+| `makeGHM.py` | the maker: `piece` (`--hook`), `stack`, `plan` (`--make`), `preset` (`--from`), `promote`, `move` (`--make`), `map`, `ticket`, `frontier`, `close`, `prompt`, `check-preset`, `steps` |
+| `lookGHM.py` | the looker: `catalog`, `what`, `diff`, `unused`, `map-check`, `recipe`, `near`. Reads only |
 | `templates/` | what makeGHM fills in (its README lists each) |
 | `forge/` | an idea's whole life: Max's wishes already said (`well`), a ramble's heat, the ramble-forge workflow's args, and where each forged idea is now (`forge/README.md`) |
-| `recipes/` | 14 ways of working, one page each: when, why, steps, a real example (its README is the index) |
+| `recipes/` | 16 ways of working, one page each: when, why, steps, a real example (its README is the index) |
 
 ## Rules that refuse you if you forget them
 
