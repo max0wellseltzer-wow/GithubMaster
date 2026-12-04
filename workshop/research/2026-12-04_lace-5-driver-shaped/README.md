@@ -7,17 +7,17 @@ real transcripts by what a script could have known before the model started.
 ## How
 
 `shape.py` reuses `roundtrips.py` (kinds and prices, usageGHM weights). Each tool call in a find call goes into one
-bucket per command segment (`cd x && git status | head` counts as git; pipe filters count as nothing):
+bucket per command segment (`cd x && git status | head` counts as git). Bare filters such as head, tail, wc, sort count as nothing; a `grep pattern` or `sed -n 1,5p` filter still gets its own bucket (search or other):
 
 - **Prefetchable:**
-  - run: tests or a selftest
+  - run: tests, a selftest, or a name match on check_gate or checkupGHM (a grep that names them also lands here)
   - git: repo state
   - named: a file the first message names
 - **Not prefetchable:**
-  - search: grep, find, ls, Glob, ToolSearch
+  - search: grep, rg, find, ls, tree, fd, locate, Grep, Glob, ToolSearch
   - chained: reads a file that only an earlier result revealed
   - doc: a README or rule file the model chose to open
-  - compute: an inline `python -c` analysis
+  - compute: inline `python -c` analysis (about three quarters in the main session), plus python script files run as programs
   - other
 
 A call's price is split evenly over its tool calls. "Prefetchable" assumes the script always guesses right, so it is
@@ -26,9 +26,9 @@ a ceiling.
 **Corpus:** the only real work in this container. The headless bench runs are left out (`--skip-headless`), because
 their questions were written for a bench. That leaves:
 - this session's own main transcript: research, bench building, commits;
-- its 40 helper-agent transcripts, from the neural-lace run, the start-load audit and fixture building.
+- its 40 helper-agent transcripts, from the neural-lace run, the start-load audit and fixture building (at the time of the run; the helpers folder has since grown to about 495 transcripts, and the 40 are an unlisted snapshot).
 
-Max's own sessions are not on this machine. Saved outputs: `main.txt`, `helpers.txt`.
+No session known to be Max's is in this corpus. Other transcripts on this machine (about 100 top-level, all `remote_desktop`) were not checked for owner. Saved outputs: `main.txt`, `helpers.txt`.
 
 ## Results
 
@@ -61,10 +61,13 @@ Find calls were 42% (main) and 46% (helpers) of priced cost.
   - Of 201 inline scripts, 38 fall into 14 clusters of near-copies (Jaccard ≥ 0.5 on word 4-grams).
   - Only 3 of those clusters span more than one transcript. One of them is the same probe run by parallel helpers;
     one reads `~/.claude.json`.
-  - The rest are a fix-and-rerun inside one session.
+  - Most of the rest are a fix-and-rerun inside one session. A few are polling or the same parse run on two different outputs.
 
-  So the compute share is real, but in this corpus the analyses do not recur. **A kept-tools strand is not
-  supported.** Each analysis is new work, not rework.
+  So the compute share is real, and in this corpus most analyses do not recur across transcripts: 163 of 201 are
+  singletons, 38 are near-copies, mostly inside one session. **A kept-tools strand is not shown** by this corpus.
+  Reruns inside one session were not tested for what a kept tool would save. Over the whole grown transcript tree,
+  29 of 64 repeat clusters span more than one transcript, so the finding is narrow. (disputed: whether the third
+  cross-transcript cluster reads `~/.claude.json` or `settings.json`.)
 
 ## Limits
 

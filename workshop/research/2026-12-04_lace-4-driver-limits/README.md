@@ -80,7 +80,8 @@ Every right answer fixed the reference's files. The wrong ones changed nothing, 
 edited `ledger/totals.py` and still failed. No workaround passed.
 
 - **Sending the whole small project fixes the blind spot:** haiku wide was right 11 of 12. It was cheaper than the
-  lean session on every fixture: $0.0008 to $0.0029, against lean's $0.0020 to $0.0033. Its one miss (fx-datafile)
+  lean session on three of four fixtures: $0.0008 to $0.0020, against lean's $0.0020 to $0.0033. On fx-twostage it
+  cost $0.0029 against lean's $0.0027. Its one miss (fx-datafile)
   changed nothing.
 - **A bigger model cannot see what it is not sent:** sonnet with the import-only driver was right 0 of 5 where the
   cause was out of view, the same as haiku. Given everything, sonnet was right 8 of 8, at 8 to 22 times haiku wide's

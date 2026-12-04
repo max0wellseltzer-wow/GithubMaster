@@ -1,13 +1,13 @@
 # Lace 1: start load, candidate cuts, and what was kept
 
-Date: 2026-12-04. Branch: claude/optimistic-davinci-i016fd. Nothing was committed or pushed.
+Date: 2026-12-04. Branch: claude/optimistic-davinci-i016fd. Nothing was committed or pushed when this page was written (05:55 UTC). A later commit, f317a6c4, added this page and was pushed.
 
 ## Plain-English result
 
-We looked at 8 candidate cuts to the text that Claude Code loads at the start of a session. Each cut was checked by
+We looked at 6 candidate cuts (C1 to C6) to the text that Claude Code loads at the start of a session. Each cut was checked by
 independent verifiers. Every candidate was refuted or left unproven, so the survivor list is empty and **no files
-were changed**. The before and after numbers are the same because nothing changed. The biggest start loads come
-from the Anthropic harness (built-in tool schemas and the base prompt), and we cannot cut those from our repos.
+were changed**. No files changed, so no edit-driven change is expected. The re-measured numbers differ slightly (section 4). The biggest start loads come
+from the Anthropic harness (built-in tool schemas and the base prompt), and we did not cut them (whether repo settings can remove them is untested).
 
 ## 1. Ranked table
 
@@ -22,8 +22,8 @@ is in the startload results file the brief names; this pass did not re-read ever
 | 2 | Floor: irreducible system prompt + base | 3,520 tok | every session | Not ours | run 03 | Not ours |
 | 3 | Task + Workflow tools in GithubMaster (Task includes its 11-agent list); subset of row 1 | +11,395 tok | GithubMaster sessions | Not ours (harness schemas) | run 07 minus run 31 | Not ours; not a removal target here |
 | 4 | Assay tools + skills residual (default set, derived) | 22,612 tok | every assay session | Not ours (harness) | run 15 minus floor minus CLAUDE.md minus hooks minus MCP residual | Not ours |
-| 5 | Skill tool + listing, 47 skills | 1,906 tok | sessions with Skill tool (assay; not GithubMaster or brain) | Tool: not ours. Listing size: ours | run 01 minus run 05 | Not ours for the tool |
-| 6 | User settings and plugins (29 plugin skills, commands, agents) | 5,294 tok in empty dir; 0 in GithubMaster | sessions where user settings enable plugins | Ours | run 01 minus run 06; run 11 = run 07 | C4 refuted (3 of 3) |
+| 5 | Skill tool + listing, 47 skills | 1,906 tok | sessions with Skill tool (assay; not GithubMaster or brain) (disputed: GithubMaster settings deny Skill, but transcripts show Skill calls from /home/user sessions and none from assay) | Tool: not ours. Listing size: ours | run 01 minus run 05 | Not ours for the tool |
+| 6 | User settings and plugins (29 more skills, 47 vs 18; plus commands, agents) | 5,294 tok in empty dir; 0 in GithubMaster | sessions where user settings enable plugins (both caveman plugins are disabled in /root/.claude/settings.json now, so the source of the 29 is not pinned down) | Ours | run 01 minus run 06; run 11 = run 07 | C4 refuted (3 of 3) |
 | 7 | Brain start hooks (all SessionStart and UserPromptSubmit) | +3,705 tok measured; hook bytes 6,715 (or 8,967 if fractal.py is live) | every brain session | Ours | run 13 minus run 14; hookbytes | C2 refuted (3 of 3); C3 refuted (2 of 3, 1 did not refute) |
 | 8 | GithubMaster start hooks | +1,812 tok | every GithubMaster session | Ours | run 09 minus run 23 | Not picked (graph_map known-good) |
 | 9 | Assay start hooks (session_guard --start, 2,531 B) | +1,042 tok | every assay session | Ours | run 15 minus run 16 | Keep |
@@ -33,17 +33,18 @@ is in the startload results file the brief names; this pass did not re-read ever
 | 13 | Assay MCP residual (server failed; Windows path) | +235 tok | assay sessions | Ours (unexplained) | run 15 minus run 17 | Not picked; fix or drop .mcp.json separately |
 | 14 | SubagentStart hook, brain subagent_start.py | 4,275 B per subagent (about 1,630 tok, estimate) | every subagent start | Ours | runhooks / hookbytes | C1 refuted (2 of 3, 1 cost-only non-refutation) |
 | 15 | SubagentStart hook, GithubMaster subagent_start.py | 3,313 B per subagent (about 1,264 tok, estimate) | every subagent start | Ours | runhooks | C1 (same entry; see section 2) |
-| 16 | GithubMaster project skills (copy only; 0 in real sessions) | +2,270 tok | 0 today | Ours | run 28 minus run 25 | Not loaded today |
-| 17 | Sure-quality preset (GithubMaster and brain preset.txt) | cost measured per run, not start tokens; sonnet $0.32 vs lean-long $0.28 | every session in both repos | Ours | loadout/presets/use/sure-quality.json; preset.txt | C6 refuted (3 of 3) |
-| 18 | Brain cave_hook SessionStart (micro rules) | 479 B JSON envelope, 396 B injected text (about 90-183 tok, estimate) | every brain start | Ours | runhooks; cave.json | C3 refuted (2 of 3, 1 did not refute) |
+| 16 | GithubMaster project skills (measured in a copy) | +2,270 tok | project skill names are listed in real GithubMaster sessions (32 of 37 transcripts at a later check); bodies load on invocation | Ours | run 28 minus run 25 | Listed in real sessions |
+| 17 | Sure-quality preset (GithubMaster and brain preset.txt) | cost measured per run, not start tokens; candidate's single-run figures $0.32 vs $0.28; exams.txt sonnet means $0.53 (n=9) vs $0.62 (n=112) | every session in both repos | Ours | loadout/presets/use/sure-quality.json; preset.txt | C6 refuted (3 of 3) |
+| 18 | Brain cave_hook SessionStart (micro rules) | 479 B JSON envelope, 396 B injected text (about 151-183 tok at 2.62 B/token, estimate; the hook docstring guesses 90) | every brain start except resume | Ours | runhooks; cave.json | C3 refuted (2 of 3, 1 did not refute) |
 | 19 | Compaction hooks | brain 678+646+153 B; GithubMaster 787+646 B per compaction | per compaction | Ours | runner | Keep |
 | 20 | Fractal-memory hooks (not wired in active settings) | 0 now; 622 tok plus 80 per matching prompt if wired | none | Ours | fractal-memory README; archived settings | Not active |
 
 Per-session totals (from the brief, measured with haiku): GithubMaster 20,719 (run 07); brain 13,866 (run 13);
 assay 27,858 (run 15); empty dir 26,152 (run 25).
 
-Repeat cost: start text is re-read on each cached turn. Example from the brief: about 2,397 start tokens times 30
-turns is about 72k cached reads for a brain session (estimate).
+Repeat cost: start text is re-read on each cached turn. Using the measured brain start of 13,866 tokens times 30
+turns gives up to about 416k reads if every turn re-reads the full start (estimate). The brief's 2,397 x 30 = 72k
+example has no source in this folder and does not match the measured start.
 
 ## 2. What was cut, and why (verifier votes)
 
@@ -52,12 +53,12 @@ are the brief's REJECTED list. The votes below count those verifier results.
 
 | Candidate | Votes | Why it was not cut |
 |---|---|---|
-| C1: SubagentStart hook (subagent_start.py) | 2 refuted, 1 could not refute on cost alone | Only mechanism that gives subagents the house rules and card index. The live probe in benchGHM depends on it. A saved-bytes figure (about 1.2k to 1.6k tokens, estimate) was weighed against a correlational cost-per-right signal that favors keeping it (piece-costs README: 0.42 with vs 0.54 without). Removing the entry is reverted by the subagents.base install. The measured brain envelope was 4,265 to 4,307 B, not 4,275 B. |
-| C2: Brain SessionStart session_guard --start | 3 refuted | The 5,908 B output is three parts: house rules (about 570 to 780 B), README (about 2.2 KB), and the newest handoff (about 3.1 KB). Removing the entry drops the handoff and README delivery. The handoff is 9 days old and state_packet only offers handoffs under 7 days, so this hook is the only path that delivers it. The candidate did not count this. |
+| C1: SubagentStart hook (subagent_start.py) | 2 refuted, 1 could not refute on cost alone | Only hook that gives generic subagents the house rules and card index; workflow prompts (RULES string) and agent bodies carry their own rules. The live probe in benchGHM depends on it. A saved-bytes figure (about 1.2k to 1.6k tokens, estimate) was weighed against a correlational cost-per-right signal that favors keeping it (piece-costs README: 0.42 with vs 0.54 without). Removing the entry is reverted by the subagents.base install. The measured brain envelope was 4,265 to 4,307 B, not 4,275 B. |
+| C2: Brain SessionStart session_guard --start | 3 refuted | The 5,908 B output is three parts: house rules (about 570 to 780 B), README (about 2.2 KB), and the newest handoff (about 3.1 KB). Removing the entry drops the handoff and README delivery. The handoff is 9 days old by filename. state_packet offers handoffs under 7 days, but tests file mtime, not the filename date (disputed: it may also offer this handoff on a fresh checkout), so this hook may not be the only path. The candidate did not count this. |
 | C3: Brain SessionStart cave_hook --start (micro) | 2 refuted, 1 did not refute | Measured 479 B envelope (396 B text). The UserPromptSubmit entry emits nothing (modes = micro). Commit e463d513 records Max's explicit choice ("I choose A"), so removal reverses a decision. The benefit is unmeasured. The 183-token figure is an estimate. |
 | C4: Two GithubMaster plugins on (tokeneconomizer, token-optimizer) | 3 refuted | The two plugins are not installed in this container, so they load nothing here (speed-waves.md row 29; installed_plugins.json lists only caveman). The 0/10 quality result is one run's checks in a time window that also fails arms with no plugin. The late check (phase 2) was RIGHT 9 of 9. Setting the switch to false is the safe form, because deleting the key lets the installer re-add it. |
-| C5: GithubMaster graphify MCP server | 1 refuted, 1 could not refute | The live entry is in /root/.claude.json (not /home/user/.claude.json as the candidate said). Zero graphify MCP tool calls in 28 transcripts. Breakage check passes (graphify.nomcp selftest OK). Cost is split: sonnet -22% (b3-nomcp, n=5) but FINDINGS.md lesson 3 shows +3% neutral; haiku shows no saving. The safe path is the graphify.nomcp kit. |
-| C6: Sure-quality preset in GithubMaster and brain | 3 refuted | Cost gap is 0% on the largest matched sonnet exam (headroom, $0.138 vs $0.139 per right) and about +27% on a 6-session exam. The candidate's own numbers ($0.32 vs $0.28; "15 runs all RIGHT") did not reproduce: exams.txt has 13 sure-quality rows, 3 of them 0/1 right. Max's 2026-11-29 ruling made it the default for quality. Reverting needs Max's sign-off. |
+| C5: GithubMaster graphify MCP server | 1 refuted, 1 could not refute | The live entry is in /root/.claude.json (not /home/user/.claude.json as the candidate said). Zero graphify MCP tool calls in 28 transcripts (at the time of the run; later same-day transcripts hold 31 calls in 11 files, so recheck). Breakage check passes (graphify.nomcp selftest OK). Cost is split: sonnet -22% on the median (b3-nomcp, n=5; mean -7%, 4 of 5 pairs cheaper, so not established) but FINDINGS.md lesson 3 shows +3% neutral (a different haiku recall test); haiku shows no cost saving. The safe path is the graphify.nomcp kit. |
+| C6: Sure-quality preset in GithubMaster and brain | 3 refuted | Cost gap does not reproduce as one figure from exams.txt (sonnet, per right): headroom -2% ($0.825 vs $0.842, n=2 vs 8), wide-exam +21% ($0.565 vs $0.467, n=3 vs 31). The earlier 0% and +27% figures were not found. The candidate's own numbers ($0.32 vs $0.28; "15 runs all RIGHT") did not reproduce: exams.txt has 13 sure-quality rows, 3 of them 0/1 right. Max's 2026-11-29 ruling made it the default for quality. Reverting needs Max's sign-off. |
 
 ## 3. What was kept, and why
 
@@ -66,12 +67,13 @@ Everything in the table is kept. The reasons are the verifier reasons above, plu
 - Brain CLAUDE.md, assay CLAUDE.md: required files.
 - Assay session_guard --start (2,531 B): rated Keep in the brief.
 - Compaction hooks: Keep in the brief.
-- Harness rows (1 to 5): not ours, so not cut from our repos.
+- Harness rows (1 to 5): not ours; repo settings already deny some harness tools by name, but the token effect is untested.
 
 ## 4. Before and after numbers
 
-No files changed, so before and after are the same state. Both were measured in this pass with
-`claude -p "say ok" --model haiku --output-format json`, run one at a time, in the same folders as the brief.
+No files changed, so the repo state is the same. Both after numbers were measured in this pass with
+`claude -p "say ok" --model haiku --output-format json`, run one at a time. The brief's start-load sweep (ranked table)
+used startload/runner.py: prompt "Reply with the single word OK.", stream-json, --max-turns 1, first assistant message.
 
 | Folder | Brief value (before) | This pass, cache state now (after) | Input-side total | Cost | Source |
 |---|---|---|---|---|---|
@@ -104,7 +106,7 @@ not as a cut.
    fits the +3,705 tok delta better. Still unresolved; treat as likely live.
 2. The 2.62 bytes/token calibration has no source file found by the C1 reviewer. Token figures from bytes stay
    estimates.
-3. Graphify MCP: sonnet -22% (b3-nomcp) vs lesson 3 +3%. Needs a paired run with at least 6 runs per arm.
+3. Graphify MCP: sonnet -22% median, -7% mean (b3-nomcp) vs lesson 3 +3% (different test). Needs a paired run with at least 6 runs per arm.
 4. Sure-quality: piece-level start-load cost is unmeasured; the removal's saving is a guess until it is.
 5. Plugins in GithubMaster: not installed in this container, so their start cost here is 0. On Max's PC this is
    unmeasured.
@@ -121,6 +123,6 @@ not as a cut.
 
 ## Method notes
 
-- One claude -p at a time; prompt "say ok"; model claude-haiku-5-5 (`--model haiku`).
-- No file edits, no commits, no pushes in this pass.
+- One claude -p at a time; model claude-haiku-5-5 (`--model haiku`). Section 4 after runs: prompt "say ok", json output. The ranked table came from startload/runner.py (see section 4).
+- No file edits, no commits, no pushes by this pass (the page was committed later as f317a6c4).
 - Verifier results are the brief's REJECTED list; this pass did not re-run the verifiers' own tests.

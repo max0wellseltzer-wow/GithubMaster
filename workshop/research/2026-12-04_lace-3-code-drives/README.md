@@ -31,17 +31,22 @@ files), the model only has to think once.
 | task2-inventory | agentic | 3 | 3/3 | 124,869 | 8 | 0.0045 | 0.0045 |
 | task2-inventory | driver | 3 | 3/3 | 9,326 | 2 | 0.0012 | 0.0012 |
 
-The agentic runs used 47 tool calls (19 Bash, 19 Read, 9 Edit) with no refusals, so they did not pay for blocked
-calls. Driver task2 needed its one retry in the median run.
+The agentic runs used 47 tool calls (19 Bash, 19 Read, 9 Edit). Two Bash calls (2 of 47, both in task1-cart
+runs) were refused by the harness ("A variable in this command can't be checked before it runs"), so the agentic arm
+paid for two blocked round trips. Driver task2 needed its one retry in all three runs.
 
 ## What it says
 
-- **Same correctness at 4 to 8 times less money and 13 to 26 times fewer tokens.** Most of the agentic tokens are
-  cache reads of a start load (tool schemas, system prompt) that the driver never loads: `--tools ""` and the empty
-  folder remove it.
-- **The saving comes from doing the finding in code**, not from a smaller model or a better prompt: both arms used
-  haiku, and the driver's prompt is plain.
-- This is the strongest result of the day's lace work. The start-load audit (`../2026-12-04_lace-1-start-load`) found
+- **Same correctness at about 4 to 8 times less money (task2 is 3.8x) and 13 to 26 times fewer tokens.** Most of the agentic tokens are
+  cache reads of a start load (tool schemas, system prompt) that the driver mostly avoids: `--tools ""`, the other switches and the empty
+  folder remove most of it. A system prompt still remains (the "say ok" floor below is 7,784 tokens, above the driver's
+  4,670 median on task1; not reconciled).
+- **Most of the saving comes from removing the start load, not from doing the finding in code** (see the lean arm
+  below). Fewer round trips are the smaller share. Both arms used haiku. The driver's prompt differs from the agentic
+  one (it carries the failure text and sources), and that was not controlled.
+- This holds only for small fixtures where the imports reach the cause. `../2026-12-04_lace-4-driver-limits` found
+  the driver right in 0 of 9 runs when the cause lies outside the imported files, and lean sessions the robust
+  option. The start-load audit (`../2026-12-04_lace-1-start-load`) found
   none of our own start pieces safe to cut, and filed the built-in tool list as "not ours". The next section shows
   that the tool list can be cut per run (`--tools`), and that it is about half of this gap.
 
@@ -59,8 +64,8 @@ commands and no settings sources (`drive.py --arms lean`). Same prompt, same fix
 | task2-inventory | lean | 3/3 | 38,266 | 6 | 0.0019 |
 | task2-inventory | driver | 3/3 | 9,326 | 2 | 0.0012 |
 
-- **The start load is the bigger part of the gap.** Lean makes the same number of calls as agentic, yet costs about
-  half: 62% (task1) and 79% (task2) of the agentic-to-driver gap goes with the start load. The rest is round trips.
+- **The start load is the bigger part of the gap.** Lean makes the same or fewer calls than agentic (median 10 vs 10 on task1, 6 vs 8 on task2), yet costs about
+  half: 62% (task1) and 79% (task2) of the agentic-to-driver gap goes with the start load, by cost (by tokens: 64% and 75%). The rest is round trips.
 - **Nearly all of that start load is the built-in tool list.** Context at the first call, from a "say ok" run in an
   empty folder, one switch at a time (haiku):
   - default: 26,120 tokens
@@ -71,8 +76,8 @@ commands and no settings sources (`drive.py --arms lean`). Same prompt, same fix
   - all four switches: 7,784
 
   The fixture sessions started at 22,680 (agentic) vs 7,836 (lean).
-- This confirms what the repo already found, from a different direction: `workshop/vaults/wayfinder/first-whole-preset/22-lean-max.md`
-  (the tool cut, `tools.lean`, inside lean-max, then lean-winners at -38% $ on the long task). It is not a new lever.
+- This confirms what the repo already found, from a different direction: `workshop/vaults/wayfinder/first-whole-preset/15-what-the-prefix-costs.md`
+  (`tools.lean` took a bare start from 32,998 to 16,027 tokens and carried most of lean-long's saving). It is not a new lever.
   What is new is the split: on a small bug fix, the tool cut alone is about half the bill, and removing the session
   takes most of the other half.
 
