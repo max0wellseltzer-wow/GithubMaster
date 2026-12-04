@@ -3,7 +3,7 @@
     python <GithubMaster>/loadout/kits/shrink/caveman/caveman.steps/install.py <repo>
     python install.py --selftest
 
-Copies steps_line.py to .claude/hooks/ and adds a UserPromptSubmit and a SessionStart hook; steps_line.py's docstring says which
+Copies steps_line.py and kits/hookkit.py to .claude/hooks/ and adds a UserPromptSubmit and a SessionStart hook; steps_line.py's docstring says which
 prompts count. Why (2026-11-29): caveman, the Concise style and a lean preset all said "short", and a person
 asking "how do I save it" four times got file paths, never the clicks. nearest: caveman.gate (a terse line on a
 question); delta: the opposite line, on instructions only, so a terse workspace still answers "how" in full.
@@ -33,6 +33,7 @@ def install(repo: Path) -> Path:
     hooks = repo / ".claude" / "hooks"
     hooks.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "steps_line.py", hooks / "steps_line.py")
+    settings_merge.place(G / "kits", repo, "hookkit.py")       # steps_line reads the prompt through it
     settings_merge.merge(repo, {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": HOOK}]}],
                                 "SessionStart": [{"hooks": [{"type": "command", "command": HOOK + " --start"}]}]})
     return hooks / "steps_line.py"

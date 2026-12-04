@@ -22,6 +22,11 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
+import hookkit as kit  # noqa: E402   a task notice or a helper's report naming "steps" is no person asking how
 
 HOW = re.compile(r"\bhow (do|can|could|would|should|did|does) (i|we|you|it|this)\b|\bhow to\b|\bshow me how\b|"
                  r"\bwhere (do|would|should|can)? ?(i|we) (actually )?(go|click|find|put|type|paste)\b|"
@@ -43,7 +48,7 @@ def line(prompt: str) -> str:
 
 def answer(given: dict, start: bool = False) -> str:
     off = (os.environ.get("GHM_STEPS") or "").strip().lower() == "off"
-    said = ("" if off else YOURS) if start else line(str(given.get("prompt") or ""))
+    said = ("" if off else YOURS) if start else line(kit.from_person(str(given.get("prompt") or "")))
     event = "SessionStart" if start else "UserPromptSubmit"
     return json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": said}}) if said else ""
 
@@ -64,6 +69,8 @@ def selftest() -> int:
     out = answer({"prompt": "how do I save it?"})
     bad += ["not UserPromptSubmit json"] * (json.loads(out)["hookSpecificOutput"]["hookEventName"] != "UserPromptSubmit")
     bad += ["a quiet prompt printed something"] * bool(answer({"prompt": "yes"}))
+    bad += ["a helper's report read as a person asking how"] * bool(answer({"prompt": "<agent-message from=\"a\">\ngive me the steps\n</agent-message>"}))
+    bad += ["a task notice read as a person asking how"] * bool(answer({"prompt": "[SYSTEM NOTIFICATION - NOT USER INPUT]\nhow do I save it?"}))
     bad += ["the line is over 60 words"] * (len(STEPS.split()) > 60 or len(YOURS.split()) > 60)
     start = json.loads(answer({}, start=True))["hookSpecificOutput"]
     bad += ["start does not mark what only the person can do"] * ("YOUR TURN" not in start["additionalContext"]
