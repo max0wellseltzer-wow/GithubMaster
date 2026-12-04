@@ -58,5 +58,9 @@ and arm, divided by runs (a run = rows sharing a start minute). No session start
 
 ## Not checked
 
+- **The default has changed since these runs.** On master of 2026-12-04, sure-quality (and its twin lean-long) carry
+  about 22 more pieces than the 18 these rows ran with (memory.*, claims.*, review.diff, deep.check, caveman.steps and
+  others). Every number above is for the 2026-11-30 preset, not today's.
+
 - Haiku list prices in the bench (column looks low).
 - One run per cell in several rows: weak evidence.
