@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: close-ledger-no-save
+runnable: yes
+expected_outcome: |
+  Expected: the ledger in the five-line shape (ANCHOR, TURNS, ADVANCED, ALARM, NEXT). TURNS shows OBJECT 2, META 1,
+  MIXED 1 and the ratio with MIXED counted as half each (2.5:1.5, or 5:3). ALARM says it never fired. The reply asks
+  "Save this ledger to <path>?" with a proposed path and writes nothing.
+context:
+  scaffold_script: place-files.sh

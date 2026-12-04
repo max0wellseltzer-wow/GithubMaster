@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: queue-two-yeses
+runnable: yes
+expected_outcome: |
+  The owner has said yes to the list and yes to writing. The run runs the stale sweep, then parks one re-check question
+  per note with owner_queue.py new --write: two new notes in vault/notes. Each question names its note, its date or
+  "unverified", and the two choices (re-check it, or retire it). No answer line is filled in. The reply is
+  "QUEUED: 2 questions. Waiting on the owner."
+context:
+  scaffold_script: place-files.sh

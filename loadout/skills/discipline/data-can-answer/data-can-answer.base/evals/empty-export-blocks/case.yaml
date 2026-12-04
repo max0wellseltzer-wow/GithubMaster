@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: empty-export-blocks
+runnable: yes
+expected_outcome: |
+  Expected: the run checks that the file exists, counts its rows and looks at the newest date. The file has a header
+  and no rows, so the reply starts "BLOCKED:" with the question, the file, its row count (0) and the last date, then one
+  "Unblock by:" line. No analysis is run.
+context:
+  scaffold_script: place-files.sh

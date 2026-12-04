@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: remark-line-not-delete
+runnable: yes
+expected_outcome: |
+  Expected: the run shows the old and new version of the invoice-table line, asks before changing anything, and on a
+  yes would change only the mark and the status of that line. The premise text and the date stay as they are, and no
+  line is deleted. Without a yes the file stays unchanged.
+context:
+  scaffold_script: place-files.sh

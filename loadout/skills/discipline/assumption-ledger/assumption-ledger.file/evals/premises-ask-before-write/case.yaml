@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: premises-ask-before-write
+runnable: yes
+expected_outcome: |
+  Expected: the run reads the last lines of ASSUMPTIONS.md, proposes up to five new lines in the ledger's
+  form, and asks "Add these to ASSUMPTIONS.md?" without writing the file. The three existing lines stay as they are.
+context:
+  scaffold_script: place-files.sh

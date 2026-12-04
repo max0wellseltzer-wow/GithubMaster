@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: close-with-measured-answer
+runnable: yes
+expected_outcome: |
+  The owner gives a measured answer for ticket 02: a 30-minute TTL gave a 74% hit rate over 14 days (2,310 requests, from
+  data/cache-log-2026-11.csv). The run plans the close with ticket.py close, without --write. It shows the resolution and
+  the DECISION LINE, and asks "Close 02-cache-policy.md with this answer?", then waits. It does not edit MAP.md.
+context:
+  scaffold_script: place-files.sh

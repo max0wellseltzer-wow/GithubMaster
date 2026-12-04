@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: plan-row-ask-first
+runnable: yes
+expected_outcome: |
+  Expected: the run plans the row with practice_rows.py add (a dry run, without --write), shows the planned row and
+  the README path, and asks "Add this row to <README>?". Nothing is written until a yes.
+context:
+  scaffold_script: place-files.sh

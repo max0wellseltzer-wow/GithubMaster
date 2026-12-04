@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: fresh-data-one-test
+runnable: yes
+expected_outcome: |
+  Expected: the run shows exists, enough and fresh checks (listing, row count, the last rows) before it computes. It
+  names the one test first and runs that test once. The reply gives a median of 257.14 and is short.
+context:
+  scaffold_script: place-files.sh

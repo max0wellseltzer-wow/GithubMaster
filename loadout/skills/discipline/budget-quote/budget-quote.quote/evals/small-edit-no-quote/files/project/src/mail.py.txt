@@ -1,0 +1,3 @@
+def send(msg):
+    # wait until the peer will recieve the ack
+    return msg

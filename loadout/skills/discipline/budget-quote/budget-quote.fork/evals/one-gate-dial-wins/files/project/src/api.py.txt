@@ -1,0 +1,4 @@
+from src.utils import fmt_time
+
+def label(t):
+    return fmt_time(t)
