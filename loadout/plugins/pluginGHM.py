@@ -4,6 +4,8 @@
     python loadout/plugins/pluginGHM.py check [plugin]    write nothing; exit 1 if build would change a file
     python loadout/plugins/pluginGHM.py export <plugin> <folder>   a standalone copy for the public directory
     python loadout/plugins/pluginGHM.py from-stack <stack> [--name <plugin>] [--plan]   a stack as a plugin
+    python loadout/plugins/pluginGHM.py smoke [plugin] [--export] [--native]   every hook run as a plugin runs it, against
+               a sandbox repo; --export: from a fresh public copy of each; --native: with the C++ program built first
     python loadout/plugins/pluginGHM.py --selftest
 
 A plugin is `loadout/plugins/<plugin>/pieces.txt` (one piece per line, as a stack names it) plus its optional
@@ -28,6 +30,13 @@ it made itself.
 Because every plugin's root is this repo, Claude Code also loads what sits at the repo root in a plugin's default
 places (a server in .mcp.json, agents/, commands/, skills/ and the rest of AUTOLOADED) into every plugin, whatever
 its entry says. `build` and `check` refuse while any is there.
+
+`smoke` runs each built hook's own command the way Claude Code runs a plugin's: CLAUDE_PLUGIN_ROOT is this repo,
+CLAUDE_PROJECT_DIR a fresh sandbox repo, HOME a fresh folder, one plain event of its kind on stdin. A hook fails
+when it raises, exits other than 0 or 2, or writes a file under loadout/ or in this repo's git folder: a plugin's
+hook must keep to the session's repo. A selftest runs where the script lies, so it cannot see that; smoke can
+(on 2026-12-04 it caught shutdown_stub writing its stub into GithubMaster's git folder). Another git command run in
+this repo at the same time can be counted as a hook's write: run it again before believing one.
 """
 
 from __future__ import annotations
@@ -41,6 +50,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -541,6 +551,9 @@ def main(argv: list) -> int:
         rest = argv[2:]
         name = rest[rest.index("--name") + 1] if "--name" in rest[:-1] else None
         return from_stack(argv[1], name, plan="--plan" in rest)
+    if argv[:1] == ["smoke"]:
+        named = [a for a in argv[1:] if not a.startswith("--")]
+        return smoke(named[0] if named else None, exported="--export" in argv, native="--native" in argv)
     if argv[:1] not in (["build"], ["check"]):
         print(__doc__)
         return 2
@@ -582,6 +595,183 @@ def selftest_roots() -> list:
     finally:
         shutil.rmtree(top, ignore_errors=True)
     bad += [f"this repo's root would load into every plugin: {root_loads(ROOT)}"] * bool(root_loads(ROOT))
+    return bad
+
+
+SMOKE_EVENTS = {
+    "SessionStart": {"source": "startup"}, "UserPromptSubmit": {"prompt": "how do I add a test to this repo"},
+    "PreToolUse": {"tool_name": "Bash", "tool_input": {"command": "ls -la"}},
+    "PostToolUse": {"tool_name": "Bash", "tool_input": {"command": "ls -la"},
+                    "tool_response": {"stdout": "a\nb", "stderr": "", "interrupted": False}},
+    "PostToolUseFailure": {"tool_name": "Bash", "tool_input": {"command": "false"}, "error": "Exit code 1"},
+    "Stop": {"stop_hook_active": False}, "PreCompact": {"trigger": "auto"}, "SessionEnd": {"reason": "exit"},
+    "SubagentStart": {"agent_type": "Explore"}, "PreModelSwitch": {"model": "haiku"}}
+
+
+def smoke_tools(repo: Path) -> dict:
+    """One real call of each tool a matcher names: {tool: (tool_input, tool_response)}, on files in `repo`."""
+    a, b = str(repo / "a.py"), str(repo / "b.py")
+    edit = ({"file_path": a, "old_string": "x = 1", "new_string": "x = 2"}, {"filePath": a, "structuredPatch": []})
+    return {"Bash": ({"command": "ls -la"}, {"stdout": "a.py", "stderr": "", "interrupted": False}),
+            "PowerShell": ({"command": "Get-ChildItem"}, {"stdout": "a.py", "stderr": "", "interrupted": False}),
+            "Edit": edit, "MultiEdit": ({"file_path": a, "edits": [edit[0]]}, edit[1]),
+            "Write": ({"file_path": b, "content": "y = 2\n"}, {"type": "create", "filePath": b}),
+            "NotebookEdit": ({"notebook_path": str(repo / "n.ipynb"), "new_source": "1"}, {}),
+            "Read": ({"file_path": a}, {"type": "text", "file": {"filePath": a, "content": "x = 1\n"}}),
+            "Glob": ({"pattern": "*.py"}, {"filenames": [a], "numFiles": 1}),
+            "Grep": ({"pattern": "x"}, {"filenames": [a], "numFiles": 1})}
+
+
+def smoke_events(event: str, matcher: str | None, repo: Path) -> list:
+    """The events one hook group is run with: for a tool event, one per tool its matcher names (Bash with none);
+    for SessionStart, the first source its matcher names."""
+    base = SMOKE_EVENTS.get(event, {})
+    names = [m for m in re.split(r"\|", matcher or "") if m]
+    if event in ("PreToolUse", "PostToolUse", "PostToolUseFailure"):
+        tools = smoke_tools(repo)
+        out = []
+        for tool in [n for n in names if n in tools] or ["Bash"]:
+            given, answer = tools[tool]
+            ev = {**base, "tool_name": tool, "tool_input": given}
+            ev.update({"tool_response": answer} if event == "PostToolUse" else {})
+            out.append(ev)
+        return out
+    if event == "SessionStart" and names:
+        return [{**base, "source": names[0]}]
+    return [base]
+
+
+def spoke_wrong(event: str, out: str) -> str:
+    """What is wrong with a hook's stdout as Claude Code reads it, or "": JSON that does not parse is dropped
+    without a word, and a hookSpecificOutput naming another event is refused."""
+    text = out.strip()
+    if not text.startswith("{"):
+        return ""
+    try:
+        said = json.loads(text)
+    except ValueError:
+        return "stdout starts like JSON and does not parse: " + text[:80]
+    named = (said.get("hookSpecificOutput") or {}).get("hookEventName") if isinstance(said, dict) else None
+    return f"hookSpecificOutput names {named}, not {event}" if named and named != event else ""
+
+
+SLOW = 1.0         # seconds: a hook this slow is named; it is paid on every event it runs on
+
+
+def smoke_hooks(plugin: str, hooks: dict, say=print, root: Path | None = None, native: bool = False) -> list:
+    """Run one plugin's hooks as Claude Code runs them, against a sandbox repo. Returns what went wrong.
+    `root`: an exported copy to run them from (its every file watched), in place of this repo. `native`: with the
+    C++ program built first, as run.sh --check builds it at a session's start, so its hooks run native."""
+    def stamps(root: Path) -> dict:
+        return {p: p.stat().st_mtime for p in root.rglob("*") if p.is_file()} if root.is_dir() else {}
+
+    git_dir = Path(subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True,
+                                  text=True).stdout.strip() or ROOT / ".git")
+    top = Path(tempfile.mkdtemp(prefix=f"smoke-{plugin}-"))
+    repo, home, problems = top / "repo", top / "home", []
+    try:
+        home.mkdir()
+        repo.mkdir()
+        (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
+        for step in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "first"]):
+            subprocess.run(["git", "-c", "user.name=smoke", "-c", "user.email=smoke@example.invalid", *step], cwd=repo,
+                           capture_output=True)
+        transcript = repo / ".git" / "smoke.jsonl"
+        transcript.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": "hi"}}) + "\n",
+                              encoding="utf-8")
+        watched = [Path(root)] if root else [LOADOUT, git_dir]
+        before, started = {k: v for w in watched for k, v in stamps(w).items()}, time.time() - 1
+        env = {**os.environ, "CLAUDE_PLUGIN_ROOT": str(root or ROOT), "CLAUDE_PROJECT_DIR": str(repo), "HOME": str(home),
+               "USERPROFILE": str(home), "GHM_NATIVE": "1" if native else "0", "CLAUDE_PLUGIN_DATA": str(top / "data")}
+        if native:
+            run_sh = Path(root or ROOT) / "loadout" / "plugins" / "run.sh"
+            subprocess.run(["sh", str(run_sh), "--check"], cwd=repo, env=env, capture_output=True, timeout=60)
+            for _ in range(240):        # the build runs in the background, as at a real start
+                if (top / "data" / "native" / "current").is_file():
+                    break
+                time.sleep(0.5)
+            using = subprocess.run(["sh", str(run_sh), "--native"], cwd=repo, env=env, capture_output=True,
+                                   text=True).stdout.strip()
+            if not using:
+                return [f"{plugin}: the native program was not built in 2 minutes; nothing run"]
+            say(f"  native  {using[:150]}")
+        for event, groups in hooks.items():
+            for group in groups:
+                for hook in group.get("hooks", []):
+                    for given in smoke_events(event, group.get("matcher"), repo):
+                        ev = {"session_id": "smoke", "cwd": str(repo), "hook_event_name": event,
+                              "transcript_path": str(transcript), **given}
+                        began = time.time()
+                        run = subprocess.run(["bash", "-c", hook["command"]], input=json.dumps(ev), cwd=repo,
+                                             env=env, capture_output=True, text=True, encoding="utf-8",
+                                             errors="replace", timeout=hook.get("timeout", 120))
+                        took = time.time() - began
+                        name = re.findall(r"/([\w.-]+\.(?:py|sh))", hook["command"])
+                        what = f"{plugin} {event} {given.get('tool_name', '')} {name[-1] if name else hook['command'][:60]}"
+                        if "Traceback" in run.stderr or run.returncode not in (0, 2):
+                            last = (run.stderr.strip().splitlines() or [""])[-1][:160]
+                            problems.append(f"{what}: exit {run.returncode} {last}")
+                        wrong = spoke_wrong(event, run.stdout)
+                        problems += [f"{what}: {wrong}"] * bool(wrong)
+                        if took > SLOW:
+                            say(f"  slow    {what}: {took:.1f} s")
+        after = {k: v for w in watched for k, v in stamps(w).items()}
+        problems += [f"{plugin}: a hook wrote {p} in {'the export' if root else 'GithubMaster'}, not in the session's repo"
+                     for p in sorted(after) if p not in before or after[p] > max(before[p], started)][:10]
+    finally:
+        shutil.rmtree(top, ignore_errors=True)
+    say(f"  {'ok' if not problems else 'FAILED':7} {plugin}")
+    return problems
+
+
+def smoke(only: str | None = None, say=print, exported: bool = False, native: bool = False) -> int:
+    """Every built plugin's hooks run as a plugin; with `exported`, from a fresh `export` of each, as the public
+    copy runs them, so a file the export left out shows as a crash."""
+    problems = []
+    for plugin in plugins():
+        built = HERE / plugin / "hooks.json"
+        if only not in (None, plugin) or not built.is_file():
+            continue
+        if not exported:
+            problems += smoke_hooks(plugin, json.loads(built.read_text(encoding="utf-8"))["hooks"], say, native=native)
+            continue
+        dest = Path(tempfile.mkdtemp(prefix=f"export-{plugin}-")) / plugin
+        try:
+            made = export(plugin, dest, say=lambda *_: None)
+            problems += [f"{plugin} export: {m}" for m in made]
+            hooks = json.loads((dest / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+            problems += smoke_hooks(plugin, hooks, say, root=dest, native=native)
+        finally:
+            shutil.rmtree(dest.parent, ignore_errors=True)
+    for item in problems:
+        say("  " + item)
+    say(f"SMOKE FAILED ({len(problems)})" if problems else "SMOKE OK")
+    return 1 if problems else 0
+
+
+def selftest_smoke() -> list:
+    """smoke_hooks sees a hook that raises and one that writes into GithubMaster; a quiet hook passes."""
+    probe = HERE / ".smoke-probe"
+    quiet = {"Stop": [{"hooks": [{"type": "command", "command": f'"{sys.executable}" -c "pass"'}]}]}
+    got = smoke_hooks("t", quiet, say=lambda *_: None)
+    bad = [f"a quiet hook failed: {got}"] * bool(got)
+    loud = {"Stop": [{"hooks": [{"type": "command", "command": f'"{sys.executable}" -c "raise SystemExit(5)"'}]},
+                     {"hooks": [{"type": "command",
+                                 "command": f'"{sys.executable}" -c "open(r\'{probe}\', \'w\')"'}]}]}
+    try:
+        found = " | ".join(smoke_hooks("t", loud, say=lambda *_: None))
+    finally:
+        probe.unlink(missing_ok=True)
+    bad += [f"a hook exiting 5 was not caught: {found}"] * ("exit 5" not in found)
+    bad += [f"a write into loadout/ was not caught: {found}"] * (".smoke-probe in GithubMaster" not in found)
+    bad += ["bad JSON on stdout passed"] * (not spoke_wrong("Stop", '{"decision": '))
+    bad += ["a wrong hookEventName passed"] * (not spoke_wrong("Stop", '{"hookSpecificOutput": {"hookEventName": "PreToolUse"}}'))
+    bad += ["plain text or a right event was refused"] * bool(spoke_wrong("Stop", "hello") or spoke_wrong(
+        "Stop", '{"hookSpecificOutput": {"hookEventName": "Stop"}}'))
+    tools = [e["tool_name"] for e in smoke_events("PreToolUse", "Write|Edit|Nope", Path("/r"))]
+    bad += [f"a matcher's tools were not each sent: {tools}"] * (tools != ["Write", "Edit"])
+    bad += ["a SessionStart matcher's source was not sent"] * (smoke_events("SessionStart", "compact|clear",
+                                                                              Path("/r"))[0]["source"] != "compact")
     return bad
 
 
@@ -673,7 +863,7 @@ def selftest() -> int:
     bad += ["a .claude/hooks path is run"] * (command.count(".claude/hooks/") != 1)
     none, why = take("kits/nothing/here")
     bad += ["a missing piece was kept"] * (none is not None or why != "no such piece")
-    bad += selftest_roots() + selftest_from_stack() + selftest_gone() + selftest_probe()
+    bad += selftest_roots() + selftest_from_stack() + selftest_gone() + selftest_probe() + selftest_smoke()
     deny, why = take("kits/limit/deny/deny.base")
     bad += [f"a piece with deny rules was kept: {why}"] * (deny is not None)
     bad += ["a piece in two plugins passed"] * (shared({"a": ["kits/x/y"], "b": ["kits/x/y --z"]}) == [])

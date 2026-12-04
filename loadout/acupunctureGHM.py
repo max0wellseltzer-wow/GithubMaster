@@ -77,7 +77,7 @@ def extra(path: Path) -> dict:
             said = item["attachment"]
             if str(said.get("type", "")).startswith("hook"):
                 event = str(said.get("hookEvent") or said.get("hookName") or "?").split(":")[0]
-                by_event[event] = by_event.get(event, 0) + usageGHM.hook_said(said)
+                by_event[event] = by_event.get(event, 0) + usageGHM.hook_added(said)
     return {"largest": largest, "reads": reads, "by_event": by_event}
 
 

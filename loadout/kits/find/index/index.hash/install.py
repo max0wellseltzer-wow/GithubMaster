@@ -83,9 +83,7 @@ def small(tool: Path) -> list:
 
 def selftest() -> int:
     bad, clone = [], Path(tempfile.mkdtemp()) / "repo"
-    # core.longpaths: under Windows' temp folder the skill catalogue's eval files pass 260 characters, and the
-    # checkout failed with "Filename too long" (CI windows-latest, 2026-12-04). Other systems ignore the setting.
-    subprocess.run(["git", "-c", "core.longpaths=true", "clone", "-q", "--depth", "1", "--config", "core.longpaths=true",
+    subprocess.run(["git", "clone", "-q", "--depth", "1", "-c", "core.longpaths=true",   # Windows: skill eval files pass 260 chars in a temp dir
                     G.parent.resolve().as_uri(), str(clone)], check=True)
     tool = install(clone)
     install(clone)
