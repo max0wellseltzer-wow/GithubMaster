@@ -517,6 +517,9 @@ Wave 1 is built. Still owed on it:
   haiku RIGHT in 3 of 10 (52 of 80 checks, 3/8 to 8/8). **That is the headroom task for haiku.** Sonnet has no headroom
   on the six or the twelve (the eight was not run on it): a headroom task for sonnet is still owed, and more changes of
   this kind will not make one.
+  Another kind was tried (2026-12-04, `headroom-edge-exam.toml`: six short asks that each name a standard, the grade
+  checking what the standard settles): bare sonnet RIGHT in 3 of 3, 6/6 each. Short asks on one file do not make a
+  sonnet headroom task either; it is still owed.
 
 - 2026-11-28 (wave-3 session, Part A; Max's rulings): card 007's floor is now Max's: "the published warm price is never
   more than 10% above the input side the next request is billed" (the 5% floor above stays as written). `budget_meter.py

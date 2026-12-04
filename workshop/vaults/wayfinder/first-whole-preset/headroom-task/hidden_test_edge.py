@@ -31,7 +31,8 @@ def column_by(text: str, column: str, key: str = "session") -> dict:
 
 
 def sessions_counted(cell: str) -> int:
-    return int(re.match(r"(\d+) session", cell).group(1))
+    """How many sessions a week's or a day's `session` cell says: `2 sessions` in a table; in CSV that or a plain `2`."""
+    return int(re.fullmatch(r"(\d+)( sessions?)?", cell).group(1))
 
 
 def selftest_still_passes() -> None:
