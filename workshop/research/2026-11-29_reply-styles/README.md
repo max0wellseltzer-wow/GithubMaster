@@ -50,7 +50,10 @@ Round 3 is compared with round 2's long rows (same day, about an hour apart).
 2. Hooks that inject caveman rules each turn (cave-ghm) cost more than they save: +22%.
 3. A longer style text (examples, ported rule lists) costs more output, not less (cave-e, cave-f).
 4. The Concise output style already does what caveman was meant to do, and keeps the steps.
-5. Next ideas, not tried: measure with tools on (real sessions, not the reply exam); score must-say per dollar.
+5. Rerun 2026-12-03 as one open session per test (`chain_exam.py --live`; each turn here was a `--resume`, which
+   re-fires start hooks): same verdict, within 3 points an arm. See
+   `workshop/vaults/wayfinder/first-whole-preset/36-one-open-session.md`.
+6. Next ideas, not tried: measure with tools on (real sessions, not the reply exam); score must-say per dollar.
 
 ## 5. Files here
 
@@ -60,6 +63,7 @@ Round 3 is compared with round 2's long rows (same day, about an hour apart).
 | `runs/style-chain.jsonl.gz` | round 1 sessions (marks per turn) |
 | `runs/style-chain3.jsonl.gz` | round 2 sessions, with each reply's text |
 | `runs/style-chain4.jsonl.gz` | round 3 sessions, with each reply's text |
+| `runs/style-chain-live.jsonl.gz` | the 2026-12-03 `--live` rerun (long, ultra, style-max, cave-ghm), with each reply's text |
 
 To rerun one arm: copy `styles/<arm>.md` to `<arm repo>/.claude/output-styles/cave.md`, set `"outputStyle": "Cave"`
 in that repo's `.claude/settings.local.json`, then run chain_exam.py (its docstring has the command).
