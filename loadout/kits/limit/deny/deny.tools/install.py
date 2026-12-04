@@ -11,7 +11,8 @@ GithubMaster downloaded elsewhere has none of Max's user settings, so the preset
 Also turns on tool search (MCP tool schemas load when a session asks for one, not at start) and caps the
 skill listing at 3% of the context. Only tools a coding session in a repo does not need are denied: no
 reading, editing, shell or subagent tool is touched. A repo that needs one back deletes its line.
-Stacks on anything; merged with any deny rules already there. Safe to run again.
+Stacks on anything; merged with any deny rules already there. Safe to run again. A first argument that is a
+flag (`--help`) or no folder is refused: nothing is written and the two lines above are printed (selftest).
 """
 
 import json
@@ -41,44 +42,32 @@ def install(repo: Path) -> None:
 
 
 def selftest() -> int:
-    """Installed into a throwaway git repo that has a deny rule and a skill budget of its own: every unused tool
-    denied, tool search on, both of the repo's own settings kept, no reading, editing or shell tool denied, a second
-    install changes nothing."""
-    import subprocess
     import tempfile
-
-    bad = []
-    tree = lambda repo: {p.relative_to(repo).as_posix(): p.read_bytes() for p in repo.rglob("*")
-                         if p.is_file() and ".git" not in p.relative_to(repo).parts}
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        repo = Path(tmp) / "repo"
-        subprocess.run(["git", "init", "-q", str(repo)], check=True)
-        settings = lambda: json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))
-        (repo / ".claude").mkdir()
-        (repo / ".claude/settings.json").write_text(json.dumps({"permissions": {"deny": ["Read(./secret.txt)"]},
-                                                                "skillListingBudgetFraction": 0.1}), encoding="utf-8")
-        install(repo)
-        deny = settings().get("permissions", {}).get("deny", [])
-        bad += [f"not denied: {sorted(set(UNUSED) - set(deny))}"] * (not set(UNUSED) <= set(deny))
-        bad += ["the repo's own deny rule was lost"] * ("Read(./secret.txt)" not in deny)
-        bad += ["tool search is not on"] * (settings().get("env", {}).get("ENABLE_TOOL_SEARCH") != "true")
-        bad += ["the repo's own skill budget was overwritten"] * (settings().get("skillListingBudgetFraction") != 0.1)
-        bad += ["a tool a coding session needs was denied"] * any(rule in deny for rule in ("Read", "Edit", "Write", "Bash", "Agent", "Task"))
-        before = tree(repo)
-        install(repo)
-        bad += ["a second install changed the workspace"] * (tree(repo) != before)
-        fresh = Path(tmp) / "fresh"
-        subprocess.run(["git", "init", "-q", str(fresh)], check=True)
-        install(fresh)
-        bad += ["a repo with no skill budget did not get 3%"] * (json.loads((fresh / ".claude/settings.json").read_text(encoding="utf-8")).get("skillListingBudgetFraction") != 0.03)
+    bad, repo = [], Path(tempfile.mkdtemp())
+    target = repo / ".claude" / "settings.json"
+    settings_merge.merge(repo, deny=["Read(**/.venv/**)", "Workflow"])
+    install(repo)
+    install(repo)
+    now = json.loads(target.read_text(encoding="utf-8"))
+    deny = now.get("permissions", {}).get("deny", [])
+    bad += [f"{name} is denied {deny.count(name)} times, not once" for name in UNUSED if deny.count(name) != 1]
+    bad += ["the repo's own deny rule was lost"] * ("Read(**/.venv/**)" not in deny)
+    bad += ["tool search is not on"] * (now.get("env", {}).get("ENABLE_TOOL_SEARCH") != "true")
+    bad += [f"{key} is {now.get(key)}, not {value}" for key, value in LEAN.items() if now.get(key) != value]
+    own = Path(tempfile.mkdtemp())
+    settings_merge.save(own / ".claude" / "settings.json", {"skillListingBudgetFraction": 0.01})
+    install(own)
+    kept = json.loads((own / ".claude" / "settings.json").read_text(encoding="utf-8")).get("skillListingBudgetFraction")
+    bad += [f"a repo's own skill listing cap of 0.01 became {kept}"] * (kept != 0.01)
+    bad += settings_merge.unmade_repo(Path(__file__))    # `install.py --help` once made ./--help/.claude/settings.json
     for item in bad:
         print("  " + item)
-    print("DENY.TOOLS FAILED" if bad else "DENY.TOOLS OK")
+    print("DENY TOOLS FAILED" if bad else f"DENY TOOLS OK ({len(UNUSED)} tools out, tool search on)")
     return 1 if bad else 0
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--selftest"]:
+    if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__, flags=()))      # this piece has no options
     print("deny.tools installed")

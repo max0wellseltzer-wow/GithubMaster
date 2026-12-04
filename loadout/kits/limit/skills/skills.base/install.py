@@ -31,7 +31,7 @@ LIBRARY = G.parent / "workshop" / "vendor" / "skill-libraryGHM"
 
 
 def install(repo: Path, skills: list, library: Path = LIBRARY) -> None:
-    repo, library = Path(repo).resolve(), Path(library).resolve()
+    repo, library = settings_merge.repo_folder(repo).resolve(), Path(library).resolve()
     missing = [name for name in skills if not (library / name / "SKILL.md").is_file()]
     if missing:
         raise SystemExit(f"REFUSED: not in {library}: {', '.join(missing)}.")

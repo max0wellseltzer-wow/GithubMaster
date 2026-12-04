@@ -110,8 +110,8 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
-    if len(sys.argv) != 2 or sys.argv[1].startswith("-") or not Path(sys.argv[1]).is_dir():
-        # `install.py --selftest` once made a folder named --selftest and installed into it (2026-11-25)
+    if len(sys.argv) > 2:
         sys.exit("usage: install.py <repo>   (an existing folder), or install.py --selftest")
-    install(Path(sys.argv[1]))
+    # `install.py --selftest` once made a folder named --selftest and installed into it (2026-11-25): refused here
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("rtk.base installed")

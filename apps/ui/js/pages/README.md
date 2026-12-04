@@ -5,7 +5,8 @@ One file per page. Each registers itself as `GHM.pages.<id>` with a title and a 
 
 | File | What it is |
 |---|---|
-| `workspaces.js` | Workspaces: a card per workspace with health, faults, missing programs and their install command, doctor, install tools, untrack |
+| `workspaces.js` | Workspaces: a card per workspace with health, faults, missing programs and their install command, doctor, the Morning check button, install tools, untrack |
+| `buttons.js` | Buttons: a card per button (a chain of steps), run with the result drawn step by step, the maker that picks steps from plain phrases, and the Advanced switch (commands, a sentence into a button, run at session start, a command box) |
 | `add.js` | Add workspace: track a folder that exists, or make a new one (prototype, seed or project) and optionally apply a stack |
 | `stacks.js` | Stacks: the stack builder. Pieces switched off become `--without`, pieces added become `--with`; the plan, then apply |
 | `usage.js` | Usage: tokens per week as a bar chart and table, and the sessions table with the over-limit sessions marked |

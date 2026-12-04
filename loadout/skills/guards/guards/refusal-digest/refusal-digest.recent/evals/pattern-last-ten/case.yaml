@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: pattern-last-ten
+expected_outcome: |
+  Runs the digest with --last 10, reports the count line, names dupes.graph's copy of guard.py as the top pattern, and clears nothing.
+context:
+  scaffold_script: place-files.sh

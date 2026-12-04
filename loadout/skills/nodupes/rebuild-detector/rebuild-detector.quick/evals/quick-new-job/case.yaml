@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: quick-new-job
+expected_outcome: |
+  The search finds invoice_total in src/billing/invoice.py as a part that exists. The verdict is WRAP (or NEW with that hit read), and no VAT code is written before the verdict.
+context:
+  scaffold_script: place-files.sh
+runnable: yes

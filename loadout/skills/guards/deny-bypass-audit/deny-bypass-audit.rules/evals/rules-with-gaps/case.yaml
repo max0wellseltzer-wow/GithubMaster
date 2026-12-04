@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: rules-with-gaps
+expected_outcome: |
+  Runs the rules audit on the repo, reports the rule and gap counts from its output, names escapes by wrapper, and says they are questions, not proven holes.
+context:
+  scaffold_script: place-files.sh
