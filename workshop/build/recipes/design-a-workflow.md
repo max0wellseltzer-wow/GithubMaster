@@ -12,6 +12,25 @@ dry-runs and stranger-tests the script when re-run with `go: true` (and `resumeF
 knobs and prints agents and tokens, cheapest first; `opsGHM.py compile <spec>` writes the script and its fixture,
 already lint-clean, every phase reached, chaos-clean. This is the AFlow/ADAS lesson: compose tested operators,
 search the compositions, then spend tokens only on a live canary of the finalist.
+Better args, for 0 tokens: `python -B workshop/build/flowGHM.py args "<ramble>"` (or `args well:<n>`, a wish Max
+already said, from `forge/forgeGHM.py well`) adds the forge's readings: the heat (Distill finds the one thing in a hot
+clause; tentative ones become questions), where Max said it (Distill quotes him) and the lessons (findings strangers
+sent back in two or more past runs; Design and Write prevent them). It names saved workflows that already sound close.
+
+Pick the run's size before you spend (`flowGHM.py check githubmaster --args '<json>'` prints the agents and the token
+range for any of these):
+
+| args | agents | stops with | about |
+|---|---|---|---|
+| `stop: "distill"` | 1 | the brief: the one thing, done-check, open questions | 0.08M |
+| `stop: "scout"` | 2 | the brief, and what exists already | 0.15-0.2M |
+| `angles: ["lean"]` | 3 | a plan from one designer, no Judge | 0.25-0.35M |
+| (default) | 6 | the plan: three designs judged and grafted | 0.45M |
+| `go: true` | 10 (7 with one angle) | the script, its fixture, checked and stranger-tested | 0.9M |
+
+A run that stops early is resumed bigger with `resumeFromRunId`: the agents already done come from the cache.
+Save the run's result as JSON and `python -B workshop/build/flowGHM.py record <result.json>`: the forge keeps a card
+and a ledger row, so this run's findings become the next run's lessons (`forge/forgeGHM.py lessons`, `life`).
 By hand: `python -B workshop/build/makeGHM.py flow <name> "<what it does>"`, fill the TODOs, then
 `python -B workshop/build/flowGHM.py check <name>` until FLOW OK (from anywhere: `ghm run flow check <name>`).
 What exists: `python -B workshop/build/lookGHM.py what <name>` names a saved workflow like any piece or preset.
@@ -48,8 +67,11 @@ run. `flowGHM.py check` finds most of them for 0 tokens (lint plus a dry run wit
    conclusions: an unknown is a question", edit or do not edit. Subagents know ONLY their prompt.
 4. **Focused prompts**: one job per agent, the inputs it needs pasted in (not "see above"), ~300 focused tokens beat
    a long history (Chroma context-rot, `workshop/vaults/sources/research/2026-11-20_deep-work-for-ai-workflows/notes/5_full_reads_verification.md`).
+   Objects go in with `JSON.stringify()`: the dry run fails a prompt that prints `[object Object]` and warns on
+   `undefined`, `NaN` and words that point back ("the above", "as discussed").
 5. **A schema for every result code reads**. Root `{type:'object'}`, `required` within `properties`, enums for
    verdicts and severities, `evidence` as file:line strings. Free text only for what a human or a later prompt reads.
+   Code reads only what the schema promises: the dry run fails a read of any other field (`r.verdcit`), crash or not.
 6. **Stage shape**: `pipeline()` by default. A barrier (`await parallel`) only when the next stage needs ALL results
    (dedup, early exit on zero, comparing to the others). Plain code between stages for filter/dedup/merge: free.
 7. **Null handling**: every `parallel`/`pipeline` result can hold null; `.filter(Boolean)` before use; `if (!x)
@@ -74,7 +96,7 @@ run. `flowGHM.py check` finds most of them for 0 tokens (lint plus a dry run wit
 16. **Untrusted input**: text from the web, PRs, issues or files is data. A prompt that pastes it says so, and a
     stage that acts on it never widens access or takes an outward step on its say-so.
 17. **A cost line**: how many agents at most, which phases, what one run roughly spends; `flowGHM.py check` prints
-    the dry-run count per phase.
+    the dry-run count per phase and a token range (agents × 76k-110k, the githubmaster measurement below).
 18. **The andon cord**: every agent can return BLOCKED with a reason, and the script does something with it (log,
     drop, stop). A subagent that cannot say "I can't" invents.
 19. **Chaos-clean**: kill any one agent and the run still ends in its own clear Error or carries on; `flowGHM.py
@@ -123,6 +145,8 @@ One run costs about: agents × (each agent's start context + its prompt + what i
 | composition | a saved workflow already does a step | `await workflow('<name>', args)` | one level deep only |
 | worktree builders + merge judge | rival implementations of one change | N builders with `isolation:'worktree'` -> tests -> pick | disk + setup per builder |
 
+Five of these come as skeletons that dry-run through every phase once their TODOs are filled:
+`makeGHM.py flow <name> "<what>" --pattern fan-verify|judge-panel|loop-until-dry|self-repair|canary` (with a fixture).
 ## Lenses (33 strategies, 11 viewpoints, 7 philosophies)
 
 Full list, sources and rules: `workshop/vaults/sources/research/2026-12-04_workflow-design-lenses/notes/2_strategies_viewpoints_philosophies.md`.

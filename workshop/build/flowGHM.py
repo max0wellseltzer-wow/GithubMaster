@@ -6,6 +6,12 @@
                      A saved workflow's <name>.fixture.json ({"args": ..., "stubs": ...}) is used when neither is given,
                      and --selftest makes every fixture reach all its phases: a regression test for orchestration.
     python -B workshop/build/flowGHM.py list                                       the saved workflows: name, phases, what for
+    python -B workshop/build/flowGHM.py args "<ramble>|well:<n>" [--notes ".."] [--go] [--stop distill|scout] [--angles lean,..]
+                     githubmaster's args, from the forge:
+                     the ramble's heat, where Max said a drawn wish, and lessons from past runs; saved workflows that
+                     already sound close are named on stderr. 0 tokens
+    python -B workshop/build/flowGHM.py record <result.json>                       keep a githubmaster run in the forge's
+                     cards/ and ledger.jsonl, so its strangers' findings become the next run's lessons
     python -B workshop/build/flowGHM.py --selftest
 
 A workflow script runs many agents; a mistake in it is paid for once per agent. This finds the mistakes that cost
@@ -14,11 +20,13 @@ does not refuse but that burn claude-usage (a while loop with no bound, a budget
 results used without .filter(Boolean), an outward step with no human gate, phases that do not match meta, a
 cheaper model than Max allows), and then RUNS the script under node with stub agents: every agent() returns a value
 shaped by its schema, so the control flow, the schemas (required within properties) and the agent count per phase
-are seen for 0 tokens. Then, still for 0 tokens: chaos (the dry run again once per agent, that agent dead: a death
-must end in the script's own Error or be filtered, never a TypeError), a resume probe (at which agent args.notes
-first enters: a re-run with new notes reuses every agent before it), prompts that point outside themselves ("the
-above": a subagent sees only its prompt), 3+ identical prompts (votes from clones share errors), over 25 agents in
-one run, and a rough cost line from the one measured run.
+are seen for 0 tokens. A result read for a field its schema never promised (find.itmes, by agent label) is an ERROR,
+with its path, even when nothing crashes. Each prompt the run builds is read too: [object Object] (an object pasted without
+JSON.stringify) is an ERROR; undefined, NaN, or words like "the above" (a subagent sees only its prompt) are WARNs.
+Then, still for 0 tokens: chaos (the dry run again once per agent, that agent dead: a death must end in the
+script's own Error or be filtered, never a TypeError), a resume probe (at which agent args.notes first enters:
+a re-run with new notes reuses every agent before it), 3+ identical prompts (votes from clones share errors),
+over 25 agents in one run, and a rough cost line from the one measured run.
 
 ERROR lines make it exit 1; WARN and NOTE lines do not. A TODO left in the script is an ERROR, so a workflow made by
 `makeGHM.py flow` fails here until it is filled in. node is needed for the dry run only; without it the dry run is
@@ -43,6 +51,9 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 GM = HERE.parents[1]
 FLOWS = GM / ".claude" / "workflows"
+# Measured 2026-12-02 on githubmaster runs (recipes/design-a-workflow.md, "The cost model"): plan half 6 agents
+# 455,279 tokens (~76k each, they read and answer); build half 4 agents 442,125 tokens (~110k each, they write and run).
+PER_AGENT = (76_000, 110_000)
 
 OUTWARD = re.compile(r"\bgit push\b|\bgit commit\b|\brm -rf\b|\bdeploy\b|\bpublish\b|\bforce-push\b|\bDROP TABLE\b"
                      r"|\bsend (?:an? )?(?:email|message)\b|\bpost (?:a )?comment\b", re.I)
@@ -61,7 +72,6 @@ const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
 const calls = [], logs = [], phases = [], problems = [], hints = []
 let current = null, notesAt = null
 const seen = {}
-const OUTSIDE = /(?<!["'`])\b(?:the above|see above|as (?:discussed|mentioned) (?:above|earlier|before)|the previous (?:message|conversation|turn)|earlier in (?:this|the) conversation)\b/i
 const NOTES = input.args && typeof input.args === 'object' && typeof input.args.notes === 'string' && input.args.notes.length >= 6 ? input.args.notes : null
 function fake(schema, path) {
   if (!schema || typeof schema !== 'object') return 'stub'
@@ -84,6 +94,25 @@ function canned(label) {
   const keys = Object.keys(stubs).filter(k => (label || '').startsWith(k)).sort((a, b) => b.length - a.length)
   return keys.length ? stubs[keys[0]] : undefined
 }
+// A result read for a field its schema never promised is a bug that costs a whole run to find (it reads as undefined,
+// silently). guard() wraps each schema-shaped result so such a read is reported, with the path, for 0 tokens.
+const QUIET = new Set(['then', 'toJSON', 'constructor', 'toString', 'valueOf', 'inspect', 'nodeType', 'asymmetricMatch'])
+const unpromised = new Set()
+function guard(value, schema, path) {
+  if (!schema || typeof schema !== 'object' || value === null || typeof value !== 'object') return value
+  if (Array.isArray(value)) return value.map((v, i) => guard(v, schema.items, path + '[]'))
+  const props = schema.properties
+  if (!props) return value
+  const out = {}
+  for (const [k, v] of Object.entries(value)) out[k] = guard(v, props[k], path + '.' + k)
+  return new Proxy(out, { get(target, key) {
+    if (typeof key === 'string' && !(key in target) && !QUIET.has(key) && !unpromised.has(path + '.' + key)) {
+      unpromised.add(path + '.' + key)
+      problems.push(`read ${path}.${key}, which the schema does not promise: it is always undefined (a typo, or add it to the schema)`)
+    }
+    return target[key]
+  } })
+}
 function merge(base, over) {
   if (!over || typeof over !== 'object' || Array.isArray(over) || !base || typeof base !== 'object') return over
   const out = { ...base }
@@ -95,18 +124,21 @@ async function agent(prompt, opts) {
   if (typeof prompt !== 'string') problems.push(`agent() #${calls.length + 1}: prompt is not a string`)
   if (calls.length >= 300) throw new Error('RUNAWAY: more than 300 agents in a dry run; a loop never ends')
   if (opts.schema && opts.schema.type !== 'object') problems.push(`agent "${opts.label || calls.length + 1}": schema root must be {type: 'object'}`)
+  const text = String(prompt)
+  const holes = (text.match(/\[object Object\]|\bundefined\b|\bNaN\b/g) || [])
+  const back = (text.match(/(?<!["'`])\b(the above|as discussed|as before|the previous (?:message|answer|step)|earlier in this conversation)\b/ig) || [])
   calls.push({ label: opts.label || '', phase: opts.phase || current || '', schema: !!opts.schema,
-               model: opts.model || '', bytes: String(prompt).length })
+               model: opts.model || '', bytes: text.length, holes: [...new Set(holes)], back: [...new Set(back)] })
   const said = String(prompt)
-  const dangling = said.match(OUTSIDE)
-  if (dangling) hints.push(`prompt of "${opts.label || calls.length}" points outside itself ("${dangling[0]}"): a subagent sees only its prompt`)
   if (notesAt === null && NOTES && said.includes(NOTES)) notesAt = calls.length
-  seen[said] = (seen[said] || 0) + 1
-  if (seen[said] === 3) hints.push(`3+ agents got the identical prompt (label "${opts.label || calls.length}"): votes from clones share their errors; give each a different lens`)
+  const twin = (opts.label || '') + '\u0000' + said        // same label AND prompt: clones voting, not repair rounds
+  seen[twin] = (seen[twin] || 0) + 1
+  if (seen[twin] === 3) hints.push(`3+ agents got the identical prompt (label "${opts.label || calls.length}"): votes from clones share their errors; give each a different lens`)
   if (input.killAt === calls.length) return null      // chaos: this agent "died"
   const given = canned(opts.label)
   const made = opts.schema ? fake(opts.schema, opts.label || 'schema') : 'stub text'
-  return given === undefined ? made : (opts.schema ? merge(made, given) : given)
+  const name = opts.label || 'result'
+  return given === undefined ? guard(made, opts.schema, name) : (opts.schema ? guard(merge(made, given), opts.schema, name) : given)
 }
 async function parallel(thunks) {
   return Promise.all(thunks.map(t => Promise.resolve().then(t).catch(e => { problems.push('parallel thunk threw: ' + e.message); return null })))
@@ -369,6 +401,23 @@ def estimate(got: dict | None) -> str | None:
     return f"  rough cost: {n} agent(s) x ~75-110k tokens = ~{k(n * 75)} to ~{k(n * 110)} (githubmaster's one measured run, 2026-12-02, applied as a rough band; recipe 'The cost model')"
 
 
+def prompt_holes(got: dict | None) -> list[tuple[str, str]]:
+    """What a subagent would read wrong: a template that printed [object Object], undefined or NaN (a field missing or an
+    object pasted without JSON.stringify), or words that point back at a conversation the subagent never saw."""
+    out = []
+    for c in (got or {}).get("calls", []):
+        who = c.get("label") or "?"
+        if "[object Object]" in c.get("holes", []):
+            out.append(("ERROR", f"prompt of {who} prints [object Object]: wrap that value in JSON.stringify()"))
+        rest = [h for h in c.get("holes", []) if h != "[object Object]"]
+        if rest:
+            out.append(("WARN", f"prompt of {who} prints {', '.join(rest)}: a field the value does not have, or an unset arg "
+                                "without a default (with these args)"))
+        if c.get("back"):
+            out.append(("WARN", f"prompt of {who} says \"{c['back'][0]}\": a subagent sees only its prompt; paste what it means"))
+    return out
+
+
 def coverage(text: str, got: dict | None) -> list[tuple[str, str]]:
     """A dry run that never reached some meta phases proved nothing about them: say which, so FLOW OK is not read as all."""
     if not got or "calls" not in got:
@@ -395,6 +444,9 @@ def report(got: dict | None) -> list[str]:
     biggest = max(calls, key=lambda c: c.get("bytes", 0), default=None)
     if biggest:
         lines.append(f"  largest prompt: {biggest['label'] or '?'} ~{biggest.get('bytes', 0)} bytes with stub values")
+    low, high = (len(calls) * k for k in PER_AGENT)
+    lines.append(f"  cost if run for real: ~{low / 1e6:.2f}M-{high / 1e6:.2f}M tokens ({PER_AGENT[0] // 1000}k-"
+                 f"{PER_AGENT[1] // 1000}k per agent, measured on githubmaster); what agents read moves it")
     if got.get("logs"):
         lines.append(f"  last log: {got['logs'][-1][:120]}")
     lines.append(f"  returns: {got.get('returned')}")
@@ -436,7 +488,7 @@ def check(path: str, args_json: str | None = None, stubs_path: str | None = None
             raise SystemExit(f"REFUSED: --stubs {stubs_path}: {bad}")
     found = lint(text)
     more, got = dry_run(text, args, stubs)
-    found += more + coverage(text, got) + chaos(text, args, stubs, got) + resume_probe(text, args, stubs) + scale(got)
+    found += more + prompt_holes(got) + coverage(text, got) + chaos(text, args, stubs, got) + resume_probe(text, args, stubs) + scale(got)
     for level, message in found:
         print(f"{level:5} {message}")
     for line in report(got):
@@ -542,16 +594,22 @@ def selftest() -> int:
         safe = GOOD.replace("phase('Check')", "if (!found) throw new Error('find returned nothing')\nphase('Check')")
         bad += ["chaos faulted a script that guards its nulls"] * any(
             level == "WARN" for level, _ in chaos(safe, None, None, dry_run(safe, None)[1]))
-        pointer = GOOD.replace("'find things in '", "'using the above, find things in '")
-        bad += ["a prompt pointing outside itself was missed"] * (not any("outside itself" in m for _, m in dry_run(pointer, None)[0]))
-        quoted = GOOD.replace("'find things in '", "'never write \"the above\"; find things in '")
-        bad += ["a quoted 'the above' was faulted"] * any("outside itself" in m for _, m in dry_run(quoted, None)[0])
         early = GOOD.replace("'find things in ' + (A.where || '.')", "'find things in ' + (A.where || '.') + (A.notes || '')")
         bad += ["resume_probe missed notes in the first prompt"] * (not any(level == "WARN" for level, _ in resume_probe(early, {}, None)))
         clones = GOOD.replace("return {", "await parallel([1, 2, 3].map(() => () => agent('vote', { label: 'v' })))\nreturn {")
         bad += ["identical prompts voting were missed"] * (not any("identical prompt" in m for _, m in dry_run(clones, None)[0]))
         many = GOOD.replace("return {", "await parallel(Array.from({ length: 30 }, (_, i) => () => agent('n' + i)))\nreturn {")
         bad += ["over 25 agents was not warned"] * (not scale(dry_run(many, None)[1]))
+        silent = GOOD.replace("phase('Check')", "if (found.itmes) log('never')\nphase('Check')")
+        bad += ["the dry run missed a silent read of a field the schema does not promise"] * (
+            not any(level == "ERROR" and "find.itmes" in m for level, m in dry_run(silent, None)[0]))
+        holed = GOOD.replace("phase('Check')", "await agent(`see ${found} and ${found.nope}, as the above says`, "
+                                                   "{ label: 'holed', phase: 'Find' })\nphase('Check')")
+        said = str(prompt_holes(dry_run(holed, None)[1]))
+        bad += ["the prompt check missed [object Object], undefined or a pointer back: " + said] * (
+            "[object Object]" not in said or "undefined" not in said or "the above" not in said)
+        quoted = GOOD.replace("phase('Check')", "await agent('never write \"the above\"', { label: 'q', phase: 'Find' })\nphase('Check')")
+        bad += ["the prompt check flagged a quoted phrase"] * bool(prompt_holes(dry_run(quoted, None)[1]))
         with tempfile.TemporaryDirectory() as tmp:
             spot = Path(tmp) / "t.js"
             spot.write_text(GOOD, encoding="utf-8")
@@ -566,12 +624,79 @@ def selftest() -> int:
         if fixed and shutil.which("node"):
             found, got = dry_run(text, fixed.get("args"), fixed.get("stubs"))
             found += chaos(text, fixed.get("args"), fixed.get("stubs"), got)
-            bad += [f"{flow.name} with its fixture: {m}" for level, m in found + coverage(text, got) if level != "NOTE"]
+            bad += [f"{flow.name} with its fixture: {m}" for level, m in found + prompt_holes(got) + coverage(text, got)
+                    if level != "NOTE"]
     bad += ["flows() does not find the designer by its meta name"] * (FLOWS.is_dir() and "githubmaster" not in flows())
+    forge = _forge()
+    made = forge_args("I really need a guard that stops rebuilds. Maybe a counter too.", forge=forge)
+    bad += [f"args lost the ramble's heat: {made.get('heat')}"] * ([h["mark"] for h in made["heat"]] != ["hot", "tentative"])
+    bad += ["args set go without --go"] * ("go" in made)
+    sized = forge_args("x", forge=forge, stop="scout", angles=["lean"])
+    bad += ["args lost --stop or --angles"] * (sized.get("stop") != "scout" or sized.get("angles") != ["lean"])
+    bad += ["near_flows did not name the designer for its own words"] * (
+        FLOWS.is_dir() and "githubmaster" not in near_flows("designs workflows workflow scripts ramble judged"))
+    ran = {"stage": "written_and_checked", "path": ".claude/workflows/flake-hunt.js", "ramble": "find flaky tests",
+           "brief": {"one_thing": "names the flaky tests"}, "plan": {"name": "flake-hunt", "max_agents": 3,
+                                                                   "stages": [{"name": "Rerun", "shape": "parallel", "agents": 2}]},
+           "findings": [{"by": "breaker", "severity": "should", "problem": "no cap", "where": "a:1"}]}
+    shaped = forge_result(ran)
+    bad += ["record shape lost slug, kind, plan stages or files"] * (
+        shaped["brief"].get("slug") != "flake-hunt" or shaped["brief"]["kind"] != "workflow" or "Rerun" not in shaped["plan"]
+        or ".claude/workflows/flake-hunt.fixture.json" not in shaped["built"]["files"])
+    with tempfile.TemporaryDirectory() as tmp:
+        forge.record(shaped, Path(tmp))
+        kept = forge.ledger(Path(tmp))[0]
+        bad += ["the forge did not keep the run's findings by stranger"] * (kept["findings"][0]["by"] != "breaker")
+    bad += ["report has no cost estimate"] * (not any("cost if run for real" in x for x in report(
+        {"calls": [{"label": "a", "phase": "P", "schema": True, "bytes": 1}], "returned": []})))
     for item in bad:
         print("  " + item)
-    print("FLOWGHM FAILED" if bad else "FLOWGHM OK (lint, dry run; every saved workflow lints clean)")
+    print("FLOWGHM FAILED" if bad else "FLOWGHM OK (lint, dry run, cost; forge args and record; every saved workflow lints clean)")
     return 1 if bad else 0
+
+
+def _forge():
+    """The forge (workshop/build/forge), imported only when asked: githubmaster reuses its readings, never copies them."""
+    sys.path.insert(0, str(HERE / "forge"))
+    import forgeGHM  # noqa: PLC0415
+    return forgeGHM
+
+
+def forge_args(ramble: str, notes: str | None = None, go: bool = False, forge=None, stop: str | None = None,
+               angles: list | None = None) -> dict:
+    """githubmaster's args from the forge: heat (where the conviction is), source (where Max said a drawn wish), lessons."""
+    forge = forge or _forge()
+    ramble, source = forge.draw(ramble)
+    lessons = [f"{g['problem']} (sent back in {g['runs']} runs by {', '.join(g['by'])})"
+               for g in forge.cycle.lessons(forge.ledger())][:5]
+    out = {"ramble": ramble, "heat": [h for h in forge.cycle.heat(ramble) if h["mark"] != "plain"]}
+    out.update({k: v for k, v in (("source", source), ("lessons", lessons), ("notes", notes), ("go", go),
+                                   ("stop", stop), ("angles", angles)) if v})
+    return out
+
+
+def near_flows(ramble: str, folder: Path = FLOWS, need: int = 3) -> list[str]:
+    """Saved workflows whose name, description or whenToUse share `need`+ words with the ramble: read them first."""
+    said = set(re.findall(r"[a-z]{4,}", ramble.lower()))
+    return [name for name, f in flows(folder).items()
+            if len(said & set(re.findall(r"[a-z]{4,}", f"{name} {f['description']} {f.get('when', '')}".lower()))) >= need]
+
+
+def forge_result(result: dict) -> dict:
+    """A githubmaster result in the forge's shape: slug from the path, kind workflow, the plan as text, findings by stranger."""
+    brief = dict(result.get("brief") or {})
+    brief.setdefault("slug", Path(result.get("path") or "untitled").stem)
+    brief["kind"] = "workflow"
+    plan = result.get("plan") or {}
+    text = plan if isinstance(plan, str) else "\n".join(
+        [f"{plan.get('name', '')}: {plan.get('description', '')}"] +
+        [f"{n}. {s.get('name', '')} ({s.get('shape', '')}, {s.get('agents', '')} agents): {s.get('job', '')}"
+         for n, s in enumerate(plan.get("stages") or [], 1)] + [f"At most {plan.get('max_agents', '?')} agents."])
+    built = {"branch": "", "files": [result["path"], result["path"].replace(".js", ".fixture.json")]} \
+        if result.get("stage", "").startswith("written") else None
+    return {k: v for k, v in {"stage": result.get("stage"), "ramble": result.get("ramble"), "heat": result.get("heat"),
+                              "source": result.get("source"), "brief": brief, "plan": text, "built": built,
+                              "findings": result.get("findings"), "taste": result.get("taste")}.items() if v}
 
 
 def main(argv: list[str]) -> int:
@@ -582,12 +707,23 @@ def main(argv: list[str]) -> int:
         return selftest()
     if argv[0] == "list":
         return listing()
+    if argv[0] == "args" and len(argv) >= 2:
+        flag = lambda f: argv[argv.index(f) + 1] if f in argv[:-1] else None  # noqa: E731
+        got = forge_args(argv[1], flag("--notes"), "--go" in argv, stop=flag("--stop"),
+                         angles=flag("--angles").split(",") if flag("--angles") else None)
+        for name in near_flows(got["ramble"]):
+            print(f"already sounds close: workflow {name} (flowGHM.py check {name}; read it first)", file=sys.stderr)
+        print(json.dumps(got, indent=1))
+        return 0
+    if argv[0] == "record" and len(argv) >= 2:
+        print(_forge().record(forge_result(json.loads(Path(argv[1]).read_text(encoding="utf-8")))))
+        return 0
     if argv[0] == "check" and len(argv) >= 2:
         def value(flag: str) -> str | None:
             at = argv.index(flag) if flag in argv else -1
             return argv[at + 1] if 0 <= at < len(argv) - 1 else None
         return check(argv[1], value("--args"), value("--stubs"))
-    raise SystemExit("REFUSED: flowGHM.py check <file.js|name> [--args '<json>'] | list | --selftest")
+    raise SystemExit("REFUSED: flowGHM.py check <file.js|name> [--args '<json>'] | list | args <ramble|well:n> | record <result.json> | --selftest")
 
 
 if __name__ == "__main__":
