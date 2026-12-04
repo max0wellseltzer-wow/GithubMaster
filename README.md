@@ -77,12 +77,13 @@ it: `workshop/vaults/wayfinder/first-whole-preset/23-every-saver-saved.md`.
 |---|---|
 | `loadout/` | everything applied to a workspace, by kind (below). At its root: the tools that work on a workspace, `settings_merge.py`, the one library every installer imports, and `README.md`, the programs the pieces run and how each is installed |
 | `workshop/` | what serves GithubMaster itself: `build/` (START HERE to make a new piece, stack, preset, map or whole workflow: `makeGHM.py`, templates, 12 recipes), `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page), `vaults/` (the pieces as a picture; what was kept from sources; handoffs that must outlive a session; `upkeep/`, the commands to remember when updating GithubMaster; `wayfinder/`, maps being charted toward a preset; `languages/`, Max's saving languages, one page each, and which to use when), `archived/` (old versions kept whole: `repo-kit-v2/`, `repo-kit-v3/`, and `brain/`, a copy of `C:/brain` taken 2026-11-28; the live brain is still `C:/brain`) |
-| `cloud-environment/` | a versioned copy of the Claude cloud environment (setup script, network hosts, variables). Every change is a new version folder; old ones are never edited |
+| `cloud-environment/` | versioned copies of what lives outside git: the Claude cloud environments and the scheduled tasks. `record.py` adds a version only when something changed; old ones are never edited |
 | `install/` | the one-line installers for every system and the cloud setup script |
 | `apps/` | GithubMaster outside a terminal: desktop app, phone dashboard, VS Code extension, Claude Code plugins (ghm, caveman) |
 | `.github/workflows/` | CI on Windows, macOS and Linux, and the release that builds every download |
 | `config/` | GithubMaster's own check list and allowed twins. Max's; sessions cannot edit them |
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
+| `LICENSE` | MIT, copyright THESLOPCompiler. The repository stays private until Max makes it public; the license applies from then |
 | `.claude-plugin/` | the manifests that make this repo a Claude Code plugin marketplace (`ghm-lean`, `ghm-guard`, `ghm-find`, `ghm-guide`). Written by `loadout/plugins/pluginGHM.py build`; never edited by hand |
 
 A handoff note that must outlive its session goes in the `perm handoffs` vault under `workshop/vaults/`, named as its `VAULT.md`
@@ -102,9 +103,12 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/cloudGHM.py` | a cloud container's setup, kept in git (the environment's setup script is one line that runs it) |
 | `loadout/renameGHM.py` | changes a name in every place that knows it; shows every place first |
 | `loadout/mergeGHM.py` | says what merging two repos would take, before anything is moved; changes nothing |
+| `loadout/pushcheckGHM.py` | refuses a push that carries an email address retired from the history (run by `.githooks/pre-push`, on the pushed commits only) |
 | `loadout/usageGHM.py` | what a workspace's sessions spent, read from Claude Code's transcripts: tokens, cold resumes, goals, stubs, helpers, and a scoreboard. On command; writes nothing |
+| `loadout/scoreGHM.py` | the scoreboard week by week, from usageGHM's counts: % of sessions with one goal, with a shutdown stub, whose last reply said what is left; cold resumes; the newest week against the last week before it that had sessions. On command; writes nothing |
 | `workshop/bench/benchGHM.py` | proves every pair of pieces and every stack, and measures what a stack costs |
 | `workshop/bench/evolveGHM.py` | the loop that improves a piece: write a bet (what failed, why, the fix, which questions it fixes and risks) before the edit; the next bench run settles it as EFFECTIVE, PARTLY, MIXED, HARMFUL or NO EFFECT and says keep or roll back. Bets in `workshop/bench/changes.txt` |
+| `workshop/bench/seriesGHM.py` | runs an exam series (N runs per arm) that survives restarts: each launch counts the finished runs in exams.txt and runs the arm with the fewest; relaunch it after a container restart |
 | `workshop/bench/checkupGHM.py` | 30 checks on GithubMaster's own parts and whole; the doctor runs them here |
 | `workshop/vaults/sources/distillGHM.py` | distills a transcript or article into a short note |
 | `loadout/mirrorGHM.py` | applyGHM turned around: `unapply` a piece (plan first, `--yes` to do it), `adopt` a hand-wired workspace, `diff` two, `explain` its hooks in plain words, `badge`, a preset's `card`, check a new piece's `name`, `catalog` every piece as JSON |
@@ -143,7 +147,7 @@ A piece is found by its name alone (`rtk.base`), so a stack or workspace that re
 | Group | What it does | Kits |
 |---|---|---|
 | `kits/find/` | read less to find things | fractal, graphify, index, reads, recall, route, gravity, orphans, entropy, words, recent, firstlook, coupling |
-| `kits/shrink/` | shorter output and replies | rtk, trim, caveman, ansi, trace, json |
+| `kits/shrink/` | shorter output and replies | rtk, trim, caveman, ansi, trace, json, briefs |
 | `kits/remember/` | state across clears and sessions | memory, packet, savepoint, compact, shutdown, obsidian, templates, capsule, prompts, decide, recipe, tombstone, undo, rescue |
 | `kits/limit/` | what a session may spend or use | budget, cache, deny, goal, plugins, tools, skills, subagents, run, dry, wip, scope, timebox, breath, slow |
 | `kits/test/` | tests, bug hunting, run records | tests, lift, bisect, ledger, stop, mutate, twice, golden, chaos |
@@ -157,7 +161,7 @@ Most small kits share `loadout/kits/hookkit.py` (read the event, find the checko
 
 A saving is not universal: what pays on a long session can cost more on a two-prompt one.
 `loadout/presets/use/` holds these; `loadout/presets/experiments/<family>/` holds bench arms (race, cross, heir, syn, x, x22, lean-max,
-t20, t22, helpers), each testing one idea against a `use/` preset. A preset is named by its file name alone, in any folder.
+t20, t22, helpers, rhythm), each testing one idea against a `use/` preset. A preset is named by its file name alone, in any folder.
 
 | Situation | Preset | Why (its own `for`) |
 |---|---|---|
@@ -302,7 +306,16 @@ Newport's Deep Work (one task per block, a shutdown ritual) and what models meas
 | `shutdown.stub` | at session end and at `/clear`, writes facts to resume from (goal, commits, uncommitted files, the last reply's OPEN lines) into the checkout's git folder; the next fresh session is shown it once |
 | `shutdown.stub+ask` | the same, and at Stop sends a session back once when it leaves files uncommitted and its last reply has no RESULT / FILES / OPEN / Next line, so the stub carries the session's own words on what is left |
 
-Both are in the `rhythm` stack, not in `full`: whether they join `full` is the owner's call (merge 6152384). Numbers come before any rule built on them: `loadout/usageGHM.py` and `benchGHM.py --meter` measure; the owner sets the lines.
+`goal.line` and `shutdown.stub` are in `full` (so in `knowing`) and in `rhythm`: Max's ruling, 2026-11-20, said again 2026-11-27.
+The report's five session types are presets in `loadout/presets/experiments/rhythm/`: `plan`, `deep`, `batch`, `review`, `away`.
+All five fix the same pieces (the `rhythm` stack's, `shutdown.stub+ask` for `shutdown.stub`, plus deny, trim and the cache warning)
+and differ only in their steps and limits, so `presetGHM.py apply <type> .` switches type and leaves nothing behind
+(`presetGHM --selftest` holds them to that). Their limits are starting values, not measured: they move to `use/` after a bench row.
+`briefs.base` (report rank 7) gives start text one owner: it folds every SessionStart hook into a `briefs.json` in the workspace's `.claude/`
+and runs them from one hook, stable text first, under one byte budget, and on a resume shows only the parts that
+changed. On a `full` workspace (2026-11-30): a fresh start the same (7.0 KB, under the 9 KB budget); a resume
+2,623 B before, 752 B after, 0 B when nothing changed. It is the one installer that takes other pieces' hooks out of
+settings.json, so `install.py <repo> --undo` puts them all back; put it last in a stack. In no stack yet. Numbers come before any rule built on them: `loadout/usageGHM.py` and `benchGHM.py --meter` measure; the owner sets the lines.
 
 ## The doctor
 

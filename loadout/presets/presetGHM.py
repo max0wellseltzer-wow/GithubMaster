@@ -49,7 +49,10 @@ MEMORY_SET = ["memory.base", "memory.graph", "memory.tiers", "memory.clock", "me
 CHECK_SET = ["claims.tests", "claims.files", "review.diff",
              # Max, 2026-11-30, "build the list that is worth building": the pieces that already did a quality idea
              "lift.changed", "lift.decider", "tests.lastfail", "memory.errors", "compact.rejected", "memory.recipes",
-             "cache.handoff", "guide.whyline", "tests.near", "deep.check"]
+             "cache.handoff", "guide.whyline", "tests.near", "deep.check",
+             # 2026-12-02: lean-talk, the one preset holding it, went to the archive; a prompt asking how still
+             # gets numbered steps, and what only the person can do goes under YOUR TURN
+             "caveman.steps"]
 
 def preset_path(name: str) -> Path:
     """`lean-long` -> loadout/presets/use/lean-long.json. Presets sit in use/ (ways of working) and experiments/<family>/
@@ -405,6 +408,11 @@ def selftest() -> int:
             sure["pieces"] != long_["pieces"] + MEMORY_SET + CHECK_SET)
         bad += ["sure-quality's env is not lean-long's: copy lean-long's change into it"] * (sure["env"] != long_["env"])
         bad += ["sure-quality's settings differ from lean-long's"] * (sure.get("settings") != long_.get("settings"))
+    # The five session types (Deep Work report, 2026-11-20) differ only in steps and limits: one list of pieces, one
+    # set of setting keys, so switching type leaves nothing behind (no piece has an uninstaller).
+    kinds = [real[name] for name in ("plan", "deep", "batch", "review", "away") if name in real]
+    bad += ["the session-type presets (plan, deep, batch, review, away) do not share one list of pieces and setting keys"] * (
+        any(k["pieces"] != kinds[0]["pieces"] or set(k.get("settings", {})) != set(kinds[0].get("settings", {})) for k in kinds))
     for item in bad:
         print("  " + item)
     print("PRESETS FAILED" if bad else f"PRESETS OK ({len(real)} presets)")

@@ -4,7 +4,7 @@
 # Nothing here is imported as a library: every tool is still a script run by its path, standard library only.
 
 [build-system]
-requires = ["hatchling>=1.24"]
+requires = ["hatchling>=1.27"]   # 1.27: the SPDX `license` and `license-files` below
 build-backend = "hatchling.build"
 
 [project]
@@ -13,6 +13,9 @@ dynamic = ["version"]
 description = "Pieces that set up a workspace for Claude Code sessions, and the bench that proves they stack."
 readme = "README.md"
 requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "THESLOPCompiler" }]
 dependencies = []
 classifiers = [
     "Programming Language :: Python :: 3",

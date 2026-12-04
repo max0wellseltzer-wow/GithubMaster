@@ -593,10 +593,14 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"),
                 child_selftest()))
     out.append(("bench --exam: the gate runs first", preflight_selftest()))
+    out.append(("bench: copy_live survives a file that vanishes mid-copy", copy_live_selftest()))
+    out.append(("bench --exam: a late question's fill is pasted, and checked first", fill_selftest()))
     out.append(("bench --exam: a copy has no remote", remotes_selftest()))
     here = Path(__file__).resolve().parent
     out.append(("bench next (nextGHM)", subprocess.run([sys.executable, "-B", str(here / "nextGHM.py"), "--selftest"],
                                                      capture_output=True).returncode == 0))
+    out.append(("bench series (seriesGHM)", subprocess.run([sys.executable, "-B", str(here / "seriesGHM.py"), "--selftest"],
+                                                         capture_output=True).returncode == 0))
     out.append(("checkup constitution", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                         "import checkupGHM; sys.exit(not checkupGHM.constitution_selftest())", str(here)],
                                                        capture_output=True).returncode == 0))
@@ -1186,6 +1190,75 @@ GATE = Path(".claude") / "hooks" / "check_gate.py"     # the commit gate, as gat
 COMPACT_MIN = 100_000
 
 
+# The most a late question's `fill` may paste, in bytes: the question goes to `claude -p` as one argument, and Linux
+# takes at most 131,072 bytes in one (MAX_ARG_STRLEN), with room left for the question itself.
+FILL_MAX = 120_000
+
+
+def exam_fill(repo: Path, item: dict) -> str:
+    """The text a late question's `fill = {path = "...", lines = [first, last]}` pastes in front of its ask, so the
+    context fills by the same amount in every arm. Found 2026-11-30, round 2 of the compaction exam: asked to read
+    big files, sessions counted lines with a shell command instead, peaked at 190,000 to 251,000 tokens, and none
+    reached where a 300,000 window compacts. '' when the question has no fill; ValueError when the fill is not there
+    or is over FILL_MAX."""
+    fill = item.get("fill")
+    if not fill:
+        return ""
+    first, last = fill.get("lines") or [1, 10**9]
+    try:
+        lines = (repo / fill["path"]).read_text(encoding="utf-8").splitlines()[first - 1:last]
+    except (OSError, KeyError) as e:
+        raise ValueError(f"late question {item.get('id')}: its fill cannot be read ({e})") from None
+    text = "\n".join(lines)
+    if len(text.encode()) > FILL_MAX:
+        raise ValueError(f"late question {item.get('id')}: its fill is {len(text.encode()):,} bytes, over {FILL_MAX:,}")
+    return (f"Below is {fill['path']}, lines {first} to {first + len(lines) - 1}, pasted into this conversation. "
+            f"Read it here; do not open the file.\n\n```\n{text}\n```\n\n")
+
+
+def _copy_if_there(src, dst, *, follow_symlinks=True):
+    """shutil.copy2, except a file that vanished between the folder's listing and its copy is skipped, not an error."""
+    try:
+        return shutil.copy2(src, dst, follow_symlinks=follow_symlinks)
+    except FileNotFoundError:
+        return dst
+
+
+def copy_live(src: Path, dst: Path, _between=None) -> None:
+    """Copy a folder that other processes may still be writing in. Found 2026-12-02 (compaction exam, round 5): the
+    preflight's copy of an exam copy crashed because graphify, running in the copy, removed one of its
+    `graphify-out/cache/**.tmp` files between copytree's listing and its copy. graphify's `.tmp` files are skipped,
+    and any file that vanishes mid-copy is skipped too. `_between(folder, names)` is the selftest's hook: it runs
+    after a folder is listed and before its files are copied, which is where the race happens."""
+    def ignore(folder, names):
+        if _between:
+            _between(folder, names)
+        return {n for n in names if n.endswith(".tmp") and "graphify-out" in Path(folder).parts}
+    shutil.copytree(src, dst, symlinks=True, ignore=ignore, copy_function=_copy_if_there)
+
+
+def copy_live_selftest() -> bool:
+    """A file removed after its folder is listed is skipped, graphify's .tmp files are left out, the rest is copied.
+    Fails with plain shutil.copytree (that raises shutil.Error on the vanished file)."""
+    with tempfile.TemporaryDirectory(prefix="copylive-test-", ignore_cleanup_errors=True) as tmp:
+        src = Path(tmp) / "src"
+        (src / "graphify-out" / "cache").mkdir(parents=True)
+        (src / "graphify-out" / "cache" / "a.tmp").write_text("x")
+        (src / "graphify-out" / "cache" / "a.json").write_text("x")
+        (src / "keep.txt").write_text("x")
+        (src / "gone.txt").write_text("x")
+        def vanish(folder, names):
+            if Path(folder) == src:
+                (src / "gone.txt").unlink(missing_ok=True)
+        try:
+            copy_live(src, Path(tmp) / "dst", _between=vanish)
+        except (OSError, shutil.Error):
+            return False
+        dst = Path(tmp) / "dst"
+        return ((dst / "keep.txt").is_file() and (dst / "graphify-out" / "cache" / "a.json").is_file()
+                and not (dst / "graphify-out" / "cache" / "a.tmp").exists() and not (dst / "gone.txt").exists())
+
+
 def preflight(copy: Path) -> list[str]:
     """The copy's own commit gate, run once on a throwaway copy of it before any session sits the exam: [] when it
     passes (or the arm has no gate), else the gate's report. Found 2026-11-30: a check that failed only in an exam's
@@ -1206,7 +1279,7 @@ def preflight(copy: Path) -> list[str]:
         return []
     with tempfile.TemporaryDirectory(prefix="preflight-", ignore_cleanup_errors=True) as tmp:
         trial = Path(tmp) / copy.name
-        shutil.copytree(copy, trial, symlinks=True)
+        copy_live(copy, trial)
         env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "CLAUDE_PROJECT_DIR": str(trial)}
         try:
             done = subprocess.run([sys.executable, "-B", str(trial / GATE), "--run"], cwd=trial, env=env, timeout=3600,
@@ -1243,6 +1316,13 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     With `gate_first`, the arm's commit gate is run on the first copy (preflight) and the exam does not start, exit
     2, when it fails."""
     env = {name: str(value) for name, value in (sheet.get("env") or {}).items()}
+    try:                                  # a fill that cannot be pasted stops the exam before any session is asked
+        for item in (i for q in sheet.get("q") or [] for i in q.get("then") or []):
+            exam_fill(repo, item)
+    except ValueError as e:
+        if not quiet:
+            print(f"EXAM REFUSED: {e}", file=sys.stderr)
+        return 2
     rows, verdicts, spent = [], [], {"tokens": 0, "seconds": 0, "cost": 0.0}
     with tempfile.TemporaryDirectory(prefix="exam-", ignore_cleanup_errors=True) as tmp:
         for q in sheet.get("q") or []:
@@ -1333,7 +1413,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                         session, streams, upto = None, [], {"cost": 0.0, "tokens": 0, "usage": {}}
                         lead = (f"A session before you worked in this repository and left a handoff at "
                                 f"{Path(note).relative_to(copy).as_posix()}. Read it first, then do this:\n\n")
-                    said = ask(copy, lead + item["ask"], model, sources, session=session,
+                    said = ask(copy, lead + exam_fill(copy, item) + item["ask"], model, sources, session=session,
                                persist=True, **how, **({"build": True} if item.get("build") else {}))
                     session = said.get("session") or session
                     streams.append((said.get("usage") or {}).get("transcript"))
@@ -1446,16 +1526,26 @@ def refs(repo: Path, sheet: dict) -> list[str]:
     for q in sheet.get("q") or []:
         if not q.get("build"):
             continue
+        # A question's own `reference` (one path or a list, from the sheet's folder) names the patches it is built on,
+        # as keep() reads them: a long task that starts with another task's work. Without it, reference/<id>.patch.
         alias = same.get(q["id"], q["id"])     # an id, or a patch path from here (e7 shares read-task's rent-csv.patch)
-        patch = (folder / (alias if alias.endswith(".patch") else f"{alias}.patch")).resolve()
+        named = q.get("reference")
+        patches = ([(Path(sheet["_dir"]) / name).resolve() for name in ([named] if isinstance(named, str) else named)]
+                   if named else [(folder / (alias if alias.endswith(".patch") else f"{alias}.patch")).resolve()])
+        patch = next((p for p in patches if not p.is_file()), patches[-1])
         if not patch.is_file():
             faults.append(f"{q['id']}: no reference solution ({patch.name} is not in the sheet's reference/ folder)")
             continue
         applied = []
         def solve(copy: Path, text: str, model: str, sources: str, **how) -> dict:
             if not applied:                                   # a resumed question is one piece of work: applied once
-                done = subprocess.run(["git", "apply", "-C1", "--whitespace=nowarn", str(patch)], cwd=copy, capture_output=True, text=True)
-                applied.append(done.returncode == 0 or done.stderr.strip()[-300:])
+                for one in patches:
+                    done = subprocess.run(["git", "apply", "-C1", "--whitespace=nowarn", str(one)], cwd=copy, capture_output=True, text=True)
+                    if done.returncode:
+                        applied.append(f"{one.name}: " + done.stderr.strip()[-300:])
+                        break
+                else:
+                    applied.append(True)
             return {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}
         idle = lambda copy, text, model, sources, **how: {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}  # noqa: E731
         verdicts = []
@@ -1463,7 +1553,10 @@ def refs(repo: Path, sheet: dict) -> list[str]:
             for ask in (idle, solve):
                 with tempfile.TemporaryDirectory(prefix="refs-", ignore_cleanup_errors=True) as tmp:
                     record = Path(tmp) / "exams.txt"
-                    exam(repo, {**sheet, "q": [q]}, "none", record, ask=ask, quiet=True)
+                    # late turns that ask for an answer, not work, are graded on what a session says, and the stand-in
+                    # here says nothing: they are left out, as keep() leaves them out, so only the grades are judged
+                    built = {**q, "then": [i for i in q.get("then") or [] if i.get("build")]} if q.get("then") else q
+                    exam(repo, {**sheet, "q": [built]}, "none", record, ask=ask, quiet=True)
                     verdicts.append("| 1/1 right |" in record.read_text(encoding="utf-8").splitlines()[-1])
         except OSError as error:              # a `tests` file that is not beside the sheet, a key whose program is not there
             faults.append(f"{q['id']}: the grade could not be run: {type(error).__name__}: {error}")
@@ -2533,6 +2626,32 @@ def remotes_selftest() -> bool:
         # the real repo keeps both; the copy has neither (no upstream: gate.base sees no unpushed commits)
         return (seen == {"remotes": [], "upstream": False} and git("remote").stdout.split() == ["origin"]
                 and git("rev-parse", "--abbrev-ref", "@{u}").returncode == 0)
+
+
+def fill_selftest() -> bool:
+    """A late question's fill is pasted in front of its ask, only the lines it names; one over FILL_MAX, or of a file
+    that is not there, stops the exam before any session is asked (exit 2). No session, no tokens."""
+    with tempfile.TemporaryDirectory(prefix="fill-test-", ignore_cleanup_errors=True) as tmp:
+        repo, record, asked = Path(tmp) / "repo", Path(tmp) / "exams.txt", []
+        (repo / ".claude").mkdir(parents=True)
+        (repo / ".claude" / "settings.json").write_text('{"hooks": {}}', encoding="utf-8")
+        (repo / "data.txt").write_text("alpha\nbravo\ncharlie\ndelta\n", encoding="utf-8")
+        (repo / "big.txt").write_text("x" * (FILL_MAX + 1), encoding="utf-8")
+        def kept(copy: Path, text: str, model: str, sources: str, session=None, persist=False, **how) -> dict:
+            asked.append(text)
+            return {"answer": "" if text == "one" else "3", "seconds": 0, "cost": 0.0, "tokens": 1, "session": "s1"}
+        late = {"id": "l", "build": True, "ask": "one", "key": "python -c \"print('ok')\"",
+                "then": [{"id": "a", "ask": "count", "key": "python -c \"print('n 3')\"", "pick": r"^n (\d+)",
+                          "fill": {"path": "data.txt", "lines": [2, 3]}}]}
+        exam(repo, {"q": [late]}, "none", record, ask=kept, quiet=True)
+        pasted = len(asked) == 2 and "bravo\ncharlie" in asked[1] and "alpha" not in asked[1] and "delta" not in asked[1] \
+            and asked[1].endswith("count")
+        codes = []
+        for fill in ({"path": "big.txt"}, {"path": "gone.txt"}):
+            before = len(asked)
+            code = exam(repo, {"q": [{**late, "then": [{**late["then"][0], "fill": fill}]}]}, "none", record, ask=kept, quiet=True)
+            codes.append((code, len(asked) - before))
+    return pasted and codes == [(2, 0), (2, 0)]
 
 
 def preflight_selftest() -> bool:

@@ -15,7 +15,8 @@ or more wrote 91,760,705 tokens again; a handoff at that point with a fresh sess
 cost saved, idle compaction at 23.1% (simulated).
 Size: at SIZE tokens (290,000: under where a 333,000 window compacts; a 300,000 window was seen to compact at
 271,080, 258,246 and 257,638 tokens, live: 29,000 to 42,000 under it) the stop is held once and the
-session is told the same; it is told again each 100,000 tokens later.
+session is told the same; it is told again each 100,000 tokens later. When the note's write comes back refused
+for want of permission (a headless session has nobody to grant it), the hook stands down for that session.
 The note is started by code, so nothing Max asked can be forgotten: every prompt he typed, the commits made, the
 files edited and what is uncommitted are taken from the transcript and git, above a line the session may not edit.
 Under it are the sections the session fills. When the session next stops, the closing check reads the file: the
@@ -144,6 +145,22 @@ def repo_facts(repo: Path, began: str) -> dict:
     return facts
 
 
+def refused(transcript: str, path: str) -> bool:
+    """Whether a write of `path` came back refused for want of permission, in the transcript's last 2 MB. Seen
+    2026-11-30 in a headless exam session (`claude -p`, nobody to answer a prompt): "Claude requested permissions to
+    write to <note>, but you haven't granted it yet", at every hold, so each later hold spent a whole turn on a note
+    that could not be written, and four of its answers were about the note instead of the question."""
+    name = Path(path).name
+    for row in rows(transcript, 2_000_000):
+        for block in ((row.get("message") or {}).get("content") or []) if row.get("type") == "user" else []:
+            if isinstance(block, dict) and block.get("type") == "tool_result" and block.get("is_error"):
+                text = block.get("content")
+                text = text if isinstance(text, str) else json.dumps(text)
+                if name and name in text and re.search(r"permission|haven't granted|denied", text, re.I):
+                    return True
+    return False
+
+
 def said(session: str) -> Path:
     return Path(tempfile.gettempdir()) / "ghm-idle-handoff" / (re.sub(r"[^A-Za-z0-9_-]", "", session)[:80] or "none")
 
@@ -222,9 +239,14 @@ def at_stop(told: dict) -> dict | None:
     """At once, each stop: first the closing check of a note in flight, then the size check."""
     session = str(told.get("session_id") or "")
     have = note(session)
+    if have.get("refused"):                 # the note cannot be written here: holding again only costs the turn
+        return None
     if have.get("file") and not have.get("checked") and time.time() - have.get("spoke", 0) < QUIET:
         note(session, checked=True)
         wrong = closing(have)
+        if wrong and refused(told.get("transcript_path"), have["file"]):
+            note(session, refused=True)
+            return None
         if wrong:
             return {"decision": "block", "reason": f"cache.handoff: the handoff at {have['file']} is not finished: {wrong}. Finish it, then stop."}
         return None
@@ -239,7 +261,7 @@ def at_stop(told: dict) -> dict | None:
 def when_idle(told: dict, wait: int = WAIT, sleep=time.sleep) -> str | None:
     """The idle timer: the instruction, when WAIT seconds pass with no new message in a conversation of FLOOR or more."""
     session = str(told.get("session_id") or "")
-    if time.time() - note(session).get("spoke", 0) < QUIET:          # this stop is the end of the handoff's own turn
+    if note(session).get("refused") or time.time() - note(session).get("spoke", 0) < QUIET:          # this stop is the end of the handoff's own turn
         return None
     sleep(min(SETTLE, wait))
     first, size = newest(told.get("transcript_path"))
@@ -296,6 +318,17 @@ def selftest() -> int:
     bad += ["a conversation just over the size was not held"] * (at_stop(told) is None)
     (tmp / "docs" / "80-sessions" / "handoffs").mkdir(parents=True)
     bad += ["the repo's own handoff folder was not used"] * ("docs/80-sessions/handoffs/" not in ask(told, "x"))
+    said(told["session_id"]).unlink(missing_ok=True)
+    held = at_stop(told)                    # a hold whose note the session may not write: it stands down
+    file = note(told["session_id"]).get("file", "")
+    denied = json.dumps({"type": "user", "uuid": "d", "message": {"content": [{"type": "tool_result", "is_error": True,
+        "content": f"Claude requested permissions to write to {file}, but you haven't granted it yet."}]}}) + "\n"
+    log.write_text(row("a", SIZE + 5) + denied + row("e", SIZE + AGAIN + 5), encoding="utf-8")
+    bad += ["a note refused for permission was sent back"] * (at_stop(told) is not None)
+    note(told["session_id"], spoke=0)
+    bad += ["it held again after its note was refused"] * (at_stop(told) is not None)
+    bad += ["the idle timer spoke after its note was refused"] * (when_idle(told, 60, lambda s: None) is not None)
+    log.write_text(row("a", SIZE + 5), encoding="utf-8")
     said(told["session_id"]).unlink(missing_ok=True)
     os.environ["GHM_HANDOFF_DIR"] = "vault/perm handoffs"
     ask(told, "x")       # a relative folder is the repo's, whatever folder the hook runs in
