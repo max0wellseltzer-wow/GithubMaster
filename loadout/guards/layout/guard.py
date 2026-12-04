@@ -161,7 +161,8 @@ FOLDER_SHELL = (   # (what, the shell's folder, the command, where it lands: Non
 INSIDE = ("src/pkg/core.py", "tests/test_pkg.py", "tools/check.py", "config/x.toml",
           "docs/30-reference/terms.md", "scratch/anything", "data/raw/f.csv") + (
           ("README.md", "CLAUDE.md", ".gitattributes") if PROFILE == "seed" else ())
-OUTSIDE = ("NOTES.md", "junk/x.py", "docs/loose.md", "src", "x/y/z.txt")
+# The master profile allows a new file anywhere (see inside_layout), so nothing is outside its layout.
+OUTSIDE = () if PROFILE == "master" else ("NOTES.md", "junk/x.py", "docs/loose.md", "src", "x/y/z.txt")
 READS = (  # (path, size, ranged, must refuse)
     (SELF, 21_000, False, True),
     (SELF, 21_000, True, False),
@@ -348,10 +349,15 @@ def strip_heredocs(command: str) -> str:
         position = len(head)
 
 
-def tokens(segment: str) -> list:
+def tokens(segment: str, literal: bool = False) -> list:
     """Shell-aware split. shlex unquotes, so a quoted redirect target survives and a
-    quoted sentence stays one token - which can never start a command."""
+    quoted sentence stays one token - which can never start a command.
+    `literal` keeps backslashes: shlex reads them as escapes, which eats a Windows path (.\\a\\b -> .ab)."""
     try:
+        if literal:
+            lex = shlex.shlex(segment, posix=True)
+            lex.escape, lex.whitespace_split, lex.commenters = "", True, ""
+            return list(lex)
         return shlex.split(segment, posix=True)
     except ValueError:
         return segment.split()
@@ -487,38 +493,102 @@ def names_advice(old: str, new: str) -> str:
             "are frozen. Add `" + old + " -> " + new + "` to " + RENAMES + " (Max must agree to the name), then retry.")
 
 
-def names_refusal(command: str, cwd=None):
-    """Why a mv / git mv / rm -r / git rm is refused, or None. Only a TRACKED path under a frozen folder counts."""
+PS_MOVE = ("move-item", "move", "mi")
+PS_RENAME = ("rename-item", "ren", "rni")
+PS_DELETE = ("remove-item", "del", "erase", "rd", "rmdir", "ri")
+PS_PATHS = ("path", "literalpath", "destination", "newname")      # named parameters that carry a path or name
+PS_VALUED = ("include", "exclude", "filter", "credential", "stream", "value")   # take a value we skip
+PS_ORDER = {"move": ("path", "destination"), "rename": ("path", "newname"), "delete": ("path",)}
+
+
+def clean(word: str) -> str:
+    """A path as the posix form: backslashes to slashes, no leading ./ (so `.\\a\\b` is `a/b`)."""
+    word = word.replace("\\", "/")
+    while word.startswith("./"):
+        word = word[2:]
+    return word
+
+
+def ps_args(words: list, kind: str) -> dict:
+    """PowerShell arguments by parameter name, named (-Path x, -Path:x, abbreviated) or by position."""
+    got, spare, index = {}, [], 0
+    while index < len(words):
+        word = words[index]
+        index += 1
+        if len(word) > 1 and word[0] == "-" and not word[1].isdigit():
+            key, colon, value = word[1:].partition(":")
+            key = key.lower()
+            hit = next((p for p in PS_PATHS if key and p.startswith(key)), None)
+            if hit is None and any(v.startswith(key) for v in PS_VALUED if key):
+                index += 0 if colon else 1           # a valued parameter we do not need: skip its value
+            elif hit:
+                if not colon and index < len(words):
+                    value, index = words[index], index + 1
+                got["path" if hit == "literalpath" else hit] = [v for v in value.split(",") if v]
+        else:
+            spare.append(word)
+    for key in PS_ORDER[kind]:
+        if key not in got and spare:
+            got[key] = [v for v in spare.pop(0).split(",") if v]
+    return got
+
+
+def names_refusal(command: str, cwd=None, powershell: bool = False):
+    """Why a mv / git mv / rm -r / git rm (or PowerShell Move-Item / Rename-Item / Remove-Item and their aliases)
+    is refused, or None. Only a TRACKED path under a frozen folder counts. In PowerShell a plain `rm` / `del`
+    deletes too: Remove-Item needs -Recurse only for a folder, so a tracked file delete counts."""
     tracked = set(git("ls-files").splitlines())
     base = Path(cwd) if cwd else ROOT
     for segment in SPLIT.split(strip_heredocs(command or "")):
-        words = tokens(segment.strip().lstrip("({ ").rstrip(")} "))
+        segment = segment.strip().lstrip("({ ").rstrip(")} ")
+        words = tokens(segment, literal=bool(re.search(r"\\(?![\s'\"])", segment)))
         if not words:
             continue
-        name = words[0].rsplit("/", 1)[-1]
+        name = words[0].rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
         if name == "cd" and len(words) == 2:
-            base = place(words[1], base) or ROOT
+            base = place(clean(words[1]), base) or ROOT
             continue
         git_verb = words[1] if name == "git" and len(words) > 1 else ""
         verb = git_verb or name
+        lowered = name.lower()
+        lowered = lowered[:-4] if lowered.endswith(".exe") else lowered
         flags = [w for w in words[2 if git_verb else 1:] if w.startswith("-")]
         plain = [w for w in words[2 if git_verb else 1:] if not w.startswith("-")]
         recursive = any(f == "--recursive" or (not f.startswith("--") and re.search("[rR]", f)) for f in flags)
-        if (name == "git" and verb in ("mv", "rm")) or name == "mv" or (name == "rm" and recursive):
-            deleting = verb == "rm"
+        kind = None
+        if (name == "git" and verb in ("mv", "rm")) or name == "mv" or (name == "rm" and (recursive or powershell)):
+            kind = "delete" if verb == "rm" else "move"
+        elif lowered in PS_MOVE:
+            kind = "move"
+        elif lowered in PS_RENAME:
+            kind = "rename"
+        elif lowered in PS_DELETE or (powershell and lowered == "rm"):
+            kind = "delete"
         else:
             continue
+        if lowered in PS_MOVE + PS_RENAME + PS_DELETE:
+            named = ps_args(words[1:], kind)
+            plain = named.get("path", []) + named.get("destination", []) + named.get("newname", [])
+            if kind == "move" and not named.get("destination"):
+                continue
+            sources = named.get("path", []) if kind != "move" else named["path"]
+            dest = (named.get("destination") or named.get("newname") or [None])[0]
+        else:
+            sources, dest = (plain, None) if kind == "delete" else (plain[:-1], plain[-1] if plain else None)
         def rel(word):
-            return target_relative(place(word, base))
-        sources, dest = (plain, None) if deleting else (plain[:-1], plain[-1] if plain else None)
+            return target_relative(place(clean(word), base))
         for word in sources:
             old = rel(word)
             if old is None or not frozen(old) or not (old in tracked or any(t.startswith(old + "/") for t in tracked)):
                 continue
             new = DELETED
-            if not deleting:
-                new = rel(dest) or dest
-                if len(sources) > 1 or (dest and (base / dest).is_dir()):
+            if kind == "rename":
+                if not dest:
+                    continue
+                new = old.rsplit("/", 1)[0] + "/" + clean(dest) if "/" in old else clean(dest)
+            elif kind == "move":
+                new = rel(dest) or clean(dest)
+                if len(sources) > 1 or (dest and (base / clean(dest)).is_dir()):
                     new = new + "/" + old.rsplit("/", 1)[-1]
             if not is_listed(old, new):
                 return names_advice(old, new)
@@ -552,7 +622,26 @@ def names_check() -> int:
     bad = names_staged()
     for old, new in bad:
         print(names_advice(old, new), file=sys.stderr)
+    for warning in broken_renames():          # a warning only: it does not fail the commit
+        print("warning: " + warning, file=sys.stderr)
     return 1 if bad else 0
+
+
+def broken_renames() -> list:
+    """Lines of config/renames.txt that can never match: an empty side, or an old path outside the frozen
+    folders. A line whose move already happened is history, not broken."""
+    path = ROOT / RENAMES
+    lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    found = []
+    for number, line in enumerate(lines, 1):
+        if "->" not in line or line.strip().startswith("#"):
+            continue
+        old, new = (side.strip() for side in line.split("->", 1))
+        if not old or not new:
+            found.append(RENAMES + ":" + str(number) + " is malformed (an empty side): " + line.strip())
+        elif not frozen(old):
+            found.append(RENAMES + ":" + str(number) + " old path is not under loadout/, workshop/ or .claude/: " + line.strip())
+    return found
 
 
 def selftest() -> int:
@@ -592,6 +681,33 @@ def selftest() -> int:
         expect("listed move allowed", names_refusal("git mv loadout/a.py loadout/z.py"), None)
         expect("other target still refused", names_refusal("git mv loadout/a.py loadout/q.py") is not None, True)
         expect("listed folder delete allowed", names_refusal("rm -rf loadout/old"), None)
+        (tmp / RENAMES).unlink()
+        refused = lambda c, ps=True: names_refusal(c, powershell=ps) is not None
+        expect("ps Move-Item refused", refused("Move-Item loadout/a.py loadout/z.py"), True)
+        expect("ps alias mi named", refused("mi -Path loadout/a.py -Destination loadout/z.py"), True)
+        expect("ps Rename-Item -NewName refused", refused("Rename-Item loadout/a.py -NewName q.py"), True)
+        expect("ps ren -LiteralPath refused", refused("REN -LiteralPath loadout/a.py -NewName q.py"), True)
+        expect("ps Remove-Item file refused", refused("Remove-Item loadout/a.py"), True)
+        expect("ps del -Recurse refused", refused("del -Recurse loadout/old"), True)
+        expect("ps rm file refused in PowerShell", refused("rm loadout/a.py"), True)
+        expect("ps untracked free", refused("Move-Item loadout/new.py loadout/n2.py"), False)
+        expect("ps untracked delete free", refused("Remove-Item loadout/new.py"), False)
+        expect("ps scratch free", refused("Remove-Item -Recurse scratch"), False)
+        expect("backslash form refused", refused(r"git mv loadout\a.py loadout\z.py", False), True)
+        expect(".\\ form refused", refused(r"git mv .\loadout\a.py loadout\z.py", False), True)
+        expect("ps .\\ Remove-Item refused", refused(r"Remove-Item .\loadout\old -Recurse"), True)
+        expect("quoted path refused", refused("Move-Item 'loadout/a.py' 'loadout/b c.py'"), True)
+        (tmp / "loadout/sp ace.py").write_text("sp\n")
+        run("add", "loadout/sp ace.py")
+        expect("quoted path with a space refused", refused('Remove-Item ".\\loadout\\sp ace.py"'), True)
+        run("rm", "-q", "--cached", "loadout/sp ace.py")
+        (tmp / RENAMES).write_text("loadout/a.py -> loadout/z.py\nloadout/a.py -> (deleted)\nloadout/a.py -> loadout/q.py\n")
+        expect("ps listed move allowed", refused(r"Move-Item .\loadout\a.py loadout\z.py"), False)
+        expect("ps listed rename allowed", refused("Rename-Item loadout/a.py -NewName q.py"), False)
+        expect("ps listed delete allowed", refused("Remove-Item loadout/a.py"), False)
+        (tmp / RENAMES).write_text("loadout/a.py -> loadout/z.py\nbad/x.py -> y.py\nloadout/c.py ->\n# c -> d\n")
+        expect("broken lines found", len(broken_renames()), 2)
+        expect("broken lines do not fail the check", names_check(), 0)
         (tmp / RENAMES).unlink()
         run("mv", "loadout/a.py", "loadout/z.py")
         run("rm", "-q", "workshop/w.py")
@@ -827,6 +943,12 @@ def main() -> int:
     if tool == "Bash":
         return guard_bash(str(tool_input.get("command") or ""),     # a command that is not text crashed the guard: exit 1, guard off
                           event.get("cwd") if isinstance(event.get("cwd"), str) else None)
+    if tool == "PowerShell":
+        # Only the names freeze: the rest of guard_bash reads posix quoting and escapes, which would
+        # misjudge backtick escapes and backslash paths.
+        reason = names_refusal(str(tool_input.get("command") or ""),
+                               event.get("cwd") if isinstance(event.get("cwd"), str) else None, powershell=True)
+        return deny(reason) if reason else 0
     try:
         path = Path(tool_input.get("file_path") or "").resolve()
         relative = path.relative_to(ROOT).as_posix()
