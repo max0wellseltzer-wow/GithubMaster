@@ -43,7 +43,7 @@ SPECIAL = re.compile(r"[|;&<>`#\n]|\$\(")
 SED = re.compile(r"(?:1,(\$|\d+))?p")                        # `p`, `1,$p` (whole) or `1,Np` (a prefix of N lines)
 
 
-def words_of(text: str) -> list[str] | None:
+def shell_words(text: str) -> list[str] | None:
     try:
         if os.name == "nt":   # shlex drops a Windows path's backslashes (C:\Users\x.py would become C:Usersx.py)
             text = text.replace("\\", "/")
@@ -75,13 +75,13 @@ def printed(command: str, cwd: str) -> tuple[Path, int | None] | None:
     cut = None                                               # `cat FILE | head -N`: the first N lines of FILE
     if rest.count("|") == 1:
         rest, pipe = rest.split("|")
-        got = None if SPECIAL.search(pipe) else head_args(words_of(pipe) or [])
+        got = None if SPECIAL.search(pipe) else head_args(shell_words(pipe) or [])
         if got is None or got[1] is not None:
             return None
         cut = got[0]
     if SPECIAL.search(rest):
         return None
-    words = words_of(rest)
+    words = shell_words(rest)
     if not words:
         return None
     try:
