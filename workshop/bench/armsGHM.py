@@ -23,6 +23,40 @@ def cost(row):
     return row["cost_list_usd"] + (row.get("helpers_usd") or 0)
 
 
+SESSION_WRITE_S = 10      # a session's rows are written together at its end; the clock may tick between two of them
+
+
+def whole_sessions(rows: list[dict]) -> list[dict]:
+    """The rows of one session made one row. A task of several turns writes a row a turn (`phase`), all at the session's
+    end: the same repo, arm, sheet and question, each phase once, their `t` within SESSION_WRITE_S of the first (seen
+    2026-11-30: five of six rows at :18 and the sixth at :19). Their costs are summed (cost), and the session is
+    RIGHT only if every turn's row is. A row with no phase is a session already. Why: the turns of one session rise and
+    fall together (a session that went badly is dear in every turn), so they are one draw of the arm, not six."""
+    from datetime import datetime
+    def when(row: dict) -> float | None:
+        try:
+            return datetime.fromisoformat(str(row.get("t"))).replace(tzinfo=None).timestamp()
+        except ValueError:
+            return None
+    out, open_ = [], {}
+    for row in rows:
+        if not row.get("phase"):
+            out.append(row)
+            continue
+        key = tuple(str(row.get(k)) for k in ("sheet", "q", "model", "arm", "pieces_sha", "implements", "repo"))
+        at, phase = when(row), str(row["phase"])
+        one, began, seen = open_.get(key, (None, None, set()))
+        if one is None or phase in seen or at is None or began is None or abs(at - began) > SESSION_WRITE_S:
+            one, began, seen = {**row, "phase": None, "cost_list_usd": 0.0, "helpers_usd": 0.0, "verdict": "RIGHT"}, at, set()
+            open_[key] = (one, began, seen)
+            out.append(one)
+        seen.add(phase)
+        one["cost_list_usd"] += cost(row)
+        if row.get("verdict") != "RIGHT":
+            one["verdict"] = row.get("verdict")
+    return out
+
+
 def load(path=USAGE):
     rows = []
     for line in Path(path).read_text(encoding="utf-8").splitlines():
