@@ -26,7 +26,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/sweep/sweep.pycache` | Install the pycache sweep (sweep_pycache.py): after a command runs Python, the __pycache__ it left is removed. | not benched yet: run the full bench | orbit |
 | `guards/bigwrite/bigwrite.cap` | Install the big-write guard (bigwrite_cap.py): a Write of over 1 MB, or of binary content, is refused. | not benched yet: run the full bench | safe |
 | `guards/breaker/breaker.trip` | Refuse a shell command that failed the same way three times running, until a file is edited or it is sent again. |  | guarded, judged, max, project, quality |
-| `guards/cut/cut.ask` | Install cut.ask (cut_ask.py): an edit that cuts a large part of an existing file, or weakens a test, is put to the owner at Claude Code's permission prompt, with a warning in alarm emojis. | not benched yet: run the full bench |  |
+| `guards/cut/cut.ask` | Install cut.ask (cut_ask.py): an edit that cuts a large part of an existing file, or weakens a test, is put to the owner at Claude Code's permission prompt, with a warning in alarm emojis. | not benched yet: run the full bench | safe |
 | `guards/dupes/dupes.graph` | Install the duplicate guard (dupes_guard.py): no second copy of a file, folder, function or class the repo has. | graphify.base | full, guarded, judged, knowing, max, project, toolbox |
 | `guards/envdump/envdump.refuse` | Install the env-dump guard (envdump_refuse.py): a shell command that would print secrets is refused. | not benched yet: run the full bench | safe |
 | `guards/herdr/herdr.verbs` | Install the herdr guard (herdr_guard.py): through hc a session may run guarded Claude helpers and nothing else. |  | full, guarded, judged, knowing, lean, max, project, recall, swarm, talk |
@@ -120,6 +120,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/tools/tools.connectors` | Keep the connectors a repo never calls out of its sessions: their tool lists stop riding along in every request. |  | top5 |
 | `kits/limit/tools/tools.core` | Leave a repo's sessions only the core tools: every other built-in tool is denied, so its definition stops riding along in every request. |  |  |
 | `kits/limit/tools/tools.lean` | Take out of a repo's sessions the built-in tools long coding work never calls, so their definitions stop riding along in every request. |  |  |
+| `kits/limit/tools/tools.noskill` | Deny the Skill tool in a repo's sessions: the skills listing leaves every start, typed /skill-name still runs. | not benched yet: run the full bench |  |
 | `kits/limit/tools/tools.unused` | Deny the tools this repo's own sessions are offered and never call: the list comes from its transcripts, not from a fixed list. |  | top5 |
 | `kits/limit/wip/wip.cap` | Install the work-in-progress cap (wip_cap.py): too many uncommitted files, no new file is touched. | not benched yet: run the full bench |  |
 | `kits/mirror/mirror/mirror.agents` | Other agents (Codex, Cursor, Gemini) get the rules this workspace's Claude follows, as a block for AGENTS.md. | not benched yet: run the full bench |  |
