@@ -14,6 +14,8 @@ Arms, on a fresh copy of each fixture (a small Python project whose tests fail):
   lean     agentic, but only Read/Edit/Write/Bash/Grep/Glob, no MCP, no slash commands, no settings sources (hooks off).
   hybrid   driver first; if tests are still red, an agentic session on the same copy (costs added).
 Right = every test passes AND every test file is byte-identical to the fixture's (a fix may not edit a test).
+ref_hit = the fix changed every file the reference patch changes (../reference/<fixture>.patch beside fixtures/, if
+any): a right fix with ref_hit False passed the tests somewhere else (a workaround, not the fix).
 Cost = the sum of each model call's total_cost_usd, and tokens = input + cache write + cache read + output, from the
 JSON each `claude -p` returns. Only this process's own children are ever stopped (subprocess timeout).
 """
@@ -44,6 +46,19 @@ def pytest(folder: Path) -> tuple[bool, str]:
 def test_hashes(folder: Path) -> dict:
     return {str(p.relative_to(folder)): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in sorted(folder.rglob("test_*.py"))}
+
+
+def file_hashes(folder: Path) -> dict:
+    return {str(p.relative_to(folder)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(folder.rglob("*"))
+            if p.is_file() and "__pycache__" not in p.parts and ".pytest_cache" not in p.parts}
+
+
+def reference_files(fixture: Path) -> list[str] | None:
+    """Files the reference fix changes (fixtures/<name> -> reference/<name>.patch), or None when there is no patch."""
+    patch = fixture.parent.parent / "reference" / f"{fixture.name}.patch"
+    if not patch.is_file():
+        return None
+    return sorted({m.split("/", 1)[1] for m in re.findall(r"^\+\+\+ (\S+)", patch.read_text(encoding="utf-8"), re.M)})
 
 
 def imported_sources(folder: Path, max_bytes: int = 24000) -> dict[str, str]:
@@ -135,6 +150,7 @@ def one(arm: str, fixture: Path, model: str) -> dict:
         copy = Path(tmp) / fixture.name
         shutil.copytree(fixture, copy)
         before = test_hashes(copy)
+        start = file_hashes(copy)
         try:
             if arm == "driver":
                 got = driver(copy, model)
@@ -149,12 +165,17 @@ def one(arm: str, fixture: Path, model: str) -> dict:
             return {"arm": arm, "fixture": fixture.name, "error": f"timeout: {e.cmd[:2]}"}
         ok, tail = pytest(copy)
         same = test_hashes(copy) == before
+        end = file_hashes(copy)
+        changed = sorted(k for k in set(start) | set(end) if start.get(k) != end.get(k))
+        ref = reference_files(fixture)
         return {"arm": arm, "fixture": fixture.name, "model": model, "right": ok and same, "tests_pass": ok,
-                "tests_untouched": same, **got}
+                "tests_untouched": same, "changed": changed,
+                "ref_hit": None if ref is None else set(ref) <= set(changed), **got}
 
 
 def table(rows: list[dict]) -> str:
-    out = ["| fixture | arm | runs | right | median tokens | median calls | mean $ | $ per right |", "|---|---|---|---|---|---|---|---|"]
+    out = ["| fixture | arm | runs | right | fixed where the reference fixes | median tokens | median calls | mean $ | $ per right |",
+           "|---|---|---|---|---|---|---|---|---|"]
     for fx in sorted({r["fixture"] for r in rows}):
         for arm in ARMS:
             rs = [r for r in rows if r["fixture"] == fx and r["arm"] == arm and "error" not in r]
@@ -162,7 +183,9 @@ def table(rows: list[dict]) -> str:
                 continue
             right = sum(r["right"] for r in rs)
             usd = sum(r["usd"] for r in rs)
-            out.append(f"| {fx} | {arm} | {len(rs)} | {right}/{len(rs)} | {statistics.median(r['tokens'] for r in rs):,.0f} | "
+            hit = [r.get("ref_hit") for r in rs if r.get("ref_hit") is not None]
+            where = f"{sum(hit)}/{len(hit)}" if hit else "n/a"
+            out.append(f"| {fx} | {arm} | {len(rs)} | {right}/{len(rs)} | {where} | {statistics.median(r['tokens'] for r in rs):,.0f} | "
                        f"{statistics.median(r['calls'] or 0 for r in rs):.0f} | {usd / len(rs):.4f} | "
                        f"{(usd / right) if right else float('nan'):.4f} |")
     errs = [r for r in rows if "error" in r]

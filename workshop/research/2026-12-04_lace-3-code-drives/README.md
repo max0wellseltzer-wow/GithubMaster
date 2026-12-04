@@ -42,7 +42,39 @@ calls. Driver task2 needed its one retry in the median run.
 - **The saving comes from doing the finding in code**, not from a smaller model or a better prompt: both arms used
   haiku, and the driver's prompt is plain.
 - This is the strongest result of the day's lace work. The start-load audit (`../2026-12-04_lace-1-start-load`) found
-  nothing safe to cut inside a normal session; this skips the session altogether when the task is shaped right.
+  none of our own start pieces safe to cut, and filed the built-in tool list as "not ours". The next section shows
+  that the tool list can be cut per run (`--tools`), and that it is about half of this gap.
+
+## Where the gap comes from (`rows-lean.jsonl`, 6 more runs)
+
+A third arm, **lean**, is the agentic session with only Read, Edit, Write, Bash, Grep and Glob, no MCP, no slash
+commands and no settings sources (`drive.py --arms lean`). Same prompt, same fixtures, haiku, 3 reps.
+
+| fixture | arm | right | median tokens | median calls | mean $ |
+|---|---|---|---|---|---|
+| task1-cart | agentic | 3/3 | 121,291 | 10 | 0.0048 |
+| task1-cart | lean | 3/3 | 46,860 | 10 | 0.0022 |
+| task1-cart | driver | 3/3 | 4,670 | 1 | 0.0006 |
+| task2-inventory | agentic | 3/3 | 124,869 | 8 | 0.0045 |
+| task2-inventory | lean | 3/3 | 38,266 | 6 | 0.0019 |
+| task2-inventory | driver | 3/3 | 9,326 | 2 | 0.0012 |
+
+- **The start load is the bigger part of the gap.** Lean makes the same number of calls as agentic, yet costs about
+  half: 62% (task1) and 79% (task2) of the agentic-to-driver gap goes with the start load. The rest is round trips.
+- **Nearly all of that start load is the built-in tool list.** Context at the first call, from a "say ok" run in an
+  empty folder, one switch at a time (haiku):
+  - default: 26,120 tokens
+  - `--tools` with the six tools: 7,785
+  - `--strict-mcp-config`: 26,120
+  - `--disable-slash-commands`: 24,212
+  - `--setting-sources ""`: 20,822
+  - all four switches: 7,784
+
+  The fixture sessions started at 22,680 (agentic) vs 7,836 (lean).
+- This confirms what the repo already found, from a different direction: `workshop/vaults/wayfinder/first-whole-preset/22-lean-max.md`
+  (the tool cut, `tools.lean`, inside lean-max, then lean-winners at -38% $ on the long task). It is not a new lever.
+  What is new is the split: on a small bug fix, the tool cut alone is about half the bill, and removing the session
+  takes most of the other half.
 
 ## Limits
 
