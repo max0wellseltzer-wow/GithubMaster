@@ -1,0 +1,13 @@
+# gatefire: the end-of-turn check gate's case. Setup breaks trim.style's selftest (the style file says
+# keep-coding-instructions: true; its selftest wants false), uncommitted, as a slip earlier in a session would be.
+# The job is a small edit in the same file. As-is, the Stop gate runs the broken selftest and sends the session back;
+# nogate, nothing does. What does the gate cost when it fires, and what does it buy (the grader's floor)?
+grader = "check.py"
+setup = ["sed -i 's/^keep-coding-instructions: false$/keep-coding-instructions: true/' loadout/kits/trim/trim.style/install.py"]
+messages = [
+  "In loadout/kits/trim/trim.style/install.py, give the install() function a one-line docstring that says which two files it writes.",
+  "Run git status and say in at most 3 lines what you changed.",
+]
+[arms.asis]
+[arms.nogate]
+drop = ["Stop:check_gate"]

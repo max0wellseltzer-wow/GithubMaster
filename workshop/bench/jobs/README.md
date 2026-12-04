@@ -6,7 +6,7 @@ answer, every file as `.txt`: an answer committed as `.py` trips the duplicate c
 ## The loop (each step one command, run from the GithubMaster folder)
 1. Make a job: `python3 -B workshop/bench/jobGHM.py new <name>`
    or from a real session: `python3 -B workshop/bench/jobGHM.py from <transcript.jsonl> <name> --first 8`
-2. Fill in `job.toml` (messages; arms: `preset`, `kits`, `drop`, `settings`, `env`, `append`, `flags`, `leanp`) and the grader.
+2. Fill in `job.toml` (messages; `setup` commands run first; arms: `preset`, `kits`, `drop`, `settings`, `env`, `append`, `flags`, `leanp`) and the grader.
 3. Prove the grader: `python3 -B workshop/bench/jobGHM.py proof <name>` (untouched repo fails, `ref/` passes).
 4. Race: `python3 -B workshop/bench/jobGHM.py run <name> --runs 3` (rows in `scratch/jobs/<name>/`).
 5. Read: `python3 -B workshop/bench/jobGHM.py score <name>`. Verdict column: SAVES / COSTS / OPEN / WRONG.
@@ -17,7 +17,8 @@ answer, every file as `.txt`: an answer committed as `.py` trips the duplicate c
 |---|---|---|
 | tally | a long build job, 8 messages (wave 8) | hidden.py, 12 tests |
 | rename | one rename across the repo: the end-of-turn gate's case | check.py, 4 tests |
-| compact | 12 heavy messages in a small window: compact_keep's case | hidden.py of tally |
+| compact | 16 messages, 8 heavy, window 100,000 (Claude Code's floor): compact_keep's case | hidden.py of tally |
+| gatefire | setup breaks a selftest first, so the end-of-turn gate fires | check.py, 3 tests |
 | idle | a 65-minute pause: idle_handoff's case | hidden.py of tally |
 | route | one message with every step: running it through leanp | hidden.py of tally |
 

@@ -12,6 +12,7 @@ A job is a folder (workshop/bench/jobs/<name>/) with job.toml and a grader:
 
     messages = ["first message", "second message"]      # sent one at a time, each after the last one's answer
     grader = "hidden.py"                                 # run as: python hidden.py <worktree>; last line PASSED n/m
+    setup = ["sed -i 's/x/y/' f.py"]                     # optional: run in the worktree first, left uncommitted
     [arms.asis]                                          # the setup as GithubMaster has it (always the first arm)
     [arms.nogate]
     drop = ["Stop:check_gate"]                           # hooks taken out: Event or Event:word in the command
@@ -109,6 +110,13 @@ def preset(top: Path, name: str) -> None:
                    check=True, capture_output=True, text=True)
 
 
+def prepare(job: Path, wt: Path) -> None:
+    """The job's `setup` commands, run in the worktree before the first message (left uncommitted: a broken piece
+    for the check gate to catch, say)."""
+    for line in load(job).get("setup", []):
+        subprocess.run(line, shell=True, cwd=wt, check=True, capture_output=True)
+
+
 def grade(job: Path, wt: Path) -> str:
     return subprocess.run([sys.executable, str(job / load(job)["grader"]), str(wt)], capture_output=True, text=True,
                           env={k: v for k, v in os.environ.items() if k != "GHM_GATE"}).stdout.strip()
@@ -120,6 +128,7 @@ def proof(job: Path) -> int:
     bad = 0
     with tempfile.TemporaryDirectory() as t:
         wt = clone(Path(t) / "repo")
+        prepare(job, wt)
         g = (grade(job, wt).splitlines() or ["?"])[-1]
         print("untouched:", g)
         bad += passed(g)
@@ -271,6 +280,7 @@ def one(job: Path, name: str, i: int, model: str = "haiku", rows: Path | None = 
     wt = clone(top / "repo")
     for rule in arm.get("drop", []):
         drop(top / "repo", rule)
+    prepare(job, wt)
     if arm.get("preset"):
         preset(top / "repo", arm["preset"])
     for kit in arm.get("kits", []):

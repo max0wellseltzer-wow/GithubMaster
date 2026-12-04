@@ -242,7 +242,27 @@ Kept: tools.cloudcut, preset lean-chat (lean-long + tools.cloudcut, applied nowh
 stackable in no preset. blessGHM's UNUSED list already names three of the four tools: cloudcut is the kit form.
 One runner: budget.lean's lean_p.py is a shim over leanp (stack p4); leanp gained --job FILE (messages split by
 `---`, one session), --chat, --more (resume the last), --stack/--stacks (e, lowthink, defsys, f, p4, d).
-Hook races (each hook in the job built for its case, 3 runs an arm): RESULTS PENDING.
+Races on the new jobs (jobGHM, haiku, 3 v 3, run i of each arm in the same round; verdict by code):
+
+| job | arm | right | median $ | v as-is (paired) | minutes | verdict |
+|---|---|---|---|---|---|---|
+| tally | as-is (gate skips unchanged selftests) | 3/3 | 0.0157 | | 5.4 | base |
+| tally | fullgate (every selftest every turn, as before) | 3/3 | 0.0177 | +4% | 9.0 | OPEN |
+| route | as-is (the job typed in) | 3/3 | 0.0108 | | 1.7 | base |
+| route | route (the session hands the job to leanp --job) | 3/3 | 0.0188 | +67% | 2.3 | COSTS |
+
+Gate (item 2): tokens the same, time -40% (9.0 -> 5.4 minutes a job): the gate was code time, never tokens.
+Lean-long mode (item 1): in route the leanp run itself did the whole job for $0.0043 (-60% v as-is), but the
+session that wrote the job file, waited and checked cost $0.0145, more than doing the job ($0.0108). leanp saves
+when it is started from a terminal (`python .claude/bin/leanp.py --edit --job steps.txt --check "<cmd>"`); a session
+that hands its job to leanp pays twice. No rule added to a preset.
+Thrown out, kept as lessons: rename r1 (all 6 runs 3/4: the grader grepped workshop/, which holds the grader itself,
+naming the old name; fixed). compact r1 (no compaction fired: Claude Code raises an autoCompactWindow under 100,000
+to 100,000, binary constant wL=1e5; context peaked ~42k; the job now reads four big files, window 100,000).
+New: gatefire (setup breaks trim.style's selftest before message 1, so the Stop gate really fires; a small edit in
+the same file; grader proved 0/3 -> 3/3). jobGHM gained `setup`, `new`, `from` (a job from a real session's typed
+messages), `proof`, `preset`/`kits` arms and the verdict column.
+Hook races still running (gatefire, rename, compact, idle): RESULTS PENDING.
 
 ## Open, next waves
 - w2 reverse-engineer: classify every catalogued skill's mechanism by reading (rule / check / format / script /

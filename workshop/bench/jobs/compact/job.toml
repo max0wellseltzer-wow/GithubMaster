@@ -1,12 +1,17 @@
-# The tally job with four big-output messages (12 in all) and the compaction window at 60,000, so compaction fires
-# mid-job. Do compact_keep's two hooks (PreCompact, SessionStart compact) save when compaction happens?
+# The tally job with eight big-output messages (16 in all) and the compaction window at 100,000 (Claude Code's floor:
+# a smaller autoCompactWindow is raised to 100,000; at 60,000 in the first race context peaked ~42k, nothing fired),
+# so compaction fires mid-job. Do compact_keep's two hooks (PreCompact, SessionStart compact) save when compaction happens?
 grader = "../tally/hidden.py"
 messages = [
   "Look around this repo: README.md and how a piece is laid out under loadout/kits/ (look at loadout/kits/budget/). In at most 5 lines, say how a piece is laid out. Do not edit anything.",
   "Run `git log --stat -40` and say in one line which file changed most often.",
+  "Read all of loadout/guards/herdr/herdr.verbs/herdr_guard.py (every part of it, with offset and limit if it is long). Name its three longest functions on one line. Do not edit anything.",
+  "Read all of loadout/starts/seed/seed.base/seed.py (every part of it, with offset and limit if it is long). Say in one line what it writes. Do not edit anything.",
   "Create loadout/kits/budget/budget.tally/tally.py (standard library only). Add usage(path): read a JSONL transcript; for each line that is JSON with type == \"assistant\" and a message.usage object, return one dict with int keys input, read, write, output taken from input_tokens, cache_read_input_tokens, cache_creation_input_tokens, output_tokens (a missing one is 0). Return a list in file order.",
   "In tally.py add total(path): a dict with the same four keys, each the sum over usage(path). Add cost(path, prices): prices is a dict with the same four keys, each US dollars per million tokens; return the float dollars of total(path).",
   "Run `grep -rn import loadout --include=*.py` and say in one line how many lines it printed.",
+  "Read all of workshop/bench/STACKS.md (every part of it, with offset and limit if it is long). Say in one line which stack it names first. Do not edit anything.",
+  "Read all of loadout/guards/layout/guard.py (every part of it, with offset and limit if it is long). Say in one line what it refuses. Do not edit anything.",
   "Give tally.py a command line: `python tally.py <transcript>` prints exactly one line `input=N read=N write=N output=N` (the totals); with `--json` after the path it prints total() as JSON instead.",
   "Two fixes in usage(): a line that is not valid JSON is skipped, never an error. And Claude Code writes one message over several lines that share the same message.id: count each message.id once, keeping the last line that has it (in the position of its first line). Lines with no message.id are each counted.",
   "Run `cat loadout/settings_merge.py` and list its top-level function names on one line.",
@@ -16,9 +21,9 @@ messages = [
   "Run git status and say in at most 3 lines what you changed.",
 ]
 [arms.asis]
-settings = {autoCompactWindow = 60000}
+settings = {autoCompactWindow = 100000}
 [arms.nokeep]
-settings = {autoCompactWindow = 60000}
+settings = {autoCompactWindow = 100000}
 drop = ["PreCompact:compact_keep", "SessionStart:compact_keep"]
 [arms.nocompact]
-settings = {autoCompactWindow = 60000, autoCompactEnabled = false}
+settings = {autoCompactWindow = 100000, autoCompactEnabled = false}
