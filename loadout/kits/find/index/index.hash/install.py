@@ -83,7 +83,9 @@ def small(tool: Path) -> list:
 
 def selftest() -> int:
     bad, clone = [], Path(tempfile.mkdtemp()) / "repo"
-    subprocess.run(["git", "clone", "-q", "--depth", "1", G.parent.resolve().as_uri(), str(clone)], check=True)
+    # core.longpaths: under a runner's temp folder the repo's longest path (181 characters) passes Windows' 260
+    subprocess.run(["git", "clone", "-q", "--depth", "1", "-c", "core.longpaths=true", G.parent.resolve().as_uri(),
+                    str(clone)], check=True)
     tool = install(clone)
     install(clone)
     bad += ["the record is not ignored exactly once"] * ((clone / ".gitignore").read_text(encoding="utf-8").count(digests.KEPT) != 1)
