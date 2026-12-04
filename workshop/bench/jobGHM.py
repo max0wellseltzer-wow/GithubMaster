@@ -285,12 +285,16 @@ def chat(cmd: list, wt: Path, env: dict, messages: list) -> tuple:
 
 
 def sent_backs(path: Path | None) -> int:
-    """The check gate's send-backs: its feedback lines (a send-back also writes a system line; counting the text
-    counted each twice until 2026-12-04)."""
+    """The check gate's send-backs: its feedback messages, `Stop hook feedback: ... CHECK FAILED` (until 2026-12-04
+    each was counted twice, its system line too, and a tool's output that said CHECK FAILED counted as one)."""
     if not path:
         return 0
-    return sum(1 for line in path.read_text(errors="replace").splitlines()
-               if "CHECK FAILED" in line and json.loads(line).get("type") == "user")
+    n = 0
+    for line in path.read_text(errors="replace").splitlines():
+        if "CHECK FAILED" in line:
+            said = json.loads(line).get("message", {}).get("content")
+            n += isinstance(said, str) and said.startswith("Stop hook feedback") and "CHECK FAILED" in said
+    return n
 
 
 def transcript(sid: str | None) -> Path | None:

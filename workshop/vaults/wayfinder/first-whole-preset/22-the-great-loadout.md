@@ -266,7 +266,7 @@ work of the arm's). Wave 8's arms were set another way (22-bench/wave8-long) and
 New: gatefire (setup breaks trim.style's selftest before message 1, so the Stop gate really fires; a small edit in
 the same file; grader proved 0/3 -> 3/3). jobGHM gained `setup`, `new`, `from` (a job from a real session's typed
 messages), `proof`, `preset`/`kits` arms and the verdict column.
-gatefire (3 v 3): as-is $0.0134, 4.0 minutes, sent back 16 times a run (8 a message), 0/3 fixed; nogate $0.0037 (-73%),
+gatefire (3 v 3): as-is $0.0134, 4.0 minutes, sent back 16 times a run (8 a message; 48 in all), 0/3 fixed; nogate $0.0037 (-73%),
 0.6 minutes, 0/3. The broken file was not the session's own, so it said each time that the fix was Max's decision
 (right: the gate's own text tells it to ask) and the gate sent it back 7 more times, twice (once a message). The
 gate's cost here is that loop: 3.6x the job for no change. Asked of Max, not done: stop sending back when the same
@@ -295,8 +295,35 @@ $0.2907 (context to 135k; the token counts priced flat give $0.084, with the 5x 
 window 100,000 $0.0605, both 12/12. leanp now sets autoCompactWindow 100000 on haiku (it ran with no setting sources,
 so its long jobs compacted only near the 1M window). GithubMaster's own window (compact.window, 300,000) was set
 for opus and fable; a haiku main session there would pay 5x from 100k to ~268k.
-jobGHM counted each send-back twice (a feedback line and a system line); recounted from the transcripts.
-Still running: compact (3 runs), idle, the cloudcut sweep: RESULTS PENDING.
+compact (3 v 3, haiku, 16 messages, every run 12/12):
+
+| arm | median $ | v asis (paired) | minutes | compactions | verdict |
+|---|---|---|---|---|---|
+| asis (session, window 100,000, compact_keep on) | 0.0624 | | 6.8 | 2 a run | base |
+| nokeep (compact_keep's two hooks dropped) | 0.0633 | -5% | 6.8 | 2 a run | OPEN |
+| nocompact (compaction off) | 0.3073 | +380% | 6.5 | 0 | COSTS |
+| leanp (leanp's session, haiku window 100,000) | 0.0507 | -16% | 3.7 | 1 a run | SAVES |
+| leanpwide (leanp as it was: window 1,000,000) | 0.2008 | +213% | 3.1 | 0 | COSTS |
+
+So: on haiku, compacting before 100,000 is worth 4 to 5 times the bill; leanp's fix is -75% against leanp before it
+(0.0507 v 0.2008), and leanp on a long job beats the session by 16% in half the time. compact_keep: no saving
+shown (pairs +7%, -6%, -5%); it stays for what it is for (the state after a compaction), not for cost.
+cloudcut sweep (tools.cloudcut on five jobs, 3 v 3 each): SAVES on 1 of 5.
+
+| job | right | median $ | v asis (paired) | verdict |
+|---|---|---|---|---|
+| tally | 3/3 | 0.0162 | -9% | OPEN |
+| rename | 3/3 | 0.0060 | +7% | COSTS |
+| route | 3/3 | 0.0088 | -2% | SAVES |
+| gateown | 3/3 | 0.0035 | -8% | OPEN |
+| gatefire | 0/3 | 0.0134 | +2% | WRONG/OPEN (the job cannot be done; see gatefire) |
+
+So: the -21% of wave 9's interactive race does not carry to short headless jobs (-9% to +7%); a cut of tool lists
+pays per message, and these jobs are 1 to 8 messages. Kept where it is (lean-chat), not made a default.
+jobGHM's send-back count, fixed twice: it counted each send-back twice (a feedback line and a system line), and a
+tool's output that said CHECK FAILED (compact's selftest run) as one. Now only `Stop hook feedback ... CHECK FAILED`
+messages count; every row recounted from its transcript (gatefire as-is: 48, 16 a run).
+Still running: idle (6 runs, resuming after the 65-minute pause): RESULTS PENDING.
 
 ## Open, next waves
 - w2 reverse-engineer: classify every catalogued skill's mechanism by reading (rule / check / format / script /
