@@ -10,7 +10,7 @@ branch. Two optional guards catch the mistakes that cost the most on 2026-11-30:
 
 Usage:
   python queue_status.py OWNER/REPO [PR ...] [--base master] [--not-after SHA] [--forbid TEXT]
-                         [--board FILE] [--order] [--train] [--merge [--every 60]] [--skip-os macos]
+                         [--board FILE] [--order] [--train] [--spent] [--merge [--every 60]] [--skip-os macos]
   python queue_status.py --selftest
 
   --board FILE  also write the table as a Markdown board (one row per PR, the reasons, when it was checked).
@@ -19,6 +19,11 @@ Usage:
   --train       replay the PRs in the order given, each merged onto the previous ones (on a scratch chain of
                 commits: no branch moves), and name the earlier PR behind each conflict. Checked one by one against
                 the base, 15 of 16 PRs merged cleanly on 2026-12-04; in sequence, 9 of 16 did.
+  --spent       name the PRs that have nothing left to merge: SPENT when merging the PR into the base changes
+                nothing (its work is already there), INSIDE #n when merging it into another open PR's head changes
+                nothing (that PR carries all of it, by the same commits or by other ones). Those can be closed
+                instead of queued: 2 of 36 open PRs on 2026-12-04. A PR is never called inside one that is itself
+                spent, and two PRs with the same content are each named inside the other. Exit 1 when any is found.
   --merge       merge the listed PRs in the order given, one at a time: wait for the first to be READY, merge it
                 with the sha that was checked, confirm the base branch moved by a merge, then the next. Stops
                 (exit 2) on a failed check, a conflict or a guard, so a person fixes that PR first.
@@ -93,9 +98,36 @@ def blockers(repo: str, pr: dict, base: str, not_after: str | None, forbid: str 
         reasons.append("conflicts: " + ", ".join(files[:6]) + (" ..." if len(files) > 6 else ""))
     if not_after and run("git", "merge-base", "--is-ancestor", not_after, head, check=False).returncode == 0:
         reasons.append(f"contains {not_after[:8]} (old history)")
-    if forbid and forbid in run("git", "log", f"origin/{base}..{head}", "-p", "--format=%ae %ce %B").stdout:
+    if forbid and forbid in added_text(f"origin/{base}..{head}"):
         reasons.append("forbidden text in the commits it adds")
     return reasons
+
+
+def plus_lines(diff: str) -> str:
+    """Only the lines a diff adds. 2026-12-04: #178 removed the retired address and was blocked for it, because
+    the scan read the removed lines too."""
+    out, body = [], False
+    for l in diff.splitlines():
+        if l.startswith("diff --git ") or l.startswith("diff --cc "):
+            body = False                                # a file's header: ---/+++ lines here are names, not content
+        elif l.startswith("@@"):
+            body = True
+        elif body and l.startswith("+"):
+            out.append(l[1:])
+        elif body and l.startswith(" +") and l[:2] == " +":     # --cc: added by the merge's own resolution
+            out.append(l[2:])
+        elif body and l.startswith("++"):
+            out.append(l[2:])
+    return "\n".join(out)
+
+
+def added_text(rng: str, cwd: str | None = None) -> str:
+    """What the commits in rng add: authors, committers, messages and added lines, never removed ones."""
+    def g(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", check=True).stdout
+    return (g("log", rng, "--format=%ae %ce %B") + g("log", rng, "--format=", "--name-only")
+            + plus_lines(g("log", rng, "-p", "--cc", "--format=")))
 
 
 def conflicted(out: str) -> list[str]:
@@ -151,6 +183,42 @@ def train(tip: str, items: list[tuple[int, str]], files: dict[int, set[str]], cw
     return rows
 
 
+def spent(base: str, items: list[tuple[int, str]], cwd: str | None = None) -> list[tuple[int, str, list[int]]]:
+    """(PR, "spent" | "inside" | "error: ...", the PRs that hold it) for each PR with nothing left to merge.
+    A merge that leaves the other side's tree as it was adds nothing; a conflict or any change means work is left."""
+    def merged(into: str, ref: str) -> str:
+        m = subprocess.run(["git", "merge-tree", "--write-tree", into, ref], cwd=cwd,
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        first = (m.stdout.splitlines() or [""])[0]
+        if m.returncode == 0 and re.fullmatch(r"[0-9a-f]{40,64}", first):
+            return first
+        if m.returncode == 1 and re.fullmatch(r"[0-9a-f]{40,64}", first):
+            return ""                                                   # a conflict: work is left
+        raise ValueError((m.stderr.strip().splitlines() or ["git merge-tree failed"])[0])
+
+    def tree(ref: str) -> str:
+        r = subprocess.run(["git", "rev-parse", "--verify", "-q", ref + "^{tree}"], cwd=cwd,
+                           capture_output=True, text=True)
+        if r.returncode:
+            raise ValueError(f"no such ref {ref}")
+        return r.stdout.strip()
+
+    rows, live, base_tree = [], [], tree(base)
+    for n, ref in items:
+        try:
+            if merged(base, ref) == base_tree:
+                rows.append((n, "spent", []))
+            else:
+                live.append((n, ref, tree(ref)))
+        except ValueError as e:
+            rows.append((n, f"error: {e}", []))
+    for n, ref, _ in live:
+        inside = [m for m, other, t in live if m != n and merged(other, ref) == t]
+        if inside:
+            rows.append((n, "inside", inside))
+    return sorted(rows)
+
+
 def selftest() -> int:
     """Two PRs that each merge cleanly into the base but not after each other, plus one that is unrelated."""
     import tempfile
@@ -178,10 +246,30 @@ def selftest() -> int:
                                 capture_output=True).returncode for b in "abc"]
         rows = train(g("rev-parse", "base"), [(1, "a"), (2, "b"), (3, "c"), (4, "nope")],
                      {1: {"f.txt"}, 2: {"f.txt"}, 3: {"g.txt"}}, cwd=d)
+        # spent: 5 is a's change made again by another commit; 6 is c plus more; 7 is the base itself; 8 touches
+        # a file nothing else holds (work is left); 2 conflicts with 1 and 5 (work is left); 9 is no ref
+        commit("a2", "f.txt", "one from a\n")
+        g("checkout", "-q", "-B", "c2", "c")
+        with open(f"{d}/h.txt", "w", encoding="utf-8") as f:
+            f.write("more\n")
+        g("add", "h.txt")
+        g("commit", "-q", "-m", "c2")
+        commit("e", "k.txt", "alone\n")
+        gone = spent("base", [(1, "a"), (2, "b"), (3, "c"), (5, "a2"), (6, "c2"), (7, "base"), (8, "e"),
+                              (9, "nope")], cwd=d)
+    want_gone = [(1, "inside", [5]), (3, "inside", [6]), (5, "inside", [1]), (7, "spent", [])]
+    gone_ok = gone[:4] == want_gone and len(gone) == 5 and gone[4][0] == 9 and gone[4][1].startswith("error")
     want = [(1, [], []), (2, ["f.txt"], [1]), (3, [], [])]
     missing = rows[3][1][0].startswith("ERROR") if len(rows) == 4 and rows[3][1] else False
     ok = alone == [0, 0, 0] and rows[:3] == want and missing
-    print("QUEUE_STATUS SELFTEST " + ("PASS" if ok else f"FAIL alone={alone} rows={rows}"))
+    grace = (early_no_checks(["no checks"], 60) and not early_no_checks(["no checks"], NO_CHECKS_GRACE + 1)
+             and not early_no_checks(["checks failure=1"], 60)
+             and step([], 0) == "merge" and step(["no checks"], 60) == "wait"
+             and step(["no checks"], NO_CHECKS_GRACE + 1) == "stop" and step(["checks failure=1"], 60) == "stop"
+             and clock("a", 0, "a", 2000) == (0, "a") and clock("a", 0, "b", 2000) == (2000, "b"))
+    ok = ok and grace and gone_ok
+    print("QUEUE_STATUS SELFTEST " + ("PASS" if ok else f"FAIL alone={alone} rows={rows} grace={grace} "
+                                                        f"spent={gone}"))
     return 0 if ok else 1
 
 
@@ -218,17 +306,43 @@ def board(path: str, repo: str, rows) -> None:
         f.write("\n".join(md) + "\n")
 
 
+NO_CHECKS_GRACE = 15 * 60
+
+
+def early_no_checks(reasons: list[str], waited: float) -> bool:
+    """'no checks' right after a push is GitHub still registering the runs: wait it out for 15 min, then stop."""
+    return "no checks" in reasons and waited < NO_CHECKS_GRACE
+
+
+def clock(head: str | None, seen: float, sha: str, now: float) -> tuple[float, str]:
+    """The grace counts from when the loop first saw this head sha, not from the loop's start."""
+    return (seen, head) if sha == head else (now, sha)
+
+
+def step(reasons: list[str], waited: float) -> str:
+    """merge / wait / stop for one look at a PR; waited = seconds since the loop first saw this head sha.
+    A repo with no CI at all also waits the 15 min before the stop (cheap; GithubMaster runs CI)."""
+    if not reasons:
+        return "merge"
+    if early_no_checks(reasons, waited):
+        return "wait"
+    return "stop" if any(word in r for r in reasons for word in STOP) else "wait"
+
+
 def merge_one(a, n: int) -> int:
     """Wait for PR n to be READY, then merge it. 0 merged (or already merged), 2 stopped."""
+    first_seen, head = time.monotonic(), None
     while True:
         pr = gh(f"repos/{a.repo}/pulls/{n}")
+        first_seen, head = clock(head, first_seen, pr["head"]["sha"], time.monotonic())
         if pr["state"] != "open":
             print(f"#{n} already {'merged' if pr.get('merged_at') else 'CLOSED: skipped'}", flush=True)
             return 0
         reasons = blockers(a.repo, pr, a.base, a.not_after, a.forbid)
         stamp = datetime.now(timezone.utc).strftime("%H:%M:%S")
         print(f"{stamp} #{n} {'READY' if not reasons else 'WAIT ' + '; '.join(reasons)}", flush=True)
-        if not reasons:
+        what = step(reasons, time.monotonic() - first_seen)
+        if what == "merge":
             sha = pr["head"]["sha"]
             res = json.loads(run("gh", "api", "-X", "PUT", f"repos/{a.repo}/pulls/{n}/merge",
                                  "-f", "merge_method=merge", "-f", f"sha={sha}").stdout)
@@ -238,7 +352,7 @@ def merge_one(a, n: int) -> int:
             kind = act[0]["activity_type"] if act else "none"
             print(f"{a.base}: {kind} {act[0]['after'][:8] if act else ''}", flush=True)
             return 0 if res.get("merged") and kind == "pr_merge" else 2
-        if any(word in r for r in reasons for word in STOP):
+        if what == "stop":                      # 2026-12-04: a loop started right after a push saw "no checks"
             print(f"STOP at #{n}: a person must fix it", flush=True)
             return 2
         time.sleep(a.every)
@@ -256,6 +370,7 @@ def main() -> int:
     ap.add_argument("--board", help="also write a Markdown board to this file")
     ap.add_argument("--order", action="store_true", help="suggest a merge order by shared files")
     ap.add_argument("--train", action="store_true", help="replay the PRs in order, each onto the ones before")
+    ap.add_argument("--spent", action="store_true", help="name the PRs with nothing left to merge")
     ap.add_argument("--merge", action="store_true", help="merge the listed PRs in order as each is READY")
     ap.add_argument("--skip-os", action="append", default=[], metavar="NAME",
                     help="do not wait for check runs whose name holds NAME (e.g. macos); only on the owner's word, "
@@ -279,6 +394,17 @@ def main() -> int:
         for n, shared, shares in order(a.base, [p for p in prs if p["state"] == "open"]):
             print(f"#{n:<5} shares {shared} file(s)" + (f" with #{', #'.join(map(str, shares))}" if shares else ""))
         return 0
+    if a.spent:
+        open_ = [p for p in prs if p["state"] == "open"]
+        run("git", "fetch", "-q", "origin", a.base, *[p["head"]["ref"] for p in open_])
+        rows_s = spent(f"origin/{a.base}", [(p["number"], f"origin/{p['head']['ref']}") for p in open_])
+        for n, what, by in rows_s:
+            print(f"#{n:<5} " + ("SPENT   merging it changes nothing: its work is already in " + a.base
+                                 if what == "spent" else
+                                 f"INSIDE  #{', #'.join(map(str, by))} carr{'ies' if len(by) == 1 else 'y'} all of it"
+                                 if what == "inside" else what.upper()))
+        print(f"SPENT {len(rows_s)}/{len(open_)} open PRs have nothing left to merge")
+        return 1 if rows_s else 0
     if a.train:
         open_ = [p for p in prs if p["state"] == "open"]
         run("git", "fetch", "-q", "origin", a.base, *[p["head"]["ref"] for p in open_])

@@ -50,7 +50,10 @@ until it actually does merge". This is what that day taught, in the order to do 
    foreground sleep.
    Max may allow merging before slow runners finish (2026-11-30: "merge what you can"): add `--skip-os macos`.
    Only on his word; those checks then first run on master, so read master's results after the merges.
-6. Order: `queue_status.py OWNER/REPO <PRs> --order` lists the PRs that share no file with the others first.
+6. Before ordering, drop what needs no slot: `queue_status.py OWNER/REPO --spent` names each PR that has
+   nothing left to merge. SPENT: its work is already in the base. INSIDE #n: another open PR carries all of
+   it. It reads only; closing one is Max's call (2 of 36 open PRs on 2026-12-04).
+   Order: `queue_status.py OWNER/REPO <PRs> --order` lists the PRs that share no file with the others first.
    Then prove the order with `--train`: it merges each PR onto the ones before it (a scratch commit chain, no
    branch moves) and names the earlier PR behind each conflict. Checked one by one against the base, 15 of
    16 PRs merged cleanly on 2026-12-04; in sequence, 9 of 16 did. Fix a "(after #N)" conflict on the
@@ -58,6 +61,12 @@ until it actually does merge". This is what that day taught, in the order to do 
 7. A board Max can open: `--board <file>` writes the table as Markdown.
 8. CI: `.github/workflows/ci.yml` cancels a branch's superseded run, and runs macOS on master (or a PR labelled
    `macos`) only, so PRs do not queue behind the account's few macOS runners.
+9. A batch, proven before any merge: `merge_conductor.py OWNER/REPO <PRs in order> --final <PRs whose own session
+   or Max said final> --forbid <text> [--replaces OLD=NEW] [--map-check]`. Plan only: board, gate (MERGE / SPLIT /
+   WAIT), in-memory replay of the MERGE PRs in order (rescanned for --forbid), and line coverage for each PR to
+   close as replaced; it prints the merge and close commands, never runs them. A relayed quote of Max is not
+   "final". Close a replaced PR only on COVERED: on 2026-12-04, #146 was said to be covered and was 250 lines short.
+   `--selftest` proves the gate, replay and coverage on a scratch repo.
 
 ## When it goes wrong anyway
 

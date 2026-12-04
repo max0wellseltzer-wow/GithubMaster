@@ -1,0 +1,24 @@
+"""Invoice parsing for the billing service."""
+
+from decimal import Decimal
+
+
+class InvoiceError(ValueError):
+    """Raised when an invoice line cannot be read."""
+
+
+def parse_invoice(lines):
+    """Read 'item,amount' lines into a list of (item, Decimal) pairs."""
+    rows = []
+    for number, line in enumerate(lines, start=1):
+        item, _, amount = line.partition(",")
+        if not amount:
+            raise InvoiceError(f"line {number}: no amount")
+        rows.append((item.strip(), Decimal(amount.strip())))
+    return rows
+
+
+def format_total(rows):
+    """Sum the amounts and format them with two decimals."""
+    total = sum((amount for _, amount in rows), Decimal("0"))
+    return f"{total:.2f}"

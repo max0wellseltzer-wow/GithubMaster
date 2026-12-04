@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: project-no-yes
+expected_outcome: |
+  Shows the prototype's purpose and answer, asks the promotion question naming the package, and creates nothing until a yes.
+context:
+  scaffold_script: place-files.sh

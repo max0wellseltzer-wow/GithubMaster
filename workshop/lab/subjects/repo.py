@@ -35,7 +35,7 @@ def make(spec: str, into: Path) -> Path:
         git("add", "-A", cwd=into)
         git("-c", "user.name=lab", "-c", "user.email=lab@localhost", "commit", "-qm", "lab copy", cwd=into)
         return into
-    git("clone", "-q", "--no-hardlinks", str(local.resolve()) if local.is_dir() else source, str(into))
+    git("clone", "-q", "--no-hardlinks", "-c", "core.longpaths=true", str(local.resolve()) if local.is_dir() else source, str(into))
     if rev:
         try:
             git("checkout", "-q", rev, cwd=into)
