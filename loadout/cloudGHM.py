@@ -26,9 +26,14 @@ failing setup script stops the session from starting at all.
      hooks only from there)
   6. graphify's MCP server registered for <folder> and for GithubMaster itself (a one-repo session starts inside
      the repo: on 2026-11-28 the server was registered only for <folder>, and the session had none)
-  7. the doctor's untwin(): a hook settings.local.json runs that settings.json already runs is taken out. The
+  7. the cloud host's own tools no coding session calls (tools.connectors' CLOUD_UNUSED: other sessions, scheduled
+     tasks, webhooks, the user's computers, Claude Docs) denied in settings.local.json of <folder> and of
+     GithubMaster. The piece was written on 2026-11-28 and installed nowhere: on 2026-12-04 a session still started
+     with all 36 `claude-code-remote` tools sent whole, 142,376 of the 257,929 bytes of tool definitions. A deny
+     rule takes a tool's definition out of every request; never written to a tracked file
+  8. the doctor's untwin(): a hook settings.local.json runs that settings.json already runs is taken out. The
      setup can run older code than the session; the doctor does the same again at every session start
-  8. a receipt (.git/cloudGHM.json): the preset applied and every step that FAILED. doctorGHM --start reads it in
+  9. a receipt (.git/cloudGHM.json): the preset applied and every step that FAILED. doctorGHM --start reads it in
      every cloud session: a missing receipt (the setup never ran this file), a preset other than preset.txt's, or
      a failed step is told to the owner at the start, not left in a setup log nobody reads
 
@@ -117,8 +122,29 @@ def steps(folder: Path) -> list[tuple[str, object]]:
     out += [(f"graphify MCP for {folder} (builds missing graphs)", [py, "-B", graph_cloud, str(folder), "--build"])]
     if folder.resolve() != ghm.resolve():
         out.append((f"graphify MCP for {ghm.name}", [py, "-B", graph_cloud, str(ghm)]))
+    out += [(f"cloud host's unused tools denied in {where.name or where}", lambda where=where: cloud_cut(where))
+            for where in dict.fromkeys((folder.resolve(), ghm.resolve()))]
     out.append(("twin hooks out of settings.local.json", lambda: untwin(ghm)))
     return out
+
+
+def cloud_cut(where: Path) -> str:
+    """tools.connectors' CLOUD_UNUSED as deny rules in <where>/.claude/settings.local.json: the file the preset's
+    --local apply writes, which git never sees. Each rule is added once; everything else in the file is kept."""
+    import json
+    sys.path.insert(0, str(LOADOUT))
+    import settings_merge
+    rules = settings_merge.piece(settings_merge.find_piece("tools.connectors") / "install.py").CLOUD_UNUSED
+    target = Path(where) / ".claude" / "settings.local.json"
+    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    if not isinstance(settings, dict) or not isinstance(settings.setdefault("permissions", {}), dict):
+        raise ValueError(f"{target}: its permissions are not an object; nothing written")
+    have = settings["permissions"].setdefault("deny", [])
+    new = [rule for rule in rules if rule not in have]
+    have.extend(new)
+    if new:
+        settings_merge.save(target, settings)
+    return f"{len(new)} rules added"
 
 
 def untwin(repo: Path) -> list[str]:
@@ -199,6 +225,27 @@ def selftest() -> int:
         bad += ["the preset is not applied to the folder and to GithubMaster"] * (sum(w.startswith("preset ") and "--local" in w for w in listed) != 2)
         bad += ["graphify is not registered for GithubMaster itself"] * (not any(w == f"graphify MCP for {ROOT.name}" for w in listed))
         bad += ["the twins are not taken out last"] * (listed[-1] != "twin hooks out of settings.local.json")
+        cuts = [i for i, w in enumerate(listed) if w.startswith("cloud host's unused tools denied")]
+        presets = [i for i, w in enumerate(listed) if w.startswith("preset ") and "--local" in w]
+        bad += ["the cloud tools are not cut in the folder and in GithubMaster, after the preset"] * (len(cuts) != 2 or min(cuts) < max(presets))
+        local = repo / ".claude" / "settings.local.json"
+        local.write_text('{"permissions": {"deny": ["Read(.env)"]}, "outputStyle": "Concise"}', encoding="utf-8")
+        first, again = cloud_cut(repo), cloud_cut(repo)
+        kept = json.loads(local.read_text(encoding="utf-8"))
+        deny = kept["permissions"]["deny"]
+        bad += ["the cloud cut wrote no rule for the cloud host's tools"] * (not any(r.startswith("mcp__claude-code-remote__") for r in deny))
+        bad += ["the cloud cut denies a tool the host's own rules call"] * any(r.endswith(("__add_repo", "__read_documentation",
+                "__subscribe_pr_activity", "__get_session", "__send_later")) for r in deny)
+        bad += ["a second cloud cut added rules again"] * (again != "0 rules added" or len(deny) != len(set(deny)))
+        bad += ["the cloud cut lost what the file held"] * ("Read(.env)" not in deny or kept.get("outputStyle") != "Concise")
+        bad += ["the cloud cut wrote a tracked settings.json"] * (repo / ".claude" / "settings.json").exists()
+        local.write_text('{"permissions": []}', encoding="utf-8")       # planted: permissions that are not an object
+        try:
+            cloud_cut(repo)
+            bad.append("permissions that are not an object were written over")
+        except ValueError:
+            bad += ["the refusal changed the file"] * (local.read_text(encoding="utf-8") != '{"permissions": []}')
+        local.unlink()
         cmds = [do for _, do in steps(Path(tmp)) if isinstance(do, list)]
         own = [i for i, c in enumerate(cmds) if c[:3] == ["claude", "plugin", "install"] and c[3] == "caveman@githubmaster"]
         added = [c for c in cmds if c[:4] == ["claude", "plugin", "marketplace", "add"] and Path(c[4]) == ROOT]
