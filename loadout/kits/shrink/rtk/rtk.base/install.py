@@ -88,6 +88,17 @@ def selftest() -> int:
             before = tree(repo)
             install(repo)
             bad += ["a second install changed the workspace"] * (tree(repo) != before)
+            settings_merge.merge(repo, deny=["Bash(git reset --hard*)"])        # as deny.base writes it
+            home = {**os.environ, "HOME": tmp, "USERPROFILE": tmp, "PATH": held}  # the user's own settings are not read
+
+            def guard(command: str) -> subprocess.CompletedProcess:
+                event = {"tool_name": "Bash", "tool_input": {"command": command}}
+                return subprocess.run([sys.executable, "-S", "-B", str(copied)], input=json.dumps(event), env=home,
+                                      capture_output=True, text=True, encoding="utf-8")
+            hole = guard("rtk git reset --hard HEAD~1")
+            bad += ["the installed guard let `rtk git reset --hard` past a deny rule"] * (hole.returncode != 2 or "REFUSED" not in hole.stderr)
+            calm = guard("rtk git status")
+            bad += ["the installed guard spoke on `rtk git status`"] * (calm.returncode != 0 or bool((calm.stdout + calm.stderr).strip()))
         finally:
             os.environ["PATH"] = held
     for item in bad:

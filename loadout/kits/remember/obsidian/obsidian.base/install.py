@@ -104,6 +104,8 @@ def selftest() -> int:
         before = tree(repo)
         install(repo, "tpl", "notes", ["private"], "Notes for the test.")
         bad += ["a second install changed the workspace"] * (tree(repo) != before)
+        said = subprocess.run([sys.executable, "-S", "-B", str(copied)], capture_output=True, text=True, encoding="utf-8").stdout
+        bad += ["the installed hook does not tell the session what the vault is for"] * ("Notes for the test." not in said)
         kept = Path(tmp) / "kept"
         subprocess.run(["git", "init", "-q", str(kept)], check=True)
         (kept / ".obsidian").mkdir()

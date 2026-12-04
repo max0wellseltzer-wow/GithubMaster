@@ -65,6 +65,15 @@ def selftest() -> int:
         before = tree(repo)
         install(repo)
         bad += ["a second install changed the workspace"] * (tree(repo) != before)
+        check = lambda: subprocess.run([sys.executable, "-S", "-B", str(copied)], cwd=repo, capture_output=True, text=True, encoding="utf-8")
+        git = ["git", "-C", str(repo), "-c", "user.name=selftest", "-c", "user.email=selftest@localhost"]
+        subprocess.run([*git, "add", "--all"], check=True)                       # what the installers wrote is committed,
+        subprocess.run([*git, "commit", "-q", "--no-verify", "-m", "installed"], check=True)   # as in a real workspace
+        clean = check()
+        bad += [f"the installed check fails a repo with no stray file: {clean.stdout.strip()[:200]}"] * (clean.returncode != 0)
+        (repo / "stray.txt").write_text("x\n", encoding="utf-8")
+        found = check()
+        bad += ["the installed check did not name a stray file"] * (found.returncode != 1 or "stray.txt" not in found.stdout)
     for item in bad:
         print("  " + item)
     print("SWEEP.PROJECT FAILED" if bad else "SWEEP.PROJECT OK")

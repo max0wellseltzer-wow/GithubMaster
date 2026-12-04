@@ -77,6 +77,13 @@ def selftest() -> int:
         before = tree(repo)
         install(repo, [other])
         bad += ["a second install changed the workspace"] * (tree(repo) != before)
+        home = {**__import__("os").environ, "HOME": tmp, "USERPROFILE": tmp}       # the merged graph lives under home
+        hook = lambda *flag, event=None: subprocess.run([sys.executable, "-S", "-B", str(copied), *flag], env=home,
+                                                        input=json.dumps(event or {}), capture_output=True, text=True,
+                                                        encoding="utf-8").stdout
+        bad += ["--start does not say the other repo was left out"] * ("other (it has no graph)" not in hook("--start"))
+        write = {"tool_name": "Write", "tool_input": {"file_path": str(repo / "new.py"), "content": "def load_all():\n    pass\n"}}
+        bad += ["a Write with no merged graph was answered"] * bool(hook(event=write).strip())
     for item in bad:
         print("  " + item)
     print("GRAPHIFY.BASE+REPOS FAILED" if bad else "GRAPHIFY.BASE+REPOS OK")

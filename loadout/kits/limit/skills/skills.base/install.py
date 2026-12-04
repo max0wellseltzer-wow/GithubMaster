@@ -83,6 +83,8 @@ def selftest() -> int:
         before = tree(repo)
         install(repo, ["alpha"], library)
         bad += ["a second install changed the workspace"] * (tree(repo) != before)
+        said = subprocess.run([sys.executable, "-S", "-B", str(copied)], capture_output=True, text=True, encoding="utf-8").stdout
+        bad += ["the installed hook does not name the skill with its description"] * ("alpha - a test skill" not in said)
     for item in bad:
         print("  " + item)
     print("SKILLS.BASE FAILED" if bad else "SKILLS.BASE OK")

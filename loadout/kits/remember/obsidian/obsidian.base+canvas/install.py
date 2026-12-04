@@ -58,7 +58,7 @@ def selftest() -> int:
             bad += ["a refused install copied canvas_map.py"] * (repo / FILE).exists()
             if missing == "graph_map.py":
                 (repo / ".claude" / "hooks").mkdir(parents=True)
-                (repo / ".claude" / "hooks" / "graph_map.py").write_text("# graphify.base+map's\n", encoding="utf-8")
+                shutil.copyfile(settings_merge.find_piece("graphify.base+map") / "graph_map.py", repo / ".claude" / "hooks" / "graph_map.py")
         settings_merge.piece(settings_merge.find_piece("obsidian.base") / "install.py").install(repo, "tpl", "notes", [])
         install(repo)
         bad += ["canvas_map.py was not copied"] * (not (repo / FILE).is_file() or (repo / FILE).read_bytes() != (HERE / "canvas_map.py").read_bytes())
@@ -70,6 +70,17 @@ def selftest() -> int:
         before = tree(repo)
         install(repo)
         bad += ["a second install changed the workspace"] * (tree(repo) != before)
+        (repo / "graphify-out").mkdir()
+        (repo / "graphify-out" / "graph.json").write_text(json.dumps({
+            "nodes": [{"id": "a", "source_file": "src/a.py", "file_type": "code"},
+                      {"id": "b", "source_file": "src/b.py", "file_type": "code"}],
+            "links": [{"source": "a", "target": "b"}]}), encoding="utf-8")
+        said = subprocess.run([sys.executable, "-S", "-B", str(repo / FILE)], capture_output=True, text=True, encoding="utf-8")
+        canvas = json.loads((repo / PICTURE).read_text(encoding="utf-8")) if (repo / PICTURE).is_file() else {}
+        boxes = sorted(node["id"] for node in canvas.get("nodes", []) if node.get("type") == "text")
+        bad += [f"the installed hook drew boxes {boxes}, not one per code file"] * (boxes != ["src/a.py", "src/b.py"])
+        bad += ["the canvas has no arrow from a.py to b.py"] * ([(e["fromNode"], e["toNode"]) for e in canvas.get("edges", [])] != [("src/a.py", "src/b.py")])
+        bad += ["the installed hook printed something"] * bool((said.stdout + said.stderr).strip())
     for item in bad:
         print("  " + item)
     print("OBSIDIAN.BASE+CANVAS FAILED" if bad else "OBSIDIAN.BASE+CANVAS OK")
