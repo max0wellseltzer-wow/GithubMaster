@@ -45,7 +45,7 @@ def install(repo: Path, tier_lines: list | None = None, check: bool = False) -> 
         words = line.split()
         if not (len(words) in (2, 3) and words[0].isdigit() and int(words[0]) > 0 and words[2:] in ([], ["indra"])):
             raise SystemExit(f"REFUSED: a tier is `<bytes> <path> [indra]`, not {line!r}. Nothing was written.")
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     settings_merge.piece(FORM).install(repo)
     dest = settings_merge.place(HERE, repo, NAME)
     have = {line.split()[1] for line in ((repo / LIST).read_text(encoding="utf-8").splitlines() if (repo / LIST).is_file() else [])
