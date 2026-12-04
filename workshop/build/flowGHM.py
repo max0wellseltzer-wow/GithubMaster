@@ -20,7 +20,8 @@ does not refuse but that burn claude-usage (a while loop with no bound, a budget
 results used without .filter(Boolean), an outward step with no human gate, phases that do not match meta, a
 cheaper model than Max allows), and then RUNS the script under node with stub agents: every agent() returns a value
 shaped by its schema, so the control flow, the schemas (required within properties) and the agent count per phase
-are seen for 0 tokens.
+are seen for 0 tokens. Each prompt the run builds is read too: [object Object] (an object pasted without
+JSON.stringify) is an ERROR; undefined, NaN, or words like "the above" (a subagent sees only its prompt) are WARNs.
 
 ERROR lines make it exit 1; WARN and NOTE lines do not. A TODO left in the script is an ERROR, so a workflow made by
 `makeGHM.py flow` fails here until it is filled in. node is needed for the dry run only; without it the dry run is
@@ -97,8 +98,11 @@ async function agent(prompt, opts) {
   if (typeof prompt !== 'string') problems.push(`agent() #${calls.length + 1}: prompt is not a string`)
   if (calls.length >= 300) throw new Error('RUNAWAY: more than 300 agents in a dry run; a loop never ends')
   if (opts.schema && opts.schema.type !== 'object') problems.push(`agent "${opts.label || calls.length + 1}": schema root must be {type: 'object'}`)
+  const text = String(prompt)
+  const holes = (text.match(/\[object Object\]|\bundefined\b|\bNaN\b/g) || [])
+  const back = (text.match(/(?<!["'`])\b(the above|as discussed|as before|the previous (?:message|answer|step)|earlier in this conversation)\b/ig) || [])
   calls.push({ label: opts.label || '', phase: opts.phase || current || '', schema: !!opts.schema,
-               model: opts.model || '', bytes: String(prompt).length })
+               model: opts.model || '', bytes: text.length, holes: [...new Set(holes)], back: [...new Set(back)] })
   const given = canned(opts.label)
   const made = opts.schema ? fake(opts.schema, opts.label || 'schema') : 'stub text'
   return given === undefined ? made : (opts.schema ? merge(made, given) : given)
@@ -298,6 +302,23 @@ def dry_run(text: str, args, stubs: dict | None = None) -> tuple[list[tuple[str,
     return out, got
 
 
+def prompt_holes(got: dict | None) -> list[tuple[str, str]]:
+    """What a subagent would read wrong: a template that printed [object Object], undefined or NaN (a field missing or an
+    object pasted without JSON.stringify), or words that point back at a conversation the subagent never saw."""
+    out = []
+    for c in (got or {}).get("calls", []):
+        who = c.get("label") or "?"
+        if "[object Object]" in c.get("holes", []):
+            out.append(("ERROR", f"prompt of {who} prints [object Object]: wrap that value in JSON.stringify()"))
+        rest = [h for h in c.get("holes", []) if h != "[object Object]"]
+        if rest:
+            out.append(("WARN", f"prompt of {who} prints {', '.join(rest)}: a field the value does not have, or an unset arg "
+                                "without a default (with these args)"))
+        if c.get("back"):
+            out.append(("WARN", f"prompt of {who} says \"{c['back'][0]}\": a subagent sees only its prompt; paste what it means"))
+    return out
+
+
 def coverage(text: str, got: dict | None) -> list[tuple[str, str]]:
     """A dry run that never reached some meta phases proved nothing about them: say which, so FLOW OK is not read as all."""
     if not got or "calls" not in got:
@@ -367,7 +388,7 @@ def check(path: str, args_json: str | None = None, stubs_path: str | None = None
             raise SystemExit(f"REFUSED: --stubs {stubs_path}: {bad}")
     found = lint(text)
     more, got = dry_run(text, args, stubs)
-    found += more + coverage(text, got)
+    found += more + prompt_holes(got) + coverage(text, got)
     for level, message in found:
         print(f"{level:5} {message}")
     for line in report(got):
@@ -468,6 +489,13 @@ def selftest() -> int:
         steered, got = dry_run(gated, None, {"find": {"items": ["real"]}})
         bad += ["--stubs did not steer the dry run past a gate: " + str(steered)] * (
             "all 2 phases" not in str(coverage(gated, got)) or not got or len(got.get("calls", [])) != 2)
+        holed = GOOD.replace("phase('Check')", "await agent(`see ${found} and ${found.nope}, as the above says`, "
+                                                   "{ label: 'holed', phase: 'Find' })\nphase('Check')")
+        said = str(prompt_holes(dry_run(holed, None)[1]))
+        bad += ["the prompt check missed [object Object], undefined or a pointer back: " + said] * (
+            "[object Object]" not in said or "undefined" not in said or "the above" not in said)
+        quoted = GOOD.replace("phase('Check')", "await agent('never write \"the above\"', { label: 'q', phase: 'Find' })\nphase('Check')")
+        bad += ["the prompt check flagged a quoted phrase"] * bool(prompt_holes(dry_run(quoted, None)[1]))
         with tempfile.TemporaryDirectory() as tmp:
             spot = Path(tmp) / "t.js"
             spot.write_text(GOOD, encoding="utf-8")
@@ -481,7 +509,8 @@ def selftest() -> int:
         fixed = fixture(flow)
         if fixed and shutil.which("node"):
             found, got = dry_run(text, fixed.get("args"), fixed.get("stubs"))
-            bad += [f"{flow.name} with its fixture: {m}" for level, m in found + coverage(text, got) if level != "NOTE"]
+            bad += [f"{flow.name} with its fixture: {m}" for level, m in found + prompt_holes(got) + coverage(text, got)
+                    if level != "NOTE"]
     bad += ["flows() does not find the designer by its meta name"] * (FLOWS.is_dir() and "githubmaster" not in flows())
     forge = _forge()
     made = forge_args("I really need a guard that stops rebuilds. Maybe a counter too.", forge=forge)

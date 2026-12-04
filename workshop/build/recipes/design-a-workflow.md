@@ -61,6 +61,8 @@ run. `flowGHM.py check` finds most of them for 0 tokens (lint plus a dry run wit
    conclusions: an unknown is a question", edit or do not edit. Subagents know ONLY their prompt.
 4. **Focused prompts**: one job per agent, the inputs it needs pasted in (not "see above"), ~300 focused tokens beat
    a long history (Chroma context-rot, `workshop/vaults/sources/research/2026-11-20_deep-work-for-ai-workflows/notes/5_full_reads_verification.md`).
+   Objects go in with `JSON.stringify()`: the dry run fails a prompt that prints `[object Object]` and warns on
+   `undefined`, `NaN` and words that point back ("the above", "as discussed").
 5. **A schema for every result code reads**. Root `{type:'object'}`, `required` within `properties`, enums for
    verdicts and severities, `evidence` as file:line strings. Free text only for what a human or a later prompt reads.
 6. **Stage shape**: `pipeline()` by default. A barrier (`await parallel`) only when the next stage needs ALL results
