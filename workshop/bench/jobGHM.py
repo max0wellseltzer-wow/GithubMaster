@@ -292,6 +292,14 @@ def one(job: Path, name: str, i: int, model: str = "haiku", rows: Path | None = 
     out = rows / f"{name}.{i}.json"
     if out.exists():
         return json.loads(out.read_text(encoding="utf-8"))
+    if spec.get("pause_after"):                   # held across a worker restart: see run_one's checkpoint
+        top = clones().parent / "held" / f"{job.name}-{name}-{i}"
+        if not (out.with_suffix(".paused.json")).is_file():
+            shutil.rmtree(top, ignore_errors=True)
+        top.mkdir(parents=True, exist_ok=True)
+        row = run_one(job, spec, arm, name, i, model, top, out)
+        shutil.rmtree(top, ignore_errors=True)
+        return row
     top = Path(tempfile.mkdtemp(prefix=f"{job.name}-{name}-{i}-", dir=clones()))
     try:
         return run_one(job, spec, arm, name, i, model, top, out)
@@ -313,21 +321,33 @@ def clones() -> Path:
 
 
 def run_one(job: Path, spec: dict, arm: dict, name: str, i: int, model: str, top: Path, out: Path) -> dict:
-    wt = clone(top / "repo")
-    arm_setup(wt, arm)
-    prepare(job, wt)
+    held = out.with_suffix(".paused.json")
+    msgs, cut = spec["messages"], spec.get("pause_after") or len(spec["messages"])
     ledger = top / "leanp.jsonl"
     env = {**os.environ, **ENV, **arm.get("env", {}), "LEANP_LOG": str(ledger)}
-    cmd, msgs, t0 = command(arm, wt, model), spec["messages"], time.time()
-    cut = spec.get("pause_after") or len(msgs)
-    asked = []
-    first = msgs[:cut] + ([lambda sid: asked.append(handoff_ask(wt, sid)) or asked[0]]
-                          if cut < len(msgs) and arm.get("after_pause") == "handoff" else [])
-    turns, err, compactions, sid = chat(cmd, wt, env, first)
-    carried, note = 0.0, asked[0].split(" at ", 1)[1].split(", before", 1)[0] if asked else None
+    if held.is_file():      # a worker restart killed this run in its pause: carry on from the checkpoint
+        k = json.loads(held.read_text(encoding="utf-8"))
+        wt, t0, turns, err, compactions, sid, note = (Path(k["wt"]), k["t0"], k["turns"], k["err"], k["compactions"],
+                                                      k["sid"], k["note"])
+        cmd = command(arm, wt, model)
+    else:
+        wt = clone(top / "repo")
+        arm_setup(wt, arm)
+        prepare(job, wt)
+        cmd, t0 = command(arm, wt, model), time.time()
+        asked = []
+        first = msgs[:cut] + ([lambda sid: asked.append(handoff_ask(wt, sid)) or asked[0]]
+                              if cut < len(msgs) and arm.get("after_pause") == "handoff" else [])
+        turns, err, compactions, sid = chat(cmd, wt, env, first)
+        note = asked[0].split(" at ", 1)[1].split(", before", 1)[0] if asked else None
+        if cut < len(msgs) and not err:
+            held.write_text(json.dumps({"wt": str(wt), "t0": t0, "turns": turns, "err": err, "compactions": compactions,
+                                        "sid": sid, "note": note, "paused_at": time.time()}), encoding="utf-8")
+    carried = 0.0
     if cut < len(msgs) and not err:
         carried = (turns[-1]["usd"] or 0) if turns else 0
-        time.sleep(float(spec.get("pause_minutes", 65)) * 60)
+        k = json.loads(held.read_text(encoding="utf-8"))
+        time.sleep(max(0.0, k["paused_at"] + float(spec.get("pause_minutes", 65)) * 60 - time.time()))
         rest = msgs[cut:]
         if arm.get("after_pause") == "handoff":    # a fresh session: what it costs is added to the first one's
             rest = [f"Read the handoff note at {note} and carry on from it. Then: {rest[0]}"] + rest[1:]
@@ -347,6 +367,7 @@ def run_one(job: Path, spec: dict, arm: dict, name: str, i: int, model: str, top
            "detail": graded[-800:], "turns": turns, "err": err, "compactions": compactions, "sent_back": sent_back,
            "sid": sid}
     out.write_text(json.dumps(row), encoding="utf-8")
+    held.unlink(missing_ok=True)
     return row
 
 
@@ -429,6 +450,23 @@ def selftest() -> int:
         assert verdict([-0.1, -0.2, -0.05], ok) == "SAVES" and verdict([0.1, 0.2, 0.3], ok) == "COSTS"
         assert verdict([-0.1, 0.2, -0.3], ok) == "OPEN" and verdict([-0.1], ok[:1]) == "OPEN (n<3)"
         assert passed("PASSED 12/12") and not passed("PASSED 11/12") and not passed("?")
+        # the pause checkpoint: a run killed in its pause carries on from it, and does not redo the first part
+        g = globals()
+        saved = {k: g[k] for k in ("chat", "clone", "arm_setup", "prepare", "grade")}
+        said = []
+        g.update(chat=lambda cmd, wt, env, ms: (said.extend(ms), ([{"usd": 0.01}], None, 0, "s1"))[1],
+                 clone=lambda d: d, arm_setup=lambda wt, arm: None, prepare=lambda job, wt: None,
+                 grade=lambda job, wt: "PASSED 1/1")
+        try:
+            pj, po = {"messages": ["a", "b"], "pause_after": 1, "pause_minutes": 0}, t / "r.0.json"
+            po.with_suffix(".paused.json").write_text(json.dumps({"wt": str(t), "t0": 0, "turns": [{"usd": 0.01}],
+                                                                  "err": None, "compactions": 0, "sid": "s0",
+                                                                  "note": None, "paused_at": 0}))
+            r = run_one(job, pj, {}, "r", 0, "haiku", t, po)
+            assert said == ["b"] and r["grade"] == "PASSED 1/1", said
+            assert not po.with_suffix(".paused.json").exists(), "the checkpoint outlived its row"
+        finally:
+            g.update(saved)
         made = new("fresh", t / "jobs")
         assert load(made)["arms"]["try"]["kits"] and (made / "ref").is_dir(), "new: the template does not load"
         kit = t / "loadout" / "kits" / "x" / "x.y"
