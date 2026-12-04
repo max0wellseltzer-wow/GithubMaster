@@ -202,13 +202,34 @@ def limits(repo: Path) -> int:
 LOADOUT = Path(__file__).resolve().parent
 
 
+_PIECES: dict = {}
+
+
+def _pieces(root: Path, fresh: bool = False) -> dict:
+    """Every piece under root by name, from one walk of the tree. find_piece walked the tree once per name: the bench
+    names 307 pieces at import, and each walk took ~35 ms, so `import benchGHM` cost 7-11 s, paid again by every
+    process that imports it (2026-12-04). Only the real loadout/ is kept between calls; a selftest's temp root is not."""
+    key = Path(root).resolve()
+    if fresh or key not in _PIECES:
+        found: dict = {}
+        for path in sorted(Path(root).rglob("install.py")):
+            if "__pycache__" not in path.parts:
+                found.setdefault(path.parent.name, []).append(path.parent)
+        if key != LOADOUT:
+            return found
+        _PIECES[key] = found
+    return _PIECES[key]
+
+
 def find_piece(name: str, root: Path = LOADOUT) -> Path:
     """`rtk.base` -> loadout/kits/<group>/rtk/rtk.base, found at any depth, so a piece can move to another folder.
     A path (`kits/shrink/rtk/rtk.base`, as old stacks and workspaces record it) is read by its last part.
     A name with a `+option` falls back to the piece without it. Names are unique: two hits are an error."""
     name = name.replace("\\", "/").rstrip("/").split("/")[-1]
     for want in dict.fromkeys([name, name.split("+")[0]]):
-        hits = sorted(path.parent for path in root.rglob(f"{want}/install.py") if "__pycache__" not in path.parts)
+        hits = _pieces(root).get(want, [])
+        if len(hits) != 1 or not (hits[0] / "install.py").is_file():
+            hits = _pieces(root, fresh=True).get(want, [])     # a miss, a clash or a moved piece: look again, whole
         if len(hits) == 1:
             return hits[0]
         if len(hits) > 1:
