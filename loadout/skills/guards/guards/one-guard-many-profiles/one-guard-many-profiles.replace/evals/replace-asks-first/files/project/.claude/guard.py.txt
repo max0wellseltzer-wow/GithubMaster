@@ -1,0 +1,2 @@
+"""layout guard, seed copy."""
+PROFILE = "seed"

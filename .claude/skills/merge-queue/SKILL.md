@@ -51,9 +51,19 @@ until it actually does merge". This is what that day taught, in the order to do 
    Max may allow merging before slow runners finish (2026-11-30: "merge what you can"): add `--skip-os macos`.
    Only on his word; those checks then first run on master, so read master's results after the merges.
 6. Order: `queue_status.py OWNER/REPO <PRs> --order` lists the PRs that share no file with the others first.
+   Then prove the order with `--train`: it merges each PR onto the ones before it (a scratch commit chain, no
+   branch moves) and names the earlier PR behind each conflict. Checked one by one against the base, 15 of
+   16 PRs merged cleanly on 2026-12-04; in sequence, 9 of 16 did. Fix a "(after #N)" conflict on the
+   later PR's branch once #N is merged; a "(with the base)" one now.
 7. A board Max can open: `--board <file>` writes the table as Markdown.
 8. CI: `.github/workflows/ci.yml` cancels a branch's superseded run, and runs macOS on master (or a PR labelled
    `macos`) only, so PRs do not queue behind the account's few macOS runners.
+9. A batch, proven before any merge: `merge_conductor.py OWNER/REPO <PRs in order> --final <PRs whose own session
+   or Max said final> --forbid <text> [--replaces OLD=NEW] [--map-check]`. Plan only: board, gate (MERGE / SPLIT /
+   WAIT), in-memory replay of the MERGE PRs in order (rescanned for --forbid), and line coverage for each PR to
+   close as replaced; it prints the merge and close commands, never runs them. A relayed quote of Max is not
+   "final". Close a replaced PR only on COVERED: on 2026-12-04, #146 was said to be covered and was 250 lines short.
+   `--selftest` proves the gate, replay and coverage on a scratch repo.
 
 ## When it goes wrong anyway
 
@@ -63,7 +73,12 @@ until it actually does merge". This is what that day taught, in the order to do 
 - **After a history rewrite**, every clone holds the old history. Each session: fresh clone in a new folder,
   cherry-pick only its never-pushed commits, and check
   `git log origin/master..HEAD -p --format='%ae %ce %B' | grep -c <removed text>` prints 0 before any push.
-- **A session is stuck** on a permission card: tell Max the session's exact title and what to click. A session
+- **A session is stuck** on a permission card: tell Max the session's exact title and what to click.
+  First read `get_session`: `SESSION_STATUS_REQUIRES_ACTION` with "Waiting on permission" has a card with
+  Allow. `SESSION_STATUS_IDLE` with a needs_action was refused by Auto mode: there is no card or Allow button.
+  Max tells that session in his own words to run the command, or switches its mode dropdown off Auto.
+- **Unpushed work** (`get_session` external_metadata `unpushed_work: true`): merging that PR freezes it at its
+  pushed head; the session's later commits then need a new branch off master and a new PR. Tell it so. A session
   that runs on Max's computer can only be messaged after he allows this session to reach his other sessions.
 - **Scripts on Max's PC:** Ctrl+C in PowerShell stops the running program (it is not copy while a command
   runs). Run the dry run first; paste output only after the prompt is back.

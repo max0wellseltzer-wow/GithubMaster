@@ -24,6 +24,7 @@ server tools (web search, web fetch) are billed a call. Standard library only.
 
 from __future__ import annotations
 
+import io
 import json
 import re
 import sys
@@ -280,7 +281,51 @@ def report(bill: dict, usd_in: float = 0.0, usd_out: float = 0.0, every: bool = 
     return lines
 
 
+def selftest() -> int:
+    """Planted: a request written over two lines (counted once, at its larger output), a cache break, a model the
+    table has no row for (INCOMPLETE, exit 1), the same request in two transcripts (one bill counts it once), the
+    exact-name rule for prices, and Haiku 5.5's higher tier over 100,000 prompt tokens."""
+    import tempfile
+    prices = json.loads((HERE / "prices.json").read_text(encoding="utf-8"))
+    def line(mid: str, model: str, out: int, read: int = 0, wrote: int = 0) -> str:
+        return json.dumps({"type": "assistant", "message": {"id": mid, "model": model, "content": [], "usage": {
+            "input_tokens": 10, "output_tokens": out, "cache_read_input_tokens": read,
+            "cache_creation_input_tokens": wrote, "cache_creation": {"ephemeral_5m_input_tokens": 0}}}})
+    bad = []
+    with tempfile.TemporaryDirectory(prefix="bill-test-", ignore_cleanup_errors=True) as tmp:
+        priced_only = Path(tmp) / "a.jsonl"
+        priced_only.write_text("\n".join([line("m1", "claude-opus-5-5", 100, wrote=10_000),
+                                          line("m1", "claude-opus-5-5", 200, wrote=10_000),
+                                          line("m2", "claude-opus-5-5", 50, read=10_000),
+                                          line("m3", "claude-opus-5-5", 5, read=100)]), encoding="utf-8")
+        both = Path(tmp) / "b.jsonl"
+        both.write_text(priced_only.read_text(encoding="utf-8") + "\n" + line("m4", "claude-opus-5-6", 7), encoding="utf-8")
+        text = "\n".join(report(read(priced_only), prices=prices))
+        for want in ("requests 3:", "output 255", "write_1h 10,000", "cache broke at request: 3"):
+            bad += [f"the bill does not say {want!r}"] * (want not in text)
+        bad += ["a priced session was marked INCOMPLETE"] * ("INCOMPLETE" in text)
+        billed = set()
+        text = "\n".join(report(merge_bills([read(priced_only, billed=billed), read(both, billed=billed)]), prices=prices))
+        bad += ["a request in two transcripts was counted twice"] * ("requests 4:" not in text)
+        bad += ["a model with no row was not marked INCOMPLETE"] * ("INCOMPLETE" not in text)
+        import contextlib
+        with contextlib.redirect_stdout(io.StringIO()):
+            codes = (main([str(priced_only)]), main([str(both)]))
+        bad += [f"exit codes {codes}, not (0, 1)"] * (codes != (0, 1))
+    for model, has in (("claude-opus-5-5-20261001", True), ("claude-opus-5-5[1m]", True), ("claude-opus-5-6", False),
+                       ("claude-opus-5-5 fast", False)):
+        bad += [f"{model} {'has no' if has else 'has a'} price"] * ((price_of(prices, model) is not None) != has)
+    big = {"model": "claude-haiku-5-5", "input": 150_000, "output": 0, "cache_read": 0, "cache_write_5m": 0, "cache_write_1h": 0}
+    bad += ["Haiku 5.5 over 100,000 tokens was not priced at its higher tier"] * (abs(cost(prices, big)["input"] - 0.075) > 1e-9)
+    for item in bad:
+        print("  " + item, file=sys.stderr)
+    print("BILL " + ("FAILED" if bad else "OK"))
+    return 1 if bad else 0
+
+
 def main(argv: list[str]) -> int:
+    if "--selftest" in argv:
+        return selftest()
     import argparse
     ap = argparse.ArgumentParser(description="what a finished session cost, by kind of token, and where its cache broke")
     ap.add_argument("transcript", nargs="+", type=Path)
