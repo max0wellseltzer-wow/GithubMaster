@@ -39,6 +39,7 @@ filled ends in `_handoff.md`.
 | `2026-11-30_1000_012R3Cnb_native-floor-and-owner-hooks.md` | no folder. Asked for by Max. The C++ floor (parity-proven ports), 6 owner-facing hooks (owner.todo, watch.merge, watch.ci, tests.flaky, sweep.hookfiles, docs.commands), the ideas behind them and the ones not built |
 | `2026-11-30_1334_012R3Cnc_pc-sync-done.md` | no folder. Saved on Max's word. Done note for `2026-11-30_0336_012R3Cnc_pc-copy-out-of-sync.md`: the PC's master equals origin/master, its own work is on the local branch `pc-backup-2026-11-30` and in `C:\GithubMaster-backup-2026-11-30`; the Windows selftest re-run is still open |
 | `2026-12-01_0048_012R3Cnd_installer-and-bench-refresh.md` | no folder. Saved on Max's word. The installer tried from outside (install.sh PATH fix; install.ps1 clear), five bench leaders re-measured, compact.indra wired; the long-cloud lean-long run waits on the plan's week |
+| `2026-12-02_065240_30078c92_handoff.md` | no folder. Written by cache.handoff at the end of the festive-pascal session (2026-12-02): three build waves done, its PR 53 closed unmerged, the work carried into PR 110. Ported from the old branch `claude/festive-pascal-q7zel7` on 2026-12-04, so it is not lost when that branch goes |
 
 It sits under `workshop/vaults/` because GithubMaster's layout allows a new page only there. A folder at the
 root needs a line in `config/allowed-new.txt`, which is Max's to add.

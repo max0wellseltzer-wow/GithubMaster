@@ -167,6 +167,8 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/templates/templates.base` | Copy the note templates (decision, finding, handoff, how-to, idea, prereg) into a repo. |  | knowing, project |
 | `kits/remember/tombstone/tombstone.names` | Warns, without refusing, when a Write recreates a file that git history shows was deleted. | not benched yet: run the full bench | safe |
 | `kits/remember/undo/undo.edit` | Copies a file aside before every Write or Edit, so the owner can put the previous bytes back, and undo the undo. | not benched yet: run the full bench | safe |
+| `kits/remember/unsaved/unsaved.push` | At every Stop, push all work that exists only on this machine to hidden refs/backup/<session>/ refs, and name what could not be. | not benched yet: run the full bench |  |
+| `kits/remember/unsaved/unsaved.push+ask` | unsaved.push, plus the send-back: when work is still only on this machine at Stop, the session goes on to save it. | not benched yet: run the full bench |  |
 | `kits/shrink/ansi/ansi.strip` | Shell output full of color codes and progress-bar rewrites reaches the session without them. | not benched yet: run the full bench |  |
 | `kits/shrink/briefs/briefs.base` | One owner for start text: fold every SessionStart hook under one runner with one byte budget and a resume diet. | not benched yet: run the full bench |  |
 | `kits/shrink/cave/cave.hook` | Caveman where it pays, by hook: a short terse rule at start, the full rules only once a session runs long, and a plain-words line on questions the owner reads. | not benched yet: run the full bench | lean-cave |
