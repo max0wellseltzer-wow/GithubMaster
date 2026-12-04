@@ -294,7 +294,7 @@ def cut(text: str) -> str:
     return text[:keep - keep // 2] + mark(n) + text[len(text) - keep // 2:]
 
 
-def clean_env() -> dict:
+def boxed_env() -> dict:
     """The environment a command runs in: no GIT_* from outside (a stray GIT_DIR would answer about another repo),
     no pager, no index refresh written by a read-only git command, no git transport at all (in a partial clone
     `git log --stat` would otherwise fetch from the remote and write packs), no .pyc written by a listed script."""
@@ -316,7 +316,7 @@ def execute(top: Path, run: list) -> str:
     argv = [sys.executable if run[0] in ("python", "python3") else run[0], *run[1:]]
     group = hasattr(os, "killpg")
     try:
-        proc = subprocess.Popen(argv, cwd=str(top), stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=clean_env(),
+        proc = subprocess.Popen(argv, cwd=str(top), stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=boxed_env(),
                                 stdin=subprocess.DEVNULL, start_new_session=group)
     except OSError as err:
         return f"(could not run: {err})"
@@ -869,8 +869,8 @@ def checks() -> list:
     kept_env = os.environ.get("GIT_DIR")
     os.environ["GIT_DIR"] = str(top / "no-such-git-folder")
     try:
-        env = clean_env()
-        bad += ["clean_env keeps GIT_DIR, or lacks GIT_OPTIONAL_LOCKS=0 / GIT_PAGER=cat / PYTHONDONTWRITEBYTECODE=1"] * (
+        env = boxed_env()
+        bad += ["boxed_env keeps GIT_DIR, or lacks GIT_OPTIONAL_LOCKS=0 / GIT_PAGER=cat / PYTHONDONTWRITEBYTECODE=1"] * (
             "GIT_DIR" in env or env.get("GIT_OPTIONAL_LOCKS") != "0" or env.get("GIT_PAGER") != "cat" or env.get("PYTHONDONTWRITEBYTECODE") != "1")
         bad += ["a GIT_DIR from outside changed a git answer"] * ("[exit" in execute(top, ["git", "branch", "--show-current"]))
     finally:
@@ -1262,13 +1262,13 @@ def checks() -> list:
         subprocess.run(["git", "add", "f.txt"], cwd=up, capture_output=True)
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", f"c{n}"], cwd=up, capture_output=True)
     subprocess.run(["git", "config", "uploadpack.allowFilter", "true"], cwd=up, capture_output=True)
-    cloned = subprocess.run(["git", "clone", "-q", "--filter=blob:none", up.as_uri(), str(part)], capture_output=True, env=clean_env() | {"GIT_ALLOW_PROTOCOL": "file"})
+    cloned = subprocess.run(["git", "clone", "-q", "--filter=blob:none", up.as_uri(), str(part)], capture_output=True, env=boxed_env() | {"GIT_ALLOW_PROTOCOL": "file"})
     packs = lambda: sorted(x.name for x in (part / ".git" / "objects" / "pack").iterdir())      # noqa: E731
     if cloned.returncode == 0 and (part / ".git" / "objects" / "pack").is_dir():
         before = packs()
         got = execute(part, ["git", "log", "--stat", "--oneline"])
         bad += [f"a read-only git row fetched from the remote (packs {len(before)} -> {len(packs())}): {got[-200:]!r}"] * (packs() != before)
-        ok = subprocess.run(["git", "log", "--stat", "--oneline"], cwd=part, capture_output=True, env={**clean_env(), "GIT_ALLOW_PROTOCOL": "file"})
+        ok = subprocess.run(["git", "log", "--stat", "--oneline"], cwd=part, capture_output=True, env={**boxed_env(), "GIT_ALLOW_PROTOCOL": "file"})
         bad += ["the partial-clone case cannot fail: with transports on, the same command did not fetch"] * (packs() == before or ok.returncode != 0)
 
     # ---- the docstring's numbers, written out (a test that reads the constant back cannot catch the constant changing)
