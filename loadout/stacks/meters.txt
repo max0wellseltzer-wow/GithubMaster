@@ -5,8 +5,7 @@
 # changes between starts and breaks the cache; the ledger keeps every run (100/100 rows from two writers),
 # checks that a cited number says what its row says (10/10 planted wrong numbers caught) and that every arm
 # started equally warm; compact.probe plants facts and asks after a compaction or /clear; the counts are
-# Anthropic's own (an estimate is refused: worst miss 30.45%). acupuncture.base reads the last session against the
-# workspace's own norm at a new start and names where it leaked, with the piece that closes it.
+# Anthropic's own (an estimate is refused: worst miss 30.45%).
 kits/limit/budget/budget.bill
 kits/limit/budget/budget.meter
 kits/limit/budget/budget.cap
@@ -18,4 +17,3 @@ kits/test/ledger/ledger.record
 kits/test/ledger/ledger.cite
 kits/test/ledger/ledger.warm
 kits/remember/compact/compact.probe
-checks/acupuncture/acupuncture.base

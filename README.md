@@ -109,7 +109,8 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/chainGHM.py` | the buttons: a chain is a named list of ghm commands run in order (`ghm chain`), kept per PC and held to a fence of commands; also `ghm clinic` (every clinician in one go), `ghm compile` (a sentence into a button), `ghm console` (a prompt), and the start hook of `chain.start` |
 | `loadout/applyGHM.py` | the way in: run alone it is the guide. Installs a stack in a workspace, or brings one up to date |
 | `loadout/doctorGHM.py` | says whether a workspace's pieces are present, current and running |
-| `loadout/acupuncturistGHM.py` | the clinic: where work and usage flow is blocked (git midway, unpushed commits, a swollen start load, scratch), one needle each |
+| `loadout/acupuncturistGHM.py` | the clinic: where work and usage flow is blocked (git midway, unpushed commits, a swollen start load, scratch, and the last session's pulse), one needle each |
+| `loadout/pulseGHM.py` | the clinic: the pulse the acupuncturist reads: where the last session spent more than this workspace usually does (`ghm pulse`) |
 | `loadout/pharmacistGHM.py` | the clinic: Python imports no manifest declares, declared packages nothing imports, pins vs installed |
 | `loadout/optometristGHM.py` | the clinic: files Read and Grep see badly (too tall, too wide, minified, generated, binary, mixed line endings) |
 | `loadout/physiotherapistGHM.py` | the clinic: times each hook on a probe event; per-tool-call hooks that are stiff, slow or crash |
@@ -117,7 +118,6 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/coronerGHM.py` | the clinic: why the last session here died (cut mid-action, a limit, failing calls, a question left open, edits left uncommitted) |
 | `loadout/somnologistGHM.py` | the clinic: worktrees asleep for days, ghosts, merged or gone branches, leftover copies |
 | `loadout/pulmonologistGHM.py` | the clinic: peak context and compactions per session, the biggest single tool results, the ones swallowed again and again |
-| `loadout/acupunctureGHM.py` | says where the last session leaked usage against the workspace's own norm (at most three points, each with the piece that closes it); silent when even. Its start hook: `checks/acupuncture/acupuncture.base` |
 | `loadout/skillsGHM.py` | the skill catalogue: `list`, `check` (every SKILL.md valid) and `install <repo> <name or theme>` into `<repo>/.claude/skills/` |
 | `loadout/readyGHM.py` | says whether the programs a workspace's pieces run are on this PC, warns in a banner when not, installs them |
 | `loadout/cloudGHM.py` | a cloud container's setup, kept in git (the environment's setup script is one line that runs it) |

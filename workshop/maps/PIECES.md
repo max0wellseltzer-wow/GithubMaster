@@ -9,7 +9,6 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `starts/project/project.base` | Start a new coding project: lay out the folders and starter files from skeleton/, then apply the `project` stack. | an empty folder |  |
 | `starts/prototype/prototype.base` | prototype - a folder and one file, for an idea that may not outlive the afternoon. | an empty folder |  |
 | `starts/seed/seed.base` | seed - start a repo that needs nothing afterwards. | an empty folder |  |
-| `checks/acupuncture/acupuncture.base` | Install the acupuncturist at session start: a new session hears where the last one leaked usage, and the needle. | not benched yet: run the full bench | meters |
 | `checks/acupuncturist/acupuncturist.base` | Install the acupuncturist at session start: a workspace says for itself where its flow is blocked. |  | max |
 | `checks/chain/chain.start` | Install the buttons' start hook: a workspace's start buttons (`ghm chain on <name> <repo>`) are run at session start. |  |  |
 | `checks/claims/claims.answers` | Install the answer check (claims_answers.py): a question the owner asked this turn is not left unanswered. |  | orbit |

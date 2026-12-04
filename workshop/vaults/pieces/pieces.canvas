@@ -43,23 +43,14 @@
    "x": 380,
    "y": -60,
    "width": 340,
-   "height": 2040
-  },
-  {
-   "id": "checks/acupuncture/acupuncture.base",
-   "type": "text",
-   "text": "**acupuncture.base**\nInstall the acupuncturist at session start: a new session hears where the last o",
-   "x": 400,
-   "y": 0,
-   "width": 300,
-   "height": 70
+   "height": 1950
   },
   {
    "id": "checks/acupuncturist/acupuncturist.base",
    "type": "text",
    "text": "**acupuncturist.base**\nInstall the acupuncturist at session start: a workspace says for itself where it",
    "x": 400,
-   "y": 90,
+   "y": 0,
    "width": 300,
    "height": 70
   },
@@ -68,7 +59,7 @@
    "type": "text",
    "text": "**chain.start**\nInstall the buttons' start hook: a workspace's start buttons (`ghm chain on <nam",
    "x": 400,
-   "y": 180,
+   "y": 90,
    "width": 300,
    "height": 70
   },
@@ -77,7 +68,7 @@
    "type": "text",
    "text": "**claims.answers**\nInstall the answer check (claims_answers.py): a question the owner asked this tu",
    "x": 400,
-   "y": 270,
+   "y": 180,
    "width": 300,
    "height": 70
   },
@@ -86,7 +77,7 @@
    "type": "text",
    "text": "**claims.files**\nInstall the file-claim check (claims_files.py): \"I created `x`\" is not said abou",
    "x": 400,
-   "y": 360,
+   "y": 270,
    "width": 300,
    "height": 70
   },
@@ -95,7 +86,7 @@
    "type": "text",
    "text": "**claims.tests**\nInstall the test-claim check (claims_tests.py): \"tests pass\" is not said without",
    "x": 400,
-   "y": 450,
+   "y": 360,
    "width": 300,
    "height": 70
   },
@@ -104,7 +95,7 @@
    "type": "text",
    "text": "**conflict.markers**\nInstall the conflict-marker check (conflict_markers.py): no merge-conflict marke",
    "x": 400,
-   "y": 540,
+   "y": 450,
    "width": 300,
    "height": 70
   },
@@ -113,7 +104,7 @@
    "type": "text",
    "text": "**coroner.base**\nInstall the coroner at session start: a new session is told how the last one her",
    "x": 400,
-   "y": 630,
+   "y": 540,
    "width": 300,
    "height": 70
   },
@@ -122,7 +113,7 @@
    "type": "text",
    "text": "**docs.commands**\nInstall the docs command check (docs_commands.py): a command written in a .md fi",
    "x": 400,
-   "y": 720,
+   "y": 630,
    "width": 300,
    "height": 70
   },
@@ -131,7 +122,7 @@
    "type": "text",
    "text": "**doctor.base**\nInstall the doctor at session start: a workspace says for itself when one of its",
    "x": 400,
-   "y": 810,
+   "y": 720,
    "width": 300,
    "height": 70
   },
@@ -140,7 +131,7 @@
    "type": "text",
    "text": "**dupes.clones**\nInstall the duplicate check (dupes_check.py): a session cannot end with somethin",
    "x": 400,
-   "y": 900,
+   "y": 810,
    "width": 300,
    "height": 70
   },
@@ -149,7 +140,7 @@
    "type": "text",
    "text": "**dupes.hooks**\ndupes.hooks: nothing to install into a repo's settings; run the check.",
    "x": 400,
-   "y": 990,
+   "y": 900,
    "width": 300,
    "height": 70
   },
@@ -158,7 +149,7 @@
    "type": "text",
    "text": "**gate.base**\nInstall the gate (check_gate.py): the commands in config/checks.txt must pass be",
    "x": 400,
-   "y": 1080,
+   "y": 990,
    "width": 300,
    "height": 70
   },
@@ -167,7 +158,7 @@
    "type": "text",
    "text": "**logs.append**\nInstall the append-only check (append_check.py): a listed file never loses a lin",
    "x": 400,
-   "y": 1170,
+   "y": 1080,
    "width": 300,
    "height": 70
   },
@@ -176,7 +167,7 @@
    "type": "text",
    "text": "**pharmacist.base**\nInstall the pharmacist at session start: a Python workspace says for itself wher",
    "x": 400,
-   "y": 1260,
+   "y": 1170,
    "width": 300,
    "height": 70
   },
@@ -185,7 +176,7 @@
    "type": "text",
    "text": "**rebuild.island**\nInstall the island check (island_check.py): new code that uses nothing the repo ",
    "x": 400,
-   "y": 1350,
+   "y": 1260,
    "width": 300,
    "height": 70
   },
@@ -194,7 +185,7 @@
    "type": "text",
    "text": "**rebuild.judge**\nInstall the judge (judge_check.py): a small model says whether a new code file r",
    "x": 400,
-   "y": 1440,
+   "y": 1350,
    "width": 300,
    "height": 70
   },
@@ -203,7 +194,7 @@
    "type": "text",
    "text": "**review.diff**\nInstall the diff review check (review_diff.py): 20 or more lines written since t",
    "x": 400,
-   "y": 1530,
+   "y": 1440,
    "width": 300,
    "height": 70
   },
@@ -212,7 +203,7 @@
    "type": "text",
    "text": "**somnologist.base**\nInstall the somnologist at session start: a workspace says for itself what fell ",
    "x": 400,
-   "y": 1620,
+   "y": 1530,
    "width": 300,
    "height": 70
   },
@@ -221,7 +212,7 @@
    "type": "text",
    "text": "**sweep.hookfiles**\nInstall the hook-file sweep (sweep_hookfiles.py): files hooks write under .claud",
    "x": 400,
-   "y": 1710,
+   "y": 1620,
    "width": 300,
    "height": 70
   },
@@ -230,7 +221,7 @@
    "type": "text",
    "text": "**sweep.project**\nInstall the stray-file check (stray_check.py): no new file outside the layout wh",
    "x": 400,
-   "y": 1800,
+   "y": 1710,
    "width": 300,
    "height": 70
   },
@@ -239,7 +230,7 @@
    "type": "text",
    "text": "**sweep.pycache**\nInstall the pycache sweep (sweep_pycache.py): after a command runs Python, the _",
    "x": 400,
-   "y": 1890,
+   "y": 1800,
    "width": 300,
    "height": 70
   },
