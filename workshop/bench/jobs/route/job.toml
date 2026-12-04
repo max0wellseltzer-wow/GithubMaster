@@ -5,3 +5,6 @@ messages = ["Do this whole job:\n1. Create loadout/kits/budget/budget.tally/tall
 [arms.asis]
 [arms.route]
 append = "Long jobs go through leanp, never done here. When a message asks for several steps of building or fixing code: write the steps to a new file outside the repo (mktemp), one step per block, blocks separated by a line holding only ---; then run `python .claude/bin/leanp.py --edit --job <file> --check \"<one command that proves the work>\"` with the Bash tool's timeout at 600000. Steps must be complete: leanp sees only them, not this chat. Then check the result yourself once (run the check, read git status) and report in a few lines. Fix by hand only what leanp left broken."
+[arms.longmode]
+kits = ["run/run.long"]       # lean-long mode: the message starts with long:, a hook gives it to leanp, the model is not called
+prefix = "long: "

@@ -25,6 +25,9 @@ A job is a folder (workshop/bench/jobs/<name>/) with job.toml and a grader:
     leanp = "edit"                                       # leanp's own session (bash, read or edit), no repo settings
     [arms.cut]
     kits = ["tools/tools.cloudcut"]                      # kits installed in the clone first (its own copy, with args)
+    [arms.long]
+    kits = ["run/run.long"]
+    prefix = "long: "                                    # put before every message (lean-long mode's trigger)
     [arms.chat]
     preset = "lean-chat"                                 # a whole preset applied over the clone first (before kits)
     stack = "e"                                          # one of leanp's --stacks
@@ -322,7 +325,7 @@ def clones() -> Path:
 
 def run_one(job: Path, spec: dict, arm: dict, name: str, i: int, model: str, top: Path, out: Path) -> dict:
     held = out.with_suffix(".paused.json")
-    msgs, cut = spec["messages"], spec.get("pause_after") or len(spec["messages"])
+    msgs, cut = [arm.get("prefix", "") + m for m in spec["messages"]], spec.get("pause_after") or len(spec["messages"])
     ledger = top / "leanp.jsonl"
     env = {**os.environ, **ENV, **arm.get("env", {}), "LEANP_LOG": str(ledger)}
     if held.is_file():      # a worker restart killed this run in its pause: carry on from the checkpoint
