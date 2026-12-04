@@ -31,7 +31,7 @@ TOOL = ".claude/hooks/sessions.py"
 
 
 def install(repo: Path) -> Path:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / TOOL
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "sessions.py", dest)
