@@ -16,6 +16,8 @@
   --bad: #a51d1d;
   --bad-bg: #fde3e3;
   --info-bg: #e3ecfb;
+  --warn: #7a4a00;
+  --warn-bg: #fdecc8;
   --focus: #b45309;
   --code-bg: #e9edf3;
   --header: #15263a;
@@ -39,6 +41,8 @@
     --bad: #ffa5a5;
     --bad-bg: #4a1818;
     --info-bg: #1b2e4d;
+    --warn: #fcd34d;
+    --warn-bg: #45320a;
     --focus: #fbbf24;
     --code-bg: #0b1322;
     --header: #0b1626;
@@ -630,8 +634,8 @@ table.data tr.over td {
 }
 
 .result.amber {
-  background: var(--info-bg);
-  border-color: var(--accent);
+  background: var(--warn-bg);
+  border-color: var(--warn);
 }
 
 .badge.state-ok {
@@ -640,8 +644,8 @@ table.data tr.over td {
 }
 
 .badge.state-findings {
-  background: var(--info-bg);
-  color: var(--ink);
+  background: var(--warn-bg);
+  color: var(--warn);
 }
 
 .badge.state-stopped {

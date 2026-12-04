@@ -2,7 +2,8 @@
 // after another on a workspace (`ghm chain`, loadout/chainGHM.py). Simple view: big buttons, and a maker that picks
 // steps from plain phrases. Advanced view (a switch, remembered): the command behind every step, a step typed as a
 // command, a button written as one sentence (`ghm compile`), run at every session start (`ghm chain on`), and a
-// command box. The page only asks; the fence on what a step may be is chainGHM.check(), on the computer.
+// command box (it runs only what `ghm serve` would, and asks twice before a command that changes things). The page
+// only asks; the fence on what a step may be is chainGHM.check(), on the computer.
 // It registers itself as GHM.pages.buttons.
 (function () {
   "use strict";
@@ -12,9 +13,18 @@
   const ADVANCED_KEY = "ghm.buttons.advanced";
   const STATES = {
     ok: { kind: "good", text: "All good." },
-    findings: { kind: "info", text: "It ran, and found things to look at." },
+    findings: { kind: "amber", text: "It ran, and found things to look at." },
     stopped: { kind: "bad", text: "It stopped before the end." },
   };
+  const NO_WORKSPACE = "Choose a workspace first. If the list is empty, add one on the Add workspace page.";
+
+  /** Whether a typed command only looks. Anything else is treated as changing things and asks for a second click. */
+  function onlyLooks(words) {
+    if (["doctor", "clinic", "usage", "plan"].indexOf(words[0]) !== -1) return true;
+    if (words[0] === "ready") return words.indexOf("--install-tools") === -1;
+    if (words[0] === "compile") return words.indexOf("--save") === -1;
+    return words[0] === "chain" && words[1] === "list";
+  }
 
   function remembered(key) {
     try { return localStorage.getItem(key) || ""; } catch (err) { return ""; }
@@ -54,7 +64,7 @@
   function reportBlock(report) {
     const state = STATES[report.state] || STATES.stopped;
     const notRun = report.of - report.steps.length;
-    return el("div", { className: "result " + (state.kind === "info" ? "amber" : state.kind) }, [
+    return el("div", { className: "result " + state.kind }, [
       el("p", { className: "result-title", text: state.text + (notRun > 0 ? " " + notRun + " step(s) after it did not run." : "") }),
       el("ol", { className: "steps" }, report.steps.map(function (step) {
         const mark = step.state === "ok" ? "ok" : step.state === "findings" ? "look" : "stopped";
@@ -85,8 +95,13 @@
   function card(chain, view) {
     const out = el("div", { className: "out", attrs: { "aria-live": "polite" } });
     const go = el("button", { className: "btn primary big", attrs: { type: "button" } });
+    const needsPlace = chain.steps.some(function (step) { return step.words.indexOf("{ws}") !== -1; });
     const start = function () {
-      runInto(out, ["chain", "run", chain.name, view.workspace(), "--json"], "Running " + chain.label + ". This can take a minute.");
+      if (needsPlace && !view.workspace()) {
+        out.replaceChildren(GHM.dom.notice("bad", NO_WORKSPACE));
+        return;
+      }
+      runInto(out, ["chain", "run", chain.name, view.workspace() || ".", "--json"], "Running " + chain.label + ". This can take a minute.");
     };
     if (chain.changes) {
       GHM.dom.twoStep(go, chain.label, start);
@@ -150,7 +165,13 @@
       pick.value = known ? known.phrase : words ? "" : doc.phrases[0].phrase;
       typed.value = words && !known ? words.join(" ") : "";
       typed.hidden = pick.value !== "";
-      pick.addEventListener("change", function () { typed.hidden = pick.value !== ""; });
+      let last = pick.value;
+      pick.addEventListener("change", function () {
+        const was = doc.phrases.find(function (p) { return p.phrase === last; });
+        if (pick.value === "" && was && !typed.value) typed.value = was.words.join(" ");   // its options, ready to edit
+        typed.hidden = pick.value !== "";
+        last = pick.value;
+      });
       const row = el("li", {}, [
         pick, typed,
         el("button", { className: "btn quiet", text: "Remove", attrs: { type: "button" }, on: { click: function () { row.remove(); } } }),
@@ -178,7 +199,7 @@
       },
     }, [
       el("h2", { text: "Make a button", attrs: { id: "maker-title" } }),
-      el("p", { className: "hint", text: "Name it, pick what it does in order, and save. It then appears above, for every workspace." }),
+      el("p", { className: "hint", text: "Name it, pick what it does in order, and save. It then appears above, for every workspace. Saving under a name you already used replaces that button." }),
       el("div", { className: "field" }, [el("label", { text: "Name on the button", attrs: { for: "button-label" } }), label]),
       el("p", { className: "hint", text: "Steps, first to last:" }),
       rows,
@@ -232,13 +253,42 @@
     const text = el("input", {
       className: "input mono", attrs: { id: "command", type: "text", autocomplete: "off", spellcheck: "false", placeholder: "clinic {ws} --only pharmacist,coroner" },
     });
+    const go = el("button", { className: "btn primary", text: "Run", attrs: { type: "submit" } });
+    let armed = "";
+    let timer = null;
+    function disarm() {
+      armed = "";
+      go.textContent = "Run";
+      go.classList.remove("armed");
+    }
+    text.addEventListener("input", disarm);
     return el("form", {
       className: "panel", attrs: { "aria-labelledby": "command-title" },
       on: {
         submit: function (event) {
           event.preventDefault();
-          const words = wordsOf(text.value).map(function (w) { return w === "{ws}" ? view.workspace() : w; });
-          if (words.length) runInto(out, words, "Running " + commandOf(words) + ".");
+          const typedWords = wordsOf(text.value);
+          if (!typedWords.length) return;
+          if (view.served.indexOf(typedWords[0]) === -1) {
+            out.replaceChildren(GHM.dom.notice("bad", "This box runs only: " + view.served.join(", ") + ". For everything else, run ghm console in a terminal."));
+            return;
+          }
+          if (typedWords.indexOf("{ws}") !== -1 && !view.workspace()) {
+            out.replaceChildren(GHM.dom.notice("bad", NO_WORKSPACE));
+            return;
+          }
+          const words = typedWords.map(function (w) { return w === "{ws}" ? view.workspace() : w; });
+          if (!onlyLooks(words) && armed !== text.value) {
+            armed = text.value;
+            go.textContent = "This changes things. Click again to confirm";
+            go.classList.add("armed");
+            clearTimeout(timer);
+            timer = setTimeout(disarm, 5000);
+            return;
+          }
+          clearTimeout(timer);
+          disarm();
+          runInto(out, words, "Running " + commandOf(words) + ".");
         },
       },
     }, [
@@ -247,7 +297,7 @@
         el("label", { text: "One ghm command", attrs: { for: "command" } }), text,
         el("p", { className: "hint", text: "{ws} stands for the workspace chosen above. For everything else, run ghm console in a terminal." }),
       ]),
-      el("button", { className: "btn primary", text: "Run", attrs: { type: "submit" } }),
+      go,
       out,
     ]);
   }
@@ -264,6 +314,7 @@
     const form = { current: null };
     const view = {
       advanced: advancedBox.checked,
+      served: doc.served || [],
       workspace: function () { return choose.value || ""; },
       redraw: function () { render(root); },
       edit: function (chain) { form.current.load(chain); },

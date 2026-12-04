@@ -17,11 +17,13 @@ The fence. A step is ghm words whose first word is in CHAINABLE, and nothing els
 check() refuses anything else when a chain is saved and again each time one is run, so a chains file edited by hand, a
 phone on `ghm serve --lan` and the desktop app are all held by the same line. The console is the one wider door: it
 is typed at a terminal by someone who already has the computer, so it also reaches LOOSE (the tools ghm has no word
-for) and the clinicians one by one. It is not in ghmGHM.SERVED, so no page reaches it.
+for), the clinicians one by one, and the bench, lab and flow. No page reaches it: it is not in ghmGHM.SERVED, and
+`chain console` is not a thing (main() takes only CHAIN_WORDS after `chain`).
 
 A step is told apart three ways (state()): ok; findings, when an examiner (EXAMINERS: doctor, clinic, ready) found
-something, which is shown and the chain goes on; stopped, when a step could not run, was refused, crashed, or a step
-that changes things failed, and nothing after it runs. Exit code: 0 ok, 1 findings, 2 stopped.
+something, which is shown and the chain goes on; stopped, when a step could not run, was refused, crashed (broke():
+a line of its output STARTS with one of BROKE), or a step that changes things failed, and nothing after it runs.
+Exit code: 0 ok, 1 findings, 2 stopped. A button whose step names {ws} is refused on a folder that is not there.
 
 Your own buttons are kept per PC, in ~/.githubmaster/chains.txt, so each works on every workspace and nothing is
 written into one. `{ws}` in a step is the workspace the button is run on. The format, one block per button:
@@ -38,8 +40,10 @@ A trigger runs a button at every session start in one workspace. `chain on` writ
 workspace's own record names it and the doctor, the update and uninstall treat it as any other piece. The piece is one
 SessionStart hook, `chainGHM.py --start`: on a fresh start only (not resume, compact or clear) it runs that
 workspace's triggers and prints nothing when all is ok; otherwise the button's verdict and at most START_LINES lines
-per step, because what a start hook prints is read by the session and paid for. It never stops a session from
-starting. Only a button that changes nothing can be a trigger: nobody is there to click twice.
+per step, because what a start hook prints is read by the session and paid for. It never fails a session's start,
+and it holds one for START_BUDGET seconds at most: a step still running then is left and named. Only a button that
+changes nothing can be a trigger: nobody is there to click twice. (Two clinicians keep a told-once note of their own
+in the git folder; that is their memory, not a change to the workspace.)
 """
 
 from __future__ import annotations
@@ -52,17 +56,21 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 LOADOUT = Path(__file__).resolve().parent
 WS = "{ws}"
 PIECE = "chain.start"     # the piece that is the start hook (checks/chain/chain.start); `chain on` adds it through applyGHM
 START_LINES = 6           # lines of one step's output a session start is given (a start hook's output is context)
+START_BUDGET = 240        # seconds all of one workspace's start buttons may take together (the hook's own limit is 1800)
 STEP_TIMEOUT = 3600       # seconds one step may take with nobody to answer it (ghmGHM.ALONE_TIMEOUT's reason)
 
 CHAINABLE = ("doctor", "clinic", "usage", "ready", "plan", "apply", "update")      # the fence: a step's first word
 EXAMINERS = ("doctor", "clinic", "ready")       # these exit 1 when they FOUND something; that is not a failure to run
-BROKE = ("Traceback (most recent call last)", "REFUSED", "STOPPED")                # an examiner's output that means it broke
+BROKE = ("Traceback (most recent call last)", "REFUSED:", "STOPPED:")    # a line STARTING so: the examiner itself broke
+CHAIN_WORDS = ("list", "run", "save", "delete", "on", "off")                       # what may follow `ghm chain`
+WORKSHOP = ("bench", "lab", "flow")             # the console's short names for `ghm run bench|lab|flow`
 CLINICIANS = ("acupuncturist", "pharmacist", "optometrist", "physiotherapist", "allergist", "coroner", "somnologist",
               "pulmonologist")
 LOOSE = {"merge": "mergeGHM.py", "score": "scoreGHM.py", "skills": "skillsGHM.py", "mirror": "mirrorGHM.py",
@@ -107,6 +115,18 @@ def check(words: list) -> str:
     return ""
 
 
+def split(text: str, windows: bool | None = None) -> list:
+    """A typed line as words. On Windows a backslash is part of a path, not an escape: C:\\repos\\app stays whole."""
+    windows = sys.platform == "win32" if windows is None else windows
+    return shlex.split(text.replace("\\", "/") if windows else text)
+
+
+def broke(output: str) -> bool:
+    """Whether what an examiner printed says it broke, not that it found something. A finding may hold the word
+    STOPPED (the doctor's `cloud ... (STOPPED at kits/...)`); only a line that starts with a mark counts."""
+    return any(line.startswith(BROKE) for line in output.splitlines())
+
+
 def typed(words: list) -> str:
     """A step as a person types it: {ws} bare, a word with a space or a quote in it quoted."""
     return " ".join(word if word == WS else shlex.quote(word) for word in words)
@@ -125,7 +145,7 @@ def words_of(text: str) -> list:
     if said in known:
         return known[said]
     try:
-        words = shlex.split(text)
+        words = split(text)
     except ValueError as error:
         raise SystemExit(f"REFUSED: {text!r} cannot be read: {error}") from None
     words = words[1:] if words[:1] == ["ghm"] else words
@@ -249,13 +269,13 @@ def described(data: Path) -> dict:
 
 # ---------------------------------------------------------------- running
 
-def as_ghm(words: list) -> tuple[int, str]:
+def as_ghm(words: list, limit: float = STEP_TIMEOUT) -> tuple[int, str]:
     """One step run the way a person would type it after `ghm`, with nobody there to answer it."""
     try:
         done = subprocess.run([sys.executable, "-B", str(LOADOUT / "ghmGHM.py"), *words], capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=STEP_TIMEOUT)
+                              encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=max(limit, 0.01))
     except subprocess.TimeoutExpired:
-        return 2, f"STOPPED: still running after {STEP_TIMEOUT} seconds"
+        return 2, f"STOPPED: still running after {round(limit)} seconds, so it was left"
     return done.returncode, (done.stdout + done.stderr).strip()
 
 
@@ -264,7 +284,7 @@ def state(words: list, code: int, output: str) -> str:
     if code == 0:
         return "ok"
     examined = words[0] in EXAMINERS and not changes(words) and code == 1
-    return "findings" if examined and not any(mark in output for mark in BROKE) else "stopped"
+    return "findings" if examined and not broke(output) else "stopped"
 
 
 def run(steps: list, folder: Path, runner=as_ghm) -> list:
@@ -272,7 +292,7 @@ def run(steps: list, folder: Path, runner=as_ghm) -> list:
     done = []
     for words in steps:
         placed = [str(folder) if word == WS else word for word in words]
-        problem = check(words)
+        problem = check(words) or ("" if WS not in words or Path(folder).is_dir() else f"the folder {folder} is not there")
         code, output = (2, "REFUSED: " + problem) if problem else runner(placed)
         done.append({"words": placed, "phrase": phrase_of(words), "code": code, "output": output, "state": state(words, code, output)})
         if done[-1]["state"] == "stopped":
@@ -291,15 +311,17 @@ def clinic(folder: Path, only: list, show_all: bool, runner=None) -> int:
         [sys.executable, "-B", str(LOADOUT / f"{name}GHM.py"), str(folder)], capture_output=True, text=True,
         encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=STEP_TIMEOUT))
     unknown = [name for name in only if name not in CLINICIANS]
+    if not Path(folder).is_dir():
+        raise SystemExit(f"REFUSED: the folder {folder} is not there")
     if unknown:
         raise SystemExit(f"REFUSED: no clinician named {', '.join(unknown)}. They are: {', '.join(CLINICIANS)}")
     worst = 0
     for name in only or CLINICIANS:
         done = runner(name)
         text = (done.stdout + done.stderr).strip()
-        broke = done.returncode not in (0, 1) or any(mark in text for mark in BROKE[:1])
-        said = "broke" if broke else "findings" if done.returncode else "clear"
-        worst = max(worst, 2 if broke else done.returncode)
+        failed = done.returncode not in (0, 1) or broke(text)
+        said = "broke" if failed else "findings" if done.returncode else "clear"
+        worst = max(worst, 2 if failed else done.returncode)
         print(f"{name:<16}{said}")
         if text and (said != "clear" or show_all):
             print("".join(f"    {line}\n" for line in text.splitlines()), end="")
@@ -316,6 +338,8 @@ def start(data: Path, argv: list, runner=as_ghm) -> int:
     event = event if isinstance(event, dict) else {}
     if event.get("source", "startup") != "startup":
         return 0
+    until = time.monotonic() + START_BUDGET
+    timed = (lambda words: as_ghm(words, until - time.monotonic())) if runner is as_ghm else runner
     try:
         folder = Path(next((arg for arg in argv if not arg.startswith("--")), None) or event.get("cwd") or ".").resolve()
         chains = every(data)
@@ -324,7 +348,7 @@ def start(data: Path, argv: list, runner=as_ghm) -> int:
             if any(changes(words) for words in steps):       # a button edited after it was made a trigger
                 print(f"chainGHM: {label} now changes things, so it was not run at start. ghm chain off {name}")
                 continue
-            done = run(steps, folder, runner)
+            done = run(steps, folder, timed)
             said = verdict(done, steps)
             if said == "ok":
                 continue
@@ -370,31 +394,41 @@ def console(data: Path, folder: Path, lines=None, runner=None) -> int:
     if lines is None:
         try:
             import readline
-            words = sorted({*CHAINABLE, *LOOSE, *CLINICIANS, *every(data), *(phrase for phrase, _, _ in PHRASES), "buttons", "help", "exit", "ws"})
-            readline.set_completer(lambda text, index: ([word for word in words if word.startswith(text)] + [None])[index])
+            known = sorted({*ghm_words(), *LOOSE, *WORKSHOP, *CLINICIANS, *every(data), *(phrase for phrase, _, _ in PHRASES), "buttons", "help", "exit", "ws"})
+            readline.set_completer(lambda text, index: ([word for word in known if word.startswith(text)] + [None])[index])
             readline.set_completer_delims("")
             readline.parse_and_bind("tab: complete")
         except ImportError:                      # Windows has no readline: the prompt works, without Tab
             pass
         print(f"GithubMaster console. Workspace: {folder}\n{listing()}Type a number, a name, a phrase or a ghm command. help, exit.")
+    def asked():
+        """The lines typed, until the input ends (Ctrl+D, Ctrl+Z, a pipe run dry) or Ctrl+C."""
+        try:
+            while True:
+                yield input("ghm> ")
+        except (EOFError, KeyboardInterrupt):
+            print()
+
     worst = 0
-    for line in (lines if lines is not None else iter(lambda: input("ghm> "), None)):
+    for line in (lines if lines is not None else asked()):
         line = line.strip()
         if line in ("exit", "quit"):
             break
         try:
-            first = (shlex.split(line) or [""])[0]
+            words = split(line)
+            first = (words or [""])[0]
             chains = every(data)
             if not line:
                 continue
             if line in ("help", "?"):
                 print(listing() + "".join(f"  {phrase:<28}{what}\n" for phrase, _, what in PHRASES)
-                      + f"  also: any ghm command; {', '.join(LOOSE)}; a clinician by name; ws <folder>; buttons; exit")
+                      + f"  also: any ghm command; {', '.join((*LOOSE, *WORKSHOP))}; a clinician by name "
+                      f"({', '.join(CLINICIANS)}); ws <folder>; buttons; exit")
             elif line == "buttons":
                 print(listing(), end="")
             elif first == "ws":
-                folder = Path(line[2:].strip() or ".").expanduser().resolve()
-                print(f"workspace: {folder}")
+                folder = Path(" ".join(words[1:]) or ".").expanduser().resolve()
+                print(f"workspace: {folder}" + ("" if folder.is_dir() else "  (not there yet)"))
             elif line in chains or (line.isdigit() and 0 < int(line) <= len(chains)):
                 name = line if line in chains else list(chains)[int(line) - 1]
                 done = run(chains[name][1], folder, runner or as_ghm)
@@ -404,20 +438,21 @@ def console(data: Path, folder: Path, lines=None, runner=None) -> int:
                 worst = max(worst, ("ok", "findings", "stopped").index(said))
                 print(f"=== {chains[name][0]}: {said.upper()}")
             elif first in LOOSE or first in CLINICIANS:
-                words = shlex.split(line)
-                code, _ = loose(words + ([str(folder)] if first in CLINICIANS and len(words) == 1 else []))
+                code, _ = (runner or loose)(words + ([str(folder)] if first in CLINICIANS and len(words) == 1 else []))
                 print(f"=== exit {code}")
             else:
-                words = shlex.split(line)
                 words = words[1:] if words[:1] == ["ghm"] else words
-                words = words if words[:1] and words[0] in ghm_words() else words_of(line)
+                words = ["run", *words] if words[0] in WORKSHOP else words
+                words = words if words[0] in ghm_words() else words_of(line)
                 code, output = (runner or attached)([str(folder) if word == WS else word for word in words])
                 print(f"{output}\n=== exit {code}".lstrip())
         except SystemExit as refused:
             print(refused)
-        except (EOFError, KeyboardInterrupt):
-            break
-    return 2 if worst == 2 else worst
+        except ValueError as error:                  # a quote left open
+            print(f"REFUSED: {line!r} cannot be read: {error}")
+        except KeyboardInterrupt:                    # Ctrl+C stops what is running, not the console
+            print()
+    return worst
 
 
 # ---------------------------------------------------------------- the commands
@@ -426,16 +461,20 @@ def main(argv: list | None = None, data: Path | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["--selftest"]:
         return selftest()
-    starting = "--start" in argv
+    starting = argv[:1] == ["--start"]
     if data is None:                             # run by its path: the same folder ghm keeps everything in
         sys.path.insert(0, str(LOADOUT))
         import ghmGHM
         data = ghmGHM.DATA
     if starting:
-        return start(data, [arg for arg in argv if arg != "--start"])
-    word, rest = (argv[0] if argv else "list"), argv[1:]
+        return start(data, argv[1:])
+    word, rest = (argv[0] if argv else "chain"), argv[1:]
     if word == "chain":
         word, rest = (rest[0] if rest else "list"), rest[1:]
+        if word not in CHAIN_WORDS:
+            raise SystemExit(f"REFUSED: after `ghm chain` comes one of: {', '.join(CHAIN_WORDS)} (not {word!r})")
+    elif word in CHAIN_WORDS:
+        raise SystemExit(f"REFUSED: say  ghm chain {word} ...")
     if word == "list":
         print("".join(block(name, label, steps) for name, (label, steps) in every(data).items()), end="")
         return 0
@@ -449,6 +488,8 @@ def main(argv: list | None = None, data: Path | None = None) -> int:
         if given.name not in chains:
             raise SystemExit(f"REFUSED: no button named {given.name!r}. They are: {', '.join(chains)}")
         label, steps = chains[given.name]
+        if not given.folder.strip():
+            raise SystemExit("REFUSED: no workspace was named. Choose one, or track a folder first.")
         done = run(steps, Path(given.folder).resolve())
         said = verdict(done, steps)
         if given.json:
@@ -473,6 +514,8 @@ def main(argv: list | None = None, data: Path | None = None) -> int:
         return 0
     if word in ("on", "off") and rest:
         folder = Path(rest[1] if len(rest) > 1 else ".").resolve()
+        if not folder.is_dir() or (len(rest) > 1 and not rest[1].strip()):
+            raise SystemExit(f"REFUSED: the folder {folder} is not there, or no workspace was named")
         if word == "on":
             set_trigger(data, rest[0], folder, True)         # refused here before the workspace is touched
             code = subprocess.run([sys.executable, "-B", str(LOADOUT / "applyGHM.py"), str(folder), "--with", PIECE],
@@ -491,6 +534,8 @@ def main(argv: list | None = None, data: Path | None = None) -> int:
         ap.add_argument("--only", default="")
         ap.add_argument("--all", action="store_true", help="also what a clear clinician printed")
         given = ap.parse_args(rest)
+        if not given.folder.strip():
+            raise SystemExit("REFUSED: no workspace was named. Choose one, or track a folder first.")
         return clinic(Path(given.folder).resolve(), [name for name in given.only.split(",") if name], given.all)
     if word == "compile":
         keeping = "--save" in rest
@@ -502,7 +547,7 @@ def main(argv: list | None = None, data: Path | None = None) -> int:
         return 0
     if word == "console":
         return console(data, Path(rest[0] if rest else ".").expanduser().resolve())
-    raise SystemExit(f"REFUSED: {word!r} is not one of: chain list|run|save|delete|on|off, clinic, compile, console")
+    raise SystemExit(f"REFUSED: {word!r} is not one of: chain {'|'.join(CHAIN_WORDS)}, clinic, compile, console")
 
 
 def selftest() -> int:
@@ -524,6 +569,7 @@ def selftest() -> int:
 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         data, ws = Path(tmp) / "data", Path(tmp) / "ws"
+        ws.mkdir()
         save(data, "mine", " My  check ", [words_of("check health"), words_of("ghm usage {ws} --week")])
         if "usage {ws} --week\n" not in (data / "chains.txt").read_text(encoding="utf-8"):
             problems.append("chains.txt does not hold a step the way a person types it")
@@ -552,6 +598,19 @@ def selftest() -> int:
             problems.append(f"a failed change did not stop the chain: {done}")
         if run([["ready", WS]], ws, fake)[0]["state"] != "stopped":
             problems.append("an examiner that crashed counted as findings")
+        doctors = lambda words: (1, "cloud  the setup failed a step (STOPPED at kits/x: fix it)")  # noqa: E731
+        if run([["doctor", WS]], ws, doctors)[0]["state"] != "findings" or run([["doctor", WS]], ws, lambda words: (1, "REFUSED: no"))[0]["state"] != "stopped":
+            problems.append("a finding that holds the word STOPPED stopped the chain, or a refusal did not")
+        gone = run([["doctor", WS], ["usage", WS]], ws / "nowhere", fake)
+        if [row["state"] for row in gone] != ["stopped"] or "is not there" not in gone[0]["output"] or calls[-1][1:2] == [str(ws / "nowhere")]:
+            problems.append(f"a button was run on a folder that is not there: {gone}")
+        if run([["update"]], ws / "nowhere", lambda words: (0, ""))[0]["state"] != "ok":
+            problems.append("a button that names no workspace was refused for want of one")
+        if split(r"apply C:\repos\app", windows=True) != ["apply", "C:/repos/app"] or split(r"a\ b", windows=False) != ["a b"]:
+            problems.append("a Windows path lost its backslashes, or an escape stopped working elsewhere")
+        for argv in (["chain", "console"], ["chain", "list", "extra", "--start"][:1] + ["nope"], ["run", "morning"], ["chain", "run", "morning", ""], ["clinic", ""]):
+            if not refused(lambda: main(argv, data)):
+                problems.append(f"main took {argv}")
         if run([["sh", "-c", "x"]], ws, fake)[0]["state"] != "stopped" or ["sh", "-c", "x"] in calls:
             problems.append("run handed a step outside the fence to the runner")
         name, label, steps = compiled("Evening look: check health, then what did I spend; usage {ws}")
@@ -568,17 +627,28 @@ def selftest() -> int:
             problems.append("ghm api chains lost the starters or which buttons change things")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            code = console(data, ws, ["buttons", "4", "what did I spend", "rm -rf /", "chek helth", "exit", "2"], fake)
+            code = console(data, ws, ["buttons", "4", "what did I spend", "rm -rf /", "chek helth", 'doctor "', "bench --selftests",
+                                      "coroner", f'ws "{ws}"', "exit", "2"], fake)
         said = out.getvalue()
-        if code != 1 or "=== My check: FINDINGS" not in said or "week 1" not in said or said.count("REFUSED") != 2 or "check health" not in said or said.count("===") != 2:
+        if (code != 1 or "=== My check: FINDINGS" not in said or "week 1" not in said or said.count("REFUSED") != 3 or "check health" not in said
+                or said.count("===") != 4 or calls[-2] != ["run", "bench", "--selftests"] or calls[-1] != ["coroner", str(ws)] or f"workspace: {ws.resolve()}\n" not in said):
             problems.append(f"the console did not run a button, a phrase and refuse a stranger: {code} {said!r}")
-        results = {"acupuncturist": (0, "all flows"), "pharmacist": (1, "unused: requests"), "optometrist": (1, BROKE[0])}
+        real_in, sys.stdin = sys.stdin, io.StringIO("buttons\n")
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                if console(data, ws) != 0:
+                    problems.append("the console did not end cleanly when its input ran dry")
+        except EOFError:
+            problems.append("the console died when its input ran dry")
+        finally:
+            sys.stdin = real_in
+        results = {"acupuncturist": (0, "all flows"), "pharmacist": (1, "unused: requests (STOPPED at x)"), "optometrist": (1, BROKE[0])}
         answer = lambda name: argparse.Namespace(returncode=results[name][0], stdout=results[name][1], stderr="")  # noqa: E731
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             codes = [clinic(ws, ["acupuncturist"], False, answer), clinic(ws, ["acupuncturist", "pharmacist"], False, answer),
                      clinic(ws, ["optometrist"], False, answer)]
-        if codes != [0, 1, 2] or "all flows" in out.getvalue() or "    unused: requests" not in out.getvalue():
+        if codes != [0, 1, 2] or "all flows" in out.getvalue() or "    unused: requests (STOPPED at x)" not in out.getvalue():
             problems.append(f"the clinic's verdicts or what it shows are wrong: {codes} {out.getvalue()!r}")
         if not refused(lambda: clinic(ws, ["dentist"], False, answer)):
             problems.append("the clinic took a clinician that does not exist")
@@ -601,6 +671,8 @@ def selftest() -> int:
                 start(data, [str(ws)], lambda words: (1, "\n".join(f"fault {n}" for n in range(40))))
             if len(out.getvalue().splitlines()) > 2 * (START_LINES + 2) + 1 or "more lines" not in out.getvalue():
                 problems.append(f"a start with long findings was not cut: {len(out.getvalue().splitlines())} lines")
+            if as_ghm(["version"], 0.001)[0] != 2 or as_ghm(["version"])[0] != 0:
+                problems.append("a step past its time was not left, or ghm version did not run")
         finally:
             sys.stdin = real
         set_trigger(data, "mine", ws, False)

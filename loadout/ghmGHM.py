@@ -263,7 +263,7 @@ def api(name: str, args: list) -> object:
                 "weeks": [{"week": row["label"], "tokens": spent(row), "sessions": row.get("count", 0)} for row in usage.by_week(rows)],
                 "scoreboard": usage.scoreboard(rows) if rows else []}
     if name == "chains":
-        return buttons().described(DATA)
+        return buttons().described(DATA) | {"served": sorted(SERVED)}
     raise SystemExit(f"REFUSED: there is no api {name!r}. They are: status, stacks, presets, pieces, programs, plan, usage, chains")
 
 

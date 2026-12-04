@@ -4,8 +4,8 @@ The one web page of GithubMaster. It is both the frontend of the desktop app (Ta
 `ghm serve` shows in a browser, on a phone or on a laptop. It is plain HTML, CSS and JavaScript: no build step, no npm.
 
 Pages: Workspaces (health, faults, missing programs, doctor, untrack), Buttons (press a button and its steps run in
-order; make one from plain phrases; an Advanced switch shows the commands, a sentence box, run at session start and a
-command box), Add workspace (track a folder, or make a new one),
+order; make one from plain phrases; an Advanced switch shows the commands, a step's options to edit, a sentence
+box, run at session start and a command box that asks twice before a command that changes things), Add workspace (track a folder, or make a new one),
 Stacks (the stack builder: pieces on and off, the plan, apply), Usage (tokens per week and per session), Programs
 (what the pieces run, installed or not), Settings, and Keys (desktop app only: API keys in the system keychain).
 
@@ -18,6 +18,7 @@ Stacks (the stack builder: pieces on and off, the plan, apply), Usage (tokens pe
 | `sw.js` | The service worker: caches the shell so the app opens without a network; never caches `/api/` |
 | `css/` | The stylesheet, with light and dark colours (see `css/README.md`) |
 | `js/` | The scripts: the adapter, shared helpers, the chart, the app shell, and the pages (see `js/README.md`) |
+| `test/` | `buttons.test.js`: the Buttons page driven in Chromium against the real `ghm serve`, on a throwaway data folder and workspace |
 | `icons/` | The app icon as SVG and PNG 192 and 512 (see `icons/README.md`) |
 
 ## How it talks to the CLI
@@ -57,6 +58,8 @@ from the address bar. Open the link that `ghm serve` prints; a missing or wrong 
 Tested with Playwright and Chromium against a stand-in server that returns the contract JSON: every page renders at
 1280px and 390px wide with no console errors and no horizontal scrolling on phones; the stack builder, track, make,
 doctor, untrack, copy and the no-token message work. The desktop mode was tested with a mocked `window.__TAURI__`
-bridge (keys, settings, checks). The Buttons page was tested the same way against the real `ghm serve` (make, run,
-the two-click button, the Advanced switch, a sentence, the command box and its refusal, start on and off, copy,
-delete), in a browser only: inside the desktop app it is not tested. See `apps/desktop/README.md` for the desktop build.
+bridge (keys, settings, checks). The Buttons page has its own test, `node apps/ui/test/buttons.test.js` (needs Playwright with Chromium): 31 checks
+against the real `ghm serve` at 1280px and 390px, among them no workspace chosen, make and run, the three verdicts
+(green, amber, red), the two-click button, the Advanced switch, a sentence, the command box and its two refusals,
+start on and off, copy and delete. It runs in a browser only: inside the desktop app the page is not tested, and
+there the app itself puts no limit on what `ghm_run` runs, so the command box's limit is the page's own. See `apps/desktop/README.md` for the desktop build.
