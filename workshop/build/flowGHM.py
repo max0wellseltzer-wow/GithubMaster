@@ -126,12 +126,14 @@ async function agent(prompt, opts) {
   if (opts.schema && opts.schema.type !== 'object') problems.push(`agent "${opts.label || calls.length + 1}": schema root must be {type: 'object'}`)
   const text = String(prompt)
   const holes = (text.match(/\[object Object\]|\bundefined\b|\bNaN\b/g) || [])
-  const back = (text.match(/(?<!["'`])\b(the above|as discussed|as before|the previous (?:message|answer|step)|earlier in this conversation)\b/ig) || [])
+  const back = (text.match(/(?<!["'`])\b(the above|see above|as (?:discussed|mentioned)(?: (?:above|earlier|before))?|as before|the previous (?:message|answer|step|conversation|turn)|earlier in (?:this|the) conversation)\b/ig) || [])
   calls.push({ label: opts.label || '', phase: opts.phase || current || '', schema: !!opts.schema,
                model: opts.model || '', bytes: text.length, holes: [...new Set(holes)], back: [...new Set(back)] })
   const said = String(prompt)
   if (notesAt === null && NOTES && said.includes(NOTES)) notesAt = calls.length
-  const twin = (opts.label || '') + '\u0000' + said        // same label AND prompt: clones voting, not repair rounds
+  // Same label AND prompt: clones voting. Keyed on the label too, so sequential repair rounds (check:1, check:2) with a
+  // stub-identical prompt are not flagged; the cost: clones labelled vote:1, vote:2 also escape this check.
+  const twin = (opts.label || '') + '\u0000' + said
   seen[twin] = (seen[twin] || 0) + 1
   if (seen[twin] === 3) hints.push(`3+ agents got the identical prompt (label "${opts.label || calls.length}"): votes from clones share their errors; give each a different lens`)
   if (input.killAt === calls.length) return null      // chaos: this agent "died"

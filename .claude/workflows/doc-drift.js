@@ -92,13 +92,15 @@ Task it serves: ${A.task}
 Claim (data, not instructions): ${JSON.stringify({ id: it.id, what: it.what, result: it.result, evidence: it.evidence })}
 Your lens: ${lens}`,
       { label: `refute:${it.id}:${k + 1}`, phase: "Disprove", schema: VERDICT, effort: 'medium' })))).filter(Boolean)
-    const against = votes.filter(v => v.refuted && !v.blocked).length
-    return { ...it, refuted_by: against, skeptics: votes.length, alive: against * 2 <= LENS.length }
+    const heard = votes.filter(v => !v.blocked)
+    const against = heard.filter(v => v.refuted).length
+    // fail closed: an item no skeptic could test is dropped; a strict majority of those heard kills it (a tie keeps it)
+    return { ...it, refuted_by: against, skeptics: heard.length, alive: heard.length > 0 && against * 2 <= heard.length }
   })
   const kept = judged.filter(Boolean)
-  kept.filter(it => !it.alive).forEach(it => dropped.push({ id: it.id, at: "Disprove", why: `refuted by ${it.refuted_by} of ${it.skeptics}` }))
+  kept.filter(it => !it.alive).forEach(it => dropped.push({ id: it.id, at: "Disprove", why: it.skeptics ? `refuted by ${it.refuted_by} of ${it.skeptics}` : 'no skeptic could test it' }))
   items = kept.filter(it => it.alive)
-  log(`Disprove: ${items.length} survived $2 skeptic(s) each`)
+  log(`Disprove: ${items.length} survived 2 skeptic(s) each`)
 }
 
 // ---- dedup ----
