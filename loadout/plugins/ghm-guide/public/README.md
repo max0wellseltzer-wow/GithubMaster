@@ -35,6 +35,7 @@ Needs Python 3.9 or newer (found as `python3`, `python` or `py -3`; the Windows 
 | capsule.date | at each prompt, at start | A prompt 'capsule: <YYYY-MM-DD> <message>' leaves a note that a later session is shown on or after that date |
 | prompts.log | at each prompt, at start | Keeps the last 30 prompts, and after /clear or a compact reminds the session of the last three |
 | owner.todo | at stop, at each prompt, at start | What a session asks the owner to do ("👉 YOU: ...") is kept and shown again |
+| watch.merge | at stop, at each prompt | The owner is told, from code, when the session's PR can be merged, and what the merge ships |
 | watch.ci | at start | At session start, why CI failed on HEAD, in one line, once per reason |
 
 Each script's docstring is its documentation; each runs `python <script> --selftest`.
