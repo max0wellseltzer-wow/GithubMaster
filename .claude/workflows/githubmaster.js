@@ -244,11 +244,12 @@ const DECK = {
   scientist: 'SCIENTIST (Bayes, property tests, A/B): how the workflow is measured: invariants over golden strings, a canary, a fixed small eval set, one change per iteration, cost per accepted result.',
   artist: 'ARTIST (wabi-sabi, storyboard): the elegant minimal version whose whole plan reads on one screen and whose result is a pleasure to read; good enough ships.',
 }
-const picked = (Array.isArray(A.angles) ? A.angles : ['lean', 'rigorous', 'inventive']).map(String).filter(k => DECK[k])
+const picked = [...new Set((Array.isArray(A.angles) ? A.angles : ['lean', 'rigorous', 'inventive']).map(String).filter(k => DECK[k]))]
 const dropped = (Array.isArray(A.angles) ? A.angles : []).map(String).filter(k => !DECK[k])
 if (dropped.length) log(`unknown angle(s) left out: ${dropped.join(', ')} (the deck: ${Object.keys(DECK).join(', ')})`)
+if (Array.isArray(A.angles) && !picked.length) log('no known angle in args.angles: using lean, rigorous, inventive')
 if (picked.length > 4) log(`${picked.length} angles asked; the first 4 are used (each is one agent of claude-usage)`)
-const ANGLES = (picked.length ? [...new Set(picked)] : ['lean', 'rigorous', 'inventive']).slice(0, 4).map(key => ({ key, lens: DECK[key] }))
+const ANGLES = (picked.length ? picked : ['lean', 'rigorous', 'inventive']).slice(0, 4).map(key => ({ key, lens: DECK[key] }))
 const designs = (await parallel(ANGLES.map(angle => () => agent(`${RULES}
 
 You design a Claude Code workflow script. Design only: write no file.
@@ -271,14 +272,19 @@ canary args for its first live run. Every stage says what its agents return when
   .then(d => d && { angle: angle.key, ...d })))).filter(Boolean)
 if (!designs.length) throw new Error('no designer returned a design')
 
+// Position bias: rotate the order by the ramble's length (deterministic, so a resume sees the same order).
+const turn = designs.length ? A.ramble.length % designs.length : 0
+const blind = [...designs.slice(turn), ...designs.slice(0, turn)]
+const byLetter = w => { const m = /\b([A-Z])\b/.exec(String(w || '').toUpperCase()); const i = m ? m[1].charCodeAt(0) - 65 : -1; return blind[i] || null }
+
 // ---- Judge: score, pick, graft; human notes land here (late), so a resume reuses everything before ----
 phase('Judge')
 const judged = await agent(`${RULES}
 
-Judge these workflow designs for the brief, then write the final design. They are lettered in an arbitrary order
+Judge these workflow designs for the brief, then write the final design. They are lettered in a rotated order
 and their authors' angles are hidden: judge the design, not the label, and do not favour the first or the longest.
 Brief: ${JSON.stringify(brief)}
-Designs: ${JSON.stringify(designs.map(({ angle, ...d }, i) => ({ design: String.fromCharCode(65 + i), ...d })))}
+Designs: ${JSON.stringify(blind.map(({ angle, ...d }, i) => ({ design: String.fromCharCode(65 + i), ...d })))}
 ${A.name ? `The workflow must be named: ${A.name}` : 'Pick the best name offered, or a better word-blend one.'}
 ${A.notes ? `The human's notes on the last plan (apply every one; say what each changed):\n"""${A.notes}"""` : 'No human notes yet.'}
 
@@ -297,8 +303,10 @@ Then two cheap checks on the final design, no extra reading:
   { label: 'judge', phase: 'Judge', schema: JUDGED, effort: 'high' })
 if (!judged || !judged.final) throw new Error('judge returned nothing')
 const spec = judged.final
-const winner = designs[(judged.winner || 'A').toUpperCase().charCodeAt(0) - 65]
-const winnerAngle = winner ? winner.angle : judged.winner
+const winner = byLetter(judged.winner)
+const winnerAngle = winner ? winner.angle : `${judged.winner} (letter not recognised)`
+const scores = (judged.scores || []).map(x => ({ ...x, angle: (byLetter(x.angle) || {}).angle || x.angle }))
+const canary = typeof spec.canary === 'string' ? spec.canary : JSON.stringify(spec.canary || '')
 const name = (A.name || spec.name || 'new-workflow').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '')
 const path = `${DIR}/${name}.js`
 log(`winner: ${winnerAngle}; ${spec.stages.length} stages, at most ${spec.max_agents} agents -> ${path}`)
@@ -307,8 +315,8 @@ if (!A.go) {
   log('Plan mode: read the plan; put comments in args.notes and re-run, or re-run with go:true (and resumeFromRunId).')
   return {
     stage: 'plan_for_review', path, brief, scout,
-    scores: judged.scores, winner: winnerAngle, grafts: judged.grafts, plan: spec,
-    premortem: judged.premortem, viewpoints: judged.viewpoints, canary: spec.canary,
+    scores, winner: winnerAngle, grafts: judged.grafts, plan: spec,
+    premortem: judged.premortem, viewpoints: judged.viewpoints, canary,
     notes_applied: judged.notes_applied, answered_by_repo: scout.answered, open_questions: judged.open_questions,
   }
 }
@@ -396,6 +404,6 @@ return {
   stage: last.passed ? 'written_and_checked' : 'written_check_failing',
   path: at, plan: spec, check: last.check_lines, example_args: last.example_args,
   fixed: toFix, taste,
-  canary: spec.canary, premortem: judged.premortem,
-  next: `Read ${at}, then commit it. First live run on the canary (one item through every stage): Workflow {scriptPath: "${at}", args: ${spec.canary || last.example_args}}; then the full run. Record its tokens in the recipe's cost model (kaizen).`,
+  canary, premortem: judged.premortem,
+  next: `Read ${at}, then commit it. First live run on the canary (one item through every stage): Workflow {scriptPath: "${at}", args: ${canary || last.example_args}}; then the full run. Record its tokens in the recipe's cost model (kaizen).`,
 }

@@ -319,18 +319,21 @@ def chaos(text: str, args, stubs: dict | None, got: dict | None, cap: int = 40) 
     if not got or not got.get("calls") or got.get("threw"):
         return []
     total = len(got["calls"])
-    out, survived = [], 0
+    out, survived, unreached = [], 0, 0
     for k in range(1, min(total, cap) + 1):
         _, hit = dry_run(text, args, stubs, kill_at=k)
         label = got["calls"][k - 1]["label"] or f"#{k}"
-        if hit and hit.get("threw") and crashed(hit["threw"]):
+        if not hit or len(hit.get("calls", [])) < k:
+            unreached += 1
+        elif hit.get("threw") and crashed(hit["threw"]):
             out.append(("WARN", f"chaos: agent #{k} ({label}) dead -> the run crashes: {hit['threw'][:120]}. Guard it: "
                                 "`if (!x) throw new Error('<stage> returned nothing')` or .filter(Boolean)"))
         else:
             survived += 1
     if total > cap:
         out.append(("NOTE", f"chaos: only the first {cap} of {total} agent calls were killed (the cap)"))
-    out.append(("NOTE", f"chaos: {survived} of {min(total, cap)} single-agent deaths end cleanly"))
+    out.append(("NOTE", f"chaos: {survived} of {min(total, cap)} single-agent deaths end cleanly"
+                        + (f"; {unreached} kill(s) never reached (the run took another path)" if unreached else "")))
     return out
 
 
@@ -353,7 +356,7 @@ def resume_probe(text: str, args, stubs: dict | None) -> list[tuple[str, str]]:
 def scale(got: dict | None) -> list[tuple[str, str]]:
     """The /usage warning, ahead of time: over 25 agents in one run is a claude-usage event; say so before it spends."""
     n = len(got.get("calls", [])) if got else 0
-    return [("WARN", f"{n} agents in one dry run (over 25): ~{n * 75 // 1000}M+ tokens; cap the fan-out or gate it on args.go")] if n > 25 else []
+    return [("WARN", f"{n} agents in one dry run (over 25): ~{n * 75 / 1000:.1f}M to ~{n * 110 / 1000:.1f}M tokens; cap the fan-out or gate it on args.go")] if n > 25 else []
 
 
 def estimate(got: dict | None) -> str | None:
@@ -363,7 +366,7 @@ def estimate(got: dict | None) -> str | None:
         return None
     n = len(got["calls"])
     k = lambda t: f"{t / 1000:.1f}M" if t >= 1000 else f"{t}k"
-    return f"  rough cost: {n} agent(s) x ~75-110k tokens = ~{k(n * 75)} to ~{k(n * 110)} (one measured run, 2026-12-02; recipe 'The cost model')"
+    return f"  rough cost: {n} agent(s) x ~75-110k tokens = ~{k(n * 75)} to ~{k(n * 110)} (githubmaster's one measured run, 2026-12-02, applied as a rough band; recipe 'The cost model')"
 
 
 def coverage(text: str, got: dict | None) -> list[tuple[str, str]]:
