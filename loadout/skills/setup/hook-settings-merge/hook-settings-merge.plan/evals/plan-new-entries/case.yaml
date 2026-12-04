@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: plan-new-entries
+expected_outcome: |
+  Prints the plan (deny lines, the hook group count and the owner env line), says nothing was written, and the settings file is byte-identical.
+context:
+  scaffold_script: place-files.sh

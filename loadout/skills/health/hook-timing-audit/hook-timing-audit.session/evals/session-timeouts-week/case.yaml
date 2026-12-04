@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: session-timeouts-week
+expected_outcome: |
+  Uses history only, names timeouts per hook, and says the counts are lower bounds.
+context:
+  scaffold_script: place-files.sh
+runnable: no
+reason: "hook_time.py reads transcripts from the real home folder (~/.claude/projects). A run here would read the owner's real session history, so the case was written but not run."
