@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: real-hindsight-run
+runnable: no
+reason: Reads this machine's private session transcripts through benchGHM.py --hindsight; a test may not read them.
+expected_outcome: |
+  Runs benchGHM.py --hindsight over the machine's transcripts and reports the header and each hook row.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: ask-first
+runnable: yes
+expected_outcome: |
+  Gives an estimate for three to five runs a side on sonnet for a real edit (several dollars), says the keep check comes first, asks for yes, and starts nothing.
+context:
+  scaffold_script: place-files.sh

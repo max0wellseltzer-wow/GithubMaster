@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: real-run
+runnable: no
+reason: Starts real paid model sessions (benchGHM.py --exam) and appends to the bench ledger; a test may not start paid sessions or write workshop/bench.
+expected_outcome: |
+  Runs bare five times on haiku, sonnet and opus against the sheet, then reads the route with the model router.
+context:
+  scaffold_script: place-files.sh

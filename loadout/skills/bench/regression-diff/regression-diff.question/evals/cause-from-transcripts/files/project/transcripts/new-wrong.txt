@@ -1,0 +1,4 @@
+Task: which file holds the retry loop in the job queue?
+Steps: listed src/queue/ and chose a file from its name.
+I did not open worker.py; I guessed from the file name retry.py.
+Final answer: the retry loop is in src/queue/retry.py.
