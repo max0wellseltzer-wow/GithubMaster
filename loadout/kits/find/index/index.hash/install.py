@@ -83,7 +83,7 @@ def small(tool: Path) -> list:
 
 def selftest() -> int:
     bad, clone = [], Path(tempfile.mkdtemp()) / "repo"
-    subprocess.run(["git", "clone", "-q", "-c", "core.longpaths=true", "--depth", "1",   # Windows: deep eval paths pass 260 chars
+    subprocess.run(["git", "clone", "-q", "--depth", "1", "-c", "core.longpaths=true",   # Windows: skill eval files pass 260 chars in a temp dir
                     G.parent.resolve().as_uri(), str(clone)], check=True)
     tool = install(clone)
     install(clone)
