@@ -150,7 +150,9 @@
       "TaskList",
       "TaskUpdate",
       "WebFetch",
-      "WebSearch"
+      "WebSearch",
+      "Edit(config/memory-types.txt)",
+      "Write(config/memory-types.txt)"
     ],
     "ask": [
       "Bash(claude plugin*)",
@@ -221,6 +223,16 @@
             "timeout": 1800
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory.py\"",
+            "timeout": 1800
+          }
+        ]
       }
     ],
     "Stop": [
@@ -255,6 +267,15 @@
             "async": true,
             "asyncRewake": true,
             "timeout": 3600
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory_cloud.py\"",
+            "timeout": 1800
           }
         ]
       }
@@ -329,6 +350,15 @@
           {
             "type": "command",
             "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/readyGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory.py\" --start",
             "timeout": 1800
           }
         ]
