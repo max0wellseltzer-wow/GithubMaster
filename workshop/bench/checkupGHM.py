@@ -32,7 +32,7 @@ KINDS = ("starts", "guards", "checks", "kits")
 CODE = [p for root in (G, GM / "workshop" / "bench", GM / "workshop" / "vaults") for p in sorted(root.rglob("*.py"))
         if "skeleton" not in p.parts
         # a skill eval's files/ folder is a mock user project the eval copies, not GithubMaster code
-        and not any(a == "evals" and c == "files" for a, c in zip(p.parts, p.parts[2:]))]
+        and not any(a == "evals" and c == "files" for a, c in zip(p.relative_to(GM).parts, p.relative_to(GM).parts[2:]))]
 def piece_dirs(kind: str) -> list[Path]:
     """A kind's piece folders: `<kind>/<thing>/<piece>`, or one group folder deeper (`kits/<group>/<thing>/<piece>`):
     a folder holding folders named for it (`deny/deny.base`) is a thing folder, and its pieces are those."""
