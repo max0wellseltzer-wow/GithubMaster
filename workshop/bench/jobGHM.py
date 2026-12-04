@@ -292,7 +292,27 @@ def one(job: Path, name: str, i: int, model: str = "haiku", rows: Path | None = 
     out = rows / f"{name}.{i}.json"
     if out.exists():
         return json.loads(out.read_text(encoding="utf-8"))
-    top = Path(tempfile.mkdtemp(prefix=f"job-{job.name}-{name}-{i}-"))
+    top = Path(tempfile.mkdtemp(prefix=f"{job.name}-{name}-{i}-", dir=clones()))
+    try:
+        return run_one(job, spec, arm, name, i, model, top, out)
+    finally:
+        shutil.rmtree(top, ignore_errors=True)
+
+
+def clones() -> Path:
+    """This process's folder for its clones: <tmp>/jobGHM/<pid>/. A folder of a process no longer alive is removed
+    (a killed race left 44 clones in /tmp, ~200 MB each; the session's disk ran out at the next commit)."""
+    base = Path(tempfile.gettempdir()) / "jobGHM"
+    base.mkdir(exist_ok=True)
+    for d in base.iterdir():
+        if d.name.isdigit() and d.name != str(os.getpid()) and not Path(f"/proc/{d.name}").exists():
+            shutil.rmtree(d, ignore_errors=True)
+    mine = base / str(os.getpid())
+    mine.mkdir(exist_ok=True)
+    return mine
+
+
+def run_one(job: Path, spec: dict, arm: dict, name: str, i: int, model: str, top: Path, out: Path) -> dict:
     wt = clone(top / "repo")
     arm_setup(wt, arm)
     prepare(job, wt)
@@ -327,7 +347,6 @@ def one(job: Path, name: str, i: int, model: str = "haiku", rows: Path | None = 
            "detail": graded[-800:], "turns": turns, "err": err, "compactions": compactions, "sent_back": sent_back,
            "sid": sid}
     out.write_text(json.dumps(row), encoding="utf-8")
-    shutil.rmtree(top, ignore_errors=True)
     return row
 
 
