@@ -332,6 +332,15 @@
             "timeout": 1800
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/plan_guard.py\"",
+            "timeout": 1800
+          }
+        ]
       }
     ],
     "PreModelSwitch": [
@@ -384,6 +393,17 @@
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_start.py\"",
             "timeout": 1800
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/plan_guard.py\"",
+            "timeout": 90
           }
         ]
       }
