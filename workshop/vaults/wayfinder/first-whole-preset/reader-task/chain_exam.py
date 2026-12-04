@@ -18,6 +18,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+# importing reader_exam wrote __pycache__/ beside the exam, which checkupGHM calls a cache folder among the code
+sys.dont_write_bytecode = True
 import reader_exam as rx  # noqa: E402
 
 SHEETS = ("reader-exam.toml", "reader-exam-2.toml")

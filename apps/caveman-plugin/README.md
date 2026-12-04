@@ -5,8 +5,8 @@ the third-party `caveman@caveman` on 2026-11-29, whose prompt hook said "no unre
 Max's own rule "tell me how to do everything step by step". Here one ruleset says which rule wins, and every hook
 line agrees with it.
 
-The marketplace that lists it is `.claude-plugin/marketplace.json` at the repository's root. The `lean-talk`
-preset switches it on in a repo; the cloud setup (`loadout/cloudGHM.py`) installs it from the checkout.
+The marketplace that lists it is `.claude-plugin/marketplace.json` at the repository's root. No preset in use switches it on: the
+`lean-talk` preset that did lost to plain lean-long and is archived (`loadout/presets/archive/use/lean-talk.json`).
 
 ## Measured
 

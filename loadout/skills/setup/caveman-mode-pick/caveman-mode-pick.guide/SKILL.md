@@ -19,14 +19,15 @@ the plugin route is what the presets use. Say that plainly.
    | gate | each prompt that asks something a person reads (a question, an explanation); build orders get nothing | a session with questions |
    | later | nothing on the first two prompts; the full rules once, then one reminder line per prompt | a session that grows long, and one-question sessions that pay nothing |
    | sub | a subagent's final report to its parent | helpers whose reports the parent reads |
-2. Say the measurement: each mode was judged a TIE everywhere (ticket 22), and no preset uses them; the preset
-   `lean-talk` uses the caveman plugin instead. Read the note in `{{GHM}}/loadout/kits/shrink/caveman/cave_line.py`
+2. Say the measurement: each mode was judged a TIE everywhere (ticket 22), and no preset uses them. The caveman plugin's
+   preset, `lean-talk`, lost to plain lean-long on 2026-11-29 and is archived
+   (`{{GHM}}/workshop/research/2026-11-29_reply-styles/README.md`). Read the note in `{{GHM}}/loadout/kits/shrink/caveman/cave_line.py`
    if the owner wants the numbers.
 3. Name the style. `gloss` (the default) adds a few words for ids the reader may not know. `terse` leaves them out.
 4. Report:
    ```
    SESSION: <type>
-   MODE: core | gate | later | sub  (or: none, the plugin route in lean-talk)
+   MODE: core | gate | later | sub  (or: none, plain lean-long: the measured best)
    why: <one line from the table>
    measured: TIE everywhere (ticket 22)
    style: gloss | terse

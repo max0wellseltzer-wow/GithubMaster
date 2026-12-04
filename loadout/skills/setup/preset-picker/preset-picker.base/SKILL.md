@@ -17,11 +17,10 @@ skill matches the owner's situation to one preset and shows the evidence. It doe
    | one repo, everyday work, the cheapest whole setup | solo-recall |
    | long, context-heavy work where time is cheap | lean-long |
    | work nobody pauses: a bench run, scheduled tasks, a long job | lean-short |
-   | a long talk with many questions in one session | lean-talk |
+   | a long talk with many questions in one session | lean-long (lean-talk lost to it on 2026-11-29 and is archived) |
    | changing code that must land clean, with every guard | ship-guarded |
    | answering questions about a large body of notes, without edits | deep-read |
    | work across several folders, with helpers | lead-helpers |
-   | long work in a cloud session on a higher-tier model | ultra-cloud |
 3. Show the preset's own purpose and its measured result. Read the file:
    ```bash
    python -B -c "import json,sys; d=json.load(open(sys.argv[1])); print(d['for']); print(d.get('measured', 'not measured'))" "{{GHM}}/loadout/presets/use/<preset>.json"

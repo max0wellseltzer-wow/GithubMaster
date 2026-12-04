@@ -49,4 +49,8 @@ Cheapest (diff < 0: arms with the piece pay less):
 4. tools.lean, compact.base, subagents.base, packet.state, fractal.rules and graphify.base go with cheaper right
    answers; lean-long has all of them.
 
-The script is the five steps above; rerun it on a newer usage.txt to update this page.
+To update this page on a newer usage.txt (no model cost; on 2026-12-04 compact.indra read +0.05, 11 arms):
+
+```bash
+python -B workshop/research/2026-11-29_piece-costs/piece_costs.py
+```
