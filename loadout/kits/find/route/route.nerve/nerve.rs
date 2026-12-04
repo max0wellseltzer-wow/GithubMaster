@@ -14,6 +14,7 @@
 // Why each silent step is sound is written beside it, against reflex.py (route.reflex) as of 2026-12-04:
 //   reply(): not UserPromptSubmit -> None | folder gone -> None | load_table (refusals go to stderr) |
 //            the prompt is hookkit.prompt(ev): the text without machine-delivered blocks, "" for a machine notice |
+//            nothing a person typed -> None (never answered, never tolled) |
 //            "claude:" -> None | squash(prompt) in a row's say -> block | starts with "/" -> None |
 //            toll(): a marker file -> maybe unlink | the last main-chain assistant row in the last 256 KB of a
 //            regular transcript file: a line that is not JSON and may be that row, or an unreadable time or usage
@@ -596,7 +597,8 @@ fn decide(input: &[u8]) -> Result<(), &'static str> {
     }
     // reply reads hookkit.from_person(prompt). It cuts a block out only where the prompt holds "<" + a machine tag:
     // then a phrase may stand in what is left, and Python, which cuts, decides. (Its other case, a prompt that
-    // starts with a machine head, leaves no text at all: no phrase, no slash, and the toll below reads no text.)
+    // starts with a machine head, leaves no text at all, and reply returns None at once. Here such a prompt matches
+    // no phrase and the toll check below may still hand it off: slower, never wrong.)
     if MACHINE_TAGS.iter().any(|tag| prompt.contains(&format!("<{tag}"))) {
         return Err("machine-text");
     }

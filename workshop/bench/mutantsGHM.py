@@ -50,6 +50,7 @@ import os
 import random
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -231,15 +232,36 @@ def run_selftest(files: list[Path], timeout: float) -> tuple[str, float, str]:
     """Run each selftest file. Returns (pass | fail | timeout, seconds, the last line of its error output)."""
     began, why = time.time(), ""
     for path in files:
+        proc = subprocess.Popen([sys.executable, "-B", str(path), "--selftest"], cwd=str(path.parent), stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", env=ENV,
+                                start_new_session=True)               # its own process group: stop() ends all of it
         try:
-            done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], cwd=str(path.parent), capture_output=True,
-                                  text=True, encoding="utf-8", errors="replace", timeout=timeout, env=ENV)
+            _, said = proc.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
+            stop(proc)
             return "timeout", time.time() - began, f"{path.name} ran past {timeout:.0f} s"
-        if done.returncode:
-            why = f"{path.name} exit {done.returncode}: " + (done.stderr.strip().splitlines() or ["no output"])[-1][:120]
+        if proc.returncode:
+            why = f"{path.name} exit {proc.returncode}: " + (said.strip().splitlines() or ["no output"])[-1][:120]
             return "fail", time.time() - began, why
     return "pass", time.time() - began, why
+
+
+def stop(proc: subprocess.Popen) -> None:
+    """End a selftest that ran past its limit, with every process it started. A planted bug can make a selftest's
+    own child loop for ever (an installer's selftest runs the installed script, which runs another); ending only
+    the selftest left that child at full speed. Found 2026-12-04: four such children, 90 minutes old, on 4 CPUs."""
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+        else:
+            os.killpg(proc.pid, signal.SIGKILL)
+    except OSError:
+        pass
+    proc.kill()
+    try:
+        proc.communicate(timeout=10)
+    except subprocess.TimeoutExpired:
+        pass
 
 
 def shown(text: str, limit: int = 60) -> str:
@@ -451,6 +473,17 @@ def selftest() -> int:
             problems.append("a sample of 5 is not the same twice for one seed")
         if (piece / "install.py").read_text(encoding="utf-8") != FIXTURE:
             problems.append("the fixture file was changed")
+        hang, beat = tmp / "hang.py", tmp / "beat.txt"       # a selftest whose own child never ends: both are stopped
+        hang.write_text("import subprocess, sys, time\nfrom pathlib import Path\nbeat = Path(__file__).with_name('beat.txt')\n"
+                        "if '--child' in sys.argv:\n    while True:\n        with beat.open('a') as f:\n            f.write('.')\n"
+                        "        time.sleep(0.05)\nsubprocess.Popen([sys.executable, __file__, '--child'])\ntime.sleep(600)\n",
+                        encoding="utf-8", newline="\n")
+        status = run_selftest([hang], timeout=4)[0]
+        size = beat.stat().st_size if beat.is_file() else 0
+        time.sleep(0.6)
+        if status != "timeout" or not size or beat.stat().st_size != size:
+            problems.append(f"a selftest past its limit ({status}) was not ended together with the child it started "
+                            f"(the child wrote {size} then {beat.stat().st_size if beat.is_file() else 0} beats)")
         print("mutantsGHM selftest: the fixture's good() is caught, its loose() survives, the file is untouched")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

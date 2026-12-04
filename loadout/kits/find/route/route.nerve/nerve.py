@@ -571,6 +571,11 @@ def _differential(base: Path, count: int, note: list) -> list:
         for n, shape in enumerate((head + " status", " \t\r\n\f\v" + head + "]\nstatus", "\x1c" + head + " status", "status " + head, head[:-1])):
             step(f"machine head {head!r} shape {n}", shape, transcript_path=paths["fresh_big"])
     step("machine text behind an idle, large session", f"<{kit.MACHINE_TAGS[0]}>done</{kit.MACHINE_TAGS[0]}>", transcript_path=paths["idle_big"])
+    for head in kit.MACHINE_HEADS:                      # nothing a person typed: never tolled, and the marker stays as it was
+        step(f"machine head {head!r} behind an idle, large session", head + " a task ended", transcript_path=paths["idle_big"])
+    step("a person's prompt in that idle, large session: tolled", "fix the parser", transcript_path=paths["idle_big"])
+    step("a machine notice that meets the toll's marker", kit.MACHINE_HEADS[0] + " again", transcript_path=paths["idle_big"])
+    step("a machine block that meets the toll's marker", f"<{kit.MACHINE_TAGS[1]}>ci</{kit.MACHINE_TAGS[1]}>", transcript_path=paths["idle_big"])
     step("after the machine text", "fix the parser", transcript_path=paths["fresh_big"])
     # nesting: the native reader stops at 64 levels and hands anything deeper to Python, whose own reader gives up
     # further on, and then writes its error file (a file changed: the native program may never be silent there)

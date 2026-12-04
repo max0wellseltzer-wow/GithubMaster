@@ -40,6 +40,10 @@ this folder; the live run below is what settles it.)
      every later prompt of that transcript goes through (no clock is involved). Any other prompt that meets the
      marker clears it. A line near the end that cannot be read as JSON and could be an assistant line (it holds the
      word assistant or a backslash) means no toll: an older line never stands in for it.
+     Text no person typed is never blocked: the hook reads the prompt as hookkit.prompt gives it (without the task
+     notices, wakes, helper reports and reminder blocks the harness delivers as prompts), and when nothing a person
+     typed is left, neither reflex acts and no marker or ledger line is written. A notice that arrived after an hour's
+     wait would otherwise be blocked, and a machine cannot send it again (found 2026-12-04, before any session ran it).
      Known gap: when the rows after the last assistant line are bigger than 256 KB (a huge paste), no row is found
      and there is no toll. Only a regular file is read (a pipe or a device is no transcript). A phrase reflex that answers does not touch the marker. Only the last 256 KB of the transcript is read.
 
@@ -402,6 +406,8 @@ def reply(ev: dict) -> dict | None:
         print(line[:300], file=sys.stderr)
     if len(refused) > MAX_REFUSALS:
         print(f"route.reflex: {len(refused) - MAX_REFUSALS} more rows refused", file=sys.stderr)
+    if not text.strip():                                # nothing a person typed (a task notice, a wake): it cannot send
+        return None                                     # itself again, so it is never answered and never tolled
     if text.strip().lower().startswith("claude:"):      # the escape hatch: always the model, no toll either
         return None
     want = squash(text)
@@ -612,6 +618,20 @@ def checks() -> list:
                            + "".join(json.dumps(r) + "\n" for r in filler[:100]), encoding="utf-8")       # the idle row is 100 KB from the end
     bad += ["an idle row inside the last 256 KB of a big transcript did not block"] * (not blocks(str(inside_tail)))
     bad += ["/compact was blocked by the toll it is the remedy for"] * (blocks(old, "/compact") or blocks(old, "  /clear"))
+    # text no person typed (hookkit.from_person): a task notice or a wake cannot send itself again, so neither reflex
+    # blocks one, and it leaves no marker and no ledger line for a person's next prompt to meet
+    lines = lambda: (kit.home(top) / LEDGER).read_text(encoding="utf-8").count("\n") if (kit.home(top) / LEDGER).is_file() else 0  # noqa: E731
+    for machine in ("[SYSTEM NOTIFICATION - NOT USER INPUT]\n<task-notification><task-id>b1</task-id></task-notification>",
+                    "<task-notification><status>completed</status></task-notification>", '<wake reason="external-event">ci failed</wake>\n',
+                    "<system-reminder>be brief</system-reminder>", " \n[Subagent hand-back] status", "<agent-message from=\"a\">status</agent-message>"):
+        marker.unlink(missing_ok=True)
+        before = lines()
+        got = reply(ev(machine, transcript_path=old))
+        bad += [f"text no person typed was blocked: {machine[:44]!r} -> {say(got)[:60]!r}"] * bool(got)
+        bad += [f"text no person typed left a toll marker or a ledger line: {machine[:44]!r}"] * (marker.exists() or lines() != before)
+    bad += ["a person's words beside a machine block were not tolled"] * (not blocks(old, "<system-reminder>be brief</system-reminder>fix the parser"))
+    behind = reply(ev("<task-notification>done</task-notification>status"))
+    bad += [f"a phrase a person typed beside a machine block was not answered: {say(behind)[:80]!r}"] * ("$ git status --short" not in say(behind))
     reply(ev("fix the parser", transcript_path=old))                       # shows the toll: the marker is this transcript's
     other = log(120, **big)
     bad += ["another session's prompt passed on this session's marker"] * (not reply(ev("fix the parser", transcript_path=other)))
