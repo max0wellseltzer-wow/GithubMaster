@@ -73,7 +73,11 @@ def graph(where: list) -> list[str]:
     out = []
     for w in where:
         name = w.strip("`")
-        run = subprocess.run(["graphify", "affected", name, "--depth", "1"], cwd=GM, capture_output=True, text=True)
+        try:
+            run = subprocess.run(["graphify", "affected", name, "--depth", "1"], cwd=GM, capture_output=True, text=True, timeout=30)
+        except subprocess.TimeoutExpired:
+            out.append(f"{name}: the graph did not answer in 30 s")
+            continue
         uses = [x[2:] for x in run.stdout.splitlines() if x.startswith("- ") and "workshop/maps/ASKED.md" not in x]
         out.append(f"{name}: " + ("; ".join(uses[:6]) if uses else "nothing else in the graph depends on it"))
     return out
