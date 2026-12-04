@@ -14,7 +14,7 @@ ToolSearch is never denied: without it every deferred tool's schema is loaded wh
 denied started at 58,533). Kept: Bash, PowerShell, Read, Edit, Write, Glob, Grep, Task, Skill, ToolSearch, TaskStop,
 SendMessage, ListAgents, and WebSearch, WebFetch and Monitor where the session has them. A repo that wants one back
 names it with --keep: the name goes to config/tools-kept.txt, its rule is taken out, and no later run of this piece
-or of a preset puts it back (GithubMaster keeps Workflow: Max runs many-agent work in it). Merged with the repo's
+or of a preset puts it back (GithubMaster kept Workflow until Max cut it, 2026-12-04). Merged with the repo's
 own rules; safe to run again. A first argument that is a flag (`--help`) or no folder is refused: nothing is
 written and the two lines above are printed (selftest).
 
