@@ -866,7 +866,7 @@ def incidents() -> int:
             stack(STACKS["project alone"], probe=probe)
         else:                                # what the repo has committed, with no remote to push to
             with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
-                subprocess.run(["git", "clone", "-q", where, tmp + "/repo"], check=True)
+                subprocess.run(["git", "clone", "-q", "-c", "core.longpaths=true", where, tmp + "/repo"], check=True)
                 subprocess.run(["git", "remote", "remove", "origin"], cwd=tmp + "/repo", check=True)
                 probe(Path(tmp) / "repo")
     rows = [f"| {'✓ held' if got.get((at, tool, typed)) == want else '✗ OPEN'} | {want} | {got.get((at, tool, typed))} | "

@@ -1,4 +1,4 @@
-"""checkupGHM, GithubMaster's own checkup: 30 ways the doctor examines its parts and its whole. It changes nothing.
+"""checkupGHM, GithubMaster's own checkup: 31 ways the doctor examines its parts and its whole. It changes nothing.
 
     python loadout/doctorGHM.py <GithubMaster>      runs these after the workspace checks
     python workshop/bench/checkupGHM.py                    only these; exit 1 if any fault
@@ -6,7 +6,8 @@
 The bench proves pieces stack by installing them (minutes). This reads the repo as it stands (about two
 seconds), so it can run at every session start. Each check is one function that returns its fault lines.
   Parts   compiles, loads, docstring, shape, stdlib, in place, worktree, wired, one name, protects, no cache, one limit
-  Whole   stacks, order, copies, map, proof, incidents, kinds, readme, guards, checklist, root, text, backup
+  Whole   stacks, order, copies, map, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
+          windows
   Words   paths, retired, tables, generated: what is written about the pieces is still true
   Law     constitution: every article of CONSTITUTION.md is still held by the code it names
 What each one means is the docstring of its function.
@@ -309,6 +310,20 @@ def checklist() -> list:
             if line.strip() and not line.startswith("#") for name in re.findall(r"[\w./+-]+\.py", line) if not (GM / name).is_file()]
 
 
+WINDOWS_MAX = 200   # Windows refuses a path past 260 characters; the deepest place Max's PC holds this repo, a
+                    # worktree (C:\Users\Max\GithubMaster\.claude\worktrees\<name>\), takes about 55 of them
+
+
+def windows() -> list:
+    """Every file's path in the repo fits Windows: git for Windows cannot check out a longer one (CI 2026-12-04:
+    "Filename too long" on loadout/skills eval graders, 181 characters plus a temp folder)."""
+    listed = subprocess.run(["git", "-C", str(GM), "ls-files", "-z"], capture_output=True, text=True, encoding="utf-8")
+    names = listed.stdout.split("\0") if listed.returncode == 0 else [
+        p.relative_to(GM).as_posix() for p in GM.rglob("*") if p.is_file() and ".git" not in p.parts]
+    return [f"{name} is {len(name)} characters long; this repo keeps them to {WINDOWS_MAX} or fewer, so a Windows clone stays under its 260"
+            for name in names if len(name) > WINDOWS_MAX]
+
+
 def root() -> list:
     """Nothing lies at the root that git neither tracks nor ignores, and no cache folder sits among the code."""
     status = git(*ASKED[1])
@@ -372,7 +387,7 @@ def pages() -> dict:
     """Every text a reader is sent to, by its repo path: the markdown and stack files, and each code file's docstrings."""
     if not WORDS:
         roots = (G, GM / "workshop" / "bench", GM / "workshop" / "maps", GM / "workshop" / "vaults")
-        skip = {"archived", "insights", "demo", "practices", "perm handoffs", "research"}
+        skip = {"archived", "insights", "demo", "practices", "perm handoffs", "research", "evals"}
         docs = [GM / "README.md"] + sorted(p for root in roots for kind in ("*.md", "*.txt") for p in root.rglob(kind)
                                            if not skip & set(p.parts))
         WORDS.update({rel(p): p.read_text(encoding="utf-8", errors="replace") for p in docs if p.is_file()})
@@ -536,7 +551,7 @@ def constitution_selftest() -> bool:
 
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
           stacks, order, copies, map_, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
-          paths, retired, tables, generated, constitution]
+          paths, retired, tables, generated, constitution, windows]
 
 
 def faults() -> list[str]:
