@@ -182,7 +182,8 @@
       "mcp__Claude_Docs__query",
       "mcp__Claude_Docs__read",
       "mcp__claude-code-remote__create_environment",
-      "mcp__claude-code-remote__update_environment"
+      "mcp__claude-code-remote__update_environment",
+      "Workflow"
     ],
     "ask": [
       "Bash(claude plugin*)",
