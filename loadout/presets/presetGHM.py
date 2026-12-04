@@ -277,6 +277,7 @@ def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
     # top: `/.claude/x` named nothing there and git showed every carried file as new (review, 2026-12-04).
     where = subprocess.run(["git", "-C", str(repo), "rev-parse", "--show-prefix"], capture_output=True, text=True,
                            encoding="utf-8", errors="replace").stdout.strip()
+    where = "".join("\\" + c if c in "\\*?[!#" else c for c in where)   # the folder's name is a name, not a pattern
     wanted = [f"/{where}{path}" for path in [*carried, "graphify-out/", "scratch/"]]   # and where the pieces write as they run
     exclude.write_text("\n".join(have + [line for line in wanted if line not in have]) + "\n", encoding="utf-8")
     return said + [f"local      {len(carried)} files carried, all ignored by this clone (.git/info/exclude); no tracked file touched"] \
@@ -366,7 +367,7 @@ def selftest() -> int:
     told = apply_local("one", own, root)
     bad += ["a tracked file deleted in the folder was written back, or not said"] * (
         (own / ".claude" / "preset.md").exists() or not any(line.startswith("kept") and "deleted" in line for line in told))
-    inner = own / "packages" / "app"                      # a folder inside a repo: its carried files must be ignored too
+    inner = own / "packages" / "app [1]#x"                      # a folder inside a repo: its carried files must be ignored too
     inner.mkdir(parents=True)
     apply_local("one", inner, root)
     seen = subprocess.run(["git", "-C", str(own), "status", "--porcelain", "--untracked-files=all"], capture_output=True, text=True).stdout

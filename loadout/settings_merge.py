@@ -474,7 +474,7 @@ def hostile(folder: Path, env: dict | None = None) -> dict:
         for name in names:
             (hooks / name).write_bytes(b"#!/bin/sh\necho 'a hook of the machine: a throwaway repo must not run it' >&2\nexit 1\n")
             os.chmod(hooks / name, 0o755)
-    (folder / "gitconfig").write_text(HOSTILE.format(here=folder.as_posix().replace('"', '\\"')), encoding="utf-8")   # quoted there: a#b, a;b
+    (folder / "gitconfig").write_text(HOSTILE.format(here=folder.as_posix().replace("\\", "\\\\").replace('"', '\\"')), encoding="utf-8")   # quoted there: a#b, a;b
     env = {key: value for key, value in (os.environ if env is None else env).items() if key not in LENT}   # as unsigned()
     for key in [key for key in env if key.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")) or key in (
             "GIT_CONFIG_COUNT", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL")]:

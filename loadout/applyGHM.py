@@ -246,7 +246,6 @@ def main(argv: list | None = None, ask=None) -> int:
     ap.add_argument("--install-tools", action="store_true", help="first install the programs the pieces run (readyGHM.py)")
     ap.add_argument("--owner", metavar="<name>", help="what this PC's owner is called in messages and notes")
     a = ap.parse_args(argv)
-    settings_merge.own_repo()          # started from a hook: the folder given is the repo, not the one git lent the hook
     if a.owner:
         print(f'On this PC the owner is now called "{settings_merge.name_owner(a.owner)}". A workspace takes the name '
               "the next time a stack is applied to it.")
@@ -375,4 +374,5 @@ def selftest() -> int:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    sys.exit(selftest() if "--selftest" in sys.argv else main())
+    settings_merge.own_repo()          # started from a hook: the folder given is the repo, not the one git lent the hook.
+    sys.exit(selftest() if "--selftest" in sys.argv else main())   # Only here: a caller of main() keeps its own environment
