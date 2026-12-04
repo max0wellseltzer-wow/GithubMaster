@@ -222,11 +222,21 @@ def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
                     mine.setdefault(key, value)
         mine, _ = prune(mine, committed)                     # and a twin an older apply left here: it runs twice too
         carried = [".claude/settings.local.json"]
+        # A file git tracks here is never written: --local promises nothing git would see changes. Copying over a tracked
+        # .claude/hooks/hookkit.py or .claude/bin/leanp.py in GithubMaster itself showed up as modified while the line
+        # below said "no tracked file touched" (lab/think-become-loop.md, 2026-12-04).
+        tracked = set(subprocess.run(["git", "-C", str(repo), "ls-files", "-z", ".claude"], capture_output=True,
+                                     text=True, encoding="utf-8").stdout.split("\0")) - {""}
         for item in sorted(p for p in (stage / ".claude").rglob("*") if p.is_file() and not p.name.startswith("settings")):
+            rel_name = item.relative_to(stage).as_posix()
             target = repo / item.relative_to(stage)
+            if rel_name in tracked:
+                if not target.is_file() or target.read_bytes() != item.read_bytes():
+                    said.append(f"kept       {rel_name}: git tracks it here, so a local apply leaves it (the preset's copy differs)")
+                continue
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(item, target)
-            carried.append(item.relative_to(stage).as_posix())
+            carried.append(rel_name)
         # Carrying only adds. A hook file one piece ships and a later piece of the preset takes out (graphify.nomcp takes
         # graph_serve.py) is not in the stage, but an earlier apply's copy stayed in the repo with nothing running it
         # (doctor "not run", 2026-11-28). It goes when it is still GithubMaster's copy byte for byte and git does not track it.
@@ -299,11 +309,15 @@ def selftest() -> int:
     kept.mkdir()
     subprocess.run(["git", "init", "-q", str(kept)], check=True)
     (kept / "tracked.txt").write_text("x", encoding="utf-8")
-    subprocess.run(["git", "-C", str(kept), "add", "tracked.txt"], check=True)
+    (kept / ".claude").mkdir()                            # a .claude file the repo itself tracks, which the stage also writes
+    (kept / ".claude" / "preset.md").write_text("MINE\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(kept), "add", "tracked.txt", ".claude/preset.md"], check=True)
     apply_local("one", kept, root)
-    apply_local("one", kept, root)
+    said = apply_local("one", kept, root)
     seen = subprocess.run(["git", "-C", str(kept), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
-    bad += ["a local apply left something git sees: " + seen] * (seen != "A  tracked.txt")
+    bad += ["a local apply left something git sees: " + seen] * (seen != "A  .claude/preset.md\nA  tracked.txt")
+    bad += ["a local apply overwrote a file git tracks"] * ((kept / ".claude" / "preset.md").read_text(encoding="utf-8") != "MINE\n")
+    bad += ["a local apply did not say it kept a tracked file"] * (not any(str(line).startswith("kept       .claude/preset.md") for line in said or []))
     bad += ["a local apply wrote the repo's own settings.json"] * (kept / ".claude" / "settings.json").exists()
     carried = json.loads((kept / ".claude" / "settings.local.json").read_text(encoding="utf-8"))
     bad += ["a local apply did not carry the limits and the hooks"] * (carried.get("env", {}).get("Y") != "2" or not carried.get("hooks"))
@@ -346,7 +360,7 @@ def selftest() -> int:
     outer = subprocess.run(["git", "-C", str(tmp), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
     inner = subprocess.run(["git", "-C", str(kept), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
     bad += [f"a folder of repos did not take the preset with git seeing nothing: {outer!r} {inner!r}"] * (
-        outer != "" or inner != "A  tracked.txt" or not json.loads((tmp / ".claude" / "settings.local.json").read_text(
+        outer != "" or inner != "A  .claude/preset.md\nA  tracked.txt" or not json.loads((tmp / ".claude" / "settings.local.json").read_text(
             encoding="utf-8")).get("hooks"))
     home = tmp / "home"
     (home / ".claude").mkdir(parents=True)

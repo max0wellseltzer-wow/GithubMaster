@@ -175,7 +175,7 @@ def run(folder: Path, dry: bool = False, todo: list | None = None, root: Path = 
         try:
             if isinstance(do, list):
                 done = subprocess.run(do, capture_output=True, text=True)
-                ok, said = done.returncode == 0, ((done.stderr or done.stdout).strip().splitlines()[-1:] or [f"exit {done.returncode}, nothing printed"]) if done.returncode else []
+                ok, said = done.returncode == 0, ([" | ".join((done.stderr or done.stdout).strip().splitlines()[-2:])] if (done.stderr or done.stdout).strip() else [] or [f"exit {done.returncode}, nothing printed"]) if done.returncode else []
             else:
                 result, ok, said = do(), True, []
                 said = [f"{result}"] if result else []
@@ -183,7 +183,7 @@ def run(folder: Path, dry: bool = False, todo: list | None = None, root: Path = 
             ok, said = False, [f"{type(error).__name__}: {error}"]
         print(f"{'ok' if ok else 'FAILED':11} {what}" + (f"  ({said[0][:160]})" if said else ""), flush=True)
         failed += [what] * (not ok)
-        why.update({what: said[0][:200]} if not ok and said else {})
+        why.update({what: said[0][:400]} if not ok and said else {})
     if not dry:
         try:
             receipt(root, preset, told, failed, time.time(), why)
