@@ -1761,7 +1761,20 @@ def armer_savers(repo: Path) -> dict[str, tuple[str, list, list]]:
     frozen = folder("freeze", {"old": [user("go")] * 5, "young": [user("go")]})
     edit = lambda path, sid, where="old": told("Edit", {"file_path": path}, event="PreToolUse", session=sid,  # noqa: E731
                                               transcript_path=str(frozen / f"{where}.jsonl"))
+    before = lambda command, session: told("Bash", {"command": command}, event="PreToolUse", session=session)  # noqa: E731
+    broke = "FAILED tests/test_sync.py::test_one - AssertionError: 3 != 4\n1 failed in 0.52s"
     return {
+        # the same command printing the same bytes again; near misses: one new line, a first run, an output too short to pay
+        "kits/shrink/trim/trim.same": ("trim_same.py", [[shell("git status", log, "ts1"), shell("git status", log, "ts1")]],
+                                       [[shell("git status", log, "ts2"), shell("git status", log + "a new line\n", "ts2")],
+                                        [shell("git status", log, "ts3")], [shell("true", "ok\n", "ts4"), shell("true", "ok\n", "ts4")]]),
+        # a command sent a fourth time after failing the same way three times running; near misses: two failures, an
+        # edit in between (the change a retry waits for), three failures that are not the same failure
+        "guards/breaker/breaker.trip": ("breaker_trip.py", [[fail("pytest -q", broke, "bt1")] * 3 + [before("pytest -q", "bt1")]],
+                                        [[fail("pytest -q", broke, "bt2")] * 2 + [before("pytest -q", "bt2")],
+                                         [fail("pytest -q", broke, "bt3")] * 3 + [told("Edit", {"file_path": "a.py"}, {}, session="bt3"), before("pytest -q", "bt3")],
+                                         [fail("pytest -q", broke, "bt4"), fail("pytest -q", error, "bt4"), fail("pytest -q", "SyntaxError: bad", "bt4"),
+                                          before("pytest -q", "bt4")]]),
         "kits/shrink/trim/trim.echo": ("trim_echo.py", [[told("Write", {"file_path": f"{repo.as_posix()}/b.txt", "content": body}, {}, session="e1"),
                                                          shell(f"cat {repo.as_posix()}/b.txt", body, "e1")]],
                                        [[shell("make", body, "e2")], [shell("echo hi", "hi\n", "e3")]]),
@@ -2502,7 +2515,10 @@ def hindsight(paths: list[Path]) -> list[str]:
     compaction. So each saved byte is also multiplied by the API calls that followed it in that context ("carried").
     Each hook is asked alone, as if it were the only one installed. A refusal changes nothing downstream here: the
     session goes on as the transcript says it did, so a count of refusals is a floor on turns saved, not a measure.
-    An edit is replayed on a copy of the file the transcript recorded, in a temp folder."""
+    An edit is replayed on a copy of the file the transcript recorded, in a temp folder.
+    Both forms of transcript are read: a session's own file (`toolUseResult`) and what `claude -p` streams
+    (`tool_use_result`), which is what the bench keeps of its exam sessions. A session resumed over several files is one
+    session to a hook: what it remembers of the first file it still knows in the next (files are taken oldest first)."""
     import importlib.util
     import inspect
     hooks = {}
@@ -2514,6 +2530,8 @@ def hindsight(paths: list[Path]) -> list[str]:
     tally = {name: {"acted": 0, "refused": 0, "bytes": 0, "carried": 0} for name in hooks}
     calls = given = 0
     size = lambda thing: len(json.dumps(thing, ensure_ascii=False).encode("utf-8", "replace"))        # noqa: E731
+    holder = tempfile.TemporaryDirectory(prefix="hindsight-", ignore_cleanup_errors=True)     # one for the whole run: what a hook
+    tmp = holder.name                                                                        # keeps of a session outlives one file
     for number, path in enumerate(paths):
         events = []
         for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -2532,53 +2550,55 @@ def hindsight(paths: list[Path]) -> list[str]:
             elif events[i].get("type") == "assistant" and isinstance(message, dict) and message.get("usage") and message.get("id") not in ids:
                 ids.add(message.get("id"))
                 count += 1
-        with tempfile.TemporaryDirectory(prefix="hindsight-", ignore_cleanup_errors=True) as tmp:
-            uses, base = {}, {"session_id": f"t{number}", "cwd": tmp}
-            def ask(name: str, told: dict):
-                wants = inspect.signature(hooks[name].reply).parameters
-                try:
-                    return hooks[name].reply(told, **({"home": Path(tmp) / name} if "home" in wants else {}))
-                except Exception:                                # a hook that cannot take a call leaves it alone, as when live
-                    return None
-            for i, event in enumerate(events):
-                content = (event.get("message") or {}).get("content") if isinstance(event.get("message"), dict) else None
-                blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
-                uses.update({b.get("id"): b for b in blocks if b.get("type") == "tool_use"})
-                if cut(event):
-                    for name in hooks:
-                        ask(name, {**base, "hook_event_name": "PreCompact"})
-                done = next((b for b in blocks if b.get("type") == "tool_result" and b.get("tool_use_id") in uses), None)
-                if not done or "toolUseResult" not in event:
+        named = next((str(e[k]) for e in events for k in ("sessionId", "session_id") if e.get(k)), f"t{number}")
+        uses, base = {}, {"session_id": named, "cwd": tmp}      # a session resumed over several files is one session to a hook
+        def ask(name: str, told: dict):
+            wants = inspect.signature(hooks[name].reply).parameters
+            try:
+                return hooks[name].reply(told, **({"home": Path(tmp) / name} if "home" in wants else {}))
+            except Exception:                                # a hook that cannot take a call leaves it alone, as when live
+                return None
+        for i, event in enumerate(events):
+            content = (event.get("message") or {}).get("content") if isinstance(event.get("message"), dict) else None
+            blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
+            uses.update({b.get("id"): b for b in blocks if b.get("type") == "tool_use"})
+            if cut(event):
+                for name in hooks:
+                    ask(name, {**base, "hook_event_name": "PreCompact"})
+            done = next((b for b in blocks if b.get("type") == "tool_result" and b.get("tool_use_id") in uses), None)
+            kept = "toolUseResult" if "toolUseResult" in event else "tool_use_result"      # a session's own file; `-p` stream-json
+            if not done or kept not in event:
+                continue
+            use, result = uses[done["tool_use_id"]], event[kept]
+            tool, asked = str(use.get("name")), dict(use.get("input") or {})
+            edit = tool in ("Edit", "Write", "MultiEdit") and isinstance(result, dict) and asked.get("file_path")
+            if edit:                                         # the file as it was, where loop.cycle can read it
+                copy = Path(tmp) / "files" / hashlib.sha256(str(asked["file_path"]).encode()).hexdigest()[:16]
+                copy.parent.mkdir(exist_ok=True)
+                was = result.get("originalFile") if isinstance(result.get("originalFile"), str) else ""
+                copy.write_text(was, encoding="utf-8", errors="replace", newline="")
+                asked["file_path"] = str(copy)
+            told = {**base, "tool_name": tool, "tool_input": asked, "tool_use_id": done["tool_use_id"],
+                    **({"agent_id": event["agentId"]} if event.get("agentId") else {})}
+            calls += 1
+            given += size(result) if tool in ("Bash", "PowerShell", "Read") else 0
+            for name in hooks:
+                said = ask(name, {**told, "hook_event_name": "PreToolUse"}) or {}
+                tally[name]["refused"] += said.get("hookSpecificOutput", {}).get("permissionDecision") == "deny"
+            if edit:
+                now = after_edit(tool, asked, was)
+                copy.write_text(was if now is None else now, encoding="utf-8", errors="replace", newline="")
+            for name in hooks:
+                if done.get("is_error"):
+                    ask(name, {**told, "hook_event_name": "PostToolUseFailure", "error": str(result)})
                     continue
-                use, result = uses[done["tool_use_id"]], event["toolUseResult"]
-                tool, asked = str(use.get("name")), dict(use.get("input") or {})
-                edit = tool in ("Edit", "Write", "MultiEdit") and isinstance(result, dict) and asked.get("file_path")
-                if edit:                                         # the file as it was, where loop.cycle can read it
-                    copy = Path(tmp) / "files" / hashlib.sha256(str(asked["file_path"]).encode()).hexdigest()[:16]
-                    copy.parent.mkdir(exist_ok=True)
-                    was = result.get("originalFile") if isinstance(result.get("originalFile"), str) else ""
-                    copy.write_text(was, encoding="utf-8", errors="replace", newline="")
-                    asked["file_path"] = str(copy)
-                told = {**base, "tool_name": tool, "tool_input": asked, "tool_use_id": done["tool_use_id"],
-                        **({"agent_id": event["agentId"]} if event.get("agentId") else {})}
-                calls += 1
-                given += size(result) if tool in ("Bash", "PowerShell", "Read") else 0
-                for name in hooks:
-                    said = ask(name, {**told, "hook_event_name": "PreToolUse"}) or {}
-                    tally[name]["refused"] += said.get("hookSpecificOutput", {}).get("permissionDecision") == "deny"
-                if edit:
-                    now = after_edit(tool, asked, was)
-                    copy.write_text(was if now is None else now, encoding="utf-8", errors="replace", newline="")
-                for name in hooks:
-                    if done.get("is_error"):
-                        ask(name, {**told, "hook_event_name": "PostToolUseFailure", "error": str(result)})
-                        continue
-                    said = ask(name, {**told, "hook_event_name": "PostToolUse", "tool_response": result}) or {}
-                    short = said.get("hookSpecificOutput", {}).get("updatedToolOutput")
-                    if short is not None and size(short) < size(result):
-                        tally[name]["acted"] += 1
-                        tally[name]["bytes"] += size(result) - size(short)
-                        tally[name]["carried"] += (size(result) - size(short)) * later[i]
+                said = ask(name, {**told, "hook_event_name": "PostToolUse", "tool_response": result}) or {}
+                short = said.get("hookSpecificOutput", {}).get("updatedToolOutput")
+                if short is not None and size(short) < size(result):
+                    tally[name]["acted"] += 1
+                    tally[name]["bytes"] += size(result) - size(short)
+                    tally[name]["carried"] += (size(result) - size(short)) * later[i]
+    holder.cleanup()
     lines = [f"{len(paths)} transcripts, {calls} tool calls asked again; shell and Read results came to {given:,} bytes (~{given // 4:,} tokens).",
              "Each hook alone, on what already happened. carried = tokens kept out x the API calls that would have read them back.", "",
              "| hook | outputs replaced | bytes kept out | of all shell and Read bytes | tokens kept out | carried (token-calls) | calls refused |",
@@ -2596,7 +2616,7 @@ def hindsight_selftest() -> bool:
     def call(n: int, tool: str, asked: dict, result, error: bool = False) -> None:
         rows.append({"type": "assistant", "message": {"id": f"m{n}", "usage": {"input_tokens": 1},
                                                       "content": [{"type": "tool_use", "id": f"u{n}", "name": tool, "input": asked}]}})
-        rows.append({"type": "user", "toolUseResult": result,
+        rows.append({"type": "user", ("toolUseResult" if n != 2 else "tool_use_result"): result,      # call 2 as `-p` writes it
                      "message": {"content": [{"type": "tool_result", "tool_use_id": f"u{n}", "is_error": error}]}})
     shell = lambda text: {"stdout": text, "stderr": "", "interrupted": False, "isImage": False}        # noqa: E731
     call(1, "Bash", {"command": "git status"}, shell("x" * 1000))
@@ -3168,8 +3188,9 @@ def main() -> int:
                     "in usage.txt against the whole preset, per question. Reads only")
     ap.add_argument("--ttl", type=int, metavar="N", help="on the newest N transcripts: would a 5-minute prompt cache "
                     "(CLAUDE_CODE_PROMPT_CACHE_TTL=5m) cost less than the 1-hour one? Reads only")
-    ap.add_argument("--hindsight", type=int, nargs="?", const=0, metavar="N", help="what the hooks in HINDSIGHT would have "
-                    "done on the newest N transcripts on this PC (all of them without N): outputs replaced, bytes kept out, calls refused. No session, no tokens")
+    ap.add_argument("--hindsight", nargs="?", const="0", metavar="N|FOLDER", help="what the hooks in HINDSIGHT would have "
+                    "done on the newest N transcripts on this PC (all of them without N), or on every transcript under FOLDER "
+                    "(the bench keeps its exam sessions' in the temp folder's exam-transcripts): outputs replaced, bytes kept out, calls refused. No session, no tokens")
     ap.add_argument("--unused", metavar="REPO", help="what a session in REPO loads at start that no transcript on "
                     "this PC ever called: candidates to cut. One one-turn session, then reads only")
     ap.add_argument("--startload", metavar="REPO", help="what a session in REPO carries before anyone types, by "
@@ -3219,8 +3240,13 @@ def main() -> int:
         print("\n".join(odds()))
         return 0
     if a.hindsight is not None:
-        found = sorted((Path.home() / ".claude" / "projects").rglob("*.jsonl"), key=lambda p: p.stat().st_mtime)
-        print("\n".join(hindsight(found[-a.hindsight:] if a.hindsight else found)))
+        folder = Path.home() / ".claude" / "projects" if a.hindsight.isdigit() else Path(a.hindsight)
+        if not folder.is_dir():
+            print(f"REFUSED: {a.hindsight} is neither a number of transcripts nor a folder of them", file=sys.stderr)
+            return 1
+        found = sorted(folder.rglob("*.jsonl"), key=lambda p: p.stat().st_mtime)
+        newest = int(a.hindsight) if a.hindsight.isdigit() else 0
+        print("\n".join(hindsight(found[-newest:] if newest else found)))
         return 0
     if a.unused:
         print("\n".join(unused(Path(a.unused).resolve(), a.model)))
