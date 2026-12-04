@@ -24,21 +24,22 @@ loop where every round passes both a reasoning check and a gut check.
 - Tests: `pytest` 34 passed (8 min). Doctor: NOT ALIVE, 4 faults. So a green pytest did not mean a healthy repo.
 - Strong: pytest skips `archived`, `fixtures` and `scratch`; the README is one table of "you want, run"; one `ghm`
   command is the interface's own compression.
-- Bytes: `workshop/archived` is 158 MB tracked, 7,799 of 13,646 tracked files, and nothing in CI, hooks or the
-  constitution uses it. `graphify-out/` (34 MB) is git-ignored, so it costs only local disk.
+- Bytes: `workshop/archived` is 158 MB tracked, 7,799 of 13,646 tracked files (before this note), and nothing in CI, hooks or the
+  constitution uses it. `graphify-out/` (34 MB, 76 MB after the round-2 rebuild) is git-ignored, so it costs only local disk.
 - Gut check: archiving was a choice, so the cut is moving it out, not deleting it unread.
 
 ## Round 2
 
 - Doctor faults fixed: a `__pycache__` left by a pytest run without `-B` was removed. The code graph was rebuilt
   (`graphify update . --force`). The two failed cloud preset steps both exit 0 when re-run, so the failure was only at
-  setup time. The receipt (`.git/cloudGHM.json`) holds no `why`, so the cause is not known. Doctor: ALIVE, 0 faults.
+  setup time. The receipt (`.git/cloudGHM.json`) held no `why`, so the cause is not known; its `failed` list was emptied by hand and the two steps moved under a `rerun` key. Doctor: ALIVE, 0 faults.
 - Meta-test: `secrets.write` was changed to never block (`if not found:` to `if True:`). Its own selftest failed and
   `benchGHM.py --selftests` failed (1 of 265). No pytest test touches a guard. The guards are held by the bench, not
   by pytest, and that holds. The mutant was put back.
 - Found: `presetGHM.py apply sure-quality <repo> --local` printed "no tracked file touched", yet it changed three
   tracked files (`.claude/bin/leanp.py`, `.claude/hooks/hookkit.py`, `.claude/preset.txt`). The `--local` promise is
-  not kept.
+  not kept: `loadout/presets/presetGHM.py:255` prints the line, and its selftest checks only `tracked.txt`, so it misses
+  this.
 - Not done: removing `workshop/archived` (7,799 files) was blocked by the session's permission check. It waits on Max.
 
 ## Next round
