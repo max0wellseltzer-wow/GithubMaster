@@ -1,6 +1,7 @@
 """Install the architecture canvas (canvas_map.py): the repo drawn for Obsidian, redrawn when a session starts.
 
     python <GithubMaster>/loadout/kits/remember/obsidian/obsidian.base+canvas/install.py <repo>
+    python install.py --selftest
 
 Needs graphify.base+map (its graph and its list of skipped folders) and obsidian.base (a vault to show it in).
 The picture is architecture.canvas at the repo root. It is redrawn, never edited, so it is gitignored and
@@ -34,6 +35,49 @@ def install(repo: Path) -> None:
     settings_merge.append_lines(repo / "VAULT.md", [LINE])
 
 
+def selftest() -> int:
+    """Installed into a throwaway git repo: refused with nothing written without graphify.base+map and obsidian.base;
+    with them, canvas_map.py and its hook, the picture gitignored and registered, one line in VAULT.md, a second
+    install changes nothing."""
+    import json
+    import subprocess
+    import tempfile
+
+    bad = []
+    tree = lambda repo: {p.relative_to(repo).as_posix(): p.read_bytes() for p in repo.rglob("*")
+                         if p.is_file() and ".git" not in p.relative_to(repo).parts}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp) / "repo"
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        for missing in ("graph_map.py", "VAULT.md"):
+            try:
+                install(repo)
+                bad.append(f"installed without {missing}")
+            except SystemExit as refusal:
+                bad += ["the refusal does not say REFUSED"] * ("REFUSED" not in str(refusal))
+            bad += ["a refused install copied canvas_map.py"] * (repo / FILE).exists()
+            if missing == "graph_map.py":
+                (repo / ".claude" / "hooks").mkdir(parents=True)
+                (repo / ".claude" / "hooks" / "graph_map.py").write_text("# graphify.base+map's\n", encoding="utf-8")
+        settings_merge.piece(settings_merge.find_piece("obsidian.base") / "install.py").install(repo, "tpl", "notes", [])
+        install(repo)
+        bad += ["canvas_map.py was not copied"] * (not (repo / FILE).is_file() or (repo / FILE).read_bytes() != (HERE / "canvas_map.py").read_bytes())
+        bad += ["the SessionStart hook is missing"] * (HOOK not in [h["command"] for g in json.loads(
+            (repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"].get("SessionStart", []) for h in g["hooks"]])
+        bad += ["the picture is not gitignored"] * (PICTURE not in (repo / ".gitignore").read_text(encoding="utf-8").splitlines())
+        bad += ["the picture is not in config/allowed-new.txt"] * (PICTURE not in (repo / "config/allowed-new.txt").read_text(encoding="utf-8").splitlines())
+        bad += ["VAULT.md does not have the canvas line once"] * ((repo / "VAULT.md").read_text(encoding="utf-8").count(LINE) != 1)
+        before = tree(repo)
+        install(repo)
+        bad += ["a second install changed the workspace"] * (tree(repo) != before)
+    for item in bad:
+        print("  " + item)
+    print("OBSIDIAN.BASE+CANVAS FAILED" if bad else "OBSIDIAN.BASE+CANVAS OK")
+    return 1 if bad else 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     install(Path(sys.argv[1]))
     print("obsidian.base+canvas installed")

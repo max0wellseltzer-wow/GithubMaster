@@ -2,6 +2,7 @@
 
     python <GithubMaster>/loadout/kits/remember/obsidian/obsidian.base/install.py <repo> --templates <dir> --new-notes <dir>
                                                                 [--hide <dir> ...] [--purpose "<what this vault is for>"]
+    python install.py --selftest
 
 Paths are relative to <repo>. The template files themselves come from kits/remember/templates. Registers
 .obsidian/* in config/allowed-new.txt so any layout guard accepts the vault files.
@@ -74,7 +75,53 @@ def install(repo: Path, templates: str, new_notes: str, hide: list, purpose: str
     settings_merge.allow_new(repo, [".obsidian/*", "VAULT.md"], "obsidian.base")
 
 
+
+def selftest() -> int:
+    """Installed into a throwaway git repo: the vault settings, VAULT.md with the purpose, vault_about.py and its
+    hook, a second install changes nothing; a VAULT.md and an app.json setting already there are kept as they were."""
+    import subprocess
+    import tempfile
+
+    bad = []
+    tree = lambda repo: {p.relative_to(repo).as_posix(): p.read_bytes() for p in repo.rglob("*")
+                         if p.is_file() and ".git" not in p.relative_to(repo).parts}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp) / "repo"
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        install(repo, "tpl", "notes", ["private"], "Notes for the test.")
+        app = json.loads((repo / ".obsidian" / "app.json").read_text(encoding="utf-8"))
+        bad += ["app.json does not send new notes to notes/"] * (app.get("newFileFolderPath") != "notes")
+        bad += ["a --hide folder is not ignored"] * ("private/" not in app.get("userIgnoreFilters", []))
+        bad += ["templates.json does not name tpl"] * (json.loads((repo / ".obsidian/templates.json").read_text(encoding="utf-8")).get("folder") != "tpl")
+        vault = (repo / "VAULT.md").read_text(encoding="utf-8") if (repo / "VAULT.md").is_file() else ""
+        bad += ["VAULT.md does not open with the purpose"] * ("Notes for the test." not in vault)
+        copied = repo / ".claude" / "hooks" / "vault_about.py"
+        bad += ["vault_about.py was not copied"] * (not copied.is_file() or copied.read_bytes() != (HERE / "vault_about.py").read_bytes())
+        bad += ["the SessionStart hook is missing"] * (HOOK not in [h["command"] for g in json.loads(
+            (repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"].get("SessionStart", []) for h in g["hooks"]])
+        bad += [".obsidian/* is not in config/allowed-new.txt"] * (".obsidian/*" not in (repo / "config/allowed-new.txt").read_text(encoding="utf-8"))
+        bad += ["Obsidian's per-machine files are not gitignored"] * (GITIGNORE[0] not in (repo / ".gitignore").read_text(encoding="utf-8"))
+        before = tree(repo)
+        install(repo, "tpl", "notes", ["private"], "Notes for the test.")
+        bad += ["a second install changed the workspace"] * (tree(repo) != before)
+        kept = Path(tmp) / "kept"
+        subprocess.run(["git", "init", "-q", str(kept)], check=True)
+        (kept / ".obsidian").mkdir()
+        (kept / ".obsidian/app.json").write_text('{"newFileFolderPath": "inbox"}', encoding="utf-8")
+        (kept / "VAULT.md").write_text("# Max's own words\n", encoding="utf-8")
+        install(kept, "tpl", "notes", [], "Another purpose.")
+        bad += ["a VAULT.md already there was rewritten"] * ((kept / "VAULT.md").read_text(encoding="utf-8") != "# Max's own words\n")
+        bad += ["a setting already in app.json was overwritten"] * (
+            json.loads((kept / ".obsidian/app.json").read_text(encoding="utf-8")).get("newFileFolderPath") != "inbox")
+    for item in bad:
+        print("  " + item)
+    print("OBSIDIAN.BASE FAILED" if bad else "OBSIDIAN.BASE OK")
+    return 1 if bad else 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     ap = argparse.ArgumentParser()
     ap.add_argument("repo", type=Path)
     ap.add_argument("--templates", required=True)

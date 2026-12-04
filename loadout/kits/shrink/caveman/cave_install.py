@@ -37,13 +37,20 @@ def install(repo: Path, event: str, style: str = "gloss") -> Path:
 
 def selftest(event: str, name: str) -> int:
     bad, repo = [], Path(tempfile.mkdtemp())
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    tree = lambda: {p.relative_to(repo).as_posix(): p.read_bytes() for p in repo.rglob("*")
+                    if p.is_file() and ".git" not in p.relative_to(repo).parts}
     try:
         install(repo, event, "loud")
         bad.append("an unknown style was accepted")
     except SystemExit:
         pass
+    bad += ["a refused style wrote files"] * bool(tree())
     install(repo, event, "terse")
+    before = tree()
     install(repo, event, "terse")
+    bad += ["a second install changed the workspace"] * (tree() != before)
+    bad += ["cave_line.py was not copied"] * ((repo / ".claude/hooks/cave_line.py").read_bytes() != (HERE / "cave_line.py").read_bytes())
     settings = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
     groups = settings["hooks"][EVENTS[event]]
     bad += ["installed twice, the hook is there twice"] * (len(groups) != 1)

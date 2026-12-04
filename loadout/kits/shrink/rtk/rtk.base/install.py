@@ -2,6 +2,7 @@
 filtered and shorter (`rtk gain` shows what was saved).
 
     python <GithubMaster>/loadout/kits/shrink/rtk/rtk.base/install.py <repo>
+    python install.py --selftest     (a stand-in rtk on PATH: rtk itself need not be installed)
 
 Needs rtk on PATH. Adds two PreToolUse Bash hooks:
   `rtk hook claude`   rtk's own processor. It leaves a command alone when a deny rule covers it and never
@@ -44,9 +45,62 @@ def install(repo: Path) -> None:
     settings_merge.env(repo, {"GHM_HOME": G.parent.as_posix()}, replace=True)
 
 
+def selftest() -> int:
+    """Installed into a throwaway git repo with a stand-in rtk on PATH: refused with nothing written when no rtk is
+    on PATH; then rtk_guard.py copied, the guard's Bash hook before rtk's, the --start hook, `rtk run` and `rtk
+    bypass` denied, GHM_HOME naming this GithubMaster, a second install changes nothing."""
+    import json
+    import os
+    import subprocess
+    import tempfile
+
+    bad = []
+    tree = lambda repo: {p.relative_to(repo).as_posix(): p.read_bytes() for p in repo.rglob("*")
+                         if p.is_file() and ".git" not in p.relative_to(repo).parts}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp) / "repo"
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        bare, fake = Path(tmp) / "bare", Path(tmp) / "fake"
+        bare.mkdir()
+        fake.mkdir()
+        for name in ("rtk", "rtk.bat"):                                # found by shutil.which on Linux, macOS and Windows
+            (fake / name).write_text("#!/bin/sh\nexit 0\n" if name == "rtk" else "@exit /b 0\r\n", encoding="utf-8")
+            (fake / name).chmod(0o755)
+        held = os.environ.get("PATH", "")
+        try:
+            os.environ["PATH"] = str(bare)
+            try:
+                install(repo)
+                bad.append("installed with no rtk on PATH")
+            except SystemExit as refusal:
+                bad += ["the refusal does not say REFUSED"] * ("REFUSED" not in str(refusal))
+            bad += ["a refused install wrote files"] * bool(tree(repo))
+            os.environ["PATH"] = str(fake)
+            install(repo)
+            settings = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))
+            copied = repo / ".claude" / "hooks" / "rtk_guard.py"
+            bad += ["rtk_guard.py was not copied"] * (not copied.is_file() or copied.read_bytes() != (HERE / "rtk_guard.py").read_bytes())
+            bash = [h["command"] for g in settings["hooks"].get("PreToolUse", []) if g.get("matcher") == "Bash" for h in g["hooks"]]
+            bad += [f"the Bash hooks are {bash}"] * (bash != [GUARD, "rtk hook claude"])
+            bad += ["the --start hook is missing"] * (GUARD + " --start" not in [h["command"] for g in settings["hooks"].get("SessionStart", []) for h in g["hooks"]])
+            bad += ["`rtk run` or `rtk bypass` is not denied"] * (not {"Bash(rtk run*)", "Bash(rtk bypass*)"} <= set(settings.get("permissions", {}).get("deny", [])))
+            bad += ["GHM_HOME does not name this GithubMaster"] * (settings.get("env", {}).get("GHM_HOME") != G.parent.as_posix())
+            before = tree(repo)
+            install(repo)
+            bad += ["a second install changed the workspace"] * (tree(repo) != before)
+        finally:
+            os.environ["PATH"] = held
+    for item in bad:
+        print("  " + item)
+    print("RTK.BASE FAILED" if bad else "RTK.BASE OK")
+    return 1 if bad else 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     if len(sys.argv) != 2 or sys.argv[1].startswith("-") or not Path(sys.argv[1]).is_dir():
         # `install.py --selftest` once made a folder named --selftest and installed into it (2026-11-25)
-        sys.exit("usage: install.py <repo>   (an existing folder; this piece has no selftest of its own)")
+        sys.exit("usage: install.py <repo>   (an existing folder), or install.py --selftest")
     install(Path(sys.argv[1]))
     print("rtk.base installed")
