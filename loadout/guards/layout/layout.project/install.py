@@ -21,7 +21,7 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/session_guard.py"'
 
 
 def install(repo: Path) -> None:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     if (repo / ".claude" / "guard.py").is_file():
         raise SystemExit("REFUSED: " + str(repo) + " already has a layout guard (.claude/guard.py, from seed).")
     dest = repo / ".claude" / "hooks" / "session_guard.py"
