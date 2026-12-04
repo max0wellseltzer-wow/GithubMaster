@@ -296,12 +296,15 @@ if (!designs.length) throw new Error('no designer returned a design')
 // Position bias: rotate the order by the ramble's length (deterministic, so a resume sees the same order).
 const turn = designs.length ? A.ramble.length % designs.length : 0
 const blind = [...designs.slice(turn), ...designs.slice(0, turn)]
-// The Judge's letter: "B", "Design B", "design b: ...", or the first standalone capital in free text.
+// The Judge's letter: "B", "Design B", or free text ("I pick B"); only letters that name a design count.
 const byLetter = w => {
   const s = String(w || '').trim()
-  const m = /^([A-Za-z])$/.exec(s) || /\bdesign\s+([A-Za-z])\b/i.exec(s) || /\b([A-Z])\b/.exec(s)
-  const i = m ? m[1].toUpperCase().charCodeAt(0) - 65 : -1
-  return blind[i] || null
+  const valid = c => c && c.charCodeAt(0) - 65 >= 0 && c.charCodeAt(0) - 65 < blind.length
+  const exact = /^([A-Za-z])$/.exec(s)
+  const named = /\b[Dd]esign\s+([A-Z])\b/.exec(s)
+  const loose = (s.match(/\b[A-Z]\b/g) || []).filter(valid)
+  const c = exact ? exact[1].toUpperCase() : named && valid(named[1]) ? named[1] : loose[0]
+  return valid(c) ? blind[c.charCodeAt(0) - 65] : null
 }
 
 // ---- Judge: score, pick, graft; human notes land here (late), so a resume reuses everything before ----
