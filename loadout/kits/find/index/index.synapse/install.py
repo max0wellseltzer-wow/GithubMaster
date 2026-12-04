@@ -3,7 +3,8 @@
     python <GithubMaster>/loadout/kits/find/index/index.synapse/install.py <repo>
     python install.py --selftest
 
-Copies synapse.py to <repo>/.claude/hooks/synapse.py. Only adds; safe to run twice. Its docstring says how it works: a
+Copies synapse.py to <repo>/.claude/hooks/synapse.py (settings_merge.place: a link at that name is replaced, never
+written through; a `.claude` that is a link is refused). Only adds; safe to run twice. Its docstring says how it works: a
 sparse table (prompt words -> files and commands, learned by count from the Claude Code transcripts under
 ~/.claude/projects, no model) with `learn`, `ask`, `replay`, `reflexes`. The table is one JSON file in the git common
 folder, never tracked, so nothing is added to .gitignore and no setting is written.
@@ -15,21 +16,20 @@ Learned on this machine's transcripts only. Not measured on the bench: no token 
 the arithmetic on made-up transcripts (decoy, one-off, deleted file, unseen words, no look at the future), not a hit rate.
 """
 
-import shutil
+import os
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-TOOL = ".claude/hooks/synapse.py"
+G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any depth
+sys.path.insert(0, str(G))
+import settings_merge  # noqa: E402   place: the one way a piece's file reaches a workspace
 
 
 def install(repo: Path) -> Path:
-    dest = Path(repo).resolve() / TOOL
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(HERE / "synapse.py", dest)
-    return dest
+    return settings_merge.place(HERE, repo, "synapse.py")
 
 
 def selftest() -> int:
@@ -38,6 +38,16 @@ def selftest() -> int:
     install(repo)                                        # twice: nothing may be added twice
     bad += ["the installed copy differs from synapse.py"] * (dest.read_bytes() != (HERE / "synapse.py").read_bytes())
     bad += ["install wrote something besides the script"] * (sorted(p.name for p in repo.rglob("*") if p.is_file()) != ["synapse.py"])
+    victim = Path(tempfile.mkdtemp()) / "victim"
+    victim.write_text("mine", encoding="utf-8")
+    dest.unlink()
+    try:
+        os.symlink(victim, dest)                         # a clone can carry the tool's name as a link to any file
+    except OSError:
+        pass                                             # an account that may not make links
+    install(repo)
+    bad += ["install wrote through a link at the tool's name"] * (victim.read_text(encoding="utf-8") != "mine" or dest.is_symlink()
+                                                                 or dest.read_bytes() != (HERE / "synapse.py").read_bytes())
     ran = subprocess.run([sys.executable, "-I", "-B", str(dest), "--selftest"], capture_output=True, encoding="utf-8")
     last = (ran.stdout.strip().splitlines() or [""])[-1]
     bad += [f"the installed synapse.py selftest did not pass: {last!r} {ran.stderr[-200:]!r}"] * (ran.returncode != 0 or not last.startswith("SYNAPSE OK"))

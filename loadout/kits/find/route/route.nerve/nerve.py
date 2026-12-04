@@ -19,7 +19,9 @@ The one rule (nerve.rs has it line by line). The native program never answers a 
 nothing, ONLY when it has shown that reflex.reply would print nothing and change no file, or it runs
 `python -S -B nerve.py --hook` with the same bytes and passes the result through. Anything unusual is handed off:
 stdin that is not plain ASCII, JSON its strict reader refuses, a folder that is not the one its table was made for,
-a .claude/reflexes.json that differs by one byte from the copy in its table, no table, a prompt equal to a phrase,
+a `.git` folder it cannot show git will accept (git would then answer from a repo in a folder above),
+a .claude/reflexes.json that differs by one byte from the copy in its table or is not a regular file, no table, a
+prompt equal to a phrase,
 the idle-toll marker, a transcript path pathlib would rewrite, a transcript whose last assistant row it cannot
 read exactly or that is idle and large.
 The table (lace-nerve.tab, beside the program, never tracked) is written here in Python, so the allowlist that
@@ -30,6 +32,9 @@ Three rules keep the proof small, each learned from an attacker's finding (2026-
 the native reader accepts LESS than json.loads, never more (the selftest fuzzes that through a probe build of the
 same source); the reflex file is compared byte for byte; a path is used only when pathlib would not rewrite it.
 Not defended: someone who can write in .claude/hooks/ or in the git folder. They can replace the hook itself.
+Not compared: what the interpreter prints by itself when the environment tells it to (PYTHONVERBOSE and the like).
+`--selftest` and `--soak` run from this piece's folder in GithubMaster (they need install.py and nerve.rs), not from
+an installed .claude/hooks/.
 
 What a workspace gets: nerve.py, reflex.py (from route.reflex) and hookkit.py in .claude/hooks/; the program
 .claude/hooks/lace-nerve when rustc is on PATH (a `.claude/hooks/lace-nerve*` line in .gitignore keeps it and its
@@ -70,24 +75,18 @@ LINE = ('N="$CLAUDE_PROJECT_DIR/.claude/hooks/lace-nerve"; if [ -x "$N" ]; then 
 
 # ---------------------------------------------------------------- the table the native program reads
 
-MAX_REFLEX_FILE = 64 * 1024        # nerve.rs MAX_REFLEX_FILE
 
 
 def table_text(top: Path) -> str | None:
     """The table for the checkout `top`, or None when silence could not be proven from it: see the docstring's list."""
-    source = top / reflex.TABLE
-
-    def read():
-        try:
-            return source.read_bytes()
-        except OSError:
-            return None
+    read = lambda: reflex.table_bytes(top)[0]      # noqa: E731   bounded, a regular file only: the reflex's own reader
     before = read()
     good, refused = reflex.load_table(top)
     home, fallback = kit.home(top), top / ".claude"
     markers = [home / reflex.MARKER, fallback / reflex.MARKER]
-    if read() != before or refused or home == fallback or (before is not None and len(before) > MAX_REFLEX_FILE):
-        return None                # changed while read; a refusal is a stderr line on every prompt; git cannot name its folder
+    if read() != before or refused or home == fallback:
+        return None                # changed while read; a refusal (a file too big or not regular is one) is a stderr line
+                                   # on every prompt; git cannot name its folder
     if any(row["run"][0] != "git" for row in good):
         return None                # an ls or python row is judged against files that can change without this file changing
     if any(c in str(x) for x in (top, *markers) for c in "\t\n\r") or str(Path(str(top))) != str(top):
@@ -120,9 +119,14 @@ def compile_table(top: Path, dest: Path = HERE) -> bool:
     return True
 
 
+BUILD_SAID = [""]                  # why the last build() gave None: a failed build must not look like "no rustc here"
+
+
 def build(dest: Path, source: Path | None = None) -> Path | None:
-    """Build the native program into dest/ with rustc. None when there is no rustc, no source or the build fails."""
+    """Build the native program into dest/ with rustc. None when there is no rustc, no source or the build fails
+    (BUILD_SAID[0] then says which, with the compiler's last lines)."""
     rustc, source = shutil.which("rustc"), source or HERE / "nerve.rs"
+    BUILD_SAID[0] = "" if rustc and source.is_file() else "no rustc on PATH" if not rustc else f"no {source.name} beside nerve.py"
     if not rustc or not source.is_file():
         return None
     out, new = dest / PROGRAM, dest / ("lace-nerve-new" + Path(PROGRAM).suffix)
@@ -131,9 +135,11 @@ def build(dest: Path, source: Path | None = None) -> Path | None:
             return out                                  # already built from this source
         done = subprocess.run([rustc, "-O", "-o", str(new), str(source)], capture_output=True, text=True, timeout=600)
         if done.returncode != 0 or not new.is_file():
+            BUILD_SAID[0] = "rustc could not build it: " + " | ".join(done.stderr.strip().splitlines()[:6])[:600]
             return None
         new.replace(out)
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, subprocess.SubprocessError) as err:
+        BUILD_SAID[0] = f"rustc could not be run: {err}"
         return None
     return out
 
@@ -232,6 +238,8 @@ def _transcripts(folder: Path) -> dict:
         "empty": b"",
         "old_outside_tail": dump([row(120, big)]) + dump([row(1, None, role="user", pad="p" * 1000)] * 300),
         "old_inside_tail": dump([row(1, None, role="user", pad="p" * 1000)] * 300) + dump([row(120, big)]),
+        "old_200k_back": dump([row(120, big)]) + dump([row(1, None, role="user", pad="p" * 1000)] * 200),   # inside the tail, far from its end
+        "idle_150001": dump([row(120, {"input_tokens": 150_001})]),                                         # one token over the line
         # a newest row Python cannot read (a whole number past its 4300-digit limit; a raw control byte) over an idle one
         "bignum_newest": dump([row(120, big)]) + dump([{**row(1, small), "n": 7}]).replace(b'"n": 7', b'"n": ' + b"9" * 5000),
         "bignum_301": dump([row(120, big)]) + dump([{**row(1, small), "n": 7}]).replace(b'"n": 7', b'"n": ' + b"9" * 301),
@@ -329,7 +337,7 @@ def _events(count: int, paths: dict, phrases: list) -> list:
 def _state(top: Path) -> tuple:
     home = kit.home(top)
     ledger = (home / reflex.LEDGER).read_text(encoding="utf-8").splitlines() if (home / reflex.LEDGER).is_file() else []
-    return ((home / reflex.MARKER).is_file(), [json.loads(x)["reflex"] for x in ledger], (home / kit.ERRORS).is_file())
+    return (os.path.lexists(home / reflex.MARKER), [json.loads(x)["reflex"] for x in ledger], (home / kit.ERRORS).is_file())
 
 
 def _reference(stdin: bytes, top: Path) -> tuple:
@@ -337,17 +345,17 @@ def _reference(stdin: bytes, top: Path) -> tuple:
     process (hookkit.event and run, with the folder and CLAUDE_PROJECT_DIR the hook process would have)."""
     import contextlib
     import io
-    try:
-        got = json.loads(stdin.decode("utf-8") or "{}")
-    except (ValueError, RecursionError):
-        got = {}
-    ev = got if isinstance(got, dict) else {}
     was, kept = os.getcwd(), os.environ.get("CLAUDE_PROJECT_DIR")
     os.chdir(top)
     os.environ["CLAUDE_PROJECT_DIR"] = str(top)
-    said = io.StringIO()
+    said, ev = io.StringIO(), {}
     try:
         with contextlib.redirect_stderr(said):
+            try:                                         # hookkit.event: bytes that are no JSON are an empty event,
+                got = json.loads(stdin.decode("utf-8") or "{}")
+            except ValueError:                           # and anything else (nesting too deep to read) is an error
+                got = {}                                 # the hook swallows and records, as below
+            ev = got if isinstance(got, dict) else {}
             answer = reflex.reply(ev)
     except Exception as err:
         kit.swallowed(ev, err)
@@ -365,7 +373,7 @@ def _differential(base: Path, count: int, note: list) -> list:
     a = _repo(base / "a")
     built = mod.install(a)
     if not built:
-        return ["no native program was built"]
+        return [f"no native program was built ({BUILD_SAID[0]})"]
     for twin in ("b", "c"):
         shutil.copytree(a, base / twin)
     b, c = base / "b", base / "c"
@@ -419,6 +427,33 @@ def _differential(base: Path, count: int, note: list) -> list:
     step("their paths changed: a phrase", "selfcheck")
     step("their paths changed: an ordinary prompt", "fix the parser")
 
+    # what a clone can put where the table should be: a folder, a link to a device, a pipe, a file too big to read.
+    # The table compiled before still says "bytes X" or "absent": the program must see the path changed kind.
+    def kind(make):
+        def change(tops):
+            for top in tops:
+                path = top / reflex.TABLE
+                path.rmdir() if path.is_dir() and not path.is_symlink() else path.unlink(missing_ok=True)
+                make(path)
+        return change
+    step("no table at all", "fix the parser", kind(lambda path: None))
+    step("no table at all: again, now compiled as absent", "fix the parser")
+    step("a folder where the table was absent", "fix the parser", kind(lambda path: path.mkdir()))
+    step("a folder there: a phrase", "status")
+    if hasattr(os, "mkfifo") and os.path.exists("/dev/zero"):
+        step("no table again", "fix the parser", kind(lambda path: None))
+        step("no table again: compiled as absent", "hello")
+        step("a link to /dev/zero where the table was absent", "fix the parser", kind(lambda path: os.symlink("/dev/zero", path)))
+        step("a link to /dev/zero: a phrase", "status")
+        step("no table once more", "fix the parser", kind(lambda path: None))
+        step("no table once more: compiled as absent", "hello")
+        step("a pipe where the table was absent", "fix the parser", kind(lambda path: os.mkfifo(path)))
+        step("a pipe there: a phrase", "status")
+    step("a table too big to read", "fix the parser", kind(lambda path: path.write_text(json.dumps(table) + " " * reflex.MAX_TABLE, encoding="utf-8")))
+    step("too big: a phrase", "status")
+    step("a good table again", "fix the parser", kind(lambda path: path.write_text(json.dumps(table), encoding="utf-8")))
+    step("a good table again: a phrase", "ping")
+
     # an edit of the same size with the file's time put back (cp -p, rsync -t do this)
     def same_size(tops):
         for top in tops:
@@ -432,21 +467,92 @@ def _differential(base: Path, count: int, note: list) -> list:
     # git cannot name its folder: hookkit.home falls back to .claude/, where a marker then lives
     heads = {}
 
-    def hurt_git(tops):
+    def hurt_git(tops):                                   # a config git stops on: it names no folder, and looks no further up
         for top in tops:
-            heads[top] = (top / ".git" / "HEAD").read_bytes()
-            (top / ".git" / "HEAD").write_bytes(b"garbage\n")
+            heads[top] = (top / ".git" / "config").read_bytes()
+            (top / ".git" / "config").write_bytes(b"garbage[[[\n")
             (top / ".claude" / reflex.MARKER).write_text("{}", encoding="utf-8")
 
     def heal_git(tops):
         for top in tops:
-            (top / ".git" / "HEAD").write_bytes(heads[top])
+            (top / ".git" / "config").write_bytes(heads[top])
             (top / ".claude" / reflex.MARKER).unlink(missing_ok=True)
             (top / ".git" / reflex.MARKER).write_text("{}", encoding="utf-8")    # a marker where git's folder is, now that git answers
     step("git damaged, a marker in the fallback place", "hi", hurt_git)
     step("git damaged: again", "hi")
     step("git healed", "fix the parser", heal_git)
     step("git healed: again", "fix the parser")
+
+    # a repo ABOVE the checkout, with its own table: a git folder git does not accept sends git up there
+    upstairs = [{"say": ["upstairs"], "run": ["git", "log", "--oneline", "-n", "1"]}]
+    kept = {}
+
+    def parent(tops):
+        for args in (("init", "-q"), ("config", "user.email", "t@t"), ("config", "user.name", "t"), ("commit", "-q", "--no-verify", "--allow-empty", "-m", "up")):
+            kit.git(base, *args)
+        (base / ".claude").mkdir(exist_ok=True)
+        (base / reflex.TABLE).write_text(json.dumps(upstairs), encoding="utf-8")
+
+    def damage(name, data):
+        def change(tops):
+            for top in tops:
+                kept[top] = (name, (top / ".git" / name).read_bytes())
+                (top / ".git" / name).write_bytes(data)
+        return change
+
+    def mend(tops):
+        for top in tops:
+            if (top / ".git-away").exists():
+                (top / ".git-away").rename(top / ".git")
+            if top in kept:
+                (top / ".git" / kept[top][0]).write_bytes(kept.pop(top)[1])
+            for name in ("objects", "refs"):
+                if (top / ".git" / (name + "-away")).exists():
+                    (top / ".git" / (name + "-away")).rename(top / ".git" / name)
+
+    def away(name):
+        def change(tops):
+            for top in tops:
+                (top / ".git" / name).rename(top / ".git" / (name + "-away")) if name else (top / ".git").rename(top / ".git-away")
+        return change
+
+    def no_parent(tops):
+        mend(tops)
+        shutil.rmtree(base / ".git", ignore_errors=True)
+        shutil.rmtree(base / ".claude", ignore_errors=True)
+    step("a repo above, the checkout healthy: its phrase is not ours", "upstairs", parent)
+    step("a repo above: an ordinary prompt", "fix the parser")
+    for label, change in (("HEAD is garbage", damage("HEAD", b"garbage\n")), ("HEAD points outside refs", damage("HEAD", b"ref: foo/x\n")),
+                          ("objects/ is gone", away("objects")), ("refs/ is gone", away("refs")),
+                          ("a commondir that leads nowhere", lambda tops: [(top / ".git" / "commondir").write_text("nowhere\n", encoding="utf-8") for top in tops]),
+                          ("the git folder is gone", away(""))):
+        step(f"a repo above, {label}: the phrase of the repo above", "upstairs", change)
+        step(f"a repo above, {label}: an ordinary prompt", "fix the parser")
+        step(f"a repo above, {label}: mended", "fix the parser",
+             lambda tops: (mend(tops), [(top / ".git" / "commondir").unlink(missing_ok=True) for top in tops]))
+    step("the repo above is gone", "fix the parser", no_parent)
+    step("the repo above is gone: again", "upstairs")
+
+    # a marker that is a link to nowhere: Python sees it (lexists) and removes it
+    step("a marker that is a dangling link", "fix the parser",
+         lambda tops: [os.symlink("nowhere", top / ".git" / reflex.MARKER) for top in tops] if hasattr(os, "symlink") else None)
+    step("after the dangling marker", "fix the parser")
+
+    # the edges of the toll, written the moment before they are judged
+    def idle(seconds, usage):
+        def change(tops):
+            import datetime
+            when = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=seconds)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+            Path(edge).write_text(json.dumps({"type": "assistant", "timestamp": when, "message": {"role": "assistant", "content": [], "usage": usage}}) + "\n",
+                                  encoding="utf-8")
+        return change
+    edge = str(Path(paths["idle_big"]).with_name("edge.jsonl"))
+    step("idle one hour and five seconds, large", "fix the parser", idle(3605, {"input_tokens": 200_000}), transcript_path=edge)
+    step("the same gap again (its marker)", "fix the parser", transcript_path=edge)
+    step("idle 57 minutes, large", "fix the parser", idle(3420, {"input_tokens": 200_000}), transcript_path=edge)
+    step("idle two hours, exactly the line", "fix the parser", idle(7200, {"input_tokens": 150_000}), transcript_path=edge)
+    step("idle two hours, one token over the line", "fix the parser", idle(7200, {"input_tokens": 150_001}), transcript_path=edge)
+    step("after the edges", "fix the parser")
     events.append(("the default table back", json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": "{TOP}", "prompt": "fix the parser"})))
     changes[len(events) - 1] = ("the default again", json.dumps(reflex.DEFAULT))
     for prompt in ("elsewhere", "fix the parser", "status"):
@@ -454,6 +560,13 @@ def _differential(base: Path, count: int, note: list) -> list:
     quiet = {len(events) + n for n in range(2)}          # no prompt event: the native program must not even start Python
     events += [("a Stop event", json.dumps({"hook_event_name": "Stop", "cwd": "{TOP}", "prompt": "status"})),
                ("an event with no name", json.dumps({"cwd": "{TOP}", "prompt": "status"}))]
+    # nesting: the native reader stops at 64 levels and hands anything deeper to Python, whose own reader gives up
+    # further on, and then writes its error file (a file changed: the native program may never be silent there)
+    deep = lambda n: '{"hook_event_name": "Stop", "cwd": "{TOP}", "x": ' + "[" * n + "]" * n + "}"   # noqa: E731
+    quiet.add(len(events))
+    handed = {len(events) + 1, len(events) + 2}
+    events += [("nested 64 deep, the native reader's limit", deep(64)), ("nested 65 deep, one past it", deep(65)),
+               ("nested 20,000 deep: past Python's own reader too", deep(20_000))]
     traces, first, expected_head = {}, None, []
     for n, (label, template) in enumerate(events):
         if n in changes and changes[n][1] == "SCRIPT":
@@ -486,6 +599,8 @@ def _differential(base: Path, count: int, note: list) -> list:
             problem = f"stderr {said[:120]!r}, the hook's stderr {want_err[:120]!r}"
         elif n in quiet and trace != "silent":
             problem = "handed to Python, though no prompt event can ever be answered"
+        elif n in handed and not trace.startswith("defer"):
+            problem = "read natively, though it is nested deeper than the native reader's limit"
         elif _state(a) != _state(b):
             problem = f"state {_state(a)} against the hook's {_state(b)}"
         if problem and first is None:
@@ -499,6 +614,11 @@ def _differential(base: Path, count: int, note: list) -> list:
         if real.stdout.decode("utf-8", "replace") != want:
             first = first or f"the reference differs from the real hook process: {real.stdout[:100]!r} against {want[:100]!r}"
             bad.append(1)
+    subprocess.run([sys.executable, "-S", "-B", str(c / ".claude" / "hooks" / "reflex.py"), "--hook"], capture_output=True, cwd=str(c), timeout=120,
+                   input=deep(20_000).replace("{TOP}", json.dumps(str(c))[1:-1]).encode("utf-8"), env={**os.environ, "CLAUDE_PROJECT_DIR": str(c)})
+    if _state(c)[2] != _state(b)[2]:
+        first = first or f"the reference differs from the real hook process on an event nested 20,000 deep: error file {_state(b)[2]} against {_state(c)[2]}"
+        bad.append(1)
     note.append(f"differential: {len(events)} events, {len(bad)} differences; native silent {traces.get('silent', 0)}, handed off {traces.get('defer', 0)}")
     return [f"{len(bad)} of {len(events)} events differ; first: {first}"] if bad else []
 
@@ -696,6 +816,40 @@ def _wiring(base: Path) -> list:
     except SystemExit as stop:
         bad += [f"the refusal does not say why: {stop}"] * ("route.reflex" not in str(stop))
     bad += ["the refused install wrote files"] * (r / ".claude" / "hooks").exists()
+
+    def refused(repo: Path, why: str) -> None:           # REFUSED before the first write: nothing new in the checkout
+        before = sorted(str(x.relative_to(repo)) for x in repo.rglob("*") if ".git/" not in x.as_posix() + "/")
+        try:
+            mod.install(repo)
+            bad.append(f"install did not refuse {why}")
+        except SystemExit as stop:
+            bad.extend([f"the refusal of {why} does not start with REFUSED: {stop}"] * (not str(stop).startswith("REFUSED")))
+        after = sorted(str(x.relative_to(repo)) for x in repo.rglob("*") if ".git/" not in x.as_posix() + "/")
+        bad.extend([f"install wrote files before it refused {why}: {sorted(set(after) - set(before))}"] * (after != before))
+    for n, text in enumerate(("{bad", "[1]")):           # settings that do not parse, or are no object
+        d = _repo(base / f"d{n}")
+        (d / ".claude").mkdir()
+        (d / ".claude" / "settings.json").write_text(text, encoding="utf-8")
+        refused(d, f"settings holding {text!r}")
+        bad += ["the damaged settings were written over"] * ((d / ".claude" / "settings.json").read_text(encoding="utf-8") != text)
+    if hasattr(os, "symlink") and os.name == "posix":    # links a clone can carry: nothing outside the checkout is written
+        outside = base / "outside"
+        outside.mkdir()
+        mine = outside / "mine.txt"
+        mine.write_text("mine", encoding="utf-8")
+        k = _repo(base / "k")
+        (k / ".claude" / "hooks").mkdir(parents=True)
+        for name in ("nerve.py", "reflex.py", "hookkit.py", "lace-nerve", "nerve.py.tmp"):
+            os.symlink(mine, k / ".claude" / "hooks" / name)
+        mod.install(k)
+        bad += ["install wrote through a link at one of its files' names"] * (mine.read_text(encoding="utf-8") != "mine")
+        bad += [f"{name} is still a link after install" for name in ("nerve.py", "reflex.py", "hookkit.py") if (k / ".claude" / "hooks" / name).is_symlink()]
+        for n, (link, to) in enumerate(((".claude", outside), (".claude/hooks", outside), (".gitignore", mine), (".claude/settings.json", mine))):
+            g = _repo(base / f"g{n}")
+            (g / link).parent.mkdir(exist_ok=True)
+            os.symlink(to, g / link)
+            refused(g, f"a link at {link}")
+        bad += ["a refused install wrote outside the checkout"] * (mine.read_text(encoding="utf-8") != "mine" or sorted(x.name for x in outside.iterdir()) != ["mine.txt"])
     return bad
 
 
@@ -736,6 +890,10 @@ def _speed(base: Path, note: list) -> list:
 
 def selftest(count: int = 330, only_differential: bool = False) -> int:
     import tempfile
+    if not (HERE / "install.py").is_file() or not (HERE / "nerve.rs").is_file():
+        print("route.nerve: the selftest runs from the piece's folder in GithubMaster (loadout/kits/find/route/route.nerve/): "
+              "it needs install.py and nerve.rs, which an installed .claude/hooks/ does not have")
+        return 2
     base, bad, note = Path(tempfile.mkdtemp(prefix="nerve-")).resolve(), [], []
     try:
         if not shutil.which("rustc"):

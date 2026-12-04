@@ -67,20 +67,35 @@ would spend tokens on (a prompt answered by a hook never reaches the model), and
 where past sessions like this one went, so it does not search. Each strand is one small proven piece. A cheap wrong
 answer is a loss, so a strand that cannot be shown to work is reported as such, never dressed up.`
 
-// Six families of defect that three rounds of attackers kept finding in the first strands (2026-12-04). Each round
+// Seven families of defect that four rounds of attackers kept finding in the first strands (2026-12-04). Each round
 // found a new member of an old family, so builders are given the family's rule, and attackers hunt by family.
+// Round four showed a rule can be right and still applied too narrowly (law 1 held for options and not for the
+// shell's own rewriting of words), so each law now says how far it reaches.
 const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an earlier strand; a strand that breaks one is broken):
 1. ALLOW, never ban. Decide what is safe by a list of what is ALLOWED (commands, options, shapes). A list of what is
-   dangerous always misses one more spelling (a shortened long option, a flag inside a cluster).
+   dangerous always misses one more spelling (a shortened long option, a flag inside a cluster). The rule reaches
+   the grammar too: text written for a shell is accepted only when it means the same WITHOUT a shell (plain words,
+   no quote, brace, glob, pipe), and a pattern is matched whole (fullmatch: a dollar sign at the end of a pattern
+   also matches before a final newline).
 2. Never write through a link. State files are written to a new file with a random name and moved into place, or
    opened so that a link is refused. "Missing" means not there AND not a link that points nowhere.
 3. Every number, length and count that comes from a file or from stdin has a bound, checked before it is used.
+   A file a repo can carry is read only when it is a regular file (a link to a device or a pipe is not), and only
+   up to a fixed number of bytes; a list read from it has a fixed longest length.
 4. No loop may cost more than its input: no slicing a list inside a loop over it, no pattern that backtracks on a
-   long run. The selftest feeds 1 MB of each kind of input and must stay under a few seconds.
+   long run, no call that walks the file system once per item of an unbounded list, no scoring pass over everything
+   learned so far for each new item. The selftest feeds 1 MB of each kind of input and must stay under a few seconds.
 5. Silence must be proven. Code that decides to do nothing instead of asking a slower, surer path may rely only on
    bytes it reads again each time; anything else it trusts (a stored verdict, a file's size or time) is a defect.
 6. A selftest case must be able to fail. For every rule in the docstring, break that rule once in a copy and see the
-   selftest fail; a rule no case can fail is reported as untested, not as kept.`
+   selftest fail; a rule no case can fail is reported as untested, not as kept. Do it by machine, not by thinking of
+   mutations: python -B workshop/bench/mutantsGHM.py <piece name> --sample 0   plants every small bug and lists the
+   ones the selftest missed. Each survivor becomes a test case or one written line of why it cannot matter. An entry
+   of an ALLOW list needs a literal example that is accepted only because of it.
+7. A child process is boxed: no stdin; output read up to a fixed size, then it is stopped; a time limit that holds
+   even when the child starts children (its own process group, killed whole; never wait on a pipe a grandchild
+   holds); no network (for git: GIT_ALLOW_PROTOCOL=none, a partial clone otherwise fetches); none of the session's
+   GIT_* variables.`
 
 const CENSUS = {
   type: 'object',
@@ -375,6 +390,10 @@ ${DIR}/workshop/vaults/wayfinder/${MAP}/${s.ticket}.md. You only read and run; y
    either nothing or one valid JSON object, and exits 0. Record each command and what happened.
 4. Read the piece's code once for: a promise in the spec that no selftest case checks, a write outside the git
    folder or the repo, a shell string where an argument list was promised, a number in the docstring no command printed.
+5. Run the mutation gate (it writes nothing in the repo; allow it 10 minutes):
+   python -B workshop/bench/mutantsGHM.py ${s.piece} --sample 60 --seed ${round}
+   Paste its "sites ... caught ..." line into a check. Each survivor it lists that is a real rule of the piece (not a
+   cosmetic number) is a "should" defect: name the line and the planted change exactly.
 Verdict: BROKEN if the selftest fails, an attack crashes it or makes it do what the spec forbids, or a spec promise
 is not kept (a "blocks" defect). HOLDS only if you ran the checks and could not break it. Default to BROKEN when unsure.
 A proof only a paid run can give (a live claude session, a bench exam) is the lead's to run, not yours and not a

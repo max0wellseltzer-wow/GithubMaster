@@ -41,7 +41,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import sys
 from pathlib import Path
 
@@ -92,14 +91,58 @@ def name_owner(name: str) -> str:
     return name
 
 
-def save(target: Path, settings: dict) -> None:
-    """Write the settings whole beside the file, then swap it in: a session starting meanwhile never reads
-    half a file. A settings file is read as utf-8-sig, so one PowerShell saved with a mark still parses;
-    one that does not parse raises here in the installer, and is never written over."""
+def no_link(repo: Path, path: Path) -> Path:
+    """`path`, a place inside `repo`, once no folder between the two is a link. A clone can carry `.claude` or
+    `.claude/hooks` as a link that leads out of the repo, and an installer that followed it would write in
+    someone else's folder (their own ~/.claude, for one). REFUSED, before anything is written."""
+    at = Path(repo)
+    for part in Path(path).relative_to(repo).parts[:-1]:
+        at = at / part
+        if at.is_symlink():
+            raise SystemExit(f"REFUSED: {at} is a link, and an installer writes only in the repo's own folders. "
+                             "Nothing was written.")
+    return Path(path)
+
+
+def swap_in(target: Path, data: str | bytes) -> None:
+    """Write `data` whole beside `target` under a name made new, then rename it over `target`: a session starting
+    meanwhile never reads half a file, and a link a clone carries at `target` or at the temporary name is
+    replaced, never written through (what it points at is not touched)."""
     target.parent.mkdir(parents=True, exist_ok=True)
     whole = target.with_name(target.name + ".tmp")
-    whole.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    if whole.is_symlink() or whole.exists():
+        whole.unlink()
+    made = os.open(whole, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o666)
+    with (os.fdopen(made, "wb") if isinstance(data, bytes) else os.fdopen(made, "w", encoding="utf-8")) as handle:
+        handle.write(data)
     os.replace(whole, target)
+
+
+def sound(repo: Path) -> dict:
+    """The workspace's settings as they stand, {} when it has none. REFUSED when the file does not parse or is
+    not an object: place and merge ask this before they write, so a damaged settings file is never written over
+    and never leaves half an install. REFUSED when it is a link: what a link points at is not the repo's to read
+    into its own settings. Read as utf-8-sig, so a file PowerShell saved with a mark still parses."""
+    target = Path(repo) / ".claude" / "settings.json"
+    if target.is_symlink():
+        raise SystemExit(f"REFUSED: {target} is a link, and settings are read only from a file of the repo's own. "
+                         "Nothing was written.")
+    try:
+        settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    except (OSError, ValueError) as error:
+        raise SystemExit(f"REFUSED: {target} does not parse ({str(error)[:80]}). Mend or remove it, then run this "
+                         "again. Nothing was written.")
+    if not isinstance(settings, dict):
+        raise SystemExit(f"REFUSED: {target} does not hold a JSON object. Mend or remove it, then run this again. "
+                         "Nothing was written.")
+    return settings
+
+
+def save(target: Path, settings: dict) -> None:
+    """Write the settings whole (swap_in). Refused when the `.claude` folder it is in is a link (no_link)."""
+    if target.parent.name == ".claude":
+        no_link(target.parent.parent, target)
+    swap_in(target, json.dumps(settings, indent=2) + "\n")
 
 
 def script(group: dict) -> tuple:
@@ -134,7 +177,7 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: 
     """Append each hook group, deny rule and ask rule that is not already present, a shell rule in every
     form (forms). Returns the new settings."""
     target = Path(repo) / ".claude" / "settings.json"
-    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    settings = sound(repo)
     settings.setdefault("$schema", SCHEMA)
     for kind, rules in (("deny", deny), ("ask", ask)):
         if rules:
@@ -166,7 +209,7 @@ def limits(repo: Path) -> int:
     """Give every hook already in the settings the time limit. For a workspace wired by hand, whose hooks
     no installer writes (`python settings_merge.py --limits <repo>`). Returns how many hooks got one."""
     target = Path(repo) / ".claude" / "settings.json"
-    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    settings = sound(repo)
     bare = [(event, hook) for event, groups in settings.get("hooks", {}).items() for group in groups
             for hook in group.get("hooks", []) if "timeout" not in hook]
     for event, hook in bare:
@@ -214,7 +257,7 @@ def start_hook(repo: Path, program: Path) -> str:
     place = "$CLAUDE_PROJECT_DIR/" + program.relative_to(repo).as_posix() if inside else program.as_posix()
     command = f'python -B "{place}" --start "$CLAUDE_PROJECT_DIR"'
     target = repo / ".claude" / "settings.json"
-    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    settings = sound(repo)
     tail, stale = f'/{program.name}" --start "$CLAUDE_PROJECT_DIR"', 0
     for group in settings.get("hooks", {}).get("SessionStart", []):
         for hook in group.get("hooks", []):
@@ -228,16 +271,18 @@ def start_hook(repo: Path, program: Path) -> str:
 
 def place(piece: Path, repo: Path, *names: str) -> Path:
     """Copy a piece's files to <repo>/.claude/hooks/, where a workspace keeps its hooks and its tools. Refused
-    before anything is written: a repo that is no folder (a mistyped path is not made), a file the piece lacks.
-    A copy already there is replaced. Returns the first copy."""
+    before anything is written: a repo that is no folder (a mistyped path is not made), a file the piece lacks,
+    settings that do not parse (sound: the hook could not be wired after the copy), `.claude` or `.claude/hooks`
+    that is a link (no_link). A copy already there is replaced, and so is a link at its name (swap_in): what the
+    link points at is not touched. Returns the first copy."""
     repo, missing = Path(repo).resolve(), [name for name in names if not (Path(piece) / name).is_file()]
     if not repo.is_dir() or missing:
         raise SystemExit(f"REFUSED: {repo} is not a folder." if not repo.is_dir() else
                          f"REFUSED: {piece} lacks {', '.join(missing)}. Nothing was written.")
-    dest = repo / ".claude" / "hooks"
-    dest.mkdir(parents=True, exist_ok=True)
+    sound(repo)
+    dest = no_link(repo, repo / ".claude" / "hooks" / names[0]).parent
     for name in names:
-        shutil.copyfile(Path(piece) / name, dest / name)
+        swap_in(dest / name, (Path(piece) / name).read_bytes())
     return dest / names[0]
 
 
@@ -259,7 +304,7 @@ def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
     A piece whose hook kept its command and changed only its matcher names the old `matcher`: without it the
     hook it has now is removed too and added back at the end of the list, so a second install moves it."""
     target = Path(repo) / ".claude" / "settings.json"
-    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    settings = sound(repo)
     removed = 0
     for event, groups in list(settings.get("hooks", {}).items()):
         kept = [group for group in groups if (matcher is not None and group.get("matcher") != matcher)
@@ -275,7 +320,11 @@ def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
 
 
 def append_lines(path: Path, lines: list, header: str = "") -> list:
-    """Append each line not already in the file. Returns the lines added."""
+    """Append each line not already in the file. Returns the lines added. REFUSED when the file is a link: a clone
+    can carry `.gitignore` as a link to a file outside the repo, and an append would be written into that file."""
+    if path.is_symlink():
+        raise SystemExit(f"REFUSED: {path} is a link, and lines are added only to a file of the repo's own. "
+                         "Nothing was written.")
     have = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
     missing = [line for line in lines if line not in have]
     if missing:
@@ -329,13 +378,13 @@ def mcp_server(repo: Path, name: str, spec: dict) -> None:
     target = Path(repo) / ".mcp.json"
     config = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     config.setdefault("mcpServers", {})[name] = spec
-    target.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+    swap_in(target, json.dumps(config, indent=2) + "\n")
 
 
 def plugins(repo: Path, switches: dict) -> dict:
     """Set enabledPlugins entries the repo's settings do not have yet. One already there is kept."""
     target = Path(repo) / ".claude" / "settings.json"
-    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    settings = sound(repo)
     settings.setdefault("$schema", SCHEMA)
     have = settings.setdefault("enabledPlugins", {})
     for name, on in switches.items():
@@ -349,7 +398,7 @@ def env(repo: Path, values: dict, replace: bool = False) -> dict:
     """Set environment variables for the workspace's sessions that its settings do not set yet.
     replace=True is for a variable the installer owns and must keep true (where GithubMaster is)."""
     target = Path(repo) / ".claude" / "settings.json"
-    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    settings = sound(repo)
     settings.setdefault("$schema", SCHEMA)
     have = settings.setdefault("env", {})
     for name, value in values.items():
@@ -498,6 +547,82 @@ def selftest() -> int:
         held = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"]
         if [h["command"] for g in held for h in g["hooks"]] != [copy["hooks"][0]["command"]]:
             problems.append("a hook at another PC's path was not replaced in place by the copy's hook")
+    with tempfile.TemporaryDirectory() as tmp:          # what a clone can carry: links, and settings that do not parse
+        kits = LOADOUT / "kits"
+
+        def world(name: str, *folders: str) -> tuple:
+            repo, out = Path(tmp) / name / "repo", Path(tmp) / name / "out"
+            for folder in (repo, out) + tuple(repo / f for f in folders):
+                folder.mkdir(parents=True)
+            (out / "victim").write_text("precious", encoding="utf-8")
+            return repo, out
+
+        def said(act) -> str:
+            try:
+                act()
+            except SystemExit as stop:
+                return str(stop)
+            return ""
+
+        def untouched(out: Path) -> bool:
+            return sorted(p.name for p in out.rglob("*")) == ["victim"] and (out / "victim").read_text(encoding="utf-8") == "precious"
+        try:
+            os.symlink("nowhere", Path(tmp) / "probe")
+            links = True
+        except OSError:                                # an account that may not make links (Windows without the right)
+            links = False
+        if links:
+            repo, out = world("file", ".claude/hooks")
+            for name in ("hooks/hookkit.py", "hooks/hookkit.py.tmp", "settings.json.tmp"):
+                os.symlink(out / "victim", repo / ".claude" / name)
+            os.symlink(out / "victim", repo / ".mcp.json.tmp")
+            copy = place(kits, repo, "hookkit.py")
+            merge(repo, deny=["Read(.env)"])
+            mcp_server(repo, "s", {"command": "x"})
+            if not untouched(out) or copy.is_symlink() or copy.read_bytes() != (kits / "hookkit.py").read_bytes() \
+                    or (repo / ".claude/settings.json").is_symlink() or "Read(.env)" not in (repo / ".claude/settings.json").read_text(encoding="utf-8"):
+                problems.append("a link at a file's name, or at its temporary name, was written through and not replaced")
+            for link in (".gitignore", "config/checks.txt", ".claude/settings.json"):
+                repo, out = world("at " + link.replace("/", " "), "config", ".claude")
+                (out / "victim").write_text("{}", encoding="utf-8")
+                os.symlink(out / "victim", repo / link)
+                heard = said({".gitignore": lambda: ignore(repo, ["x"]), "config/checks.txt": lambda: append_lines(repo / link, ["x"]),
+                              ".claude/settings.json": lambda: merge(repo, deny=["Read(.env)"])}[link])
+                if not heard.startswith("REFUSED") or (out / "victim").read_text(encoding="utf-8") != "{}" or not (repo / link).is_symlink():
+                    problems.append(f"a link at {link} was read or written through: {heard!r}")
+            for link, inner in ((".claude", ()), (".claude/hooks", (".claude",))):
+                for act in ("place", "merge", "kit"):
+                    repo, out = world(f"{act} {link.replace('/', ' ')}", *inner)
+                    os.symlink(out, repo / link, target_is_directory=True)
+                    heard = said({"place": lambda: place(kits, repo, "hookkit.py"), "merge": lambda: merge(repo, deny=["Read(.env)"]),
+                                  "kit": lambda: kit(kits, repo, "hookkit.py", {"Stop": ""})}[act])
+                    if not untouched(out) or not (heard.startswith("REFUSED") or (act, link) == ("merge", ".claude/hooks")):
+                        problems.append(f"{act} followed the link at {link} out of the repo: {heard!r}")
+        repo, out = world("plain")                     # no .claude yet; a stale temporary file from a run that died
+        (repo / ".gitignore.tmp").write_text("stale", encoding="utf-8")
+        swap_in(repo / ".gitignore", "a\n")
+        copy, added, again = place(kits, repo, "hookkit.py"), ignore(repo, ["b", "a"]), ignore(repo, ["b"])
+        if copy.read_bytes() != (kits / "hookkit.py").read_bytes() or (added, again) != (["b"], []) \
+                or (repo / ".gitignore").read_text(encoding="utf-8").split() != ["a", "b"] or (repo / ".gitignore.tmp").exists():
+            problems.append(f"a first copy into a repo with no .claude, or an append, went wrong: added {added}, then {again}")
+        lacks, nowhere = said(lambda: place(kits, repo, "no_such_file.py")), said(lambda: place(kits, Path(tmp) / "no" / "repo", "hookkit.py"))
+        if "lacks no_such_file.py" not in lacks or "is not a folder" not in nowhere or (Path(tmp) / "no").exists():
+            problems.append(f"place did not say what was missing, or made a mistyped repo: {lacks!r}, {nowhere!r}")
+        if links:
+            os.symlink(Path(tmp) / "gone", repo / ".mcp.json.tmp")         # a link that points nowhere, at the temporary name
+            mcp_server(repo, "s", {"command": "x"})
+            if (Path(tmp) / "gone").exists() or (repo / ".mcp.json.tmp").is_symlink() or "mcpServers" not in (repo / ".mcp.json").read_text(encoding="utf-8"):
+                problems.append("a link to nowhere at the temporary name was written through, or stopped the write")
+        for text in ("{bad", "[1]", '"text"'):
+            repo, out = world("damaged " + text[:2].strip('"{['), ".claude")
+            (repo / ".claude/settings.json").write_text(text, encoding="utf-8")
+            for act in (lambda: kit(kits, repo, "hookkit.py", {"Stop": ""}), lambda: place(kits, repo, "hookkit.py"),
+                        lambda: merge(repo, deny=["Read(.env)"])):
+                heard = said(act)
+                left = sorted(str(p.relative_to(repo).as_posix()) for p in repo.rglob("*") if p.is_file())
+                if not heard.startswith("REFUSED") or left != [".claude/settings.json"] \
+                        or (repo / ".claude/settings.json").read_text(encoding="utf-8") != text:
+                    problems.append(f"settings holding {text!r} were not refused before the first write: {heard!r}, files {left}")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
