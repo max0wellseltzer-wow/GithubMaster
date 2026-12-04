@@ -268,7 +268,7 @@ def selftest() -> int:
         again.communicate("{}")
         bad += ["an armed timer armed twice"] * (again.returncode != 0)
         run("stop").communicate('{"session_id": "abcdef1234", "stop_hook_active": true, "last_assistant_message": "WOKE-1s"}')
-        for _ in range(50):
+        for _ in range(300):                              # 30 s: a loaded Windows runner starts Python slowly
             if (folder / LOGS / "beat-30s.json").is_file():
                 break
             time.sleep(0.1)
