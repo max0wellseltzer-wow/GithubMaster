@@ -1,0 +1,57 @@
+# Code drives Claude: one model call from a script vs an agentic session (2026-12-04)
+
+What this page holds: the same two bug fixes done by an agentic `claude -p` session and by a script that gathers
+the context itself and calls the model once. 12 real runs, haiku.
+
+## Why
+
+`../2026-12-04_lace-0-self-autopsy`: every model call re-reads the whole context, so the number of round trips
+drives cost, and most round trips were find calls. If code can do the finding (run the tests, read the imported
+files), the model only has to think once.
+
+## How
+
+- `drive.py`, on a fresh temp copy of each fixture in `../2026-11-25_harness-stacking/fixtures/` (`task1-cart`,
+  `task2-inventory`: small Python projects whose pytest suites fail).
+- **agentic**: `claude -p "The tests in this folder fail. Fix the code..."` in the copy, edits accepted, pytest
+  allowed, web and subagents off. The model explores, runs and edits by itself.
+- **driver**: the script runs pytest, collects the failure text and the source of the package modules the tests
+  import (and what those import, found with `ast`), and calls `claude -p` once from an empty folder with no tools,
+  no MCP, no slash commands and no settings sources. It writes back the files the model returns (never a `test_`
+  file) and reruns pytest. If tests still fail it retries once with the new failure text.
+- Right = every test passes AND every test file is byte-identical to the fixture's. Cost = `total_cost_usd` from the
+  JSON each `claude -p` returns. Arm order alternates by rep and fixture. 3 reps each.
+
+## Results (`rows.jsonl`; `python -I -B drive.py --table rows.jsonl`)
+
+| fixture | arm | runs | right | median tokens | median calls | mean $ | $ per right |
+|---|---|---|---|---|---|---|---|
+| task1-cart | agentic | 3 | 3/3 | 121,291 | 10 | 0.0048 | 0.0048 |
+| task1-cart | driver | 3 | 3/3 | 4,670 | 1 | 0.0006 | 0.0006 |
+| task2-inventory | agentic | 3 | 3/3 | 124,869 | 8 | 0.0045 | 0.0045 |
+| task2-inventory | driver | 3 | 3/3 | 9,326 | 2 | 0.0012 | 0.0012 |
+
+The agentic runs used 47 tool calls (19 Bash, 19 Read, 9 Edit) with no refusals, so they did not pay for blocked
+calls. Driver task2 needed its one retry in the median run.
+
+## What it says
+
+- **Same correctness at 4 to 8 times less money and 13 to 26 times fewer tokens.** Most of the agentic tokens are
+  cache reads of a start load (tool schemas, system prompt) that the driver never loads: `--tools ""` and the empty
+  folder remove it.
+- **The saving comes from doing the finding in code**, not from a smaller model or a better prompt: both arms used
+  haiku, and the driver's prompt is plain.
+- This is the strongest result of the day's lace work. The start-load audit (`../2026-12-04_lace-1-start-load`) found
+  nothing safe to cut inside a normal session; this skips the session altogether when the task is shaped right.
+
+## Limits
+
+- The tests fully specify the fix, the fixtures are tiny (a few files), and `imported_sources` finds every file that
+  needs changing. A task whose cause lies outside the imported files, or that has no failing test, does not fit.
+- haiku only, 3 reps, 2 fixtures.
+- A milder form of the same idea was tried before: a SessionStart hook that hands an agentic session the failing
+  tests and the files they import (`../2026-11-25_harness-stacking`, "Tried and not adopted": "-40% more on one-shot
+  bug fixes, ~0 on long sessions", wording as written there). The driver goes further: it removes the session, not
+  just its first finds.
+- [IMAGINED] A real use would be a `fix-tests` command that tries the driver first and falls back to an agentic
+  session when the retry fails. Not built.
