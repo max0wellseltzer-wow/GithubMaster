@@ -162,7 +162,7 @@ STEPS = {
      templates/ops-spec.example.json), `opsGHM.py search <spec>` for the 0-token cost table, then
      `opsGHM.py compile <spec>`: script + fixture, already chaos-clean. Or by hand:
      makeGHM.py flow <name> "<what it does>" [--pattern <shape>]   then fill every TODO in the file
-     Shapes: fan-verify (default), judge-panel, loop-until-dry, self-repair, canary; each comes with a fixture
+     Shapes: fan-verify (default), judge-panel, loop-until-dry, self-repair, canary, tournament, map-reduce; each with a fixture
      Walk the 17-point checklist in recipes/design-a-workflow.md; pick shapes from its pattern catalog.
   4. python -B workshop/build/flowGHM.py check <name> --args '<json>'   lint + 0-token dry run; until FLOW OK
      Dry-run each path: args that stop at the gate, args with go, an empty list.
@@ -180,6 +180,8 @@ PATTERNS = {
     "judge-panel": ("workflow.judge-panel.js.tmpl", {"task": "x", "go": True}, {}, "3 designers from 3 angles, 1 judge, a plan gate"),
     "loop-until-dry": ("workflow.loop-until-dry.js.tmpl", {"task": "x"}, {}, "finders until rounds bring nothing new, each find refuted"),
     "self-repair": ("workflow.self-repair.js.tmpl", {"task": "x", "check": "pytest -q"}, {}, "write, run the check, fix, at most 3 times"),
+    "tournament": ("workflow.tournament.js.tmpl", {"task": "x"}, {}, "entrants from different angles, pairs judged blind until one wins"),
+    "map-reduce": ("workflow.map-reduce.js.tmpl", {"task": "x", "paths": ["a.py", "b.py"]}, {}, "one reader per path, one writer who cites them"),
     "canary": ("workflow.canary.js.tmpl", {"task": "x", "go": True}, {"scout": {"items": ["first", "second"]}}, "one item through every stage first; the rest only with go"),
 }
 
@@ -196,7 +198,7 @@ def make_flow(name: str, says: str, pattern: str = "fan-verify") -> int:
     path = ROOT / ".claude" / "workflows" / f"{name}.js"
     template, example, stubs, _ = PATTERNS[pattern]
     write_new(path, fill(template, name=name, says=says, date=today()))
-    write_new(path.with_name(f"{name}.fixture.json"), json.dumps({"args": example, "stubs": stubs}) + "\n")
+    write_new(path.with_name(f"{name}.fixture.json"), json.dumps({"args": example, "stubs": stubs, "returns": []}) + "\n")
     print(STEPS["flow"])
     return 0
 
@@ -749,7 +751,8 @@ def selftest() -> int:
             bad += [f"pattern {shape}'s fixture leaves a phase with no agent"] * bool(got and {
                 c["phase"] for c in got["calls"]} != set(re.findall(r"title: '([^']+)'", flowGHM.meta_block(filled) or "")))
             bad += [f"pattern {shape}, filled in, with its fixture: {m}" for level, m in
-                    flowGHM.lint(filled) + found + flowGHM.prompt_holes(got) + flowGHM.coverage(filled, got) if level != "NOTE"]
+                    flowGHM.lint(filled) + found + flowGHM.prompt_holes(got) + flowGHM.coverage(filled, got)
+                    + flowGHM.chaos(filled, fixed["args"], fixed["stubs"], got) if level != "NOTE"]
         bad += ["an unknown pattern was allowed"] * runs("flow", "shape-x", "x", "--pattern", "nope")
         bad += ["a bad workflow name was allowed"] * runs("flow", "Doubt Sieve", "x")
         with contextlib.redirect_stdout(io.StringIO()):

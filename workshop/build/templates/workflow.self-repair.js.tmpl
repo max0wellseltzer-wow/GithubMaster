@@ -45,8 +45,8 @@ if (!written) throw new Error('write returned nothing')
 phase('Check')
 let result = null
 for (let round = 1; round <= FIXES; round++) {
-  result = await agent(`Run exactly \`${A.check}\` once. Report passed (exit 0) and the result lines, cut to the failure.
-Change nothing.`, { label: `check:${round}`, phase: 'Check', schema: CHECKED, effort: 'low' })
+  result = await agent(`Run exactly \`${A.check}\` once (check ${round} of ${FIXES}). Report passed (exit 0) and the
+result lines, cut to the failure. Change nothing.`, { label: `check:${round}`, phase: 'Check', schema: CHECKED, effort: 'low' })
   if (!result) throw new Error(`check ${round} returned nothing`)
   if (result.passed) break
   if (round === FIXES) { log(`still failing after ${FIXES} checks: the result says why`); break }

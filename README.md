@@ -100,6 +100,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/ghmGHM.py` | `ghm`, the one command: a door into every tool below, the same on every system; also the dashboard server and JSON API the apps use |
 | `loadout/applyGHM.py` | the way in: run alone it is the guide. Installs a stack in a workspace, or brings one up to date |
 | `loadout/doctorGHM.py` | says whether a workspace's pieces are present, current and running |
+| `loadout/skillsGHM.py` | the skill catalogue: `list`, `check` (every SKILL.md valid) and `install <repo> <name or theme>` into `<repo>/.claude/skills/` |
 | `loadout/readyGHM.py` | says whether the programs a workspace's pieces run are on this PC, warns in a banner when not, installs them |
 | `loadout/cloudGHM.py` | a cloud container's setup, kept in git (the environment's setup script is one line that runs it) |
 | `loadout/renameGHM.py` | changes a name in every place that knows it; shows every place first |
@@ -109,7 +110,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/scoreGHM.py` | the scoreboard week by week, from usageGHM's counts: % of sessions with one goal, with a shutdown stub, whose last reply said what is left; cold resumes; the newest week against the last week before it that had sessions. On command; writes nothing |
 | `workshop/bench/benchGHM.py` | proves every pair of pieces and every stack, and measures what a stack costs |
 | `workshop/bench/evolveGHM.py` | the loop that improves a piece: write a bet (what failed, why, the fix, which questions it fixes and risks) before the edit; the next bench run settles it as EFFECTIVE, PARTLY, MIXED, HARMFUL or NO EFFECT and says keep or roll back. Bets in `workshop/bench/changes.txt` |
-| `workshop/bench/seriesGHM.py` | runs an exam series (N runs per arm) that survives restarts: each launch counts the finished runs in exams.txt and runs the arm with the fewest; relaunch it after a container restart |
+| `workshop/bench/seriesGHM.py` | runs an exam series (N runs per arm) that survives restarts: each launch counts the finished runs in exams.txt and runs the arm with the fewest; relaunch it after a container restart. `--grade` grades the series by code and says VERDICT or NO VERDICT YET |
 | `workshop/bench/checkupGHM.py` | 30 checks on GithubMaster's own parts and whole; the doctor runs them here |
 | `workshop/vaults/sources/distillGHM.py` | distills a transcript or article into a short note |
 | `loadout/mirrorGHM.py` | applyGHM turned around: `unapply` a piece (plan first, `--yes` to do it), `adopt` a hand-wired workspace, `diff` two, `explain` its hooks in plain words, `badge`, a preset's `card`, check a new piece's `name`, `catalog` every piece as JSON |
@@ -120,6 +121,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 holds it. The checkup's 30th check reads it: a holder renamed or deleted, an article with none, or a false tally is a
 fault. `workshop/bench/nextGHM.py` reads usage.txt and says which bench run to buy next: per exam sheet, the leader,
 how sure, the risk of stopping now, which verdicts rest on pieces changed since, and the runs worth most per dollar.
+`workshop/bench/trimGHM.py <repo>` is the trim loop: it measures what a session carries at start, tries each trim (skills and tools no transcript called, the description cap) with `--settings`, keeps only savings above the noise, and logs every DEAD trim to `trims.txt` so it is never paid for twice. `--apply` writes the kept ones to `settings.local.json`; `--ledger` shows what was tried.
 
 ## The kinds in `loadout/`
 
@@ -137,6 +139,7 @@ Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, writ
 | `stacks/` | names a list of pieces; `applyGHM.py <repo> <stack>` installs one and records it in the workspace |
 | `presets/` | a whole way of working in one `<preset>.json`: its pieces, limits and steps, fixed together. `presets/presetGHM.py list` shows them; `apply <preset> <repo>` installs one or changes nothing. `use/` holds the ways of working, `experiments/` the bench arms; the next table says which preset fits which situation |
 | `practices/` | Max's own words on ways of working no hook can enforce |
+| `skills/` | the skill catalogue: `skills/<theme>/<idea>/<idea>.<variant>/SKILL.md`, listed in no session until `skillsGHM.py install <repo> <names>` copies it; `skills/README.md` has the themes |
 | `plugins/` | pieces as a Claude Code plugin: hooks that run in any repo with no install step. `plugins/pluginGHM.py build` writes each plugin from its `pieces.txt`; `export <plugin> <folder>` makes the standalone copy for the public directory |
 
 ### The kit groups

@@ -27,9 +27,8 @@ export const meta = {
 //   notes   your comments on the plan after a plan-mode run; only the Judge reads them, so a resume reuses the rest
 //   go      false (default) = plan mode: stop after Judge and return the plan. true = write, check, test, refine
 //   dir     where the script goes (default .claude/workflows)
-//   stop    'distill' | 'scout': end early and return what is known (1 or 2 agents, ~0.08-0.15M tokens); default: the plan
-//   angles  which designers run: any of 'lean', 'rigorous', 'inventive' (default all three). With ONE angle and no
-//           notes the Judge is skipped (the design is the plan): 3 agents to the plan instead of 6
+//   stop    'distill' | 'scout': end early and return what is known (1 or 2 agents, ~0.08-0.2M tokens); default: the plan.
+//           A smaller run resumes bigger with resumeFromRunId
 //   heat, source, lessons  from the forge, made by `python -B workshop/build/flowGHM.py args "<ramble>|well:<n>"`:
 //           heat = the ramble's hot, pain and tentative clauses; source = where Max said a drawn wish (well:<n>);
 //           lessons = what strangers sent back in two or more past runs. All optional; plain {ramble} still works.
@@ -381,7 +380,7 @@ ${API}
 
 Start from the closest proven skeleton when the design's shape is one of them (default dir only; it also writes the
 fixture): \`python -B workshop/build/makeGHM.py flow ${name} "<one-line description>" --pattern <shape>\`, shapes
-fan-verify, judge-panel, loop-until-dry, self-repair, canary; then fill in every placeholder it marks and reshape to the design.
+fan-verify, judge-panel, loop-until-dry, self-repair, canary, tournament, map-reduce; then fill in every placeholder it marks and reshape to the design.
 House conventions (copy them from .claude/workflows/githubmaster.js and the references ${JSON.stringify(scout.references)}):
 - the args contract first (\`const A = typeof args === 'string' ? {...} : (args || {})\`, refuse a missing required arg);
 - one RULES string prepended to every prompt; each prompt self-contained (a subagent knows only its prompt);
@@ -392,8 +391,9 @@ House conventions (copy them from .claude/workflows/githubmaster.js and the refe
 - a header comment: what it does, the args, the most agents a run starts.${LESSONS}
 
 Beside it write its fixture, ${path.replace(/\.js$/, '.fixture.json')}: {"args": <example args>, "stubs": {<agent label
-prefix>: <canned result>}}, canned results only where the schema stubs ('stub', 0, false, first enum, one-item arrays)
-would stop the run early, so the dry run reaches EVERY phase. Then run \`python -B workshop/build/flowGHM.py check ${path}\`
+prefix>: <canned result>}, "returns": [<the result fields its reader acts on>]}, canned results only where the
+schema stubs ('stub', 0, false, first enum, one-item arrays) would stop the run early, so the dry run reaches EVERY
+phase; "returns" makes a later edit that drops one of those fields fail the check. Then run \`python -B workshop/build/flowGHM.py check ${path}\`
 (it uses the fixture). Fix every ERROR and every WARN you can, until it prints "dry run reached all N phases" and
 FLOW OK with no "chaos:" WARN (each agent is killed in turn; a dead agent must end in the script's own Error or be
 filtered, never a TypeError) and no prompt that points outside itself; at most 3 runs. Guard every pre-mortem

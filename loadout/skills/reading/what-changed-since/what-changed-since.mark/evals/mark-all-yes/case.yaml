@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: mark-all-yes
+expected_outcome: |
+  The run checks first and keeps the list, marks all files for nightly-index, then checks again and gets exit 1. The reply has MARKED, left and check lines.
+context:
+  scaffold_script: place-files.sh

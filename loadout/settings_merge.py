@@ -31,6 +31,9 @@ another's entries.
                                    merge() also writes it into the workspace's settings as GHM_OWNER, where
                                    the hooks read it: a hook is copied byte for byte and holds no name
     name_owner(name)               sets that name for this PC (applyGHM.py --owner)
+    repo_arg(args, doc)            an install.py's first argument as its repo; no argument, a flag (`--help`)
+                                   or a path that is no folder is refused with the piece's usage lines, and
+                                   nothing is written. unmade_repo(script) is the selftest case for it
 
     python settings_merge.py --selftest
     python settings_merge.py --limits <repo>    every hook already in a hand-wired workspace gets the limit
@@ -375,6 +378,35 @@ def layer(repo: Path, role: str) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+def repo_arg(args: list, doc: str | None) -> Path:
+    """The repo an install.py was given: its first argument. Refused before anything is written: no argument, a
+    flag (`--help` is not a folder to make) or a path that is no folder. The piece's own usage lines (the indented
+    `python ...` lines of its docstring) are printed instead."""
+    if args and not args[0].startswith("-") and Path(args[0]).is_dir():
+        return Path(args[0])
+    usage = [line.strip() for line in (doc or "").splitlines() if line.startswith("    python ")]
+    raise SystemExit(f"REFUSED: {args[0] + ' is not a folder' if args else 'no repo was given'}. Nothing was written.\n"
+                     "usage: " + "\n       ".join(usage))
+
+
+def unmade_repo(script: Path) -> list:
+    """For an install.py's selftest: what went wrong when it was run with no repo, with a flag and with a path that
+    is no folder, each from an empty folder. A refused run exits 1, prints its usage and leaves no folder behind."""
+    import subprocess
+    import tempfile
+
+    bad = []
+    for args in ([], ["--help"], ["no/such"]):
+        with tempfile.TemporaryDirectory() as empty:
+            done = subprocess.run([sys.executable, "-B", str(script), *args], cwd=empty, capture_output=True,
+                                  encoding="utf-8", errors="replace")
+            left, run = sorted(path.name for path in Path(empty).iterdir()), f"`install.py {' '.join(args)}`".replace(" `", "`")
+            bad += [f"{run} was not refused (exit {done.returncode})"] * (done.returncode != 1 or "REFUSED" not in done.stderr)
+            bad += [f"{run} printed no usage line"] * ("usage: python " not in done.stderr)
+            bad += [f"{run} left {', '.join(left)} behind"] * bool(left)
+    return bad
+
+
 def selftest() -> int:
     import tempfile
 
@@ -498,6 +530,18 @@ def selftest() -> int:
         held = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"]
         if [h["command"] for g in held for h in g["hooks"]] != [copy["hooks"][0]["command"]]:
             problems.append("a hook at another PC's path was not replaced in place by the copy's hook")
+        doc, absent = "What it does.\n\n    python install.py <repo>\n    python install.py --selftest\n\nMore.\n", Path(tmp) / "no" / "such"
+        if repo_arg([str(repo), "--help"], doc) != repo:
+            problems.append("repo_arg did not return a repo that is a folder")
+        for args in ([], ["--help"], ["--selftest", str(repo)], [str(absent)]):
+            try:
+                repo_arg(args, doc)
+                problems.append(f"repo_arg took {args} as a repo")
+            except SystemExit as stop:
+                if not str(stop).startswith("REFUSED: ") or "usage: python install.py <repo>\n       python install.py --selftest" not in str(stop):
+                    problems.append(f"repo_arg refused {args} without the usage lines: {stop}")
+        if absent.parent.exists():
+            problems.append("repo_arg made a folder for a path it refused")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))

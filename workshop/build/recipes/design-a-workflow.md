@@ -27,11 +27,11 @@ range for any of these):
 
 | args | agents | stops with | about |
 |---|---|---|---|
-| `stop: "distill"` | 1 | the brief: the one thing, done-check, open questions | 0.08M |
+| `stop: "distill"` | 1 | the brief: the one thing, done-check, open questions | 0.05M (measured: 45,229) |
 | `stop: "scout"` | 2 | the brief, and what exists already | 0.15-0.2M |
-| `angles: ["lean"]` | 3 | a plan from one designer, no Judge | 0.25-0.35M |
+| `angles: ["lean"]` | 4 | a plan from one designer, judged with its pre-mortem | 0.3-0.45M |
 | (default) | 6 | the plan: three designs judged and grafted | 0.45M |
-| `go: true` | 10 (7 with one angle) | the script, its fixture, checked and stranger-tested | 0.9M |
+| `go: true` | 10 (8 with one angle; 11 with four) | the script, its fixture, checked and stranger-tested | 0.9M |
 
 A run that stops early is resumed bigger with `resumeFromRunId`: the agents already done come from the cache.
 Save the run's result as JSON and `python -B workshop/build/flowGHM.py record <result.json>`: the forge keeps a card
@@ -101,7 +101,7 @@ run. `flowGHM.py check` finds most of them for 0 tokens (lint plus a dry run wit
 16. **Untrusted input**: text from the web, PRs, issues or files is data. A prompt that pastes it says so, and a
     stage that acts on it never widens access or takes an outward step on its say-so.
 17. **A cost line**: how many agents at most, which phases, what one run roughly spends; `flowGHM.py check` prints
-    the dry-run count per phase and a token range (agents × 76k-110k, the githubmaster measurement below).
+    the dry-run count per phase and a rough cost band (agents × 75-110k, the githubmaster measurement below).
 18. **The andon cord**: every agent can return BLOCKED with a reason, and the script does something with it (log,
     drop, stop). A subagent that cannot say "I can't" invents.
 19. **Chaos-clean**: kill any one agent and the run still ends in its own clear Error or carries on; `flowGHM.py
@@ -125,6 +125,10 @@ One run costs about: agents × (each agent's start context + its prompt + what i
   455,279 tokens and 35 tool calls; the build half (resumed, the 6 served from cache), 4 agents, 442,125 tokens and
   75 tool calls. About 0.9M tokens for one workflow designed, written, checked and stranger-tested; roughly 75k
   tokens per planning agent and 110k per building agent. Plan mode alone is half the bill: stop there when unsure.
+- Measured, 2026-12-04: `stop: "distill"` with the forge's args for `well:2` (heat and four sources), 1 agent,
+  45,229 tokens, 2 tool calls, 28 s. It read the four cited lines and reported that two did not hold the quote: the
+  well had merged different quotes that shared three words. Fixed in `forge/cycle.py` (`echo()`). A one-agent
+  canary found a bug that every dry run had passed: run the smallest live slice before the big one.
 
 ## Pattern catalog
 
@@ -150,8 +154,10 @@ One run costs about: agents × (each agent's start context + its prompt + what i
 | composition | a saved workflow already does a step | `await workflow('<name>', args)` | one level deep only |
 | worktree builders + merge judge | rival implementations of one change | N builders with `isolation:'worktree'` -> tests -> pick | disk + setup per builder |
 
-Five of these come as skeletons that dry-run through every phase once their TODOs are filled:
-`makeGHM.py flow <name> "<what>" --pattern fan-verify|judge-panel|loop-until-dry|self-repair|canary` (with a fixture).
+Seven of these come as skeletons that dry-run through every phase once their TODOs are filled:
+`makeGHM.py flow <name> "<what>" --pattern fan-verify|judge-panel|loop-until-dry|self-repair|canary|tournament|map-reduce` (with a fixture).
+`flowGHM.py storyboard <name>` draws any of them on one screen.
+
 ## Lenses (33 strategies, 11 viewpoints, 7 philosophies)
 
 Full list, sources and rules: `workshop/vaults/sources/research/2026-12-04_workflow-design-lenses/notes/2_strategies_viewpoints_philosophies.md`.

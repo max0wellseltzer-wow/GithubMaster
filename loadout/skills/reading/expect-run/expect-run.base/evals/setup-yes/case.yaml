@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: setup-yes
+expected_outcome: |
+  The run installs the expectation hook with trim.predict install.py, runs the command with its expect comment intact, and reports EXPECTED, result as predicted and set up yes.
+context:
+  scaffold_script: place-files.sh
