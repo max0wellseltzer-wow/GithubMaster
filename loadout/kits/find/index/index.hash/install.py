@@ -83,10 +83,8 @@ def small(tool: Path) -> list:
 
 def selftest() -> int:
     bad, clone = [], Path(tempfile.mkdtemp()) / "repo"
-    # core.longpaths: under the bench's nested scratch folders a repo path passes Windows' 260 characters
-    # (CI 2026-12-04: "Filename too long" on loadout/skills eval graders); git for Windows refuses it without this.
-    subprocess.run(["git", "clone", "-q", "-c", "core.longpaths=true", "--depth", "1", G.parent.resolve().as_uri(), str(clone)],
-                   check=True)
+    subprocess.run(["git", "clone", "-q", "--depth", "1", "-c", "core.longpaths=true",   # Windows: skill eval files pass 260 chars in a temp dir
+                    G.parent.resolve().as_uri(), str(clone)], check=True)
     tool = install(clone)
     install(clone)
     bad += ["the record is not ignored exactly once"] * ((clone / ".gitignore").read_text(encoding="utf-8").count(digests.KEPT) != 1)
