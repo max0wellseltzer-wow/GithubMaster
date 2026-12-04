@@ -49,6 +49,13 @@ def close(a: str, b: str, need: int = 3) -> bool:
     return len(x & y) >= min(need, len(x), len(y)) and len(x & y) >= 2
 
 
+def echo(a: str, b: str) -> bool:
+    """The same wish said again: the shared words are at least half of the shorter quote (and 3 or more). Stricter than
+    close(): two long quotes sharing "make", "sure" and "first" are not one wish, and Distill is told Max said it there."""
+    x, y = words(a), words(b)
+    return len(x & y) >= max(3, (min(len(x), len(y)) + 1) // 2)
+
+
 # ------------------------------------------------------------------ heat: where the conviction is
 
 
@@ -104,7 +111,7 @@ def well(root: Path = GM, pieces: dict | None = None, ledger: list | None = None
                 if not (WISH.search(q) or (SOFT_WISH.search(q) and FIRST_PERSON.search(q))):
                     continue
                 where = {"file": str(path.relative_to(root)), "line": n, "date": _said_on(path)}
-                twin = next((w for w in wishes if close(w["text"], q)), None)
+                twin = next((w for w in wishes if echo(w["text"], q)), None)
                 if twin is None:
                     wishes.append({"text": q, "said": [where]})
                 elif all(s["file"] != where["file"] for s in twin["said"]):
@@ -190,8 +197,11 @@ def selftest() -> int:
         hand.mkdir(parents=True)
         (hand / "2026-11-30_a.md").write_text('Max: "okay make sure we don\'t lose any of our saved work"\nand "the sky is blue today"\n')
         (hand / "2026-11-24_b.md").write_text('He said "it would be cool if a glossary showed coined words"\n')
+        (hand / "2026-12-01_c.md").write_text('"make sure you read the whole session first, after we have done everything, and never skip a step"\n')
         got = well(root, pieces={}, ledger=[])
-        bad += [f"well did not merge the echoed wish first: {got}"] * (not got or got[0]["echoes"] != 2 or len(got) != 2)
+        bad += [f"well did not merge the echoed wish first: {got}"] * (not got or got[0]["echoes"] != 2 or len(got) != 3)
+        bad += ["well merged a different quote that shares only a few words"] * any(
+            s["file"].endswith("_c.md") for s in got[0]["said"])
         bad += ["well kept a quote that wishes nothing"] * any("sky" in w["text"] for w in got)
         forged = well(root, pieces={}, ledger=[{"slug": "s", "ramble": "make sure we never lose saved work"}])
         bad += ["a forged wish still ranks first"] * (forged[0]["forged"] == "s")

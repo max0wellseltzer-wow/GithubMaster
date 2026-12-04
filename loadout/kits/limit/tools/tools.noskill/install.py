@@ -38,7 +38,7 @@ def selftest() -> int:
     deny = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"]
     bad = ["the repo's own rule was lost"] * ("Bash(rm -rf*)" not in deny)
     bad += ["Skill is not denied once"] * (deny.count("Skill") != 1)
-    bad += settings_merge.unmade_repo(Path(__file__), flags=True)    # `install.py --help` once made ./--help/
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
     print("TOOLS NOSKILL FAILED" if bad else "TOOLS NOSKILL OK")
@@ -48,5 +48,7 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    install(settings_merge.repo_arg(sys.argv[1:], __doc__, ()))
+    if len(sys.argv) > 2:
+        sys.exit(__doc__)
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("tools.noskill installed")

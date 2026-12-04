@@ -35,6 +35,7 @@ def selftest() -> int:
     lines = [h["command"] for ev in ("UserPromptSubmit", "SessionStart") for g in hooks.get(ev, []) for h in g["hooks"]]
     bad += ["hooks not wired once each"] * (sum("fractal_memory.py" in x for x in lines) != 2)
     bad += ["script not copied"] * (not (repo / ".claude" / "hooks" / "fractal_memory.py").is_file())
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
     print("MEMORY FRACTAL INSTALL FAILED" if bad else "MEMORY FRACTAL INSTALL OK")
@@ -44,5 +45,5 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("memory.fractal installed")

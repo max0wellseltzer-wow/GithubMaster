@@ -30,7 +30,7 @@ NAME = "Skeleton"
 
 
 def install(repo: Path) -> Path:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "output-styles" / "skeleton.md"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "skeleton.md", dest)
@@ -53,7 +53,7 @@ def selftest() -> int:
     bad += ["a setting the repo had is gone"] * (settings.get("permissions") != {"deny": ["X"]})
     bad += ["the style keeps the coding instructions"] * ("keep-coding-instructions: false" not in style)
     bad += ["the style's name is not the one set"] * (f"name: {NAME}" not in style)
-    bad += settings_merge.unmade_repo(Path(__file__))    # `install.py --help` once made ./--help/
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
     print("SKILLS SKELETON FAILED" if bad else "SKILLS SKELETON OK")
