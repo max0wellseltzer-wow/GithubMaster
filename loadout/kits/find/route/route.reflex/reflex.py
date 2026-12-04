@@ -18,7 +18,10 @@ this folder; the live run below is what settles it.)
      status / git diff --stat / git log / git branch with safe flags (git branch takes no names), ls with flags and
      paths inside the repo (as the system resolves them, links first), and python -B (exactly that flag) <a .py inside the repo>
      with exactly one of --selftest, --help, list, catalog, frontier. Any other row is refused at load with one line
-     on stderr and the prompt goes to the model untouched. A prompt starting with `claude:` always goes to the model:
+     on stderr (at most 5 such lines a prompt, each cut to 300 characters, then one line with the count of the rest;
+     only the first 200 rows of the file are read) and the prompt goes to the model untouched. The command runs with
+     no stdin and without the GIT_* variables of the session; past 1,000,000 bytes of output it is stopped.
+     A prompt starting with `claude:` always goes to the model:
      neither the phrase reflex nor the idle toll touches it (and it leaves the toll marker as it was).
      The answer ends with: [lace reflex: answered by code, 0 model tokens. Start with "claude:" to send it to the model.]
   2. Idle toll. When the transcript's LAST assistant line (main chain, not a sidechain) is over 60 minutes old and its
@@ -27,8 +30,11 @@ this folder; the live run below is what settles it.)
      has likely expired, the next request rewrites about that many tokens at the write price, and /compact or /clear
      first is cheaper. The last assistant line is the newest word on the session: with no usage it means no toll, and
      when its time or usage cannot be read it also means no toll; an older row never stands in for it. A prompt that
-     starts with `/` (/compact, /clear: the remedy) is never tolled. A marker (lace-idle-toll.json, git folder) lets
-     the next prompt of the SAME transcript through for 15 minutes and is cleared by any prompt that meets it.
+     starts with `/` (/compact, /clear: the remedy) is never tolled. A marker (lace-idle-toll.json, git folder) names
+     the transcript and the assistant line the toll was shown for: while that line is still the session's last one,
+     every later prompt of that transcript goes through (no clock is involved). Any other prompt that meets the
+     marker clears it. A line near the end that cannot be read as JSON and could be an assistant line (it holds the
+     word assistant or a backslash) means no toll: an older line never stands in for it.
      Known gap: when the rows after the last assistant line are bigger than 256 KB (a huge paste), no row is found
      and there is no toll. Only a regular file is read (a pipe or a device is no transcript). A phrase reflex that answers does not touch the marker. Only the last 256 KB of the transcript is read.
 
@@ -37,8 +43,8 @@ not make a listed .py script read-only: `python -B tool.py list` runs that scrip
 that names a script is the owner's trust in that script (the table is tracked and owner-edited). The git, ls rows write
 nothing. The selftest pins this limit (a listed script that writes does run).
 
-Every fire appends one JSON line {at, reflex, bytes} to lace-ledger.jsonl in the git folder. State is per worktree,
-never tracked. A hook error is swallowed by hookkit and the prompt goes to the model.
+Every fire appends one JSON line {at, reflex, bytes} to lace-ledger.jsonl in the git folder (never through a link
+left there: then the line is dropped). State is per worktree, never tracked. A hook error is swallowed by hookkit and the prompt goes to the model.
 
 Why: a prompt that code can answer in full should not cost a model request (start context plus a turn). The idle toll
 is from the spec, which cites ticket 10 of first-whole-preset (294 idle returns = 10.4% of all cost on the owner's
@@ -82,7 +88,8 @@ DEFAULT = [
 FOOTER = '[lace reflex: answered by code, 0 model tokens. Start with "claude:" to send it to the model.]'
 TIMEOUT, CUT = 20, 4000
 IDLE_SECONDS, BIG_PROMPT, TAIL_BYTES = 60 * 60, 150_000, 256 * 1024
-MARKER_SECONDS = 15 * 60                            # how long a shown toll lets the next prompt of that session through
+MAX_OUTPUT = 1_000_000                              # bytes read from a command; more than this and it is stopped
+MAX_ROWS, MAX_REFUSALS = 200, 5                     # rows read from the table; refusal lines printed for one prompt
 
 _BARE = re.compile(r"^[\w./~^@{}:+,=-]+$")          # a revision or a path: no shell characters, no leading dash
 _NUM = re.compile(r"^(-\d+|-n\d+|--max-count=\d+)$")
@@ -178,7 +185,9 @@ def load_table(top: Path) -> tuple[list, list]:
     if not isinstance(rows, list):
         return [], [f"route.reflex: {TABLE.as_posix()} must be a list; no reflexes loaded"]
     good, refused = [], []
-    for n, row in enumerate(rows):
+    if len(rows) > MAX_ROWS:
+        refused.append(f"route.reflex: {TABLE.as_posix()} has {len(rows)} rows; only the first {MAX_ROWS} are read")
+    for n, row in enumerate(rows[:MAX_ROWS]):
         say = row.get("say") if isinstance(row, dict) else None
         if not (isinstance(say, list) and say and all(isinstance(x, str) and squash(x) for x in say)):
             refused.append(f"route.reflex: row {n} refused: say must be a list of phrases")
@@ -202,19 +211,64 @@ def cut(text: str) -> str:
     return text[:keep - keep // 2] + mark(n) + text[len(text) - keep // 2:]
 
 
+def clean_env() -> dict:
+    """The environment a command runs in: no GIT_* from outside (a stray GIT_DIR would answer about another repo),
+    no pager, no index refresh written by a read-only git command, no .pyc written by a listed script."""
+    return {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "GIT_PAGER": "cat",
+            "GIT_OPTIONAL_LOCKS": "0", "PYTHONDONTWRITEBYTECODE": "1"}
+
+
 def execute(top: Path, run: list) -> str:
+    """The command's output as text. At most MAX_OUTPUT bytes are ever held: a command that prints more is stopped."""
+    import threading
     argv = [sys.executable if run[0] in ("python", "python3") else run[0], *run[1:]]
-    env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "GIT_PAGER": "cat",
-           "GIT_OPTIONAL_LOCKS": "0", "PYTHONDONTWRITEBYTECODE": "1"}
     try:
-        done = subprocess.run(argv, cwd=str(top), capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=TIMEOUT, env=env, stdin=subprocess.DEVNULL)
-    except subprocess.TimeoutExpired:
-        return f"(stopped: no answer within {TIMEOUT} s)"
+        proc = subprocess.Popen(argv, cwd=str(top), stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=clean_env(),
+                                stdin=subprocess.DEVNULL)
     except OSError as err:
         return f"(could not run: {err})"
-    out = done.stdout + (("\n" + done.stderr) if done.stderr.strip() else "")
-    return cut(out) + (f"\n[exit {done.returncode}]" if done.returncode else "")
+    got, room, flood = {"out": [], "err": []}, [MAX_OUTPUT], []
+
+    def drain(pipe, key) -> None:
+        try:
+            while True:
+                chunk = pipe.read1(65536)
+                if not chunk:
+                    return
+                if len(chunk) > room[0]:
+                    got[key].append(chunk[:max(0, room[0])])
+                    room[0] = 0
+                    flood.append(key)
+                    proc.kill()
+                    return
+                room[0] -= len(chunk)
+                got[key].append(chunk)
+        except (OSError, ValueError):
+            pass
+    readers = [threading.Thread(target=drain, args=(pipe, key), daemon=True) for pipe, key in ((proc.stdout, "out"), (proc.stderr, "err"))]
+    for t in readers:
+        t.start()
+    late = False
+    try:
+        proc.wait(timeout=TIMEOUT)
+    except subprocess.TimeoutExpired:
+        late = True
+        proc.kill()
+        proc.wait()
+    for t in readers:
+        t.join(timeout=5)
+    for pipe in (proc.stdout, proc.stderr):
+        try:
+            pipe.close()
+        except OSError:
+            pass
+    if late:
+        return f"(stopped: no answer within {TIMEOUT} s)"
+    text = {k: b"".join(v).decode("utf-8", errors="replace").replace("\r\n", "\n") for k, v in got.items()}
+    out = text["out"] + (("\n" + text["err"]) if text["err"].strip() else "")
+    if flood:
+        return cut(out) + f"\n(stopped: more than {MAX_OUTPUT:,} bytes of output)"
+    return cut(out) + (f"\n[exit {proc.returncode}]" if proc.returncode else "")
 
 
 def ledger(top: Path, reflex: str, shown: str) -> None:
@@ -222,17 +276,20 @@ def ledger(top: Path, reflex: str, shown: str) -> None:
         line = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "reflex": reflex, "bytes": len(shown.encode("utf-8", "replace"))}
         path = kit.home(top) / LEDGER
         path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as out:
+        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o644)   # never through a link
+        with os.fdopen(fd, "a", encoding="utf-8") as out:
             out.write(json.dumps(line) + "\n")
     except (OSError, ValueError):
         pass
 
 
 def last_assistant(ev: dict):
-    """(seconds since, prompt tokens) of the transcript's LAST main-chain assistant row, or None. That row is the
-    newest word on the session: when it has no usage it gives 0 tokens, and when its time or its usage cannot be read
-    the answer is None (no toll). An older row never stands in for it. Only a regular file is read, and only its last
-    TAIL_BYTES: when the rows after the last assistant row are bigger than that, there is no row to judge and no toll."""
+    """(seconds since, prompt tokens, its timestamp as written) of the transcript's LAST main-chain assistant row, or
+    None. That row is the newest word on the session: when it has no usage it gives 0 tokens, and when its time or
+    its usage cannot be read the answer is None (no toll). An older row never stands in for it: a line that is not
+    JSON and could be an assistant row (it holds the word assistant, or a backslash that could spell it) also gives
+    None. Only a regular file is read, and only its last TAIL_BYTES: when the rows after the last assistant row are
+    bigger than that, there is no row to judge and no toll."""
     path = Path(str(ev.get("transcript_path") or ""))
     try:
         if not path.is_file():                     # a folder, a pipe or a device is no transcript (a pipe would hang)
@@ -247,7 +304,9 @@ def last_assistant(ev: dict):
         try:
             row = json.loads(line)
         except (ValueError, RecursionError):
-            continue                               # not a row (a cut line, noise): look further back
+            if "assistant" in line or "\\" in line:
+                return None                        # it may be the newest assistant row, unreadable: no toll
+            continue                               # noise that cannot be an assistant row: look further back
         msg = row.get("message") if isinstance(row, dict) else None
         if not isinstance(msg, dict) or msg.get("role") != "assistant" or row.get("isSidechain"):
             continue
@@ -261,26 +320,24 @@ def last_assistant(ev: dict):
             return None
         if then.tzinfo is None:
             then = then.replace(tzinfo=datetime.timezone.utc)
-        return (datetime.datetime.now(datetime.timezone.utc) - then).total_seconds(), sum(v or 0 for v in counts)
+        return (datetime.datetime.now(datetime.timezone.utc) - then).total_seconds(), sum(v or 0 for v in counts), row["timestamp"]
     return None
 
 
 def toll(ev: dict, top: Path) -> dict | None:
     marker, asked = kit.home(top) / MARKER, str(ev.get("transcript_path") or "")
-    if marker.is_file():                          # the toll was shown: the next prompt of THAT session, soon after, goes through
-        paid = kit.load(top, MARKER)
-        fresh = isinstance(paid, dict) and paid.get("transcript") == asked and \
-            0 <= time.time() - (paid.get("time") if type(paid.get("time")) in (int, float) else 0) <= MARKER_SECONDS
+    seen = last_assistant(ev)
+    if os.path.lexists(marker):                   # the toll was shown before: for this transcript and this very row?
+        told = kit.load(top, MARKER)
+        if isinstance(told, dict) and seen and told.get("transcript") == asked and told.get("row") == seen[2]:
+            return None                           # yes: the owner was told about THIS idle gap once; nothing changes
         try:
-            marker.unlink()
+            marker.unlink()                       # the session moved on, or it is another session's: the marker is spent
         except OSError:
             pass
-        if fresh:
-            return None
-    seen = last_assistant(ev)
     if not seen or seen[0] <= IDLE_SECONDS or seen[1] <= BIG_PROMPT:
         return None
-    kit.save(top, MARKER, {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "time": time.time(), "tokens": seen[1], "transcript": asked})
+    kit.save(top, MARKER, {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "row": seen[2], "tokens": seen[1], "transcript": asked})
     text = (f"[lace idle toll] This session has been idle about {int(seen[0] // 60)} minutes and its last request "
             f"carried {seen[1]:,} prompt tokens. The prompt cache has likely expired, so the next request rewrites "
             f"about {seen[1]:,} tokens at the cache-write price. Running /compact or /clear first is cheaper. "
@@ -297,8 +354,10 @@ def reply(ev: dict) -> dict | None:
     if not top.is_dir():                                # a folder that is not there: nothing to read, nowhere to keep state
         return None
     rows, refused = load_table(top)
-    for line in refused:
-        print(line, file=sys.stderr)
+    for line in refused[:MAX_REFUSALS]:              # a damaged table must not flood every prompt
+        print(line[:300], file=sys.stderr)
+    if len(refused) > MAX_REFUSALS:
+        print(f"route.reflex: {len(refused) - MAX_REFUSALS} more rows refused", file=sys.stderr)
     if text.strip().lower().startswith("claude:"):      # the escape hatch: always the model, no toll either
         return None
     want = squash(text)
@@ -451,8 +510,8 @@ def checks() -> list:
     bad += ["toll lacks the numbers"] * any(w not in say(first) for w in ("200,010", "/compact", "/clear", "120 minutes"))
     bad += ["no marker"] * (not marker.is_file())
     bad += ["second identical prompt did not pass"] * (reply(ev("fix the parser", transcript_path=old)) is not None)
-    bad += ["marker not cleared"] * marker.is_file()
-    bad += ["toll not armed again"] * (not reply(ev("fix the parser", transcript_path=old)))
+    bad += ["a third prompt in the same idle gap was blocked, or the marker was dropped"] * (
+        reply(ev("and add a test", transcript_path=old)) is not None or not marker.is_file())
     marker.unlink(missing_ok=True)
     for esc in ("claude: status", "Claude: fix the parser", "  claude:x"):
         bad += [f"{esc!r} under an idle transcript was not sent to the model"] * (reply(ev(esc, transcript_path=old)) is not None)
@@ -504,12 +563,103 @@ def checks() -> list:
     bad += ["/compact was blocked by the toll it is the remedy for"] * (blocks(old, "/compact") or blocks(old, "  /clear"))
     reply(ev("fix the parser", transcript_path=old))                       # shows the toll: the marker is this transcript's
     other = log(120, **big)
-    bad += ["another session's prompt spent this session's marker"] * (not reply(ev("fix the parser", transcript_path=other)))
+    bad += ["another session's prompt passed on this session's marker"] * (not reply(ev("fix the parser", transcript_path=other)))
     marker.unlink(missing_ok=True)
     reply(ev("fix the parser", transcript_path=old))
-    kit.save(top, MARKER, {**kit.load(top, MARKER), "time": time.time() - MARKER_SECONDS - 60})
-    bad += ["a marker older than MARKER_SECONDS still let a prompt through"] * (not reply(ev("fix the parser", transcript_path=old)))
+    twin = scratch() / "twin.jsonl"                                        # another transcript whose last row has the very same time
+    twin.write_bytes(Path(old).read_bytes())
+    bad += ["a transcript with the same last row passed on another transcript's marker"] * (not reply(ev("fix the parser", transcript_path=str(twin))))
     marker.unlink(missing_ok=True)
+    moved = scratch() / "moved.jsonl"
+    moved.write_bytes(Path(old).read_bytes())
+    reply(ev("fix the parser", transcript_path=str(moved)))                # tolled; then the model answers: a fresh row
+    with open(moved, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(newest()) + "\n")
+    bad += ["after the session moved on, the spent marker stayed (or the prompt was blocked)"] * (
+        reply(ev("fix the parser", transcript_path=str(moved))) is not None or marker.exists())
+    for what, body in (("that is not JSON", "{"), ("that is a list", "[]"), ("with a 400-digit number", '{"transcript": 1' + "0" * 400 + "}"),
+                       ("of another row", json.dumps({"transcript": old, "row": "2001-01-01T00:00:00Z"})),
+                       ("whose row is a number", json.dumps({"transcript": old, "row": 5}))):
+        marker.write_text(body, encoding="utf-8")                          # a damaged marker never switches the toll off
+        bad += [f"a marker {what} let an idle large prompt through"] * (not reply(ev("fix the parser", transcript_path=old)))
+        marker.unlink(missing_ok=True)
+    reply(ev("fix the parser", transcript_path=old))                       # the toll for this gap is shown ...
+    gap = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=90)).isoformat().replace("+00:00", "Z")
+    with open(old, "a", encoding="utf-8") as fh:                           # ... the session goes on, then sits idle again
+        fh.write(json.dumps({"type": "assistant", "timestamp": gap, "message": {"role": "assistant", "content": [], "usage": big}}) + "\n")
+    bad += ["a new idle gap in the same transcript was not tolled (the old gap's marker let it through)"] * (
+        not reply(ev("fix the parser", transcript_path=old)))
+    marker.unlink(missing_ok=True)
+    unread = Path(after(old))                                              # the newest assistant row cannot be read: no toll
+    with open(unread, "a", encoding="utf-8") as fh:
+        fh.write('{"type": "assistant", "timestamp": "%s", "message": {"role": "assistant", "usage": {"input_tokens": 5}}, "n": %s}\n' % (stamp, "9" * 5000))
+    bad += ["a newest assistant row that is not readable JSON was skipped and the older row blocked a live session"] * blocks(str(unread))
+    row = json.dumps({"type": "assistant", "timestamp": gap, "message": {"role": "assistant", "content": [], "usage": big}})
+    fill = "".join(json.dumps({"type": "user", "message": {"role": "user", "content": "p" * 1000}}) + "\n" for _ in range(200))
+    pad = TAIL_BYTES - len(row) - 1 - len(fill)                             # the tail read starts exactly at the row's first byte,
+    cutline = scratch() / "t.jsonl"                                         # in the middle of a longer line: a cut line is no row
+    cutline.write_bytes(("x" * 50 + row + "\n" + fill + json.dumps({"type": "user", "pad": "q" * (pad - len(json.dumps({"type": "user", "pad": ""})) - 1)}) + "\n").encode("ascii"))
+    bad += [f"the cut-line fixture is off by {cutline.stat().st_size - TAIL_BYTES - 50} bytes"] * (cutline.stat().st_size != TAIL_BYTES + 50)
+    bad += ["the first, cut line of the tail was read as a row"] * blocks(str(cutline))
+
+    # the command runner: its environment, its stdin, its size limit; the ledger; the table's limits
+    kept_env = os.environ.get("GIT_DIR")
+    os.environ["GIT_DIR"] = str(top / "no-such-git-folder")
+    try:
+        env = clean_env()
+        bad += ["clean_env keeps GIT_DIR, or lacks GIT_OPTIONAL_LOCKS=0 / GIT_PAGER=cat / PYTHONDONTWRITEBYTECODE=1"] * (
+            "GIT_DIR" in env or env.get("GIT_OPTIONAL_LOCKS") != "0" or env.get("GIT_PAGER") != "cat" or env.get("PYTHONDONTWRITEBYTECODE") != "1")
+        bad += ["a GIT_DIR from outside changed a git answer"] * ("[exit" in execute(top, ["git", "branch", "--show-current"]))
+    finally:
+        os.environ.pop("GIT_DIR") if kept_env is None else os.environ.__setitem__("GIT_DIR", kept_env)
+    (top / "rd.py").write_text("import sys\nprint('read', len(sys.stdin.read()))\n", encoding="utf-8")
+    (top / "flood.py").write_text("import sys\nfor _ in range(64):\n    sys.stdout.write('f' * 65536)\n", encoding="utf-8")
+    if os.name == "posix":
+        r, w = os.pipe()
+        os.write(w, b"leak")
+        os.close(w)
+        saved = os.dup(0)
+        os.dup2(r, 0)
+        try:
+            got = execute(top, ["python", "-B", "rd.py", "list"])
+        finally:
+            os.dup2(saved, 0)
+            os.close(saved)
+            os.close(r)
+        bad += [f"a command could read the hook's stdin: {got!r}"] * (got.strip() != "read 0")
+    began = time.time()
+    got = execute(top, ["python", "-B", "flood.py", "list"])
+    bad += [f"a command printing 4 MB was not stopped at {MAX_OUTPUT:,} bytes: {len(got)} characters, {got[-60:]!r}"] * (
+        "(stopped: more than 1,000,000 bytes of output)" not in got or len(got) > CUT + 100 or time.time() - began > 15)
+    ledger(top, "accent", "\u00e9" * 10)
+    last = json.loads((kit.home(top) / LEDGER).read_text(encoding="utf-8").splitlines()[-1])
+    bad += [f"the ledger counts characters, not bytes: {last}"] * (last.get("bytes") != 20)
+    if hasattr(os, "symlink") and os.name == "posix":
+        book, victim = kit.home(top) / LEDGER, top / "victim.txt"
+        text = book.read_text(encoding="utf-8")
+        book.unlink()
+        victim.write_text("mine", encoding="utf-8")
+        os.symlink(victim, book)
+        ledger(top, "linked", "x")
+        bad += ["the ledger was written through a planted link"] * (victim.read_text(encoding="utf-8") != "mine")
+        book.unlink()
+        book.write_text(text, encoding="utf-8")
+    bad += ["python -B -u was allowed (exactly -B is the rule)"] * (not allowed(top, ["python", "-B", "-u", "big.py", "list"]))
+    many = scratch(kit.sandbox)
+    (many / ".claude").mkdir()
+    (many / TABLE).write_text("\ufeff" + json.dumps([{"say": [f"p{n}"], "run": ["git", "status", "--short"]} for n in range(MAX_ROWS + 50)]
+                                                    + [{"say": ["late"], "run": ["rm", "x"]}]), encoding="utf-8")
+    good, refused = load_table(many)
+    bad += [f"a table with a byte-order mark and {MAX_ROWS + 51} rows gave {len(good)} rows and {len(refused)} lines"] * (len(good) != MAX_ROWS or len(refused) != 1)
+    (many / TABLE).write_text(json.dumps([{"say": ["w" * 1000 + str(n)], "run": ["rm", "x"]} for n in range(40)]), encoding="utf-8")
+    import contextlib
+    import io
+    heard = io.StringIO()
+    with contextlib.redirect_stderr(heard):
+        reply({"hook_event_name": "UserPromptSubmit", "cwd": str(many), "prompt": "hello"})
+    said = heard.getvalue().splitlines()
+    bad += [f"40 refused rows printed {len(said)} lines, the longest {max(map(len, said), default=0)} characters"] * (
+        len(said) != MAX_REFUSALS + 1 or max(map(len, said)) != 300 or "35 more rows refused" not in said[-1])
     if hasattr(os, "mkfifo"):
         pipe = scratch() / "pipe.jsonl"
         os.mkfifo(pipe)
@@ -550,6 +700,13 @@ def checks() -> list:
         except (OSError, ValueError):
             wrote = None
         bad += ["install did not write the default table when missing"] * (wrote != DEFAULT)
+        if hasattr(os, "symlink") and os.name == "posix":
+            linked, target = scratch(kit.sandbox), scratch() / "planted.json"
+            (linked / ".claude").mkdir()
+            os.symlink(target, linked / TABLE)                              # a clone can carry a link that points nowhere
+            with contextlib.redirect_stdout(io.StringIO()):
+                mod.install(linked)
+            bad += ["install wrote the default table through a link that pointed outside"] * target.exists()
         bad += ["install touched an existing reflexes.json"] * ((kept / TABLE).read_text(encoding="utf-8") != mine)
         bad += ["install did not copy the hook"] * (not (fresh / ".claude" / "hooks" / "reflex.py").is_file())
         hooked = (fresh / ".claude" / "settings.json").read_text(encoding="utf-8") if (fresh / ".claude" / "settings.json").is_file() else ""

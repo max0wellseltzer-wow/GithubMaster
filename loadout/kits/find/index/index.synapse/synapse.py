@@ -26,6 +26,8 @@ shared by every worktree of the repo. `learn` rebuilds it whole from the transcr
 episodes scored, hit@k (an offered target was really touched), the same not counting targets that over half the
 EARLIER episodes touched (at least LAW_AT of them; those hit anyway; counted from the past only), the share with no offer, and the search calls (Grep, Glob, ls, find, rg, grep) made
 before the first hit target was touched: the turns a right card could remove. Like `ask`, it offers a file only if it exists now: an episode whose learned files are all gone counts as "no offer".
+`reflexes` calls a command read-only by an ALLOW list, never a ban list: a known head (ls, cat, git log, ...), no
+shell operator, at most 4,000 characters, and every option one that head is listed with; anything else is not offered.
 Why: a session that is not told where past sessions like this one went searches for it first.
 Learned on this machine's transcripts only; it names what was touched, not why. Cost every session: nothing at start,
 no hook; it runs when a rule or a person calls it. Not measured on the bench: no token saving is claimed, and no hit@k
@@ -56,9 +58,29 @@ MAX_COUNT = 10 ** 12           # no real count or weight is near this; a bigger 
 EDIT_TOOLS = {"Edit": "file_path", "Write": "file_path", "MultiEdit": "file_path", "NotebookEdit": "notebook_path"}
 READ_TOOLS = {"Read": "file_path", "Grep": "path", "Glob": "path"}
 SEARCH_BASH = {"ls", "find", "rg", "grep"}
-READ_ONLY = {"ls", "cat", "pwd", "wc", "head", "tail", "which", "whoami", "df", "du", "uname", "stat", "file",
-             "echo", "ps", "find", "grep", "rg"}      # not date (it sets the clock in several spellings) and not tree (-o writes)
+MAX_COMMAND = 4000             # a longer Bash command is read up to here for its head and is never a reflex candidate
+# What a read-only command may carry: (letters allowed in a short cluster such as -la, patterns for whole option
+# words). An option that is on no list is a refusal. So a new spelling of a writing option (file --comp, tail --f,
+# rg --pre) cannot slip through: three attack rounds each found one more spelling a list of BAD options had missed.
+# Not date (it sets the clock) and not tree (-o writes). Words that are not options (paths, patterns) are free.
+_N = r"\d+"
+READ_ONLY = {
+    "ls": ("1AFRSXadhlrt", ("--all", "--almost-all", "--human-readable", "--recursive", "--reverse", "--directory", r"--color(=\w+)?")),
+    "cat": ("AEnbsTv", ()), "pwd": ("LP", ()), "wc": ("clmwL", ()), "which": ("a", ()), "whoami": ("", ()),
+    "head": ("qv", ("-n", "-c", "-" + _N, "-n" + _N, "-c" + _N)), "tail": ("qv", ("-n", "-c", "-" + _N, r"-n\+?" + _N, r"-c\+?" + _N)),
+    "df": ("HTahikm", ()), "du": ("achkms", ("-d", "-d" + _N, "--max-depth=" + _N)), "uname": ("amnoprsv", ()),
+    "stat": ("Lt", ("-c", "--format=.*", "--printf=.*")), "file": ("Lbhikz", ("--brief", "--mime", "--mime-type", "--mime-encoding")),
+    "echo": ("Een", ()), "ps": ("AFaeflux", ()),
+    "find": ("HLP", ("-name", "-iname", "-path", "-ipath", "-type", "-maxdepth", "-mindepth", "-newer", "-mtime", "-mmin", "-size",
+                     "-empty", "-not", "-o", "-a", "-print", "-print0", "-prune")),
+    "grep": ("EFHIRchilnorsvwx", ("-e", "-[ABCm]" + f"({_N})?", r"--include=.*", r"--exclude=.*", r"--exclude-dir=.*", r"--color(=\w+)?")),
+    "rg": ("FHNSUcilnsuvw", ("-e", "-g", "-t", "-[ABCm]" + f"({_N})?", r"--glob(=.*)?", r"--type(=\w+)?", "--files", "--hidden", "--no-ignore",
+                             r"--max-count(=\d+)?")),
+}
 READ_ONLY_GIT = {"status", "log", "diff", "branch", "show", "remote", "rev-parse", "describe", "blame"}
+GIT_OPTION = re.compile(r"-[abnprsvwM]|-vv|-n?\d+|--(stat|shortstat|numstat|oneline|short|porcelain|name-only|name-status|cached|staged|graph|all|"
+                        r"decorate|abbrev-ref|show-toplevel|show-current|list|remotes|verbose|follow|tags|always|dirty|word-diff|no-color|"
+                        r"since=.*|until=.*|author=.*|format=.*|pretty=.*|max-count=\d+|abbrev(=\d+)?)")
 SKIP_PROMPT = ("<local-command", "[Request interrupted", "Caveat:", "<system-reminder")
 STOP = set("the and for that this with you your are was were has have had not but all can any from into out our its what "
            "when how why who they them then than there here will would should could just also now get got let use using "
@@ -114,13 +136,16 @@ def terms_of(prompt: str) -> list:
 
 
 def bash_head(command: str) -> str:
-    """First two words of the first command that is not a `cd`, skipping leading NAME=value words."""
-    for part in re.split(r"&&|\|\||;|\||\n", command):
+    """First two words of the first command that is not a `cd`, skipping leading NAME=value words. Only the first
+    MAX_COMMAND characters are read; a head that holds a control character (a terminal escape) is no head."""
+    for part in re.split(r"&&|\|\||;|\||\n", command[:MAX_COMMAND]):
         words = part.split()
-        while words and re.match(r"^\w+=", words[0]):
-            words = words[1:]
-        if words and words[0] != "cd":
-            return " ".join(words[:2])
+        skip = 0
+        while skip < len(words) and re.match(r"^\w+=", words[skip]):
+            skip += 1
+        if skip < len(words) and words[skip] != "cd":
+            head = " ".join(words[skip:skip + 2])
+            return head if head.isprintable() else ""
     return ""
 
 
@@ -132,19 +157,23 @@ def is_search(name: str, inp: dict) -> bool:
     return bool(head) and head.split()[0] in SEARCH_BASH
 
 
-# arguments that make an otherwise read-only command write, run something or change the machine
-UNSAFE_ARGS = {"find": {"-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls"},
-               "file": {"-C", "--compile"}}
-UNSAFE_START = {"rg": ("--pre", "--hostname-bin"), "tail": ("--follow", "--f", "--retry")}     # an option may be cut short or carry =value
-UNSAFE_LETTER = {"tail": "fF", "file": "C"}                                                      # inside a cluster such as -fn
 GIT_PLAIN = {"branch": {"-a", "-r", "-v", "-vv", "--all", "--remotes", "--list", "--show-current"}, "remote": {"-v", "--verbose"}}
+
+
+def _option_ok(head: str, word: str) -> bool:
+    letters, patterns = READ_ONLY[head]
+    if len(word) > 1 and not word.startswith("--") and all(c in letters for c in word[1:]):
+        return True
+    return any(re.fullmatch(pat, word) for pat in patterns)
 
 
 def read_only_head(command: str) -> str:
     """The head of a command that is read-only as a WHOLE, else ''. Refused: a redirect, a substitution ($ or backtick or
-    <( )), a background `&`, a NAME=value prefix, a word of UNSAFE_ARGS (find -delete / -exec ...), `git branch NAME`,
-    `git remote add`, `git ... --output`. Quotes and backslashes are dropped from words first, as the shell would."""
-    if re.search(r"[>$`]|<\(", command):
+    <( )), a background `&`, a NAME=value prefix, a command over MAX_COMMAND characters, a command that is not in
+    READ_ONLY, and any option word that is not on that command's list (so a writing option is refused in every
+    spelling); `git branch NAME`, `git remote add`. Quotes and backslashes are dropped from words first, as the
+    shell would."""
+    if len(command) > MAX_COMMAND or re.search(r"[>$`]|<\(", command):
         return ""
     parts = [[re.sub(r"['\"\\]", "", w) for w in p.split()] for p in re.split(r"&|\|\||;|\||\n", command) if p.split()]
     parts = [p for p in parts if p[0] != "cd"]
@@ -153,15 +182,14 @@ def read_only_head(command: str) -> str:
     for words in parts:
         head, rest = words[0], words[1:]
         if head == "git":
-            ok = bool(rest) and rest[0] in READ_ONLY_GIT and not any(w.startswith("--output") for w in rest)
+            ok = bool(rest) and rest[0] in READ_ONLY_GIT and all(GIT_OPTION.fullmatch(w) for w in rest[1:] if w.startswith("-"))
             ok = ok and (rest[0] not in GIT_PLAIN or all(w in GIT_PLAIN[rest[0]] for w in rest[1:]))
         else:
-            ok = head in READ_ONLY and not any(
-                w.split("=")[0] in UNSAFE_ARGS.get(head, ()) or w.startswith(UNSAFE_START.get(head, ("\0",)))
-                or (w.startswith("-") and not w.startswith("--") and any(c in w for c in UNSAFE_LETTER.get(head, ""))) for w in rest)
+            ok = head in READ_ONLY and all(_option_ok(head, w) for w in rest if w.startswith("-"))
         if not ok:
             return ""
     return bash_head(command)
+
 
 
 def relative(path: str, bases: tuple) -> str:
@@ -310,7 +338,7 @@ class Table:
         out = []
         for target, raw in scores.items():
             score = raw / math.sqrt(1 + self.tw[target])
-            if self.seen[target] < LAW_AT or score < floor:     # load() bounds every number, so a score is always finite
+            if self.seen[target] < LAW_AT or score < floor or not target.isprintable():   # a name with a terminal escape is never printed
                 continue
             if root is not None and not target.startswith("$ ") and not _is_file(Path(root) / target):
                 continue
@@ -329,9 +357,13 @@ def save(table: Table, path: Path) -> None:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         handle, name = tempfile.mkstemp(dir=path.parent, prefix="synapse-", suffix=".tmp")     # a new file, never through a link
-        with os.fdopen(handle, "w", encoding="utf-8") as out:
-            out.write(json.dumps(table.dump(), sort_keys=True))
-        os.replace(name, path)
+        try:
+            with os.fdopen(handle, "w", encoding="utf-8") as out:
+                out.write(json.dumps(table.dump(), sort_keys=True))
+            os.replace(name, path)
+        except OSError:
+            Path(name).unlink(missing_ok=True)
+            raise
     except OSError as err:
         raise SystemExit(f"synapse: cannot write the table at {path} ({err})")
 
@@ -542,7 +574,7 @@ def selftest() -> int:
     reflex = tmp / "reflex"                  # reflexes: one read-only command, same prompt, 3+ times
     ev = []
     for _ in range(3):
-        ev += episode("where am i", [("Bash", {"command": "cd /x && pwd"})])
+        ev += episode(("where am i", "Where  am I", " WHERE AM I ")[_], [("Bash", {"command": "cd /x && pwd"})])
         ev += episode("what changed", [("Bash", {"command": "git status"}), ("Read", {"file_path": str(repo / "billing.py")})])
         ev += episode("tidy up", [("Bash", {"command": "rm -f junk.txt"})])
     for _ in range(2):
@@ -550,7 +582,8 @@ def selftest() -> int:
     for prompt, command in [("clean the scratch dir", "find . -name '*.tmp' -delete"), ("run the finder", "find . -name x -exec rm {} ;"),
                             ("quoted flag", "find . '-delete'"), ("subst", "echo $(rm -f x)"), ("tick", "echo `rm -f x`"),
                             ("background", "ls & rm -f x"), ("make branch", "git branch newbranch"), ("write diff", "git diff --output=x"),
-                            ("assign", "FOO=1 git status"), ("redirect", "ls > out.txt"), ("set clock", "date -s now")]:
+                            ("assign", "FOO=1 git status"), ("redirect", "ls > out.txt"), ("set clock", "date -s now"),
+                            ("identify the blob", "file --comp magic"), ("watch the log", "tail --f app.log")]:
         for _ in range(3):
             ev += episode(prompt, [("Bash", {"command": command})])
     for _ in range(3):
@@ -562,11 +595,87 @@ def selftest() -> int:
     bad += [f"reflexes listed more than the two read-only reflexes (a command that writes, deletes or runs something is no reflex): {refl!r}"] * (len(refl.splitlines()) != 2)
     bad += [f"read_only_head accepts {c!r}" for c in ("find . -delete", "echo $(rm)", "ls & rm x", "git branch x", "git remote add a b", "rg --pre=sh x", "ls\nrm x",
                                                     "date -us 2020-01-01", "date 010112002020", "date", "tree -ofoo", "tree", "tail -f x", "tail -fn 5 x",
-                                                    "tail --follow=name x", "rg --hostname-bin=X y", "rg --pre-glob=a --pre b c", "file -C x", "file -bC x", "tail -F x", "tail --retry x")
+                                                    "tail --follow=name x", "rg --hostname-bin=X y", "rg --pre-glob=a --pre b c", "file -C x", "file -bC x", "tail -F x", "tail --retry x",
+                                                    "file --compile x", "file --comp x", "file --co x", "tail --f x", "tail --fol x", "rg --pr sh x", "find . -fprint x",
+                                                    "find . -exec rm {} +", "find . -okdir rm {} ;", "git log --output=x", "git log --outp=x", "git diff --ext-diff",
+                                                    "git show --textconv", "ls --unknown", "sort -o x y", "cat --anything x", "grep --devices=x y", "ls -", "ls --",
+                                                    "ls " + "x" * MAX_COMMAND, "git status -uno --output=x")
                                                     if read_only_head(c)]
     bad += [f"read_only_head refuses {c!r}" for c in ("pwd", "git status", "git branch", "git branch -a", "cd a && ls -la | wc -l", "find . -name x", "git log --oneline")
                                                      if not read_only_head(c)]
-    bad += [f"read_only_head refuses {c!r}" for c in ("tail -n 5 x", "rg foo src", "file x", "grep -rn foo .") if not read_only_head(c)]
+    bad += [f"read_only_head refuses {c!r}" for c in ("tail -n 5 x", "rg foo src", "file x", "grep -rn foo .", "ls -la --color=auto", "head -20 x", "tail -n +3 x",
+                                                     "file -b --mime-type x", "rg -n -g *.py foo", "grep -A3 -rn foo .", "find . -type f -name *.py -maxdepth 2",
+                                                     "git log --oneline -5", "git diff --stat HEAD~1", "git show --stat HEAD", "du -sh .", "wc -l x", "stat -c %s x")
+            if not read_only_head(c)]
+    bad += [f"bash_head({c!r}) is {bash_head(c)!r}, wanted {want!r}" for c, want in (("A=1 B=2 git status", "git status"), ("cd x && ls -la", "ls -la"),
+            ("ls", "ls"), ("A=1", ""), ("printf \x1b[31m", ""), ("", ""), ("a=1 " * (MAX_COMMAND // 4) + "ls", ""), ("a=1 " * 900 + "ls -la", "ls -la"))
+            if bash_head(c) != want]
+
+    slow = tmp / "slow"                      # long input of every kind an attacker timed: the whole learn stays quick
+    write(slow, "s.jsonl", episode("x", [("Bash", {"command": "a=1 " * 250_000 + "ls"})]) + episode("word " * 200_000, [("Read", {"file_path": str(repo / "auth.py")})])
+          + episode("a/" * 300_000 + " " + "." * 500_000, [("Bash", {"command": ";" * 500_000}), ("Bash", {"command": "ls " + "| wc " * 100_000})]))
+    began = datetime.now().timestamp()
+    got = cli("--store", str(tmp / "slow.json"), "--root", str(repo), "learn", str(slow))
+    bad += [f"learn took {datetime.now().timestamp() - began:.1f} s on 4 MB of long commands and prompts (a loop grows faster than its input): {got.stdout[:60]!r}"] * (
+        datetime.now().timestamp() - began > 20 or not got.stdout.startswith("3 episodes,"))
+
+    # promises of the spec that no case could fail before (each was a planted bug that passed)
+    row = lambda name, inp: {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": name, "input": inp}]}}  # noqa: E731
+    f = str(repo / "billing.py")
+    for name, inp, want in (("Edit", {"file_path": f}, {"billing.py": 3}), ("Write", {"file_path": f}, {"billing.py": 3}),
+                            ("MultiEdit", {"file_path": f}, {"billing.py": 3}), ("NotebookEdit", {"notebook_path": f}, {"billing.py": 3}),
+                            ("Read", {"file_path": f}, {"billing.py": 1}), ("Grep", {"path": f, "pattern": "x"}, {"billing.py": 1}),
+                            ("Glob", {"path": f, "pattern": "*"}, {"billing.py": 1}), ("Grep", {"path": str(repo), "pattern": "x"}, {}),
+                            ("Bash", {"command": "cd x && git status"}, {"$ git status": 1})):
+        got = calls_of(row(name, inp), (repo, repo))
+        bad += [f"calls_of: {name} gave {got[0][1] if got else got}, the spec says {want}"] * (not got or got[0][1] != want)
+    weigh = tmp / "weigh"
+    write(weigh, "w.jsonl", episode("read then edit", [("Read", {"file_path": f}), ("Edit", {"file_path": f}), ("Read", {"file_path": f})])
+          + episode("<local-command-stdout>not a prompt</local-command-stdout>", [("Read", {"file_path": f})]) + episode("no tools at all", []))
+    eps = episodes_of(transcripts_in([weigh]), repo)
+    bad += [f"episodes: {[(e['prompt'][:14], e['targets']) for e in eps]}; wanted 2 episodes, the first with billing.py at 3 (the highest weight, not the sum)"] * (
+        len(eps) != 2 or eps[0]["targets"] != {"billing.py": 3} or eps[1]["targets"] != {})
+    t = Table()
+    for e in eps:
+        t.learn(e)
+    bad += [f"the table counted {t.n} episodes, wanted 2 (one without a target counts too)"] * (t.n != 2)
+    t = Table()                              # idf: a word every episode holds says nothing; the rare word decides
+    for i in range(12):
+        t.learn({"terms": ["common"], "targets": {"always.py": 3}})
+    for i in range(3):
+        t.learn({"terms": ["common", "rare"], "targets": {"seldom.py": 1}})
+    got = [x for _, x in t.ask(["common", "rare"], 3)]
+    bad += [f"a word in every episode outranked a rare one (idf is not applied): {got}"] * (got != ["seldom.py"])
+    t = Table()                              # the floor: a link that is real but weak is not offered
+    for i in range(30):
+        t.learn({"terms": ["shared"], "targets": {}})
+    for i in range(3):
+        t.learn({"terms": ["shared"], "targets": {"weak.py": 1}})
+    bad += [f"a score under the floor was offered: {t.ask(['shared'], 3)}"] * bool(t.ask(["shared"], 3))
+    bad += ["the floor case has no weak link to refuse (the case cannot fail)"] * (not t.ask(["shared"], 3, None, 0.0))
+    t = Table()                              # equal scores: by name, so the answer does not depend on dict order
+    for i in range(3):
+        t.learn({"terms": ["tie"], "targets": {"b.py": 1, "a.py": 1, "c.py": 1, "d.py": 1, "e.py": 1}})
+        t.learn({"terms": ["other"], "targets": {}})
+    bad += [f"equal scores are not ordered by name: {[x for _, x in t.ask(['tie'], 5)]}"] * ([x for _, x in t.ask(["tie"], 5)] != ["a.py", "b.py", "c.py", "d.py", "e.py"])
+    for name in ("a.py", "b.py", "c.py", "d.py", "e.py"):
+        (repo / name).write_text("x = 1\n", encoding="utf-8")
+    (repo / "pkg").mkdir()
+    for i in range(3):                       # a folder, and a command name that carries a terminal escape (a damaged store)
+        t.learn({"terms": ["tie"], "targets": {"pkg": 9, "$ bad\x1b[31m": 9}})
+    save(t, tmp / "tie.json")
+    got = cli("--store", str(tmp / "tie.json"), "--root", str(repo), "ask", "tie").stdout.splitlines()
+    bad += [f"ask without -k printed {len(got)} lines, the spec says 3: {got}"] * (len(got) != 3)
+    got = cli("--store", str(tmp / "tie.json"), "--root", str(repo), "ask", "tie", "-k", "9").stdout
+    bad += [f"ask offered a folder or a name with a control character: {got!r}"] * ("pkg" in got or "bad" in got or got.count("\n") != 5)
+    got = cli("--root", str(repo), "replay", str(weigh)).stdout
+    bad += [f"replay without -k, 2 episodes (1 with a target): {got!r}"] * (
+        "episodes scored: 1 (of 2 with a prompt; 1 touched no file or command)" not in got or "hit@3: 0.000 (0/1)" not in got)
+    victim_dir = tmp / "store-is-a-folder"
+    (victim_dir / "table.json").mkdir(parents=True)
+    got = cli("--store", str(victim_dir / "table.json"), "--root", str(repo), "learn", str(weigh))
+    bad += [f"a store that cannot be written left a temporary file or a traceback: {sorted(x.name for x in victim_dir.iterdir())} {got.stderr[-80:]!r}"] * (
+        got.returncode == 0 or "Traceback" in got.stderr or len(list(victim_dir.iterdir())) != 1)
 
     away = tmp / "away"                      # targets: repo-relative only under the session's cwd, else kept absolute (spec)
     (repo / "sub").mkdir(exist_ok=True)

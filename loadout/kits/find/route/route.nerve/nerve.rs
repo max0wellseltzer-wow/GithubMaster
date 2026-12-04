@@ -14,11 +14,21 @@
 // Why each silent step is sound is written beside it, against reflex.py (route.reflex) as of 2026-12-04:
 //   reply(): not UserPromptSubmit -> None | folder gone -> None | load_table (refusals go to stderr) |
 //            "claude:" -> None | squash(prompt) in a row's say -> block | starts with "/" -> None |
-//            toll(): marker file -> unlink (and maybe None) | the last main-chain assistant row in the last 256 KB of
-//            a regular transcript file: unreadable time or usage -> None; over 60 min old AND over 150,000 prompt
-//            tokens -> block, write marker | else None.
-// LACE_NERVE_TRACE=1 writes `silent` or `defer:<reason>` to stderr (tests only: it changes stderr).
+//            toll(): a marker file -> maybe unlink | the last main-chain assistant row in the last 256 KB of a
+//            regular transcript file: a line that is not JSON and may be that row, or an unreadable time or usage
+//            -> None; over 60 min old AND over 150,000 prompt tokens -> block, write marker | else None.
+// Three rules keep the proof small (each was learned from an attacker, 2026-12-04):
+//   1. This reader accepts LESS than Python's json.loads, never more: what it reads, Python reads the same way;
+//      what it cannot read, Python decides. nerve.py's selftest fuzzes exactly that (the probe build below).
+//   2. The table holds the BYTES of .claude/reflexes.json and is compared byte for byte, not by size and time.
+//      nerve.py writes no table at all when a row's fate depends on anything but those bytes (a refused row, an
+//      ls or python row): with no table every prompt is handed off.
+//   3. A path is used only when pathlib would not rewrite it (no "." part, no doubled or trailing slash).
+// LACE_NERVE_TRACE=1 (exactly 1) writes `silent` or `defer:<reason>` to stderr (tests only: it changes stderr).
+// Not defended: someone who can write in .claude/hooks/ or the git folder (they can replace the hook itself).
 // LACE_NERVE_PYTHON names the interpreter (default: python).
+
+#![cfg_attr(lace_probe, allow(dead_code, unused_imports))]
 
 use std::env;
 use std::fs::{self, File};
@@ -32,6 +42,8 @@ const IDLE_SECONDS: i64 = 60 * 60; // reflex.py IDLE_SECONDS
 const MARGIN: i64 = 120; // silent only when clearly younger than the idle limit; the edge is Python's to judge
 const BIG_PROMPT: u128 = 150_000; // reflex.py BIG_PROMPT
 const MAX_DEPTH: usize = 64;
+const MAX_NUMBER: usize = 300; // Python refuses a whole number of more than 4300 digits; a longer one here: defer
+const MAX_REFLEX_FILE: u64 = 64 * 1024; // nerve.py writes no table for a bigger reflexes.json
 
 // ------------------------------------------------------------------ a strict JSON reader
 // Strict on purpose: everything it accepts, Python's json.loads accepts with the same value. What it rejects
@@ -124,7 +136,7 @@ impl<'a> Reader<'a> {
                 _ => out.push(b),
             }
         }
-        String::from_utf8(out).ok() // the input was checked as UTF-8 before reading
+        String::from_utf8(out).ok() // bytes that are not UTF-8 can only sit inside a string: refused here
     }
 
     fn number(&mut self) -> Option<String> {
@@ -161,6 +173,9 @@ impl<'a> Reader<'a> {
             while matches!(self.s.get(self.i), Some(b'0'..=b'9')) {
                 self.i += 1;
             }
+        }
+        if self.i - start > MAX_NUMBER {
+            return None;
         }
         Some(String::from_utf8_lossy(&self.s[start..self.i]).into_owned())
     }
@@ -233,7 +248,6 @@ impl<'a> Reader<'a> {
 }
 
 fn parse(bytes: &[u8]) -> Option<J> {
-    std::str::from_utf8(bytes).ok()?;
     let mut r = Reader { s: bytes, i: 0 };
     let v = r.value(0)?;
     r.ws();
@@ -296,9 +310,8 @@ fn squash(text: &str) -> String {
 
 struct Table {
     top: String,
-    marker: String,
-    reflexes: Option<(u64, u128)>, // size and modification time (ns) of .claude/reflexes.json; None: it was absent
-    refused: u64,
+    markers: Vec<String>,
+    reflexes: Option<Vec<u8>>, // the bytes of .claude/reflexes.json when the table was written; None: it could not be read
     phrases: Vec<String>,
 }
 
@@ -306,13 +319,21 @@ fn here() -> Option<PathBuf> {
     env::current_exe().ok()?.parent().map(Path::to_path_buf)
 }
 
+fn unhex(text: &str) -> Option<Vec<u8>> {
+    let b = text.as_bytes();
+    if b.len() % 2 != 0 {
+        return None;
+    }
+    b.chunks(2).map(|p| Some(((p[0] as char).to_digit(16)? * 16 + (p[1] as char).to_digit(16)?) as u8)).collect()
+}
+
 fn read_nerve_table(dir: &Path) -> Option<Table> {
     let text = fs::read_to_string(dir.join("lace-nerve.tab")).ok()?;
     let mut lines = text.split('\n');
-    if lines.next()? != "lace-nerve 1" {
+    if lines.next()? != "lace-nerve 2" {
         return None;
     }
-    let (mut top, mut marker, mut reflexes, mut refused, mut phrases, mut seen_table) = (None, None, None, None, Vec::new(), false);
+    let (mut top, mut markers, mut reflexes, mut phrases, mut seen_table) = (None, Vec::new(), None, Vec::new(), false);
     for line in lines {
         if line.is_empty() {
             continue;
@@ -320,28 +341,45 @@ fn read_nerve_table(dir: &Path) -> Option<Table> {
         let (kind, rest) = line.split_once('\t')?;
         match kind {
             "top" => top = Some(rest.to_string()),
-            "marker" => marker = Some(rest.to_string()),
+            "marker" => markers.push(rest.to_string()),
             "table" => {
                 seen_table = true;
                 if rest != "absent" {
-                    let (size, mtime) = rest.split_once('\t')?;
-                    reflexes = Some((size.parse().ok()?, mtime.parse().ok()?));
+                    reflexes = Some(unhex(rest.strip_prefix("hex\t")?)?);
                 }
             }
-            "refused" => refused = Some(rest.parse().ok()?),
             "phrase" => phrases.push(rest.to_string()),
             _ => return None,
         }
     }
-    if !seen_table {
+    if !seen_table || markers.is_empty() {
         return None;
     }
-    Some(Table { top: top?, marker: marker?, reflexes, refused: refused?, phrases })
+    Some(Table { top: top?, markers, reflexes, phrases })
 }
 
-fn stat_ns(path: &Path) -> Option<(u64, u128)> {
-    let meta = fs::metadata(path).ok()?;
-    Some((meta.len(), meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_nanos()))
+/// The file's bytes as reflex.load_table would get them, or None when it cannot be read (Python: no reflexes).
+fn reflex_bytes(path: &Path) -> Result<Option<Vec<u8>>, &'static str> {
+    match File::open(path) {
+        Err(_) => Ok(None),
+        Ok(file) => {
+            let mut data = Vec::new();
+            match file.take(MAX_REFLEX_FILE + 1).read_to_end(&mut data) {
+                Ok(_) if data.len() as u64 <= MAX_REFLEX_FILE => Ok(Some(data)),
+                Ok(_) => Err("reflex-file-big"),
+                Err(_) => Ok(None), // a folder, an unreadable file: read_text raises OSError too
+            }
+        }
+    }
+}
+
+/// pathlib keeps this path as written: nothing to drop or fold. Any other path is Python's to read.
+fn plain_path(path: &str) -> bool {
+    if path.contains('\\') || path.contains('\0') {
+        return false;
+    }
+    let body = path.strip_prefix('/').unwrap_or(path);
+    !body.is_empty() && body.split('/').all(|part| !part.is_empty() && part != ".")
 }
 
 // ------------------------------------------------------------------ the idle toll: can it fire?
@@ -394,15 +432,16 @@ fn canonical_time(t: &str) -> Option<i64> {
 
 /// Ok: reflex.toll would return None and touch no file. Err: Python must look.
 fn toll_cannot_fire(ev: &J, table: &Table) -> Result<(), &'static str> {
-    if fs::symlink_metadata(&table.marker).is_ok() {
-        return Err("marker"); // toll() unlinks it: a change of state, Python's to make
+    if table.markers.iter().any(|m| fs::symlink_metadata(m).is_ok()) {
+        return Err("marker"); // toll() may unlink it: a change of state, Python's to make. The table lists both places
+                              // a marker can be: the git folder, and .claude/ for when git cannot name its folder
     }
     let path = text_field(ev, "transcript_path")?;
     if path.is_empty() {
-        return Ok(()); // Path("") is the folder ".": open() fails, last_assistant returns None
+        return Ok(()); // Path("") is the folder ".": not a file, last_assistant returns None
     }
-    if path.ends_with('/') || path.ends_with('\\') {
-        return Err("transcript-slash"); // pathlib drops a trailing slash, the system does not
+    if !plain_path(path) {
+        return Err("transcript-path"); // pathlib would read another spelling of it than the system does
     }
     match fs::metadata(path) {
         Ok(meta) if meta.is_file() => {}
@@ -499,11 +538,11 @@ fn decide(input: &[u8]) -> Result<(), &'static str> {
     if fs::symlink_metadata(Path::new(&table.top).join(".git")).is_err() {
         return Err("no-git");
     }
-    if stat_ns(&Path::new(&table.top).join(".claude").join("reflexes.json")) != table.reflexes {
-        return Err("stale");
+    if !plain_path(&table.top) {
+        return Err("top-path");
     }
-    if table.refused > 0 {
-        return Err("refused-rows"); // each refusal is a stderr line on every prompt, and a refused row can turn good
+    if reflex_bytes(&Path::new(&table.top).join(".claude").join("reflexes.json"))? != table.reflexes {
+        return Err("stale"); // byte for byte: every row of this table was judged from exactly these bytes
     }
     let prompt = text_field(&ev, "prompt")?;
     if !prompt.is_ascii() {
@@ -539,6 +578,93 @@ fn defer(input: &[u8]) -> ! {
     exit(child.wait().ok().and_then(|s| s.code()).unwrap_or(0))
 }
 
+// ------------------------------------------------------------------ the probe (tests only, built with --cfg lace_probe)
+// One answer line per input line; the first byte picks the question. nerve.py's selftest feeds it thousands of
+// damaged lines and checks rule 1: whatever this program reads, Python reads the same.
+//   J<bytes>          the JSON reader: `-` or the value written back as JSON (lists as [], the last of a twice-written key)
+//   S<JSON string>    squash(): `-` (not ASCII, not a string) or the result as a JSON string
+//   T<JSON string>    canonical_time(): `-` or the seconds
+//   P<JSON string>    plain_path(): 1 or 0
+
+#[cfg(lace_probe)]
+fn quote(text: &str, out: &mut String) {
+    out.push('"');
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            ' '..='~' => out.push(c),
+            _ => {
+                let mut units = [0u16; 2];
+                for u in c.encode_utf16(&mut units) {
+                    out.push_str(&format!("\\u{:04x}", u));
+                }
+            }
+        }
+    }
+    out.push('"');
+}
+
+#[cfg(lace_probe)]
+fn show(v: &J, out: &mut String) {
+    match v {
+        J::Null => out.push_str("null"),
+        J::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+        J::Num(n) => out.push_str(n),
+        J::Str(s) => quote(s, out),
+        J::Arr => out.push_str("[]"),
+        J::Obj(pairs) => {
+            out.push('{');
+            let mut first = true;
+            for (n, (k, val)) in pairs.iter().enumerate() {
+                if pairs[n + 1..].iter().any(|(later, _)| later == k) {
+                    continue;
+                }
+                if !first {
+                    out.push(',');
+                }
+                first = false;
+                quote(k, out);
+                out.push(':');
+                show(val, out);
+            }
+            out.push('}');
+        }
+    }
+}
+
+#[cfg(lace_probe)]
+fn main() {
+    let mut input = Vec::new();
+    let _ = io::stdin().read_to_end(&mut input);
+    let mut out = String::new();
+    for line in input.split(|b| *b == b'\n') {
+        if line.is_empty() {
+            continue;
+        }
+        let text = match parse(&line[1..]) {
+            Some(J::Str(s)) => Some(s),
+            _ => None,
+        };
+        match (line[0], text) {
+            (b'J', _) => match parse(&line[1..]) {
+                Some(v) => show(&v, &mut out),
+                None => out.push('-'),
+            },
+            (b'S', Some(t)) if t.is_ascii() => quote(&squash(&t), &mut out),
+            (b'T', Some(t)) => match canonical_time(&t) {
+                Some(secs) => out.push_str(&secs.to_string()),
+                None => out.push('-'),
+            },
+            (b'P', Some(t)) => out.push(if plain_path(&t) { '1' } else { '0' }),
+            _ => out.push('-'),
+        }
+        out.push('\n');
+    }
+    let _ = io::stdout().write_all(out.as_bytes());
+}
+
+#[cfg(not(lace_probe))]
 fn main() {
     let mut input = Vec::new();
     if io::stdin().read_to_end(&mut input).is_err() {
@@ -546,7 +672,7 @@ fn main() {
     }
     std::panic::set_hook(Box::new(|_| {}));
     let verdict = std::panic::catch_unwind(|| decide(&input)).unwrap_or(Err("panic"));
-    let trace = env::var_os("LACE_NERVE_TRACE").is_some();
+    let trace = env::var_os("LACE_NERVE_TRACE").is_some_and(|v| v == "1");
     match verdict {
         Ok(()) => {
             if trace {
