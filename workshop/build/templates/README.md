@@ -12,4 +12,5 @@ Do not copy these by hand: run makeGHM.py, which also refuses a taken name and p
 | `preset.json.tmpl` | `loadout/presets/experiments/<family>/<name>.json` | `makeGHM.py preset` |
 | `MAP.md.tmpl` | `workshop/vaults/wayfinder/<slug>/MAP.md` | `makeGHM.py map` |
 | `ticket.md.tmpl` | `workshop/vaults/wayfinder/<map>/NN-<slug>.md` | `makeGHM.py ticket` |
+| `workflow.js.tmpl` | `.claude/workflows/<name>.js`: a workflow script that fails `flowGHM.py check` until filled in | `makeGHM.py flow` |
 | `brief.md.tmpl` | a ticket of type brief: a whole assignment for another session | `makeGHM.py ticket ... --type brief` |
