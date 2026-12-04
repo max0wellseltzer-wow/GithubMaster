@@ -170,12 +170,19 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    was given (a name was tested whole and then cut at its \`+option\`: \`..+x\` looked up \`..\`). (b) Write and read:
    a piece writes only what its own reader takes (settings written with an indent grew past the reader's bound, and
    every later install refused the file; ask at read time whether it will fit when written back, before the first
-   write). (c) Floor and floor: two programs that read the same bytes take the same SET of inputs, said as a
+   write), counted in the reader's unit: the bytes of the file as THIS system writes it (a bound counted in
+   characters let 4,208 bytes through a bound of 4,096 on Windows, where a line end is two bytes). (c) Floor and floor: two programs that read the same bytes take the same SET of inputs, said as a
    grammar and a decoding, not as whatever each loop happens to accept (the native reader took \`01\` and \`1.\` as
    numbers and refused the not-a-number word that json.loads reads; bytes that are not UTF-8 are no event on either floor).
    (d) Here and there: a command whose meaning changes with the place it runs in is run only where it means what
    the allow list judged (\`git diff --stat a b\` compares two FILES, links followed, where git has no repository:
-   a git row runs only inside one).`
+   a git row runs only inside one). (e) One file, one writer: two pieces never write one file under two rules (one
+   appended to a ledger without a bound, the other rewrote the same file to its newest 1,000 lines: each would
+   have cut or silenced the other). And a piece is run once with the pieces it ships beside, on real input, before
+   it is called done: that run, not an attack on one piece alone, found this and a card line that was only noise.
+   (f) A rule that looks for a word looks for it where the thing it guards against can stand, by the grammar of
+   whoever reads it (the word worktree anywhere in a git config switched the native layer off for every checkout
+   whose remote url or branch name held it; git reads a KEY of that name, and the key's grammar is the rule).`
 
 const CENSUS = {
   type: 'object',

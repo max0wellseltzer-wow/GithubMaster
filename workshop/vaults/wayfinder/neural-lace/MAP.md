@@ -45,3 +45,6 @@ A lower layer never answers in place of a higher one (ticket 07's one rule).
 ## Decisions so far
 
 - [05-hidden-helpers](05-hidden-helpers.md): usageGHM.py now counts workflow helpers (agent-*.jsonl at any depth); benchGHM already did through budget.bill
+- [01-synapse](01-synapse.md): Built: index.synapse names the files a prompt will touch (replay hit@3 0.867, de-biased 0.656, one machine); held two attack lenses in round 8.
+- [02-reflex](02-reflex.md): Built: route.reflex answers an exact read-only phrase with a command's output and no model request; held two attack lenses in round 8.
+- [03-focus](03-focus.md): Built and holds, but no saving shown: replayed cards were right 9 of 18 times and came with 0 searches saved; the paid bench arm waits.

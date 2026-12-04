@@ -1,5 +1,5 @@
 type: spec
-status: open
+status: closed 2026-12-04
 blocked-by: 1
 
 ## Question
@@ -32,3 +32,30 @@ starts there and does not search. No code runs at prompt time today (grounding n
 - Selftest (must be able to FAIL): with a learned made-up table, a matching prompt yields a card naming the right
   file and under 600 characters; an unrelated prompt yields no output at all; a missing or broken table yields no
   output and no error; the ledger line is written.
+
+## Resolution
+
+Built, and it holds; the saving the Question asks about is NOT shown. `route.focus` is in
+`loadout/kits/find/route/route.focus/` (`route_focus.py`, `install.py`; made by lace-loom run 2, 5 agents, 327,152
+tokens; a fresh attacker found nothing blocking).
+
+- First number (replay of the cards it would have shown), 2026-12-04, cloud container, this machine's 109 transcripts,
+  learning only from earlier episodes (`workshop/vaults/sources/research/2026-12-04_neural-lace/card_replay.py`): a card
+  in 18 of the 80 episodes that touched a file; 9 of those 18 named a file the episode then touched (0.500); and in
+  those 9 episodes 0 search calls were made before the named file was touched. So on this data a right card would have
+  removed no search at all. Ticket 01's 0.867 was carried by command targets, which a card does not name.
+- What that number is NOT: one machine, mostly one long session and its helpers (told which files to open), so the
+  episodes are not independent and searching was rare to begin with. Max's PC may differ; the script runs there free.
+- Second number (a bench arm with and without the piece, every run RIGHT): not run. It is paid and it is Max's gate.
+  With the replay above, the advice is not to pay for it until a replay on real sessions shows searches before hits.
+- Differences from the Spec, each from evidence: (1) no card on SubagentStart: the hooks reference lists what that
+  event carries (`agent_id`, `agent_type`) and no prompt, so only UserPromptSubmit is wired (a helper's prompt is
+  readable in PreToolUse on the Agent tool; that would be another piece). (2) The card names no command: in the first
+  end-to-end run both cards carried a habit command (`timeout 590`, `date`). (3) Cards are counted in their own file,
+  `lace-cards.jsonl`, not in route.reflex's `lace-ledger.jsonl`: that one is appended without a bound, this one is
+  rewritten to its newest 1,000 lines, and each rule would have broken the other's file. (4) The script is
+  `route_focus.py` (the name `makeGHM.py piece` gives; no two hook files in the repo share a name).
+- Cost: about 100 ms of Python per prompt (0 tokens when silent; a card is at most 600 characters). It is in the
+  preset `lace-one` (an experiment, `loadout/presets/experiments/drafts/lace-one.json`) and in no default.
+- Planted bugs: 188 of 197 noticed; the 9 left are equivalent (a `False` for a `None` the caller reads the same way,
+  and import-order lines with one possible source each, as the file says).
