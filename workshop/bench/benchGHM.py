@@ -607,6 +607,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench --exam grade checks", checks_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))
     out.append(("bench --hindsight", hindsight_selftest()))
+    out.append(("no piece makes a repo that is no folder", stray_selftest()))
     out.append(("bench --odds", odds_selftest()))
     out.append(("bench --refs", refs_selftest()))
     out.append(("bench --armer", armer_selftest()))
@@ -2269,6 +2270,21 @@ def odds(rows: list[dict] | None = None) -> list[str]:
         lines.append(f"| {' + '.join(name.split('~')[1:])} | {name.split('~')[0]} | {strata} | {with_} / {without} | {size:+.0%} | "
                      f"{p_value:.4f} | {right_with} / {right_without} | {call} |")
     return lines
+
+
+def stray_selftest() -> bool:
+    """Every piece's install.py, run with `--help` and with a path that is no folder, each from an empty folder: none
+    may leave anything behind. 2026-12-04: tools.lean's `install.py --help` made ./--help/.claude/settings.json, and 58
+    other pieces copied their files into the folder a mistyped path named."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    scripts = [G / piece / "install.py" for piece in APPLY.installable()]
+    with ThreadPoolExecutor(8) as pool:
+        found = list(pool.map(lambda script: APPLY.settings_merge.unmade_repo(script, usage=False), scripts))
+    for script, bad in zip(scripts, found):
+        for line in bad:
+            print(f"{script.parent.relative_to(G).as_posix()}: {line}", file=sys.stderr, flush=True)
+    return bool(scripts) and not any(found)
 
 
 def odds_selftest() -> bool:

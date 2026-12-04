@@ -42,7 +42,7 @@ Give the narrowest command that shows the failure (one test, not the suite): it 
 
 
 def install(repo: Path) -> None:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / FOLDER
     dest.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "first_bad.py", dest / "first_bad.py")

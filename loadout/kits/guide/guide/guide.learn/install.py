@@ -26,6 +26,9 @@ import shutil
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents if p.name == "loadout")))
+import settings_merge  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
 PAGE = HERE / "SKILL.md"
 LIMIT = 2600      # bytes: read whole each time /learn is typed
@@ -70,6 +73,4 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    print(f"guide.learn installed: {install(Path(sys.argv[1]))} (type /learn)")
+    print(f"guide.learn installed: {install(settings_merge.repo_arg(sys.argv[1:], __doc__, flags=()))} (type /learn)")   # a flag or no folder: refused, nothing written

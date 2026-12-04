@@ -36,7 +36,7 @@ ARCHIVES = ["archived/", "archive/", "90-archive/"]
 
 
 def install(repo: Path, build: bool = True) -> None:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     (repo / ".claude" / "hooks").mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "graph_serve.py", repo / ".claude" / "hooks" / "graph_serve.py")
     settings_merge.mcp_server(repo, "graphify", SERVER)
