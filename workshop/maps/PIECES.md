@@ -55,42 +55,78 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/graphify/graphify.cloud` | graphify.cloud: graphify's MCP server (query_graph, get_neighbors, ...) working on Linux and in cloud sessions. |  |  |
 | `kits/find/graphify/graphify.nomcp` | Keep graphify's code graph and the hooks that keep it true, but take its MCP server out of a repo's sessions. |  |  |
 | `kits/find/gravity/gravity.fanin` | Install gravity_fanin.py: ranks code files by how many other files import them. | not benched yet: run the full bench |  |
+| `kits/find/index/index.alias` | index.alias: card 197. | not benched yet: run the full bench |  |
 | `kits/find/index/index.bits` | index.bits: rerank a shortlist of chunks by the popcount distance between bit codes hashed from words and trigrams. | not benched yet: run the full bench |  |
 | `kits/find/index/index.bloom` | Count how much of what tools give a session it was already given: a Bloom filter of the lines, no copy kept. |  | toolbox |
 | `kits/find/index/index.bm25` | index.bm25: ranks the sections of the markdown notes by BM25 for a query, where index.words lists them unranked. | not benched yet: run the full bench |  |
+| `kits/find/index/index.cascade` | index.cascade: copies index_cascade.py and hookkit.py to <repo>/.claude/hooks/, where it runs as a plain script. | not benched yet: run the full bench |  |
 | `kits/find/index/index.changed` | index.changed: Answers whether a file or a tree is unchanged since it was last digested, from a table of content hashes kept across sessions. | not benched yet: run the full bench |  |
 | `kits/find/index/index.chunk` | Store a text once by content: cuts chosen by the content, each chunk kept once under its hash, a text as a list. |  | toolbox |
 | `kits/find/index/index.chunks` | index.chunks: Content-defined chunk store: each chunk kept once by SHA-256 under scratch/chunks/; put, get, has. | not benched yet: run the full bench |  |
 | `kits/find/index/index.cold` | Folders no commit has touched in a year, kept out of a session's Glob and Grep through ripgrep's own .ignore. |  |  |
 | `kits/find/index/index.count` | Count a text's real tokens, as the model's own side counts them; estimate only with a fit whose error is known. |  | meters |
 | `kits/find/index/index.defs` | A map of the definitions most referred to, cut to a token budget: what code is used most, found by code, no model. | dupes.graph | toolbox |
+| `kits/find/index/index.delta` | index.delta: copies index_delta.py and hookkit.py to <repo>/.claude/hooks/, where it runs as a plain script. | not benched yet: run the full bench |  |
+| `kits/find/index/index.fence` | index.fence: installs index_fence.py as a PreToolUse (Bash) hook, with hookkit beside it. | not benched yet: run the full bench |  |
 | `kits/find/index/index.finder` | index.finder: One finder over tools, skills, pieces and memory sections, one ranking, with one line at start. | not benched yet: run the full bench |  |
 | `kits/find/index/index.fuzzy` | index.fuzzy: the 3 known names nearest a misspelt word, by edit distance of 2 or less. | not benched yet: run the full bench |  |
 | `kits/find/index/index.hash` | Say which files changed since a named job last digested them, from content hashes kept in one file, with no model. |  | toolbox |
+| `kits/find/index/index.inverted` | index.inverted: copies index_inverted.py and hookkit.py to <repo>/.claude/hooks/, where it runs as a plain script. | not benched yet: run the full bench |  |
+| `kits/find/index/index.lookup` | index.lookup: installs index_lookup.py as a PostToolUse (Grep) hook, with hookkit beside it. | not benched yet: run the full bench |  |
+| `kits/find/index/index.merge` | index.merge: card 200. | not benched yet: run the full bench |  |
+| `kits/find/index/index.minhash` | index.minhash: copies index_minhash.py and hookkit.py to <repo>/.claude/hooks/, where it runs as a plain script. | not benched yet: run the full bench |  |
 | `kits/find/index/index.prefix` | index.prefix: lists up to 8 known names that start with the letters typed, by binary search over a sorted names file. | not benched yet: run the full bench |  |
+| `kits/find/index/index.rank` | index.rank: copies index_rank.py and hookkit.py to <repo>/.claude/hooks/, where it runs as a plain script. | not benched yet: run the full bench |  |
 | `kits/find/index/index.ring` | index.ring: a hash ring that puts each key in one shard file, so adding a shard moves about 1/n of the keys, not all. | not benched yet: run the full bench |  |
+| `kits/find/index/index.seal` | index.seal: installs index_seal.py as a SessionStart hook, with hookkit beside it. | not benched yet: run the full bench |  |
 | `kits/find/index/index.sections` | index.sections: Pages the best-matching section of memory into a prompt, from an index of headings built by code. | not benched yet: run the full bench |  |
 | `kits/find/index/index.sessions` | Where did a past session see that line? A trigram index over kept transcripts, found exactly (ticket 19, card 39). | not benched yet: run the full bench |  |
 | `kits/find/index/index.shard` | index.shard: a trigram index split by top-level folder, so a one-file edit rebuilds one shard, not the whole index. | not benched yet: run the full bench |  |
+| `kits/find/index/index.size` | index.size: card 199. | not benched yet: run the full bench |  |
 | `kits/find/index/index.stale` | index.stale: names the notes an index misses, and the index lines that point at nothing. | not benched yet: run the full bench |  |
+| `kits/find/index/index.stem` | index.stem: copies index_stem.py and hookkit.py to <repo>/.claude/hooks/, where it runs as a plain script. | not benched yet: run the full bench |  |
 | `kits/find/index/index.sugram` | index.sugram: Notes kept terse on disk with the search index holding their expansion. | not benched yet: run the full bench |  |
+| `kits/find/index/index.tombstone` | index.tombstone: copies index_tombstone.py and hookkit.py to <repo>/.claude/hooks/, where it runs as a plain script. | not benched yet: run the full bench |  |
 | `kits/find/index/index.trigram` | A trigram index of the workspace: "which files hold this word" answered as a few path lines from one SQLite file, instead of a Grep over the tree whose matching lines all enter the context. |  | toolbox |
+| `kits/find/index/index.vocab` | index.vocab: card 198. | not benched yet: run the full bench |  |
 | `kits/find/index/index.words` | index.words: Chunk names drawn from a word list whose words are far apart in spelling. | not benched yet: run the full bench |  |
 | `kits/find/orphans/orphans.unref` | Install orphans_unref.py: lists tracked code and notes that no other tracked file names. | not benched yet: run the full bench |  |
+| `kits/find/reads/reads.budget` | reads.budget: wires reads_budget.py as a PreToolUse hook on Read, with hookkit and reads.outline's outline beside it. | not benched yet: run the full bench |  |
 | `kits/find/reads/reads.fence` | Deny reads of what no session should spend context on: virtual environments, installed packages, caches, minified bundles and git's object store. |  |  |
 | `kits/find/reads/reads.once` | A file read again, unchanged, in the same context: one line instead of the whole file. |  |  |
 | `kits/find/reads/reads.outline` | A whole read of a big file (over 400 lines) is answered with its outline and line ranges; reads with an offset or limit pass. |  |  |
 | `kits/find/reads/reads.search` | A Glob or Grep asked again, with the same answer, in the same context: one line instead of the list. |  |  |
+| `kits/find/reads/reads.since` | reads.since: wires reads_since.py as a PreToolUse hook on Read, with hookkit beside it. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.absent` | Negative space: what sessions searched for here and did not find, told to the next one at its start. |  | top5 |
+| `kits/find/recall/recall.aftershock` | recall.aftershock: card 202. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.again` | Asked before: a session whose first prompt an earlier session here already answered is handed that answer. |  |  |
+| `kits/find/recall/recall.antigen` | recall.antigen: card 201. | not benched yet: run the full bench |  |
+| `kits/find/recall/recall.blindspot` | recall.blindspot: card 203. | not benched yet: run the full bench |  |
+| `kits/find/recall/recall.budgetcut` | recall.budgetcut: copies budgetcut.py to .claude/hooks/, where a session or a person can run it. | not benched yet: run the full bench |  |
+| `kits/find/recall/recall.cited` | recall.cited: At each stop, records which notes read this session the final reply cited. | not benched yet: run the full bench |  |
+| `kits/find/recall/recall.contradict` | recall.contradict: copies contradict.py to <repo>/.claude/hooks/ so it can be run from there. | not benched yet: run the full bench |  |
+| `kits/find/recall/recall.diffnote` | recall.diffnote: At session start, prints the memory changelog rows added since the last look. | not benched yet: run the full bench |  |
+| `kits/find/recall/recall.dupe` | recall.dupe: copies dupe.py to <repo>/.claude/hooks/ so it can be run from there. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.edges` | recall.edges: Orders a packed bundle with the best passages first and last, the single best at both ends. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.exam` | recall.exam: Prints WIN, LOSS or TIE for two recall arms from the bench's --paired (card 005). | not benched yet: run the full bench |  |
+| `kits/find/recall/recall.expiry` | recall.expiry: At session start, names the notes whose until date or commit has passed. | not benched yet: run the full bench |  |
+| `kits/find/recall/recall.firstturn` | recall.firstturn: At session start, the notes that match this branch and its changed files. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.focus` | Each prompt gets the few memory passages that match it, verbatim, added after it: a small context built per question, so the memory is never read whole and the answer is in front of the session before it searches. |  |  |
+| `kits/find/recall/recall.halflife` | recall.halflife: card 205. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.ledger` | After a compaction or a /clear, tell the session which files it already read and edited, so it does not pay to learn them again. |  |  |
+| `kits/find/recall/recall.leitner` | recall.leitner: wires recall_leitner.py as a PostToolUse hook on every tool call, with hookkit beside it. | not benched yet: run the full bench |  |
+| `kits/find/recall/recall.orphan` | recall.orphan: copies orphan.py to <repo>/.claude/hooks/ so it can be run from there. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.pack` | recall.pack: Packs the best 1,500 tokens for a question from ranked passages: drops repeats, fills the budget, prints the bundle. | not benched yet: run the full bench |  |
+| `kits/find/recall/recall.palimpsest` | recall.palimpsest: copies palimpsest.py to .claude/hooks/, where a session or a person can run it. | not benched yet: run the full bench |  |
+| `kits/find/recall/recall.pathcheck` | recall.pathcheck: copies pathcheck.py to <repo>/.claude/hooks/ so it can be run from there. | not benched yet: run the full bench |  |
+| `kits/find/recall/recall.pinned` | recall.pinned: Before a compaction, the top pinned note lines go into the summary. | not benched yet: run the full bench |  |
+| `kits/find/recall/recall.recency` | recall.recency: card 204. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.seen` | recall.seen: seen.py searches this session's chunk store and prints the chunk and the turn it entered. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.situate` | recall.focus with situated sections: each section is ranked with the line that says where it sits (its path, the heading chain above it, the def or class it is in), and is added under that line, so a passage that never names its own topic is still found by the words of its file and headings. |  |  |
+| `kits/find/recall/recall.stale` | recall.stale: copies stale.py to <repo>/.claude/hooks/ so it can be run from there. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.sugram` | recall.focus over notes kept short: a section is ranked with the definitions of the coined terms it uses written after it, so a question that describes an idea in plain words finds the note that only names it; the passage added to the session stays as short as it was written. |  |  |
+| `kits/find/recall/recall.symbolcheck` | recall.symbolcheck: copies symbolcheck.py to .claude/hooks/, where a session or a person can run it. | not benched yet: run the full bench |  |
+| `kits/find/recall/recall.testcopy` | recall.testcopy: card 206. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.walk` | recall.walk: a Personalized PageRank walk over graphify's graph from the nodes a question names. | not benched yet: run the full bench |  |
 | `kits/find/recent/recent.files` | Install recent_files.py: a new session is shown the files touched last, and how long ago. | not benched yet: run the full bench | plain |
 | `kits/find/route/route.allowance` | A helper's allowance: every subagent is told how short its reply must be and when to stop, and every subagent that ends leaves one line. |  | toolbox |
@@ -174,6 +210,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/cache/cache.twins` | cache.twins: finds a paragraph that appears twice in the start files, by hash. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.unused` | cache.unused: Lists start-file sections whose heading words never appear in the last N session transcripts. | not benched yet: run the full bench |  |
 | `kits/limit/deny/deny.base` | Deny rules for what cannot be taken back: secrets read into the transcript, rewritten or deleted GitHub history, thrown-away uncommitted work. |  | knowing, lean, max, project, recall, swarm, talk |
+| `kits/limit/deny/deny.priced` | deny.priced: copies priced.py to .claude/hooks/, where a person runs it over a repo's transcripts. | not benched yet: run the full bench |  |
 | `kits/limit/deny/deny.tools` | Deny the tools a coding repo never calls, so their schemas leave every request of every session. |  |  |
 | `kits/limit/dry/dry.switch` | Install dry mode (dry_switch.py): a read-only switch for the checkout, flipped by a file, ended by the owner. | not benched yet: run the full bench |  |
 | `kits/limit/goal/goal.line` | Give each session one goal, said once when it is set and again after a compaction, never on every prompt. |  | full, knowing, max, rhythm |
@@ -215,6 +252,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/tools/tools.connectors` | Keep the connectors a repo never calls out of its sessions: their tool lists stop riding along in every request. |  | top5 |
 | `kits/limit/tools/tools.core` | Leave a repo's sessions only the core tools: every other built-in tool is denied, so its definition stops riding along in every request. |  |  |
 | `kits/limit/tools/tools.lean` | Take out of a repo's sessions the built-in tools long coding work never calls, so their definitions stop riding along in every request. |  |  |
+| `kits/limit/tools/tools.subset` | tools.subset: wires tools_subset.py as a SubagentStart hook, with hookkit beside it. | not benched yet: run the full bench |  |
 | `kits/limit/tools/tools.unused` | Deny the tools this repo's own sessions are offered and never call: the list comes from its transcripts, not from a fixed list. |  | top5 |
 | `kits/limit/wip/wip.cap` | Install the work-in-progress cap (wip_cap.py): too many uncommitted files, no new file is touched. | not benched yet: run the full bench |  |
 | `kits/mirror/mirror/mirror.agents` | Other agents (Codex, Cursor, Gemini) get the rules this workspace's Claude follows, as a block for AGENTS.md. | not benched yet: run the full bench |  |
@@ -283,6 +321,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/shrink/json/json.skeleton` | A big JSON output reaches the session as its skeleton: the keys, the types, the lengths. | not benched yet: run the full bench |  |
 | `kits/shrink/rtk/rtk.base` | Give a repo RTK: shell commands are rewritten to their `rtk` form, so their output reaches the session filtered and shorter (`rtk gain` shows what was saved). |  | full, knowing, lean, max, recall, swarm, talk |
 | `kits/shrink/trace/trace.frames` | A Python traceback reaches the session with its own frames whole and the library frames counted. | not benched yet: run the full bench |  |
+| `kits/shrink/trim/trim.agebin` | trim.agebin: wires trim_agebin.py as a PostToolUse hook (Bash, Read, Grep) and a UserPromptSubmit hook (turn count). | not benched yet: run the full bench |  |
 | `kits/shrink/trim/trim.blob` | Lines no one reads (minified code, base64, hex, one-line JSON) reach the session as tags and one path. |  |  |
 | `kits/shrink/trim/trim.bloom` | trim.bloom: A Bloom filter over every tool output's chunks says when the same content was already shown. | not benched yet: run the full bench |  |
 | `kits/shrink/trim/trim.checkline` | A check line for compressed notes: code takes four facts from a note and a later reader can take them again. |  | toolbox |
@@ -290,6 +329,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/shrink/trim/trim.diff` | A file read again after it changed re-enters the session as its diff, not whole. |  |  |
 | `kits/shrink/trim/trim.echo` | A shell output that only echoes the session's own command, or a file it just wrote, gives it one line. |  |  |
 | `kits/shrink/trim/trim.install` | A package install that worked gives the session one line and its warnings, not pages of progress. |  |  |
+| `kits/shrink/trim/trim.noisefloor` | trim.noisefloor: copies noisefloor.py and trim.quiet's trim_quiet.py to .claude/hooks/, where a person runs the check. | not benched yet: run the full bench |  |
 | `kits/shrink/trim/trim.novel` | Only the news: a shell output whose lines are almost all already in the context gives the session its new lines. |  |  |
 | `kits/shrink/trim/trim.paths` | Every path under the session's working folder shown relative to it, in shell, Glob and Grep output. |  |  |
 | `kits/shrink/trim/trim.pointer` | Keep a long shell output out of the session: head, tail and a path instead of the whole text. |  | full, knowing, max, recall, savers, swarm |

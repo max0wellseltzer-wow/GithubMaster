@@ -358,7 +358,7 @@
    "x": 1180,
    "y": -60,
    "width": 340,
-   "height": 30210
+   "height": 33810
   },
   {
    "id": "kits/find/coupling/coupling.git",
@@ -478,11 +478,20 @@
    "height": 70
   },
   {
+   "id": "kits/find/index/index.alias",
+   "type": "text",
+   "text": "**index.alias**\nindex.alias: card 197.",
+   "x": 1200,
+   "y": 1170,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/find/index/index.bits",
    "type": "text",
    "text": "**index.bits**\nindex.bits: rerank a shortlist of chunks by the popcount distance between bit co",
    "x": 1200,
-   "y": 1170,
+   "y": 1260,
    "width": 300,
    "height": 70
   },
@@ -491,7 +500,7 @@
    "type": "text",
    "text": "**index.bloom**\nCount how much of what tools give a session it was already given: a Bloom filter",
    "x": 1200,
-   "y": 1260,
+   "y": 1350,
    "width": 300,
    "height": 70
   },
@@ -500,7 +509,16 @@
    "type": "text",
    "text": "**index.bm25**\nindex.bm25: ranks the sections of the markdown notes by BM25 for a query, where ",
    "x": 1200,
-   "y": 1350,
+   "y": 1440,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/index/index.cascade",
+   "type": "text",
+   "text": "**index.cascade**\nindex.cascade: copies index_cascade.py and hookkit.py to <repo>/.claude/hooks/, ",
+   "x": 1200,
+   "y": 1530,
    "width": 300,
    "height": 70
   },
@@ -509,7 +527,7 @@
    "type": "text",
    "text": "**index.changed**\nindex.changed: Answers whether a file or a tree is unchanged since it was last d",
    "x": 1200,
-   "y": 1440,
+   "y": 1620,
    "width": 300,
    "height": 70
   },
@@ -518,7 +536,7 @@
    "type": "text",
    "text": "**index.chunk**\nStore a text once by content: cuts chosen by the content, each chunk kept once u",
    "x": 1200,
-   "y": 1530,
+   "y": 1710,
    "width": 300,
    "height": 70
   },
@@ -527,7 +545,7 @@
    "type": "text",
    "text": "**index.chunks**\nindex.chunks: Content-defined chunk store: each chunk kept once by SHA-256 under",
    "x": 1200,
-   "y": 1620,
+   "y": 1800,
    "width": 300,
    "height": 70
   },
@@ -536,7 +554,7 @@
    "type": "text",
    "text": "**index.cold**\nFolders no commit has touched in a year, kept out of a session's Glob and Grep t",
    "x": 1200,
-   "y": 1710,
+   "y": 1890,
    "width": 300,
    "height": 70
   },
@@ -545,7 +563,7 @@
    "type": "text",
    "text": "**index.count**\nCount a text's real tokens, as the model's own side counts them; estimate only w",
    "x": 1200,
-   "y": 1800,
+   "y": 1980,
    "width": 300,
    "height": 70
   },
@@ -554,7 +572,25 @@
    "type": "text",
    "text": "**index.defs**\nA map of the definitions most referred to, cut to a token budget: what code is u",
    "x": 1200,
-   "y": 1890,
+   "y": 2070,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/index/index.delta",
+   "type": "text",
+   "text": "**index.delta**\nindex.delta: copies index_delta.py and hookkit.py to <repo>/.claude/hooks/, wher",
+   "x": 1200,
+   "y": 2160,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/index/index.fence",
+   "type": "text",
+   "text": "**index.fence**\nindex.fence: installs index_fence.py as a PreToolUse (Bash) hook, with hookkit b",
+   "x": 1200,
+   "y": 2250,
    "width": 300,
    "height": 70
   },
@@ -563,7 +599,7 @@
    "type": "text",
    "text": "**index.finder**\nindex.finder: One finder over tools, skills, pieces and memory sections, one ran",
    "x": 1200,
-   "y": 1980,
+   "y": 2340,
    "width": 300,
    "height": 70
   },
@@ -572,7 +608,7 @@
    "type": "text",
    "text": "**index.fuzzy**\nindex.fuzzy: the 3 known names nearest a misspelt word, by edit distance of 2 or",
    "x": 1200,
-   "y": 2070,
+   "y": 2430,
    "width": 300,
    "height": 70
   },
@@ -581,7 +617,43 @@
    "type": "text",
    "text": "**index.hash**\nSay which files changed since a named job last digested them, from content hashe",
    "x": 1200,
-   "y": 2160,
+   "y": 2520,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/index/index.inverted",
+   "type": "text",
+   "text": "**index.inverted**\nindex.inverted: copies index_inverted.py and hookkit.py to <repo>/.claude/hooks/",
+   "x": 1200,
+   "y": 2610,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/index/index.lookup",
+   "type": "text",
+   "text": "**index.lookup**\nindex.lookup: installs index_lookup.py as a PostToolUse (Grep) hook, with hookki",
+   "x": 1200,
+   "y": 2700,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/index/index.merge",
+   "type": "text",
+   "text": "**index.merge**\nindex.merge: card 200.",
+   "x": 1200,
+   "y": 2790,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/index/index.minhash",
+   "type": "text",
+   "text": "**index.minhash**\nindex.minhash: copies index_minhash.py and hookkit.py to <repo>/.claude/hooks/, ",
+   "x": 1200,
+   "y": 2880,
    "width": 300,
    "height": 70
   },
@@ -590,7 +662,16 @@
    "type": "text",
    "text": "**index.prefix**\nindex.prefix: lists up to 8 known names that start with the letters typed, by bi",
    "x": 1200,
-   "y": 2250,
+   "y": 2970,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/index/index.rank",
+   "type": "text",
+   "text": "**index.rank**\nindex.rank: copies index_rank.py and hookkit.py to <repo>/.claude/hooks/, where ",
+   "x": 1200,
+   "y": 3060,
    "width": 300,
    "height": 70
   },
@@ -599,7 +680,16 @@
    "type": "text",
    "text": "**index.ring**\nindex.ring: a hash ring that puts each key in one shard file, so adding a shard ",
    "x": 1200,
-   "y": 2340,
+   "y": 3150,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/index/index.seal",
+   "type": "text",
+   "text": "**index.seal**\nindex.seal: installs index_seal.py as a SessionStart hook, with hookkit beside i",
+   "x": 1200,
+   "y": 3240,
    "width": 300,
    "height": 70
   },
@@ -608,7 +698,7 @@
    "type": "text",
    "text": "**index.sections**\nindex.sections: Pages the best-matching section of memory into a prompt, from an",
    "x": 1200,
-   "y": 2430,
+   "y": 3330,
    "width": 300,
    "height": 70
   },
@@ -617,7 +707,7 @@
    "type": "text",
    "text": "**index.sessions**\nWhere did a past session see that line? A trigram index over kept transcripts, f",
    "x": 1200,
-   "y": 2520,
+   "y": 3420,
    "width": 300,
    "height": 70
   },
@@ -626,7 +716,16 @@
    "type": "text",
    "text": "**index.shard**\nindex.shard: a trigram index split by top-level folder, so a one-file edit rebui",
    "x": 1200,
-   "y": 2610,
+   "y": 3510,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/index/index.size",
+   "type": "text",
+   "text": "**index.size**\nindex.size: card 199.",
+   "x": 1200,
+   "y": 3600,
    "width": 300,
    "height": 70
   },
@@ -635,7 +734,16 @@
    "type": "text",
    "text": "**index.stale**\nindex.stale: names the notes an index misses, and the index lines that point at ",
    "x": 1200,
-   "y": 2700,
+   "y": 3690,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/index/index.stem",
+   "type": "text",
+   "text": "**index.stem**\nindex.stem: copies index_stem.py and hookkit.py to <repo>/.claude/hooks/, where ",
+   "x": 1200,
+   "y": 3780,
    "width": 300,
    "height": 70
   },
@@ -644,7 +752,16 @@
    "type": "text",
    "text": "**index.sugram**\nindex.sugram: Notes kept terse on disk with the search index holding their expan",
    "x": 1200,
-   "y": 2790,
+   "y": 3870,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/index/index.tombstone",
+   "type": "text",
+   "text": "**index.tombstone**\nindex.tombstone: copies index_tombstone.py and hookkit.py to <repo>/.claude/hook",
+   "x": 1200,
+   "y": 3960,
    "width": 300,
    "height": 70
   },
@@ -653,7 +770,16 @@
    "type": "text",
    "text": "**index.trigram**\nA trigram index of the workspace: \"which files hold this word\" answered as a few",
    "x": 1200,
-   "y": 2880,
+   "y": 4050,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/index/index.vocab",
+   "type": "text",
+   "text": "**index.vocab**\nindex.vocab: card 198.",
+   "x": 1200,
+   "y": 4140,
    "width": 300,
    "height": 70
   },
@@ -662,7 +788,7 @@
    "type": "text",
    "text": "**index.words**\nindex.words: Chunk names drawn from a word list whose words are far apart in spe",
    "x": 1200,
-   "y": 2970,
+   "y": 4230,
    "width": 300,
    "height": 70
   },
@@ -671,7 +797,16 @@
    "type": "text",
    "text": "**orphans.unref**\nInstall orphans_unref.py: lists tracked code and notes that no other tracked fil",
    "x": 1200,
-   "y": 3060,
+   "y": 4320,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/reads/reads.budget",
+   "type": "text",
+   "text": "**reads.budget**\nreads.budget: wires reads_budget.py as a PreToolUse hook on Read, with hookkit a",
+   "x": 1200,
+   "y": 4410,
    "width": 300,
    "height": 70
   },
@@ -680,7 +815,7 @@
    "type": "text",
    "text": "**reads.fence**\nDeny reads of what no session should spend context on: virtual environments, ins",
    "x": 1200,
-   "y": 3150,
+   "y": 4500,
    "width": 300,
    "height": 70
   },
@@ -689,7 +824,7 @@
    "type": "text",
    "text": "**reads.once**\nA file read again, unchanged, in the same context: one line instead of the whole",
    "x": 1200,
-   "y": 3240,
+   "y": 4590,
    "width": 300,
    "height": 70
   },
@@ -698,7 +833,7 @@
    "type": "text",
    "text": "**reads.outline**\nA whole read of a big file (over 400 lines) is answered with its outline and lin",
    "x": 1200,
-   "y": 3330,
+   "y": 4680,
    "width": 300,
    "height": 70
   },
@@ -707,7 +842,16 @@
    "type": "text",
    "text": "**reads.search**\nA Glob or Grep asked again, with the same answer, in the same context: one line ",
    "x": 1200,
-   "y": 3420,
+   "y": 4770,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/reads/reads.since",
+   "type": "text",
+   "text": "**reads.since**\nreads.since: wires reads_since.py as a PreToolUse hook on Read, with hookkit bes",
+   "x": 1200,
+   "y": 4860,
    "width": 300,
    "height": 70
   },
@@ -716,7 +860,16 @@
    "type": "text",
    "text": "**recall.absent**\nNegative space: what sessions searched for here and did not find, told to the ne",
    "x": 1200,
-   "y": 3510,
+   "y": 4950,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/recall/recall.aftershock",
+   "type": "text",
+   "text": "**recall.aftershock**\nrecall.aftershock: card 202.",
+   "x": 1200,
+   "y": 5040,
    "width": 300,
    "height": 70
   },
@@ -725,7 +878,70 @@
    "type": "text",
    "text": "**recall.again**\nAsked before: a session whose first prompt an earlier session here already answe",
    "x": 1200,
-   "y": 3600,
+   "y": 5130,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/recall/recall.antigen",
+   "type": "text",
+   "text": "**recall.antigen**\nrecall.antigen: card 201.",
+   "x": 1200,
+   "y": 5220,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/recall/recall.blindspot",
+   "type": "text",
+   "text": "**recall.blindspot**\nrecall.blindspot: card 203.",
+   "x": 1200,
+   "y": 5310,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/recall/recall.budgetcut",
+   "type": "text",
+   "text": "**recall.budgetcut**\nrecall.budgetcut: copies budgetcut.py to .claude/hooks/, where a session or a pe",
+   "x": 1200,
+   "y": 5400,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/recall/recall.cited",
+   "type": "text",
+   "text": "**recall.cited**\nrecall.cited: At each stop, records which notes read this session the final repl",
+   "x": 1200,
+   "y": 5490,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/recall/recall.contradict",
+   "type": "text",
+   "text": "**recall.contradict**\nrecall.contradict: copies contradict.py to <repo>/.claude/hooks/ so it can be ru",
+   "x": 1200,
+   "y": 5580,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/recall/recall.diffnote",
+   "type": "text",
+   "text": "**recall.diffnote**\nrecall.diffnote: At session start, prints the memory changelog rows added since ",
+   "x": 1200,
+   "y": 5670,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/recall/recall.dupe",
+   "type": "text",
+   "text": "**recall.dupe**\nrecall.dupe: copies dupe.py to <repo>/.claude/hooks/ so it can be run from there",
+   "x": 1200,
+   "y": 5760,
    "width": 300,
    "height": 70
   },
@@ -734,7 +950,7 @@
    "type": "text",
    "text": "**recall.edges**\nrecall.edges: Orders a packed bundle with the best passages first and last, the ",
    "x": 1200,
-   "y": 3690,
+   "y": 5850,
    "width": 300,
    "height": 70
   },
@@ -743,7 +959,25 @@
    "type": "text",
    "text": "**recall.exam**\nrecall.exam: Prints WIN, LOSS or TIE for two recall arms from the bench's --pair",
    "x": 1200,
-   "y": 3780,
+   "y": 5940,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/recall/recall.expiry",
+   "type": "text",
+   "text": "**recall.expiry**\nrecall.expiry: At session start, names the notes whose until date or commit has ",
+   "x": 1200,
+   "y": 6030,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/recall/recall.firstturn",
+   "type": "text",
+   "text": "**recall.firstturn**\nrecall.firstturn: At session start, the notes that match this branch and its cha",
+   "x": 1200,
+   "y": 6120,
    "width": 300,
    "height": 70
   },
@@ -752,7 +986,16 @@
    "type": "text",
    "text": "**recall.focus**\nEach prompt gets the few memory passages that match it, verbatim, added after it",
    "x": 1200,
-   "y": 3870,
+   "y": 6210,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/recall/recall.halflife",
+   "type": "text",
+   "text": "**recall.halflife**\nrecall.halflife: card 205.",
+   "x": 1200,
+   "y": 6300,
    "width": 300,
    "height": 70
   },
@@ -761,7 +1004,25 @@
    "type": "text",
    "text": "**recall.ledger**\nAfter a compaction or a /clear, tell the session which files it already read and",
    "x": 1200,
-   "y": 3960,
+   "y": 6390,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/recall/recall.leitner",
+   "type": "text",
+   "text": "**recall.leitner**\nrecall.leitner: wires recall_leitner.py as a PostToolUse hook on every tool call",
+   "x": 1200,
+   "y": 6480,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/recall/recall.orphan",
+   "type": "text",
+   "text": "**recall.orphan**\nrecall.orphan: copies orphan.py to <repo>/.claude/hooks/ so it can be run from t",
+   "x": 1200,
+   "y": 6570,
    "width": 300,
    "height": 70
   },
@@ -770,7 +1031,43 @@
    "type": "text",
    "text": "**recall.pack**\nrecall.pack: Packs the best 1,500 tokens for a question from ranked passages: dr",
    "x": 1200,
-   "y": 4050,
+   "y": 6660,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/recall/recall.palimpsest",
+   "type": "text",
+   "text": "**recall.palimpsest**\nrecall.palimpsest: copies palimpsest.py to .claude/hooks/, where a session or a ",
+   "x": 1200,
+   "y": 6750,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/recall/recall.pathcheck",
+   "type": "text",
+   "text": "**recall.pathcheck**\nrecall.pathcheck: copies pathcheck.py to <repo>/.claude/hooks/ so it can be run ",
+   "x": 1200,
+   "y": 6840,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/recall/recall.pinned",
+   "type": "text",
+   "text": "**recall.pinned**\nrecall.pinned: Before a compaction, the top pinned note lines go into the summar",
+   "x": 1200,
+   "y": 6930,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/recall/recall.recency",
+   "type": "text",
+   "text": "**recall.recency**\nrecall.recency: card 204.",
+   "x": 1200,
+   "y": 7020,
    "width": 300,
    "height": 70
   },
@@ -779,7 +1076,7 @@
    "type": "text",
    "text": "**recall.seen**\nrecall.seen: seen.py searches this session's chunk store and prints the chunk an",
    "x": 1200,
-   "y": 4140,
+   "y": 7110,
    "width": 300,
    "height": 70
   },
@@ -788,7 +1085,16 @@
    "type": "text",
    "text": "**recall.situate**\nrecall.focus with situated sections: each section is ranked with the line that s",
    "x": 1200,
-   "y": 4230,
+   "y": 7200,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/recall/recall.stale",
+   "type": "text",
+   "text": "**recall.stale**\nrecall.stale: copies stale.py to <repo>/.claude/hooks/ so it can be run from the",
+   "x": 1200,
+   "y": 7290,
    "width": 300,
    "height": 70
   },
@@ -797,7 +1103,25 @@
    "type": "text",
    "text": "**recall.sugram**\nrecall.focus over notes kept short: a section is ranked with the definitions of ",
    "x": 1200,
-   "y": 4320,
+   "y": 7380,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/recall/recall.symbolcheck",
+   "type": "text",
+   "text": "**recall.symbolcheck**\nrecall.symbolcheck: copies symbolcheck.py to .claude/hooks/, where a session or ",
+   "x": 1200,
+   "y": 7470,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/find/recall/recall.testcopy",
+   "type": "text",
+   "text": "**recall.testcopy**\nrecall.testcopy: card 206.",
+   "x": 1200,
+   "y": 7560,
    "width": 300,
    "height": 70
   },
@@ -806,7 +1130,7 @@
    "type": "text",
    "text": "**recall.walk**\nrecall.walk: a Personalized PageRank walk over graphify's graph from the nodes a",
    "x": 1200,
-   "y": 4410,
+   "y": 7650,
    "width": 300,
    "height": 70
   },
@@ -815,7 +1139,7 @@
    "type": "text",
    "text": "**recent.files**\nInstall recent_files.py: a new session is shown the files touched last, and how ",
    "x": 1200,
-   "y": 4500,
+   "y": 7740,
    "width": 300,
    "height": 70
   },
@@ -824,7 +1148,7 @@
    "type": "text",
    "text": "**route.allowance**\nA helper's allowance: every subagent is told how short its reply must be and whe",
    "x": 1200,
-   "y": 4590,
+   "y": 7830,
    "width": 300,
    "height": 70
   },
@@ -833,7 +1157,7 @@
    "type": "text",
    "text": "**route.bargain**\nPrints the runs of the fable-lead against opus-alone question before they start,",
    "x": 1200,
-   "y": 4680,
+   "y": 7920,
    "width": 300,
    "height": 70
   },
@@ -842,7 +1166,7 @@
    "type": "text",
    "text": "**route.briefsize**\nroute.briefsize: Counts the bytes of each subagent brief and flags a brief over ",
    "x": 1200,
-   "y": 4770,
+   "y": 8010,
    "width": 300,
    "height": 70
   },
@@ -851,7 +1175,7 @@
    "type": "text",
    "text": "**route.card**\nA helper's work that outlives its session: a patch to the fractal cards, checked",
    "x": 1200,
-   "y": 4860,
+   "y": 8100,
    "width": 300,
    "height": 70
   },
@@ -860,7 +1184,7 @@
    "type": "text",
    "text": "**route.cardpatch**\nroute.cardpatch: A helper returns a patch to the card index; a script applies it",
    "x": 1200,
-   "y": 4950,
+   "y": 8190,
    "width": 300,
    "height": 70
   },
@@ -869,7 +1193,7 @@
    "type": "text",
    "text": "**route.cheapfirst**\nroute.cheapfirst: classifies a prompt by its verbs and prints one line naming th",
    "x": 1200,
-   "y": 5040,
+   "y": 8280,
    "width": 300,
    "height": 70
   },
@@ -878,7 +1202,7 @@
    "type": "text",
    "text": "**route.cwdpin**\nroute.cwdpin: rewrites the relative paths in a Task brief to absolute ones under",
    "x": 1200,
-   "y": 5130,
+   "y": 8370,
    "width": 300,
    "height": 70
   },
@@ -887,7 +1211,7 @@
    "type": "text",
    "text": "**route.delegid**\nroute.delegid: stamps each Task spawn with an id, logs it, and adds [d:<id>] to ",
    "x": 1200,
-   "y": 5220,
+   "y": 8460,
    "width": 300,
    "height": 70
   },
@@ -896,7 +1220,7 @@
    "type": "text",
    "text": "**route.dispatch**\nNames one preset for a task from a table of rules, before the first request.",
    "x": 1200,
-   "y": 5310,
+   "y": 8550,
    "width": 300,
    "height": 70
   },
@@ -905,7 +1229,7 @@
    "type": "text",
    "text": "**route.dupspawn**\nroute.dupspawn: refuses a Task whose brief, with ids and spaces removed, was alr",
    "x": 1200,
-   "y": 5400,
+   "y": 8640,
    "width": 300,
    "height": 70
   },
@@ -914,7 +1238,7 @@
    "type": "text",
    "text": "**route.echo**\nroute.echo: prints one line when a subagent's report runs over the `at most N li",
    "x": 1200,
-   "y": 5490,
+   "y": 8730,
    "width": 300,
    "height": 70
   },
@@ -923,7 +1247,7 @@
    "type": "text",
    "text": "**route.fanout**\nroute.fanout: Counts the live subagents and refuses a spawn once six are running",
    "x": 1200,
-   "y": 5580,
+   "y": 8820,
    "width": 300,
    "height": 70
   },
@@ -932,7 +1256,7 @@
    "type": "text",
    "text": "**route.handoff**\nroute.handoff: before a compaction writes scratch/route/handoff.md (model, open ",
    "x": 1200,
-   "y": 5670,
+   "y": 8910,
    "width": 300,
    "height": 70
   },
@@ -941,7 +1265,7 @@
    "type": "text",
    "text": "**route.helpcost**\nroute.helpcost: A wrapper records a helper's usage as a ledger line, or exits no",
    "x": 1200,
-   "y": 5760,
+   "y": 9000,
    "width": 300,
    "height": 70
   },
@@ -950,7 +1274,7 @@
    "type": "text",
    "text": "**route.ladder**\nThe bookkeeping of a haiku-first ladder: each attempt is recorded, a failed grad",
    "x": 1200,
-   "y": 5850,
+   "y": 9090,
    "width": 300,
    "height": 70
   },
@@ -959,7 +1283,7 @@
    "type": "text",
    "text": "**route.pastecap**\nroute.pastecap: Finds big pasted blocks in a subagent brief that match a file in",
    "x": 1200,
-   "y": 5940,
+   "y": 9180,
    "width": 300,
    "height": 70
   },
@@ -968,7 +1292,7 @@
    "type": "text",
    "text": "**route.pool**\nroute.pool: One helper per top folder in parallel; a script merges the cards and",
    "x": 1200,
-   "y": 6030,
+   "y": 9270,
    "width": 300,
    "height": 70
   },
@@ -977,7 +1301,7 @@
    "type": "text",
    "text": "**route.preamble**\nroute.preamble: Puts the session's rules block once, at the top of each subagent",
    "x": 1200,
-   "y": 6120,
+   "y": 9360,
    "width": 300,
    "height": 70
   },
@@ -986,7 +1310,7 @@
    "type": "text",
    "text": "**route.reader**\nroute.reader: Past N distinct files read in a task, it tells the lead once to ha",
    "x": 1200,
-   "y": 6210,
+   "y": 9450,
    "width": 300,
    "height": 70
   },
@@ -995,7 +1319,7 @@
    "type": "text",
    "text": "**route.readonce**\nroute.readonce: tells a Task worker which files in its brief the lead already re",
    "x": 1200,
-   "y": 6300,
+   "y": 9540,
    "width": 300,
    "height": 70
   },
@@ -1004,7 +1328,7 @@
    "type": "text",
    "text": "**route.resumepin**\nroute.resumepin: on a resumed session, says the cost-rate ratio when the model's",
    "x": 1200,
-   "y": 6390,
+   "y": 9630,
    "width": 300,
    "height": 70
   },
@@ -1013,7 +1337,7 @@
    "type": "text",
    "text": "**route.retrylimit**\nroute.retrylimit: counts failed reports per job and says stop and ask at the thi",
    "x": 1200,
-   "y": 6480,
+   "y": 9720,
    "width": 300,
    "height": 70
   },
@@ -1022,7 +1346,7 @@
    "type": "text",
    "text": "**route.returncap**\nroute.returncap: saves a subagent report over 3,000 bytes whole to scratch/route",
    "x": 1200,
-   "y": 6570,
+   "y": 9810,
    "width": 300,
    "height": 70
   },
@@ -1031,7 +1355,7 @@
    "type": "text",
    "text": "**route.rolecard**\nroute.rolecard: adds the per-role card from route/roles.toml to a Task brief tha",
    "x": 1200,
-   "y": 6660,
+   "y": 9900,
    "width": 300,
    "height": 70
   },
@@ -1040,7 +1364,7 @@
    "type": "text",
    "text": "**route.scopefence**\nroute.scopefence: flags a write by a subagent outside the paths its delegation r",
    "x": 1200,
-   "y": 6750,
+   "y": 9990,
    "width": 300,
    "height": 70
   },
@@ -1049,7 +1373,7 @@
    "type": "text",
    "text": "**route.stamp**\nroute.stamp: Records the model and effort at each session start, and says one li",
    "x": 1200,
-   "y": 6840,
+   "y": 10080,
    "width": 300,
    "height": 70
   },
@@ -1058,7 +1382,7 @@
    "type": "text",
    "text": "**route.stoploss**\nroute.stoploss: tells one subagent once when its tool-result bytes pass its cap ",
    "x": 1200,
-   "y": 6930,
+   "y": 10170,
    "width": 300,
    "height": 70
   },
@@ -1067,7 +1391,7 @@
    "type": "text",
    "text": "**route.survival**\nroute.survival: Counts the helpers that returned a kept result, and the bytes ea",
    "x": 1200,
-   "y": 7020,
+   "y": 10260,
    "width": 300,
    "height": 70
   },
@@ -1076,7 +1400,7 @@
    "type": "text",
    "text": "**route.tierbook**\nroute.tierbook: keeps one book of measured rows (job, model, effort, cost, passe",
    "x": 1200,
-   "y": 7110,
+   "y": 10350,
    "width": 300,
    "height": 70
   },
@@ -1085,7 +1409,7 @@
    "type": "text",
    "text": "**route.twophase**\nroute.twophase: A card is prepared outside the lead's context, checked claim by ",
    "x": 1200,
-   "y": 7200,
+   "y": 10440,
    "width": 300,
    "height": 70
   },
@@ -1094,7 +1418,7 @@
    "type": "text",
    "text": "**words.coined**\nInstall words_coined.py: lists backticked terms used on 3+ pages that the README",
    "x": 1200,
-   "y": 7290,
+   "y": 10530,
    "width": 300,
    "height": 70
   },
@@ -1103,7 +1427,7 @@
    "type": "text",
    "text": "**guide.steps**\nInstall guide_steps.py: a prompt that asks how to do something gets told to answ",
    "x": 1200,
-   "y": 7380,
+   "y": 10620,
    "width": 300,
    "height": 70
   },
@@ -1112,7 +1436,7 @@
    "type": "text",
    "text": "**guide.terms**\nInstall guide_terms.py: words the README defines in its `| Word | Means |` table",
    "x": 1200,
-   "y": 7470,
+   "y": 10710,
    "width": 300,
    "height": 70
   },
@@ -1121,7 +1445,7 @@
    "type": "text",
    "text": "**guide.why**\nInstall guide_why.py: a tool that says why a file exists, from git history.",
    "x": 1200,
-   "y": 7560,
+   "y": 10800,
    "width": 300,
    "height": 70
   },
@@ -1130,7 +1454,7 @@
    "type": "text",
    "text": "**guide.whyline**\nInstall guide_whyline.py: a tool that says why some lines of a file exist, from ",
    "x": 1200,
-   "y": 7650,
+   "y": 10890,
    "width": 300,
    "height": 70
   },
@@ -1139,7 +1463,7 @@
    "type": "text",
    "text": "**breath.commit**\nInstall breath_commit.py: after 8 turns with uncommitted changes and no commit, ",
    "x": 1200,
-   "y": 7740,
+   "y": 10980,
    "width": 300,
    "height": 70
   },
@@ -1148,7 +1472,7 @@
    "type": "text",
    "text": "**budget.bill**\nPrice a finished session from its transcript: tokens by kind, the turn the conte",
    "x": 1200,
-   "y": 7830,
+   "y": 11070,
    "width": 300,
    "height": 70
   },
@@ -1157,7 +1481,7 @@
    "type": "text",
    "text": "**budget.cap**\nTell the owner, once, when a session's spend passes the limit set for it, and na",
    "x": 1200,
-   "y": 7920,
+   "y": 11160,
    "width": 300,
    "height": 70
   },
@@ -1166,7 +1490,7 @@
    "type": "text",
    "text": "**budget.count**\nReal token counts for a workspace: Anthropic's own counter asked once a text, th",
    "x": 1200,
-   "y": 8010,
+   "y": 11250,
    "width": 300,
    "height": 70
   },
@@ -1175,7 +1499,7 @@
    "type": "text",
    "text": "**budget.dead**\nThe dead weight of a session, measured from its transcript: the file reads it ne",
    "x": 1200,
-   "y": 8100,
+   "y": 11340,
    "width": 300,
    "height": 70
   },
@@ -1184,7 +1508,7 @@
    "type": "text",
    "text": "**budget.forecast**\nbudget.forecast: Forecasts a task's cost from its levers and records how far it ",
    "x": 1200,
-   "y": 8190,
+   "y": 11430,
    "width": 300,
    "height": 70
   },
@@ -1193,7 +1517,7 @@
    "type": "text",
    "text": "**budget.fresh**\nbudget.fresh: tell the owner, once, when a fresh session with a handoff has beco",
    "x": 1200,
-   "y": 8280,
+   "y": 11520,
    "width": 300,
    "height": 70
   },
@@ -1202,7 +1526,7 @@
    "type": "text",
    "text": "**budget.lean**\nMake every interactive session in a repo lean: the levers of ticket 22-cards tha",
    "x": 1200,
-   "y": 8370,
+   "y": 11610,
    "width": 300,
    "height": 70
   },
@@ -1211,7 +1535,7 @@
    "type": "text",
    "text": "**budget.meter**\nA price meter: once a conversation is long, each prompt is told what the next tu",
    "x": 1200,
-   "y": 8460,
+   "y": 11700,
    "width": 300,
    "height": 70
   },
@@ -1220,7 +1544,7 @@
    "type": "text",
    "text": "**budget.plot**\nbudget.plot: Plots cost a turn from a transcript and names the biggest jump with",
    "x": 1200,
-   "y": 8550,
+   "y": 11790,
    "width": 300,
    "height": 70
   },
@@ -1229,7 +1553,7 @@
    "type": "text",
    "text": "**budget.price**\nA price tag on a task before it starts: what like tasks cost this repo's session",
    "x": 1200,
-   "y": 8640,
+   "y": 11880,
    "width": 300,
    "height": 70
   },
@@ -1238,7 +1562,7 @@
    "type": "text",
    "text": "**budget.startgate**\nbudget.startgate: Fails when a preset's start bytes pass its json budget, throug",
    "x": 1200,
-   "y": 8730,
+   "y": 11970,
    "width": 300,
    "height": 70
   },
@@ -1247,7 +1571,7 @@
    "type": "text",
    "text": "**budget.stop**\nbudget.stop: past the token limit in the meter's file, tell the session once to ",
    "x": 1200,
-   "y": 8820,
+   "y": 12060,
    "width": 300,
    "height": 70
   },
@@ -1256,7 +1580,7 @@
    "type": "text",
    "text": "**budget.thermostat**\nWhat should happen as the next turn's price rises: nothing under a band, a hint ",
    "x": 1200,
-   "y": 8910,
+   "y": 12150,
    "width": 300,
    "height": 70
   },
@@ -1265,7 +1589,7 @@
    "type": "text",
    "text": "**budget.tide**\nbudget.tide: after a pause longer than the cache's lifetime, price re-reading th",
    "x": 1200,
-   "y": 9000,
+   "y": 12240,
    "width": 300,
    "height": 70
   },
@@ -1274,7 +1598,7 @@
    "type": "text",
    "text": "**budget.window**\nTell a session, once, when this PC's five-hour usage window is near its own larg",
    "x": 1200,
-   "y": 9090,
+   "y": 12330,
    "width": 300,
    "height": 70
   },
@@ -1283,7 +1607,7 @@
    "type": "text",
    "text": "**cache.blame**\ncache.blame: names the start source and lines that changed since the last start.",
    "x": 1200,
-   "y": 9180,
+   "y": 12420,
    "width": 300,
    "height": 70
   },
@@ -1292,7 +1616,7 @@
    "type": "text",
    "text": "**cache.churn**\ncache.churn: counts changes per start source over the last N starts, top 5.",
    "x": 1200,
-   "y": 9270,
+   "y": 12510,
    "width": 300,
    "height": 70
   },
@@ -1301,7 +1625,7 @@
    "type": "text",
    "text": "**cache.clock**\ncache.clock: finds dates, times, pids and uuids that a SessionStart hook prints ",
    "x": 1200,
-   "y": 9360,
+   "y": 12600,
    "width": 300,
    "height": 70
   },
@@ -1310,7 +1634,7 @@
    "type": "text",
    "text": "**cache.depth**\ncache.depth: saves each start's source dump so the first differing byte and kept",
    "x": 1200,
-   "y": 9450,
+   "y": 12690,
    "width": 300,
    "height": 70
   },
@@ -1319,7 +1643,7 @@
    "type": "text",
    "text": "**cache.fence**\ncache.fence: warns when an Edit or Write changes a start file above its `<!-- vo",
    "x": 1200,
-   "y": 9540,
+   "y": 12780,
    "width": 300,
    "height": 70
   },
@@ -1328,7 +1652,7 @@
    "type": "text",
    "text": "**cache.freeze**\nHave a session well under way ask before it edits a file its prompt prefix is ma",
    "x": 1200,
-   "y": 9630,
+   "y": 12870,
    "width": 300,
    "height": 70
   },
@@ -1337,7 +1661,7 @@
    "type": "text",
    "text": "**cache.gap**\ncache.gap: Says once a prompt starts after the prompt cache window has lapsed si",
    "x": 1200,
-   "y": 9720,
+   "y": 12960,
    "width": 300,
    "height": 70
   },
@@ -1346,7 +1670,7 @@
    "type": "text",
    "text": "**cache.handoff**\nHave a session write its handoff before the prompt cache is lost, and at the siz",
    "x": 1200,
-   "y": 9810,
+   "y": 13050,
    "width": 300,
    "height": 70
   },
@@ -1355,7 +1679,7 @@
    "type": "text",
    "text": "**cache.headless**\ncache.headless: Wraps `claude -p` with the flag that leaves per-machine prompt s",
    "x": 1200,
-   "y": 9900,
+   "y": 13140,
    "width": 300,
    "height": 70
   },
@@ -1364,7 +1688,7 @@
    "type": "text",
    "text": "**cache.hookbytes**\ncache.hookbytes: Adds up the bytes each hook injects into a session transcript, ",
    "x": 1200,
-   "y": 9990,
+   "y": 13230,
    "width": 300,
    "height": 70
   },
@@ -1373,7 +1697,7 @@
    "type": "text",
    "text": "**cache.keep**\nHave /model ask, with the cost, before a mid-session switch empties a warm promp",
    "x": 1200,
-   "y": 10080,
+   "y": 13320,
    "width": 300,
    "height": 70
   },
@@ -1382,7 +1706,7 @@
    "type": "text",
    "text": "**cache.knee**\ncache.knee: Finds the start size past which the cache-read figure falls below ha",
    "x": 1200,
-   "y": 10170,
+   "y": 13410,
    "width": 300,
    "height": 70
   },
@@ -1391,7 +1715,7 @@
    "type": "text",
    "text": "**cache.lint**\nFind the text a session is told at its start that changes from one start to the ",
    "x": 1200,
-   "y": 10260,
+   "y": 13500,
    "width": 300,
    "height": 70
   },
@@ -1400,7 +1724,7 @@
    "type": "text",
    "text": "**cache.mcporder**\ncache.mcporder: Says once when the key order of the MCP server and settings file",
    "x": 1200,
-   "y": 10350,
+   "y": 13590,
    "width": 300,
    "height": 70
   },
@@ -1409,7 +1733,7 @@
    "type": "text",
    "text": "**cache.order**\ncache.order: ranks start sources by how often they changed, stable first; advice",
    "x": 1200,
-   "y": 10440,
+   "y": 13680,
    "width": 300,
    "height": 70
   },
@@ -1418,7 +1742,7 @@
    "type": "text",
    "text": "**cache.paths**\ncache.paths: Finds text in start files that only this machine has: a home path, ",
    "x": 1200,
-   "y": 10530,
+   "y": 13770,
    "width": 300,
    "height": 70
   },
@@ -1427,7 +1751,7 @@
    "type": "text",
    "text": "**cache.pins**\ncache.pins: finds version, date and count claims in start files that go stale by",
    "x": 1200,
-   "y": 10620,
+   "y": 13860,
    "width": 300,
    "height": 70
   },
@@ -1436,7 +1760,7 @@
    "type": "text",
    "text": "**cache.price**\ncache.price: Say what breaking the warm cache costs before /compact, /model or a",
    "x": 1200,
-   "y": 10710,
+   "y": 13950,
    "width": 300,
    "height": 70
   },
@@ -1445,7 +1769,7 @@
    "type": "text",
    "text": "**cache.probe**\nMeasure how much of each session's start was read from cache, and so which runs ",
    "x": 1200,
-   "y": 10800,
+   "y": 14040,
    "width": 300,
    "height": 70
   },
@@ -1454,7 +1778,7 @@
    "type": "text",
    "text": "**cache.proof**\ncache.proof: logs a sha per start chunk and the cache-read figure, so a cache mi",
    "x": 1200,
-   "y": 10890,
+   "y": 14130,
    "width": 300,
    "height": 70
   },
@@ -1463,7 +1787,7 @@
    "type": "text",
    "text": "**cache.rerun**\ncache.rerun: runs each allowed SessionStart hook twice and names those whose out",
    "x": 1200,
-   "y": 10980,
+   "y": 14220,
    "width": 300,
    "height": 70
   },
@@ -1472,7 +1796,7 @@
    "type": "text",
    "text": "**cache.resetlog**\ncache.resetlog: Logs the bytes of the start set before and after each compaction",
    "x": 1200,
-   "y": 11070,
+   "y": 14310,
    "width": 300,
    "height": 70
   },
@@ -1481,7 +1805,7 @@
    "type": "text",
    "text": "**cache.resume**\ncache.resume: Says once when a resumed or cleared session starts with a differen",
    "x": 1200,
-   "y": 11160,
+   "y": 14400,
    "width": 300,
    "height": 70
   },
@@ -1490,7 +1814,7 @@
    "type": "text",
    "text": "**cache.siblings**\ncache.siblings: Counts how many of the last 10 subagent briefs share their first",
    "x": 1200,
-   "y": 11250,
+   "y": 14490,
    "width": 300,
    "height": 70
   },
@@ -1499,7 +1823,7 @@
    "type": "text",
    "text": "**cache.startfile**\ncache.startfile: Warn once a file a session before an edit rewrites a file loade",
    "x": 1200,
-   "y": 11340,
+   "y": 14580,
    "width": 300,
    "height": 70
   },
@@ -1508,7 +1832,7 @@
    "type": "text",
    "text": "**cache.stub**\ncache.stub: Moves the long sections of a start file into docs/ and leaves a one-",
    "x": 1200,
-   "y": 11430,
+   "y": 14670,
    "width": 300,
    "height": 70
   },
@@ -1517,7 +1841,7 @@
    "type": "text",
    "text": "**cache.tail**\ncache.tail: One UserPromptSubmit place where other pieces drop changing text, be",
    "x": 1200,
-   "y": 11520,
+   "y": 14760,
    "width": 300,
    "height": 70
   },
@@ -1526,7 +1850,7 @@
    "type": "text",
    "text": "**cache.twins**\ncache.twins: finds a paragraph that appears twice in the start files, by hash.",
    "x": 1200,
-   "y": 11610,
+   "y": 14850,
    "width": 300,
    "height": 70
   },
@@ -1535,7 +1859,7 @@
    "type": "text",
    "text": "**cache.unused**\ncache.unused: Lists start-file sections whose heading words never appear in the ",
    "x": 1200,
-   "y": 11700,
+   "y": 14940,
    "width": 300,
    "height": 70
   },
@@ -1544,7 +1868,16 @@
    "type": "text",
    "text": "**deny.base**\nDeny rules for what cannot be taken back: secrets read into the transcript, rewr",
    "x": 1200,
-   "y": 11790,
+   "y": 15030,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/limit/deny/deny.priced",
+   "type": "text",
+   "text": "**deny.priced**\ndeny.priced: copies priced.py to .claude/hooks/, where a person runs it over a r",
+   "x": 1200,
+   "y": 15120,
    "width": 300,
    "height": 70
   },
@@ -1553,7 +1886,7 @@
    "type": "text",
    "text": "**deny.tools**\nDeny the tools a coding repo never calls, so their schemas leave every request o",
    "x": 1200,
-   "y": 11880,
+   "y": 15210,
    "width": 300,
    "height": 70
   },
@@ -1562,7 +1895,7 @@
    "type": "text",
    "text": "**dry.switch**\nInstall dry mode (dry_switch.py): a read-only switch for the checkout, flipped b",
    "x": 1200,
-   "y": 11970,
+   "y": 15300,
    "width": 300,
    "height": 70
   },
@@ -1571,7 +1904,7 @@
    "type": "text",
    "text": "**goal.line**\nGive each session one goal, said once when it is set and again after a compactio",
    "x": 1200,
-   "y": 12060,
+   "y": 15390,
    "width": 300,
    "height": 70
   },
@@ -1580,7 +1913,7 @@
    "type": "text",
    "text": "**plugins.drift**\nInstall the plugin drift note (plugins_drift.py): an edit a plugin is built from",
    "x": 1200,
-   "y": 12150,
+   "y": 15480,
    "width": 300,
    "height": 70
   },
@@ -1589,7 +1922,7 @@
    "type": "text",
    "text": "**plugins.lean**\nSwitch off, for one repo, the plugins it has no use for, so its sessions stop lo",
    "x": 1200,
-   "y": 12240,
+   "y": 15570,
    "width": 300,
    "height": 70
   },
@@ -1598,7 +1931,7 @@
    "type": "text",
    "text": "**plugins.on**\nSwitch on, for one repo, the plugins its way of working needs, so its sessions l",
    "x": 1200,
-   "y": 12330,
+   "y": 15660,
    "width": 300,
    "height": 70
   },
@@ -1607,7 +1940,7 @@
    "type": "text",
    "text": "**run.lean**\nrun.lean: a command that runs one task as a headless Claude session that starts ",
    "x": 1200,
-   "y": 12420,
+   "y": 15750,
    "width": 300,
    "height": 70
   },
@@ -1616,7 +1949,7 @@
    "type": "text",
    "text": "**scope.path**\nInstall the path scope (scope_path.py): a prompt `scope: <path>` limits the sess",
    "x": 1200,
-   "y": 12510,
+   "y": 15840,
    "width": 300,
    "height": 70
   },
@@ -1625,7 +1958,7 @@
    "type": "text",
    "text": "**skills.base**\nConnect a repo to the skill library GithubMaster holds: the skills its work need",
    "x": 1200,
-   "y": 12600,
+   "y": 15930,
    "width": 300,
    "height": 70
   },
@@ -1634,7 +1967,7 @@
    "type": "text",
    "text": "**skills.cap**\nA check that a repo's skills stay small enough to be read whole, and name no too",
    "x": 1200,
-   "y": 12690,
+   "y": 16020,
    "width": 300,
    "height": 70
   },
@@ -1643,7 +1976,7 @@
    "type": "text",
    "text": "**skills.forced**\nMax's saving languages made constant in a repo: a hook applies them, Claude does",
    "x": 1200,
-   "y": 12780,
+   "y": 16110,
    "width": 300,
    "height": 70
   },
@@ -1652,7 +1985,7 @@
    "type": "text",
    "text": "**skills.harness**\nOne harness (standing orders in a file) put on a workspace so that it costs noth",
    "x": 1200,
-   "y": 12870,
+   "y": 16200,
    "width": 300,
    "height": 70
   },
@@ -1661,7 +1994,7 @@
    "type": "text",
    "text": "**skills.lang**\nMax's saving languages become skills of a repo: any session there can use one by",
    "x": 1200,
-   "y": 12960,
+   "y": 16290,
    "width": 300,
    "height": 70
   },
@@ -1670,7 +2003,7 @@
    "type": "text",
    "text": "**skills.librarian**\nskills.librarian: At session start names three skills found by the brain repo's ",
    "x": 1200,
-   "y": 13050,
+   "y": 16380,
    "width": 300,
    "height": 70
   },
@@ -1679,7 +2012,7 @@
    "type": "text",
    "text": "**skills.shelf**\nTake the skills this repo's own sessions are listed and never use out of the lis",
    "x": 1200,
-   "y": 13140,
+   "y": 16470,
    "width": 300,
    "height": 70
   },
@@ -1688,7 +2021,7 @@
    "type": "text",
    "text": "**skills.skeleton**\nGive a repo's sessions the Skeleton output style: the long built-in coding instr",
    "x": 1200,
-   "y": 13230,
+   "y": 16560,
    "width": 300,
    "height": 70
   },
@@ -1697,7 +2030,7 @@
    "type": "text",
    "text": "**slow.background**\nInstall the slow-command check (slow_background.py): a command that took over 10",
    "x": 1200,
-   "y": 13320,
+   "y": 16650,
    "width": 300,
    "height": 70
   },
@@ -1706,7 +2039,7 @@
    "type": "text",
    "text": "**spend.abort**\nspend.abort: Denies a tool call past its per-tool-name limit in abort.json.",
    "x": 1200,
-   "y": 13410,
+   "y": 16740,
    "width": 300,
    "height": 70
   },
@@ -1715,7 +2048,7 @@
    "type": "text",
    "text": "**spend.admit**\nspend.admit: flags a prompt over N bytes and asks Max to confirm; never blocks (",
    "x": 1200,
-   "y": 13500,
+   "y": 16830,
    "width": 300,
    "height": 70
   },
@@ -1724,7 +2057,7 @@
    "type": "text",
    "text": "**spend.attrib**\nspend.attrib: Bytes of tool calls by top directory, top three at turn end.",
    "x": 1200,
-   "y": 13590,
+   "y": 16920,
    "width": 300,
    "height": 70
   },
@@ -1733,7 +2066,7 @@
    "type": "text",
    "text": "**spend.bank**\nspend.bank: Counts log lines that record a token figure against lines that do no",
    "x": 1200,
-   "y": 13680,
+   "y": 17010,
    "width": 300,
    "height": 70
   },
@@ -1742,7 +2075,7 @@
    "type": "text",
    "text": "**spend.burn**\nspend.burn: Prints turns left at the pace of the last five turns.",
    "x": 1200,
-   "y": 13770,
+   "y": 17100,
    "width": 300,
    "height": 70
   },
@@ -1751,7 +2084,7 @@
    "type": "text",
    "text": "**spend.cachehit**\nspend.cachehit: prints what share of input came from cache, once a turn (card 13",
    "x": 1200,
-   "y": 13860,
+   "y": 17190,
    "width": 300,
    "height": 70
   },
@@ -1760,7 +2093,7 @@
    "type": "text",
    "text": "**spend.halfway**\nspend.halfway: one line, once a session, when half the budget is gone (card 139)",
    "x": 1200,
-   "y": 13950,
+   "y": 17280,
    "width": 300,
    "height": 70
   },
@@ -1769,7 +2102,7 @@
    "type": "text",
    "text": "**spend.myth**\nspend.myth: Bytes and tokens of what loads at start versus on call.",
    "x": 1200,
-   "y": 14040,
+   "y": 17370,
    "width": 300,
    "height": 70
   },
@@ -1778,7 +2111,7 @@
    "type": "text",
    "text": "**spend.perturn**\nspend.perturn: Per-turn token estimate from the transcript, appended to a csv.",
    "x": 1200,
-   "y": 14130,
+   "y": 17460,
    "width": 300,
    "height": 70
   },
@@ -1787,7 +2120,7 @@
    "type": "text",
    "text": "**spend.rates**\nspend.rates: checks that rates.json is under 30 days old (card 132).",
    "x": 1200,
-   "y": 14220,
+   "y": 17550,
    "width": 300,
    "height": 70
   },
@@ -1796,7 +2129,7 @@
    "type": "text",
    "text": "**spend.reads**\nspend.reads: Running total of bytes read; one warning at 40% of the window.",
    "x": 1200,
-   "y": 14310,
+   "y": 17640,
    "width": 300,
    "height": 70
   },
@@ -1805,7 +2138,7 @@
    "type": "text",
    "text": "**spend.receipt**\nspend.receipt: one line per session, appended to scratch/spend/receipts.csv at S",
    "x": 1200,
-   "y": 14400,
+   "y": 17730,
    "width": 300,
    "height": 70
   },
@@ -1814,7 +2147,7 @@
    "type": "text",
    "text": "**spend.refund**\nspend.refund: carries up to 20% of last session's unused budget into this one (c",
    "x": 1200,
-   "y": 14490,
+   "y": 17820,
    "width": 300,
    "height": 70
   },
@@ -1823,7 +2156,7 @@
    "type": "text",
    "text": "**spend.split**\nspend.split: Splits the budget into a main cap and a probe cap; counts Task spen",
    "x": 1200,
-   "y": 14580,
+   "y": 17910,
    "width": 300,
    "height": 70
   },
@@ -1832,7 +2165,7 @@
    "type": "text",
    "text": "**spend.subagent**\nspend.subagent: Adds subagent result bytes to a total and prints a stop note at ",
    "x": 1200,
-   "y": 14670,
+   "y": 18000,
    "width": 300,
    "height": 70
   },
@@ -1841,7 +2174,7 @@
    "type": "text",
    "text": "**spend.tags**\nspend.tags: Cost per prompt tag and the META share, from turns.csv.",
    "x": 1200,
-   "y": 14760,
+   "y": 18090,
    "width": 300,
    "height": 70
   },
@@ -1850,7 +2183,7 @@
    "type": "text",
    "text": "**subagents.base**\nTell every subagent what the session was told at its start: the rules, what exis",
    "x": 1200,
-   "y": 14850,
+   "y": 18180,
    "width": 300,
    "height": 70
   },
@@ -1859,7 +2192,7 @@
    "type": "text",
    "text": "**subagents.lean**\nsubagents.lean: two helper types that start small, because a helper's start is m",
    "x": 1200,
-   "y": 14940,
+   "y": 18270,
    "width": 300,
    "height": 70
   },
@@ -1868,7 +2201,7 @@
    "type": "text",
    "text": "**timebox.minutes**\nInstall timebox_minutes.py: `timebox: <minutes>` limits a session's time; after ",
    "x": 1200,
-   "y": 15030,
+   "y": 18360,
    "width": 300,
    "height": 70
   },
@@ -1877,7 +2210,7 @@
    "type": "text",
    "text": "**tools.codemode**\ntools.codemode: After N like tool calls in a row it says once: write one script.",
    "x": 1200,
-   "y": 15120,
+   "y": 18450,
    "width": 300,
    "height": 70
   },
@@ -1886,7 +2219,7 @@
    "type": "text",
    "text": "**tools.concise**\ntools.concise: One command runs a workspace's checks and prints one line each, t",
    "x": 1200,
-   "y": 15210,
+   "y": 18540,
    "width": 300,
    "height": 70
   },
@@ -1895,7 +2228,7 @@
    "type": "text",
    "text": "**tools.connectors**\nKeep the connectors a repo never calls out of its sessions: their tool lists sto",
    "x": 1200,
-   "y": 15300,
+   "y": 18630,
    "width": 300,
    "height": 70
   },
@@ -1904,7 +2237,7 @@
    "type": "text",
    "text": "**tools.core**\nLeave a repo's sessions only the core tools: every other built-in tool is denied",
    "x": 1200,
-   "y": 15390,
+   "y": 18720,
    "width": 300,
    "height": 70
   },
@@ -1913,7 +2246,16 @@
    "type": "text",
    "text": "**tools.lean**\nTake out of a repo's sessions the built-in tools long coding work never calls, s",
    "x": 1200,
-   "y": 15480,
+   "y": 18810,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/limit/tools/tools.subset",
+   "type": "text",
+   "text": "**tools.subset**\ntools.subset: wires tools_subset.py as a SubagentStart hook, with hookkit beside",
+   "x": 1200,
+   "y": 18900,
    "width": 300,
    "height": 70
   },
@@ -1922,7 +2264,7 @@
    "type": "text",
    "text": "**tools.unused**\nDeny the tools this repo's own sessions are offered and never call: the list com",
    "x": 1200,
-   "y": 15570,
+   "y": 18990,
    "width": 300,
    "height": 70
   },
@@ -1931,7 +2273,7 @@
    "type": "text",
    "text": "**wip.cap**\nInstall the work-in-progress cap (wip_cap.py): too many uncommitted files, no ne",
    "x": 1200,
-   "y": 15660,
+   "y": 19080,
    "width": 300,
    "height": 70
   },
@@ -1940,7 +2282,7 @@
    "type": "text",
    "text": "**mirror.agents**\nOther agents (Codex, Cursor, Gemini) get the rules this workspace's Claude follo",
    "x": 1200,
-   "y": 15750,
+   "y": 19170,
    "width": 300,
    "height": 70
   },
@@ -1949,7 +2291,7 @@
    "type": "text",
    "text": "**antigram.base**\nGive a repo an immune memory: a shell command like one that went wrong here gets",
    "x": 1200,
-   "y": 15840,
+   "y": 19260,
    "width": 300,
    "height": 70
   },
@@ -1958,7 +2300,7 @@
    "type": "text",
    "text": "**capsule.date**\nA prompt 'capsule: <YYYY-MM-DD> <message>' leaves a note that a later session is",
    "x": 1200,
-   "y": 15930,
+   "y": 19350,
    "width": 300,
    "height": 70
   },
@@ -1967,7 +2309,7 @@
    "type": "text",
    "text": "**compact.base**\nMake a long session's summary keep what matters: the owner's rulings in their ow",
    "x": 1200,
-   "y": 16020,
+   "y": 19440,
    "width": 300,
    "height": 70
   },
@@ -1976,7 +2318,7 @@
    "type": "text",
    "text": "**compact.drop**\nBefore a compaction, name the tool outputs nothing later referred to, so the sum",
    "x": 1200,
-   "y": 16110,
+   "y": 19530,
    "width": 300,
    "height": 70
   },
@@ -1985,7 +2327,7 @@
    "type": "text",
    "text": "**compact.indra**\nWrite a long session's compaction summary as an indra memory: a one-line core, d",
    "x": 1200,
-   "y": 16200,
+   "y": 19620,
    "width": 300,
    "height": 70
   },
@@ -1994,7 +2336,7 @@
    "type": "text",
    "text": "**compact.probe**\nMeasure what a session cannot recall after a summary: codes planted in real file",
    "x": 1200,
-   "y": 16290,
+   "y": 19710,
    "width": 300,
    "height": 70
   },
@@ -2003,7 +2345,7 @@
    "type": "text",
    "text": "**compact.rejected**\nThe counterfactual ledger: approaches turned down, kept through compaction and /",
    "x": 1200,
-   "y": 16380,
+   "y": 19800,
    "width": 300,
    "height": 70
   },
@@ -2012,7 +2354,7 @@
    "type": "text",
    "text": "**compact.seal**\nPast a mark of context, tell the owner in one line to /clear: the handbrief is w",
    "x": 1200,
-   "y": 16470,
+   "y": 19890,
    "width": 300,
    "height": 70
   },
@@ -2021,7 +2363,7 @@
    "type": "text",
    "text": "**compact.window**\nStop a long conversation from being sent whole again: compact it near 300,000 to",
    "x": 1200,
-   "y": 16560,
+   "y": 19980,
    "width": 300,
    "height": 70
   },
@@ -2030,7 +2372,7 @@
    "type": "text",
    "text": "**compact.young**\ncompact.young: A PreCompact text names the tool outputs never referred to again ",
    "x": 1200,
-   "y": 16650,
+   "y": 20070,
    "width": 300,
    "height": 70
   },
@@ -2039,7 +2381,7 @@
    "type": "text",
    "text": "**decide.log**\nA prompt 'decide: <text>' appends a dated line to docs/decisions.md; new session",
    "x": 1200,
-   "y": 16740,
+   "y": 20160,
    "width": 300,
    "height": 70
   },
@@ -2048,7 +2390,7 @@
    "type": "text",
    "text": "**memory.base**\nGive a repo a long-term memory: dated notes sorted by type, added and replaced, ",
    "x": 1200,
-   "y": 16830,
+   "y": 20250,
    "width": 300,
    "height": 70
   },
@@ -2057,7 +2399,7 @@
    "type": "text",
    "text": "**memory.boxes**\nmemory.boxes: Moves memory lines between boxes by what transcripts show was used",
    "x": 1200,
-   "y": 16920,
+   "y": 20340,
    "width": 300,
    "height": 70
   },
@@ -2066,7 +2408,7 @@
    "type": "text",
    "text": "**memory.changelog**\nA memory file that code keeps: what is true now, every change with its reason, a",
    "x": 1200,
-   "y": 17010,
+   "y": 20430,
    "width": 300,
    "height": 70
   },
@@ -2075,7 +2417,7 @@
    "type": "text",
    "text": "**memory.clock**\nA commit clock for memory files: a fact names the commit it was set at, and git ",
    "x": 1200,
-   "y": 17100,
+   "y": 20520,
    "width": 300,
    "height": 70
   },
@@ -2084,7 +2426,7 @@
    "type": "text",
    "text": "**memory.cloud**\nSay at the end of each turn which memory notes a cloud session would lose: not c",
    "x": 1200,
-   "y": 17190,
+   "y": 20610,
    "width": 300,
    "height": 70
   },
@@ -2093,7 +2435,7 @@
    "type": "text",
    "text": "**memory.commitclock**\nmemory.commitclock: Stamps fact lines with born and ended commits taken from the",
    "x": 1200,
-   "y": 17280,
+   "y": 20700,
    "width": 300,
    "height": 70
   },
@@ -2102,7 +2444,7 @@
    "type": "text",
    "text": "**memory.decay**\nCount every Read of a memory note, so the notes nobody reads can be found and le",
    "x": 1200,
-   "y": 17370,
+   "y": 20790,
    "width": 300,
    "height": 70
   },
@@ -2111,7 +2453,7 @@
    "type": "text",
    "text": "**memory.errors**\nThe error atlas: an error this repo's sessions already fixed comes back with wha",
    "x": 1200,
-   "y": 17460,
+   "y": 20880,
    "width": 300,
    "height": 70
   },
@@ -2120,7 +2462,7 @@
    "type": "text",
    "text": "**memory.fractal**\nThe fractal memory: the owner's rulings in chat kept at four sizes, said again a",
    "x": 1200,
-   "y": 17550,
+   "y": 20970,
    "width": 300,
    "height": 70
   },
@@ -2129,7 +2471,7 @@
    "type": "text",
    "text": "**memory.graph**\nmemory.base, plus each note tied to the files it names: a session meets a file's",
    "x": 1200,
-   "y": 17640,
+   "y": 21060,
    "width": 300,
    "height": 70
   },
@@ -2138,7 +2480,7 @@
    "type": "text",
    "text": "**memory.indra**\nHold a memory file to indra form by code: a session cannot end with a memory tha",
    "x": 1200,
-   "y": 17730,
+   "y": 21150,
    "width": 300,
    "height": 70
   },
@@ -2147,7 +2489,7 @@
    "type": "text",
    "text": "**memory.recipes**\nWorkflow memory: a task solved here leaves its recipe (files, commands, the test",
    "x": 1200,
-   "y": 17820,
+   "y": 21240,
    "width": 300,
    "height": 70
   },
@@ -2156,7 +2498,7 @@
    "type": "text",
    "text": "**memory.tiers**\nThe memory a session loads at every start: which files, in what order, and a byt",
    "x": 1200,
-   "y": 17910,
+   "y": 21330,
    "width": 300,
    "height": 70
   },
@@ -2165,7 +2507,7 @@
    "type": "text",
    "text": "**obsidian.base**\nMake a repo an Obsidian vault: vault settings, where new notes go, which templat",
    "x": 1200,
-   "y": 18000,
+   "y": 21420,
    "width": 300,
    "height": 70
   },
@@ -2174,7 +2516,7 @@
    "type": "text",
    "text": "**obsidian.base+canvas**\nInstall the architecture canvas (canvas_map.py): the repo drawn for Obsidian, re",
    "x": 1200,
-   "y": 18090,
+   "y": 21510,
    "width": 300,
    "height": 70
   },
@@ -2183,7 +2525,7 @@
    "type": "text",
    "text": "**obsidian.base+dash**\nobsidian.base, plus dashboards: live tables over the header block of the repo's ",
    "x": 1200,
-   "y": 18180,
+   "y": 21600,
    "width": 300,
    "height": 70
   },
@@ -2192,7 +2534,7 @@
    "type": "text",
    "text": "**owner.todo**\nInstall the owner's to-do (owner_todo.py): what a session asks the owner to do (",
    "x": 1200,
-   "y": 18270,
+   "y": 21690,
    "width": 300,
    "height": 70
   },
@@ -2201,7 +2543,7 @@
    "type": "text",
    "text": "**packet.brief**\nCounts a handoff against 600 tokens and fails it over, or without its closed/nev",
    "x": 1200,
-   "y": 18360,
+   "y": 21780,
    "width": 300,
    "height": 70
   },
@@ -2210,7 +2552,7 @@
    "type": "text",
    "text": "**packet.delta**\nHandoffs as a chain of deltas: one block a commit range, appended by code, the l",
    "x": 1200,
-   "y": 18450,
+   "y": 21870,
    "width": 300,
    "height": 70
   },
@@ -2219,7 +2561,7 @@
    "type": "text",
    "text": "**packet.fix**\nA resume starts from one command: the last commit, the next three moves and one ",
    "x": 1200,
-   "y": 18540,
+   "y": 21960,
    "width": 300,
    "height": 70
   },
@@ -2228,7 +2570,7 @@
    "type": "text",
    "text": "**packet.handbrief**\npacket.state, laid out as ops-lean's handbrief and held under 600 tokens by code",
    "x": 1200,
-   "y": 18630,
+   "y": 22050,
    "width": 300,
    "height": 70
   },
@@ -2237,7 +2579,7 @@
    "type": "text",
    "text": "**packet.pair**\nLines up two handoffs and marks only the lines that have no mate in the other.",
    "x": 1200,
-   "y": 18720,
+   "y": 22140,
    "width": 300,
    "height": 70
   },
@@ -2246,7 +2588,7 @@
    "type": "text",
    "text": "**packet.parity**\nA note ends with one code-made line (decisions, number sum, negations) that `che",
    "x": 1200,
-   "y": 18810,
+   "y": 22230,
    "width": 300,
    "height": 70
   },
@@ -2255,7 +2597,7 @@
    "type": "text",
    "text": "**packet.receipts**\nCheck packet.state's packet against its sources before a new session trusts it: ",
    "x": 1200,
-   "y": 18900,
+   "y": 22320,
    "width": 300,
    "height": 70
   },
@@ -2264,7 +2606,7 @@
    "type": "text",
    "text": "**packet.state**\nThe state packet: where the work stands, written by code at every reply's end, g",
    "x": 1200,
-   "y": 18990,
+   "y": 22410,
    "width": 300,
    "height": 70
   },
@@ -2273,7 +2615,7 @@
    "type": "text",
    "text": "**prompts.log**\nKeeps the last 30 prompts, and after /clear or a compact reminds the session of ",
    "x": 1200,
-   "y": 19080,
+   "y": 22500,
    "width": 300,
    "height": 70
   },
@@ -2282,7 +2624,7 @@
    "type": "text",
    "text": "**recipe.bash**\nRecords each shell command that succeeded, per session, so the owner can replay ",
    "x": 1200,
-   "y": 19170,
+   "y": 22590,
    "width": 300,
    "height": 70
   },
@@ -2291,7 +2633,7 @@
    "type": "text",
    "text": "**rescue.reflog**\nAfter a Bash command that throws work away (reset --hard, branch -D, stash drop,",
    "x": 1200,
-   "y": 19260,
+   "y": 22680,
    "width": 300,
    "height": 70
   },
@@ -2300,7 +2642,7 @@
    "type": "text",
    "text": "**savepoint.prompt**\nTake a savepoint of the whole working tree at every prompt, kept in git under re",
    "x": 1200,
-   "y": 19350,
+   "y": 22770,
    "width": 300,
    "height": 70
   },
@@ -2309,7 +2651,7 @@
    "type": "text",
    "text": "**shutdown.stub**\nEnd every session with a ready-to-resume note, written by a hook, and show it to",
    "x": 1200,
-   "y": 19440,
+   "y": 22860,
    "width": 300,
    "height": 70
   },
@@ -2318,7 +2660,7 @@
    "type": "text",
    "text": "**shutdown.stub+ask**\nshutdown.stub, plus one question at Stop: name what is open before leaving work ",
    "x": 1200,
-   "y": 19530,
+   "y": 22950,
    "width": 300,
    "height": 70
   },
@@ -2327,7 +2669,7 @@
    "type": "text",
    "text": "**sleep.brief**\nsleep.brief: a night job rewrites the handbrief from the night ledger and the la",
    "x": 1200,
-   "y": 19620,
+   "y": 23040,
    "width": 300,
    "height": 70
   },
@@ -2336,7 +2678,7 @@
    "type": "text",
    "text": "**sleep.cards**\nsleep.cards: a night job counts the questions kept transcripts asked and keeps t",
    "x": 1200,
-   "y": 19710,
+   "y": 23130,
    "width": 300,
    "height": 70
   },
@@ -2345,7 +2687,7 @@
    "type": "text",
    "text": "**sleep.fold**\nsleep.fold: a night job copies decision lines and quoted words from the transcri",
    "x": 1200,
-   "y": 19800,
+   "y": 23220,
    "width": 300,
    "height": 70
   },
@@ -2354,7 +2696,7 @@
    "type": "text",
    "text": "**sleep.handoff**\nsleep.handoff: scores variants of the handoff form on held-out questions with a ",
    "x": 1200,
-   "y": 19890,
+   "y": 23310,
    "width": 300,
    "height": 70
   },
@@ -2363,7 +2705,7 @@
    "type": "text",
    "text": "**sleep.index**\nsleep.index: a night job rebuilds the trigram index and the definition map only ",
    "x": 1200,
-   "y": 19980,
+   "y": 23400,
    "width": 300,
    "height": 70
   },
@@ -2372,7 +2714,7 @@
    "type": "text",
    "text": "**sleep.preanswer**\nsleep.preanswer: a night job finds the commands most sessions run in their first",
    "x": 1200,
-   "y": 20070,
+   "y": 23490,
    "width": 300,
    "height": 70
   },
@@ -2381,7 +2723,7 @@
    "type": "text",
    "text": "**sleep.rent**\nsleep.rent: a night job lists installed pieces with no fresh receipt and propose",
    "x": 1200,
-   "y": 20160,
+   "y": 23580,
    "width": 300,
    "height": 70
   },
@@ -2390,7 +2732,7 @@
    "type": "text",
    "text": "**sleep.runner**\nsleep.runner: a SessionEnd hook runs the jobs listed in config/night.txt, each u",
    "x": 1200,
-   "y": 20250,
+   "y": 23670,
    "width": 300,
    "height": 70
   },
@@ -2399,7 +2741,7 @@
    "type": "text",
    "text": "**templates.base**\nCopy the note templates (decision, finding, handoff, how-to, idea, prereg) into ",
    "x": 1200,
-   "y": 20340,
+   "y": 23760,
    "width": 300,
    "height": 70
   },
@@ -2408,7 +2750,7 @@
    "type": "text",
    "text": "**tombstone.names**\nWarns, without refusing, when a Write recreates a file that git history shows wa",
    "x": 1200,
-   "y": 20430,
+   "y": 23850,
    "width": 300,
    "height": 70
   },
@@ -2417,7 +2759,7 @@
    "type": "text",
    "text": "**undo.edit**\nCopies a file aside before every Write or Edit, so the owner can put the previou",
    "x": 1200,
-   "y": 20520,
+   "y": 23940,
    "width": 300,
    "height": 70
   },
@@ -2426,7 +2768,7 @@
    "type": "text",
    "text": "**ansi.strip**\nShell output full of color codes and progress-bar rewrites reaches the session w",
    "x": 1200,
-   "y": 20610,
+   "y": 24030,
    "width": 300,
    "height": 70
   },
@@ -2435,7 +2777,7 @@
    "type": "text",
    "text": "**briefs.base**\nOne owner for start text: fold every SessionStart hook under one runner with one",
    "x": 1200,
-   "y": 20700,
+   "y": 24120,
    "width": 300,
    "height": 70
   },
@@ -2444,7 +2786,7 @@
    "type": "text",
    "text": "**caveman.core**\nCaveman made constant by a hook: about 70 tokens of reply rules at every start, ",
    "x": 1200,
-   "y": 20790,
+   "y": 24210,
    "width": 300,
    "height": 70
   },
@@ -2453,7 +2795,7 @@
    "type": "text",
    "text": "**caveman.gate**\nCaveman only where a person reads: a one-line style reminder on a prompt that as",
    "x": 1200,
-   "y": 20880,
+   "y": 24300,
    "width": 300,
    "height": 70
   },
@@ -2462,7 +2804,7 @@
    "type": "text",
    "text": "**caveman.later**\nCaveman only once a session is long: nothing on the first two prompts, then cave",
    "x": 1200,
-   "y": 20970,
+   "y": 24390,
    "width": 300,
    "height": 70
   },
@@ -2471,7 +2813,7 @@
    "type": "text",
    "text": "**caveman.steps**\nStep-by-step beats terse when a person asks how, and what only they can do is ma",
    "x": 1200,
-   "y": 21060,
+   "y": 24480,
    "width": 300,
    "height": 70
   },
@@ -2480,7 +2822,7 @@
    "type": "text",
    "text": "**caveman.style**\nGive a repo's sessions the Max output style: short, plain and exact, with full n",
    "x": 1200,
-   "y": 21150,
+   "y": 24570,
    "width": 300,
    "height": 70
   },
@@ -2489,7 +2831,7 @@
    "type": "text",
    "text": "**caveman.sub**\nCaveman for helpers: a subagent's final report is written as fragments, so the p",
    "x": 1200,
-   "y": 21240,
+   "y": 24660,
    "width": 300,
    "height": 70
   },
@@ -2498,7 +2840,7 @@
    "type": "text",
    "text": "**glossary.compile**\nA short code for each long string this repo's tool outputs keep repeating, told ",
    "x": 1200,
-   "y": 21330,
+   "y": 24750,
    "width": 300,
    "height": 70
   },
@@ -2507,7 +2849,7 @@
    "type": "text",
    "text": "**json.skeleton**\nA big JSON output reaches the session as its skeleton: the keys, the types, the ",
    "x": 1200,
-   "y": 21420,
+   "y": 24840,
    "width": 300,
    "height": 70
   },
@@ -2516,7 +2858,7 @@
    "type": "text",
    "text": "**rtk.base**\nGive a repo RTK: shell commands are rewritten to their `rtk` form, so their outp",
    "x": 1200,
-   "y": 21510,
+   "y": 24930,
    "width": 300,
    "height": 70
   },
@@ -2525,7 +2867,16 @@
    "type": "text",
    "text": "**trace.frames**\nA Python traceback reaches the session with its own frames whole and the library",
    "x": 1200,
-   "y": 21600,
+   "y": 25020,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/shrink/trim/trim.agebin",
+   "type": "text",
+   "text": "**trim.agebin**\ntrim.agebin: wires trim_agebin.py as a PostToolUse hook (Bash, Read, Grep) and a",
+   "x": 1200,
+   "y": 25110,
    "width": 300,
    "height": 70
   },
@@ -2534,7 +2885,7 @@
    "type": "text",
    "text": "**trim.blob**\nLines no one reads (minified code, base64, hex, one-line JSON) reach the session",
    "x": 1200,
-   "y": 21690,
+   "y": 25200,
    "width": 300,
    "height": 70
   },
@@ -2543,7 +2894,7 @@
    "type": "text",
    "text": "**trim.bloom**\ntrim.bloom: A Bloom filter over every tool output's chunks says when the same co",
    "x": 1200,
-   "y": 21780,
+   "y": 25290,
    "width": 300,
    "height": 70
   },
@@ -2552,7 +2903,7 @@
    "type": "text",
    "text": "**trim.checkline**\nA check line for compressed notes: code takes four facts from a note and a later",
    "x": 1200,
-   "y": 21870,
+   "y": 25380,
    "width": 300,
    "height": 70
   },
@@ -2561,7 +2912,7 @@
    "type": "text",
    "text": "**trim.chunkptr**\ntrim.chunkptr: Replaces chunks of a tool output already in this context with poi",
    "x": 1200,
-   "y": 21960,
+   "y": 25470,
    "width": 300,
    "height": 70
   },
@@ -2570,7 +2921,7 @@
    "type": "text",
    "text": "**trim.diff**\nA file read again after it changed re-enters the session as its diff, not whole.",
    "x": 1200,
-   "y": 22050,
+   "y": 25560,
    "width": 300,
    "height": 70
   },
@@ -2579,7 +2930,7 @@
    "type": "text",
    "text": "**trim.echo**\nA shell output that only echoes the session's own command, or a file it just wro",
    "x": 1200,
-   "y": 22140,
+   "y": 25650,
    "width": 300,
    "height": 70
   },
@@ -2588,7 +2939,16 @@
    "type": "text",
    "text": "**trim.install**\nA package install that worked gives the session one line and its warnings, not p",
    "x": 1200,
-   "y": 22230,
+   "y": 25740,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/shrink/trim/trim.noisefloor",
+   "type": "text",
+   "text": "**trim.noisefloor**\ntrim.noisefloor: copies noisefloor.py and trim.quiet's trim_quiet.py to .claude/",
+   "x": 1200,
+   "y": 25830,
    "width": 300,
    "height": 70
   },
@@ -2597,7 +2957,7 @@
    "type": "text",
    "text": "**trim.novel**\nOnly the news: a shell output whose lines are almost all already in the context ",
    "x": 1200,
-   "y": 22320,
+   "y": 25920,
    "width": 300,
    "height": 70
   },
@@ -2606,7 +2966,7 @@
    "type": "text",
    "text": "**trim.paths**\nEvery path under the session's working folder shown relative to it, in shell, Gl",
    "x": 1200,
-   "y": 22410,
+   "y": 26010,
    "width": 300,
    "height": 70
   },
@@ -2615,7 +2975,7 @@
    "type": "text",
    "text": "**trim.pointer**\nKeep a long shell output out of the session: head, tail and a path instead of th",
    "x": 1200,
-   "y": 22500,
+   "y": 26100,
    "width": 300,
    "height": 70
   },
@@ -2624,7 +2984,7 @@
    "type": "text",
    "text": "**trim.predict**\nDead reckoning: a command ending in `# expect: <text>` that gets it reaches the ",
    "x": 1200,
-   "y": 22590,
+   "y": 26190,
    "width": 300,
    "height": 70
   },
@@ -2633,7 +2993,7 @@
    "type": "text",
    "text": "**trim.quiet**\nThe repo's own checks, tests and lint print one line when they pass; a failure's",
    "x": 1200,
-   "y": 22680,
+   "y": 26280,
    "width": 300,
    "height": 70
   },
@@ -2642,7 +3002,7 @@
    "type": "text",
    "text": "**trim.rare**\ntrim.rare: Replaces an output that shares its rarest trigrams with an earlier on",
    "x": 1200,
-   "y": 22770,
+   "y": 26370,
    "width": 300,
    "height": 70
   },
@@ -2651,7 +3011,7 @@
    "type": "text",
    "text": "**trim.same**\nA shell command that prints again exactly what it printed last time gives the se",
    "x": 1200,
-   "y": 22860,
+   "y": 26460,
    "width": 300,
    "height": 70
   },
@@ -2660,7 +3020,7 @@
    "type": "text",
    "text": "**trim.search**\ntrim.search: Replaces a search repeated with a byte-identical result with one li",
    "x": 1200,
-   "y": 22950,
+   "y": 26550,
    "width": 300,
    "height": 70
   },
@@ -2669,7 +3029,7 @@
    "type": "text",
    "text": "**trim.shell**\nA whole big file printed through the shell (`cat`, a whole `sed -n`) reaches the",
    "x": 1200,
-   "y": 23040,
+   "y": 26640,
    "width": 300,
    "height": 70
   },
@@ -2678,7 +3038,7 @@
    "type": "text",
    "text": "**trim.shellonce**\ntrim.shellonce: Replaces a file read again through the shell, unchanged, with on",
    "x": 1200,
-   "y": 23130,
+   "y": 26730,
    "width": 300,
    "height": 70
   },
@@ -2687,7 +3047,7 @@
    "type": "text",
    "text": "**bisect.gallop**\nGive a repo's sessions a tool that finds the commit that broke a command, by cod",
    "x": 1200,
-   "y": 23220,
+   "y": 26820,
    "width": 300,
    "height": 70
   },
@@ -2696,7 +3056,7 @@
    "type": "text",
    "text": "**chaos.env**\nGive a repo's sessions a tool that finds what a command quietly depends on: time",
    "x": 1200,
-   "y": 23310,
+   "y": 26910,
    "width": 300,
    "height": 70
   },
@@ -2705,7 +3065,7 @@
    "type": "text",
    "text": "**deep.check**\nThe deep check: at a stop, the tests of the changed Python files are run twice (",
    "x": 1200,
-   "y": 23400,
+   "y": 27000,
    "width": 300,
    "height": 70
   },
@@ -2714,7 +3074,7 @@
    "type": "text",
    "text": "**golden.snap**\nGive a repo golden snapshots: a command's output stored in tests/golden/, rechec",
    "x": 1200,
-   "y": 23490,
+   "y": 27090,
    "width": 300,
    "height": 70
   },
@@ -2723,7 +3083,7 @@
    "type": "text",
    "text": "**lab.cagewright**\nlab.cagewright: Holds a BINDING block to its form: a named KILL, at most three r",
    "x": 1200,
-   "y": 23580,
+   "y": 27180,
    "width": 300,
    "height": 70
   },
@@ -2732,7 +3092,7 @@
    "type": "text",
    "text": "**lab.codebook**\nlab.codebook: A glossary file of the repo's coined terms, built under a byte bud",
    "x": 1200,
-   "y": 23670,
+   "y": 27270,
    "width": 300,
    "height": 70
   },
@@ -2741,7 +3101,7 @@
    "type": "text",
    "text": "**lab.deltacheck**\nlab.deltacheck: Refuses a packet that uses a coined term the codebook lacks; pla",
    "x": 1200,
-   "y": 23760,
+   "y": 27360,
    "width": 300,
    "height": 70
   },
@@ -2750,7 +3110,7 @@
    "type": "text",
    "text": "**lab.evo**\nlab.evo: Crossover, mutation, a genome count and a holdout that opens once, for ",
    "x": 1200,
-   "y": 23850,
+   "y": 27450,
    "width": 300,
    "height": 70
   },
@@ -2759,7 +3119,7 @@
    "type": "text",
    "text": "**lab.glyph**\nlab.glyph: The ratio and read-back checks for bulk reference prose kept as an im",
    "x": 1200,
-   "y": 23940,
+   "y": 27540,
    "width": 300,
    "height": 70
   },
@@ -2768,7 +3128,7 @@
    "type": "text",
    "text": "**lab.lex**\nlab.lex: A small coined word list with one-line meanings, merged into the codebo",
    "x": 1200,
-   "y": 24030,
+   "y": 27630,
    "width": 300,
    "height": 70
   },
@@ -2777,7 +3137,7 @@
    "type": "text",
    "text": "**lab.panel**\nlab.panel: Prints each lever slot of a preset as filled, empty on purpose, or fo",
    "x": 1200,
-   "y": 24120,
+   "y": 27720,
    "width": 300,
    "height": 70
   },
@@ -2786,7 +3146,7 @@
    "type": "text",
    "text": "**lab.sutrafilter**\nlab.sutrafilter: Rewrites packets, briefs and cards into sutra by fixed rules in",
    "x": 1200,
-   "y": 24210,
+   "y": 27810,
    "width": 300,
    "height": 70
   },
@@ -2795,7 +3155,7 @@
    "type": "text",
    "text": "**ledger.actuary**\nledger.actuary: How often did claims of this kind hold, from past ledger rows.",
    "x": 1200,
-   "y": 24300,
+   "y": 27900,
    "width": 300,
    "height": 70
   },
@@ -2804,7 +3164,7 @@
    "type": "text",
    "text": "**ledger.armer**\nledger.armer: Reports whether a saver's hook acts on planted waste and stays qui",
    "x": 1200,
-   "y": 24390,
+   "y": 27990,
    "width": 300,
    "height": 70
   },
@@ -2813,7 +3173,7 @@
    "type": "text",
    "text": "**ledger.asof**\nledger.asof: Answers what the ledger said at a commit or date, by code.",
    "x": 1200,
-   "y": 24480,
+   "y": 28080,
    "width": 300,
    "height": 70
   },
@@ -2822,7 +3182,7 @@
    "type": "text",
    "text": "**ledger.books**\nledger.books: Judges whether each piece of a preset pays for itself and the whol",
    "x": 1200,
-   "y": 24570,
+   "y": 28170,
    "width": 300,
    "height": 70
   },
@@ -2831,7 +3191,7 @@
    "type": "text",
    "text": "**ledger.cite**\nEvery number tied to its row: a number written with its row's name is recomputed",
    "x": 1200,
-   "y": 24660,
+   "y": 28260,
    "width": 300,
    "height": 70
   },
@@ -2840,7 +3200,7 @@
    "type": "text",
    "text": "**ledger.control**\nledger.control: Prints the bench's verdict with a STALE or fresh mark on the con",
    "x": 1200,
-   "y": 24750,
+   "y": 28350,
    "width": 300,
    "height": 70
   },
@@ -2849,7 +3209,7 @@
    "type": "text",
    "text": "**ledger.drift**\nledger.drift: Counts ledger rows whose file hash has changed.",
    "x": 1200,
-   "y": 24840,
+   "y": 28440,
    "width": 300,
    "height": 70
   },
@@ -2858,7 +3218,7 @@
    "type": "text",
    "text": "**ledger.grades**\nledger.grades: Each ledger line carries a grade; a derived line takes the weakes",
    "x": 1200,
-   "y": 24930,
+   "y": 28530,
    "width": 300,
    "height": 70
   },
@@ -2867,7 +3227,7 @@
    "type": "text",
    "text": "**ledger.payoff**\nledger.payoff: Cost per catch by task kind from a tries ledger.",
    "x": 1200,
-   "y": 25020,
+   "y": 28620,
    "width": 300,
    "height": 70
   },
@@ -2876,7 +3236,7 @@
    "type": "text",
    "text": "**ledger.record**\nKeep every test run: one command records a run and what was decided from it, in ",
    "x": 1200,
-   "y": 25110,
+   "y": 28710,
    "width": 300,
    "height": 70
   },
@@ -2885,7 +3245,7 @@
    "type": "text",
    "text": "**ledger.refs**\nledger.refs: Reruns each exam sheet's reference solution through the bench's --r",
    "x": 1200,
-   "y": 25200,
+   "y": 28800,
    "width": 300,
    "height": 70
   },
@@ -2894,7 +3254,7 @@
    "type": "text",
    "text": "**ledger.refusal**\nledger.refusal: Name the rows dropped or changed between two ledger copies.",
    "x": 1200,
-   "y": 25290,
+   "y": 28890,
    "width": 300,
    "height": 70
   },
@@ -2903,7 +3263,7 @@
    "type": "text",
    "text": "**ledger.run**\nledger.run: One command appends a run and, with --decided, its decision to confi",
    "x": 1200,
-   "y": 25380,
+   "y": 28980,
    "width": 300,
    "height": 70
   },
@@ -2912,7 +3272,7 @@
    "type": "text",
    "text": "**ledger.tolerance**\nledger.tolerance: Feeds a ledger verify command 8 bad rows and prints which pass",
    "x": 1200,
-   "y": 25470,
+   "y": 29070,
    "width": 300,
    "height": 70
   },
@@ -2921,7 +3281,7 @@
    "type": "text",
    "text": "**ledger.tries**\nledger.tries: Counts every arm tried on a sheet and prints best of N beside the ",
    "x": 1200,
-   "y": 25560,
+   "y": 29160,
    "width": 300,
    "height": 70
   },
@@ -2930,7 +3290,7 @@
    "type": "text",
    "text": "**ledger.warm**\nDid every arm start equally warm? Flags a bench row whose first request paid a c",
    "x": 1200,
-   "y": 25650,
+   "y": 29250,
    "width": 300,
    "height": 70
   },
@@ -2939,7 +3299,7 @@
    "type": "text",
    "text": "**lift.antigram**\nlift.antigram: a Bash command that matches a past incident's rare-trigram signat",
    "x": 1200,
-   "y": 25740,
+   "y": 29340,
    "width": 300,
    "height": 70
   },
@@ -2948,7 +3308,7 @@
    "type": "text",
    "text": "**lift.cage**\nStop check: a final report whose receipts the session's own command log does not",
    "x": 1200,
-   "y": 25830,
+   "y": 29430,
    "width": 300,
    "height": 70
   },
@@ -2957,7 +3317,7 @@
    "type": "text",
    "text": "**lift.changed**\nBefore \"done\", the tests of the changed files are run: only the tests that impor",
    "x": 1200,
-   "y": 25920,
+   "y": 29520,
    "width": 300,
    "height": 70
   },
@@ -2966,7 +3326,7 @@
    "type": "text",
    "text": "**lift.decider**\nThe decider first: a session names the cheapest test that could prove its change",
    "x": 1200,
-   "y": 26010,
+   "y": 29610,
    "width": 300,
    "height": 70
   },
@@ -2975,7 +3335,7 @@
    "type": "text",
    "text": "**lift.delta**\nlift.delta: every new installer's docstring names its nearest piece and the delt",
    "x": 1200,
-   "y": 26100,
+   "y": 29700,
    "width": 300,
    "height": 70
   },
@@ -2984,7 +3344,7 @@
    "type": "text",
    "text": "**lift.marks**\nA hook refuses a handoff or card line that says `did` or `saw` with no receipt n",
    "x": 1200,
-   "y": 26190,
+   "y": 29790,
    "width": 300,
    "height": 70
   },
@@ -2993,7 +3353,7 @@
    "type": "text",
    "text": "**lift.numbers**\nlift.numbers: at Stop, list the numbers in the last reply that no tool result of",
    "x": 1200,
-   "y": 26280,
+   "y": 29880,
    "width": 300,
    "height": 70
   },
@@ -3002,7 +3362,7 @@
    "type": "text",
    "text": "**lift.second**\nlift.second: at Stop, write a diff-and-ask packet by code and send the session o",
    "x": 1200,
-   "y": 26370,
+   "y": 29970,
    "width": 300,
    "height": 70
   },
@@ -3011,7 +3371,7 @@
    "type": "text",
    "text": "**lift.softgap**\nlift.softgap: at Stop, a soft word with no test result beside it sends the sessi",
    "x": 1200,
-   "y": 26460,
+   "y": 30060,
    "width": 300,
    "height": 70
   },
@@ -3020,7 +3380,7 @@
    "type": "text",
    "text": "**lift.spark**\nlift.spark: the five SPARK standing behaviours in the cached start, text only.",
    "x": 1200,
-   "y": 26550,
+   "y": 30150,
    "width": 300,
    "height": 70
   },
@@ -3029,7 +3389,7 @@
    "type": "text",
    "text": "**lift.tests**\nlift.tests: at Stop, run the workspace's one test command; a failure sends the s",
    "x": 1200,
-   "y": 26640,
+   "y": 30240,
    "width": 300,
    "height": 70
   },
@@ -3038,7 +3398,7 @@
    "type": "text",
    "text": "**lift.triage**\nlift.triage: `triage.py <file>` lists every numeric claim in a file by code, wit",
    "x": 1200,
-   "y": 26730,
+   "y": 30330,
    "width": 300,
    "height": 70
   },
@@ -3047,7 +3407,7 @@
    "type": "text",
    "text": "**mutate.flip**\nGive a repo's sessions a tool that finds logic its tests do not check, by flippi",
    "x": 1200,
-   "y": 26820,
+   "y": 30420,
    "width": 300,
    "height": 70
   },
@@ -3056,7 +3416,7 @@
    "type": "text",
    "text": "**proof.assay**\nproof.assay: Re-checks three random cited path:line marks of an answer and print",
    "x": 1200,
-   "y": 26910,
+   "y": 30510,
    "width": 300,
    "height": 70
   },
@@ -3065,7 +3425,7 @@
    "type": "text",
    "text": "**proof.fatigue**\nproof.fatigue: After 5 reads of one receipt, say re-run before citing.",
    "x": 1200,
-   "y": 27000,
+   "y": 30600,
    "width": 300,
    "height": 70
   },
@@ -3074,7 +3434,7 @@
    "type": "text",
    "text": "**proof.gate**\nproof.gate: Block an edit to a ledger file unless a receipt id was logged this t",
    "x": 1200,
-   "y": 27090,
+   "y": 30690,
    "width": 300,
    "height": 70
   },
@@ -3083,7 +3443,7 @@
    "type": "text",
    "text": "**proof.inverse**\nproof.inverse: Flip one == per run in a temp copy of a test and count asserts th",
    "x": 1200,
-   "y": 27180,
+   "y": 30780,
    "width": 300,
    "height": 70
   },
@@ -3092,7 +3452,7 @@
    "type": "text",
    "text": "**proof.red**\nproof.red: Checks that a test log shows a run with failures, then a run with non",
    "x": 1200,
-   "y": 27270,
+   "y": 30870,
    "width": 300,
    "height": 70
   },
@@ -3101,7 +3461,7 @@
    "type": "text",
    "text": "**proof.regulator**\nproof.regulator: List required parts missing from a packet folder.",
    "x": 1200,
-   "y": 27360,
+   "y": 30960,
    "width": 300,
    "height": 70
   },
@@ -3110,7 +3470,7 @@
    "type": "text",
    "text": "**receipts.census**\nreceipts.census: Counts failed tool steps by kind, from a ledger that gets one r",
    "x": 1200,
-   "y": 27450,
+   "y": 31050,
    "width": 300,
    "height": 70
   },
@@ -3119,7 +3479,7 @@
    "type": "text",
    "text": "**receipts.pair**\nreceipts.pair: Checks that every receipt in a packet has a second artifact behin",
    "x": 1200,
-   "y": 27540,
+   "y": 31140,
    "width": 300,
    "height": 70
   },
@@ -3128,7 +3488,7 @@
    "type": "text",
    "text": "**receipts.recall**\nreceipts.recall: Show the last failed claim whose words match the prompt.",
    "x": 1200,
-   "y": 27630,
+   "y": 31230,
    "width": 300,
    "height": 70
   },
@@ -3137,7 +3497,7 @@
    "type": "text",
    "text": "**stop.decider**\nWhen a session's checks pass, tell it once that it may be done, so no turns go t",
    "x": 1200,
-   "y": 27720,
+   "y": 31320,
    "width": 300,
    "height": 70
   },
@@ -3146,7 +3506,7 @@
    "type": "text",
    "text": "**tests.autotest**\nRun a repo's tests after every .py edit and hand the session the short result, s",
    "x": 1200,
-   "y": 27810,
+   "y": 31410,
    "width": 300,
    "height": 70
   },
@@ -3155,7 +3515,7 @@
    "type": "text",
    "text": "**tests.flaky**\nInstall the flaky-test check (tests_flaky.py): a failed test run is run once mor",
    "x": 1200,
-   "y": 27900,
+   "y": 31500,
    "width": 300,
    "height": 70
   },
@@ -3164,7 +3524,7 @@
    "type": "text",
    "text": "**tests.lastfail**\nA new session is told which tests failed on the last pytest run in this checkout",
    "x": 1200,
-   "y": 27990,
+   "y": 31590,
    "width": 300,
    "height": 70
   },
@@ -3173,7 +3533,7 @@
    "type": "text",
    "text": "**tests.near**\nWhen a session reads a Python file, tell it once which tests cover that file (qu",
    "x": 1200,
-   "y": 28080,
+   "y": 31680,
    "width": 300,
    "height": 70
   },
@@ -3182,7 +3542,7 @@
    "type": "text",
    "text": "**tests.prefetch**\nWhen a session starts with failing tests, hand it the failing lines and the repo",
    "x": 1200,
-   "y": 28170,
+   "y": 31770,
    "width": 300,
    "height": 70
   },
@@ -3191,7 +3551,7 @@
    "type": "text",
    "text": "**tests.syntax**\nA file an edit left unparsable (Python, JSON, TOML, JavaScript, shell) is said i",
    "x": 1200,
-   "y": 28260,
+   "y": 31860,
    "width": 300,
    "height": 70
   },
@@ -3200,7 +3560,7 @@
    "type": "text",
    "text": "**twice.diff**\nGive a repo's sessions a tool that finds nondeterminism: it runs a command twice",
    "x": 1200,
-   "y": 28350,
+   "y": 31950,
    "width": 300,
    "height": 70
   },
@@ -3209,7 +3569,7 @@
    "type": "text",
    "text": "**meter.drift**\nmeter.drift: scores each forecast against the final total (card 136).",
    "x": 1200,
-   "y": 28440,
+   "y": 32040,
    "width": 300,
    "height": 70
   },
@@ -3218,7 +3578,7 @@
    "type": "text",
    "text": "**meter.glance**\nmeter.glance: a statusline that says \"spent N / cap M, rising\" (card 134).",
    "x": 1200,
-   "y": 28530,
+   "y": 32130,
    "width": 300,
    "height": 70
   },
@@ -3227,7 +3587,7 @@
    "type": "text",
    "text": "**meter.outputs**\nmeter.outputs: names the 5 biggest tool outputs of a session (card 137).",
    "x": 1200,
-   "y": 28620,
+   "y": 32220,
    "width": 300,
    "height": 70
   },
@@ -3236,7 +3596,7 @@
    "type": "text",
    "text": "**meter.spark**\nmeter.spark: the last 20 turns' cost in one line, META turns marked (card 135).",
    "x": 1200,
-   "y": 28710,
+   "y": 32310,
    "width": 300,
    "height": 70
   },
@@ -3245,7 +3605,7 @@
    "type": "text",
    "text": "**watch.age**\nCode age on demand: how old the lines of each top-level folder are, youngest and",
    "x": 1200,
-   "y": 28800,
+   "y": 32400,
    "width": 300,
    "height": 70
   },
@@ -3254,7 +3614,7 @@
    "type": "text",
    "text": "**watch.authors**\nWho knows what on demand: the author with most current lines per folder, bus fac",
    "x": 1200,
-   "y": 28890,
+   "y": 32490,
    "width": 300,
    "height": 70
   },
@@ -3263,7 +3623,7 @@
    "type": "text",
    "text": "**watch.churn**\nHotspot report on demand: which files change most often and are biggest.",
    "x": 1200,
-   "y": 28980,
+   "y": 32580,
    "width": 300,
    "height": 70
   },
@@ -3272,7 +3632,7 @@
    "type": "text",
    "text": "**watch.ci**\nInstall the CI explainer (watch_ci.py): at session start, why CI failed on HEAD,",
    "x": 1200,
-   "y": 29070,
+   "y": 32670,
    "width": 300,
    "height": 70
   },
@@ -3281,7 +3641,7 @@
    "type": "text",
    "text": "**watch.merge**\nThe owner is told, from code, when the session's PR can be merged, and what the ",
    "x": 1200,
-   "y": 29160,
+   "y": 32760,
    "width": 300,
    "height": 70
   },
@@ -3290,7 +3650,7 @@
    "type": "text",
    "text": "**watch.mood**\nWhen the owner sounds frustrated or repeats a prompt, the session is told to sto",
    "x": 1200,
-   "y": 29250,
+   "y": 32850,
    "width": 300,
    "height": 70
   },
@@ -3299,7 +3659,7 @@
    "type": "text",
    "text": "**watch.retro**\nWeekly retro on demand: commits, hot files, biggest commit, reverts, unmerged br",
    "x": 1200,
-   "y": 29340,
+   "y": 32940,
    "width": 300,
    "height": 70
   },
@@ -3308,7 +3668,7 @@
    "type": "text",
    "text": "**watch.reverts**\nWhat was tried and backed out, on demand: explicit reverts and changes later und",
    "x": 1200,
-   "y": 29430,
+   "y": 33030,
    "width": 300,
    "height": 70
   },
@@ -3317,7 +3677,7 @@
    "type": "text",
    "text": "**watch.rhythm**\nCommit rhythm on demand: a weekday by hour heat grid of when work happens.",
    "x": 1200,
-   "y": 29520,
+   "y": 33120,
    "width": 300,
    "height": 70
   },
@@ -3326,7 +3686,7 @@
    "type": "text",
    "text": "**watch.selfmood**\nA session whose last replies keep apologizing or agreeing is sent back once to c",
    "x": 1200,
-   "y": 29610,
+   "y": 33210,
    "width": 300,
    "height": 70
   },
@@ -3335,7 +3695,7 @@
    "type": "text",
    "text": "**watch.silence**\nInstall the silence watch (watch_silence.py): after 5 silent minutes the session",
    "x": 1200,
-   "y": 29700,
+   "y": 33300,
    "width": 300,
    "height": 70
   },
@@ -3344,7 +3704,7 @@
    "type": "text",
    "text": "**watch.since**\nA new session is told which commits arrived since the last session in this check",
    "x": 1200,
-   "y": 29790,
+   "y": 33390,
    "width": 300,
    "height": 70
   },
@@ -3353,7 +3713,7 @@
    "type": "text",
    "text": "**watch.swallowed**\nAt session start, the hooks whose errors hookkit swallowed since the last start ",
    "x": 1200,
-   "y": 29880,
+   "y": 33480,
    "width": 300,
    "height": 70
   },
@@ -3362,7 +3722,7 @@
    "type": "text",
    "text": "**watch.timeline**\nCommit timeline on demand: a sparkline of commits per day, first and last commit",
    "x": 1200,
-   "y": 29970,
+   "y": 33570,
    "width": 300,
    "height": 70
   },
@@ -3371,7 +3731,7 @@
    "type": "text",
    "text": "**watch.todos**\nA new session is told which TODO, FIXME, XXX or HACK lines the last 10 commits a",
    "x": 1200,
-   "y": 30060,
+   "y": 33660,
    "width": 300,
    "height": 70
   }
