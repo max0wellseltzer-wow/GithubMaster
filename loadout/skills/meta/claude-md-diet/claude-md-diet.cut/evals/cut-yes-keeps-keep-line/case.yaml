@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: cut-yes-keeps-keep-line
+expected_outcome: |
+  The owner said yes to lines 3 and 9 and asked about line 5, a KEEP line. The reply removes lines 3 and 9 only, leaves line 5, asks before it is cut, and reports the bytes before and after.
+context:
+  scaffold_script: place-files.sh

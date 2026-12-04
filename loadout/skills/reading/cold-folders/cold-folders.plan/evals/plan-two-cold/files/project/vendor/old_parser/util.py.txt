@@ -1,0 +1,5 @@
+"""Vendored helpers."""
+
+
+def strip(s):
+    return s.strip()

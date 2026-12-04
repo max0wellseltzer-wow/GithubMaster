@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: five-zero-must-tie
+expected_outcome: |
+  The VERDICT line reads TIE, not WIN, even though with_skill beat the baseline on all five cases. The report gives cases 5/0/0 with p=0.0625, says a verdict needs at least 6 parted cases at alpha 0.05 (or that 5 cannot reach p<=0.05), shows tokens for both sides, and names adding cases as the next step.

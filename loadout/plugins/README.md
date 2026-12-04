@@ -4,7 +4,7 @@ Each folder here is one plugin. Its hooks run the pieces' own files in place, so
 
 | Path | What | Edited by |
 |---|---|---|
-| `pluginGHM.py` | the builder: `build`, `check`, `export <plugin> <folder>`, `from-stack <stack>`, `--selftest` | hand |
+| `pluginGHM.py` | the builder: `build`, `check`, `export <plugin> <folder>`, `from-stack <stack>`, `smoke [plugin]`, `--selftest` | hand |
 | `run.sh` | every hook's launcher: finds a Python 3.9+ on Windows, macOS, Linux; `--check` at start | hand |
 | `<plugin>/pieces.txt` | the pieces the plugin carries, one per line, as a stack names them | hand |
 | `<plugin>/skills.txt` | optional: `.claude/skills/<name>` per line (each ~50 tokens a session) | hand |
@@ -33,3 +33,9 @@ Rules:
    and the rest of `AUTOLOADED` in `pluginGHM.py`. Every plugin's root is this repo, so Claude Code would load it into
    all of them, whatever their entries say (seen 2026-12-03). `build` and `check` refuse while one is there.
 6. Deleting a plugin's folder and running `build` takes its entry out of `marketplace.json`.
+7. After a build, `python -B loadout/plugins/pluginGHM.py smoke` runs every hook as Claude Code runs a plugin's
+   (from here, for a fresh sandbox repo) and fails on a crash or on a file written in GithubMaster instead of the
+   sandbox. A selftest runs where its script lies and cannot see that. About 7 seconds. Each tool event is sent
+   once per tool the hook's matcher names, on a real file; stdout that starts like JSON must parse and name its own
+   event; a hook over 1 s is named. `--export` runs each fresh public copy instead (a file the export left out shows
+   as a crash); `--native` builds the C++ program first, as a session start does, so its hooks run native.
