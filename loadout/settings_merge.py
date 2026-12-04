@@ -378,6 +378,17 @@ def layer(repo: Path, role: str) -> dict | None:
 UNSIGNED = ("commit.gpgsign", "tag.gpgsign")
 
 
+LENT = ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX")     # check_gate.GIT_LENDS: what git lends a hook
+
+
+def own_repo() -> None:
+    """Forget, in this process, the repo git lends a hook. A tool that is given its folder (apply, a preset, the
+    cloud setup) must read and write that folder's repo: with GIT_DIR set, every `git -C <folder>` it runs would
+    answer for the repo of the commit under way instead."""
+    for key in LENT:
+        os.environ.pop(key, None)
+
+
 def unsigned(env: dict | None = None) -> dict:
     """A copy of the environment in which git signs nothing, for running an installer or a selftest.
 
@@ -386,12 +397,19 @@ def unsigned(env: dict | None = None) -> dict:
     refuses to install: on 2026-12-04 a cloud container's setup lost its whole preset this way at memory.clock
     (commit.gpgsign=true, the signing program not yet there). GIT_CONFIG_COUNT is git's own way to set a key from
     the environment; it wins over every config file and loses only to a `-c` on the command. Keys already passed
-    this way are kept."""
-    env = dict(os.environ if env is None else env)
+    this way are kept.
+
+    What git lends a hook is dropped: GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and GIT_PREFIX name the repo of the
+    commit under way, and a piece started from a hook would run its throwaway commits, and its install, in that
+    repo instead of the folder it was given (2026-12-04: 48 selftests failed with GIT_DIR set; git sets it for
+    every hook of a worktree). The gate drops the same four before its checks."""
+    env = {key: value for key, value in (os.environ if env is None else env).items() if key not in LENT}
     try:
-        count = max(int(env.get("GIT_CONFIG_COUNT", "0")), 0)
+        count = int(env.get("GIT_CONFIG_COUNT", "0"))
     except ValueError:
-        count = 0
+        count = -1
+    if count < 0:                                            # no count git would take: the keys that are there, counted
+        count = next(n for n in range(len(env) + 1) if f"GIT_CONFIG_KEY_{n}" not in env)
     have = {env.get(f"GIT_CONFIG_KEY_{n}", "").lower(): n for n in range(count)}
     for key in UNSIGNED:
         n = have.get(key, count)
@@ -404,22 +422,22 @@ def unsigned(env: dict | None = None) -> dict:
 HOSTILE = """[commit]
 \tgpgsign = true
 \tverbose = true
-\ttemplate = {here}/no-such-template
+\ttemplate = \"{here}/no-such-template\"
 [tag]
 \tgpgsign = true
 [gpg]
 \tformat = ssh
 [gpg "ssh"]
-\tprogram = {here}/no-such-signer
+\tprogram = \"{here}/no-such-signer\"
 [user]
-\tsigningkey = {here}/no-such-key.pub
+\tsigningkey = \"{here}/no-such-key.pub\"
 [core]
-\thooksPath = {here}/hooks
+\thooksPath = \"{here}/hooks\"
 \tautocrlf = true
 \tsafecrlf = true
 \teditor = false
 [init]
-\ttemplateDir = {here}/template
+\ttemplateDir = \"{here}/template\"
 \tdefaultBranch = trunk
 [pull]
 \trebase = true
@@ -456,8 +474,8 @@ def hostile(folder: Path, env: dict | None = None) -> dict:
         for name in names:
             (hooks / name).write_bytes(b"#!/bin/sh\necho 'a hook of the machine: a throwaway repo must not run it' >&2\nexit 1\n")
             os.chmod(hooks / name, 0o755)
-    (folder / "gitconfig").write_text(HOSTILE.format(here=folder.as_posix()), encoding="utf-8")
-    env = dict(os.environ if env is None else env)
+    (folder / "gitconfig").write_text(HOSTILE.format(here=folder.as_posix().replace('"', '\\"')), encoding="utf-8")   # quoted there: a#b, a;b
+    env = {key: value for key, value in (os.environ if env is None else env).items() if key not in LENT}   # as unsigned()
     for key in [key for key in env if key.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")) or key in (
             "GIT_CONFIG_COUNT", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL")]:
         del env[key]
@@ -472,6 +490,9 @@ def selftest() -> int:
     global OWNER_FILE
     problems = []
     os.environ.pop("GHM_OWNER", None)                  # this PC's own name stays out of the test
+    os.environ.update(GIT_DIR="x/.git", GIT_PREFIX="a/")
+    own_repo()                                          # the repo of a commit under way stays out too, when a hook runs this
+    lent_left = [key for key in LENT if key in os.environ]
     with tempfile.TemporaryDirectory() as tmp:
         OWNER_FILE, repo = Path(tmp) / "home" / "owner.txt", Path(tmp) / "repo"
         nameless = merge(repo, deny=["Read(.env)"]).get("env")
@@ -617,7 +638,7 @@ def selftest() -> int:
                 problems.append("unsigned() twice is not unsigned() once")
             if "GIT_CONFIG_COUNT" in gone and gone["GIT_CONFIG_COUNT"] != "1":
                 problems.append("unsigned() changed the environment it was given")
-        machine, repo2 = hostile(Path(tmp) / "machine"), Path(tmp) / "repo2"
+        machine, repo2 = hostile(Path(tmp) / "a#b;c machine"), Path(tmp) / "repo2"   # a name git would cut at # or ; unquoted
         repo2.mkdir()
 
         def git(*args: str, env: dict = machine) -> subprocess.CompletedProcess:
@@ -628,6 +649,8 @@ def selftest() -> int:
             planted = (repo2 / ".git" / "hooks" / "pre-commit").is_file()
             if naive > 0 and not planted:
                 problems.append("hostile(): the machine's template planted no hook in a new repo")
+            if git("config", "--global", "core.hooksPath").stdout.strip() != (Path(tmp).resolve() / "a#b;c machine" / "hooks").as_posix():
+                problems.append("hostile(): a folder named with # or ; was cut in the config")
             if naive == 0 and git("config", "--global", "commit.gpgsign").stdout.strip() == "true":
                 problems.append("hostile(): a commit that takes the machine's config went through")
             if naive > 0 and git("commit", "-q", "--allow-empty", "--no-verify", "-m", "t", env=unsigned(
@@ -639,6 +662,15 @@ def selftest() -> int:
             problems.append("hostile() kept a git key the caller's environment passed")
         if unsigned({"GIT_CONFIG_COUNT": "junk"}).get("GIT_CONFIG_COUNT") != "2":
             problems.append("unsigned() did not survive a GIT_CONFIG_COUNT that is no number")
+        lent = unsigned({"GIT_DIR": "x/.git", "GIT_WORK_TREE": "x", "GIT_INDEX_FILE": "x/.git/index", "GIT_PREFIX": "a/", "PATH": "p"})
+        if set(lent) & set(LENT) or lent.get("PATH") != "p":
+            problems.append("unsigned() passed on the repo git lends a hook, or dropped something else")
+        if lent_left:
+            problems.append(f"own_repo() left {lent_left} in the environment")
+        for junk in ("junk", "-3"):
+            kept = unsigned({"GIT_CONFIG_COUNT": junk, "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "x"})
+            if (kept.get("GIT_CONFIG_KEY_0"), kept.get("GIT_CONFIG_VALUE_0"), kept.get("GIT_CONFIG_COUNT")) != ("user.name", "x", "3"):
+                problems.append(f"unsigned() wrote over a key passed beside a count of {junk}")
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
     return 1 if problems else 0
 

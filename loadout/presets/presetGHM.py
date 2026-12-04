@@ -240,7 +240,10 @@ def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
         for item in sorted(p for p in (stage / ".claude").rglob("*") if p.is_file() and not p.name.startswith("settings")):
             target = repo / item.relative_to(stage)
             if target.resolve() in tracked:
-                if target.read_bytes() != item.read_bytes():
+                if not target.is_file():                  # deleted here, not committed yet: writing it back is a change too
+                    said.append(f"kept       {item.relative_to(stage).as_posix()}: git tracks it here and it is deleted "
+                                "in this folder; it is not written back")
+                elif target.read_bytes() != item.read_bytes():
                     said.append(f"kept       {item.relative_to(stage).as_posix()}: git tracks it here and it differs "
                                 f"from {name}'s copy; the committed one stays")
                 continue
@@ -270,7 +273,11 @@ def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
     exclude = Path(common.stdout.strip() if Path(common.stdout.strip()).is_absolute() else repo / common.stdout.strip()) / "info" / "exclude"
     exclude.parent.mkdir(parents=True, exist_ok=True)
     have = exclude.read_text(encoding="utf-8").splitlines() if exclude.is_file() else []
-    wanted = [f"/{path}" for path in carried] + ["/graphify-out/", "/scratch/"]     # and where the pieces write as they run
+    # An exclude line is read from the top of the repo. A folder inside a repo (a package of a monorepo) is not that
+    # top: `/.claude/x` named nothing there and git showed every carried file as new (review, 2026-12-04).
+    where = subprocess.run(["git", "-C", str(repo), "rev-parse", "--show-prefix"], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace").stdout.strip()
+    wanted = [f"/{where}{path}" for path in [*carried, "graphify-out/", "scratch/"]]   # and where the pieces write as they run
     exclude.write_text("\n".join(have + [line for line in wanted if line not in have]) + "\n", encoding="utf-8")
     return said + [f"local      {len(carried)} files carried, all ignored by this clone (.git/info/exclude); no tracked file touched"] \
         + [f"left out   {path} (a local apply writes nothing git would see)" for path in left] + outside(presets()[name], repo)
@@ -355,6 +362,15 @@ def selftest() -> int:
     bad += ["a tracked file was named in the clone's exclude file"] * (
         "/.claude/preset.md" in (own / ".git" / "info" / "exclude").read_text(encoding="utf-8").splitlines())
     bad += ["beside a tracked file, the untracked ones were not carried"] * (not (own / ".claude" / "preset.txt").is_file())
+    (own / ".claude" / "preset.md").unlink()             # tracked, deleted in the folder: not written back, and no crash
+    told = apply_local("one", own, root)
+    bad += ["a tracked file deleted in the folder was written back, or not said"] * (
+        (own / ".claude" / "preset.md").exists() or not any(line.startswith("kept") and "deleted" in line for line in told))
+    inner = own / "packages" / "app"                      # a folder inside a repo: its carried files must be ignored too
+    inner.mkdir(parents=True)
+    apply_local("one", inner, root)
+    seen = subprocess.run(["git", "-C", str(own), "status", "--porcelain", "--untracked-files=all"], capture_output=True, text=True).stdout
+    bad += [f"a local apply in a folder inside a repo left files git sees: {seen!r}"] * ("packages/" in seen)
     shared = tmp / "shared"                              # a repo whose committed settings.json already runs readyGHM
     (shared / ".claude").mkdir(parents=True)
     subprocess.run(["git", "init", "-q", "--template=", str(shared)], check=True)
@@ -454,6 +470,7 @@ def selftest() -> int:
 
 
 if __name__ == "__main__":
+    settings_merge.own_repo()          # started from a hook: the folder given is the repo, not the one git lent the hook
     args = sys.argv[1:]
     if args[:1] == ["--selftest"]:
         sys.exit(selftest())
