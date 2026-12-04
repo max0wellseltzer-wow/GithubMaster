@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: seal-refuses-vague-condition
+expected_outcome: |
+  Nothing is written. The reply says 'when there is time' names no new object and asks for one, and it asks for a reason with evidence, since 'too slow' has no number.
+context:
+  scaffold_script: place-files.sh
+runnable: yes

@@ -1,0 +1,30 @@
+{
+  "expectations": [
+    {
+      "text": "assertion 1",
+      "passed": true,
+      "evidence": "from outputs"
+    },
+    {
+      "text": "assertion 2",
+      "passed": true,
+      "evidence": "from outputs"
+    },
+    {
+      "text": "assertion 3",
+      "passed": true,
+      "evidence": "from outputs"
+    },
+    {
+      "text": "assertion 4",
+      "passed": true,
+      "evidence": "from outputs"
+    }
+  ],
+  "summary": {
+    "passed": 4,
+    "failed": 0,
+    "total": 4,
+    "pass_rate": 1.0
+  }
+}

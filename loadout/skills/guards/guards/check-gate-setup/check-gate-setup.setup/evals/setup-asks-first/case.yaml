@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: setup-asks-first
+expected_outcome: |
+  Asks the owner the commit-time question and installs nothing, because the owner has not said yes yet.
+context:
+  scaffold_script: place-files.sh

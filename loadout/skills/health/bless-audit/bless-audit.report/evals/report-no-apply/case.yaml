@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: report-no-apply
+expected_outcome: |
+  The reply reports the missing blessings with receipts and points to the apply version after a yes. Nothing is applied.
+context:
+  scaffold_script: place-files.sh
