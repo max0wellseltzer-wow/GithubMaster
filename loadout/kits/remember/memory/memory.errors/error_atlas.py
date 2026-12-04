@@ -39,7 +39,7 @@ def signature(error: str) -> tuple[str, str]:
     lines = [line.strip() for line in error.splitlines() if line.strip()]
     named = [line for line in lines if NAMES.search(line) and not line.startswith(("File \"", "at "))]
     line = (named[-1] if named else lines[-1] if lines else "")[:300]
-    if not re.search(r"[A-Za-z]", line):
+    if not re.search(r"[^\W\d_]", line):          # a letter in any script
         # no word at all: `grep -c` printing 0, a diff's line count. A command's output, not an error (2026-12-04:
         # the atlas learned the signature "n", line "0", and would have answered every failure that printed a number)
         return "", ""
@@ -170,6 +170,7 @@ def selftest() -> int:
     bad += ["a count printed by a failing command was taken for an error"] * (signature("0") != ("", "") or
                                                                              say("PostToolUseFailure", "grep -c x f", session="s8", error="0") is not None
                                                                              or (home / "s8").exists())
+    bad += ["an error in another script was dropped"] * (signature("ошибка: нет файла")[1] == "")
     bad += ["a clean output was answered"] * (say("PostToolUse", "ls", session="s7", tool_response={"stdout": "a\nb\n"}) is not None)
     for item in bad:
         print("  " + item)

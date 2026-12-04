@@ -84,6 +84,11 @@ def selftest() -> int:
         bad += ["--start does not say the other repo was left out"] * ("other (it has no graph)" not in hook("--start"))
         write = {"tool_name": "Write", "tool_input": {"file_path": str(repo / "new.py"), "content": "def load_all():\n    pass\n"}}
         bad += ["a Write with no merged graph was answered"] * bool(hook(event=write).strip())
+        merged = Path(tmp) / ".graphify" / "merged" / (repo.name + ".json")     # where the hook keeps it, under home
+        merged.parent.mkdir(parents=True)
+        merged.write_text(json.dumps({"nodes": [{"label": "load_all()", "file_type": "code", "repo": "other",
+                                                 "source_file": "src/loader.py"}]}), encoding="utf-8")
+        bad += ["a Write defining what another repo defines was not named"] * ("`load_all` is in other/src/loader.py" not in hook(event=write))
     for item in bad:
         print("  " + item)
     print("GRAPHIFY.BASE+REPOS FAILED" if bad else "GRAPHIFY.BASE+REPOS OK")
