@@ -2,7 +2,7 @@
 
 Rewritten whole by cache.handoff each time a note is started or finished: not to be edited.
 
-- 2026-12-02 [(a title to write)](<2026-12-02_165050_dd5d1f2b_handoff.md>), started, branch claude/focused-mccarthy-an6631, 259247 tokens
+- 2026-12-02 [every outdated session's work merged onto master, PR #143](<2026-12-02_165050_dd5d1f2b_handoff.md>), finished, branch claude/focused-mccarthy-an6631, 259247 tokens
 - 2026-12-01 [the installer tried from outside, the bench leaders re-measured, compact.indra wired](<2026-12-01_0048_012R3Cnd_installer-and-bench-refresh.md>)
 - 2026-11-30 [Done note: Max's PC copy of GithubMaster is back in sync with GitHub](<2026-11-30_1334_012R3Cnc_pc-sync-done.md>)
 - 2026-11-30 [Handoff 2026-11-30 10:00, session 012R3Cnb: the C++ floor, owner-facing hooks, and the ideas behind them](<2026-11-30_1000_012R3Cnb_native-floor-and-owner-hooks.md>)
