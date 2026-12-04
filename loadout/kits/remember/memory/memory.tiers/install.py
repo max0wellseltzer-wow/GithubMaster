@@ -51,8 +51,8 @@ def install(repo: Path, tier_lines: list | None = None, check: bool = False) -> 
     have = {line.split()[1] for line in ((repo / LIST).read_text(encoding="utf-8").splitlines() if (repo / LIST).is_file() else [])
             if len(line.split()) > 1 and not line.startswith("#")}
     settings_merge.append_lines(repo / LIST, [" ".join(line.split()) for line in tier_lines or [] if line.split()[1] not in have],
-                                f"# <bytes> <path> [indra]: loaded at every start, in this order. {settings_merge.owner()} changes this file; sessions cannot.")
-    settings_merge.append_lines(repo / "config" / "do-not-edit.txt", [LIST])
+                                f"# <bytes> <path> [indra]: loaded at every start, in this order. {settings_merge.owner()} changes this file; sessions cannot.", repo=repo)
+    settings_merge.append_lines(repo / "config" / "do-not-edit.txt", [LIST], repo=repo)
     settings_merge.merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": HOOK + " start"}]}]},
                          [f"Edit({LIST})", f"Write({LIST})"])
     if check:

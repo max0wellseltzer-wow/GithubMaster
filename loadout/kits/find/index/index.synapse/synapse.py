@@ -78,6 +78,9 @@ MAX_WALK = 2000                # links one `ask` may walk, the most specific ter
 MAX_CHECK = 64                 # files one `ask` may look for on disk, best first: round five's attackers made every scored target a
                                # stat call (1,900 an ask, 76 s of replay on a 1 MB transcript); an ask that finds 64 offered files gone stops
 MAX_STORE = 64 * 1024 * 1024   # bytes of the table that are read; a bigger file is not a table this tool wrote for real transcripts
+MAX_TARGETS, MAX_NAME = 256, 300   # files one episode may teach, and the longest name kept (the largest real episode measured here
+                               # touched 52 files, the longest name was 126 characters): the table holds terms x files for an
+                               # episode, so without these 2 MB of made-up paths wrote a 78 MB table (an attacker did)
 MAX_COMMAND = 4000             # a longer Bash command is read up to here for its head and is never a reflex candidate
 # What a read-only command may carry: (letters allowed in a short cluster such as -la, patterns for whole option
 # words). An option that is on no list is a refusal. So a new spelling of a writing option (file --comp, tail --f,
@@ -222,26 +225,66 @@ def read_only_head(command: str) -> str:
 
 
 _DRIVE = re.compile(r"[A-Za-z]:[\\/]|\\\\")            # C:\ or C:/ or \\server: a path written the Windows way
+_VERBATIM = re.compile(r"\\\\\?\\(UNC\\)?")                # \\?\C:\x and \\?\UNC\server\x: the same places as C:\x and \\server\x
 _FOLD = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+_REAL = {}
+
+
+def local(name: str) -> bool:
+    """False for a name that begins with two slashes or backslashes: on Windows that is another machine's share (or a
+    device), and asking the file system about it is a network request. A name out of a transcript that is not
+    local is never given to the file system: not learned from as a folder, never looked for by `ask`."""
+    return not name.startswith(("//", "\\\\"))
+
+
+def resolved(folder: str) -> str:
+    """`folder` as this system resolves it (links, Windows short names) when it is a folder here and differs; else "".
+    One lookup for each different cwd a transcript names (kept; at most 1,000 at a time), none for a name not local().
+    episodes_of gives it to relative() as bases[2]."""
+    if folder not in _REAL:
+        if len(_REAL) >= 1000:
+            _REAL.clear()
+        try:
+            found = os.path.realpath(folder) if local(folder) and os.path.isdir(folder) else ""
+        except (OSError, ValueError):
+            found = ""
+        _REAL[folder] = "" if found == folder else found
+    return _REAL[folder]
 
 
 def _slashed(path: str, bases: tuple) -> tuple:
-    """(path, cwd, root, windows) as text, with `/` between names when any of the three is written the Windows way.
-    A transcript names files the way its own system does, which need not be the system reading it."""
-    three = (path, str(bases[0]), str(bases[1]))
-    windows = any(_DRIVE.match(x) for x in three)
-    return (*(x.replace("\\", "/") if windows else x for x in three), windows)
+    """(path, cwd, root, windows): each as text with `/` between names when IT is written the Windows way (a drive,
+    a share; a relative path is when its cwd or root is), so a POSIX name that holds a backslash keeps it. `windows`
+    says how the path itself was written. A transcript names files the way its own system does, which need not be
+    the system reading it."""
+    plain = lambda x: _VERBATIM.sub(lambda m: "\\\\" if m.group(1) else "", x, count=1) if x.startswith("\\\\?\\") else x   # noqa: E731
+    path, cwd, root = plain(path), plain(str(bases[0])), plain(str(bases[1]))
+    windows = bool(_DRIVE.match(path)) or (not path.startswith("/") and any(_DRIVE.match(x) for x in (cwd, root)))
+    flat = lambda x, yes: x.replace("\\", "/") if yes else x     # noqa: E731
+    return flat(path, windows), flat(cwd, bool(_DRIVE.match(cwd))), flat(root, bool(_DRIVE.match(root))), windows
 
 
 def relative(path: str, bases: tuple) -> str:
-    """bases = (cwd, root). Repo-relative (to root, names joined by `/` on every system) only when the path is under
-    the session's cwd and under the repo; else the normalised path, unchanged. Windows paths are compared without
-    regard to the case of the letters A to Z (a transcript says c:\\ where git says C:/); the name kept is the path's own."""
+    """bases = (cwd, root) or (cwd, root, resolved(cwd)). Repo-relative (to root, names joined by `/` on every system) only
+    when the path is under the session's cwd and under the repo; else the normalised path, unchanged. A relative
+    path is read from the cwd, as the tool that was given it read it. A cwd reached through a link (or a Windows
+    short name) is the folder it resolves to: bases[2] carries that, looked up once per cwd by the caller. Windows
+    paths are compared without regard to the case of the letters A to Z (a transcript says c:\\ where git says
+    C:/); the name kept is the path's own. Not folded: a trailing dot or space and a `:stream`, which Windows reads
+    as the same file (such a spelling is learned as its own name)."""
     path, cwd, root, windows = _slashed(path, bases)
-    path, cwd, root = (posixpath.normpath(x) for x in (path, cwd, root))
-    same = (lambda x: x.translate(_FOLD)) if windows else (lambda x: x)        # noqa: E731   length is kept: the cut below is exact
+    if not (path.startswith("/") or re.match(r"[A-Za-z]:/", path)):
+        path = cwd.rstrip("/") + "/" + path
+    norm = lambda x: posixpath.normpath(x if windows or not x.startswith("//") else "/" + x.lstrip("/"))   # noqa: E731   POSIX: //x is /x
+    path, cwd, root = norm(path), norm(cwd), norm(root)
+    same = (lambda x: x.translate(_FOLD)) if windows else (lambda x: x)        # noqa: E731   length is kept: the cuts below are exact
     under = lambda p, base: same(p) == same(base) or same(p).startswith(same(base).rstrip("/") + "/")  # noqa: E731
-    return (path[len(root.rstrip("/")) + 1:] or ".") if under(path, cwd) and under(path, root) else path
+    if not under(path, cwd):
+        return path
+    if len(bases) > 2 and bases[2]:
+        there = norm(bases[2].replace("\\", "/") if _DRIVE.match(bases[2]) else bases[2])
+        path, cwd = there.rstrip("/") + path[len(cwd.rstrip("/")):], there
+    return (path[len(root.rstrip("/")) + 1:] or ".") if under(path, root) else path
 
 
 def prompt_of(event: dict):
@@ -279,7 +322,9 @@ def calls_of(event: dict, bases: tuple) -> list:
         key, weight = (EDIT_TOOLS.get(name), 3) if name in EDIT_TOOLS else (READ_TOOLS.get(name), 1)
         path = inp.get(key) if key else None
         if isinstance(path, str) and path and (name not in ("Grep", "Glob") or posixpath.splitext(_slashed(path, bases)[0])[1]):
-            got[relative(path, bases)] = weight
+            target = relative(path, bases)
+            if len(target) <= MAX_NAME:
+                got[target] = weight
         if name == "Bash" and isinstance(inp.get("command"), str) and bash_head(inp["command"]):
             got["$ " + bash_head(inp["command"])] = 1
         out.append((is_search(name, inp), got))
@@ -333,14 +378,15 @@ def episodes_of(paths, root: Path) -> list:
             if text is not None:
                 cwd = event.get("cwd")
                 cur = {"prompt": text, "terms": terms_of(text), "targets": {}, "calls": [], "cmds": [], "key": (when_of(event, mtime), order, i),
-                       "bases": (Path(cwd) if isinstance(cwd, str) and cwd else root, root)}
+                       "bases": (cwd, root, resolved(cwd)) if isinstance(cwd, str) and cwd else (root, root)}
                 eps.append(cur)
             elif cur is not None:
                 cur["cmds"] += commands_of(event)
                 for search, got in calls_of(event, cur["bases"]):
                     cur["calls"].append((search, got))
                     for target, weight in got.items():
-                        cur["targets"][target] = max(cur["targets"].get(target, 0), weight)
+                        if target in cur["targets"] or len(cur["targets"]) < MAX_TARGETS:
+                            cur["targets"][target] = max(cur["targets"].get(target, 0), weight)
     return sorted(eps, key=lambda e: e["key"])
 
 
@@ -411,7 +457,7 @@ class Table:
                     self.lost += 1
                     break
                 looked += 1
-                if not _is_file(os.path.join(root, target)):
+                if not local(target) or not _is_file(os.path.join(root, target)):
                     continue
             out.append((-minus, target))
         return out
@@ -424,13 +470,18 @@ class Table:
                 "tw": {t: v for t, v in self.tw.items() if t in keep}, "seen": {t: v for t, v in self.seen.items() if t in keep}}
 
 
-def save(table: Table, path: Path) -> None:
+def save(table: Table, path: Path, most: int = MAX_STORE) -> None:
+    """Never a table load() would refuse: one over `most` bytes is not written, and the table that was there stays."""
+    text = json.dumps(table.dump(), sort_keys=True)
+    if len(text.encode("utf-8")) > most:
+        raise SystemExit(f"synapse: the table would be {len(text.encode('utf-8')):,} bytes, over the {most:,} that are read back; nothing was "
+                         f"written and the table at {path} is as it was (these transcripts name too many long paths: learn from fewer)")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         handle, name = tempfile.mkstemp(dir=path.parent, prefix="synapse-", suffix=".tmp")     # a new file, never through a link
         try:
             with os.fdopen(handle, "w", encoding="utf-8") as out:
-                out.write(json.dumps(table.dump(), sort_keys=True))
+                out.write(text)
             os.replace(name, path)
         except OSError:
             Path(name).unlink(missing_ok=True)
@@ -464,7 +515,8 @@ def load(path: Path) -> Table:
 def do_learn(paths: list, root: Path, store: Path) -> str:
     files = transcripts_in(paths or [default_folder(root)])
     if not files:
-        raise SystemExit(f"synapse: no transcripts under {paths or [default_folder(root)]}")
+        raise SystemExit("synapse: no transcripts under " + ", ".join(str(p) for p in paths or [default_folder(root)]))   # the paths as
+        # they are written, not a list's repr (which doubles every backslash of a Windows path)
     table = Table()
     for ep in episodes_of(files, root):
         table.learn(ep)
@@ -524,7 +576,7 @@ def _count(text: str) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--store", type=Path, help="the table file (default: synapse.json in the git common folder)")
+    ap.add_argument("--store", type=Path, help="the table file (default: synapse.json in the git common folder of --root, or of the cwd)")
     ap.add_argument("--root", type=Path, help="the repo folder (default: the git top level of the cwd)")
     sub = ap.add_subparsers(dest="do", required=True)
     for name in ("learn", "replay", "reflexes"):
@@ -540,14 +592,14 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     root = (a.root or repo_root()).resolve()
     if a.do == "learn":
-        print(do_learn(a.paths, root, a.store or store_path()))
+        print(do_learn(a.paths, root, a.store or store_path(a.root)))
     elif a.do == "replay":
         print("\n".join(do_replay(a.paths, root, a.k)))
     elif a.do == "reflexes":
         out = do_reflexes(a.paths, root)
         print("\n".join(out) if out else f"no prompt was answered by one read-only command {LAW_AT}+ times")
     else:
-        got = load(a.store or store_path()).ask(terms_of(a.prompt), a.k, root)
+        got = load(a.store or store_path(a.root)).ask(terms_of(a.prompt), a.k, root)
         if a.json:
             print(json.dumps([{"target": t, "score": round(s, 4)} for s, t in got])) if got else None
         else:
@@ -776,7 +828,7 @@ def selftest() -> int:
     far = tmp / "away.json"
     cli("--store", str(far), "--root", str(repo), "learn", str(away))
     asked = cli("--store", str(far), "--root", str(repo), "ask", "outside the cwd please", "-k", "5").stdout.split()
-    bad += [f"a file outside the cwd must stay absolute and one under it must be repo-relative: {asked}"] * (str(repo / "auth.py") not in asked or "sub/inner.py" not in asked or "auth.py" in asked)
+    bad += [f"a file outside the cwd must stay absolute and one under it must be repo-relative: {asked}"] * ((repo / "auth.py").as_posix() not in asked or "sub/inner.py" not in asked or "auth.py" in asked)   # a target is written with /
 
     gone = tmp / "gone"                      # replay offers a file only if it still exists (ghost.py was never created)
     write(gone, "g.jsonl", [e for _ in range(5) for e in episode("ghost cleanup", [("Edit", {"file_path": str(repo / "ghost.py")})])
@@ -861,9 +913,16 @@ def selftest() -> int:
 
     work = tmp / "git_store"                 # the default store: git COMMON folder, so a worktree shares it, and untracked
     subprocess.run(["git", "init", "-q", str(work)], check=True, capture_output=True)
-    stray = cli("--root", str(repo), "learn", str(tmp / "four"), cwd=work)
+    stray = cli("learn", str(tmp / "four"), cwd=work)
     bad += [f"learn in a git repo failed: {stray.stderr.strip()}"] * (stray.returncode != 0)
     bad += ["the table was not written to .git/synapse.json"] * (not (work / ".git" / STORE).is_file())
+    (repo / ".git" / STORE).unlink(missing_ok=True)
+    mine = (work / ".git" / STORE).read_bytes()          # --root names the repo whose table it is: never the cwd's (an attacker's
+    other = cli("--root", str(repo), "learn", str(tmp / "four"), cwd=work)     # learn --root B, run inside A, wrote over A's table)
+    bad += [f"learn --root another repo: exit {other.returncode}, its table there: {(repo / '.git' / STORE).is_file()}, the cwd's changed: "
+            f"{(work / '.git' / STORE).read_bytes() != mine}"] * (other.returncode != 0 or not (repo / ".git" / STORE).is_file()
+                                                                 or (work / ".git" / STORE).read_bytes() != mine)
+    (repo / ".git" / STORE).unlink(missing_ok=True)
     bad += ["the table shows up as an untracked file"] * (STORE in subprocess.run(["git", "status", "--short"], cwd=work, capture_output=True, encoding="utf-8").stdout)
 
     # ---- each limit at exactly-at and one-over, and each rule a planted bug (mutate.py) got past before
@@ -937,8 +996,8 @@ def selftest() -> int:
     ml = 8 * 1024 * 1024                     # MAX_LINE, written out: a line of exactly that many bytes is read, one more is not
     pre, post = '{"type": "user", "message": {"content": "', '"}}'
     sized = lambda text, size: pre + text + " " * (size - len(pre) - len(text) - len(post)) + post  # noqa: E731
-    (junk / "big.jsonl").write_text(sized("exact fit", ml) + "\n" + sized("one over", ml + 1) + "\n" + pre + "after over" + post + "\n"
-                                    + sized("last exact", ml), encoding="utf-8")
+    (junk / "big.jsonl").write_bytes((sized("exact fit", ml) + "\n" + sized("one over", ml + 1) + "\n" + pre + "after over" + post + "\n"
+                                      + sized("last exact", ml)).encode("utf-8"))      # bytes: as text, Windows adds one to every line
     got = [e["prompt"].strip() for e in episodes_of([junk / "big.jsonl"], repo)]
     bad += [f"8 MB lines: wanted the exact-size ones kept and the one-over dropped: {got}"] * (got != ["exact fit", "after over", "last exact"])
     (junk / "big.jsonl").unlink()
@@ -989,8 +1048,45 @@ def selftest() -> int:
             (r"\\server\share\repo\a.py", (r"\\server\share\repo",) * 2, "a.py"), (r"\\server\share\other\a.py", (r"\\server\share\repo",) * 2, "//server/share/other/a.py"),
             (win + r"\a.py", ("/home/max/repo",) * 2, "C:/Users/Max/repo/a.py"),
             ("/r/a.py", ("/r", "/r"), "a.py"), ("/R/a.py", ("/r", "/r"), "/R/a.py"), ("/r/a\\b.py", ("/r", "/r"), "a\\b.py"), ("/r", ("/r", "/r"), "."),
-            ("/r/x/../a.py", ("/r", "/r"), "a.py"), ("/r2/a.py", ("/r", "/r"), "/r2/a.py"), ("a.py", ("/r", "/r"), "a.py"), ("/a.py", ("/", "/"), "a.py")):
+            ("/r/x/../a.py", ("/r", "/r"), "a.py"), ("/r2/a.py", ("/r", "/r"), "/r2/a.py"), ("a.py", ("/r", "/r"), "a.py"), ("/a.py", ("/", "/"), "a.py"),
+            # round six: a relative path is read from the cwd; //x is /x on POSIX; \\?\ is the same place; a POSIX name keeps its backslash
+            ("a.py", ("/r/sub", "/r"), "sub/a.py"), ("../a.py", ("/r/sub", "/r"), "/r/a.py"), ("x/a.py", ("/r/sub", "/r"), "sub/x/a.py"),
+            (r"a.py", (win + r"\sub", win), "sub/a.py"), ("//r/a.py", ("/r", "/r"), "a.py"), ("///r/a.py", ("/r", "/r"), "a.py"), ("/r//a.py", ("/r", "/r"), "a.py"),
+            ("/r/a.py", ("//r", "//r"), "a.py"), ("\\\\?\\" + win + r"\a.py", (win, win), "a.py"),
+            (r"\\?\UNC\server\share\repo\a.py", (r"\\server\share\repo",) * 2, "a.py"), (win + r"\a.py", ("\\\\?\\" + win, win), "a.py"),
+            ("/tmp/a\\b.py", (r"C:\x", "/tmp"), "/tmp/a\\b.py"), ("/tmp/a\\b.py", ("/tmp", "/tmp"), "a\\b.py"),
+            # the cwd as the system resolves it (a link, a Windows short name), given by the caller as bases[2]
+            ("/lnk/a.py", ("/lnk", "/real", "/real"), "a.py"), ("/lnk/s/a.py", ("/lnk", "/real", "/real"), "s/a.py"), ("/lnk", ("/lnk", "/real", "/real"), "."),
+            ("/lnk/a.py", ("/lnk", "/real", ""), "/lnk/a.py"), ("/other/a.py", ("/lnk", "/real", "/real"), "/other/a.py"),
+            ("a.py", ("/lnk/s", "/real", "/real/s"), "s/a.py"), ("/lnk/a.py", ("/lnk", "/real", "/elsewhere"), "/elsewhere/a.py"),
+            (r"C:\Users\RUNNER~1\repo\a.py", (r"C:\Users\RUNNER~1\repo", r"C:\Users\runneradmin\repo", r"C:\Users\runneradmin\repo"), "a.py")):
         bad += [f"relative({path!r}, {bases}) is {r(path, bases)!r}, wanted {want_rel!r}"] * (r(path, bases) != want_rel)
+    bad += [f"local({x!r}) is {local(x)}" for x, want_local in (("//server/share/a.py", False), ("\\\\server\\share", False), ("\\\\.\\pipe\\x", False),
+                                                              ("/a", True), ("a/b.py", True), ("C:/x", True), ("", True)) if local(x) is not want_local]
+    asked_fs, kept_isdir = [], os.path.isdir
+    os.path.isdir = lambda x: asked_fs.append(x) or kept_isdir(x)
+    try:                                     # resolved(): one lookup per different folder, none for a share, "" when nothing differs
+        _REAL.clear()
+        got = [resolved("//server/share"), resolved("\\\\server\\share"), resolved(str(tmp)), resolved(str(tmp)), resolved(str(tmp / "no-such-folder"))]
+        bad += [f"resolved() asked the file system about a share, asked twice, or changed a plain folder: {got}, asked {asked_fs}"] * (
+            got != ["", "", "", "", ""] or asked_fs != [str(tmp), str(tmp / "no-such-folder")])
+        if hasattr(os, "symlink"):
+            (tmp / "real-folder").mkdir()
+            try:
+                os.symlink(tmp / "real-folder", tmp / "lnk-folder", target_is_directory=True)
+            except OSError:
+                pass
+            else:                            # a session whose cwd is a link to the repo: the same names as from the repo itself
+                bad += [f"resolved() of a link to a folder is {resolved(str(tmp / 'lnk-folder'))!r}"] * (resolved(str(tmp / "lnk-folder")) != str(tmp / "real-folder"))
+                (tmp / "lnk-t").mkdir()
+                (tmp / "lnk-t" / "l.jsonl").write_text("\n".join(json.dumps(x) for x in (
+                    {"type": "user", "message": {"content": "through a link"}, "cwd": str(tmp / "lnk-folder")},
+                    row("Edit", {"file_path": str(tmp / "lnk-folder" / "a.py")}), row("Read", {"file_path": "b.py"}))) + "\n", encoding="utf-8")
+                got = [e["targets"] for e in episodes_of([tmp / "lnk-t" / "l.jsonl"], tmp / "real-folder")]
+                bad += [f"a cwd that is a link to the repo did not give repo-relative names: {got}"] * (got != [{"a.py": 3, "b.py": 1}])
+    finally:
+        os.path.isdir = kept_isdir
+        _REAL.clear()
     grep = lambda path, cwd: calls_of(row("Grep", {"pattern": "x", "path": path}), (cwd, cwd))[0][1]      # noqa: E731
     bad += ["a Grep in a Windows folder with a dot in an earlier name was read as a file"] * (grep(win + r"\v1.2\src", win) != {})
     bad += ["a Grep in one Windows file was not read as that file"] * (grep(win + r"\src\a.py", win) != {"src/a.py": 1})
@@ -1030,12 +1126,48 @@ def selftest() -> int:
         t = Table({"n": 10, "df": {"word": 1}, "w": {"word": {"$ git log": 9, "gone.py": 8}}, "tw": {"$ git log": 3, "gone.py": 3}, "seen": {"$ git log": 3, "gone.py": 3}})
         got = [x for _, x in t.ask(["word"], 3, tmp)]
         bad += [f"ask looked on disk for a command, or lost it: {got}, looked for {looks}"] * (got != ["$ git log"] or looks != ["gone.py"])
+        del looks[:]
+        share = {"//server/share/x.py": 9, "\\\\server\\share\\y.py": 8}
+        t = Table({"n": 10, "df": {"word": 1}, "w": {"word": share}, "tw": dict.fromkeys(share, 3), "seen": dict.fromkeys(share, 3)})
+        got = [x for _, x in t.ask(["word"], 3, tmp)]
+        bad += [f"ask offered a file on another machine's share, or asked the file system about it: {got}, looked for {looks}"] * (got != [] or looks != [])
     finally:
         globals()["_is_file"] = real
-    (tmp / "huge.json").write_bytes(b" " * (MAX_STORE + 1))
+    import tracemalloc
+    with open(tmp / "huge.json", "wb") as out:           # three times the bound (a hole where the system has them): refused, and
+        out.seek(3 * MAX_STORE)                          # refused after reading the bound and one byte, not the whole file
+        out.write(b" ")
     run = cli("--store", str(tmp / "huge.json"), "--root", str(repo), "ask", "invoice")
-    bad += [f"a table one byte over the size that is read: exit {run.returncode}, {run.stderr[:100]!r}"] * (run.returncode != 2 or "bytes" not in run.stderr)
+    bad += [f"a table over the size that is read: exit {run.returncode}, {run.stderr[:100]!r}"] * (run.returncode != 2 or "bytes" not in run.stderr)
+    tracemalloc.start()
+    try:
+        load(tmp / "huge.json")
+        bad.append("load() took a table three times the bound")
+    except SystemExit:
+        pass
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    bad += [f"load() held {peak:,} bytes of a table over the bound: it reads at most {MAX_STORE:,} and one more"] * (peak > 2 * MAX_STORE)
     (tmp / "huge.json").unlink()
+    with open(tmp / "edge.json", "wb") as out:           # exactly the bound is still read (and then judged as a table: this one is not)
+        out.write(b" " * MAX_STORE)
+    run = cli("--store", str(tmp / "edge.json"), "--root", str(repo), "ask", "invoice")
+    bad += [f"a table of exactly the bound was refused for its size: {run.stderr[:100]!r}"] * (run.returncode != 2 or "bytes" in run.stderr)
+    (tmp / "edge.json").unlink()
+    small = Table()                                      # the writer never writes what the reader refuses: over the bound, the old table stays
+    for i in range(3):
+        small.learn({"terms": ["keep"], "targets": {"habit.py": 1}})
+    size = len(json.dumps(small.dump(), sort_keys=True).encode("utf-8"))
+    (tmp / "kept.json").write_text("the table that was there", encoding="utf-8")
+    try:
+        save(small, tmp / "kept.json", most=size - 1)
+        bad.append("save() wrote a table over the bound it was given")
+    except SystemExit as stop:
+        bad += [f"save() over the bound does not say the size and that nothing was written: {stop}"] * (f"{size:,} bytes" not in str(stop) or "nothing was written" not in str(stop))
+    bad += ["save() over the bound changed the table that was there"] * ((tmp / "kept.json").read_text(encoding="utf-8") != "the table that was there")
+    bad += ["save() left a temporary file after refusing"] * any(x.name.startswith("synapse-") for x in tmp.iterdir())
+    save(small, tmp / "kept.json", most=size)
+    bad += ["save() refused a table of exactly the bound"] * (load(tmp / "kept.json").n != 3)
 
     t = Table()                              # dump keeps no one-off; save makes a folder that does not exist yet
     for i in range(3):
@@ -1072,13 +1204,13 @@ def selftest() -> int:
             ev += episode(prompt, [("Edit", {"file_path": str(repo / name)})])
     write(proj, "k.jsonl", ev)
     at_home = lambda h, *args: subprocess.run([*base, "--store", str(tmp / "home.json"), "--root", str(repo), "learn", *args], cwd=repo,  # noqa: E731
-                                              capture_output=True, encoding="utf-8", env={**os.environ, "HOME": str(h)})
+                                              capture_output=True, encoding="utf-8", env={**os.environ, "HOME": str(h), "USERPROFILE": str(h)})   # Windows asks USERPROFILE
     got = at_home(home).stdout.strip()
     bad += [f"learn with no path read the wrong folder or miscounted: {got!r}"] * (
         got != f"9 episodes, 3 terms, 3 targets seen, 2 kept (seen in 3+ episodes), from 1 transcripts: {tmp / 'home.json'}")
     (tmp / "empty").mkdir()
     got = at_home(home, str(tmp / "empty"))
-    bad += [f"no transcripts: the message did not name the path given: {got.stderr!r}"] * (got.returncode != 2 or f"no transcripts under ['{tmp / 'empty'}']" not in got.stderr)
+    bad += [f"no transcripts: the message did not name the path given: {got.stderr!r}"] * (got.returncode != 2 or f"no transcripts under {tmp / 'empty'}\n" not in got.stderr)
     got = at_home(tmp / "nohome")
     bad += [f"no transcripts: the message did not name the default folder: {got.stderr!r}"] * (got.returncode != 2 or str(tmp / "nohome" / ".claude" / "projects") not in got.stderr)
     got = cli("--store", str(store), "ask", "fix the invoice total", cwd=repo / "sub").stdout.splitlines()
@@ -1104,11 +1236,23 @@ def selftest() -> int:
     got = replay_of("pinned2", [filler(), filler(), filler(), p1(), p1(), p1(), p2(), p2()])    # by the end: 3 of 5, over half
     bad += [f"replay: a target touched in exactly LAW_AT of 5 earlier episodes is over half: {got!r}"] * (
         "touched: 0.000 (0/5; 1 such targets by the end)" not in got or "no offer: 1.000 (5/5)" not in got)
-    blocks = [{"type": "tool_use", "name": "Read", "input": {"file_path": f"/nowhere/f{i}.py"}} for i in range(2001)]
-    write(tmp / "fanout", "f.jsonl", [r for _ in range(4) for r in (user("huge fan"), {"type": "assistant", "message": {"content": blocks}})])
+    # one episode teaches at most MAX_TARGETS files, so 2,008 habits of one word take 8 episodes of 251 files, each seen 3 times
+    blocks = lambda g: [{"type": "tool_use", "name": "Read", "input": {"file_path": f"/nowhere/f{i}.py"}} for i in range(g * 251, g * 251 + 251)]  # noqa: E731
+    write(tmp / "fanout", "f.jsonl", [r for _ in range(4) for g in range(8) for r in (user("huge fan"), {"type": "assistant", "message": {"content": blocks(g)}})])
     got = with_store("replay", str(tmp / "fanout"), "-k", "1").stdout
     bad += [f"replay: an ask over 2,001 habits was not counted as stopped: {got!r}"] * (
-        "asks that stopped at the 2,000-link budget (their most common words were not heard): 1" not in got)
+        "asks that stopped at the 2,000-link budget (their most common words were not heard): 12" not in got)   # two words share the budget: stopped from 1,004 habits each on,
+                                                                                                         # so 4 asks of round three and all 8 of round four
+    many = [{"type": "tool_use", "name": "Read", "input": {"file_path": str(repo / f"m{i:03}.py")}} for i in range(MAX_TARGETS + 44)]
+    long_ok, long_no = str(repo / ("n" * (MAX_NAME - 3) + ".py")), "/" + "x" * MAX_NAME
+    write(tmp / "caps", "c.jsonl", [user("many files at once"), {"type": "assistant", "message": {"content": many + [
+        {"type": "tool_use", "name": "Edit", "input": {"file_path": f"m{MAX_TARGETS + 43:03}.py"}}, {"type": "tool_use", "name": "Read", "input": {"file_path": long_no}}]}},
+        user("a long name"), {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Read", "input": {"file_path": p_}} for p_ in (
+            long_ok, long_no, str(repo / ("n" * (MAX_NAME - 2) + ".py")))]}}])
+    caps = episodes_of([tmp / "caps" / "c.jsonl"], repo)
+    got = [(len(e["targets"]), sorted(e["targets"])[-1][:8], max(map(len, e["targets"]))) for e in caps]
+    bad += [f"an episode's files are not cut at MAX_TARGETS, or a name over MAX_NAME was kept: {got}"] * (
+        got != [(MAX_TARGETS, f"m{MAX_TARGETS - 1:03}.py", 7), (1, "n" * 8, MAX_NAME)])
 
     if hasattr(os, "symlink"):               # the store itself a link to someone's file: replaced, never written through
         victim2, link = tmp / "victim2.txt", tmp / "store-link.json"
@@ -1129,7 +1273,7 @@ def selftest() -> int:
     for step in (["add", "f.txt"], ["commit", "-q", "-m", "x"], ["worktree", "add", str(tmp / "linked-wt")]):
         subprocess.run([*g, *step], check=True, capture_output=True)
     (work / ".git" / STORE).unlink()
-    got = cli("--root", str(repo), "learn", str(tmp / "four"), cwd=tmp / "linked-wt")
+    got = cli("learn", str(tmp / "four"), cwd=tmp / "linked-wt")
     bad += [f"learn in a linked worktree did not write the main repo's .git/{STORE}: {got.stdout[-80:]!r} {got.stderr[-80:]!r}"] * (
         got.returncode != 0 or not (work / ".git" / STORE).is_file() or not got.stdout.strip().endswith(str((work / ".git" / STORE).resolve())))
 

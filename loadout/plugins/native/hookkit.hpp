@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <cctype>
+#include <random>
 #include <algorithm>
 #include <charconv>
 #include <cstdint>
@@ -101,6 +103,8 @@ struct Reader {
     }
     unsigned hex4() {
         if (i + 4 > s.size()) throw 0;
+        for (size_t k = i; k < i + 4; ++k)           // four hex digits and nothing else, as json.loads reads it: stoul
+            if (!std::isxdigit(static_cast<unsigned char>(s[k]))) throw 0;      // alone takes " 1a" and "+1a2" too
         unsigned c = std::stoul(s.substr(i, 4), nullptr, 16);
         i += 4;
         return c;
@@ -119,9 +123,11 @@ struct Reader {
                 case 'u': {
                     unsigned c1 = hex4();
                     if (c1 >= 0xD800 && c1 < 0xDC00 && i + 6 <= s.size() && s[i] == '\\' && s[i + 1] == 'u') {
-                        i += 2;
-                        unsigned c2 = hex4();
-                        c1 = 0x10000 + ((c1 - 0xD800) << 10) + (c2 - 0xDC00);
+                        size_t back = i;             // a first half is joined only with a second half (DC00..DFFF), as
+                        i += 2;                      // json.loads does. Any other escape after it is its own character:
+                        unsigned c2 = hex4();        // joined blindly, "\ud800\u003cwake>" lost its "<" and the machine
+                        if (c2 >= 0xDC00 && c2 < 0xE000) c1 = 0x10000 + ((c1 - 0xD800) << 10) + (c2 - 0xDC00);   // block
+                        else i = back;               // stayed in the person's words (attack round 6)
                     }
                     utf8(out, c1);
                     break;
@@ -376,15 +382,34 @@ inline bool write_file(const fs::path& p, const std::string& text) {
     return bool(f);
 }
 
-inline Json load(const fs::path& top, const std::string& name) {     // hookkit.load: {} when missing or broken
+const std::uintmax_t MAX_STATE = 16u * 1024u * 1024u;          // hookkit.MAX_STATE: bytes of one state file that are ever read
+
+// hookkit.load: {} when missing or broken. As hookkit.state_bytes: only a plain file of its own (not a link, a pipe or a
+// device: a clone or an archive can carry anything at a name in .claude/, where the state sits when git names no folder)
+// and never one over MAX_STATE bytes. The kind and size are asked before the file is opened; the Python side asks
+// the open file itself, which this portable code cannot.
+inline Json load(const fs::path& top, const std::string& name) {
+    fs::path p = home(top) / name;
+    std::error_code e;
+    if (fs::symlink_status(p, e).type() != fs::file_type::regular || e) return Json::object();
+    std::uintmax_t size = fs::file_size(p, e);
+    if (e || size > MAX_STATE) return Json::object();
     bool ok = false;
-    std::string text = read_file(home(top) / name, &ok);
+    std::string text = read_file(p, &ok);
     if (!ok) return Json::object();
     try { Json j = parse(text); return j.kind == Json::Null ? Json::object() : j; } catch (...) { return Json::object(); }
 }
 
+// hookkit.save / hookkit.put: written whole to a new file beside it, then moved into place: never through a link
+// someone left at the name, never into a pipe.
 inline void save(const fs::path& top, const std::string& name, const Json& value) {
-    write_file(home(top) / name, dump(value));
+    fs::path p = home(top) / name, fresh = p;
+    std::random_device seed;
+    fresh += "." + std::to_string(seed()) + std::to_string(seed()) + ".tmp";
+    std::error_code e;
+    if (!write_file(fresh, dump(value))) { fs::remove(fresh, e); return; }
+    fs::rename(fresh, p, e);
+    if (e) fs::remove(fresh, e);
 }
 
 inline std::string rel_to(const fs::path& path, const fs::path& top, bool* inside) {   // relative_to().as_posix()

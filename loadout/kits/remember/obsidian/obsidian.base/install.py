@@ -62,10 +62,10 @@ def install(repo: Path, templates: str, new_notes: str, hide: list, purpose: str
             f"- A new note goes in `{new_notes}/`, started from a template in `{templates}/`.",
             "- Every note starts with a header block (type, date, status), so Obsidian can list and filter it.",
             f"- Link notes with relative markdown links, `[text](../folder/note.md)`: links are what {settings_merge.owner()}'s graph view shows.",
-            f"- `.obsidian/` is Obsidian's and {settings_merge.owner()}'s. A session does not edit it."])
+            f"- `.obsidian/` is Obsidian's and {settings_merge.owner()}'s. A session does not edit it."], repo=repo)
     if (repo / templates / "decision.md").is_file():      # templates.base came first: its line goes in now
         settings_merge.append_lines(repo / "VAULT.md", [
-            settings_merge.piece(settings_merge.find_piece("templates.base") / "install.py").VAULT_LINE])
+            settings_merge.piece(settings_merge.find_piece("templates.base") / "install.py").VAULT_LINE], repo=repo)
     dest = repo / ".claude" / "hooks" / "vault_about.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "vault_about.py", dest)

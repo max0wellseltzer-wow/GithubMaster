@@ -85,8 +85,11 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    points nowhere. Before its FIRST write an installer asks about every place it will write
    (settings_merge.ready): no folder on the way is a link or a file, no place holds a folder or a pipe, and the
    settings parse AND have the shape they are edited as. Its selftest calls settings_merge.wrong_kinds, which finds
-   the places from a clean install and tries each wrong kind. What came with a clone under a built file's name
-   (a program, a compiled table) is never taken as built here: it is built again or removed.
+   the places from a clean install and tries each wrong kind (a folder, a pipe, a link, a second name of a file
+   outside, bytes that are no text) and checks that nothing OUTSIDE the repo changed. A file that lines are added to
+   is one of those places: named to ready(lines=...), read as bytes whatever its encoding, written whole and renamed,
+   never appended to where it lies. What came with a clone under a built file's name (a program, a compiled table)
+   is never taken as built here: it is built again or removed.
 3. Every number, length and count that comes from a file or from stdin has a bound, checked before it is used.
    A file a repo can carry is read only when it is a regular file (a link to a device or a pipe is not), and only
    up to a fixed number of bytes; a list read from it has a fixed longest length.
@@ -97,6 +100,9 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    selftest case, since a timing case is true only on a quiet machine. Say the measured worst case in the docstring.
 5. Silence must be proven. Code that decides to do nothing instead of asking a slower, surer path may rely only on
    bytes it reads again each time; anything else it trusts (a stored verdict, a file's size or time) is a defect.
+   A PLACE is trusted no more than a size: where a state file lives (the git folder) is found again each time, for it
+   moves with no byte of the watched file changed. And a table the fast path reads carries a sum of its own bytes: one
+   cut short still parses, says less, and silence then leaves nothing to hand off and so nothing to repair it.
 6. A selftest case must be able to fail. For every rule in the docstring, break that rule once in a copy and see the
    selftest fail; a rule no case can fail is reported as untested, not as kept. Do it by machine, not by thinking of
    mutations: python -B workshop/bench/mutantsGHM.py <piece name> --sample 0   plants every small bug and lists the

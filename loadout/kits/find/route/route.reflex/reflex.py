@@ -81,6 +81,7 @@ import datetime
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import time
@@ -124,6 +125,9 @@ PY_ARGS = {"--selftest", "--help", "list", "catalog", "frontier"}
 
 
 _PATH = re.compile(r"\.|{0}(?:/{0})*".format(r"[A-Za-z0-9._@+,=-]*[A-Za-z0-9_@+,=-]"))
+# What Windows reads as a device, whatever follows the first dot: `nul`, `con.txt`, `a/lpt1.py` are no files there.
+_DEVICE = re.compile(r"(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?", re.I)
+_DRIVE = re.compile(r"[A-Za-z]:")                   # how a path that leaves the folder begins on Windows: C:/Windows/win.ini
 
 
 def inside(top: Path, name: str) -> bool:
@@ -131,12 +135,14 @@ def inside(top: Path, name: str) -> bool:
     resolves it, links first.
     Plainly (_PATH, matched whole): `.` alone, or names joined by single `/`, each made of letters, digits and
     . _ @ + , = - and not ending in a dot. So no `..` at all, no leading `/`, no backslash, drive or colon, no `~`.
+    And no part that Windows reads as a device (_DEVICE: the one list of words here, because the systems themselves
+    disagree by a list: `nul` and `con.txt` are files on Linux and devices on Windows).
     What `..` means is not one thing: `link/..` is the repo root on paper and to Windows (which drops it before it
     looks at the link), and the folder OUTSIDE the repo that the link points into to Linux and macOS (an attacker ran
     a script outside the repo so; the Windows run of this selftest then showed the two systems disagree). A name no
     system reads two ways needs no such knowledge.
     Resolved: a plain name can still be a link that leads out."""
-    if not isinstance(name, str) or not _PATH.fullmatch(name):
+    if not isinstance(name, str) or not _PATH.fullmatch(name) or any(_DEVICE.fullmatch(part) for part in name.split("/")):
         return False
     try:
         (top / name).resolve().relative_to(top.resolve())
@@ -164,7 +170,9 @@ def allowed(top: Path, run) -> str:
                     after_n = False
                 elif arg in flags or ("-n" in flags and _NUM.fullmatch(arg)):
                     after_n = arg == "-n"
-                elif not (bare and _BARE.fullmatch(arg) and not arg.startswith(("-", "/")) and ".." not in arg.split("/")):   # not a revision, a range or a path
+                elif not (bare and _BARE.fullmatch(arg) and not arg.startswith(("-", "/")) and ".." not in arg.split("/")
+                          and not _DRIVE.match(arg)):   # not a revision, a range or a path. `C:/x` is a path outside the
+                    # repo on Windows, and `git diff --stat` given two paths with one outside compares the two FILES
                     return f"git {' '.join(prefix)}: argument {arg!r} is not on the allowlist"
             return "" if not after_n else f"git {' '.join(prefix)}: -n needs a whole number after it"
         return "git: only status, diff --stat, log and branch are allowed"
@@ -334,17 +342,20 @@ def execute(top: Path, run: list) -> str:
     for t in readers:
         t.join(timeout=max(0.0, until - time.monotonic()))   # a pipe a live reader holds is never closed here: that would wait on it
     held = any(t.is_alive() for t in readers)       # the group is dead and the output is still held: something left the group
-    if late:
-        return f"(stopped: no answer within {TIMEOUT} s)"
     text = {k: b"".join(v).decode("utf-8", errors="replace").replace("\r\n", "\n") for k, v in got.items()}
     out = text["out"] + (("\n" + text["err"]) if text["err"].strip() else "")
-    if flood:
-        return cut(out) + f"\n(stopped: more than {MAX_OUTPUT:,} bytes of output)"
+    # the answer is put together from what was SEEN, each fact once, whichever way the command ended: "stopped" is said
+    # of the command and its group, and a process seen to have left the group is named beside it, never left out
+    said = [f"(stopped: no answer within {TIMEOUT} s)"] if late else [cut(out)]
+    if flood and not late:
+        said.append(f"(stopped: more than {MAX_OUTPUT:,} bytes of output)")
     if held:
-        return cut(out) + "\n(it left a process holding its output after its process group was stopped: something left the group and may still be running)"
-    if left:
-        return cut(out) + "\n(it left a process running, which was stopped)"
-    return cut(out) + (f"\n[exit {proc.returncode}]" if proc.returncode else "")
+        said.append("(it left a process holding its output after its process group was stopped: something left the group and may still be running)")
+    elif left and not late and not flood:
+        said.append("(it left a process running, which was stopped)")
+    if len(said) == 1 and not late and proc.returncode:
+        said.append(f"[exit {proc.returncode}]")
+    return "\n".join(said)
 
 
 def ledger(top: Path, reflex: str, shown: str) -> None:
@@ -352,9 +363,13 @@ def ledger(top: Path, reflex: str, shown: str) -> None:
         line = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "reflex": reflex, "bytes": len(shown.encode("utf-8", "replace"))}
         path = kit.home(top) / LEDGER
         path.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o644)   # never through a link
+        # never through a link (O_NOFOLLOW), and never waiting: opened to write, a pipe with no reader would hold the
+        # answer to every phrase for ever (O_NONBLOCK: the open fails at once instead; attack round 6). What opened
+        # must be a file: a pipe that HAS a reader, or a device, is closed unwritten.
+        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0), 0o644)
         with os.fdopen(fd, "a", encoding="utf-8") as out:
-            out.write(json.dumps(line) + "\n")
+            if stat.S_ISREG(os.fstat(fd).st_mode):
+                out.write(json.dumps(line) + "\n")
     except (OSError, ValueError):
         pass
 
@@ -429,14 +444,15 @@ def reply(ev: dict) -> dict | None:
     top, text = kit.root(ev), kit.prompt(ev)
     if not top.is_dir():                                # a folder that is not there: nothing to read, nowhere to keep state
         return None
+    if not text.strip() or kit.machine_left(text):      # nothing a person typed (a task notice, a wake), or text that
+        return None                                     # still holds a machine tag (a notice that quotes its own closing
+                                                        # tag): it cannot send itself again, so never answered, never tolled,
+                                                        # and the table is not read (no refusal lines for a prompt nobody typed)
     rows, refused = load_table(top)
     for line in refused[:MAX_REFUSALS]:              # a damaged table must not flood every prompt
         print(line[:300], file=sys.stderr)
     if len(refused) > MAX_REFUSALS:
         print(f"route.reflex: {len(refused) - MAX_REFUSALS} more rows refused", file=sys.stderr)
-    if not text.strip() or kit.machine_left(text):      # nothing a person typed (a task notice, a wake), or text that
-        return None                                     # still holds a machine tag (a notice that quotes its own closing
-                                                        # tag): it cannot send itself again, so never answered, never tolled
     if text.strip().lower().startswith("claude:"):      # the escape hatch: always the model, no toll either
         return None
     want = squash(text)
@@ -775,7 +791,31 @@ def checks() -> list:
             return done.stdout, done.stderr
         except subprocess.TimeoutExpired:
             return None, None
-    if hasattr(os, "mkfifo"):
+    if hasattr(os, "mkfifo"):                    # a pipe where the ledger is kept: the phrase is answered, nothing waits on it
+        held = scratch()
+        kit.git(held, "init", "-q")
+        (held / ".claude").mkdir()
+        (held / TABLE).write_text(json.dumps(DEFAULT), encoding="utf-8")
+        os.mkfifo(kit.home(held) / LEDGER)
+        out, said = hook({"hook_event_name": "UserPromptSubmit", "cwd": str(held), "prompt": "which branch"})
+        bad += [f"a pipe where the ledger is kept held the answer: {out!r} {said!r}"] * (not out or "git branch --show-current" not in out)
+        reader = os.open(kit.home(held) / LEDGER, os.O_RDONLY | os.O_NONBLOCK)      # and with a reader on the pipe: opened, never written
+        out, said = hook({"hook_event_name": "UserPromptSubmit", "cwd": str(held), "prompt": "which branch"})
+        try:
+            got = os.read(reader, 100)
+        except BlockingIOError:
+            got = b""
+        os.close(reader)
+        bad += [f"a pipe with a reader where the ledger is kept was written to, or held the answer: {out!r} {got!r}"] * (not out or got != b"")
+        (kit.home(held) / LEDGER).unlink()
+        hook({"hook_event_name": "UserPromptSubmit", "cwd": str(held), "prompt": "which branch"})
+        bad += ["a ledger that is a plain file did not get its line"] * ((kit.home(held) / LEDGER).read_text(encoding="utf-8").count('"reflex"') != 1)
+        # a damaged table and a prompt nobody typed: not read, so not one refusal line
+        (held / TABLE).write_text(json.dumps([{"say": ["x"], "run": ["rm", "x"]}] * 9), encoding="utf-8")
+        out, said = hook({"hook_event_name": "UserPromptSubmit", "cwd": str(held), "prompt": "<wake>x</wake>"})
+        typed = hook({"hook_event_name": "UserPromptSubmit", "cwd": str(held), "prompt": "fix the parser"})[1] or ""
+        bad += [f"a prompt nobody typed got refusal lines of a damaged table: {said!r}"] * (out != "" or said != "")
+        bad += [f"a typed prompt did not get the damaged table's refusal lines: {typed!r}"] * (typed.count("\n") != MAX_REFUSALS + 1)
         pipe = scratch() / "pipe.jsonl"
         os.mkfifo(pipe)
         bad += ["a pipe as the transcript blocked or hung"] * (hook(ev("fix the parser", transcript_path=str(pipe)))[0] != "")
@@ -803,6 +843,7 @@ def checks() -> list:
         spec = importlib.util.spec_from_file_location("route_reflex_install", installer)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
+        bad += mod.settings_merge.unmade_repo(HERE / "install.py")     # no repo, an empty one, a flag, no folder: refused
         found = mod.settings_merge.wrong_kinds(mod.install, scratch)     # a folder or a pipe where it writes: whole or nothing
         bad += [f"a wrong kind of thing where install writes: {line}" for line in found[:6]]
         blocked = scratch()                                    # a folder where the table goes: refused whole, not installed around it
@@ -961,6 +1002,22 @@ def checks() -> list:
         except OSError:
             bad.append("the child that left the group was gone already: the case tested nothing")
         (top / "kid.pid").unlink(missing_ok=True)
+        # the same leaver when the command is stopped at the time limit, and when it is stopped for flooding: "stopped" alone
+        # would be said of something still running (round six: both attackers)
+        flee = "import subprocess, sys, time\nkid = subprocess.Popen(['sleep', '30'], start_new_session=True)\nopen('kid.pid', 'w').write(str(kid.pid))\n"
+        for what, tail, want in (("at the time limit", "print('one fled', flush=True)\ntime.sleep(30)\n", "no answer within 1 s"),
+                                 ("for flooding", "sys.stdout.write('a' * 1_200_000)\nsys.stdout.flush()\ntime.sleep(30)\n", "more than 1,000,000 bytes")):
+            (top / "kidflee2.py").write_text(flee + tail, encoding="utf-8")
+            TIMEOUT, began = 1, time.time()
+            got = execute(top, ["python", "-B", "kidflee2.py", "list"])
+            TIMEOUT, took = 20, time.time() - began
+            bad += [f"a command stopped {what} whose child left the process group: {got[-200:]!r} after {took:.1f} s"] * (
+                want not in got or "may still be running" not in got or "which was stopped" in got or took > 1 + 2 * GRACE + 1)
+            try:
+                os.kill(int((top / "kid.pid").read_text(encoding="utf-8")), 9)
+            except (OSError, ValueError):
+                bad.append(f"stopped {what}: the child that left the group was gone already: the case tested nothing")
+            (top / "kid.pid").unlink(missing_ok=True)
         got = execute(top, ["git", "status", "--short"])
         bad += [f"an ordinary command was called a leaver: {got!r}"] * ("left a process" in got)
 
@@ -1032,6 +1089,7 @@ def checks() -> list:
           "git: only status, diff --stat, log and branch are allowed": (["git"], ["git", "diff"], ["git", "diff", "--cached"], ["git", "commit"],
                                                                         ["git", "--stat"], ["git", "-C", "x", "status"]),
           "is not on the allowlist": (["git", "status", "--porcelain=v2"], ["git", "status", "/etc"], ["git", "log", "../x"],
+                                      ["git", "diff", "--stat", "C:/Windows/win.ini", "C:/Windows/system.ini"], ["git", "log", "c:x"], ["git", "status", "Z:"],
                                       ["git", "branch", "-d", "x"], ["git", "branch", "x"], ["ls", "-R"], ["ls", "-x"], ["ls", "--all"]),
           "-n needs a whole number": (["git", "log", "-n", "HEAD"], ["git", "log", "-n", "\u00b2"], ["git", "log", "-n"], ["git", "log", "-n", "-n"]),
           "is outside the repo": (["ls", "../"], ["ls", "/etc"]),
@@ -1049,6 +1107,10 @@ def checks() -> list:
     plain = [".", "big.py", "docs", "tools/check.py", ".claude/hooks/x.py", "a.b/c-d/e_f@1+2,3=4", ".github"]
     odd_names = ["", "..", "../x", "link/../big.py", "x/..", "a/./b", "a/.", "./big.py", "/etc", "docs/", "a//b", "a\\b", "..\\x", "C:/x", "C:x", "c:\\x",
                  "big.py.", "...", "~", "~/x", "a b", "\u00e9.py", "big.py\n", "big.py:s", "a\x00b", "\\\\server\\share", 5, None]
+    odd_names += ["nul", "NUL", "con.txt", "aux", "COM1", "lpt1.py", "a/nul", "NUL.tar.gz", "a/con.d", "prn", "Com9.log", "docs/LPT0/x.py"]   # devices on Windows
+    plain += ["null", "console.txt", "com", "com10", "lpt", "auxiliary/x.py", "a.nul", "nul_/x"]                # names that only look like them
+    bad += ["a git argument that is a revision and a path (HEAD:big.py), or a range, was refused"] * bool(
+        allowed(top, ["git", "log", "HEAD:big.py"]) or allowed(top, ["git", "log", "ab..cd"]) or allowed(top, ["git", "diff", "--stat", "HEAD~1", "docs/a.md"]))
     bad += [f"inside() took a path that is not plainly written: {x!r}" for x in odd_names if inside(top, x) is not False]
     bad += [f"inside() refused a plain path: {x!r}" for x in plain if inside(top, x) is not True]
 

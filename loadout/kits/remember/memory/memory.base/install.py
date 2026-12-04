@@ -36,8 +36,8 @@ def install(repo: Path) -> None:
                                                     if target.is_file() else []) if "=" in line}
     lines = [f"{name} = {EXISTING[name] if (repo / EXISTING.get(name, '?')).is_dir() else 'memory/' + name}"
              for name in TYPES if name not in have]
-    settings_merge.append_lines(target, lines, f"# type = folder. {settings_merge.owner()} adds a type; sessions cannot edit this file.")
-    settings_merge.append_lines(repo / "config" / "do-not-edit.txt", [FILE])
+    settings_merge.append_lines(target, lines, f"# type = folder. {settings_merge.owner()} adds a type; sessions cannot edit this file.", repo=repo)
+    settings_merge.append_lines(repo / "config" / "do-not-edit.txt", [FILE], repo=repo)
     settings_merge.allow_new(repo, ["memory/*", FILE], "memory.base")
     settings_merge.merge(repo, {
         "SessionStart": [{"hooks": [{"type": "command", "command": HOOK + " --start"}]}],
