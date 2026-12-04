@@ -139,8 +139,9 @@ One run costs about: agents × (each agent's start context + its prompt + what i
 | composition | a saved workflow already does a step | `await workflow('<name>', args)` | one level deep only |
 | worktree builders + merge judge | rival implementations of one change | N builders with `isolation:'worktree'` -> tests -> pick | disk + setup per builder |
 
-Five of these come as skeletons that dry-run through every phase once their TODOs are filled:
-`makeGHM.py flow <name> "<what>" --pattern fan-verify|judge-panel|loop-until-dry|self-repair|canary` (with a fixture).
+Seven of these come as skeletons that dry-run through every phase once their TODOs are filled:
+`makeGHM.py flow <name> "<what>" --pattern fan-verify|judge-panel|loop-until-dry|self-repair|canary|tournament|map-reduce` (with a fixture).
+`flowGHM.py storyboard <name>` draws any of them on one screen.
 
 ## Lenses (33 strategies, 11 viewpoints, 7 philosophies)
 

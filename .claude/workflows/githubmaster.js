@@ -357,7 +357,7 @@ ${API}
 
 Start from the closest proven skeleton when the design's shape is one of them (default dir only; it also writes the
 fixture): \`python -B workshop/build/makeGHM.py flow ${name} "<one-line description>" --pattern <shape>\`, shapes
-fan-verify, judge-panel, loop-until-dry, self-repair, canary; then fill in every placeholder it marks and reshape to the design.
+fan-verify, judge-panel, loop-until-dry, self-repair, canary, tournament, map-reduce; then fill in every placeholder it marks and reshape to the design.
 House conventions (copy them from .claude/workflows/githubmaster.js and the references ${JSON.stringify(scout.references)}):
 - the args contract first (\`const A = typeof args === 'string' ? {...} : (args || {})\`, refuse a missing required arg);
 - one RULES string prepended to every prompt; each prompt self-contained (a subagent knows only its prompt);

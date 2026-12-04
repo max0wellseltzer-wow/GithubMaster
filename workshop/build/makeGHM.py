@@ -158,7 +158,7 @@ STEPS = {
      what is good enough; the ONE thing it must do well.        recipes/design-a-workflow.md
   2. Look first: python -B workshop/build/flowGHM.py list      (a saved workflow may do it, or be composed)
   3. makeGHM.py flow <name> "<what it does>" [--pattern <shape>]   then fill every TODO in the file
-     Shapes: fan-verify (default), judge-panel, loop-until-dry, self-repair, canary; each comes with a fixture
+     Shapes: fan-verify (default), judge-panel, loop-until-dry, self-repair, canary, tournament, map-reduce; each with a fixture
      Walk the 17-point checklist in recipes/design-a-workflow.md; pick shapes from its pattern catalog.
   4. python -B workshop/build/flowGHM.py check <name> --args '<json>'   lint + 0-token dry run; until FLOW OK
      Dry-run each path: args that stop at the gate, args with go, an empty list.
@@ -176,6 +176,8 @@ PATTERNS = {
     "judge-panel": ("workflow.judge-panel.js.tmpl", {"task": "x", "go": True}, {}, "3 designers from 3 angles, 1 judge, a plan gate"),
     "loop-until-dry": ("workflow.loop-until-dry.js.tmpl", {"task": "x"}, {}, "finders until rounds bring nothing new, each find refuted"),
     "self-repair": ("workflow.self-repair.js.tmpl", {"task": "x", "check": "pytest -q"}, {}, "write, run the check, fix, at most 3 times"),
+    "tournament": ("workflow.tournament.js.tmpl", {"task": "x"}, {}, "entrants from different angles, pairs judged blind until one wins"),
+    "map-reduce": ("workflow.map-reduce.js.tmpl", {"task": "x", "paths": ["a.py", "b.py"]}, {}, "one reader per path, one writer who cites them"),
     "canary": ("workflow.canary.js.tmpl", {"task": "x", "go": True}, {"scout": {"items": ["first", "second"]}}, "one item through every stage first; the rest only with go"),
 }
 

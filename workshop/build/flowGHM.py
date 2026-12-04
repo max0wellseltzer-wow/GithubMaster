@@ -6,6 +6,8 @@
                      A saved workflow's <name>.fixture.json ({"args": ..., "stubs": ..., "returns": [fields]}) is used
                      when neither is given ("returns": the result fields a reader acts on; a missing one is an ERROR),
                      and --selftest makes every fixture reach all its phases: a regression test for orchestration.
+    python -B workshop/build/flowGHM.py storyboard <name>                          the whole workflow on one screen: phases,
+                     agents, where the human gate stops it, what it hands back (from its fixture's dry run; 0 tokens)
     python -B workshop/build/flowGHM.py list                                       the saved workflows: name, phases, what for
     python -B workshop/build/flowGHM.py args "<ramble>|well:<n>" [--notes ".."] [--go] [--stop distill|scout] [--angles lean,..]
                      githubmaster's args, from the forge:
@@ -505,6 +507,41 @@ def check(path: str, args_json: str | None = None, stubs_path: str | None = None
     return 1 if errors else 0
 
 
+def storyboard(path: str) -> int:
+    """The whole workflow on one screen, from its fixture's dry run (0 tokens): each phase in order with its agents,
+    where a human gate stops it (the same args without go), and what it hands back. Read it before you read the code."""
+    file = resolve(path)
+    text, fixed = file.read_text(encoding="utf-8"), fixture(file) or {}
+    args, stubs = fixed.get("args"), fixed.get("stubs")
+    _, got = dry_run(text, args, stubs)
+    if not got or "calls" not in got:
+        raise SystemExit(f"REFUSED: the dry run of {file.name} gave nothing to draw: run flowGHM.py check {path}")
+    stopped = None
+    if isinstance(args, dict) and args.get("go"):
+        _, gated = dry_run(text, dict(args, go=False), stubs)
+        stopped = gated and [c["phase"] for c in gated.get("calls", [])]
+    rows, order = {}, []
+    for c in got["calls"]:
+        ph = c["phase"] or "(no phase)"
+        if ph not in rows:
+            rows[ph], _ = [], order.append(ph)
+        rows[ph].append(c["label"] or "?")
+    est = estimate(got)
+    print(f"{file.stem}: {len(got['calls'])} agent(s) with its fixture" + (f"; {est.split('= ', 1)[-1].split(' (')[0]}" if est else ""))
+    for n, ph in enumerate(order, 1):
+        seen: dict[str, int] = {}
+        for label in rows[ph]:
+            short = re.sub(r":.*$", ":*", label) if rows[ph].count(label) == 1 and len(rows[ph]) > 4 else label
+            seen[short] = seen.get(short, 0) + 1
+        print(f"  {n:>2} {ph:12} " + "  ".join(f"{k} x{v}" if v > 1 else k for k, v in seen.items()))
+        if stopped is not None and ph == (stopped[-1] if stopped else None) and n < len(order):
+            print(f"     {'-' * 12} stops here unless args.go ({len(stopped)} agent(s) to this point) {'-' * 12}")
+    print(f"  hands back: {got.get('returned')}")
+    if got.get("logs"):
+        print(f"  last log:   {got['logs'][-1][:100]}")
+    return 0
+
+
 def flows(folder: Path = FLOWS) -> dict[str, dict]:
     """The saved workflow scripts by meta name: path, description, whenToUse, phase titles."""
     out = {}
@@ -637,6 +674,12 @@ def selftest() -> int:
             bad += [f"{flow.name} with its fixture: {m}" for level, m in found + prompt_holes(got) + returns(fixed, got) + coverage(text, got)
                     if level != "NOTE"]
     bad += ["flows() does not find the designer by its meta name"] * (FLOWS.is_dir() and "githubmaster" not in flows())
+    if shutil.which("node") and (FLOWS / "githubmaster.js").is_file():
+        drawn = io.StringIO()
+        with contextlib.redirect_stdout(drawn):
+            storyboard("githubmaster")
+        bad += ["storyboard lost the plan gate or a phase: " + drawn.getvalue()[:200]] * (
+            "stops here unless args.go (6 agent(s)" not in drawn.getvalue() or "Refine" not in drawn.getvalue())
     forge = _forge()
     made = forge_args("I really need a guard that stops rebuilds. Maybe a counter too.", forge=forge)
     bad += [f"args lost the ramble's heat: {made.get('heat')}"] * ([h["mark"] for h in made["heat"]] != ["hot", "tentative"])
@@ -717,6 +760,8 @@ def main(argv: list[str]) -> int:
         return selftest()
     if argv[0] == "list":
         return listing()
+    if argv[0] == "storyboard" and len(argv) >= 2:
+        return storyboard(argv[1])
     if argv[0] == "args" and len(argv) >= 2:
         flag = lambda f: argv[argv.index(f) + 1] if f in argv[:-1] else None  # noqa: E731
         got = forge_args(argv[1], flag("--notes"), "--go" in argv, stop=flag("--stop"),

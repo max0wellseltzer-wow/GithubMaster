@@ -37,7 +37,8 @@ Every command is run from the GithubMaster folder.
 | a multi-agent workflow script, DESIGNED for you from a ramble | the Workflow tool: `{name: "githubmaster", args: {ramble: "<idea>"}}`; then again with `go: true` | `recipes/design-a-workflow.md` |
 | githubmaster's args with the forge's readings (heat, Max's own words, past lessons) | `python -B workshop/build/flowGHM.py args "<ramble>"` or `args well:<n>` | pass the JSON as the Workflow's args |
 | to keep a githubmaster run, so its findings teach the next one | `python -B workshop/build/flowGHM.py record <result.json>` | `forge/forgeGHM.py life`, `lessons` |
-| a workflow script by hand (`.claude/workflows/<name>.js`), with its fixture | `python -B workshop/build/makeGHM.py flow <name> "<what it does>" [--pattern judge-panel\|loop-until-dry\|self-repair\|canary]` | fill the TODOs; `makeGHM.py steps flow` |
+| a workflow script by hand (`.claude/workflows/<name>.js`), with its fixture | `python -B workshop/build/makeGHM.py flow <name> "<what it does>" [--pattern judge-panel\|loop-until-dry\|self-repair\|canary\|tournament\|map-reduce]` | fill the TODOs; `makeGHM.py steps flow` |
+| to see a workflow's whole shape on one screen (phases, agents, the human gate, what it hands back) | `python -B workshop/build/flowGHM.py storyboard <name>` | |
 | to check a workflow script before it spends a token (lint + dry run with stub agents) | `python -B workshop/build/flowGHM.py check <name> --args '<json>'` | until FLOW OK |
 | to check a preset before benching it | `python -B workshop/build/makeGHM.py check-preset <preset>` | |
 | to move a measured preset to `use/`, with its README row | `python -B workshop/build/makeGHM.py promote <preset> "<situation>"` | |
