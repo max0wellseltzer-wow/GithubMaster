@@ -3,9 +3,18 @@
     python -B workshop/build/flowGHM.py check <file.js|name> [--args '<json>'] [--stubs <file.json>]   lint, then a dry run
                      --stubs: canned results by agent label (longest label prefix wins), to steer the dry run
                      through every phase: {"survey": {"ok": true, "sha": "abc"}, "check:": {"items": []}}
-                     A saved workflow's <name>.fixture.json ({"args": ..., "stubs": ...}) is used when neither is given,
+                     A saved workflow's <name>.fixture.json ({"args": ..., "stubs": ..., "returns": [fields]}) is used
+                     when neither is given ("returns": the result fields a reader acts on; a missing one is an ERROR),
                      and --selftest makes every fixture reach all its phases: a regression test for orchestration.
+    python -B workshop/build/flowGHM.py storyboard <name>                          the whole workflow on one screen: phases,
+                     agents, where the human gate stops it, what it hands back (from its fixture's dry run; 0 tokens)
     python -B workshop/build/flowGHM.py list                                       the saved workflows: name, phases, what for
+    python -B workshop/build/flowGHM.py args "<ramble>|well:<n>" [--notes ".."] [--go] [--stop distill|scout] [--angles lean,..]
+                     githubmaster's args, from the forge:
+                     the ramble's heat, where Max said a drawn wish, and lessons from past runs; saved workflows that
+                     already sound close are named on stderr. 0 tokens
+    python -B workshop/build/flowGHM.py record <result.json>                       keep a githubmaster run in the forge's
+                     cards/ and ledger.jsonl, so its strangers' findings become the next run's lessons
     python -B workshop/build/flowGHM.py --selftest
 
 A workflow script runs many agents; a mistake in it is paid for once per agent. This finds the mistakes that cost
@@ -18,7 +27,9 @@ are seen for 0 tokens. Then, still for 0 tokens: chaos (the dry run again once p
 must end in the script's own Error or be filtered, never a TypeError), a resume probe (at which agent args.notes
 first enters: a re-run with new notes reuses every agent before it), prompts that point outside themselves ("the
 above": a subagent sees only its prompt), 3+ identical prompts (votes from clones share errors), over 25 agents in
-one run, and a rough cost line from the one measured run.
+one run, and a rough cost line from the one measured run. A result read for a field its schema never promised (find.itmes,
+by agent label) is an ERROR even when nothing crashes; a prompt printing [object Object] (an object pasted without
+JSON.stringify) is an ERROR, undefined or NaN a WARN.
 
 ERROR lines make it exit 1; WARN and NOTE lines do not. A TODO left in the script is an ERROR, so a workflow made by
 `makeGHM.py flow` fails here until it is filled in. node is needed for the dry run only; without it the dry run is
@@ -84,6 +95,25 @@ function canned(label) {
   const keys = Object.keys(stubs).filter(k => (label || '').startsWith(k)).sort((a, b) => b.length - a.length)
   return keys.length ? stubs[keys[0]] : undefined
 }
+// A result read for a field its schema never promised is a bug that costs a whole run to find (it reads as undefined,
+// silently). guard() wraps each schema-shaped result so such a read is reported, with the path, for 0 tokens.
+const QUIET = new Set(['then', 'toJSON', 'constructor', 'toString', 'valueOf', 'inspect', 'nodeType', 'asymmetricMatch'])
+const unpromised = new Set()
+function guard(value, schema, path) {
+  if (!schema || typeof schema !== 'object' || value === null || typeof value !== 'object') return value
+  if (Array.isArray(value)) return value.map((v, i) => guard(v, schema.items, path + '[]'))
+  const props = schema.properties
+  if (!props) return value
+  const out = {}
+  for (const [k, v] of Object.entries(value)) out[k] = guard(v, props[k], path + '.' + k)
+  return new Proxy(out, { get(target, key) {
+    if (typeof key === 'string' && !(key in target) && !QUIET.has(key) && !unpromised.has(path + '.' + key)) {
+      unpromised.add(path + '.' + key)
+      problems.push(`read ${path}.${key}, which the schema does not promise: it is always undefined (a typo, or add it to the schema)`)
+    }
+    return target[key]
+  } })
+}
 function merge(base, over) {
   if (!over || typeof over !== 'object' || Array.isArray(over) || !base || typeof base !== 'object') return over
   const out = { ...base }
@@ -95,8 +125,10 @@ async function agent(prompt, opts) {
   if (typeof prompt !== 'string') problems.push(`agent() #${calls.length + 1}: prompt is not a string`)
   if (calls.length >= 300) throw new Error('RUNAWAY: more than 300 agents in a dry run; a loop never ends')
   if (opts.schema && opts.schema.type !== 'object') problems.push(`agent "${opts.label || calls.length + 1}": schema root must be {type: 'object'}`)
+  const text = String(prompt)
+  const holes = (text.match(/\[object Object\]|\bundefined\b|\bNaN\b/g) || [])
   calls.push({ label: opts.label || '', phase: opts.phase || current || '', schema: !!opts.schema,
-               model: opts.model || '', bytes: String(prompt).length })
+               model: opts.model || '', bytes: text.length, holes: [...new Set(holes)] })
   const said = String(prompt)
   const dangling = said.match(OUTSIDE)
   if (dangling) hints.push(`prompt of "${opts.label || calls.length}" points outside itself ("${dangling[0]}"): a subagent sees only its prompt`)
@@ -106,7 +138,8 @@ async function agent(prompt, opts) {
   if (input.killAt === calls.length) return null      // chaos: this agent "died"
   const given = canned(opts.label)
   const made = opts.schema ? fake(opts.schema, opts.label || 'schema') : 'stub text'
-  return given === undefined ? made : (opts.schema ? merge(made, given) : given)
+  const name = opts.label || 'result'
+  return given === undefined ? guard(made, opts.schema, name) : (opts.schema ? guard(merge(made, given), opts.schema, name) : given)
 }
 async function parallel(thunks) {
   return Promise.all(thunks.map(t => Promise.resolve().then(t).catch(e => { problems.push('parallel thunk threw: ' + e.message); return null })))
@@ -304,6 +337,21 @@ def dry_run(text: str, args, stubs: dict | None = None, kill_at: int | None = No
     return out, got
 
 
+def prompt_holes(got: dict | None) -> list[tuple[str, str]]:
+    """What a subagent would read wrong: a template that printed [object Object], undefined or NaN (a field missing or an
+    object pasted without JSON.stringify)."""
+    out = []
+    for c in (got or {}).get("calls", []):
+        who = c.get("label") or "?"
+        if "[object Object]" in c.get("holes", []):
+            out.append(("ERROR", f"prompt of {who} prints [object Object]: wrap that value in JSON.stringify()"))
+        rest = [h for h in c.get("holes", []) if h != "[object Object]"]
+        if rest:
+            out.append(("WARN", f"prompt of {who} prints {', '.join(rest)}: a field the value does not have, or an unset arg "
+                                "without a default (with these args)"))
+    return out
+
+
 HARD = ("RUNAWAY", "is not a function", "is not defined", "of undefined", "of null", "is not iterable", "Cannot read")
 
 
@@ -367,6 +415,18 @@ def estimate(got: dict | None) -> str | None:
     n = len(got["calls"])
     k = lambda t: f"{t / 1000:.1f}M" if t >= 1000 else f"{t}k"
     return f"  rough cost: {n} agent(s) x ~75-110k tokens = ~{k(n * 75)} to ~{k(n * 110)} (githubmaster's one measured run, 2026-12-02, applied as a rough band; recipe 'The cost model')"
+
+
+def returns(fixed: dict | None, got: dict | None) -> list[tuple[str, str]]:
+    """A fixture's "returns": the fields the person running the workflow acts on. A refactor that drops one (or a
+    path that returns early without it) fails here, for 0 tokens, instead of in the reader's hands after a run."""
+    want = (fixed or {}).get("returns")
+    if not want or not got or "calls" not in got:
+        return []
+    have = got.get("returned")
+    missed = [k for k in want if not isinstance(have, list) or k not in have]
+    return [("ERROR", f"the result lacks {', '.join(missed)} (the fixture's \"returns\"); it has {have}")] if missed else \
+        [("NOTE", f"the result has every field the fixture names ({len(want)})")]
 
 
 def coverage(text: str, got: dict | None) -> list[tuple[str, str]]:
@@ -436,7 +496,7 @@ def check(path: str, args_json: str | None = None, stubs_path: str | None = None
             raise SystemExit(f"REFUSED: --stubs {stubs_path}: {bad}")
     found = lint(text)
     more, got = dry_run(text, args, stubs)
-    found += more + coverage(text, got) + chaos(text, args, stubs, got) + resume_probe(text, args, stubs) + scale(got)
+    found += more + prompt_holes(got) + returns(fixed, got) + coverage(text, got) + chaos(text, args, stubs, got) + resume_probe(text, args, stubs) + scale(got)
     for level, message in found:
         print(f"{level:5} {message}")
     for line in report(got):
@@ -445,6 +505,41 @@ def check(path: str, args_json: str | None = None, stubs_path: str | None = None
     print(f"{'FLOW FAILED' if errors else 'FLOW OK'}: {file.name}, {errors} error(s), "
           f"{sum(level == 'WARN' for level, _ in found)} warning(s)")
     return 1 if errors else 0
+
+
+def storyboard(path: str) -> int:
+    """The whole workflow on one screen, from its fixture's dry run (0 tokens): each phase in order with its agents,
+    where a human gate stops it (the same args without go), and what it hands back. Read it before you read the code."""
+    file = resolve(path)
+    text, fixed = file.read_text(encoding="utf-8"), fixture(file) or {}
+    args, stubs = fixed.get("args"), fixed.get("stubs")
+    _, got = dry_run(text, args, stubs)
+    if not got or "calls" not in got:
+        raise SystemExit(f"REFUSED: the dry run of {file.name} gave nothing to draw: run flowGHM.py check {path}")
+    stopped = None
+    if isinstance(args, dict) and args.get("go"):
+        _, gated = dry_run(text, dict(args, go=False), stubs)
+        stopped = gated and [c["phase"] for c in gated.get("calls", [])]
+    rows, order = {}, []
+    for c in got["calls"]:
+        ph = c["phase"] or "(no phase)"
+        if ph not in rows:
+            rows[ph], _ = [], order.append(ph)
+        rows[ph].append(c["label"] or "?")
+    est = estimate(got)
+    print(f"{file.stem}: {len(got['calls'])} agent(s) with its fixture" + (f"; {est.split('= ', 1)[-1].split(' (')[0]}" if est else ""))
+    for n, ph in enumerate(order, 1):
+        seen: dict[str, int] = {}
+        for label in rows[ph]:
+            short = re.sub(r":.*$", ":*", label) if rows[ph].count(label) == 1 and len(rows[ph]) > 4 else label
+            seen[short] = seen.get(short, 0) + 1
+        print(f"  {n:>2} {ph:12} " + "  ".join(f"{k} x{v}" if v > 1 else k for k, v in seen.items()))
+        if stopped is not None and ph == (stopped[-1] if stopped else None) and n < len(order):
+            print(f"     {'-' * 12} stops here unless args.go ({len(stopped)} agent(s) to this point) {'-' * 12}")
+    print(f"  hands back: {got.get('returned')}")
+    if got.get("logs"):
+        print(f"  last log:   {got['logs'][-1][:100]}")
+    return 0
 
 
 def flows(folder: Path = FLOWS) -> dict[str, dict]:
@@ -521,6 +616,8 @@ def selftest() -> int:
         bad += ["the dry run faulted a good script: " + str(found)] * bool(found)
         bad += ["the dry run did not count 2 agents"] * (not got or len(got.get("calls", [])) != 2)
         bad += ["the dry run lost the return value"] * (not got or got.get("returned") != ["real"])
+        bad += ["returns() missed a field the fixture names"] * (not any(lv == "ERROR" for lv, _ in returns({"returns": ["real", "gone"]}, got)))
+        bad += ["returns() faulted a result that has its fields"] * any(lv == "ERROR" for lv, _ in returns({"returns": ["real"]}, got))
         broken = GOOD.replace("required: ['real']", "required: ['real', 'why']")
         bad += ["the dry run missed required outside properties"] * (
             not any("required" in m for _, m in dry_run(broken, None)[0]))
@@ -537,6 +634,14 @@ def selftest() -> int:
         steered, got = dry_run(gated, None, {"find": {"items": ["real"]}})
         bad += ["--stubs did not steer the dry run past a gate: " + str(steered)] * (
             "all 2 phases" not in str(coverage(gated, got)) or not got or len(got.get("calls", [])) != 2)
+        silent = GOOD.replace("phase('Check')", "if (found.itmes) log('never')\nphase('Check')")
+        bad += ["the dry run missed a silent read of a field the schema does not promise"] * (
+            not any(level == "ERROR" and "find.itmes" in m for level, m in dry_run(silent, None)[0]))
+        holed = GOOD.replace("phase('Check')", "await agent(`see ${found} and ${found.nope}`, "
+                                                   "{ label: 'holed', phase: 'Find' })\nphase('Check')")
+        said = str(prompt_holes(dry_run(holed, None)[1]))
+        bad += ["the prompt check missed [object Object] or undefined: " + said] * (
+            "[object Object]" not in said or "undefined" not in said)
         bad += ["chaos missed a dead agent that crashes the run"] * (
             not any(m.startswith("chaos: agent #1") for _, m in chaos(GOOD, None, None, dry_run(GOOD, None)[1])))
         safe = GOOD.replace("phase('Check')", "if (!found) throw new Error('find returned nothing')\nphase('Check')")
@@ -566,12 +671,90 @@ def selftest() -> int:
         if fixed and shutil.which("node"):
             found, got = dry_run(text, fixed.get("args"), fixed.get("stubs"))
             found += chaos(text, fixed.get("args"), fixed.get("stubs"), got)
-            bad += [f"{flow.name} with its fixture: {m}" for level, m in found + coverage(text, got) if level != "NOTE"]
+            bad += [f"{flow.name} with its fixture: {m}" for level, m in found + prompt_holes(got) + returns(fixed, got) + coverage(text, got)
+                    if level != "NOTE"]
     bad += ["flows() does not find the designer by its meta name"] * (FLOWS.is_dir() and "githubmaster" not in flows())
+    if shutil.which("node") and (FLOWS / "githubmaster.js").is_file():
+        drawn = io.StringIO()
+        with contextlib.redirect_stdout(drawn):
+            storyboard("githubmaster")
+        bad += ["storyboard lost the plan gate or a phase: " + drawn.getvalue()[:200]] * (
+            "stops here unless args.go (6 agent(s)" not in drawn.getvalue() or "Refine" not in drawn.getvalue())
+    forge = _forge()
+    made = forge_args("I really need a guard that stops rebuilds. Maybe a counter too.", forge=forge)
+    bad += [f"args lost the ramble's heat: {made.get('heat')}"] * ([h["mark"] for h in made["heat"]] != ["hot", "tentative"])
+    bad += ["args set go without --go"] * ("go" in made)
+    sized = forge_args("x", forge=forge, stop="scout", angles=["lean"])
+    bad += ["args lost --stop or --angles"] * (sized.get("stop") != "scout" or sized.get("angles") != ["lean"])
+    bad += ["near_flows matched on filler words"] * bool(near_flows("the first build I want to make with you, the one I will use the most"))
+    bad += ["near_flows did not name the designer for its own words"] * (
+        FLOWS.is_dir() and "githubmaster" not in near_flows("designs workflows workflow scripts ramble judged"))
+    ran = {"stage": "written_and_checked", "path": ".claude/workflows/flake-hunt.js", "ramble": "find flaky tests",
+           "brief": {"one_thing": "names the flaky tests"}, "plan": {"name": "flake-hunt", "max_agents": 3,
+                                                                   "stages": [{"name": "Rerun", "shape": "parallel", "agents": 2}]},
+           "findings": [{"by": "breaker", "severity": "should", "problem": "no cap", "where": "a:1"}]}
+    shaped = forge_result(ran)
+    bad += ["record shape lost slug, kind, plan stages or files"] * (
+        shaped["brief"].get("slug") != "flake-hunt" or shaped["brief"]["kind"] != "workflow" or "Rerun" not in shaped["plan"]
+        or ".claude/workflows/flake-hunt.fixture.json" not in shaped["built"]["files"])
+    with tempfile.TemporaryDirectory() as tmp:
+        forge.record(shaped, Path(tmp))
+        kept = forge.ledger(Path(tmp))[0]
+        bad += ["the forge did not keep the run's findings by stranger"] * (kept["findings"][0]["by"] != "breaker")
+    bad += ["report has no cost estimate"] * (not any("rough cost" in x for x in report(
+        {"calls": [{"label": "a", "phase": "P", "schema": True, "bytes": 1}], "returned": []})))
     for item in bad:
         print("  " + item)
-    print("FLOWGHM FAILED" if bad else "FLOWGHM OK (lint, dry run; every saved workflow lints clean)")
+    print("FLOWGHM FAILED" if bad else "FLOWGHM OK (lint, dry run, chaos, resume, schema reads, prompts; forge args and record; every saved workflow lints clean)")
     return 1 if bad else 0
+
+
+def _forge():
+    """The forge (workshop/build/forge), imported only when asked: githubmaster reuses its readings, never copies them."""
+    sys.path.insert(0, str(HERE / "forge"))
+    import forgeGHM  # noqa: PLC0415
+    return forgeGHM
+
+
+def forge_args(ramble: str, notes: str | None = None, go: bool = False, forge=None, stop: str | None = None,
+               angles: list | None = None) -> dict:
+    """githubmaster's args from the forge: heat (where the conviction is), source (where Max said a drawn wish), lessons."""
+    forge = forge or _forge()
+    ramble, source = forge.draw(ramble)
+    lessons = [f"{g['problem']} (sent back in {g['runs']} runs by {', '.join(g['by'])})"
+               for g in forge.cycle.lessons(forge.ledger())][:5]
+    out = {"ramble": ramble, "heat": [h for h in forge.cycle.heat(ramble) if h["mark"] != "plain"]}
+    out.update({k: v for k, v in (("source", source), ("lessons", lessons), ("notes", notes), ("go", go),
+                                   ("stop", stop), ("angles", angles)) if v})
+    return out
+
+
+def near_flows(ramble: str, folder: Path = FLOWS, need: int = 3) -> list[str]:
+    """Saved workflows whose name, description or whenToUse share `need`+ words with the ramble: read them first."""
+    filler = {"want", "make", "will", "with", "your", "what", "that", "this", "them", "then", "each", "into", "from",
+              "first", "most", "sure", "pass", "args", "when", "have", "just", "they", "it", "use", "one"}
+    content = lambda s: {w for w in re.findall(r"[a-z]{4,}", s.lower()) if w not in filler}  # noqa: E731
+    said = content(ramble)
+    return [name for name, f in flows(folder).items()
+            if len(said & content(f"{name} {f['description']} {f.get('when', '')}")) >= need]
+
+
+def forge_result(result: dict) -> dict:
+    """A githubmaster result in the forge's shape: slug from the path, kind workflow, the plan as text, findings by stranger."""
+    brief = dict(result.get("brief") or {})
+    said = [w for w in re.findall(r"[a-z]{4,}", (result.get("ramble") or "").lower())][:4]
+    brief.setdefault("slug", Path(result["path"]).stem if result.get("path") else "-".join(said) or "untitled")
+    brief["kind"] = "workflow"
+    plan = result.get("plan") or {}
+    text = plan if isinstance(plan, str) else "\n".join(
+        [f"{plan.get('name', '')}: {plan.get('description', '')}"] +
+        [f"{n}. {s.get('name', '')} ({s.get('shape', '')}, {s.get('agents', '')} agents): {s.get('job', '')}"
+         for n, s in enumerate(plan.get("stages") or [], 1)] + [f"At most {plan.get('max_agents', '?')} agents."])
+    built = {"branch": "", "files": [result["path"], result["path"].replace(".js", ".fixture.json")]} \
+        if result.get("stage", "").startswith("written") else None
+    return {k: v for k, v in {"stage": result.get("stage"), "ramble": result.get("ramble"), "heat": result.get("heat"),
+                              "source": result.get("source"), "brief": brief, "plan": text, "built": built,
+                              "findings": result.get("findings"), "taste": result.get("taste")}.items() if v}
 
 
 def main(argv: list[str]) -> int:
@@ -582,12 +765,25 @@ def main(argv: list[str]) -> int:
         return selftest()
     if argv[0] == "list":
         return listing()
+    if argv[0] == "storyboard" and len(argv) >= 2:
+        return storyboard(argv[1])
+    if argv[0] == "args" and len(argv) >= 2:
+        flag = lambda f: argv[argv.index(f) + 1] if f in argv[:-1] else None  # noqa: E731
+        got = forge_args(argv[1], flag("--notes"), "--go" in argv, stop=flag("--stop"),
+                         angles=flag("--angles").split(",") if flag("--angles") else None)
+        for name in near_flows(got["ramble"]):
+            print(f"already sounds close: workflow {name} (flowGHM.py check {name}; read it first)", file=sys.stderr)
+        print(json.dumps(got, indent=1))
+        return 0
+    if argv[0] == "record" and len(argv) >= 2:
+        print(_forge().record(forge_result(json.loads(Path(argv[1]).read_text(encoding="utf-8")))))
+        return 0
     if argv[0] == "check" and len(argv) >= 2:
         def value(flag: str) -> str | None:
             at = argv.index(flag) if flag in argv else -1
             return argv[at + 1] if 0 <= at < len(argv) - 1 else None
         return check(argv[1], value("--args"), value("--stubs"))
-    raise SystemExit("REFUSED: flowGHM.py check <file.js|name> [--args '<json>'] | list | --selftest")
+    raise SystemExit("REFUSED: flowGHM.py check <file.js|name> [--args '<json>'] | list | args <ramble|well:n> | record <result.json> | --selftest")
 
 
 if __name__ == "__main__":
