@@ -1340,7 +1340,8 @@ def exam_base(repo: Path, base: str, copy: Path, hidden: set) -> bool:
 
 
 def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask, label: str = "",
-         quiet: bool = False, arm: str | None = None, gate_first: bool = False) -> int:
+         quiet: bool = False, arm: str | None = None, gate_first: bool = False,
+         keep1: Path | None = None, from1: Path | None = None) -> int:
     """The memory exam. Each question is put to a fresh session in its own copy of `repo`, hooks off (the stacks
     measure hooks; this measures memory). The truth comes first, from the key run in that untouched copy.
     RIGHT / WRONG / NO KEY (the repo's code could not prove an answer: no score) / NO ANSWER. Appends one line
@@ -1359,6 +1360,9 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     later turn of the same session, and graded at once by its key in the copy as it is then. One usage row a turn,
     with `late_q` and `late_verdict`. The question is RIGHT only when the work passes and every late answer is
     right; `checks` on each row says how many of them passed (ticket 19: a score by checks passed).
+    `keep1` (--keep-phase1 DIR) saves each resume question's copy as session 1 left it, with that session's
+    measures, under DIR/<id>/. `from1` (--from-phase1 DIR) starts from such a save and runs only session 2 and the
+    grade: a resume failure is re-tried for the cost of one session. A replay writes no usage row and no exams line.
     A hidden grade whose last stdout line is `CHECKS <passed>/<of>` gives its own count: each row of that question
     carries `grade_passed` and `grade_of` (the sums over its graded parts that print one; none when none does).
 
@@ -1448,8 +1452,17 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 # A session another follows (`then`, `resume`) keeps its transcript, as a real one does: the Stop hook
                 # of packet.state reads the task and the last reply from it. Without one the packet said "(none
                 # found)" to every resumed session (2026-11-29).
-                phases = [ask(copy, q["ask"], model, sources, build=True, **how,
-                              **({"persist": True} if later or q.get("resume") else {}))]
+                saved = from1 / q["id"] if from1 and q.get("resume") and not later else None
+                if saved:            # --from-phase1: session 1 as it was saved; only session 2 runs
+                    shutil.rmtree(copy)
+                    shutil.copytree(saved / "copy", copy, symlinks=True)
+                    phases = [json.loads((saved / "phase1.json").read_text(encoding="utf-8"))]
+                else:
+                    phases = [ask(copy, q["ask"], model, sources, build=True, **how,
+                                  **({"persist": True} if later or q.get("resume") else {}))]
+                if keep1 and q.get("resume") and not later and not saved:
+                    shutil.copytree(copy, keep1 / q["id"] / "copy", symlinks=True, dirs_exist_ok=True)
+                    (keep1 / q["id"] / "phase1.json").write_text(json.dumps(phases[0], default=str), encoding="utf-8")
                 late = []                         # (id, verdict) of each late question, graded the moment it is answered
                 upto = dict(phases[0])            # a resumed session reports the whole session so far, not its turn
                 session, streams = phases[0].get("session") or None, [(phases[0].get("usage") or {}).get("transcript")]
@@ -1532,7 +1545,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             for name in spent:
                 spent[name] += got[name]
             verdicts.append(verdict)
-            for number, phase in enumerate(phases if arm else [], 1):
+            for number, phase in enumerate(phases if arm and not from1 else [], 1):
                 row = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(), "arm": arm, "model": model,
                        "sheet": label, "q": q["id"], "verdict": verdict, "implements": True,
                        "pieces_sha": pieces_sha(arm.split("~")[0]),
@@ -2783,6 +2796,19 @@ def exam_selftest() -> bool:
         exam(repo, {"q": [{"id": "r", "build": True, "ask": "one", "resume": "two", "key": both}]}, "none", record,
              ask=work, quiet=True)
         resumed = record.read_text(encoding="utf-8").splitlines()[-1]
+        # --keep-phase1 then --from-phase1: the replay starts from session 1's files and runs only session 2
+        saves, sat = Path(tmp) / "phase1", []
+        def logged(copy: Path, text: str, model: str, sources: str, **how) -> dict:
+            sat.append(text)
+            return work(copy, text, model, sources, **how)
+        rq = {"q": [{"id": "r", "build": True, "ask": "one", "resume": "two", "key": both}]}
+        exam(repo, rq, "none", record, ask=logged, quiet=True, keep1=saves)
+        before = record.read_text(encoding="utf-8")
+        again = Path(tmp) / "replay.md"      # the verdict of the replay: --from-phase1 itself writes no exams line
+        exam(repo, rq, "none", again, ask=logged, quiet=True, from1=saves)
+        replay_ok = (sat == ["one", "two", "two"] and (saves / "r" / "copy" / "one").is_file()
+                     and not (saves / "r" / "copy" / "two").is_file() and "| 1/1 right |" in again.read_text(encoding="utf-8")
+                     and record.read_text(encoding="utf-8") == before)
         asked = []           # the late questions: each must reach the session the work kept, and be graded on its own
         def kept(copy: Path, text: str, model: str, sources: str, session=None, persist=False, **how) -> dict:
             asked.append((text, session, persist))
@@ -2807,7 +2833,7 @@ def exam_selftest() -> bool:
         unworked = record.read_text(encoding="utf-8").splitlines()[-1]
         helpers = helper_selftest(Path(tmp))
     return (helpers and code == 0 and len(lines) == 2 and "| 4/5 right | 1 no key | 0 no answer |" in lines[1]
-            and "| 1/1 right |" in resumed and "| 2 tokens |" in resumed
+            and "| 1/1 right |" in resumed and "| 2 tokens |" in resumed and replay_ok
             and "| 0/1 right |" in lated and "| 6 tokens |" in lated and "| 1/1 right |" in good and "| 1/1 right |" in worked and "| 0/1 right |" in unworked
             and asked[:3] == [("one", None, True), ("seven", "s1", True), ("eight", "s1", True)])
 
@@ -3110,6 +3136,11 @@ def main() -> int:
     ap.add_argument("--questions", metavar="FILE", help="with --exam: the question sheet")
     ap.add_argument("--keep", action="store_true", help="with --exam: start no session; grade each build question "
                     "untouched (must be WRONG) and with <id>.reference.patch from beside the sheet (must be RIGHT)")
+    ap.add_argument("--keep-phase1", metavar="DIR", help="with --exam: save each resume question's copy as its first "
+                    "session left it (and that session's measures) under DIR/<id>/")
+    ap.add_argument("--from-phase1", metavar="DIR", help="with --exam: start each resume question from DIR/<id>/ "
+                    "(saved by --keep-phase1) and run only the second session and the grade; no usage row, no "
+                    "exams line")
     ap.add_argument("--model", default="haiku", help="with --exam: the model that sits it")
     ap.add_argument("--plan-stop", type=float, default=0.7, metavar="SHARE", help="with --exam: start no arm once the "
                     "plan's own window (seven-day or five-hour, read from the newest usage row) is at this share or over, "
@@ -3214,13 +3245,18 @@ def main() -> int:
             held = keep(repo, loaded)
             print("\n".join(held + [f"KEEP {'FAILED' if held else 'OK'} ({sheet.name}: {len(held)} faults)"]))
             return 1 if held else 0
+        keep1, from1 = (Path(d).resolve() if d else None for d in (a.keep_phase1, a.from_phase1))
+        if from1 and not from1.is_dir():
+            print(f"REFUSED: no saved first sessions at {from1}", file=sys.stderr)
+            return 1
         worst = 0
         for arm in a.arm or [None]:       # the plan window is TOLL too: the bench stops before it spends the owner's week
             held = plan_held(a.plan_stop)
             if held:
                 print(held)
                 return 3
-            code = exam(repo, loaded, a.model, EXAMS, label=label, arm=arm, gate_first=bool(arm) and not a.no_preflight)
+            code = exam(repo, loaded, a.model, None if from1 else EXAMS, label=label + (" replay" if from1 else ""),
+                        arm=arm, gate_first=bool(arm) and not a.no_preflight, keep1=keep1, from1=from1)
             if code == 2:          # a gate that fails before the work: the other arms would not compare with nothing
                 return 2
             worst = max(worst, code)

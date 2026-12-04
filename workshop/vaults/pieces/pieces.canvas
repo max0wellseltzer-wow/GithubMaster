@@ -43,7 +43,7 @@
    "x": 380,
    "y": -60,
    "width": 340,
-   "height": 1410
+   "height": 1500
   },
   {
    "id": "checks/claims/claims.answers",
@@ -127,11 +127,20 @@
    "height": 70
   },
   {
+   "id": "checks/logs/logs.append",
+   "type": "text",
+   "text": "**logs.append**\nInstall the append-only check (append_check.py): a listed file never loses a lin",
+   "x": 400,
+   "y": 810,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "checks/rebuild/rebuild.island",
    "type": "text",
    "text": "**rebuild.island**\nInstall the island check (island_check.py): new code that uses nothing the repo ",
    "x": 400,
-   "y": 810,
+   "y": 900,
    "width": 300,
    "height": 70
   },
@@ -140,7 +149,7 @@
    "type": "text",
    "text": "**rebuild.judge**\nInstall the judge (judge_check.py): a small model says whether a new code file r",
    "x": 400,
-   "y": 900,
+   "y": 990,
    "width": 300,
    "height": 70
   },
@@ -149,7 +158,7 @@
    "type": "text",
    "text": "**review.diff**\nInstall the diff review check (review_diff.py): 20 or more lines written since t",
    "x": 400,
-   "y": 990,
+   "y": 1080,
    "width": 300,
    "height": 70
   },
@@ -158,7 +167,7 @@
    "type": "text",
    "text": "**sweep.hookfiles**\nInstall the hook-file sweep (sweep_hookfiles.py): files hooks write under .claud",
    "x": 400,
-   "y": 1080,
+   "y": 1170,
    "width": 300,
    "height": 70
   },
@@ -167,7 +176,7 @@
    "type": "text",
    "text": "**sweep.project**\nInstall the stray-file check (stray_check.py): no new file outside the layout wh",
    "x": 400,
-   "y": 1170,
+   "y": 1260,
    "width": 300,
    "height": 70
   },
@@ -176,7 +185,7 @@
    "type": "text",
    "text": "**sweep.pycache**\nInstall the pycache sweep (sweep_pycache.py): after a command runs Python, the _",
    "x": 400,
-   "y": 1260,
+   "y": 1350,
    "width": 300,
    "height": 70
   },
