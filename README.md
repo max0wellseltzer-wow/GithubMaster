@@ -63,7 +63,7 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `memory-lab` | on top of any: dated memory notes held to a form, loaded in tiers, with as-of answers |
 | `toolbox` | on top of any: code that answers what a model would read for (definitions map, changed files, trigram and Bloom indexes, chunk store) |
 | `safe` | on top of any: secrets, huge files, a push to main and env dumps refused; conflict markers and an unbacked "tests pass" sent back; an undo ring for every edit |
-| `plain` | on top of any: plain words (numbered steps, coined words explained, a slower answer when stuck) and at start what arrived, where work stopped, what failed last |
+| `plain` | on top of any: plain words (numbered steps, coined words explained, a slower answer when stuck), at start what arrived, where work stopped, what failed last, and `/learn`: hints one rung at a time when the owner wants to understand, not be handed the answer |
 | `top5` | on top of any: Max's top 5 savers (unused tool schemas denied, a cache-breaking start hook named, a predicted output said in two words, tests and a syntax check after each edit, what searches did not find). Opt-in |
 | `orbit` | on top of any: pieces built beside 7 others (hook errors hookkit swallowed named at start, a session that keeps apologizing sent back, a claimed file that does not exist sent back, the way back said after a command that throws work away, why some lines exist; a question left unanswered sent back, 5 silent minutes broken, a slow command sent to the background, `__pycache__` swept, a plugin's rebuild named) |
 
@@ -115,7 +115,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/renameGHM.py` | changes a name in every place that knows it; shows every place first |
 | `loadout/mergeGHM.py` | says what merging two repos would take, before anything is moved; changes nothing |
 | `loadout/pushcheckGHM.py` | refuses a push that carries an email address retired from the history (run by `.githooks/pre-push`, on the pushed commits only) |
-| `loadout/usageGHM.py` | what a workspace's sessions spent, read from Claude Code's transcripts: tokens, cold resumes, goals, stubs, helpers, and a scoreboard. On command; writes nothing |
+| `loadout/usageGHM.py` | what a workspace's sessions spent, read from Claude Code's transcripts: tokens, what a session cost at its start and at its largest, cold resumes, goals, stubs, helpers, and a scoreboard; `--anatomy` says where one session's context came from (which tools, which hooks, what a restart delivered again). On command; writes nothing |
 | `loadout/scoreGHM.py` | the scoreboard week by week, from usageGHM's counts: % of sessions with one goal, with a shutdown stub, whose last reply said what is left; cold resumes; the newest week against the last week before it that had sessions. On command; writes nothing |
 | `workshop/bench/benchGHM.py` | proves every pair of pieces and every stack, and measures what a stack costs |
 | `workshop/bench/evolveGHM.py` | the loop that improves a piece: write a bet (what failed, why, the fix, which questions it fixes and risks) before the edit; the next bench run settles it as EFFECTIVE, PARTLY, MIXED, HARMFUL or NO EFFECT and says keep or roll back. Bets in `workshop/bench/changes.txt` |

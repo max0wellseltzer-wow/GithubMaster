@@ -78,6 +78,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/route/route.allowance` | A helper's allowance: every subagent is told how short its reply must be and when to stop, and every subagent that ends leaves one line. |  | toolbox |
 | `kits/find/route/route.card` | A helper's work that outlives its session: a patch to the fractal cards, checked before it is applied (card 28). | not benched yet: run the full bench |  |
 | `kits/find/words/words.coined` | Install words_coined.py: lists backticked terms used on 3+ pages that the README Words table does not define. | not benched yet: run the full bench |  |
+| `kits/guide/guide/guide.learn` | guide.learn: Give a repo the /learn skill: the owner predicts first, then gets the smallest hint that moves them, one rung at a time, and a fixed bug ends in a six-line autopsy. | not benched yet: run the full bench |  |
 | `kits/guide/guide/guide.steps` | Install guide_steps.py: a prompt that asks how to do something gets told to answer in exact numbered steps. | not benched yet: run the full bench | plain |
 | `kits/guide/guide/guide.terms` | Install guide_terms.py: words the README defines in its `\| Word \| Means \|` tables are explained when a prompt uses them. | not benched yet: run the full bench | plain |
 | `kits/guide/guide/guide.why` | Install guide_why.py: a tool that says why a file exists, from git history. | not benched yet: run the full bench |  |

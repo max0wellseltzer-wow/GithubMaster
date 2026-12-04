@@ -685,11 +685,20 @@
    "height": 70
   },
   {
+   "id": "kits/guide/guide/guide.learn",
+   "type": "text",
+   "text": "**guide.learn**\nguide.learn: Give a repo the /learn skill: the owner predicts first, then gets t",
+   "x": 1200,
+   "y": 3330,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/guide/guide/guide.steps",
    "type": "text",
    "text": "**guide.steps**\nInstall guide_steps.py: a prompt that asks how to do something gets told to answ",
    "x": 1200,
-   "y": 3330,
+   "y": 3420,
    "width": 300,
    "height": 70
   },
@@ -698,7 +707,7 @@
    "type": "text",
    "text": "**guide.terms**\nInstall guide_terms.py: words the README defines in its `| Word | Means |` table",
    "x": 1200,
-   "y": 3420,
+   "y": 3510,
    "width": 300,
    "height": 70
   },
@@ -707,7 +716,7 @@
    "type": "text",
    "text": "**guide.why**\nInstall guide_why.py: a tool that says why a file exists, from git history.",
    "x": 1200,
-   "y": 3510,
+   "y": 3600,
    "width": 300,
    "height": 70
   },
@@ -716,7 +725,7 @@
    "type": "text",
    "text": "**guide.whyline**\nInstall guide_whyline.py: a tool that says why some lines of a file exist, from ",
    "x": 1200,
-   "y": 3600,
+   "y": 3690,
    "width": 300,
    "height": 70
   },
@@ -725,7 +734,7 @@
    "type": "text",
    "text": "**breath.commit**\nInstall breath_commit.py: after 8 turns with uncommitted changes and no commit, ",
    "x": 1200,
-   "y": 3690,
+   "y": 3780,
    "width": 300,
    "height": 70
   },
@@ -734,7 +743,7 @@
    "type": "text",
    "text": "**budget.bill**\nPrice a finished session from its transcript: tokens by kind, the turn the conte",
    "x": 1200,
-   "y": 3780,
+   "y": 3870,
    "width": 300,
    "height": 70
   },
@@ -743,7 +752,7 @@
    "type": "text",
    "text": "**budget.cap**\nTell the owner, once, when a session's spend passes the limit set for it, and na",
    "x": 1200,
-   "y": 3870,
+   "y": 3960,
    "width": 300,
    "height": 70
   },
@@ -752,7 +761,7 @@
    "type": "text",
    "text": "**budget.count**\nReal token counts for a workspace: Anthropic's own counter asked once a text, th",
    "x": 1200,
-   "y": 3960,
+   "y": 4050,
    "width": 300,
    "height": 70
   },
@@ -761,7 +770,7 @@
    "type": "text",
    "text": "**budget.dead**\nThe dead weight of a session, measured from its transcript: the file reads it ne",
    "x": 1200,
-   "y": 4050,
+   "y": 4140,
    "width": 300,
    "height": 70
   },
@@ -770,7 +779,7 @@
    "type": "text",
    "text": "**budget.fresh**\nbudget.fresh: tell the owner, once, when a fresh session with a handoff has beco",
    "x": 1200,
-   "y": 4140,
+   "y": 4230,
    "width": 300,
    "height": 70
   },
@@ -779,7 +788,7 @@
    "type": "text",
    "text": "**budget.lean**\nMake every interactive session in a repo lean: the levers of ticket 22-cards tha",
    "x": 1200,
-   "y": 4230,
+   "y": 4320,
    "width": 300,
    "height": 70
   },
@@ -788,7 +797,7 @@
    "type": "text",
    "text": "**budget.meter**\nA price meter: once a conversation is long, each prompt is told what the next tu",
    "x": 1200,
-   "y": 4320,
+   "y": 4410,
    "width": 300,
    "height": 70
   },
@@ -797,7 +806,7 @@
    "type": "text",
    "text": "**budget.price**\nA price tag on a task before it starts: what like tasks cost this repo's session",
    "x": 1200,
-   "y": 4410,
+   "y": 4500,
    "width": 300,
    "height": 70
   },
@@ -806,7 +815,7 @@
    "type": "text",
    "text": "**budget.startgate**\nbudget.startgate: Fails when a preset's start bytes pass its json budget, throug",
    "x": 1200,
-   "y": 4500,
+   "y": 4590,
    "width": 300,
    "height": 70
   },
@@ -815,7 +824,7 @@
    "type": "text",
    "text": "**budget.window**\nTell a session, once, when this PC's five-hour usage window is near its own larg",
    "x": 1200,
-   "y": 4590,
+   "y": 4680,
    "width": 300,
    "height": 70
   },
@@ -824,7 +833,7 @@
    "type": "text",
    "text": "**cache.freeze**\nHave a session well under way ask before it edits a file its prompt prefix is ma",
    "x": 1200,
-   "y": 4680,
+   "y": 4770,
    "width": 300,
    "height": 70
   },
@@ -833,7 +842,7 @@
    "type": "text",
    "text": "**cache.handoff**\nHave a session write its handoff before the prompt cache is lost, and at the siz",
    "x": 1200,
-   "y": 4770,
+   "y": 4860,
    "width": 300,
    "height": 70
   },
@@ -842,7 +851,7 @@
    "type": "text",
    "text": "**cache.headless**\ncache.headless: Wraps `claude -p` with the flag that leaves per-machine prompt s",
    "x": 1200,
-   "y": 4860,
+   "y": 4950,
    "width": 300,
    "height": 70
   },
@@ -851,7 +860,7 @@
    "type": "text",
    "text": "**cache.keep**\nHave /model ask, with the cost, before a mid-session switch empties a warm promp",
    "x": 1200,
-   "y": 4950,
+   "y": 5040,
    "width": 300,
    "height": 70
   },
@@ -860,7 +869,7 @@
    "type": "text",
    "text": "**cache.lint**\nFind the text a session is told at its start that changes from one start to the ",
    "x": 1200,
-   "y": 5040,
+   "y": 5130,
    "width": 300,
    "height": 70
   },
@@ -869,7 +878,7 @@
    "type": "text",
    "text": "**cache.price**\ncache.price: Say what breaking the warm cache costs before /compact, /model or a",
    "x": 1200,
-   "y": 5130,
+   "y": 5220,
    "width": 300,
    "height": 70
   },
@@ -878,7 +887,7 @@
    "type": "text",
    "text": "**cache.probe**\nMeasure how much of each session's start was read from cache, and so which runs ",
    "x": 1200,
-   "y": 5220,
+   "y": 5310,
    "width": 300,
    "height": 70
   },
@@ -887,7 +896,7 @@
    "type": "text",
    "text": "**cache.startfile**\ncache.startfile: Warn once a file a session before an edit rewrites a file loade",
    "x": 1200,
-   "y": 5310,
+   "y": 5400,
    "width": 300,
    "height": 70
   },
@@ -896,7 +905,7 @@
    "type": "text",
    "text": "**cache.tail**\ncache.tail: One UserPromptSubmit place where other pieces drop changing text, be",
    "x": 1200,
-   "y": 5400,
+   "y": 5490,
    "width": 300,
    "height": 70
   },
@@ -905,7 +914,7 @@
    "type": "text",
    "text": "**deny.base**\nDeny rules for what cannot be taken back: secrets read into the transcript, rewr",
    "x": 1200,
-   "y": 5490,
+   "y": 5580,
    "width": 300,
    "height": 70
   },
@@ -914,7 +923,7 @@
    "type": "text",
    "text": "**deny.tools**\nDeny the tools a coding repo never calls, so their schemas leave every request o",
    "x": 1200,
-   "y": 5580,
+   "y": 5670,
    "width": 300,
    "height": 70
   },
@@ -923,7 +932,7 @@
    "type": "text",
    "text": "**dry.switch**\nInstall dry mode (dry_switch.py): a read-only switch for the checkout, flipped b",
    "x": 1200,
-   "y": 5670,
+   "y": 5760,
    "width": 300,
    "height": 70
   },
@@ -932,7 +941,7 @@
    "type": "text",
    "text": "**goal.line**\nGive each session one goal, said once when it is set and again after a compactio",
    "x": 1200,
-   "y": 5760,
+   "y": 5850,
    "width": 300,
    "height": 70
   },
@@ -941,7 +950,7 @@
    "type": "text",
    "text": "**plugins.drift**\nInstall the plugin drift note (plugins_drift.py): an edit a plugin is built from",
    "x": 1200,
-   "y": 5850,
+   "y": 5940,
    "width": 300,
    "height": 70
   },
@@ -950,7 +959,7 @@
    "type": "text",
    "text": "**plugins.lean**\nSwitch off, for one repo, the plugins it has no use for, so its sessions stop lo",
    "x": 1200,
-   "y": 5940,
+   "y": 6030,
    "width": 300,
    "height": 70
   },
@@ -959,7 +968,7 @@
    "type": "text",
    "text": "**plugins.on**\nSwitch on, for one repo, the plugins its way of working needs, so its sessions l",
    "x": 1200,
-   "y": 6030,
+   "y": 6120,
    "width": 300,
    "height": 70
   },
@@ -968,7 +977,7 @@
    "type": "text",
    "text": "**run.lean**\nrun.lean: a command that runs one task as a headless Claude session that starts ",
    "x": 1200,
-   "y": 6120,
+   "y": 6210,
    "width": 300,
    "height": 70
   },
@@ -977,7 +986,7 @@
    "type": "text",
    "text": "**scope.path**\nInstall the path scope (scope_path.py): a prompt `scope: <path>` limits the sess",
    "x": 1200,
-   "y": 6210,
+   "y": 6300,
    "width": 300,
    "height": 70
   },
@@ -986,7 +995,7 @@
    "type": "text",
    "text": "**skills.base**\nConnect a repo to the skill library GithubMaster holds: the skills its work need",
    "x": 1200,
-   "y": 6300,
+   "y": 6390,
    "width": 300,
    "height": 70
   },
@@ -995,7 +1004,7 @@
    "type": "text",
    "text": "**skills.cap**\nA check that a repo's skills stay small enough to be read whole, and name no too",
    "x": 1200,
-   "y": 6390,
+   "y": 6480,
    "width": 300,
    "height": 70
   },
@@ -1004,7 +1013,7 @@
    "type": "text",
    "text": "**skills.forced**\nMax's saving languages made constant in a repo: a hook applies them, Claude does",
    "x": 1200,
-   "y": 6480,
+   "y": 6570,
    "width": 300,
    "height": 70
   },
@@ -1013,7 +1022,7 @@
    "type": "text",
    "text": "**skills.harness**\nOne harness (standing orders in a file) put on a workspace so that it costs noth",
    "x": 1200,
-   "y": 6570,
+   "y": 6660,
    "width": 300,
    "height": 70
   },
@@ -1022,7 +1031,7 @@
    "type": "text",
    "text": "**skills.lang**\nMax's saving languages become skills of a repo: any session there can use one by",
    "x": 1200,
-   "y": 6660,
+   "y": 6750,
    "width": 300,
    "height": 70
   },
@@ -1031,7 +1040,7 @@
    "type": "text",
    "text": "**skills.shelf**\nTake the skills this repo's own sessions are listed and never use out of the lis",
    "x": 1200,
-   "y": 6750,
+   "y": 6840,
    "width": 300,
    "height": 70
   },
@@ -1040,7 +1049,7 @@
    "type": "text",
    "text": "**skills.skeleton**\nGive a repo's sessions the Skeleton output style: the long built-in coding instr",
    "x": 1200,
-   "y": 6840,
+   "y": 6930,
    "width": 300,
    "height": 70
   },
@@ -1049,7 +1058,7 @@
    "type": "text",
    "text": "**slow.background**\nInstall the slow-command check (slow_background.py): a command that took over 10",
    "x": 1200,
-   "y": 6930,
+   "y": 7020,
    "width": 300,
    "height": 70
   },
@@ -1058,7 +1067,7 @@
    "type": "text",
    "text": "**subagents.base**\nTell every subagent what the session was told at its start: the rules, what exis",
    "x": 1200,
-   "y": 7020,
+   "y": 7110,
    "width": 300,
    "height": 70
   },
@@ -1067,7 +1076,7 @@
    "type": "text",
    "text": "**subagents.lean**\nsubagents.lean: two helper types that start small, because a helper's start is m",
    "x": 1200,
-   "y": 7110,
+   "y": 7200,
    "width": 300,
    "height": 70
   },
@@ -1076,7 +1085,7 @@
    "type": "text",
    "text": "**timebox.minutes**\nInstall timebox_minutes.py: `timebox: <minutes>` limits a session's time; after ",
    "x": 1200,
-   "y": 7200,
+   "y": 7290,
    "width": 300,
    "height": 70
   },
@@ -1085,7 +1094,7 @@
    "type": "text",
    "text": "**tools.connectors**\nKeep the connectors a repo never calls out of its sessions: their tool lists sto",
    "x": 1200,
-   "y": 7290,
+   "y": 7380,
    "width": 300,
    "height": 70
   },
@@ -1094,7 +1103,7 @@
    "type": "text",
    "text": "**tools.core**\nLeave a repo's sessions only the core tools: every other built-in tool is denied",
    "x": 1200,
-   "y": 7380,
+   "y": 7470,
    "width": 300,
    "height": 70
   },
@@ -1103,7 +1112,7 @@
    "type": "text",
    "text": "**tools.lean**\nTake out of a repo's sessions the built-in tools long coding work never calls, s",
    "x": 1200,
-   "y": 7470,
+   "y": 7560,
    "width": 300,
    "height": 70
   },
