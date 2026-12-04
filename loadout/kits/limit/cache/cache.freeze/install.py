@@ -27,7 +27,7 @@ MATCHER = "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell"
 
 
 def install(repo: Path) -> None:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "hooks" / "cache_freeze.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "cache_freeze.py", dest)

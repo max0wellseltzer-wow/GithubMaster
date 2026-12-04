@@ -27,7 +27,7 @@ TOOL = ".claude/hooks/card_patch.py"
 
 
 def install(repo: Path) -> Path:
-    dest = Path(repo).resolve() / TOOL
+    dest = settings_merge.repo_folder(repo).resolve() / TOOL
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "card_patch.py", dest)
     return dest

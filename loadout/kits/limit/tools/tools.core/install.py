@@ -76,6 +76,7 @@ def selftest() -> int:
     install(repo, no_agents=True)
     deny = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"]
     bad += ["--no-agents left Task or Agent"] * (not set(AGENTS) <= set(deny))
+    bad += settings_merge.unmade_repo(Path(__file__))
     for item in bad:
         print("  " + item)
     print("TOOLS CORE FAILED" if bad else f"TOOLS CORE OK ({len(KNOWN)} tools out, {len(KEEP)} kept)")
@@ -86,8 +87,7 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
     args = sys.argv[1:]
-    if not args or args[0].startswith("-") or not Path(args[0]).is_dir():
-        sys.exit("usage: install.py <repo> [--keep <Tool> ...]   |   install.py --selftest")
+    repo = settings_merge.repo_arg(args, __doc__, flags=("--keep", "--no-agents"))
     keep = tuple(a for a in args[args.index("--keep") + 1:] if a != "--no-agents") if "--keep" in args else ()
     print("tools.core installed; kept beyond the core:",
-          ", ".join(install(Path(args[0]), keep, "--no-agents" in args)) or "none")
+          ", ".join(install(repo, keep, "--no-agents" in args)) or "none")

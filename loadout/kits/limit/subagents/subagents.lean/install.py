@@ -35,6 +35,8 @@ AGENTS = APEX + LEAN
 
 
 def install(repo: Path, with_lean: bool = False) -> list:
+    if not Path(repo).is_dir():                # a mistyped path, or `--help` taken for one, is not made
+        raise SystemExit(f"REFUSED: {repo} is not a folder. Nothing was written.")
     dest = Path(repo).resolve() / ".claude" / "agents"
     dest.mkdir(parents=True, exist_ok=True)
     said = []

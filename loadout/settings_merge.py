@@ -31,9 +31,12 @@ another's entries.
                                    merge() also writes it into the workspace's settings as GHM_OWNER, where
                                    the hooks read it: a hook is copied byte for byte and holds no name
     name_owner(name)               sets that name for this PC (applyGHM.py --owner)
-    repo_arg(args, doc)            an install.py's first argument as its repo; no argument, a flag (`--help`)
-                                   or a path that is no folder is refused with the piece's usage lines, and
-                                   nothing is written. unmade_repo(script) is the selftest case for it
+    repo_arg(args, doc, flags)     an install.py's first argument as its repo; no argument, a flag (`--help`),
+                                   a path that is no folder or an option the piece does not have is refused with
+                                   the piece's usage lines, and nothing is written. unmade_repo(script) is the
+                                   selftest case for it
+    repo_folder(repo)              the repo, refused when it is no folder: every writer here and every piece's
+                                   install() starts with it, so a mistyped path is never made
 
     python settings_merge.py --selftest
     python settings_merge.py --limits <repo>    every hook already in a hand-wired workspace gets the limit
@@ -105,6 +108,14 @@ def save(target: Path, settings: dict) -> None:
     os.replace(whole, target)
 
 
+def repo_folder(repo: Path) -> Path:
+    """The repo a piece writes into. Refused when it is no folder: a mistyped path (or `--help`, taken for one) is
+    not made, so every writer below leaves nothing behind for it."""
+    if not Path(repo).is_dir():
+        raise SystemExit(f"REFUSED: {repo} is not a folder. Nothing was written.")
+    return Path(repo)
+
+
 def script(group: dict) -> tuple:
     """What a hook group runs, without python's own flags or the folder the script is in: `python -B x.py --stop`,
     `python -S -B x.py --stop` and `python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x.py" --stop` are the same hook.
@@ -136,7 +147,7 @@ def forms(rules: list) -> list:
 def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: list | None = None) -> dict:
     """Append each hook group, deny rule and ask rule that is not already present, a shell rule in every
     form (forms). Returns the new settings."""
-    target = Path(repo) / ".claude" / "settings.json"
+    target = repo_folder(repo) / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     settings.setdefault("$schema", SCHEMA)
     for kind, rules in (("deny", deny), ("ask", ask)):
@@ -168,7 +179,7 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: 
 def limits(repo: Path) -> int:
     """Give every hook already in the settings the time limit. For a workspace wired by hand, whose hooks
     no installer writes (`python settings_merge.py --limits <repo>`). Returns how many hooks got one."""
-    target = Path(repo) / ".claude" / "settings.json"
+    target = repo_folder(repo) / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     bare = [(event, hook) for event, groups in settings.get("hooks", {}).items() for group in groups
             for hook in group.get("hooks", []) if "timeout" not in hook]
@@ -261,7 +272,7 @@ def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
     when it is run on an older workspace; never for another piece's. Returns how many were removed.
     A piece whose hook kept its command and changed only its matcher names the old `matcher`: without it the
     hook it has now is removed too and added back at the end of the list, so a second install moves it."""
-    target = Path(repo) / ".claude" / "settings.json"
+    target = repo_folder(repo) / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     removed = 0
     for event, groups in list(settings.get("hooks", {}).items()):
@@ -310,12 +321,12 @@ def name_in_readme(repo: Path, path: str, by: str = "") -> bool:
 def allow_new(repo: Path, patterns: list, by: str = "") -> list:
     for pattern in patterns:              # what a piece registers as its own, the folder's README names
         name_in_readme(repo, pattern, by)
-    return append_lines(Path(repo) / "config" / "allowed-new.txt", patterns, "# added by " + by if by else "")
+    return append_lines(repo_folder(repo) / "config" / "allowed-new.txt", patterns, "# added by " + by if by else "")
 
 
 def check(repo: Path, commands: list, by: str = "") -> list:
     """Add commands to the check list, creating and protecting it. Returns the commands added."""
-    repo = Path(repo)
+    repo = repo_folder(repo)
     append_lines(repo / CHECKS, ["# One command per line, run from the repo root. Each must exit 0 before a session ends.",
                                  "# Only an installer adds a line. Sessions cannot edit this file."])
     append_lines(repo / PROTECTED, [CHECKS])
@@ -325,11 +336,11 @@ def check(repo: Path, commands: list, by: str = "") -> list:
 
 
 def ignore(repo: Path, lines: list, by: str = "") -> list:
-    return append_lines(Path(repo) / ".gitignore", lines, "# added by " + by if by else "")
+    return append_lines(repo_folder(repo) / ".gitignore", lines, "# added by " + by if by else "")
 
 
 def mcp_server(repo: Path, name: str, spec: dict) -> None:
-    target = Path(repo) / ".mcp.json"
+    target = repo_folder(repo) / ".mcp.json"
     config = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     config.setdefault("mcpServers", {})[name] = spec
     target.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
@@ -337,7 +348,7 @@ def mcp_server(repo: Path, name: str, spec: dict) -> None:
 
 def plugins(repo: Path, switches: dict) -> dict:
     """Set enabledPlugins entries the repo's settings do not have yet. One already there is kept."""
-    target = Path(repo) / ".claude" / "settings.json"
+    target = repo_folder(repo) / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     settings.setdefault("$schema", SCHEMA)
     have = settings.setdefault("enabledPlugins", {})
@@ -351,7 +362,7 @@ def plugins(repo: Path, switches: dict) -> dict:
 def env(repo: Path, values: dict, replace: bool = False) -> dict:
     """Set environment variables for the workspace's sessions that its settings do not set yet.
     replace=True is for a variable the installer owns and must keep true (where GithubMaster is)."""
-    target = Path(repo) / ".claude" / "settings.json"
+    target = repo_folder(repo) / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     settings.setdefault("$schema", SCHEMA)
     have = settings.setdefault("env", {})
@@ -378,31 +389,34 @@ def layer(repo: Path, role: str) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
-def repo_arg(args: list, doc: str | None) -> Path:
+def repo_arg(args: list, doc: str | None, flags: tuple | None = None) -> Path:
     """The repo an install.py was given: its first argument. Refused before anything is written: no argument, a
-    flag (`--help` is not a folder to make) or a path that is no folder. The piece's own usage lines (the indented
+    flag (`--help` is not a folder to make) or a path that is no folder; with `flags` (the options the piece has),
+    a later argument that starts with `-` and is none of them too. The piece's own usage lines (the indented
     `python ...` lines of its docstring) are printed instead."""
-    if args and not args[0].startswith("-") and Path(args[0]).is_dir():
+    odd = [arg for arg in args[1:] if arg.startswith("-") and arg not in flags] if flags is not None else []
+    if args and not args[0].startswith("-") and Path(args[0]).is_dir() and not odd:
         return Path(args[0])
+    why = f"{odd[0]} is not an option of this piece" if odd else f"{args[0]} is not a folder" if args else "no repo was given"
     usage = [line.strip() for line in (doc or "").splitlines() if line.startswith("    python ")]
-    raise SystemExit(f"REFUSED: {args[0] + ' is not a folder' if args else 'no repo was given'}. Nothing was written.\n"
-                     "usage: " + "\n       ".join(usage))
+    raise SystemExit(f"REFUSED: {why}. Nothing was written.\nusage: " + "\n       ".join(usage))
 
 
-def unmade_repo(script: Path) -> list:
+def unmade_repo(script: Path, usage: bool = True) -> list:
     """For an install.py's selftest: what went wrong when it was run with no repo, with a flag and with a path that
-    is no folder, each from an empty folder. A refused run exits 1, prints its usage and leaves no folder behind."""
+    is no folder, each from an empty folder. A refused run exits 1, prints its usage and leaves no folder behind.
+    usage=False (the bench, over every piece) asks only that the flag and the path leave nothing behind."""
     import subprocess
     import tempfile
 
     bad = []
-    for args in ([], ["--help"], ["no/such"]):
+    for args in ([], ["--help"], ["no/such"])[0 if usage else 1:]:
         with tempfile.TemporaryDirectory() as empty:
             done = subprocess.run([sys.executable, "-B", str(script), *args], cwd=empty, capture_output=True,
                                   encoding="utf-8", errors="replace")
             left, run = sorted(path.name for path in Path(empty).iterdir()), f"`install.py {' '.join(args)}`".replace(" `", "`")
-            bad += [f"{run} was not refused (exit {done.returncode})"] * (done.returncode != 1 or "REFUSED" not in done.stderr)
-            bad += [f"{run} printed no usage line"] * ("usage: python " not in done.stderr)
+            bad += [f"{run} was not refused (exit {done.returncode})"] * (usage and (done.returncode != 1 or "REFUSED" not in done.stderr))
+            bad += [f"{run} printed no usage line"] * (usage and "usage: python " not in done.stderr)
             bad += [f"{run} left {', '.join(left)} behind"] * bool(left)
     return bad
 
@@ -415,6 +429,13 @@ def selftest() -> int:
     os.environ.pop("GHM_OWNER", None)                  # this PC's own name stays out of the test
     with tempfile.TemporaryDirectory() as tmp:
         OWNER_FILE, repo = Path(tmp) / "home" / "owner.txt", Path(tmp) / "repo"
+        try:
+            merge(repo, deny=["Read(.env)"])
+            problems.append("merge made a repo that was no folder")
+        except SystemExit:
+            if repo.exists():
+                problems.append("merge refused a repo that was no folder and still made it")
+        repo.mkdir()
         nameless = merge(repo, deny=["Read(.env)"]).get("env")
         name_owner("Ada Lovelace")
         named = merge(repo, deny=["Read(.env)"]).get("env")
@@ -533,9 +554,11 @@ def selftest() -> int:
         doc, absent = "What it does.\n\n    python install.py <repo>\n    python install.py --selftest\n\nMore.\n", Path(tmp) / "no" / "such"
         if repo_arg([str(repo), "--help"], doc) != repo:
             problems.append("repo_arg did not return a repo that is a folder")
-        for args in ([], ["--help"], ["--selftest", str(repo)], [str(absent)]):
+        if repo_arg([str(repo), "--keep", "Tool"], doc, flags=("--keep",)) != repo:
+            problems.append("repo_arg refused an option the piece has")
+        for args in ([], ["--help"], ["--selftest", str(repo)], [str(absent)], [str(repo), "--keep", "--help"]):
             try:
-                repo_arg(args, doc)
+                repo_arg(args, doc, flags=("--keep",))
                 problems.append(f"repo_arg took {args} as a repo")
             except SystemExit as stop:
                 if not str(stop).startswith("REFUSED: ") or "usage: python install.py <repo>\n       python install.py --selftest" not in str(stop):
