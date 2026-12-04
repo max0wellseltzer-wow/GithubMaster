@@ -49,7 +49,7 @@ ROOT = Path(__file__).resolve().parents[1]             # the GithubMaster checko
 LOADOUT = ROOT / "loadout"
 FALLBACK = "lean-long"
 RECEIPT = "cloudGHM.json"     # in GithubMaster's git folder: what the last setup did; doctorGHM reads it at every start
-EXCLUDE = ("graphify-out/", "__pycache__/", ".claude/worktrees/")
+EXCLUDE = ("graphify-out/", "__pycache__/", ".claude/worktrees/", ".claude/state/")   # state/: what hooks keep for one session
 CAVEMAN = [["claude", "plugin", "marketplace", "add", "JuliusBrussee/caveman"],
            ["claude", "plugin", "install", "caveman@caveman"],
            ["claude", "plugin", "disable", "caveman@caveman", "--scope", "user"]]
