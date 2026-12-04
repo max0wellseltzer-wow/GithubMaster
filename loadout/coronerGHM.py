@@ -144,7 +144,8 @@ def autopsy(path: Path, repo: Path) -> list[str]:
             dirty.append((top / row[3:].split(" -> ")[-1].strip().strip('"')).as_posix())
         hit = []
         for f in dict.fromkeys(files):
-            full = (Path(f) if Path(f).is_absolute() else top / f).as_posix()
+            # resolved like `top`: a temp dir is /var -> /private/var on macOS and RUNNER~1 -> runneradmin on Windows
+            full = (Path(f) if Path(f).is_absolute() else top / f).resolve().as_posix()
             if any(full == d or (d.endswith("/") and full.startswith(d)) for d in dirty):
                 hit.append(full[len(top.as_posix()) + 1:] if full.startswith(top.as_posix() + "/") else full)
         if hit:
