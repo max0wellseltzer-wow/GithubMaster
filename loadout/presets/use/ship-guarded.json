@@ -22,6 +22,9 @@
     "BASH_MAX_OUTPUT_LENGTH": "20000",
     "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "12000"
   },
+  "settings": {
+    "skillListingMaxDescChars": 250
+  },
   "workflow": [
     "PRESET ship-guarded (whole; do not mix with another preset's steps)",
     "1. Before writing anything new: `fractal.py find \"<what it does>\"`. If a card already does it, extend that; a twin will be refused by the dupes guard anyway.",
