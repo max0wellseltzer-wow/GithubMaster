@@ -7,6 +7,7 @@ on:
   push:
     branches: [master]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]   # ready_for_review: marking a draft ready runs the full proof
   workflow_dispatch:
 
 permissions:
@@ -30,14 +31,9 @@ jobs:
       fail-fast: false
       # Linux proves every Python; macOS and Windows prove the OS on one (2026-12-02, Max: CI used too many minutes).
       # macOS minutes count 10x and Windows 2x, so the checks went from 12 runs to 6 and from 52 to 16 Linux-minute units.
-      matrix:
-        os: [ubuntu-latest]
-        python: ["3.11", "3.12", "3.13", "3.14"]
-        include:
-          - os: macos-latest
-            python: "3.12"
-          - os: windows-latest
-            python: "3.12"
+      # A draft PR gets one Linux run; the full matrix runs on master and once the PR is marked ready (2026-12-04:
+      # 34 of 37 open PRs were drafts, each push started 13 jobs, and master's own checks sat queued 58 min behind them).
+      matrix: ${{ fromJSON(github.event.pull_request.draft && '{"os":["ubuntu-latest"],"python":["3.12"]}' || '{"os":["ubuntu-latest"],"python":["3.11","3.12","3.13","3.14"],"include":[{"os":"macos-latest","python":"3.12"},{"os":"windows-latest","python":"3.12"}]}') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -67,6 +63,7 @@ jobs:
 
   native:
     name: native hooks (${{ matrix.os }})
+    if: ${{ !github.event.pull_request.draft }}   # drafts: the one Linux checks run above
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60     # ~4x the slowest job (14 min): a hang fails in an hour, not GitHub's 6
     strategy:
@@ -104,6 +101,7 @@ jobs:
 
   install:
     name: install (${{ matrix.os }})
+    if: ${{ !github.event.pull_request.draft }}   # drafts: the one Linux checks run above
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60     # ~4x the slowest job (14 min): a hang fails in an hour, not GitHub's 6
     strategy:
@@ -151,6 +149,7 @@ jobs:
 
   apps:
     name: apps (VS Code extension, dashboard)
+    if: ${{ !github.event.pull_request.draft }}   # drafts: the one Linux checks run above
     runs-on: ubuntu-latest
     timeout-minutes: 60     # ~4x the slowest job (14 min): a hang fails in an hour, not GitHub's 6
     steps:

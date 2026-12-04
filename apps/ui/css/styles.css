@@ -609,6 +609,10 @@ table.data tr.over td {
   margin: 0.25rem 0;
 }
 
+.per-workspace + .per-workspace {
+  margin-top: 0.8rem;
+}
+
 .steps .cmd {
   display: block;
   margin-top: 0.1rem;
