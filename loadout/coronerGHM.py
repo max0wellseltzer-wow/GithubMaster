@@ -144,7 +144,8 @@ def autopsy(path: Path, repo: Path) -> list[str]:
             dirty.append((top / row[3:].split(" -> ")[-1].strip().strip('"')).as_posix())
         hit = []
         for f in dict.fromkeys(files):
-            full = (Path(f) if Path(f).is_absolute() else top / f).as_posix()
+            # resolved as `top` is: a path through a link (macOS /var, a Windows short name) is the same file
+            full = (Path(f) if Path(f).is_absolute() else top / f).resolve().as_posix()
             if any(full == d or (d.endswith("/") and full.startswith(d)) for d in dirty):
                 hit.append(full[len(top.as_posix()) + 1:] if full.startswith(top.as_posix() + "/") else full)
         if hit:
@@ -250,6 +251,12 @@ def selftest() -> int:
         edit = [use("e", "Write", file_path=str(f)), res("e")]
         cases.append(("edits left dirty are orphaned", names(edit + [use("z", "Bash", command="ls")]) == ["cut", "orphaned"]))
         cases.append(("a clean end ignores dirty files", names(edit + [say("done")]) == []))
+        try:                                    # the same file named through a link (macOS /var is one) is still it
+            (t / "link").symlink_to(repo, target_is_directory=True)
+            via = [use("e", "Write", file_path=str(t / "link" / "p.py")), res("e")]
+            cases.append(("an edit named through a link is orphaned", names(via + [use("z", "Bash", command="ls")]) == ["cut", "orphaned"]))
+        except OSError:
+            pass                                # no links here (Windows without the right)
         commit = [use("g", "Bash", command="git commit -m x"), res("g")]
         cases.append(("a commit after the edit clears orphaned", names(edit + commit + [use("z", "Bash", command="ls")]) == ["cut"]))
         f.unlink()
