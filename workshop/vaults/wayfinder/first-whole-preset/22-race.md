@@ -76,8 +76,8 @@ helper except the one skeptic. Precision: one run a side certifies nothing past 
 
 ## Missing pieces
 
-- brain law files (KERNEL, usage-discovery, goal-drift-detector): `add_repo` for brain was denied in this session, so
-  the standing orders were taken from the handoff's own copy of them.
+- brain law files (KERNEL, usage-discovery, goal-drift-detector): `add_repo` was denied on 2026-11-25; loaded 2026-12-03
+  (brain 004fd2f4). Nothing above contradicts them. Gate 2: ski rental is a KNOWN lever, so this is KNOWN-REMEASURED.
 - The plan meter: weekly use went 94% to 99% during this work (shared with 3 sister sessions), so pairs 4-5 and any
   20-turn run were not started.
 - Done after the skeptic: every checked row of a `fresh` question now carries `fresh_check` {speaks, rent_buy, requests}
@@ -85,12 +85,34 @@ helper except the one skeptic. Precision: one run a side certifies nothing past 
   3 race pairs ran before it: their ratios come from race_gap.py.
 - No bench task is long enough for the rule: the longest (long-cloud) ends at break-even.
 
-## Next decider (one)
+## Next decider (one) -- the free half run 2026-12-03: skip the paid run
 
 One pair of a 20-turn sheet (long-cloud plus its 10 late turns repeated on new questions) at the 300k window, when the
 weekly plan resets: if B hops and its total is not below A's, the lever is COSTS for sonnet-sized sessions and
 budget.fresh's default stays a notice only. Cheaper first (no tokens): replay that rule on real long transcripts from
 Max's machine with `split.py`; if under 10% saves there too, skip the paid run.
+
+### Replay result (2026-12-03, no tokens; grade S2: a model, not billed)
+
+Max's machine was not reachable, so the replay ran on the 7 largest transcripts in this container. Defaults: handoff 3,000,
+re-read 15,000, write tier read from the rows (all 1h, 2.0x). `split.py --selftest` ok first.
+
+| Transcript | Turns | Peak context | Real cost (units) | Rule's splits | Rule vs real |
+|---|---|---|---|---|---|
+| this session (d86737b4), the one real long session | 121 | 223,677 | 3,950,205 | 2 | +0% (best fixed S=160k: -3%) |
+| race pair 3 arm A (71eb2594) | 45 | 80,848 | 473,899 | 1 | +12% |
+| race pair 3 arm B (7aa47d41) | 44 | 77,809 | 444,915 | 1 | +16% |
+| 4 other bench runs | 28-50 | under 64k | 323,900-441,285 | 0 | +0% |
+
+Ticket 22's 144-turn lead transcript gave -7%. No transcript reaches -10%. By the rule above: the paid 20-turn pair is
+skipped. Pair 3 confirms the prediction made before it was run: a hop at break-even costs (the new session writes its
+prefix at 2.0x and carries handoff + re-read in every later turn, with only 2 turns left to recoup).
+Bins: OPEN-WITH-DECIDER 1 -> COSTS 1 (at break-even) and TIE 1 (long session). The lever stays a notice only.
+
+Skeptic (haiku, scripts only, 70k tokens): claims 1-4 STAND (the live session had grown to 123 turns by its run, still
+-0.0%; the tier is read from the data, not assumed). Claim 5 WEAKENED, not refuted: the -10% line is crossed only at
+handoff 0 / re-read 0 (pair 3: -10.8%, -9.6%), an impossible handoff; at 1,000 / 5,000 the best is -5%. With 5m writes
+the splits cost +0.5% and +3.4%: the 1h tier is what makes a hop lose. Not priced: work quality after a hop.
 
 ## Skeptic (one separate haiku session told to refute; free scripts only, 95k tokens)
 

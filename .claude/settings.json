@@ -433,5 +433,24 @@
   },
   "autoCompactEnabled": true,
   "idleCompaction": true,
-  "autoCompactWindow": 300000
+  "autoCompactWindow": 300000,
+  "skillOverrides": {
+    "anthropic-skills:internal-comms": "user-invocable-only",
+    "anthropic-skills:theme-factory": "user-invocable-only",
+    "anthropic-skills:google-workspace": "user-invocable-only",
+    "anthropic-skills:import-memory": "user-invocable-only",
+    "anthropic-skills:doc-coauthoring": "user-invocable-only",
+    "anthropic-skills:pptx": "user-invocable-only",
+    "anthropic-skills:docx": "user-invocable-only",
+    "anthropic-skills:xlsx": "user-invocable-only",
+    "dataviz": "user-invocable-only",
+    "artifact-design": "user-invocable-only",
+    "artifact-diagramming": "user-invocable-only",
+    "artifact-capabilities": "user-invocable-only",
+    "fewer-permission-prompts": "user-invocable-only",
+    "slides": "user-invocable-only",
+    "whiteboard": "user-invocable-only",
+    "design": "user-invocable-only",
+    "design-sync": "user-invocable-only"
+  }
 }
