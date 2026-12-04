@@ -4,6 +4,7 @@
   "pieces": [
     "layout.project",
     "gate.base",
+    "gate.still",
     "sweep.project",
     "rules.base",
     "graphify.base",

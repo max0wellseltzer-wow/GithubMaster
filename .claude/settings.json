@@ -118,7 +118,12 @@
       "Bash(git -C * add --all*)",
       "PowerShell(git -C * add --all*)",
       "Edit(data/records/**)",
-      "Write(data/records/**)"
+      "Write(data/records/**)",
+      "Skill",
+      "SendUserFile",
+      "ReadNotifications",
+      "ListAgents",
+      "ShowOnboardingRolePicker"
     ],
     "ask": [
       "Bash(claude plugin*)",
@@ -186,7 +191,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/checks/gate/gate.base/check_gate.py\"",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/checks/gate/gate.still/still_gate.py\"",
             "timeout": 1800
           }
         ]
@@ -333,6 +338,17 @@
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_start.py\"",
             "timeout": 1800
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/long_mode.py\"",
+            "timeout": 3600
           }
         ]
       }

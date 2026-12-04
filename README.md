@@ -78,7 +78,8 @@ Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, writ
 Checks are one protected list per workspace, `config/checks.txt`: one command per line, each must exit 0.
 Only an installer adds a line. `gate.base --commits` makes git run the same list before every commit.
 A check that fails as a session ends sends it back, up to 8 times in one turn. If it still fails, the
-response is shut down there and Max is shown why.
+response is shut down there and Max is shown why. GithubMaster runs `gate.still` (since 2026-12-04): a check
+that fails exactly as before, with no file changed since the last send-back, goes to Max at once.
 
 ## Installing
 

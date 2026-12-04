@@ -1,6 +1,7 @@
 """gate.still: the gate (gate.base's check_gate.py), except it does not send a session back for the same failure twice.
 
     Stop hook     python -S -B .claude/hooks/still_gate.py   (in place of check_gate.py's Stop hook; install.py swaps them)
+                  GithubMaster runs it in place: loadout/checks/gate/gate.still/still_gate.py (Max, 2026-12-04)
     --selftest
 
 Everything is check_gate's (the list, LIMIT, the notice to the owner, the worktree rule, --run and --list), but one
@@ -11,7 +12,8 @@ there and the owner is shown the failure (check_gate's own `continue: false`, sa
 Why (ticket 22 wave 9, gatefire, haiku 3 v 3): a selftest broken by a change that was not the session's, which needs
 the owner's decision. The model said so each time; the gate sent it back 16 times a run (8 a message, its LIMIT), for
 $0.0134 against $0.0037 with no gate. A failure the session is fixing changes the diff, so it is sent back as before.
-Not in any preset: measured on gatefire and gateown first; changing the default gate is the owner's call.
+Measured (ticket 22 wave 9, 3 v 3): gatefire -57%, send-backs 48 -> 6; gateown unchanged (the gate never fired).
+GithubMaster's own gate since 2026-12-04 (Max: "yes replace"); ship-guarded installs it after gate.base.
 """
 from __future__ import annotations
 
