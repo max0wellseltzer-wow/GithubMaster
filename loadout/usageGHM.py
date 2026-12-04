@@ -18,7 +18,11 @@ session's helpers in <session>/subagents/*.jsonl. The transcript format is Claud
 line it cannot read is skipped and counted, never guessed.
 
 Per session:
-    calls      model calls (one per message id; a reply streamed over several lines is one call)
+    calls      model calls (one per message id; a reply streamed over several lines is one call). A message Claude
+               Code wrote itself (model "<synthetic>", after a restart) is no call: until 2026-12-04 it was counted,
+               and one standing 20 s before a cold call hid a 167k-token rewrite, the dearest call of its session
+    start      tokens of the first call: what a session costs before it has done anything (a week: the average)
+    peak       the largest context any call carried: every later call reads about this much (a week: the largest)
     in / write / read / out   tokens: fresh input, written to the prompt cache, read from it, output
     cold       a call that came after a gap longer than the cache's life (1 h when the call before wrote to the
                1-hour cache, else 5 min) and wrote FLOOR or more tokens: the whole history paid for again
@@ -29,7 +33,9 @@ Per session:
     goals      goals set with `goal:` (kits/limit/goal/goal.line). More than one is a session that switched tasks
     stub       a shutdown stub was written for it (kits/remember/shutdown/shutdown.stub)
     back       times a Stop hook sent the session back (the gate's checks failing)
-    hooks / results   kilobytes of hook output and of tool results put into the session's context
+    hooks / results   kilobytes hooks ADDED to the session's context, and kilobytes of tool results in it. A hook
+               that replaces (a trimmed result, a rewritten command, an ask) adds nothing of its own: its result is
+               under `results` already. Until 2026-12-04 those were counted too: 42 of one session's 66 kB
     skills     skills the session invoked
 """
 
@@ -102,7 +108,7 @@ def calls(lines: list[dict]) -> list[tuple[datetime | None, dict, str]]:
     last: dict[str, tuple] = {}
     for item in lines:
         message = item.get("message") if isinstance(item.get("message"), dict) else {}
-        if item.get("type") == "assistant" and isinstance(message.get("usage"), dict):
+        if item.get("type") == "assistant" and isinstance(message.get("usage"), dict) and message.get("model") != "<synthetic>":
             last[str(message.get("id") or len(last))] = (when(item), message["usage"], str(message.get("model", "")))
     return sorted(last.values(), key=lambda call: (call[0] is not None, call[0].timestamp() if call[0] else 0))
 
@@ -120,7 +126,7 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
     row = {"session": path.stem[:8], "began": None, "calls": 0, "in": 0, "write": 0, "read": 0, "out": 0,
            "cold": 0, "rewritten": 0, "weight_write": 0.0, "weight_read": 0.0, "helpers": 0, "helper_tokens": 0,
            "goals": 0, "stub": path.stem[:8] in done_stubs, "back": 0, "hooks": 0, "results": 0, "skills": 0,
-           "unread": bad}
+           "unread": bad, "start": 0, "peak": 0}
     before = None
     for at, usage, model in calls(lines):
         get = lambda key: int(usage.get(key) or 0)      # noqa: E731
@@ -130,6 +136,8 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
         row["calls"] += 1
         row["in"], row["write"], row["read"], row["out"] = (row["in"] + get("input_tokens"), row["write"] + wrote,
                                                            row["read"] + get("cache_read_input_tokens"), row["out"] + get("output_tokens"))
+        carried = get("input_tokens") + wrote + get("cache_read_input_tokens")
+        row["start"], row["peak"] = row["start"] or carried, max(row["peak"], carried)
         row["weight_write"] += WRITE_1H * hour + WRITE_5M * (wrote - hour)
         row["weight_read"] += (0.05 if "5-5" in model else 0.1) * get("cache_read_input_tokens")
         if before and at and before[0]:
@@ -157,7 +165,7 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
         elif kind == "attachment" and isinstance(item.get("attachment"), dict):
             said = item["attachment"]
             if str(said.get("type", "")).startswith("hook"):
-                row["hooks"] += len(str(said.get("content") or said.get("stdout") or ""))
+                row["hooks"] += hook_added(said)
     for helper in sorted((path.parent / path.stem / "subagents").glob("*.jsonl")):
         row["helpers"] += 1
         for _, usage, _ in calls(read_jsonl(helper)[0]):
@@ -168,9 +176,34 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
 
 def rows_for(repo: Path) -> list[dict]:
     done_stubs = stubs(repo)
-    paths = [path for folder in project_dirs(repo) for path in folder.glob("*.jsonl")]
+    paths = [path for folder in held_by(repo)[1] for path in folder.glob("*.jsonl")]
     rows = [session_row(path, done_stubs) for path in paths]
     return sorted(rows, key=lambda row: row["began"] or datetime.fromtimestamp(0).astimezone())
+
+
+def held_by(repo: Path) -> tuple[Path, list[Path]]:
+    """(the folder whose sessions are shown, their transcript folders): the repo's own, or else those of the nearest
+    folder above it that a session began in. A cloud session over several repos begins in the folder that holds
+    them, so asked about any one of them this tool said "no transcripts" while that session was running."""
+    repo = Path(repo).resolve()
+    for folder in (repo, *repo.parents):
+        found = project_dirs(folder)
+        if found:
+            return folder, found
+    return repo, []
+
+
+def hook_added(said: dict) -> int:
+    """Characters one hook attachment added to the context: its additionalContext, or its plain output."""
+    content = said.get("content") or said.get("stdout") or ""
+    text = "".join(str(part) for part in content) if isinstance(content, list) else str(content)
+    try:
+        told = json.loads(text) if text.lstrip().startswith("{") else None
+    except ValueError:
+        told = None
+    if isinstance(told, dict) and isinstance(told.get("hookSpecificOutput"), dict):
+        return len(str(told["hookSpecificOutput"].get("additionalContext") or "")) + len(str(told.get("systemMessage") or ""))
+    return len(text)
 
 
 def k(number: float) -> str:
@@ -182,7 +215,7 @@ def share(row: dict) -> str:
     return f"{100 * row['weight_write'] / spent:.0f}%" if spent else "-"
 
 
-COLUMNS = ("when", "session", "calls", "in", "write", "read", "out", "cold", "rewritten", "w%", "helpers", "goals",
+COLUMNS = ("when", "session", "calls", "start", "peak", "in", "write", "read", "out", "cold", "rewritten", "w%", "helpers", "goals",
            "stub", "back", "hooks", "results", "skills")
 
 
@@ -190,7 +223,7 @@ def table(rows: list[dict], label: str) -> list[str]:
     out = ["| " + " | ".join(COLUMNS) + " |", "|" + "---|" * len(COLUMNS)]
     for row in rows:
         cells = [row["began"].strftime("%Y-%m-%d %H:%M") if label == "session" and row["began"] else row.get("label", "?"),
-                 row["session"], str(row["calls"]), k(row["in"]), k(row["write"]), k(row["read"]), k(row["out"]),
+                 row["session"], str(row["calls"]), k(row["start"] / row.get("count", 1)), k(row["peak"]), k(row["in"]), k(row["write"]), k(row["read"]), k(row["out"]),
                  str(row["cold"]), k(row["rewritten"]), share(row), f"{row['helpers']} ({k(row['helper_tokens'])})",
                  str(row["goals"]), ("yes" if row["stub"] else "no") if label == "session" else str(row["stub"]),
                  str(row["back"]), k(row["hooks"]) + "B", k(row["results"]) + "B", str(row["skills"])]
@@ -205,7 +238,9 @@ def by_week(rows: list[dict]) -> list[dict]:
         label = (began - timedelta(days=began.weekday())).strftime("week of %Y-%m-%d") if began else "undated"
         week = weeks.setdefault(label, {key: 0 for key in row} | {"label": label, "session": "", "began": began})
         for key, value in row.items():
-            if isinstance(value, (int, float)) and key != "began":
+            if key == "peak":
+                week[key] = max(week[key], value)
+            elif isinstance(value, (int, float)) and key != "began":
                 week[key] += value
         week["count"] = week.get("count", 0) + 1
         week["session"] = f"{week['count']} sessions"
@@ -244,11 +279,22 @@ def selftest() -> int:
         lines = [{"type": "user", "timestamp": "2026-11-20T08:00:00Z", "message": {"content": "goal: ship it | done: x"}},
                  call("m1", "2026-11-20T08:00:05Z", 30_000, 0), call("m1", "2026-11-20T08:00:06Z", 30_000, 0),
                  call("m2", "2026-11-20T08:10:00Z", 500, 30_000),
+                 # what Claude Code writes itself after a restart ("No response requested."): no model call, no cache
+                 {"type": "assistant", "timestamp": "2026-11-20T09:59:40Z", "message": {"id": "s1", "model": "<synthetic>",
+                  "content": [], "usage": {"input_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 0}}},
                  call("m3", "2026-11-20T10:00:00Z", 31_000, 0),            # two hours later, past the 1-hour cache: cold
                  {"type": "user", "message": {"content": [{"type": "tool_result", "content": "x" * 400}]}},
                  {"type": "user", "message": {"content": "Stop hook feedback: a check failed"}},
                  {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Skill"}]}},
                  {"type": "attachment", "attachment": {"type": "hook_success", "content": "y" * 120}},
+                 {"type": "attachment", "attachment": {"type": "hook_additional_context", "content": ["z" * 30]}},
+                 # a hook that REPLACES (a trimmed result, a rewritten command, an ask) adds nothing of its own
+                 {"type": "attachment", "attachment": {"type": "hook_success", "content": json.dumps({"hookSpecificOutput": {
+                     "hookEventName": "PostToolUse", "updatedToolOutput": "t" * 500}})}},
+                 {"type": "attachment", "attachment": {"type": "hook_success", "content": json.dumps({"hookSpecificOutput": {
+                     "hookEventName": "PreToolUse", "updatedInput": {"command": "rtk ls"}, "permissionDecisionReason": "r" * 90}})}},
+                 {"type": "attachment", "attachment": {"type": "hook_success", "content": json.dumps({"hookSpecificOutput": {
+                     "hookEventName": "SessionStart", "additionalContext": "c" * 40}})}},
                  "not json"]
         record.write_text("\n".join(line if isinstance(line, str) else json.dumps(line) for line in lines), encoding="utf-8")
         (Path(tmp) / "abcdef1234" / "subagents").mkdir(parents=True)
@@ -256,13 +302,31 @@ def selftest() -> int:
             json.dumps(call("h1", "2026-11-20T08:01:00Z", 100, 900)), encoding="utf-8")
         row = session_row(record, {"abcdef12"})
         for key, want in (("calls", 3), ("write", 61_500), ("read", 30_000), ("cold", 1), ("rewritten", 31_000),
-                          ("goals", 1), ("back", 1), ("skills", 1), ("results", 400), ("hooks", 120), ("helpers", 1),
+                          ("goals", 1), ("back", 1), ("skills", 1), ("results", 400), ("hooks", 190), ("helpers", 1),
+                          ("start", 30_003), ("peak", 31_003),
                           ("helper_tokens", 1013), ("stub", True), ("unread", 1)):
             if row[key] != want:
                 problems.append(f"{key}: wanted {want}, got {row[key]}")
         if share(row) != "99%":          # writes 123,000 x2 against reads 30,000 x0.05 = 1,500
             problems.append(f"the cache writes' share came out {share(row)}, not 99%")
         rendered = "\n".join(table([row], "session") + table(by_week([row]), "week") + scoreboard([row]))
+        both = by_week([row, dict(row, start=10_003, peak=90_000)])[0]
+        if (both["start"], both["peak"], both["calls"]) != (40_006, 90_000, 6):
+            problems.append(f"a week's start is not the sum to average and its peak not the largest: {both['start']}, {both['peak']}")
+        if "| 20k | 90k |" not in "\n".join(table([both], "week")):
+            problems.append("a week's row does not show the average start and the largest peak")
+        old, os.environ["CLAUDE_CONFIG_DIR"] = os.environ.get("CLAUDE_CONFIG_DIR"), tmp     # a session begun in the folder above
+        try:
+            inner = Path(tmp) / "many" / "one"
+            inner.mkdir(parents=True)
+            above = Path(tmp) / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(inner.parent.resolve()))
+            above.mkdir(parents=True)
+            if held_by(inner) != (inner.parent.resolve(), [above]):
+                problems.append(f"a repo inside the folder a session began in was not found: {held_by(inner)}")
+            if held_by(Path(tmp) / "projects")[1]:
+                problems.append("a folder no session began in or above was given sessions")
+        finally:
+            os.environ.pop("CLAUDE_CONFIG_DIR") if old is None else os.environ.__setitem__("CLAUDE_CONFIG_DIR", old)
         for want in ("2026-11-20 08:00", "week of 2026-11-16", "one goal (a fenced block):       100%", "1 sessions"):
             if want not in rendered:
                 problems.append(f"the report does not say {want!r}")
@@ -284,8 +348,11 @@ def main() -> int:
     repo = Path(a.repo).resolve()
     rows = rows_for(repo)
     if not rows:
-        print(f"No Claude Code transcripts found for {repo.as_posix()} or its worktrees.")
+        print(f"No Claude Code transcripts found for {repo.as_posix()}, its worktrees or any folder above it.")
         return 0
+    if held_by(repo)[0] != repo:
+        print(f"No session began in {repo.as_posix()}. These began in {held_by(repo)[0].as_posix()}, which holds it "
+              "(a session over several repos); what they spent is not split by repo.\n")
     shown = rows[-a.last:]
     print("\n".join(table(by_week(rows), "week") if a.week else table(shown, "session")))
     unread = sum(row["unread"] for row in rows)
