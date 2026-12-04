@@ -26,6 +26,11 @@ Then open a new terminal and run `ghm init`: it asks which folder, what kind, wh
 | GithubMaster and every workspace made current | `ghm update` |
 | GithubMaster out of a workspace (shows what first) | `ghm uninstall <folder>` |
 | the dashboard in a browser or on a phone | `ghm serve` (`--lan` for a phone) |
+| buttons instead of commands: press one and its steps run in order | `ghm serve`, then the Buttons page; in a terminal `ghm chain list` and `ghm chain run <name> <folder>` |
+| every clinician on a workspace in one go | `ghm clinic <folder>` |
+| a button made from one plain sentence | `ghm compile "Friday check: check health, then what did I spend" --save` |
+| a button run at every session start in a workspace | `ghm chain on <name> <folder>` (`off` stops it) |
+| a prompt to stay in: buttons by number, plain phrases, every command | `ghm console <folder>` |
 | "Make GHM workspace" on a folder's right-click menu | `ghm shell-integration install` |
 
 Every `ghm` command and what it does: `loadout/ghmGHM.py`. The apps (desktop, phone dashboard, VS Code,
@@ -42,7 +47,7 @@ Every command is run from this folder.
 | a project with its docs, tests and data folders laid out | `python loadout/starts/project/project.base/new_project.py <folder> --purpose "<one sentence>"` |
 | more pieces on a workspace that exists | `python loadout/applyGHM.py <repo> <stack>` |
 | to know whether a workspace's pieces work | `python loadout/doctorGHM.py <repo>` |
-| to know what else ails a workspace (blocked flow, dependencies, eyesight, slow hooks, recurring errors, the last session's death, sleeping worktrees, context breathing) | the clinic, below: `python loadout/<clinician>GHM.py <repo>` |
+| to know what else ails a workspace (blocked flow, dependencies, eyesight, slow hooks, recurring errors, the last session's death, sleeping worktrees, context breathing) | all at once: `ghm clinic <repo>`; one at a time, the clinic, below: `python loadout/<clinician>GHM.py <repo>` |
 | the programs a workspace's pieces run (rtk, graphify, Obsidian...) installed | `python loadout/readyGHM.py <repo> --install-tools` |
 | a fresh cloud container ready (the environment's setup script runs this) | `python3 -B GithubMaster/loadout/cloudGHM.py .` |
 
@@ -99,6 +104,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | Tool | What it does |
 |---|---|
 | `loadout/ghmGHM.py` | `ghm`, the one command: a door into every tool below, the same on every system; also the dashboard server and JSON API the apps use |
+| `loadout/chainGHM.py` | the buttons: a chain is a named list of ghm commands run in order (`ghm chain`), kept per PC and held to a fence of commands; also `ghm clinic` (every clinician in one go), `ghm compile` (a sentence into a button), `ghm console` (a prompt), and the start hook of `chain.start` |
 | `loadout/applyGHM.py` | the way in: run alone it is the guide. Installs a stack in a workspace, or brings one up to date |
 | `loadout/doctorGHM.py` | says whether a workspace's pieces are present, current and running |
 | `loadout/acupuncturistGHM.py` | the clinic: where work and usage flow is blocked (git midway, unpushed commits, a swollen start load, scratch), one needle each |

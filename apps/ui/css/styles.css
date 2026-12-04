@@ -579,6 +579,76 @@ table.data tr.over td {
   padding-left: 1.2rem;
 }
 
+/* The Buttons page: a big button per chain, its steps under it, and a run drawn step by step */
+
+.btn.big {
+  width: 100%;
+  min-height: 3.4rem;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.button-card .actions {
+  margin-top: 0.6rem;
+}
+
+.cards + .panel {
+  margin-top: 1rem;
+}
+
+.steps {
+  margin: 0.4rem 0;
+  padding-left: 1.4rem;
+}
+
+.steps li {
+  margin: 0.25rem 0;
+}
+
+.steps .cmd {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.steps summary {
+  cursor: pointer;
+}
+
+.maker-steps li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.maker-steps .input {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.result.amber {
+  background: var(--info-bg);
+  border-color: var(--accent);
+}
+
+.badge.state-ok {
+  background: var(--good-bg);
+  color: var(--good);
+}
+
+.badge.state-findings {
+  background: var(--info-bg);
+  color: var(--ink);
+}
+
+.badge.state-stopped {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+
 /* Phones: a little more room for touch, and a narrower header */
 
 @media (max-width: 480px) {

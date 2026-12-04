@@ -3,7 +3,9 @@
 The one web page of GithubMaster. It is both the frontend of the desktop app (Tauri shows it) and a web app that
 `ghm serve` shows in a browser, on a phone or on a laptop. It is plain HTML, CSS and JavaScript: no build step, no npm.
 
-Pages: Workspaces (health, faults, missing programs, doctor, untrack), Add workspace (track a folder, or make a new one),
+Pages: Workspaces (health, faults, missing programs, doctor, untrack), Buttons (press a button and its steps run in
+order; make one from plain phrases; an Advanced switch shows the commands, a sentence box, run at session start and a
+command box), Add workspace (track a folder, or make a new one),
 Stacks (the stack builder: pieces on and off, the plan, apply), Usage (tokens per week and per session), Programs
 (what the pieces run, installed or not), Settings, and Keys (desktop app only: API keys in the system keychain).
 
@@ -47,10 +49,14 @@ from the address bar. Open the link that `ghm serve` prints; a missing or wrong 
 - `/sw.js` with no long cache, and the service worker must be served from `/` so its scope covers the whole app.
 - `manifest.webmanifest` as `application/manifest+json`, SVG as `image/svg+xml`, JavaScript as `text/javascript`.
 - `/api/<name>` answering the contract JSON, and `POST /api/run`. The token check is the server's job.
+- `POST /api/run` runs only the words in `SERVED` (`loadout/ghmGHM.py`). The Buttons page uses `chain`, `clinic` and
+  `compile` from that list; what a button's step may be is held on the computer by `chainGHM.check()`, not by the page.
 
 ## Testing
 
 Tested with Playwright and Chromium against a stand-in server that returns the contract JSON: every page renders at
 1280px and 390px wide with no console errors and no horizontal scrolling on phones; the stack builder, track, make,
 doctor, untrack, copy and the no-token message work. The desktop mode was tested with a mocked `window.__TAURI__`
-bridge (keys, settings, checks). See `apps/desktop/README.md` for the desktop build.
+bridge (keys, settings, checks). The Buttons page was tested the same way against the real `ghm serve` (make, run,
+the two-click button, the Advanced switch, a sentence, the command box and its refusal, start on and off, copy,
+delete), in a browser only: inside the desktop app it is not tested. See `apps/desktop/README.md` for the desktop build.
