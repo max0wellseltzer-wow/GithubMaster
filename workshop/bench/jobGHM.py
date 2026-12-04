@@ -3,6 +3,9 @@
     python <GithubMaster>/workshop/bench/jobGHM.py run <job folder> [--arms a,b] [--runs 3] [--jobs 4] [--model haiku]
     python <GithubMaster>/workshop/bench/jobGHM.py score <job folder>
     python <GithubMaster>/workshop/bench/jobGHM.py list
+    python <GithubMaster>/workshop/bench/jobGHM.py new <name>       a job folder from the template (job.toml, check.py, ref/)
+    python <GithubMaster>/workshop/bench/jobGHM.py from <transcript.jsonl> <name> [--first 12]   a job from a real session
+    python <GithubMaster>/workshop/bench/jobGHM.py proof <job>      the grader fails the untouched repo, passes ref/
     python <GithubMaster>/workshop/bench/jobGHM.py --selftest
 
 A job is a folder (workshop/bench/jobs/<name>/) with job.toml and a grader:
@@ -19,6 +22,10 @@ A job is a folder (workshop/bench/jobs/<name>/) with job.toml and a grader:
     flags = ["--effort", "low"]                          # any other flags
     [arms.leanp]
     leanp = "edit"                                       # leanp's own session (bash, read or edit), no repo settings
+    [arms.cut]
+    kits = ["tools/tools.cloudcut"]                      # kits installed in the clone first (its own copy, with args)
+    [arms.chat]
+    preset = "lean-chat"                                 # a whole preset applied over the clone first (before kits)
     stack = "e"                                          # one of leanp's --stacks
 
 A pause (the idle job): `pause_after = 4` and `pause_minutes = 65` stop after message 4 and really wait, so the
@@ -86,6 +93,108 @@ def drop(top: Path, rule: str) -> None:
     s.setdefault("hooks", {})[event] = [] if not word else [
         g for g in ({**g, "hooks": [h for h in g["hooks"] if word not in h.get("command", "")]} for g in groups) if g["hooks"]]
     f.write_text(json.dumps(s, indent=2), encoding="utf-8")
+
+
+def install(top: Path, kit: str) -> None:
+    """Put a kit into the clone (the main checkout's settings: a worktree runs those), with the clone's own copy of
+    the kit, so a kit changed in the last commit is the one raced. kit = "tools/tools.cloudcut [--keep X]"."""
+    path, *args = kit.split()
+    subprocess.run([sys.executable, "-B", str(top / "loadout" / "kits" / path / "install.py"), str(top), *args],
+                   check=True, capture_output=True, text=True)
+
+
+def preset(top: Path, name: str) -> None:
+    """Apply a whole preset to the clone over what it has (the clone's own presetGHM and preset file)."""
+    subprocess.run([sys.executable, "-B", str(top / "loadout" / "presets" / "presetGHM.py"), "apply", name, str(top)],
+                   check=True, capture_output=True, text=True)
+
+
+def grade(job: Path, wt: Path) -> str:
+    return subprocess.run([sys.executable, str(job / load(job)["grader"]), str(wt)], capture_output=True, text=True,
+                          env={k: v for k, v in os.environ.items() if k != "GHM_GATE"}).stdout.strip()
+
+
+def proof(job: Path) -> int:
+    """Before a race: does the grader tell right from wrong? Untouched must not pass; with ref/ copied in (each file's
+    .txt taken off: an answer committed as .py trips the duplicate check, wave 9) it must."""
+    bad = 0
+    with tempfile.TemporaryDirectory() as t:
+        wt = clone(Path(t) / "repo")
+        g = (grade(job, wt).splitlines() or ["?"])[-1]
+        print("untouched:", g)
+        bad += passed(g)
+        ref = job / "ref"
+        if ref.is_dir() and any(ref.rglob("*.*")):
+            for f in (f for f in ref.rglob("*") if f.is_file()):
+                dest = wt / f.relative_to(ref)
+                dest = dest.with_suffix("") if dest.suffix == ".txt" else dest
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(f, dest)
+            g = (grade(job, wt).splitlines() or ["?"])[-1]
+            print("with ref/:", g)
+            bad += not passed(g)
+        else:
+            print("with ref/: empty (put the right answer there, as .txt, to prove a pass too)")
+    print("GRADER FAILS THE PROOF" if bad else "grader ok: the untouched repo fails" + (", the answer passes" if
+                                                                                         ref.is_dir() else ""))
+    return 1 if bad else 0
+
+
+TOML = [
+    "# {name}: the job in one line, and which piece's case it is built for.",
+    'grader = "check.py"',
+    "messages = [",
+    '  "first message: the job, as a person would type it",',
+    '  "Run git status and say in at most 3 lines what you changed.",',
+    "]",
+    "[arms.asis]                      # GithubMaster as it is: always first; every other arm is scored against it",
+    "[arms.try]",
+    'kits = ["tools/tools.cloudcut"]  # or drop, settings, env, append, flags, leanp: see jobGHM.py\'s docstring',
+]
+CHECK = [
+    '"""Hidden checks for the {name} job. python check.py <worktree>   one line per check, then PASSED n/m."""',
+    "import sys",
+    "from pathlib import Path",
+    "sys.path.insert(0, str(Path(__file__).resolve().parent.parent)); from grade import check, done  # noqa: E402",
+    "",
+    "d = Path(sys.argv[1])",
+    'check("the file the job makes exists", lambda: (d / "path/to/file").is_file())',
+    "done()",
+]
+
+
+def new(name: str, jobs: Path = JOBS) -> Path:
+    """A job folder from the template. Then: fill it in, the answer in ref/ as .txt, proof, run."""
+    job = jobs / name
+    job.mkdir(parents=True)
+    (job / "job.toml").write_text("\n".join(TOML).replace("{name}", name) + "\n", encoding="utf-8")
+    (job / "check.py").write_text("\n".join(CHECK).replace("{name}", name) + "\n", encoding="utf-8")
+    (job / "ref").mkdir()
+    return job
+
+
+def replay(transcript: Path, name: str, first: int = 12, jobs: Path = JOBS) -> Path:
+    """A job from a real session: the owner's typed messages (compact_keep's reader: no hook or harness text), the
+    first `first` of them, graded at first by the floor (every selftest passes). Runs on today's HEAD, not the commit
+    the session started from: a message about work done since may need cutting."""
+    sys.path.insert(0, str(ROOT / "loadout/kits/compact/compact.base"))
+    from compact_keep import typed
+    said = []
+    for line in transcript.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        text = typed(entry) if isinstance(entry, dict) else ""
+        said += [text] if text else []
+    assert said, f"{transcript}: no typed messages"
+    job = new(name, jobs)
+    head = f"# {name}: replayed from {transcript.name} ({len(said)} typed, the first {min(first, len(said))} kept).\n"
+    lines = [head, 'grader = "../selftests.py"   # the floor; write check.py with the job\'s own tests and point here\n',
+             "messages = [\n"] + [f"  {json.dumps(m, ensure_ascii=False)},\n" for m in said[:first]] + [
+             "]\n", "[arms.asis]\n", "[arms.try]\n", 'kits = ["tools/tools.cloudcut"]\n']
+    (job / "job.toml").write_text("".join(lines), encoding="utf-8")
+    return job
 
 
 def command(arm: dict, wt: Path, model: str) -> list:
@@ -162,6 +271,10 @@ def one(job: Path, name: str, i: int, model: str = "haiku", rows: Path | None = 
     wt = clone(top / "repo")
     for rule in arm.get("drop", []):
         drop(top / "repo", rule)
+    if arm.get("preset"):
+        preset(top / "repo", arm["preset"])
+    for kit in arm.get("kits", []):
+        install(top / "repo", kit)
     ledger = top / "leanp.jsonl"
     env = {**os.environ, **ENV, **arm.get("env", {}), "LEANP_LOG": str(ledger)}
     cmd, msgs, t0 = command(arm, wt, model), spec["messages"], time.time()
@@ -185,8 +298,7 @@ def one(job: Path, name: str, i: int, model: str = "haiku", rows: Path | None = 
         compactions += c
         sid = sid2 or sid
     sent_back = transcript(sid).read_text(errors="replace").count("CHECK FAILED") if transcript(sid) else 0
-    graded = subprocess.run([sys.executable, str(job / spec["grader"]), str(wt)], capture_output=True, text=True,
-                            env={k: v for k, v in os.environ.items() if k != "GHM_GATE"}).stdout.strip()
+    graded = grade(job, wt)
     child = sum(json.loads(x).get("usd") or 0 for x in ledger.read_text().splitlines()) if ledger.is_file() else 0
     row = {"job": job.name, "arm": name, "i": i, "model": model,
            "usd": carried + ((turns[-1]["usd"] or 0) if turns else 0), "note": note,
@@ -206,6 +318,16 @@ def passed(grade: str) -> bool:
         return False
 
 
+def verdict(pair: list, rs: list) -> str:
+    """Ticket 22's bins, by code. SAVES: every run right and every pair (3 or more) cheaper. COSTS: every pair dearer.
+    WRONG: a run failed its grader (WRONG/OPEN if it did not save either). Else OPEN: race it more, or on a new job."""
+    if not all(passed(r["grade"]) for r in rs):
+        return "WRONG" if pair and all(p < 0 for p in pair) else "WRONG/OPEN"
+    if len(pair) < 3:
+        return "OPEN (n<3)"
+    return "SAVES" if all(p < 0 for p in pair) else "COSTS" if all(p > 0 for p in pair) else "OPEN"
+
+
 def score(job: Path, rows: Path | None = None) -> str:
     """A table: per arm the runs, how many passed, median cost (session + leanp), median minutes, what fired, and the
     median of paired differences against the first arm (run i against run i: they ran in the same round)."""
@@ -219,15 +341,15 @@ def score(job: Path, rows: Path | None = None) -> str:
         return "no rows yet"
     base = got[names[0]]
     cost = lambda r: (r["usd"] or 0) + (r.get("child_usd") or 0)   # noqa: E731
-    lines = [f"| arm | runs | right | median $ | v {names[0]} (paired) | minutes | compactions | sent back |",
-             "|---|---|---|---|---|---|---|---|"]
+    lines = [f"| arm | runs | right | median $ | v {names[0]} (paired) | minutes | compactions | sent back | verdict |",
+             "|---|---|---|---|---|---|---|---|---|"]
     for a in names:
         rs = list(got[a].values())
         pair = [cost(got[a][i]) / cost(base[i]) - 1 for i in got[a] if i in base and cost(base[i])]
         lines.append(f"| {a} | {len(rs)} | {sum(passed(r['grade']) for r in rs)}/{len(rs)} | "
                      f"{st.median(cost(r) for r in rs):.4f} | {'' if a == names[0] else f'{st.median(pair):+.0%}' if pair else '?'} | "
                      f"{st.median(r['secs'] for r in rs) / 60:.1f} | {sum(r['compactions'] for r in rs)} | "
-                     f"{sum(r['sent_back'] for r in rs)} |")
+                     f"{sum(r['sent_back'] for r in rs)} | {verdict(pair, rs) if a != names[0] else 'base'} |")
     return "\n".join(lines)
 
 
@@ -262,8 +384,25 @@ def selftest() -> int:
             (rows / f"{arm}.{i}.json").write_text(json.dumps({"arm": arm, "i": i, "usd": usd, "child_usd": 0, "secs": 60,
                                                               "grade": g, "compactions": 0, "sent_back": 1}))
         table = score(job, rows)
-        assert "| nogate | 2 | 1/2 | 0.0200 | -38% | 1.0 | 0 | 2 |" in table, table
+        assert "| nogate | 2 | 1/2 | 0.0200 | -38% | 1.0 | 0 | 2 | WRONG |" in table, table
+        ok = [{"grade": "PASSED 1/1"}] * 3
+        assert verdict([-0.1, -0.2, -0.05], ok) == "SAVES" and verdict([0.1, 0.2, 0.3], ok) == "COSTS"
+        assert verdict([-0.1, 0.2, -0.3], ok) == "OPEN" and verdict([-0.1], ok[:1]) == "OPEN (n<3)"
         assert passed("PASSED 12/12") and not passed("PASSED 11/12") and not passed("?")
+        made = new("fresh", t / "jobs")
+        assert load(made)["arms"]["try"]["kits"] and (made / "ref").is_dir(), "new: the template does not load"
+        kit = t / "loadout" / "kits" / "x" / "x.y"
+        kit.mkdir(parents=True)
+        (kit / "install.py").write_text("import sys, pathlib; pathlib.Path(sys.argv[1], 'got').write_text(sys.argv[2])")
+        install(t, "x/x.y --keep A")
+        (t / "s.jsonl").write_text("\n".join(json.dumps(e) for e in (
+            {"type": "user", "origin": {"kind": "human"}, "message": {"content": "build it"}},
+            {"type": "user", "origin": {"kind": "human"}, "message": {"content": [{"type": "tool_result"}]}},
+            {"type": "user", "message": {"content": "<system-reminder>x</system-reminder>"}},
+            {"type": "user", "origin": {"kind": "human"}, "message": {"content": "now test it"}})))
+        rp = load(replay(t / "s.jsonl", "re", jobs=t / "jobs"))
+        assert rp["messages"] == ["build it", "now test it"], rp["messages"]
+        assert (t / "got").read_text() == "--keep", "install: the kit did not run on the clone with its arguments"
     print("selftest ok")
     return 0
 
@@ -275,6 +414,17 @@ def main(a: list) -> int:
         print("\n".join(f"{j.name:12} {len(load(j)['messages'])} messages, arms: {', '.join(load(j)['arms'])}"
                         for j in sorted(JOBS.iterdir()) if (j / "job.toml").is_file()))
         return 0
+    if a[:1] == ["new"] and len(a) == 2:
+        job = new(a[1])
+        print(f"made {job}: fill in job.toml and check.py, the answer in ref/ (as .txt), then\n"
+              f"  python3 -B workshop/bench/jobGHM.py proof {a[1]}\n  python3 -B workshop/bench/jobGHM.py run {a[1]}")
+        return 0
+    if a[:1] == ["from"] and len(a) in (3, 5):
+        job = replay(Path(a[1]), a[2], int(dict(zip(a[3::2], a[4::2])).get("--first", 12)))
+        print(f"made {job} from {a[1]}: read job.toml, cut what no longer fits, then proof and run")
+        return 0
+    if a[:1] == ["proof"] and len(a) == 2:
+        return proof(Path(a[1]) if Path(a[1]).is_dir() else JOBS / a[1])
     if len(a) < 2 or a[0] not in ("run", "score"):
         print(__doc__)
         return 1

@@ -213,6 +213,37 @@ Bins: SAVES-NEW leanp on a long job (-49%, -57%; first arm past 50% on one). SAV
 decider: idle past an hour for idle_handoff, a compaction for compact_keep, a failing check for the gate).
 Single point of failure: one job, haiku, short outputs on the first; sonnet not run.
 
+## Wave 9 (2026-12-03/04): a bench for any job, the gate made cheap, the cloud tools cut
+Tool: workshop/bench/jobGHM.py (`run <job> [--arms] [--runs] [--jobs]`, `score <job>`, `list`). A job is a folder
+in workshop/bench/jobs/ (job.toml: the messages, the arms, a grader). Each run: a worktree of GithubMaster, one
+`claude -p` process fed every message (stream-json, as a chat is), rows in scratch/jobs/<job>/, a paired table v the
+first arm with compactions and gate send-backs counted. New job = a folder; no new bench script (wave 7 and 8 each
+wrote one: 22-bench/).
+Jobs: tally (8 messages, 12 hidden tests), rename (a function renamed across the repo, 4 tests), compact (12 heavy
+messages, autoCompactWindow 60000: compact_keep's case), idle (4 messages, a 65-minute pause, then resume v a
+handoff: idle_handoff's case), route (one message with every step; the route arm is told to run it through
+`leanp --edit --job <file> --check`: lean-long running long jobs through leanp).
+End-of-turn gate (item 2): `benchGHM --selftests` ran every selftest after every turn, ~39 s (as-is 515 s a job,
+hooks off 62 s: wave 8). Now under the Stop gate (GHM_GATE=stop) a selftest whose files are byte for byte the ones
+it last passed is skipped (a digest in git's common dir). Nothing changed 0.6 s; one piece changed 6 s; a broken
+piece still fails; a shared module (settings_merge.py) reruns all, 39 s. Commits (`check_gate --run`) run every one.
+Incident, kept as a rule: the bench's reference answer was committed as tally.py mid-bench; the duplicate check then
+saw each chat's tally.py as a twin and the Stop gate sent it back 8 times a message (5 of 12 chats near tripled).
+Answers are stored as .txt (22-bench/README: never commit a job's answer as .py). That round was thrown out.
+Interactive cuts (tally, one chat, haiku, run i of each arm in the same round, 4 v 4, all 12/12):
+
+| arm | $ median | v as-is, paired | pairs |
+|---|---|---|---|
+| as-is (lean-long) | 0.0183 | | |
+| tools.cloudcut (deny SendUserFile, ReadNotifications, ListAgents, ShowOnboardingRolePicker) | 0.0140 | -21% | -9% to -27% |
+| + trim.style (3-line output style) | | -7% | -27% to +26% |
+
+Kept: tools.cloudcut, preset lean-chat (lean-long + tools.cloudcut, applied nowhere until Max says). trim.style is a
+stackable in no preset. blessGHM's UNUSED list already names three of the four tools: cloudcut is the kit form.
+One runner: budget.lean's lean_p.py is a shim over leanp (stack p4); leanp gained --job FILE (messages split by
+`---`, one session), --chat, --more (resume the last), --stack/--stacks (e, lowthink, defsys, f, p4, d).
+Hook races (each hook in the job built for its case, 3 runs an arm): RESULTS PENDING.
+
 ## Open, next waves
 - w2 reverse-engineer: classify every catalogued skill's mechanism by reading (rule / check / format / script /
   workflow), bench one representative per class 5 v 5, log `reverse-log.tsv` (skill, mechanism, row, verdict,

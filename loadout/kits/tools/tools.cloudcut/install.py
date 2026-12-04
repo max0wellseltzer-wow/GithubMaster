@@ -25,26 +25,13 @@ G = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
+LEAN = settings_merge.piece(G / "kits" / "tools" / "tools.lean" / "install.py")
 OFF = ["SendUserFile", "ReadNotifications", "ListAgents", "ShowOnboardingRolePicker"]
-KEPT = "config/tools-kept.txt"
 
 
 def install(repo: Path, keep: tuple = ()) -> list:
-    repo = Path(repo).resolve()
-    listed = repo / KEPT
-    kept = set(listed.read_text(encoding="utf-8").split()) if listed.is_file() else set()
-    if set(keep) - kept:
-        kept |= set(keep)
-        listed.parent.mkdir(parents=True, exist_ok=True)
-        listed.write_text("".join(name + "\n" for name in sorted(kept)), encoding="utf-8")
-    settings_merge.merge(repo, deny=[name for name in OFF if name not in kept])
-    target = repo / ".claude" / "settings.json"
-    settings = json.loads(target.read_text(encoding="utf-8-sig"))
-    rules = settings.get("permissions", {}).get("deny", [])
-    if kept & set(rules) & set(OFF):
-        settings["permissions"]["deny"] = [rule for rule in rules if rule not in kept or rule not in OFF]
-        settings_merge.save(target, settings)
-    return sorted(kept & set(OFF))
+    """tools.lean's install with this list: deny OFF less config/tools-kept.txt; returns the kept ones of OFF."""
+    return sorted(set(LEAN.install(repo, keep, OFF)) & set(OFF))
 
 
 def selftest() -> int:
