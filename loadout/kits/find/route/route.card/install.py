@@ -84,6 +84,7 @@ def selftest() -> int:
         no = card_patch.refusals({"README.md": "see loadout/kits/find/route/zzz-not-here.py"}, tracked)
         bad += [f"this repo's real files and folders were refused: {yes}"] * bool(yes)
         bad += ["a made-up file in this repo's folder was accepted"] * (len(no) != 1)
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
     print("ROUTE CARD FAILED" if bad else "ROUTE CARD OK (all-or-none refusals, replace, and this repo's own file list)")
@@ -93,6 +94,6 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
-    if len(sys.argv) != 2:
+    if len(sys.argv) > 2:
         raise SystemExit(__doc__)
-    print(install(Path(sys.argv[1])))
+    print(install(settings_merge.repo_arg(sys.argv[1:], __doc__)))
