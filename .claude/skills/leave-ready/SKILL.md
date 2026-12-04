@@ -18,9 +18,9 @@ Write the remaining work as steps. For each step, mark what it does that a perso
 | a shell command outside the usual (cancel a CI run, `gh api -X POST/PUT/DELETE`, delete files, install a tool) | Auto mode's safety check denies it, or a prompt waits | an allow rule in the repo's `.claude/settings.json` `permissions.allow` (committed; read by sessions with one repository), e.g. `"Bash(gh api -X POST repos/OWNER/REPO/actions/runs/*/cancel)"`; or Max does it now by hand |
 | editing `.claude/settings.json` hooks or permissions | denied as "undermining oversight" | Max makes the edit himself, or approves it in chat now |
 | a recurring scheduled task | denied as unwanted | Max asks for it in his own words, now |
-| a host that is not allowed (`get_environment` lists them) | the network proxy refuses | `update_environment` (an approval card) now |
+| a host that is not allowed (`get_environment` lists them) | the network proxy refuses | `update_environment` (an approval card) now; in a repo that denies that tool (GithubMaster does, since 2026-12-04) Max adds the host in the environment's settings now |
 | an API key | 401/403 | `request_credential` (a form) now |
-| a file or tool on Max's own computer | not reachable | `request_computer_folder` now, or leave that step for his return |
+| a file or tool on Max's own computer | not reachable | `request_computer_folder` now; in a repo that denies that tool (GithubMaster does) leave that step for his return |
 | another session (send_message to it, or it waits on a permission card) | refused, or the other session stalls | Max opens that session by its exact title and sets its mode to Auto |
 | CI that has to finish | runners queued for an hour | nothing to approve; plan the wait (step 3) |
 
@@ -31,8 +31,9 @@ without asking. Cloud sessions run file edits without asking in every mode. Comm
 ## 2. Ask once, all together
 
 One message to Max under `👉 YOUR TURN`: each approval as a numbered step (the exact click, or the exact line
-to allow), the ones only he can do first. Fire every approval card (update_environment, request_credential,
-request_computer_folder) in this same turn, so he answers them all before he goes. Say what you will do if a
+to allow), the ones only he can do first. Fire every approval card this session still has (update_environment, request_credential,
+request_computer_folder; a tool the repo denies becomes a numbered step for Max instead) in this same turn, so he
+answers them all before he goes. Say what you will do if a
 block comes up anyway: carry on with every step that does not depend on it, and list it for his return.
 Never stand in for a blocked step with a made-up result.
 
