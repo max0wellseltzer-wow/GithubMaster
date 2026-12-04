@@ -40,6 +40,7 @@ allows the tool call or refuses it, because a printed warning is not a protectio
 
 from __future__ import annotations
 
+import bisect
 import fnmatch
 import json
 import os
@@ -328,24 +329,37 @@ def strip_heredocs(command: str) -> str:
     """Drop heredoc operators and their bodies.
 
     A commit message is not a command, and used to parse as seven. The operator goes with
-    the body: keeping it meant the next pass matched the same marker, forever.
+    the body: keeping it meant the next pass matched the same marker, forever. The text is
+    split into lines once and walked once. Splitting what was left again for each heredoc
+    held the guard 13 s on a command of 240,000 characters with 20,000 heredocs.
     """
-    text = command
-    position = 0
+    found = HEREDOC.search(command)
+    if not found:
+        return command
+    kept = [command[: found.start()], NL]          # the << operator goes too, or we re-match
+    lines = command[found.end():].splitlines()
+    ends = next((n for n, line in enumerate(lines) if line.strip() == found.group(1)), None)
+    lines = [] if ends is None else lines[ends + 1:]
+    text, starts = NL.join(lines), [0]
+    for line in lines[:-1]:
+        starts.append(starts[-1] + len(line) + 1)
+    at, end = 0, len(text)
     while True:
-        found = HEREDOC.search(text, position)
+        found = HEREDOC.search(text, at, end)
         if not found:
-            return text
-        marker = found.group(1)
-        head = text[: found.start()]            # the << operator goes too, or we re-match
-        lines = text[found.end():].splitlines()
-        tail = ""
-        for index, line in enumerate(lines):
-            if line.strip() == marker:
-                tail = NL.join(lines[index + 1:])
-                break
-        text = head + NL + tail
-        position = len(head)
+            return "".join(kept) + text[at:end]
+        kept += [text[at: found.start()], NL]
+        if found.end() < end and text[end - 1] == NL:
+            end -= 1                                # an empty last line does not come back from a split
+            lines.pop()
+            starts.pop()
+        row = bisect.bisect_right(starts, found.end()) - 1
+        rest = text[found.end(): starts[row] + len(lines[row])]
+        ends = row if rest.strip() == found.group(1) else next(
+            (n for n in range(row + 1, len(lines)) if lines[n].strip() == found.group(1)), None)
+        if ends is None or ends + 1 == len(lines):
+            return "".join(kept)
+        at = starts[ends + 1]
 
 
 def tokens(segment: str) -> list:
@@ -567,6 +581,36 @@ def selftest() -> int:
     def expect(label, got, want):
         if got != want:
             problems.append(label + ": got " + repr(got) + ", wanted " + repr(want))
+    stripped = {
+        'cat <<A\nx\nA\nls':
+            'cat \nls',
+        "a <<-'E'\n b\n E \nc <<E\nd\nE\ne\n\n":
+            'a \nc \ne',
+        'x <<\nE\nbody\nE\ny':
+            'x \ny',
+        'x <<E\nnever closed':
+            'x \n',
+        'no heredoc here\n':
+            'no heredoc here\n',
+        'a <<A\nA\n\n\nb <<B\nB\n\nc <<A\nA\n\n':
+            'a \n\n\nb \n\nc \n',
+        'a <<A b <<B\nA\nB\nc':
+            'a \nB\nc',
+        'a <<A\r\nx\r\nA\r\nb\r\nc <<B\r\nB\r\nd':
+            'a \nb\nc \nd',
+        'x <<E\nE\ny <<A A \nz':
+            'x \ny \nz',
+        'x <<E\nE\ny <<A\n A \nz <<B\nB':
+            'x \ny \nz \n',
+    }
+    for command, want in stripped.items():       # what the first version of strip_heredocs gave for each, written out
+        expect("strip_heredocs " + repr(command), strip_heredocs(command), want)
+    import time
+    for piece in () if problems else ("cat <<A" + NL + "x" + NL + "A" + NL, "A" + NL + "<<A ", "<<A" + NL + NL + NL):
+        began = time.monotonic()
+        strip_heredocs(piece * (1_000_000 // len(piece)))
+        if time.monotonic() - began > 5:
+            problems.append("strip_heredocs took over 5 s on 1,000,000 characters of " + repr(piece))
     try:
         run("init", "-q")
         for relative in ("loadout/a.py", "loadout/old/b.py", "workshop/w.py"):

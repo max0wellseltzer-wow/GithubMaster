@@ -546,6 +546,15 @@ def toll(ev: dict, top: Path) -> dict | None:
     return kit.block(text)
 
 
+def answers(rows: list, text: str):
+    """The row of the table that answers this prompt in place of the model, or None. Asked by reply() and by a hook
+    that must not act on a prompt the model never sees (route.focus gives such a prompt no card)."""
+    want = squash(text)
+    if not want or text.strip().lower().startswith("claude:"):
+        return None
+    return next((row for row in rows if want in row["say"]), None)
+
+
 def reply(ev: dict) -> dict | None:
     """The block that answers the prompt, or None to let it through to the model."""
     if ev.get("hook_event_name") != "UserPromptSubmit":
@@ -564,12 +573,11 @@ def reply(ev: dict) -> dict | None:
         print(f"route.reflex: {len(refused) - MAX_REFUSALS} more rows refused", file=sys.stderr)
     if text.strip().lower().startswith("claude:"):      # the escape hatch: always the model, no toll either
         return None
-    want = squash(text)
-    for row in rows:
-        if want and want in row["say"]:
-            shown = f"$ {' '.join(row['run'])}\n{execute(top, row['run'])}\n{FOOTER}"
-            ledger(top, want, shown)
-            return kit.block(shown)
+    row = answers(rows, text)
+    if row:
+        shown = f"$ {' '.join(row['run'])}\n{execute(top, row['run'])}\n{FOOTER}"
+        ledger(top, squash(text), shown)
+        return kit.block(shown)
     if text.lstrip().startswith("/"):                   # a slash command (/compact, /clear) is the toll's own remedy
         return None
     return toll(ev, top)
@@ -602,6 +610,10 @@ def checks() -> list:
     top = scratch(kit.sandbox)
     ev = lambda text, **kw: {"hook_event_name": "UserPromptSubmit", "cwd": str(top), "prompt": text, **kw}
     bad, say = [], lambda out: (out or {}).get("reason", "")
+    held = [{"say": ["status", "claude: hi"], "run": ["git", "status"]}, {"say": ["status", "which branch"], "run": ["git", "branch"]}]
+    for text, want in (("status", 0), (" Status,  please. ", 0), ("which branch", 1), ("claude: hi", None), ("CLAUDE: status", None), ("status now", None), ("", None), ("?!", None)):
+        got = answers(held, text)                   # the first row that holds the phrase; never one for the escape hatch
+        bad += [f"answers({text!r}) gave row {held.index(got) if got in held else got}, wanted {want}"] * ((held.index(got) if got in held else None) != want)
     (top / "untracked.txt").write_text("x\n", encoding="utf-8")
     (top / "canary.txt").write_text("alive\n", encoding="utf-8")
     (top / "big.py").write_text("print('HEAD' + 'x' * 10000 + 'TAIL')\n", encoding="utf-8")

@@ -14,7 +14,8 @@ program .claude/hooks/lace-nerve, built here with rustc when rustc is on PATH an
 (on Windows the Python line runs alone: nerve.unproven says why; not shipped: a row in
 loadout/README.md; without it the Python line runs and nothing is lost but the milliseconds) and its table, both
 made new by every install (a program or a table that came with a clone is replaced, or removed when nothing can
-be built here: only what this machine built is run); one line in
+be built here, or no table can be written for this reflexes.json (a row that runs something other than git: install
+again after changing it): only what this machine built is run); one line in
 .gitignore so the program and its table are never tracked; ONE UserPromptSubmit hook; the default
 .claude/reflexes.json when missing. It is installed INSTEAD of route.reflex and refuses where that hook is wired.
 Cost every session: 0 bytes at start; one process per prompt (two when it hands off).
@@ -58,6 +59,8 @@ def install(repo: Path):
         table.write_text(json.dumps(nerve.reflex.DEFAULT, indent=1) + "\n", encoding="utf-8")
     settings_merge.ignore(repo, [nerve.IGNORE], by="route.nerve")
     never = nerve.unfit(repo) or nerve.unsure(repo)          # where it could never be silent it is not built
+    if not never and nerve.table_text(repo) is None:         # (round 9: built and wired over a table with an `ls` row,
+        never = nerve.NO_TABLE                               # every prompt paid for the program AND the Python hook)
     built = None if never else nerve.build(dest)
     if never:
         nerve.BUILD_SAID[0] = never

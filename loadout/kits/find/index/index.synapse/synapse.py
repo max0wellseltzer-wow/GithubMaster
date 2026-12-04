@@ -454,7 +454,8 @@ def _lines(fh):
 
 
 def episodes_of(paths, root: Path) -> list:
-    """Episodes in time order: dicts with prompt, terms, targets {target: weight}, calls [(is_search, {target: w})]."""
+    """Episodes in time order: dicts with prompt, terms, targets {target: weight}, cut (True when files past MAX_TARGETS were left out of targets),
+    calls [(is_search, {target: w})]."""
     eps = []
     for order, path in enumerate(paths):
         try:
@@ -476,7 +477,7 @@ def episodes_of(paths, root: Path) -> list:
             if text is not None:
                 cwd = event.get("cwd")
                 sid, agent = event.get("sessionId"), event.get("agentId")      # the ledger names a card by these and by its time
-                cur = {"prompt": text, "terms": terms_of(text), "targets": {}, "calls": [], "cmds": [], "key": (when_of(event, mtime), order, i),
+                cur = {"prompt": text, "terms": terms_of(text), "targets": {}, "cut": False, "calls": [], "cmds": [], "key": (when_of(event, mtime), order, i),
                        "sid": sid if isinstance(sid, str) and len(sid) <= MAX_ID else "", "agent": agent if isinstance(agent, str) and len(agent) <= MAX_ID else "",
                        "at": when_of(event, None),
                        "bases": (cwd, root, resolved(cwd)) if isinstance(cwd, str) and len(cwd) <= MAX_PATH and rooted(cwd) else (root, root)}
@@ -488,6 +489,8 @@ def episodes_of(paths, root: Path) -> list:
                     for target, weight in got.items():
                         if target in cur["targets"] or len(cur["targets"]) < MAX_TARGETS:
                             cur["targets"][target] = max(cur["targets"].get(target, 0), weight)
+                        else:
+                            cur["cut"] = True         # a file past the cap was not read: what this episode touched is not all known
     return sorted(eps, key=lambda e: e["key"])
 
 
@@ -639,7 +642,7 @@ def ledger_card(line: bytes):
     """(session, agent, time, files) of ONE ledger line, or None when anything about it is off: over MAX_LEDGER_LINE bytes,
     not UTF-8, not JSON, nested deeper than the kit's bound, not an object, a session id that is empty or over MAX_ID
     characters, an agent id over MAX_ID, a time that is not a number from 0 to MAX_TIME, files that are not a list of 1 to
-    MAX_NAMED names of 1 to MAX_NAME characters. A line is hostile text: a damaged one is skipped, never an error. The card
+    MAX_NAMED different names of 1 to MAX_NAME characters (one card lowers a link once). A line is hostile text: a damaged one is skipped, never an error. The card
     hook writes a line only after this function took it, so the two ends agree by construction."""
     if len(line) > MAX_LEDGER_LINE:
         return None
@@ -654,7 +657,7 @@ def ledger_card(line: bytes):
         return None
     if type(when) not in (int, float) or not 0 <= when <= MAX_TIME:          # NaN and infinity fail this too, and a bool is no number
         return None
-    if not (isinstance(files, list) and 1 <= len(files) <= MAX_NAMED and all(isinstance(f, str) and 1 <= len(f) <= MAX_NAME for f in files)):
+    if not (isinstance(files, list) and 1 <= len(files) <= MAX_NAMED and all(isinstance(f, str) and 1 <= len(f) <= MAX_NAME for f in files) and len(set(files)) == len(files)):
         return None
     return sid, agent, float(when), tuple(files)
 
@@ -681,12 +684,14 @@ def read_ledger(root):
 
 
 def apply_ledger(table: Table, eps: list, cards: list) -> tuple:
-    """Lower the links of every card that missed: (cards matched to an episode, hits, misses, links lowered).
+    """Lower the links of every card that missed: (cards counted, hits, misses, links lowered).
     A card belongs to the one episode of its session AND agent whose prompt began within MATCH_SECONDS of the card's time
     (none, or two: it is not counted). One card per episode is counted: the last. A card is a HIT when a file it named was
     touched in that episode; for a card shown to the session itself (agent "") also in any helper's episode of that
     session that began before the session's next prompt, since the work may have been handed on. A miss takes 1 off each
-    link (word of the prompt) -> (file the card named). Cost: one bisect per card, one pass over the helper episodes a
+    link (word of the prompt) -> (file the card named). What was not read is unknown, not a miss: a card with no hit whose
+    episode, or any helper episode it looked at, had files cut at MAX_TARGETS is not counted at all (not matched, not hit,
+    not missed, nothing lowered). Cost: one bisect per card, one pass over the helper episodes a
     main episode spans (those spans do not overlap), at most MAX_LEDGER_LINES x MAX_NAMED x 40 links lowered."""
     by_key, helpers = {}, {}
     for index, ep in enumerate(eps):
@@ -705,18 +710,21 @@ def apply_ledger(table: Table, eps: list, cards: list) -> tuple:
             lo = bisect.bisect_left(times[(sid, agent)], when - MATCH_SECONDS)
             if bisect.bisect_right(times[(sid, agent)], when + MATCH_SECONDS) - lo == 1:
                 last[rows[lo][1]] = (files, sid, agent, rows[lo + 1][0] if lo + 1 < len(rows) else float("inf"))
-    hits = lowered = 0
+    hits = lowered = skipped = 0
     for index, (files, sid, agent, until) in last.items():
-        touched = set(eps[index]["targets"])
+        touched, unread = set(eps[index]["targets"]), eps[index]["cut"]
         if not agent and sid in helpers:             # shown to the session: its helpers' work on this prompt counts too
             first = bisect.bisect_left(helper_times[sid], eps[index]["at"])
             for _, other in helpers[sid][first:bisect.bisect_left(helper_times[sid], until)]:
                 touched.update(eps[other]["targets"])
+                unread = unread or eps[other]["cut"]
         if touched.intersection(files):
             hits += 1
+        elif unread:
+            skipped += 1
         else:
             lowered += table.demote(eps[index]["terms"], files)
-    return len(last), hits, len(last) - hits, lowered
+    return len(last) - skipped, hits, len(last) - skipped - hits, lowered
 
 
 # ---------------------------------------------------------------- the commands
@@ -1643,6 +1651,10 @@ def selftest() -> int:
     help_ev += lep("S1", T + 20005, P, ["billing.py"], agent="A1") + lep("S1", T + 39990, P, ["billing.py"], agent="A2") + lep("S1", T + 20500, P, ["auth.py"], agent="A5")
     main_ev += lep("S" * 200, T + 70000, P, ["auth.py"])                       # a session id of exactly MAX_ID characters
     help_ev += lep("S3", T + 70500, P, ["billing.py"], agent="a" * 200)         # an agent id of exactly MAX_ID characters
+    for sid, t, first in (("S10", T + 80000, 300), ("S11", T + 81000, 250)):      # reads, then an edit of the file a card names: 301 files cut at 256, 251 not
+        main_ev += lep(sid, t, P, [f"m{i:03}.py" for i in range(first)], tool="Read") + lep(sid, t, P, ["cutme.py"])[1:]
+    main_ev += lep("S12", T + 90000, P, ["auth.py"])
+    help_ev += lep("S12", T + 90100, P, [f"m{i:03}.py" for i in range(300)], agent="A12", tool="Read")      # a helper whose files were cut
     nostamp = lep("S8", 0, P, ["auth.py"])                                      # an episode with no time: no card can belong to it
     del nostamp[0]["timestamp"]
     main_ev += nostamp
@@ -1720,6 +1732,13 @@ def selftest() -> int:
     for label, row in (("a session id of 200 characters", card("S" * 200, 5, ["a.py"])), ("a helper id of 200 characters", card("S", 5, ["a.py"], agent="a" * 200))):
         bad += [f"ledger_card refused {label}"] * (ledger_card(row) is None)
     bad += ["ledger_card took an empty session id"] * (ledger_card(card("", 5, ["a.py"])) is not None)     # (read_ledger's own bound; apply_ledger never matches one)
+    case("a card naming one file 3 times is damage, skipped", [card("S1", T + 10000, ["billing.py"] * 3)], {}, (0, 0, 0, 0))
+    bad += ["ledger_card took a line naming a file twice"] * (ledger_card(card("S", 5, ["a.py", "b.py", "a.py"])) is not None)
+    bad += ["ledger_card refused two different names"] * (ledger_card(card("S", 5, ["a.py", "b.py"])) is None)
+    case("a card on an episode that read 300 files then edited the named file: unknown, not a miss", [card("S10", T + 80000, ["cutme.py"])], {}, (0, 0, 0, 0))
+    case("the same with 250 files first: the edit was read, a hit", [card("S11", T + 81000, ["cutme.py"])], {}, (1, 1, 0, 0))
+    case("a card whose helper's files were cut, the file not touched: not counted", [card("S12", T + 90000, ["cutme.py"])], {}, (0, 0, 0, 0))
+    case("a card on a cut episode whose named file WAS read is still a hit", [card("S10", T + 80000, ["m000.py"])], {}, (1, 1, 0, 0))
     zeb = [card("S4", T + 53000 + 1000 * j, ["aaa_decoy.py"]) for j in range(5)]
     case("2 misses take 2 off a link of 3", zeb[:2], cut("aaa_decoy.py", 2, ["zebra"]), (2, 0, 2, 2))
     got, table, said = ran(*zeb[:2])

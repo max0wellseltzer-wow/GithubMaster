@@ -225,7 +225,7 @@ def compile_table(top: Path, dest: Path = HERE) -> bool:
     path, text = dest / TAB, table_text(top)
     try:
         if text is None:
-            TABLE_SAID[0] = unfit(top) or unsure(top) or "its reflexes.json has a row whose fate hangs on more than that file's bytes"
+            TABLE_SAID[0] = unfit(top) or unsure(top) or NO_TABLE
             path.unlink(missing_ok=True)
             return False
         data = text.encode("utf-8")        # compared as bytes, and no more of the old file read than the new one holds:
@@ -244,6 +244,7 @@ def compile_table(top: Path, dest: Path = HERE) -> bool:
     return True
 
 
+NO_TABLE = "its reflexes.json has a row whose fate hangs on more than that file's bytes"
 TABLE_SAID = [""]                  # why the last compile_table() gave False
 BUILD_SAID = [""]                  # why the last build() gave None: a failed build must not look like "no rustc here"
 
@@ -1145,6 +1146,24 @@ def _wiring(base: Path) -> list:
     w = _repo(base / "w")
     mod.install(w)
     mod.install(w)                                       # twice: nothing may be added twice
+    import importlib.util                                # the other way round: route.reflex over this piece is refused whole
+    spec = importlib.util.spec_from_file_location("route_reflex_install", Path(reflex.__file__).resolve().parent / "install.py")
+    other = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(other)
+    for label, line in (("this piece's line", None), ("a wrapper named lace-nerve-guard.sh", 'sh "$CLAUDE_PROJECT_DIR/tools/lace-nerve-guard.sh"')):
+        if line:
+            (w / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": line}]}]}}), encoding="utf-8")
+        held = (w / ".claude" / "settings.json").read_bytes()
+        try:
+            other.install(w)
+            heard = "installed"
+        except SystemExit as stop:
+            heard = str(stop)
+        same = (w / ".claude" / "settings.json").read_bytes() == held
+        bad += [f"route.reflex installed over {label}: {heard[:60]!r}, settings unchanged {same}"] * (
+            (heard.startswith("REFUSED") and "route.nerve" in heard and same) != (line is None))
+    (w / ".claude" / "settings.json").unlink()
+    mod.install(w)
     settings = json.loads((w / ".claude" / "settings.json").read_text(encoding="utf-8"))
     groups = settings.get("hooks", {}).get("UserPromptSubmit", [])
     bad += [f"wired {len(groups)} UserPromptSubmit groups, wanted 1 running the one line"] * (
@@ -1392,6 +1411,19 @@ def _wiring(base: Path) -> list:
     bad += [f"install built the program where git names no folder (every prompt would be handed off): {made}, said {said!r}"] * (
         made is not None or not said or (not unfit(bare) and "no folder of its own" not in said)      # (unfit speaks first where both do)
         or any(x.name.startswith("lace-nerve") for x in (bare / ".claude" / "hooks").iterdir()))
+    rows = _repo(base / "rows")                  # a table that can never be compiled: nothing built, and the line says why
+    (rows / ".claude").mkdir(exist_ok=True)
+    (rows / reflex.TABLE).write_text(json.dumps(reflex.DEFAULT + [{"say": ["files"], "run": ["ls", "-l"]}]), encoding="utf-8")
+    made = mod.install(rows)
+    said = sys.modules.get("nerve", sys.modules[__name__]).BUILD_SAID[0]
+    bad += [f"install built the program over a table with an ls row (no table can exist, every prompt handed off): {made}, said {said!r}"] * (
+        made is not None or (not unfit(rows) and said != NO_TABLE) or any(x.name.startswith("lace-nerve") for x in (rows / ".claude" / "hooks").iterdir()))
+    (rows / reflex.TABLE).write_text(json.dumps(reflex.DEFAULT), encoding="utf-8")
+    made = mod.install(rows)                     # the row taken out and installed again: built wherever a plain checkout is
+    plain_built = mod.install(_repo(base / "rows-plain"))
+    bad += [f"install after the ls row was taken out built {made}, and {plain_built} in a plain checkout: {sys.modules.get('nerve', sys.modules[__name__]).BUILD_SAID[0]!r}"] * (
+        (made is None) != (plain_built is None))
+    bad += ["install after the ls row was taken out built the program with no table"] * (made is not None and not (rows / ".claude" / "hooks" / TAB).is_file())
     config = sure / ".git" / "config"
     was = config.read_bytes()
     for label, change in (("core.worktree", lambda: kit.git(sure, "config", "core.worktree", str(sure / "inner"))),

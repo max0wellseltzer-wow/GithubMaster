@@ -59,7 +59,10 @@ and its ledger on a made-up table, not that a card helps.
 Not proven here, said so: git runs through hookkit.git (every GIT_* variable dropped, 60 s limit), not a boxed child with its own
 process group and a bounded output (the git calls are `rev-parse` with fixed arguments). The table is not carried with a sum
 of its own bytes: a table cut short still parses and says less, so this hook says less (silence is its default), and the
-next `learn` rebuilds it whole. The 64 MB table bound is the synapse's own number and is not tested here by its number.
+next `learn` rebuilds it whole.
+The table's own bound here. The hook parses the whole table on every prompt, and synapse.MAX_STORE (64 MB) is far too
+loose for that: measured 2026-12-04, a valid 46 MB table took 4.5 s per prompt and a 2 MB one 0.19 s, while a table learned from
+109 transcripts is 375 KB. So MAX_TABLE = 4,194,304 bytes: a bigger table is silence (tested at 4,194,304 and 4,194,305).
 Where `learn` is run in another worktree it does not see this one's ledger. Only Linux was run.
 Standard library only (checkup's `stdlib` check): it runs as `python -S`. The helpers: loadout/kits/hookkit.py.
 """
@@ -92,6 +95,7 @@ MAX_PROMPT = 4000            # characters of the prompt that are read
 CARD_MAX = 600               # characters of a card
 ASK = 6                      # targets asked of the table: 3 files, with room for the `$ ` command targets (skipped) and the names this hook refuses
 MAX_CWD = 4000               # characters of the event's folder: a longer one is no place (no system holds a path past 4,096)
+MAX_TABLE = 4_194_304         # bytes of the table that are read; a bigger one is silence (see the module docstring)
 MAX_COMMONDIR = 4096         # bytes of the git folder's `commondir` file that are read
 NAME = re.compile(r"[A-Za-z0-9_@%+=,./-]{1,300}")                        # a file name that may be written into a card (fullmatch)
 START = "[lace] Sessions here that began like this prompt used: "
@@ -149,10 +153,10 @@ def common_of(home: Path) -> Path:
 
 
 def table_of(path: Path):
-    """index.synapse's table, or None: not a regular file of its own (a link, a folder, a pipe), over its bound, or not a table
+    """index.synapse's table, or None: not a regular file of its own (a link, a folder, a pipe), over MAX_TABLE bytes, or not a table
     its loader takes. The loader exits with a message on damage: that is silence here. (A name no system holds fails the open.)"""
     table = None
-    if kit.state_bytes(path, synapse.MAX_STORE) is not None:
+    if kit.state_bytes(path, MAX_TABLE) is not None:
         try:
             table = synapse.load(path)
         except SystemExit:
@@ -176,6 +180,18 @@ def log_card(home: Path, sid: str, agent: str, names: list, size: int, now: floa
         return False
     kit.put(path, data)
     return True
+
+
+def taken(top, ev: dict) -> bool:
+    """Whether route.reflex, where its hook file stands beside this one, answers this prompt itself. The model never
+    sees such a prompt: a card for it would be logged as shown and `learn` could count it against the next prompt
+    (attack round 9). Asked only when there is a card to give (reading reflex.py costs 24 ms), by the reflex's own
+    reader and rule, never a copy of them; where anything fails the card is given."""
+    try:
+        import reflex
+        return reflex.answers(reflex.load_table(top)[0], kit.prompt(ev)) is not None
+    except Exception:           # noqa: BLE001 - no reflex here, or another file of that name: this hook goes on alone
+        return False
 
 
 def focus(ev: dict, now: float):
@@ -206,7 +222,7 @@ def focus(ev: dict, now: float):
         if not target.startswith("$ ") and len(files) < synapse.MAX_NAMED and inside(real_top, top, target):      # a `$ ` target is a command: none is named
             files.append((target, *edits(table, target)))
     made = fit(files, table.n)
-    if made is None or not log_card(home, sid, agent, [f[0] for f in files[:made[1]]], len(made[0].encode("utf-8")), now):
+    if made is None or taken(top, ev) or not log_card(home, sid, agent, [f[0] for f in files[:made[1]]], len(made[0].encode("utf-8")), now):
         return None
     return kit.context(event, made[0])
 
@@ -284,6 +300,9 @@ def selftest() -> int:
                          ("an empty session id", ev("fix the invoice total", session_id=""))):
         bad += [f"{label} was answered"] * (focus(event, NOW) is not None)
     bad += ["a session id of 200 characters was refused"] * (focus(ev("fix the invoice total", session_id="s" * 200), NOW) is None)
+    before = lines()      # 200 characters outside the basic plane: json.dumps writes 12 bytes each, a line over 2,048 bytes that ledger_card refuses
+    answer = focus(ev("fix the invoice total", session_id="\U0001F600" * 200), NOW)
+    bad += [f"a session id of 200 characters that make a ledger line over 2,048 bytes gave {answer!r} or a line"] * (answer is not None or lines() != before)
 
     # 3. subagents: the same card from the event's own prompt, counted against the agent
     agent_card = focus(ev("fix the invoice total", "SubagentStart", agent_id="A1"), NOW + 1)
@@ -431,7 +450,10 @@ def selftest() -> int:
         bad += [f"plain_name({name[:20]!r}) was {not ok}, wanted {ok}"] * (plain_name(name) != ok)
     odd = {"good.py": "x\n", "a b.py": "x\n", "naïve.py": "x\n", "x(1).py": "x\n", "C:x.py": "x\n", "back\\slash.py": "x\n"}
     for name, body in odd.items():
-        (top / name).write_text(body, encoding="utf-8")
+        try:
+            (top / name).write_text(body, encoding="utf-8")
+        except OSError:                              # a name this system cannot hold (on Windows a backslash is a folder that is not there):
+            notrun.append(f"a file named {name!r}")  # the name is refused as TEXT either way, which is what the case is about
     stranger = away / "stranger.py"
     stranger.write_text("outside\n", encoding="utf-8")
     try:
@@ -472,9 +494,14 @@ def selftest() -> int:
     card = said(focus(ev("oddcommand please"), NOW))
     bad += [f"a file whose numbers do not fit was given its bracket: {card!r}"] * (card != START + "billing.py. Learned from 10 past episodes; it is a pointer, not a rule.")
 
+    table["seen"]["billing.py"], table["tw"]["billing.py"] = 3, 1        # seen 3, weight 1: synapse.load takes it, learn never writes it
+    store.write_text(json.dumps(table), encoding="utf-8")
+    card = said(focus(ev("oddcommand please"), NOW))
+    bad += [f"a file seen 3 times with weight 1 was given a bracket: {card!r}"] * (card != START + "billing.py. Learned from 10 past episodes; it is a pointer, not a rule.")
+
     # 7b. the numbers behind the card: edits() on the table's own numbers; a command is not named; how many targets are asked for
     from types import SimpleNamespace as Table
-    for seen, weight, got in ((1, 1, (0, 1)), (1, 3, (1, 1)), (6, 16, (5, 6)), (3, 9, (3, 3)), (3, 3, (0, 3)), (0, 0, (None, None)), (3, 2, (None, None)), (3, 4, (None, None)),
+    for seen, weight, got in ((1, 1, (0, 1)), (1, 3, (1, 1)), (6, 16, (5, 6)), (3, 9, (3, 3)), (3, 3, (0, 3)), (0, 0, (None, None)), (3, 2, (None, None)), (3, 1, (None, None)), (3, 4, (None, None)),
                               (3, 11, (None, None)), (3.0, 9, (None, None)), (3, 9.0, (None, None)), (True, 3, (None, None)), (3, True, (None, None)), (3, 12, (None, None))):
         bad += [f"edits(seen {seen!r}, weight {weight!r}) was {edits(Table(seen={'f': seen}, tw={'f': weight}), 'f')}, wanted {got}"] * (edits(Table(seen={"f": seen}, tw={"f": weight}), "f") != got)
     bad += ["edits() of a file the table does not know"] * (edits(Table(seen={}, tw={}), "f") != (None, None))
@@ -563,8 +590,28 @@ def selftest() -> int:
             card = said(focus(ev("longnames please"), NOW))
             bad += [f"two names making {600 + extra} characters: the card is {len(card)} long and names {'both' if second in card else 'one'}"] * (
                 len(card) > 600 or (second in card) != both or first not in card or (both and len(card) != 600))
+        one, two = deep("c", 277), deep("d", 277)       # 277 characters each: one fits a card of 600, two do not
+        for name in (one, two):
+            (top / name).parent.mkdir(parents=True, exist_ok=True)
+            (top / name).write_text("x\n", encoding="utf-8")
+        learn([("twolong please", {one: 3, two: 3})] * 4 + noise)
+        ledger.unlink(missing_ok=True)
+        card, got = said(focus(ev("twolong please"), NOW)), lines()
+        named = [name for name in (one, two) if name in card]
+        bad += [f"two names of 277 characters: the card names {len(named)}, its ledger line is {got!r}, wanted 1 name in both"] * (
+            len(named) != 1 or len(got) != 1 or synapse.ledger_card(got[0]) is None or list(synapse.ledger_card(got[0])[3]) != named)
     except OSError:
         notrun.append("a card at exactly 600 characters (this system would not make a path of 300 characters)")
+
+    # 8b. the table's own bound: a valid table padded with spaces to exactly MAX_TABLE bytes gives the card, one byte more is silence
+    learn(rows)
+    exact_table = store.read_bytes()
+    for size, takes in ((4_194_304, True), (4_194_305, False)):
+        store.write_bytes(exact_table + b" " * (size - len(exact_table)))
+        ledger.unlink(missing_ok=True)
+        answer = focus(ev("fix the invoice total"), NOW)
+        bad += [f"a valid table of {size:,} bytes: the answer was {answer!r}"] * ((said(answer) != want) == takes)
+        bad += [f"a table of {size:,} bytes: the ledger holds {len(lines())} lines, wanted {int(takes)}"] * (len(lines()) != int(takes))
 
     # 9. a linked worktree finds the main repo's table; its ledger is its own
     learn(rows)
@@ -588,6 +635,30 @@ def selftest() -> int:
     began = time.perf_counter()
     plain_name("a/" * 10000)
     bad += ["plain_name is slow on a long run"] * (time.perf_counter() - began > 1.0)
+    # route.reflex beside this hook: a prompt its table answers by code gets no card and no ledger line
+    learn([("what changed", {"billing.py": 3}), ("what changed in billing", {"billing.py": 3})] * 3 + noise)
+    clear(ledger)
+    bad += ["with no reflex beside it, 'what changed' got no card"] * ("billing.py" not in said(focus(ev("what changed"), NOW)) or len(lines()) != 1)
+    beside = HERE.parent / "route.reflex"
+    if (beside / "reflex.py").is_file():
+        sys.path.append(str(beside))
+        try:
+            import reflex                                    # the shipped table, as its installer writes it
+            (top / ".claude").mkdir(exist_ok=True)
+            (top / ".claude" / "reflexes.json").write_text(json.dumps(reflex.DEFAULT), encoding="utf-8")
+            clear(ledger)
+            for prompt, card in (("what changed", False), ("  What   CHANGED ", False), ("claude: what changed", True), ("what changed in billing", True)):
+                got = "billing.py" in said(focus(ev(prompt), NOW))
+                bad += [f"with route.reflex beside it, {prompt!r}: the card was {'given' if got else 'kept back'}"] * (got != card)
+            bad += [f"the ledger holds {len(lines())} lines for 2 cards given and 2 kept back"] * (len(lines()) != 2)
+            (top / ".claude" / "reflexes.json").write_text("[]", encoding="utf-8")      # the owner emptied the table: nothing is answered
+            bad += ["with an empty reflex table, 'what changed' got no card"] * ("billing.py" not in said(focus(ev("what changed"), NOW)))
+            (top / ".claude" / "reflexes.json").unlink()
+        finally:
+            sys.path.remove(str(beside))
+            sys.modules.pop("reflex", None)
+    else:
+        notrun.append("route.reflex beside this hook (its piece is not next to this one)")
     for item in notrun:
         print(f"route.focus: NOT RUN here: {item}", file=sys.stderr)
     return kit.report("route.focus", bad)
