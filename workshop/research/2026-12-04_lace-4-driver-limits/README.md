@@ -61,10 +61,37 @@ code instead of fixing the JSON. So `drive.py` also records which files each fix
 - **Lean is the robust winner:** 12 of 12 right, at 0.47 to 0.58 of the agentic cost, with nothing to guess about
   the task's shape. It made about as many calls as agentic, or fewer (more on fx-datafile: 8 vs 6), so its saving is
   the start load, as in lace-3.
-- [IMAGINED] A practical order would be: if a failing test exists and its imports reach the cause, the driver; else
-  a lean session. Nothing here tells in advance whether the imports reach the cause. The "wide" arm (below) tests the
-  obvious fix for small projects: send everything.
+- Nothing here tells in advance whether a test's imports reach the cause. The "wide" arm (below) tests the obvious
+  fix for a small project: send everything.
+
+## Send the whole project instead (`rows-wide.jsonl`), and a bigger model (`rows-sonnet.jsonl`)
+
+**wide** = the driver, but it sends every non-test text file (here 4 to 14 KB, data files included) in place of the
+files the tests import.
+
+| fixture | haiku wide: right | mean $ | sonnet driver: right | mean $ | sonnet wide: right | mean $ |
+|---|---|---|---|---|---|---|
+| fx-datafile | 2/3 | 0.0019 | 0/1 (+1 timeout) | 0.0195 | 2/2 | 0.0156 |
+| fx-deep | 3/3 | 0.0013 | 0/2 | 0.0203 | 2/2 | 0.0153 |
+| fx-registry | 3/3 | 0.0008 | 0/2 | 0.0148 | 2/2 | 0.0173 |
+| fx-twostage | 3/3 | 0.0029 | 2/2 | 0.0326 | 2/2 | 0.0540 |
+
+Every right answer fixed the reference's files. The wrong ones changed nothing, except one sonnet driver run that
+edited `ledger/totals.py` and still failed. No workaround passed.
+
+- **Sending the whole small project fixes the blind spot:** haiku wide was right 11 of 12. It was cheaper than the
+  lean session on every fixture: $0.0008 to $0.0029, against lean's $0.0020 to $0.0033. Its one miss (fx-datafile)
+  changed nothing.
+- **A bigger model cannot see what it is not sent:** sonnet with the import-only driver was right 0 of 5 where the
+  cause was out of view, the same as haiku. Given everything, sonnet was right 8 of 8, at 8 to 22 times haiku wide's
+  price. That is dearer than a lean haiku session on every fixture.
+- **What this means:** what the driver is sent matters more than which model reads it. For a project small enough
+  to send whole, the single call beats every session arm on cost at about the same correctness. For a project too
+  big to send, the lean session is the safe default, and the import-following driver is a gamble that pays only if
+  it usually reaches the cause (see the break-even above).
+- [IMAGINED] The deciding number is project size. Somewhere above these 14 KB, a whole-project prompt costs more
+  than a lean session's searches. That threshold was not measured.
 
 ## Limits
 
-haiku, 3 reps, 4 small fixtures (4 to 14 KB of project). The break-even figures assume these fixtures' costs.
+haiku 3 reps (sonnet 2), 4 small fixtures (4 to 14 KB of project). The break-even figures assume these fixtures' costs.
