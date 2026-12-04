@@ -19,10 +19,17 @@ The one rule (nerve.rs has it line by line). The native program never answers a 
 nothing, ONLY when it has shown that reflex.reply would print nothing and change no file, or it runs
 `python -S -B nerve.py --hook` with the same bytes and passes the result through. Anything unusual is handed off:
 stdin that is not plain ASCII, JSON its strict reader refuses, a folder that is not the one its table was made for,
-a table older than .claude/reflexes.json, a table with a refused row, a prompt equal to a phrase, the idle-toll
-marker, a transcript whose last assistant row it cannot read exactly or that is idle and large.
+a .claude/reflexes.json that differs by one byte from the copy in its table, no table, a prompt equal to a phrase,
+the idle-toll marker, a transcript path pathlib would rewrite, a transcript whose last assistant row it cannot
+read exactly or that is idle and large.
 The table (lace-nerve.tab, beside the program, never tracked) is written here in Python, so the allowlist that
-decides which rows may fire stays in one place: reflex.py.
+decides which rows may fire stays in one place: reflex.py. No table is written (so every prompt is handed off)
+when a row's fate depends on more than the bytes of reflexes.json: a refused row, an ls or python row (their
+paths can change under them), a file over 64 KB, or a checkout whose git folder git cannot name.
+Three rules keep the proof small, each learned from an attacker's finding (2026-12-04) and each with its own test:
+the native reader accepts LESS than json.loads, never more (the selftest fuzzes that through a probe build of the
+same source); the reflex file is compared byte for byte; a path is used only when pathlib would not rewrite it.
+Not defended: someone who can write in .claude/hooks/ or in the git folder. They can replace the hook itself.
 
 What a workspace gets: nerve.py, reflex.py (from route.reflex) and hookkit.py in .claude/hooks/; the program
 .claude/hooks/lace-nerve when rustc is on PATH (a `.claude/hooks/lace-nerve*` line in .gitignore keeps it and its
@@ -63,38 +70,51 @@ LINE = ('N="$CLAUDE_PROJECT_DIR/.claude/hooks/lace-nerve"; if [ -x "$N" ]; then 
 
 # ---------------------------------------------------------------- the table the native program reads
 
+MAX_REFLEX_FILE = 64 * 1024        # nerve.rs MAX_REFLEX_FILE
+
+
 def table_text(top: Path) -> str | None:
-    """The table for the checkout `top`, or None when one cannot be written safely (the reflex file changed while it
-    was read, or a path holds a tab or a line break)."""
+    """The table for the checkout `top`, or None when silence could not be proven from it: see the docstring's list."""
     source = top / reflex.TABLE
 
-    def stat() -> str:
+    def read():
         try:
-            st = source.stat()
-            return f"{st.st_size}\t{st.st_mtime_ns}"
+            return source.read_bytes()
         except OSError:
-            return "absent"
-    before = stat()
+            return None
+    before = read()
     good, refused = reflex.load_table(top)
-    marker = kit.home(top) / reflex.MARKER
-    if stat() != before or any(c in str(p) for p in (top, marker) for c in "\t\n\r"):
+    home, fallback = kit.home(top), top / ".claude"
+    markers = [home / reflex.MARKER, fallback / reflex.MARKER]
+    if read() != before or refused or home == fallback or (before is not None and len(before) > MAX_REFLEX_FILE):
+        return None                # changed while read; a refusal is a stderr line on every prompt; git cannot name its folder
+    if any(row["run"][0] != "git" for row in good):
+        return None                # an ls or python row is judged against files that can change without this file changing
+    if any(c in str(x) for x in (top, *markers) for c in "\t\n\r") or str(Path(str(top))) != str(top):
         return None
-    phrases = sorted({p for row in good for p in row["say"] if p and p.isascii()})     # an ASCII prompt never equals another
-    return "\n".join(["lace-nerve 1", f"top\t{top}", f"marker\t{marker}", f"table\t{before}", f"refused\t{len(refused)}"]
-                     + [f"phrase\t{p}" for p in phrases]) + "\n"
+    phrases = sorted({x for row in good for x in row["say"] if x and x.isascii()})     # an ASCII prompt never equals another
+    return "\n".join(["lace-nerve 2", f"top\t{top}"] + [f"marker\t{m}" for m in dict.fromkeys(markers)]
+                     + ["table\tabsent" if before is None else f"table\thex\t{before.hex()}"] + [f"phrase\t{x}" for x in phrases]) + "\n"
 
 
 def compile_table(top: Path, dest: Path = HERE) -> bool:
-    """Write dest/lace-nerve.tab for `top` when it differs from what is there. False: no table (the program hands off)."""
+    """Write dest/lace-nerve.tab for `top` when it differs from what is there. False: no table (the program hands off).
+    Written to a new file with a random name and moved into place: never through a link someone left there."""
+    import tempfile
     path, text = dest / TAB, table_text(top)
     try:
         if text is None:
             path.unlink(missing_ok=True)
             return False
-        if not path.is_file() or path.read_text(encoding="utf-8") != text:
-            tmp = dest / "lace-nerve.tmp"
-            tmp.write_text(text, encoding="utf-8", newline="\n")
-            tmp.replace(path)
+        if path.is_symlink() or not path.is_file() or path.read_text(encoding="utf-8") != text:
+            handle, name = tempfile.mkstemp(dir=dest, prefix="lace-nerve-", suffix=".tmp")
+            try:
+                with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as out:
+                    out.write(text)
+                os.replace(name, path)
+            except OSError:
+                Path(name).unlink(missing_ok=True)
+                raise
     except OSError:
         return False
     return True
@@ -212,13 +232,24 @@ def _transcripts(folder: Path) -> dict:
         "empty": b"",
         "old_outside_tail": dump([row(120, big)]) + dump([row(1, None, role="user", pad="p" * 1000)] * 300),
         "old_inside_tail": dump([row(1, None, role="user", pad="p" * 1000)] * 300) + dump([row(120, big)]),
+        # a newest row Python cannot read (a whole number past its 4300-digit limit; a raw control byte) over an idle one
+        "bignum_newest": dump([row(120, big)]) + dump([{**row(1, small), "n": 7}]).replace(b'"n": 7', b'"n": ' + b"9" * 5000),
+        "bignum_301": dump([row(120, big)]) + dump([{**row(1, small), "n": 7}]).replace(b'"n": 7', b'"n": ' + b"9" * 301),
+        "control_newest": dump([row(120, big)]) + dump([{**row(1, small), "n": "a-b"}]).replace(b"a-b", b"a\x01b"),
+        "noise_then_idle": dump([row(120, big)]) + b"plain noise, not a row\n\n{\n",
+        # the newest row IS idle and large, and only Python can read it (301 digits; a lone surrogate): never skip to the older, fresh one
+        "idle_only_python_reads": dump([row(1, small)]) + dump([{**row(120, big), "n": 7}]).replace(b'"n": 7', b'"n": ' + b"9" * 301),
+        "idle_lone_surrogate": dump([row(1, small)]) + dump([{**row(120, big), "n": "a-b"}]).replace(b"a-b", b"\\ud800"),
     }
     paths = {}
     for name, data in made.items():
         (folder / f"{name}.jsonl").write_bytes(data)
         paths[name] = str(folder / f"{name}.jsonl")
     (folder / "a_folder").mkdir()
-    paths.update(a_folder=str(folder / "a_folder"), missing=str(folder / "missing.jsonl"), slash=paths["idle_big"] + "/", none="")
+    paths.update(a_folder=str(folder / "a_folder"), missing=str(folder / "missing.jsonl"), slash=paths["idle_big"] + "/", none="",
+                 slash_dot=paths["idle_big"] + "/.", dot_inside=str(folder) + "/./idle_big.jsonl",
+                 double_slash=str(folder) + "//idle_big.jsonl", dot_dot=str(folder / "a_folder") + "/../idle_big.jsonl",
+                 relative="idle_big.jsonl", backslash=paths["idle_big"] + "\\")
     if hasattr(os, "mkfifo"):
         os.mkfifo(folder / "pipe.jsonl")
         paths["pipe"] = str(folder / "pipe.jsonl")
@@ -283,7 +314,9 @@ def _events(count: int, paths: dict, phrases: list) -> list:
         for n, wrap in enumerate(WRAPS):
             out.append((f"{phrase!r} wrap {n}", event(wrap(phrase), "fresh_big", raw_utf8=n % 2 == 1)))
     for name in names:                                   # each toll state: once plain, once again (the marker), once as a phrase
-        out += [(f"toll {name}", event("fix the parser", name)), (f"toll {name} again", event("fix the parser", name)),
+        # a fresh prompt first clears the last state's marker, so the native program itself has to judge this state
+        out += [(f"toll {name}: a fresh prompt before it", event("fix the parser", "fresh_big")),
+                (f"toll {name}", event("fix the parser", name)), (f"toll {name} again", event("fix the parser", name)),
                 (f"toll {name} phrase", event("status", name)), (f"toll {name} escape", event("claude: go on", name))]
     out += [(f"odd {n}", raw) for n, raw in enumerate(ODD)]
     while len(out) < count:
@@ -360,6 +393,60 @@ def _differential(base: Path, count: int, note: list) -> list:
     changes[len(events) - 1] = ("a slash phrase", json.dumps(table))
     for prompt in ("/where", " /where?", "/WHERE please", "/elsewhere", "claude: /where"):   # a phrase wins over "a slash command is never tolled"
         events.append((f"slash phrase: {prompt!r}", json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": "{TOP}", "prompt": prompt, "transcript_path": paths["fresh_big"]})))
+    plain = lambda prompt, **more: json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": "{TOP}", "prompt": prompt, **more})  # noqa: E731
+
+    def step(label, prompt, change=None, **more):
+        events.append((label, plain(prompt, **more)))
+        if change is not None:
+            changes[len(events) - 1] = (label, change)
+    # rows whose fate hangs on files: the paths change, reflexes.json does not (an attacker's finding)
+    hangs = reflex.DEFAULT + [{"say": ["lsdocs"], "run": ["ls", "docs"]}, {"say": ["selfcheck"], "run": ["python", "-B", "tools/check.py", "--selftest"]}]
+
+    def make_docs(tops):
+        for top in tops:
+            (top / "docs").mkdir(exist_ok=True)
+            (top / reflex.TABLE).write_text(json.dumps(hangs), encoding="utf-8")
+
+    def break_paths(tops):
+        for top in tops:
+            (top / "docs").rmdir()
+            if hasattr(os, "symlink"):
+                os.symlink(base, top / "docs")           # now it points out of the checkout: the row is refused
+            (top / "tools" / "check.py").unlink()
+    step("rows that hang on files", "fix the parser", make_docs)
+    step("rows that hang on files: a phrase", "lsdocs")
+    step("their paths changed under them", "hello there", break_paths)
+    step("their paths changed: a phrase", "selfcheck")
+    step("their paths changed: an ordinary prompt", "fix the parser")
+
+    # an edit of the same size with the file's time put back (cp -p, rsync -t do this)
+    def same_size(tops):
+        for top in tops:
+            was = (top / reflex.TABLE).stat()
+            (top / reflex.TABLE).write_text(json.dumps(table).replace('"ping"', '"pong"'), encoding="utf-8")
+            os.utime(top / reflex.TABLE, ns=(was.st_atime_ns, was.st_mtime_ns))
+    step("a table to edit in place", "fix the parser", json.dumps(table))
+    step("edited in place, same size, same time", "pong", same_size)
+    step("the old phrase after that edit", "ping")
+
+    # git cannot name its folder: hookkit.home falls back to .claude/, where a marker then lives
+    heads = {}
+
+    def hurt_git(tops):
+        for top in tops:
+            heads[top] = (top / ".git" / "HEAD").read_bytes()
+            (top / ".git" / "HEAD").write_bytes(b"garbage\n")
+            (top / ".claude" / reflex.MARKER).write_text("{}", encoding="utf-8")
+
+    def heal_git(tops):
+        for top in tops:
+            (top / ".git" / "HEAD").write_bytes(heads[top])
+            (top / ".claude" / reflex.MARKER).unlink(missing_ok=True)
+            (top / ".git" / reflex.MARKER).write_text("{}", encoding="utf-8")    # a marker where git's folder is, now that git answers
+    step("git damaged, a marker in the fallback place", "hi", hurt_git)
+    step("git damaged: again", "hi")
+    step("git healed", "fix the parser", heal_git)
+    step("git healed: again", "fix the parser")
     events.append(("the default table back", json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": "{TOP}", "prompt": "fix the parser"})))
     changes[len(events) - 1] = ("the default again", json.dumps(reflex.DEFAULT))
     for prompt in ("elsewhere", "fix the parser", "status"):
@@ -373,6 +460,8 @@ def _differential(base: Path, count: int, note: list) -> list:
             for top in (a, b):                           # not the third twin: its replay of the first events comes after this
                 (top / "tools").mkdir(exist_ok=True)
                 (top / "tools" / "check.py").write_text("print('checked')\n", encoding="utf-8")
+        elif n in changes and callable(changes[n][1]):
+            changes[n][1]((a, b))                        # not the third twin: its replay of the first events comes after this
         elif n in changes:
             what, body = changes[n]
             for top in (a, b, c):
@@ -414,6 +503,142 @@ def _differential(base: Path, count: int, note: list) -> list:
     return [f"{len(bad)} of {len(events)} events differ; first: {first}"] if bad else []
 
 
+def _grammar(base: Path, note: list) -> list:
+    """Rule 1, tested directly: a probe build of nerve.rs answers one question per line (its JSON reader, squash,
+    its timestamp reader, its path test) and every answer it GIVES must be Python's. What it declines is not judged
+    here, except that the plain, well-formed lines must be read (a reader that refuses everything would pass)."""
+    import datetime
+    import random
+    rustc, probe = shutil.which("rustc"), base / ("lace-probe" + Path(PROGRAM).suffix)
+    done = subprocess.run([rustc, "-O", "--cfg", "lace_probe", "-o", str(probe), str(HERE / "nerve.rs")], capture_output=True, text=True, timeout=600)
+    if done.returncode != 0:
+        return [f"the probe build failed: {done.stderr[-300:]}"]
+    rng, bad = random.Random(11), []
+
+    def ask(kind: str, payloads: list) -> list:
+        sent = b"".join(kind.encode() + x.replace(b"\n", b" ") + b"\n" for x in payloads)
+        got = subprocess.run([str(probe)], input=sent, capture_output=True, timeout=300).stdout.decode("utf-8", "replace").split("\n")
+        return got[:len(payloads)] if len(got) >= len(payloads) else got + ["?"] * (len(payloads) - len(got))
+
+    def canon(v):
+        if isinstance(v, dict):
+            return {k: canon(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return []
+        if isinstance(v, bool) or v is None or isinstance(v, str):
+            return (type(v).__name__, v)
+        return (type(v).__name__, repr(v))
+
+    # --- the JSON reader
+    seeds = [json.dumps(x, ensure_ascii=n % 2 == 0).encode("utf-8") for n, x in enumerate([
+        {"type": "assistant", "timestamp": "2026-12-04T05:00:00.123Z", "isSidechain": False,
+         "message": {"role": "assistant", "content": [{"type": "text", "text": "ok \u00e9 \U0001f600 \"q\" \\ /"}],
+                     "usage": {"input_tokens": 12, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 200000}}},
+        {"hook_event_name": "UserPromptSubmit", "cwd": "/home/u/repo", "prompt": "status?\t please", "transcript_path": "/t/a.jsonl"},
+        {"a": [1, 2.5, -3, 1e5, 1.5E-3, True, None, {"b": {"c": [[], {}]}}], "s": "tab\there\nnewline\u2028x", "z": 0, "n": -0.0},
+        "a plain string", 12345678901234567890, -1.25, [], {}, None, True])]
+    seeds += [b'{"k": 1, "k": 2, "j": {"k": "x", "k": "y"}}', b' \t{"a" : 1 } \r', b'{"a":"\\ud83d\\ude00 \\u00e9 \\u0041 \\/ \\b\\f\\n\\r\\t"}']
+    floor = ask("J", seeds)
+    bad += [f"the native reader refused a plain line: {seeds[n][:60]!r}" for n, got in enumerate(floor) if got in ("-", "?")][:3]
+    odd = [b"NaN", b"Infinity", b"-Infinity", b"01", b"-", b"1.", b".5", b"+1", b"1e", b"1e+", b"0x10", b"1_0", b"-0", b"-0.0e-0",
+           b"1" * 299, b"1" * 300, b"1" * 301, b"9" * 4300, b"9" * 4301, b"9" * 5000, b"1." + b"0" * 5000, b"1e" + b"9" * 400,
+           b"[" * 60 + b"]" * 60, b"[" * 65 + b"]" * 65, b"[" * 70 + b"]" * 70, b"[" * 2000 + b"]" * 2000, b'{"a":' * 80 + b"1" + b"}" * 80,
+           b'"\\ud800"', b'"\\udc00"', b'"\\ud800\\udc00"', b'"\\ud800\\u0041"', b'"\\u12"', b'"\\x41"', b'"\xff"', b'"\xc3"', b'"\xed\xa0\x80"',
+           b'"\x01"', b'"\x1f"', b'"\x7f"', b'"\t"', b"\xef\xbb\xbf{}", b"{}\x0b", b"\x0c{}", b"\xc2\xa0{}", b"{} {}", b"{},", b"[1,]", b'{"a":1,}',
+           b"{'a': 1}", b"{a: 1}", b"tru", b"nul", b"True", b"None", b"", b" ", b"\x00", b'{"a"\x00:1}', b'"a\\\n"', b"/* c */ 1", b"1 // c"]
+    lines = seeds + odd
+    for seed in seeds[:6] + odd[:8]:
+        for _ in range(1500):
+            x = bytearray(seed)
+            for _ in range(rng.randint(1, 3)):
+                at, how = rng.randrange(len(x) + 1), rng.random()
+                if how < 0.3 and x:
+                    x[min(at, len(x) - 1)] = rng.choice(b'"\\{}[],:0123456789-+.eE tfn\x00\x01\x1f\x7f\x80\xff\xc3\xa9u')
+                elif how < 0.55:
+                    x[at:at] = bytes([rng.choice(b'"\\{}[],:0123456789-+.eE \t\rtfnu\x00\x0b\x80\xed\xa0')]) * rng.choice((1, 1, 1, 2, 400))
+                elif how < 0.75 and x:
+                    del x[min(at, len(x) - 1):min(at, len(x) - 1) + rng.randint(1, 4)]
+                elif how < 0.9:
+                    x[at:at] = x[rng.randrange(len(x) + 1):][:rng.randint(1, 12)]
+                else:
+                    del x[at:]
+            lines.append(bytes(x).replace(b"\n", b" "))
+    answers, read = ask("J", lines), 0
+    for line, got in zip(lines, answers):
+        if got == "-":
+            continue
+        read += 1
+        try:
+            want = json.loads(line.decode("utf-8"))
+        except (ValueError, RecursionError) as err:      # UnicodeDecodeError is a ValueError
+            bad.append(f"the native reader read a line Python refuses ({str(err)[:50]}): {line[:80]!r}")
+            continue
+        try:
+            same = canon(json.loads(got)) == canon(want)
+        except ValueError:
+            same = False
+        bad += [f"the native reader read {line[:80]!r} as {got[:80]!r}"] * (not same)
+    bad = bad[:5]
+    # --- squash, for ASCII text
+    alphabet = [chr(c) for c in range(128)] + [" ", " ", "\t", "?", ".", "!", ",", "please", " please", "status", "PLEASE", "/"]
+    texts = [w(x) for x in ("status", "what changed", "please", "", "a") for w in WRAPS if w(x).isascii()]
+    texts += ["".join(rng.choice(alphabet) for _ in range(rng.randint(0, 12))) for _ in range(6000)]
+    for text, got in zip(texts, ask("S", [json.dumps(t).encode() for t in texts])):
+        try:
+            same = json.loads(got) == reflex.squash(text)
+        except ValueError:
+            same = False
+        if not same:
+            bad.append(f"squash differs on {text!r}: native {got[:60]!r}, python {reflex.squash(text)!r}")
+            break
+    # --- the timestamp reader
+    stamps = ["2026-12-04T05:00:00Z", "2026-12-04T05:00:00.123Z", "2026-12-04T05:00:00.123456Z", "2026-12-04T05:00:00+00:00",
+              "2024-02-29T23:59:59Z", "1970-01-01T00:00:00Z", "9999-12-31T23:59:59.999999+00:00", "2000-02-29T12:00:00.500Z"]
+    floor = ask("T", [json.dumps(t).encode() for t in stamps])
+    bad += [f"the native clock refused the usual timestamp {t!r}" for t, got in zip(stamps, floor) if got in ("-", "?")][:2]
+    more = stamps + ["2023-02-29T00:00:00Z", "2026-13-01T00:00:00Z", "2026-12-04T24:00:00Z", "2026-12-04T05:00:60Z", "2026-12-04 05:00:00Z",
+                     "2026-12-04T05:00:00", "2026-12-04T05:00:00.1Z", "2026-12-04T05:00:00+01:00", "2026-12-04T05:00:00-00:00", "20261204T050000Z",
+                     "2026-12-04T05:00:00z", "0000-01-01T00:00:00Z", "1969-12-31T23:59:59Z", "2026-12-04T05:00:00.123+00:00Z"]
+    for seed in stamps:
+        for _ in range(400):
+            x = list(seed)
+            for _ in range(rng.randint(1, 2)):
+                at = rng.randrange(len(x))
+                x[at] = rng.choice("0123456789-:T.Z+ ")
+                if rng.random() < 0.2:
+                    x.insert(at, rng.choice("0123456789Z+:"))
+                if rng.random() < 0.1:
+                    del x[rng.randrange(len(x))]
+            more.append("".join(x))
+    for text, got in zip(more, ask("T", [json.dumps(t).encode() for t in more])):
+        if got == "-":
+            continue
+        try:
+            then = datetime.datetime.fromisoformat(text.replace("Z", "+00:00"))
+            then = then.replace(tzinfo=datetime.timezone.utc) if then.tzinfo is None else then
+            epoch = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc)
+            same = (then - epoch) // datetime.timedelta(seconds=1) == int(got)      # whole seconds, exact (no float)
+        except (ValueError, OverflowError):
+            same = False
+        if not same:
+            bad.append(f"the native clock read {text!r} as {got}; Python does not")
+            break
+    # --- the path test: 1 only where pathlib keeps the text as written
+    if os.name == "posix":
+        parts = ["a", ".", "..", "", "b.jsonl", " ", "x y", "...", ".hidden", "a\\b"]
+        paths = ["/a/b.jsonl", "a/b.jsonl", "/", "", ".", "/.", "a/.", "a//b", "a/", "/a/./b", "./a", "a/..", "//a"]
+        paths += [("/" if rng.random() < 0.5 else "") + "/".join(rng.choice(parts) for _ in range(rng.randint(1, 5))) for _ in range(3000)]
+        answers = ask("P", [json.dumps(x).encode() for x in paths])
+        bad += ["the native path test refuses the usual /a/b.jsonl"] * (answers[0] != "1")
+        for text, got in zip(paths, answers):
+            if got == "1" and str(Path(text)) != text:
+                bad.append(f"the native path test calls {text!r} plain; pathlib rewrites it to {str(Path(text))!r}")
+                break
+    note.append(f"reader: {len(lines)} damaged JSON lines, {read} read natively, each the same as Python's; "
+                f"{len(texts)} squashes, {len(more)} timestamps and 3,013 paths checked the same way")
+    return bad
+
+
 def _wiring(base: Path) -> list:
     """What install promises, native program or not."""
     bad, mod = [], _installer()
@@ -442,6 +667,25 @@ def _wiring(base: Path) -> list:
             out = {}
         bad += [f"the wired line, {label}, did not answer 'what changed': {done.stdout[:80]!r} {done.stderr[:200]!r}"] * (
             out.get("decision") != "block" or "untracked.txt" not in out.get("reason", ""))
+    built = mod.install(w)                               # the program is back (the loop above removed it)
+    if built:
+        hooks, quiet = w / ".claude" / "hooks", json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": str(w), "prompt": "fix the parser"})
+        run = lambda value: subprocess.run([str(built)], input=quiet, capture_output=True, text=True, cwd=str(w),  # noqa: E731
+                                           env={**env, "LACE_NERVE_TRACE": value}, timeout=120)
+        run("1")                                         # the first run hands off and writes the table
+        bad += [f"LACE_NERVE_TRACE=1 did not say silent: {run('1').stderr!r}"] * (run("1").stderr.strip() != "silent")
+        for value in ("0", "", "yes"):
+            bad += [f"LACE_NERVE_TRACE={value!r} wrote to stderr: {run(value).stderr!r}"] * (run(value).stderr != "")
+        if hasattr(os, "symlink") and os.name == "posix":
+            victim = base / "victim.txt"
+            victim.write_text("mine", encoding="utf-8")
+            os.symlink(victim, hooks / "lace-nerve.tmp")
+            (w / reflex.TABLE).write_text(json.dumps(reflex.DEFAULT) + "\n\n", encoding="utf-8")     # stale: the next run rewrites the table
+            run("1")
+            bad += ["the table was written through a planted link"] * (victim.read_text(encoding="utf-8") != "mine")
+            bad += ["the table was not rewritten after the reflex file changed"] * (run("1").stderr.strip() != "silent")
+            left = [x.name for x in hooks.iterdir() if x.name.endswith(".tmp") and x.name != "lace-nerve.tmp"]
+            bad += [f"a temporary file was left behind: {left}"] * bool(left)
     r = _repo(base / "r")                                # route.reflex's own hook is wired here: refuse before writing
     (r / ".claude").mkdir()
     (r / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"UserPromptSubmit": [{"hooks": [
@@ -500,7 +744,7 @@ def selftest(count: int = 330, only_differential: bool = False) -> int:
         else:
             bad = _differential(base, count, note)
             if not only_differential:
-                bad += _speed(base, note) + _wiring(base)
+                bad += _speed(base, note) + _wiring(base) + _grammar(base, note)
     finally:
         shutil.rmtree(base, ignore_errors=True)
     for line in note:

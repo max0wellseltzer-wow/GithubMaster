@@ -67,6 +67,21 @@ would spend tokens on (a prompt answered by a hook never reaches the model), and
 where past sessions like this one went, so it does not search. Each strand is one small proven piece. A cheap wrong
 answer is a loss, so a strand that cannot be shown to work is reported as such, never dressed up.`
 
+// Six families of defect that three rounds of attackers kept finding in the first strands (2026-12-04). Each round
+// found a new member of an old family, so builders are given the family's rule, and attackers hunt by family.
+const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an earlier strand; a strand that breaks one is broken):
+1. ALLOW, never ban. Decide what is safe by a list of what is ALLOWED (commands, options, shapes). A list of what is
+   dangerous always misses one more spelling (a shortened long option, a flag inside a cluster).
+2. Never write through a link. State files are written to a new file with a random name and moved into place, or
+   opened so that a link is refused. "Missing" means not there AND not a link that points nowhere.
+3. Every number, length and count that comes from a file or from stdin has a bound, checked before it is used.
+4. No loop may cost more than its input: no slicing a list inside a loop over it, no pattern that backtracks on a
+   long run. The selftest feeds 1 MB of each kind of input and must stay under a few seconds.
+5. Silence must be proven. Code that decides to do nothing instead of asking a slower, surer path may rely only on
+   bytes it reads again each time; anything else it trusts (a stored verdict, a file's size or time) is a defect.
+6. A selftest case must be able to fail. For every rule in the docstring, break that rule once in a copy and see the
+   selftest fail; a rule no case can fail is reported as untested, not as kept.`
+
 const CENSUS = {
   type: 'object',
   properties: {
@@ -310,6 +325,8 @@ for (let i = 0; i < toBuild.length; i++) {
 
 ${RULES}
 
+${LAWS}
+
 YOUR JOB (build ONE piece, ${s.piece}, and nothing else). The full specification is the "## Spec" section of
 ${DIR}/workshop/vaults/wayfinder/${MAP}/${s.ticket}.md: read it first, all of it; it names the make command, the piece
 to copy moves from, the behaviour, the storage, and what the selftest must prove. Then:
@@ -343,6 +360,9 @@ const provePrompt = (s, round) => `${INTENT}
 
 ${RULES}
 
+${LAWS}
+Hunt by these families first: for each law, look for the place in this piece where it could be broken and try it.
+
 YOUR JOB (try to BREAK one piece; you did not write it and you are not shown its author's notes). Round ${round}.
 The piece: ${s.piece}, in ${DIR}/loadout/${under(s.folder)}. What it promised: the "## Spec" section of
 ${DIR}/workshop/vaults/wayfinder/${MAP}/${s.ticket}.md. You only read and run; you change no file of the piece.
@@ -375,6 +395,10 @@ for (let fix = 0; fix < MAX_FIX; fix++) {
     await spawn(`${INTENT}
 
 ${RULES}
+
+${LAWS}
+Fix the FAMILY, not the one case: when a finding breaks a law, change the code so no member of that family can pass,
+and add the selftest case that would catch the next member.
 
 YOUR JOB (repair ONE piece, ${x.strand.piece}, in ${DIR}/loadout/${under(x.strand.folder)}). A separate agent attacked it and
 reported the findings below. They are claims: reproduce each one first with the command given; fix what reproduces;

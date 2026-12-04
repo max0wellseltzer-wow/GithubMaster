@@ -23,7 +23,7 @@ import settings_merge  # noqa: E402
 def install(repo: Path) -> None:
     settings_merge.kit(HERE, repo, "reflex.py", {"UserPromptSubmit": ""}, "--hook")
     table = Path(repo) / ".claude" / "reflexes.json"
-    if not table.exists():
+    if not (table.exists() or table.is_symlink()):          # a link that points nowhere is not "missing"
         sys.path.insert(0, str(HERE))
         import reflex                                  # the shipped default table lives beside the hook
         table.write_text(json.dumps(reflex.DEFAULT, indent=1) + "\n", encoding="utf-8")

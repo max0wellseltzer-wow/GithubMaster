@@ -43,7 +43,7 @@ def install(repo: Path):
     settings_merge.place(settings_merge.find_piece("route.reflex"), repo, "reflex.py")
     settings_merge.place(G / "kits", repo, "hookkit.py")
     table = repo / ".claude" / "reflexes.json"
-    if not table.exists():
+    if not (table.exists() or table.is_symlink()):          # a link that points nowhere is not "missing"
         table.write_text(json.dumps(nerve.reflex.DEFAULT, indent=1) + "\n", encoding="utf-8")
     settings_merge.ignore(repo, [nerve.IGNORE], by="route.nerve")
     built = nerve.build(repo / ".claude" / "hooks")
