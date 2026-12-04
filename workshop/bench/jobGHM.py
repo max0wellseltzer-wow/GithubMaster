@@ -5,6 +5,8 @@
     python <GithubMaster>/workshop/bench/jobGHM.py list
     python <GithubMaster>/workshop/bench/jobGHM.py new <name>       a job folder from the template (job.toml, check.py, ref/)
     python <GithubMaster>/workshop/bench/jobGHM.py from <transcript.jsonl> <name> [--first 12]   a job from a real session
+    python <GithubMaster>/workshop/bench/jobGHM.py sweep <arm name> '<arm as JSON>' [--only a,b] [--runs 3]
+                                                     one arm on every job (paused ones only with --only)
     python <GithubMaster>/workshop/bench/jobGHM.py proof <job>      the grader fails the untouched repo, passes ref/
     python <GithubMaster>/workshop/bench/jobGHM.py --selftest
 
@@ -67,8 +69,12 @@ import leanp  # noqa: E402
 ENV = {"GHM_HANDOFF_WAIT": "5"}        # idle_handoff's --wait would hold a headless run for 50 minutes
 
 
+EXTRA: dict = {}                       # arms given on the command line (sweep): added to every job's own
+
+
 def load(job: Path) -> dict:
     spec = tomllib.loads((job / "job.toml").read_text(encoding="utf-8"))
+    spec.setdefault("arms", {}).update(EXTRA)
     assert spec.get("messages") and spec.get("grader") and spec.get("arms"), f"{job}: needs messages, grader, arms"
     return spec
 
@@ -392,6 +398,20 @@ def verdict(pair: list, rs: list) -> str:
     return "SAVES" if all(p < 0 for p in pair) else "COSTS" if all(p > 0 for p in pair) else "OPEN"
 
 
+def sweep(name: str, arm: dict, jobs: list, runs: int = 3, width: int = 3, model: str = "haiku") -> str:
+    """One arm on many jobs (each against its own as-is): does a piece save on every kind of job, not just one?"""
+    EXTRA[name] = arm
+    lines = ["| job | right | median $ | v asis (paired) | verdict |", "|---|---|---|---|---|"]
+    saves = 0
+    for job in jobs:
+        with cf.ThreadPoolExecutor(width) as ex:
+            list(ex.map(lambda x: one(job, x[0], x[1], model), [(a, i) for i in range(runs) for a in ("asis", name)]))
+        row = next(r for r in score(job).splitlines() if r.startswith(f"| {name} |")).split(" | ")
+        lines.append(f"| {job.name} | {row[2]} | {row[3]} | {row[4]} | {row[8].rstrip(' |')} |")
+        saves += row[8].startswith("SAVES")
+    return "\n".join(lines + [f"{name}: SAVES on {saves} of {len(jobs)} jobs"])
+
+
 def score(job: Path, rows: Path | None = None) -> str:
     """A table: per arm the runs, how many passed, median cost (session + leanp), median minutes, what fired, and the
     median of paired differences against the first arm (run i against run i: they ran in the same round)."""
@@ -426,6 +446,9 @@ def selftest() -> int:
                                       'drop = ["Stop:check_gate"]\n[arms.lp]\nleanp = "edit"\n')
         spec = load(job)
         assert list(spec["arms"]) == ["asis", "nogate", "lp"]
+        EXTRA["sw"] = {"kits": ["k/k.x"]}
+        assert list(load(job)["arms"]) == ["asis", "nogate", "lp", "sw"], "sweep's arm is not added to the job's"
+        EXTRA.clear()
         c = command(spec["arms"]["asis"], t, "haiku")
         assert c[:3] == ["claude", "-p", "--input-format"] and "bypassPermissions" in c and "--settings" not in c
         c = command({"settings": {"x": 1}, "append": "r", "flags": ["--effort", "low"]}, t, "haiku")
@@ -503,6 +526,13 @@ def main(a: list) -> int:
     if a[:1] == ["from"] and len(a) in (3, 5):
         job = replay(Path(a[1]), a[2], int(dict(zip(a[3::2], a[4::2])).get("--first", 12)))
         print(f"made {job} from {a[1]}: read job.toml, cut what no longer fits, then proof and run")
+        return 0
+    if a[:1] == ["sweep"] and len(a) >= 3:
+        opts = dict(zip(a[3::2], a[4::2]))
+        names = opts.get("--only", ",".join(j.name for j in sorted(JOBS.iterdir()) if (j / "job.toml").is_file()
+                                            and not load(j).get("pause_after"))).split(",")
+        print(sweep(a[1], json.loads(a[2]), [JOBS / n for n in names], int(opts.get("--runs", 3)),
+                    int(opts.get("--jobs", 3)), opts.get("--model", "haiku")))
         return 0
     if a[:1] == ["proof"] and len(a) == 2:
         return proof(Path(a[1]) if Path(a[1]).is_dir() else JOBS / a[1])
