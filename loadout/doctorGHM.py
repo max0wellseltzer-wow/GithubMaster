@@ -28,7 +28,7 @@ applyGHM.py brings a workspace up to date; this says whether it is. Installed is
                   A session start takes a settings.local.json twin out itself (untwin()), so this is told
                   only of ~/.claude/settings.json, which is never edited, or of a tracked settings.local.json
     preset        .claude/preset.txt names a preset no file under loadout/presets/ is called
-    cloud         GithubMaster in a cloud session: the setup's receipt (cloudGHM.py) is missing, names another
+    cloud         GithubMaster in a cloud session: the setup's receipt (cloudGHM.py) is missing, names a cut step, names another
                   preset than preset.txt, or lists a failed step
     tool          rtk or graphify is not installed; a commit newer than the graph changed code; git no
                   longer runs graphify's hooks; hc (herdr-core) is installed and nothing guards it
@@ -290,7 +290,8 @@ def preset_fault(repo: Path) -> list[str]:
 
 def cloud_fault(repo: Path, remote: bool | None = None) -> list[str]:
     """In a cloud session (CLAUDE_CODE_REMOTE=true), what the setup's receipt says (cloudGHM.py writes it in the
-    repo's git folder): no receipt means the environment's setup script never ran cloudGHM.py; a preset other than
+    repo's git folder): no receipt means the environment's setup script never ran cloudGHM.py; a receipt naming a
+    `cut` step means it was stopped in that step (cloudGHM writes the receipt before each one); a preset other than
     the one .claude/preset.txt names, or a step that failed, is told too. Until 2026-11-28 the setup failed or fell
     back without a word, and sessions ran the wrong preset for days."""
     remote = os.environ.get("CLAUDE_CODE_REMOTE") == "true" if remote is None else remote
@@ -309,7 +310,9 @@ def cloud_fault(repo: Path, remote: bool | None = None) -> list[str]:
     record = Path(repo) / ".claude" / "preset.txt"
     named = (record.read_text(encoding="utf-8", errors="replace").splitlines() or [""])[0].strip() if record.is_file() else ""
     out = [f"cloud       the cloud setup applied {got.get('preset')}, and .claude/preset.txt names {named}: {got.get('told', '')}"[:300]
-           ] if named and got.get("preset") != named else []
+           ] if named and got.get("preset") != named and (got.get("preset") or not got.get("cut")) else []
+    out += [f"cloud       the cloud setup was cut during '{got['cut']}' (stopped from outside, its time limit most likely): "
+            "that step and every one after it did not finish. `python3 -B loadout/cloudGHM.py <folder>` runs them now"] if got.get("cut") else []
     why = got.get("why") if isinstance(got.get("why"), dict) else {}
     return out + [f"cloud       the cloud setup failed a step: {step}" + (f" ({why[step]})" if why.get(step) else "")
                   for step in got.get("failed") or []]
@@ -502,6 +505,8 @@ def selftest() -> int:
         said_now = cloud_fault(repo, remote=True)
         cases += [("a receipt with another preset than preset.txt's is told", any("applied lean-long" in f and "lean-talk" in f for f in said_now)),
                   ("a failed setup step is told", any("rtk (cargo)" in f for f in said_now))]
+        (shared(repo) / "cloudGHM.json").write_text(json.dumps({"preset": "lean-talk", "failed": [], "cut": "graphify MCP"}), encoding="utf-8")
+        cases += [("a setup cut during a step is told with the step", any("cut during" in f and "graphify MCP" in f for f in cloud_fault(repo, remote=True)))]
         (shared(repo) / "cloudGHM.json").write_text(json.dumps({"preset": "lean-talk", "failed": ["rtk (cargo)"],
                                                                  "why": {"rtk (cargo)": "no cargo"}}), encoding="utf-8")
         cases += [("a failed step's reason is told", any("rtk (cargo) (no cargo)" in f for f in cloud_fault(repo, remote=True)))]

@@ -1,4 +1,5 @@
-"""A whole big file printed through the shell (`cat`, a whole `sed -n`) reaches the session as its outline.
+"""A whole big file printed through the shell (`cat`, a whole `sed -n`) reaches the session as its outline, and so does
+its first part (`head -N`, `cat FILE | head -N`, `sed -n '1,Np'`) when that part is 6,000 bytes or more.
 
     python <GithubMaster>/loadout/kits/shrink/trim/trim.shell/install.py <repo>
     python install.py --selftest
@@ -33,7 +34,7 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/trim_shell.py"'
 
 
 def install(repo: Path) -> None:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     hooks = repo / ".claude" / "hooks"
     hooks.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "trim_shell.py", hooks / "trim_shell.py")

@@ -29,7 +29,7 @@ NAME = "Skeleton"
 
 
 def install(repo: Path) -> Path:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "output-styles" / "skeleton.md"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "skeleton.md", dest)
