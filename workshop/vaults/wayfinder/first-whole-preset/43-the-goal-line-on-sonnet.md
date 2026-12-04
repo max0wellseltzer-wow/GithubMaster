@@ -68,4 +68,4 @@ Receipt rule: at least 3 runs a side, and every run with the preset is cheaper t
 ## Next
 
 - The gap from 30% to 50% is not in these presets. Ticket 31 found 92% of spend comes after 200k of context:
-  the place to look is session length (when to clear, see ticket 36), not more start-of-session trimming.
+  the place to look is session length (when to clear, see ticket 36, when-to-clear), not more start-of-session trimming.
