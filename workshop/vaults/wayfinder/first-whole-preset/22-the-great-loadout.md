@@ -165,7 +165,7 @@ start is the whole win; telling the model to be brief does almost nothing.
 Start size, a normal session (2026-11-27, 3 runs each, its own settings and hooks, "Reply with only: OK", medians): 36,868
 tokens; skillListingBudgetFraction 0: 20,218 (account skills vanish from slash commands, 113 fell to 49); Skill
 denied: 16,865 (-54%, all 113 kept; typed /anthropic-skills:sutra still loaded the skill, +1,408 tokens, 1 run each). Built:
-`loadout/kits/tools/tools.noskill`, added to lean-long; lean-long's fraction back to 0.03.
+`loadout/kits/limit/tools/tools.noskill`, added to lean-long; lean-long's fraction back to 0.03.
 Bins: SAVES-NEW run.lean (leanp), tools.noskill. SAVES-KNOWN subagents.lean (wave 5/6), budget.lean's Skill deny
 (session 4 found it first; tools.noskill is it alone, without effort low and no thinking). COSTS: appending KERNEL,
 LAYER 0, spark, the batch rule to the system prompt. UNMEASURABLE-AS-STATED: none. OPEN-WITH-DECIDER: effort low +
