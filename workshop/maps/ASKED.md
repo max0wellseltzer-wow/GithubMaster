@@ -113,8 +113,8 @@ Rules:
 - kind: wish
 - answered: partly
 - by: file loadout/cloudGHM.py; file cloud-environment
-- where: `loadout/cloudGHM.py::steps`; `loadout/cloudGHM.py::run`
-- gap: on 2026-12-03 doctorGHM reported that the cloud setup failed a step ("preset sure-quality --local") in this container.
+- where: `loadout/cloudGHM.py::steps`; `loadout/cloudGHM.py::run`; `loadout/doctorGHM.py::cloud_fault`
+- gap: on 2026-12-03 doctorGHM reported that the cloud setup failed a step ("preset sure-quality --local") in this container. Run by hand on 2026-12-04 it works; its error was lost. The receipt keeps the error since then.
 - mapped: 2026-12-03, a session
 - verified:
 
@@ -145,4 +145,40 @@ Rules:
 - by: preset sure-quality
 - gap: sure-quality's `measured` holds costs and one quality count (0 invented answers in 36). Nothing measures "tripled".
 - mapped: 2026-12-03, a session
+- verified:
+
+## "yes measure why not. I want all the waves (all 40+) created"
+
+- said: workshop/vaults/perm handoffs/2026-12-02_0250_8bb5a5b4_handoff.md:21
+- kind: task
+- answered: yes
+- by: file workshop/bench/speed-waves.md
+- mapped: 2026-12-04, a session. speed-waves.md has 43 numbered rows
+- verified:
+
+## "compaction is not worth the quality trade of in my experience, we need maximum quality."
+
+- said: workshop/vaults/perm handoffs/2026-12-02_0250_8bb5a5b4_handoff.md:54
+- kind: ruling
+- answered: n/a
+- by: file loadout/practices/README.md
+- mapped: 2026-12-04, a session
+- verified:
+
+## "I don't have a turn that round you should have just cut the text."
+
+- said: workshop/vaults/perm handoffs/2026-12-02_0250_8bb5a5b4_handoff.md:60
+- kind: ruling
+- answered: n/a
+- by: file loadout/practices/README.md
+- mapped: 2026-12-04, a session. Said of a "my turn" section left in a reply with nothing for him to do
+- verified:
+
+## "you don't need to measure the cost of tests. tests are quality only around here. They are the most important tool in our toolcase by 2 times."
+
+- said: workshop/vaults/perm handoffs/2026-12-02_0250_8bb5a5b4_handoff.md:65
+- kind: ruling
+- answered: n/a
+- by: file loadout/practices/README.md
+- mapped: 2026-12-04, a session
 - verified:

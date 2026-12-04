@@ -173,6 +173,9 @@ def run(folder: Path, dry: bool = False) -> int:
 
 
 def selftest() -> int:
+    global ROOT, steps
+    import contextlib
+    import io
     import json
     import tempfile
     bad = []
@@ -208,6 +211,17 @@ def selftest() -> int:
         written = json.loads(receipt(repo, "lean-long", "preset      lean-long", ["x"], 5.0, {"x": "boom"}).read_text(encoding="utf-8"))
         bad += ["the receipt does not hold the preset, the failed steps and why"] * (written.get("preset") != "lean-long" or written.get("failed") != ["x"]
                                                                         or written.get("why") != {"x": "boom"})
+    # run() itself keeps why a step failed: two fake steps, a fake checkout
+    real = ROOT, steps
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        ROOT = Path(tmp)
+        steps = lambda folder: [("fails", [sys.executable, "-c", "import sys; sys.exit('boom here')"]),  # noqa: E731
+                                ("works", [sys.executable, "-c", "pass"])]
+        with contextlib.redirect_stdout(io.StringIO()):
+            run(ROOT)
+        got = json.loads((ROOT / RECEIPT).read_text(encoding="utf-8"))
+        bad += [f"run() did not keep why a step failed: {got}"] * (got.get("failed") != ["fails"] or got.get("why") != {"fails": "boom here"})
+    ROOT, steps = real
     for line in bad:
         print("  " + line, file=sys.stderr)
     print("CLOUD SETUP " + ("FAILED" if bad else "OK"))

@@ -55,9 +55,14 @@ def draw(token: str, wishes: list | None = None) -> tuple[str, list, str, list]:
     """`well:<n>` -> (the wish's words, where Max said them, what ASKED.md says is still missing, the functions that
     answer it); else a ramble."""
     found = re.fullmatch(r"well:(\d+)", token.strip())
-    if not found:
-        return token, [], "", []
     wishes = cycle.well(ledger=ledger()) if wishes is None else wishes
+    if not found:          # a ramble in Max's words of an ask (most of its words) gets that ask's place, gap and code
+        mine = cycle.words(token)
+        w = next((w for w in wishes if len(cycle.words(w["text"])) >= 3
+                  and len(mine & cycle.words(w["text"])) >= 0.6 * len(cycle.words(w["text"]))), None)
+        if w:
+            print(f'the ramble says the ask "{w["text"][:70]}": its gap and code go to the forge', file=sys.stderr)
+        return (token, w["said"], w.get("gap", ""), w.get("where", [])) if w else (token, [], "", [])
     n = int(found.group(1))
     if not 1 <= n <= len(wishes):
         raise SystemExit(f"the well has {len(wishes)} wishes; `forgeGHM.py well` lists them")
@@ -232,6 +237,16 @@ def selftest() -> int:
              "gap": "unpushed branches"}]
     bad += ["well:1 did not draw the wish, where it was said and its gap"] * (
         draw("well:1", wish) != (wish[0]["text"], wish[0]["said"], "unpushed branches", []))
+    import contextlib
+    import io
+    with contextlib.redirect_stderr(io.StringIO()):
+        gap = draw("please make sure all our work is saved somewhere", wish)[2]
+    bad += ["a ramble in an ask's words did not get its gap"] * (gap != "unpushed branches")
+    bad += ["a ramble about something else got an ask's gap"] * (draw("count the tokens a hook adds", wish)[2] != "")
+    have = shutil.which("graphify") and (GM / "graphify-out" / "graph.json").is_file()
+    seen = graph(["`loadout/cloudGHM.py::steps`"])
+    bad += [f"the graph pre-scout did not find steps()'s caller run(): {seen}"] * bool(have and "run()" not in " ".join(seen))
+    bad += [f"the graph pre-scout said something with no graph: {seen}"] * bool(not have and seen)
     bad += ["args lost the graph"] * (build_args("x", deck=deck, graph=["f.py::g: h()"]).get("graph") != ["f.py::g: h()"])
     bad += ["args lost the gap"] * (build_args("x", deck=deck, gap="unpushed branches").get("gap") != "unpushed branches")
     with tempfile.TemporaryDirectory() as tmp:

@@ -25,13 +25,14 @@ Nothing here is read at session start. Nothing is wired to a hook. It writes onl
 | `deck.json` | profiles (how far a run goes) and strangers (who walks the result). Yours to edit |
 | `cards/` | one card per run and `ledger.jsonl`. Made on first use |
 
-## What is proven, and what is not (2026-12-03)
+## What is proven, and what is not (2026-12-04)
 
 | Part | Status |
 |---|---|
-| `well` | Proven on the real repo: it found 13 asks, one said three times. With `workshop/maps/ASKED.md` it knows exactly which are answered and what gap is left. Without the map it guessed and was wrong. |
+| `well` | Proven on the real repo: it finds 17 asks, one said three times. With `workshop/maps/ASKED.md` it knows exactly which are answered and what gap is left. Without the map it guessed and was wrong. |
 | `heat` | Tested on the video's own words (hot, tentative, pain). Not yet tested on a real forge run. |
-| the forge (workflow) | **Never run with real agents.** No piece has been built with it. A run costs 1 to 10 agents. |
+| the forge (workflow) | One real run, to the plan (`cards/2026-12-02_all-work-pushed.md`); it waits on Max. No piece has been built with it. A run costs 1 to 10 agents. |
+| the graph pre-scout | Proven on the real repo: `args well:<n>` on the "all our work is saved" ask gives Scout the five remember functions and their callers, at zero tokens. A ramble in most of an ask's words gets the same. |
 | `life`, `lessons` | Tested only on made-up data; they need real runs to mean anything. |
 
 The cheapest real test: `forgeGHM.py args well:1 --profile sketch`, which runs 1 agent on the top open gap.
