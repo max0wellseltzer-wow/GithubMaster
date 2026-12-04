@@ -14,6 +14,7 @@ const GHM = path.join(ROOT, "loadout", "ghmGHM.py");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ghm-buttons-"));
 const env = Object.assign({}, process.env, { GHM_DATA: path.join(tmp, "data"), GHM_HOME: "" });
 const ws = path.join(tmp, "ws");
+const other = path.join(tmp, "other");
 const python = process.env.PYTHON || "python";
 let passed = 0;
 
@@ -43,7 +44,7 @@ async function main() {
   const errors = [];
   try {
     for (const size of [{ width: 1280, height: 900 }, { width: 390, height: 800 }]) {
-      const context = await browser.newContext({ viewport: size, serviceWorkers: "block" });
+      const context = await browser.newContext({ viewport: size, serviceWorkers: "block", permissions: ["clipboard-read", "clipboard-write"] });
       const page = await context.newPage();
       page.on("console", function (m) { if (m.type() === "error") errors.push(m.text()); });
       page.on("pageerror", function (e) { errors.push(e.message); });
@@ -75,6 +76,9 @@ async function main() {
       await card("Friday check").locator(".btn.big").click();
       await card("Friday check").locator(".result").waitFor({ timeout: 180000 });
       must("a button that only looks runs on one click, both steps", (await card("Friday check").locator(".result .steps li").count()) === 2);
+      await page.reload();
+      await card("Friday check").waitFor();
+      must("a button shows its last run on this workspace", /Last run here: ok/.test(await card("Friday check").locator(".last-run").innerText()));
       must("its file holds the steps as typed", /\[friday-check\] Friday check\ndoctor \{ws\}\nusage \{ws\} --week\n/.test(fs.readFileSync(path.join(env.GHM_DATA, "chains.txt"), "utf-8")));
 
       // the three verdicts, drawn from canned answers
@@ -131,12 +135,38 @@ async function main() {
       // run at session start: on, then off
       await card("Friday check").locator("text=Run it at every session start here").click();
       await card("Friday check").locator("text=Stop running it at session start").waitFor({ timeout: 180000 });
+      must("start on: the workspace has the start hook", fs.readFileSync(path.join(ws, ".claude", "settings.json"), "utf-8").indexOf("chainGHM") !== -1);
       must("start on: the workspace's record names the piece", /with checks\/chain\/chain\.start/.test(fs.readFileSync(path.join(ws, "config", "stack.txt"), "utf-8")));
       must("start on: one trigger line", fs.readFileSync(path.join(env.GHM_DATA, "triggers.txt"), "utf-8").split("\n").filter(function (l) { return l.indexOf("friday-check\t") === 0; }).length === 1);
       must("a button that changes things is offered no start", (await card("Fix what is missing").locator("text=Run it at every session start here").count()) === 0);
       await card("Friday check").locator("text=Stop running it at session start").click();
       await card("Friday check").locator("text=Run it at every session start here").waitFor();
+      must("start off: the last trigger gone, the hook and the record's line are gone too",
+        fs.readFileSync(path.join(ws, ".claude", "settings.json"), "utf-8").indexOf("chainGHM") === -1 &&
+        fs.readFileSync(path.join(ws, "config", "stack.txt"), "utf-8").indexOf("chain.start") === -1);
+
+      // as a sentence, and on every workspace
+      await card("Friday check").locator("text=Copy as a sentence").click();
+      must("a button is copied as the sentence that makes it", (await page.evaluate(function () { return navigator.clipboard.readText(); })) === "Friday check: check health, then what did I spend");
+      ghm("new", "seed", other, "--purpose", "a second workspace");
+      await page.reload();
+      await page.waitForSelector(".button-card");
+      await page.selectOption("#button-ws", "*");
+      await page.waitForFunction(function () { return /Every workspace/.test(document.querySelector("#button-ws").selectedOptions[0].textContent) && document.querySelector(".last-run") === null; });
+      await card("Friday check").locator(".btn.big").click();
+      await card("Friday check").locator(".per-workspace").nth(1).waitFor({ timeout: 240000 });
+      must("every workspace: one result per workspace, each under its folder", (await card("Friday check").locator(".per-workspace .path").allInnerTexts()).join("|") === [ws, other].map(function (p) { return p.split(path.sep).join("/"); }).join("|"));
+      must("every workspace: no start switch is offered", (await page.locator("text=Run it at every session start here").count()) === 0);
+      await page.selectOption("#button-ws", ws.split(path.sep).join("/"));
+      await page.waitForSelector(".last-run");
+
+      // the Workspaces page runs the Morning check from a workspace's card
+      await page.goto(link.split("?")[0] + "#workspaces");
+      await page.locator("article.card").first().locator("text=Morning check").click();
+      await page.locator("article.card").first().locator(".result .steps li").nth(2).waitFor({ timeout: 240000 });
       passed += 1;
+      await page.goto(link.split("?")[0] + "#buttons");
+      await page.waitForSelector("#command");
 
       // copy a starter, delete one of your own
       await card("Morning check").locator("text=Copy and change").click();
@@ -150,6 +180,42 @@ async function main() {
       await context.close();
     }
     must("no error in the browser's console: " + errors.join(" | "), errors.length === 0);
+
+    // desktop mode: the app's bridge (window.__TAURI__) stood in for. The real app puts no limit on ghm_run, so the
+    // stand-in has none either: what stops `uninstall` here is the page.
+    const desk = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block" });
+    const app = await desk.newPage();
+    const token = new URL(link).searchParams.get("token");
+    await app.addInitScript(function (key) {
+      window.invoked = [];
+      window.__TAURI__ = { core: { invoke: async function (command, payload) {
+        window.invoked.push([command, payload && payload.args]);
+        if (command === "ghm_api") {
+          const qs = (payload.args || []).map(function (a) { return "arg=" + encodeURIComponent(a); }).join("&");
+          return (await fetch("api/" + payload.name + "?" + qs, { headers: { "X-GHM-Token": key } })).json();
+        }
+        if (command === "ghm_run") {
+          if (payload.args[0] === "uninstall") return { code: 0, output: "UNINSTALLED" };
+          return (await fetch("api/run", { method: "POST", headers: { "X-GHM-Token": key, "Content-Type": "application/json" }, body: JSON.stringify({ args: payload.args }) })).json();
+        }
+        return null;
+      } } };
+    }, token);
+    app.on("pageerror", function (e) { errors.push("desktop: " + e.message); });
+    await app.goto(link.split("?")[0] + "#buttons");
+    await app.waitForSelector(".button-card");
+    must("desktop mode: the page says Desktop and draws the buttons through the bridge", /desktop/i.test(await app.locator("#mode").innerText()) && (await app.locator(".button-card").count()) >= 4);
+    await app.locator('section[aria-label="Friday check"] .btn.big').click();
+    await app.locator('section[aria-label="Friday check"] .result .steps li').nth(1).waitFor({ timeout: 180000 });
+    must("desktop mode: a button runs through ghm_run", await app.evaluate(function () { return window.invoked.some(function (c) { return c[0] === "ghm_run" && c[1][0] === "chain" && c[1][1] === "run"; }); }));
+    await app.check("#advanced");
+    await app.waitForSelector("#command");
+    await app.fill("#command", "uninstall {ws} --yes");
+    await app.locator("#command-title ~ button").click();
+    must("desktop mode: the command box refuses uninstall itself", /This box runs only/.test(await app.locator("#command-title ~ .out .notice.bad").innerText()));
+    must("desktop mode: ... and the bridge was never asked", await app.evaluate(function () { return !window.invoked.some(function (c) { return c[0] === "ghm_run" && c[1][0] === "uninstall"; }); }));
+    must("desktop mode: no page error: " + errors.join(" | "), errors.length === 0);
+    await desk.close();
   } finally {
     await browser.close();
     server.kill();

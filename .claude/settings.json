@@ -151,6 +151,8 @@
       "TaskUpdate",
       "WebFetch",
       "WebSearch",
+      "Edit(config/memory-types.txt)",
+      "Write(config/memory-types.txt)",
       "mcp__claude-code-remote__create_trigger",
       "mcp__claude-code-remote__update_trigger",
       "mcp__claude-code-remote__delete_trigger",
@@ -260,6 +262,11 @@
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py edit\"",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory.py\"",
+            "timeout": 1800
           }
         ]
       }
@@ -296,6 +303,15 @@
             "async": true,
             "asyncRewake": true,
             "timeout": 3600
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory_cloud.py\"",
+            "timeout": 1800
           }
         ]
       }
@@ -370,6 +386,15 @@
           {
             "type": "command",
             "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/readyGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory.py\" --start",
             "timeout": 1800
           }
         ]
