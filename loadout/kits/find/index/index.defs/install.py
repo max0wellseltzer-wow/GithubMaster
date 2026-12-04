@@ -105,6 +105,8 @@ def selftest() -> int:
         for group in hooked.get("UserPromptSubmit", []) for hook in group.get("hooks", [])))
     for prompt, answer in (("where is LIMIT_ONE defined", "defs.where: LIMIT_ONE is defined in const.py"),
                            ("which file defines `only_once`", "defs.where: only_once is defined in only_once.py"),
+                           ("Which file defines the function `only_once`?", "defs.where: only_once is defined in only_once.py"),
+                           ("where is the constant LIMIT_ONE", "defs.where: LIMIT_ONE is defined in const.py"),
                            ("where is twice defined", ""), ("fix the bug in twice", ""), ("", "")):
         ran = subprocess.run([sys.executable, "-S", "-B", str(fix_tool), "--hook"], cwd=fix, capture_output=True,
                              text=True, encoding="utf-8", input=json.dumps({"prompt": prompt, "cwd": str(fix)}))

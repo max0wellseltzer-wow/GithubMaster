@@ -39,7 +39,8 @@ NOTES = {".md", ".txt"}
 USE = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*\(|(\w+)\.([A-Za-z_]\w*)|^\s*(?:from|import)\s+(.*)$", re.M)
 ALIAS = re.compile(r"\bimport\s+(\w+)\s+as\s+(\w+)")
 WORD = re.compile(r"[A-Za-z_]\w*")
-ASKED = re.compile(r"(?i:\bwhere\s+(?:is|are)\s+(?:the\s+)?|\bdefines?\s+(?:the\s+)?)`?([A-Za-z_]\w*)`?")
+KIND = r"(?:(?:function|class|method|constant|variable|def)\s+)?"   # "defines the function `forms`": the name, not "function"
+ASKED = re.compile(r"(?i:\bwhere\s+(?:is|are)\s+(?:the\s+)?" + KIND + r"|\bdefines?\s+(?:the\s+)?" + KIND + r")`?([A-Za-z_]\w*)`?")
 STOP = {"it", "the", "this", "that", "these", "those", "there", "which", "what", "how"}   # not a name, whatever a prompt says
 
 
