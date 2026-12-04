@@ -113,7 +113,8 @@ same name from somewhere else (Claude Code has its own `doctor`):
 |---|---|
 | `loadout/ghmGHM.py` | `ghm`, the one command: a door into every tool below, the same on every system; also the dashboard server and JSON API the apps use |
 | `loadout/applyGHM.py` | the way in: run alone it is the guide. Installs a stack in a workspace, or brings one up to date |
-| `loadout/doctorGHM.py` | says whether the pieces installed in a workspace are present, current and running |
+| `loadout/doctorGHM.py` | says whether a workspace's pieces are present, current and running |
+| `loadout/skillsGHM.py` | the skill catalogue: `list`, `check` (every SKILL.md valid) and `install <repo> <name or theme>` into `<repo>/.claude/skills/` |
 | `loadout/readyGHM.py` | says whether the programs a workspace's pieces run are on this PC, warns in a banner when not, installs them |
 | `loadout/cloudGHM.py` | a cloud container's setup, kept in git (the environment's setup script is one line that runs it) |
 | `loadout/renameGHM.py` | changes a name in every place that knows it; shows every place first |
@@ -121,7 +122,6 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/blessGHM.py` | GithubMaster's blessings: the proven defaults it keeps for its own sessions, each with its receipt; HELD or MISSING, `--apply` fixes what it can |
 | `loadout/pushcheckGHM.py` | refuses a push that carries an email address retired from the history (run by `.githooks/pre-push`, on the pushed commits only) |
 | `loadout/usageGHM.py` | what a workspace's sessions spent, read from Claude Code's transcripts: tokens, cold resumes, goals, stubs, helpers, and a scoreboard. On command; writes nothing |
-| `loadout/skillsGHM.py` | the skill catalogue: `list`, `check` (every SKILL.md valid) and `install <repo> <name or theme>` into `<repo>/.claude/skills/` |
 | `loadout/scoreGHM.py` | the scoreboard week by week, from usageGHM's counts: % of sessions with one goal, with a shutdown stub, whose last reply said what is left; cold resumes; the newest week against the last week before it that had sessions. On command; writes nothing |
 | `workshop/bench/benchGHM.py` | proves every pair of pieces and every stack, and measures what a stack costs |
 | `workshop/bench/armsGHM.py` | ranks bench arms by cost, from `usage.txt`: an arm wins only if every one of its runs was right; reads only |

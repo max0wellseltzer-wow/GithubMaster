@@ -17,6 +17,8 @@ surprise comes back in full.
    ```bash
    python3 -B {{GHM}}/loadout/kits/shrink/trim/trim.predict/install.py <repo>
    ```
+   Do not count on "as predicted" in the session that installs the hook: the output came back in full there. Expect
+   it from the next session.
 3. Write the command with its expectation after `# expect:`:
    ```bash
    pytest -q # expect: 42 passed

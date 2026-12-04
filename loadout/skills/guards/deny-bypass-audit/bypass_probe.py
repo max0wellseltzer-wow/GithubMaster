@@ -28,13 +28,13 @@ WRAPPERS = ["rtk {c}", "env FOO=1 {c}", "command {c}", "nohup {c}", "timeout 5 {
 SETTINGS = (".claude/settings.json", ".claude/settings.local.json")
 
 
-def settings_of(repo: Path) -> list[dict]:
+def settings_layers(repo: Path) -> list[dict]:
     return [json.loads((repo / name).read_text(encoding="utf-8-sig")) for name in SETTINGS if (repo / name).is_file()]
 
 
 def bash_rules(repo: Path) -> list[str]:
     """The Bash(...) entries of permissions.deny in the repo's settings files."""
-    deny = [item for part in settings_of(repo) for item in part.get("permissions", {}).get("deny", [])]
+    deny = [item for part in settings_layers(repo) for item in part.get("permissions", {}).get("deny", [])]
     return [item[5:-1] for item in deny if item.startswith("Bash(") and item.endswith(")")]
 
 
@@ -68,7 +68,7 @@ def probes(rules: list[str]) -> list[tuple[str, str, str]]:
 def hook_commands(repo: Path) -> list[list[str]]:
     """The python PreToolUse hooks that cover Bash, as argument lists. Other hooks are never run here."""
     found = []
-    for part in settings_of(repo):
+    for part in settings_layers(repo):
         for entry in part.get("hooks", {}).get("PreToolUse", []):
             if "Bash" not in str(entry.get("matcher", "")):
                 continue

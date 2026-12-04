@@ -74,7 +74,7 @@ def raising() -> list[str]:
 
 
 def commits() -> list[str]:
-    return subprocess.run(["git", "log", "--format=%h", "-n", "200"], cwd=ROOT, capture_output=True,
+    return subprocess.run(["git", "log", "--no-merges", "--format=%h", "-n", "200"], cwd=ROOT, capture_output=True,
                           text=True).stdout.split()
 
 

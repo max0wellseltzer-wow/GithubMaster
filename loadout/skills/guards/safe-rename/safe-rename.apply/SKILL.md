@@ -1,6 +1,6 @@
 ---
 name: safe-rename-apply
-description: Make a rename across a repo with the rename tool's --do flag, after a dry run has been reviewed and the owner has said yes, then check the repo's tools still run. Use only after safe-rename-plan has shown the places and the owner has approved them. It rewrites many files, so it never runs without that approval.
+description: Make a rename across a repo with the rename tool's --do flag, after a dry run has been reviewed and the owner has said yes, then check the repo's tools still run. Use when the owner asks to rename a name across a repo: it runs the dry run first, shows the places, and asks for a yes before the change. It rewrites many files, so it never runs --do without that approval.
 ---
 
 # Safe rename (apply)

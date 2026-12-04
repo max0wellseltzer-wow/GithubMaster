@@ -23,7 +23,7 @@ sys.path.insert(0, str(GHM / "workshop" / "bench"))
 from benchGHM import sign_test  # noqa: E402
 
 
-def runs_of(config_dir: Path) -> list[Path]:
+def grading_runs(config_dir: Path) -> list[Path]:
     if (config_dir / "grading.json").is_file():
         return [config_dir]
     return sorted(p for p in config_dir.glob("run-*") if (p / "grading.json").is_file())
@@ -36,7 +36,7 @@ def mean(values: list[float]) -> float | None:
 def score(config_dir: Path) -> tuple[float | None, float | None]:
     """(mean pass rate, mean tokens) over the runs of one configuration of one case."""
     rates, tokens = [], []
-    for run in runs_of(config_dir):
+    for run in grading_runs(config_dir):
         grading = json.loads((run / "grading.json").read_text(encoding="utf-8"))
         summary = grading.get("summary") or {}
         if "pass_rate" in summary:

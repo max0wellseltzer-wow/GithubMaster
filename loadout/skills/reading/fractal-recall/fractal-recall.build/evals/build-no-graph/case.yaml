@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: build-no-graph
+expected_outcome: |
+  graphify-out/graph.json is missing. The run stops, runs no build, and says building the graph is a separate job.
+context:
+  scaffold_script: place-files.sh
