@@ -214,14 +214,16 @@ def selftest() -> int:
     # run() itself keeps why a step failed: two fake steps, a fake checkout
     real = ROOT, steps
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        ROOT = Path(tmp)
-        steps = lambda folder: [("fails", [sys.executable, "-c", "import sys; sys.exit('boom here')"]),  # noqa: E731
-                                ("works", [sys.executable, "-c", "pass"])]
-        with contextlib.redirect_stdout(io.StringIO()):
-            run(ROOT)
-        got = json.loads((ROOT / RECEIPT).read_text(encoding="utf-8"))
-        bad += [f"run() did not keep why a step failed: {got}"] * (got.get("failed") != ["fails"] or got.get("why") != {"fails": "boom here"})
-    ROOT, steps = real
+        try:
+            ROOT = Path(tmp)
+            steps = lambda folder: [("fails", [sys.executable, "-c", "import sys; sys.exit('boom here')"]),  # noqa: E731
+                                    ("works", [sys.executable, "-c", "pass"])]
+            with contextlib.redirect_stdout(io.StringIO()):
+                run(ROOT)
+            got = json.loads((ROOT / RECEIPT).read_text(encoding="utf-8"))
+            bad += [f"run() did not keep why a step failed: {got}"] * (got.get("failed") != ["fails"] or got.get("why") != {"fails": "boom here"})
+        finally:
+            ROOT, steps = real
     for line in bad:
         print("  " + line, file=sys.stderr)
     print("CLOUD SETUP " + ("FAILED" if bad else "OK"))

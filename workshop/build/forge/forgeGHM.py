@@ -58,7 +58,7 @@ def draw(token: str, wishes: list | None = None) -> tuple[str, list, str, list]:
     wishes = cycle.well(ledger=ledger()) if wishes is None else wishes
     if not found:          # a ramble in Max's words of an ask (most of its words) gets that ask's place, gap and code
         mine = cycle.words(token)
-        w = next((w for w in wishes if len(cycle.words(w["text"])) >= 3
+        w = next((w for w in wishes if len(cycle.words(w["text"])) >= 4
                   and len(mine & cycle.words(w["text"])) >= 0.6 * len(cycle.words(w["text"]))), None)
         if w:
             print(f'the ramble says the ask "{w["text"][:70]}": its gap and code go to the forge', file=sys.stderr)
