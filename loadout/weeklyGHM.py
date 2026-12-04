@@ -34,7 +34,10 @@ def run(cmd: list[str], cwd: Path) -> str:
 
 
 def read_log(repo: Path, days: int) -> list[str]:
-    out = run(["git", "log", "master", "--first-parent", f"--since={days} days ago", "--format=%s"], repo)
+    """origin/master where the clone has it: a local master is often days behind (0 of 612 commits, 2026-12-04)."""
+    known = subprocess.run(["git", "rev-parse", "--verify", "-q", "origin/master"], cwd=repo, capture_output=True)
+    ref = "origin/master" if known.returncode == 0 else "master"
+    out = run(["git", "log", ref, "--first-parent", f"--since={days} days ago", "--format=%s"], repo)
     return [line.strip() for line in out.splitlines() if line.strip()]
 
 
