@@ -43,6 +43,7 @@ import settings_merge  # noqa: E402  find_piece
 
 PIECES_MD = GM / "workshop" / "maps" / "PIECES.md"
 STACKS_MD = GM / "workshop" / "bench" / "STACKS.md"
+ASKED_MD = GM / "workshop" / "maps" / "ASKED.md"
 WAYFINDER = GM / "workshop" / "vaults" / "wayfinder"
 RECIPES = HERE / "recipes"
 SKILLS = GM / ".claude" / "skills"
@@ -117,6 +118,72 @@ def recipes() -> dict[str, dict]:
     return out
 
 
+def asked(path: Path | None = None) -> list[dict]:
+    """ASKED.md, the demand map: each of Max's asks (his exact words), where he said it, and what answers it."""
+    path = path or ASKED_MD
+    out = []
+    if not path.is_file():
+        return out
+    for block in re.split(r"^## ", path.read_text(encoding="utf-8"), flags=re.M)[1:]:
+        head, _, body = block.partition("\n")
+        field = dict(re.findall(r"^- (\w+):[ \t]*(.*)$", body, re.M))
+        out.append({"quote": head.strip().strip('"'), "kind": field.get("kind", ""), "answered": field.get("answered", ""),
+                    "said": [x.strip() for x in field.get("said", "").split(";") if x.strip()],
+                    "by": [x.strip() for x in field.get("by", "").split(";") if x.strip()],
+                    "where": [x.strip() for x in field.get("where", "").split(";") if x.strip()],
+                    "gap": field.get("gap", ""), "verified": field.get("verified", "")})
+    return out
+
+
+def answer_exists(name: str) -> bool:
+    """One `by` entry of ASKED.md: a piece path, `preset x`, `recipe x`, `skill x`, `map <slug>/<NN>` or `file <path>`."""
+    kind, _, rest = name.partition(" ")
+    if kind == "preset":
+        return rest in presetGHM.presets()
+    if kind == "recipe":
+        return rest in recipes()
+    if kind == "skill":
+        return rest in skills()
+    if kind == "file":
+        return (GM / rest).exists()
+    if kind == "map":
+        slug, _, nn = rest.partition("/")
+        return any(p.name.startswith(f"{nn}-") for p in (WAYFINDER / slug).glob("*.md"))
+    return name in all_pieces()
+
+
+def where_exists(entry: str) -> bool:
+    """One `where` entry of ASKED.md: `path.py::name`, where the file defines name."""
+    m = re.fullmatch(r"`([^`:]+)::(\w+)`", entry)
+    file = GM / m.group(1) if m else None
+    return bool(file and file.is_file()) and re.search(
+        rf"^\s*(def|class) {m.group(2)}\b", file.read_text(encoding="utf-8"), re.M) is not None
+
+
+def asked_faults(path: Path | None = None) -> list[str]:
+    """An ask whose words are not where `said` points, or whose answer does not exist, or a field out of its set."""
+    bad = []
+    for a in asked(path):
+        for said in a["said"]:
+            alt = re.search(r'\(as "(.+)"\)', said)
+            file = GM / re.sub(r":\d+.*$", "", said).strip()
+            words = " ".join((alt.group(1) if alt else a["quote"]).split())
+            if not file.is_file() or words not in " ".join(file.read_text(encoding="utf-8", errors="replace").split()):
+                bad.append(f'ASKED.md: "{a["quote"][:50]}" is not in {said[:90]}')
+        bad += [f'ASKED.md: "{a["quote"][:50]}" names {b!r}, which does not exist' for b in a["by"] if not answer_exists(b)]
+        bad += [f'ASKED.md: "{a["quote"][:50]}" points where to {w!r}, which does not exist'
+                for w in a["where"] if not where_exists(w)]
+        bad += [f'ASKED.md: "{a["quote"][:50]}" has kind {a["kind"]!r}'] * (a["kind"] not in ("wish", "ruling", "task", "question"))
+        bad += [f'ASKED.md: "{a["quote"][:50]}" has answered {a["answered"]!r}'] * (a["answered"] not in ("yes", "partly", "no", "n/a"))
+        bad += [f'ASKED.md: "{a["quote"][:50]}" is partly answered with no gap'] * (a["answered"] == "partly" and not a["gap"])
+    return bad
+
+
+def asked_for(name: str) -> list[dict]:
+    """The asks a piece, preset, recipe or map ticket answers: why it exists, in Max's words."""
+    return [a for a in asked() if any(b == name or b.endswith(" " + name) for b in a["by"])]
+
+
 def skills() -> dict[str, str]:
     """The skills every session of this repo has (.claude/skills/<name>/SKILL.md), each with its description."""
     out = {}
@@ -183,6 +250,8 @@ def what(name: str) -> int:
         if proven:
             cells = [c.strip() for c in proven[0].split("|")[2:-1]]
             print(f"  bench pairs (STACKS.md): {cells.count('✓')} pass, {len(cells) - cells.count('✓')} refuse or fail")
+        for a in asked_for(path):
+            print(f'  asked for (Max, ASKED.md): "{a["quote"][:110]}"' + (f"  gap: {a['gap'][:90]}" if a["gap"] else ""))
         print(f"  install: python -B loadout/{path}/install.py <repo>")
     if name in all_stacks:
         hits += 1
@@ -201,6 +270,8 @@ def what(name: str) -> int:
         print(f"  pieces ({len(preset.get('pieces', []))}): " + ", ".join(short(p) for p, _ in preset_pieces(preset)))
         print(f"  limits (env): {', '.join(preset.get('env', {})) or 'none'}")
         print(f"  measured: {str(preset.get('measured', '')).strip()[:300] or 'empty'}")
+        for a in asked_for(f"preset {name}"):
+            print(f'  asked for (Max, ASKED.md): "{a["quote"][:110]}"' + (f"  gap: {a['gap'][:90]}" if a["gap"] else ""))
         print(f"  apply: python -B loadout/presets/presetGHM.py apply {name} <repo>   (see it first: show {name})")
     if name in maps():
         hits += 1
@@ -420,6 +491,16 @@ def selftest() -> int:
         bad += ["what found nothing for a real stack"] * (what(applyGHM.stacks_here()[0]) != 0)
         bad += ["catalog failed"] * (catalog() != 0)
         bad += ["what found nothing for a real skill"] * bool(skills() and what(sorted(skills())[0]) != 0)
+    bad += asked_faults()
+    bad += ["ASKED.md gave no asks"] * (not asked())
+    bad += ["no ask names dupes.graph, the rebuild guard"] * (not asked_for("guards/dupes/dupes.graph"))
+    fake = Path(tempfile.mkdtemp()) / "ASKED.md"
+    fake.write_text('## "words Max never said anywhere"\n\n- said: loadout/practices/README.md:1\n- kind: wish\n'
+                    '- answered: partly\n- by: guards/nothing/nothing.here; preset lean-lang\n'
+                    '- where: `workshop/build/lookGHM.py::no_such_function`; `workshop/build/lookGHM.py::asked`\n', encoding="utf-8")
+    caught = asked_faults(fake)
+    bad += [f"asked_faults missed a false quote, a missing piece, a missing function or a gapless partly: {caught}"] * (
+        len(caught) != 4)
     said = io.StringIO()
     with contextlib.redirect_stdout(said):
         recipe("handoff that survives the session")

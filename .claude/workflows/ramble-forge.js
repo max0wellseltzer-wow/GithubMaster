@@ -43,6 +43,8 @@ const DECK = Array.isArray(A.strangers) && A.strangers.length ? A.strangers : DE
 const RULES = `House rules (GithubMaster). Locate with
 \`python -S -B loadout/kits/find/fractal/fractal.base/fractal.py find "<words>"\`, then \`open <id>\`; read line ranges only.
 Look before making: \`python -B workshop/build/lookGHM.py catalog | what <name> | recipe "<words>"\`.
+Ask the code graph before reading code: \`graphify explain <name>\`, \`graphify affected "<file.py::function>"\`
+(what a change touches, Max's asks in workshop/maps/ASKED.md included), \`graphify query "<words>" --budget 600\`.
 A piece adds ONE thing (a guard, a check or a tool). Nothing is built twice: extend what exists.
 A new kit group or family is Max's decision: use the groups that exist.
 Claim only what a line you read or a command you ran shows; otherwise write NOT IN CONTEXT.
@@ -89,8 +91,16 @@ const out = { ramble: A.ramble || null, blend, stop_after: STOP, deck: DECK.map(
 const FEEL = out.heat.length ? `The ramble's feeling, read by code (forgeGHM heat). PAIN and HOT clauses carry the conviction:
 the one thing must answer one of them. TENTATIVE clauses become open questions or are left out, never the core:
 ${out.heat.map(h => `- ${h.mark}: ${h.clause}`).join('\n')}` : ''
+out.gap = A.gap || ''
+const GAP = out.gap ? `workshop/maps/ASKED.md says this ask is already answered in part. Forge ONLY what is still missing:
+"${out.gap}"
+Extend what answers the rest; never rebuild it.` : ''
 const SAID = out.source.length ? `These are Max's own words, said at ${out.source.map(s => `${s.file}:${s.line}`).join(', ')}.
 Read those lines for what was around them. Quote him; never reword him.` : ''
+out.graph = A.graph || []
+const GRAPH = out.graph.length ? `The code graph, read by code (forgeGHM graph): these functions already answer this ask, and these
+depend on them. Start from them; extend, do not rebuild:
+${out.graph.map(g => `- ${g}`).join('\n')}` : ''
 const LEARNED = out.lessons.length ? `Past forge runs were sent back for these. Plan and build so they cannot happen again:
 - ${out.lessons.join('\n- ')}` : ''
 const done = stage => (log(`stopped after ${stage} (stop_after=${STOP})`), Object.assign(out, { stage }))
@@ -103,7 +113,7 @@ A: """${blend[0]}"""
 B: """${blend[1]}"""
 Name the third idea in a coined word (blend_word), then treat that third idea as the ramble.`
   : `A ramble, as loose as it was spoken:\n"""${A.ramble}"""`
-const feeling = [FEEL, SAID].filter(Boolean).join('\n\n')
+const feeling = [GAP, FEEL, SAID].filter(Boolean).join('\n\n')
 out.brief = await agent(`${RULES}
 
 ${source}
@@ -131,7 +141,8 @@ If it exists, name what to extend. Then place it with the /triangulate relations
 which existing thing is it opposite, adjacent, perpendicular, parallel to, or a join of? Pick 2-4 reference pieces
 of the same kind. The house design system already exists: workshop/build/templates/ and \`makeGHM.py steps piece\`.
 Start from it; write down only what the references add to it. Give the makeGHM.py piece path,
-inside a kit group or family that exists.`,
+inside a kit group or family that exists.
+${GRAPH}`,
   { label: 'scout', phase: 'Scout', schema: SCOUT, effort: E.scout })
 if (!out.scout) throw new Error('scout returned nothing')
 if (out.scout.already_exists && !out.scout.extend_instead) { log('already built, nothing to extend'); return done('already_exists') }
@@ -147,6 +158,7 @@ Scout: ${JSON.stringify(out.scout)}
 ${A.notes ? `Max's notes on the last plan, which win over anything above:\n"""${A.notes}"""` : ''}
 
 1. The bet, five lines (.claude/skills/bet-first/SKILL.md): Failed, Why, Change, Moves, Risks.
+   Risks: for each function the plan changes, \`graphify affected "<file.py::function>"\`; name what it reaches.
 2. Files: \`python -B workshop/build/makeGHM.py piece ${out.scout.make_path || '<path>'} "<one sentence>"\`, or the
    file to extend (${out.scout.extend_instead || 'none named'}). The smallest version that meets: "${out.brief.done}".
 3. Left out on purpose, kept for after feedback.

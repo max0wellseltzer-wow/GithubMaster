@@ -308,7 +308,9 @@ def cloud_fault(repo: Path, remote: bool | None = None) -> list[str]:
     named = (record.read_text(encoding="utf-8", errors="replace").splitlines() or [""])[0].strip() if record.is_file() else ""
     out = [f"cloud       the cloud setup applied {got.get('preset')}, and .claude/preset.txt names {named}: {got.get('told', '')}"[:300]
            ] if named and got.get("preset") != named else []
-    return out + [f"cloud       the cloud setup failed a step: {step}" for step in got.get("failed") or []]
+    why = got.get("why") or {}
+    return out + [f"cloud       the cloud setup failed a step: {step}" + (f" ({why[step]})" if step in why else
+                  " (this receipt is older than the reason; the next cloud setup records it)") for step in got.get("failed") or []]
 
 
 def ties() -> list[tuple]:

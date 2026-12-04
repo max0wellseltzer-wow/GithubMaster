@@ -15,12 +15,15 @@ says where every forged idea is now. Reads deck.json and the repo; writes only c
 """
 import json
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 from datetime import date
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+GM = HERE.parents[2]
 sys.path.insert(0, str(HERE))
 import cycle  # noqa: E402   well, heat, life, lessons; imports lookGHM and watch_mood
 
@@ -48,20 +51,40 @@ def ledger(cards: Path = CARDS) -> list[dict]:
     return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()] if path.is_file() else []
 
 
-def draw(token: str, wishes: list | None = None) -> tuple[str, list]:
-    """`well:<n>` -> (the wish's words, where Max said them); anything else is a ramble of its own."""
+def draw(token: str, wishes: list | None = None) -> tuple[str, list, str, list]:
+    """`well:<n>` -> (the wish's words, where Max said them, what ASKED.md says is still missing, the functions that
+    answer it); else a ramble."""
     found = re.fullmatch(r"well:(\d+)", token.strip())
     if not found:
-        return token, []
+        return token, [], "", []
     wishes = cycle.well(ledger=ledger()) if wishes is None else wishes
     n = int(found.group(1))
     if not 1 <= n <= len(wishes):
         raise SystemExit(f"the well has {len(wishes)} wishes; `forgeGHM.py well` lists them")
-    return wishes[n - 1]["text"], wishes[n - 1]["said"]
+    w = wishes[n - 1]
+    return w["text"], w["said"], w.get("gap", ""), w.get("where", [])
+
+
+def graph(where: list) -> list[str]:
+    """The pre-scout, by code at zero tokens: each function ASKED.md says answers the ask, and what the graph says
+    depends on it (`graphify affected`, one step back). Empty when graphify or its graph is not here."""
+    if not shutil.which("graphify") or not (GM / "graphify-out" / "graph.json").is_file():
+        return []
+    out = []
+    for w in where:
+        name = w.strip("`")
+        try:
+            run = subprocess.run(["graphify", "affected", name, "--depth", "1"], cwd=GM, capture_output=True, text=True, timeout=30)
+        except subprocess.TimeoutExpired:
+            out.append(f"{name}: the graph did not answer in 30 s")
+            continue
+        uses = [x[2:] for x in run.stdout.splitlines() if x.startswith("- ") and "workshop/maps/ASKED.md" not in x]
+        out.append(f"{name}: " + ("; ".join(uses[:6]) if uses else "nothing else in the graph depends on it"))
+    return out
 
 
 def build_args(ramble, profile="plan", stop=None, strangers=None, notes=None, recipe=False, blend=None,
-               deck=None, source=None, past=None):
+               deck=None, source=None, past=None, gap=None, graph=None):
     deck = deck or json.loads(DECK.read_text(encoding="utf-8"))
     if profile not in deck["profiles"]:
         raise SystemExit(f"no profile {profile!r}; there are: {', '.join(deck['profiles'])}")
@@ -77,7 +100,8 @@ def build_args(ramble, profile="plan", stop=None, strangers=None, notes=None, re
         raise SystemExit(f"--stop must be one of {', '.join(PHASES)}")
     learned = [f"{g['problem']} (sent back in {g['runs']} runs by {', '.join(g['by'])})" for g in cycle.lessons(past or [])][:5]
     out.update({k: v for k, v in (("ramble", ramble), ("blend", blend), ("notes", notes), ("effort", prof.get("effort")),
-                                   ("recipe", recipe or prof.get("recipe")), ("source", source), ("lessons", learned)) if v})
+                                   ("recipe", recipe or prof.get("recipe")), ("source", source), ("lessons", learned), ("gap", gap),
+                                   ("graph", graph)) if v})
     return out
 
 
@@ -137,8 +161,14 @@ def main(argv: list[str]) -> int:
         return 0
     if cmd == "well":
         for n, w in enumerate(cycle.well(ledger=ledger()), 1):
-            note = f"forged as {w['forged']}" if w["forged"] else f"maybe answered by {w['answered_by']}" if w["answered_by"] else "unanswered"
-            print(f"well:{n:<3} said {w['echoes']}x  heat {w['heat']:+d}  {note}\n         \"{w['text'][:110]}\"  ({w['said'][0]['file']})")
+            if w["forged"]:
+                note = f"forged as {w['forged']}"
+            elif w["mapped"]:
+                note = f"{w['kind']}, answered: {w['answered']}" + (f" by {w['answered_by'][:60]}" if w["answered_by"] else "")
+            else:
+                note = f"not in ASKED.md; a word match guesses {w['answered_by']}" if w["answered_by"] else "not in ASKED.md: unanswered?"
+            gap = f"\n         gap: {w['gap'][:150]}" if w["gap"] else ""
+            print(f"well:{n:<3} said {w['echoes']}x  heat {w['heat']:+d}  {note}\n         \"{w['text'][:110]}\"{gap}")
         return 0
     if cmd == "heat":
         for h in cycle.heat(" ".join(rest)):
@@ -148,16 +178,17 @@ def main(argv: list[str]) -> int:
         opt = lambda flag, n=1: rest[rest.index(flag) + 1: rest.index(flag) + 1 + n] if flag in rest else None  # noqa: E731
         skip = {i for f, n in (("--profile", 1), ("--stop", 1), ("--strangers", 1), ("--notes", 1), ("--blend", 2)) if f in rest
                 for i in range(rest.index(f), rest.index(f) + 1 + n)} | {i for i, a in enumerate(rest) if a == "--recipe"}
-        source, blend = [], None
+        source, blend, gap, where = [], None, "", []
         if opt("--blend", 2):
             pairs = [draw(t) for t in opt("--blend", 2)]
             blend, source = [p[0] for p in pairs], pairs[0][1] + pairs[1][1]
         ramble = " ".join(a for i, a in enumerate(rest) if i not in skip) or None
         if ramble:
-            ramble, source = draw(ramble)
+            ramble, source, gap, where = draw(ramble)
         got = build_args(ramble, (opt("--profile") or ["blend" if blend else "plan"])[0], (opt("--stop") or [None])[0],
                          opt("--strangers")[0].split(",") if opt("--strangers") else None,
-                         (opt("--notes") or [None])[0], "--recipe" in rest, blend, source=source, past=ledger())
+                         (opt("--notes") or [None])[0], "--recipe" in rest, blend, source=source, past=ledger(), gap=gap,
+                         graph=graph(where))
         for score, name, what in nearest(ramble or " ".join(blend or [])):
             print(f"already sounds close ({score} words): {name}  {what[:80]}", file=sys.stderr)
         print(json.dumps(got, indent=1))
@@ -197,8 +228,12 @@ def selftest() -> int:
     bad += ["drift of new words is not 1"] * (drift("stop rebuilds", "count tokens") != 1)
     bad += ["nearest found nothing for a real preset's own words"] * (not any(n.startswith("preset ") for _, n, _ in
                                                                               nearest("longer and cheaper lean long sessions", 9)))
-    wish = [{"text": "make sure all our work is saved", "said": [{"file": "f.md", "line": 3, "date": "2026-11-30"}]}]
-    bad += ["well:1 did not draw the wish and where it was said"] * (draw("well:1", wish) != (wish[0]["text"], wish[0]["said"]))
+    wish = [{"text": "make sure all our work is saved", "said": [{"file": "f.md", "line": 3, "date": "2026-11-30"}],
+             "gap": "unpushed branches"}]
+    bad += ["well:1 did not draw the wish, where it was said and its gap"] * (
+        draw("well:1", wish) != (wish[0]["text"], wish[0]["said"], "unpushed branches", []))
+    bad += ["args lost the graph"] * (build_args("x", deck=deck, graph=["f.py::g: h()"]).get("graph") != ["f.py::g: h()"])
+    bad += ["args lost the gap"] * (build_args("x", deck=deck, gap="unpushed branches").get("gap") != "unpushed branches")
     with tempfile.TemporaryDirectory() as tmp:
         card = record({"stage": "plan", "ramble": "a check that says what a session spent", "source": wish[0]["said"],
                        "heat": [{"mark": "hot", "clause": "says what a session spent"}],
