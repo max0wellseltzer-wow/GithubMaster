@@ -25,6 +25,10 @@ each). The newest version folder is the current state.
 ## Record a change
 
 1. Call `get_environment` (the environment's id, or none for this session's) or `list_triggers` (limit 100).
+   GithubMaster's own sessions are not handed `list_triggers` since 2026-12-04 (`.claude/settings.json` denies it):
+   record scheduled tasks from a session of another repo, or keep the tool first with
+   `python loadout/kits/limit/tools/tools.connectors/install.py . --keep mcp__claude-code-remote__list_triggers`
+   and start a new session.
 2. Save its result, as it came, to a file in the scratchpad.
 3. From the repo root run
    `python cloud-environment/record.py env cloud-environment/<folder> <saved.json> --who "<who asked>" --why "<why>"`
