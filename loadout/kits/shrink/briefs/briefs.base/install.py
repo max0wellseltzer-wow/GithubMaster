@@ -47,7 +47,7 @@ def settings_of(repo: Path) -> tuple:
 
 
 def install(repo: Path, budget: int = 0) -> dict:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     target, settings = settings_of(repo)
     parts_file = repo / ".claude" / "briefs.json"
     held = json.loads(parts_file.read_text(encoding="utf-8")) if parts_file.is_file() else {"budget": 9000, "parts": []}
