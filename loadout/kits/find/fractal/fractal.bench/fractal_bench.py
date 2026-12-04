@@ -145,9 +145,9 @@ def selftest() -> int:
     rc, out = run_grep(REPO, QUESTIONS[0][2])
     if b"fractal.bench/fractal_bench.py:" in out:              # lines of the key itself, not of its siblings
         bad.append("grep found the key itself (fractal_bench.py): its own answers would count as recall")
-    # the live run: needs the cards; every question must give output from both methods
+    # the live run: needs the cards, which a selftest cannot build (a clean checkout has none): say so, do not fail
     if not CARDS.is_file():
-        bad.append(f"no {CARDS.relative_to(REPO)}: build the cards first (see the docstring)")
+        print(f"  skipped the live run: no {CARDS.relative_to(REPO)} here (build the cards, then run the bench itself)")
     else:
         for row in measure_all():
             if row["find_bytes"] == 0:
