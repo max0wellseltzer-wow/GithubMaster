@@ -2797,6 +2797,14 @@ def swap_row_selftest() -> bool:
             and added.splitlines()[6] == "| **stack c** | c |" and "| **stack a** | old |" in added)
 
 
+def changed_stacks(base: str = "origin/master") -> list[str]:
+    """The stack files whose own file, or one of whose pieces, differs from `base`: what a branch must re-prove."""
+    diff = subprocess.run(["git", "diff", "--name-only", base + "...HEAD"], cwd=G.parent, capture_output=True, text=True).stdout
+    touched = {line.removeprefix("loadout/") for line in diff.splitlines() if line.startswith("loadout/")}
+    return [key[6:] for key, order in STACKS.items() if key.startswith("stack ") and (f"stacks/{key[6:]}.txt" in touched
+            or any(t == piece or t.startswith(piece + "/") for piece in order for t in touched))]
+
+
 def one_stack(name: str) -> int:
     """--stacks NAME: prove one stack and rewrite only its STACKS.md row (one stack in seconds; the whole run is minutes).
     Exit 1 if it fails; no row is written for a stack that fails, so a stale ✓ is never replaced by a guess."""
@@ -2959,7 +2967,8 @@ def main() -> int:
     ap.add_argument("--hostile", action="store_true", help="only feed every hook hostile input and a damaged workspace")
     ap.add_argument("--stack", nargs="+", metavar="PIECE", help="install these pieces in order and report")
     ap.add_argument("--stacks", nargs="?", const="*", metavar="NAME", help="only the named stacks; keep the grid already "
-                    "in STACKS.md. With NAME (a stack file's name, else a key such as 'seed alone'): only that stack, and only its row")
+                    "in STACKS.md. With NAME (a stack file's name, else a key such as 'seed alone'; several with commas; `changed` = every stack "
+                    "this branch touched against origin/master): only those stacks, and only their rows")
     ap.add_argument("--selftests", action="store_true", help="only run every piece's --selftest (GithubMaster's own gate)")
     ap.add_argument("--incidents", action="store_true", help="only replay incidents.txt; writes INCIDENTS.md")
     ap.add_argument("--worktree", action="store_true", help="only ask every hook the same things in a checkout and in a worktree of it")
@@ -3122,7 +3131,9 @@ def main() -> int:
               else f"STACK FAILS at {short(at)}: {verdict}")
         return 0 if verdict == "ok" else 1
     if a.stacks and a.stacks != "*":
-        return one_stack(a.stacks)
+        names = changed_stacks() if a.stacks == "changed" else a.stacks.split(",")
+        print("changed since master: " + (", ".join(names) or "no stack"), flush=True) if a.stacks == "changed" else None
+        return max([one_stack(name) for name in names] or [0])
     results = {}
     for name, order in STACKS.items():
         verdict, at, m = stack(order, probe=measure, given=stack_args(name.removeprefix("stack ")))

@@ -22,3 +22,4 @@ The tool that makes the files: `../makeGHM.py`; the one that only looks: `../loo
 | make a way of working repeatable on any PC | `one-place-settings.md` |
 | make a variant of a preset and know what the one change does | `vary-a-preset.md` |
 | make sure nobody has to hunt for a piece | `reach-every-piece.md` |
+| bring master into a branch whose pull request conflicts | `merge-master-in.md` |

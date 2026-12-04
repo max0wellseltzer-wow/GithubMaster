@@ -360,7 +360,7 @@ session's edit to any file git tracks in the main folder, and answers with the c
 
     python workshop/bench/benchGHM.py              # every pair of pieces, the named stacks, every selftest
     python workshop/bench/benchGHM.py --stacks     # the named stacks and what they cost (fast)
-    python workshop/bench/benchGHM.py --stacks <name>   # one stack, and only its row (seconds)
+    python workshop/bench/benchGHM.py --stacks <name>   # one stack (or a,b, or `changed`: what this branch touched), only its row
     python workshop/bench/benchGHM.py --incidents  # every real mistake in `incidents.txt`, typed into a real session
     python workshop/bench/benchGHM.py --worktree   # every hook asked the same things in a checkout and in a worktree of it
     python workshop/bench/benchGHM.py --exam <repo> --questions <file>   # fresh sessions answer questions about the

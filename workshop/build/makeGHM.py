@@ -125,7 +125,7 @@ STEPS = {
      and every file a reference changes in; nothing moves. Show Max; a new family still needs his --new-family.
   2. The same command with --make: the lines, the folder, its scripts and every reference, in one go.
   3. git add the old and new folders, config/renames.txt and the files it named.
-  4. benchGHM.py --map; benchGHM.py --stacks <each stack it is in>; checkupGHM.py; the gate; commit.""",
+  4. benchGHM.py --map; benchGHM.py --stacks changed; checkupGHM.py; the gate; commit.""",
     "promote": """MOVE A PRESET FROM experiments/ TO use/ (only with a bench row that shows it pays in its situation):
   1. Write the bench numbers into its `measured` (which sheet, which arms, cost against bare, all runs RIGHT).
   2. python -B workshop/build/makeGHM.py promote <name> "<situation>"   moves it to use/ and adds its README row
@@ -674,7 +674,7 @@ def move(old: str, new: str, words: str, make: bool = False, new_family: bool = 
         at = dict(moves[1:]).get(name) or (moves[0][1] + name[len(moves[0][0]):] if name.startswith(moves[0][0] + "/") else name)
         (ROOT / at).write_text(text, encoding="utf-8", newline="\n")
     print(f"\nmoved. Then: git add -A {moves[0][0]} {moves[0][1]} config/renames.txt and the files above; "
-          f"benchGHM.py --map; benchGHM.py --stacks <each stack it is in>; checkupGHM.py; the gate.")
+          f"benchGHM.py --map; benchGHM.py --stacks changed; checkupGHM.py; the gate.")
     return 0
 
 
