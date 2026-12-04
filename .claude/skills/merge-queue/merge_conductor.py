@@ -74,7 +74,7 @@ def replay(tip: str, items: list[tuple[int, str]], forbid: str | None = None, cw
             return tip, rows
         tip = git("commit-tree", first, "-p", tip, "-p", sha, "-m", f"replay #{n}", cwd=cwd).stdout.strip()
         rows.append((n, "ok"))
-    if forbid and items and forbid in git("diff", start, tip, cwd=cwd).stdout:      # what the merges add, together
+    if forbid and items and forbid in qs.plus_lines(git("diff", start, tip, cwd=cwd).stdout):      # what the merges add, together
         rows.append((0, "forbidden text in the replayed chain"))
     return tip, rows
 
@@ -166,7 +166,15 @@ def selftest() -> int:
         g("mv", "a.py", "b.py"); g("commit", "-qam", "rename only")
         part2 = g("rev-parse", "HEAD")
         miss2 = coverage(base, old2, part2, d)
+        g("checkout", "-q", "old"); g("checkout", "-qb", "scrub")
+        open(f"{d}/a.py", "w").write("one\nkeep\n")
+        g("commit", "-qam", "remove the feature line")
+        scrub = g("rev-parse", "HEAD")
         checks = {
+            "forbid: a commit that removes the text passes": "new feature" not in qs.added_text(f"{old}..{scrub}", d),
+            "forbid: a commit that adds the text is caught": "new feature" in qs.added_text(f"{base}..{old}", d),
+            "replay: a chain that removes the text passes": replay(old, [(1, scrub)], forbid="new feature",
+                                                                   cwd=d)[1] == [(1, "ok")],
             "rename/binary/++ line: each a miss": (any("binary" in m for m in miss2)
                                                    and any("++counter;" in m for m in miss2)),
             "rename + all: COVERED by itself": coverage(base, old2, old2, d) == [],

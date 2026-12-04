@@ -93,9 +93,23 @@ def blockers(repo: str, pr: dict, base: str, not_after: str | None, forbid: str 
         reasons.append("conflicts: " + ", ".join(files[:6]) + (" ..." if len(files) > 6 else ""))
     if not_after and run("git", "merge-base", "--is-ancestor", not_after, head, check=False).returncode == 0:
         reasons.append(f"contains {not_after[:8]} (old history)")
-    if forbid and forbid in run("git", "log", f"origin/{base}..{head}", "-p", "--format=%ae %ce %B").stdout:
+    if forbid and forbid in added_text(f"origin/{base}..{head}"):
         reasons.append("forbidden text in the commits it adds")
     return reasons
+
+
+def plus_lines(diff: str) -> str:
+    """Only the lines a diff adds. 2026-12-04: #178 removed the retired address and was blocked for it, because
+    the scan read the removed lines too."""
+    return "\n".join(l[1:] for l in diff.splitlines() if l.startswith("+") and not l.startswith("+++ "))
+
+
+def added_text(rng: str, cwd: str | None = None) -> str:
+    """What the commits in rng add: authors, committers, messages and added lines, never removed ones."""
+    def g(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", check=True).stdout
+    return g("log", rng, "--format=%ae %ce %B") + plus_lines(g("log", rng, "-p", "--format="))
 
 
 def conflicted(out: str) -> list[str]:
