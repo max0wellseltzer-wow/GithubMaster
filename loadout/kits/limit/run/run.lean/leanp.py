@@ -17,7 +17,8 @@ What makes it small (each measured as an arm, wave 7, 2026-11-25; see the piece'
 (no hooks, plugins or MCP servers), no skill or slash listing, a 3-sentence system prompt instead of the default
 one, one tool. The repo's own deny rules still apply (read from its settings files, passed with --settings; a canary
 test showed a --settings deny holds with no setting sources), plus FLOOR below; only the named tools are allowed,
-no bypass mode. Run from the repo whose files the task names.
+no bypass mode. A 5-minute prompt cache unless CLAUDE_CODE_PROMPT_CACHE_TTL is set: one run nobody pauses writes the
+cache once, at 1.25x input instead of the 1-hour cache's 2x (ticket 25). Run from the repo whose files the task names.
 Code imports ask() (one task, a dict back: answer, ok, cost_usd, tokens, seconds, turns) and fan() (many at once);
 workshop/bench/hard/run.py is a thin wrapper around them.
 --edit and --check come from budget.lean's lean_p.py (session 4, ticket 23-hard, 2026-11-27, haiku, 5 v 5, a parser
@@ -86,6 +87,8 @@ def ask(task: str, repo: Path = Path("."), model: str = "haiku", tools: str = "b
     env = {**(thinking_on() if rethink else os.environ), **(extra_env or {})}
     env.pop("CLAUDECODE", None)                   # started from inside a session, it is still its own session
     env["CLAUDE_CODE_ENTRYPOINT"] = "sdk-cli"     # headless: the idle-handoff timer must not wait on it
+    # one run nobody pauses: a 5-minute cache write bills 1.25x input, a 1-hour one 2x (ticket 25); a set value wins
+    env["CLAUDE_CODE_PROMPT_CACHE_TTL"] = env.get("CLAUDE_CODE_PROMPT_CACHE_TTL") or "5m"
     if not think:
         env["MAX_THINKING_TOKENS"] = "0"
     began = time.time()
@@ -185,6 +188,9 @@ def selftest() -> int:
         r = ask("q", repo, think=False, run=fake)
         assert r["ok"] and r["answer"] == "a b" and r["tokens"] == 108 and r["cost_usd"] == 0.002, r
         assert seen[0]["MAX_THINKING_TOKENS"] == "0" and seen[0]["CLAUDE_CODE_ENTRYPOINT"] == "sdk-cli"
+        assert seen[0]["CLAUDE_CODE_PROMPT_CACHE_TTL"] == (os.environ.get("CLAUDE_CODE_PROMPT_CACHE_TTL") or "5m")  # ticket 25
+        ask("q", repo, extra_env={"CLAUDE_CODE_PROMPT_CACHE_TTL": "1h"}, run=fake)
+        assert seen[-1]["CLAUDE_CODE_PROMPT_CACHE_TTL"] == "1h"                              # a set value wins
         ask("q", repo, run=fake)
         assert seen[-1].get("MAX_THINKING_TOKENS") == os.environ.get("MAX_THINKING_TOKENS")   # thinking left as it was
         assert [x["task"] for x in fan(["x", "y", "z"], jobs=3, repo=repo, run=fake)] == ["x", "y", "z"]
