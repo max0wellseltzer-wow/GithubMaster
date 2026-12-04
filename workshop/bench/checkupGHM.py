@@ -32,15 +32,9 @@ G = GM / "loadout"
 sys.path.insert(0, str(G))
 import applyGHM  # noqa: E402
 KINDS = ("starts", "guards", "checks", "kits")
-def fixture(path: Path) -> bool:
-    """A file an eval plants in its sample project (`evals/<case>/files/...`): the eval's input, not this repo's
-    code, so it is held to no rule here (Max: "ALLOW FIXTURES")."""
-    parts = path.parts
-    return any(a == "evals" and b == "files" for a, b in zip(parts, parts[2:]))
-
-
 CODE = [p for root in (G, GM / "workshop" / "bench", GM / "workshop" / "vaults") for p in sorted(root.rglob("*.py"))
-        if "skeleton" not in p.parts and not fixture(p)]
+        if "skeleton" not in p.parts
+        and not ("evals" in p.parts and "files" in p.parts)]   # a skill eval's sample project (evals/<case>/files/): not GHM code
 def piece_dirs(kind: str) -> list[Path]:
     """A kind's piece folders: `<kind>/<thing>/<piece>`, or one group folder deeper (`kits/<group>/<thing>/<piece>`):
     a folder holding folders named for it (`deny/deny.base`) is a thing folder, and its pieces are those."""
@@ -725,9 +719,6 @@ def selftest() -> int:
         bad += ["spaced() does not join a folder whose name has a space"] * (
             spaced("workshop/vaults/perm", "see `workshop/vaults/perm handoffs/`.") != ["workshop/vaults/perm handoffs/"]
             or spaced("loadout/x.py", "`loadout/x.py`") != [])
-        bad += ["fixture() does not tell an eval's planted file from the eval's own code"] * (
-            not fixture(Path("skills/x/evals/one/files/src/app.py")) or fixture(Path("skills/x/evals/one/check.py"))
-            or fixture(Path("files/evals/app.py")))
         bad += ["an edited incident with the same count was not caught, or a real one not replayed"] * (not replay_selftest())
     finally:
         shutil.rmtree(at, ignore_errors=True)

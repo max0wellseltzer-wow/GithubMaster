@@ -39,6 +39,7 @@ filled ends in `_handoff.md`.
 | `2026-11-30_1000_012R3Cnb_native-floor-and-owner-hooks.md` | no folder. Asked for by Max. The C++ floor (parity-proven ports), 6 owner-facing hooks (owner.todo, watch.merge, watch.ci, tests.flaky, sweep.hookfiles, docs.commands), the ideas behind them and the ones not built |
 | `2026-11-30_1334_012R3Cnc_pc-sync-done.md` | no folder. Saved on Max's word. Done note for `2026-11-30_0336_012R3Cnc_pc-copy-out-of-sync.md`: the PC's master equals origin/master, its own work is on the local branch `pc-backup-2026-11-30` and in `C:\GithubMaster-backup-2026-11-30`; the Windows selftest re-run is still open |
 | `2026-12-01_0048_012R3Cnd_installer-and-bench-refresh.md` | no folder. Saved on Max's word. The installer tried from outside (install.sh PATH fix; install.ps1 clear), five bench leaders re-measured, compact.indra wired; the long-cloud lean-long run waits on the plan's week |
+| `2026-12-04_0450_012R3Cnd_githubmaster-eight-tasks-and-the-well-echo.md` | no folder. Written in the vault. Max's "8 favorite tasks": fixture returns, storyboard, two skeletons, the first live distill run (45,229 tokens), the well-echo bug it found and its fix, PR 146's state |
 
 It sits under `workshop/vaults/` because GithubMaster's layout allows a new page only there. A folder at the
 root needs a line in `config/allowed-new.txt`, which is Max's to add.

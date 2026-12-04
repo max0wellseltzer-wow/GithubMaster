@@ -73,5 +73,12 @@
     }
    ]
   }
- }
+ },
+ "returns": [
+  "markdown",
+  "confirmed",
+  "unconfirmed",
+  "not_checked",
+  "agents_started"
+ ]
 }

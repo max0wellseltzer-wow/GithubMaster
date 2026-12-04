@@ -8,6 +8,7 @@ so an installed hook imports it as a neighbour, the way `python -S` allows.
     root(ev) / home(top)             the checkout a hook judges (from the event's cwd) / its git folder, for state
     git(top, *args)                  git's stdout, "" on any failure
     load(top, name) / save(...)      a small JSON state file in the git folder: never tracked, one per worktree
+    exclude(top, rel)                a state file kept in the checkout: listed once in the clone's .git/info/exclude
     context(event_name, text)        text added to what the session reads (SessionStart, UserPromptSubmit, ...)
     deny(text)                       a PreToolUse refusal, with the reason the session is shown
     block(text)                      Stop / PostToolUse: send the session back with the reason
@@ -116,6 +117,24 @@ def home(top) -> Path:
     """The checkout's git folder (a worktree has its own), or .claude/ where there is no git."""
     found = git(top, "rev-parse", "--absolute-git-dir").strip()
     return Path(found) if found else Path(top) / ".claude"
+
+
+def exclude(top, rel: str) -> None:
+    """List rel (a path in the checkout, a folder ending in /) once in the clone's own .git/info/exclude, unless
+    git already ignores it. For state a hook keeps in the checkout: no .gitignore line (a change to commit) and no
+    installer needed, so it works run from a plugin, where no installer runs. Nothing where there is no git."""
+    if git(top, "check-ignore", rel).strip():
+        return
+    where = git(top, "rev-parse", "--git-path", "info/exclude").strip()
+    if not where:
+        return
+    path = Path(where) if Path(where).is_absolute() else Path(top) / where
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        old = path.read_text(encoding="utf-8") if path.is_file() else ""
+        path.write_text(old + ("\n" if old and not old.endswith("\n") else "") + rel + "\n", encoding="utf-8")
+    except OSError:
+        pass
 
 
 def load(top, name: str, default=None):
