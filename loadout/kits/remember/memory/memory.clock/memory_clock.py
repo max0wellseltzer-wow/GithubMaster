@@ -73,9 +73,13 @@ def asof(file: Path, commit: str) -> subprocess.CompletedProcess:
 
 def selftest() -> int:
     import tempfile
-    bad, repo, old = [], Path(tempfile.mkdtemp()), {key: os.environ.get(key) for key in ("GIT_DIR", "PATH")}
+    signing = {"GIT_CONFIG_COUNT": "3", "GIT_CONFIG_KEY_0": "commit.gpgsign", "GIT_CONFIG_VALUE_0": "true",
+               "GIT_CONFIG_KEY_1": "gpg.format", "GIT_CONFIG_VALUE_1": "ssh",
+               "GIT_CONFIG_KEY_2": "gpg.ssh.program", "GIT_CONFIG_VALUE_2": "/no-signer-here"}
+    bad, repo, old = [], Path(tempfile.mkdtemp()), {key: os.environ.get(key) for key in ("GIT_DIR", "PATH", *signing)}
     notes, heads, decoy = repo / "MEMORY.md", [], Path(tempfile.mkdtemp()) / "decoy"
     os.environ["GIT_DIR"] = str(decoy)                       # planted: a git hook's environment, naming another repo
+    os.environ.update(signing)                               # planted: signing on and no signer, as at a cloud setup
     try:
         git(repo, "init", "-q")
         for text in (b"first \xe2\x86\x92 \xff\r\n", b"second\n", b"third\n"):
