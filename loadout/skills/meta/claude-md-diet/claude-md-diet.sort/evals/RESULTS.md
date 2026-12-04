@@ -14,4 +14,4 @@ Not changed: claude_md_lines.py tags any line naming an existing path CODE-SAYS,
 
 Caveat for every skill: `--disable-slash-commands` removes the Skill tool and the skill listing. Across the 18 with-runs the installed SKILL.md was opened in 5 (sort-reads-only, board-prints-not-measured, spec-one-label-refused, check-names-over-cap, trim-after-yes-moves-one). The other with-runs never read it, so their with score is mostly the model working unaided.
 
-Fixture note: after the runs, each src/billing/invoice.py fixture got its own function name so the dupes check passes. No grader reads that name. On 2026-12-04 each fixture also got a one-line docstring so the checkup's docstring check passes; no grader reads the file.
+Fixture note: after the runs, each src/billing/invoice.py fixture got its own function name so the dupes check passes. No grader reads that name.
