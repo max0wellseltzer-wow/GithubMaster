@@ -16,6 +16,7 @@ Safe to run again: a leanp.py already there with other text is left as it is and
 """
 from __future__ import annotations
 
+import hashlib
 import shutil
 import sys
 import tempfile
@@ -24,13 +25,20 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 
 
+def sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
 def install(repo: Path) -> str:
+    """A copy this piece wrote and nobody changed since is upgraded (its hash is kept beside it); a changed one is kept."""
     dest = Path(repo).resolve() / ".claude" / "bin"
     dest.mkdir(parents=True, exist_ok=True)
-    target, source = dest / "leanp.py", HERE / "leanp.py"
-    if target.is_file() and target.read_text(encoding="utf-8") != source.read_text(encoding="utf-8"):
-        return f"kept       {target} (it differs from this piece's; not overwritten)"
+    target, source, mark = dest / "leanp.py", HERE / "leanp.py", dest / "leanp.py.sha256"
+    wrote = mark.read_text(encoding="utf-8").split() if mark.is_file() else []
+    if target.is_file() and sha(target) != sha(source) and sha(target) not in wrote:
+        return f"kept       {target} (it differs from this piece's and from every copy it wrote; not overwritten)"
     shutil.copyfile(source, target)
+    mark.write_text(sha(source) + "\n", encoding="utf-8")
     return f"command    {target}"
 
 
@@ -41,6 +49,9 @@ def selftest() -> int:
         assert install(repo).startswith("command")                                   # same text: refreshed
         (repo / ".claude" / "bin" / "leanp.py").write_text("mine")
         assert install(repo).startswith("kept") and (repo / ".claude" / "bin" / "leanp.py").read_text() == "mine"
+        (repo / ".claude" / "bin" / "leanp.py").write_text("old piece text")                   # an older copy it wrote
+        (repo / ".claude" / "bin" / "leanp.py.sha256").write_text(sha(repo / ".claude" / "bin" / "leanp.py"))
+        assert install(repo).startswith("command") and sha(repo / ".claude/bin/leanp.py") == sha(HERE / "leanp.py")
     sys.path.insert(0, str(HERE))
     import leanp
     leanp.selftest()

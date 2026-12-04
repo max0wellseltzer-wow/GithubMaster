@@ -467,25 +467,82 @@ def skill_lists(repo: Path) -> tuple[int, int]:
     return len(names), size
 
 
-def selftests() -> list[tuple[str, bool]]:
+PASSED = "ghm-selftests-passed.json"     # in git's own folder: never a file in the tree, shared by its worktrees
+
+
+def piece_of(path: Path) -> Path | None:
+    """The piece folder a selftest lives in (loadout/<kind>/<family>/<piece>), or None for one that is not a piece's."""
+    rel = path.relative_to(G).parts
+    return G.joinpath(*rel[:3]) if rel[0] in KINDS and len(rel) >= 4 else None
+
+
+def needs(path: Path | None) -> list[Path]:
+    """What a selftest's answer can depend on, as far as files show it. A piece's: its own folder, every other
+    piece its code names (a path or a folder name), loadout's shared modules, config/ and the repo's settings.
+    Anything else (presets, starts, loadout's own modules, the bench's own tests): all of loadout, config/,
+    the settings and this file. Too much is safe (it only reruns); too little would pass a broken piece."""
+    root, always = G.parent, [*G.glob("*.py"), G.parent / "config", G.parent / ".claude" / "settings.json"]
+    piece = piece_of(path) if path else None
+    if piece is None:
+        return [G, Path(__file__).resolve(), *always[-2:]]
+    text = "".join(f.read_text(encoding="utf-8", errors="replace") for f in piece.rglob("*.py"))
+    named = [other for kind in KINDS for other in (G / kind).glob("*/*") if other != piece and other.is_dir()
+             and (other.name in text or other.relative_to(root).as_posix() in text)]
+    return [piece, *named, *always]
+
+
+def digest(paths: list[Path]) -> str:
+    h = hashlib.sha256(sys.version.encode())
+    for top in sorted(set(paths)):
+        for f in sorted([top] if top.is_file() else top.rglob("*") if top.is_dir() else []):
+            if f.is_file() and "__pycache__" not in f.parts and f.suffix != ".pyc":
+                h.update(f.relative_to(G.parent).as_posix().encode() + b"\0" + f.read_bytes() + b"\0")
+    return h.hexdigest()
+
+
+def passed_file() -> Path | None:
+    done = subprocess.run(["git", "rev-parse", "--git-common-dir"], cwd=G.parent, capture_output=True, text=True)
+    return (G.parent / done.stdout.strip()).resolve() / PASSED if done.returncode == 0 and done.stdout.strip() else None
+
+
+def selftests(changed: bool | None = None) -> list[tuple[str, bool]]:
+    """Every piece's selftest and the bench's own. changed (default: when the Stop gate runs it, GHM_GATE=stop):
+    a selftest whose needs() are byte for byte the ones it last passed with is not run again, and is listed as
+    passed. A commit's run (the gate's --run) sets nothing, so every commit still runs all of them."""
     # Every selftest runs in the env a Stop hook gives it (CLAUDE_PROJECT_DIR = the repo root), wherever it is
     # started: on 2026-11-25 two selftests passed at the shell and in pre-commit but failed under the Stop gate,
     # which sent every session back up to 8 times (a headless "say ok" ran 26 requests). Same env, same answer.
+    changed = os.environ.get("GHM_GATE") == "stop" if changed is None else changed
+    changed = changed and not os.environ.get("GHM_SELFTESTS_FULL")       # the bench's way to race the old gate
     hook_env = {**os.environ, "CLAUDE_PROJECT_DIR": str(G.parent)}
-    out = []
+    record = passed_file()
+    try:
+        before = json.loads(record.read_text(encoding="utf-8")) if record else {}
+    except (OSError, ValueError):
+        before = {}
+    seen, out = {}, []
+
+    def one(name: str, path: Path | None, test) -> None:
+        key = digest(needs(path))
+        ok = True if changed and before.get(name) == key else test()
+        seen[name] = key if ok else None
+        out.append((name, ok))
+
     for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]):
         if "def selftest(" in path.read_text(encoding="utf-8", errors="replace"):
-            done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
-                                  encoding="utf-8", errors="replace", env=hook_env)
-            out.append((path.relative_to(G).as_posix(), done.returncode == 0))
-    out.append(("bench --exam", exam_selftest()))
-    out.append(("bench --exam --keep", keep_selftest()))
-    out.append(("bench --rent, --startload", rent_selftest()))
-    out.append(("bench --hindsight", hindsight_selftest()))
-    out.append(("bench --refs", refs_selftest()))
-    out.append(("bench --armer", armer_selftest()))
-    out.append(("bench --paired", paired_selftest()))
-    out.append(("bench --startgate", startgate_selftest()))
+            one(path.relative_to(G).as_posix(), path, lambda path=path: subprocess.run(
+                [sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True, encoding="utf-8",
+                errors="replace", env=hook_env).returncode == 0)
+    for name, test in (("bench --exam", exam_selftest), ("bench --exam --keep", keep_selftest),
+                       ("bench --rent, --startload", rent_selftest), ("bench --hindsight", hindsight_selftest),
+                       ("bench --refs", refs_selftest), ("bench --armer", armer_selftest),
+                       ("bench --paired", paired_selftest), ("bench --startgate", startgate_selftest)):
+        one(name, None, test)
+    if record:
+        try:
+            record.write_text(json.dumps({**before, **{k: v for k, v in seen.items() if v}} | {k: None for k, v in seen.items() if not v}), encoding="utf-8")
+        except OSError:
+            pass
     return out
 
 
@@ -2033,6 +2090,8 @@ def main() -> int:
     ap.add_argument("--stack", nargs="+", metavar="PIECE", help="install these pieces in order and report")
     ap.add_argument("--stacks", action="store_true", help="only the named stacks; keep the grid already in STACKS.md")
     ap.add_argument("--selftests", action="store_true", help="only run every piece's --selftest (GithubMaster's own gate)")
+    ap.add_argument("--changed", action="store_true", help="with --selftests: skip a selftest whose files are the ones "
+                    "it last passed with (what the Stop gate does: GHM_GATE=stop)")
     ap.add_argument("--incidents", action="store_true", help="only replay incidents.txt; writes INCIDENTS.md")
     ap.add_argument("--worktree", action="store_true", help="only ask every hook the same things in a checkout and in a worktree of it")
     ap.add_argument("--map", action="store_true", help="only rewrite PIECES.md and pieces.canvas, from the docstrings "
@@ -2156,7 +2215,7 @@ def main() -> int:
         print("\n".join(apart + [f"WORKTREE {'FAILED' if apart else 'OK'} ({asked} things asked, {len(apart)} findings)"]))
         return 1 if apart else 0
     if a.selftests:
-        tests = selftests()
+        tests = selftests(True if a.changed else None)
         print("\n".join(f"{'ok      ' if ok else 'FAILED  '}{path}" for path, ok in tests))
         return 0 if all(ok for _, ok in tests) else 1
     if a.stack:

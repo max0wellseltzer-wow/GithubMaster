@@ -103,6 +103,10 @@ def sent_back(event: dict) -> int:
 def stop(event: dict) -> int:
     if not (git("status", "--porcelain") or git("rev-list", "@{u}..HEAD")):
         return 0
+    # A check may do less at a turn's end than at a commit: benchGHM --selftests then skips a selftest whose files
+    # are byte for byte the ones it last passed with (39 s became about 1 s; ticket 22 wave 9). --run, which the
+    # pre-commit hook calls, never sets this, so every commit still meets the whole list.
+    os.environ["GHM_GATE"] = "stop"
     for command in commands():
         ok, tail = run(command)
         if ok:

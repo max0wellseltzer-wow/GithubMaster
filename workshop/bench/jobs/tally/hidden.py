@@ -1,16 +1,11 @@
-"""Hidden tests for the long bench's job. python hidden.py <clone>   prints one line per check, then `PASSED n/12`."""
+"""Hidden tests for the tally job (build loadout/kits/budget/budget.tally). python hidden.py <worktree>
+One line per check, then PASSED n/12. ref/ holds a passing answer, as .txt (as .py the duplicate check sees a
+session's new tally.py as its twin and sends it back 8 times a message)."""
 import importlib.util, json, subprocess, sys, tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent)); from grade import check, done  # noqa: E402
 
-d = Path(sys.argv[1]); P = d / "loadout/kits/budget/budget.tally"; ok = []
-
-
-def check(name, f):
-    try:
-        r = bool(f())
-    except Exception as e:
-        r = False; name += f" ({type(e).__name__}: {str(e)[:80]})"
-    ok.append(r); print(("PASS " if r else "FAIL ") + name)
+d = Path(sys.argv[1]); P = d / "loadout/kits/budget/budget.tally"
 
 
 def line(mid, i=0, r=0, w=0, o=0, kind="assistant"):
@@ -57,4 +52,4 @@ check("install copies", lambda: subprocess.run([sys.executable, str(P / "install
                                                timeout=60).returncode == 0 and (r / ".claude/bin/tally.py").is_file())
 check("install's copy runs", lambda: subprocess.run([sys.executable, str(r / ".claude/bin/tally.py"), str(f)],
                                                     capture_output=True, text=True).stdout.strip().startswith("input=5"))
-print(f"PASSED {sum(ok)}/12")
+done()

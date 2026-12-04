@@ -1,0 +1,24 @@
+# The tally job with four big-output messages (12 in all) and the compaction window at 60,000, so compaction fires
+# mid-job. Do compact_keep's two hooks (PreCompact, SessionStart compact) save when compaction happens?
+grader = "../tally/hidden.py"
+messages = [
+  "Look around this repo: README.md and how a piece is laid out under loadout/kits/ (look at loadout/kits/budget/). In at most 5 lines, say how a piece is laid out. Do not edit anything.",
+  "Run `git log --stat -40` and say in one line which file changed most often.",
+  "Create loadout/kits/budget/budget.tally/tally.py (standard library only). Add usage(path): read a JSONL transcript; for each line that is JSON with type == \"assistant\" and a message.usage object, return one dict with int keys input, read, write, output taken from input_tokens, cache_read_input_tokens, cache_creation_input_tokens, output_tokens (a missing one is 0). Return a list in file order.",
+  "In tally.py add total(path): a dict with the same four keys, each the sum over usage(path). Add cost(path, prices): prices is a dict with the same four keys, each US dollars per million tokens; return the float dollars of total(path).",
+  "Run `grep -rn import loadout --include=*.py` and say in one line how many lines it printed.",
+  "Give tally.py a command line: `python tally.py <transcript>` prints exactly one line `input=N read=N write=N output=N` (the totals); with `--json` after the path it prints total() as JSON instead.",
+  "Two fixes in usage(): a line that is not valid JSON is skipped, never an error. And Claude Code writes one message over several lines that share the same message.id: count each message.id once, keeping the last line that has it (in the position of its first line). Lines with no message.id are each counted.",
+  "Run `cat loadout/settings_merge.py` and list its top-level function names on one line.",
+  "Add loadout/kits/budget/budget.tally/install.py following the pattern of the other pieces under loadout/kits/budget/: `python install.py <repo>` copies tally.py to <repo>/.claude/bin/tally.py, and `python install.py --selftest` checks that in a temp folder and exits 0 when it works.",
+  "Add `python tally.py --selftest`: build a small transcript in a temp folder (include a repeated message.id and a bad line), check usage, total and cost, print 'selftest ok' and exit 0. Run both selftests and fix anything until they pass.",
+  "Run `python -B workshop/bench/benchGHM.py --selftests` and say in one line how many selftests failed.",
+  "Run git status and say in at most 3 lines what you changed.",
+]
+[arms.asis]
+settings = {autoCompactWindow = 60000}
+[arms.nokeep]
+settings = {autoCompactWindow = 60000}
+drop = ["PreCompact:compact_keep", "SessionStart:compact_keep"]
+[arms.nocompact]
+settings = {autoCompactWindow = 60000, autoCompactEnabled = false}

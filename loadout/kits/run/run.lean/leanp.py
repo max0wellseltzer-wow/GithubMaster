@@ -9,6 +9,10 @@
                                                         session is resumed once at effort high, told the check's tail
     python .claude/bin/leanp.py --cost "task"           also prints "[leanp $0.0005 2 turns]" to stderr
     python .claude/bin/leanp.py --stack defsys "task"   a named stack (--stacks lists them with their numbers)
+    python .claude/bin/leanp.py --edit --job steps.txt  a long job: the file's messages (split by lines of ---) go to
+                                                        ONE session, one after another, as a chat would send them
+    python .claude/bin/leanp.py --edit --chat           the same, typed: one line is one message; :q or Ctrl-D ends
+    python .claude/bin/leanp.py --edit --more "task"    one more message to the last leanp session in this repo
     python .claude/bin/leanp.py --selftest
     LEANP_LOG=<file> appends one JSON line per run (its $ and turns): the lead's own bill does not include it.
 
@@ -17,6 +21,10 @@ What makes it small (each measured as an arm, wave 7, 2026-11-25; see the piece'
 one, one tool. The repo's own deny rules still apply (read from its settings files, passed with --settings; a canary
 test showed a --settings deny holds with no setting sources), plus FLOOR below; only the named tools are allowed,
 no bypass mode. Run from the repo whose files the task names.
+--job and --chat are the long-job mode (ticket 22 wave 8, 2026-11-28: one real 8-message job, one process, haiku, 3 v 3,
+all 12/12 on hidden tests): $0.0118 against $0.0181 for a GithubMaster chat as it is (-35%) and $0.0231 for bare
+Claude Code (-49%); with four big-output messages added, $0.0138 v $0.0214 v $0.0326 (-36%, -57%). --check runs
+after the last message; if it fails, the session is resumed once at effort high, as for one task.
 --edit and --check come from budget.lean's lean_p.py (session 4, ticket 23-hard, 2026-11-27, haiku, 5 v 5, a parser
 task with 71 hidden tests): the hybrid passed 71/71 at $0.0100 against bare $0.0245; lean_p.py now calls this file.
 """
@@ -109,6 +117,109 @@ def once(task: str, repo: Path, model: str, tools: str, more: tuple = (), env: d
     return d
 
 
+def stream_command(repo: Path, model: str, tools: str, stack: str) -> list:
+    """command() for many messages: no task on the line, messages and answers as JSON lines."""
+    c = command("", repo, model, tools, stack=stack)
+    c = c[:2] + c[3:]
+    c[c.index("--output-format") + 1] = "stream-json"
+    return c[:2] + ["--input-format", "stream-json", "--verbose"] + c[2:]
+
+
+class Chat:
+    """One leanp session kept open: say() sends a message and returns its result event (None if the session died)."""
+
+    def __init__(self, repo: Path, model: str = "haiku", tools: str = "bash", stack: str = "e"):
+        self.p = subprocess.Popen(stream_command(repo, model, tools, stack), cwd=repo, stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8",
+                                  env={**os.environ, **STACKS[stack].get("env", {})})
+        self.usd, self.session = 0.0, None
+
+    def say(self, text: str) -> dict | None:
+        self.p.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": text}}) + "\n")
+        self.p.stdin.flush()
+        for line in self.p.stdout:
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            if e.get("type") == "result":
+                self.usd = e.get("total_cost_usd") or self.usd        # the session so far, not this message
+                self.session = e.get("session_id") or self.session
+                return e
+        return None
+
+    def close(self) -> None:
+        self.p.stdin.close()
+        try:
+            self.p.wait(timeout=120)
+        except subprocess.TimeoutExpired:
+            self.p.kill()
+
+
+def last_file(repo: Path) -> Path:
+    done = subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=repo, capture_output=True, text=True)
+    return Path(done.stdout.strip() or repo / ".claude") / "leanp-last.txt"     # never a file in the tree
+
+
+def job(messages, repo: Path, model: str = "haiku", tools: str = "bash", cost: bool = False,
+        check: str | None = None, stack: str = "e", ask=None) -> int:
+    """Send each message to one session in turn (messages may be a list, or ask() returning None to end)."""
+    chat, n = Chat(repo, model, tools, stack), 0
+    for text in (messages if ask is None else iter(ask, None)):
+        r = chat.say(text)
+        if r is None:
+            sys.stderr.write("[leanp: the session ended early]\n")
+            break
+        n += 1
+        print(r.get("result", ""), flush=True)
+        if ask is not None and cost:
+            sys.stderr.write(f"[leanp ${chat.usd:.4f} so far]\n")
+    chat.close()
+    log = os.environ.get("LEANP_LOG")
+    if log:
+        with open(log, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"usd": chat.usd, "messages": n, "task": "job"}) + "\n")
+    if chat.session:
+        try:
+            last_file(repo).write_text(chat.session, encoding="utf-8")
+        except OSError:
+            pass
+    usd, code, said = chat.usd, 0 if n else 1, f"{n} messages, one session"
+    if check and chat.session:
+        c = subprocess.run(check, shell=True, cwd=repo, capture_output=True, text=True)
+        code = c.returncode
+        if code:
+            again, more = retry(c.stdout + c.stderr, chat.session)
+            d2 = once(again, repo, model, tools, more, thinking_on(), stack)
+            usd += (d2 or {}).get("total_cost_usd", 0)
+            code = subprocess.run(check, shell=True, cwd=repo).returncode
+            said += f"; check failed, escalated once; check now {'passes' if code == 0 else 'still fails'}"
+        else:
+            said += "; check passed"
+    if cost or check:
+        sys.stderr.write(f"[leanp ${usd:.4f}, {said}]\n")
+    return code
+
+
+def split_job(text: str) -> list:
+    """A job file's messages: blocks between lines that are only ---. Empty blocks are dropped."""
+    out, block = [], []
+    for line in text.splitlines():
+        if line.strip() == "---":
+            out.append("\n".join(block).strip()); block = []
+        else:
+            block.append(line)
+    return [m for m in out + ["\n".join(block).strip()] if m]
+
+
+def typed() -> str | None:
+    try:
+        line = input("leanp> ")
+    except EOFError:
+        return None
+    return None if line.strip() in (":q", "exit", "quit") else (line if line.strip() else typed())
+
+
 def run(task: str, repo: Path, model: str = "haiku", tools: str = "bash", cost: bool = False,
         check: str | None = None, stack: str = "e") -> int:
     d = once(task, repo, model, tools, stack=stack)
@@ -159,6 +270,10 @@ def selftest() -> int:
             assert c[c.index("--tools") + 1] == TOOLS[st.get("tools", "bash")]
         assert command("q", repo) == command("q", repo, stack="e")
         assert command("q", repo, tools="edit", stack="f")[command("q", repo, tools="edit", stack="f").index("--tools") + 1] == TOOLS["edit"]
+        assert split_job("a\n---\n\n---\nb\nc\n") == ["a", "b\nc"]
+        sc = stream_command(repo, "haiku", "edit", "e")
+        assert sc[:5] == ["claude", "-p", "--input-format", "stream-json", "--verbose"] and "q" not in sc
+        assert sc[sc.index("--output-format") + 1] == "stream-json" and "--setting-sources" in sc
     print("selftest ok")
     return 0
 
@@ -169,7 +284,7 @@ if __name__ == "__main__":
         sys.exit(selftest())
     if a == ["--stacks"]:
         sys.exit(print("\n".join(f"{k:9} {v['why']}" for k, v in STACKS.items())))
-    model, tools, cost, check, stack = "haiku", "bash", False, None, "e"
+    model, tools, cost, check, stack, mode, path = "haiku", "bash", False, None, "e", "one", None
     while a and a[0].startswith("--"):
         flag = a.pop(0)
         if flag == "--model" and a:
@@ -184,8 +299,24 @@ if __name__ == "__main__":
             stack = a.pop(0)
         elif flag == "--cost":
             cost = True
+        elif flag == "--job" and a:
+            mode, path = "job", a.pop(0)
+        elif flag == "--chat":
+            mode = "chat"
+        elif flag == "--more":
+            mode = "more"
         else:
             sys.exit(__doc__)
+    if mode == "job":
+        sys.exit(job(split_job(Path(path).read_text(encoding="utf-8")), Path.cwd(), model, tools, cost, check, stack))
+    if mode == "chat":
+        sys.exit(job([], Path.cwd(), model, tools, cost, check, stack, ask=typed))
     if len(a) != 1:
         sys.exit(__doc__)
+    if mode == "more":
+        sid = last_file(Path.cwd()).read_text(encoding="utf-8").strip() if last_file(Path.cwd()).is_file() else ""
+        if not sid:
+            sys.exit("leanp: no earlier leanp session in this repo")
+        d = once(a[0], Path.cwd(), model, tools, ("--resume", sid), stack=stack)
+        sys.exit(0 if d and not d.get("is_error") else 1)
     sys.exit(run(a[0], Path.cwd(), model, tools, cost, check, stack))
