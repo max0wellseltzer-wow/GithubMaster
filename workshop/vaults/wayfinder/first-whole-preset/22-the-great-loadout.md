@@ -323,7 +323,21 @@ pays per message, and these jobs are 1 to 8 messages. Kept where it is (lean-cha
 jobGHM's send-back count, fixed twice: it counted each send-back twice (a feedback line and a system line), and a
 tool's output that said CHECK FAILED (compact's selftest run) as one. Now only `Stop hook feedback ... CHECK FAILED`
 messages count; every row recounted from its transcript (gatefire as-is: 48, 16 a run).
-Still running: idle (6 runs, resuming after the 65-minute pause): RESULTS PENDING.
+idle (3 v 3, haiku, the tally job with a real 65-minute pause after message 4, every run 12/12):
+
+| arm | median $ | v resume (paired) | minutes | verdict |
+|---|---|---|---|---|
+| resume (same session goes on; idle_handoff off) | 0.0193 | | 69.9 | base |
+| handoff (idle_handoff's instruction, then a fresh session reads the note) | 0.0374 | +74% (+67%, +162%, +74%) | 71.1 | COSTS |
+
+Why: at the pause the conversation was ~25k tokens. Resuming wrote 13.9k-16.8k of it again; the fresh session wrote
+6.7k-7.1k, a saving of ~$0.002. But the note turn and the fresh session finding its way again cost more: 37-62
+requests and context to 45k-57k, against 31-41 and 35k-39k resumed. The real idle_handoff does not fire there: its
+FLOOR is 100,000 tokens, and the bench forced it. So this confirms the floor (under it a handoff costs); it does
+not test the hook's own case. And on haiku the case cannot happen: a 100,000 window compacts near 68k, so a haiku
+conversation never reaches the floor (and over 100k it would pay 5x).
+Next, running: idlebig, the compact job's 16 messages on sonnet with the pause after message 10 (~118k, over the
+floor): idle_handoff's real case. RESULTS PENDING.
 
 ## Open, next waves
 - w2 reverse-engineer: classify every catalogued skill's mechanism by reading (rule / check / format / script /
