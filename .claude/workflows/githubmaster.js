@@ -23,17 +23,25 @@ export const meta = {
 //   notes   your comments on the plan after a plan-mode run; only the Judge reads them, so a resume reuses the rest
 //   go      false (default) = plan mode: stop after Judge and return the plan. true = write, check, test, refine
 //   dir     where the script goes (default .claude/workflows)
+//   stop    'distill' | 'scout': end early and return what is known (1 or 2 agents, ~0.08-0.15M tokens); default: the plan
+//   angles  which designers run: any of 'lean', 'rigorous', 'inventive' (default all three). With ONE angle and no
+//           notes the Judge is skipped (the design is the plan): 3 agents to the plan instead of 6
 //   heat, source, lessons  from the forge, made by `python -B workshop/build/flowGHM.py args "<ramble>|well:<n>"`:
 //           heat = the ramble's hot, pain and tentative clauses; source = where Max said a drawn wish (well:<n>);
 //           lessons = what strangers sent back in two or more past runs. All optional; plain {ramble} still works.
 // Save the result as JSON, then `flowGHM.py record <result.json>`: the forge keeps a card and a ledger row for it.
 // Every script it writes comes with <name>.fixture.json, so `flowGHM.py check <name>` dry-runs all its phases for 0 tokens.
-// Agents: 6 to the plan; 4 more with go (Write, 2 Stranger, Refine only when there are findings). At most 10.
+// Agents: 6 to the plan (1 with stop distill, 2 with stop scout, 3 with one angle); 4 more with go (Write, 2 Stranger,
+// Refine only when there are findings). At most 10. A smaller run resumes bigger with resumeFromRunId.
 // It never commits, pushes or installs: the main session reads the diff and does that.
 
 const A = typeof args === 'string' ? { ramble: args } : (args || {})
 if (!A.ramble) throw new Error('githubmaster needs args.ramble: the workflow you want, in your own words')
 const DIR = (A.dir || '.claude/workflows').replace(/\/+$/, '')
+// Bad sizes are refused here, before any agent is paid for.
+if (A.stop && !['distill', 'scout'].includes(A.stop)) throw new Error('stop must be distill or scout (or left out for the plan)')
+const badAngles = (A.angles || []).filter(k => !['lean', 'rigorous', 'inventive'].includes(k))
+if (badAngles.length) throw new Error(`no designer angle ${badAngles.join(', ')}: use lean, rigorous, inventive`)
 
 const RULES = `House rules (GithubMaster): locate with
 \`python loadout/kits/find/fractal/fractal.base/fractal.py find "<words>"\` then \`open <id>\`; read line ranges only.
@@ -194,6 +202,7 @@ Max said this wish himself, here: ${A.source.map(s => `${s.file}:${s.line}`).joi
   { label: 'distill', phase: 'Distill', schema: QUESTIONS, effort: 'medium' })
 if (!brief) throw new Error('distill returned nothing')
 log(`one thing: ${brief.one_thing}`)
+if (A.stop === 'distill') return { stage: 'distilled', ramble: A.ramble, heat: A.heat, source: A.source, brief }
 
 // ---- Scout: the saved workflows and recipes are the mood board ----
 phase('Scout')
@@ -219,6 +228,7 @@ if (scout.already_exists && !scout.extend_instead) {
   log('A saved workflow already does this and nothing is named to extend: stopping before any design.')
   return { stopped: 'already_exists', brief, scout }
 }
+if (A.stop === 'scout') return { stage: 'scouted', ramble: A.ramble, heat: A.heat, source: A.source, brief, scout }
 
 // ---- Design: three designers, three angles, no shared notes ----
 phase('Design')
@@ -227,10 +237,11 @@ const ANGLES = [
   { key: 'rigorous', lens: 'RIGOROUS: a result that holds. Executed checks, adversarial or perspective-diverse verification, a completeness critic, no silent caps; still bounded and gated.' },
   { key: 'inventive', lens: 'INVENTIVE: the most interesting harness that still fits: tournament, self-repair, staged escalation, canary, composition, red team. Name the one idea that makes it delightful.' },
 ]
+const picked = A.angles && A.angles.length ? ANGLES.filter(a => A.angles.includes(a.key)) : ANGLES
 const LESSONS = A.lessons && A.lessons.length ? `
 Lessons: past runs' strangers sent these back more than once. Prevent each one in the design:
 ${A.lessons.map(l => `- ${l}`).join('\n')}` : ''
-const designs = (await parallel(ANGLES.map(angle => () => agent(`${RULES}
+const designs = (await parallel(picked.map(angle => () => agent(`${RULES}
 
 You design a Claude Code workflow script. Design only: write no file.
 Read workshop/build/recipes/design-a-workflow.md, sections "Everything a workflow needs", "The cost model" and
@@ -253,7 +264,12 @@ if (!designs.length) throw new Error('no designer returned a design')
 
 // ---- Judge: score, pick, graft; human notes land here (late), so a resume reuses everything before ----
 phase('Judge')
-const judged = await agent(`${RULES}
+// One designer and no notes: nothing to judge, so the design is the plan and an agent is saved.
+const solo = designs.length === 1 && !A.notes
+if (solo) log(`one angle (${designs[0].angle}) and no notes: the Judge is skipped`)
+const judged = solo
+  ? { final: designs[0], winner: designs[0].angle, scores: [], grafts: [], notes_applied: [], open_questions: brief.open_questions }
+  : await agent(`${RULES}
 
 Judge these workflow designs for the brief, then write the final design.
 Brief: ${JSON.stringify(brief)}

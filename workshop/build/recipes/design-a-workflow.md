@@ -10,6 +10,19 @@ Better args, for 0 tokens: `python -B workshop/build/flowGHM.py args "<ramble>"`
 already said, from `forge/forgeGHM.py well`) adds the forge's readings: the heat (Distill finds the one thing in a hot
 clause; tentative ones become questions), where Max said it (Distill quotes him) and the lessons (findings strangers
 sent back in two or more past runs; Design and Write prevent them). It names saved workflows that already sound close.
+
+Pick the run's size before you spend (`flowGHM.py check githubmaster --args '<json>'` prints the agents and the token
+range for any of these):
+
+| args | agents | stops with | about |
+|---|---|---|---|
+| `stop: "distill"` | 1 | the brief: the one thing, done-check, open questions | 0.08M |
+| `stop: "scout"` | 2 | the brief, and what exists already | 0.15-0.2M |
+| `angles: ["lean"]` | 3 | a plan from one designer, no Judge | 0.25-0.35M |
+| (default) | 6 | the plan: three designs judged and grafted | 0.45M |
+| `go: true` | 10 (7 with one angle) | the script, its fixture, checked and stranger-tested | 0.9M |
+
+A run that stops early is resumed bigger with `resumeFromRunId`: the agents already done come from the cache.
 Save the run's result as JSON and `python -B workshop/build/flowGHM.py record <result.json>`: the forge keeps a card
 and a ledger row, so this run's findings become the next run's lessons (`forge/forgeGHM.py lessons`, `life`).
 By hand: `python -B workshop/build/makeGHM.py flow <name> "<what it does>"`, fill the TODOs, then

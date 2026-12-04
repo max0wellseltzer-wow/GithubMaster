@@ -6,7 +6,8 @@
                      A saved workflow's <name>.fixture.json ({"args": ..., "stubs": ...}) is used when neither is given,
                      and --selftest makes every fixture reach all its phases: a regression test for orchestration.
     python -B workshop/build/flowGHM.py list                                       the saved workflows: name, phases, what for
-    python -B workshop/build/flowGHM.py args "<ramble>|well:<n>" [--notes "..."] [--go]   githubmaster's args, from the forge:
+    python -B workshop/build/flowGHM.py args "<ramble>|well:<n>" [--notes ".."] [--go] [--stop distill|scout] [--angles lean,..]
+                     githubmaster's args, from the forge:
                      the ramble's heat, where Max said a drawn wish, and lessons from past runs; saved workflows that
                      already sound close are named on stderr. 0 tokens
     python -B workshop/build/flowGHM.py record <result.json>                       keep a githubmaster run in the forge's
@@ -486,6 +487,8 @@ def selftest() -> int:
     made = forge_args("I really need a guard that stops rebuilds. Maybe a counter too.", forge=forge)
     bad += [f"args lost the ramble's heat: {made.get('heat')}"] * ([h["mark"] for h in made["heat"]] != ["hot", "tentative"])
     bad += ["args set go without --go"] * ("go" in made)
+    sized = forge_args("x", forge=forge, stop="scout", angles=["lean"])
+    bad += ["args lost --stop or --angles"] * (sized.get("stop") != "scout" or sized.get("angles") != ["lean"])
     bad += ["near_flows did not name the designer for its own words"] * (
         FLOWS.is_dir() and "githubmaster" not in near_flows("designs workflows workflow scripts ramble judged"))
     ran = {"stage": "written_and_checked", "path": ".claude/workflows/flake-hunt.js", "ramble": "find flaky tests",
@@ -515,14 +518,16 @@ def _forge():
     return forgeGHM
 
 
-def forge_args(ramble: str, notes: str | None = None, go: bool = False, forge=None) -> dict:
+def forge_args(ramble: str, notes: str | None = None, go: bool = False, forge=None, stop: str | None = None,
+               angles: list | None = None) -> dict:
     """githubmaster's args from the forge: heat (where the conviction is), source (where Max said a drawn wish), lessons."""
     forge = forge or _forge()
     ramble, source = forge.draw(ramble)
     lessons = [f"{g['problem']} (sent back in {g['runs']} runs by {', '.join(g['by'])})"
                for g in forge.cycle.lessons(forge.ledger())][:5]
     out = {"ramble": ramble, "heat": [h for h in forge.cycle.heat(ramble) if h["mark"] != "plain"]}
-    out.update({k: v for k, v in (("source", source), ("lessons", lessons), ("notes", notes), ("go", go)) if v})
+    out.update({k: v for k, v in (("source", source), ("lessons", lessons), ("notes", notes), ("go", go),
+                                   ("stop", stop), ("angles", angles)) if v})
     return out
 
 
@@ -559,8 +564,9 @@ def main(argv: list[str]) -> int:
     if argv[0] == "list":
         return listing()
     if argv[0] == "args" and len(argv) >= 2:
-        notes = argv[argv.index("--notes") + 1] if "--notes" in argv[:-1] else None
-        got = forge_args(argv[1], notes, "--go" in argv)
+        flag = lambda f: argv[argv.index(f) + 1] if f in argv[:-1] else None  # noqa: E731
+        got = forge_args(argv[1], flag("--notes"), "--go" in argv, stop=flag("--stop"),
+                         angles=flag("--angles").split(",") if flag("--angles") else None)
         for name in near_flows(got["ramble"]):
             print(f"already sounds close: workflow {name} (flowGHM.py check {name}; read it first)", file=sys.stderr)
         print(json.dumps(got, indent=1))
