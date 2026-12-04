@@ -23,6 +23,8 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 SLUG = "max0wellseltzer-wow/GithubMaster"
+REMOTE = re.compile(r"github\.com[:/]+([^/\s]+)/([^/\s]+?)(?:\.git)?/?\s*$")
+MERGE = re.compile(r"Merge pull request #(\d+)\b")
 NEEDS_MAX = re.compile(r"still waiting on your|waiting on (you|max)|needs max|needs your|your (yes|no|ok|call)\b", re.I)
 
 
@@ -33,20 +35,52 @@ def run(cmd: list[str], cwd: Path) -> str:
     return done.stdout
 
 
+def slug_of(url: str) -> str | None:
+    found = REMOTE.search(url.strip())
+    return f"{found.group(1)}/{found.group(2)}" if found else None
+
+
+def repo_slug(repo: Path) -> str:
+    try:
+        return slug_of(run(["git", "remote", "get-url", "origin"], repo)) or SLUG
+    except Exception:
+        return SLUG
+
+
+def plain_lines(raw: str) -> list[str]:
+    """One plain line per change from `--format=%s%x1f%b%x1e`: a merge shows its PR title and number."""
+    lines = []
+    for record in raw.split("\x1e"):
+        subject, _, body = record.strip().partition("\x1f")
+        subject = subject.strip()
+        if not subject:
+            continue
+        merged = MERGE.match(subject)
+        title = next((b.strip() for b in body.splitlines() if b.strip()), "") if merged else ""
+        lines.append(f"{title} (PR {merged.group(1)})" if merged and title else subject)
+    return lines
+
+
 def read_log(repo: Path, days: int) -> list[str]:
     """origin/master where the clone has it: a local master is often days behind (0 of 612 commits, 2026-12-04)."""
     known = subprocess.run(["git", "rev-parse", "--verify", "-q", "origin/master"], cwd=repo, capture_output=True)
     ref = "origin/master" if known.returncode == 0 else "master"
-    out = run(["git", "log", ref, "--first-parent", f"--since={days} days ago", "--format=%s"], repo)
-    return [line.strip() for line in out.splitlines() if line.strip()]
+    out = run(["git", "log", ref, "--first-parent", f"--since={days} days ago", "--format=%s%x1f%b%x1e"], repo)
+    return plain_lines(out)
 
 
 def read_prs(repo: Path) -> list[dict]:
     """Open, not-draft pull requests, each with ci: 'green', 'not green' or 'unknown'."""
-    prs = json.loads(run(["gh", "api", f"repos/{SLUG}/pulls?state=open&per_page=50"], repo))
+    slug = repo_slug(repo)
+    prs = []
+    for n in range(1, 100):
+        chunk = json.loads(run(["gh", "api", f"repos/{slug}/pulls?state=open&per_page=100&page={n}"], repo))
+        prs += chunk
+        if len(chunk) < 100:
+            break
     for pr in prs:
         try:
-            runs = json.loads(run(["gh", "api", f"repos/{SLUG}/commits/{pr['head']['sha']}/check-runs"], repo))["check_runs"]
+            runs = json.loads(run(["gh", "api", f"repos/{slug}/commits/{pr['head']['sha']}/check-runs"], repo))["check_runs"]
             pr["ci"] = "unknown" if not runs else ("green" if all(r.get("conclusion") in ("success", "skipped", "neutral")
                                                                   for r in runs) else "not green")
         except Exception:
@@ -76,6 +110,25 @@ def part(read, *args):
         return None, str(error) or type(error).__name__
 
 
+def sentence(rows: list[str]) -> str:
+    """Plain words from the scoreboard's table rows (| week | sessions | one goal % | ...)."""
+    cells = [[c.strip() for c in r.strip("|").split("|")] for r in rows if re.match(r"\| \d{4}-\d\d-\d\d \|", r)]
+    cells = [c for c in cells if len(c) > 2]
+    if not cells:
+        return "There are no dated sessions yet."
+    def counts(c):
+        n = int(c[1])
+        return n, round(int(c[2].rstrip("%")) * n / 100)
+    n, one = counts(cells[-1])
+    text = f"This week {n} session{'s' if n != 1 else ''}; {one} of {n} had one clear goal"
+    if len(cells) > 1:
+        m, was = counts(cells[-2])
+        text += f", against {was} of {m} the last week with sessions"
+        if min(n, m) < 5:
+            text += ". With so few sessions the comparison means little"
+    return text + "."
+
+
 def page(log, prs, handoffs, score, days: int = 7) -> str:
     """Each argument is (value, why-not). Plain short sentences."""
     out = ["# Your week", "", "## What landed this week", ""]
@@ -84,6 +137,7 @@ def page(log, prs, handoffs, score, days: int = 7) -> str:
     elif not log[0]:
         out.append(f"Nothing landed on master in the last {days} days.")
     else:
+        out += [f"{len(log[0])} change{'s' if len(log[0]) != 1 else ''} landed in the last {days} days.", ""]
         out += [f"- {s}" for s in log[0]]
     out += ["", "## What is waiting on you", ""]
     if prs[1]:
@@ -107,6 +161,7 @@ def page(log, prs, handoffs, score, days: int = 7) -> str:
         out.append(f"I could not read the sessions. ({score[1]})")
     else:
         rows = score[0]
+        out += [sentence(rows), ""]
         out.append(rows[-1] if rows and rows[-1].startswith("Week of") else "Only one week has sessions so far, so there is nothing to compare.")
         out += ["", "Full table:", ""] + rows[2:-2] if len(rows) > 3 and rows[-1].startswith("Week of") else []
     return "\n".join(out) + "\n"
@@ -118,9 +173,34 @@ def selftest() -> int:
     prs = ([{"number": 9, "title": "Add a page", "draft": False, "ci": "green"},
             {"number": 10, "title": "Half done", "draft": True, "ci": "green"}], None)
     hand = (["Still waiting on your yes or no (2026-12-01)"], None)
-    score = (["Scoreboard", "", "| h |", "|---|", "| 2026-11-23 | 1 |", "",
+    score = (["Scoreboard", "", "| h |", "|---|", "| 2026-11-23 | 1 | 100% | 0% | 0% | 0% | 0 | 0 | 0 |", "| 2026-11-30 | 4 | 50% | 0% | 0% | 0% | 0 | 0 | 0 |", "",
               "Week of 2026-11-30 against week of 2026-11-23: one goal 50% (was 100%)."], None)
     text = page(log, prs, hand, score)
+    raw = "Merge pull request #168 from o/claude/x\x1f\nAdd the weekly page\n\nmore\x1e" "Plain fix\x1f\x1e"
+    if plain_lines(raw) != ["Add the weekly page (PR 168)", "Plain fix"]:
+        problems.append(f"merge titles came out {plain_lines(raw)}")
+    if "2 changes landed in the last 7 days." not in text:
+        problems.append("the count of changes is missing")
+    if slug_of("git@github.com:me/Repo.git") != "me/Repo" or slug_of("https://github.com/me/Repo") != "me/Repo":
+        problems.append("the slug was not read from the remote url")
+    if "This week 4 sessions; 2 of 4 had one clear goal, against 1 of 1" not in text or "means little" not in text:
+        problems.append("the plain sentence is missing")
+    import os
+    import tempfile
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        fake = Path(tmp) / "gh"
+        fake.write_text("#!/bin/sh\ncase \"$2\" in *page=1) python3 -c \"import json;print(json.dumps([{'number':i,'head':{'sha':'s'}} for i in range(100)]))\";;"
+                        " *page=2) python3 -c \"import json;print(json.dumps([{'number':i,'head':{'sha':'s'}} for i in range(100,120)]))\";;"
+                        " *) echo '{\"check_runs\":[]}';; esac\n")
+        fake.chmod(0o755)
+        old = os.environ["PATH"]
+        os.environ["PATH"] = tmp + os.pathsep + old
+        try:
+            got = part(read_prs, Path(tmp))
+        finally:
+            os.environ["PATH"] = old
+        if got[1] or len(got[0]) != 120:
+            problems.append(f"paging read {len(got[0] or [])} pull requests, not 120 ({got[1]})")
     for want in ("- Merge PR 152: exam freeze", "- Pull request 9: Add a page. The checks are green. It waits for your merge.",
                  "From a handoff: Still waiting on your yes or no", "one goal 50% (was 100%)"):
         if want not in text:
