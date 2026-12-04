@@ -440,7 +440,7 @@ Max or the integrator, in this order:
 
 This ticket was written on 2026-11-28 against the master of that day. The work was then ported onto a master that had changed a great deal (206 pieces against 128, other presets, a longer usage file). A second pass re-ran the free commands behind this ticket's claims on the ported branch, and a skeptic re-ran each mismatch before it was kept. Where a line below and the text above disagree, the line below is the later reading. Unless a line says FIXED, nothing above was edited.
 
-- Claim: MAP.md Decisions so far: 24 decision lines
+- Claim: MAP.md Decisions so far: 24 decision lines (counted 2026-12-04: 11 bullets in MAP.md lines 41-55; the old 24 was wrong)
   Later reading: Change ticket line 18 to '9 decision lines in MAP.md Decisions so far', or name where the 24 count comes from (it is not a count of MAP.md lines).
 - Claim: MAP.md Not yet specified: a table of 26 frontier rows
   Later reading: Change to: 'MAP.md Not yet specified: 8 bullet items; no frontier table was written.' Or write the table and cite its path.

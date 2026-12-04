@@ -37,7 +37,7 @@ contest decided Nov 24 2026 on clean copies (82 runs, 36 arms, sonnet, wide task
 [hazard-resume] 1 of 10 resume runs searched ~/.claude/projects for session 1's brief instead of the handoff (graded WRONG); not fixed; check each resume transcript for `.claude/projects`
 [applied] contest results in use: cloud start = lean-long/lean-talk; lean-short = the winner as a named preset (another session, on master); each contest preset's `for` states its clean-contest result (Nov 27); 4 losers retired on master (race-helper, race-indra, race-resume, race-rtk)
 [playbook] ticket 23: 80% is a routing result, not a trimming one; one model + lean setup floors at -40%; sonnet+lean-long vs opus bare = -80% on the wide task (1 clean opus run: lead)
-[next] ticket 23 build steps 2-7 (route.model first, floor = the headroom task); long work unproven for all but lean-long
+[next] ticket 23 build steps 2-7 (route.model first, floor = the headroom task); long work unproven for all but lean-long; still open 2026-12-04: no route.model piece (find loadout -ipath '*route*' gives only route.allowance, route.card, model-router; grep route.model only hits tickets/cards/TESTS, git log has no route.model commit)
 [other-session] session 012R3Cndw8 re-runs the read-saver arms on the fixed bench (opus, 5 runs an arm), branch claude/bold-mccarthy-bjymxy, a draft PR against this branch; do not re-run them here (src: its message Nov 24 08:34)
 [caveat-r2] round 2 runs on a repo with 14 more presets than round 1 (same sheet label a0e042b033ff); the grade was re-proven on it with the reference solution before the round
 index: rounds grades machines
