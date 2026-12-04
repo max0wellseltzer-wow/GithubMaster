@@ -83,7 +83,8 @@ def small(tool: Path) -> list:
 
 def selftest() -> int:
     bad, clone = [], Path(tempfile.mkdtemp()) / "repo"
-    subprocess.run(["git", "clone", "-q", "--depth", "1", G.parent.resolve().as_uri(), str(clone)], check=True)
+    # core.longpaths: the skill evals hold paths near 180 characters; under a Windows temp folder they pass 260
+    subprocess.run(["git", "-c", "core.longpaths=true", "clone", "-q", "--config", "core.longpaths=true", "--depth", "1", G.parent.resolve().as_uri(), str(clone)], check=True)
     tool = install(clone)
     install(clone)
     bad += ["the record is not ignored exactly once"] * ((clone / ".gitignore").read_text(encoding="utf-8").count(digests.KEPT) != 1)
