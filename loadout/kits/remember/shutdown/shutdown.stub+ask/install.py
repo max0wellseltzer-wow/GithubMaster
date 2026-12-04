@@ -28,7 +28,7 @@ def base():
 
 
 def install(repo: Path) -> None:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     stub = base()
     stub.install(repo)
     settings_merge.merge(repo, {"Stop": [{"hooks": [{"type": "command", "command": stub.HOOK + " --ask"}]}]})

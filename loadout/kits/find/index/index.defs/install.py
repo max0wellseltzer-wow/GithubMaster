@@ -4,11 +4,14 @@
     python install.py --selftest
 
 Needs dupes.graph installed first: the definitions are its index (graphify's graph, then a scan). Copies defs_map.py
-beside its dupes_guard.py in <repo>/.claude/hooks/ (its docstring is how it ranks and cuts); refuses, before writing,
-a repo without it. `python .claude/hooks/defs_map.py --tokens N` prints the map. Why: a session that knows which
-definitions the rest of the code leans on finds the right file without reading many (card 37; S21, aider's repo
-map: definitions ranked by references, cut to a budget).
-Cost every session: nothing. No hook, nothing read at start; a preset or a person has it printed.
+and kits/hookkit.py into <repo>/.claude/hooks/ and wires one UserPromptSubmit hook (`defs_map.py --hook`); refuses,
+before writing, a repo without dupes_guard.py. `python .claude/hooks/defs_map.py --tokens N` prints the map;
+`--where NAME` prints "NAME: file" when exactly one live file defines NAME (its docstring says how). Why: a session
+that knows which definitions the rest of the code leans on finds the right file without reading many (card 37; S21,
+aider's repo map: definitions ranked by references, cut to a budget). The hook: a prompt that asks where a name is
+defined gets one line naming its file, so the model answers without a search.
+Cost every session: a hook process on each prompt (about 40 ms, no output), and one line of context on a prompt that
+names one live definition. The map itself is printed by hand, never at start. The hook is not benched yet.
 Quality floor (card 37): finds what graphify's start map (graphify.base+map) finds, on 20 names. Kill test: more
 start tokens than that map for the same finds.
 Seen on real data, 2026-11-24, on a clone of this repo with its graphify graph built: the 20 names were the names
@@ -22,6 +25,7 @@ not fire. What the start map has and this has not: what each file is for. On /ho
 their own, which a count of references without scopes cannot tell apart. Safe to run again.
 """
 
+import json
 import subprocess
 import sys
 import tempfile
@@ -38,9 +42,7 @@ def install(repo: Path) -> Path:
     repo = Path(repo).resolve()
     if not (repo / ".claude" / "hooks" / "dupes_guard.py").is_file():
         raise SystemExit("REFUSED: index.defs needs dupes.graph installed first (its index is the definitions). Nothing was written.")
-    dest = repo / ".claude" / "hooks" / "defs_map.py"
-    dest.write_bytes((HERE / "defs_map.py").read_bytes())
-    return dest
+    return settings_merge.kit(HERE, repo, "defs_map.py", {"UserPromptSubmit": ""}, "--hook")
 
 
 def selftest() -> int:
@@ -76,6 +78,43 @@ def selftest() -> int:
     bad += [f"references not counted by the rules: {counts}"] * (counts != {"load_prices": 3, "loads": 0, "unused_helper": 0})
     ran = subprocess.run([sys.executable, "-S", "-B", str(tool), "--tokens", "200"], cwd=repo, capture_output=True, text=True)
     bad += ["the installed tool did not print the map"] * (ran.returncode != 0 or "prices.py: load_prices, loads, unused_helper" not in ran.stdout)
+    # --where and the hook, on a fixture: one def, one constant, two defs of one name, and a name no file defines.
+    # A where() that is missing, or answers any of these differently, fails the selftest.
+    fix = Path(tempfile.mkdtemp())
+    (fix / ".git").mkdir()
+    (fix / ".claude" / "hooks").mkdir(parents=True)
+    (fix / ".claude" / "hooks" / "dupes_guard.py").write_bytes((G / "guards" / "dupes" / "dupes.graph" / "dupes_guard.py").read_bytes())
+    (fix / "only_once.py").write_text("def only_once():\n    pass\n", encoding="utf-8")
+    (fix / "const.py").write_text("LIMIT_ONE: int = 3\n", encoding="utf-8")
+    (fix / "twin_a.py").write_text("def twice():\n    pass\n", encoding="utf-8")
+    (fix / "twin_b.py").write_text("class twice:\n    pass\n", encoding="utf-8")
+    fix_tool = install(fix)
+    found = {name: defs_map.where(fix, name) for name in ("only_once", "LIMIT_ONE", "twice", "no_such_name")}
+    want = {"only_once": ["only_once.py"], "LIMIT_ONE": ["const.py"], "twice": ["twin_a.py", "twin_b.py"], "no_such_name": []}
+    bad += [f"where() on the fixture answered {found}"] * (found != want)
+    bad += ["where() answered a lone name that has two definitions"] * bool(defs_map.lone(fix, "twice"))
+    bad += ["the --where line for a lone name is not 'name: file'"] * (
+        subprocess.run([sys.executable, "-S", "-B", str(fix_tool), "--where", "only_once"], cwd=fix, capture_output=True,
+                       text=True, encoding="utf-8").stdout != "only_once: only_once.py\n")
+    bad += ["--where printed something for a name with two definitions or none"] * any(
+        subprocess.run([sys.executable, "-S", "-B", str(fix_tool), "--where", name], cwd=fix, capture_output=True,
+                       text=True, encoding="utf-8").stdout for name in ("twice", "no_such_name"))
+    hooked = json.loads((fix / ".claude" / "settings.json").read_text(encoding="utf-8")).get("hooks", {})
+    bad += ["the UserPromptSubmit hook is not wired"] * (not any(
+        "defs_map.py" in hook.get("command", "") and "--hook" in hook.get("command", "")
+        for group in hooked.get("UserPromptSubmit", []) for hook in group.get("hooks", [])))
+    for prompt, answer in (("where is LIMIT_ONE defined", "defs.where: LIMIT_ONE is defined in const.py"),
+                           ("which file defines `only_once`", "defs.where: only_once is defined in only_once.py"),
+                           ("Which file defines the function `only_once`?", "defs.where: only_once is defined in only_once.py"),
+                           ("where is the constant LIMIT_ONE", "defs.where: LIMIT_ONE is defined in const.py"),
+                           ("where is twice defined", ""), ("fix the bug in twice", ""), ("", "")):
+        ran = subprocess.run([sys.executable, "-S", "-B", str(fix_tool), "--hook"], cwd=fix, capture_output=True,
+                             text=True, encoding="utf-8", input=json.dumps({"prompt": prompt, "cwd": str(fix)}))
+        bad += [f"the hook answered {ran.stdout.strip()!r} to {prompt!r}, wanted {answer!r}"] * (
+            ran.returncode != 0 or (answer not in ran.stdout if answer else ran.stdout.strip() != ""))
+    # The checks that the piece's own doneCheck names, on this repo: forms is one live file, replay is silent.
+    bad += ["--where forms is not loadout/settings_merge.py"] * (defs_map.where(G.parent, "forms") != ["loadout/settings_merge.py"])
+    bad += ["--where replay answered on two live files"] * bool(defs_map.lone(G.parent, "replay"))
     for item in bad:
         print("  " + item)
     print("INDEX DEFS FAILED" if bad else f"INDEX DEFS OK ({len(entries)} definitions of this repo ranked; budgets kept; module, alias and import references counted, json.loads and plain words not)")

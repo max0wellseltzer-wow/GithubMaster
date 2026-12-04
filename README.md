@@ -26,6 +26,11 @@ Then open a new terminal and run `ghm init`: it asks which folder, what kind, wh
 | GithubMaster and every workspace made current | `ghm update` |
 | GithubMaster out of a workspace (shows what first) | `ghm uninstall <folder>` |
 | the dashboard in a browser or on a phone | `ghm serve` (`--lan` for a phone) |
+| buttons instead of commands: press one and its steps run in order | `ghm serve`, then the Buttons page; in a terminal `ghm chain list` and `ghm chain run <name> <folder>` |
+| every clinician on a workspace in one go | `ghm clinic <folder>` |
+| a button made from one plain sentence | `ghm compile "Friday check: check health, then what did I spend" --save` |
+| a button run at every session start in a workspace | `ghm chain on <name> <folder>` (`off` stops it) |
+| a prompt to stay in: buttons by number, plain phrases, every command | `ghm console <folder>` |
 | "Make GHM workspace" on a folder's right-click menu | `ghm shell-integration install` |
 
 Every `ghm` command and what it does: `loadout/ghmGHM.py`. The apps (desktop, phone dashboard, VS Code,
@@ -42,6 +47,7 @@ Every command is run from this folder.
 | a project with its docs, tests and data folders laid out | `python loadout/starts/project/project.base/new_project.py <folder> --purpose "<one sentence>"` |
 | more pieces on a workspace that exists | `python loadout/applyGHM.py <repo> <stack>` |
 | to know whether a workspace's pieces work | `python loadout/doctorGHM.py <repo>` |
+| to know what else ails a workspace (blocked flow, dependencies, eyesight, slow hooks, recurring errors, the last session's death, sleeping worktrees, context breathing) | all at once: `ghm clinic <repo>`; one at a time, the clinic, below: `python loadout/<clinician>GHM.py <repo>` |
 | the programs a workspace's pieces run (rtk, graphify, Obsidian...) installed | `python loadout/readyGHM.py <repo> --install-tools` |
 | a fresh cloud container ready (the environment's setup script runs this) | `python3 -B GithubMaster/loadout/cloudGHM.py .` |
 
@@ -62,7 +68,7 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `memory-lab` | on top of any: dated memory notes held to a form, loaded in tiers, with as-of answers |
 | `toolbox` | on top of any: code that answers what a model would read for (definitions map, changed files, trigram and Bloom indexes, chunk store) |
 | `safe` | on top of any: secrets, huge files, a push to main and env dumps refused; conflict markers and an unbacked "tests pass" sent back; an undo ring for every edit |
-| `plain` | on top of any: plain words (numbered steps, coined words explained, a slower answer when stuck) and at start what arrived, where work stopped, what failed last |
+| `plain` | on top of any: plain words (numbered steps, coined words explained, a slower answer when stuck), at start what arrived, where work stopped, what failed last, and `/learn`: hints one rung at a time when the owner wants to understand, not be handed the answer |
 | `top5` | on top of any: Max's top 5 savers (unused tool schemas denied, a cache-breaking start hook named, a predicted output said in two words, tests and a syntax check after each edit, what searches did not find). Opt-in |
 | `orbit` | on top of any: pieces built beside 7 others (hook errors hookkit swallowed named at start, a session that keeps apologizing sent back, a claimed file that does not exist sent back, the way back said after a command that throws work away, why some lines exist; a question left unanswered sent back, 5 silent minutes broken, a slow command sent to the background, `__pycache__` swept, a plugin's rebuild named) |
 
@@ -76,14 +82,14 @@ it: `workshop/vaults/wayfinder/first-whole-preset/23-every-saver-saved.md`.
 | Folder | Holds |
 |---|---|
 | `loadout/` | everything applied to a workspace, by kind (below). At its root: the tools that work on a workspace, `settings_merge.py`, the one library every installer imports, and `README.md`, the programs the pieces run and how each is installed |
-| `workshop/` | what serves GithubMaster itself: `build/` (START HERE to make a new piece, stack, preset, map or whole workflow: `makeGHM.py`, templates, 16 recipes; and multi-agent workflow scripts: `flowGHM.py`, `recipes/design-a-workflow.md`), `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page), `vaults/` (the pieces as a picture; what was kept from sources; handoffs that must outlive a session; `upkeep/`, the commands to remember when updating GithubMaster; `wayfinder/`, maps being charted toward a preset; `languages/`, Max's saving languages, one page each, and which to use when), `archived/` (old versions kept whole: `repo-kit-v2/`, `repo-kit-v3/`, and `brain/`, a copy of `C:/brain` taken 2026-11-28; the live brain is still `C:/brain`) |
+| `workshop/` | what serves GithubMaster itself: `build/` (START HERE to make a new piece, stack, preset, map or whole workflow: `makeGHM.py`, templates, 16 recipes; and multi-agent workflow scripts: `opsGHM.py` compiles them from tested operators, `flowGHM.py` checks them, `recipes/design-a-workflow.md`), `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page), `vaults/` (the pieces as a picture; what was kept from sources; handoffs that must outlive a session; `upkeep/`, the commands to remember when updating GithubMaster; `wayfinder/`, maps being charted toward a preset; `languages/`, Max's saving languages, one page each, and which to use when), `archived/` (old versions kept whole: `repo-kit-v2/`, `repo-kit-v3/`, and `brain/`, a copy of `C:/brain` taken 2026-11-28; the live brain is still `C:/brain`) |
 | `cloud-environment/` | versioned copies of what lives outside git: the Claude cloud environments and the scheduled tasks. `record.py` adds a version only when something changed; old ones are never edited |
 | `install/` | the one-line installers for every system and the cloud setup script |
 | `apps/` | GithubMaster outside a terminal: desktop app, phone dashboard, VS Code extension, Claude Code plugins (ghm, caveman) |
 | `.github/workflows/` | CI on Windows, macOS and Linux, and the release that builds every download |
 | `config/` | GithubMaster's own check list and allowed twins. Max's; sessions cannot edit them |
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
-| `.claude/workflows/` | saved Workflow-tool scripts. `githubmaster` designs new workflows from a ramble (plan first, then written, linted, dry-run and stranger-tested); `ramble-forge` turns a ramble into one piece; `branch-sieve` (githubmaster's first design) reviews a branch against the house rules before a PR |
+| `.claude/workflows/` | saved Workflow-tool scripts. `githubmaster` designs new workflows from a ramble (plan first, then written, linted, dry-run and stranger-tested); `ramble-forge` turns a ramble into one piece; `branch-sieve` (githubmaster's first design) reviews a branch against the house rules before a PR. The Workflow tool is denied in this repo since 2026-12-04 (it was 44,473 bytes of every cloud session's start), so none of these runs until `python loadout/kits/limit/tools/tools.lean/install.py . --keep Workflow` is run and a new session is started; taking its line out of `config/tools-kept.txt` and running the piece again cuts it back |
 | `LICENSE` | MIT, copyright THESLOPCompiler. The repository stays private until Max makes it public; the license applies from then |
 | `.claude-plugin/` | the manifests that make this repo a Claude Code plugin marketplace (`ghm-lean`, `ghm-guard`, `ghm-find`, `ghm-guide`). Written by `loadout/plugins/pluginGHM.py build`; never edited by hand |
 
@@ -98,21 +104,30 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | Tool | What it does |
 |---|---|
 | `loadout/ghmGHM.py` | `ghm`, the one command: a door into every tool below, the same on every system; also the dashboard server and JSON API the apps use |
+| `loadout/chainGHM.py` | the buttons: a chain is a named list of ghm commands run in order (`ghm chain`), kept per PC and held to a fence of commands; also `ghm clinic` (every clinician in one go), `ghm compile` (a sentence into a button), `ghm console` (a prompt), and the start hook of `chain.start` |
 | `loadout/applyGHM.py` | the way in: run alone it is the guide. Installs a stack in a workspace, or brings one up to date |
 | `loadout/doctorGHM.py` | says whether a workspace's pieces are present, current and running |
+| `loadout/acupuncturistGHM.py` | the clinic: where work and usage flow is blocked (git midway, unpushed commits, a swollen start load, scratch), one needle each |
+| `loadout/pharmacistGHM.py` | the clinic: Python imports no manifest declares, declared packages nothing imports, pins vs installed |
+| `loadout/optometristGHM.py` | the clinic: files Read and Grep see badly (too tall, too wide, minified, generated, binary, mixed line endings) |
+| `loadout/physiotherapistGHM.py` | the clinic: times each hook on a probe event; per-tool-call hooks that are stiff, slow or crash |
+| `loadout/allergistGHM.py` | the clinic: the same tool error recurring across sessions, what it cost, and the kind of fix |
+| `loadout/coronerGHM.py` | the clinic: why the last session here died (cut mid-action, a limit, failing calls, a question left open, edits left uncommitted) |
+| `loadout/somnologistGHM.py` | the clinic: worktrees asleep for days, ghosts, merged or gone branches, leftover copies |
+| `loadout/pulmonologistGHM.py` | the clinic: peak context and compactions per session, the biggest single tool results, the ones swallowed again and again |
 | `loadout/skillsGHM.py` | the skill catalogue: `list`, `check` (every SKILL.md valid) and `install <repo> <name or theme>` into `<repo>/.claude/skills/` |
 | `loadout/readyGHM.py` | says whether the programs a workspace's pieces run are on this PC, warns in a banner when not, installs them |
 | `loadout/cloudGHM.py` | a cloud container's setup, kept in git (the environment's setup script is one line that runs it) |
 | `loadout/renameGHM.py` | changes a name in every place that knows it; shows every place first |
 | `loadout/mergeGHM.py` | says what merging two repos would take, before anything is moved; changes nothing |
 | `loadout/pushcheckGHM.py` | refuses a push that carries an email address retired from the history (run by `.githooks/pre-push`, on the pushed commits only) |
-| `loadout/usageGHM.py` | what a workspace's sessions spent, read from Claude Code's transcripts: tokens, cold resumes, goals, stubs, helpers, and a scoreboard. On command; writes nothing |
+| `loadout/usageGHM.py` | what a workspace's sessions spent, read from Claude Code's transcripts: tokens, what a session cost at its start and at its largest, cold resumes, goals, stubs, helpers, and a scoreboard; `--anatomy` says where one session's context came from (which tools, which hooks, what a restart delivered again). On command; writes nothing |
 | `loadout/scoreGHM.py` | the scoreboard week by week, from usageGHM's counts: % of sessions with one goal, with a shutdown stub, whose last reply said what is left; cold resumes; the newest week against the last week before it that had sessions. On command; writes nothing |
 | `loadout/weeklyGHM.py` | one plain-words page for the owner (weekly.md): what landed this week, what waits on him (open pull requests, handoff asks), how sessions go (scoreGHM's own numbers). Works offline: a part it cannot read is named on the page. On command; writes only that page |
 | `workshop/bench/benchGHM.py` | proves every pair of pieces and every stack, and measures what a stack costs |
 | `workshop/bench/evolveGHM.py` | the loop that improves a piece: write a bet (what failed, why, the fix, which questions it fixes and risks) before the edit; the next bench run settles it as EFFECTIVE, PARTLY, MIXED, HARMFUL or NO EFFECT and says keep or roll back. Bets in `workshop/bench/changes.txt` |
 | `workshop/bench/seriesGHM.py` | runs an exam series (N runs per arm) that survives restarts: each launch counts the finished runs in exams.txt and runs the arm with the fewest; relaunch it after a container restart. `--grade` grades the series by code and says VERDICT or NO VERDICT YET |
-| `workshop/bench/checkupGHM.py` | 30 checks on GithubMaster's own parts and whole; the doctor runs them here |
+| `workshop/bench/checkupGHM.py` | 31 checks on GithubMaster's own parts and whole; the doctor runs them here |
 | `workshop/vaults/sources/distillGHM.py` | distills a transcript or article into a short note |
 | `loadout/mirrorGHM.py` | applyGHM turned around: `unapply` a piece (plan first, `--yes` to do it), `adopt` a hand-wired workspace, `diff` two, `explain` its hooks in plain words, `badge`, a preset's `card`, check a new piece's `name`, `catalog` every piece as JSON |
 
@@ -255,6 +270,7 @@ Every word this repo coined, in one place. The six kinds are in the table above.
 | judge | the one model call in the loadout: a small model says whether a new file redoes an existing file's job |
 | doctor | says whether a workspace's pieces are present, current and running |
 | checkup | the doctor's extra checks on GithubMaster itself |
+| clinic | the doctor's seven colleagues and the acupuncturist: each examines one other body of a workspace, reads only, and names one needle (a command) per finding |
 | ties | what GithubMaster needs outside its own folder: programs and paths |
 | GHM | ends the name of a tool that belongs to GithubMaster itself |
 
@@ -339,6 +355,27 @@ runs (a twin: both run, every time) is taken out, the old file kept as `settings
 GithubMaster is not independent of the PC it is on: `--ties` reads the code and lists every program it runs
 and every outside path it names. A workspace it set up keeps working without it; only updating one, and
 the doctor itself, need GithubMaster.
+
+## The clinic
+
+The doctor asks one question: are the pieces working? Eight colleagues ask the others. Each reads only, prints
+nothing when all is well, writes each finding as `<point>  <what>  needle: <the smallest command that fixes it>`,
+and has a `--selftest`. Those marked start have a piece in `loadout/checks/<name>/<name>.base` that runs them at
+every session start (`--start`), where a finding is told once a day.
+
+| Clinician | Examines | When |
+|---|---|---|
+| acupuncturist | flow: a stale index.lock, git midway, a detached HEAD, commits on no remote, stashes, untracked bulk, CLAUDE.md and rules over budget, a start load that swelled, scratch | start |
+| coroner | the last session here: cut mid-action, a usage limit, failing calls, a question left unanswered, edits left uncommitted | start |
+| somnologist | sleep: worktrees idle for days, ghost worktrees, merged or gone branches, leftover copies under .claude/worktrees | start |
+| pharmacist | prescriptions: undeclared imports, unused dependencies, missing packages, pins that differ from what is installed | start (slow on big repos: on demand here) |
+| optometrist | eyesight: what Read and Grep see badly | on demand |
+| physiotherapist | mobility: how long each hook takes on a probe event | on demand |
+| allergist | allergies: the same error in three or more sessions, or five times in one | on demand |
+| pulmonologist | breathing: peak context, compactions, gulps over 40 KB, the same gulp in three sessions | on demand |
+
+    python loadout/<clinician>GHM.py <repo>      # e.g. python loadout/coronerGHM.py .
+    python loadout/<clinician>GHM.py --selftest
 
 ## Two sessions on one project
 
