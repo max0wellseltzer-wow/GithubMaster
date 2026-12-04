@@ -375,6 +375,32 @@ def layer(repo: Path, role: str) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+UNSIGNED = ("commit.gpgsign", "tag.gpgsign")
+
+
+def unsigned(env: dict | None = None) -> dict:
+    """A copy of the environment in which git signs nothing, for running an installer or a selftest.
+
+    A piece proves itself with commits in a throwaway repo before it installs. Those commits take the machine's git
+    config, and where that says "sign every commit" with a signer that is not up, each one fails and the piece
+    refuses to install: on 2026-12-04 a cloud container's setup lost its whole preset this way at memory.clock
+    (commit.gpgsign=true, the signing program not yet there). GIT_CONFIG_COUNT is git's own way to set a key from
+    the environment; it wins over every config file and loses only to a `-c` on the command. Keys already passed
+    this way are kept."""
+    env = dict(os.environ if env is None else env)
+    try:
+        count = max(int(env.get("GIT_CONFIG_COUNT", "0")), 0)
+    except ValueError:
+        count = 0
+    have = {env.get(f"GIT_CONFIG_KEY_{n}", "").lower(): n for n in range(count)}
+    for key in UNSIGNED:
+        n = have.get(key, count)
+        env[f"GIT_CONFIG_KEY_{n}"], env[f"GIT_CONFIG_VALUE_{n}"] = key, "false"
+        count += n == count
+    env["GIT_CONFIG_COUNT"] = str(count)
+    return env
+
+
 def selftest() -> int:
     import tempfile
 
@@ -500,6 +526,34 @@ def selftest() -> int:
             problems.append("a hook at another PC's path was not replaced in place by the copy's hook")
     for line in problems:
         print("  " + line, file=sys.stderr)
+    import subprocess
+    with tempfile.TemporaryDirectory() as tmp:           # planted: a machine that signs every commit, its signer gone
+        config, repo = Path(tmp) / "gitconfig", Path(tmp) / "repo"
+        config.write_text("[user]\n name = t\n email = t@t\n signingkey = /no/such/key.pub\n[commit]\n gpgsign = true\n"
+                          "[tag]\n gpgsign = true\n[gpg]\n format = ssh\n[gpg \"ssh\"]\n program = /no/such/signer\n", encoding="utf-8")
+        hostile = {**os.environ, "GIT_CONFIG_GLOBAL": str(config), "GIT_CONFIG_COUNT": "1",
+                   "GIT_CONFIG_KEY_0": "core.autocrlf", "GIT_CONFIG_VALUE_0": "false"}
+        repo.mkdir()
+
+        def commit(env: dict) -> int:
+            try:
+                subprocess.run(["git", "init", "-q"], cwd=repo, env=env, capture_output=True)
+                return subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "t"], cwd=repo, env=env,
+                                      capture_output=True).returncode
+            except OSError:
+                return -1
+        if commit(hostile) > 0:                              # git older than GIT_CONFIG_GLOBAL signs nothing here: no proof either way
+            calm = unsigned(hostile)
+            if commit(calm):
+                problems.append("unsigned(): a commit still failed on a machine whose signer is gone")
+            if calm.get("GIT_CONFIG_COUNT") != "3" or calm.get("GIT_CONFIG_KEY_0") != "core.autocrlf":
+                problems.append(f"unsigned() lost a key already passed in the environment: {calm.get('GIT_CONFIG_COUNT')}")
+            if unsigned(calm) != calm:
+                problems.append("unsigned() twice is not unsigned() once")
+            if "GIT_CONFIG_COUNT" in hostile and hostile["GIT_CONFIG_COUNT"] != "1":
+                problems.append("unsigned() changed the environment it was given")
+        if unsigned({"GIT_CONFIG_COUNT": "junk"}).get("GIT_CONFIG_COUNT") != "2":
+            problems.append("unsigned() did not survive a GIT_CONFIG_COUNT that is no number")
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
     return 1 if problems else 0
 

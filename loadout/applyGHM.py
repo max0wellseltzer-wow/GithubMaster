@@ -290,7 +290,7 @@ def main(argv: list | None = None, ask=None) -> int:
     for at, (piece, arguments, _) in enumerate(rows):
         try:                          # no installer asks anything: one that reads stdin, or never ends, stops here
             done = subprocess.run([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *arguments],
-                                  stdin=subprocess.DEVNULL, timeout=INSTALL_TIMEOUT)
+                                  stdin=subprocess.DEVNULL, timeout=INSTALL_TIMEOUT, env=settings_merge.unsigned())
         except subprocess.TimeoutExpired:
             raise SystemExit(f"STOPPED at {piece}: still running after {INSTALL_TIMEOUT} seconds. {at} of "
                              f"{how_many(len(rows))} installed. Run its install.py yourself to see what it waits for.") from None
