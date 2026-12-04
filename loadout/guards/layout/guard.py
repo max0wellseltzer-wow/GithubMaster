@@ -155,7 +155,7 @@ FOLDER_SHELL = (   # (what, the shell's folder, the command, where it lands: Non
     ("cd -, back where the shell was", "", "cd scratch && cd - && touch NOTES.md", "NOTES.md"),
     ("pushd, then popd back", "", "pushd scratch && touch a.txt && popd && touch NOTES.md", "NOTES.md"),
     ("cd to somewhere the text does not say", "", 'cd "$ELSEWHERE" && touch NOTES.md', None),
-    ("a full path, whatever folder the shell is in", "scratch", "touch " + ROOT.as_posix() + "/NOTES.md", "NOTES.md"),
+    ("a full path, whatever folder the shell is in", "scratch", "touch " + shlex.quote(ROOT.as_posix() + "/NOTES.md"), "NOTES.md"),   # quoted when the path needs it (a space: 2026-12-04)
 ) + ((("a drive written the Git Bash way", "scratch",
        "touch /" + ROOT.drive[:1].lower() + ROOT.as_posix()[2:] + "/NOTES.md", "NOTES.md"),) if ROOT.drive[1:] == ":" else ())
 INSIDE = ("src/pkg/core.py", "tests/test_pkg.py", "tools/check.py", "config/x.toml",
@@ -563,12 +563,15 @@ def selftest() -> int:
     global ROOT
     held, tmp, problems = ROOT, Path(tempfile.mkdtemp()), []
     def run(*args):
-        return subprocess.run(("git",) + args, cwd=tmp, capture_output=True, text=True)
+        # 2026-12-04: the fixture repo takes nothing from the machine: signing, hooks, identity, line ends
+        return subprocess.run(("git", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false",
+                               "-c", "core.safecrlf=false", "-c", "user.name=t", "-c", "user.email=t@t") + args,
+                              cwd=tmp, capture_output=True, text=True)
     def expect(label, got, want):
         if got != want:
             problems.append(label + ": got " + repr(got) + ", wanted " + repr(want))
     try:
-        run("init", "-q")
+        run("init", "-q", "--template=")
         for relative in ("loadout/a.py", "loadout/old/b.py", "workshop/w.py"):
             (tmp / relative).parent.mkdir(parents=True, exist_ok=True)
             (tmp / relative).write_text(relative + "\n")       # each its own text: git pairs renames by content

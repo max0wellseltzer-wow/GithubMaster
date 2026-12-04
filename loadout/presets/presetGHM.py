@@ -188,6 +188,7 @@ def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
         # path excluded, so it can carry the preset and git sees nothing (proven live 2026-11-24: in such a folder
         # the hooks fired, SessionStart and Stop; git status empty in the folder and in each repo).
         subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        (repo / ".git" / "info").mkdir(exist_ok=True)    # an init.templateDir without info/ leaves none (2026-12-04)
         with open(repo / ".git" / "info" / "exclude", "a", encoding="utf-8") as exclude:
             exclude.write("*\n")
         common = subprocess.run(["git", "-C", str(repo), "rev-parse", "--git-common-dir"], capture_output=True, text=True)
@@ -195,7 +196,7 @@ def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
         raise SystemExit(f"{repo} is not a git repository, nor a folder of repos: nothing was changed")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         stage = Path(tmp) / "stage"
-        subprocess.run(["git", "init", "-q", str(stage)], check=True)
+        subprocess.run(["git", "init", "-q", "--template=", str(stage)], check=True)
         said = [line for line in apply(name, stage, root) if not line.startswith("outside")]
         local = repo / ".claude" / "settings.local.json"
         mine = json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}
@@ -314,11 +315,12 @@ def selftest() -> int:
             pass
     bad += ["a refused preset still changed the workspace"] * ((repo / ".claude" / "preset.txt").read_text(encoding="utf-8").split()[0] != "two"
                                                              or "Q" in local()["env"])
+    LF = ["-c", "core.autocrlf=false", "-c", "core.safecrlf=false"]     # a fixture add answers to no machine's line-ending choice
     kept = tmp / "kept"                                   # a repo whose own files must not change
     kept.mkdir()
-    subprocess.run(["git", "init", "-q", str(kept)], check=True)
+    subprocess.run(["git", "init", "-q", "--template=", str(kept)], check=True)
     (kept / "tracked.txt").write_text("x", encoding="utf-8")
-    subprocess.run(["git", "-C", str(kept), "add", "tracked.txt"], check=True)
+    subprocess.run(["git", "-C", str(kept), *LF, "add", "tracked.txt"], check=True)
     apply_local("one", kept, root)
     apply_local("one", kept, root)
     seen = subprocess.run(["git", "-C", str(kept), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
@@ -342,9 +344,9 @@ def selftest() -> int:
     (kept / ".claude" / "hooks" / "edited.py").unlink(missing_ok=True)      # not carried, so git would see it below
     own = tmp / "own"                                     # a repo that tracks a file the preset also carries
     (own / ".claude").mkdir(parents=True)
-    subprocess.run(["git", "init", "-q", str(own)], check=True)
+    subprocess.run(["git", "init", "-q", "--template=", str(own)], check=True)
     (own / ".claude" / "preset.md").write_text("THE REPO'S OWN\n", encoding="utf-8")
-    subprocess.run(["git", "-C", str(own), "add", ".claude/preset.md"], check=True)
+    subprocess.run(["git", "-C", str(own), *LF, "add", ".claude/preset.md"], check=True)
     told = apply_local("one", own, root)
     seen = subprocess.run(["git", "-C", str(own), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
     bad += [f"a local apply wrote over a file git tracks: {seen!r}"] * (
@@ -355,7 +357,7 @@ def selftest() -> int:
     bad += ["beside a tracked file, the untracked ones were not carried"] * (not (own / ".claude" / "preset.txt").is_file())
     shared = tmp / "shared"                              # a repo whose committed settings.json already runs readyGHM
     (shared / ".claude").mkdir(parents=True)
-    subprocess.run(["git", "init", "-q", str(shared)], check=True)
+    subprocess.run(["git", "init", "-q", "--template=", str(shared)], check=True)
     (shared / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command",
         "command": 'python -B "$CLAUDE_PROJECT_DIR/loadout/readyGHM.py" --start "$CLAUDE_PROJECT_DIR"'}]}]}}), encoding="utf-8")
     apply_local("one", shared, root)

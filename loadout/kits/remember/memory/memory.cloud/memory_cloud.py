@@ -96,13 +96,19 @@ def selftest() -> int:
     home, origin, work = root / "state", root / "origin.git", root / "work"
 
     def git(*a, where=work):
-        return subprocess.run(["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@t", *a], capture_output=True, text=True, check=True).stdout
+        # 2026-12-04: the fixture shuts out the machine's signing, hooks, line endings and preferences
+        return subprocess.run(["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
+                               "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false", "-c", "core.safecrlf=false",
+                               "-c", "core.editor=true", "-c", "commit.verbose=false", "-c", "commit.template=", "-c", "push.default=simple",
+                               "-c", "pull.rebase=false", "-c", "pull.ff=true", "-c", "merge.ff=true", "-c", "status.short=false",
+                               "-c", "status.branch=false", "-c", "log.showSignature=false", "-c", "diff.noprefix=false",
+                               "-c", "color.ui=false", *a], capture_output=True, text=True, check=True).stdout
 
     def said(session="s1", cwd=None):
         got = reply({"hook_event_name": "Stop", "session_id": session, "cwd": str(cwd or work)}, home)
         return got["systemMessage"] if got else ""
-    subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
-    subprocess.run(["git", "clone", "-q", str(origin), str(work)], check=True, capture_output=True)
+    subprocess.run(["git", "init", "-q", "--bare", "--template=", str(origin)], check=True)
+    subprocess.run(["git", "clone", "-q", "--template=", str(origin), str(work)], check=True, capture_output=True)
     (work / "memory").mkdir()
     (work / "memory" / "a.md").write_text("a\n", encoding="utf-8")
     (work / "src.py").write_text("x = 1\n", encoding="utf-8")

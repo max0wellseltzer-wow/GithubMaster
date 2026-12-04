@@ -52,8 +52,12 @@ def start_scripts(repo: Path) -> set:
             continue
         for group in hooks.get("SessionStart") or []:
             for hook in (group or {}).get("hooks") or []:
-                command = str((hook or {}).get("command") or "").replace("$CLAUDE_PROJECT_DIR", str(repo)).replace('"', " ")
-                for word in command.split():
+                command = str((hook or {}).get("command") or "")
+                # a quoted word is one path when that file is there (the repo's path may hold spaces), else its own
+                # words (`bash -c "python a.py"` names a.py); the variable is filled in after the split (2026-12-04)
+                fill = lambda text: text.replace("$CLAUDE_PROJECT_DIR", str(repo))   # noqa: E731
+                quoted = [w.strip("\"'") for w in re.findall(r"\"[^\"]*\"|'[^']*'|\S+", command)]
+                for word in dict.fromkeys(fill(part) for w in quoted for part in ([w] if (repo / fill(w)).is_file() else w.split())):
                     if re.search(r"\.(py|sh|ps1|js|mjs|cjs|ts|rb)$", word):
                         path = Path(word) if Path(word).is_absolute() else repo / word
                         try:

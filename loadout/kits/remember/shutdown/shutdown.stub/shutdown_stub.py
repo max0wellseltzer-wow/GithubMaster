@@ -205,10 +205,12 @@ def selftest() -> int:
         with contextlib.redirect_stdout(quiet):
             if end({"session_id": "s"}) != 0 or start({"source": "startup"}) != 0 or quiet.getvalue():
                 problems.append("a folder that is not a git repo must give no stub and no output, and not fail")
-        subprocess.run(["git", "init", "-q"], cwd=ROOT, capture_output=True)
+        # 2026-12-04: the fixture repo shuts out the machine's template, hooks, signing and line-ending choices
+        shut = ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false", "-c", "core.safecrlf=false"]
+        subprocess.run(["git", "init", "-q", "--template="], cwd=ROOT, capture_output=True)
         (ROOT / "kept.py").write_text("x = 1\n", encoding="utf-8")
-        subprocess.run(["git", "add", "."], cwd=ROOT, capture_output=True)
-        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "the first piece"],
+        subprocess.run(["git", *shut, "add", "."], cwd=ROOT, capture_output=True)
+        subprocess.run(["git", *shut, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "the first piece"],
                        cwd=ROOT, capture_output=True)
         (ROOT / "half_done.py").write_text("y = 2\n", encoding="utf-8")
         (home() / GOALS).mkdir()
@@ -266,8 +268,8 @@ def selftest() -> int:
                 ask(event)
             if ('"block"' in said_now.getvalue()) != want:
                 problems.append(why)
-        subprocess.run(["git", "add", "."], cwd=ROOT, capture_output=True)
-        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "all in"], cwd=ROOT,
+        subprocess.run(["git", *shut, "add", "."], cwd=ROOT, capture_output=True)
+        subprocess.run(["git", *shut, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "all in"], cwd=ROOT,
                        capture_output=True)
         with contextlib.redirect_stdout(io.StringIO()) as said_now:
             ask({"session_id": "ask2", "transcript_path": str(bare)})
