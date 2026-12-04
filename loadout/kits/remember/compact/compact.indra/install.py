@@ -7,7 +7,8 @@ Adds compact_indra.py as a PreCompact hook. What it prints is the summary's form
 docstring); compact.base, when installed, says what the summary keeps, and the two print one after the other.
 It costs nothing until a session compacts. It is indra forced: the skill listed is only used when Claude picks
 it, and a summary is never written by a choice (ticket 20). Stacks on anything. Safe to run again.
-Not yet measured on the bench (ticket 20).
+Measured (ticket 26, a task compacting 5-9 times): without it lean-long cost 19% more, every run over every run
+with it. compact.base beside it ties (twice), so both stay.
 """
 
 import shutil

@@ -15,7 +15,8 @@ What makes it small (each measured as an arm, wave 7, 2026-11-25; see the piece'
 (no hooks, plugins or MCP servers), no skill or slash listing, a 3-sentence system prompt instead of the default
 one, one tool. The repo's own deny rules still apply (read from its settings files, passed with --settings; a canary
 test showed a --settings deny holds with no setting sources), plus FLOOR below; only the named tools are allowed,
-no bypass mode. Run from the repo whose files the task names.
+no bypass mode. A 5-minute prompt cache unless CLAUDE_CODE_PROMPT_CACHE_TTL is set: one run nobody pauses writes the
+cache once, at 1.25x input instead of the 1-hour cache's 2x (ticket 25). Run from the repo whose files the task names.
 --edit and --check come from budget.lean's lean_p.py (session 4, ticket 23-hard, 2026-11-27, haiku, 5 v 5, a parser
 task with 71 hidden tests): the hybrid passed 71/71 at $0.0100 against bare $0.0245; lean_p.py now calls this file.
 """
@@ -71,7 +72,9 @@ def thinking_on() -> dict:
 
 def once(task: str, repo: Path, model: str, tools: str, more: tuple = (), env: dict | None = None) -> dict | None:
     p = subprocess.run(command(task, repo, model, tools, more), cwd=repo, capture_output=True, text=True,
-                       stdin=subprocess.DEVNULL, env=env)
+                       stdin=subprocess.DEVNULL,
+                       # one run nobody pauses: a 5-minute cache write bills 1.25x input, a 1-hour one 2x (ticket 25)
+                       env={**(os.environ if env is None else env), "CLAUDE_CODE_PROMPT_CACHE_TTL": os.environ.get("CLAUDE_CODE_PROMPT_CACHE_TTL") or "5m"})
     try:
         d = json.loads(p.stdout)
     except ValueError:
