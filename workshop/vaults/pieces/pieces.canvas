@@ -376,7 +376,7 @@
    "x": 1180,
    "y": -60,
    "width": 340,
-   "height": 16980
+   "height": 17070
   },
   {
    "id": "kits/find/coupling/coupling.git",
@@ -2044,11 +2044,20 @@
    "height": 70
   },
   {
+   "id": "kits/watch/watch/watch.state",
+   "type": "text",
+   "text": "**watch.state**\nwatch.state: a session in a repo that starts background gates gets one line of i",
+   "x": 1200,
+   "y": 16650,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/watch/watch/watch.swallowed",
    "type": "text",
    "text": "**watch.swallowed**\nAt session start, the hooks whose errors hookkit swallowed since the last start ",
    "x": 1200,
-   "y": 16650,
+   "y": 16740,
    "width": 300,
    "height": 70
   },
@@ -2057,7 +2066,7 @@
    "type": "text",
    "text": "**watch.timeline**\nCommit timeline on demand: a sparkline of commits per day, first and last commit",
    "x": 1200,
-   "y": 16740,
+   "y": 16830,
    "width": 300,
    "height": 70
   },
@@ -2066,7 +2075,7 @@
    "type": "text",
    "text": "**watch.todos**\nA new session is told which TODO, FIXME, XXX or HACK lines the last 10 commits a",
    "x": 1200,
-   "y": 16830,
+   "y": 16920,
    "width": 300,
    "height": 70
   }
