@@ -12,6 +12,7 @@ a paid helper pair and is not run here (ticket 33).
 """
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -46,11 +47,16 @@ def selftest() -> int:
                                               input=json.dumps(patch), capture_output=True, encoding="utf-8")
     kept = lambda: json.loads((repo / ".claude/fractal-says.json").read_text(encoding="utf-8")) if (repo / ".claude/fractal-says.json").is_file() else None  # noqa: E731
     nothing = subprocess.run([sys.executable, "-S", "-B", str(tool), "show", "--repo", str(repo)], capture_output=True, encoding="utf-8")
-    bad += ["show with nothing kept did not print nothing and exit 1"] * ((nothing.returncode, nothing.stdout) != (1, ""))
+    bad += ["show with nothing kept did not print nothing and exit 1, quietly"] * ((nothing.returncode, nothing.stdout, nothing.stderr) != (1, "", ""))
     loose = Path(tempfile.mkdtemp())
     ran = subprocess.run([sys.executable, "-S", "-B", str(tool), "apply", "-", "--repo", str(loose)], input='{"a": "b"}', capture_output=True, encoding="utf-8")
     bad += ["a folder that is not a git repository was accepted or wrote something"] * (ran.returncode != 2 or any(loose.iterdir()))
+    bad += ["a folder that is not a git repository was not named as the reason"] * ("not a git repository" not in ran.stderr)
     good = run({"src/": "the code; see src/a.py and src/deep/", "docs/note.md": "the note"})
+    bad += [f"a good patch did not say what it did: {good.stdout!r}"] * ("2 card(s) patched; 2 kept" not in good.stdout)
+    bad += ["a patch that is not JSON was not refused with exit 2"] * (subprocess.run(
+        [sys.executable, "-S", "-B", str(tool), "apply", "-", "--repo", str(repo)], input="{not json", capture_output=True,
+        encoding="utf-8").returncode != 2)
     bad += [f"a good patch was not applied: {good.stderr.strip()}"] * (good.returncode != 0 or kept() != {"src/": "the code; see src/a.py and src/deep/", "docs/note.md": "the note"})
     for why, patch in (("an id that is no file", {"src/nope.py": "x"}), ("a text naming a missing file", {"src/a.py": "calls src/gone.py"}),
                        ("a bare missing file name", {"src/a.py": "see missing.py"}), ("a missing folder named", {"src/a.py": "see lib/"}),
@@ -66,10 +72,28 @@ def selftest() -> int:
     (repo / ".claude/fractal-says.json").write_text(json.dumps({"src/": "the code; see src/a.py and src/deep/", "docs/note.md": "the note"}), encoding="utf-8")
     mixed = run({"src/a.py": "fine", "src/ghost.py": "not fine"})
     bad += ["a patch with one bad card wrote its good card (all or none)"] * (mixed.returncode != 2 or "src/a.py" in (kept() or {}) and kept()["src/a.py"] == "fine")
+    edge = run({"docs/note.md": "n" * 200})
+    bad += ["a text of exactly 200 characters was refused"] * (edge.returncode != 0)
+    run({"docs/note.md": "the note"})
     again = run({"src/": "the code, replaced"})
     bad += ["a second patch did not replace its card and keep the rest"] * (kept() != {"src/": "the code, replaced", "docs/note.md": "the note"})
+    other = Path(tempfile.mkdtemp())                        # a repo with no .claude yet, the patch given as a file
+    subprocess.run(["git", "init", "-q", str(other)], check=True)
+    (other / "a.py").write_text("x = 1\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(other), "add", "."], check=True)
+    (other / "p.json").write_text(json.dumps({"a.py": "the only file"}), encoding="utf-8")
+    filed = subprocess.run([sys.executable, "-S", "-B", str(tool), "apply", str(other / "p.json"), "--repo", str(other)],
+                           input="{}", capture_output=True, encoding="utf-8")
+    bad += [f"a patch file into a repo with no .claude was not applied: {filed.stderr.strip()[-80:]!r}"] * (
+        filed.returncode != 0 or not (other / ".claude/fractal-says.json").is_file())
     shown = subprocess.run([sys.executable, "-S", "-B", str(tool), "show", "--repo", str(repo)], capture_output=True, encoding="utf-8")
     bad += ["show did not list the kept cards"] * ("src/\tthe code, replaced" not in shown.stdout or again.returncode != 0)
+    bad += ["show's last line has no line end"] * (not shown.stdout.endswith("\n"))
+    run({"docs/note.md": "caf\u00e9 \u2192 note"})                # a console that cannot print it must not crash show
+    narrow = subprocess.run([sys.executable, "-S", "-B", str(tool), "show", "--repo", str(repo)], capture_output=True,
+                            env={**os.environ, "PYTHONIOENCODING": "ascii"})
+    bad += ["show crashed on a console that cannot print the text"] * (narrow.returncode != 0 or "caf\u00e9".encode("utf-8") not in narrow.stdout)
+    run({"docs/note.md": "the note"})
     sys.path.insert(0, str(settings_merge.find_piece("fractal.base")))
     import fractal  # noqa: E402
     bad += ["fractal.base's says did not read the patch"] * (fractal.says(repo).get("src/") != "the code, replaced")
