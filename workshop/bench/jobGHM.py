@@ -127,9 +127,11 @@ def drop(top: Path, rule: str) -> None:
 
 def install(top: Path, kit: str) -> None:
     """Put a kit into a checkout with that checkout's own copy of the kit, so a kit changed in the last commit is the
-    one raced. kit = "tools/tools.cloudcut [--keep X]"."""
+    one raced. kit = "tools/tools.cloudcut [--keep X]", or a piece outside kits/: "checks/gate/gate.still"."""
     path, *args = kit.split()
-    subprocess.run([sys.executable, "-B", str(top / "loadout" / "kits" / path / "install.py"), str(top), *args],
+    where = top / "loadout" / "kits" / path / "install.py"     # a kit; or any piece by its path under loadout/
+    where = where if where.is_file() else top / "loadout" / path / "install.py"
+    subprocess.run([sys.executable, "-B", str(where), str(top), *args],
                    check=True, capture_output=True, text=True)
 
 

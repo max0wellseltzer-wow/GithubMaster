@@ -11,3 +11,5 @@ messages = [
 [arms.asis]
 [arms.nogate]
 drop = ["Stop:check_gate"]
+[arms.still]
+kits = ["checks/gate/gate.still"]                       # the gate, but the same failure with nothing changed goes to Max
