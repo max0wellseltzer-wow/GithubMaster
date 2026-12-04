@@ -64,10 +64,13 @@ def build(repo: Path, command: tuple = ("graphify", "update", ".", "--force"), s
             f.write("graphify-out/\n")
     if (repo / "graphify-out" / "graph.json").is_file():
         return "kept"
+    left = "LEFT (the builds' time was up): the session start builds it in the background"
+    if seconds <= 0:
+        return left                                    # not started: a build killed at once leaves half a graphify-out/
     try:
-        done = subprocess.run(list(command), cwd=repo, capture_output=True, timeout=max(seconds, 0.01))
+        done = subprocess.run(list(command), cwd=repo, capture_output=True, timeout=seconds)
     except subprocess.TimeoutExpired:
-        return "LEFT (the builds' time was up): the session start builds it in the background"
+        return left
     return "built" if (repo / "graphify-out" / "graph.json").is_file() else f"FAILED (exit {done.returncode})"
 
 
@@ -137,6 +140,9 @@ def selftest() -> int:
         slow = t / "slow"                                     # a build over its time is stopped and told, not waited for
         slow.mkdir()
         assert build(slow, [py, "-c", "import time; time.sleep(30)"], 1).startswith("LEFT"), "a build past its time was waited for"
+        ran = slow / "ran"                                    # no time left: the build is not started at all
+        assert build(slow, [py, "-c", f"open({str(ran)!r}, 'w').close(); import time; time.sleep(5)"], 0).startswith("LEFT")
+        assert not ran.exists(), "with its time used up, a build was started and killed (a half-made graphify-out/)"
     print("selftest ok")
     return 0
 
