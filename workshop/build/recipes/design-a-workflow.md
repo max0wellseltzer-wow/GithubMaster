@@ -65,6 +65,7 @@ run. `flowGHM.py check` finds most of them for 0 tokens (lint plus a dry run wit
    `undefined`, `NaN` and words that point back ("the above", "as discussed").
 5. **A schema for every result code reads**. Root `{type:'object'}`, `required` within `properties`, enums for
    verdicts and severities, `evidence` as file:line strings. Free text only for what a human or a later prompt reads.
+   Code reads only what the schema promises: the dry run fails a read of any other field (`r.verdcit`), crash or not.
 6. **Stage shape**: `pipeline()` by default. A barrier (`await parallel`) only when the next stage needs ALL results
    (dedup, early exit on zero, comparing to the others). Plain code between stages for filter/dedup/merge: free.
 7. **Null handling**: every `parallel`/`pipeline` result can hold null; `.filter(Boolean)` before use; `if (!x)

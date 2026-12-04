@@ -20,7 +20,8 @@ does not refuse but that burn claude-usage (a while loop with no bound, a budget
 results used without .filter(Boolean), an outward step with no human gate, phases that do not match meta, a
 cheaper model than Max allows), and then RUNS the script under node with stub agents: every agent() returns a value
 shaped by its schema, so the control flow, the schemas (required within properties) and the agent count per phase
-are seen for 0 tokens. Each prompt the run builds is read too: [object Object] (an object pasted without
+are seen for 0 tokens. A result read for a field its schema never promised (find.itmes, by agent label) is an ERROR,
+with its path, even when nothing crashes. Each prompt the run builds is read too: [object Object] (an object pasted without
 JSON.stringify) is an ERROR; undefined, NaN, or words like "the above" (a subagent sees only its prompt) are WARNs.
 
 ERROR lines make it exit 1; WARN and NOTE lines do not. A TODO left in the script is an ERROR, so a workflow made by
@@ -87,6 +88,25 @@ function canned(label) {
   const keys = Object.keys(stubs).filter(k => (label || '').startsWith(k)).sort((a, b) => b.length - a.length)
   return keys.length ? stubs[keys[0]] : undefined
 }
+// A result read for a field its schema never promised is a bug that costs a whole run to find (it reads as undefined,
+// silently). guard() wraps each schema-shaped result so such a read is reported, with the path, for 0 tokens.
+const QUIET = new Set(['then', 'toJSON', 'constructor', 'toString', 'valueOf', 'inspect', 'nodeType', 'asymmetricMatch'])
+const unpromised = new Set()
+function guard(value, schema, path) {
+  if (!schema || typeof schema !== 'object' || value === null || typeof value !== 'object') return value
+  if (Array.isArray(value)) return value.map((v, i) => guard(v, schema.items, path + '[]'))
+  const props = schema.properties
+  if (!props) return value
+  const out = {}
+  for (const [k, v] of Object.entries(value)) out[k] = guard(v, props[k], path + '.' + k)
+  return new Proxy(out, { get(target, key) {
+    if (typeof key === 'string' && !(key in target) && !QUIET.has(key) && !unpromised.has(path + '.' + key)) {
+      unpromised.add(path + '.' + key)
+      problems.push(`read ${path}.${key}, which the schema does not promise: it is always undefined (a typo, or add it to the schema)`)
+    }
+    return target[key]
+  } })
+}
 function merge(base, over) {
   if (!over || typeof over !== 'object' || Array.isArray(over) || !base || typeof base !== 'object') return over
   const out = { ...base }
@@ -105,7 +125,8 @@ async function agent(prompt, opts) {
                model: opts.model || '', bytes: text.length, holes: [...new Set(holes)], back: [...new Set(back)] })
   const given = canned(opts.label)
   const made = opts.schema ? fake(opts.schema, opts.label || 'schema') : 'stub text'
-  return given === undefined ? made : (opts.schema ? merge(made, given) : given)
+  const name = opts.label || 'result'
+  return given === undefined ? guard(made, opts.schema, name) : (opts.schema ? guard(merge(made, given), opts.schema, name) : given)
 }
 async function parallel(thunks) {
   return Promise.all(thunks.map(t => Promise.resolve().then(t).catch(e => { problems.push('parallel thunk threw: ' + e.message); return null })))
@@ -489,6 +510,9 @@ def selftest() -> int:
         steered, got = dry_run(gated, None, {"find": {"items": ["real"]}})
         bad += ["--stubs did not steer the dry run past a gate: " + str(steered)] * (
             "all 2 phases" not in str(coverage(gated, got)) or not got or len(got.get("calls", [])) != 2)
+        silent = GOOD.replace("phase('Check')", "if (found.itmes) log('never')\nphase('Check')")
+        bad += ["the dry run missed a silent read of a field the schema does not promise"] * (
+            not any(level == "ERROR" and "find.itmes" in m for level, m in dry_run(silent, None)[0]))
         holed = GOOD.replace("phase('Check')", "await agent(`see ${found} and ${found.nope}, as the above says`, "
                                                    "{ label: 'holed', phase: 'Find' })\nphase('Check')")
         said = str(prompt_holes(dry_run(holed, None)[1]))
