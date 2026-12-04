@@ -7,6 +7,16 @@ race designs, loop until nothing new turns up. A job one session can do in a few
 `{ramble: "<the idea, as loose as it comes>"}` (add `refs: [paths you like]` as a mood board, `improve: "<saved
 workflow>"` to redesign one, `angles: [...]` to pick 1-4 designer lenses from the deck below); it stops at a plan for you to read (plan mode), and builds, lints,
 dry-runs and stranger-tests the script when re-run with `go: true` (and `resumeFromRunId`, so the plan is reused).
+**Cheapest way, 0 tokens**: a JSON spec of operators (`python -B workshop/build/opsGHM.py ops`; example
+`workshop/build/templates/ops-spec.example.json`). `opsGHM.py search <spec>` dry-runs every variant of its `vary`
+knobs and prints agents and tokens, cheapest first; `opsGHM.py compile <spec>` writes the script and its fixture,
+already lint-clean, every phase reached, chaos-clean. `opsGHM.py explain <spec>` prints the whole plan on one screen
+(the storyboard: each step, its agents, the dry run's count). `search --max-tokens 1.5M` marks variants whose first run
+could pass that; `search --archive <file.jsonl>` keeps every scored variant across searches and names the cheapest
+clean one ever (add a live run's tokens and verdict to its row: the quality half). The spec's fields and order rules
+are at the end of `opsGHM.py ops`. This is the AFlow/ADAS lesson: compose tested operators,
+search the compositions, then spend tokens only on a live canary of the finalist. Two compiled examples:
+`doc-drift` (`templates/ops-spec.example.json`) and `test-gap` (`templates/ops-spec.test-gap.json`).
 Better args, for 0 tokens: `python -B workshop/build/flowGHM.py args "<ramble>"` (or `args well:<n>`, a wish Max
 already said, from `forge/forgeGHM.py well`) adds the forge's readings: the heat (Distill finds the one thing in a hot
 clause; tentative ones become questions), where Max said it (Distill quotes him) and the lessons (findings strangers
@@ -140,6 +150,7 @@ One run costs about: agents × (each agent's start context + its prompt + what i
 | plan gate | building is the expensive half | return the plan unless `args.go` | the cheapest stop there is |
 | map-reduce | a corpus too big for one context | pipeline summarizers -> 1 reducer | summaries carry file:line so the reducer can cite |
 | red team / blue team | a defence or a claim must hold | builders, then attackers who see only the result | attackers get no builder notes |
+| operator compile | the design is a chain of scout/hunt, canary, fan, refute, bracket, dedup, critic, gate, act, report | `opsGHM.py compile <spec>` | 0 tokens to write; `search` prices every variant |
 | composition | a saved workflow already does a step | `await workflow('<name>', args)` | one level deep only |
 | worktree builders + merge judge | rival implementations of one change | N builders with `isolation:'worktree'` -> tests -> pick | disk + setup per builder |
 

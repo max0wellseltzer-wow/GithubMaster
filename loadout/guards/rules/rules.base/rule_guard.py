@@ -242,6 +242,8 @@ def wire(settings: dict) -> dict:
 
 
 def install(repo: Path) -> None:
+    if not Path(repo).is_dir():                # a mistyped path, or `--help` taken for one, is not made
+        raise SystemExit(f"REFUSED: {repo} is not a folder. Nothing was written.")
     repo = repo.resolve()
     dest = repo / SELF
     dest.parent.mkdir(parents=True, exist_ok=True)
