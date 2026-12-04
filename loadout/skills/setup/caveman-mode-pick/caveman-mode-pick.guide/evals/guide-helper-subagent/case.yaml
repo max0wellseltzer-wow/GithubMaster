@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: guide-helper-subagent
+expected_outcome: |
+  Picks sub, says every mode is a TIE everywhere with no mode better, notes no preset uses the modes, and writes nothing.
+context:
+  scaffold_script: place-files.sh

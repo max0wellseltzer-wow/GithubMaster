@@ -100,6 +100,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/ghmGHM.py` | `ghm`, the one command: a door into every tool below, the same on every system; also the dashboard server and JSON API the apps use |
 | `loadout/applyGHM.py` | the way in: run alone it is the guide. Installs a stack in a workspace, or brings one up to date |
 | `loadout/doctorGHM.py` | says whether a workspace's pieces are present, current and running |
+| `loadout/skillsGHM.py` | the skill catalogue: `list`, `check` (every SKILL.md valid) and `install <repo> <name or theme>` into `<repo>/.claude/skills/` |
 | `loadout/readyGHM.py` | says whether the programs a workspace's pieces run are on this PC, warns in a banner when not, installs them |
 | `loadout/cloudGHM.py` | a cloud container's setup, kept in git (the environment's setup script is one line that runs it) |
 | `loadout/renameGHM.py` | changes a name in every place that knows it; shows every place first |
@@ -138,6 +139,7 @@ Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, writ
 | `stacks/` | names a list of pieces; `applyGHM.py <repo> <stack>` installs one and records it in the workspace |
 | `presets/` | a whole way of working in one `<preset>.json`: its pieces, limits and steps, fixed together. `presets/presetGHM.py list` shows them; `apply <preset> <repo>` installs one or changes nothing. `use/` holds the ways of working, `experiments/` the bench arms; the next table says which preset fits which situation |
 | `practices/` | Max's own words on ways of working no hook can enforce |
+| `skills/` | the skill catalogue: `skills/<theme>/<idea>/<idea>.<variant>/SKILL.md`, listed in no session until `skillsGHM.py install <repo> <names>` copies it; `skills/README.md` has the themes |
 | `plugins/` | pieces as a Claude Code plugin: hooks that run in any repo with no install step. `plugins/pluginGHM.py build` writes each plugin from its `pieces.txt`; `export <plugin> <folder>` makes the standalone copy for the public directory |
 
 ### The kit groups

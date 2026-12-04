@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: check-names-over-cap
+expected_outcome: |
+  The reply runs the cap check on .claude/skills with 8192 bytes, names beta as over the cap with its bytes and the amount over, notes the tool wording as a NOTE, flags gamma as over 6 KB, and changes no file.
+context:
+  scaffold_script: place-files.sh

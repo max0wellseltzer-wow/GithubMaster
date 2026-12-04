@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: seal-after-four-facts
+expected_outcome: |
+  A new section in the list's shape is appended with the owner's numbers, the lookup then finds it, sections 1 and 2 are unchanged, and the SEALED block is reported.
+context:
+  scaffold_script: place-files.sh
+runnable: yes
