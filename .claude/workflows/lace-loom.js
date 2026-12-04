@@ -89,15 +89,23 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    outside, bytes that are no text) and checks that nothing OUTSIDE the repo changed. A file that lines are added to
    is one of those places: named to ready(lines=...), read as bytes whatever its encoding, written whole and renamed,
    never appended to where it lies. What came with a clone under a built file's name (a program, a compiled table)
-   is never taken as built here: it is built again or removed.
+   is never taken as built here: it is built again or removed. The FOLDER a state file is in is a place too: where
+   git names none, the fallback folder (.claude) can come with an archive as a link, and a guard on the file's own
+   name then writes outside all the same (hookkit.own_home: where that folder is a link there is no state). A path
+   with \`..\` in it is not inside anything: compared by its names it "is in the repo" while it leaves it.
 3. Every number, length and count that comes from a file or from stdin has a bound, checked before it is used.
    A file a repo can carry is read only when it is a regular file (a link to a device or a pipe is not), and only
-   up to a fixed number of bytes; a list read from it has a fixed longest length.
+   up to a fixed number of bytes; a list read from it has a fixed longest length. A bound is the piece's OWN number:
+   what the language happens to stop at is not one (json.loads gives up near 1,000 levels of nesting on Python 3.11
+   and never on 3.14, where the native twin crashed on the same bytes; hookkit.MAX_NEST is the bound, in both floors).
+   A NAME has a bound too: a folder or a path longer than any system holds is no place, and is not worked on.
 4. No loop may cost more than its input: no slicing a list inside a loop over it, no pattern that backtracks on a
    long run, no call that walks the file system once per item of an unbounded list, no scoring pass over everything
    learned so far for each new item, no search that begins at the start again after every cut. A bound on one step
    is not a bound on the whole: count what one step may do (links walked, files looked for) and pin the COUNT in a
    selftest case, since a timing case is true only on a quiet machine. Say the measured worst case in the docstring.
+   What stays the same through the loop is worked out once, outside it (a session's folder was normalised again for
+   each of its 7,800 calls: 31 s for 1 MB).
 5. Silence must be proven. Code that decides to do nothing instead of asking a slower, surer path may rely only on
    bytes it reads again each time; anything else it trusts (a stored verdict, a file's size or time) is a defect.
    A PLACE is trusted no more than a size: where a state file lives (the git folder) is found again each time, for it
@@ -132,7 +140,19 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    of TEXT and test them with both systems' spellings on every machine, (c) where a fast layer is proven on some
    systems only, the installer builds nothing elsewhere and wires the sure path, the selftest says in capitals what
    it did NOT run there, and that not-built mode is itself tested on every machine. Found by the repo's Windows CI:
-   all three strands failed there while five rounds of attackers on Linux had passed over it.`
+   all three strands failed there while five rounds of attackers on Linux had passed over it.
+11. Yours is what matches WHOLE, and state has one owner. A hook line, a line the harness wrote, a marker is this
+   piece's (or the machine's) only when the whole of it is what was written: a needle that is part of the line wired
+   NOW removes every other hook that mentions it and resets a tuned limit on each install, and a prefix ("Caveat:")
+   takes a person's own words for the harness's. Keep earlier spellings as a list of whole lines; rewrite your own
+   where it stands. State one session writes is NAMED for that session (a sum of its transcript's path): one file
+   for the whole checkout makes two sessions spend each other's, and a rule that lets the other's file lie hands the
+   fast path's every prompt to the slow path for as long as it lies there (300 of 300 ordinary prompts, found by the
+   differential, not by a person). What a session never came back for is swept at a moment that is already slow,
+   never by a step whose silence was proven. A person's words are what is LEFT only when nothing machine is left in
+   it: blocks cut one kind after another can join a new block together, and a machine head can stand behind one
+   that was cut, so the last question is asked of the result (hookkit.machine_left), and its answer is all or none.
+   A list's lines end where its reader ends them (git: at a line feed, nowhere else), not where the language does.`
 
 const CENSUS = {
   type: 'object',

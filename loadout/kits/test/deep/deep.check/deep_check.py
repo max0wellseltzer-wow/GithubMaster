@@ -122,7 +122,7 @@ def check(top: Path, files: dict, deadline: float) -> list:
             if codes[0] != 0:
                 found.append(f"{rel}: its tests fail ({', '.join(tests)}); fix them first")
                 continue
-            copy = kit.home(top) / BACKUP / rel
+            copy = kit.own_home(top) / BACKUP / rel       # never through a `.claude` that is a link (no git): OSError
             copy.parent.mkdir(parents=True, exist_ok=True)
             copy.write_bytes((top / rel).read_bytes())
             alive, tried, problem = mutate_flip.flip(top / rel, command, timeout=max(1.0, cap))

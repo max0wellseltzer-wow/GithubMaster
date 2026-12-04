@@ -1,6 +1,6 @@
 """Add to a repo's shared files without removing anything, so pieces stack in any order.
 
-Every guard and kit writes the files other pieces also write through these four functions.
+Every guard and kit writes the files other pieces also write through the functions of this module.
 Each only appends what is missing, so a second install adds nothing and no piece can drop
 another's entries.
 
@@ -44,6 +44,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import stat
 import sys
 from pathlib import Path
 
@@ -103,8 +104,12 @@ def own_file(repo: Path, path: Path) -> Path:
     name as a link, a folder or a pipe. REFUSED, before anything is written, when a folder between the two is a
     link (an installer that followed it would write in someone else's folder: their own ~/.claude, for one) or is
     no folder at all, and when `path`, or the temporary name swap_in writes beside it, is a folder, a pipe or a
-    device. A link at the file's own name passes: swap_in replaces it and never writes through it."""
+    device. A link at the file's own name passes: swap_in replaces it and never writes through it. A path with
+    `..` in it is refused whole (round 7: allow_new(repo, ["../outside/x.py"]) added a line to a README outside)."""
     at = Path(repo)
+    if ".." in Path(path).relative_to(repo).parts:      # relative_to compares names only: repo/../outside/x "is inside"
+        raise SystemExit(f"REFUSED: {path} climbs out of the repo with `..`, and an installer writes only inside it. "
+                         "Nothing was written.")
     for part in Path(path).relative_to(repo).parts[:-1]:
         at = at / part
         if at.is_symlink():
@@ -238,7 +243,7 @@ def _sound(target: Path, wrong) -> dict:
         raise SystemExit(f"REFUSED: {target} is a folder (or a pipe or a device) where settings are a file. "
                          "Nothing was written.")
     try:
-        settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+        settings = json.loads(bounded(target).decode("utf-8-sig")) if target.is_file() else {}
     except (OSError, ValueError, RecursionError) as error:
         raise SystemExit(f"REFUSED: {target} does not parse ({(str(error) or type(error).__name__)[:80]}). Mend or "
                          "remove it, then run this again. Nothing was written.")
@@ -249,6 +254,18 @@ def _sound(target: Path, wrong) -> dict:
         raise SystemExit(f"REFUSED: in {target}, {wrong(settings)}. Mend or remove it, then run this again. "
                          "Nothing was written.")
     return settings
+
+
+def bounded(path: Path, most: int | None = None) -> bytes:
+    """The bytes of a settings file, MAX_TEXT of them at most; ValueError when it holds more. Read with no bound, an
+    80 MB settings.json a clone carried took 12.7 s and 3.4 GB of memory to merge, on a PC that has 3.9 GB, and was
+    written back as 280 MB (attack round 7). Claude Code's own settings are a few KB."""
+    most = MAX_TEXT if most is None else most
+    with open(path, "rb") as handle:
+        data = handle.read(most + 1)
+    if len(data) > most:
+        raise ValueError(f"it holds more than {most:,} bytes, and no settings file is that long")
+    return data
 
 
 def save(target: Path, settings: dict) -> None:
@@ -335,11 +352,16 @@ def limits(repo: Path) -> int:
 LOADOUT = Path(__file__).resolve().parent
 
 
+PIECE_NAME = re.compile(r"[\w.+-]{1,120}")
+
+
 def find_piece(name: str, root: Path = LOADOUT) -> Path:
     """`rtk.base` -> loadout/kits/<group>/rtk/rtk.base, found at any depth, so a piece can move to another folder.
     A path (`kits/shrink/rtk/rtk.base`, as old stacks and workspaces record it) is read by its last part.
     A name with a `+option` falls back to the piece without it. Names are unique: two hits are an error."""
     name = name.replace("\\", "/").rstrip("/").split("/")[-1]
+    if not PIECE_NAME.fullmatch(name) or not name.strip("."):    # "", "..", a NUL, a `*`: a name out of a stack file a clone
+        raise LookupError(f"{name!r}: not a piece's name")       # carries is looked up as a NAME, never as a pattern
     for want in dict.fromkeys([name, name.split("+")[0]]):
         hits = sorted(path.parent for path in root.rglob(f"{want}/install.py") if "__pycache__" not in path.parts)
         if len(hits) == 1:
@@ -417,7 +439,10 @@ def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
     """Remove every hook group whose command mentions `needle`. For a piece retiring its OWN old hook
     when it is run on an older workspace; never for another piece's. Returns how many were removed.
     A piece whose hook kept its command and changed only its matcher names the old `matcher`: without it the
-    hook it has now is removed too and added back at the end of the list, so a second install moves it."""
+    hook it has now is removed too and added back at the end of the list, so a second install moves it.
+    The needle must not be part of the line the piece wires NOW, nor of anything another hook could hold: every
+    install would then remove those too and reset a limit someone tuned (route.nerve did, round 7; it now rewrites
+    its own whole line where it stands). Name the old script, or the old line whole."""
     target = Path(repo) / ".claude" / "settings.json"
     settings = sound(repo)
     removed = 0
@@ -442,11 +467,19 @@ def append_lines(path: Path, lines: list, header: str = "", repo: Path | None = 
     (a hard link) of a file outside the repo is left as it was outside, and nobody reads half a list. What the file
     held is kept byte for byte, whatever its encoding; the lines added are UTF-8."""
     data = addable(path, repo)
-    have = data.decode("utf-8", "surrogateescape").splitlines()
-    missing = [line for line in lines if line not in have]
+    # Lines end at "\n" and nowhere else, as git reads a .gitignore (a "\r" before it is not part of the line). Python's
+    # splitlines() also cuts at a form feed, U+2028 and six more: a file ending in a form feed got the new line joined
+    # to its last one, and a line that only CONTAINED the wanted text after one of those counted as already there; git
+    # then ignored neither (attack round 7).
+    have = data.split(b"\n")
+    if have[-1] == b"":
+        have.pop()                                       # the file ends with a line end, or is empty
+    have = [line[:-1] if line.endswith(b"\r") else line for line in have]
+    missing = [line for line in lines if line.encode("utf-8") not in have]
     if missing:
-        block = ([header] if header and header not in have else []) + missing
-        lead = "\n" if have and have[-1] else ""
+        block = ([header] if header and header.encode("utf-8") not in have else []) + missing
+        lead = "\n" if data and (not data.endswith(b"\n") or have[-1]) else ""      # a blank line before the block, and never
+                                                                                    # a line joined to a last one left open
         swap_in(Path(path), data + (lead + "\n".join(block) + "\n").encode("utf-8"))
     return missing
 
@@ -547,11 +580,14 @@ def layer(repo: Path, role: str) -> dict | None:
     may read it. A role name that is not plain lowercase letters is refused."""
     if not LAYER.fullmatch(role):
         raise ValueError(f"a layer is named by plain lowercase letters, not {role!r}")
+    path = Path(repo) / ".claude" / "layers" / f"{role}.json"
     try:
-        data = json.loads((Path(repo) / ".claude" / "layers" / f"{role}.json").read_text(encoding="utf-8-sig"))
+        if not stat.S_ISREG(os.lstat(path).st_mode):     # a link (to a device that never ends, say), a folder, a pipe
+            return None
+        data = json.loads(bounded(path).decode("utf-8-sig"))
     except (OSError, ValueError, RecursionError):
         return None
-    return data if isinstance(data, dict) else None
+    return data if isinstance(data, dict) and not deeper(data) else None
 
 
 def repo_arg(args: list, doc: str | None) -> Path:
@@ -559,8 +595,11 @@ def repo_arg(args: list, doc: str | None) -> Path:
     empty one (pathlib reads "" as the folder the command runs in: a variable that was never set would install
     there), a flag (`--help` is not a folder to make) or a path that is no folder. The piece's own usage lines (the
     indented `python ...` lines of its docstring) are printed instead."""
-    if args and args[0].strip() and not args[0].startswith("-") and Path(args[0]).is_dir():
-        return Path(args[0])
+    try:
+        if args and args[0].strip() and not args[0].startswith("-") and Path(args[0]).is_dir():
+            return Path(args[0])
+    except (OSError, ValueError):         # a name no system takes (5,000 letters, a NUL): not a folder
+        pass
     usage = [line.strip() for line in (doc or "").splitlines() if line.startswith("    python ")]
     raise SystemExit(f"REFUSED: {repr(args[0]) + ' is not a folder' if args else 'no repo was given'}. Nothing was written.\n"
                      "usage: " + "\n       ".join(usage))
@@ -594,19 +633,27 @@ def wrong_kinds(install, fresh) -> list:
     with the repo exactly as it was, and either way with everything OUTSIDE the repo exactly as it was. A traceback, a
     refusal after something was written, or a byte changed outside is a fault. The places come from the installer's
     own run, so a file it learns to write later is covered without a new case. A kind this system will not make (a
-    link without the right to make one) is NOT TRIED, and a line on stderr says so."""
+    link without the right to make one) is NOT TRIED, and a line on stderr says so. Round 7 added: a link to nowhere;
+    a link, a link to nowhere, a second name and a pipe at the temporary name; and the repo is compared with where its
+    links point and with its folders, so a link turned to point elsewhere or an empty folder a refused install left
+    behind is a change too."""
     import tempfile
 
     def tree(repo: Path) -> dict:
-        return {path.relative_to(repo).as_posix(): (path.read_bytes() if path.is_file() and not path.is_symlink() else b"<not a file>")
-                for path in sorted(repo.rglob("*")) if ".git" not in path.relative_to(repo).parts[:1] and not path.is_dir()}
+        """Every name under repo (not .git): a file's bytes, where a link points, or that it is a folder or something else."""
+        def held(path: Path) -> bytes:
+            if path.is_symlink():
+                return b"<link to> " + os.fsencode(os.readlink(path))
+            return path.read_bytes() if path.is_file() else b"<folder>" if path.is_dir() else b"<not a file>"
+        return {path.relative_to(repo).as_posix(): held(path) for path in sorted(repo.rglob("*")) if ".git" not in path.relative_to(repo).parts[:1]}
     repo = fresh()
     before = tree(repo)
     install(repo)
-    places = sorted(name for name, data in tree(repo).items() if before.get(name) != data)
+    places = sorted(name for name, data in tree(repo).items() if before.get(name) != data and data != b"<folder>")
     folders = sorted({Path(name).parents[n].as_posix() for name in places for n in range(len(Path(name).parents) - 1)})
-    cases = [(name, kind) for kind in ("a folder", "a link", "a second name", "bytes that are no text") for name in places]
-    cases += [(name + ".tmp", "a folder") for name in places]
+    cases = [(name, kind) for kind in ("a folder", "a link", "a link to nowhere", "a second name", "bytes that are no text") for name in places]
+    cases += [(name + ".tmp", kind) for kind in ("a folder", "a link", "a link to nowhere", "a second name") for name in places]
+    cases += [(name + ".tmp", "a pipe") for name in places] if hasattr(os, "mkfifo") else []
     cases += [(name, kind) for kind in ("a file", "a link to a folder") for name in folders]
     cases += [(name, "a pipe") for name in places] if hasattr(os, "mkfifo") else []
     bad = [] if places else ["a clean install wrote nothing: there was nothing to try"]
@@ -627,6 +674,8 @@ def wrong_kinds(install, fresh) -> list:
                     at.write_text("precious", encoding="utf-8")
                 elif kind == "a link":
                     at.symlink_to(out / "theirs.txt")
+                elif kind == "a link to nowhere":
+                    at.symlink_to(out / "nothing-here.txt")
                 elif kind == "a second name":
                     os.link(out / "theirs.txt", at)
                 elif kind == "a link to a folder":
@@ -938,6 +987,207 @@ def selftest() -> int:
         found = wrong_kinds(careless, fresh)
         if not any("settings.json" in line and "had already written" in line for line in found):
             problems.append(f"wrong_kinds did not name an installer that writes before it asks: {found[:3]}")
+        # round 7: what the harness itself must catch. An installer that writes where things lie, asks nothing and reads
+        # text as text is named for each kind; without these cases the kinds could be dropped from the harness unseen.
+        def sloppy(r: Path) -> None:
+            (r / "sub").mkdir(exist_ok=True)                               # a file there: a traceback; a link: written outside
+            made = os.open(r / "sub" / "x.txt", os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NONBLOCK", 0), 0o666)
+            os.write(made, b"x")                                          # (never a plain open: a pipe there would wait for ever)
+            os.close(made)
+            os.replace(r / "sub" / "x.txt", r / "sub" / "y.txt")
+            beside = os.open(r / "sub" / "y.txt.tmp", os.O_WRONLY | os.O_CREAT | getattr(os, "O_NONBLOCK", 0), 0o666)   # a temporary name
+            os.write(beside, b"y")                                        # opened as it lies: a link there is written through
+            os.close(beside)
+            os.replace(r / "sub" / "y.txt.tmp", r / "sub" / "y.txt")
+            had = os.open(r / ".gitignore", os.O_RDONLY | os.O_CREAT | getattr(os, "O_NONBLOCK", 0), 0o666)
+            try:
+                os.read(had, 4096).decode("utf-8")                         # bytes that are no text: a traceback
+            finally:
+                os.close(had)
+            out_ = os.open(r / ".gitignore", os.O_WRONLY | os.O_APPEND | getattr(os, "O_NONBLOCK", 0))    # a pipe: no reader, OSError
+            try:
+                os.write(out_, b"x\n")                                     # a link or a second name: written outside
+            finally:
+                os.close(out_)
+        found = wrong_kinds(sloppy, fresh)
+        wanted = [("a folder", ".gitignore", ""), ("bytes that are no text", ".gitignore", "UnicodeDecodeError"), ("a file", "sub", "")]
+        wanted += [("a second name", ".gitignore", "OUTSIDE")] if hasattr(os, "link") else []
+        wanted += [(kind, name, "OUTSIDE") for kind, name in (("a link", ".gitignore"), ("a link to nowhere", ".gitignore"), ("a link to a folder", "sub"))] if links else []
+        wanted += [("a pipe", ".gitignore", ""), ("a pipe", "sub/y.txt.tmp", "")] if hasattr(os, "mkfifo") else []
+        wanted += [("a folder", "sub/y.txt.tmp", "")] + ([("a second name", "sub/y.txt.tmp", "OUTSIDE")] if hasattr(os, "link") else [])
+        wanted += [("a link", "sub/y.txt.tmp", "OUTSIDE"), ("a link to nowhere", "sub/y.txt.tmp", "OUTSIDE")] if links else []
+        missed = [f"{kind} at {name}" for kind, name, word in wanted if not any(line.startswith(f"{kind} at {name}:") and word in line for line in found)]
+        if missed:
+            problems.append(f"wrong_kinds did not name a sloppy installer for: {missed}; it said {found[:4]}")
+        def untidy(r: Path) -> None:                   # refuses, but only after it made a folder or turned a link elsewhere
+            (r / "made").mkdir(exist_ok=True)
+            if (r / ".gitignore").is_symlink():
+                os.unlink(r / ".gitignore")
+                os.symlink(r / "elsewhere", r / ".gitignore")
+                raise SystemExit("REFUSED: .gitignore is a link")
+            if (r / ".gitignore").is_dir():
+                raise SystemExit("REFUSED: .gitignore is a folder")
+            wrote = os.open(r / ".gitignore", os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NONBLOCK", 0), 0o666)   # never waits on a pipe
+            os.write(wrote, b"x\n")
+            os.close(wrote)
+        found = wrong_kinds(untidy, fresh)
+        wanted = [("a folder", ".gitignore", "['made']")] + ([("a link", ".gitignore", "'.gitignore'")] if links else [])
+        missed = [f"{kind} at {name}" for kind, name, word in wanted
+                  if not any(line.startswith(f"{kind} at {name}:") and "had already written" in line and word in line for line in found)]
+        if missed:
+            problems.append(f"wrong_kinds did not see what a refusing installer left behind (an empty folder, a link turned elsewhere): {missed}; it said {found[:4]}")
+        # a half install by the house's own two builders: both ask about every place before the first is written
+        repo, out = world("r7 kit half", ".claude/hooks/hookkit.py")
+        own_piece = Path(tmp) / "r7 a piece"              # a kit whose script is NOT hookkit.py: the script must not be copied
+        own_piece.mkdir()                                 # before the folder where hookkit.py goes is found
+        (own_piece / "h.py").write_text("", encoding="utf-8")
+        heard = said(lambda: kit(own_piece, repo, "h.py", {"Stop": ""}))
+        left = sorted(x.name for x in (repo / ".claude" / "hooks").iterdir())
+        if not heard.startswith("REFUSED") or left != ["hookkit.py"] or (repo / ".claude" / "settings.json").exists():
+            problems.append(f"kit() with a folder where hookkit.py goes: {heard[:70]!r}, and .claude/hooks holds {left}")
+        for wrong in (PROTECTED, CHECKS):
+            repo, out = world(f"r7 check half {wrong}", wrong)
+            heard = said(lambda: check(repo, ["python -B x.py"], by="me"))
+            left = sorted(x.relative_to(repo).as_posix() for x in repo.rglob("*") if x.is_file())
+            if not heard.startswith("REFUSED") or left:
+                problems.append(f"check() with a folder at {wrong}: {heard[:70]!r}, and it had written {left}")
+        repo, out = world("r7 check whole")
+        check(repo, ["python -B x.py"], by="me")
+        rules = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"]
+        if f"Edit({CHECKS})" not in rules or f"Write({CHECKS})" not in rules or CHECKS not in (repo / PROTECTED).read_text(encoding="utf-8"):
+            problems.append(f"check() did not protect its list from edits: {rules}")
+        repo, out = world("r7 allow half", "config/allowed-new.txt", "docs")
+        (repo / "docs" / "README.md").write_text("# docs\n", encoding="utf-8")
+        heard = said(lambda: allow_new(repo, ["docs/new.md"], by="me"))
+        if not heard.startswith("REFUSED") or (repo / "docs" / "README.md").read_text(encoding="utf-8") != "# docs\n":
+            problems.append(f"allow_new() with a folder where its list goes wrote a README line first: {heard[:70]!r}")
+        repo, out = world("r7 readme twice", "docs")
+        (repo / "docs" / "README.md").write_text("# docs\n", encoding="utf-8")
+        first, held = name_in_readme(repo, "docs/new.md", "me"), (repo / "docs" / "README.md").read_bytes()
+        again = name_in_readme(repo, "docs/new.md", "me")
+        if first is not True or again is not False or (repo / "docs" / "README.md").read_bytes() != held or b"`new.md`" not in held:
+            problems.append(f"a name was not written into its folder's README once: first {first}, again {again}")
+        outside = said(lambda: allow_new(repo, ["../out/x.py"], by="me"))     # a pattern that climbs out: no README outside gets a line
+        (out / "README.md").write_text("precious\n", encoding="utf-8")
+        allow_new(repo, ["../out/y.py"], by="me")
+        if (out / "README.md").read_text(encoding="utf-8") != "precious\n" or outside:
+            problems.append(f"allow_new() with a pattern that climbs out of the repo changed a README outside, or stopped: {outside[:60]!r}")
+        heard = said(lambda: own_file(repo, repo / "docs" / ".." / ".." / "out" / "x.txt"))
+        if not heard.startswith("REFUSED"):
+            problems.append("own_file took a path that climbs out of the repo with `..`")
+        repo, out = world("r7 tmp alone")
+        (repo / "list.txt.tmp").mkdir()
+        if not said(lambda: addable(repo / "list.txt")).startswith("REFUSED"):      # with no repo named, addable asks by itself
+            problems.append("addable, given no repo, took a list whose temporary name is a folder")
+        repo, out = world("r7 settings folder", ".claude/settings.json")
+        heard = said(lambda: sound(repo))
+        if not heard.startswith("REFUSED") or "folder" not in heard:
+            problems.append(f"settings that are a folder were not refused as one: {heard[:70]!r}")
+        repo, out = world("r7 mcp deep")
+        (repo / ".mcp.json").write_text('{"mcpServers": {"s": ' + "[" * (MAX_DEPTH + 2) + "]" * (MAX_DEPTH + 2) + "}}", encoding="utf-8")
+        if not said(lambda: mcp_server(repo, "t", {"command": "x"})).startswith("REFUSED"):
+            problems.append(".mcp.json nested deeper than the limit was taken")
+        repo, out = world("r7 big settings", ".claude")
+        (repo / ".claude" / "settings.json").write_text('{"x": "' + "a" * 64 + '"}', encoding="utf-8")
+        try:
+            small = [bounded(repo / ".claude" / "settings.json", 73), None]      # the file is 73 bytes: read at a bound of 73,
+            bounded(repo / ".claude" / "settings.json", 72)                      # refused at 72
+        except ValueError as error:
+            small[1] = str(error)
+        if len(small[0]) != 73 or not small[1] or "72" not in small[1] or MAX_TEXT != 16 * 1024 * 1024:
+            problems.append(f"the bound on a settings file does not hold at its edge: {len(small[0])} bytes read, then {small[1]!r}")
+        globals()["MAX_TEXT"], kept_bound = 60, MAX_TEXT
+        try:
+            heard = [said(lambda: sound(repo)), said(lambda: merge(repo, deny=["Read(.env)"]))]
+            (repo / ".mcp.json").write_text('{"mcpServers": {"s": {"command": "' + "a" * 64 + '"}}}', encoding="utf-8")
+            heard.append(said(lambda: mcp_server(repo, "t", {"command": "x"})))
+            (repo / ".claude" / "layers").mkdir()
+            (repo / ".claude" / "layers" / "price.json").write_text('{"x": "' + "a" * 64 + '"}', encoding="utf-8")
+            heard.append("REFUSED" if layer(repo, "price") is None else "read")
+        finally:
+            globals()["MAX_TEXT"] = kept_bound
+        if not all(h.startswith("REFUSED") for h in heard) or layer(repo, "price") != {"x": "a" * 64}:
+            problems.append(f"a settings file, .mcp.json or layer file over the bound was read: {[h[:40] for h in heard]}")
+        (repo / ".claude" / "layers" / "deep.json").write_text('{"x": ' + "[" * (MAX_DEPTH + 2) + "]" * (MAX_DEPTH + 2) + "}", encoding="utf-8")
+        if layer(repo, "deep") is not None:
+            problems.append("a layer file nested deeper than the limit was read")
+        if links:                                         # a layer file is read only when it is a file of its own, and never waited for
+            os.symlink(repo / ".claude" / "layers" / "price.json", repo / ".claude" / "layers" / "linked.json")
+            if layer(repo, "linked") is not None:
+                problems.append("a layer file that is a link was read")
+        if hasattr(os, "mkfifo"):
+            os.mkfifo(repo / ".claude" / "layers" / "pipe.json")
+            if layer(repo, "pipe") is not None:
+                problems.append("a pipe at a layer file's name was read")
+        repo, out = world("r7 tuned", ".claude")
+        group = {"hooks": [{"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x.py"', "timeout": 200}]}
+        (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [group]}}), encoding="utf-8")
+        merge(repo, {"Stop": [{"hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x.py"'}]}]})
+        now = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["Stop"]
+        if len(now) != 1 or now[0]["hooks"][0].get("timeout") != 200 or "-S" not in now[0]["hooks"][0]["command"]:
+            problems.append(f"a hook written again lost the time limit someone tuned, or was doubled: {now}")
+        if limit("UserPromptSubmit", {"command": "x"}) != 90 or limit("Stop", {"command": "x"}) != LIMITS.get("Stop", LIMIT):
+            problems.append("the time limit for a prompt hook is not 90 s (three times Claude Code's 30)")
+        for args, cwd_has in (([""], None), (["  "], None), (["-x"], "-x"), (["a" * 5000], None), (["nul\x00"], None)):
+            was = os.getcwd()
+            os.chdir(world(f"r7 arg {len(args[0])} {bool(cwd_has)}")[0])
+            try:
+                if cwd_has:
+                    Path(cwd_has).mkdir()
+                heard = said(lambda: repo_arg(args, None))
+            except Exception as error:                     # noqa: BLE001 - a traceback is the fault looked for
+                heard = f"{type(error).__name__}"
+            finally:
+                os.chdir(was)
+            if not heard.startswith("REFUSED"):
+                problems.append(f"repo_arg({args[0][:12]!r}...) was not refused in one line: {heard[:60]!r}")
+        for name in ("", "/", "..", ".", "\x00", "*", "kits/*", "a b"):
+            try:
+                find_piece(name)
+                problems.append(f"find_piece({name!r}) found a piece")
+            except LookupError:
+                pass
+            except Exception as error:                     # noqa: BLE001
+                problems.append(f"find_piece({name!r}) raised {type(error).__name__}, not LookupError")
+        if find_piece("kits/shrink/rtk/rtk.base").name != "rtk.base" or find_piece("gate.base\\").name != "gate.base":
+            problems.append("find_piece no longer reads a path by its last part")
+        repo, out = world("r7 lines")                        # a list's lines end at "\n" and nowhere else, as git reads them
+        for held, add, want in ((b"build/\n\x0c", "secret.txt", b"build/\n\x0c\n# added by me\nsecret.txt\n"),
+                                (b"secret.txt\x0cfoo\n", "secret.txt", b"secret.txt\x0cfoo\n\n# added by me\nsecret.txt\n"),
+                                (b"a\xe2\x80\xa8secret.txt\n", "secret.txt", b"a\xe2\x80\xa8secret.txt\n\n# added by me\nsecret.txt\n"),
+                                (b"abc\r\n\r", "x/", b"abc\r\n\r\n# added by me\nx/\n"), (b"secret.txt\r\n", "secret.txt", b"secret.txt\r\n"),
+                                (b"a\n\n", "b", b"a\n\n# added by me\nb\n"), (b"a", "b", b"a\n# added by me\nb\n"), (b"", "b", b"# added by me\nb\n")):
+            (repo / ".gitignore").write_bytes(held)
+            ignore(repo, [add], by="me")
+            if (repo / ".gitignore").read_bytes() != want:
+                problems.append(f"a line added to a list holding {held!r} left {(repo / '.gitignore').read_bytes()!r}, wanted {want!r}")
+        if links:
+            repo, out = world("r7 swap race")                 # the temporary name is made new (O_EXCL): were a link put back at it between
+            os.symlink(out / "victim", repo / "f.txt.tmp")    # the unlink and the open, the write fails; it never goes through
+            kept_unlink = Path.unlink
+            Path.unlink = lambda self, missing_ok=False: None
+            try:
+                swap_in(repo / "f.txt", "new")
+                heard = "written"
+            except OSError as error:
+                heard = type(error).__name__
+            finally:
+                Path.unlink = kept_unlink
+            if heard != "FileExistsError" or (out / "victim").read_text(encoding="utf-8") != "precious":
+                problems.append(f"swap_in wrote through a link at its temporary name when the unlink did nothing: {heard}")
+            repo, out = world("r7 save link")
+            os.symlink(out, repo / ".claude")
+            if not said(lambda: save(repo / ".claude" / "settings.json", {})).startswith("REFUSED") or (out / "settings.json").exists():
+                problems.append("save() wrote settings through a `.claude` that is a link")
+        repo, out = world("r7 start", "tools", ".claude")
+        (repo / "tools" / "doctorGHM.py").write_text("", encoding="utf-8")
+        older = 'python -B "C:/elsewhere/doctorGHM.py" --start "$CLAUDE_PROJECT_DIR"'
+        (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [
+            {"hooks": [{"type": "command", "command": "python -B first.py"}]}, {"hooks": [{"type": "command", "command": older}]}]}}), encoding="utf-8")
+        command = start_hook(repo, repo / "tools" / "doctorGHM.py")
+        now = [h["command"] for g in json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"] for h in g["hooks"]]
+        if now != ["python -B first.py", command] or "$CLAUDE_PROJECT_DIR/tools/doctorGHM.py" not in command:
+            problems.append(f"a start hook at another path was not rewritten where it stood: {now}")
         if links:
             repo, out = world("mcp link")
             (out / "victim").write_text("{}", encoding="utf-8")

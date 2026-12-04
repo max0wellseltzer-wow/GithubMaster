@@ -324,6 +324,38 @@ def person(exe: Path) -> list:
             break
     took = time.perf_counter() - began
     bad += [f"from_person: {len(texts)} prompts and 4 heavy ones took {took:.0f} s natively"] * (took > 60)
+    import io
+    for depth, read in ((hookkit.MAX_NEST, True), (hookkit.MAX_NEST + 1, False), (200_000, False)):   # one nesting bound, both twins
+        body = '{"prompt": "hi", "x": ' + "[" * (depth - 1) + "]" * (depth - 1) + "}"
+        done = subprocess.run([str(exe), "--from-person"], input=body.encode(), capture_output=True)
+        kept, sys.stdin = sys.stdin, io.StringIO(body)
+        try:
+            ev = hookkit.event()
+        finally:
+            sys.stdin = kept
+        native = done.returncode == 0 and done.stdout.strip() == b'{"person": "hi"}'
+        if native != read or (ev.get("prompt") == "hi") != read or (not read and (done.returncode != 0 or done.stdout.strip() or ev)):
+            bad.append(f"an event nested {depth:,} deep: native read it {native} (exit {done.returncode}), python read it {bool(ev)}, wanted {read} from both")
+    # a prompt that is not text, and bytes that are JSON only up to a point: the same answer from both twins (round 7:
+    # ["a"] gave "" against "['a']", 1e5 gave "1e5" against "100000.0", and text after the JSON was read natively)
+    for body, want in (('{"prompt": ["a"]}', ""), ('{"prompt": -0}', ""), ('{"prompt": 1e5}', ""), ('{"prompt": true}', ""), ('{"prompt": 7}', ""),
+                       ('{"prompt": {"a": "b"}}', ""), ('{"prompt": null}', ""), ('{"prompt": "x"} junk', ""), ('{"prompt": "x"}{"prompt": "y"}', ""),
+                       ('{"prompt": "x"} \n\t\r ', "x"), (' {"prompt": "x"}', "x"), ('{"prompt": "x"}\f', ""), ('["x"]', ""), ('"x"', ""),
+                       ('{"prompt": "a\x01b"}', ""), ('{"prompt": "a\tb"}', ""), ('{"prompt": "\\x41"}', ""), ('{"prompt": "\\a"}', ""),
+                       ('{"prompt": "a\\/b\\\\c\\"d"}', 'a/b\\c"d'), ('{"prompt": "<wa<system-reminder>x</system-reminder>ke>P</wake>q"}', ""),
+                       ('{"prompt": "<system-reminder>r</system-reminder>[Subagent hand-back] do X"}', ""), ('{"prompt": "fix it </WAKE>"}', "")):
+        done = subprocess.run([str(exe), "--from-person"], input=body.encode(), capture_output=True)
+        kept, sys.stdin = sys.stdin, io.StringIO(body)
+        try:
+            ours = hookkit.prompt(hookkit.event())
+        finally:
+            sys.stdin = kept
+        try:
+            native = json.loads(done.stdout.decode("utf-8") or '{"person": ""}')["person"] if done.returncode == 0 else None
+        except (ValueError, KeyError, TypeError):
+            native = None
+        if (ours, native) != (want, want):
+            bad.append(f"the event {body!r}: python reads the prompt {ours!r}, native {native!r} (exit {done.returncode}), wanted {want!r} from both")
     print(f"{'ok ' if not bad else 'BAD'} {'from_person':24} {len(texts) + len(heavy):3} prompts, the same as hookkit.py's")
     return bad
 

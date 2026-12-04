@@ -26,7 +26,8 @@ this folder; the live run below is what settles it.)
      the session's GIT_* variables, every git transport switched off (a partial clone would otherwise fetch),
      stopped past 1,000,000 bytes of output or 20 s, and its whole process group is killed when it is stopped or
      when it ends and leaves something running, so the wait never passes 20 s plus a second. (A listed script that
-     starts a child in a new session takes it out of that group: the answer says so. Listing a script is trust in it.)
+     starts a child in a new session takes it out of that group: the answer says so while that child holds the
+     command's output, the only way it can be seen from here. Listing a script is trust in it.)
      A prompt starting with `claude:` always goes to the model:
      neither the phrase reflex nor the idle toll touches it (and it leaves the toll marker as it was).
      The answer ends with: [lace reflex: answered by code, 0 model tokens. Start with "claude:" to send it to the model.]
@@ -37,10 +38,13 @@ this folder; the live run below is what settles it.)
      first is cheaper. The last assistant line is the newest word on the session: with no usage it means no toll, and
      when its time or usage cannot be read (a count that is not a whole number from 0 to 10**12 is unreadable) it
      also means no toll; an older row never stands in for it. A prompt that
-     starts with `/` (/compact, /clear: the remedy) is never tolled. A marker (lace-idle-toll.json, git folder) names
-     the transcript and the assistant line the toll was shown for: while that line is still the session's last one,
-     every later prompt of that transcript goes through (no clock is involved). Any other prompt that meets the
-     marker clears it. A line near the end that cannot be read as JSON and could be an assistant line (it holds the
+     starts with `/` (/compact, /clear: the remedy) is never tolled. A marker in the git folder names the transcript
+     and the assistant line the toll was shown for: while that line is still the session's last one, every later
+     prompt of that transcript goes through. Each session has a marker of its own (lace-idle-toll-<sum of its
+     transcript's path>.json, marker_name), so a second session in the checkout neither spends the first one's
+     marker nor is let through by it. A marker its session has moved past is cleared by that session's next prompt;
+     one whose session never came back (a /clear starts a new transcript) is cleared at a later toll, a day old.
+     A line near the end that cannot be read as JSON and could be an assistant line (it holds the
      word assistant or a backslash) means no toll: an older line never stands in for it.
      Text no person typed is never blocked: the hook reads the prompt as hookkit.prompt gives it (without the task
      notices, wakes, helper reports and reminder blocks the harness delivers as prompts), and when nothing a person
@@ -92,7 +96,10 @@ sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][
 import hookkit as kit  # noqa: E402
 
 TABLE = Path(".claude") / "reflexes.json"
-LEDGER, MARKER = "lace-ledger.jsonl", "lace-idle-toll.json"
+LEDGER, MARKER = "lace-ledger.jsonl", "lace-idle-toll.json"       # MARKER: the stem every session's marker_name() is made from
+OLD_MARKER, MAX_SWEEP = 24 * 60 * 60, 4096     # a marker this old belongs to a session that never came back; names of the
+                                               # state folder looked at for such markers, at a toll and only then
+_MARKERS = re.compile(re.escape(MARKER[:-5]) + r"(-[0-9a-f]{16})?\.json")
 DEFAULT = [
     {"say": ["status", "what changed"], "run": ["git", "status", "--short"], "why": "working tree changes"},
     {"say": ["recent commits"], "run": ["git", "log", "--oneline", "-10"], "why": "the last ten commits"},
@@ -220,10 +227,12 @@ def table_bytes(top: Path) -> tuple:
     opened and only MAX_TABLE bytes of it are ever read."""
     import stat
     path = top / TABLE
-    try:
-        if not stat.S_ISREG(os.stat(path).st_mode):
+    try:                                             # opened without waiting, THEN asked what it is: the answer is about
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))     # the thing that is read,
+        if not stat.S_ISREG(os.fstat(fd).st_mode):   # not about a name that could be swapped for a pipe in between
+            os.close(fd)
             return None, f"route.reflex: {TABLE.as_posix()} is not a regular file; no reflexes loaded"
-        with open(path, "rb") as fh:
+        with os.fdopen(fd, "rb") as fh:
             raw = fh.read(MAX_TABLE + 1)
     except OSError:
         return None, ""
@@ -239,6 +248,8 @@ def load_table(top: Path) -> tuple[list, list]:
         return [], [why] if why else []
     try:
         rows = json.loads(raw.decode("utf-8-sig"))
+        if kit.nested(rows, raw):                  # the kit's own bound: the interpreter's differs by version
+            raise ValueError("nested too deep")
     except (ValueError, RecursionError) as err:
         return [], [f"route.reflex: {TABLE.as_posix()} is not JSON ({str(err)[:80]}); no reflexes loaded"]
     if not isinstance(rows, list):
@@ -259,8 +270,18 @@ def load_table(top: Path) -> tuple[list, list]:
     return good, refused
 
 
+def legible(text: str) -> str:
+    """`text` with every character that is not printable, a newline or a tab written as its escape (ESC as \\x1b).
+    A commit subject or a file name of a cloned repo can hold the bytes that clear a screen, set a window title or
+    fill the clipboard, and the answer is printed to the owner's terminal (round 7). Allowed: what str.isprintable
+    allows, so the marks that reorder text on a line (U+202E) are written out too."""
+    if text.replace("\n", "").replace("\t", "").isprintable():
+        return text
+    return "".join(ch if ch in "\n\t" or ch.isprintable() else ch.encode("unicode_escape").decode("ascii") for ch in text)
+
+
 def cut(text: str) -> str:
-    text = text.rstrip()
+    text = legible(text.rstrip())            # rewritten whole (at most MAX_OUTPUT characters, and only when one needs it)
     if len(text) <= CUT:
         return text or "(no output)"
     mark, n = (lambda k: f"\n... [{k} characters cut] ...\n"), len(text) - CUT
@@ -283,8 +304,10 @@ def execute(top: Path, run: list) -> str:
     and it is stopped); TIMEOUT seconds; and it runs in its own process group, which is killed WHOLE when it is
     stopped or when it ends and leaves a child holding its output, so nothing it started in that group outlives
     the answer and the wait is bounded by TIMEOUT + GRACE whatever it started. A listed script that moves a child
-    OUT of the group (a new session) is beyond a kill by group: the answer then says the output is still held and
-    something may still be running, and the wait is the same."""
+    OUT of the group (a new session) is beyond a kill by group. It is SEEN only while it holds one of the command's
+    two output pipes: the answer then says the output is still held and something may still be running, however the
+    command itself ended (in time, at the time limit, at the output bound), and the wait is the same. A child that
+    left the group and holds neither pipe cannot be seen from here, and nothing is said of it."""
     import signal
     import threading
     argv = [sys.executable if run[0] in ("python", "python3") else run[0], *run[1:]]
@@ -311,12 +334,13 @@ def execute(top: Path, run: list) -> str:
                 chunk = pipe.read1(65536)
                 if not chunk:
                     return
-                if len(chunk) > room[0]:
-                    got[key].append(chunk[:max(0, room[0])])
-                    room[0] = 0
-                    flood.append(key)
-                    stop()
-                    return
+                if len(chunk) > room[0]:                # over the bound: keep what fits, stop the group, and READ ON,
+                    got[key].append(chunk[:max(0, room[0])])    # holding nothing. A reader ends at the end of its pipe
+                    room[0] = 0                                 # and nowhere else, so "a reader is still alive after
+                    if not flood:                               # the group is dead" always means "something still
+                        stop()                                  # holds the output", whichever way the command ended
+                    flood.append(key)                           # (round 7: a reader that left at the flood saw nothing
+                    continue                                    # of a child in another session holding the pipe)
                 room[0] -= len(chunk)
                 got[key].append(chunk)
         except (OSError, ValueError):
@@ -358,17 +382,29 @@ def execute(top: Path, run: list) -> str:
     return "\n".join(said)
 
 
+def state_home(top: Path):
+    """The folder this piece keeps its ledger and its toll marker in, or None when the checkout has none of its own.
+    hookkit.home is the git folder, and <top>/.claude where git names none (an unpacked archive, a checkout git calls
+    dubious). An archive can carry `.claude` as a LINK to a folder outside: the two files were then written out
+    there (round 7; O_NOFOLLOW guards a file's own name, not the folder it is in). So where the place is a link,
+    nothing is kept: no ledger line, and no toll, since a toll that cannot keep its marker would block every send."""
+    where = kit.home(top)
+    return None if where.is_symlink() else where
+
+
 def ledger(top: Path, reflex: str, shown: str) -> None:
     try:
         line = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "reflex": reflex, "bytes": len(shown.encode("utf-8", "replace"))}
-        path = kit.home(top) / LEDGER
+        if state_home(top) is None:
+            return
+        path = state_home(top) / LEDGER
         path.parent.mkdir(parents=True, exist_ok=True)
         # never through a link (O_NOFOLLOW), and never waiting: opened to write, a pipe with no reader would hold the
         # answer to every phrase for ever (O_NONBLOCK: the open fails at once instead; attack round 6). What opened
         # must be a file: a pipe that HAS a reader, or a device, is closed unwritten.
         fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0), 0o644)
         with os.fdopen(fd, "a", encoding="utf-8") as out:
-            if stat.S_ISREG(os.fstat(fd).st_mode):
+            if stat.S_ISREG(os.fstat(fd).st_mode) and os.fstat(fd).st_nlink == 1:      # and a file with this one name only
                 out.write(json.dumps(line) + "\n")
     except (OSError, ValueError):
         pass
@@ -394,6 +430,8 @@ def last_assistant(ev: dict):
     for line in reversed(raw[1:] if size > TAIL_BYTES else raw):
         try:
             row = json.loads(line)
+            if kit.nested(row, line):              # too deep to read is unreadable on every Python, not only on the
+                raise ValueError("nested too deep")    # versions whose json.loads stops by itself
         except (ValueError, RecursionError):
             if "assistant" in line or "\\" in line:
                 return None                        # it may be the newest assistant row, unreadable: no toll
@@ -415,20 +453,64 @@ def last_assistant(ev: dict):
     return None
 
 
+def marker_name(transcript: str) -> str:
+    """The file one session's toll marker is kept in: MARKER with a sum of the transcript's path in its name (FNV-1a,
+    64 bits; nerve.rs works out the same name with its fnv). One marker for the whole checkout made two sessions
+    spend each other's (round 7), and a rule that let the other session's marker lie made the native layer hand
+    every prompt off while it lay there. With a name of its own a session meets only its own marker."""
+    total = 0xcbf29ce484222325
+    for byte in transcript.encode("utf-8", "surrogatepass"):
+        total = ((total ^ byte) * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF
+    return f"{MARKER[:-5]}-{total:016x}.json"
+
+
+def sweep(home: Path, keep: str) -> None:
+    """Remove the markers of sessions that never came back: marker files in `home` (not `keep`) last written more than
+    OLD_MARKER seconds ago. Called when a toll is shown and never else: a prompt that is let through removes at most
+    its own session's marker, which is what the native layer's proof of silence leans on. At most MAX_SWEEP names of
+    the folder are looked at; only a regular file is removed."""
+    now = time.time()
+    try:
+        with os.scandir(home) as names:
+            for count, entry in enumerate(names):
+                if count >= MAX_SWEEP:
+                    break
+                if entry.name != keep and _MARKERS.fullmatch(entry.name):
+                    try:
+                        found = entry.stat(follow_symlinks=False)
+                        if stat.S_ISREG(found.st_mode) and now - found.st_mtime > OLD_MARKER:
+                            os.unlink(entry.path)
+                    except OSError:
+                        pass
+    except OSError:
+        pass
+
+
 def toll(ev: dict, top: Path) -> dict | None:
-    marker, asked = kit.home(top) / MARKER, str(ev.get("transcript_path") or "")
+    home = state_home(top)
+    if home is None:                              # nowhere of the checkout's own to keep the marker: no toll at all
+        return None
+    asked = str(ev.get("transcript_path") or "")
+    name = marker_name(asked)
     seen = last_assistant(ev)
-    if os.path.lexists(marker):                   # the toll was shown before: for this transcript and this very row?
-        told = kit.load(top, MARKER)
+    due = bool(seen) and seen[0] > IDLE_SECONDS and seen[1] > BIG_PROMPT
+    if os.path.lexists(home / name):              # the toll was shown to this session before: for this very row?
+        told = kit.load(top, name)
         if isinstance(told, dict) and seen and told.get("transcript") == asked and told.get("row") == seen[2]:
             return None                           # yes: the owner was told about THIS idle gap once; nothing changes
-        try:
-            marker.unlink()                       # the session moved on, or it is another session's: the marker is spent
-        except OSError:
-            pass
-    if not seen or seen[0] <= IDLE_SECONDS or seen[1] <= BIG_PROMPT:
+        if not due:
+            try:
+                (home / name).unlink()            # the session moved on, or the marker is unreadable: it is spent
+            except OSError:
+                pass
+    if not due:
         return None
-    kit.save(top, MARKER, {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "row": seen[2], "tokens": seen[1], "transcript": asked})
+    try:
+        kit.save(top, name, {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "row": seen[2], "tokens": seen[1], "transcript": asked})
+    except OSError:
+        return None                               # the marker could not be kept (a folder that cannot be written): a toll
+                                                  # that cannot remember it was shown would block every send, so none is
+    sweep(home, name)
     text = (f"[lace idle toll] This session has been idle about {int(seen[0] // 60)} minutes and its last request "
             f"carried {seen[1]:,} prompt tokens. The prompt cache has likely expired, so the next request rewrites "
             f"about {seen[1]:,} tokens at the cache-write price. Running /compact or /clear first is cheaper. "
@@ -605,7 +687,24 @@ def checks() -> list:
         path.write_text("\n".join(json.dumps(r) for r in rows) + "\nnot json\n", encoding="utf-8")
         return str(path)
 
-    marker, big = kit.home(top) / MARKER, {"input_tokens": 10, "cache_read_input_tokens": 200_000}
+    class Markers:                           # every session's toll marker in this checkout, looked at as one thing
+        def paths(self) -> list:
+            return [x for x in kit.home(top).iterdir() if _MARKERS.fullmatch(x.name)]
+
+        def exists(self) -> bool:
+            return bool(self.paths())
+
+        def is_file(self) -> bool:
+            return bool(self.paths()) and all(x.is_file() and not x.is_symlink() for x in self.paths())
+
+        def unlink(self, missing_ok=True) -> None:
+            for x in self.paths():
+                x.unlink()
+
+        def of(self, transcript) -> Path:
+            return kit.home(top) / marker_name(str(transcript))
+
+    marker, big = Markers(), {"input_tokens": 10, "cache_read_input_tokens": 200_000}
     old = log(120, **big)
     first = reply(ev("fix the parser", transcript_path=old))
     bad += ["idle large transcript did not block"] * (not first or first.get("decision") != "block")
@@ -694,6 +793,43 @@ def checks() -> list:
     twin.write_bytes(Path(old).read_bytes())
     bad += ["a transcript with the same last row passed on another transcript's marker"] * (not reply(ev("fix the parser", transcript_path=str(twin))))
     marker.unlink(missing_ok=True)
+    # two sessions in one checkout: each has a marker of its own. The other one's prompt neither spends this one's
+    # marker nor is let through by it; both can be tolled, each once; a third session's ordinary prompt changes nothing.
+    reply(ev("fix the parser", transcript_path=old))
+    passing, kept = log(5, **big), marker.of(old).read_bytes()             # the other session: fresh, never tolled
+    bad += ["another session's prompt was blocked by, or spent, this session's marker"] * (
+        reply(ev("other work", transcript_path=passing)) is not None or [x.name for x in marker.paths()] != [marker_name(old)] or marker.of(old).read_bytes() != kept)
+    bad += ["the tolled session was blocked a second time after another session's prompt"] * (
+        reply(ev("fix the parser", transcript_path=old)) is not None or reply(ev("fix the parser", transcript_path=old)) is not None)
+    second = log(120, **big)
+    bad += ["a second idle large session was not tolled once and then let through"] * (
+        not reply(ev("fix it", transcript_path=second)) or reply(ev("fix it", transcript_path=second)) is not None)
+    bad += ["the first session was tolled again after the second one's toll"] * (reply(ev("fix the parser", transcript_path=old)) is not None)
+    bad += [f"two tolled sessions do not have a marker each: {sorted(x.name for x in marker.paths())}"] * (
+        sorted(x.name for x in marker.paths()) != sorted({marker_name(old), marker_name(second)}) or marker_name(old) == marker_name(second))
+    marker.of(old).write_bytes(marker.of(second).read_bytes())             # a marker that names another transcript (two paths, one sum):
+    bad += ["a marker that names another transcript let an idle large prompt through"] * (not reply(ev("fix the parser", transcript_path=old)))
+    marker.unlink(missing_ok=True)
+    # a session that never came back: its marker is cleared at a later toll once it is a day old, and never by a prompt
+    # that is let through. Only marker names are removed, only regular files, and not the marker just written.
+    home_, day = kit.home(top), time.time() - OLD_MARKER
+    left_behind = {"old": home_ / marker_name("/gone/a.jsonl"), "young": home_ / marker_name("/gone/b.jsonl"), "first name": home_ / MARKER,
+                   "other": home_ / "lace-idle-toll-notes.json", "folder": home_ / marker_name("/gone/c.jsonl")}
+    for what, path in left_behind.items():
+        path.mkdir() if what == "folder" else path.write_text("{}", encoding="utf-8")
+        os.utime(path, (day - 60, day - 60) if what != "young" else (day + 60, day + 60))
+    reply(ev("other work", transcript_path=passing))
+    bad += ["a prompt that was let through removed another session's marker"] * (not all(os.path.lexists(x) for x in left_behind.values()))
+    reply(ev("fix the parser", transcript_path=old))
+    still = sorted(what for what, path in left_behind.items() if os.path.lexists(path))
+    bad += [f"after a toll, of the things left behind these remain: {still} (wanted folder, other, young), or the new marker is gone"] * (
+        still != ["folder", "other", "young"] or not marker.of(old).is_file())
+    left_behind["folder"].rmdir()
+    left_behind["other"].unlink()
+    marker.unlink(missing_ok=True)
+    for text, want in (("", "lace-idle-toll-cbf29ce484222325.json"), ("a", "lace-idle-toll-af63dc4c8601ec8c.json"),
+                       ("foobar", "lace-idle-toll-85944171f73967e8.json"), ("\u00e9", None), ("\ud800", None)):     # FNV-1a's published sums
+        bad += [f"marker_name({text!r}) is {marker_name(text)}"] * (not _MARKERS.fullmatch(marker_name(text)) or (want is not None and marker_name(text) != want))
     moved = scratch() / "moved.jsonl"
     moved.write_bytes(Path(old).read_bytes())
     reply(ev("fix the parser", transcript_path=str(moved)))                # tolled; then the model answers: a fresh row
@@ -704,7 +840,7 @@ def checks() -> list:
     for what, body in (("that is not JSON", "{"), ("that is a list", "[]"), ("with a 400-digit number", '{"transcript": 1' + "0" * 400 + "}"),
                        ("of another row", json.dumps({"transcript": old, "row": "2001-01-01T00:00:00Z"})),
                        ("whose row is a number", json.dumps({"transcript": old, "row": 5}))):
-        marker.write_text(body, encoding="utf-8")                          # a damaged marker never switches the toll off
+        marker.of(old).write_text(body, encoding="utf-8")                  # a damaged marker never switches the toll off
         bad += [f"a marker {what} let an idle large prompt through"] * (not reply(ev("fix the parser", transcript_path=old)))
         marker.unlink(missing_ok=True)
     reply(ev("fix the parser", transcript_path=old))                       # the toll for this gap is shown ...
@@ -819,6 +955,57 @@ def checks() -> list:
         pipe = scratch() / "pipe.jsonl"
         os.mkfifo(pipe)
         bad += ["a pipe as the transcript blocked or hung"] * (hook(ev("fix the parser", transcript_path=str(pipe)))[0] != "")
+    # a newest line that cannot be read and spells assistant with an escape: it could be the newest assistant row, so no toll
+    hid = scratch() / "hid.jsonl"
+    hid.write_text(Path(old).read_text(encoding="utf-8").replace("not json\n", "")
+                   + '{"type": "ass\\u0069stant", "timestamp": "' + datetime.datetime.now(datetime.timezone.utc).isoformat()
+                   + '", "message": {"role": "ass\\u0069stant", "usage": {"input_tokens": 5}}, "n": ' + "9" * 5000 + "}\n", encoding="utf-8")
+    bad += ["an unreadable newest line that spells assistant with an escape did not stop the toll"] * (
+        "assistant" in hid.read_text(encoding="utf-8").splitlines()[-1] or reply(ev("fix the parser", transcript_path=str(hid))) is not None)
+    bad += ["the same transcript without that line was not tolled: the case above tested nothing"] * (
+        reply(ev("fix the parser", transcript_path=old)) is None)
+    marker.unlink(missing_ok=True)
+    # too deep to read is this module's rule (hookkit.MAX_NEST), not the interpreter's: Python 3.14 reads any depth
+    deep_at = scratch() / "deep.jsonl"
+    stamp = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=2)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    for depth, read in ((kit.MAX_NEST - 1, True), (kit.MAX_NEST, False), (50_000, False)):
+        deep_at.write_text(json.dumps({"type": "assistant", "timestamp": stamp, "message": {"role": "assistant", "content": [], "usage": {"input_tokens": 200_000}}})[:-1]
+                           + ', "x": ' + "[" * depth + "]" * depth + "}\n", encoding="utf-8")
+        got = last_assistant({"transcript_path": str(deep_at)})
+        bad += [f"an assistant row with a field nested {depth:,} deep: read is {got is not None}, wanted {read}"] * ((got is not None) != read)
+    # what is shown is text: the bytes that drive a terminal are written out, a newline and a tab are kept
+    esc = "fix\x1b[2J\x1b]0;title\x07 end\rOVER\ttab\nnext \u202e reversed \x9b C1 \x00 nul \x7f del caf\u00e9"
+    bad += [f"legible() left a character that drives a terminal, or changed plain text: {legible(esc)!r}"] * (
+        legible(esc) != "fix\\x1b[2J\\x1b]0;title\\x07 end\\rOVER\ttab\nnext \\u202e reversed \\x9b C1 \\x00 nul \\x7f del caf\u00e9"
+        or legible("a\tb\ncaf\u00e9 \u4e2d") != "a\tb\ncaf\u00e9 \u4e2d")
+    (top / "esc.py").write_text("import sys\nsys.stdout.write('one\\x1b[31mred\\x07\\rtwo\\n')\n", encoding="utf-8")
+    got = execute(top, ["python", "-B", "esc.py", "list"])
+    bad += [f"a command's control bytes reached the answer: {got!r}"] * (got != "one\\x1b[31mred\\x07\\rtwo")
+    (top / "esc.py").unlink()
+    if hasattr(os, "symlink") and os.name == "posix":     # no git, and `.claude` a link to a folder outside: nothing is kept there
+        arch, away_dir = scratch(), scratch()
+        os.symlink(away_dir, arch / ".claude")
+        (away_dir / "reflexes.json").write_text(json.dumps(DEFAULT), encoding="utf-8")
+        idle = {"hook_event_name": "UserPromptSubmit", "cwd": str(arch), "transcript_path": old}
+        bad += ["with `.claude` a link and no git, an idle large prompt was tolled (no marker could be kept)"] * (
+            reply({**idle, "prompt": "fix the parser"}) is not None or reply({**idle, "prompt": "fix the parser"}) is not None)
+        reply({**idle, "prompt": "which branch"})
+        left = sorted(x.name for x in away_dir.iterdir())
+        bad += [f"with `.claude` a link and no git, state was written through the link: {left}"] * (left != ["reflexes.json"])
+        own = scratch()                                   # the same with a folder of its own: the marker and the ledger are kept
+        (own / ".claude").mkdir()
+        first, again = reply({**idle, "cwd": str(own), "prompt": "fix the parser"}), reply({**idle, "cwd": str(own), "prompt": "fix the parser"})
+        bad += ["with no git and a `.claude` of its own, the toll was not shown once and then let through"] * (
+            first is None or again is not None or sorted(x.name for x in (own / ".claude").iterdir()) != sorted([LEDGER, marker_name(old)]))
+        (own / ".claude" / marker_name(old)).unlink()     # a marker that cannot be kept (a folder where its file goes): no toll,
+        (own / ".claude" / marker_name(old)).mkdir()      # since a toll that cannot remember it was shown blocks every send
+        bad += ["a toll whose marker could not be kept was shown"] * (reply({**idle, "cwd": str(own), "prompt": "fix the parser"}) is not None)
+    nest = scratch()
+    (nest / ".claude").mkdir()
+    for depth, deep in ((kit.MAX_NEST, False), (kit.MAX_NEST + 1, True)):
+        (nest / TABLE).write_text("[" * depth + "]" * depth, encoding="utf-8")
+        said = " ".join(load_table(nest)[1])
+        bad += [f"a table nested {depth:,} deep: {said[:90]!r}"] * (("nested too deep" in said) != deep)
     ghost = top / "ghost" / "deeper"
     bad += ["a folder that is not there got an answer or was created"] * (
         reply({**ev("fix the parser", transcript_path=old), "cwd": str(ghost)}) is not None or (top / "ghost").exists())
@@ -954,7 +1141,7 @@ def checks() -> list:
         sys.set_int_max_str_digits(0) if hasattr(sys, "set_int_max_str_digits") else None      # to WRITE the fixture; the hook runs with the default
         tr.write_text(json.dumps({"timestamp": stamp, "message": {"role": "assistant", "usage": counts}}) + "\n", encoding="utf-8")
         sys.set_int_max_str_digits(4300) if hasattr(sys, "set_int_max_str_digits") else None
-        (kit.home(odd) / MARKER).unlink(missing_ok=True)
+        (kit.home(odd) / marker_name(str(tr))).unlink(missing_ok=True)
         (odd / TABLE).write_text("[]", encoding="utf-8")
         out, said = hook({**ask, "transcript_path": str(tr)})
         bad += [f"usage with {label}: the hook printed {out!r:.120} / {said!r:.120}"] * (out is None or ("lace idle toll" in out) != tolled or bool(said))
@@ -979,10 +1166,16 @@ def checks() -> list:
                                         "print('waiting', flush=True)\nkid.wait()\n", encoding="utf-8")
         (top / "kidleave.py").write_text("import subprocess, sys\nkid = subprocess.Popen(['sleep', '30'])\nopen('kid.pid', 'w').write(str(kid.pid))\n"
                                          "print('left one behind', flush=True)\n", encoding="utf-8")
+        kills, killpg = [], os.killpg                   # WHEN the group is first killed, not only how long it all took: the
+        os.killpg = lambda pid, sig: (kills.append(time.time() - began), killpg(pid, sig))[1]   # kill belongs at the time limit
         TIMEOUT, began = 1, time.time()
-        got = execute(top, ["python", "-B", "kidwait.py", "list"])
+        try:
+            got = execute(top, ["python", "-B", "kidwait.py", "list"])
+        finally:
+            os.killpg = killpg
         TIMEOUT, took = 20, time.time() - began
         bad += [f"a command whose child outlives the kill: {got!r} after {took:.1f} s"] * ("no answer within 1 s" not in got or took > 1 + GRACE + 1)
+        bad += [f"the group was first killed {kills[:1]} s after the start, not at the 1 s limit"] * (not kills or kills[0] > 1 + 0.75 * GRACE)
         bad += ["the child of a stopped command was left running"] * (not gone(int((top / "kid.pid").read_text(encoding="utf-8"))))
         began = time.time()
         got = execute(top, ["python", "-B", "kidleave.py", "list"])
@@ -1018,6 +1211,28 @@ def checks() -> list:
             except (OSError, ValueError):
                 bad.append(f"stopped {what}: the child that left the group was gone already: the case tested nothing")
             (top / "kid.pid").unlink(missing_ok=True)
+        # the leaver holds ONE of the two pipes, and the flood comes down the same pipe or the other one: whichever
+        # reader met the flood, the held pipe is still seen (round 7: the reader that met the flood used to leave)
+        for holds in ("stdout", "stderr"):
+            for floods in ("stdout", "stderr"):
+                (top / "kidflee3.py").write_text(
+                    "import subprocess, sys, time\n"
+                    f"kid = subprocess.Popen(['sleep', '30'], start_new_session=True, {'stderr' if holds == 'stdout' else 'stdout'}=subprocess.DEVNULL)\n"
+                    "open('kid.pid', 'w').write(str(kid.pid))\ntime.sleep(0.2)\n"
+                    f"sys.{floods}.write('a' * 1_200_000)\nsys.{floods}.flush()\ntime.sleep(30)\n", encoding="utf-8")
+                began = time.time()
+                got = execute(top, ["python", "-B", "kidflee3.py", "list"])
+                took = time.time() - began
+                bad += [f"a flood down {floods} whose leaver holds {holds}: {got[-170:]!r} after {took:.1f} s"] * (
+                    "more than 1,000,000 bytes" not in got or "may still be running" not in got or took > 2 * GRACE + 2)
+                try:
+                    os.kill(int((top / "kid.pid").read_text(encoding="utf-8")), 9)
+                except (OSError, ValueError):
+                    bad.append(f"a flood down {floods}, leaver holds {holds}: the child was gone already: the case tested nothing")
+                (top / "kid.pid").unlink(missing_ok=True)
+        (top / "flood.py").write_text("import sys\nsys.stdout.write('a' * 3_000_000)\nsys.stdout.flush()\n", encoding="utf-8")
+        got = execute(top, ["python", "-B", "flood.py", "list"])           # a flood and nobody left behind: no leaver is named
+        bad += [f"a flood with no leaver: {got[-120:]!r}"] * ("more than 1,000,000 bytes" not in got or "left a process" in got or len(got) > CUT + 400)
         got = execute(top, ["git", "status", "--short"])
         bad += [f"an ordinary command was called a leaver: {got!r}"] * ("left a process" in got)
 
@@ -1209,9 +1424,9 @@ def checks() -> list:
         stamp = ago(hours=2)
         path = one(stamp, input_tokens=7, cache_creation_input_tokens=150_000)
         reply(ev("fix the parser", transcript_path=path))
-        told = kit.load(top, MARKER)
+        told = kit.load(top, marker_name(path))
         bad += [f"the marker does not name this transcript and row: {told}"] * (
-            sorted(told) != ["at", "row", "tokens", "transcript"] or told.get("row") != stamp
+            not isinstance(told, dict) or sorted(told) != ["at", "row", "tokens", "transcript"] or told.get("row") != stamp
             or told.get("transcript") != path or told.get("tokens") != 150_007)
         marker.unlink(missing_ok=True)
     finally:

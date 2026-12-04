@@ -24,7 +24,7 @@ that is not where the table's marker places lie (found again on every prompt: `g
 with no byte of the reflex file changed),
 a .claude/reflexes.json that differs by one byte from the copy in its table or is not a regular file, no table, a
 prompt equal to a phrase,
-the idle-toll marker, a transcript path pathlib would rewrite, a transcript whose last assistant row it cannot
+this session's own idle-toll marker (another session's is not this prompt's business), a transcript path pathlib would rewrite, a transcript whose last assistant row it cannot
 read exactly or that is idle and large.
 The table (lace-nerve.tab, beside the program, never tracked) is written here in Python, so the allowlist that
 decides which rows may fire stays in one place: reflex.py. No table is written (so every prompt is handed off)
@@ -83,6 +83,7 @@ PROGRAMS = ("lace-nerve", "lace-nerve.exe")       # the names the wired line cou
 IGNORE = ".claude/hooks/lace-nerve*"
 LINE = ('N="$CLAUDE_PROJECT_DIR/.claude/hooks/lace-nerve"; if [ -f "$N" ] && [ -x "$N" ]; then "$N"; '   # -f: a folder passes -x
         'else python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/nerve.py" --hook; fi')
+OLD_LINES = (LINE.replace('[ -f "$N" ] && ', ""),)     # every earlier spelling of LINE, whole: install.py rewrites these, nothing else
 
 
 # ---------------------------------------------------------------- the table the native program reads
@@ -104,7 +105,7 @@ def table_text(top: Path) -> str | None:
     if any(c in str(x) for x in (top, *markers) for c in "\t\n\r") or str(Path(str(top))) != str(top) or unfit(top):
         return None
     phrases = sorted({x for row in good for x in row["say"] if x and x.isascii()})     # an ASCII prompt never equals another
-    return seal("\n".join(["lace-nerve 3", f"top\t{top}"] + [f"marker\t{m}" for m in dict.fromkeys(markers)]
+    return seal("\n".join(["lace-nerve 4", f"top\t{top}"] + [f"marker\t{m}" for m in dict.fromkeys(markers)]
                           + ["table\tabsent" if before is None else f"table\thex\t{before.hex()}"] + [f"phrase\t{x}" for x in phrases]) + "\n")
 
 
@@ -122,10 +123,18 @@ def seal(body: str) -> str:
 
 def unfit(top: Path) -> str:
     """Why the native program could never be silent in the checkout `top`; "" where it can be. nerve.rs hands a path
-    with a backslash in it to Python (plain_path: pathlib and the system read it two ways on Windows), so in a folder
-    named that way (legal on Linux and macOS) every prompt would cost the program AND Python. There no table is
-    written and install.py builds nothing: the same hook runs as Python alone."""
-    return "a backslash in the checkout's path, which the native program hands to Python every time" if "\\" in str(top) else ""
+    with a backslash in it to Python (plain_path: pathlib and the system read it two ways on Windows), and it hands
+    every event that holds a byte outside ASCII to Python (decide: Python decodes by the machine's setting), which is
+    every event of a checkout whose own path holds one, since the event names its cwd. In a folder named either way
+    every prompt would cost the program AND Python. There no table is written and install.py builds nothing: the same
+    hook runs as Python alone."""
+    if "\\" in str(top):
+        return "a backslash in the checkout's path, which the native program hands to Python every time"
+    if not str(top).isascii():
+        return "a letter outside ASCII in the checkout's path, which the native program hands to Python every time"
+    if any(c in str(top) for c in "\t\n\r"):
+        return "a tab or a line end in the checkout's path, which no line of the table can hold"
+    return ""
 
 
 def own_hooks(top: Path, dest: Path) -> bool:
@@ -142,11 +151,14 @@ def compile_table(top: Path, dest: Path = HERE) -> bool:
     Written to a new file with a random name and moved into place: never through a link someone left there. Where
     dest is not the checkout's own hooks folder (own_hooks) nothing is written and nothing is removed."""
     import tempfile
+    TABLE_SAID[0] = ""
     if not own_hooks(top, dest):
+        TABLE_SAID[0] = "its .claude/hooks is not this checkout's own folder, so nothing was written or removed there"
         return False
     path, text = dest / TAB, table_text(top)
     try:
         if text is None:
+            TABLE_SAID[0] = unfit(top) or "the checkout's path or its git folder cannot be written as a line of the table"
             path.unlink(missing_ok=True)
             return False
         data = text.encode("utf-8")        # compared as bytes, and no more of the old file read than the new one holds:
@@ -159,11 +171,13 @@ def compile_table(top: Path, dest: Path = HERE) -> bool:
             except OSError:
                 Path(name).unlink(missing_ok=True)
                 raise
-    except OSError:
+    except OSError as err:
+        TABLE_SAID[0] = f"the table could not be written ({type(err).__name__})"
         return False
     return True
 
 
+TABLE_SAID = [""]                  # why the last compile_table() gave False
 BUILD_SAID = [""]                  # why the last build() gave None: a failed build must not look like "no rustc here"
 
 
@@ -382,7 +396,8 @@ def _events(count: int, paths: dict, phrases: list) -> list:
         for n, wrap in enumerate(WRAPS):
             out.append((f"{phrase!r} wrap {n}", event(wrap(phrase), "fresh_big", raw_utf8=n % 2 == 1)))
     for name in names:                                   # each toll state: once plain, once again (the marker), once as a phrase
-        # a fresh prompt first clears the last state's marker, so the native program itself has to judge this state
+        # a fresh prompt first (another transcript: it meets no marker of this state's), then the state itself, which the
+        # native program has to judge: the first visit finds no marker of its own
         out += [(f"toll {name}: a fresh prompt before it", event("fix the parser", "fresh_big")),
                 (f"toll {name}", event("fix the parser", name)), (f"toll {name} again", event("fix the parser", name)),
                 (f"toll {name} phrase", event("status", name)), (f"toll {name} escape", event("claude: go on", name))]
@@ -394,10 +409,14 @@ def _events(count: int, paths: dict, phrases: list) -> list:
     return out
 
 
+NO_TRANSCRIPT = reflex.marker_name("")     # the marker of a prompt event that names no transcript (the steps below)
+
+
 def _state(top: Path) -> tuple:
     home = kit.home(top)
     ledger = (home / reflex.LEDGER).read_text(encoding="utf-8").splitlines() if (home / reflex.LEDGER).is_file() else []
-    return (os.path.lexists(home / reflex.MARKER), [json.loads(x)["reflex"] for x in ledger], (home / kit.ERRORS).is_file())
+    markers = sorted(x.name for x in home.iterdir() if reflex._MARKERS.fullmatch(x.name)) if home.is_dir() else []     # every session's
+    return (markers, [json.loads(x)["reflex"] for x in ledger], (home / kit.ERRORS).is_file())
 
 
 def _reference(stdin: bytes, top: Path) -> tuple:
@@ -412,9 +431,11 @@ def _reference(stdin: bytes, top: Path) -> tuple:
     try:
         with contextlib.redirect_stderr(said):
             try:                                         # hookkit.event: bytes that are no JSON are an empty event,
-                got = json.loads(stdin.decode("utf-8") or "{}")
-            except ValueError:                           # and anything else (nesting too deep to read) is an error
-                got = {}                                 # the hook swallows and records, as below
+                text = stdin.decode("utf-8") or "{}"     # and so is one nested deeper than hookkit.MAX_NEST, on every
+                got = json.loads(text)                   # Python (3.11 stops reading near 1,000 levels, 3.14 never does)
+                got = {} if kit.nested(got, text) else got
+            except (ValueError, RecursionError):
+                got = {}
             ev = got if isinstance(got, dict) else {}
             answer = reflex.reply(ev)
     except Exception as err:
@@ -552,13 +573,13 @@ def _differential(base: Path, count: int, note: list) -> list:
         for top in tops:
             heads[top] = (top / ".git" / "config").read_bytes()
             (top / ".git" / "config").write_bytes(b"garbage[[[\n")
-            (top / ".claude" / reflex.MARKER).write_text("{}", encoding="utf-8")
+            (top / ".claude" / NO_TRANSCRIPT).write_text("{}", encoding="utf-8")
 
     def heal_git(tops):
         for top in tops:
             (top / ".git" / "config").write_bytes(heads[top])
-            (top / ".claude" / reflex.MARKER).unlink(missing_ok=True)
-            (top / ".git" / reflex.MARKER).write_text("{}", encoding="utf-8")    # a marker where git's folder is, now that git answers
+            (top / ".claude" / NO_TRANSCRIPT).unlink(missing_ok=True)
+            (top / ".git" / NO_TRANSCRIPT).write_text("{}", encoding="utf-8")    # a marker where git's folder is, now that git answers
     step("git damaged, a marker in the fallback place", "hi", hurt_git)
     step("git damaged: again", "hi")
     step("git healed", "fix the parser", heal_git)
@@ -616,7 +637,7 @@ def _differential(base: Path, count: int, note: list) -> list:
 
     # a marker that is a link to nowhere: Python sees it (lexists) and removes it
     step("a marker that is a dangling link", "fix the parser",
-         lambda tops: [os.symlink("nowhere", top / ".git" / reflex.MARKER) for top in tops] if hasattr(os, "symlink") else None)
+         lambda tops: [((top / ".git" / NO_TRANSCRIPT).unlink(missing_ok=True), os.symlink("nowhere", top / ".git" / NO_TRANSCRIPT)) for top in tops] if hasattr(os, "symlink") else None)
     step("after the dangling marker", "fix the parser")
 
     # the git folder moves after the table was written: hookkit.home is a new place, the table lists the old one, and
@@ -625,14 +646,14 @@ def _differential(base: Path, count: int, note: list) -> list:
         for top in tops:
             away_to = top.with_name(top.name + "-git")
             kit.git(top, "init", "-q", "--separate-git-dir", str(away_to))
-            (away_to / reflex.MARKER).write_text("{}", encoding="utf-8")
+            (away_to / NO_TRANSCRIPT).write_text("{}", encoding="utf-8")
 
     def move_back(tops):
         for top in tops:
             (top / ".git").unlink()
             top.with_name(top.name + "-git").rename(top / ".git")
             kit.git(top, "config", "--unset", "core.worktree")
-            (top / ".git" / reflex.MARKER).write_text("{}", encoding="utf-8")
+            (top / ".git" / NO_TRANSCRIPT).write_text("{}", encoding="utf-8")
     step("the git folder moved away, a marker in its new place", "hi", move_git)
     step("the git folder moved away: again", "hi")
     step("the git folder moved away: a phrase", "status")
@@ -664,6 +685,31 @@ def _differential(base: Path, count: int, note: list) -> list:
     changes[len(events) - 1] = ("the default again", json.dumps(reflex.DEFAULT))
     for prompt in ("elsewhere", "fix the parser", "status"):
         events.append((f"another checkout's folder: {prompt!r}", json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": str(other), "prompt": prompt})))
+    # each session has a marker of its own (reflex.marker_name): another session's marker is not this prompt's business,
+    # so the program stays silent beside it; this session's own marker is Python's, however the event spells its path
+    spelled = "/nowhere/s\u00e9ance one.jsonl"
+
+    def others_marker(tops):
+        for top in tops:
+            (top / ".git" / NO_TRANSCRIPT).unlink(missing_ok=True)
+            (top / ".git" / reflex.marker_name("/elsewhere/session.jsonl")).write_text("{}", encoding="utf-8")
+            (top / ".git" / reflex.MARKER).write_text("{}", encoding="utf-8")       # the one shared name of before: nobody's now
+
+    def own_marker(tops):
+        for top in tops:
+            (top / ".git" / reflex.marker_name(spelled)).write_text("{}", encoding="utf-8")
+
+    def clear_markers(tops):
+        for top in tops:
+            for name in (reflex.marker_name("/elsewhere/session.jsonl"), reflex.MARKER, reflex.marker_name(spelled)):
+                (top / ".git" / name).unlink(missing_ok=True)
+    alone = {len(events), len(events) + 1}               # must be silent: nothing here is Python's to do
+    step("another session's marker lies in the git folder", "fix the parser", others_marker)
+    step("another session's marker: a prompt with a fresh transcript", "fix the parser", transcript_path=paths["fresh_big"])
+    step("this session's own marker, no transcript", "fix the parser", lambda tops: [(top / ".git" / NO_TRANSCRIPT).write_text("{}", encoding="utf-8") for top in tops])
+    events.append(("this session's own marker, its path spelled with escapes", plain("fix the parser", transcript_path="@@").replace('"@@"', '"\\/nowhere\\/s\\u00e9ance\\u0020one.jsonl"')))
+    changes[len(events) - 1] = ("own marker", own_marker)
+    step("the markers cleared", "fix the parser", clear_markers)
     quiet = {len(events) + n for n in range(2)}          # no prompt event: the native program must not even start Python
     events += [("a Stop event", json.dumps({"hook_event_name": "Stop", "cwd": "{TOP}", "prompt": "status"})),
                ("an event with no name", json.dumps({"cwd": "{TOP}", "prompt": "status"}))]
@@ -684,12 +730,13 @@ def _differential(base: Path, count: int, note: list) -> list:
     step("a machine notice that meets the toll's marker", kit.MACHINE_HEADS[0] + " again", transcript_path=paths["idle_big"])
     step("a machine block that meets the toll's marker", f"<{kit.MACHINE_TAGS[1]}>ci</{kit.MACHINE_TAGS[1]}>", transcript_path=paths["idle_big"])
     step("after the machine text", "fix the parser", transcript_path=paths["fresh_big"])
-    # nesting: the native reader stops at 64 levels and hands anything deeper to Python, whose own reader gives up
-    # further on, and then writes its error file (a file changed: the native program may never be silent there)
+    # nesting: the native reader stops at 64 levels and hands anything deeper to Python, which reads an event up to
+    # hookkit.MAX_NEST levels and takes a deeper one for an empty event, with no error file, on every Python version
     deep = lambda n: '{"hook_event_name": "Stop", "cwd": "{TOP}", "x": ' + "[" * n + "]" * n + "}"   # noqa: E731
     quiet.add(len(events))
-    handed = {len(events) + 1, len(events) + 2}
+    handed = {len(events) + n for n in range(1, 5)}
     events += [("nested 64 deep, the native reader's limit", deep(64)), ("nested 65 deep, one past it", deep(65)),
+               ("nested as deep as the hook kit reads", deep(kit.MAX_NEST - 1)), ("nested one past what the hook kit reads", deep(kit.MAX_NEST)),
                ("nested 20,000 deep: past Python's own reader too", deep(20_000))]
     traces, first, expected_head, reasons, drift = {}, None, [], {}, 0
     for n, (label, template) in enumerate(events):
@@ -728,6 +775,8 @@ def _differential(base: Path, count: int, note: list) -> list:
             problem = f"stderr {said[:120]!r}, the hook's stderr {want_err[:120]!r}"
         elif n in quiet and trace != "silent":
             problem = "handed to Python, though no prompt event can ever be answered"
+        elif n in alone and trace != "silent":
+            problem = "handed to Python, though the only marker there is another session's"
         elif n in handed and not trace.startswith("defer"):
             problem = "read natively, though it is nested deeper than the native reader's limit"
         elif n in judged and trace in ("defer:no-table", "defer:stale", "defer:cwd", "defer:git-folder", "defer:marker"):
@@ -987,17 +1036,21 @@ def _wiring(base: Path) -> list:
             bad += ["the table was not rewritten after the reflex file changed"] * (run("1").stderr.strip() != "silent")
             left = [x.name for x in hooks.iterdir() if x.name.endswith(".tmp") and x.name != "lace-nerve.tmp"]
             bad += [f"a temporary file was left behind: {left}"] * bool(left)
-    if os.name == "posix":                               # a folder name with a backslash: the program could never be silent there
-        odd_top = _repo(base / "back\\slash")
+    for folder, word in (("back\\slash", "backslash"), ("caf\u00e9 \u6587", "outside ASCII"), ("tab\there", "a tab or a line end"),
+                         ("line\nend", "a tab or a line end")) if os.name == "posix" else ():
+        odd_top = _repo(base / folder)                   # a folder the program could never be silent in: nothing native is kept
         got = mod.install(odd_top)
         said = sys.modules.get("nerve", sys.modules[__name__]).BUILD_SAID[0]      # the module install.py imported says why
         left = sorted(x.name for x in (odd_top / ".claude" / "hooks").iterdir() if x.name.startswith("lace-nerve"))
-        bad += [f"in a folder with a backslash in its name the program or its table was kept: {got} {left} {said!r}"] * bool(got or left or "backslash" not in said)
-        bad += ["a table was written for a folder the program hands off every time"] * (table_text(odd_top) is not None)
+        bad += [f"in a folder with {word} in its name the program or its table was kept: {got} {left} {said!r}"] * bool(got or left or word not in said)
+        bad += [f"a table was written for a folder ({word}) the program hands off every time"] * (table_text(odd_top) is not None)
+        bad += [f"compile_table in a folder with {word} in its name did not say why: {TABLE_SAID[0]!r}"] * (compile_table(odd_top, odd_top / ".claude" / "hooks") or word not in TABLE_SAID[0])
         line = json.loads((odd_top / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"]
         done = subprocess.run(["sh", "-c", line], input=json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": str(odd_top), "prompt": "what changed"}),
                               capture_output=True, text=True, cwd=str(odd_top), env={**env, "CLAUDE_PROJECT_DIR": str(odd_top)}, timeout=120)
-        bad += [f"in a folder with a backslash in its name the wired line did not answer: {done.stdout[:80]!r} {done.stderr[:120]!r}"] * ("untracked.txt" not in done.stdout)
+        bad += [f"in a folder with {word} in its name the wired line did not answer: {done.stdout[:80]!r} {done.stderr[:120]!r}"] * ("untracked.txt" not in done.stdout)
+    bad += [f"unfit() of an ordinary path gave a reason: {unfit(Path('/home/me/repo'))!r}"] * bool(unfit(Path("/home/me/repo")))
+    bad += ["compile_table outside the checkout's own hooks folder did not say so"] * (compile_table(w, base) or "own folder" not in TABLE_SAID[0])
     u = _repo(base / "u")                                # an old table that is no text (a clone can carry one): replaced, never a traceback
     (u / ".claude" / "hooks").mkdir(parents=True)
     (u / ".claude" / "hooks" / TAB).write_bytes(b"\xff\xfe\x80 no table\n")
@@ -1086,7 +1139,15 @@ def _wiring(base: Path) -> list:
     os.chmod(carried / ".claude" / "hooks" / PROGRAM, 0o755)
     later = (HERE / "nerve.rs").stat().st_mtime + 86400
     os.utime(carried / ".claude" / "hooks" / PROGRAM, (later, later))     # newer than the source
+    (carried / ".claude" / "hooks" / "lace-nerve-new").write_bytes(script)     # names that only LOOK built here: not kept either
+    (carried / ".claude" / "hooks" / "lace-nerve-old.tmp").write_bytes(b"x")
+    if hasattr(os, "symlink") and os.name == "posix":
+        os.symlink(base / "nowhere", carried / ".claude" / "hooks" / "lace-nerve-link")
+    (carried / ".claude" / "hooks" / "lace-nerve-folder").mkdir()         # a folder is left where it is: nothing runs it
     made = mod.install(carried)
+    strays = sorted(x.name for x in (carried / ".claude" / "hooks").iterdir() if x.name.startswith("lace-nerve") and x.name not in (PROGRAM, TAB))
+    bad += [f"install left these beside the program: {strays} (wanted only the folder)"] * (strays != ["lace-nerve-folder"])
+    (carried / ".claude" / "hooks" / "lace-nerve-folder").rmdir()
     program, tab = carried / ".claude" / "hooks" / PROGRAM, carried / ".claude" / "hooks" / TAB
     bad += [f"a program a clone carried as {name} was kept as if it had been built here" for name in PROGRAMS
             if (program.parent / name).is_file() and (program.parent / name).read_bytes() == script]
@@ -1116,6 +1177,21 @@ def _wiring(base: Path) -> list:
     mod.install(near)
     commands = [h["command"] for g in json.loads((near / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["UserPromptSubmit"] for h in g["hooks"]]
     bad += [f"an earlier spelling of the line was left beside the new one: {commands}"] * (commands != ["python -B my_reflex.py", LINE])
+    # round 7: the install touches its own line only. A hook that merely mentions the program is someone else's; a
+    # tuned time limit and the hook's place in the list are kept; an old and a new spelling together leave one.
+    wrapper = 'sh -c \'"$CLAUDE_PROJECT_DIR/.claude/hooks/lace-nerve" --trace\''
+    settings = {"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": wrapper, "timeout": 7}]},
+                                               {"hooks": [{"type": "command", "command": old, "timeout": 200}]},
+                                               {"hooks": [{"type": "command", "command": "python -B my_reflex.py"}]},
+                                               {"hooks": [{"type": "command", "command": LINE, "timeout": 33},
+                                                          {"type": "command", "command": "python -B beside.py"}]}]}}
+    for turn in range(2):                                   # the second install changes nothing more
+        if turn == 0:
+            (near / ".claude" / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
+        mod.install(near)
+        after = [[(h["command"], h.get("timeout")) for h in g["hooks"]] for g in json.loads((near / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["UserPromptSubmit"]]
+        want = [[(wrapper, 7)], [(LINE, 200)], [("python -B my_reflex.py", after[2][0][1] if len(after) > 2 else None)], [("python -B beside.py", after[3][0][1] if len(after) > 3 else None)]]
+        bad += [f"install {turn + 1} over a wrapper, a tuned old line and a second copy of the line left {after}"] * (after != want)
     a_folder = _repo(base / "afolder")                   # a folder passes `[ -x ]`: the line must not try to run it
     (a_folder / ".claude" / "hooks" / "lace-nerve").mkdir(parents=True)
     for name in ("nerve.py", "reflex.py", "hookkit.py"):
@@ -1218,6 +1294,6 @@ if __name__ == "__main__":
         sys.exit(selftest(int(sys.argv[2]), only_differential=True))
     if sys.argv[1:2] == ["compile"]:
         top = kit.root({"cwd": sys.argv[2] if len(sys.argv) > 2 else "."})
-        print(f"{top}: " + ("table written" if compile_table(top, top / ".claude" / "hooks") else "no table (the program hands every prompt off)"))
+        print(f"{top}: " + ("table written" if compile_table(top, top / ".claude" / "hooks") else f"no table: {TABLE_SAID[0]}"))
         sys.exit(0)
     kit.run(reply)
