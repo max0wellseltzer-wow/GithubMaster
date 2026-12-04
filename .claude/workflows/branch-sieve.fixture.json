@@ -1,0 +1,77 @@
+{
+ "args": {
+  "branch": "flowrun",
+  "sha": "c82e12f2c7faa1f2df1a6428ccead265a970e04e",
+  "scratch": "/tmp/x"
+ },
+ "stubs": {
+  "Survey": {
+   "error": "",
+   "branch_ok": true,
+   "base_ok": true,
+   "sha_ok": true,
+   "repo_root": "/repo",
+   "scratch_real": "/tmp/x",
+   "paths": [
+    {
+     "path": "loadout/kits/find/reads/reads.slim/install.py",
+     "status": "A"
+    },
+    {
+     "path": "config/checks.txt",
+     "status": "M"
+    },
+    {
+     "path": ".claude/workflows/demo.js",
+     "status": "A"
+    },
+    {
+     "path": "workshop/build/recipes/x.md",
+     "status": "A"
+    }
+   ],
+   "config_lines": [
+    "config/checks.txt"
+   ],
+   "gate_lines": [],
+   "gate_not_run": [],
+   "canary_piece": "/tmp/x/canary/loadout/kits/find/reads/reads.fence/install.py"
+  },
+  "Check": {
+   "items": [
+    {
+     "item": "/tmp/x/canary/loadout/kits/find/reads/reads.fence/install.py",
+     "canary": true,
+     "kind": "piece",
+     "checks": [
+      {
+       "rule": "selftest",
+       "status": "fail",
+       "command": "grep -n -- '--selftest' F",
+       "exit": 1,
+       "key_output": "",
+       "evidence": "F:1",
+       "rule_ref": "README.md:1"
+      }
+     ]
+    },
+    {
+     "item": "loadout/kits/find/reads/reads.slim/install.py",
+     "canary": false,
+     "kind": "piece",
+     "checks": [
+      {
+       "rule": "selftest",
+       "status": "fail",
+       "command": "grep -n -- '--selftest' F",
+       "exit": 1,
+       "key_output": "",
+       "evidence": "F:1",
+       "rule_ref": "README.md:1"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}
