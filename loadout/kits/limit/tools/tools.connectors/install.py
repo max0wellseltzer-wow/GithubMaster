@@ -3,6 +3,8 @@
     python <GithubMaster>/loadout/kits/limit/tools/tools.connectors/install.py <repo> --deny "<server name>" [...]
     python <GithubMaster>/loadout/kits/limit/tools/tools.connectors/install.py <repo> --all-claude-ai
     python <GithubMaster>/loadout/kits/limit/tools/tools.connectors/install.py <repo> --cloud-unused
+    python <GithubMaster>/loadout/kits/limit/tools/tools.connectors/install.py <repo> --cloud-environment
+    python <GithubMaster>/loadout/kits/limit/tools/tools.connectors/install.py <repo> --keep <tool> [...]
     python <GithubMaster>/loadout/kits/limit/tools/tools.connectors/install.py <repo> --unused
     python install.py --selftest
 
@@ -23,6 +25,18 @@ and /mcp, read 2026-11-24):
                       register_repo_root, subscribe/unsubscribe_pr_activity, get_session, get_environment,
                       create/update_environment, request_credential, confirm_repository_trust, list_repos, send_later.
                       On a PC these names do not exist, so the rules cost nothing there.
+    --cloud-environment  adds create_environment and update_environment to `permissions.deny`: the two largest
+                      cloud host tools (15,319 and 14,366 bytes of the 233,255 bytes of tool definitions a cloud
+                      session in GithubMaster started with, 2026-12-04). --cloud-unused keeps them because the host's
+                      rules call them; with them denied a session cannot propose an environment or a network or
+                      setup-script change, and the owner makes those in Settings. Max chose it for GithubMaster,
+                      2026-12-04. NOT measured: the start after either cloud cut (a rule here is only proven by the
+                      first request of the next cloud session).
+    --keep TOOL       a cloud host tool this repo's own skills call stays: its full name goes to
+                      config/tools-kept.txt (the list tools.lean and tools.core keep too), its rule is taken out, and
+                      no later --cloud-unused or --cloud-environment puts it back. GithubMaster keeps send_message
+                      and list_sessions (8,914 bytes together): its merge-queue skill tells the other sessions hands
+                      off and lists who is live with them (Max, 2026-12-04).
     --unused          the repo's transcripts say which servers to cut: those whose tools its last WINDOW sessions
                       (tools.unused's window and readers, worktrees and subagents too) were offered and never once
                       called. Each is denied by the name Claude Code shows (`claude_ai_Gmail` in a tool's name is the
@@ -68,6 +82,8 @@ CLOUD_UNUSED = [f"mcp__claude-code-remote__{name}" for name in (
     "unarchive_session", "interrupt_session", "set_session_tags", "set_session_title", "watch_url", "unwatch_url",
     "list_environments", "switch_environment", "list_computer_folders", "request_computer_folder")] + [
     f"mcp__Claude_Docs__{name}" for name in ("batch", "guide", "update", "create", "delete", "export", "query", "read")]
+CLOUD_ENVIRONMENT = ["mcp__claude-code-remote__create_environment", "mcp__claude-code-remote__update_environment"]
+KEPT = "config/tools-kept.txt"                    # shared with tools.lean and tools.core: one list of what a repo keeps
 
 
 def shown(server: str) -> str:
@@ -90,12 +106,27 @@ def unused_servers(repo: Path, projects: Path = Path.home() / ".claude" / "proje
 
 
 def install(repo: Path, deny: list | None = None, all_claude_ai: bool = False, cloud_unused: bool = False,
-            unused: bool = False, projects: Path = Path.home() / ".claude" / "projects") -> dict:
+            unused: bool = False, projects: Path = Path.home() / ".claude" / "projects",
+            cloud_environment: bool = False, keep: list | None = None) -> dict:
     repo, names = Path(repo).resolve(), [str(name).strip() for name in deny or []]
-    if not repo.is_dir() or not (names or all_claude_ai or cloud_unused or unused) or "" in names:
-        raise SystemExit("REFUSED: give a repo that is a folder, and --deny with a server's name, --all-claude-ai, --cloud-unused or --unused. Nothing was written.")
+    if not repo.is_dir() or not (names or all_claude_ai or cloud_unused or unused or cloud_environment or keep) or "" in names:
+        raise SystemExit("REFUSED: give a repo that is a folder, and --deny with a server's name, --all-claude-ai, --cloud-unused, --cloud-environment, --keep or --unused. Nothing was written.")
+    wanted = [str(name).strip() for name in keep or []]
+    if any(name not in CLOUD_UNUSED + CLOUD_ENVIRONMENT for name in wanted):
+        raise SystemExit("REFUSED: --keep takes the full name of a tool --cloud-unused or --cloud-environment denies "
+                         "(mcp__claude-code-remote__send_message). Nothing was written.")
+    listed = repo / KEPT
+    kept = set(listed.read_text(encoding="utf-8").split()) if listed.is_file() else set()
+    if set(wanted) - kept:
+        kept |= set(wanted)
+        listed.parent.mkdir(parents=True, exist_ok=True)
+        listed.write_text("".join(name + "\n" for name in sorted(kept)), encoding="utf-8", newline="\n")
     if cloud_unused:
-        settings_merge.merge(repo, deny=CLOUD_UNUSED)
+        settings_merge.merge(repo, deny=[name for name in CLOUD_UNUSED if name not in kept])
+    if cloud_environment:
+        settings_merge.merge(repo, deny=[name for name in CLOUD_ENVIRONMENT if name not in kept])
+    if wanted:
+        settings_merge.merge(repo)                           # a repo with no settings file yet gets one to read below
     if unused:
         cut = unused_servers(repo, projects)["cut"]
         names += [shown(server) for server in cut]
@@ -109,6 +140,9 @@ def install(repo: Path, deny: list | None = None, all_claude_ai: bool = False, c
         settings["deniedMcpServers"] = settings_now
     if all_claude_ai:
         settings["disableClaudeAiConnectors"] = True
+    rules = settings.get("permissions", {}).get("deny", [])
+    if wanted and set(wanted) & set(rules):                  # a tool kept now loses the rule an earlier run gave it
+        settings["permissions"]["deny"] = [rule for rule in rules if rule not in wanted]
     settings_merge.save(target, settings)
     return settings
 
@@ -135,6 +169,30 @@ def selftest() -> int:
     bad += ["--cloud-unused lost the repo's own deny rule"] * ("Read(**/.venv/**)" not in deny_now)
     kept_tools = ("read_documentation", "add_repo", "subscribe_pr_activity", "get_session", "request_credential")
     bad += ["--cloud-unused denied a tool the host's own rules call"] * any(n.endswith("__" + k) for n in CLOUD_UNUSED for k in kept_tools)
+    bad += ["--cloud-unused denied an environment tool: that is --cloud-environment's choice"] * any(n in deny_now for n in CLOUD_ENVIRONMENT)
+    install(repo, cloud_environment=True)
+    install(repo, cloud_environment=True)
+    deny_now = json.loads(target.read_text(encoding="utf-8")).get("permissions", {}).get("deny", [])
+    bad += ["--cloud-environment did not deny both environment tools once"] * any(deny_now.count(n) != 1 for n in CLOUD_ENVIRONMENT)
+    bad += ["--cloud-environment lost a --cloud-unused rule"] * any(n not in deny_now for n in CLOUD_UNUSED)
+    two = ["mcp__claude-code-remote__send_message", "mcp__claude-code-remote__list_sessions"]
+    (repo / "config").mkdir(exist_ok=True)
+    (repo / KEPT).write_text("Workflow\n", encoding="utf-8")
+    install(repo, keep=two)
+    deny_now = json.loads(target.read_text(encoding="utf-8")).get("permissions", {}).get("deny", [])
+    bad += ["--keep left a kept tool's rule in"] * any(n in deny_now for n in two)
+    bad += ["--keep took out a rule nobody kept"] * (len(deny_now) != len(CLOUD_UNUSED + CLOUD_ENVIRONMENT) - 1)
+    bad += ["--keep lost a name another piece kept"] * ((repo / KEPT).read_text(encoding="utf-8").split() != sorted(["Workflow"] + two))
+    install(repo, cloud_unused=True, cloud_environment=True)
+    deny_now = json.loads(target.read_text(encoding="utf-8")).get("permissions", {}).get("deny", [])
+    bad += ["a later --cloud-unused denied a kept tool again"] * any(n in deny_now for n in two)
+    for name in ("send_message", "mcp__claude-code-remote__get_session", "Workflow"):
+        fresh = Path(tempfile.mkdtemp())
+        try:
+            install(fresh, keep=[name])
+            bad.append(f"--keep {name} was accepted: it is no tool this piece denies")
+        except SystemExit:
+            bad += [f"a refused --keep {name} still wrote a file"] * any(fresh.iterdir())
     only = Path(tempfile.mkdtemp())
     one = install(only, ["github"])
     bad += ["--deny alone also switched every claude.ai connector off"] * ("disableClaudeAiConnectors" in one)
@@ -182,6 +240,8 @@ if __name__ == "__main__":
     ap.add_argument("--deny", nargs="+", metavar="NAME", help="an MCP server or claude.ai connector, by the name Claude Code shows")
     ap.add_argument("--all-claude-ai", action="store_true", help="no claude.ai connector loads in this repo")
     ap.add_argument("--cloud-unused", action="store_true", help="deny the cloud host's tools a coding session never calls")
+    ap.add_argument("--cloud-environment", action="store_true", help="deny the cloud host's create_environment and update_environment")
+    ap.add_argument("--keep", nargs="+", metavar="TOOL", help="a cloud host tool this repo keeps, by its full name")
     ap.add_argument("--unused", action="store_true", help="deny the MCP servers this repo's last sessions were offered and never called")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
@@ -189,6 +249,6 @@ if __name__ == "__main__":
         sys.exit(selftest())
     if a.repo is None:
         ap.error("a repo is required (or --selftest)")
-    done = install(a.repo, a.deny, a.all_claude_ai, a.cloud_unused, a.unused)
+    done = install(a.repo, a.deny, a.all_claude_ai, a.cloud_unused, a.unused, cloud_environment=a.cloud_environment, keep=a.keep)
     print("tools.connectors: denied " + (", ".join(e.get("serverName", "?") for e in done.get("deniedMcpServers", []) if "serverName" in e) or "none by name")
           + ("; every claude.ai connector off" if done.get("disableClaudeAiConnectors") else ""))
