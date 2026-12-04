@@ -30,6 +30,7 @@ when the first open PR listed is READY, 1 otherwise, so a loop can wait on it.
 from __future__ import annotations
 
 import argparse
+import re
 import json
 import subprocess
 import sys
@@ -134,6 +135,10 @@ def train(tip: str, items: list[tuple[int, str]], files: dict[int, set[str]], cw
     for n, ref in items:
         m = subprocess.run(git + ["merge-tree", "--write-tree", "--name-only", tip, ref], cwd=cwd,
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
+        first = (m.stdout.splitlines() or [""])[0]
+        if m.returncode not in (0, 1) or not re.fullmatch(r"[0-9a-f]{40,64}", first):   # a missing ref exits 1 too
+            rows.append((n, [f"ERROR {(m.stderr.strip().splitlines() or ['git merge-tree failed'])[0]}"], []))
+            continue
         if m.returncode == 0:
             tree = m.stdout.splitlines()[0]
             tip = subprocess.run(git + ["commit-tree", tree, "-p", tip, "-p", ref, "-m", f"train #{n}"], cwd=cwd,
@@ -171,10 +176,11 @@ def selftest() -> int:
         commit("c", "g.txt", "other\n")
         alone = [subprocess.run(["git", "merge-tree", "--write-tree", "base", b], cwd=d,
                                 capture_output=True).returncode for b in "abc"]
-        rows = train(g("rev-parse", "base"), [(1, "a"), (2, "b"), (3, "c")],
+        rows = train(g("rev-parse", "base"), [(1, "a"), (2, "b"), (3, "c"), (4, "nope")],
                      {1: {"f.txt"}, 2: {"f.txt"}, 3: {"g.txt"}}, cwd=d)
     want = [(1, [], []), (2, ["f.txt"], [1]), (3, [], [])]
-    ok = alone == [0, 0, 0] and rows == want
+    missing = rows[3][1][0].startswith("ERROR") if len(rows) == 4 and rows[3][1] else False
+    ok = alone == [0, 0, 0] and rows[:3] == want and missing
     print("QUEUE_STATUS SELFTEST " + ("PASS" if ok else f"FAIL alone={alone} rows={rows}"))
     return 0 if ok else 1
 
@@ -280,8 +286,12 @@ def main() -> int:
         files = {p["number"]: files_of(a.base, p) for p in open_}
         rows_t = train(tip, [(p["number"], f"origin/{p['head']['ref']}") for p in open_], files)
         for n, bad, by in rows_t:
+            if bad and bad[0].startswith("ERROR"):
+                print(f"#{n:<5} {bad[0]}")
+                continue
             print(f"#{n:<5} " + ("ok" if not bad else "CONFLICT " + ", ".join(bad[:6])
-                                 + (f"  (after #{', #'.join(map(str, by))})" if by else "  (with the base)")))
+                                 + (f"  (after #{', #'.join(map(str, by))}, which touched them)" if by
+                                    else "  (with the base)")))
         clean = sum(1 for _, bad, _ in rows_t if not bad)
         print(f"TRAIN {clean}/{len(rows_t)} merge in this order")
         return 0 if clean == len(rows_t) else 1
