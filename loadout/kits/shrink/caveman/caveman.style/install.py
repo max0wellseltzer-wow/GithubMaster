@@ -47,6 +47,13 @@ def install(repo: Path) -> Path:
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     settings["outputStyle"] = NAME
     settings_merge.save(target, settings)
+    # settings.local.json wins over settings.json: a preset that set a style there (lean-long: Concise) would
+    # silently keep it (found 2026-12-03, page 36: the session's init event said Concise). Set it there too.
+    local = repo / ".claude" / "settings.local.json"
+    mine = json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}
+    if "outputStyle" in mine:
+        mine["outputStyle"] = NAME
+        settings_merge.save(local, mine)
     return dest
 
 
@@ -54,9 +61,13 @@ def selftest() -> int:
     bad, repo = [], Path(tempfile.mkdtemp())
     (repo / ".claude").mkdir()
     (repo / ".claude" / "settings.json").write_text('{"permissions": {"deny": ["X"]}, "outputStyle": "Concise"}')
+    (repo / ".claude" / "settings.local.json").write_text('{"env": {"A": "1"}, "outputStyle": "Concise"}')
     install(repo)
     install(repo)
     settings = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    local = json.loads((repo / ".claude" / "settings.local.json").read_text(encoding="utf-8"))
+    bad += ["settings.local.json still names another style, and it wins"] * (local.get("outputStyle") != NAME)
+    bad += ["a local setting the repo had is gone"] * (local.get("env") != {"A": "1"})
     style = (repo / ".claude" / "output-styles" / "max.md").read_text(encoding="utf-8")
     head = style.split("---")[1]
     bad += ["outputStyle is not Max"] * (settings.get("outputStyle") != NAME)

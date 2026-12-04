@@ -32,7 +32,7 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/read_ledger.py"'
 
 def install(repo: Path, edits: bool = False) -> None:
     """Installed again with the other mode, the SessionStart hook is swapped, not doubled."""
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "hooks" / "read_ledger.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "read_ledger.py", dest)

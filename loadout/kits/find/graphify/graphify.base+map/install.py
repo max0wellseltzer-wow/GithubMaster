@@ -32,7 +32,7 @@ def base():
 
 
 def install(repo: Path, build: bool = True) -> None:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     base().install(repo, build)
     dest = repo / ".claude" / "hooks" / "graph_map.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
