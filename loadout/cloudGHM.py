@@ -12,7 +12,7 @@ Why it lives here and not in the environment's settings: until 2026-11-28 the wh
 Presets moved to loadout/presets/use/, the script still looked for presets/lean-talk.json, found nothing, and every
 cloud session ran lean-long without a word. A step here changes with the code it calls, and is tested with it.
 
-Steps, in order. Each one is told `ok` or `FAILED`; no step stops the next, and the script always exits 0, because a
+Steps, in order. Each one is told `ok` or `FAILED` (a step the setup is stopped in is told by the receipt alone); no step stops the next, and the script always exits 0, because a
 failing setup script stops the session from starting at all.
   1. tools: graphify with its MCP extra (uv), rtk (cargo, only if missing)
   2. the caveman plugins' files, switched off at user level (a preset that wants one switches it on in its repos):
@@ -150,6 +150,11 @@ def run(folder: Path, dry: bool = False, todo: list | None = None, root: Path = 
     """`todo` and `root` are the selftest's: its own steps, and the folder that gets the receipt."""
     import time
     os.environ["PATH"] = os.pathsep.join(["/root/.local/bin", "/root/.cargo/bin", os.environ.get("PATH", "")])
+    if not dry:
+        try:                                           # before anything can crash: a receipt that says it began
+            receipt(root, "", "", [], time.time(), cut="its own start (reading the preset and the steps)")
+        except OSError:
+            pass
     preset, told = preset_of(root)
     failed: list[str] = []
     for what, do in steps(folder) if todo is None else todo:
