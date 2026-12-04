@@ -31,8 +31,10 @@ gate fault naming a piece that is not yours: report it, do not fix it. Never pus
    git folder through hookkit's load/save, never in tracked files unless the card says so. Silent whenever it has
    nothing to say. Never call a model or the network.
 3. selftest(): at least 3 checks of real behaviour, one of them a silent case; it must be able to fail.
-   `python -B <folder>/install.py --selftest` prints OK and exits 0.
-4. install.py takes ONLY `<repo>`. A plain piece ships its script with `settings_merge.place(HERE, Path(repo), "<script>.py")`.
+   `python -B <folder>/<script>.py --selftest` prints OK and exits 0.
+4. install.py takes ONLY `<repo>` and holds no selftest of its own: the script's selftest is the proof, and ten
+   install.py files with one copied selftest are twins the gate refuses (seen in batch 02). Helpers inside a
+   selftest are code too: never paste one from a sibling piece. A plain piece ships its script with `settings_merge.place(HERE, Path(repo), "<script>.py")`.
 5. If a card cannot be built honestly in stdlib and about 150 lines, build its smallest honest core and say
    "Builds the core only: ..." in the docstring. Never fake behaviour.
 

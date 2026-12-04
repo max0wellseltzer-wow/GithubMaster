@@ -7,7 +7,7 @@ builder brief, proves what the builders made, and shows which crosses are bred a
                                                                      prompt a builder) to DIR (default .git/breed/)
     python -B workshop/build/breedGHM.py check [--since REF]         every piece added since REF (default origin/master)
                                                                      and not yet committed: no TODO, selftest OK, installs
-                                                                     with only <repo>, names its card
+                                                                     with only <repo>, names its card, has no twin
     python -B workshop/build/breedGHM.py crosses [--suggest N]       parents crossed most, and N untried crosses of two
                                                                      pieces in one group, from two families
     python -B workshop/build/breedGHM.py --selftest
@@ -203,6 +203,17 @@ def proof(piece: Path, card_nums: dict[str, str]) -> list[str]:
     return bad
 
 
+def dupes(top: Path, folders: list[Path]) -> list[str]:
+    """The gate's dupes check, cut to its lines that name a new piece: a builder sees a twin before the commit does."""
+    tool = top / "loadout" / "checks" / "dupes" / "dupes.clones" / "dupes_check.py"
+    if not tool.is_file() or not folders:
+        return []
+    ran = subprocess.run([sys.executable, "-S", "-B", str(tool), "--all"], cwd=top, capture_output=True, text=True,
+                         encoding="utf-8", errors="replace")
+    names = [f.relative_to(top).as_posix() for f in folders]
+    return [line.strip() for line in ran.stdout.splitlines() if any(name in line for name in names)]
+
+
 def check(top: Path, since: str = "origin/master") -> int:
     folders = new_pieces(top, since)
     card_nums = {c["name"]: c["num"] for c in cards(top / CARDS.relative_to(GM))} if (top / CARDS.relative_to(GM)).is_dir() else {}
@@ -212,7 +223,12 @@ def check(top: Path, since: str = "origin/master") -> int:
         failed += bool(bad)
         rel = piece.relative_to(top).as_posix()
         print(f"OK      {rel}" if not bad else f"FAILED  {rel}\n" + "".join(f"          {b}\n" for b in bad), end="\n" if not bad else "")
-    print(f"{len(folders)} new piece(s) since {since}: {len(folders) - failed} OK, {failed} FAILED"
+    twins = dupes(top, folders)
+    for line in twins:
+        print(f"FAILED  twin    {line}")
+    failed += bool(twins)
+    print(f"{len(folders)} new piece(s) since {since}: {len(folders) - failed + bool(twins)} OK, {failed - bool(twins)} FAILED"
+          + (f"; {len(twins)} twin(s) naming them (the gate's dupes check refuses a commit with one)" if twins else "")
           + (". Then: python -B workshop/bench/benchGHM.py --map, and commit (the gate runs)." if folders and not failed else ""))
     return 1 if failed else 0
 

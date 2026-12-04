@@ -91,11 +91,21 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/route/route.bargain` | Prints the runs of the fable-lead against opus-alone question before they start, then writes its verdict as one line. | not benched yet: run the full bench |  |
 | `kits/find/route/route.card` | A helper's work that outlives its session: a patch to the fractal cards, checked before it is applied (card 28). | not benched yet: run the full bench |  |
 | `kits/find/route/route.cardpatch` | route.cardpatch: A helper returns a patch to the card index; a script applies it after checking the paths it names exist. | not benched yet: run the full bench |  |
+| `kits/find/route/route.cheapfirst` | route.cheapfirst: classifies a prompt by its verbs and prints one line naming the ladder's setting for that kind. | not benched yet: run the full bench |  |
+| `kits/find/route/route.delegid` | route.delegid: stamps each Task spawn with an id, logs it, and adds [d:<id>] to the brief. | not benched yet: run the full bench |  |
 | `kits/find/route/route.dispatch` | Names one preset for a task from a table of rules, before the first request. | not benched yet: run the full bench |  |
+| `kits/find/route/route.dupspawn` | route.dupspawn: refuses a Task whose brief, with ids and spaces removed, was already sent this session. | not benched yet: run the full bench |  |
+| `kits/find/route/route.echo` | route.echo: prints one line when a subagent's report runs over the `at most N lines` its brief set. | not benched yet: run the full bench |  |
+| `kits/find/route/route.handoff` | route.handoff: before a compaction writes scratch/route/handoff.md (model, open subagents, files given), at most 800 bytes; after one, shows it. | not benched yet: run the full bench |  |
 | `kits/find/route/route.helpcost` | route.helpcost: A wrapper records a helper's usage as a ledger line, or exits non-zero. | not benched yet: run the full bench |  |
 | `kits/find/route/route.ladder` | The bookkeeping of a haiku-first ladder: each attempt is recorded, a failed grade names the next rung, the sum is shown. | not benched yet: run the full bench |  |
 | `kits/find/route/route.pool` | route.pool: One helper per top folder in parallel; a script merges the cards and prints the summed cost. | not benched yet: run the full bench |  |
 | `kits/find/route/route.reader` | route.reader: Past N distinct files read in a task, it tells the lead once to hand the rest to a helper. | not benched yet: run the full bench |  |
+| `kits/find/route/route.retrylimit` | route.retrylimit: counts failed reports per job and says stop and ask at the third. | not benched yet: run the full bench |  |
+| `kits/find/route/route.returncap` | route.returncap: saves a subagent report over 3,000 bytes whole to scratch/route/returns and hands the parent its head. | not benched yet: run the full bench |  |
+| `kits/find/route/route.rolecard` | route.rolecard: adds the per-role card from route/roles.toml to a Task brief that names the role; `route_rolecard.py <role>` prints it. | not benched yet: run the full bench |  |
+| `kits/find/route/route.scopefence` | route.scopefence: flags a write by a subagent outside the paths its delegation row named; exits as a refusal in strict mode. | not benched yet: run the full bench |  |
+| `kits/find/route/route.stoploss` | route.stoploss: tells one subagent once when its tool-result bytes pass its cap (60,000). | not benched yet: run the full bench |  |
 | `kits/find/route/route.twophase` | route.twophase: A card is prepared outside the lead's context, checked claim by claim, and shown only if it passes. | not benched yet: run the full bench |  |
 | `kits/find/words/words.coined` | Install words_coined.py: lists backticked terms used on 3+ pages that the README Words table does not define. | not benched yet: run the full bench |  |
 | `kits/guide/guide/guide.steps` | Install guide_steps.py: a prompt that asks how to do something gets told to answer in exact numbered steps. | not benched yet: run the full bench | plain |
