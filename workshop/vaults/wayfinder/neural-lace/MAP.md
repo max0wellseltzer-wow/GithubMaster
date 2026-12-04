@@ -23,11 +23,19 @@ empty.
 - Rounds so far: round 1 (7 agents, 0.78M tokens) built nothing: designers wrote cautions into `blocked` and any
   text there killed the design (fixed: status + caveats). Round 2 (24 agents, 2.83M tokens) built 3 strands
   into PR #186 and 1 into the brain repo (brain PR #21).
+  Round 3 (16 agents, 1.95M tokens) mined the 35 subagent transcripts of rounds 1-2: what parallel agents each
+  re-did. 5 sites designed; 2 built into PR #186, 1 folded into the workflow, 2 killed. Sites left for round 4
+  (over the cap): the main session's notification envelopes (63,500 chars in 9 reads), StructuredOutput rejected for
+  missing keys (9 times in 7 agents), the same lookGHM query run by several agents.
 
 ## Decisions so far
 - Strands kept (built, UNMEASURED): defs-where (index.defs `--where` + prompt hook), usage-digest
   (`armsGHM.py --digest`), watch-ci-reason-at-start (reason keyed on the commit; a cancelled run is not a
   failure), brace-name-match (brain: a prompt of 4 words or fewer that names a brace gets it).
+- Kept in round 3: watch.state (one line of a checkout's git state for an agent waiting on a background gate; one
+  agent ran a 917-char git log + status bundle 55 times), trim.shell prefix (a long file's printed head is outlined
+  too: 6,870 bytes to 3,957 in its selftest), and designers pointed at the makeGHM menu instead of the 7 KB build
+  README (14 of 35 agents read it whole). All UNMEASURED in live sessions.
 - Killed, do not rebuild without the evidence named: wait-loop-gate (the transcript's waits were single polls, so
   a refusal only adds a turn; needs repeated sleep-polls of one job); findroot-refuse (a root find cost ~0.5 s and
   at most 5 lines, against 38-54 ms rent on every Bash call); error-atlas-failure-wire (no entry is shown to
@@ -36,4 +44,7 @@ empty.
   Max's config calls; reads.once was cut on his word 2026-11-23); recall.focus per question (the piece exists;
   quality floor 28/36 vs 31/36 on his handoffs).
 - [04-digest-in-survey](04-digest-in-survey.md): the Survey runs armsGHM --digest and reads this map's kept and killed strands
+- Killed in round 3: kit-card (its doneCheck could not fail; applyGHM has no --card); a second trim.shell cut for
+  python cards (trim.pointer already cuts the same output to within 27 bytes); a reads-digest hook (its matcher
+  missed every read but one, since agents read with pipes; the menu pointer above does the job).
 
