@@ -8,6 +8,7 @@
     python <GithubMaster>/workshop/bench/jobGHM.py sweep <arm name> '<arm as JSON>' [--only a,b] [--runs 3]
                                                      one arm on every job (paused ones only with --only)
     python <GithubMaster>/workshop/bench/jobGHM.py proof <job>      the grader fails the untouched repo, passes ref/
+    python <GithubMaster>/workshop/bench/jobGHM.py score <job> [--why]   --why: each arm's cost explained (price.py)
     python <GithubMaster>/workshop/bench/jobGHM.py --selftest
 
 A job is a folder (workshop/bench/jobs/<name>/) with job.toml and a grader:
@@ -470,6 +471,32 @@ def score(job: Path, rows: Path | None = None) -> str:
     return "\n".join(lines)
 
 
+def why(job: Path, rows: Path | None = None) -> str:
+    """Per arm, from each run's transcript priced by price.py (Claude Code's own table): requests, the largest prompt,
+    the share of cost paid over a long-prompt line (haiku-5-5: 5x past 100,000), and what the transcript does not hold
+    (total_cost_usd minus its price: the compaction calls; with a leanp arm, leanp's runs are added to it)."""
+    import price
+    tiers, models = price.table()
+    rows = rows or ROOT / "scratch" / "jobs" / job.name
+    got = {}
+    for f in sorted(rows.glob("*.json")):
+        if ".paused" in f.name:
+            continue
+        r = json.loads(f.read_text(encoding="utf-8"))
+        t = price.find(r.get("sid") or "")
+        if t and not r.get("note"):        # a handoff run is two sessions; only the second is named
+            got.setdefault(r["arm"], []).append((r, price.price(price.requests(t), tiers, models)))
+    lines = ["| arm | requests | largest prompt | paid over the long-prompt line | not in the transcript |",
+             "|---|---|---|---|---|"]
+    for a in [a for a in load(job)["arms"] if a in got]:
+        rs = got[a]
+        share = [p["over_usd"] / p["usd"] for _, p in rs if p["usd"]]
+        gap = [(r["usd"] or 0) - p["usd"] for r, p in rs]
+        lines.append(f"| {a} | {st.median(p['requests'] for _, p in rs):.0f} | {st.median(p['max_prompt'] for _, p in rs):,.0f} | "
+                     f"{st.median(share) if share else 0:.0%} | ${st.median(gap):.4f} |")
+    return "\n".join(lines) if len(lines) > 2 else "no transcripts found"
+
+
 def selftest() -> int:
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
@@ -575,7 +602,7 @@ def main(a: list) -> int:
     job = Path(a[1]) if Path(a[1]).is_dir() else JOBS / a[1]
     opts = dict(zip(a[2::2], a[3::2]))
     if a[0] == "score":
-        print(score(job))
+        print(score(job) + ("\n\n" + why(job) if "--why" in a else ""))
         return 0
     arms = opts.get("--arms", ",".join(load(job)["arms"])).split(",")
     n, model = int(opts.get("--runs", 3)), opts.get("--model", "haiku")

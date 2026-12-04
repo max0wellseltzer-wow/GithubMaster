@@ -6,10 +6,12 @@ answer, every file as `.txt`: an answer committed as `.py` trips the duplicate c
 ## The loop (each step one command, run from the GithubMaster folder)
 1. Make a job: `python3 -B workshop/bench/jobGHM.py new <name>`
    or from a real session: `python3 -B workshop/bench/jobGHM.py from <transcript.jsonl> <name> --first 8`
-2. Fill in `job.toml` (messages; `setup` commands run first; arms: `preset`, `kits`, `drop`, `settings`, `env`, `append`, `flags`, `leanp`) and the grader.
+2. Fill in `job.toml` (messages; `setup` commands run first; arms: `preset`, `kits` (any piece: `checks/gate/gate.still`), `drop`, `settings`, `env`, `append`, `flags`, `leanp`, `prefix`, `join`) and the grader.
 3. Prove the grader: `python3 -B workshop/bench/jobGHM.py proof <name>` (untouched repo fails, `ref/` passes).
 4. Race: `python3 -B workshop/bench/jobGHM.py run <name> --runs 3` (rows in `scratch/jobs/<name>/`).
-5. Read: `python3 -B workshop/bench/jobGHM.py score <name>`. Verdict column: SAVES / COSTS / OPEN / WRONG.
+5. Read: `python3 -B workshop/bench/jobGHM.py score <name> --why`. Verdict column: SAVES / COSTS / OPEN / WRONG;
+   `--why` prices each run's transcript (`../price.py`, Claude Code's own price table): requests, largest prompt,
+   the share paid over a long-prompt line (haiku: 5x past 100,000), what the transcript does not hold (compactions).
 6. SAVES: write the table in the ticket, put the kit in a preset (ask Max before changing a default).
 
 ## The jobs here
