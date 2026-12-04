@@ -39,5 +39,5 @@ def install(repo: Path, after: int = 0) -> None:
 
 
 if __name__ == "__main__":
-    install(Path(sys.argv[1]), int(sys.argv[sys.argv.index("--after") + 1]) if "--after" in sys.argv else 0)
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__), int(sys.argv[sys.argv.index("--after") + 1]) if "--after" in sys.argv else 0)
     print("breaker.trip installed")
