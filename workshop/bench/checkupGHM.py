@@ -651,6 +651,16 @@ def constitution_selftest() -> bool:
             and "tally is not true" in " ".join(constitution(good.replace("1 checked", "1 refused"))))
 
 
+def session_root(texts: dict | None = None) -> list:
+    """A hook that takes its repo from CLAUDE_PROJECT_DIR (to run as a plugin) keeps a copy installed in
+    <repo>/.claude/hooks/ on that repo (_COPY). Without it, a repo seeded or set up from a GithubMaster session guarded
+    GithubMaster instead (rule_guard and four more, merged from master 2026-12-04)."""
+    texts = TEXT if texts is None else texts
+    return [f"{rel(path) if isinstance(path, Path) else path} follows CLAUDE_PROJECT_DIR without the _COPY guard"
+            for path, text in texts.items()
+            if '_SESSION = os.environ.get("CLAUDE_PROJECT_DIR")' in text and "not _COPY" not in text]
+
+
 def memory_sheet() -> list:
     """The committed memory exam sheet is there and its plant questions fill (memory_plant.sheet_faults). It lives
     here, not in memory_plant's selftest, because an exam's copy hides the vaults and grades every selftest."""
@@ -663,7 +673,8 @@ def memory_sheet() -> list:
 
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
           blind, stacks, order, copies, map_, proof, benched, preset, incidents, kinds, stack_table, readme, guards,
-          checklist, root, text, backup, paths, retired, tables, generated, constitution, memory_sheet]
+          checklist, root, text, backup, paths, retired, tables, generated, constitution, memory_sheet,
+          session_root]
 
 
 WARN_ONLY = {"benched"}    # Max, 2026-12-02 ("un bench the check"): printed every checkup run, never a fault; only paid bench runs clear it.
@@ -746,6 +757,9 @@ def selftest() -> int:
             not fixture(Path("skills/x/evals/one/files/src/app.py")) or fixture(Path("skills/x/evals/one/check.py"))
             or fixture(Path("files/evals/app.py")))
         bad += ["an edited incident with the same count was not caught, or a real one not replayed"] * (not replay_selftest())
+        hooked = '_SESSION = os.environ.get("CLAUDE_PROJECT_DIR")\n'
+        bad += ["a hook following CLAUDE_PROJECT_DIR without _COPY was not caught"] * (
+            not session_root({"x.py": hooked}) or bool(session_root({"x.py": hooked + "if _SESSION and not _COPY:"})))
     finally:
         shutil.rmtree(at, ignore_errors=True)
     print("".join(f"  {line}\n" for line in bad) + ("CHECKUP SELFTEST FAILED" if bad else "CHECKUP SELFTEST OK"))

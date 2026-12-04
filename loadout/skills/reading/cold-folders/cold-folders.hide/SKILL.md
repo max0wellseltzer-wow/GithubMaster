@@ -38,4 +38,6 @@ undo:    cold_files.py <repo> --undo
 ## Rules
 
 - Write only after the owner has named the folders. Never hide a folder the owner did not see in the plan.
+- `--write` hides every folder in the plan; it cannot leave one out. If the owner keeps a folder visible, do not
+  run `--write`: say so and ask whether to write the block by hand without that folder (same markers, so `--undo` still works).
 - A repo with no git history, or no cold folder, gets nothing written. Say so.

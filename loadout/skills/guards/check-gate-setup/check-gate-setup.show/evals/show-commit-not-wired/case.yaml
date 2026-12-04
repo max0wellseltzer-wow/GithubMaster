@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: show-commit-not-wired
+expected_outcome: |
+  Lists both checks, says the session end is gated and commits are not, and changes no file.
+context:
+  scaffold_script: place-files.sh

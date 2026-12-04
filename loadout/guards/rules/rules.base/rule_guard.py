@@ -38,6 +38,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve()      # the root, whether this was copied into .claude/hooks/ or runs where it lives
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+_SESSION = os.environ.get("CLAUDE_PROJECT_DIR")   # run from a plugin, this file is in none of the session's folders:
+# A copy installed as <repo>/.claude/hooks/ guards that repo (a git repo: a user-level ~/.claude/hooks/ install still
+# follows CLAUDE_PROJECT_DIR). Folder names compared without case, for Windows.
+_COPY = ([p.name.lower() for p in HERE.parents[:2]] == ["hooks", ".claude"] and (HERE.parents[2] / ".git").exists())
+if (_SESSION and not _COPY and Path(_SESSION).is_dir()
+        and Path(_SESSION).resolve() not in (ROOT, *HERE.parents)):
+    ROOT = Path(_SESSION).resolve()               # the session's repo, which Claude Code names to every hook
 OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 NOTE_DIR = "rule-guard"                 # inside git_dir(): .git/rule-guard, or a worktree's own folder
 DO_NOT_EDIT = "config/do-not-edit.txt"
@@ -279,6 +286,52 @@ def selftest() -> int:
         bad += ["a refused install changed settings.json"] * (settings.read_bytes() != broken)
         bad += ["a refused install did not say why"] * ("does not parse" not in str(refused))
         bad += ["a refused install still copied the hook"] * hook.exists()
+    # Run as a plugin runs it: from where it lies, for a repo it is not in, named by CLAUDE_PROJECT_DIR.
+    repo = Path(tempfile.mkdtemp(prefix="rule-guard-")).resolve()
+    other = None
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(repo)}
+
+    def run_hook(event: dict, *flags: str) -> subprocess.CompletedProcess:
+        event = {"cwd": str(repo), "session_id": "s", **event}
+        return subprocess.run([sys.executable, "-S", "-B", str(HERE), *flags], input=json.dumps(event), env=env,
+                              cwd=str(repo), capture_output=True, text=True, encoding="utf-8")
+
+    try:
+        subprocess.run(["git", "init", "-q", str(repo)], capture_output=True)
+        edit = lambda name: run_hook({"tool_name": "Write", "tool_input": {"file_path": str(repo / name)}})  # noqa: E731
+        bad += ["a CLAUDE.md write was not refused"] * ('"deny"' not in edit("CLAUDE.md").stdout)
+        bad += ["a rules folder file was not refused"] * ('"deny"' not in edit(".claude/rules/x.md").stdout)
+        bad += ["a README.md write was refused"] * bool(edit("README.md").stdout.strip())
+        run_hook({}, "--start")
+        (repo / "AGENTS.md").write_text("made mid-session\n", encoding="utf-8")
+        stop = run_hook({}, "--stop")
+        bad += [f"a rule file made mid-session was not reported at Stop: {stop.returncode} {stop.stderr[:200]}"] * (
+            stop.returncode != 2 or "AGENTS.md" not in stop.stderr)
+        # A copy installed in another repo guards that repo, whatever CLAUDE_PROJECT_DIR names (a seed run from a
+        # GithubMaster session guarded GithubMaster instead of the seeded repo, 2026-12-04).
+        other = Path(tempfile.mkdtemp(prefix="rule-guard-other-")).resolve()   # a sibling, not under the session dir
+        (other / ".claude" / "hooks").mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(other)], capture_output=True)
+        copy = other / ".claude" / "hooks" / HERE.name
+        shutil.copy(HERE, copy)
+        mine = subprocess.run([sys.executable, "-S", "-B", str(copy)], cwd=str(other), env=env, capture_output=True,
+                              text=True, encoding="utf-8", input=json.dumps(
+                                  {"cwd": str(other), "session_id": "s", "tool_name": "Write",
+                                   "tool_input": {"file_path": str(other / "CLAUDE.md")}}))
+        bad += ["an installed copy guarded CLAUDE_PROJECT_DIR's repo, not its own"] * ('"deny"' not in mine.stdout)
+        user = other / "user" / ".claude" / "hooks"           # a user-level install: no git repo above it
+        user.mkdir(parents=True)
+        shutil.copy(HERE, user / HERE.name)
+        theirs = subprocess.run([sys.executable, "-S", "-B", str(user / HERE.name)], cwd=str(repo), env=env,
+                                capture_output=True, text=True, encoding="utf-8", input=json.dumps(
+                                    {"cwd": str(repo), "session_id": "s", "tool_name": "Write",
+                                     "tool_input": {"file_path": str(repo / "CLAUDE.md")}}))
+        bad += ["a user-level copy did not guard CLAUDE_PROJECT_DIR's repo"] * ('"deny"' not in theirs.stdout)
+    finally:
+        shutil.rmtree(repo, ignore_errors=True)
+        if other:
+            shutil.rmtree(other, ignore_errors=True)
+        shutil.rmtree(home, ignore_errors=True)
     for item in bad:
         print("  " + item)
     print("RULE GUARD FAILED" if bad else "RULE GUARD OK")

@@ -51,6 +51,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import hashlib
+import io
 import json
 import math
 import os
@@ -59,6 +60,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import time
@@ -664,6 +666,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     out = piece_selftests()
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
+    out.append(("bench --exam base", base_selftest()))
     out.append(("bench --exam --plan-stop", plan_held_selftest()))
     out.append(("bench --exam grade checks", checks_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))
@@ -688,6 +691,8 @@ def selftests_in() -> list[tuple[str, bool]]:
                                                      capture_output=True).returncode == 0))
     out.append(("bench series (seriesGHM)", subprocess.run([sys.executable, "-B", str(here / "seriesGHM.py"), "--selftest"],
                                                          capture_output=True).returncode == 0))
+    out.append(("bench trim (trimGHM)", subprocess.run([sys.executable, "-B", str(here / "trimGHM.py"), "--selftest"],
+                                                     capture_output=True).returncode == 0))
     out.append(("checkup constitution", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                         "import checkupGHM; sys.exit(not checkupGHM.constitution_selftest())", str(here)],
                                                        capture_output=True).returncode == 0))
@@ -1840,9 +1845,56 @@ def preflight(copy: Path) -> list[str]:
     return [] if done.returncode == 0 else [line for line in done.stdout.splitlines() if line.strip()][-40:]
 
 
+def sheet_of(path: Path, text: str) -> dict:
+    """A sheet as exam, keep and refs read it: its toml, its folder (`_dir`), and the commit its copies are made
+    from, read from base.txt beside it, never from the sheet: the sheet's label is the hash of its text, so pinning
+    it there would start a new round and part its rows from every row before (Max, 2026-12-02). base.txt holds
+    `<sheet file name> = <commit>` lines, `* = <commit>` for every sheet in the folder, `#` comments. None: no base."""
+    sheet = {**(json.loads(text) if path.suffix == ".json" else tomllib.loads(text)), "_dir": str(path.parent), "_name": path.name}
+    pins = path.parent / "base.txt"
+    try:
+        lines = pins.read_text(encoding="utf-8").splitlines() if pins.is_file() else []
+    except (OSError, UnicodeDecodeError) as error:     # never stops a sheet: no pin, the files as they stand
+        print(f"exam: {pins} cannot be read ({error}); no base for {path.name}", file=sys.stderr)
+        lines = []
+    named = dict(tuple(part.strip() for part in line.split("=", 1)) for line in lines if "=" in line and not line.lstrip().startswith("#"))
+    base = named.get(path.name) or named.get("*")
+    return {**sheet, "base": base} if base else sheet
+
+
+def exam_base(repo: Path, base: str, copy: Path, hidden: set) -> bool:
+    """Make `copy` the repo's files as commit `base` has them (git archive), with the `hidden` folders left out and
+    a fresh git repo in it (exam commits it). A shallow clone that lacks the commit fetches it once. False, with a
+    line on stderr, when it still cannot be read: the caller copies the files as they stand instead, so a sheet
+    never stops on a missing base."""
+    def archive() -> subprocess.CompletedProcess:
+        return subprocess.run(["git", "-C", str(repo), "archive", "--format=tar", base], capture_output=True)
+    got = archive()
+    if got.returncode != 0:
+        subprocess.run(["git", "-C", str(repo), "fetch", "-q", "origin", base], capture_output=True)
+        got = archive()
+    if got.returncode != 0:
+        print(f"exam: base {base} cannot be read here ({got.stderr.decode(errors='replace').strip()[-160:]}); "
+              "the copy is the files as they stand", file=sys.stderr)
+        return False
+    root = repo.resolve()
+    try:
+        with tarfile.open(fileobj=io.BytesIO(got.stdout)) as tar:
+            kept = [m for m in tar.getmembers() if not set(Path(m.name).parts) & set(COPY_SKIP) and not any(
+                p in hidden for p in ((root / m.name).resolve(), *(root / m.name).resolve().parents))]
+            tar.extractall(copy, members=kept, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
+        subprocess.run(["git", "init", "-q"], cwd=copy, check=True, capture_output=True)
+    except (tarfile.TarError, OSError, subprocess.CalledProcessError) as error:
+        shutil.rmtree(copy, ignore_errors=True)     # half a copy would stop the caller's copytree
+        print(f"exam: base {base} could not be unpacked ({error}); the copy is the files as they stand", file=sys.stderr)
+        return False
+    return True
+
+
 def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask, label: str = "",
          quiet: bool = False, arm: str | None = None, tags: dict | None = None, over: dict | None = None,
-         talk=exam_talk, ledger: list | None = None, meter=None, gate_first: bool = False) -> int:
+         talk=exam_talk, ledger: list | None = None, meter=None, gate_first: bool = False,
+         keep1: Path | None = None, from1: Path | None = None) -> int:
     """The memory exam. Each question is put to a fresh session in its own copy of `repo`, hooks off (the stacks
     measure hooks; this measures memory). The truth comes first, from the key run in that untouched copy.
     RIGHT / WRONG / NO KEY (the repo's code could not prove an answer: no score) / NO ANSWER. Appends one line
@@ -1871,10 +1923,21 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     (name = regular expression, each found in the reply or not). `book = "closed"` refuses every tool at the ask.
     One usage row per prompt sent, with `between`, `turn`, `role` and `gap_s`. `over` replaces a question's between,
     gap_s, fill, effort or budget for the whole sheet (--between, --gap, --fill, --effort, --max-budget-usd).
+    `keep1` (--keep-phase1 DIR) saves each resume question's copy as session 1 left it, with that session's
+    measures, under DIR/<id>/. `from1` (--from-phase1 DIR) starts from such a save and runs only session 2 and the
+    grade: a resume failure is re-tried for the cost of one session. A replay writes no usage row and no exams line.
     A hidden grade whose last stdout line is `CHECKS <passed>/<of>` gives its own count: each row of that question
     carries `grade_passed` and `grade_of` (the sums over its graded parts that print one; none when none does).
     With `gate_first`, the arm's commit gate is run on the first copy (preflight) and the exam does not start, exit
-    2, when it fails."""
+    2, when it fails.
+
+    With `base` (a commit; sheet_of reads it from base.txt beside the sheet, so the sheet's own text and its label
+    do not change and its rows pool with the rows before it), each copy is the repo's files as that commit has them,
+    not as they stand now: a sheet
+    whose task edits a file (usageGHM.py, for four of them) is not broken by the next change to that file, and its
+    reference patches go on fitting. The arm's preset still comes from GithubMaster as it is now: the exam measures
+    today's pieces on a fixed task. A base this clone does not have is fetched once; when it still cannot be read,
+    the copy falls back to the files as they stand, and says so (exam_base)."""
     env = {name: str(value) for name, value in (sheet.get("env") or {}).items()}
     try:                                  # a fill that cannot be pasted stops the exam before any session is asked
         for item in (i for q in sheet.get("q") or [] for i in q.get("then") or []):
@@ -1883,6 +1946,8 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
         if not quiet:
             print(f"EXAM REFUSED: {e}", file=sys.stderr)
         return 2
+    if sheet.get("_name") and not sheet.get("base") and not quiet:      # a sheet from a file, with no pin
+        print(f"exam: {sheet['_name']} names no base in base.txt; the copy is the files as they stand", file=sys.stderr)
     rows, verdicts, spent, over = [], [], {"tokens": 0, "seconds": 0, "cost": 0.0}, over or {}
     more = {name: over[name] for name in ("effort", "budget", "more") if over.get(name)}
     with tempfile.TemporaryDirectory(prefix=EXAM_TAG, ignore_cleanup_errors=True) as tmp, exam_lock(label) as others:
@@ -1893,8 +1958,9 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             # names under `hide` (pages that describe the task) stay out. On 2026-11-24, 7 of 43 sessions opened the
             # hidden test where it lay in the repo's vault.
             hidden = {Path(p).resolve() for p in [sheet.get("_dir") or tmp, *((repo / h) for h in sheet.get("hide", []))]}
-            shutil.copytree(repo, copy, ignore=lambda folder, names: {
-                n for n in names if n in COPY_SKIP or n == "index.lock" or (Path(folder) / n).resolve() in hidden})
+            if not (sheet.get("base") and exam_base(repo, str(sheet["base"]), copy, hidden)):
+                shutil.copytree(repo, copy, ignore=lambda folder, names: {
+                    n for n in names if n in COPY_SKIP or n == "index.lock" or (Path(folder) / n).resolve() in hidden})
             for name, body in (q.get("files") or {}).items():      # a planted question's folder (memory_plant)
                 (copy / name).parent.mkdir(parents=True, exist_ok=True)
                 (copy / name).write_text(body, encoding="utf-8")
@@ -1992,8 +2058,17 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 # A session another follows (`then`, `resume`) keeps its transcript, as a real one does: the Stop hook
                 # of packet.state reads the task and the last reply from it. Without one the packet said "(none
                 # found)" to every resumed session (2026-11-29).
-                phases = [ask(copy, q["ask"], model, sources, build=True, **asking,
-                              **({"persist": True} if later or q.get("resume") else {}))]
+                saved = from1 / q["id"] if from1 and q.get("resume") and not later else None
+                if saved:            # --from-phase1: session 1 as it was saved; only session 2 runs
+                    shutil.rmtree(copy)
+                    shutil.copytree(saved / "copy", copy, symlinks=True)
+                    phases = [json.loads((saved / "phase1.json").read_text(encoding="utf-8"))]
+                else:
+                    phases = [ask(copy, q["ask"], model, sources, build=True, **asking,
+                                  **({"persist": True} if later or q.get("resume") else {}))]
+                if keep1 and q.get("resume") and not later and not saved:
+                    shutil.copytree(copy, keep1 / q["id"] / "copy", symlinks=True, dirs_exist_ok=True)
+                    (keep1 / q["id"] / "phase1.json").write_text(json.dumps(phases[0], default=str), encoding="utf-8")
                 late = []                         # (id, verdict) of each late question, graded the moment it is answered
                 upto = dict(phases[0])            # a resumed session reports the whole session so far, not its turn
                 session, streams = phases[0].get("session") or None, [(phases[0].get("usage") or {}).get("transcript")]
@@ -2079,7 +2154,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             alone = alone and not others()
             if arm:
                 how.update({"quiet": alone, **(plan_bracket(before, meter(), alone) if meter else {})})
-            for number, phase in enumerate(phases if arm else [], 1):
+            for number, phase in enumerate(phases if arm and not from1 else [], 1):
                 row = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(), "arm": arm, "model": model,
                        "sheet": label, "q": q["id"], "verdict": verdict, "implements": True,
                        "pieces_sha": pieces_sha(arm.split("~")[0]), **(tags or {}), **how,
@@ -2247,7 +2322,8 @@ def talk_selftest() -> bool:
 
 def refs(repo: Path, sheet: dict) -> list[str]:
     """Grades kept like code (ticket 19, card 003). For every `build` question of a sheet: the grade must FAIL on the
-    repo as it stands in its folder (uncommitted edits included: it is what a session's copy would hold) and PASS once the question's reference solution is applied, in the same copy `exam` makes for
+    files a session's copy would hold (the sheet's base commit where base.txt names one, else the repo as it stands,
+    uncommitted edits included) and PASS once the question's reference solution is applied, in the same copy `exam` makes for
     a session and by the same key. The reference is `reference/<question id>.patch` beside the sheet (the sheet's
     folder is never in a copy, so no session sees it), applied with `git apply -C1`: one line of context is enough to
     place a hunk, so an edit a few lines away does not make the reference stale, and a hunk placed wrongly shows as a
@@ -2265,11 +2341,15 @@ def refs(repo: Path, sheet: dict) -> list[str]:
         if not q.get("build"):
             continue
         # A question's own `reference` (one path or a list, from the sheet's folder) names the patches it is built on,
-        # as keep() reads them: a long task that starts with another task's work. Without it, reference/<id>.patch.
-        alias = same.get(q["id"], q["id"])     # an id, or a patch path from here (e7 shares read-task's rent-csv.patch)
-        named = q.get("reference")
+        # as keep() reads them: a long task that starts with another task's work. Without it, reference/<id>.patch, or
+        # what same.txt maps the id to: an id, or patch paths from here (e7 shares read-task's rent-csv.patch).
+        # `<sheet file>:<id>` there comes first, for the one sheet whose grade wants more than the shared work (e7's
+        # trip also wants its planted file), and wins over the question's own `reference`.
+        own = f"{sheet.get('_name')}:{q['id']}"
+        alias = same.get(own) or same.get(q["id"], q["id"])
+        named = q.get("reference") if own not in same else None
         patches = ([(Path(sheet["_dir"]) / name).resolve() for name in ([named] if isinstance(named, str) else named)]
-                   if named else [(folder / (alias if alias.endswith(".patch") else f"{alias}.patch")).resolve()])
+                   if named else [(folder / (one if one.endswith(".patch") else f"{one}.patch")).resolve() for one in alias.split()])
         patch = next((p for p in patches if not p.is_file()), patches[-1])
         if not patch.is_file():
             faults.append(f"{q['id']}: no reference solution ({patch.name} is not in the sheet's reference/ folder)")
@@ -2328,11 +2408,20 @@ def refs_selftest() -> bool:
         lost = refs(repo, {"_dir": str(sheets), "q": [{**q("no-test", (2,)), "tests": {"missing_test.py": "missing_test.py"}}]})
         found = refs(repo, sheet)
         resumed = refs(repo, {"_dir": str(sheets), "q": [{**q("sound", (2,)), "resume": "go on"}]})
+        (sheets / "reference" / "flag.patch").write_text("--- /dev/null\n+++ b/flag.txt\n@@ -0,0 +1 @@\n+up\n", encoding="utf-8")
+        with (sheets / "reference" / "same.txt").open("a", encoding="utf-8") as more:
+            more.write("trip.toml:sound = sound flag\n")
+        both = {**q("sound", (2,)), "key": "python -c \"import os, tool; raise SystemExit(tool.VALUE != 2 or not os.path.exists('flag.txt'))\""}
+        asked = refs(repo, {"_dir": str(sheets), "q": [{**q("sound", (2,)), "then": [{"id": "why", "ask": "why 2?", "key": "python -c \"raise SystemExit(1)\""}]}]})
+        listed = refs(repo, {"_dir": str(sheets), "q": [{**both, "id": "own", "reference": ["reference/sound.patch", "reference/flag.patch"]}]})
+        tripped = (refs(repo, {"_dir": str(sheets), "_name": "trip.toml", "q": [both]}),
+                   refs(repo, {"_dir": str(sheets), "_name": "plain.toml", "q": [both]}))
     said = lambda name, words: any(line.startswith(name + ":") and words in line for line in found)  # noqa: E731
     return (len(found) == 4 and not any(line.startswith(("sound:", "sound-again:", "a-question:")) for line in found) and resumed == []
             and len(lost) == 1 and "could not be run" in lost[0]
             and said("cannot-fail", "cannot fail") and said("fails", "fails with the reference") and said("stale", "no longer applies")
-            and said("none", "no reference solution"))
+            and said("none", "no reference solution")
+            and asked == [] and listed == [] and tripped[0] == [] and len(tripped[1]) == 1 and "fails with the reference" in tripped[1][0])
 
 
 def armer_cases(repo: Path) -> dict[str, tuple[str, list, list]]:
@@ -3464,6 +3553,19 @@ def exam_selftest() -> bool:
         exam(repo, {"q": [{"id": "r", "build": True, "ask": "one", "resume": "two", "key": both}]}, "none", record,
              ask=work, quiet=True)
         resumed = record.read_text(encoding="utf-8").splitlines()[-1]
+        # --keep-phase1 then --from-phase1: the replay starts from session 1's files and runs only session 2
+        saves, sat = Path(tmp) / "phase1", []
+        def logged(copy: Path, text: str, model: str, sources: str, **how) -> dict:
+            sat.append(text)
+            return work(copy, text, model, sources, **how)
+        rq = {"q": [{"id": "r", "build": True, "ask": "one", "resume": "two", "key": both}]}
+        exam(repo, rq, "none", record, ask=logged, quiet=True, keep1=saves)
+        before = record.read_text(encoding="utf-8")
+        again = Path(tmp) / "replay.md"      # the verdict of the replay: --from-phase1 itself writes no exams line
+        exam(repo, rq, "none", again, ask=logged, quiet=True, from1=saves)
+        replay_ok = (sat == ["one", "two", "two"] and (saves / "r" / "copy" / "one").is_file()
+                     and not (saves / "r" / "copy" / "two").is_file() and "| 1/1 right |" in again.read_text(encoding="utf-8")
+                     and record.read_text(encoding="utf-8") == before)
         asked = []           # the late questions: each must reach the session the work kept, and be graded on its own
         def kept(copy: Path, text: str, model: str, sources: str, session=None, persist=False, **how) -> dict:
             asked.append((text, session, persist))
@@ -3488,7 +3590,7 @@ def exam_selftest() -> bool:
         unworked = record.read_text(encoding="utf-8").splitlines()[-1]
         helpers = helper_selftest(Path(tmp))
     return (helpers and code == 0 and exam_grade("1,234", "1234") and exam_grade("Answer: 1,234.5", "1234.5") and len(lines) == 2 and "| 4/5 right | 1 no key | 0 no answer |" in lines[1]
-            and "| 1/1 right |" in resumed and "| 2 tokens |" in resumed
+            and "| 1/1 right |" in resumed and "| 2 tokens |" in resumed and replay_ok
             and "| 0/1 right |" in lated and "| 6 tokens |" in lated and "| 1/1 right |" in good and "| 1/1 right |" in worked and "| 0/1 right |" in unworked
             and asked[:3] == [("one", None, True), ("seven", "s1", True), ("eight", "s1", True)])
 
@@ -3545,6 +3647,52 @@ def keep_selftest() -> bool:
             return len(keep(repo, {"_dir": str(side), "q": [{"id": ident, "build": True, "ask": "x", "key": key, **q}]}))
         return (faults("good") == 0 and faults("stale") == 1 and faults("none-kept") == 1
                 and faults("good", key="python -c \"pass\"") == 1)
+
+
+def base_selftest() -> bool:
+    """A sheet with `base` grades the files as that commit has them, not as they stand (a.txt: committed `old`,
+    then `new`, and the key wants `old`), never holds the hidden folder even where the base committed it, and a base
+    that cannot be read falls back to the files as they stand (the key sees `new`: WRONG) without stopping. A folder
+    in COPY_SKIP stays out though the base committed it, and a base that cannot be unpacked leaves no half copy."""
+    key = ("python -c \"import os; raise SystemExit(open('a.txt').read().strip() != 'old' or os.path.exists('side') "
+           "or os.path.exists('__pycache__'))\"")
+    with tempfile.TemporaryDirectory(prefix="base-test-", ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp) / "repo"
+        (repo / "side").mkdir(parents=True)
+        (repo / "side" / "answer.txt").write_text("hidden\n", encoding="utf-8")
+        (repo / "a.txt").write_text("old\n", encoding="utf-8")
+        (repo / "__pycache__").mkdir()
+        (repo / "__pycache__" / "x.txt").write_text("skip\n", encoding="utf-8")
+        run = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@localhost", *a], cwd=repo,  # noqa: E731
+                                        check=True, capture_output=True, text=True).stdout.strip()
+        run("init", "-q")
+        run("add", "-A", "-f")
+        run("commit", "-q", "--no-verify", "-m", "old")
+        first = run("rev-parse", "HEAD")
+        (repo / "a.txt").write_text("new\n", encoding="utf-8")
+        run("commit", "-q", "--no-verify", "-am", "new")
+        idle = lambda copy, text, model, sources, **how: {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}  # noqa: E731
+        def right(base: str) -> bool:
+            record = Path(tmp) / "record.txt"
+            exam(repo, {"_dir": str(repo / "side"), "base": base, "q": [{"id": "b", "build": True, "ask": "x", "key": key}]},
+                 "none", record, ask=idle, quiet=True)
+            return "| 1/1 right |" in record.read_text(encoding="utf-8").splitlines()[-1]
+        side = Path(tmp) / "sheets"
+        side.mkdir()
+        (side / "base.txt").write_text(f"# pins\n* = {first}\nother.toml = abc\n", encoding="utf-8")
+        read = sheet_of(side / "a.toml", 'q = []')
+        from unittest import mock
+        half = Path(tmp) / "half"
+        def broke(*args, **how):      # some files out, then the unpack fails
+            (half / "part").mkdir(parents=True)
+            raise tarfile.TarError("planted")
+        with mock.patch.object(tarfile.TarFile, "extractall", broke):
+            unpacked = exam_base(repo, first, half, set())
+        broken = Path(tmp) / "broken"
+        broken.mkdir()
+        (broken / "base.txt").write_bytes(b"\xff\xfe* = abc\n")
+        return not unpacked and not half.exists() and "base" not in sheet_of(broken / "a.toml", "") and right(first) and not right("0" * 40) and read.get("base") == first and \
+            sheet_of(side / "other.toml", "")["base"] == "abc" and "base" not in sheet_of(Path(tmp) / "a.toml", "")
 
 
 def render_grid(names: list[str], cells: dict[tuple[str, str], str]) -> list[str]:
@@ -4117,6 +4265,11 @@ def main() -> int:
     ap.add_argument("--questions", metavar="FILE", help="with --exam: the question sheet")
     ap.add_argument("--keep", action="store_true", help="with --exam: start no session; grade each build question "
                     "untouched (must be WRONG) and with <id>.reference.patch from beside the sheet (must be RIGHT)")
+    ap.add_argument("--keep-phase1", metavar="DIR", help="with --exam: save each resume question's copy as its first "
+                    "session left it (and that session's measures) under DIR/<id>/")
+    ap.add_argument("--from-phase1", metavar="DIR", help="with --exam: start each resume question from DIR/<id>/ "
+                    "(saved by --keep-phase1) and run only the second session and the grade; no usage row, no "
+                    "exams line")
     ap.add_argument("--model", default="haiku", help="with --exam: the model that sits it")
     ap.add_argument("--plan-stop", type=float, default=0.7, metavar="SHARE", help="with --exam: start no arm once the "
                     "plan's own window (seven-day or five-hour, read from the newest usage row) is at this share or over, "
@@ -4188,7 +4341,7 @@ def main() -> int:
             if not path.is_file():
                 print(f"REFUSED: not a file: {path}")
                 return 2
-            found = refs(G.parent, {**tomllib.loads(path.read_text(encoding="utf-8")), "_dir": str(path.parent)})
+            found = refs(G.parent, sheet_of(path, path.read_text(encoding="utf-8")))
             faults += [f"{path.name}: {fault}" for fault in found]
             print(f"{path.name}: " + ("the grade fails as committed and passes with its reference" if not found else f"{len(found)} faults"))
         print("\n".join(faults))
@@ -4267,7 +4420,7 @@ def main() -> int:
             print("REFUSED: no preset named " + ", ".join(unknown), file=sys.stderr)
             return 1
         # a .json sheet too: `memory_plant.py sheet --seed N` prints the memory exam filled for one seed as JSON
-        loaded = {**(json.loads(text) if sheet.suffix == ".json" else tomllib.loads(text)), "_dir": str(sheet.parent)}
+        loaded = sheet_of(sheet, text)
         if any(q.get("plant") for q in loaded.get("q") or []):      # memory_plant fills `plant = true` for one seed
             seed = a.seed or (loaded.get("seeds") or [1])[0]
             loaded, label = {**side_tool("memory_plant").plant_sheet(loaded, seed), "_seed": seed}, f"{label} seed {seed}"
@@ -4275,6 +4428,10 @@ def main() -> int:
             held = keep(repo, loaded)
             print("\n".join(held + [f"KEEP {'FAILED' if held else 'OK'} ({sheet.name}: {len(held)} faults)"]))
             return 1 if held else 0
+        keep1, from1 = (Path(d).resolve() if d else None for d in (a.keep_phase1, a.from_phase1))
+        if from1 and not from1.is_dir():
+            print(f"REFUSED: no saved first sessions at {from1}", file=sys.stderr)
+            return 1
         over = {"effort": a.effort, "budget": a.max_budget_usd, "gap_s": a.gap, "fill": a.fill}
         ways = a.between or [None]
         if a.idle:         # a 5-minute cache and a wait past it stand in for the hour: the same return, in 7 minutes
@@ -4298,8 +4455,9 @@ def main() -> int:
                 print(held)
                 return 3, 0.0
             ledger: list = []
-            code = exam(repo, loaded, a.model, EXAMS, label=label, arm=arm, tags=tags, ledger=ledger, meter=plan_read if arm else None,
-                        over={**over, **apart, **({"between": way} if way else {})}, gate_first=first)
+            code = exam(repo, loaded, a.model, None if from1 else EXAMS, label=label + (" replay" if from1 else ""), arm=arm, tags=tags,
+                        ledger=ledger, meter=plan_read if arm else None,
+                        over={**over, **apart, **({"between": way} if way else {})}, gate_first=first, keep1=keep1, from1=from1)
             failed.extend([arm] * (code == 2))
             return code, sum(float(row.get("cost_list_usd") or 0) for row in ledger)
 

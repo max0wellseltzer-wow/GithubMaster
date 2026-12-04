@@ -12,7 +12,8 @@ It writes a file in the repo, so it needs the owner's yes.
 
 1. Run the check first and keep its list (`what-changed-since-check`).
 2. Decide which files the job handled. If it handled all of them, mark all. If only some, mark those.
-3. Ask the owner: "Mark N files as digested for job `<job>`? This writes `.claude/digests.json`." Wait for a yes.
+3. Ask the owner: "Mark N files as digested for job `<job>`? This writes `.claude/digests.json`." Wait for a yes. If the
+   owner's request already says yes to this list, go to step 4 without asking again.
 4. Mark:
    ```bash
    python3 -S -B {{GHM}}/loadout/kits/find/index/index.hash/digests.py mark <job> <file> <file> --repo <repo>

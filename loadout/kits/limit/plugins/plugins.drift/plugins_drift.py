@@ -8,10 +8,15 @@ its loadout/plugins/<plugin>/pieces.txt names. An edit to one of those install.p
 changes what `build` writes; an edit to pluginGHM.py, run.sh or settings_merge.py may change every plugin. The
 session is told the plugin and the command, once per plugin per session (plugins-drift.json in the git
 folder). A script's own code needs no rebuild: hooks run it where it lies. Silent in any other repo.
+
+A file at the repo root that Claude Code loads into a plugin by itself (pluginGHM.py's AUTOLOADED: .mcp.json,
+agents/, commands/, skills/ and the rest) names every plugin too: each plugin's root is the repo's, so it would ship
+in all of them, and `build` refuses until it is gone.
 """
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -21,6 +26,14 @@ import hookkit as kit  # noqa: E402
 
 STATE, EVERY = "plugins-drift.json", {"loadout/plugins/pluginGHM.py", "loadout/plugins/run.sh",
                                       "loadout/settings_merge.py"}
+# pluginGHM.py's AUTOLOADED, kept here so this hook imports no builder at every edit; its selftest compares the two
+ROOTED = (".mcp.json", ".lsp.json", "settings.json", "hooks/hooks.json", "agents", "commands", "skills",
+          "output-styles", "monitors", "bin")
+
+
+def rooted(rel: str) -> bool:
+    """A path a plugin whose source is the repo root would load by itself."""
+    return any(rel == r or rel.startswith(r + "/") for r in ROOTED)
 
 
 def fed(top: Path, rel: str) -> list:
@@ -30,7 +43,7 @@ def fed(top: Path, rel: str) -> list:
         plugin = listing.parent.name
         pieces = [ln.split("#")[0].split()[0] for ln in listing.read_text(encoding="utf-8").splitlines()
                   if ln.split("#")[0].strip()]
-        if rel in EVERY or rel == f"loadout/plugins/{plugin}/pieces.txt" or \
+        if rel in EVERY or rooted(rel) or rel == f"loadout/plugins/{plugin}/pieces.txt" or \
                 any(rel == f"loadout/{piece}/install.py" for piece in pieces):
             found.append(plugin)
     return found
@@ -55,6 +68,11 @@ def reply(ev: dict) -> dict | None:
         return None
     told += new
     kit.save(top, STATE, dict(list(state.items())[-20:]))
+    if rooted(rel):
+        return kit.context("PostToolUse", f"[plugins.drift] {rel} is at the repo root, where Claude Code loads it into "
+                                          f"every plugin built here ({', '.join(new)}). `python -B loadout/plugins/"
+                                          "pluginGHM.py build` refuses until it is out of the root; a server only "
+                                          "this PC needs: `claude mcp add --scope local`.")
     return kit.context("PostToolUse", f"[plugins.drift] {rel} feeds the plugin{'s' * (len(new) > 1)} "
                                       f"{', '.join(new)}. Before committing: python -B loadout/plugins/pluginGHM.py "
                                       f"build{' ' + new[0] if len(new) == 1 else ''} (`check` says BEHIND until then).")
@@ -76,6 +94,16 @@ def selftest() -> int:
     bad += ["args broke the match"] * ("p2" not in str(reply(ev("loadout/guards/c/c.d/install.py", "t"))))
     got = str(reply(ev("loadout/plugins/run.sh", "u")))
     bad += ["run.sh edit did not name every plugin"] * ("p1, p2" not in got)
+    got = str(reply(ev(".mcp.json", "v")))
+    bad += [f"a root .mcp.json edit did not name every plugin as loaded: {got[:200]}"] * (
+        "p1, p2" not in got or "loads it into every plugin" not in got)
+    bad += ["a file inside agents/ was not seen"] * ("agents/a.md is at the repo root" not in str(reply(ev("agents/a.md", "w"))))
+    bad += ["a skills file deeper in loadout/ counted as the root's"] * (reply(ev("loadout/skills/x.md", "y")) is not None)
+    builder = Path(__file__).resolve().parents[4] / "plugins" / "pluginGHM.py"
+    if builder.is_file():       # in GithubMaster: the list here is the builder's
+        named = re.search(r"AUTOLOADED = \(([^)]*)\)", builder.read_text(encoding="utf-8"))
+        bad += ["ROOTED is not pluginGHM.py's AUTOLOADED"] * (not named or tuple(re.findall(r'"([^"]+)"', named.group(1)))
+                                                               != ROOTED)
     bad += ["a file outside the repo spoke"] * (reply({"cwd": str(top), "tool_input": {"file_path": "/x/y"}}) is not None)
     return kit.report("PLUGINS.DRIFT", bad)
 

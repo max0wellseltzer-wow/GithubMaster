@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: loop-installed-clean
+expected_outcome: |
+  Runs the selftest, reports PASS and installed yes, and reports no file looped. Changes nothing.
+context:
+  scaffold_script: place-files.sh
