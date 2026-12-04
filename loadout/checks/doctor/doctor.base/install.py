@@ -40,7 +40,7 @@ def selftest() -> int:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         repo = Path(tmp) / "repo"
         subprocess.run(["git", "init", "-q", str(repo)], check=True)
-        other = {"hooks": [{"type": "command", "command": "python other.py", "timeout": 5}]}
+        other = {"hooks": [{"type": "command", "command": "python other.py", "timeout": 1800}]}
         old = {"hooks": [{"type": "command", "command": 'python -B "C:/GithubMaster/stacks/doctorGHM.py" --start "$CLAUDE_PROJECT_DIR"'}]}
         (repo / ".claude").mkdir()
         (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [other, old]}}), encoding="utf-8")
