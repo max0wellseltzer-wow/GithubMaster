@@ -557,6 +557,30 @@ A `num` survivor is often a literal that changes nothing a selftest reads (a tim
 2. Max: widen the copy to the whole repo to measure the nine unmeasured pieces?
 3. A person: judge the 15 weakest's survivors (equivalent or hole). Then the selftests that are holes get fixed, one
    piece at a time, each with its own rerun.
+
+   Draft judgement by an agent, for Max to confirm. First pass, the 5 weakest only (seed 1, 25 mutants a piece, rerun with
+   `mutantsGHM.py <piece>`; free). Survivor counts are from that rerun: the packet list above has 18 lines, the rerun 16.
+   Each hole got a selftest assertion (no piece behaviour changed); the rerun of each piece then showed the survivors in
+   the last column and nothing else. Gate, memory and packet tests are new blocks in the piece's selftest; seed adds
+   command-line cases; memory, packet and autotest installers got their own `--selftest` (they had none, so every
+   `install.py` mutant survived).
+
+   | piece | survivors | equivalent | holes | holes fixed |
+   |---|---|---|---|---|
+   | starts/seed/seed.base | 22 | 1 | 21 | 21 |
+   | checks/gate/gate.base | 20 | 0 | 20 | 20 |
+   | kits/remember/memory/memory.base | 18 | 0 | 18 | 18 |
+   | kits/remember/packet/packet.state | 16 | 3 | 13 | 13 |
+   | kits/test/tests/tests.autotest | 18 | 2 | 16 | 16 |
+
+   Equivalent, with the reason (the 6 that still survive):
+   - seed.py:626 `returncode != 0` -> `True`: only reruns `git init -q` on a repo `git init -b main` just made; same result.
+   - state_packet.py:38 `[:1]` -> `[:2]`: only one parent folder is named `loadout`; the slice cannot take a second.
+   - state_packet.py:94 `type == "tool_use"` -> `True`: a text block has no `name` or `input`, so `_writes` returns nothing.
+   - packet.state/install.py:17 and tests.autotest/install.py:27 `insert(0, ...)` -> `insert(1, ...)`: the script's own
+     folder holds no `settings_merge.py`, so the position does not change what is imported.
+   - tests_hook.py:89 `return 0` -> `return None`: `sys.exit(None)` exits 0.
+   Not judged: whether the new assertions are the smallest possible, nor the other 10 of the 15 weakest.
 4. Windows: someone runs `wintrapsGHM.py` candidates on the PC. Not done here.
 
 ## What was NOT verified

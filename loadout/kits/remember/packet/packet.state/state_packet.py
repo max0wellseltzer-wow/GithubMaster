@@ -240,23 +240,38 @@ def selftest() -> int:
     run("add", "a.py"); run("commit", "-q", "-m", "start")
     (repo / "a.py").write_text("x = 2\n", encoding="utf-8")
     log = repo.parent / (repo.name + ".jsonl")
+    outside = Path(tempfile.gettempdir()) / "zz-packet-outside.py"       # not in the repo: kept as given
     events = [{"type": "user", "message": {"content": "Add rsi to bars.py and make the tests pass"}},
               {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Edit",
                                                             "input": {"file_path": str(repo / "a.py")}}]}},
               {"type": "user", "message": {"content": [{"type": "tool_result", "content": "ok"}]}},
-              {"type": "assistant", "message": {"content": [{"type": "text", "text": "rsi done; streak next."}]}}]
+              {"type": "assistant", "message": {"content": [{"type": "text", "text": "rsi done; streak next."}]}},
+              {"type": "assistant", "message": {"content": [{"type": "text", "text": "  "}]}},      # a blank text never replaces what was said
+              {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash",
+                                                            "input": {"command": f"echo hi > {repo / 'shellwrote.py'}"}}]}},
+              {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Edit",
+                                                            "input": {"file_path": str(outside)}}]}},
+              {"type": "system", "message": {"content": [{"type": "tool_use", "name": "Edit",      # only an assistant's tool calls count
+                                                         "input": {"file_path": str(repo / "ghost.py")}}]}}]
     log.write_text("\n".join(json.dumps(e) for e in events), encoding="utf-8")
     reply({"hook_event_name": "Stop", "cwd": str(repo), "transcript_path": str(log)})
     saved = saved_at(repo)
     text = saved.read_text(encoding="utf-8") if saved and saved.is_file() else ""
-    for want in ("Add rsi to bars.py", "streak next", "a.py", "M a.py", "1 file changed"):
+    for want in ("Add rsi to bars.py", "streak next", "a.py", "M a.py", "1 file changed", "Go on from here",
+                 f"edited this session: a.py, shellwrote.py, {outside}"):
         bad += [f"the packet lacks {want!r}"] * (want not in text)
+    bad += ["a non-assistant row's tool call was counted as an edit"] * ("ghost.py" in text)
+    bad += ["the parts no longer add up to 1,470 bytes"] * (sum(PARTS.values()) != 1470)
+    cut = ends("a" * 500 + "b" * 500, 100)
+    bad += ["ends() did not keep 2/5 of its size from the end"] * (not cut.endswith(" … " + "b" * 40) or "a" * 60 not in cut)
     bad += ["the packet is in the tree"] * (any(p.name == "ghm-packet.md" for p in repo.iterdir()))
     bad += ["the packet is over its cap"] * (len(text) > CAP + 2)
     given = lambda source: reply({"hook_event_name": "SessionStart", "cwd": str(repo), "source": source})  # noqa: E731
     bad += ["a /clear did not get the packet"] * (not given("clear"))
     bad += ["a fresh start with work in flight did not get it"] * (not given("startup"))
     bad += ["a resume was given it (its context is whole)"] * (given("resume") is not None)
+    bad += ["an event that is not SessionStart or Stop got the packet"] * (
+        reply({"hook_event_name": "UserPromptSubmit", "cwd": str(repo), "source": "clear"}) is not None)
     run("commit", "-q", "-am", "done")
     bad += ["a fresh start on a clean tree was given an old packet"] * (given("startup") is not None)
     bad += ["outside git it did something"] * (reply({"hook_event_name": "Stop", "cwd": tempfile.mkdtemp()}) is not None)

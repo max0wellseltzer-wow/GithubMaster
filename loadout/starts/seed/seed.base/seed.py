@@ -742,15 +742,22 @@ def doctor(folder: Path) -> int:
 
 def selftest() -> int:
     """Build a repo in a temp folder, try to make a mess in it, and report."""
+    import contextlib
     import importlib.util
+    import io
 
     base = Path(tempfile.mkdtemp(prefix="seed-selftest-"))
     repo = base / "widget"
     problems = []
     try:
         made = seed(repo, "a seed self-test", "widget")
-        if check(repo) != 0:
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            checked = check(repo)
+        if checked != 0:
             problems.append("tools/check.py did not pass on a fresh repo")
+        if not said.getvalue().strip():
+            problems.append("check() did not pass on what tools/check.py printed")
 
         spec = importlib.util.spec_from_file_location("guard", repo / ".claude" / "guard.py")
         guard = importlib.util.module_from_spec(spec)
@@ -812,12 +819,21 @@ def selftest() -> int:
             problems.append("the guard's own corpus fails: " + "; ".join(corpus[:3]))
         if live.stamped() != live.actual_hash():
             problems.append("the integrity stamp does not match a freshly written guard")
-        if doctor(repo) != 0:
+        told = io.StringIO()
+        with contextlib.redirect_stdout(told):
+            healthy = doctor(repo)
+        if healthy != 0:
             problems.append("--doctor is unhappy with a freshly seeded repo")
+        for want in ("doctor: " + str(repo), "stamp        matches", " bytes read before a session starts", "healthy"):
+            if want not in told.getvalue():
+                problems.append("--doctor did not print " + repr(want))
 
         (repo / "LEFTOVER.md").write_text("no hook saw this\n", encoding="utf-8")
         (repo / "scratch" / "fine.md").write_text("allowed\n", encoding="utf-8")
         stray = guard.sweep()
+        with contextlib.redirect_stdout(io.StringIO()):
+            if doctor(repo) != 1:
+                problems.append("--doctor called a repo with a stray file healthy")
         if "LEFTOVER.md" not in stray:
             problems.append("the sweep missed a file a script wrote at the root")
         if "scratch/fine.md" in stray:
@@ -859,6 +875,59 @@ def selftest() -> int:
         (pair / "tests" / "test_second_one.py").write_text("import sys\nsys.exit(1)\n", encoding="utf-8")
         if check(pair) == 0:
             problems.append("the second package's failing tests did not fail the gate")
+
+        (pair / ".claude" / "guard.py").write_text((pair / ".claude" / "guard.py").read_text(encoding="utf-8") + "\n# edited\n",
+                                                   encoding="utf-8")
+        told = io.StringIO()
+        with contextlib.redirect_stdout(told):
+            if doctor(pair) != 1 or "DOES NOT MATCH" not in told.getvalue():
+                problems.append("--doctor called a guard that no longer matches its stamp healthy")
+
+        def cli(*args):
+            return subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), *map(str, args)],
+                                  capture_output=True, text=True)
+
+        fresh = base / "orbit_lab"                  # the command line: seeding, --remote, --add, --update, --doctor
+        done = cli(fresh, "--purpose", "a cli check", "--remote", "https://example.com/x.git")
+        if done.returncode != 0 or "first read: README.md, then docs/60-plans/ACTIVE.md" not in done.stdout:
+            problems.append("seeding a new folder from the command line failed or did not say what to read first")
+        url = subprocess.run(["git", "remote", "get-url", "origin"], cwd=fresh, capture_output=True, text=True).stdout.strip()
+        if url != "https://example.com/x.git":
+            problems.append("--remote did not set origin")
+        done = cli(base / "no_purpose")
+        if done.returncode != 2 or "--purpose is required" not in done.stderr:
+            problems.append("seeding without --purpose was not refused")
+        done = cli(base / "bad_name", "--purpose", "x", "--name", "9bad")
+        if done.returncode != 2 or "must match" not in done.stderr:
+            problems.append("a package name that is not [a-z][a-z0-9_]* was not refused")
+        done = cli("--doctor", fresh)
+        if done.returncode != 0 or "doctor: " not in done.stdout:
+            problems.append("--doctor on the command line failed on a fresh repo")
+        done = cli(fresh, "--add", "second_pkg", "--purpose", "the second")
+        if done.returncode != 0 or "added src/second_pkg" not in done.stdout:
+            problems.append("--add of a new package failed or did not say what it added")
+        done = cli(fresh, "--add", "second_pkg", "--purpose", "again")
+        if done.returncode != 2 or "would be a second" not in done.stderr:
+            problems.append("--add of a package that is already there was not refused")
+        done = cli(fresh, "--add", "third_pkg")
+        if done.returncode != 2 or "--purpose is required" not in done.stderr:
+            problems.append("--add without --purpose was not refused")
+        done = cli(fresh, "--update")
+        if done.returncode != 0 or "UPDATED" not in done.stdout:
+            problems.append("--update of an untouched repo failed")
+        (fresh / ".claude" / "guard.py").write_text((fresh / ".claude" / "guard.py").read_text(encoding="utf-8") + "\n# mine\n",
+                                                    encoding="utf-8")
+        done = cli(fresh, "--update")
+        if done.returncode != 2 or "has been edited" not in done.stderr or "# mine" not in (fresh / ".claude" / "guard.py").read_text(encoding="utf-8"):
+            problems.append("--update overwrote or did not refuse an edited guard")
+        done = cli(fresh, "--update", "--force")
+        if done.returncode != 0 or "# mine" in (fresh / ".claude" / "guard.py").read_text(encoding="utf-8"):
+            problems.append("--update --force did not restore the guard")
+        seed(base / "solo", "an old repo", "solo")
+        (base / "solo" / "tools" / "check.py").write_text("print('one script')\n", encoding="utf-8")
+        done = cli(base / "solo", "--add", "other", "--purpose", "x")
+        if done.returncode != 2 or "runs one test script only" not in done.stderr:
+            problems.append("--add into a repo whose tools/check.py runs one test script was not refused")
 
         print("\nseeded " + str(len(made)) + " files")
         print("refusals checked: " + str(len(must_refuse)) + "   allowances checked: "
