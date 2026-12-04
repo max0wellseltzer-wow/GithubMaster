@@ -48,7 +48,7 @@ import os
 import re
 import subprocess
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.dont_write_bytecode = True     # it loads other tools, and must leave no cache among the code, even when run without -B
@@ -98,10 +98,20 @@ def read_jsonl(path: Path) -> tuple[list[dict], int]:
 
 
 def when(item: dict) -> datetime | None:
+    """A time with no zone is read as UTC: beside one with a zone it could not be subtracted, and the report died."""
     try:
-        return datetime.fromisoformat(str(item.get("timestamp")).replace("Z", "+00:00"))
+        at = datetime.fromisoformat(str(item.get("timestamp")).replace("Z", "+00:00"))
     except ValueError:
         return None
+    return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+
+
+def num(value) -> int:
+    """A count from a transcript, or 0 when it is no number ("abc", NaN, a list): one bad line is not the report's end."""
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError, OverflowError):
+        return 0
 
 
 def calls(lines: list[dict]) -> list[tuple[datetime | None, dict, str]]:
@@ -118,11 +128,11 @@ def cold_calls(called: list[tuple]) -> list[tuple[datetime, int]]:
     """(when, tokens written) of each call that came after the cache had died and wrote FLOOR or more."""
     out, before = [], None
     for at, usage, _model in called:
-        wrote = int(usage.get("cache_creation_input_tokens") or 0)
+        wrote = num(usage.get("cache_creation_input_tokens"))
         split = usage.get("cache_creation") if isinstance(usage.get("cache_creation"), dict) else {}
         if before and at and before[0] and (at - before[0]).total_seconds() > (TTL_1H if before[1] else TTL_5M) and wrote >= FLOOR:
             out.append((at, wrote))
-        before = (at, int(split.get("ephemeral_1h_input_tokens") or 0) > 0)
+        before = (at, num(split.get("ephemeral_1h_input_tokens")) > 0)
     return out
 
 
@@ -144,10 +154,10 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
     for _at, wrote in cold_calls(called):
         row["cold"], row["rewritten"] = row["cold"] + 1, row["rewritten"] + wrote
     for at, usage, model in called:
-        get = lambda key: int(usage.get(key) or 0)      # noqa: E731
+        get = lambda key: num(usage.get(key))      # noqa: E731
         wrote = get("cache_creation_input_tokens")
         split = usage.get("cache_creation") if isinstance(usage.get("cache_creation"), dict) else {}
-        hour = int(split.get("ephemeral_1h_input_tokens") or 0)
+        hour = num(split.get("ephemeral_1h_input_tokens"))
         row["calls"] += 1
         row["in"], row["write"], row["read"], row["out"] = (row["in"] + get("input_tokens"), row["write"] + wrote,
                                                            row["read"] + get("cache_read_input_tokens"), row["out"] + get("output_tokens"))
@@ -178,7 +188,7 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
     for helper in sorted((path.parent / path.stem / "subagents").glob("*.jsonl")):
         row["helpers"] += 1
         for _, usage, _ in calls(read_jsonl(helper)[0]):
-            row["helper_tokens"] += sum(int(usage.get(key) or 0) for key in
+            row["helper_tokens"] += sum(num(usage.get(key)) for key in
                                         ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"))
     return row
 
@@ -207,15 +217,28 @@ def hook_added(said: dict) -> int:
 
 
 def hook_text(said: dict) -> str:
-    """What one hook attachment added to the context: its additionalContext, or its plain output."""
-    content = said.get("content") or said.get("stdout") or ""
-    text = "".join(str(part) for part in content) if isinstance(content, list) else str(content)
+    """What one hook record added to the context, as Claude Code keeps it (read from a 2026-12 transcript):
+    - `content` is what the record itself added: plain text, or parts of text
+    - a hook that answered in JSON has an empty content and its JSON in stdout; what it adds comes as its OWN
+      hook_additional_context record, so stdout is not counted (it was: a session's start brief counted twice)
+    - a block (hook_blocking_error) is read by the model as a meta message: its text is added (it was not counted)
+    - JSON found in content adds only its additionalContext: not its braces, not a systemMessage (shown to the
+      person, not the model), not a reason that comes again as the block above."""
+    content = said.get("content")
+    if isinstance(content, list):
+        text = "".join(part if isinstance(part, str) else str(part.get("text") or "") if isinstance(part, dict) else "" for part in content)
+    else:
+        text = str(content or "")
+    if not text:
+        block = said.get("blockingError")
+        return str((block.get("blockingError") if isinstance(block, dict) else block) or "")
     try:
         told = json.loads(text) if text.lstrip().startswith("{") else None
     except ValueError:
         told = None
-    if isinstance(told, dict) and isinstance(told.get("hookSpecificOutput"), dict):
-        return str(told["hookSpecificOutput"].get("additionalContext") or "") + str(told.get("systemMessage") or "")
+    if isinstance(told, dict):
+        inner = told.get("hookSpecificOutput") if isinstance(told.get("hookSpecificOutput"), dict) else {}
+        return str(inner.get("additionalContext") or "")
     return text
 
 
@@ -253,10 +276,10 @@ def anatomy(path: Path, high: int = HIGH) -> dict:
         elif kind == "queue-operation" and item.get("operation") == "enqueue" and isinstance(item.get("content"), str):
             sent[item["content"]] = sent.get(item["content"], 0) + 1      # a message queued while a turn ran; a restart queues it again
     called = calls(lines)
-    carried = [sum(int(usage.get(key) or 0) for key in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+    carried = [sum(num(usage.get(key)) for key in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
                for _, usage, _ in called]
     return {"session": path.stem[:8], "calls": len(called), "start": carried[0] if carried else 0, "peak": max(carried, default=0),
-            "read": sum(int(usage.get("cache_read_input_tokens") or 0) for _, usage, _ in called),
+            "read": sum(num(usage.get("cache_read_input_tokens")) for _, usage, _ in called),
             "above": sum(max(0, size - high) for size in carried), "results": results, "biggest": sorted(biggest, reverse=True)[:3],
             "hooks": hooks, "typed": sum(len(text) for text in sent),
             "again": sum(len(text) * (count - 1) for text, count in sent.items()),
@@ -368,6 +391,18 @@ def selftest() -> int:
                      "hookEventName": "PreToolUse", "updatedInput": {"command": "rtk ls"}, "permissionDecisionReason": "r" * 90}})}},
                  {"type": "attachment", "attachment": {"type": "hook_success", "content": json.dumps({"hookSpecificOutput": {
                      "hookEventName": "SessionStart", "additionalContext": "c" * 40}})}},
+                 # as Claude Code records it (2026-12): the hook's JSON is kept in stdout, content is empty, and what it
+                 # adds comes as its own hook_additional_context record. Counted once, not twice
+                 {"type": "attachment", "attachment": {"type": "hook_success", "content": "", "stdout": json.dumps({"hookSpecificOutput": {
+                     "hookEventName": "SessionStart", "additionalContext": "brief: " + "d" * 18}})}},
+                 {"type": "attachment", "attachment": {"type": "hook_additional_context", "content": ["brief: " + "d" * 18]}},
+                 # a Stop hook's block is read by the model (as a meta message): it is added text
+                 {"type": "attachment", "attachment": {"type": "hook_blocking_error", "blockingError": {"blockingError": "gate: " + "b" * 9, "command": "x"}}},
+                 # JSON that adds no context adds nothing: not its own braces, not a message shown only to the person
+                 {"type": "attachment", "attachment": {"type": "hook_success", "content": json.dumps({"decision": "block", "reason": "q" * 50})}},
+                 {"type": "attachment", "attachment": {"type": "hook_success", "content": json.dumps({"hookSpecificOutput": {
+                     "hookEventName": "Stop"}, "systemMessage": "s" * 50})}},
+                 {"type": "attachment", "attachment": {"type": "hook_additional_context", "content": [{"type": "text", "text": "part: hey"}]}},
                  "not json"]
         record.write_text("\n".join(line if isinstance(line, str) else json.dumps(line) for line in lines), encoding="utf-8")
         (Path(tmp) / "abcdef1234" / "subagents").mkdir(parents=True)
@@ -375,7 +410,7 @@ def selftest() -> int:
             json.dumps(call("h1", "2026-11-20T08:01:00Z", 100, 900)), encoding="utf-8")
         row = session_row(record, {"abcdef12"})
         for key, want in (("calls", 3), ("write", 61_500), ("read", 30_000), ("cold", 1), ("rewritten", 31_000),
-                          ("goals", 1), ("back", 1), ("skills", 1), ("results", 400), ("hooks", 190), ("helpers", 1),
+                          ("goals", 1), ("back", 1), ("skills", 1), ("results", 400), ("hooks", 239), ("helpers", 1),
                           ("start", 30_003), ("peak", 31_003),
                           ("helper_tokens", 1013), ("stub", True), ("unread", 1)):
             if row[key] != want:
@@ -385,10 +420,21 @@ def selftest() -> int:
         rendered = "\n".join(table([row], "session") + table(by_week([row]), "week") + scoreboard([row]))
         parts = anatomy(record, high=30_500)
         for key, want in (("results", {"Bash": 400}), ("biggest", [(400, "Bash", "pytest -q tests")]), ("again", 50), ("typed", 107),      # typed: the 50 queued, and the two prompts of 23 and 34
-                          ("hooks", {"lift.decider": 30, "y" * 24: 120, "c" * 24: 40}), ("above", 506), ("cold", [("10:00", 31_000)])):
+                          ("hooks", {"lift.decider": 30, "y" * 24: 120, "c" * 24: 40, "brief": 25, "gate": 15, "part": 9}), ("above", 506), ("cold", [("10:00", 31_000)])):
             if parts[key] != want:
                 problems.append(f"anatomy {key}: wanted {want}, got {parts[key]}")
         told = "\n".join(anatomy_lines(parts, 30_500))
+        # one line Claude Code wrote badly must not end the whole report
+        odd = [call("o1", "2026-11-20T08:00:00", "abc", 5), call("o2", "2026-11-20T09:30:00Z", 31_000, float("nan"))]
+        odd[1]["message"]["usage"]["cache_creation"] = "?"
+        try:
+            (Path(tmp) / "odd.jsonl").write_text("\n".join(json.dumps(line) for line in odd), encoding="utf-8")
+            got = session_row(Path(tmp) / "odd.jsonl", set())
+            anatomy(Path(tmp) / "odd.jsonl")
+            if (got["calls"], got["cold"]) != (2, 1):
+                problems.append(f"a time without a zone was not read as UTC: calls and cold came out {got['calls']}, {got['cold']}")
+        except (ValueError, TypeError, AttributeError) as error:
+            problems.append(f"a call with a number that is no number, or a time without a zone, ended the report: {error!r}")
         for want in ("Bash", "lift.decider", "delivered again", "10:00", "506"):
             if want not in told:
                 problems.append(f"the anatomy does not say {want!r}")
