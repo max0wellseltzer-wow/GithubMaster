@@ -209,7 +209,10 @@ def selftest() -> int:
     missing = rows[3][1][0].startswith("ERROR") if len(rows) == 4 and rows[3][1] else False
     ok = alone == [0, 0, 0] and rows[:3] == want and missing
     grace = (early_no_checks(["no checks"], 60) and not early_no_checks(["no checks"], NO_CHECKS_GRACE + 1)
-             and not early_no_checks(["checks failure=1"], 60))
+             and not early_no_checks(["checks failure=1"], 60)
+             and step([], 0) == "merge" and step(["no checks"], 60) == "wait"
+             and step(["no checks"], NO_CHECKS_GRACE + 1) == "stop" and step(["checks failure=1"], 60) == "stop"
+             and clock("a", 0, "a", 2000) == (0, "a") and clock("a", 0, "b", 2000) == (2000, "b"))
     ok = ok and grace
     print("QUEUE_STATUS SELFTEST " + ("PASS" if ok else f"FAIL alone={alone} rows={rows} grace={grace}"))
     return 0 if ok else 1
@@ -256,18 +259,35 @@ def early_no_checks(reasons: list[str], waited: float) -> bool:
     return "no checks" in reasons and waited < NO_CHECKS_GRACE
 
 
+def clock(head: str | None, seen: float, sha: str, now: float) -> tuple[float, str]:
+    """The grace counts from when the loop first saw this head sha, not from the loop's start."""
+    return (seen, head) if sha == head else (now, sha)
+
+
+def step(reasons: list[str], waited: float) -> str:
+    """merge / wait / stop for one look at a PR; waited = seconds since the loop first saw this head sha.
+    A repo with no CI at all also waits the 15 min before the stop (cheap; GithubMaster runs CI)."""
+    if not reasons:
+        return "merge"
+    if early_no_checks(reasons, waited):
+        return "wait"
+    return "stop" if any(word in r for r in reasons for word in STOP) else "wait"
+
+
 def merge_one(a, n: int) -> int:
     """Wait for PR n to be READY, then merge it. 0 merged (or already merged), 2 stopped."""
-    first_seen = time.time()
+    first_seen, head = time.monotonic(), None
     while True:
         pr = gh(f"repos/{a.repo}/pulls/{n}")
+        first_seen, head = clock(head, first_seen, pr["head"]["sha"], time.monotonic())
         if pr["state"] != "open":
             print(f"#{n} already {'merged' if pr.get('merged_at') else 'CLOSED: skipped'}", flush=True)
             return 0
         reasons = blockers(a.repo, pr, a.base, a.not_after, a.forbid)
         stamp = datetime.now(timezone.utc).strftime("%H:%M:%S")
         print(f"{stamp} #{n} {'READY' if not reasons else 'WAIT ' + '; '.join(reasons)}", flush=True)
-        if not reasons:
+        what = step(reasons, time.monotonic() - first_seen)
+        if what == "merge":
             sha = pr["head"]["sha"]
             res = json.loads(run("gh", "api", "-X", "PUT", f"repos/{a.repo}/pulls/{n}/merge",
                                  "-f", "merge_method=merge", "-f", f"sha={sha}").stdout)
@@ -277,10 +297,7 @@ def merge_one(a, n: int) -> int:
             kind = act[0]["activity_type"] if act else "none"
             print(f"{a.base}: {kind} {act[0]['after'][:8] if act else ''}", flush=True)
             return 0 if res.get("merged") and kind == "pr_merge" else 2
-        if early_no_checks(reasons, time.time() - first_seen):
-            time.sleep(a.every)                 # 2026-12-04: a loop started right after a push saw "no checks" and
-            continue                            # stopped; GitHub had not registered the runs yet
-        if any(word in r for r in reasons for word in STOP):
+        if what == "stop":                      # 2026-12-04: a loop started right after a push saw "no checks"
             print(f"STOP at #{n}: a person must fix it", flush=True)
             return 2
         time.sleep(a.every)
