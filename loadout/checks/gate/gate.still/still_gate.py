@@ -73,13 +73,13 @@ def install_into(g) -> None:
     base_run, base_sent_back = g.run, g.sent_back
     seen = {}
 
-    def run(command: str):
+    def run_marked(command: str):
         ok, tail = base_run(command)
         if not ok and "mark" not in seen:
             seen["mark"], seen["command"], seen["tail"] = fingerprint(g, command, tail), command, tail
         return ok, tail
 
-    def sent_back(event: dict) -> int:
+    def sent_back_unless_same(event: dict) -> int:
         if same_as_last(g, event, seen.get("mark", "")):
             print(json.dumps({"continue": False, "stopReason":
                   f"GATE STILL: `{seen['command']}` fails exactly as it did when the session was last sent back, and "
@@ -88,7 +88,7 @@ def install_into(g) -> None:
             raise SystemExit(0)
         return base_sent_back(event)
 
-    g.run, g.sent_back = run, sent_back
+    g.run, g.sent_back = run_marked, sent_back_unless_same
 
 
 def main() -> int:
