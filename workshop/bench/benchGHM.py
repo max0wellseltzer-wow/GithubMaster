@@ -74,6 +74,7 @@ SHARED = {".claude/settings.json", "config/allowed-new.txt", ".gitignore", ".mcp
           ".obsidian/core-plugins.json", "VAULT.md"}
 SKIP_DIRS = {".git", "graphify-out", "__pycache__"}
 SELFTEST_TIMEOUT = 900     # seconds one piece's --selftest may take (2026-12-01: ghmGHM's waited for ever on a console)
+ALONE = {"stdin": subprocess.DEVNULL, "timeout": SELFTEST_TIMEOUT}   # a selftest run by the bench: nobody answers, it ends
 KINDS = ("guards", "checks", "kits")      # every kind of piece that has an install.py
 INCIDENTS = Path(__file__).resolve().parent / "incidents.txt"
 
@@ -578,15 +579,17 @@ def selftests_in() -> list[tuple[str, bool]]:
                                       # a session's project dir would aim a selftest's hooks at the real repo
                                       env={k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"})
             except subprocess.TimeoutExpired as late:
-                said = (late.stdout or b"").decode("utf-8", "replace") if isinstance(late.stdout, bytes) else (late.stdout or "")
-                done = subprocess.CompletedProcess(late.cmd, 124, said, f"\nstill running after {SELFTEST_TIMEOUT} seconds: stopped")
+                said = [(text or b"").decode("utf-8", "replace") if isinstance(text, bytes) else (text or "")
+                        for text in (late.stdout, late.stderr)]
+                done = subprocess.CompletedProcess(late.cmd, 124, said[0],
+                                                   said[1] + f"\nstill running after {SELFTEST_TIMEOUT} seconds: stopped")
             out.append((name, done.returncode == 0))
             if done.returncode:                 # why, on stderr: a CI log otherwise shows only FAILED and the name
                 print(f"--- {name} (exit {done.returncode}) ---\n"
                       + "\n".join((done.stdout + done.stderr).strip().splitlines()[-25:]), file=sys.stderr, flush=True)
     # the names freeze at commit time: staged renames/deletes under loadout/, workshop/, .claude/ must be in config/renames.txt
     out.append(("names freeze (staged)", subprocess.run([sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--names-staged"],
-                                                       cwd=G.parent).returncode == 0))
+                                                       cwd=G.parent, **ALONE).returncode == 0))
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
     out.append(("bench --exam base", base_selftest()))
@@ -607,14 +610,14 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench --exam: a copy has no remote", remotes_selftest()))
     here = Path(__file__).resolve().parent
     out.append(("bench next (nextGHM)", subprocess.run([sys.executable, "-B", str(here / "nextGHM.py"), "--selftest"],
-                                                     capture_output=True).returncode == 0))
+                                                     capture_output=True, **ALONE).returncode == 0))
     out.append(("bench series (seriesGHM)", subprocess.run([sys.executable, "-B", str(here / "seriesGHM.py"), "--selftest"],
-                                                         capture_output=True).returncode == 0))
+                                                         capture_output=True, **ALONE).returncode == 0))
     out.append(("bench trim (trimGHM)", subprocess.run([sys.executable, "-B", str(here / "trimGHM.py"), "--selftest"],
-                                                     capture_output=True).returncode == 0))
+                                                     capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup constitution", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                         "import checkupGHM; sys.exit(not checkupGHM.constitution_selftest())", str(here)],
-                                                       capture_output=True).returncode == 0))
+                                                       capture_output=True, **ALONE).returncode == 0))
     return out
 
 
