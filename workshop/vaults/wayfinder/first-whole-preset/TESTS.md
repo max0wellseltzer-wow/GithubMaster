@@ -62,6 +62,7 @@ index: rounds grades machines
 2026-11-24|hidden_test_wide.py, hidden_test_rent_csv.py|7 fixes: only the named check runs, rent order, uneven run counts, seed refusals, Windows cleanup and sort order, selftests|a review found false passes and Windows traps (commit dc3a97c)
 2026-11-24|wide-exam.toml, wide-resume-exam.toml (the ask)|a name with a `+` is a piece of its own|the contest's preset race-map made `graphify.base+map` ambiguous; a fair reading was graded WRONG (commit 114e610)
 
+[compact-exam] rounds 3-7, sonnet, 5 runs an arm, 1 compaction a run, all 20/20 RIGHT: cx-plain median 2.111 (2.104-2.119), cx-keep 2.128 (2.111-2.154) = TIE with plain, cx-memory 2.178 (2.169-2.186) = costs more than plain in every run, no saving; cx-ceiling round 3 void (cache.handoff hold, 20 turns graded WRONG), ceiling without it 2.327 (2.317-2.376, 4 runs); graded 2026-12-04, see speed-waves.md row 42
 ### [machines] what differs
 cloud (Linux container): rtk and graphify installed by the environment's setup script; no user settings, no plugins; a session's copy is gone at its end
 PC (Windows, C:/GithubMaster): Max's user settings and plugins; the long tasks (C:/Autotrade.3) run only here
