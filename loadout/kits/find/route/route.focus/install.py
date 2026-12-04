@@ -57,6 +57,7 @@ def selftest() -> int:
         found = [h["command"] for group in hooks.get(event, []) for h in group.get("hooks", [])]
         bad += [f"{event} holds {found}, wanted its one line {LINE!r}"] * (found != [LINE])
     bad += [f"hooks for other events were wired: {sorted(hooks)}"] * (sorted(hooks) != sorted(HOOKS))
+    bad += [f"hooks holds the keys {sorted(hooks)}, wanted exactly ['UserPromptSubmit'] (SubagentStart carries no prompt)"] * (sorted(hooks) != ["UserPromptSubmit"])   # written out, not read from HOOKS
 
     other = Path(tempfile.mkdtemp())                     # beside another piece's hook: both stay, in order, and a tuned limit stays
     (other / ".claude").mkdir()

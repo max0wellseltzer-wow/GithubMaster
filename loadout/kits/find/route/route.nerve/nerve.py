@@ -225,7 +225,7 @@ def compile_table(top: Path, dest: Path = HERE) -> bool:
     path, text = dest / TAB, table_text(top)
     try:
         if text is None:
-            TABLE_SAID[0] = unfit(top) or unsure(top) or "its reflexes.json has a row whose fate hangs on more than that file's bytes"
+            TABLE_SAID[0] = unfit(top) or unsure(top) or NO_TABLE
             path.unlink(missing_ok=True)
             return False
         data = text.encode("utf-8")        # compared as bytes, and no more of the old file read than the new one holds:
@@ -244,6 +244,7 @@ def compile_table(top: Path, dest: Path = HERE) -> bool:
     return True
 
 
+NO_TABLE = "its reflexes.json has a row whose fate hangs on more than that file's bytes"
 TABLE_SAID = [""]                  # why the last compile_table() gave False
 BUILD_SAID = [""]                  # why the last build() gave None: a failed build must not look like "no rustc here"
 
@@ -624,6 +625,15 @@ def _differential(base: Path, count: int, note: list) -> list:
     step("too big: a phrase", "status")
     step("a good table again", "fix the parser", kind(lambda path: path.write_text(json.dumps(table), encoding="utf-8")))
     step("a good table again: a phrase", "ping")
+    exact = json.dumps(table)                             # the bound by its number: 65,536 bytes are read, 65,537 are not
+    step("a table of exactly 65,536 bytes", "fix the parser", kind(lambda path: path.write_text(exact + " " * (65_536 - len(exact)), encoding="utf-8")))
+    step("a table of exactly 65,536 bytes: compiled", "hello")
+    traced[len(events) - 1] = "silent"
+    step("a table of 65,537 bytes", "hello", kind(lambda path: path.write_text(exact + " " * (65_537 - len(exact)), encoding="utf-8")))
+    traced[len(events) - 1] = "defer:reflex-file-big"
+    step("a table of 65,537 bytes: a phrase", "status")
+    step("a good table after the bound", "fix the parser", kind(lambda path: path.write_text(json.dumps(table), encoding="utf-8")))
+    step("a good table after the bound: a phrase", "ping")
 
     # an edit of the same size with the file's time put back (cp -p, rsync -t do this)
     def same_size(tops):
@@ -783,6 +793,22 @@ def _differential(base: Path, count: int, note: list) -> list:
         step(f"core.worktree spelled as {label}: taken out", "fix the parser", unspelled)      # cannot read the config, Python took the table away)
         step(f"core.worktree spelled as {label}: taken out, again", "hello")
         traced[len(events) - 1] = "silent"
+
+    def padded(size):                                     # MAX_GIT_CONFIG by its number: 65,536 bytes are read, 65,537 are not
+        def change(tops):
+            mend(tops)
+            for top in tops:
+                kept[top] = ("config", (top / ".git" / "config").read_bytes())
+                (top / ".git" / "config").write_bytes(kept[top][1] + b"#" * (size - len(kept[top][1])))
+        return change
+    step("a git config of exactly 65,536 bytes", "fix the parser", padded(65_536))
+    step("a git config of exactly 65,536 bytes: again", "hello")
+    traced[len(events) - 1] = "silent"
+    step("a git config of 65,537 bytes", "hello", padded(65_537))
+    traced[len(events) - 1] = "defer:git-config"
+    step("the git config as it was", "fix the parser", mend)
+    step("the git config as it was: again", "hello")
+    traced[len(events) - 1] = "silent"
 
     # Anything ELSE in the git config that changes what git answers. A config git cannot use makes every git call of
     # the Python hook fail: it then keeps its state in .claude/, not in the git folder, so a session already told of
@@ -1094,11 +1120,14 @@ def _grammar(base: Path, note: list) -> list:
     # --- the timestamp reader
     stamps = ["2026-12-04T05:00:00Z", "2026-12-04T05:00:00.123Z", "2026-12-04T05:00:00.123456Z", "2026-12-04T05:00:00+00:00",
               "2024-02-29T23:59:59Z", "1970-01-01T00:00:00Z", "9999-12-31T23:59:59.999999+00:00", "2000-02-29T12:00:00.500Z"]
+    days = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)      # each month's last day is read; the day after it is not
+    stamps += [f"2026-{month:02d}-{last:02d}T00:00:00Z" for month, last in enumerate(days, 1)] + ["2400-02-29T00:00:00Z"]
     floor = ask("T", [json.dumps(t).encode() for t in stamps])
     bad += [f"the native clock refused the usual timestamp {t!r}" for t, got in zip(stamps, floor) if got in ("-", "?")][:2]
     more = stamps + ["2023-02-29T00:00:00Z", "2026-13-01T00:00:00Z", "2026-12-04T24:00:00Z", "2026-12-04T05:00:60Z", "2026-12-04 05:00:00Z",
                      "2026-12-04T05:00:00", "2026-12-04T05:00:00.1Z", "2026-12-04T05:00:00+01:00", "2026-12-04T05:00:00-00:00", "20261204T050000Z",
                      "2026-12-04T05:00:00z", "0000-01-01T00:00:00Z", "1969-12-31T23:59:59Z", "2026-12-04T05:00:00.123+00:00Z"]
+    more += [f"{year}-{month:02d}-{day:02d}T00:00:00Z" for year in (2026, 2024, 2100) for month, last in enumerate(days, 1) for day in (last, last + 1, last + 2)]
     for seed in stamps:
         for _ in range(400):
             x = list(seed)
@@ -1145,6 +1174,24 @@ def _wiring(base: Path) -> list:
     w = _repo(base / "w")
     mod.install(w)
     mod.install(w)                                       # twice: nothing may be added twice
+    import importlib.util                                # the other way round: route.reflex over this piece is refused whole
+    spec = importlib.util.spec_from_file_location("route_reflex_install", Path(reflex.__file__).resolve().parent / "install.py")
+    other = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(other)
+    for label, line in (("this piece's line", None), ("a wrapper named lace-nerve-guard.sh", 'sh "$CLAUDE_PROJECT_DIR/tools/lace-nerve-guard.sh"')):
+        if line:
+            (w / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": line}]}]}}), encoding="utf-8")
+        held = (w / ".claude" / "settings.json").read_bytes()
+        try:
+            other.install(w)
+            heard = "installed"
+        except SystemExit as stop:
+            heard = str(stop)
+        same = (w / ".claude" / "settings.json").read_bytes() == held
+        bad += [f"route.reflex installed over {label}: {heard[:60]!r}, settings unchanged {same}"] * (
+            (heard.startswith("REFUSED") and "route.nerve" in heard and same) != (line is None))
+    (w / ".claude" / "settings.json").unlink()
+    mod.install(w)
     settings = json.loads((w / ".claude" / "settings.json").read_text(encoding="utf-8"))
     groups = settings.get("hooks", {}).get("UserPromptSubmit", [])
     bad += [f"wired {len(groups)} UserPromptSubmit groups, wanted 1 running the one line"] * (
@@ -1183,6 +1230,8 @@ def _wiring(base: Path) -> list:
         cuts = {"cut short after its table line": "".join(lines[:next(n for n, x in enumerate(lines) if x.startswith("table\t")) + 1]),
                 "cut in the middle of a phrase": tab[:tab.index("phrase\t") + 9], "without its last line": body,
                 "with a sum that is not its own": seal(body.replace("phrase\tstatus\n", "")).replace(body.replace("phrase\tstatus\n", ""), body),
+                "whole by its sum, with no table line": seal("".join(x for x in lines if not x.startswith("table\t"))),
+                "whole by its sum, with no marker line": seal("".join(x for x in lines if not x.startswith("marker\t"))),
                 "with a line after its last": tab + "phrase\tx\n", "that is no text": tab.encode("utf-8")[:40] + b"\xff\xfe" + tab.encode("utf-8")[40:]}
         asked = quiet.replace("fix the parser", "status")
         for label, text in cuts.items():
@@ -1196,6 +1245,17 @@ def _wiring(base: Path) -> list:
                              env={**env, "LACE_NERVE_TRACE": "1"}, timeout=120)
         bad += [f"a table whose top is not a plain path was not handed off as top-path: {odd.stderr.strip()[:60]!r}"] * (
             f"top\t{w}\n" not in tab or odd.stderr.strip().splitlines()[:1] != ["defer:top-path"])
+        for mark, name in (("\\", "a backslash"), ("\x00", "a NUL")):     # either one alone is enough: pathlib is asked
+            (hooks / TAB).write_text(seal(body.replace(f"top\t{w}\n", f"top\t{w}/a{mark}b\n")), encoding="utf-8", newline="\n")
+            odd = subprocess.run([str(built)], input=quiet.replace(json.dumps(str(w)), json.dumps(str(w) + f"/a{mark}b")), capture_output=True, text=True,
+                                 cwd=str(w), env={**env, "LACE_NERVE_TRACE": "1"}, timeout=120)
+            bad += [f"a table whose top holds {name} was not handed off: {odd.stderr.strip()[:60]!r}"] * (not odd.stderr.strip().startswith("defer:"))
+        for size, reads in ((1_048_576, True), (1_048_577, False)):      # MAX_TAB by its number, in a table written by hand
+            long = seal(body + "phrase\t" + "x" * (size - len(tab.encode("utf-8")) - 8) + "\n")
+            (hooks / TAB).write_text(long, encoding="utf-8", newline="\n")
+            got = run("1").stderr.strip().splitlines()[:1]
+            bad += [f"a table of {len(long.encode('utf-8')):,} bytes: traced {got}, wanted {'silent' if reads else 'defer:no-table'}"] * (
+                len(long.encode("utf-8")) != size or got != (["silent"] if reads else ["defer:no-table"]))
         (hooks / TAB).write_text(tab, encoding="utf-8", newline="\n")
         if hasattr(os, "symlink") and os.name == "posix":
             victim = base / "victim.txt"
@@ -1392,6 +1452,19 @@ def _wiring(base: Path) -> list:
     bad += [f"install built the program where git names no folder (every prompt would be handed off): {made}, said {said!r}"] * (
         made is not None or not said or (not unfit(bare) and "no folder of its own" not in said)      # (unfit speaks first where both do)
         or any(x.name.startswith("lace-nerve") for x in (bare / ".claude" / "hooks").iterdir()))
+    rows = _repo(base / "rows")                  # a table that can never be compiled: nothing built, and the line says why
+    (rows / ".claude").mkdir(exist_ok=True)
+    (rows / reflex.TABLE).write_text(json.dumps(reflex.DEFAULT + [{"say": ["files"], "run": ["ls", "-l"]}]), encoding="utf-8")
+    made = mod.install(rows)
+    said = sys.modules.get("nerve", sys.modules[__name__]).BUILD_SAID[0]
+    bad += [f"install built the program over a table with an ls row (no table can exist, every prompt handed off): {made}, said {said!r}"] * (
+        made is not None or (not unfit(rows) and said != NO_TABLE) or any(x.name.startswith("lace-nerve") for x in (rows / ".claude" / "hooks").iterdir()))
+    (rows / reflex.TABLE).write_text(json.dumps(reflex.DEFAULT), encoding="utf-8")
+    made = mod.install(rows)                     # the row taken out and installed again: built wherever a plain checkout is
+    plain_built = mod.install(_repo(base / "rows-plain"))
+    bad += [f"install after the ls row was taken out built {made}, and {plain_built} in a plain checkout: {sys.modules.get('nerve', sys.modules[__name__]).BUILD_SAID[0]!r}"] * (
+        (made is None) != (plain_built is None))
+    bad += ["install after the ls row was taken out built the program with no table"] * (made is not None and not (rows / ".claude" / "hooks" / TAB).is_file())
     config = sure / ".git" / "config"
     was = config.read_bytes()
     for label, change in (("core.worktree", lambda: kit.git(sure, "config", "core.worktree", str(sure / "inner"))),

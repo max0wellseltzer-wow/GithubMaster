@@ -109,7 +109,10 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    each of its 7,800 calls: 31 s for 1 MB). A pattern is a loop: one that can begin again at each character of a
    long run costs the square of it (a hook command of 40,000 characters held every installer for 27 s). Anchor it
    to the start of the run, or use a possessive repeat, and let the selftest time EVERY pattern of the module on
-   20,000 characters of one small piece repeated: a machine finds the slow one, a reader does not.
+   one small piece repeated: a machine finds the slow one, a reader does not. Before a pattern or a loop over text
+   is called done, time it ONCE on 1,000,000 characters: a square hides at 20,000 (one took 0.03 s there and 22.7 s
+   on 280,000). A case must not be able to hurt the machine when it FAILS: no read of a device that never ends, no
+   loop sized by the bound under test; a call that may never return is run in a child process with a time limit.
 5. Silence must be proven. Code that decides to do nothing instead of asking a slower, surer path may rely only on
    bytes it reads again each time; anything else it trusts (a stored verdict, a file's size or time) is a defect.
    A PLACE is trusted no more than a size: where a state file lives (the git folder) is found again each time, for it
@@ -182,7 +185,10 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    it is called done: that run, not an attack on one piece alone, found this and a card line that was only noise.
    (f) A rule that looks for a word looks for it where the thing it guards against can stand, by the grammar of
    whoever reads it (the word worktree anywhere in a git config switched the native layer off for every checkout
-   whose remote url or branch name held it; git reads a KEY of that name, and the key's grammar is the rule).`
+   whose remote url or branch name held it; git reads a KEY of that name, and the key's grammar is the rule).
+   (g) Checked here, checked there: a check is run where the change will LAND before it is called green. The
+   duplicate-name check reads the repo's graph where one exists; the main checkout has one and a worktree has
+   none, so a helper inside a selftest that shared a name passed the commit and stopped the merge.`
 
 const CENSUS = {
   type: 'object',

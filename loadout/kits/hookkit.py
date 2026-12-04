@@ -62,12 +62,16 @@ def nested(value, text="", most: int = MAX_NEST) -> bool:
 
 
 def event() -> dict:
-    """The event on stdin as a dict; {} when it is not JSON, not an object, nested deeper than MAX_NEST, or bytes the
-    machine's setting cannot decode. Read whole: the cost is linear (42 MB of prompt: 3.2 s here, 1.3 s natively),
-    and there is no bound on purpose. A hook that stops reading leaves the rest in the pipe, and what the harness
-    does with a hook that closed its stdin early is not written down anywhere this was checked (2026-12-04)."""
+    """The event on stdin as a dict; {} when there is no stdin, or it is not JSON, not an object, nested deeper than
+    MAX_NEST, or not UTF-8. The BYTES are read and decoded as UTF-8, as the native twin does: the machine's own
+    setting turned a prompt's accents into other letters on Windows and let stray bytes through where the locale is
+    C. Read whole: the cost is linear (42 MB of prompt: 3.2 s here, 1.3 s natively), and there is no bound on
+    purpose. A hook that stops reading leaves the rest in the pipe, and what the harness does with a hook that
+    closed its stdin early is not written down anywhere this was checked (2026-12-04)."""
     try:
-        text = sys.stdin.read() or "{}"
+        source = getattr(sys.stdin, "buffer", sys.stdin)        # a selftest's StringIO has no bytes under it
+        data = source.read() if source is not None else ""
+        text = (data.decode("utf-8") if isinstance(data, bytes) else data) or "{}"
         got = json.loads(text)
     except (ValueError, OSError, RecursionError):
         return {}
@@ -372,15 +376,41 @@ _SPLIT = re.compile(r"\|\||&&|[;|\n]")
 _NOWHERE = {"/dev/null", "NUL", "nul", "/dev/stdout", "/dev/stderr"}
 _TAKES_LAST = {"cp", "mv", "install", "ln", "rsync"}
 _ALL_PLAIN = {"touch", "tee"}
-_PY_WRITE = re.compile(r"\.write_(?:text|bytes)\(|\bopen\([^)]*,\s*['\"][wax]")
+_PY_WRITES, _PY_OPEN, _PY_MODE = re.compile(r"\.write_(?:text|bytes)\("), re.compile(r"\bopen\("), re.compile(r",\s*['\"][wax]")
+
+
+def py_writes(code: str) -> bool:
+    """True when a Python one-liner writes a file: `.write_text(` or `.write_bytes(`, or an `open(` with a mode that
+    starts w, a or x before its first `)`. One pass. It was one pattern, `open\\([^)]*,\\s*['"][wax]`, which began again
+    from every `open(` that had no `)` after it: 280,000 characters of `open(x,` held every hook that reads a
+    transcript for 22 s (attack round 9). Now each stretch from an `open(` to the next `)` is searched once: an
+    `open(` inside a stretch already searched without a find can add nothing (its stretch ends at the same `)`)."""
+    if _PY_WRITES.search(code):
+        return True
+    done = close = 0
+    for found in _PY_OPEN.finditer(code):
+        start = found.end()
+        if start < done:
+            continue
+        if close != -1 and close < start:
+            close = code.find(")", start)
+        done = len(code) if close == -1 else close
+        if _PY_MODE.search(code, start, done):
+            return True
+    return False
 
 
 def transcript(ev: dict) -> list:
     """The transcript's rows (dicts). [] when the event names no file or the file is not there: with
-    --no-session-persistence Claude Code hands hooks a transcript_path where no file exists (probe, 2026-11-30)."""
+    --no-session-persistence Claude Code hands hooks a transcript_path where no file exists (probe, 2026-11-30).
+    Also [] when the path is not a plain file (a pipe nobody writes to never returns, a device never runs out) or
+    the file will not fit in memory. A transcript has no size bound here: one of this project's own is 100 MB, and a hook that asks reads it."""
     try:
-        text = Path(str(ev.get("transcript_path") or "")).read_text(encoding="utf-8", errors="replace")
-    except OSError:
+        path = Path(str(ev.get("transcript_path") or ""))
+        if not path.is_file():
+            return []
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except (OSError, ValueError, MemoryError):
         return []
     rows = []
     for line in text.splitlines():
@@ -404,24 +434,30 @@ def tool_uses(rows: list):
 
 
 def heredocs(command: str) -> tuple:
-    """(the command with every heredoc body taken out, the bodies)."""
-    text, bodies, position = command, [], 0
+    """(the command with every heredoc body taken out, the bodies). The operator and its word are taken out too, the
+    rest of its line is kept, the body runs to the first line that is the word alone (to the end where there is
+    none), and the search goes on after that line. One pass over the command: it used to build the whole text again
+    for each heredoc, so 20,000 of them (160,000 characters) in one transcript row held every hook that reads the
+    transcript for 13 s (attack round 9)."""
+    kept, bodies, at, size = [], [], 0, len(command)
     while True:
-        found = _HEREDOC.search(text, position)
+        found = _HEREDOC.search(command, at)
         if not found:
-            return text, bodies
-        head, rest = text[:found.start()], text[found.end():].split("\n")
-        first, rest = rest[0], rest[1:]
-        for index, line in enumerate(rest):
-            if line.strip() == found.group(1):
-                bodies.append("\n".join(rest[:index]))
-                rest = rest[index + 1:]
+            kept.append(command[at:])
+            return "".join(kept), bodies
+        line_end = command.find("\n", found.end())
+        kept.append(command[at:found.start()] + command[found.end():size if line_end == -1 else line_end] + "\n")
+        begin = at = size if line_end == -1 else line_end + 1
+        while at < size:                                  # line by line, each read once
+            line_end = command.find("\n", at)
+            stop = size if line_end == -1 else line_end
+            if command[at:stop].strip() == found.group(1):
+                bodies.append(command[begin:max(begin, at - 1)])
+                at = min(size, stop + 1)
                 break
+            at = min(size, stop + 1) if line_end != -1 else size
         else:
-            bodies.append("\n".join(rest))
-            rest = []
-        text = head + first + "\n" + "\n".join(rest)
-        position = len(head) + len(first)
+            bodies.append(command[begin:])
 
 
 def shell_writes(command: str) -> list:
@@ -453,7 +489,7 @@ def shell_writes(command: str) -> list:
             found.extend(plain[1:])
         elif name == "perl" and any(w.startswith("-") and "i" in w for w in words[1:]):
             found.extend(plain[1:])
-        elif re.fullmatch(r"python[\d.]*", name) and _PY_WRITE.search(segment):
+        elif re.fullmatch(r"python[\d.]*", name) and py_writes(segment):
             found.append("(python)")
     return found
 
@@ -569,6 +605,73 @@ def _person_cases() -> list:
     took = time.monotonic() - began
     bad += [f"from_person took {took:.1f} s on four prompts of up to 1.3 MB: its cost is not in step with the text"] * (took > 5)
     bad += [f"the four heavy prompts left {sizes}, not [240000, 0, 0, 149997]"] * (sizes != [240_000, 0, 0, 149_997])
+    return bad
+
+
+def _shell_cases() -> list:
+    """heredocs, py_writes and shell_writes: what they give, and that their cost is in step with the command (a
+    transcript row can hold a command of any size, and every hook that reads the transcript reads it)."""
+    import time
+    bad = []
+    for command, want in (("cat <<EOF > a.txt\nbody 1\nbody 2\nEOF\necho done > b.txt\n", ("cat  > a.txt\necho done > b.txt\n", ["body 1\nbody 2"])),
+                          ("cat <<-'A'\n\tx\n  A  \ny", ("cat \ny", ["\tx"])), ("a <<A\nA\nb", ("a \nb", [""])), ("a <<A", ("a \n", [""])),
+                          ("a <<A\nnever closed\nmore", ("a \n", ["never closed\nmore"])), ("a <<A b <<B\n1\nA\n2\nB\n", ("a  b <<B\n2\nB\n", ["1"])),
+                          ("x <<A\n1\nA\ny <<B\n2\nB\nz", ("x \ny \nz", ["1", "2"])), ("no heredoc here < a", ("no heredoc here < a", [])),
+                          ("a <<\n\nA\nbody\nA\n", ("a \n", ["body"])), ("", ("", []))):
+        got = heredocs(command)
+        bad += [f"heredocs({command!r}) gave {got!r}, wanted {want!r}"] * (got != want)
+    for code, want in (("open('f', 'w')", True), ('open(f,"a")', True), ("open(f,\t'x')", True), ("open(f, 'r')", False), ("open(f)", False), ("open(f), 'w'", False),
+                       ("p.write_text(x)", True), ("p.write_bytes(x)", True), ("reopen(f, 'w')", False), ("open(a(b), 'w')", False), ("open(open(f, 'w'))", True),
+                       ("open(f\n, 'w')", True), ("open(", False), ("open(f, 'w", True), ("", False), ("open(a) + open(b, 'a')", True)):
+        bad += [f"py_writes({code!r}) is {py_writes(code)}, wanted {want}"] * (py_writes(code) is not want)
+    bad += [f"shell_writes of a heredoc, a redirect and a python one-liner gave {shell_writes(c)!r}"
+            for c in ("cat <<EOF > a.txt\nx > not-a-file\nEOF\npython -c \"open('f', 'w')\" && echo hi >> b.txt",) if shell_writes(c) != ["a.txt", "(python)", "b.txt"]]
+    heavy = (("20,000 heredocs", lambda: heredocs("<<A\nx\nA\n" * 20_000)), ("125,000 heredocs", lambda: heredocs("<<A\nx\nA\n" * 125_000)),
+             ("a heredoc never closed and 500,000 lines", lambda: heredocs("<<A\n" + "x\n" * 500_000)), ("500,000 times <<", lambda: heredocs("<<" * 500_000)),
+             ("40,000 times open(x,", lambda: py_writes("open(x," * 40_000)), ("200,000 times open(", lambda: py_writes("open(" * 200_000)),
+             ("open( and 500,000 commas", lambda: py_writes("open(" + ", " * 500_000)), ("shell_writes of 20,000 heredocs", lambda: shell_writes("<<A\nx\nA\n" * 20_000)),
+             ("shell_writes of python and 40,000 times open(x,", lambda: shell_writes("python " + "open(x," * 40_000)))
+    for label, run in heavy:                              # each is under 0.2 s when the cost is in step; the old code took 13 s to minutes
+        began = time.monotonic()
+        run()
+        took = time.monotonic() - began
+        bad += [f"{label} took {took:.1f} s: the cost is not in step with the command"] * (took > 5)
+    return bad
+
+
+def _event_cases(top: Path) -> list:
+    """event() as a hook meets it: bytes on a real stdin, whatever the machine's setting; and transcript() on a path
+    that is no plain file."""
+    bad = []
+    ask = [sys.executable, "-I", "-B", "-c", "import json, sys; sys.path.insert(0, sys.argv[1]); import hookkit; "
+           "print(json.dumps(hookkit.event()))", str(KITS)]
+    plain = dict(os.environ, LC_ALL="C", LANG="C")
+    for name, sent, want in (("a prompt with accents", '{"prompt": "caf\u00e9 \u65e5"}'.encode("utf-8"), {"prompt": "caf\u00e9 \u65e5"}),
+                             ("a byte that is not UTF-8", b'{"prompt": "a\xffb"}', {}), ("half a letter", b'{"prompt": "\xc3"}', {}),
+                             ("nothing", b"", {}), ("a list", b"[1]", {}), ("plain", b'{"a": 1}', {"a": 1})):
+        for label, env in (("this machine's setting", None), ("LC_ALL=C", plain)):
+            done = subprocess.run(ask, input=sent, capture_output=True, env=env)
+            got = done.stdout.decode("ascii", "replace").strip()
+            bad += [f"event(), {name}, {label}: printed {got[:60]!r} {done.stderr[-80:]!r}, wanted {json.dumps(want)!r}"] * (got != json.dumps(want))
+    if os.name == "posix":
+        done = subprocess.run(ask, capture_output=True, preexec_fn=lambda: os.close(0))
+        bad += [f"event() with stdin closed: {done.stdout[:40]!r} {done.stderr[-80:]!r}, wanted {{}}"] * (done.stdout.strip() != b"{}")
+    for name, path in (("a folder", top), ("no file", top / "none.jsonl"), ("an empty name", "")):
+        bad += [f"transcript() of {name} gave rows"] * (transcript({"transcript_path": str(path)}) != [])
+    if hasattr(os, "mkfifo"):                # in a child with a time limit: reading a pipe nobody writes to never returns
+        os.mkfifo(top / "pipe.jsonl")        # (a device that never ends is not tried: a failing case would fill the memory)
+        try:
+            done = subprocess.run(ask[:4] + ["import sys; sys.path.insert(0, sys.argv[1]); import hookkit; "
+                                             "print(hookkit.transcript({'transcript_path': sys.argv[2]}))", str(KITS), str(top / "pipe.jsonl")],
+                                  capture_output=True, timeout=20).stdout.strip()
+        except subprocess.TimeoutExpired:
+            done = b"no answer in 20 s"
+        bad += [f"transcript() of a pipe nobody writes to: {done!r}, wanted []"] * (done != b"[]")
+        (top / "pipe.jsonl").unlink()
+    (top / "rows.jsonl").write_bytes(b'{"a": 1}\nnot json\n[2]\n{"b": "\xff"}\n')
+    bad += ["transcript() of a plain file lost a row or kept a line that is no object"] * (
+        [sorted(row) for row in transcript({"transcript_path": str(top / "rows.jsonl")})] != [["a"], ["b"]])
+    (top / "rows.jsonl").unlink()
     return bad
 
 
@@ -807,7 +910,7 @@ def selftest() -> int:
         {"type": "tool_use", "name": "Bash", "input": {"command": "ls"}}]}}) + "\nnot json\n", encoding="utf-8")
     got = list(tool_uses(transcript({"transcript_path": str(top / "t.jsonl")})))
     bad += [f"tool_uses read {got}"] * (got != [(0, "Bash", {"command": "ls"})])
-    bad += _person_cases() + _state_cases(top)
+    bad += _person_cases() + _shell_cases() + _event_cases(top) + _state_cases(top)
     return report("HOOKKIT", bad)
 
 

@@ -320,6 +320,15 @@ def runs_where_it_lives(group: dict) -> bool:
     return bool(commands) and all('"$CLAUDE_PROJECT_DIR/' in c and "/.claude/hooks/" not in c for c in commands)
 
 
+def kept(old: dict, group: dict, hook: dict) -> bool:
+    """Whether the group `old` already holds `hook` as the group `group` would add it: the same command, letter for
+    letter, under the same matcher, a missing matcher and "" being the same. A group that holds it beside other
+    hooks is not added again, or the hook runs twice on every event. An OLD spelling of the line (other flags,
+    another folder) beside other hooks is not this: the new line is still added, so the hook that is wired works."""
+    return (old.get("matcher") or "") == (group.get("matcher") or "") and \
+        any(had.get("command") == hook.get("command") for had in old.get("hooks", []))
+
+
 def forms(rules: list) -> list:
     """Claude Code matches a rule against the command as typed. So each `Bash(...)` rule is written for both
     shells, and each git rule also as `git -C <folder> ...`. Any other rule is returned as it is."""
@@ -347,6 +356,8 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: 
             for hook in group.get("hooks", []):          # Max, 2026-11-17: three times the time a hook is allowed
                 hook.setdefault("timeout", limit(event, hook))
             same = [i for i, old in enumerate(have) if script(old) == script(group)]
+            if not same and all(any(kept(old, group, hook) for old in have) for hook in group.get("hooks", [])):
+                continue                                      # each hook is wired in a group of its own kind: left as it stands
             if same and runs_where_it_lives(have[same[0]]) and not runs_where_it_lives(group):
                 continue                                      # it already runs where it lives: no copy beside it
             if same:
@@ -1176,6 +1187,17 @@ def selftest() -> int:
             if not said(lambda: save(repo / ".claude" / "settings.json", {"x": "a" * 5000})).startswith("REFUSED") or \
                     (repo / ".claude" / "settings.json").read_text(encoding="utf-8") != '{"x": "' + "a" * 64 + '"}':
                 problems.append("save() wrote more than the reader's bound, or changed the file it refused to write")
+            # At a bound of 4,096 the read-time room rule is for files over 32 bytes (MAX_TEXT // 128). This one is 331 bytes
+            # tight (a list 62 deep: 63 levels of 64) and 21,097 written with an indent, over 3,840 (MAX_TEXT - MAX_TEXT // 16):
+            # refused before the hook file is copied, or an install is half done.
+            grown = '{"a":' + "[" * 62 + "0," * 100 + "0" + "]" * 62 + "}"
+            (repo / ".claude" / "settings.json").write_text(grown, encoding="utf-8")
+            (repo / ".claude" / "hooks" / "hookkit.py").unlink(missing_ok=True)
+            heard = said(lambda: kit(kits, repo, "hookkit.py", {"Stop": ""}))
+            left = sorted(p.relative_to(repo).as_posix() for p in repo.rglob("*") if p.is_file())
+            if not heard.startswith("REFUSED") or "leaves no room to add" not in heard or left != [".claude/settings.json"] or \
+                    (repo / ".claude" / "settings.json").read_text(encoding="utf-8") != grown:
+                problems.append(f"a tight file that grows past the bound once indented was not refused whole before a write: {heard[:70]!r}, {left}")
         finally:
             globals()["MAX_TEXT"] = kept_bound
         globals()["MAX_TEXT"], kept_bound = 60, MAX_TEXT
@@ -1190,6 +1212,37 @@ def selftest() -> int:
             globals()["MAX_TEXT"] = kept_bound
         if not all(h.startswith("REFUSED") for h in heard) or layer(repo, "price") != {"x": "a" * 64}:
             problems.append(f"a settings file, .mcp.json or layer file over the bound was read: {[h[:40] for h in heard]}")
+        r9, _ = world("r9 mark", ".claude")
+        (r9 / ".claude" / "settings.json").write_bytes(b'\xef\xbb\xbf{"env":{"A":"1"}}')
+        if sound(r9) != {"env": {"A": "1"}} or env(r9, {"B": "2"}) != {"A": "1", "B": "2"}:
+            problems.append("a settings file saved with a byte order mark was not read")
+        r9, _ = world("r9 mark install", ".claude")
+        (r9 / ".claude" / "settings.json").write_bytes(b'\xef\xbb\xbf{"env":{"A":"1"}}')
+        kit(kits, r9, "hookkit.py", {"Stop": ""})
+        if merge(r9)["env"] != {"A": "1"} or len(sound(r9)["hooks"]["Stop"]) != 1:
+            problems.append("an install over a settings file with a byte order mark lost its env or did not wire the hook")
+        line = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/hookkit.py"'
+        echo = {"type": "command", "command": "echo hi"}
+        for name, mine in (("beside another hook", {"hooks": [{"type": "command", "command": line, "timeout": 7}, echo]}),
+                           ("under an empty matcher", {"matcher": "", "hooks": [{"type": "command", "command": line}]})):
+            r9, _ = world("r9 kept " + name, ".claude")
+            (r9 / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [mine]}}), encoding="utf-8")
+            for _ in range(2):
+                kit(kits, r9, "hookkit.py", {"Stop": ""})
+            if sound(r9)["hooks"]["Stop"] != [mine]:
+                problems.append(f"the kit's line {name} was added again, or its group was changed: {sound(r9)['hooks']['Stop']}")
+        r9, _ = world("r9 old spelling", ".claude")
+        (r9 / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [
+            {"hooks": [{"type": "command", "command": "python -B tools/hookkit.py"}, echo]}]}}), encoding="utf-8")
+        kit(kits, r9, "hookkit.py", {"Stop": ""})
+        if [h["command"] for g in sound(r9)["hooks"]["Stop"] for h in g["hooks"]] != ["python -B tools/hookkit.py", "echo hi", line]:
+            problems.append("an old spelling of the line beside another hook stopped the working line from being added")
+        r9, _ = world("r9 other matcher", ".claude")
+        edit = {"matcher": "Edit", "hooks": [{"type": "command", "command": line}]}
+        (r9 / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [edit]}}), encoding="utf-8")
+        kit(kits, r9, "hookkit.py", {"PreToolUse": "Bash"})
+        if [g.get("matcher") for g in sound(r9)["hooks"]["PreToolUse"]] != ["Edit", "Bash"]:
+            problems.append("a kit with matcher Bash was not added beside a group with matcher Edit holding the same script")
         (repo / ".claude" / "layers" / "deep.json").write_text('{"x": ' + "[" * (MAX_DEPTH + 2) + "]" * (MAX_DEPTH + 2) + "}", encoding="utf-8")
         if layer(repo, "deep") is not None:
             problems.append("a layer file nested deeper than the limit was read")
