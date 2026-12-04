@@ -368,8 +368,9 @@ House conventions (copy them from .claude/workflows/githubmaster.js and the refe
 - a header comment: what it does, the args, the most agents a run starts.${LESSONS}
 
 Beside it write its fixture, ${path.replace(/\.js$/, '.fixture.json')}: {"args": <example args>, "stubs": {<agent label
-prefix>: <canned result>}}, canned results only where the schema stubs ('stub', 0, false, first enum, one-item arrays)
-would stop the run early, so the dry run reaches EVERY phase. Then run \`python -B workshop/build/flowGHM.py check ${path}\`
+prefix>: <canned result>}, "returns": [<the result fields its reader acts on>]}, canned results only where the
+schema stubs ('stub', 0, false, first enum, one-item arrays) would stop the run early, so the dry run reaches EVERY
+phase; "returns" makes a later edit that drops one of those fields fail the check. Then run \`python -B workshop/build/flowGHM.py check ${path}\`
 (it uses the fixture). Fix every ERROR and every WARN you can, until it prints "dry run reached all N phases" and
 FLOW OK with no "chaos:" WARN (each agent is killed in turn; a dead agent must end in the script's own Error or be
 filtered, never a TypeError) and no prompt that points outside itself; at most 3 runs. Guard every pre-mortem

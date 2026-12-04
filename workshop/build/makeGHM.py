@@ -192,7 +192,7 @@ def make_flow(name: str, says: str, pattern: str = "fan-verify") -> int:
     path = ROOT / ".claude" / "workflows" / f"{name}.js"
     template, example, stubs, _ = PATTERNS[pattern]
     write_new(path, fill(template, name=name, says=says, date=today()))
-    write_new(path.with_name(f"{name}.fixture.json"), json.dumps({"args": example, "stubs": stubs}) + "\n")
+    write_new(path.with_name(f"{name}.fixture.json"), json.dumps({"args": example, "stubs": stubs, "returns": []}) + "\n")
     print(STEPS["flow"])
     return 0
 

@@ -3,7 +3,8 @@
     python -B workshop/build/flowGHM.py check <file.js|name> [--args '<json>'] [--stubs <file.json>]   lint, then a dry run
                      --stubs: canned results by agent label (longest label prefix wins), to steer the dry run
                      through every phase: {"survey": {"ok": true, "sha": "abc"}, "check:": {"items": []}}
-                     A saved workflow's <name>.fixture.json ({"args": ..., "stubs": ...}) is used when neither is given,
+                     A saved workflow's <name>.fixture.json ({"args": ..., "stubs": ..., "returns": [fields]}) is used
+                     when neither is given ("returns": the result fields a reader acts on; a missing one is an ERROR),
                      and --selftest makes every fixture reach all its phases: a regression test for orchestration.
     python -B workshop/build/flowGHM.py list                                       the saved workflows: name, phases, what for
     python -B workshop/build/flowGHM.py args "<ramble>|well:<n>" [--notes ".."] [--go] [--stop distill|scout] [--angles lean,..]
@@ -414,6 +415,18 @@ def estimate(got: dict | None) -> str | None:
     return f"  rough cost: {n} agent(s) x ~75-110k tokens = ~{k(n * 75)} to ~{k(n * 110)} (githubmaster's one measured run, 2026-12-02, applied as a rough band; recipe 'The cost model')"
 
 
+def returns(fixed: dict | None, got: dict | None) -> list[tuple[str, str]]:
+    """A fixture's "returns": the fields the person running the workflow acts on. A refactor that drops one (or a
+    path that returns early without it) fails here, for 0 tokens, instead of in the reader's hands after a run."""
+    want = (fixed or {}).get("returns")
+    if not want or not got or "calls" not in got:
+        return []
+    have = got.get("returned")
+    missed = [k for k in want if not isinstance(have, list) or k not in have]
+    return [("ERROR", f"the result lacks {', '.join(missed)} (the fixture's \"returns\"); it has {have}")] if missed else \
+        [("NOTE", f"the result has every field the fixture names ({len(want)})")]
+
+
 def coverage(text: str, got: dict | None) -> list[tuple[str, str]]:
     """A dry run that never reached some meta phases proved nothing about them: say which, so FLOW OK is not read as all."""
     if not got or "calls" not in got:
@@ -481,7 +494,7 @@ def check(path: str, args_json: str | None = None, stubs_path: str | None = None
             raise SystemExit(f"REFUSED: --stubs {stubs_path}: {bad}")
     found = lint(text)
     more, got = dry_run(text, args, stubs)
-    found += more + prompt_holes(got) + coverage(text, got) + chaos(text, args, stubs, got) + resume_probe(text, args, stubs) + scale(got)
+    found += more + prompt_holes(got) + returns(fixed, got) + coverage(text, got) + chaos(text, args, stubs, got) + resume_probe(text, args, stubs) + scale(got)
     for level, message in found:
         print(f"{level:5} {message}")
     for line in report(got):
@@ -566,6 +579,8 @@ def selftest() -> int:
         bad += ["the dry run faulted a good script: " + str(found)] * bool(found)
         bad += ["the dry run did not count 2 agents"] * (not got or len(got.get("calls", [])) != 2)
         bad += ["the dry run lost the return value"] * (not got or got.get("returned") != ["real"])
+        bad += ["returns() missed a field the fixture names"] * (not any(lv == "ERROR" for lv, _ in returns({"returns": ["real", "gone"]}, got)))
+        bad += ["returns() faulted a result that has its fields"] * any(lv == "ERROR" for lv, _ in returns({"returns": ["real"]}, got))
         broken = GOOD.replace("required: ['real']", "required: ['real', 'why']")
         bad += ["the dry run missed required outside properties"] * (
             not any("required" in m for _, m in dry_run(broken, None)[0]))
@@ -619,7 +634,7 @@ def selftest() -> int:
         if fixed and shutil.which("node"):
             found, got = dry_run(text, fixed.get("args"), fixed.get("stubs"))
             found += chaos(text, fixed.get("args"), fixed.get("stubs"), got)
-            bad += [f"{flow.name} with its fixture: {m}" for level, m in found + prompt_holes(got) + coverage(text, got)
+            bad += [f"{flow.name} with its fixture: {m}" for level, m in found + prompt_holes(got) + returns(fixed, got) + coverage(text, got)
                     if level != "NOTE"]
     bad += ["flows() does not find the designer by its meta name"] * (FLOWS.is_dir() and "githubmaster" not in flows())
     forge = _forge()
