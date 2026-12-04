@@ -69,6 +69,7 @@ def selftest() -> int:
         bad += [f"the style lost the rule: {must}"] * (must not in style)
     for never in ("no walkthroughs", "no unrequested", "Answer only what was asked"):
         bad += [f"the style says what Max's rule forbids: {never}"] * (never.lower() in style.lower())
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
     print("CAVEMAN.STYLE FAILED" if bad else "CAVEMAN.STYLE OK")
@@ -78,6 +79,4 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
-    if len(sys.argv) < 2:
-        sys.exit(__doc__)
-    print(f"caveman.style installed: {install(Path(sys.argv[1]))}")
+    print(f"caveman.style installed: {install(settings_merge.repo_arg(sys.argv[1:], __doc__))}")
