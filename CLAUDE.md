@@ -12,6 +12,9 @@ Big repo (~13k files). Do NOT read it whole. Find, then open.
 | `install/` | one-line installers |
 | `cloud-environment/` | versioned copies of cloud settings |
 | `config/` | Max's lists. Sessions cannot edit `checks.txt`, `twins-allowed.txt` |
+| `shared/` | `skill-maestro` (one shared skill) |
+| `.claude/` | this repo's own hooks, agents, settings |
+| `graphify-out/` | generated code graph. Do not edit. |
 | `CONSTITUTION.md` | 17 rules the repo holds true |
 
 ## Rules
