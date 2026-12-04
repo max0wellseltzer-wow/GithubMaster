@@ -1582,6 +1582,26 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     return 0 if proven else 1
 
 
+def reference_of(sheet: dict, q: dict) -> list[Path]:
+    """The patches that are a build question's reference solution, in the order they are applied; one that is not a
+    file is the one that is missing. A question's own `reference` (one path or a list, from the sheet's folder) names
+    the patches it is built on: a long task that starts with another task's work. Without it, reference/<id>.patch, or
+    what reference/same.txt maps the id to: an id, or patch paths from there (e7 shares read-task's rent-csv.patch).
+    `<sheet file>:<id>` in same.txt comes first, for the one sheet whose grade wants more than the shared work (e7's
+    trip also wants its planted file), and wins over the question's own `reference`. One rule for the two commands
+    that prove a grade (--refs and --keep): until 2026-12-04 --keep had its own, knew neither the reference/ folder nor
+    same.txt, and called read-exam.toml and race-exam.toml faulty for patches that were there."""
+    folder = Path(sheet["_dir"]).resolve() / "reference"
+    same = dict(re.split(r"\s*=\s*", line.strip(), maxsplit=1) for line in (folder / "same.txt").read_text(encoding="utf-8").splitlines()
+                if "=" in line and not line.startswith("#")) if (folder / "same.txt").is_file() else {}
+    own = f"{sheet.get('_name')}:{q['id']}"
+    alias = same.get(own) or same.get(q["id"], q["id"])
+    named = q.get("reference") if own not in same else None
+    return ([(Path(sheet["_dir"]) / name).resolve() for name in ([named] if isinstance(named, str) else named)]
+            if named else [(folder / (one if one.endswith(".patch") else f"{one}.patch")).resolve() for one in alias.split()])
+
+
+
 def refs(repo: Path, sheet: dict) -> list[str]:
     """Grades kept like code (ticket 19, card 003). For every `build` question of a sheet: the grade must FAIL on the
     files a session's copy would hold (the sheet's base commit where base.txt names one, else the repo as it stands,
@@ -1596,22 +1616,11 @@ def refs(repo: Path, sheet: dict) -> list[str]:
     proven for it), a grade the committed repo passes (it cannot fail), a grade the reference fails. No session,
     no tokens. A reference is a solution, not the only one: this proves the grade can pass and can fail, not that
     every right answer passes."""
-    faults, folder = [], Path(sheet["_dir"]).resolve() / "reference"
-    same = dict(re.split(r"\s*=\s*", line.strip(), maxsplit=1) for line in (folder / "same.txt").read_text(encoding="utf-8").splitlines()
-                if "=" in line and not line.startswith("#")) if (folder / "same.txt").is_file() else {}
+    faults = []
     for q in sheet.get("q") or []:
         if not q.get("build"):
             continue
-        # A question's own `reference` (one path or a list, from the sheet's folder) names the patches it is built on,
-        # as keep() reads them: a long task that starts with another task's work. Without it, reference/<id>.patch, or
-        # what same.txt maps the id to: an id, or patch paths from here (e7 shares read-task's rent-csv.patch).
-        # `<sheet file>:<id>` there comes first, for the one sheet whose grade wants more than the shared work (e7's
-        # trip also wants its planted file), and wins over the question's own `reference`.
-        own = f"{sheet.get('_name')}:{q['id']}"
-        alias = same.get(own) or same.get(q["id"], q["id"])
-        named = q.get("reference") if own not in same else None
-        patches = ([(Path(sheet["_dir"]) / name).resolve() for name in ([named] if isinstance(named, str) else named)]
-                   if named else [(folder / (one if one.endswith(".patch") else f"{one}.patch")).resolve() for one in alias.split()])
+        patches = reference_of(sheet, q)
         patch = next((p for p in patches if not p.is_file()), patches[-1])
         if not patch.is_file():
             faults.append(f"{q['id']}: no reference solution ({patch.name} is not in the sheet's reference/ folder)")
@@ -2861,8 +2870,8 @@ def exam_selftest() -> bool:
 
 
 def keep(repo: Path, sheet: dict) -> list[str]:
-    """Grades kept like code (ticket 19, card 86). A build question's reference solution is the patch
-    `<question id>.reference.patch` beside the sheet, so no copy a session works in holds it, and the sheet's text
+    """Grades kept like code (ticket 19, card 86). A build question's reference solution is what reference_of() finds
+    (or the older `<question id>.reference.patch` beside the sheet), so no copy a session works in holds it, and the sheet's text
     (and so its label, which rounds are pooled by) does not change when one is added. Each is graded twice by exam() with no session: untouched, where the
     grade must say WRONG, and with the patch applied, where it must say RIGHT. Anything else is a fault: the grade
     passes the repo as committed, or its one known right answer no longer applies or no longer passes (a preset
@@ -2873,8 +2882,8 @@ def keep(repo: Path, sheet: dict) -> list[str]:
     found = []
     for q in [q for q in sheet.get("q") or [] if q.get("build")]:
         # `reference` names another question's patch when the work is the same, so the patch is never copied (a twin)
-        named = q.get("reference") or f"{q['id']}.reference.patch"
-        patches = [(Path(sheet["_dir"]) / name).resolve() for name in ([named] if isinstance(named, str) else named)]
+        beside = (Path(sheet["_dir"]) / f"{q['id']}.reference.patch").resolve()       # the older place, still read
+        patches = [beside] if beside.is_file() and not q.get("reference") else reference_of(sheet, q)
         patch = next((p for p in patches if not p.is_file()), patches[0])
         if not patch.is_file():
             found.append(f"{q['id']}: no reference solution is kept beside the sheet ({patch.name})")
