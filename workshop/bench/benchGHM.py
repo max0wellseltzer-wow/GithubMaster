@@ -73,6 +73,7 @@ SHARED = {".claude/settings.json", "config/allowed-new.txt", ".gitignore", ".mcp
           "config/checks.txt", "config/do-not-edit.txt", "config/memory-types.txt",
           ".obsidian/core-plugins.json", "VAULT.md"}
 SKIP_DIRS = {".git", "graphify-out", "__pycache__"}
+SELFTEST_TIMEOUT = 900     # seconds one piece's --selftest may take (2026-12-01: ghmGHM's waited for ever on a console)
 KINDS = ("guards", "checks", "kits")      # every kind of piece that has an install.py
 INCIDENTS = Path(__file__).resolve().parent / "incidents.txt"
 
@@ -570,10 +571,15 @@ def selftests_in() -> list[tuple[str, bool]]:
     plugins = sorted((G.parent / "apps").glob("*/hooks/*.py"))
     for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]) + plugins:
         if "def selftest(" in path.read_text(encoding="utf-8", errors="replace"):
-            done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
-                                  encoding="utf-8", errors="replace",       # a session's project dir would aim a selftest's hooks at the real repo
-                                  env={k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"})
             name = (path.relative_to(G.parent) if path in plugins else path.relative_to(G)).as_posix()
+            try:                # no stdin and a limit: a selftest that waits on a question, or never ends, fails by name
+                done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
+                                      encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=SELFTEST_TIMEOUT,
+                                      # a session's project dir would aim a selftest's hooks at the real repo
+                                      env={k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"})
+            except subprocess.TimeoutExpired as late:
+                said = (late.stdout or b"").decode("utf-8", "replace") if isinstance(late.stdout, bytes) else (late.stdout or "")
+                done = subprocess.CompletedProcess(late.cmd, 124, said, f"\nstill running after {SELFTEST_TIMEOUT} seconds: stopped")
             out.append((name, done.returncode == 0))
             if done.returncode:                 # why, on stderr: a CI log otherwise shows only FAILED and the name
                 print(f"--- {name} (exit {done.returncode}) ---\n"

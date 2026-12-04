@@ -29,8 +29,9 @@ G = GM / "loadout"
 sys.path.insert(0, str(G))
 import applyGHM  # noqa: E402
 KINDS = ("starts", "guards", "checks", "kits")
+# not a skill's evals/: each holds a sample project a skill's test works on (its src/app.py), not GithubMaster's code
 CODE = [p for root in (G, GM / "workshop" / "bench", GM / "workshop" / "vaults") for p in sorted(root.rglob("*.py"))
-        if "skeleton" not in p.parts]
+        if "skeleton" not in p.parts and not ("evals" in p.parts and p.is_relative_to(G / "skills"))]
 def piece_dirs(kind: str) -> list[Path]:
     """A kind's piece folders: `<kind>/<thing>/<piece>`, or one group folder deeper (`kits/<group>/<thing>/<piece>`):
     a folder holding folders named for it (`deny/deny.base`) is a thing folder, and its pieces are those."""
@@ -336,7 +337,8 @@ def backup() -> list:
 # ---- The words. The checks above prove the pieces work; these prove what is written about them is still true.
 # What they read: every page a newcomer is sent to, and every docstring. Not the archive (history), not
 # practices (Max's words, quoted as said), not insight notes (other people's words), not the handoff vault
-# (what a session saw then), not a research run (it names pieces it proposes, which do not exist yet).
+# (what a session saw then), not a research run (it names pieces it proposes, which do not exist yet), not a skill's
+# evals/ (what a test run saw in its sample project: incidents.txt there is the project's file, not GithubMaster's).
 HERE = ("loadout", "workshop", ".githooks", "bench", "maps", "vaults", "presets", *KINDS, "stacks", "practices")
 ELSEWHERE = ("docs/", "src/", "tests/", "tools/", "config/", "memory/", "dash/", "data/", "scratch/", "graphify-out/",
              ".claude/", ".obsidian/", ".git/", "~", "http")       # a path in a workspace, or outside this PC's GithubMaster
@@ -347,7 +349,7 @@ def pages() -> dict:
     """Every text a reader is sent to, by its repo path: the markdown and stack files, and each code file's docstrings."""
     if not WORDS:
         roots = (G, GM / "workshop" / "bench", GM / "workshop" / "maps", GM / "workshop" / "vaults")
-        skip = {"archived", "insights", "demo", "practices", "perm handoffs", "research"}
+        skip = {"archived", "insights", "demo", "practices", "perm handoffs", "research", "evals"}
         docs = [GM / "README.md"] + sorted(p for root in roots for kind in ("*.md", "*.txt") for p in root.rglob(kind)
                                            if not skip & set(p.parts))
         WORDS.update({rel(p): p.read_text(encoding="utf-8", errors="replace") for p in docs if p.is_file()})

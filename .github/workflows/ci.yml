@@ -25,6 +25,7 @@ jobs:
   checks:
     name: checks (${{ matrix.os }}, python ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60     # ~4x the slowest job (14 min): a hang fails in an hour, not GitHub's 6
     strategy:
       fail-fast: false
       # Linux proves every Python; macOS and Windows prove the OS on one (2026-12-02, Max: CI used too many minutes).
@@ -67,6 +68,7 @@ jobs:
   native:
     name: native hooks (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60     # ~4x the slowest job (14 min): a hang fails in an hour, not GitHub's 6
     strategy:
       fail-fast: false
       matrix:
@@ -103,6 +105,7 @@ jobs:
   install:
     name: install (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60     # ~4x the slowest job (14 min): a hang fails in an hour, not GitHub's 6
     strategy:
       fail-fast: false
       matrix:
@@ -149,6 +152,7 @@ jobs:
   apps:
     name: apps (VS Code extension, dashboard)
     runs-on: ubuntu-latest
+    timeout-minutes: 60     # ~4x the slowest job (14 min): a hang fails in an hour, not GitHub's 6
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
