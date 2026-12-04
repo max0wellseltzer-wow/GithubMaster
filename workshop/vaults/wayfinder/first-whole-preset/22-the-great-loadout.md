@@ -376,7 +376,13 @@ Wave 9, second half (2026-12-04): eight more, chosen for what they make measurab
 
    It keeps the gate where the session fixes things (a fix changes the bytes, so it is sent back as before) and
    cuts the loop where it cannot. The first race of it was spoiled by item 6 (its rows: scratch/jobs/*.r3-still-dupename).
-   Whether it replaces gate.base is Max's question 2.
+   Max, 2026-12-04: "yes replace": GithubMaster's Stop hook runs gate.still in place; ship-guarded adds it.
+Max's rulings, 2026-12-04: GithubMaster's default preset is lean-chat ("yes change it to lean-chat"; applied, its
+.githooks pinned-python edits from this container left uncommitted); gate.still replaces the gate; for haiku "do
+what you recommend": compact.haiku (loadout/kits/compact/compact.haiku, in lean-chat): a UserPromptSubmit hook that
+stops a haiku session's message once when its last request was 90,000 tokens or more and says to /compact first;
+the same message sent again goes through. 38 ms on a real 147k haiku transcript (repowin.0): blocked, then let
+through. Not raced: what it saves is item 1's +313% when Max compacts; a job cannot type /compact for him.
 
 ## Open, next waves
 - w2 reverse-engineer: classify every catalogued skill's mechanism by reading (rule / check / format / script /

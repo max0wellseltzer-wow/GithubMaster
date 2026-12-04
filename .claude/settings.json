@@ -351,6 +351,15 @@
             "timeout": 3600
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/haiku_line.py\"",
+            "timeout": 90
+          }
+        ]
       }
     ]
   },
