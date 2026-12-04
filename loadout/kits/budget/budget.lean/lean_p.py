@@ -1,106 +1,57 @@
-"""One headless run with the whole lean stack: `claude -p` at about a fifth of its bare cost.
+"""lean_p: a shim. One headless run with budget.lean's stack, run by leanp (run.lean) as its stack "p4".
 
-    python lean_p.py "<prompt>" [any other claude -p arguments]      (prints claude's own output)
-    python lean_p.py "<task>" --edit [--check "<command>"] [...]   (a coding run: tools that edit; the hybrid below)
+    python lean_p.py "<prompt>" [--model M] [any other claude -p arguments]
+    python lean_p.py "<task>" --edit [--check "<command>"] [...]
     python lean_p.py --selftest
 
-The stack (ticket 22-cards, measured 2026-11-25, haiku, 5 v 5 a side, every answer right in both arms):
-a two-line system prompt in place of the default one, no skills, four built-in tools (Bash, Read, Grep, Glob),
-effort low, no thinking, and the lean rule appended. 7-question lookup task: median $0.00456 -> $0.00088 (-81%);
-a 7-turn session with a big read every turn: -77%. Under the three meter weightings (list, cache read 0.05, 5-minute
-writes) the short-task saving stays -79% to -81%. Not measured: hard coding tasks, where low effort and no thinking
-may cost right answers. For those use the settings piece (install.py) only, or pass --effort high after the prompt:
-a later flag wins.
---edit: tools Bash,Read,Edit,Grep,Glob (Write is not needed to change a file). Measured 2026-11-27 (ticket 23-hard,
-haiku, 5 v 5, a parser task with 71 hidden tests): bare $0.0245, these tools + lean rule -47%, + effort low -56%,
-+ no thinking as well -56%; every run of every arm passed all 71 (bare too, so the task had no headroom).
---check "<command>": the hybrid. The cheap run goes first; then the command runs in this folder; only if it exits
-non-zero is the same session resumed once at effort high with thinking on, told the command's last lines. Cost: the
-cheap run, plus the dear one only when the cheap one failed a check the session could have run itself.
+Kept so every command that called it still works, and so LEAN (the lean rule, which budget.lean writes to
+.claude/rules/lean.md and blessGHM reads) has its old import path. One runner since 2026-12-04 (agreed with session 4,
+2026-11-28): flags, the --check hybrid and the cost line are leanp's. What changed for a caller: the answer is printed
+as text with leanp's cost line, and MCP servers are off (leanp passes --strict-mcp-config).
+The stack (ticket 22-cards, 2026-11-25, haiku, 5 v 5, every answer right in both arms): its own two-line system
+prompt, the lean rule appended, no skills or slash commands, four tools (Bash, Read, Grep, Glob), effort low, no
+thinking. 7-question lookup: -81%; a 7-turn session with a big read every turn: -77%; in wave 7's 5-task bench -57%
+16/16. --edit (ticket 23-hard, 2026-11-27, a parser task with 71 hidden tests): -56%, 71/71 in every arm. --check:
+the cheap run, then the command; only if it fails, the same session once more at effort high with thinking on.
 """
-import os
-import subprocess
 import sys
+from pathlib import Path
 
-SYSTEM = "You are a coding agent in a shell. Use the tools to check facts; never guess. Reply only with what was asked."
-LEAN = ("Work lean: batch independent commands into one Bash call; answer with grep/wc/find pipelines, never read a "
-        "whole file when a grep answers; no explanations, only the answer lines asked for.")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "run" / "run.lean"))
+import leanp  # noqa: E402
 
-
-def command(prompt: str, more: list) -> list:
-    return ["claude", "-p", prompt, "--system-prompt", SYSTEM, "--append-system-prompt", LEAN,
-            "--disable-slash-commands", "--tools", "Bash,Read,Grep,Glob", "--effort", "low", *more]
-
-
-EDIT_TOOLS = "Bash,Read,Edit,Grep,Glob"
-
-
-def env(thinking: bool = False) -> dict:
-    e = {**os.environ, "CLAUDE_CODE_DISABLE_THINKING": "1"}
-    if thinking:
-        e.pop("CLAUDE_CODE_DISABLE_THINKING")
-    return e
+SYSTEM, LEAN = leanp.P4_SYSTEM, leanp.LEAN
 
 
 def parse(argv: list) -> tuple:
-    """(prompt, more flags, check command or None): --edit becomes the edit tool set, --check is taken out."""
-    prompt, rest, check = argv[0], [], None
+    """(prompt, model, tools, check, the caller's other flags)."""
+    prompt, model, tools, check, rest = argv[0], "haiku", "read", None, []
     it = iter(argv[1:])
     for a in it:
         if a == "--edit":
-            rest += ["--tools", EDIT_TOOLS, "--allowedTools", EDIT_TOOLS]   # headless asks nobody: allow, or edits are refused
+            tools = "edit"
         elif a == "--check":
             check = next(it)
+        elif a == "--model":
+            model = next(it)
         else:
             rest.append(a)
-    return prompt, rest, check
-
-
-def escalation(command_tail: str, session: str, more: list) -> list:
-    """The one dear retry: same session, effort high (a later flag wins), told what failed."""
-    return command("A check failed after your change:\n" + command_tail[-2500:] + "\nFix every failure, then re-check. "
-                   "Reply DONE.", [*more, "--effort", "high", "--resume", session, "--output-format", "json"])
-
-
-def hybrid(prompt: str, more: list, check: str) -> int:
-    import json
-    first = subprocess.run(command(prompt, [*more, "--output-format", "json"]), env=env(), capture_output=True, text=True,
-                           stdin=subprocess.DEVNULL)
-    d = json.loads(first.stdout)
-    print(d.get("result", ""))
-    c = subprocess.run(check, shell=True, capture_output=True, text=True)
-    if c.returncode == 0:
-        print(f"[lean_p: check passed; cheap run only, ${d.get('total_cost_usd', 0):.5f}]")
-        return 0
-    second = subprocess.run(escalation(c.stdout + c.stderr, d["session_id"], more), env=env(thinking=True),
-                            capture_output=True, text=True, stdin=subprocess.DEVNULL)
-    d2 = json.loads(second.stdout)
-    print(d2.get("result", ""))
-    again = subprocess.run(check, shell=True).returncode
-    print(f"[lean_p: check failed, escalated once; ${d.get('total_cost_usd', 0) + d2.get('total_cost_usd', 0):.5f}; "
-          f"check now {'passes' if again == 0 else 'still fails'}]")
-    return again
+    return prompt, model, tools, check, tuple(rest)
 
 
 def selftest() -> int:
-    c = command("q", ["--model", "haiku", "--tools", "Bash"])
     bad = []
-    bad += ["the prompt is not the -p argument"] * (c[1:3] != ["-p", "q"])
-    for flag in ("--system-prompt", "--append-system-prompt", "--disable-slash-commands", "--effort"):
-        bad += [f"{flag} is missing"] * (flag not in c)
-    bad += ["a caller's flag does not come last, so it cannot win"] * (c[-2:] != ["--tools", "Bash"])
-    bad += ["thinking is not off"] * (env().get("CLAUDE_CODE_DISABLE_THINKING") != "1")
-    bad += ["the dear retry still has thinking off"] * ("CLAUDE_CODE_DISABLE_THINKING" in env(thinking=True))
-    p, more, check = parse(["fix it", "--edit", "--check", "pytest -q", "--model", "haiku"])
-    bad += ["--edit is not the edit tool set"] * (more[:2] != ["--tools", EDIT_TOOLS])
-    bad += ["--edit does not allow its tools (a headless edit is refused; seen 2026-11-27)"] * (more[2:4] != ["--allowedTools", EDIT_TOOLS])
-    bad += ["--check was not taken out"] * (check != "pytest -q" or "--check" in more)
-    e = escalation("1 failed", "sid", more)
-    bad += ["the retry is not effort high, last"] * (e[e.index("--resume") - 2:e.index("--resume")] != ["--effort", "high"])
-    bad += ["the retry does not resume the session"] * (e[e.index("--resume") + 1] != "sid")
+    prompt, model, tools, check, rest = parse(["fix it", "--edit", "--check", "pytest -q", "--model", "sonnet", "--x", "1"])
+    bad += ["--edit is not the edit tools"] * (tools != "edit")
+    bad += ["--check or --model was not taken out"] * (check != "pytest -q" or model != "sonnet" or rest != ("--x", "1"))
+    c = leanp.command(prompt, Path("."), model, tools, rest, "p4")
+    bad += ["the caller's flags do not come last"] * (c[-2:] != ["--x", "1"])
+    bad += ["not budget.lean's stack"] * (c[c.index("--system-prompt") + 1] != SYSTEM or LEAN not in c
+                                         or c[c.index("--effort") + 1] != "low")
+    bad += ["thinking is not off"] * (leanp.STACKS["p4"]["env"].get("CLAUDE_CODE_DISABLE_THINKING") != "1")
     for b in bad:
         print("  " + b)
-    print("LEAN P FAILED" if bad else "LEAN P OK (stack flags, caller wins last, thinking off; --edit, --check hybrid)")
+    print("LEAN P FAILED" if bad else "LEAN P OK (a shim: leanp's stack p4, caller's flags last, --edit, --check)")
     return 1 if bad else 0
 
 
@@ -109,7 +60,5 @@ if __name__ == "__main__":
         sys.exit(selftest())
     if len(sys.argv) < 2:
         sys.exit(__doc__)
-    prompt, more, check = parse(sys.argv[1:])
-    if check:
-        sys.exit(hybrid(prompt, more, check))
-    sys.exit(subprocess.run(command(prompt, more), env=env(), stdin=subprocess.DEVNULL).returncode)
+    prompt, model, tools, check, rest = parse(sys.argv[1:])
+    sys.exit(leanp.run(prompt, Path.cwd(), model, tools, False, check, "p4", rest))

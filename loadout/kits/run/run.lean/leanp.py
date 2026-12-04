@@ -43,6 +43,10 @@ SYSTEM = ("You are a coding agent working in a git repository (the current direc
 TOOLS = {"bash": "Bash", "read": "Bash,Read,Grep,Glob", "edit": "Bash,Read,Edit,Grep,Glob"}
 TERSE = "Reply in as few words as possible. No preamble, no explanation, no closing summary."
 ONECMD = "Answer with one Bash command whenever one command can settle it (grep -c, wc, sed -n, python -c)."
+# budget.lean's stack (lean_p.py, now a shim over this file): its own two lines, the lean rule, four tools, effort low.
+P4_SYSTEM = "You are a coding agent in a shell. Use the tools to check facts; never guess. Reply only with what was asked."
+LEAN = ("Work lean: batch independent commands into one Bash call; answer with grep/wc/find pipelines, never read a "
+        "whole file when a grep answers; no explanations, only the answer lines asked for.")
 # The wave 7 stacks (ticket 22; haiku, 5 tasks x 5 runs, median cost v the bare `claude -p`; right/answered).
 # Each changes only what differs from "e", the default. tools None = keep the --read/--edit choice.
 STACKS = {
@@ -53,6 +57,9 @@ STACKS = {
                      append=TERSE + " " + ONECMD),
     "f":        dict(why="-68% 25/25: own system prompt off, Bash/Read/Grep/Glob, dynamic sections cut", system=None,
                      tools="read", more=("--exclude-dynamic-system-prompt-sections",)),
+    "p4":       dict(why="-57% 16/16: budget.lean's lean_p stack (settings and hooks kept, lean rule, effort low, no thinking)",
+                     system=P4_SYSTEM, append=LEAN, tools="read", sources="user,project,local", more=("--effort", "low"),
+                     env={"CLAUDE_CODE_DISABLE_THINKING": "1"}),
     "d":        dict(why="-64% 25/25: the repo's local settings kept (its hooks run), Bash/Read/Grep/Glob, terse rule",
                      system=None, tools="read", sources="local", append=TERSE),
 }
@@ -221,8 +228,9 @@ def typed() -> str | None:
 
 
 def run(task: str, repo: Path, model: str = "haiku", tools: str = "bash", cost: bool = False,
-        check: str | None = None, stack: str = "e") -> int:
-    d = once(task, repo, model, tools, stack=stack)
+        check: str | None = None, stack: str = "e", more: tuple = ()) -> int:
+    """more: the caller's own claude flags, last (lean_p.py passes them through)."""
+    d = once(task, repo, model, tools, tuple(more), stack=stack)
     if d is None:
         return 1
     usd, said = d.get("total_cost_usd", 0), "cheap run only"
@@ -231,8 +239,8 @@ def run(task: str, repo: Path, model: str = "haiku", tools: str = "bash", cost: 
         c = subprocess.run(check, shell=True, cwd=repo, capture_output=True, text=True)
         code = c.returncode
         if code and d.get("session_id"):
-            again, more = retry(c.stdout + c.stderr, d["session_id"])
-            d2 = once(again, repo, model, tools, more, thinking_on(), stack)
+            again, extra = retry(c.stdout + c.stderr, d["session_id"])
+            d2 = once(again, repo, model, tools, (*more, *extra), thinking_on(), stack)
             usd += (d2 or {}).get("total_cost_usd", 0)
             code = subprocess.run(check, shell=True, cwd=repo).returncode
             said = f"check failed, escalated once; check now {'passes' if code == 0 else 'still fails'}"
@@ -266,9 +274,11 @@ def selftest() -> int:
         os.environ.pop("CLAUDE_CODE_DISABLE_THINKING")
         for name, st in STACKS.items():                          # every named stack builds; e is the default
             c = command("q", repo, stack=name)
-            assert ("--system-prompt" in c) == ("system" not in st) and c[c.index("--setting-sources") + 1] == st.get("sources", "")
+            assert ("--system-prompt" in c) == (st.get("system", SYSTEM) is not None) and c[c.index("--setting-sources") + 1] == st.get("sources", "")
             assert c[c.index("--tools") + 1] == TOOLS[st.get("tools", "bash")]
         assert command("q", repo) == command("q", repo, stack="e")
+        p4 = command("q", repo, stack="p4", more=("--model", "sonnet"))
+        assert p4[p4.index("--system-prompt") + 1] == P4_SYSTEM and LEAN in p4 and p4[-2:] == ["--model", "sonnet"]
         assert command("q", repo, tools="edit", stack="f")[command("q", repo, tools="edit", stack="f").index("--tools") + 1] == TOOLS["edit"]
         assert split_job("a\n---\n\n---\nb\nc\n") == ["a", "b\nc"]
         sc = stream_command(repo, "haiku", "edit", "e")
