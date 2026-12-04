@@ -8,6 +8,7 @@
     python <GithubMaster>/workshop/bench/jobGHM.py sweep <arm name> '<arm as JSON>' [--only a,b] [--runs 3]
                                                      one arm on every job (paused ones only with --only)
     python <GithubMaster>/workshop/bench/jobGHM.py proof <job>      the grader fails the untouched repo, passes ref/
+    (run: a run that has a row is skipped, so a restarted race goes on; `--again` moves the arms' rows aside first)
     python <GithubMaster>/workshop/bench/jobGHM.py score <job> [--why]   --why: each arm's cost explained (price.py)
     python <GithubMaster>/workshop/bench/jobGHM.py --selftest
 
@@ -340,6 +341,16 @@ def one(job: Path, name: str, i: int, model: str = "haiku", rows: Path | None = 
         shutil.rmtree(top, ignore_errors=True)
 
 
+def again(job: Path, arms: list, rows: Path | None = None) -> Path:
+    """Move these arms' rows (and paused checkpoints) to scratch/jobs/<job>.old-<time>/, so `run` races them anew."""
+    rows = rows or ROOT / "scratch" / "jobs" / job.name
+    old = rows.parent / f"{job.name}.old-{time.strftime('%Y%m%d-%H%M%S')}"
+    for f in [f for arm in arms for f in rows.glob(f"{arm}.*.json")]:
+        old.mkdir(parents=True, exist_ok=True)
+        f.rename(old / f.name)
+    return old
+
+
 def clones() -> Path:
     """This process's folder for its clones: <tmp>/jobGHM/<pid>/. A folder of a process no longer alive is removed
     (a killed race left 44 clones in /tmp, ~200 MB each; the session's disk ran out at the next commit)."""
@@ -567,6 +578,13 @@ def selftest() -> int:
         rp = load(replay(t / "s.jsonl", "re", jobs=t / "jobs"))
         assert rp["messages"] == ["build it", "now test it"], rp["messages"]
         assert (t / "got").read_text() == "--keep", "install: the kit did not run on the clone with its arguments"
+        rw = t / "rows" / "toy"
+        rw.mkdir(parents=True)
+        for f in ("asis.0.json", "asis.1.paused.json", "nogate.0.json"):
+            (rw / f).write_text("{}")
+        old = again(job, ["asis"], rw)
+        assert sorted(f.name for f in rw.iterdir()) == ["nogate.0.json"] and len(list(old.iterdir())) == 2, \
+            "--again did not move exactly the arm's rows"
     print("selftest ok")
     return 0
 
@@ -606,6 +624,8 @@ def main(a: list) -> int:
         return 0
     arms = opts.get("--arms", ",".join(load(job)["arms"])).split(",")
     n, model = int(opts.get("--runs", 3)), opts.get("--model", "haiku")
+    if "--again" in a:      # a run with a row is skipped (so a restarted race goes on); --again races these arms anew
+        print(f"old rows kept in {again(job, arms)}")
     with cf.ThreadPoolExecutor(int(opts.get("--jobs", 4))) as ex:
         for r in ex.map(lambda x: one(job, x[0], x[1], model), [(arm, i) for i in range(n) for arm in arms]):
             print(r["arm"], r["i"], r["grade"], f"${r['usd'] + r['child_usd']:.4f}", f"{r['secs']}s",
