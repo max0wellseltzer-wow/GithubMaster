@@ -38,14 +38,17 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `guards/herdr/herdr.verbs` | Install the herdr guard (herdr_guard.py): through hc a session may run guarded Claude helpers and nothing else. |  | full, guarded, judged, knowing, lean, max, project, recall, swarm, talk |
 | `guards/layout/layout.project` | Install the layout guard with the project layout (the folders starts/project/project.base lays out), and wire it. |  | guarded, judged, project |
 | `guards/loop/loop.cycle` | Refuse, once, an edit that would put a file back a third time into content it already held: a session going in a circle. |  | guarded, judged, max, project, quality |
+| `guards/mainpush/mainpush.githook` | mainpush.githook: refuse a push to main or master as a plain git pre-push hook, for a person, a script or another AI tool. | not benched yet: run the full bench |  |
 | `guards/mainpush/mainpush.refuse` | Install the main-push guard (mainpush_refuse.py): `git push` to main or master is refused. |  | safe |
 | `guards/rebuild/rebuild.notice` | Make sure the owner knows: they are shown every refusal before their next message, and asked before a new package. |  | full, guarded, judged, knowing, max, project |
 | `guards/rules/rules.base` | Install rule_guard.py: sessions cannot write a CLAUDE.md-type file; protected files reported at Stop. |  | guarded, judged, project |
+| `guards/secrets/secrets.githook` | secrets.githook: refuse a commit whose staged lines hold a private key or a cloud or API token, as a plain git pre-commit hook. | not benched yet: run the full bench |  |
 | `guards/secrets/secrets.write` | Install the secret-write guard (secrets_write.py): a file edit that would put a secret in the repo is refused. |  | safe |
 | `kits/find/coupling/coupling.git` | Install coupling_git.py: editing a file names the files that usually change with it in git history. |  |  |
 | `kits/find/entropy/entropy.zlib` | Install entropy_zlib.py: flags generated, minified and data files a session should not read whole. |  |  |
 | `kits/find/firstlook/firstlook.repo` | Install firstlook_repo.py: one-screen orientation for a newcomer to any repo. |  |  |
 | `kits/find/fractal/fractal.base` | Give a workspace the fractal recall: one small card per scale, the root card shown at session start. |  | full, knowing, max, recall, swarm |
+| `kits/find/fractal/fractal.bench` | fractal.bench: measures fractal.py find against grep -rn on ten fixed questions: output bytes and recall per question. | not benched yet: run the full bench |  |
 | `kits/find/fractal/fractal.herdr` | Let a lead hand one subtree of the fractal to a herdr helper and read one card back. |  | full, knowing, max, swarm |
 | `kits/find/fractal/fractal.obsidian` | Show the fractal in the workspace's Obsidian vault: notes for its folders and groups, and one canvas. |  | full, knowing, max |
 | `kits/find/fractal/fractal.rules` | Put each top folder's card in front of a session when it first touches a file there, at no cost before. |  | full, knowing, max, recall, swarm |
@@ -193,7 +196,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/shrink/trim/trim.predict` | Dead reckoning: a command ending in `# expect: <text>` that gets it reaches the session as "as predicted". |  | top5 |
 | `kits/shrink/trim/trim.quiet` | The repo's own checks, tests and lint print one line when they pass; a failure's evidence reaches the session whole. |  |  |
 | `kits/shrink/trim/trim.same` | A shell command that prints again exactly what it printed last time gives the session one line, not the output. |  | max, savers, toolbox |
-| `kits/shrink/trim/trim.shell` | A whole big file printed through the shell (`cat`, a whole `sed -n`) reaches the session as its outline. |  |  |
+| `kits/shrink/trim/trim.shell` | A whole big file printed through the shell (`cat`, a whole `sed -n`) reaches the session as its outline, and so does its first part (`head -N`, `cat FILE \| head -N`, `sed -n '1,Np'`) when that part is 6,000 bytes or more. |  |  |
 | `kits/test/bisect/bisect.gallop` | Give a repo's sessions a tool that finds the commit that broke a command, by code, in one call (the first-bad skill). |  | max, quality |
 | `kits/test/chaos/chaos.env` | Give a repo's sessions a tool that finds what a command quietly depends on: time zone, locale, hash seed, cwd, HOME. |  |  |
 | `kits/test/deep/deep.check` | The deep check: at a stop, the tests of the changed Python files are run twice (twice.diff) and against flipped operators (mutate.flip); what they miss sends the session back once. |  |  |
@@ -228,6 +231,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/watch/watch/watch.selfmood` | A session whose last replies keep apologizing or agreeing is sent back once to change approach instead. |  | orbit |
 | `kits/watch/watch/watch.silence` | Install the silence watch (watch_silence.py): after 5 silent minutes the session tells the owner what it is doing. |  | orbit |
 | `kits/watch/watch/watch.since` | A new session is told which commits arrived since the last session in this checkout ended, and their files. |  | plain |
+| `kits/watch/watch/watch.state` | watch.state: a session in a repo that starts background gates gets one line of its checkout's git state (branch, HEAD, changed and untracked counts, ahead and behind, stash, merge or rebase), from one batched git call, in place of the repeated `git log; git status; ps` polls it sends while a gate runs. | not benched yet: run the full bench |  |
 | `kits/watch/watch/watch.swallowed` | At session start, the hooks whose errors hookkit swallowed since the last start are named in one line. |  | orbit |
 | `kits/watch/watch/watch.timeline` | Commit timeline on demand: a sparkline of commits per day, first and last commit, longest streak. |  |  |
 | `kits/watch/watch/watch.todos` | A new session is told which TODO, FIXME, XXX or HACK lines the last 10 commits added. |  |  |
