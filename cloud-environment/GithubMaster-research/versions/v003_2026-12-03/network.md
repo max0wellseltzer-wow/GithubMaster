@@ -1,9 +1,10 @@
-# Network: version v003 (2026-11-30)
+# Network: GithubMaster research (env_0198mBxq95anX9JQxhkNkY3x)
 
-- Access: limited (only the hosts below, plus the two switches)
-- Package registries (npm, PyPI, crates.io...) allowed: yes
+- Access: limited
+- Package registries allowed: yes
 - MCP server hosts allowed: yes
 - Network secrets saved: none
+- Repositories: max0wellseltzer-wow/GithubMaster
 
 ## Allowed hosts (34)
 
