@@ -129,6 +129,7 @@ a piece is measured, not guessed.
 
 - built `loadout/kits/shrink/trim/trim.pointer/trim_pointer.py` `shorten`: a command's long output goes to a file; the session gets its head, its tail and the path.
 - checked `workshop/bench/benchGHM.py` `rent`: what each piece costs or saves, per question, against the same preset without it.
+- built `loadout/chainGHM.py` `start`: a button run at session start prints nothing when all is ok, and at most a few lines per step otherwise.
 - promised: a piece whose measured rent is a cost is not yet taken out by anything; it is reported.
 
 ### 12. What cannot be taken back is asked first.
@@ -137,6 +138,8 @@ A push to main, a secret written to disk, a file outside the layout: these are r
 
 - refused `loadout/guards/mainpush/mainpush.refuse/mainpush_refuse.py` `reply`: a push that targets main or master is refused.
 - refused `loadout/guards/secrets/secrets.write/secrets_write.py` `reply`: a write that holds a secret is refused.
+- built `loadout/chainGHM.py` `check`: a button's step is a ghm command from a fixed list and nothing else, at save, in a file edited by hand, and at run.
+- built `loadout/chainGHM.py` `set_trigger`: a button that changes things cannot be made to run by itself at session start.
 
 ### 13. One folder, one writer.
 

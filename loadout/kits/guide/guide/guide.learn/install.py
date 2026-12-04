@@ -70,6 +70,8 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    print(f"guide.learn installed: {install(Path(sys.argv[1]))} (type /learn)")
+    sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
+    import settings_merge  # noqa: E402
+
+    # repo_arg: `--help` or a mistyped path is refused, not made into a folder (bench: "no piece makes a repo that is no folder")
+    print(f"guide.learn installed: {install(settings_merge.repo_arg(sys.argv[1:], __doc__))} (type /learn)")

@@ -29,7 +29,9 @@ Then open a new terminal and run `ghm init`: it asks which folder, what kind, wh
 | buttons instead of commands: press one and its steps run in order | `ghm serve`, then the Buttons page; in a terminal `ghm chain list` and `ghm chain run <name> <folder>` |
 | every clinician on a workspace in one go | `ghm clinic <folder>` |
 | a button made from one plain sentence | `ghm compile "Friday check: check health, then what did I spend" --save` |
-| a button run at every session start in a workspace | `ghm chain on <name> <folder>` (`off` stops it) |
+| a button run at every session start in a workspace | `ghm chain on <name> <folder>` (`off` stops it, and takes the start hook out with the last one) |
+| a button run on every workspace this PC tracks | `ghm chain run <name> --all` |
+| a button as one sentence, to copy to another PC | `ghm chain show <name>`, then there `ghm compile "<that sentence>" --save` |
 | a prompt to stay in: buttons by number, plain phrases, every command | `ghm console <folder>` |
 | "Make GHM workspace" on a folder's right-click menu | `ghm shell-integration install` |
 
