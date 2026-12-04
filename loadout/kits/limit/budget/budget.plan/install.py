@@ -4,7 +4,7 @@
     python install.py --selftest
 
 Why: on 2026-11-25 bench runs used up Max's week, and on 2026-12-02/03 his 7-day window stood at 86-99% while six
-sessions kept working unaware; only the bench's --plan-stop looked (ticket 27). Copies plan_guard.py and
+sessions kept working unaware; only the bench's --plan-stop looked (ticket 36). Copies plan_guard.py and
 kits/hookkit.py to .claude/hooks/ and wires it to SessionStart and UserPromptSubmit. It reads the newest plan reading
 it can find (the status line's log on Max's PC, the bench's probe readings, the repo's bench rows; plan_guard.py's
 docstring names them) and adds one line when a window has reached a level the session was not yet told: keep turns

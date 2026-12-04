@@ -983,7 +983,7 @@ def plan_probe() -> dict:
             plan.update({name: w.get("utilization") for name, w in ((event.get("rate_limit_info") or {}).get("unifiedWindows") or {}).items()})
         if event.get("type") == "result" and event.get("api_error") == "usage_limit_reached":
             plan["limit"] = 1.0
-    if plan:          # shared with every session's budget.plan hook (ticket 27): the bench reads the window, others hear it
+    if plan:          # shared with every session's budget.plan hook (ticket 36): the bench reads the window, others hear it
         try:
             with (Path.home() / ".claude" / "plan-readings.jsonl").open("a", encoding="utf-8") as out:
                 out.write(json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "plan_used": plan, "source": "bench probe"}) + "\n")
@@ -1662,7 +1662,7 @@ def keys_check(repo: Path, sheet: dict) -> list[str]:
     """Every question that is graded by its key's answer (not `build`), the sheet's own questions and their `then`
     turns, must give one truth on the repo as a session would leave it: a copy of the repo's committed files with the
     sheet's reference patches applied (each `build` question's `reference`, or none). Returns one line a fault: a key
-    that prints nothing its `pick` matches, or fails. Ticket 27: twice a key broke when master grew and every run of
+    that prints nothing its `pick` matches, or fails. Ticket 36: twice a key broke when master grew and every run of
     a sheet read WRONG on one turn (late-presets counted the top folder after presets moved into subfolders;
     late-where found four more `def where(` in workshop/archived/). No session, no tokens."""
     faults, patches = [], []
@@ -2319,7 +2319,7 @@ def odds(rows: list[dict] | None = None) -> list[str]:
 
 def power(rows: list[dict] | None = None, model: str = "") -> list[str]:
     """How noisy one run's cost is on this bench, and how many runs a side a saving of each size needs before a test
-    can see it (ticket 27). A run is one session: a question's row, or a `then` task's rows from phase 1 up. Only valid
+    can see it (ticket 36). A run is one session: a question's row, or a `then` task's rows from phase 1 up. Only valid
     runs count (every row RIGHT, billed, no api error), and only setups with 3 or more of them on one sheet and
     question. The noise is the pooled standard deviation of log cost within each setup. Runs needed: a one-sided
     rank test at 5% with an 80% chance to see the saving, n = 1.05 x 2 x (1.645 + 0.842)^2 x sd^2 / ln(1/(1-saving))^2,
@@ -3405,7 +3405,7 @@ def main() -> int:
         if from1 and not from1.is_dir():
             print(f"REFUSED: no saved first sessions at {from1}", file=sys.stderr)
             return 1
-        if a.arm and not a.no_preflight:       # ticket 27: a key with no truth makes every run of a turn WRONG; cheaper to refuse
+        if a.arm and not a.no_preflight:       # ticket 36: a key with no truth makes every run of a turn WRONG; cheaper to refuse
             broken = keys_check(repo, loaded)
             if broken:
                 print("REFUSED: the sheet's keys are broken, so every run would be graded wrong on them (--no-preflight runs it "

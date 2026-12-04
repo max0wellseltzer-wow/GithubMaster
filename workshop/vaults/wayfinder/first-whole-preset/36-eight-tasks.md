@@ -1,5 +1,7 @@
 type: result
-status: closed 2026-12-04 (written by cloud session 012R3Cnc; number taken with tickets.py next)
+status: closed 2026-12-04 (written by cloud session 012R3Cnc; took 36 with tickets.py next and pushed it to its branch at once;
+another session took 36 on master meanwhile (36-one-open-session). The name stays: names under workshop/ are frozen
+(config/renames.txt, Max's to change), so 36 holds two topics, as 22-26 do. A number is claimed only on master)
 blocked-by: 25, 26 (their runs are the data here; nothing is rerun)
 
 # 36: eight tasks: the bench's noise floor, keys that break, a guard for the week, and what sessions pay for
@@ -68,8 +70,9 @@ lean-talk (judged), and applied to GithubMaster's own stack (`config/stack.txt`:
 
 New: `workshop/vaults/wayfinder/tickets.py` (`next`, `--check`, `--selftest`). Numbers 21-26 each hold two to ten
 topics from sessions working at once; 25 and 26 collided again on 2026-11-30 while this session renumbered its
-tickets to them (25-the-frontier and 26-the-long-task were made the same day). `next` gave 36 for this ticket, taken
-and pushed at once. `--check` fails on a new collision; the old ones are frozen in KNOWN. Not in the gate:
+tickets to them (25-the-frontier and 26-the-long-task were made the same day). `next` gave 36 for this ticket, pushed at once to this
+session's branch; another session still took 36 on master meanwhile (36-one-open-session), since a branch claims
+nothing others read. Kept as 36 (frozen names); tickets.py's KNOWN now lists 36. `--check` fails on a new collision; the old ones are frozen in KNOWN. Not in the gate:
 config/checks.txt is Max's to change. To add it: `python -B workshop/vaults/wayfinder/tickets.py --check`.
 
 ## 6. What this session paid for (its own transcript, 744 calls over 238 hours)

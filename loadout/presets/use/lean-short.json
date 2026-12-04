@@ -52,7 +52,7 @@
     "subagents.lean": "a helper's start is its tool list: lean-reader 5/5 right at a median 3,515 units against general-purpose 22,708 (-85%, 5 v 5, haiku, 2026-11-25)",
     "left out: CAVEMAN_DEFAULT_MODE": "measured 2026-11-24: caveman off beat every caveman mode in ticket 20's finals (36 runs), and on replies a person reads every caveman mode cost more once its load was counted (ticket 21-e3; ultracave +10%, inside noise, and it dropped the must-say fact more often)",
     "promptCacheTtl": "5m, measured: a 5-minute cache write is 1.25x input, a 1-hour one 2x; with no pause over five minutes nothing is rebuilt, so the cheaper write wins (ticket 17: race-short -40% against bare, lean-long -33%; 22-23 of 25 pairings favour the 5-minute cache)",
-    "budget.plan": "silent under 70% of Max's plan window, then one line a level (70, 85, 95%): the week was spent unseen on 2026-11-25 and stood at 86-99% on 2026-12-02/03 while sessions worked on (ticket 27). Not measurable on the bench: it acts only where the bench must not run"
+    "budget.plan": "silent under 70% of Max's plan window, then one line a level (70, 85, 95%): the week was spent unseen on 2026-11-25 and stood at 86-99% on 2026-12-02/03 while sessions worked on (ticket 36). Not measurable on the bench: it acts only where the bench must not run"
   },
   "workflow": [
     "PRESET lean-short (whole; slower is allowed, more usage is not)",

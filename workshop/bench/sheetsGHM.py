@@ -242,7 +242,7 @@ def candidates(root: Path, trees: list, hide: tuple, rng: random.Random, per_kin
             pool["preset_count"].append(lambda rel=rel, name=name, n=len(pieces): add(
                 "preset_count", f"How many pieces does the preset named `{name}` list? Count each entry of its `pieces` list. "
                 "Give the number.",
-                # found by its file name at grading time: presets move between use/, experiments/ and archive/ (ticket 27)
+                # found by its file name at grading time: presets move between use/, experiments/ and archive/ (ticket 36)
                 f"import json\nD = json.load(open(next(pathlib.Path('loadout/presets').rglob({rel.rsplit('/', 1)[-1]!r})), encoding='utf-8'))\n"
                 "print('n', len(D['pieces']))\n", "^n (\\d+)$", n))
     for rel, name, pieces in presets:

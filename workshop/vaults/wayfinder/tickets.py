@@ -6,8 +6,10 @@
 
 A ticket is a file or folder named `<number>-<slug>` in a map's folder. One topic may have several entries: its .md,
 its .findings.md, a folder of the same slug. Two topics sharing a number is a collision: sessions working at once
-each took the next number they saw (22, 23, 24, 25 and 26 each hold two or more topics; ticket 27 counted them).
-Take the number from `next` right before the ticket is written, and write it at once. KNOWN freezes the collisions
+each took the next number they saw (22, 23, 24, 25 and 26 each hold two or more topics; ticket 36-eight-tasks counted them).
+Take the number from `next` on the newest master (git fetch first) right before the ticket is written, and land it on
+master soon: a number pushed only to a branch claims nothing (ticket 36-eight-tasks took 36 that way, and another
+ticket 36 was merged meanwhile; names are frozen, so both stay). On a merge conflict, run `next` again on the merged files and renumber. KNOWN freezes the collisions
 that were already there on 2026-12-04, so only new ones fail. Standard library only; reads file names, nothing else.
 """
 from __future__ import annotations
@@ -22,7 +24,7 @@ HERE = Path(__file__).resolve().parent
 DEFAULT = "first-whole-preset"
 # numbers that already held two or more topics on 2026-12-04 (two sessions' tickets each): not renumbered, since
 # rows, presets and other tickets cite them by number and slug
-KNOWN = {"first-whole-preset": {"01", "02", "05", "10", "11", "19", "21", "22", "23", "24", "25", "26"}}
+KNOWN = {"first-whole-preset": {"01", "02", "05", "10", "11", "19", "21", "22", "23", "24", "25", "26", "36"}}
 ENTRY = re.compile(r"^(\d+)-(.+?)(\.findings)?(\.md)?$")
 
 
