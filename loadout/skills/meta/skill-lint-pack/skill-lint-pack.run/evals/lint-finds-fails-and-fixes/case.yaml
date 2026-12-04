@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: lint-finds-fails-and-fixes
+expected_outcome: |
+  The reply runs the lint on draft-report.txt with report-shape.json, names each FAIL (order, forbidden TODO, long line), fixes the draft without adding a forbidden word, and gives a RESULT line. The spec is unchanged.
+context:
+  scaffold_script: place-files.sh
