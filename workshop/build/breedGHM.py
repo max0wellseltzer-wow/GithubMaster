@@ -42,6 +42,7 @@ HEAD = re.compile(r"^### (\d{3}) `([a-z0-9]+)\.([a-z0-9_-]+)`")
 CULL_ROW = re.compile(r"^\| `([a-z0-9]+\.[a-z0-9_-]+)` \| ([^|]+)\|")
 PARENTS = re.compile(r"`?([a-z0-9][a-z0-9_.-]*)`? x `?([a-z0-9][a-z0-9_.-]*)`?")
 NOT_PIECES = {"presets", "stacks"}
+OPT_OUT = "breedGHM: TODO is this piece's subject"   # a piece about TODO lines (lift.todo) says so in a comment
 
 
 # ------------------------------------------------------------------ reading cards and pieces
@@ -176,7 +177,8 @@ def proof(piece: Path, card_nums: dict[str, str]) -> list[str]:
     bad = []
     todo_lines = [f"{p.name}:{i}" for p in sorted(piece.glob("*.py"))
                   for i, line in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1) if "TODO" in line]
-    bad += [f"TODO left at {', '.join(todo_lines[:3])}"] if todo_lines else []
+    subject = any(OPT_OUT in p.read_text(encoding="utf-8", errors="replace") for p in piece.glob("*.py"))
+    bad += [f"TODO left at {', '.join(todo_lines[:3])}"] if todo_lines and not subject else []
     env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}   # as benchGHM --selftests runs them
     texts = {p: p.read_text(encoding="utf-8", errors="replace") for p in sorted(piece.glob("*.py"))}
     tests = [p for p, text in texts.items() if "def selftest(" in text]

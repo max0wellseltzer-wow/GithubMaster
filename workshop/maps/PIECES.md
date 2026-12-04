@@ -9,6 +9,10 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `starts/project/project.base` | Start a new coding project: lay out the folders and starter files from skeleton/, then apply the `project` stack. | an empty folder |  |
 | `starts/prototype/prototype.base` | prototype - a folder and one file, for an idea that may not outlive the afternoon. | an empty folder |  |
 | `starts/seed/seed.base` | seed - start a repo that needs nothing afterwards. | an empty folder |  |
+| `checks/assay/assay.count` | Install the assay.count hook (assay_count.py): warns for a test function that has no assert. | not benched yet: run the full bench |  |
+| `checks/assay/assay.flip` | Install the assay.flip script (assay_flip.py): flips one comparison in a source copy and reports KILLED or SURVIVED. | not benched yet: run the full bench |  |
+| `checks/assay/assay.order` | Install the assay.order hook (assay_order.py): reruns changed tests in reverse order after a green run. | not benched yet: run the full bench |  |
+| `checks/assay/assay.slow` | assay.slow: keeps seconds per test from pytest --durations, so the slowest show first (card 287; bred from tests.prefetch x cheapest-falsifier-first). | not benched yet: run the full bench |  |
 | `checks/claims/claims.ahead` | claims.ahead: Flags outcome claims made before any tool result in the turn. | not benched yet: run the full bench |  |
 | `checks/claims/claims.answers` | Install the answer check (claims_answers.py): a question the owner asked this turn is not left unanswered. | not benched yet: run the full bench | orbit |
 | `checks/claims/claims.carry` | claims.carry: Quote a claim together with its limit, or NO LIMIT. | not benched yet: run the full bench |  |
@@ -23,9 +27,30 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/doctor/doctor.base` | Install the doctor at session start: a workspace says for itself when one of its pieces is not working. |  | max |
 | `checks/dupes/dupes.clones` | Install the duplicate check (dupes_check.py): a session cannot end with something new that exists twice. | dupes.graph | full, guarded, judged, knowing, max, project |
 | `checks/dupes/dupes.hooks` | dupes.hooks: nothing to install into a repo's settings; run the check. |  |  |
+| `checks/dusk/dusk.branch` | dusk.branch: notes the branch and commit a session ended on; says at the next start if the repo moved. | not benched yet: run the full bench |  |
+| `checks/dusk/dusk.dirty` | dusk.dirty: names the files left uncommitted when a session ends; the next session reads one line about them. | not benched yet: run the full bench |  |
+| `checks/dusk/dusk.exitkind` | Install the dusk.exitkind hook (dusk_exitkind.py): writes a handoff sized by how the session ended. | not benched yet: run the full bench |  |
+| `checks/dusk/dusk.fingerprint` | dusk.fingerprint: records hashes of settings, hook files and CLAUDE.md at session end; names what changed at start. | not benched yet: run the full bench |  |
+| `checks/dusk/dusk.leaks` | dusk.leaks: lists the background processes a session left running when it ends. | not benched yet: run the full bench |  |
+| `checks/dusk/dusk.promises` | dusk.promises: keeps the promises the last reply made, and shows up to three at the next start. | not benched yet: run the full bench |  |
+| `checks/dusk/dusk.rotate` | dusk.rotate: keeps the scratch folders small at session end (card 276). | not benched yet: run the full bench |  |
+| `checks/dusk/dusk.weight` | dusk.weight: records how many bytes the start loads each session; speaks only when that grows over a week. | not benched yet: run the full bench |  |
 | `checks/gate/gate.base` | Install the gate (check_gate.py): the commands in config/checks.txt must pass before a session ends. |  | guarded, judged, project |
+| `checks/guard/guard.canary` | guard.canary: proves one guard still refuses the bad input it exists for, in a copy of the workspace (canary.py). | not benched yet: run the full bench |  |
+| `checks/guard/guard.sentinel` | guard.sentinel: feeds a fake key to every guard hook and names each guard that lets it through (sentinel.py). | not benched yet: run the full bench |  |
+| `checks/nap/nap.blur` | nap.blur: partial correlation of hour with turn errors, tool count held fixed (card 272). | not benched yet: run the full bench |  |
+| `checks/nap/nap.gap` | nap.gap: measures the idle gap between a finished turn and the next prompt (card 267). | not benched yet: run the full bench |  |
+| `checks/nap/nap.gitgc` | nap.gitgc: runs git's auto maintenance at session end, when memory is free (card 271). | not benched yet: run the full bench |  |
+| `checks/nap/nap.hotlist` | nap.hotlist: lists the files read every session (card 269). | not benched yet: run the full bench |  |
+| `checks/nap/nap.links` | nap.links: lists broken links in the notes a turn edited (card 270). | not benched yet: run the full bench |  |
+| `checks/nap/nap.lock` | nap.lock: a named pid lock so two background jobs cannot overlap (card 275). | not benched yet: run the full bench |  |
+| `checks/nap/nap.outside` | Install the nap.outside hook (nap_outside.py): names up to five files that changed while the session idled. | not benched yet: run the full bench |  |
+| `checks/nap/nap.slice` | nap.slice: fits queued background jobs to the idle gap (card 268). | not benched yet: run the full bench |  |
+| `checks/nap/nap.stale` | Install the nap.stale script (nap_stale.py): lists card files with no commit in N days. | not benched yet: run the full bench |  |
+| `checks/nap/nap.timings` | Install the nap.timings script (nap_timings.py): lists each hook's median ms and stdout bytes. | not benched yet: run the full bench |  |
 | `checks/rebuild/rebuild.island` | Install the island check (island_check.py): new code that uses nothing the repo had is reported as a rebuild. | dupes.graph | full, guarded, judged, knowing, max, project |
 | `checks/rebuild/rebuild.judge` | Install the judge (judge_check.py): a small model says whether a new code file redoes an existing one. | dupes.graph | judged |
+| `checks/rerun/rerun.pair` | rerun.pair: at Stop, reruns each test that failed last time once and labels it REAL or FLAKY (card 288; bred from tests.lastfail x lift.second). | not benched yet: run the full bench |  |
 | `checks/review/review.diff` | Install the diff review check (review_diff.py): 20 or more lines written since the last independent review, and the session is sent back once to have a fresh helper review the diff. | not benched yet: run the full bench |  |
 | `checks/sweep/sweep.hookfiles` | Install the hook-file sweep (sweep_hookfiles.py): files hooks write under .claude/ stop showing in `git status`. | not benched yet: run the full bench | orbit |
 | `checks/sweep/sweep.project` | Install the stray-file check (stray_check.py): no new file outside the layout when a session ends. | layout.project | guarded, judged, project |
@@ -35,6 +60,10 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `guards/cut/cut.ask` | Install cut.ask (cut_ask.py): an edit that cuts a large part of an existing file, or weakens a test, is put to the owner at Claude Code's permission prompt, with a warning in alarm emojis. | not benched yet: run the full bench | safe |
 | `guards/dupes/dupes.graph` | Install the duplicate guard (dupes_guard.py): no second copy of a file, folder, function or class the repo has. | graphify.base | full, guarded, judged, knowing, max, project, toolbox |
 | `guards/envdump/envdump.refuse` | Install the env-dump guard (envdump_refuse.py): a shell command that would print secrets is refused. | not benched yet: run the full bench | safe |
+| `guards/guard/guard.curlpipe` | guard.curlpipe: refuses a download that is run unread: piped into a shell or interpreter (guard_curlpipe.py). | not benched yet: run the full bench |  |
+| `guards/guard/guard.forcepush` | guard.forcepush: refuses a git push that rewrites or deletes remote history on any branch (guard_forcepush.py). | not benched yet: run the full bench |  |
+| `guards/guard/guard.rmroot` | guard.rmroot: refuses a rm, mv or find -delete that lands on the root, home, or outside the checkout (guard_rmroot.py). | not benched yet: run the full bench |  |
+| `guards/guard/guard.running` | guard.running: refuses a Bash kill, pkill, systemctl stop or crontab -r that would stop live work (guard_running.py). | not benched yet: run the full bench |  |
 | `guards/herdr/herdr.verbs` | Install the herdr guard (herdr_guard.py): through hc a session may run guarded Claude helpers and nothing else. |  | full, guarded, judged, knowing, lean, max, project, recall, swarm, talk |
 | `guards/layout/layout.project` | Install the layout guard with the project layout (the folders starts/project/project.base lays out), and wire it. |  | guarded, judged, project |
 | `guards/loop/loop.cycle` | Refuse, once, an edit that would put a file back a third time into content it already held: a session going in a circle. |  | guarded, judged, max, project, quality |
@@ -93,8 +122,11 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/orphans/orphans.unref` | Install orphans_unref.py: lists tracked code and notes that no other tracked file names. | not benched yet: run the full bench |  |
 | `kits/find/reads/reads.budget` | reads.budget: wires reads_budget.py as a PreToolUse hook on Read, with hookkit and reads.outline's outline beside it. | not benched yet: run the full bench |  |
 | `kits/find/reads/reads.fence` | Deny reads of what no session should spend context on: virtual environments, installed packages, caches, minified bundles and git's object store. |  |  |
+| `kits/find/reads/reads.limit` | reads.limit: a Read of a file over 400 lines with no limit is read to 400 lines, with a note (card 238). | not benched yet: run the full bench |  |
+| `kits/find/reads/reads.logtail` | reads.logtail: a Read of a big log file starts at its tail and lists the lines that match the task's words. | not benched yet: run the full bench |  |
 | `kits/find/reads/reads.once` | A file read again, unchanged, in the same context: one line instead of the whole file. |  |  |
 | `kits/find/reads/reads.outline` | A whole read of a big file (over 400 lines) is answered with its outline and line ranges; reads with an offset or limit pass. |  |  |
+| `kits/find/reads/reads.samefile` | reads.samefile: a Read of a file already read this session under another spelling gets one line naming the first spelling. | not benched yet: run the full bench |  |
 | `kits/find/reads/reads.search` | A Glob or Grep asked again, with the same answer, in the same context: one line instead of the list. |  |  |
 | `kits/find/reads/reads.since` | reads.since: wires reads_since.py as a PreToolUse hook on Read, with hookkit beside it. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.absent` | Negative space: what sessions searched for here and did not find, told to the next one at its start. |  | top5 |
@@ -212,6 +244,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/deny/deny.base` | Deny rules for what cannot be taken back: secrets read into the transcript, rewritten or deleted GitHub history, thrown-away uncommitted work. |  | knowing, lean, max, project, recall, swarm, talk |
 | `kits/limit/deny/deny.priced` | deny.priced: copies priced.py to .claude/hooks/, where a person runs it over a repo's transcripts. | not benched yet: run the full bench |  |
 | `kits/limit/deny/deny.tools` | Deny the tools a coding repo never calls, so their schemas leave every request of every session. |  |  |
+| `kits/limit/deny/deny.widesearch` | deny.widesearch: refuses a Grep or Glob that would return over 200 hits, and says how many it counted. | not benched yet: run the full bench |  |
 | `kits/limit/dry/dry.switch` | Install dry mode (dry_switch.py): a read-only switch for the checkout, flipped by a file, ended by the owner. | not benched yet: run the full bench |  |
 | `kits/limit/goal/goal.line` | Give each session one goal, said once when it is set and again after a compaction, never on every prompt. |  | full, knowing, max, rhythm |
 | `kits/limit/plugins/plugins.drift` | Install the plugin drift note (plugins_drift.py): an edit a plugin is built from says which plugin to rebuild. | not benched yet: run the full bench | orbit |
@@ -252,6 +285,8 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/tools/tools.connectors` | Keep the connectors a repo never calls out of its sessions: their tool lists stop riding along in every request. |  | top5 |
 | `kits/limit/tools/tools.core` | Leave a repo's sessions only the core tools: every other built-in tool is denied, so its definition stops riding along in every request. |  |  |
 | `kits/limit/tools/tools.lean` | Take out of a repo's sessions the built-in tools long coding work never calls, so their definitions stop riding along in every request. |  |  |
+| `kits/limit/tools/tools.mcpgate` | tools.mcpgate: lists the MCP servers no session called in the last K sessions, with the rule-of-three bound (card 239). | not benched yet: run the full bench |  |
+| `kits/limit/tools/tools.price` | tools.price: adds price.py to .claude/hooks/, which prints the bytes each configured tool entry costs at start. | not benched yet: run the full bench |  |
 | `kits/limit/tools/tools.subset` | tools.subset: wires tools_subset.py as a SubagentStart hook, with hookkit beside it. | not benched yet: run the full bench |  |
 | `kits/limit/tools/tools.unused` | Deny the tools this repo's own sessions are offered and never call: the list comes from its transcripts, not from a fixed list. |  | top5 |
 | `kits/limit/wip/wip.cap` | Install the work-in-progress cap (wip_cap.py): too many uncommitted files, no new file is touched. | not benched yet: run the full bench |  |
@@ -259,14 +294,30 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/antigram/antigram.base` | Give a repo an immune memory: a shell command like one that went wrong here gets that mistake's lesson as context. | not benched yet: run the full bench |  |
 | `kits/remember/capsule/capsule.date` | A prompt 'capsule: <YYYY-MM-DD> <message>' leaves a note that a later session is shown on or after that date. | not benched yet: run the full bench | plain |
 | `kits/remember/compact/compact.base` | Make a long session's summary keep what matters: the owner's rulings in their own words, open questions, unfinished files. |  | full, knowing, max |
+| `kits/remember/compact/compact.budget` | compact.budget: a PreCompact hook that says how big the summary may be: the bytes the next task is likely to read. | not benched yet: run the full bench |  |
 | `kits/remember/compact/compact.drop` | Before a compaction, name the tool outputs nothing later referred to, so the summary leaves them out. |  |  |
+| `kits/remember/compact/compact.echo` | compact.echo: a hook that the last user prompt, verbatim, after a compaction. | not benched yet: run the full bench |  |
+| `kits/remember/compact/compact.flip` | compact.flip: names a decision whose value changed between two compaction summaries (card 244). | not benched yet: run the full bench |  |
 | `kits/remember/compact/compact.indra` | Write a long session's compaction summary as an indra memory: a one-line core, decisions with reasons, details by pointer. |  |  |
+| `kits/remember/compact/compact.lossdiff` | compact.lossdiff: after a compaction, names what the summary dropped from the transcript tail (card 243). | not benched yet: run the full bench |  |
+| `kits/remember/compact/compact.names` | compact.names: a hook that the 30 most-used identifiers before a compaction, so the summary keeps them. | not benched yet: run the full bench |  |
+| `kits/remember/compact/compact.numbers` | compact.numbers: a hook that the numbers, paths and hashes a compaction summary lost. | not benched yet: run the full bench |  |
 | `kits/remember/compact/compact.probe` | Measure what a session cannot recall after a summary: codes planted in real files, read early, asked after. |  | meters |
 | `kits/remember/compact/compact.rejected` | The counterfactual ledger: approaches turned down, kept through compaction and /clear so they are not weighed again. |  |  |
 | `kits/remember/compact/compact.seal` | Past a mark of context, tell the owner in one line to /clear: the handbrief is written and comes back, no summary paid. | packet.handbrief | rhythm |
 | `kits/remember/compact/compact.window` | Stop a long conversation from being sent whole again: compact it near 300,000 tokens, and while it sits idle. |  | rhythm |
 | `kits/remember/compact/compact.young` | compact.young: A PreCompact text names the tool outputs never referred to again as droppable. | not benched yet: run the full bench |  |
+| `kits/remember/dawn/dawn.age` | dawn.age: tells the session how old the newest handoff is (card 273). | not benched yet: run the full bench |  |
+| `kits/remember/dawn/dawn.verify` | dawn.verify: strikes handoff paths and shas that are gone from the checkout (card 274). | not benched yet: run the full bench |  |
 | `kits/remember/decide/decide.log` | A prompt 'decide: <text>' appends a dated line to docs/decisions.md; new sessions are shown the last five. | not benched yet: run the full bench | plain |
+| `kits/remember/drift/drift.carry` | drift.carry: carries the open drifted claims from the session ledger into HANDOFF.md, shown at the next start (card 246). | not benched yet: run the full bench |  |
+| `kits/remember/handoff/handoff.ask` | handoff.ask: a hook that the questions the last session left open. | not benched yet: run the full bench |  |
+| `kits/remember/handoff/handoff.census` | handoff.census: counts the paths and sha tokens a handoff names, and says which are missing on disk (card 241). | not benched yet: run the full bench |  |
+| `kits/remember/handoff/handoff.clock` | handoff.clock: rewrites relative day words in a handoff to calendar dates, by hand. | not benched yet: run the full bench |  |
+| `kits/remember/handoff/handoff.hash` | handoff.hash: stamps each file a handoff names with a short hash, and lists the ones changed since. | not benched yet: run the full bench |  |
+| `kits/remember/handoff/handoff.pins` | handoff.pins: a summary's block that copies a repo file becomes a pointer to that file's lines. | not benched yet: run the full bench |  |
+| `kits/remember/handoff/handoff.redact` | handoff.redact: masks secret-looking keys in a handoff before it is kept. | not benched yet: run the full bench |  |
+| `kits/remember/handoff/handoff.size` | handoff.size: sums the bytes of the files a handoff names, and lists the largest to drop until under a cap (card 242). | not benched yet: run the full bench |  |
 | `kits/remember/memory/memory.base` | Give a repo a long-term memory: dated notes sorted by type, added and replaced, never edited. |  | full, knowing, max, memory-lab |
 | `kits/remember/memory/memory.boxes` | memory.boxes: Moves memory lines between boxes by what transcripts show was used or worked out again. | not benched yet: run the full bench |  |
 | `kits/remember/memory/memory.changelog` | A memory file that code keeps: what is true now, every change with its reason, and what was true on any date. |  | memory-lab |
@@ -286,11 +337,16 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/owner/owner.todo` | Install the owner's to-do (owner_todo.py): what a session asks the owner to do ("👉 YOU: ...") is kept and shown again. | not benched yet: run the full bench | orbit |
 | `kits/remember/packet/packet.brief` | Counts a handoff against 600 tokens and fails it over, or without its closed/never words. | not benched yet: run the full bench |  |
 | `kits/remember/packet/packet.delta` | Handoffs as a chain of deltas: one block a commit range, appended by code, the last one given at a session start. | packet.state |  |
+| `kits/remember/packet/packet.expiry` | packet.expiry: moves state-packet lines older than N days under `expired:`, so a session does not load them. | not benched yet: run the full bench |  |
 | `kits/remember/packet/packet.fix` | A resume starts from one command: the last commit, the next three moves and one command that takes the fix. | not benched yet: run the full bench |  |
 | `kits/remember/packet/packet.handbrief` | packet.state, laid out as ops-lean's handbrief and held under 600 tokens by code: what a /clear gives back. | packet.state | rhythm |
+| `kits/remember/packet/packet.merge` | packet.merge: compares two state packets from parallel sessions: shared lines, one-sided lines, clashes. | not benched yet: run the full bench |  |
+| `kits/remember/packet/packet.order` | packet.order: ranks the files a handoff names by how often it refers to each per byte, to say what to read first. | not benched yet: run the full bench |  |
 | `kits/remember/packet/packet.pair` | Lines up two handoffs and marks only the lines that have no mate in the other. | not benched yet: run the full bench |  |
 | `kits/remember/packet/packet.parity` | A note ends with one code-made line (decisions, number sum, negations) that `check` recomputes. | not benched yet: run the full bench |  |
 | `kits/remember/packet/packet.receipts` | Check packet.state's packet against its sources before a new session trusts it: a line its source does not give again is refused. | packet.state |  |
+| `kits/remember/packet/packet.scar` | packet.scar: logs each failed shell command and its first error line; the next session is shown the last five. | not benched yet: run the full bench |  |
+| `kits/remember/packet/packet.stale` | packet.stale: a SessionStart hook that prints the lines of the state packet whose files have changed. | not benched yet: run the full bench |  |
 | `kits/remember/packet/packet.state` | The state packet: where the work stands, written by code at every reply's end, given back after a /clear. |  | handoff, rhythm |
 | `kits/remember/prompts/prompts.log` | Keeps the last 30 prompts, and after /clear or a compact reminds the session of the last three. | not benched yet: run the full bench | plain |
 | `kits/remember/recipe/recipe.bash` | Records each shell command that succeeded, per session, so the owner can replay what a session did as a script. | not benched yet: run the full bench |  |
@@ -306,6 +362,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/sleep/sleep.preanswer` | sleep.preanswer: a night job finds the commands most sessions run in their first three turns and keeps their fresh output for the handbrief. | not benched yet: run the full bench |  |
 | `kits/remember/sleep/sleep.rent` | sleep.rent: a night job lists installed pieces with no fresh receipt and proposes them for removal; it removes nothing. | not benched yet: run the full bench |  |
 | `kits/remember/sleep/sleep.runner` | sleep.runner: a SessionEnd hook runs the jobs listed in config/night.txt, each under a time limit; one log line a job. | not benched yet: run the full bench |  |
+| `kits/remember/spore/spore.pack` | spore.pack: one JSON file carries a thread, a state file and listed files, each with its sha256 (card 245). | not benched yet: run the full bench |  |
 | `kits/remember/templates/templates.base` | Copy the note templates (decision, finding, handoff, how-to, idea, prereg) into a repo. |  | knowing, project |
 | `kits/remember/tombstone/tombstone.names` | Warns, without refusing, when a Write recreates a file that git history shows was deleted. | not benched yet: run the full bench | safe |
 | `kits/remember/undo/undo.edit` | Copies a file aside before every Write or Edit, so the owner can put the previous bytes back, and undo the undo. | not benched yet: run the full bench | safe |
@@ -322,13 +379,17 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/shrink/rtk/rtk.base` | Give a repo RTK: shell commands are rewritten to their `rtk` form, so their output reaches the session filtered and shorter (`rtk gain` shows what was saved). |  | full, knowing, lean, max, recall, swarm, talk |
 | `kits/shrink/trace/trace.frames` | A Python traceback reaches the session with its own frames whole and the library frames counted. | not benched yet: run the full bench |  |
 | `kits/shrink/trim/trim.agebin` | trim.agebin: wires trim_agebin.py as a PostToolUse hook (Bash, Read, Grep) and a UserPromptSubmit hook (turn count). | not benched yet: run the full bench |  |
+| `kits/shrink/trim/trim.ansi` | trim.ansi: strips colour and cursor escapes from Bash output, keeping the last state of each progress line. | not benched yet: run the full bench |  |
 | `kits/shrink/trim/trim.blob` | Lines no one reads (minified code, base64, hex, one-line JSON) reach the session as tags and one path. |  |  |
 | `kits/shrink/trim/trim.bloom` | trim.bloom: A Bloom filter over every tool output's chunks says when the same content was already shown. | not benched yet: run the full bench |  |
 | `kits/shrink/trim/trim.checkline` | A check line for compressed notes: code takes four facts from a note and a later reader can take them again. |  | toolbox |
 | `kits/shrink/trim/trim.chunkptr` | trim.chunkptr: Replaces chunks of a tool output already in this context with pointers that get returns exactly. | not benched yet: run the full bench |  |
 | `kits/shrink/trim/trim.diff` | A file read again after it changed re-enters the session as its diff, not whole. |  |  |
 | `kits/shrink/trim/trim.echo` | A shell output that only echoes the session's own command, or a file it just wrote, gives it one line. |  |  |
+| `kits/shrink/trim/trim.generated` | trim.generated: a Read of a lock file, minified file or generated code shows its first 20 lines and its size only. | not benched yet: run the full bench |  |
+| `kits/shrink/trim/trim.headtail` | trim.headtail: cuts a long Bash output to its head, its tail and its error lines, so the cause of a failure survives. | not benched yet: run the full bench |  |
 | `kits/shrink/trim/trim.install` | A package install that worked gives the session one line and its warnings, not pages of progress. |  |  |
+| `kits/shrink/trim/trim.jsonkeys` | trim.jsonkeys: a big JSON result from Bash or an MCP tool becomes its key skeleton, with the whole kept in the git folder. | not benched yet: run the full bench |  |
 | `kits/shrink/trim/trim.noisefloor` | trim.noisefloor: copies noisefloor.py and trim.quiet's trim_quiet.py to .claude/hooks/, where a person runs the check. | not benched yet: run the full bench |  |
 | `kits/shrink/trim/trim.novel` | Only the news: a shell output whose lines are almost all already in the context gives the session its new lines. |  |  |
 | `kits/shrink/trim/trim.paths` | Every path under the session's working folder shown relative to it, in shell, Glob and Grep output. |  |  |
@@ -336,13 +397,21 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/shrink/trim/trim.predict` | Dead reckoning: a command ending in `# expect: <text>` that gets it reaches the session as "as predicted". |  | top5 |
 | `kits/shrink/trim/trim.quiet` | The repo's own checks, tests and lint print one line when they pass; a failure's evidence reaches the session whole. |  |  |
 | `kits/shrink/trim/trim.rare` | trim.rare: Replaces an output that shares its rarest trigrams with an earlier one by only the diff. | not benched yet: run the full bench |  |
+| `kits/shrink/trim/trim.retry` | trim.retry: a command that fails the same way twice gets a 6-line note on the second failure, not the same output again. | not benched yet: run the full bench |  |
+| `kits/shrink/trim/trim.rows` | trim.rows: folds a run of alike rows in a long shell output into one row and a count (card 237). | not benched yet: run the full bench |  |
 | `kits/shrink/trim/trim.same` | A shell command that prints again exactly what it printed last time gives the session one line, not the output. |  | max, savers, toolbox |
 | `kits/shrink/trim/trim.search` | trim.search: Replaces a search repeated with a byte-identical result with one line. | not benched yet: run the full bench |  |
 | `kits/shrink/trim/trim.shell` | A whole big file printed through the shell (`cat`, a whole `sed -n`) reaches the session as its outline. |  |  |
 | `kits/shrink/trim/trim.shellonce` | trim.shellonce: Replaces a file read again through the shell, unchanged, with one line. | not benched yet: run the full bench |  |
+| `kits/shrink/trim/trim.tree` | trim.tree: folds a long directory listing into per-directory counts and the rarest names (card 240). | not benched yet: run the full bench |  |
+| `kits/shrink/trim/trim.zipshare` | trim.zipshare: adds zipshare.py to .claude/hooks/, which prints each tool's outputs by how much they repeat, worst first. | not benched yet: run the full bench |  |
+| `kits/test/bins/bins.five` | Install the bins.five script (bins_five.py): sorts a pytest log's failures into five bins. | not benched yet: run the full bench |  |
 | `kits/test/bisect/bisect.gallop` | Give a repo's sessions a tool that finds the commit that broke a command, by code, in one call (the first-bad skill). |  | max, quality |
 | `kits/test/chaos/chaos.env` | Give a repo's sessions a tool that finds what a command quietly depends on: time zone, locale, hash seed, cwd, HOME. | not benched yet: run the full bench |  |
 | `kits/test/deep/deep.check` | The deep check: at a stop, the tests of the changed Python files are run twice (twice.diff) and against flipped operators (mutate.flip); what they miss sends the session back once. | not benched yet: run the full bench |  |
+| `kits/test/falsify/falsify.chain` | Install the falsify.chain script (falsify_chain.py): prints the gap queue, falsifier-backed gaps first. | not benched yet: run the full bench |  |
+| `kits/test/falsify/falsify.cheap` | Install the falsify.cheap hook (falsify_cheap.py): names the failing tests from the last run, cheapest first. | not benched yet: run the full bench |  |
+| `kits/test/flaky/flaky.vote` | flaky.vote: runs one claim's test three times and prints 3/3 down to 0/3 (card 289; bred from lift.numbers x claims.tests). | not benched yet: run the full bench |  |
 | `kits/test/golden/golden.snap` | Give a repo golden snapshots: a command's output stored in tests/golden/, rechecked before every session end. | not benched yet: run the full bench |  |
 | `kits/test/lab/lab.cagewright` | lab.cagewright: Holds a BINDING block to its form: a named KILL, at most three restrictions, an ANCHOR that is no restriction's target. | not benched yet: run the full bench |  |
 | `kits/test/lab/lab.codebook` | lab.codebook: A glossary file of the repo's coined terms, built under a byte budget. | not benched yet: run the full bench |  |
@@ -369,16 +438,27 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/test/ledger/ledger.tries` | ledger.tries: Counts every arm tried on a sheet and prints best of N beside the winner. | not benched yet: run the full bench |  |
 | `kits/test/ledger/ledger.warm` | Did every arm start equally warm? Flags a bench row whose first request paid a cold prompt cache. |  | meters |
 | `kits/test/lift/lift.antigram` | lift.antigram: a Bash command that matches a past incident's rare-trigram signature gets its one-line lesson. | not benched yet: run the full bench |  |
+| `kits/test/lift/lift.bisect` | lift.bisect: prints the first commit where one test failed (card 290; bred from tests.lastfail x lift.changed). | not benched yet: run the full bench |  |
+| `kits/test/lift/lift.budget` | lift.budget: on a red pytest run, cuts the output to a byte budget with failures first (card 294; bred from lift.delta x cheapest-falsifier-first). | not benched yet: run the full bench |  |
 | `kits/test/lift/lift.cage` | Stop check: a final report whose receipts the session's own command log does not show is sent back. | not benched yet: run the full bench |  |
 | `kits/test/lift/lift.changed` | Before "done", the tests of the changed files are run: only the tests that import what changed, at session end. |  | quality |
 | `kits/test/lift/lift.decider` | The decider first: a session names the cheapest test that could prove its change wrong, and runs it before "done". |  | quality |
 | `kits/test/lift/lift.delta` | lift.delta: every new installer's docstring names its nearest piece and the delta, and the piece exists. | not benched yet: run the full bench |  |
+| `kits/test/lift/lift.dupes` | lift.dupes: groups the test functions whose bodies are the same once names are stripped (card 292; bred from lift.antigram x five-bin-test-triage). | not benched yet: run the full bench |  |
+| `kits/test/lift/lift.ledger` | lift.ledger: logs each pytest run with its exit code; flags a final "tests pass" that the last run contradicts. | not benched yet: run the full bench |  |
 | `kits/test/lift/lift.marks` | A hook refuses a handoff or card line that says `did` or `saw` with no receipt number. | not benched yet: run the full bench |  |
+| `kits/test/lift/lift.mockcount` | lift.mockcount: warns when a test edit has three more mock calls than asserts (lift_mockcount.py). | not benched yet: run the full bench |  |
+| `kits/test/lift/lift.nodes` | lift.nodes: turns softgap lines into gap \| test \| falsifier nodes, UNTESTED where no test matches (card 296; bred from lift.softgap x drill-gap-falsifier-queue). | not benched yet: run the full bench |  |
 | `kits/test/lift/lift.numbers` | lift.numbers: at Stop, list the numbers in the last reply that no tool result of this session shows; send it back once. | not benched yet: run the full bench |  |
+| `kits/test/lift/lift.reach` | lift.reach: after an edit, runs only the test files that import the edited module, and reports the result. | not benched yet: run the full bench |  |
 | `kits/test/lift/lift.second` | lift.second: at Stop, write a diff-and-ask packet by code and send the session once to a cheap second reader. | not benched yet: run the full bench |  |
+| `kits/test/lift/lift.skips` | lift.skips: at Stop, says when skip and xfail marks rose since the last run (card 293; bred from tests.syntax x five-bin-test-triage). | not benched yet: run the full bench |  |
+| `kits/test/lift/lift.snapshot` | lift.snapshot: saves which tests pass and shows what stopped passing since (card 295; bred from lift.marks x falsifier-view). | not benched yet: run the full bench |  |
 | `kits/test/lift/lift.softgap` | lift.softgap: at Stop, a soft word with no test result beside it sends the session back once to name the gap. | not benched yet: run the full bench |  |
 | `kits/test/lift/lift.spark` | lift.spark: the five SPARK standing behaviours in the cached start, text only. | not benched yet: run the full bench |  |
+| `kits/test/lift/lift.stale` | lift.stale: at session start, names the passing claims whose file changed since the claim pinned it (card 291; bred from claims.tests x ack-hash-falsifier-count). | not benched yet: run the full bench |  |
 | `kits/test/lift/lift.tests` | lift.tests: at Stop, run the workspace's one test command; a failure sends the session back with the trimmed evidence. | not benched yet: run the full bench |  |
+| `kits/test/lift/lift.todo` | lift.todo: blocks a Stop while the changed lines still hold TODO, a bare pass body or NotImplementedError. | not benched yet: run the full bench |  |
 | `kits/test/lift/lift.triage` | lift.triage: `triage.py <file>` lists every numeric claim in a file by code, with the five-bin sheet for a second reader. | not benched yet: run the full bench |  |
 | `kits/test/mutate/mutate.flip` | Give a repo's sessions a tool that finds logic its tests do not check, by flipping operators one at a time. | not benched yet: run the full bench |  |
 | `kits/test/proof/proof.assay` | proof.assay: Re-checks three random cited path:line marks of an answer and prints how many quoted texts are really there. | not benched yet: run the full bench |  |
