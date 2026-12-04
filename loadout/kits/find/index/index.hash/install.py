@@ -87,7 +87,7 @@ SAFE = ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c"
 
 def selftest() -> int:
     bad, clone = [], Path(tempfile.mkdtemp()) / "repo"
-    subprocess.run(["git", *SAFE, "clone", "-q", "--template=", "--depth", "1", G.parent.resolve().as_uri(), str(clone)], check=True)
+    subprocess.run(["git", *SAFE, "clone", "-q", "--template=", "-c", "core.longpaths=true", "--depth", "1", G.parent.resolve().as_uri(), str(clone)], check=True)
     tool = install(clone)
     install(clone)
     bad += ["the record is not ignored exactly once"] * ((clone / ".gitignore").read_text(encoding="utf-8").count(digests.KEPT) != 1)
