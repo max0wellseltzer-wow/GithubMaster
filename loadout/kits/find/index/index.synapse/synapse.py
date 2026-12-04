@@ -25,6 +25,15 @@ it was seen in at least LAW_AT = 3 episodes (assay's threshold: a habit, not a o
 exists (a file, not a folder), and only at a score of FLOOR or more (chosen, not tuned).
 The table is one JSON file, synapse.json, in the git COMMON folder (`git rev-parse --git-common-dir`): never tracked,
 shared by every worktree of the repo. `learn` rebuilds it whole from the transcripts, so it is safe to run twice.
+The ledger (route.focus writes it): `lace-cards.jsonl` (not route.reflex's lace-ledger.jsonl: one file, one writer) in the checkout's own git folder (kit.home, one per worktree), one JSON line per
+card shown: time `t`, session `sid`, helper `agent` ("" for the session itself), the `files` named (1 to 3). `learn` reads it after
+every episode is learned, and only as a regular file (never through a link), at most 2,097,152 bytes, its newest 1,000 lines, each
+at most 2,048 bytes; a damaged line, or a line with a wrong type or a number past its bound, is skipped (never an error). A card
+belongs to the one episode of that session (and agent) whose prompt began within 30 seconds of it: none or two, and it is not
+counted; one card per episode, the last. A card is a HIT when a file it named was touched in that episode (for the session's own
+card, also in a helper's episode before the session's next prompt); a card with no hit takes 1 off each link (word of the prompt)
+-> (named file), never below 0, so a card that keeps missing goes silent by itself. `learn` prints one more line when it read cards.
+The ledger is per worktree: a `learn` run in another worktree does not see this one's. `replay` ignores it (it replays prompts, not cards).
 `replay` walks episodes in time order, scores each from the table of the earlier ones, then learns it. It prints the
 episodes scored, hit@k (an offered target was really touched), the same not counting targets that over half the
 EARLIER episodes touched (at least LAW_AT of them; those hit anyway; counted from the past only), the share with no offer, and the search calls (Grep, Glob, ls, find, rg, grep) made
@@ -46,6 +55,7 @@ on real transcripts is claimed here: run `replay` and read its number.
 
 import argparse
 import atexit
+import bisect
 import functools
 import heapq
 import json
@@ -86,6 +96,17 @@ MAX_PATH = 4096                # a session folder or a file name written longer 
                                # here: it is not learned from. Round 7: a cwd of 480,000 characters was read again for each
                                # of 7,800 calls (31 s for 1 MB). The cwd and the root are also normalised once, not per call.
 MAX_COMMAND = 4000             # a longer Bash command is read up to here for its head and is never a reflex candidate
+# The ledger route.focus writes (one JSON line per card it showed) and `learn` reads. Every number is written out and
+# tested by its number on both sides: the reader takes the file whole or not at all, and each line whole or not at all.
+LEDGER = "lace-cards.jsonl"    # in the git folder (kit.home), beside hookkit-errors.jsonl; never tracked; not route.reflex's lace-ledger.jsonl (one file, one writer)
+MAX_LEDGER = 2_097_152         # bytes of the file that are read: a bigger file is not one the card hook wrote (it keeps it under this)
+MAX_LEDGER_LINES = 1000        # the newest this many lines are read; the writer keeps the same number
+MAX_LEDGER_LINE = 2048         # bytes of one line, not counting its line end; 1000 of them fit MAX_LEDGER
+MAX_NAMED = 3                  # files one card names
+MAX_ID = 200                   # characters of a session or an agent id
+MAX_TIME = 10 ** 10            # seconds since 1970 (the year 2286): a later time in a line is damage
+MATCH_SECONDS = 30             # a card belongs to the episode of its session that began within this many seconds of it, and only
+                               # when that is the one such episode (two within the window: the card is not counted at all)
 # What a read-only command may carry: (letters allowed in a short cluster such as -la, patterns for whole option
 # words). An option that is on no list is a refusal. So a new spelling of a writing option (file --comp, tail --f,
 # rg --pre) cannot slip through: three attack rounds each found one more spelling a list of BAD options had missed.
@@ -454,7 +475,10 @@ def episodes_of(paths, root: Path) -> list:
             text = prompt_of(event)
             if text is not None:
                 cwd = event.get("cwd")
+                sid, agent = event.get("sessionId"), event.get("agentId")      # the ledger names a card by these and by its time
                 cur = {"prompt": text, "terms": terms_of(text), "targets": {}, "calls": [], "cmds": [], "key": (when_of(event, mtime), order, i),
+                       "sid": sid if isinstance(sid, str) and len(sid) <= MAX_ID else "", "agent": agent if isinstance(agent, str) and len(agent) <= MAX_ID else "",
+                       "at": when_of(event, None),
                        "bases": (cwd, root, resolved(cwd)) if isinstance(cwd, str) and len(cwd) <= MAX_PATH and rooted(cwd) else (root, root)}
                 eps.append(cur)
             elif cur is not None:
@@ -541,6 +565,24 @@ class Table:
             out.append((-minus, target))
         return out
 
+    def demote(self, terms: list, files) -> int:
+        """Take 1 off each link term -> file that exists (never below 0: a link that reaches 0 is removed, so ask no longer
+        walks it). Returns how many links were lowered. Only for the end of `learn`: it keeps habits right, not `young`."""
+        lowered = 0
+        for term in terms:
+            row = self.w.get(term)
+            for target in files if row else ():
+                if target in row:
+                    lowered += 1
+                    row[target] -= 1
+                    if row[target] <= 0:
+                        del row[target]
+                        self.habits.get(term, set()).discard(target)
+            if row is not None and not row:
+                del self.w[term]
+                self.habits.pop(term, None)
+        return lowered
+
     def dump(self) -> dict:
         """Only targets seen LAW_AT times are kept: a one-off can never be offered."""
         keep = {t for t, c in self.seen.items() if c >= LAW_AT}
@@ -591,20 +633,111 @@ def load(path: Path) -> Table:
         raise SystemExit(f"synapse: the table at {path} is unreadable ({str(err)[:80]}); run: synapse.py learn")
 
 
+# ---------------------------------------------------------------- the ledger of cards
+
+def ledger_card(line: bytes):
+    """(session, agent, time, files) of ONE ledger line, or None when anything about it is off: over MAX_LEDGER_LINE bytes,
+    not UTF-8, not JSON, nested deeper than the kit's bound, not an object, a session id that is empty or over MAX_ID
+    characters, an agent id over MAX_ID, a time that is not a number from 0 to MAX_TIME, files that are not a list of 1 to
+    MAX_NAMED names of 1 to MAX_NAME characters. A line is hostile text: a damaged one is skipped, never an error. The card
+    hook writes a line only after this function took it, so the two ends agree by construction."""
+    if len(line) > MAX_LEDGER_LINE:
+        return None
+    try:
+        row = json.loads(line.decode("utf-8"))
+    except (ValueError, RecursionError):             # UnicodeDecodeError is a ValueError
+        return None
+    if not isinstance(row, dict) or kit.nested(row, line):
+        return None
+    sid, agent, when, files = row.get("sid"), row.get("agent", ""), row.get("t"), row.get("files")
+    if not (isinstance(sid, str) and 1 <= len(sid) <= MAX_ID and isinstance(agent, str) and len(agent) <= MAX_ID):
+        return None
+    if type(when) not in (int, float) or not 0 <= when <= MAX_TIME:          # NaN and infinity fail this too, and a bool is no number
+        return None
+    if not (isinstance(files, list) and 1 <= len(files) <= MAX_NAMED and all(isinstance(f, str) and 1 <= len(f) <= MAX_NAME for f in files)):
+        return None
+    return sid, agent, float(when), tuple(files)
+
+
+def ledger_cards(raw) -> list:
+    """The cards of a ledger's bytes: its newest MAX_LEDGER_LINES lines (cut at a line feed only), each through ledger_card.
+    None or empty: no cards. One pass over the bytes; the file itself was bounded by read_ledger."""
+    if not raw:
+        return []
+    lines = raw.split(b"\n")
+    if lines[-1] == b"":
+        lines.pop()                                  # the file ends with a line end: that is not one more line
+    return [card for card in map(ledger_card, lines[-MAX_LEDGER_LINES:]) if card]
+
+
+def read_ledger(root):
+    """The ledger's bytes, or None: no git folder of the checkout's own (kit.own_home: where it is a link there is no state),
+    no file, a link, a folder, a pipe, or over MAX_LEDGER bytes (kit.state_bytes opens it without following a link and
+    without waiting, and reads at most that many)."""
+    try:
+        return kit.state_bytes(kit.own_home(root) / LEDGER, MAX_LEDGER)
+    except OSError:
+        return None
+
+
+def apply_ledger(table: Table, eps: list, cards: list) -> tuple:
+    """Lower the links of every card that missed: (cards matched to an episode, hits, misses, links lowered).
+    A card belongs to the one episode of its session AND agent whose prompt began within MATCH_SECONDS of the card's time
+    (none, or two: it is not counted). One card per episode is counted: the last. A card is a HIT when a file it named was
+    touched in that episode; for a card shown to the session itself (agent "") also in any helper's episode of that
+    session that began before the session's next prompt, since the work may have been handed on. A miss takes 1 off each
+    link (word of the prompt) -> (file the card named). Cost: one bisect per card, one pass over the helper episodes a
+    main episode spans (those spans do not overlap), at most MAX_LEDGER_LINES x MAX_NAMED x 40 links lowered."""
+    by_key, helpers = {}, {}
+    for index, ep in enumerate(eps):
+        if ep["at"] is not None and ep["sid"]:
+            by_key.setdefault((ep["sid"], ep["agent"]), []).append((ep["at"], index))
+            if ep["agent"]:
+                helpers.setdefault(ep["sid"], []).append((ep["at"], index))
+    for rows in (*by_key.values(), *helpers.values()):
+        rows.sort()
+    times = {key: [at for at, _ in rows] for key, rows in by_key.items()}
+    helper_times = {sid: [at for at, _ in rows] for sid, rows in helpers.items()}
+    last = {}
+    for sid, agent, when, files in cards:
+        rows = by_key.get((sid, agent))
+        if rows:
+            lo = bisect.bisect_left(times[(sid, agent)], when - MATCH_SECONDS)
+            if bisect.bisect_right(times[(sid, agent)], when + MATCH_SECONDS) - lo == 1:
+                last[rows[lo][1]] = (files, sid, agent, rows[lo + 1][0] if lo + 1 < len(rows) else float("inf"))
+    hits = lowered = 0
+    for index, (files, sid, agent, until) in last.items():
+        touched = set(eps[index]["targets"])
+        if not agent and sid in helpers:             # shown to the session: its helpers' work on this prompt counts too
+            first = bisect.bisect_left(helper_times[sid], eps[index]["at"])
+            for _, other in helpers[sid][first:bisect.bisect_left(helper_times[sid], until)]:
+                touched.update(eps[other]["targets"])
+        if touched.intersection(files):
+            hits += 1
+        else:
+            lowered += table.demote(eps[index]["terms"], files)
+    return len(last), hits, len(last) - hits, lowered
+
+
 # ---------------------------------------------------------------- the commands
 
-def do_learn(paths: list, root: Path, store: Path) -> str:
+
+def do_learn(paths: list, root: Path, store: Path, ledger=None) -> str:
     files = transcripts_in(paths or [default_folder(root)])
     if not files:
         raise SystemExit("synapse: no transcripts under " + ", ".join(str(p) for p in paths or [default_folder(root)]))   # the paths as
         # they are written, not a list's repr (which doubles every backslash of a Windows path)
-    table = Table()
-    for ep in episodes_of(files, root):
+    table, eps = Table(), episodes_of(files, root)
+    for ep in eps:
         table.learn(ep)
+    cards = ledger_cards(ledger)                           # after every episode is learned: a miss lowers what the episodes built
+    counted = apply_ledger(table, eps, cards) if cards else None
     save(table, store)
     kept = sum(1 for c in table.seen.values() if c >= LAW_AT)
-    return (f"{table.n} episodes, {len(table.df)} terms, {len(table.seen)} targets seen, {kept} kept "
+    said = (f"{table.n} episodes, {len(table.df)} terms, {len(table.seen)} targets seen, {kept} kept "
             f"(seen in {LAW_AT}+ episodes), from {len(files)} transcripts: {store}")
+    return said + (f"\nledger: {len(cards)} cards read, {counted[0]} matched to an episode, {counted[1]} hit, {counted[2]} missed "
+                   f"({counted[3]} links lowered by 1)" if cards else "")
 
 
 def do_replay(paths: list, root: Path, k: int) -> list:
@@ -675,7 +808,7 @@ def main() -> int:
         raise SystemExit(f"synapse: --root {a.root} is not a folder")
     root = (a.root or repo_root()).resolve()
     if a.do == "learn":
-        print(do_learn(a.paths, root, a.store or store_path(a.root)))
+        print(do_learn(a.paths, root, a.store or store_path(a.root), read_ledger(root)))
     elif a.do == "replay":
         print("\n".join(do_replay(a.paths, root, a.k)))
     elif a.do == "reflexes":
@@ -1488,10 +1621,215 @@ def selftest() -> int:
     bad += [f"learn in a linked worktree did not write the main repo's .git/{STORE}: {got.stdout[-80:]!r} {got.stderr[-80:]!r}"] * (
         got.returncode != 0 or not (work / ".git" / STORE).is_file() or not got.stdout.strip().endswith(str((work / ".git" / STORE).resolve())))
 
+    # ---- the ledger route.focus writes: a card that missed lowers its links, by 1, and nothing else changes. Every case
+    # compares the WHOLE table of links with the table the same episodes give with no ledger, minus exactly what the case says.
+    from datetime import timezone
+    T, P = 1_800_000_000, "invoice refund flow"
+    iso = lambda t: datetime.fromtimestamp(t, tz=timezone.utc).isoformat()  # noqa: E731
+    led = tmp / "led"
+
+    def lep(sid, t, prompt, files, agent=None, tool="Edit"):
+        head = {"type": "user", "timestamp": iso(t), "cwd": str(repo), "sessionId": sid, "message": {"content": prompt}}
+        head.update({"agentId": agent} if agent else {})
+        use = [{"type": "tool_use", "name": tool, "input": {"file_path": str(repo / f)}} for f in files]
+        return [head, {"type": "assistant", "message": {"content": use}}]
+
+    main_ev, help_ev = [], []
+    for i in range(5):
+        main_ev += lep("S0", T + 1000 * i, P, ["billing.py"])
+    for sid, t, files in (("S1", T + 10000, ["auth.py"]), ("S1", T + 11000, ["billing.py"]), ("S1", T + 20000, ["auth.py"]), ("S1", T + 40000, ["auth.py"]),
+                          ("S5", T + 60000, ["auth.py"]), ("S5", T + 60010, ["auth.py"]), ("S6", 0, ["auth.py"]), ("S7", 10 ** 10, ["auth.py"])):
+        main_ev += lep(sid, t, P, files)
+    help_ev += lep("S1", T + 20005, P, ["billing.py"], agent="A1") + lep("S1", T + 39990, P, ["billing.py"], agent="A2") + lep("S1", T + 20500, P, ["auth.py"], agent="A5")
+    main_ev += lep("S" * 200, T + 70000, P, ["auth.py"])                       # a session id of exactly MAX_ID characters
+    help_ev += lep("S3", T + 70500, P, ["billing.py"], agent="a" * 200)         # an agent id of exactly MAX_ID characters
+    nostamp = lep("S8", 0, P, ["auth.py"])                                      # an episode with no time: no card can belong to it
+    del nostamp[0]["timestamp"]
+    main_ev += nostamp
+    for j in range(3):
+        main_ev += lep("S4", T + 50000 + 1000 * j, "zebra", ["aaa_decoy.py"], tool="Read")
+    for j in range(5):
+        main_ev += lep("S4", T + 53000 + 1000 * j, "zebra", ["auth.py"])
+    write(led, "main.jsonl", main_ev)
+    write(led, "sub/h.jsonl", help_ev)
+    led_eps = episodes_of(transcripts_in([led]), repo.resolve())
+    terms = terms_of(P)
+
+    def ran(*lines):
+        """(links, table, counts) after learning the made-up sessions and then the ledger of these lines."""
+        table = Table()
+        for ep in led_eps:
+            table.learn(ep)
+        cards = ledger_cards(b"".join(line + b"\n" for line in lines))
+        counts = apply_ledger(table, led_eps, cards) if cards else (0, 0, 0, 0)
+        return table.dump()["w"], table, counts
+
+    def minus(links, cuts):
+        out = {t: dict(r) for t, r in links.items()}
+        for (t, f), n in cuts.items():
+            if f in out.get(t, ()):
+                out[t][f] -= n
+                if out[t][f] <= 0:
+                    del out[t][f]
+                if not out[t]:
+                    del out[t]
+        return out
+
+    def card(sid, t, files, agent="", **more):
+        return json.dumps({"t": t, "sid": sid, "agent": agent, "files": files, **more}).encode()
+
+    def cut(f, n=1, words=terms):
+        return {(t, f): n for t in words}
+
+    base_w, _, none = ran()
+    bad += [f"the made-up sessions do not give the links the ledger cases lower: {base_w.get('invoice')}"] * (
+        none != (0, 0, 0, 0) or not (base_w.get("invoice", {}).get("billing.py", 0) >= 15 and base_w.get("invoice", {}).get("auth.py", 0) >= 3
+                                     and base_w.get("zebra", {}).get("aaa_decoy.py") == 3))
+
+    def case(label, lines, cuts, counts):
+        got, _, said = ran(*lines)
+        bad.extend([f"ledger, {label}: the links differ from the table without the ledger minus {cuts}"] * (got != minus(base_w, cuts)))
+        bad.extend([f"ledger, {label}: (matched, hit, missed, links lowered) was {said}, wanted {counts}"] * (said != counts))
+
+    case("a card that missed lowers each word -> file link by 1", [card("S1", T + 10000, ["billing.py"])], cut("billing.py"), (1, 0, 1, 3))
+    case("a card that hit changes nothing", [card("S1", T + 11000, ["billing.py"])], {}, (1, 1, 0, 0))
+    for label, shift, lowered in (("30 s after the prompt", 30, 1), ("31 s after the prompt", 31, 0), ("30 s before the prompt", -30, 1), ("31 s before the prompt", -31, 0)):
+        case(f"a card {label}" + (" belongs to it" if lowered else " belongs to no episode"), [card("S1", T + 10000 + shift, ["billing.py"])],
+             cut("billing.py", lowered), (lowered, 0, lowered, 3 * lowered))
+    case("two cards of one episode count once", [card("S1", T + 10000, ["billing.py"]), card("S1", T + 10001, ["billing.py"])], cut("billing.py"), (1, 0, 1, 3))
+    case("the last card of an episode is the one counted", [card("S1", T + 10000, ["billing.py"]), card("S1", T + 10001, ["auth.py"])], {}, (1, 1, 0, 0))
+    case("a card between two prompts 10 s apart belongs to neither", [card("S5", T + 60005, ["billing.py"])], {}, (0, 0, 0, 0))
+    case("a card of another session belongs to no episode", [card("S9", T + 10000, ["billing.py"]), card("S0", T + 10000, ["billing.py"])], {}, (0, 0, 0, 0))
+    case("a session's card is a hit when its helper touched the file", [card("S1", T + 20000, ["billing.py"])], {}, (1, 1, 0, 0))
+    case("a helper that began before the session's prompt is not that prompt's", [card("S1", T + 40000, ["billing.py"])], cut("billing.py"), (1, 0, 1, 3))
+    case("a helper's own card that missed (another helper touched the file: not counted for it)", [card("S1", T + 20005, ["auth.py"], agent="A1")], cut("auth.py"), (1, 0, 1, 3))
+    case("a helper's own card that hit", [card("S1", T + 20005, ["billing.py"], agent="A1")], {}, (1, 1, 0, 0))
+    case("a card of a helper no transcript has", [card("S1", T + 20005, ["auth.py"], agent="A9")], {}, (0, 0, 0, 0))
+    case("a card at time 0 belongs to the episode at 0", [card("S6", 0, ["billing.py"])], cut("billing.py"), (1, 0, 1, 3))
+    case("a card at time -1 is damage", [card("S6", -1, ["billing.py"])], {}, (0, 0, 0, 0))
+    case("a card at time 10**10 belongs to the episode there", [card("S7", 10 ** 10, ["billing.py"])], cut("billing.py"), (1, 0, 1, 3))
+    case("a card at time 10**10 + 1 is damage", [card("S7", 10 ** 10 + 1, ["billing.py"])], {}, (0, 0, 0, 0))
+    case("a card at time 10**10 as a float", [card("S7", 10.0 ** 10, ["billing.py"])], cut("billing.py"), (1, 0, 1, 3))
+    case("a card for an episode that has no time", [card("S8", 0, ["billing.py"])], {}, (0, 0, 0, 0))
+    case("a card whose time is true (a bool is no number) beside an episode at 0", [json.dumps({"t": True, "sid": "S6", "agent": "", "files": ["billing.py"]}).encode()], {}, (0, 0, 0, 0))
+    case("a card naming two files, the second touched", [card("S1", T + 11000, ["rare.py", "billing.py"])], {}, (1, 1, 0, 0))
+    case("a session id of exactly 200 characters", [card("S" * 200, T + 70000, ["billing.py"])], cut("billing.py"), (1, 0, 1, 3))
+    case("a helper id of exactly 200 characters", [card("S3", T + 70500, ["auth.py"], agent="a" * 200)], cut("auth.py"), (1, 0, 1, 3))
+    for label, row in (("a session id of 201 characters", card("S" * 201, 5, ["a.py"])), ("a helper id of 201 characters", card("S", 5, ["a.py"], agent="a" * 201))):
+        bad += [f"ledger_card took {label}"] * (ledger_card(row) is not None)
+    for label, row in (("a session id of 200 characters", card("S" * 200, 5, ["a.py"])), ("a helper id of 200 characters", card("S", 5, ["a.py"], agent="a" * 200))):
+        bad += [f"ledger_card refused {label}"] * (ledger_card(row) is None)
+    bad += ["ledger_card took an empty session id"] * (ledger_card(card("", 5, ["a.py"])) is not None)     # (read_ledger's own bound; apply_ledger never matches one)
+    zeb = [card("S4", T + 53000 + 1000 * j, ["aaa_decoy.py"]) for j in range(5)]
+    case("2 misses take 2 off a link of 3", zeb[:2], cut("aaa_decoy.py", 2, ["zebra"]), (2, 0, 2, 2))
+    got, table, said = ran(*zeb[:2])
+    bad += ["ledger: a link at 1 left the habits (ask would stop offering it)"] * ("aaa_decoy.py" not in table.habits.get("zebra", ()))
+    got, table, said = ran(*zeb)
+    bad += [f"ledger: 5 misses on a link of 3 did not remove it, or went below 0: {got.get('zebra')}"] * (
+        "aaa_decoy.py" in got.get("zebra", {}) or any(v < 0 for row in got.values() for v in row.values()) or said != (5, 0, 5, 3))
+    bad += ["ledger: a link at 0 stays in the habits, where ask would still walk it"] * ("aaa_decoy.py" in table.habits.get("zebra", ()))
+    bad += ["ledger: a link at 0 is still in the table's links"] * ("aaa_decoy.py" in table.w.get("zebra", {}))
+
+    # a damaged line is skipped, never an error: each is the miss card of the first prompt of S1 with ONE thing wrong
+    good = {"t": T + 10000, "sid": "S1", "agent": "", "files": ["billing.py"]}
+    wrong = {"sid empty": {"sid": ""}, "sid a number": {"sid": 5}, "sid of 201 characters": {"sid": "s" * 201}, "agent a number": {"agent": 5},
+             "agent of 201 characters": {"agent": "a" * 201}, "t a string": {"t": str(T + 10000)}, "t true": {"t": True}, "t NaN": {"t": float("nan")},
+             "t infinity": {"t": float("inf")}, "files a string": {"files": "billing.py"}, "files empty": {"files": []},
+             "files of 4": {"files": ["billing.py", "a.py", "b.py", "c.py"]}, "files hold a number": {"files": [5]}, "a file name empty": {"files": [""]},
+             "a file name of 301 characters": {"files": ["n" * 301]}, "files null": {"files": None}, "no files": {"files": ...}}
+    junk = {"not json": b"not json", "bytes that are no text": b'\xff\xfe{"t": 1}', "a list": b"[]", "a number": b"5", "an empty line": b"", "cut short": card("S1", T + 10000, ["billing.py"])[:-9]}
+    for label, change in wrong.items():
+        row = {**good, **change}
+        row = {k: v for k, v in row.items() if v is not ...}
+        case("a line with " + label, [json.dumps(row).encode()], {}, (0, 0, 0, 0))
+    for label, line in junk.items():
+        case("a line that is " + label, [line], {}, (0, 0, 0, 0))
+    case("damaged lines all round one good line change only the good line", [*(b"not json" for _ in range(3)), card("S1", T + 10000, ["billing.py"]), b"[]"], cut("billing.py"), (1, 0, 1, 3))
+
+    def sized(n, **more):                      # a good line of exactly n bytes: the extra key "pad" holds the rest
+        short = json.dumps({**good, "pad": "", **more}).encode()
+        return json.dumps({**good, "pad": "p" * (n - len(short)), **more}).encode()
+    for n, took in ((2048, 1), (2049, 0)):
+        bad += [f"a line of {n} bytes was built as {len(sized(n))}"] * (len(sized(n)) != n)
+        case(f"a line of {n} bytes", [sized(n)], cut("billing.py", took), (took, 0, took, 3 * took))
+    case("a card naming 3 files", [card("S1", T + 10000, ["billing.py", "rare.py", "ghost.py"])], cut("billing.py"), (1, 0, 1, 3))
+    case("a card naming a file of 300 characters", [card("S1", T + 10000, ["billing.py", "n" * 300])], cut("billing.py"), (1, 0, 1, 3))
+    for depth, took in ((899, 1), (900, 0)):   # the row is level 1, so 899 + 1 = 900 levels is the kit's bound
+        deep = ('{"t": %d, "sid": "S1", "agent": "", "files": ["billing.py"], "deep": ' % (T + 10000) + "[" * depth + "]" * depth + "}").encode()
+        case(f"a line nested {depth + 1} levels deep", [deep], cut("billing.py", took), (took, 0, took, 3 * took))
+    other = card("S9", T, ["other.py"])        # a good line that belongs to no episode
+    for count, took in ((1000, 1), (1001, 0)):
+        case(f"{count} lines, the damaged one first", [card("S1", T + 10000, ["billing.py"])] + [other] * (count - 1), cut("billing.py", took), (took, 0, took, 3 * took))
+
+    # the file: a regular file inside the git folder, read up to 2,097,152 bytes and no more; anything else is no ledger
+    ledger_file = repo / ".git" / LEDGER
+    first = card("S1", T + 10000, ["billing.py"])
+
+    def on_disk(data=None, how="file"):
+        """What read_ledger gives for the ledger as `how` made it."""
+        if ledger_file.is_symlink() or ledger_file.is_file():
+            ledger_file.unlink()
+        elif ledger_file.is_dir():
+            shutil.rmtree(ledger_file)
+        elif ledger_file.exists():
+            ledger_file.unlink()
+        away = tmp / "away.jsonl"
+        away.write_bytes(first + b"\n")
+        try:
+            if how == "file":
+                ledger_file.write_bytes(data)
+            elif how == "link":
+                ledger_file.symlink_to(away)
+            elif how == "folder":
+                ledger_file.mkdir()
+            elif how == "pipe":
+                os.mkfifo(ledger_file)
+        except (OSError, NotImplementedError, AttributeError):
+            return "NOT MADE"
+        return read_ledger(repo)
+    for pad, want in ((2_097_152 - len(first) - 2, True), (2_097_152 - len(first) - 1, False)):
+        raw = b"x" * pad + b"\n" + first + b"\n"
+        got = on_disk(raw)
+        bad += [f"a ledger of {len(raw):,} bytes (the bound is 2,097,152): read {None if got is None else len(got)} bytes"] * (
+            (got is None) == want or (want and len(ledger_cards(got)) != 1))
+    bad += ["a ledger that is a regular file was not read"] * (on_disk(first + b"\n") != first + b"\n")
+    for how in ("link", "folder", "pipe"):
+        try:
+            got = on_disk(how=how)
+        except OSError as err:
+            got = "NOT MADE"
+            print(f"synapse: NOT TRIED here: a ledger that is {how} ({err})", file=sys.stderr)
+        bad += [f"a ledger that is a {how} was read: {got!r}"] * (got is not None and got != "NOT MADE")
+    on_disk(first + b"\n")
+    done = with_store("learn", str(led))
+    store_w = json.loads(store.read_text(encoding="utf-8"))["w"]
+    bad += [f"learn with a ledger said {done.stdout!r} {done.stderr[-120:]!r}"] * (
+        done.returncode != 0 or done.stdout.splitlines()[-1:] != ["ledger: 1 cards read, 1 matched to an episode, 0 hit, 1 missed (3 links lowered by 1)"])
+    bad += ["learn with a ledger did not write the table minus the lowered links"] * (store_w != minus(base_w, cut("billing.py")))
+    ledger_file.write_bytes(b"\n".join([card("S1", T + 10000, ["billing.py"]), card("S1", T + 11000, ["billing.py"]), card("S9", T, ["x.py"])]) + b"\n")
+    done = with_store("learn", str(led))
+    bad += [f"learn's ledger line: {done.stdout.splitlines()[-1:]}"] * (done.stdout.splitlines()[-1:] != [
+        "ledger: 3 cards read, 2 matched to an episode, 1 hit, 1 missed (3 links lowered by 1)"])
+    ledger_file.unlink()
+    done = with_store("learn", str(led))
+    bad += [f"learn with no ledger printed {done.stdout!r}"] * (done.returncode != 0 or "ledger" in done.stdout)
+    nogit = tmp / "nogit"                      # no git folder: the fallback .claude, and a link there is no state
+    (tmp / "outside").mkdir()
+    (tmp / "outside" / LEDGER).write_bytes(first + b"\n")
+    (nogit / ".claude").mkdir(parents=True)
+    (nogit / ".claude" / LEDGER).write_bytes(first + b"\n")
+    bad += ["a ledger in .claude, where git names no folder, was not read"] * (read_ledger(nogit) != first + b"\n")
+    shutil.rmtree(nogit / ".claude")
+    try:
+        (nogit / ".claude").symlink_to(tmp / "outside", target_is_directory=True)
+        bad += ["a ledger was read through a .claude that is a link"] * (read_ledger(nogit) is not None)
+    except OSError:
+        print("synapse: NOT TRIED here: a .claude that is a link", file=sys.stderr)
+
     for item in bad:
         print("  " + item)
     print("SYNAPSE FAILED" if bad else "SYNAPSE OK (106 made-up episodes: billing.py first, auth.py and the decoy not, unseen/rare/deleted offered nothing, "
-          "no future leaked, replay hit@1 above 0.8, store in .git)")
+          "no future leaked, replay hit@1 above 0.8, store in .git; the ledger: a missed card lowers its links by 1, a hit and a damaged line change nothing)")
     return 1 if bad else 0
 
 

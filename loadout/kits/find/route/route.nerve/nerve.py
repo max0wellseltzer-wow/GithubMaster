@@ -155,9 +155,9 @@ def unsure(top: Path) -> str:
       `git rev-parse --show-toplevel` name ANOTHER folder, whose reflexes.json Python then reads (attack round 8:
       set after the table was written, the program stayed silent on a phrase only that other table held). Measured
       with git 2.43: the same key given by -c, by ~/.gitconfig, by an included file, or by the common config of a
-      linked worktree does not move it. The rule is stricter than git's: the word anywhere, in any letter case, a
-      file over MAX_GIT_CONFIG bytes, or one that is no regular file, and there is no table. nerve.rs
-      (config_keeps_top) reads the same two files again on every prompt.
+      linked worktree does not move it. The rule is stricter than git's: the word where a key of that name could
+      stand (sets_worktree), a file over MAX_GIT_CONFIG bytes, or one that is no regular file, and there is no
+      table. nerve.rs (config_keeps_top, key_named_worktree) reads the same two files again on every prompt.
     install.py builds nothing where this gives a reason: every prompt would cost the program AND Python."""
     home = kit.home(top)
     if home == Path(top) / ".claude":
@@ -168,7 +168,7 @@ def unsure(top: Path) -> str:
     except OSError:
         return "git names a folder that cannot be compared with this checkout"
     for name in ("config", "config.worktree"):
-        why = f"the git folder's {name} holds the word worktree, is over {MAX_GIT_CONFIG:,} bytes or is no regular file: it may move the checkout"
+        why = f"the git folder's {name} may set a key named worktree, is over {MAX_GIT_CONFIG:,} bytes or is no regular file: it may move the checkout"
         path = home / name
         try:
             if not os.path.lexists(path):
@@ -179,9 +179,29 @@ def unsure(top: Path) -> str:
                 data = fh.read(MAX_GIT_CONFIG + 1)
         except OSError:
             return why
-        if len(data) > MAX_GIT_CONFIG or b"worktree" in data.lower():
+        if len(data) > MAX_GIT_CONFIG or sets_worktree(data):
             return why
     return ""
+
+
+def sets_worktree(data: bytes) -> bool:
+    """True when a git config's bytes may set a key named `worktree`: the word in any letter case, then spaces and
+    tabs, then `=`, a line end (LF or CR) or the end of the file: every way git's parser ends a key's name, so it
+    takes more than git (no section is looked at, and a comment or a value counts). The word inside a longer one
+    (`[branch "worktree-x"]`, a url under `/worktrees/`, `worktreeConfig`) is no key of that name. nerve.rs
+    key_named_worktree is the same rule, written the same way; the selftest runs both on the same spellings (law 12:
+    floor and floor). One pass: the spaces after one word are walked once (no pattern, so nothing to back up into)."""
+    low, at = data.lower(), 0
+    while True:
+        at = low.find(b"worktree", at)
+        if at < 0:
+            return False
+        nxt = at + 8
+        while nxt < len(low) and low[nxt] in b" \t":
+            nxt += 1
+        if nxt == len(low) or low[nxt] in b"=\n\r":
+            return True
+        at += 1
 
 
 def own_hooks(top: Path, dest: Path) -> bool:
@@ -550,6 +570,8 @@ def _differential(base: Path, count: int, note: list) -> list:
         events.append((f"slash phrase: {prompt!r}", json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": "{TOP}", "prompt": prompt, "transcript_path": paths["fresh_big"]})))
     plain = lambda prompt, **more: json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": "{TOP}", "prompt": prompt, **more})  # noqa: E731
 
+    traced = {}                                           # event number -> how its trace must begin: "silent", or "defer:" and a reason
+
     def step(label, prompt, change=None, **more):
         events.append((label, plain(prompt, **more)))
         if change is not None:
@@ -695,15 +717,19 @@ def _differential(base: Path, count: int, note: list) -> list:
             kit.git(top, "config", "--unset", "core.worktree")
             shutil.rmtree(top / "sub")
 
+    # the word where no key of that name can stand: nothing moves, and the program must still answer by itself
+    WORDS_ONLY = (b"# WORKTREE is only a word here\n[branch \"worktree-x\"]\n\tremote = origin\n"
+                  b"[remote \"up\"]\n\turl = /srv/worktrees/x/worktree.git\n[extra]\n\tworktreeish = 1\n")
+
     def worded(tops):                                     # the word alone, in a comment: nothing moves, and it is still Python's
         for top in tops:
             with open(top / ".git" / "config", "ab") as out:
-                out.write(b"# WORKTREE is only a word here\n")
+                out.write(WORDS_ONLY)
 
     def unworded(tops):
         for top in tops:
             path = top / ".git" / "config"
-            path.write_bytes(path.read_bytes().replace(b"# WORKTREE is only a word here\n", b""))
+            path.write_bytes(path.read_bytes().replace(WORDS_ONLY, b""))
     step("before the checkout moves: a table", "fix the parser", json.dumps(table))
     step("before the checkout moves: compiled", "hello")
     step("core.worktree names a sub folder: the phrase only its table holds", "zzz", move_tree)
@@ -711,8 +737,10 @@ def _differential(base: Path, count: int, note: list) -> list:
     step("core.worktree names a sub folder: a phrase of the first table", "ping")
     step("core.worktree unset", "fix the parser", tree_back)
     step("core.worktree unset: again", "hello")
-    step("the word worktree in a comment of the config", "fix the parser", worded)
+    step("the word worktree in a comment, a branch's name, a url and a longer key", "fix the parser", worded)
+    traced[len(events) - 1] = "silent"
     step("the word in a comment: again", "hello")
+    traced[len(events) - 1] = "silent"
     step("the comment gone", "fix the parser", unworded)
     step("the comment gone: again", "hello")
 
@@ -732,6 +760,49 @@ def _differential(base: Path, count: int, note: list) -> list:
     step("CORE.WORKTREE in capitals: an ordinary prompt", "fix the parser")
     step("CORE.WORKTREE in capitals: taken out", "fix the parser", capitals_back)
     step("CORE.WORKTREE in capitals: taken out, again", "hello")
+
+    def spelled(text):                                    # each way a key's name can end, written by bytes
+        def change(tops):
+            for top in tops:
+                (top / "sub" / ".claude").mkdir(parents=True, exist_ok=True)
+                (top / "sub" / reflex.TABLE).write_text(json.dumps([{"say": ["zzz"], "run": ["git", "branch", "--show-current"]}]), encoding="utf-8")
+                kept[top] = ("config", (top / ".git" / "config").read_bytes())
+                (top / ".git" / "config").write_bytes(kept[top][1] + text.replace(b"SUB", str(top / "sub").encode()))
+        return change
+
+    def unspelled(tops):
+        mend(tops)
+        for top in tops:
+            shutil.rmtree(top / "sub")
+    for label, text in (("the key on the section's own line", b"[core] worktree=SUB\n"), ("a tab before the equals sign, CR LF", b"[core]\n\tWorkTree\t =\tSUB\r\n"),
+                        ("the key with no value, a line feed", b"[core]\n\tworktree\n"), ("the key with no value, a lone CR", b"[core]\n\tworktree\rx = 1\n"),
+                        ("the key with spaces at the end of the file", b"[core]\n\tworktree  \t")):
+        step(f"core.worktree spelled as {label}: the phrase only the other table holds", "zzz", spelled(text))
+        step(f"core.worktree spelled as {label}: an ordinary prompt", "fix the parser")
+        traced[len(events) - 1] = "defer:"               # never silent. (Which reason: git-config while a table stands; where git
+        step(f"core.worktree spelled as {label}: taken out", "fix the parser", unspelled)      # cannot read the config, Python took the table away)
+        step(f"core.worktree spelled as {label}: taken out, again", "hello")
+        traced[len(events) - 1] = "silent"
+
+    # Anything ELSE in the git config that changes what git answers. A config git cannot use makes every git call of
+    # the Python hook fail: it then keeps its state in .claude/, not in the git folder, so a session already told of
+    # its idle gap (the marker is in the git folder) is told AGAIN. The program must not be silent there.
+    def config_gains(extra):
+        def change(tops):
+            for top in tops:
+                kept[top] = ("config", (top / ".git" / "config").read_bytes())
+                (top / ".git" / "config").write_bytes(kept[top][1] + extra)
+        return change
+    for label, extra in (("a line git cannot read", b"[core\n"), ("core.bare is true", b"[core]\n\tbare = true\n"),
+                         ("a format version git does not know", b"[core]\n\trepositoryformatversion = 9\n"),
+                         ("an extension git does not know", b"[core]\n\trepositoryformatversion = 1\n[extensions]\n\tzzz = 1\n"),
+                         ("a key with no section", b"x = 1\n")):
+        step(f"git config, healthy, before {label}: an idle, large session is told", "fix the parser", transcript_path=paths["idle_big"])
+        step(f"git config gains {label}: the same session, already told", "fix the parser", config_gains(extra), transcript_path=paths["idle_big"])
+        step(f"git config gains {label}: an ordinary prompt", "fix the parser")
+        step(f"git config gains {label}: a phrase", "status")
+        step(f"git config gains {label}: mended", "fix the parser", mend, transcript_path=paths["idle_big"])
+        step(f"git config gains {label}: mended, again", "hello")
 
     # a marker that is a link to nowhere: Python sees it (lexists) and removes it
     step("a marker that is a dangling link", "fix the parser",
@@ -871,6 +942,8 @@ def _differential(base: Path, count: int, note: list) -> list:
             problem = f"exit {got.returncode}"
         elif said != want_err.replace(str(b), str(a)):
             problem = f"stderr {said[:120]!r}, the hook's stderr {want_err[:120]!r}"
+        elif n in traced and not trace.startswith(traced[n]):
+            problem = f"traced {trace!r}, wanted {traced[n]!r}"
         elif n in quiet and trace != "silent":
             problem = "handed to Python, though no prompt event can ever be answered"
         elif n in alone and trace != "silent":
@@ -1324,6 +1397,11 @@ def _wiring(base: Path) -> list:
     for label, change in (("core.worktree", lambda: kit.git(sure, "config", "core.worktree", str(sure / "inner"))),
                           ("the word in a comment, in capitals", lambda: config.write_bytes(was + b"# WorkTree\n")),
                           ("a config.worktree that holds it", lambda: (sure / ".git" / "config.worktree").write_bytes(b"[core]\n\tworktree = /x\n")),
+                          ("the key on the section's own line", lambda: config.write_bytes(was + b"[core] worktree=/x\n")),
+                          ("a tab before the equals sign", lambda: config.write_bytes(was + b"[core]\n\tWORKTREE\t = /x\r\n")),
+                          ("the key with no value", lambda: config.write_bytes(was + b"[core]\n\tworktree\n")),
+                          ("the key before a lone CR", lambda: config.write_bytes(was + b"[core]\n\tworktree\rx = 1\n")),
+                          ("the key and spaces at the end of the file", lambda: config.write_bytes(was + b"[core]\n\tworktree \t")),
                           ("a config over the bound", lambda: config.write_bytes(was + b"#" * MAX_GIT_CONFIG)),
                           ("a folder where config.worktree goes", lambda: (sure / ".git" / "config.worktree").mkdir())):
         change()
@@ -1336,7 +1414,14 @@ def _wiring(base: Path) -> list:
     (sure / ".git" / "config.worktree").write_bytes(b"# nothing about it\n")
     config.write_bytes(was + b"#" * (MAX_GIT_CONFIG - len(was)))
     bad += [f"unsure() gave a reason for a config of exactly the bound and a config.worktree without the word: {unsure(sure)!r}"] * bool(unsure(sure))
+    config.write_bytes(was + b'# WORKTREE is a word\n[branch "worktree-x"]\n\tremote = origin\n[remote "up"]\n\turl = /srv/worktrees/x/worktree.git\n[extra]\n\tworktreeish = 1\n')
+    bad += [f"unsure() gave a reason where the word stands in no key's place (a comment, a branch, a url, a longer key): {unsure(sure)!r}"] * bool(unsure(sure))
     config.write_bytes(was)
+    for text, want in ((b"worktree=", True), (b"worktree =", True), (b"WORKTREE\t=", True), (b"worktree\n", True), (b"worktree\r", True), (b"worktree", True),
+                       (b"worktree \t ", True), (b"x worktree \t\n", True), (b"", False), (b"worktre", False), (b"worktrees = 1", False), (b"worktree-x = 1", False),
+                       (b"worktree x = 1", False), (b"worktree \tx", False), (b"worktree.git", False), (b'worktree"]', False), (b"work tree =", False),
+                       (b"worktreeworktree =", True), (b"worktree\x0b=", False), (b"worktree\x00", False)):
+        bad += [f"sets_worktree({text!r}) is {sets_worktree(text)}, wanted {want}"] * (sets_worktree(text) is not want)
     a_folder = _repo(base / "afolder")                   # a folder passes `[ -x ]`: the line must not try to run it
     (a_folder / ".claude" / "hooks" / "lace-nerve").mkdir(parents=True)
     for name in ("nerve.py", "reflex.py", "hookkit.py"):

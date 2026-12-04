@@ -636,7 +636,7 @@ fn git_folder_now(top: &Path) -> Option<PathBuf> {
 /// <top>'s (an attacker's finding, round 8: set after the table was written, a phrase only the other table held
 /// was passed in silence). Measured with git 2.43: the key given by -c, by ~/.gitconfig, by an included file or by
 /// the common config of a linked worktree does not move it. Stricter than git, like git_folder_sure: either file
-/// holding the word `worktree` anywhere, in any letter case (a comment, a branch's name), or being no regular
+/// holding the word `worktree` as a key could be written (key_named_worktree), or being no regular
 /// file, or over MAX_GIT_CONFIG bytes: defer. A file that is not there says nothing. nerve.py unsure() is the same
 /// rule at the time the table is written.
 fn config_keeps_top(git: &Path) -> bool {
@@ -654,11 +654,37 @@ fn config_keeps_top(git: &Path) -> bool {
         if file.take(MAX_GIT_CONFIG + 1).read_to_end(&mut data).is_err() || data.len() as u64 > MAX_GIT_CONFIG {
             return false;
         }
-        if contains(&data.to_ascii_lowercase(), b"worktree") {
+        if key_named_worktree(&data) {
             return false;
         }
     }
     true
+}
+
+/// True when a git config's bytes may set a key named `worktree`: the word, in any letter case, then spaces and tabs,
+/// then `=`, a line end (LF or CR) or the end of the file. That is every way git's parser ends a key's name (git 2.43
+/// config.c get_value: the name, then spaces and tabs, then `=` or the line's end), so it takes MORE than git: the
+/// section is not looked at, nor whether the word stands in a comment or a value. It no longer takes the word inside a
+/// longer one: `[branch "worktree-x"]`, a remote url under `/worktrees/`, `worktreeConfig` are no key of that name, and
+/// the word anywhere had switched the program off in every such checkout (found 2026-12-04, installing into a clone
+/// whose remote url held the word). nerve.py sets_worktree is the same rule, and both are run on the same cases.
+fn key_named_worktree(data: &[u8]) -> bool {
+    let low = data.to_ascii_lowercase();
+    let word = b"worktree";
+    let mut at = 0;
+    while at + word.len() <= low.len() {
+        if &low[at..at + word.len()] == word {
+            let mut next = at + word.len();
+            while next < low.len() && (low[next] == b' ' || low[next] == b'\t') {
+                next += 1;
+            }
+            if next == low.len() || low[next] == b'=' || low[next] == b'\n' || low[next] == b'\r' {
+                return true;
+            }
+        }
+        at += 1;
+    }
+    false
 }
 
 /// Ok: silent is proven right. Err(reason): defer.

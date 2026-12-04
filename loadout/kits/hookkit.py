@@ -622,7 +622,6 @@ def _state_cases(top: Path) -> list:
         bad += [f"a store holding {held} read with the default {default!r} gave {got!r}, wanted {want!r}"] * (got != want or type(got) is not type(want))
     (where / "kind.json").unlink()
     if hasattr(os, "symlink") and os.name == "posix":     # no git, and `.claude` a link to a folder outside: no state there at all
-        import shutil
         apart = Path(tempfile.mkdtemp())                  # not under the test repo: git must name no folder here
         arch, away = apart / "arch", apart / "away"
         arch.mkdir()
@@ -677,7 +676,6 @@ def _state_cases(top: Path) -> list:
         pass
     bad += [f"put() left its unfinished file behind: {sorted(x.name for x in full.iterdir())}"] * (sorted(x.name for x in full.iterdir()) != ["taken.json"])
     shutil.rmtree(full, ignore_errors=True)
-    import io
     for depth, read in ((900, True), (901, False), (100_000, False)):
         kept, sys.stdin = sys.stdin, io.StringIO('{"prompt": "hi", "x": ' + "[" * (depth - 1) + "]" * (depth - 1) + "}")
         try:

@@ -1,5 +1,5 @@
 type: spec
-status: open
+status: closed 2026-12-04
 blocked-by: none
 
 ## Question
@@ -42,3 +42,36 @@ costs no model request: no start context, no turn.
   prompt do not fire; `claude: status` does not fire; a table row with `rm` or a shell string is refused; an idle,
   large transcript blocks once and the second identical prompt passes; a fresh small transcript never blocks.
 - Docstring says honestly what is measured (after the live run) and what is not.
+
+## Resolution
+
+Yes. A prompt that equals a listed phrase is answered by code and no model request is made. `route.reflex` is built
+(`loadout/kits/find/route/route.reflex/reflex.py`, a UserPromptSubmit hook on `hookkit.py`).
+
+- The real run the Question asks for (2026-12-04, cloud container, Claude Code 2.1.336, twin throwaway repos,
+  `claude -p "<phrase>" --output-format json`): with the hook, "status", "which branch" and "Recent commits?" each
+  came back with num_turns 0, every usage field 0, total_cost_usd 0, in 119 to 145 ms, the result holding the
+  command's output. Without the hook, "status" took 2 turns and 53,872 tokens of all kinds (26,902 cache write,
+  26,736 cache read, 230 out, 4 in), 3,276 ms. The control ran once. It has not been run again since; the piece
+  changed in every attack round after it, and the selftest's hook cases stand in for it.
+- What is NOT measured: how often a real session's prompts equal a phrase. Of the 11 prompts typed in the session
+  that built this piece, none did. So the saving per fire is real and large; the saving per week is unknown until
+  the ledger (`lace-ledger.jsonl`) has counted fires on Max's PC.
+- Differences from the Spec, each on purpose: every session has its own idle-toll marker, named by a sum of its
+  transcript's path, which names the transcript and the assistant row instead of being "cleared on the next
+  prompt": the toll shows once per idle gap, and two sessions in one checkout do not silence each other. A newest
+  assistant row that cannot be read means no toll. A command gets no stdin, none of the session's GIT_* variables,
+  no network for git, 20 seconds, and is stopped past 1,000,000 bytes of output; a child that leaves its process
+  group is named in the answer, not hidden. At most 200 rows are read and 5 refusal lines printed. The table is
+  read only as a regular file of at most 64 KB. Nothing is written through a link.
+- A limit that stays: the allow list checks the shape of a row. A `python -B <script> list` row runs that script as
+  written; listing a script is the owner's trust in it. The selftest pins this.
+- Proof: `python -I -B loadout/kits/find/route/route.reflex/reflex.py --selftest` prints route.reflex OK. Planted
+  bugs (120 drawn by `mutantsGHM.py`, seed 8, 34 of them in the piece's own code): all 34 made the selftest fail.
+- Attack rounds by fresh agents on frozen copies: round 7 found one blocking defect here (a flood down one pipe hid a
+  child holding the other), round 8 held under both lenses with no blocking finding. What round 8 did find is
+  closed (8 planted bugs, all caught): a git row runs only where git has a repository (outside one,
+  `git diff --stat a b` compares two files, links followed); the sweep's 4,096-name bound, the hard-link guard on
+  the ledger and the link check on paths each have a case that can fail. One stated exception to "once": a toll
+  marker more than a day old is cleared at any session's next toll, so a session resumed after more than a day can
+  be told once more (a session left for good and one not yet answered look the same).

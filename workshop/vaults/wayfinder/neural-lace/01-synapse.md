@@ -1,5 +1,5 @@
 type: spec
-status: open
+status: closed 2026-12-04
 blocked-by: none
 
 ## Question
@@ -44,3 +44,33 @@ model: prompt words -> the files and commands that sessions then used.
   only must not be offered; `replay` on it must report hit@1 above 0.8; a planted decoy file touched by every
   episode must not rank first.
 - Docstring says honestly: learned on this machine's transcripts only; "not measured on the bench".
+
+## Resolution
+
+Yes, on this machine's transcripts, with the limits below. `index.synapse` is built
+(`loadout/kits/find/index/index.synapse/synapse.py`, standard library only, no hook, no model).
+
+- The number the Question asks for: `python -I -B synapse.py replay ~/.claude/projects/-home-user`, 2026-12-04, cloud
+  container: 90 episodes scored of 125 with a prompt; hit@3 0.867 (78/90); not counting targets that over half the
+  earlier episodes touched, 0.656 (59/90, resting on only 4 such targets); no offer 0.044 (4/90); 170 search calls
+  were made before the first hit target in the 78 hit episodes. It cost 0 tokens.
+- What that number is NOT: it is one machine and mostly one long session and its helpers, so the episodes are not
+  independent, and the helpers were often told which files to open. It is a replay, not a bench row: no token
+  saving is claimed. The 0.656 line is the one to quote.
+- A trained scorer did not beat this table (ticket 08: best trained 0.456 to 0.526 against the table's 0.351 to
+  0.439 over four orders, the table's own spread 0.088), so the table stays the scorer.
+- Differences from the Spec, each on purpose: `ask` and `replay` offer a file only when it exists now and is a file;
+  a Grep/Glob path counts only when it ends in an extension; a target name must be printable; `reflexes` calls a
+  command read-only by an allow list down to the grammar (one plain command, each option on that command's own
+  list; a ban list was beaten in three rounds); a path is read the way its own system wrote it (drives, shares);
+  a session folder over 4,096 characters or with no root is no place; the store is read up to 64 MB.
+- Proof: `python -I -B loadout/kits/find/index/index.synapse/synapse.py --selftest` prints SYNAPSE OK. Planted
+  bugs (120 drawn by `mutantsGHM.py`, seed 8): 117 made the selftest fail; of the 3 left, 2 cannot change an answer
+  and 1 showed a real gap (a session folder with no root), now a rule with cases.
+- Attack rounds by fresh agents on frozen copies, each finding fixed as a family with a case that fails without the
+  fix: round 7 found one blocking defect here (a 480,000-character folder name was normalised again for each call:
+  31 s for 1 MB), round 8 held under both lenses with no blocking finding. Round 8's
+  lesser findings are closed too (7 planted bugs, all caught): the path pattern runs in one pass, a `..` target in
+  a damaged store is never offered, and the read-only lists are pinned whole with 24 refused commands. Two were
+  left on purpose: one file can get two target names depending on the session's folder (as the Spec says), and a
+  read-only command that prints secrets is still a candidate (`reflexes` only lists; the owner writes the table).

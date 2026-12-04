@@ -191,6 +191,13 @@ def swap_in(target: Path, data: str | bytes) -> None:
     os.replace(whole, target)
 
 
+def on_disk(text: str, line_end: str = os.linesep) -> int:
+    """The bytes `text` is once swap_in has written it: text is written the system's way, so on Windows every line
+    end is two bytes. A bound on what is written is counted in what the reader then counts: bytes of the file
+    (Windows CI, 2026-12-04: a bound counted in characters let 4,208 bytes be written at a bound of 4,096)."""
+    return len(text.encode("utf-8")) + text.count("\n") * (len(line_end.encode("utf-8")) - 1)
+
+
 MAX_DEPTH = 64          # levels of nesting taken from a settings file: Claude Code's own settings go about six deep
 
 
@@ -265,7 +272,7 @@ def _sound(target: Path, wrong) -> dict:
     # written back above the bound, and every later install then refused to read it (attack round 8). Asked here,
     # before the first write. A file under MAX_TEXT // 128 bytes cannot grow that far (an item of two bytes becomes
     # at most its line: MAX_DEPTH levels of indent, 130 bytes), so it is not written out to be measured.
-    if len(raw) > MAX_TEXT // 128 and len(json.dumps(settings, indent=2)) > MAX_TEXT - MAX_TEXT // 16:
+    if len(raw) > MAX_TEXT // 128 and on_disk(json.dumps(settings, indent=2) + "\n") > MAX_TEXT - MAX_TEXT // 16:
         raise SystemExit(f"REFUSED: {target} would hold more than {MAX_TEXT - MAX_TEXT // 16:,} bytes written out as an "
                          "installer writes it, which leaves no room to add to it. Nothing was written.")
     return settings
@@ -290,7 +297,7 @@ def save(target: Path, settings: dict) -> None:
     if target.parent.name == ".claude":
         own_file(target.parent.parent, target)
     text = json.dumps(settings, indent=2) + "\n"
-    if len(text) > MAX_TEXT:                             # ASCII, as json.dumps writes it: characters are bytes
+    if on_disk(text) > MAX_TEXT:                         # counted as the reader counts: bytes of the file
         raise SystemExit(f"REFUSED: {target} would hold more than {MAX_TEXT:,} bytes, which is more than is read back. "
                          "It was left as it is.")
     swap_in(target, text)
@@ -1157,6 +1164,14 @@ def selftest() -> int:
                                     f"({(repo / '.claude' / 'settings.json').stat().st_size:,} bytes at a bound of 4,096): {again[:90]!r}")
             if verdicts != {True, False}:
                 problems.append(f"the sizes tried did not cross the bound: refused {sorted(verdicts)}")
+            for text, line_end, want in (("a\nb\n", "\n", 4), ("a\nb\n", "\r\n", 6), ("", "\r\n", 0), ("\u00e9\n", "\r\n", 4), ("ab", "\r\n", 2)):
+                if on_disk(text, line_end) != want:
+                    problems.append(f"on_disk({text!r}, {line_end!r}) is {on_disk(text, line_end)}, not the {want} bytes that are written")
+            probe = repo / ".claude" / "probe.txt"                # and the count is what swap_in really writes, on this system
+            swap_in(probe, "one\ntwo\n\u00e9\n")
+            if probe.stat().st_size != on_disk("one\ntwo\n\u00e9\n"):
+                problems.append(f"swap_in wrote {probe.stat().st_size} bytes where on_disk counts {on_disk('one' + chr(10) + 'two' + chr(10) + chr(233) + chr(10))}")
+            probe.unlink()
             (repo / ".claude" / "settings.json").write_text('{"x": "' + "a" * 64 + '"}', encoding="utf-8")
             if not said(lambda: save(repo / ".claude" / "settings.json", {"x": "a" * 5000})).startswith("REFUSED") or \
                     (repo / ".claude" / "settings.json").read_text(encoding="utf-8") != '{"x": "' + "a" * 64 + '"}':
