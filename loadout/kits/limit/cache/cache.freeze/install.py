@@ -49,6 +49,7 @@ def selftest() -> int:
     bad += ["the hook did not exit 0 in silence on garbage"] * (run.returncode != 0 or run.stdout.strip() != "")
     own = subprocess.run([sys.executable, "-S", "-B", str(HERE / "cache_freeze.py"), "--selftest"], capture_output=True, text=True)
     bad += ["cache_freeze.py --selftest failed: " + own.stdout.strip()] * (own.returncode != 0)
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
     print("CACHE FREEZE INSTALL FAILED" if bad else "CACHE FREEZE INSTALL OK")
@@ -58,5 +59,5 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("cache.freeze installed")
