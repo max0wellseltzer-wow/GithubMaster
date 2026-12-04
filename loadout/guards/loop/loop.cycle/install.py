@@ -20,7 +20,7 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/loop_cycle.py"'
 
 
 def install(repo: Path) -> None:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "hooks" / "loop_cycle.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "loop_cycle.py", dest)

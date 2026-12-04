@@ -570,16 +570,35 @@ def selftests_in() -> list[tuple[str, bool]]:
     # and the hooks of GithubMaster's own Claude Code plugins (apps/<plugin>/hooks/): the caveman plugin's rules and hooks
     # are held to each other there, and config/checks.txt, which only Max edits, runs this
     plugins = sorted((G.parent / "apps").glob("*/hooks/*.py"))
-    for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]) + plugins:
-        if "def selftest(" in path.read_text(encoding="utf-8", errors="replace"):
-            done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
-                                  encoding="utf-8", errors="replace",       # a session's project dir would aim a selftest's hooks at the real repo
-                                  env={k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"})
-            name = (path.relative_to(G.parent) if path in plugins else path.relative_to(G)).as_posix()
-            out.append((name, done.returncode == 0))
-            if done.returncode:                 # why, on stderr: a CI log otherwise shows only FAILED and the name
-                print(f"--- {name} (exit {done.returncode}) ---\n"
-                      + "\n".join((done.stdout + done.stderr).strip().splitlines()[-25:]), file=sys.stderr, flush=True)
+    paths = [path for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]) + plugins
+             if "def selftest(" in path.read_text(encoding="utf-8", errors="replace")]
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}   # a session's project dir would aim a selftest's hooks at the real repo
+
+    def one(path):
+        return path, subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
+                                    encoding="utf-8", errors="replace", env=env)
+    # Side by side, results kept in file order: each selftest is its own process in its own temp folders. Serial, the
+    # whole --selftests took 4m37s on 4 CPUs, past a session's 2-minute command limit, so a commit through the gate
+    # looked like a hang (2026-12-04). GHM_SELFTEST_JOBS=1 runs them one at a time again.
+    from concurrent.futures import ThreadPoolExecutor
+    jobs = int(os.environ.get("GHM_SELFTEST_JOBS") or min(8, (os.cpu_count() or 2) * 2))
+    with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
+        ran = list(pool.map(one, paths))
+    for i, (path, done) in enumerate(ran):
+        # The standard stays the serial one: a piece passes when its selftest passes run alone. A selftest that times
+        # its own hooks (physiotherapistGHM's 600 ms 'heavy' line) failed on Windows CI under the pool's load, where serial
+        # runs had passed it (PR #220, 2026-12-04); so a failure in the pool is run once more alone, and only that verdict counts. A real fault fails both.
+        if done.returncode and jobs > 1:
+            alone = one(path)[1]
+            if not alone.returncode:
+                print(f"note: {path.name} failed beside the others and passed alone (load-sensitive)", file=sys.stderr, flush=True)
+            ran[i] = (path, alone)
+    for path, done in ran:
+        name = (path.relative_to(G.parent) if path in plugins else path.relative_to(G)).as_posix()
+        out.append((name, done.returncode == 0))
+        if done.returncode:                     # why, on stderr: a CI log otherwise shows only FAILED and the name
+            print(f"--- {name} (exit {done.returncode}) ---\n"
+                  + "\n".join((done.stdout + done.stderr).strip().splitlines()[-25:]), file=sys.stderr, flush=True)
     # the names freeze at commit time: staged renames/deletes under loadout/, workshop/, .claude/ must be in config/renames.txt
     out.append(("names freeze (staged)", subprocess.run([sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--names-staged"],
                                                        cwd=G.parent).returncode == 0))
@@ -590,6 +609,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench --exam grade checks", checks_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))
     out.append(("bench --hindsight", hindsight_selftest()))
+    out.append(("no piece makes a repo that is no folder", stray_selftest()))
     out.append(("bench --odds", odds_selftest()))
     out.append(("bench --refs", refs_selftest()))
     out.append(("bench --armer", armer_selftest()))
@@ -611,6 +631,9 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("checkup constitution", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                         "import checkupGHM; sys.exit(not checkupGHM.constitution_selftest())", str(here)],
                                                        capture_output=True).returncode == 0))
+    out.append(("checkup windows paths", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                                         "import checkupGHM; sys.exit(not checkupGHM.windows_selftest())", str(here)],
+                                                        capture_output=True).returncode == 0))
     return out
 
 
@@ -846,7 +869,7 @@ def incidents() -> int:
             stack(STACKS["project alone"], probe=probe)
         else:                                # what the repo has committed, with no remote to push to
             with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
-                subprocess.run(["git", "clone", "-q", where, tmp + "/repo"], check=True)
+                subprocess.run(["git", "clone", "-q", "-c", "core.longpaths=true", where, tmp + "/repo"], check=True)
                 subprocess.run(["git", "remote", "remove", "origin"], cwd=tmp + "/repo", check=True)
                 probe(Path(tmp) / "repo")
     rows = [f"| {'✓ held' if got.get((at, tool, typed)) == want else '✗ OPEN'} | {want} | {got.get((at, tool, typed))} | "
@@ -2234,6 +2257,21 @@ def odds(rows: list[dict] | None = None) -> list[str]:
         lines.append(f"| {' + '.join(name.split('~')[1:])} | {name.split('~')[0]} | {strata} | {with_} / {without} | {size:+.0%} | "
                      f"{p_value:.4f} | {right_with} / {right_without} | {call} |")
     return lines
+
+
+def stray_selftest() -> bool:
+    """Every piece's install.py, run with `--help` and with a path that is no folder, each from an empty folder: none
+    may leave anything behind. 2026-12-04: tools.lean's `install.py --help` made ./--help/.claude/settings.json, and 58
+    other pieces copied their files into the folder a mistyped path named."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    scripts = [G / piece / "install.py" for piece in APPLY.installable()]
+    with ThreadPoolExecutor(8) as pool:
+        found = list(pool.map(lambda script: APPLY.settings_merge.unmade_repo(script, usage=False), scripts))
+    for script, bad in zip(scripts, found):
+        for line in bad:
+            print(f"{script.parent.relative_to(G).as_posix()}: {line}", file=sys.stderr, flush=True)
+    return bool(scripts) and not any(found)
 
 
 def odds_selftest() -> bool:

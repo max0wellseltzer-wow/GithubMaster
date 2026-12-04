@@ -144,8 +144,9 @@ def autopsy(path: Path, repo: Path) -> list[str]:
             dirty.append((top / row[3:].split(" -> ")[-1].strip().strip('"')).as_posix())
         hit = []
         for f in dict.fromkeys(files):
-            full = (Path(f).resolve() if Path(f).is_absolute() else top / f).as_posix()      # as `top` is: a temp folder is
-            #                                    reached by a link on macOS and by a short name on Windows (CI, 2026-12-04)
+            # resolved like top: on macOS the temp folder /var/... is /private/var/..., and an edit's path and git's
+            # toplevel then never matched (macOS CI, 2026-12-04: "edits left dirty are orphaned" failed there only)
+            full = (Path(f) if Path(f).is_absolute() else top / f).resolve().as_posix()
             if any(full == d or (d.endswith("/") and full.startswith(d)) for d in dirty):
                 hit.append(full[len(top.as_posix()) + 1:] if full.startswith(top.as_posix() + "/") else full)
         if hit:

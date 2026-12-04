@@ -40,7 +40,7 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/indra_check.py" load "$C
 
 
 def install(repo: Path, files: list[str] | None = None, load: str = "") -> list[str]:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     missing = [name for name in (files or []) + ([load] if load else []) if not (repo / name).is_file()]
     if missing:
         raise SystemExit(f"REFUSED: not a file in {repo}: {', '.join(missing)}. Nothing was written.")
