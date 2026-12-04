@@ -52,7 +52,8 @@ STACKS = {p.stem: [line.split()[0] for line in p.read_text(encoding="utf-8").spl
 rel = lambda path: path.relative_to(GM).as_posix()        # noqa: E731
 TREES: dict = {}                   # each code file is parsed once, however many checks read it
 ASKED = (("rev-parse", "--git-path", "hooks"), ("status", "--porcelain"), ("remote",),
-         ("log", "--diff-filter=RD", "--name-status", "--format=", "-M"))      # every name git saw renamed or deleted
+         ("log", "--diff-filter=RD", "--name-status", "--format=", "-M"),     # every name git saw renamed or deleted
+         ("ls-files", "-z"))                                                  # every path git tracks or has staged
 RUNNING: dict = {}                 # git asked at the start, so its wait overlaps the reading (a git start costs up to 1 s here)
 
 
@@ -317,8 +318,31 @@ def root() -> list:
     return out + [f"{rel(path)} is a cache folder among the code" for top in own for path in top.rglob("__pycache__")]
 
 
+WIN_BAD = re.compile(r'[:*?"<>|\\\x00-\x1f]')
+WIN_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"{p}{i}" for p in ("COM", "LPT") for i in range(1, 10))}
+
+
+def windows_unsafe(paths) -> list:
+    """Paths a Windows checkout cannot write: a name with : * ? " < > | \\ or a control byte, a name ending in a dot or
+    space, a reserved device name (CON, NUL, COM1...). One such path fails actions/checkout on windows-latest before any
+    test runs (2026-12-04: a grader named '05-the-reply-writes-nothing:-no-file-in.md' broke every Windows job of its branch)."""
+    out = []
+    for path in paths:
+        for seg in path.split("/"):
+            if WIN_BAD.search(seg) or seg.endswith((".", " ")) or seg.split(".")[0].upper() in WIN_RESERVED:
+                out.append(f"{path} cannot be checked out on Windows ({seg!r})")
+                break
+    return out
+
+
+def windows_selftest() -> bool:
+    return (windows_unsafe(["a/b.md", "a.b/c d.txt", "console.py"]) == []
+            and len(windows_unsafe(["x/05-nothing:-no-file.md", "aux.txt", "dir./f", "a/b?.md", "COM3"])) == 5)
+
+
 def text() -> list:
-    """A git hook has unix line ends (a CR breaks a sh hook), no code file starts with a byte-order mark, and the JSON parses."""
+    """A git hook has unix line ends (a CR breaks a sh hook), no code file starts with a byte-order mark, the JSON parses,
+    and no path git tracks is one a Windows checkout cannot write (windows_unsafe)."""
     out = [f".githooks/{p.name} has Windows line ends" for p in sorted((GM / ".githooks").glob("*")) if p.is_file() and b"\r\n" in p.read_bytes()]
     out += [f"{rel(path)} starts with a byte-order mark" for path in CODE if path.read_bytes().startswith(b"\xef\xbb\xbf")]
     for name in (".claude/settings.json", ".mcp.json", "workshop/vaults/pieces/pieces.canvas"):
@@ -326,7 +350,7 @@ def text() -> list:
             json.loads(read(name) or "{}")
         except ValueError:
             out.append(f"{name} is not valid JSON")
-    return out
+    return out + windows_unsafe(p for p in git(*ASKED[4]).split("\0") if p)
 
 
 def backup() -> list:
