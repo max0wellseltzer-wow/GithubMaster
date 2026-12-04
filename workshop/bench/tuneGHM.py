@@ -2,6 +2,7 @@
 
     python -B workshop/bench/tuneGHM.py              # change the presets' limits where the rows are clear
     python -B workshop/bench/tuneGHM.py --dry-run    # say what it would change; change nothing
+    python -B workshop/bench/tuneGHM.py --plan       # the bench commands that collect rows enough to tune
     python -B workshop/bench/tuneGHM.py --selftest
 
 A row (workshop/bench/usage.txt) says which limit value it ran under by arm "<type>@<KEY>=<value>"
@@ -11,6 +12,7 @@ A value is changed only if at least two values each have MIN_ROWS rows and the b
 by MARGIN_RIGHT (right share) or, on equal right share, by MARGIN_COST (cost). Otherwise the guess stays, with the reason.
 Missing files or bad rows never fail the run. Limits live in loadout/presets/experiments/rhythm/<type>.json "env"."""
 import json
+import os
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -58,7 +60,7 @@ def judge(rows: list[dict], typ: str, key: str, current: str) -> tuple[str, str 
     by = defaultdict(list)
     for r in rows:
         t = tag(r)
-        if t and t[:2] == (typ, key):
+        if t and t[:2] == (typ, key) and r.get("verdict") in ("RIGHT", "WRONG"):   # only graded rows count
             by[t[2]].append(r)
     name = f"{typ} {key}"
     stats = {}
@@ -94,6 +96,9 @@ def tune(rows: list[dict], presets: Path, dry: bool) -> list[str]:
         except (OSError, ValueError, AttributeError):
             out.append(f"{f.stem}: preset unreadable, skipped")
             continue
+        if not isinstance(env, dict):
+            out.append(f"{f.stem}: env is not an object, skipped")
+            continue
         changed = False
         for key in TUNABLE:
             if key not in env:
@@ -106,8 +111,31 @@ def tune(rows: list[dict], presets: Path, dry: bool) -> list[str]:
                     env[key], changed = new, True
             out.append(said)
         if changed:
-            f.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            tmp = f.with_name(f.name + ".tmp")
+            tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            os.replace(tmp, f)
     return out or ["no preset has a tunable limit: nothing to tune"]
+
+
+SHEET = "workshop/bench/sheets/<long-sheet>.txt"      # the owner's own long sheet: one that runs past the seal point
+ROUNDS = 5                                              # = MIN_ROWS: each value needs that many graded rows
+GRID = {"GHM_SEAL_AT": ("150000", "250000", "350000")}
+
+
+def plan(presets: Path) -> list[str]:
+    """The bench commands that would collect enough rows to tune each type."""
+    out = []
+    for f in sorted(presets.glob("*.json")):
+        try:
+            env = json.loads(f.read_text(encoding="utf-8")).get("env", {})
+        except (OSError, ValueError, AttributeError):
+            continue
+        for key in TUNABLE:
+            if isinstance(env, dict) and key in env:
+                arms = " ".join(f"--arm {f.stem}@{key}={v}" for v in GRID.get(key, ()))
+                out.append(f"# {f.stem} {key}: {ROUNDS} rounds x {len(GRID[key])} values, one sheet")
+                out.append(f"for i in $(seq {ROUNDS}); do python -B workshop/bench/benchGHM.py --exam . --questions {SHEET} {arms}; done")
+    return out or ["no preset has a tunable limit: nothing to plan"]
 
 
 def selftest() -> bool:
@@ -132,6 +160,23 @@ def selftest() -> bool:
     assert v == "250000" and "no clear winner" in say[0], (say, v)
     say, v = run([])                                                         # no data: no failure
     assert v == "250000" and "not enough data" in say[0], say
+    ung = [{"arm": "deep@GHM_SEAL_AT=150000", "cost_list_usd": 0.1}] * 6        # no verdict: not wrong
+    say, v = run(ung + rs("250000", 6, 0, 0.1))
+    assert v == "250000" and "not enough data" in say[0], (say, v)
+    with tempfile.TemporaryDirectory() as d:                                 # non-dict env: skipped, no crash
+        (Path(d) / "x.json").write_text(json.dumps({"env": ["a"]}))
+        assert "skipped" in tune([], Path(d), False)[0]
+    with tempfile.TemporaryDirectory() as d:                                 # atomic: replaced, no temp left
+        (Path(d) / "deep.json").write_text(json.dumps({"env": {"GHM_SEAL_AT": "250000"}}))
+        real = os.replace
+        seen = []
+        os.replace = lambda a, b: (seen.append((Path(a).exists(), Path(a).parent == Path(b).parent)), real(a, b))[1]
+        try:
+            tune(rs("150000", 6, 0, 0.1) + rs("250000", 3, 3, 0.1), Path(d), False)
+        finally:
+            os.replace = real
+        assert seen == [(True, True)] and [p.name for p in Path(d).iterdir()] == ["deep.json"], seen
+    assert "--arm deep@GHM_SEAL_AT=150000" in "\n".join(plan(PRESETS))
     assert tune([], Path("/nonexistent-dir"), True) and read_rows(Path("/nonexistent-file")) == []
     print("tuneGHM selftest OK")
     return True
@@ -144,6 +189,9 @@ def main(argv: list[str]) -> int:
         except AssertionError as e:
             print("tuneGHM selftest FAILED:", e)
             return 1
+    if "--plan" in argv:
+        print("\n".join(plan(PRESETS)))
+        return 0
     for line in tune(read_rows(USAGE), PRESETS, "--dry-run" in argv):
         print(line)
     return 0

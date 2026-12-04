@@ -223,6 +223,60 @@ def preset_tool():
     return module
 
 
+def split_arm(arm: str) -> tuple[str, str, str] | None:
+    """`<preset>@<KEY>=<value>` -> (preset, KEY, value); None for any other arm. The `@<version>` the reports add to
+    an arm never holds `=`, so `=` after the `@` is what tells the two apart."""
+    head, at, rest = arm.partition("@")
+    key, eq, value = rest.partition("=")
+    return (head, key, value) if at and eq and key and value else None
+
+
+def arm_unknown(arm: str, known: dict) -> bool:
+    """True when the arm names no preset (or piece) it holds, or a limit key the preset does not set."""
+    limit = split_arm(arm)
+    if limit:
+        return limit[0] not in known or limit[1] not in known[limit[0]].get("env", {})
+    if "@" in arm:
+        return True
+    return arm.split("~")[0] not in known or bool(set(arm.split("~")[1:]) - set(known[arm.split("~")[0]]["pieces"]))
+
+
+def apply_arm(arm: str, copy: Path) -> None:
+    """Apply an arm to a copy: `<preset>~<piece>...` leaves pieces out; `<preset>@<KEY>=<value>` applies the preset,
+    then sets that one env key in the copy's .claude/settings.local.json (where a preset's limits are written)."""
+    limit = split_arm(arm)
+    if limit:
+        name, key, value = limit
+        known = preset_tool().presets()
+        if arm_unknown(arm, known):
+            raise SystemExit(f"REFUSED: no preset {name} with a limit {key}")
+        preset_tool().apply(name, copy)
+        local = copy / ".claude" / "settings.local.json"
+        data = json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}
+        data.setdefault("env", {})[key] = value
+        local.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        return
+    name, *drop = arm.split("~")
+    preset_tool().apply(name, copy, without=tuple(drop))
+
+
+def arm_selftest() -> bool:
+    import tempfile
+    known = {"deep": {"env": {"GHM_SEAL_AT": "250000"}, "pieces": ["a"]}}
+    if split_arm("deep@GHM_SEAL_AT=200000") != ("deep", "GHM_SEAL_AT", "200000") or split_arm("deep@1.2") is not None \
+            or split_arm("deep~a") is not None:
+        return False
+    if arm_unknown("deep@GHM_SEAL_AT=1", known) or not arm_unknown("nope@GHM_SEAL_AT=1", known) \
+            or not arm_unknown("deep@NOPE=1", known) or arm_unknown("deep~a", known) or not arm_unknown("deep@1.2", known):
+        return False
+    with tempfile.TemporaryDirectory() as d:
+        copy = Path(d) / "copy"
+        copy.mkdir()
+        apply_arm("deep@GHM_SEAL_AT=200000", copy)
+        env = json.loads((copy / ".claude" / "settings.local.json").read_text(encoding="utf-8"))["env"]
+        return env.get("GHM_SEAL_AT") == "200000" and "BASH_MAX_OUTPUT_LENGTH" in env
+
+
 def stack_file(name: str) -> list[str]:
     """The pieces loadout/stacks/<name>.txt names, so every stack that can be applied is also proven here.
     A piece the stack gives arguments (plugins.on --on caveman@caveman) is installed with them, unless ARGS has its own."""
@@ -581,6 +635,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     # the names freeze at commit time: staged renames/deletes under loadout/, workshop/, .claude/ must be in config/renames.txt
     out.append(("names freeze (staged)", subprocess.run([sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--names-staged"],
                                                        cwd=G.parent).returncode == 0))
+    out.append(("bench arm `<preset>@<KEY>=<value>`", arm_selftest()))
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
     out.append(("bench --exam base", base_selftest()))
@@ -1426,8 +1481,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             if arm:
                 shutil.rmtree(copy / ".claude", ignore_errors=True)
                 if arm != "bare":       # `<preset>~<piece>~...` is the preset without those pieces (leave-one-out)
-                    name, *drop = arm.split("~")
-                    preset_tool().apply(name, copy, without=tuple(drop))
+                    apply_arm(arm, copy)
                 if (copy / ".git").is_dir():
                     # The preset committed, as in a real repo that uses it: left uncommitted, its install read as
                     # ~85 changed .claude/ files, and packet.state gave a resumed session that list, cut at 15, in
@@ -3150,7 +3204,7 @@ def main() -> int:
                     "plan's own window (seven-day or five-hour, read from the newest usage row) is at this share or over, "
                     "or the newest row hit the usage limit; default 0.7, so 30%% is left for the owner; 1.01 never stops")
     ap.add_argument("--arm", action="append", metavar="PRESET", help="with --exam: sit it once per arm, `bare` (no "
-                    "preset), a preset's name, or `<preset>~<piece>` (the preset without that piece), hooks on; each "
+                    "preset), a preset's name, or `<preset>~<piece>` (the preset without that piece), `<preset>@<KEY>=<value>` (the preset with that one limit set), hooks on; each "
                     "question's measures go to usage.txt. Costs tokens")
     ap.add_argument("--no-preflight", action="store_true", help="with --exam --arm: skip running each arm's commit "
                     "gate on its copy before the first session (the exam refuses to start when it fails)")
@@ -3239,8 +3293,7 @@ def main() -> int:
         text = sheet.read_text(encoding="utf-8")
         label = f"{sheet.name} {hashlib.sha256(text.encode()).hexdigest()[:12]}"
         known = preset_tool().presets()
-        unknown = [arm for arm in a.arm or [] if arm != "bare" and (arm.split("~")[0] not in known or
-                   set(arm.split("~")[1:]) - set(known[arm.split("~")[0]]["pieces"]))]
+        unknown = [arm for arm in a.arm or [] if arm != "bare" and arm_unknown(arm, known)]
         if unknown:
             print("REFUSED: no preset named " + ", ".join(unknown), file=sys.stderr)
             return 1
