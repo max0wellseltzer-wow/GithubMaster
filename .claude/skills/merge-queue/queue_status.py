@@ -55,13 +55,29 @@ def gh(path: str):
 SKIP_OS: list[str] = []      # --skip-os: check runs whose name holds one of these are not waited for
 
 
-def checks(repo: str, sha: str) -> dict[str, int]:
-    runs = [r for r in gh(f"repos/{repo}/commits/{sha}/check-runs?per_page=100")["check_runs"]
-            if not any(os_ in r["name"] for os_ in SKIP_OS)]
+def tally(runs: list[dict]) -> dict[str, int]:
+    """Check runs counted by state. ci.yml skips most jobs while a PR is a draft; those skipped runs drop out only once
+    a newer check suite (a later workflow run: suite ids only grow) has runs that were not skipped. Until then they
+    count, so a PR just marked ready waits for its full run instead of reading READY on the draft run's one success."""
+    job = lambda r: r["name"].split(" (")[0]   # noqa: E731  "install (${{ matrix.os }})" and "install (macos-latest)"
+    skipped = [r for r in runs if r.get("conclusion") == "skipped"]
+    real = [r for r in runs if r.get("conclusion") != "skipped"]
+    # each skipped job must have a run of the same job in a newer suite: another workflow's or app's suite proves nothing
+    proven = bool(skipped) and all(any(job(o) == job(r) and o["check_suite"]["id"] > r["check_suite"]["id"]
+                                       for o in real) for r in skipped)
     out: dict[str, int] = {}
     for r in runs:
         state = r.get("conclusion") or r.get("status") or "unknown"
+        if state == "skipped" and proven:
+            continue
         out[state] = out.get(state, 0) + 1
+    return out
+
+
+def checks(repo: str, sha: str) -> dict[str, int]:
+    runs = [r for r in gh(f"repos/{repo}/commits/{sha}/check-runs?per_page=100")["check_runs"]
+            if not any(os_ in r["name"] for os_ in SKIP_OS)]
+    out = tally(runs)
     return out
 
 
@@ -267,9 +283,20 @@ def selftest() -> int:
              and step([], 0) == "merge" and step(["no checks"], 60) == "wait"
              and step(["no checks"], NO_CHECKS_GRACE + 1) == "stop" and step(["checks failure=1"], 60) == "stop"
              and clock("a", 0, "a", 2000) == (0, "a") and clock("a", 0, "b", 2000) == (2000, "b"))
+    run_ = lambda suite, c, n="checks (ubuntu)": {"check_suite": {"id": suite}, "conclusion": c,  # noqa: E731
+                                                  "status": "completed", "name": n}
+    draft_run = [run_(5, "success"), run_(5, "skipped", "install (${{ matrix.os }})"), run_(5, "skipped", "apps (x)")]
+    full = [run_(9, "success"), run_(9, "success", "install (macos-latest)"), run_(9, "success", "apps (x)")]
+    tallies = (tally(draft_run) == {"success": 1, "skipped": 2}                       # just marked ready: wait
+               and tally(draft_run + full) == {"success": 4}                          # full run in: skipped drop
+               and tally(draft_run + [run_(9, None)]) == {"success": 1, "completed": 1, "skipped": 2}
+               and tally(draft_run + [run_(9, "success", "release (x)")]) == {"success": 2, "skipped": 2}  # other app
+               and tally(draft_run + full[:2]) == {"success": 3, "skipped": 2}        # apps not yet rerun
+               and tally([run_(5, "success")]) == {"success": 1})
+    ok = ok and tallies
     ok = ok and grace and gone_ok
     print("QUEUE_STATUS SELFTEST " + ("PASS" if ok else f"FAIL alone={alone} rows={rows} grace={grace} "
-                                                        f"spent={gone}"))
+                                                        f"spent={gone} tallies={tallies}"))
     return 0 if ok else 1
 
 

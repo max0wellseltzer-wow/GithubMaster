@@ -1,0 +1,15 @@
+# What holds each row of README.md in this folder, by the row's About cell. Read by workshop/bench/heardGHM.py.
+# <About> | <strength> | <file> | <name>   strength as CONSTITUTION.md ("How an article is held"): refused, built, checked, told.
+# `none` after the About cell means words only: nothing in the code holds the row yet. That is said, not hidden.
+# UNREAD BY MAX: a session read the code and wrote these links on 2026-12-04, like the dagger rows in README.md.
+# Max's words are never reworded here; this file only says where each one reached the code, or that it did not.
+Blocked while he is away | none
+Rebuilds | checked | loadout/checks/rebuild/rebuild.island/island_check.py | islands
+Who adds a check | checked | loadout/guards/rules/rules.base/rule_guard.py | protected_changes
+A failing check | built | loadout/checks/gate/gate.base/check_gate.py | LIMIT
+This folder | none
+This folder, after a handoff was written into it | none
+Reports to him | none
+Tests | none
+A number or a rule he did not give | built | loadout/checks/gate/gate.base/check_gate.py | LIMIT
+A draft he has not approved | none

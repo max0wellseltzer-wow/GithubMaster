@@ -144,7 +144,9 @@ def autopsy(path: Path, repo: Path) -> list[str]:
             dirty.append((top / row[3:].split(" -> ")[-1].strip().strip('"')).as_posix())
         hit = []
         for f in dict.fromkeys(files):
-            full = (Path(f) if Path(f).is_absolute() else top / f).resolve().as_posix()  # resolve: Windows short names (RUNNER~1)
+            # resolved like top: on macOS the temp folder /var/... is /private/var/..., and an edit's path and git's
+            # toplevel then never matched (macOS CI, 2026-12-04: "edits left dirty are orphaned" failed there only)
+            full = (Path(f) if Path(f).is_absolute() else top / f).resolve().as_posix()  # also Windows short names (RUNNER~1)
             if any(full == d or (d.endswith("/") and full.startswith(d)) for d in dirty):
                 hit.append(full[len(top.as_posix()) + 1:] if full.startswith(top.as_posix() + "/") else full)
         if hit:
@@ -249,6 +251,12 @@ def selftest() -> int:
         f.write_text("x")
         edit = [use("e", "Write", file_path=str(f)), res("e")]
         cases.append(("edits left dirty are orphaned", names(edit + [use("z", "Bash", command="ls")]) == ["cut", "orphaned"]))
+        try:                                             # the same file named through a link to the repo, as macOS names /var
+            (t / "link").symlink_to(repo, target_is_directory=True)
+            linked = [use("e", "Write", file_path=str(t / "link" / "p.py")), res("e")]
+            cases.append(("an edit named through a link is the same file", names(linked + [use("z", "Bash", command="ls")]) == ["cut", "orphaned"]))
+        except OSError:                                  # Windows without the right to make links: its short names are the same case
+            pass
         cases.append(("a clean end ignores dirty files", names(edit + [say("done")]) == []))
         commit = [use("g", "Bash", command="git commit -m x"), res("g")]
         cases.append(("a commit after the edit clears orphaned", names(edit + commit + [use("z", "Bash", command="ls")]) == ["cut"]))

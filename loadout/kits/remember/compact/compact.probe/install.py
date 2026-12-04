@@ -41,7 +41,7 @@ import settings_merge  # noqa: E402,F401  (every installer resolves the one libr
 
 
 def install(repo: Path) -> Path:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "hooks" / "recall_probe.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "recall_probe.py", dest)

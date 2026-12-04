@@ -38,7 +38,7 @@ READER = settings_merge.find_piece("memory.recipes") / "recipes.py"
 
 
 def install(repo: Path) -> Path:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     hooks = repo / ".claude" / "hooks"
     hooks.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(READER, hooks / "recipes.py")
