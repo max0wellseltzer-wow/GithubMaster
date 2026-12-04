@@ -72,4 +72,7 @@ if __name__ == "__main__":
         sys.exit(selftest())
     if len(sys.argv) != 2:
         sys.exit(__doc__)
+    if sys.argv[1].startswith("-") or not Path(sys.argv[1]).is_dir():   # a flag or a path that is no folder is no repo
+        sys.exit(f"REFUSED: {sys.argv[1]} is not a folder. Nothing was written.\n"
+                 "usage: python <GithubMaster>/loadout/kits/guide/guide/guide.learn/install.py <repo>")
     print(f"guide.learn installed: {install(Path(sys.argv[1]))} (type /learn)")
