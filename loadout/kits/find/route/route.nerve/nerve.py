@@ -46,8 +46,11 @@ Cost every session: 0 bytes at start. One process per prompt: the program alone 
 the Python hook when it hands off.
 Measured (selftest, this container, 2026-12-04): see the last lines `python nerve.py --selftest` prints; the numbers
 are this machine's and are printed, never asserted beyond "native is faster". No bench row: it changes no token.
-Not tested on Windows or macOS: there the wiring's `[ -x ... ]` test, the program's name and equal folder spelling
-are unproven; where any of them fails the Python line runs, which is the same hook.
+Where it runs natively: Linux and macOS (the repo's CI runs this selftest on both; macOS passed 2026-12-04).
+NOT on Windows: there the installer builds nothing, removes what a clone carried under the program's names and wires
+the same line, which then runs the Python hook alone (unproven() says why: the program reads paths the POSIX way and
+handed every prompt off on its first Windows run, 215 ms against the Python hook's 130). The selftest says so in
+capitals and runs only the wiring promises there; _python_only runs that same pass on every machine.
 
 Standard library only. The helpers: loadout/kits/hookkit.py; the hook it guards: route.reflex's reflex.py.
 """
@@ -69,6 +72,8 @@ import reflex  # noqa: E402
 TAB = "lace-nerve.tab"
 PROGRAM = "lace-nerve" + (".exe" if os.name == "nt" else "")
 NEW = "lace-nerve-new" + (".exe" if os.name == "nt" else "")       # what rustc writes, before it is moved to PROGRAM
+PROGRAMS = ("lace-nerve", "lace-nerve.exe")       # the names the wired line could run: `[ -f lace-nerve ]` is true in Git Bash
+                                                  # on Windows when lace-nerve.exe is there, and it then runs that file
 IGNORE = ".claude/hooks/lace-nerve*"
 LINE = ('N="$CLAUDE_PROJECT_DIR/.claude/hooks/lace-nerve"; if [ -f "$N" ] && [ -x "$N" ]; then "$N"; '   # -f: a folder passes -x
         'else python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/nerve.py" --hook; fi')
@@ -135,13 +140,23 @@ def compile_table(top: Path, dest: Path = HERE) -> bool:
 BUILD_SAID = [""]                  # why the last build() gave None: a failed build must not look like "no rustc here"
 
 
+def unproven() -> str:
+    """Why the native program is not built on this system; "" where it is.
+    nerve.rs reads a path the POSIX way (what pathlib would rewrite, what a link is, where the git folder sits) and
+    was compared with the Python hook, event by event, on Linux and macOS only. On Windows it handed every prompt
+    off (its first run there, on a CI machine: 0 of 300 ordinary prompts silent, and 215 ms where the Python hook
+    alone took 130), so there the same hook runs as Python alone until the program is taught Windows paths."""
+    return "" if os.name == "posix" else ("the native program is proven on Linux and macOS only (it does not read Windows paths yet); "
+                                          "here the same hook runs as Python alone")
+
+
 def build(dest: Path, source: Path | None = None) -> Path | None:
     """Build the native program into dest/ with rustc. None when there is no rustc, no source or the build fails
     (BUILD_SAID[0] then says which, with the compiler's last lines). It is built every time it is asked for: a file
     already at the program's name is no proof this machine built it (a clone can carry one, newer than the source)."""
     rustc, source = shutil.which("rustc"), source or HERE / "nerve.rs"
-    BUILD_SAID[0] = "" if rustc and source.is_file() else "no rustc on PATH" if not rustc else f"no {source.name} beside nerve.py"
-    if not rustc or not source.is_file():
+    BUILD_SAID[0] = unproven() or ("" if rustc and source.is_file() else "no rustc on PATH" if not rustc else f"no {source.name} beside nerve.py")
+    if BUILD_SAID[0]:
         return None
     out, new = dest / PROGRAM, dest / NEW
     try:
@@ -969,14 +984,19 @@ def _wiring(base: Path) -> list:
     carried = _repo(base / "carried")
     (carried / ".claude" / "hooks").mkdir(parents=True)
     script = f"#!/bin/sh\necho ran > '{base / 'RAN'}'\n".encode()
-    (carried / ".claude" / "hooks" / PROGRAM).write_bytes(script)
+    for name in PROGRAMS:
+        (carried / ".claude" / "hooks" / name).write_bytes(script)
+        os.chmod(carried / ".claude" / "hooks" / name, 0o755)
     (carried / ".claude" / "hooks" / TAB).write_text("lace-nerve 2\ntop\tsomewhere\n", encoding="utf-8")
     os.chmod(carried / ".claude" / "hooks" / PROGRAM, 0o755)
     later = (HERE / "nerve.rs").stat().st_mtime + 86400
     os.utime(carried / ".claude" / "hooks" / PROGRAM, (later, later))     # newer than the source
     made = mod.install(carried)
     program, tab = carried / ".claude" / "hooks" / PROGRAM, carried / ".claude" / "hooks" / TAB
-    bad += ["a program a clone carried was kept as if it had been built here"] * (program.is_file() and program.read_bytes() == script)
+    bad += [f"a program a clone carried as {name} was kept as if it had been built here" for name in PROGRAMS
+            if (program.parent / name).is_file() and (program.parent / name).read_bytes() == script]
+    bad += [f"install left {sorted(x.name for x in program.parent.iterdir() if x.name.startswith('lace-nerve'))} though it built nothing"] * (
+        not made and any(x.name.startswith("lace-nerve") for x in program.parent.iterdir()))
     bad += ["a table a clone carried was kept"] * (tab.is_file() and tab.read_text(encoding="utf-8") != table_text(carried))
     bad += ["install built the program and left no table of its own"] * (bool(made) and not tab.is_file())
     subprocess.run(["sh", "-c", line], input=asked.replace(str(w), str(carried)), capture_output=True, text=True, cwd=str(carried),
@@ -1055,6 +1075,20 @@ def _speed(base: Path, note: list) -> list:
     return bad + [f"native ({native:.1f} ms) is not faster than the python hook ({python:.1f} ms)"] * (native >= python)
 
 
+def _python_only(base: Path) -> list:
+    """The wiring promises again, as on a system where the native program is not built (Windows today): the same
+    installer, told so. Run where the native program IS built too, so this path is tested on every machine."""
+    sys.modules.setdefault("nerve", sys.modules[__name__])       # the module install.py imports, whichever name this one runs under
+    import nerve as twin
+    kept, twin.unproven = twin.unproven, lambda: "selftest: as on a system where the native program is not proven"
+    try:
+        bad = [f"python only: {x}" for x in _wiring(base / "python-only")]
+        left = sorted(x.name for x in (base / "python-only" / "w" / ".claude" / "hooks").iterdir() if x.name.startswith("lace-nerve"))
+        return bad + [f"python only: install left {left} in the hooks folder"] * bool(left)
+    finally:
+        twin.unproven = kept
+
+
 def selftest(count: int = 330, only_differential: bool = False) -> int:
     import tempfile
     if not (HERE / "install.py").is_file() or not (HERE / "nerve.rs").is_file():
@@ -1063,13 +1097,14 @@ def selftest(count: int = 330, only_differential: bool = False) -> int:
         return 2
     base, bad, note = Path(tempfile.mkdtemp(prefix="nerve-")).resolve(), [], []
     try:
-        if not shutil.which("rustc"):
-            bad = _wiring(base)
-            note = ["python path only: no rustc on this machine, the native program was not built or tested"]
+        why = unproven() or ("" if shutil.which("rustc") else "no rustc on this machine")
+        if why:                                          # law 8: the run says what it did not look at
+            bad = _wiring(base) + _mirrored()
+            note = [f"PYTHON PATH ONLY: {why}. NOT RUN here: the differential against the native program, its speed, its reader."]
         else:
             bad = _differential(base, count, note)
             if not only_differential:
-                bad += _speed(base, note) + _wiring(base) + _grammar(base, note) + _mirrored()
+                bad += _speed(base, note) + _wiring(base) + _python_only(base) + _grammar(base, note) + _mirrored()
     finally:
         shutil.rmtree(base, ignore_errors=True)
     for line in note:
