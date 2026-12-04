@@ -85,7 +85,7 @@ pick = '^n (\d+)$'
 [[q.then]]
 id = "late-where"
 ask = "Which file defines the function `where`, the one `presetGHM.py where <piece>` runs? Give its path from the repo root."
-key = '''python -c "import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and p.as_posix() not in ('loadout/applyGHM.py', 'workshop/build/lookGHM.py') and 'def where(' in p.read_text(encoding='utf-8', errors='ignore')])"'''
+key = '''python -c "import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'archived' not in p.parts and p.as_posix() not in ('loadout/applyGHM.py', 'workshop/build/lookGHM.py') and 'def where(' in p.read_text(encoding='utf-8', errors='ignore')])"'''
 pick = '^at (\S+)$'
 
 [[q.then]]

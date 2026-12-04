@@ -55,6 +55,8 @@ jobs:
         run: Add-Content $env:GITHUB_PATH "C:\Program Files\Git\bin"
       - name: the clone guards itself as a set-up clone does (its gate in .githooks)
         run: git config core.hooksPath .githooks
+      - name: pytest, so the selftests that run it test something (without it deep.check passed having checked nothing)
+        run: python -m pip install --quiet pytest
       - name: every piece's own selftest
         run: python -B workshop/bench/benchGHM.py --selftests
       - name: nothing exists twice
