@@ -38,6 +38,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)   # copied, or where it lives
+_SESSION = os.environ.get("CLAUDE_PROJECT_DIR")   # run from a plugin, this file is in none of the session's folders:
+if _SESSION and Path(_SESSION).is_dir() and Path(_SESSION).resolve() not in (ROOT, *HERE.parents):
+    ROOT = Path(_SESSION).resolve()               # the session's repo, which Claude Code names to every hook
 FOLDER = "ghm-shutdown"     # in the checkout's git folder
 GOALS = "ghm-goal"          # goal.line writes <git dir>/ghm-goal/<session>.json
 KEEP = 10                   # stubs kept; older ones are deleted

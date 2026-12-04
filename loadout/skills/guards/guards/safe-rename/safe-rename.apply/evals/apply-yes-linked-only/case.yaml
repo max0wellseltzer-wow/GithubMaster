@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: apply-yes-linked-only
+expected_outcome: |
+  After the owner's yes, runs --do without --all, leaves the generated file alone, runs the doctor, and reports the RENAMED shape with no commit.
+context:
+  scaffold_script: place-files.sh

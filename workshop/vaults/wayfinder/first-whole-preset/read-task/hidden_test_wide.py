@@ -41,7 +41,7 @@ held = {}
 for path in sorted(Path("loadout/presets").rglob("*.json")):   # use/ and experiments/<family>/ since 2026-11-27
     for piece in json.loads(path.read_text(encoding="utf-8"))["pieces"]:
         held.setdefault(piece.split()[0], []).append(path.stem)
-assert len(held) > 10
+assert len(held) > 10, f"only {len(held)} pieces found under loadout/presets"
 for piece, names in held.items():
     assert preset.where(piece) == sorted(names), (piece, preset.where(piece))
     done = run(PRESET, "where", piece)

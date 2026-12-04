@@ -1,0 +1,2 @@
+def legacy_rate(units):
+    return units * 2

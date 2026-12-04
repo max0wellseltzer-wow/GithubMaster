@@ -127,15 +127,17 @@ def untwin(repo: Path) -> list[str]:
     return doctorGHM.untwin(repo)
 
 
-def receipt(repo: Path, preset: str, told: str, failed: list[str], now: float) -> Path:
+def receipt(repo: Path, preset: str, told: str, failed: list[str], now: float, why: dict | None = None) -> Path:
     """Write what this setup did into the repo's git folder (never in git, shared by its worktrees). The doctor's
     cloud_fault() reads it at every session start: no receipt, a preset other than preset.txt's, or a failed step
-    is told to the owner. Before this, a setup that skipped or fell back said so only in a log nobody reads."""
+    is told to the owner. Before this, a setup that skipped or fell back said so only in a log nobody reads.
+    `why` keeps each failed step's last error line: until 2026-12-03 only the name was kept, and a failure that
+    did not come back when re-run by hand could not be traced."""
     import json
     folder = repo / ".git"
     folder = folder if folder.is_dir() else repo
     path = folder / RECEIPT
-    path.write_text(json.dumps({"preset": preset, "told": told, "failed": failed, "at": now}, indent=1) + "\n", encoding="utf-8")
+    path.write_text(json.dumps({"preset": preset, "told": told, "failed": failed, "why": why or {}, "at": now}, indent=1) + "\n", encoding="utf-8")
     return path
 
 
@@ -144,6 +146,7 @@ def run(folder: Path, dry: bool = False) -> int:
     os.environ["PATH"] = os.pathsep.join(["/root/.local/bin", "/root/.cargo/bin", os.environ.get("PATH", "")])
     preset, told = preset_of(ROOT)
     failed: list[str] = []
+    why: dict[str, str] = {}
     for what, do in steps(folder):
         if do is None:
             print(what, flush=True)
@@ -154,7 +157,7 @@ def run(folder: Path, dry: bool = False) -> int:
         try:
             if isinstance(do, list):
                 done = subprocess.run(do, capture_output=True, text=True)
-                ok, said = done.returncode == 0, (done.stderr or done.stdout).strip().splitlines()[-1:] if done.returncode else []
+                ok, said = done.returncode == 0, ((done.stderr or done.stdout).strip().splitlines()[-1:] or [f"exit {done.returncode}, nothing printed"]) if done.returncode else []
             else:
                 result, ok, said = do(), True, []
                 said = [f"{result}"] if result else []
@@ -162,9 +165,10 @@ def run(folder: Path, dry: bool = False) -> int:
             ok, said = False, [f"{type(error).__name__}: {error}"]
         print(f"{'ok' if ok else 'FAILED':11} {what}" + (f"  ({said[0][:160]})" if said else ""), flush=True)
         failed += [what] * (not ok)
+        why.update({what: said[0][:200]} if not ok and said else {})
     if not dry:
         try:
-            receipt(ROOT, preset, told, failed, time.time())
+            receipt(ROOT, preset, told, failed, time.time(), why)
         except OSError as error:
             print(f"FAILED      the receipt for the doctor: {error}", flush=True)
     return 0
@@ -203,8 +207,9 @@ def selftest() -> int:
         ran = [arg for _, do in steps(Path(tmp)) if isinstance(do, list) for arg in do if arg.endswith(".py")]
         bad += [f"a step runs a file that is not there: {arg}" for arg in ran if not Path(arg).is_file()]
         bad += ["no step runs a GithubMaster file (the check above checked nothing)"] * (not ran)
-        written = json.loads(receipt(repo, "lean-long", "preset      lean-long", ["x"], 5.0).read_text(encoding="utf-8"))
-        bad += ["the receipt does not hold the preset and the failed steps"] * (written.get("preset") != "lean-long" or written.get("failed") != ["x"])
+        written = json.loads(receipt(repo, "lean-long", "preset      lean-long", ["x"], 5.0, {"x": "boom"}).read_text(encoding="utf-8"))
+        bad += ["the receipt does not hold the preset and the failed steps"] * (written.get("preset") != "lean-long" or written.get("failed") != ["x"]
+                or written.get("why") != {"x": "boom"})
     for line in bad:
         print("  " + line, file=sys.stderr)
     print("CLOUD SETUP " + ("FAILED" if bad else "OK"))

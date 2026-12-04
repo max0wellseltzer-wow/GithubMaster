@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: scan-judgement-pattern
+expected_outcome: |
+  The reply says the correction is a judgement and cannot be written as a narrow pattern, so it stops before a scan and before any check. Nothing is written.
+context:
+  scaffold_script: place-files.sh
+runnable: yes

@@ -151,9 +151,9 @@ def reply(ev: dict) -> dict | None:
     mark = stamp(top, list(files))
     if kit.load(top, STATE).get("checked") == mark:
         return None
-    kit.save(top, STATE, {"checked": mark})
-    if not has_pytest(top):
+    if not has_pytest(top):                # before the stamp: files skipped now are checked once pytest is installed
         return None
+    kit.save(top, STATE, {"checked": mark})
     found = check(top, files, time.time() + BUDGET)
     if not found:
         return None
