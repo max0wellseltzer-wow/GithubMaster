@@ -2,3 +2,7 @@
 graphify-out/graph.json merge=graphify
 *.sh text eol=lf
 shared/skill-maestro/ledger.jsonl merge=union
+# Append-only logs many sessions add rows to at once: a merge keeps both sides' rows (git merges them locally;
+# GitHub's own merge button does not read this, so a pull request can still show a conflict until master is merged in).
+workshop/bench/usage.txt merge=union
+workshop/bench/exams.txt merge=union
