@@ -26,7 +26,9 @@ empty.
   Round 3 (16 agents, 1.95M tokens) mined the 35 subagent transcripts of rounds 1-2: what parallel agents each
   re-did. 5 sites designed; 2 built into PR #186, 1 folded into the workflow, 2 killed. Sites left for round 4
   (over the cap): the main session's notification envelopes (63,500 chars in 9 reads), StructuredOutput rejected for
-  missing keys (9 times in 7 agents), the same lookGHM query run by several agents.
+  missing keys (9 times in 7 agents), the same lookGHM query run by several agents. Not run as a round 4: the
+  envelopes are the harness's (ReadNotifications), not this repo's; the missing keys got one line in RULES (give
+  every required field in one call); the lookGHM repeats are a few small calls, under any strand's rent.
 
 ## Decisions so far
 - Strands kept (built, UNMEASURED): defs-where (index.defs `--where` + prompt hook), usage-digest
