@@ -111,11 +111,25 @@ def pytest_raw() -> str:
     return f" (`python -m pytest` is now left raw: written to {path}.)"
 
 
-def rules(kind: str) -> list[str]:
+def unreadable() -> list[Path]:
+    """Settings files that exist and do not parse: their deny rules cannot be read, so they cannot be applied."""
     out = []
     for source in SOURCES:
         try:
-            listed = json.loads(source.read_text(encoding="utf-8")).get("permissions", {}).get(kind, [])
+            if source.is_file():
+                json.loads(source.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            out.append(source)
+    return out
+
+
+def rules(kind: str) -> list[str]:
+    """utf-8-sig: Windows PowerShell 5.1 saves UTF-8 with a byte-order mark, and plain utf-8 then failed to parse
+    every rule, so `rtk <a denied command>` ran (found and fixed 2026-12-04; deny-bypass-audit's selftest)."""
+    out = []
+    for source in SOURCES:
+        try:
+            listed = json.loads(source.read_text(encoding="utf-8-sig")).get("permissions", {}).get(kind, [])
         except (OSError, ValueError):
             continue
         out += [rule[5:-1].replace(":*", "*") for rule in listed if rule.startswith("Bash(") and rule.endswith(")")]
@@ -146,7 +160,15 @@ def main() -> int:
     command = str((event.get("tool_input") or {}).get("command") or "")
     if event.get("tool_name") != "Bash" or not command:
         return 0
-    denied = covered(command, "deny") if re.search(r"(^|[;&|]\s*)rtk\s", command) else ""
+    wrapped = re.search(r"(^|[;&|]\s*)rtk\s", command)
+    broken = unreadable() if wrapped else []
+    if broken:                          # fail closed: a rule that cannot be read is not a rule that allows
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "permissionDecision": "ask",
+            "permissionDecisionReason": f"{', '.join(str(b) for b in broken)} does not parse, so its deny rules "
+                                        f"cannot be checked against this rtk command. {OWNER} decides."}}))
+        return 0
+    denied = covered(command, "deny") if wrapped else ""
     if denied:
         print(f"REFUSED: `{denied}` is denied in this repo, and putting `rtk` in front of it does not change that.",
               file=sys.stderr)
