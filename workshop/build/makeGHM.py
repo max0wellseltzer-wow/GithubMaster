@@ -48,6 +48,7 @@ sys.path.insert(0, str(GM / "loadout"))
 import settings_merge  # noqa: E402   find_piece: one piece by its name, at any depth
 sys.path.insert(0, str(HERE))
 import flowGHM  # noqa: E402   lint: a made workflow fails it until its TODOs are filled
+import opsGHM  # noqa: E402   the operator compiler: every composition must pass flowGHM
 
 KINDS = ("kits", "guards", "checks")
 TICKET_TYPES = ("research", "prototype", "grilling", "task", "brief", "experiment", "spec")
@@ -157,7 +158,10 @@ STEPS = {
   1. Ramble, then answer: the outcome; what the output looks like; what counts as done (a check you can run);
      what is good enough; the ONE thing it must do well.        recipes/design-a-workflow.md
   2. Look first: python -B workshop/build/flowGHM.py list      (a saved workflow may do it, or be composed)
-  3. makeGHM.py flow <name> "<what it does>"                    then fill every TODO in the file
+  3. Fastest: write a spec of operators (python -B workshop/build/opsGHM.py ops; example
+     templates/ops-spec.example.json), `opsGHM.py search <spec>` for the 0-token cost table, then
+     `opsGHM.py compile <spec>`: script + fixture, already chaos-clean. Or by hand:
+     makeGHM.py flow <name> "<what it does>"                    then fill every TODO in the file
      Walk the 17-point checklist in recipes/design-a-workflow.md; pick shapes from its pattern catalog.
   4. python -B workshop/build/flowGHM.py check <name> --args '<json>'   lint + 0-token dry run; until FLOW OK
      Dry-run each path: args that stop at the gate, args with go, an empty list.
@@ -716,6 +720,7 @@ def selftest() -> int:
         bad += ["a bad workflow name was allowed"] * runs("flow", "Doubt Sieve", "x")
         with contextlib.redirect_stdout(io.StringIO()):
             bad += ["flowGHM.py --selftest fails (a saved workflow no longer lints clean?)"] * (flowGHM.selftest() != 0)
+            bad += ["opsGHM.py --selftest fails (an operator no longer composes clean)"] * (opsGHM.selftest() != 0)
         bad += ["a step list is missing"] * (not all(runs("steps", k) for k in STEPS))
         bad += ["a bad name was allowed"] * runs("stack", "Bad Name", "x")
         bad += ["`..` in a piece path was allowed"] * runs("piece", "kits/../x/x.y", "x", "--new-family")

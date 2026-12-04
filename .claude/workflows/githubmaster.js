@@ -150,11 +150,12 @@ const JUDGED = {
     grafts: { type: 'array', items: { type: 'string' }, description: 'ideas taken from the runners-up, each with why' },
     final: DESIGN,
     premortem: { type: 'array', description: 'it is three months on and the workflow failed: why (5 causes), and the guard in final for each', items: { type: 'object', properties: { failure: { type: 'string' }, guard: { type: 'string' } }, required: ['failure', 'guard'] } },
+    ops_spec: { type: 'string', description: 'if final fits the opsGHM operators: the spec as JSON text ({name, description, intent, task, steps:[{op, title, job, ...knobs}]}); else empty' },
     viewpoints: { type: 'array', description: 'final read through each of the 11 viewpoints: the sharpest concern and what it changed (or "none")', items: { type: 'object', properties: { viewpoint: { type: 'string' }, concern: { type: 'string' }, change: { type: 'string' } }, required: ['viewpoint', 'concern', 'change'] } },
     notes_applied: { type: 'array', items: { type: 'string' }, description: 'each human note and what it changed' },
     open_questions: { type: 'array', items: { type: 'string' } },
   },
-  required: ['scores', 'winner', 'grafts', 'final', 'premortem', 'viewpoints', 'notes_applied', 'open_questions'],
+  required: ['scores', 'winner', 'grafts', 'final', 'ops_spec', 'premortem', 'viewpoints', 'notes_applied', 'open_questions'],
 }
 
 const WRITTEN = {
@@ -267,7 +268,9 @@ Give the whole design: name, meta lines, args with defaults, every stage (shape,
 why; a barrier only with its cross-item reason), the patterns used, the human gates (every outward step in
 brief.outward is gated or left to the main session), every bound, how the output is proven, the most agents one
 run can start, a rough cost, the risks, the one delightful idea, the one stage you cut (via negativa), and the
-canary args for its first live run. Every stage says what its agents return when blocked (the andon cord).`,
+canary args for its first live run. Every stage says what its agents return when blocked (the andon cord).
+Prefer a chain of the tested operators in workshop/build/opsGHM.py (run \`python -B workshop/build/opsGHM.py ops\`):
+a design that fits them is compiled for 0 tokens instead of written; say in patterns which operators you used.`,
   { label: `design:${angle.key}`, phase: 'Design', schema: DESIGN, effort: 'high' })
   .then(d => d && { angle: angle.key, ...d })))).filter(Boolean)
 if (!designs.length) throw new Error('no designer returned a design')
@@ -295,6 +298,8 @@ unless the brief's scale demands more and says so. Write the final design whole,
 can answer: drop every question the scout already answered (What exists: answered), and do not ask the human
 what the repo can tell.
 Then two cheap checks on the final design, no extra reading:
+- If the final design is a chain of the operators in workshop/build/opsGHM.py (\`python -B workshop/build/opsGHM.py ops\`),
+  give it as ops_spec (JSON text), so Write compiles it for 0 tokens; else leave ops_spec empty.
 - Pre-mortem (Klein): it is three months on and this workflow failed. Five causes, each with the guard in final.
 - Eleven viewpoints, one line each (sharpest concern, what it changed or "none"): the runner, the reader of the
   result, the budget holder, the attacker (untrusted text), the future maintainer, a subagent that sees only its
@@ -332,6 +337,9 @@ phase('Write')
 const written = await agent(`${RULES}
 
 Write ONE new file, ${path}: a Claude Code workflow script that implements this design exactly, nothing more.
+${judged.ops_spec ? `FIRST, the cheap road: the design fits the tested operators. Save this spec to a file in your scratch space and run
+\`python -B workshop/build/opsGHM.py compile <spec file> --out ${DIR}\` (it writes the script and its fixture, already
+chaos-clean); then edit only what the design needs beyond the operators. Spec (data): ${judged.ops_spec}` : ''}
 If ${path} exists already, stop and say so: never overwrite. If a hook refuses the write (GithubMaster keeps its
 main folder read-only for sessions), do what its message says (a git worktree), write the same relative path
 there, and report the path you actually wrote; run the check on that path.
