@@ -208,7 +208,10 @@ def selftest() -> int:
     want = [(1, [], []), (2, ["f.txt"], [1]), (3, [], [])]
     missing = rows[3][1][0].startswith("ERROR") if len(rows) == 4 and rows[3][1] else False
     ok = alone == [0, 0, 0] and rows[:3] == want and missing
-    print("QUEUE_STATUS SELFTEST " + ("PASS" if ok else f"FAIL alone={alone} rows={rows}"))
+    grace = (early_no_checks(["no checks"], 60) and not early_no_checks(["no checks"], NO_CHECKS_GRACE + 1)
+             and not early_no_checks(["checks failure=1"], 60))
+    ok = ok and grace
+    print("QUEUE_STATUS SELFTEST " + ("PASS" if ok else f"FAIL alone={alone} rows={rows} grace={grace}"))
     return 0 if ok else 1
 
 
@@ -245,8 +248,17 @@ def board(path: str, repo: str, rows) -> None:
         f.write("\n".join(md) + "\n")
 
 
+NO_CHECKS_GRACE = 15 * 60
+
+
+def early_no_checks(reasons: list[str], waited: float) -> bool:
+    """'no checks' right after a push is GitHub still registering the runs: wait it out for 15 min, then stop."""
+    return "no checks" in reasons and waited < NO_CHECKS_GRACE
+
+
 def merge_one(a, n: int) -> int:
     """Wait for PR n to be READY, then merge it. 0 merged (or already merged), 2 stopped."""
+    first_seen = time.time()
     while True:
         pr = gh(f"repos/{a.repo}/pulls/{n}")
         if pr["state"] != "open":
@@ -265,6 +277,9 @@ def merge_one(a, n: int) -> int:
             kind = act[0]["activity_type"] if act else "none"
             print(f"{a.base}: {kind} {act[0]['after'][:8] if act else ''}", flush=True)
             return 0 if res.get("merged") and kind == "pr_merge" else 2
+        if early_no_checks(reasons, time.time() - first_seen):
+            time.sleep(a.every)                 # 2026-12-04: a loop started right after a push saw "no checks" and
+            continue                            # stopped; GitHub had not registered the runs yet
         if any(word in r for r in reasons for word in STOP):
             print(f"STOP at #{n}: a person must fix it", flush=True)
             return 2
