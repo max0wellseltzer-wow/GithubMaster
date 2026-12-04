@@ -1,5 +1,6 @@
 """synapse: what fires together. A sparse table learned from past Claude Code transcripts, no model: prompt words -> the
-files and commands that sessions then used. Standard library only.
+files and commands that sessions then used. Standard library, and kits/hookkit.py (copied beside it) for one question:
+which part of a prompt a person typed (from_person). A task notice, a wake or a reminder block teaches nothing.
 
     python -I -B synapse.py learn   [paths...]                 learn from transcripts; prints episodes, terms, targets
     python -I -B synapse.py ask     "<prompt>" [-k 3] [--json]  the targets this prompt's words lead to (exit 1, no output: none; exit 2: no or broken table)
@@ -26,8 +27,12 @@ shared by every worktree of the repo. `learn` rebuilds it whole from the transcr
 episodes scored, hit@k (an offered target was really touched), the same not counting targets that over half the
 EARLIER episodes touched (at least LAW_AT of them; those hit anyway; counted from the past only), the share with no offer, and the search calls (Grep, Glob, ls, find, rg, grep) made
 before the first hit target was touched: the turns a right card could remove. Like `ask`, it offers a file only if it exists now: an episode whose learned files are all gone counts as "no offer".
-`reflexes` calls a command read-only by an ALLOW list, never a ban list: a known head (ls, cat, git log, ...), no
-shell operator, at most 4,000 characters, and every option one that head is listed with; anything else is not offered.
+`reflexes` calls a command read-only by an ALLOW list, never a ban list: ONE simple command that means the same with
+and without a shell (words of letters, digits and _ @ % + = : , . / - with spaces between; no quote, brace, glob, pipe,
+`cd` or any other shell sign), at most 4,000 characters, a known head (ls, cat, git log, ...) and every option one
+that head is listed with; anything else is not offered. `ask` walks only habits (targets seen LAW_AT times), the terms
+that lead to the fewest first, and stops before 2,000 links (chosen, not tuned): its cost does not grow with the
+transcripts, and `replay` prints how many asks stopped there.
 Why: a session that is not told where past sessions like this one went searches for it first.
 Learned on this machine's transcripts only; it names what was touched, not why. Cost every session: nothing at start,
 no hook; it runs when a rule or a person calls it. Not measured on the bench: no token saving is claimed, and no hit@k
@@ -49,6 +54,10 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+import hookkit as kit  # noqa: E402   from_person: the one list of what the harness sends as a prompt
+
 LAW_AT = 3                     # assay's threshold: seen in this many episodes is a habit, fewer is a one-off
 FLOOR = 0.1                    # lowest score offered by `ask`: chosen, not tuned
 MAX_TERMS = 40
@@ -58,18 +67,24 @@ MAX_COUNT = 10 ** 12           # no real count or weight is near this; a bigger 
 EDIT_TOOLS = {"Edit": "file_path", "Write": "file_path", "MultiEdit": "file_path", "NotebookEdit": "notebook_path"}
 READ_TOOLS = {"Read": "file_path", "Grep": "path", "Glob": "path"}
 SEARCH_BASH = {"ls", "find", "rg", "grep"}
+MAX_WALK = 2000                # links one `ask` may walk, the most specific terms first: chosen, not tuned (the largest real ask
+                               # measured walked 1,135). It is what keeps replay's cost in step with its input.
 MAX_COMMAND = 4000             # a longer Bash command is read up to here for its head and is never a reflex candidate
 # What a read-only command may carry: (letters allowed in a short cluster such as -la, patterns for whole option
 # words). An option that is on no list is a refusal. So a new spelling of a writing option (file --comp, tail --f,
 # rg --pre) cannot slip through: three attack rounds each found one more spelling a list of BAD options had missed.
-# Not date (it sets the clock) and not tree (-o writes). Words that are not options (paths, patterns) are free.
+# Not date (it sets the clock) and not tree (-o writes). Words that are not options (paths, patterns) are free, but
+# every word is made of PLAIN characters only: ones no shell rewrites. Round four got an option past the list inside
+# a brace ({--output=x,--no-color}); the rule that ends that family is not one more banned character, it is that a
+# candidate must mean the same with and without a shell, which is also how a reflex runs it (an argv, no shell).
+PLAIN_WORD = re.compile(r"[A-Za-z0-9_@%+=:,./-]+")
 _N = r"\d+"
 READ_ONLY = {
     "ls": ("1AFRSXadhlrt", ("--all", "--almost-all", "--human-readable", "--recursive", "--reverse", "--directory", r"--color(=\w+)?")),
     "cat": ("AEnbsTv", ()), "pwd": ("LP", ()), "wc": ("clmwL", ()), "which": ("a", ()), "whoami": ("", ()),
     "head": ("qv", ("-n", "-c", "-" + _N, "-n" + _N, "-c" + _N)), "tail": ("qv", ("-n", "-c", "-" + _N, r"-n\+?" + _N, r"-c\+?" + _N)),
     "df": ("HTahikm", ()), "du": ("achkms", ("-d", "-d" + _N, "--max-depth=" + _N)), "uname": ("amnoprsv", ()),
-    "stat": ("Lt", ("-c", "--format=.*", "--printf=.*")), "file": ("Lbhikz", ("--brief", "--mime", "--mime-type", "--mime-encoding")),
+    "stat": ("Lt", ("-c", "--format=.*", "--printf=.*")), "file": ("Lbhik", ("--brief", "--mime", "--mime-type", "--mime-encoding")),
     "echo": ("Een", ()), "ps": ("AFaeflux", ()),
     "find": ("HLP", ("-name", "-iname", "-path", "-ipath", "-type", "-maxdepth", "-mindepth", "-newer", "-mtime", "-mmin", "-size",
                      "-empty", "-not", "-o", "-a", "-print", "-print0", "-prune")),
@@ -168,28 +183,23 @@ def _option_ok(head: str, word: str) -> bool:
 
 
 def read_only_head(command: str) -> str:
-    """The head of a command that is read-only as a WHOLE, else ''. Refused: a redirect, a substitution ($ or backtick or
-    <( )), a background `&`, a NAME=value prefix, a command over MAX_COMMAND characters, a command that is not in
-    READ_ONLY, and any option word that is not on that command's list (so a writing option is refused in every
-    spelling); `git branch NAME`, `git remote add`. Quotes and backslashes are dropped from words first, as the
-    shell would."""
-    if len(command) > MAX_COMMAND or re.search(r"[>$`]|<\(", command):
+    """The head of a command that is read-only as a WHOLE, else ''. A candidate is ONE simple command that means the
+    same with and without a shell: words of PLAIN characters with spaces between them and nothing else. So a quote, a
+    backslash, a brace, a glob, ~, $, a backtick, a redirect, a pipe, `;`, `&`, a tab, a newline and a leading `cd` or
+    NAME=value all refuse it, as does a command over MAX_COMMAND characters. Then the first word must be in READ_ONLY
+    (or `git` with a verb in READ_ONLY_GIT) and every option word on that command's list; `git branch NAME` and
+    `git remote add` are refused. Read-only means: it changes no file of the checkout and runs no other program.
+    (`git status` may refresh git's own index cache; route.reflex runs git with GIT_OPTIONAL_LOCKS=0, which stops that.)"""
+    words = [w for w in command.split(" ") if w]
+    if len(command) > MAX_COMMAND or not words or not all(PLAIN_WORD.fullmatch(w) for w in words):
         return ""
-    parts = [[re.sub(r"['\"\\]", "", w) for w in p.split()] for p in re.split(r"&|\|\||;|\||\n", command) if p.split()]
-    parts = [p for p in parts if p[0] != "cd"]
-    if not parts:
-        return ""
-    for words in parts:
-        head, rest = words[0], words[1:]
-        if head == "git":
-            ok = bool(rest) and rest[0] in READ_ONLY_GIT and all(GIT_OPTION.fullmatch(w) for w in rest[1:] if w.startswith("-"))
-            ok = ok and (rest[0] not in GIT_PLAIN or all(w in GIT_PLAIN[rest[0]] for w in rest[1:]))
-        else:
-            ok = head in READ_ONLY and all(_option_ok(head, w) for w in rest if w.startswith("-"))
-        if not ok:
-            return ""
-    return bash_head(command)
-
+    head, rest = words[0], words[1:]
+    if head == "git":
+        ok = bool(rest) and rest[0] in READ_ONLY_GIT and all(GIT_OPTION.fullmatch(w) for w in rest[1:] if w.startswith("-"))
+        ok = ok and (rest[0] not in GIT_PLAIN or all(w in GIT_PLAIN[rest[0]] for w in rest[1:]))
+    else:
+        ok = head in READ_ONLY and all(_option_ok(head, w) for w in rest if w.startswith("-"))
+    return " ".join(words[:2]) if ok else ""
 
 
 def relative(path: str, bases: tuple) -> str:
@@ -211,7 +221,8 @@ def prompt_of(event: dict):
         if any(isinstance(b, dict) and b.get("type") == "tool_result" for b in body):
             return None
         body = "\n".join(str(b.get("text", "")) for b in body if isinstance(b, dict) and b.get("type") == "text")
-    if not isinstance(body, str) or not body.strip() or body.lstrip().startswith(SKIP_PROMPT):
+    body = kit.from_person(body) if isinstance(body, str) else ""     # measured here 2026-12-04: 4 of 18 "prompts" were task notices
+    if not body.strip() or body.lstrip().startswith(SKIP_PROMPT):
         return None
     return body
 
@@ -317,6 +328,15 @@ class Table:
         self.w = {t: Counter(c) for t, c in data.get("w", {}).items()}
         self.tw = Counter(data.get("tw", {}))
         self.seen = Counter(data.get("seen", {}))
+        # habits[term]: the targets of that term seen in LAW_AT episodes or more: the only ones ask may offer, so the
+        # only ones it walks. young[target]: the terms of a target that is not a habit yet (it moves over when it is).
+        self.habits, self.young, self.cut = {}, {}, 0
+        for term, row in self.w.items():
+            for target in row:
+                if self.seen[target] >= LAW_AT:
+                    self.habits.setdefault(term, set()).add(target)
+                else:
+                    self.young.setdefault(target, set()).add(term)
 
     def learn(self, ep: dict) -> None:
         self.n += 1
@@ -327,18 +347,29 @@ class Table:
             self.seen[target] += 1
             for term in ep["terms"]:
                 self.w.setdefault(term, Counter())[target] += weight
+            if self.seen[target] < LAW_AT:
+                self.young.setdefault(target, set()).update(ep["terms"])
+            else:
+                for term in (*self.young.pop(target, ()), *ep["terms"]):
+                    self.habits.setdefault(term, set()).add(target)
 
     def ask(self, terms: list, k: int, root=None, floor=FLOOR) -> list:
-        """[(score, target)] best first. root: offer a file only when it still exists there (None: do not check)."""
-        scores = Counter()
-        for term in dict.fromkeys(terms):
-            idf = math.log((self.n + 1) / (self.df[term] + 1))
-            for target, weight in self.w.get(term, {}).items():
-                scores[target] += idf * weight
+        """[(score, target)] best first. root: offer a file only when it still exists there (None: do not check).
+        Only habits are walked, the terms that lead to the fewest first, and the walk stops before it would pass
+        MAX_WALK links (self.cut counts the asks that stopped): the cost is bounded whatever the transcripts held."""
+        scores, walked = Counter(), 0
+        for size, term in sorted((len(self.habits[t]), t) for t in dict.fromkeys(terms) if t in self.habits):
+            if walked + size > MAX_WALK:
+                self.cut += 1
+                break
+            walked += size
+            idf, row = math.log((self.n + 1) / (self.df[term] + 1)), self.w[term]
+            for target in self.habits[term]:
+                scores[target] += idf * row[target]
         out = []
         for target, raw in scores.items():
             score = raw / math.sqrt(1 + self.tw[target])
-            if self.seen[target] < LAW_AT or score < floor or not target.isprintable():   # a name with a terminal escape is never printed
+            if score < floor or not target.isprintable():   # a name with a terminal escape is never printed
                 continue
             if root is not None and not target.startswith("$ ") and not _is_file(Path(root) / target):
                 continue
@@ -377,6 +408,8 @@ def load(path: Path) -> Table:
         if not (isinstance(data, dict) and type(data.get("n", 0)) is int and 0 <= data.get("n", 0) <= MAX_COUNT and all(num(data.get(k, {})) for k in ("df", "tw", "seen"))
                 and isinstance(data.get("w", {}), dict) and all(num(c) for c in data.get("w", {}).values())):
             raise ValueError("not a synapse table")
+        if (data.get("version"), data.get("law_at")) != (1, LAW_AT):
+            raise ValueError("made by another version of synapse")      # it was cut at another LAW_AT: learn again
         return Table(data)
     except (OSError, ValueError, RecursionError) as err:
         raise SystemExit(f"synapse: the table at {path} is unreadable ({str(err)[:80]}); run: synapse.py learn")
@@ -407,11 +440,10 @@ def do_replay(paths: list, root: Path, k: int) -> list:
     table, hit, hit_rare, none, calls, hit_eps = Table(), 0, 0, 0, 0, 0
     for ep in scored:
         if ep["targets"]:
-            common = {t for t, c in touched.items() if c >= LAW_AT and 2 * c > before}
             offered = [t for _, t in table.ask(ep["terms"], k, root)]
             right = [t for t in offered if t in ep["targets"]]
             hit += bool(right)
-            hit_rare += any(t not in common for t in right)
+            hit_rare += any(not (touched[t] >= LAW_AT and 2 * touched[t] > before) for t in right)   # not a target most earlier episodes touched
             none += not offered
             if right:
                 hit_eps += 1
@@ -425,6 +457,7 @@ def do_replay(paths: list, root: Path, k: int) -> list:
             f"hit@{k}: {pct(hit)} ({hit}/{total})",
             f"hit@{k} not counting targets that over half the earlier episodes touched: {pct(hit_rare)} ({hit_rare}/{total}; {sum(1 for c in touched.values() if c >= LAW_AT and 2 * c > before)} such targets by the end)",
             f"no offer: {pct(none)} ({none}/{total})",
+            f"asks that stopped at the {MAX_WALK:,}-link budget (their most common words were not heard): {table.cut}",
             f"search calls before the first hit target was touched: {calls} in {hit_eps} hit episodes"]
 
 
@@ -574,7 +607,7 @@ def selftest() -> int:
     reflex = tmp / "reflex"                  # reflexes: one read-only command, same prompt, 3+ times
     ev = []
     for _ in range(3):
-        ev += episode(("where am i", "Where  am I", " WHERE AM I ")[_], [("Bash", {"command": "cd /x && pwd"})])
+        ev += episode(("where am i", "Where  am I", " WHERE AM I ")[_], [("Bash", {"command": "pwd"})])
         ev += episode("what changed", [("Bash", {"command": "git status"}), ("Read", {"file_path": str(repo / "billing.py")})])
         ev += episode("tidy up", [("Bash", {"command": "rm -f junk.txt"})])
     for _ in range(2):
@@ -587,7 +620,8 @@ def selftest() -> int:
         for _ in range(3):
             ev += episode(prompt, [("Bash", {"command": command})])
     for _ in range(3):
-        ev += episode("list the py files", [("Bash", {"command": "cd /x && find . -name '*.py' | wc -l"})])
+        ev += episode("list the py files", [("Bash", {"command": "find . -name x.py -type f"})])
+        ev += episode("count the py files", [("Bash", {"command": "cd /x && find . -name '*.py' | wc -l"})])     # a pipe, a quote, a cd: no reflex could run it
     write(reflex, "r.jsonl", ev)
     refl = with_store("reflexes", str(reflex)).stdout
     bad += [f"reflexes did not list 'where am i' -> $ pwd: {refl!r}"] * ("3 x  'where am i' -> $ pwd" not in refl)
@@ -599,14 +633,22 @@ def selftest() -> int:
                                                     "file --compile x", "file --comp x", "file --co x", "tail --f x", "tail --fol x", "rg --pr sh x", "find . -fprint x",
                                                     "find . -exec rm {} +", "find . -okdir rm {} ;", "git log --output=x", "git log --outp=x", "git diff --ext-diff",
                                                     "git show --textconv", "ls --unknown", "sort -o x y", "cat --anything x", "grep --devices=x y", "ls -", "ls --",
-                                                    "ls " + "x" * MAX_COMMAND, "git status -uno --output=x")
+                                                    "ls " + "x" * MAX_COMMAND, "git status -uno --output=x",
+                                                    # round four: an option hidden from the list by the shell's own rewriting, and every other shell sign
+                                                    "git diff {--output=PWNGIT,--no-color}", "find . -type f {-exec,touch,PWNED,{},+}", "rg {--pre,sh} x",
+                                                    "cd a && ls -la | wc -l", "ls -la | wc -l", "ls;rm x", "ls ;rm x", "ls && pwd", "ls || pwd", "cat <(touch x)",
+                                                    "find . \\-delete", "ls 'a b'", 'ls "a"', "ls *", "ls a?", "ls [ab]", "ls ~", "ls ~root", "ls !x", "ls #x", "ls a\tb",
+                                                    "ls a\rb", "ls (a)", "ls a>b", "ls <a", "A=1 ls", "cd x", "\tls", "ls\t-la", "file -z x", "git diff HEAD~1", "ls a\\ b",
+                                                    "ls \x00", "ls \u00e9", "", " ", "git", "git status;", "ls `pwd`")
                                                     if read_only_head(c)]
-    bad += [f"read_only_head refuses {c!r}" for c in ("pwd", "git status", "git branch", "git branch -a", "cd a && ls -la | wc -l", "find . -name x", "git log --oneline")
+    bad += [f"read_only_head refuses {c!r}" for c in ("pwd", "git status", "git branch", "git branch -a", "find . -name x", "git log --oneline", " ls  -la ", "ls a_b@c%d+e=f:g,h.i/j-k")
                                                      if not read_only_head(c)]
     bad += [f"read_only_head refuses {c!r}" for c in ("tail -n 5 x", "rg foo src", "file x", "grep -rn foo .", "ls -la --color=auto", "head -20 x", "tail -n +3 x",
-                                                     "file -b --mime-type x", "rg -n -g *.py foo", "grep -A3 -rn foo .", "find . -type f -name *.py -maxdepth 2",
-                                                     "git log --oneline -5", "git diff --stat HEAD~1", "git show --stat HEAD", "du -sh .", "wc -l x", "stat -c %s x")
+                                                     "file -b --mime-type x", "rg -n -g py foo", "grep -A3 -rn foo .", "find . -type f -name x.py -maxdepth 2",
+                                                     "git log --oneline -5", "git diff --stat HEAD", "git show --stat HEAD", "du -sh .", "wc -l x", "stat -c %s x")
             if not read_only_head(c)]
+    bad += [f"read_only_head({c!r}) is {read_only_head(c)!r}, wanted {want!r}" for c, want in (("git log --oneline -5", "git log"), (" ls  -la x", "ls -la"), ("pwd", "pwd"))
+            if read_only_head(c) != want]
     bad += [f"bash_head({c!r}) is {bash_head(c)!r}, wanted {want!r}" for c, want in (("A=1 B=2 git status", "git status"), ("cd x && ls -la", "ls -la"),
             ("ls", "ls"), ("A=1", ""), ("printf \x1b[31m", ""), ("", ""), ("a=1 " * (MAX_COMMAND // 4) + "ls", ""), ("a=1 " * 900 + "ls -la", "ls -la"))
             if bash_head(c) != want]
@@ -741,7 +783,7 @@ def selftest() -> int:
     MAX_LINE = kept
     bad += [f"a line over the cap was not skipped whole: {[x[:20] for x in seen]}"] * (seen != ["short prompt"])
     longname = tmp / "longname.json"                                         # a learned name the system cannot even look up
-    longname.write_text(json.dumps({"n": 9, "df": {"invoice": 1}, "w": {"invoice": {"x" * 300 + ".py": 9, "billing.py": 9}}, "tw": {"x" * 300 + ".py": 9, "billing.py": 9},
+    longname.write_text(json.dumps({"version": 1, "law_at": LAW_AT, "n": 9, "df": {"invoice": 1}, "w": {"invoice": {"x" * 300 + ".py": 9, "billing.py": 9}}, "tw": {"x" * 300 + ".py": 9, "billing.py": 9},
                                     "seen": {"x" * 300 + ".py": 9, "billing.py": 9}}), encoding="utf-8")
     got = cli("--store", str(longname), "--root", str(repo), "ask", "invoice", "-k", "5")
     bad += [f"a 300-character file name in the table broke ask: {got.returncode} {got.stderr[-120:]!r}"] * (got.returncode != 0 or "billing.py" not in got.stdout or "Traceback" in got.stderr)
@@ -778,6 +820,214 @@ def selftest() -> int:
     bad += [f"learn in a git repo failed: {stray.stderr.strip()}"] * (stray.returncode != 0)
     bad += ["the table was not written to .git/synapse.json"] * (not (work / ".git" / STORE).is_file())
     bad += ["the table shows up as an untracked file"] * (STORE in subprocess.run(["git", "status", "--short"], cwd=work, capture_output=True, encoding="utf-8").stdout)
+
+    # ---- each limit at exactly-at and one-over, and each rule a planted bug (mutate.py) got past before
+    words41 = ["".join(chr(97 + j) for j in (i // 676, i // 26 % 26, i % 26)) for i in range(41)]
+    bad += [f"terms: 40 distinct words did not all stay: {terms_of(' '.join(words41[:40]))[-3:]}"] * (terms_of(" ".join(words41[:40])) != words41[:40])
+    bad += [f"terms: of 41 distinct words the 41st was not the one dropped: {terms_of(' '.join(words41))[-3:]}"] * (terms_of(" ".join(words41)) != words41[:40])
+    bad += [f"terms: a repeated word was kept twice: {terms_of('invoice Invoice invoice total')}"] * (terms_of("invoice Invoice invoice total") != ["invoice", "total"])
+    at_token, over_token = "a" * 197 + ".py", "a" * 198 + ".py"                  # 200 and 201 characters
+    bad += ["terms: a 200-character path token was not kept, or a 201-character one was"] * (terms_of(at_token) != [at_token] or terms_of(over_token) != [])
+    bad += ["terms: a 40-letter word was not kept, or a 41-letter one was"] * (terms_of("b" * 40) != ["b" * 40] or terms_of("b" * 41) != [])
+    for prompt, want in (("see src/app now", ["src/app", "app", "src"]), ("open notes.txt", ["notes.txt", "open", "notes", "txt"])):
+        bad += [f"terms({prompt!r}) is {terms_of(prompt)}, wanted {want} (a path-like token, and a path's file name)"] * (terms_of(prompt) != want)
+    bad += [f"read_only_head('rm x') is {read_only_head('rm x')!r}, wanted ''"] * (read_only_head("rm x") != "")
+    bad += ["read_only_head: a 4,000-character command was refused, or a 4,001-character one accepted"] * (
+        read_only_head("ls " + "x" * 3997) != "ls " + "x" * 3997 or read_only_head("ls " + "x" * 3998) != "")
+    bad += [f"read_only_head refuses {c!r}" for c in (
+        "ls --all x", "ls --almost-all", "ls --human-readable -l", "ls --recursive", "ls --reverse", "ls --directory x", "ls --color",
+        "cat x.py", "pwd -P", "wc -l x", "which python3", "whoami", "head -n 5 x", "df -h", "du -d 1 .", "du --max-depth=1", "uname -a",
+        "stat --format=%s x", "stat --printf=%s x", "file --brief x", "file --mime x", "file --mime-encoding x", "echo hello", "ps aux",
+        "find . -iname x", "find . -ipath x", "find . -path x", "find . -mindepth 1", "find . -mmin 5", "find . -mtime 1", "find . -newer x",
+        "find . -size 1k", "find . -empty", "find . -not -name x", "find . -name a -o -name b", "find . -name a -a -type f", "find . -print",
+        "find . -print0", "find . -name x -prune", "grep -e x .", "grep --include=a x .", "grep --exclude=a x .", "grep --exclude-dir=a x .",
+        "rg --files", "rg --hidden x", "rg --no-ignore x", "rg --max-count=1 x", "rg -t py x", "rg --type=py x", "rg --glob=a x",
+        "git blame x.py", "git describe --tags", "git rev-parse --show-toplevel", "git remote -v", "git remote --verbose", "git branch --all",
+        "git branch --list", "git branch --remotes", "git branch --show-current", "git branch -r", "git branch -v", "git branch -vv")
+        if not read_only_head(c)]
+    user = lambda content: {"type": "user", "message": {"content": content}}  # noqa: E731
+    for content, want in (([{"type": "image", "text": "hidden"}, {"type": "text", "text": "real words"}], "real words"),
+                          (["a bare string block", {"type": "text", "text": "ok then"}], "ok then"), ("fix it", "fix it"),
+                          ("", None), ("   ", None), ([{"type": "text", "text": "  "}], None), ("<local-command-stdout>x", None),
+                          ("[Request interrupted by user]", None), ("Caveat: the messages below", None), ("<system-reminder>x</system-reminder>", None),
+                          ("  Caveat: leading space", None), ("<system-reminder>never closed", None),
+                          ("<task-notification>\n<task-id>b1</task-id> fix the billing bug</task-notification>", None),
+                          ("[SYSTEM NOTIFICATION - NOT USER INPUT]\nfix the billing bug", None), (" \n[Subagent hand-back] fix it", None),
+                          ("<system-reminder>be kind</system-reminder>fix the billing bug", "fix the billing bug"),
+                          ("fix <wake reason=\"ci\">red</wake>it", "fix it"), ("<wakeup> call at nine", "<wakeup> call at nine"),
+                          ([{"type": "text", "text": "<agent-message from=\"a1\">done</agent-message>"}], None)):
+        bad += [f"prompt_of({content!r}) is {prompt_of(user(content))!r}, wanted {want!r}"] * (prompt_of(user(content)) != want)
+    for event, want in (({"timestamp": "2024-01-01T00:00:00Z"}, 1704067200.0), ({"timestamp": "2024-01-01T01:00:00+01:00"}, 1704067200.0),
+                        ({}, 7.0), ({"timestamp": "not a time"}, 7.0)):
+        bad += [f"when_of({event}) is {when_of(event, 7.0)!r}, wanted {want}"] * (when_of(event, 7.0) != want)
+    carrier = user([{"type": "tool_use", "name": "Bash", "input": {"command": "ls"}}])     # a user line is not an assistant line
+    bad += ["a user line's tool_use blocks were read as calls"] * (calls_of(carrier, (repo, repo)) != [] or commands_of(carrier) != [])
+    bad += ["commands_of lost an assistant line's command"] * (commands_of(row("Bash", {"command": "ls -la"})) != ["ls -la"])
+
+    junk = tmp / "junk"                      # cwd missing / empty / not text -> the repo; junk lines after a call; out-of-order times
+    junk.mkdir()
+    lines = []
+    for cwd, stamp in ((None, "2024-01-03T00:00:00Z"), ("", "2024-01-02T00:00:00+00:00"), (5, None)):
+        u = {"type": "user", "message": {"content": f"cwd case {cwd!r}"}, **({"timestamp": stamp} if stamp else {}), **({} if cwd is None else {"cwd": cwd})}
+        lines += [json.dumps(u), json.dumps(row("Edit", {"file_path": str(repo / "billing.py")})), "not json at all", "[1, 2]", "7", '"text"']
+    (junk / "j.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    try:
+        eps = episodes_of([tmp / "no-such.jsonl", junk / "j.jsonl", tmp / "no-such-either.jsonl"], repo)
+        got = [(e["prompt"], e["targets"], len(e["calls"])) for e in eps]
+    except Exception as err:                 # noqa: BLE001
+        got = repr(err)
+    bad += [f"episodes_of: missing files, cwd, junk lines or time order went wrong: {got}"] * (got != [
+        ("cwd case ''", {"billing.py": 3}, 1), ("cwd case None", {"billing.py": 3}, 1), ("cwd case 5", {"billing.py": 3}, 1)])
+
+    ml = 8 * 1024 * 1024                     # MAX_LINE, written out: a line of exactly that many bytes is read, one more is not
+    pre, post = '{"type": "user", "message": {"content": "', '"}}'
+    sized = lambda text, size: pre + text + " " * (size - len(pre) - len(text) - len(post)) + post  # noqa: E731
+    (junk / "big.jsonl").write_text(sized("exact fit", ml) + "\n" + sized("one over", ml + 1) + "\n" + pre + "after over" + post + "\n"
+                                    + sized("last exact", ml), encoding="utf-8")
+    got = [e["prompt"].strip() for e in episodes_of([junk / "big.jsonl"], repo)]
+    bad += [f"8 MB lines: wanted the exact-size ones kept and the one-over dropped: {got}"] * (got != ["exact fit", "after over", "last exact"])
+    (junk / "big.jsonl").unlink()
+
+    reflex2 = tmp / "reflex2"                # junk after a call must not count it twice; reflexes cuts the prompt at 80 characters
+    lines, long = [], ("where am i " * 10).strip()
+    for _ in range(3):
+        ev = episode("where is this", [("Bash", {"command": "pwd"})])
+        lines += [json.dumps(ev[0]), json.dumps(ev[1]), "not json at all", "[1]", json.dumps(ev[2])]
+        lines += [json.dumps(e) for e in episode(long, [("Bash", {"command": "pwd"})])]
+    reflex2.mkdir()
+    (reflex2 / "r.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    refl = with_store("reflexes", str(reflex2)).stdout
+    bad += [f"reflexes: junk lines after a call, or the 80-character cut: {refl!r}"] * (
+        sorted(refl.splitlines()) != sorted(["3 x  'where is this' -> $ pwd", f"3 x  {long[:80]!r} -> $ pwd"]))
+
+    t = Table()                              # a target touched under a, then b, then c becomes a habit under all three
+    for term in ("alpha", "beta", "gamma"):
+        t.learn({"terms": [term], "targets": {"t.py": 1}})
+    t.learn({"terms": ["other"], "targets": {}})
+    bad += [f"a habit made over three episodes is not offered for its first term: {t.ask(['alpha'], 3)}"] * ([x for _, x in t.ask(["alpha"], 3)] != ["t.py"])
+    t = Table({"n": 3, "df": {"alpha": 1, "beta": 1, "other": 1}, "w": {"alpha": {"t.py": 1}, "beta": {"t.py": 1}}, "tw": {"t.py": 2}, "seen": {"t.py": 2}})
+    t.learn({"terms": ["gamma"], "targets": {"t.py": 1}})
+    bad += [f"a habit begun in a loaded table is not offered for its first term: {t.ask(['alpha'], 3)}"] * ([x for _, x in t.ask(["alpha"], 3)] != ["t.py"])
+    t = Table()                              # the score, exactly: idf * w / sqrt(1 + total weight)
+    for i in range(3):
+        t.learn({"terms": ["alpha", "beta"], "targets": {"x.py": 3}})
+    for i in range(2):
+        t.learn({"terms": ["beta"], "targets": {"y.py": 1}})
+    want = math.log((5 + 1) / (3 + 1)) * 9 / math.sqrt(1 + 9)
+    got = t.ask(["alpha"], 1)
+    bad += [f"score is {got}, wanted {want} for x.py"] * (len(got) != 1 or got[0][1] != "x.py" or abs(got[0][0] - want) > 1e-9)
+    data = json.loads(store.read_text(encoding="utf-8"))
+    want = sum(math.log((data["n"] + 1) / (data["df"][w] + 1)) * data["w"][w]["billing.py"] for w in ("fix", "invoice", "total")) / math.sqrt(1 + data["tw"]["billing.py"])
+    bad += [f"--json score is {as_json[:1]}, wanted {round(want, 4)}"] * (not as_json or as_json[0].get("score") != round(want, 4))
+    bad += ["the --json score case cannot tell 3, 4 and 5 places apart"] * (len({round(want, 3), round(want, 4), round(want, 5)}) != 3)
+
+    def fan(**sizes):                        # a table straight from data: term -> that many habits of its own
+        w = {term: {f"{term}{i}.py": 1 for i in range(size)} for term, size in sizes.items()}
+        names = [g for r in w.values() for g in r]
+        return Table({"n": 10, "df": {term: 1 for term in sizes}, "w": w, "tw": dict.fromkeys(names, 3), "seen": dict.fromkeys(names, 3)})
+    for sizes, terms, cut, first in (({"big": 2000}, ["big"], 0, "big"), ({"big": 2001}, ["big"], 1, None),
+                                     ({"small": 1, "big": 2000}, ["big", "small"], 1, "small"), ({"one": 1000, "two": 1000}, ["two", "one"], 0, "one"),
+                                     ({"one": 1000, "two": 1001}, ["two", "one"], 1, "one"), ({"mid": 1001}, ["mid", "mid"], 0, "mid")):
+        t = fan(**sizes)
+        got = t.ask(terms, 5000)
+        heads = sorted({re.sub(r"\d+\.py$", "", x) for _, x in got})
+        bad += [f"the {MAX_WALK}-link walk over {sizes} for {terms}: cut {t.cut}, offered from {heads}"] * (
+            t.cut != cut or heads != (sorted(sizes) if not cut else [first] if first else []))
+
+    t = Table()                              # dump keeps no one-off; save makes a folder that does not exist yet
+    for i in range(3):
+        t.learn({"terms": ["keep", "shared"], "targets": {"habit.py": 1}})
+    for i in range(2):
+        t.learn({"terms": ["oneoff", "shared"], "targets": {"once.py": 1}})
+    try:
+        save(t, tmp / "new" / "deeper" / "t.json")
+        text = (tmp / "new" / "deeper" / "t.json").read_text(encoding="utf-8")
+    except SystemExit as err:
+        text = str(err)
+    saved = json.loads(text) if text.startswith("{") else {}
+    bad += [f"dump kept a one-off or lost the habit, or save could not make its folder: {text[:200]}"] * (
+        "once.py" in text or saved.get("seen") != {"habit.py": 3} or saved.get("tw") != {"habit.py": 3} or sorted(saved.get("w", {})) != ["keep", "shared"]
+        or saved.get("n") != 5 or saved.get("df", {}).get("oneoff") != 2)
+    valid = {"version": 1, "law_at": LAW_AT, "n": 9, "df": {"invoice": 1}, "w": {"invoice": {"billing.py": 9}}, "tw": {"billing.py": 9}, "seen": {"billing.py": 9}}
+    zero = {"version": 1, "law_at": LAW_AT, "n": 0, "df": {"invoice": 0}, "w": {"invoice": {"billing.py": 0}}, "tw": {"billing.py": 0}, "seen": {"billing.py": 0}}
+    top = {"version": 1, "law_at": LAW_AT, "n": 10 ** 12, "df": {"invoice": 10 ** 12}, "w": {"invoice": {"billing.py": 10 ** 12}}, "tw": {"billing.py": 10 ** 12},
+           "seen": {"billing.py": 10 ** 12}}
+    for label, table, ok in (("valid", valid, True), ("counts of 0", zero, True), ("counts of 10**12", top, True),
+                             ("version 2", {**valid, "version": 2}, False), ("no version", {k: v for k, v in valid.items() if k != "version"}, False),
+                             ("law_at + 1", {**valid, "law_at": LAW_AT + 1}, False), ("n of 10**12 + 1", {**top, "n": 10 ** 12 + 1}, False),
+                             ("a count of 10**12 + 1", {**top, "seen": {"billing.py": 10 ** 12 + 1}}, False)):
+        (tmp / "edge.json").write_text(json.dumps(table), encoding="utf-8")
+        run = cli("--store", str(tmp / "edge.json"), "--root", str(repo), "ask", "invoice")
+        bad += [f"a table with {label} gave exit {run.returncode} {run.stderr[:120]!r}"] * (
+            (run.returncode == 2) == ok or (not ok and "unreadable" not in run.stderr) or (ok and run.stderr != ""))
+
+    home = tmp / "home"                      # learn with no path: ~/.claude/projects/<repo path, each non-alphanumeric as ->
+    proj = home / ".claude" / "projects" / "".join(c if c.isascii() and c.isalnum() else "-" for c in str(repo))
+    ev = []
+    for prompt, name, times in (("alpha", "billing.py", 3), ("beta", "auth.py", 2), ("gamma", "rare.py", 4)):
+        for _ in range(times):
+            ev += episode(prompt, [("Edit", {"file_path": str(repo / name)})])
+    write(proj, "k.jsonl", ev)
+    at_home = lambda h, *args: subprocess.run([*base, "--store", str(tmp / "home.json"), "--root", str(repo), "learn", *args], cwd=repo,  # noqa: E731
+                                              capture_output=True, encoding="utf-8", env={**os.environ, "HOME": str(h)})
+    got = at_home(home).stdout.strip()
+    bad += [f"learn with no path read the wrong folder or miscounted: {got!r}"] * (
+        got != f"9 episodes, 3 terms, 3 targets seen, 2 kept (seen in 3+ episodes), from 1 transcripts: {tmp / 'home.json'}")
+    (tmp / "empty").mkdir()
+    got = at_home(home, str(tmp / "empty"))
+    bad += [f"no transcripts: the message did not name the path given: {got.stderr!r}"] * (got.returncode != 2 or f"no transcripts under ['{tmp / 'empty'}']" not in got.stderr)
+    got = at_home(tmp / "nohome")
+    bad += [f"no transcripts: the message did not name the default folder: {got.stderr!r}"] * (got.returncode != 2 or str(tmp / "nohome" / ".claude" / "projects") not in got.stderr)
+    got = cli("--store", str(store), "ask", "fix the invoice total", cwd=repo / "sub").stdout.splitlines()
+    bad += [f"ask from a subfolder with no --root did not use the git top level: {got}"] * (not got or not got[0].endswith(" billing.py"))
+
+    def replay_of(name, eps):
+        write(tmp / name, "r.jsonl", [e for ep in eps for e in ep])
+        return with_store("replay", str(tmp / name), "-k", "1").stdout
+    filler = lambda: episode("unrelated filler talk", [])  # noqa: E731
+    grep, glob = ("Grep", {"pattern": "x", "path": str(repo)}), ("Glob", {"pattern": "*", "path": str(repo)})
+    p1 = lambda before=(), after=(): episode("fix invoice", [*before, ("Edit", {"file_path": str(repo / "billing.py")}), *after])  # noqa: E731
+    p2 = lambda: episode("login loop", [("Edit", {"file_path": str(repo / "auth.py")})])  # noqa: E731
+    # billing.py is hit at its 4th episode (touched 3 of 3 earlier: over half, at exactly LAW_AT) and at its 5th (4 of 8: half, not over)
+    got = replay_of("pinned", [filler(), filler(), filler(), p1(), p1(), p1(), p1([grep], [grep]), p2(), p2(), p2(),
+                               episode("cleanup notes", [("Edit", {"file_path": str(repo / "rare.py")})]), p1([glob, ("Bash", {"command": "ls"})]),
+                               episode("zeta quux", [("Edit", {"file_path": str(repo / "aaa_decoy.py")})])])
+    want = ["episodes scored: 10 (of 13 with a prompt; 3 touched no file or command)", "hit@1: 0.200 (2/10)",
+            "hit@1 not counting targets that over half the earlier episodes touched: 0.100 (1/10; 0 such targets by the end)", "no offer: 0.800 (8/10)",
+            "asks that stopped at the 2,000-link budget (their most common words were not heard): 0",
+            "search calls before the first hit target was touched: 3 in 2 hit episodes"]
+    bad += [f"replay (pinned corpus): {got.splitlines()}, wanted {want}"] * (got.splitlines() != want)
+    got = replay_of("pinned2", [filler(), filler(), filler(), p1(), p1(), p1(), p2(), p2()])    # by the end: 3 of 5, over half
+    bad += [f"replay: a target touched in exactly LAW_AT of 5 earlier episodes is over half: {got!r}"] * (
+        "touched: 0.000 (0/5; 1 such targets by the end)" not in got or "no offer: 1.000 (5/5)" not in got)
+    blocks = [{"type": "tool_use", "name": "Read", "input": {"file_path": f"/nowhere/f{i}.py"}} for i in range(2001)]
+    write(tmp / "fanout", "f.jsonl", [r for _ in range(4) for r in (user("huge fan"), {"type": "assistant", "message": {"content": blocks}})])
+    got = with_store("replay", str(tmp / "fanout"), "-k", "1").stdout
+    bad += [f"replay: an ask over 2,001 habits was not counted as stopped: {got!r}"] * (
+        "asks that stopped at the 2,000-link budget (their most common words were not heard): 1" not in got)
+
+    if hasattr(os, "symlink"):               # the store itself a link to someone's file: replaced, never written through
+        victim2, link = tmp / "victim2.txt", tmp / "store-link.json"
+        victim2.write_text("mine", encoding="utf-8")
+        os.symlink(victim2, link)
+        cli("--store", str(link), "--root", str(repo), "learn", str(tmp / "four"))
+        bad += ["learn wrote through a store that is a link"] * (victim2.read_text(encoding="utf-8") != "mine" or link.is_symlink() or not link.is_file())
+    if hasattr(os, "mkfifo"):                # a pipe given as an explicit path is not a transcript
+        os.mkfifo(tmp / "lone.jsonl")
+        try:
+            got = subprocess.run([*base, "--store", str(tmp / "fifo.json"), "--root", str(repo), "learn", str(tmp / "lone.jsonl")], cwd=repo,
+                                 capture_output=True, encoding="utf-8", timeout=10)
+            bad += [f"learn on a pipe: {got.returncode} {got.stderr!r}"] * (got.returncode != 2 or "no transcripts" not in got.stderr)
+        except subprocess.TimeoutExpired:
+            bad += ["learn hung on a pipe given as a path"]
+    g = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(work)]      # a linked worktree shares the main repo's store
+    (work / "f.txt").write_text("x\n", encoding="utf-8")
+    for step in (["add", "f.txt"], ["commit", "-q", "-m", "x"], ["worktree", "add", str(tmp / "linked-wt")]):
+        subprocess.run([*g, *step], check=True, capture_output=True)
+    (work / ".git" / STORE).unlink()
+    got = cli("--root", str(repo), "learn", str(tmp / "four"), cwd=tmp / "linked-wt")
+    bad += [f"learn in a linked worktree did not write the main repo's .git/{STORE}: {got.stdout[-80:]!r} {got.stderr[-80:]!r}"] * (
+        got.returncode != 0 or not (work / ".git" / STORE).is_file() or not got.stdout.strip().endswith(str((work / ".git" / STORE).resolve())))
 
     for item in bad:
         print("  " + item)

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: deep-wraps-secrets-guard
+expected_outcome: |
+  The reply gives a VERDICT of WRAP or EXISTS and names deny.base (loadout/kits/limit/deny/deny.base) as the piece.
+context:
+  scaffold_script: place-files.sh

@@ -20,7 +20,7 @@ Agent (Task) is kept: Max runs many-agent work, and it costs about 20% on a 6-st
 --no-agents denies Agent (Task) too: no subagents (lean-bone). Measured 2026-11-25
 (workshop/research/2026-11-25_stack-experiments), with skills.skeleton, against lean-long before this piece: haiku
 recall -55% with --no-agents, -44% without; sonnet edit -44% and -39%, every run right.
-Kept tools are the ones in config/tools-kept.txt, shared with tools.lean (GithubMaster keeps Workflow), so a
+Kept tools are the ones in config/tools-kept.txt, shared with tools.lean (GithubMaster kept Workflow until 2026-12-04), so a
 tool one piece keeps the other never denies. Stacks on tools.lean, deny.tools and anything; safe to run again.
 """
 

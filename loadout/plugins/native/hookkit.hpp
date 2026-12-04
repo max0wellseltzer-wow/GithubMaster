@@ -242,7 +242,35 @@ inline Json block(const std::string& text) {
 
 // ---- the event --------------------------------------------------------------------------------------------
 inline std::string command(const Json& ev) { return ev["tool_input"]["command"].text(); }
-inline std::string prompt(const Json& ev) { return ev["prompt"].text(); }
+// hookkit.py's from_person: a machine-delivered prompt (task notice, GitHub wake, helper's report, system reminder)
+// is no person's words, and its blocks are taken out of a person's prompt.
+inline std::string from_person(std::string text) {
+    static const char* heads[] = {"[SYSTEM NOTIFICATION", "[Subagent hand-back]"};
+    static const std::string space = " \t\r\n\f\v";
+    static const char* tags[] = {"task-notification", "wake", "agent-message", "system-reminder", "webhook-payload"};
+    size_t lead = text.find_first_not_of(space);
+    for (const char* h : heads)
+        if (lead != std::string::npos && text.compare(lead, std::char_traits<char>::length(h), h) == 0) return "";
+    for (const char* tag : tags) {
+        std::string open = std::string("<") + tag, close = std::string("</") + tag + ">";
+        while (true) {                       // hookkit.py's _block: the name then '>' or a space, then its close
+            size_t start = std::string::npos, end = std::string::npos, at = 0;
+            while ((start = text.find(open, at)) != std::string::npos) {
+                size_t next = start + open.size();
+                if (next < text.size() && (text[next] == '>' || space.find(text[next]) != std::string::npos)) {
+                    end = text.find(close, start + 1);
+                    break;
+                }
+                at = start + 1;
+            }
+            if (start == std::string::npos || end == std::string::npos) break;
+            text.erase(start, end + close.size() - start);
+        }
+    }
+    return text;
+}
+
+inline std::string prompt(const Json& ev) { return from_person(ev["prompt"].text()); }
 
 // ---- running programs ---------------------------------------------------------------------------------------
 #ifdef _WIN32

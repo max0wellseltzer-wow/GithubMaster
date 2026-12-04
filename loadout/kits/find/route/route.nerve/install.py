@@ -1,6 +1,8 @@
 """route.nerve: A native first layer for prompt hooks: it shows in about a millisecond that the Python reflex hook would do nothing, or hands the prompt to that hook unchanged.
 
-    python -B install.py <repo>          adds; safe to run twice; refuses before writing if something is missing
+    python -B install.py <repo>          adds; safe to run twice; REFUSED before the first write when something is
+                                         missing, the settings do not parse, or `.claude` or a file it would
+                                         append to is a link (settings_merge: place, sound, no_link)
     python -B install.py --selftest      nerve.py's selftest: the differential against reflex.py, the timing, the wiring
 
 Why: Max, 2026-12-04: "the neural lace is made at least partially out of lower level code languages if not system
@@ -29,13 +31,13 @@ def install(repo: Path):
     """Returns the built program's path, or None when the Python line alone was wired."""
     import nerve                                   # nerve.py beside this file: build(), LINE, IGNORE
     repo = Path(repo).resolve()
-    settings = repo / ".claude" / "settings.json"
-    try:
-        wired = json.loads(settings.read_text(encoding="utf-8-sig")).get("hooks", {}).get("UserPromptSubmit", [])
-    except (OSError, ValueError, AttributeError):
-        wired = []
-    if any("/reflex.py" in str(hook.get("command", "")) for group in wired if isinstance(group, dict)
-           for hook in group.get("hooks", []) if isinstance(hook, dict)):
+    hooks = settings_merge.sound(repo).get("hooks")     # REFUSED here, before any write, when the settings do not parse
+    wired = hooks.get("UserPromptSubmit") if isinstance(hooks, dict) else None
+    if (repo / ".gitignore").is_symlink():
+        raise SystemExit(f"REFUSED: {repo / '.gitignore'} is a link, and the line that keeps the built program untracked is "
+                         "added only to a file of the repo's own. Nothing was written.")
+    if any("/reflex.py" in str(hook.get("command", "")) for group in (wired if isinstance(wired, list) else []) if isinstance(group, dict)
+           for hook in (group.get("hooks") if isinstance(group.get("hooks"), list) else []) if isinstance(hook, dict)):
         raise SystemExit("REFUSED: route.reflex's own hook is wired in this workspace. route.nerve runs that same hook behind "
                          "a native first layer: take route.reflex out of the stack or preset and install route.nerve alone. "
                          "Nothing was written.")
@@ -56,5 +58,6 @@ if __name__ == "__main__":
         import nerve
         sys.exit(nerve.selftest())
     made = install(Path(sys.argv[1]))
+    import nerve
     print("route.nerve installed: " + (f"native program {made.name} built and wired" if made else
-                                       "no rustc on PATH, so the Python line is wired (the same hook, without the native layer)"))
+                                       f"{nerve.BUILD_SAID[0]}, so the Python line is wired (the same hook, without the native layer)"))

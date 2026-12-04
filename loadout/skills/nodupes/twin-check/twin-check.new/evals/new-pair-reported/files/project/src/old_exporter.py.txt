@@ -1,0 +1,2 @@
+def dump_rows(rows):
+    return [str(r) for r in rows]

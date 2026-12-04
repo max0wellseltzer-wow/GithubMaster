@@ -13,6 +13,7 @@
 //
 // Why each silent step is sound is written beside it, against reflex.py (route.reflex) as of 2026-12-04:
 //   reply(): not UserPromptSubmit -> None | folder gone -> None | load_table (refusals go to stderr) |
+//            the prompt is hookkit.prompt(ev): the text without machine-delivered blocks, "" for a machine notice |
 //            "claude:" -> None | squash(prompt) in a row's say -> block | starts with "/" -> None |
 //            toll(): a marker file -> maybe unlink | the last main-chain assistant row in the last 256 KB of a
 //            regular transcript file: a line that is not JSON and may be that row, or an unreadable time or usage
@@ -26,6 +27,7 @@
 //   3. A path is used only when pathlib would not rewrite it (no "." part, no doubled or trailing slash).
 // LACE_NERVE_TRACE=1 (exactly 1) writes `silent` or `defer:<reason>` to stderr (tests only: it changes stderr).
 // Not defended: someone who can write in .claude/hooks/ or the git folder (they can replace the hook itself).
+// Not compared: what the interpreter itself prints when told to (PYTHONVERBOSE and the like): that is not the hook's output.
 // LACE_NERVE_PYTHON names the interpreter (default: python).
 
 #![cfg_attr(lace_probe, allow(dead_code, unused_imports))]
@@ -42,8 +44,11 @@ const IDLE_SECONDS: i64 = 60 * 60; // reflex.py IDLE_SECONDS
 const MARGIN: i64 = 120; // silent only when clearly younger than the idle limit; the edge is Python's to judge
 const BIG_PROMPT: u128 = 150_000; // reflex.py BIG_PROMPT
 const MAX_DEPTH: usize = 64;
+// hookkit.from_person: tags of text the harness delivers as a prompt that no person typed. Python's hook reads the
+// prompt without such blocks. Copied from hookkit.py; nerve.py's selftest fails when the two lists differ.
+const MACHINE_TAGS: [&str; 5] = ["task-notification", "wake", "agent-message", "system-reminder", "webhook-payload"];
 const MAX_NUMBER: usize = 300; // Python refuses a whole number of more than 4300 digits; a longer one here: defer
-const MAX_REFLEX_FILE: u64 = 64 * 1024; // nerve.py writes no table for a bigger reflexes.json
+const MAX_REFLEX_FILE: u64 = 64 * 1024; // reflex.py MAX_TABLE: a bigger reflexes.json is refused there, with a line
 
 // ------------------------------------------------------------------ a strict JSON reader
 // Strict on purpose: everything it accepts, Python's json.loads accepts with the same value. What it rejects
@@ -358,8 +363,16 @@ fn read_nerve_table(dir: &Path) -> Option<Table> {
     Some(Table { top: top?, markers, reflexes, phrases })
 }
 
-/// The file's bytes as reflex.load_table would get them, or None when it cannot be read (Python: no reflexes).
+/// The file's bytes as reflex.table_bytes would get them; None when Python finds no table and says nothing (the
+/// path is not there or cannot be opened). What Python refuses WITH a line on stderr is an Err here: a path that
+/// is there and is not a regular file (a folder, a pipe, a device; never opened, a pipe would hang), a file over
+/// MAX_REFLEX_FILE bytes.
 fn reflex_bytes(path: &Path) -> Result<Option<Vec<u8>>, &'static str> {
+    match fs::metadata(path) {
+        Err(_) => return Ok(None), // os.stat raises OSError: no table, no line
+        Ok(meta) if !meta.is_file() => return Err("reflex-file-kind"),
+        Ok(_) => {}
+    }
     match File::open(path) {
         Err(_) => Ok(None),
         Ok(file) => {
@@ -367,7 +380,7 @@ fn reflex_bytes(path: &Path) -> Result<Option<Vec<u8>>, &'static str> {
             match file.take(MAX_REFLEX_FILE + 1).read_to_end(&mut data) {
                 Ok(_) if data.len() as u64 <= MAX_REFLEX_FILE => Ok(Some(data)),
                 Ok(_) => Err("reflex-file-big"),
-                Err(_) => Ok(None), // a folder, an unreadable file: read_text raises OSError too
+                Err(_) => Ok(None), // OSError while reading: no table, no line
             }
         }
     }
@@ -514,6 +527,39 @@ fn toll_cannot_fire(ev: &J, table: &Table) -> Result<(), &'static str> {
 
 // ------------------------------------------------------------------ decide
 
+/// True only when git is sure to take <top>/.git as this checkout's own git folder, so hookkit.root gives `top`.
+/// Measured with git 2.43 (2026-12-04): a `.git` FILE (a worktree, a submodule) either works or makes git stop with
+/// an error, and then hookkit falls back to this same folder. A `.git` FOLDER that git does not accept (HEAD, objects,
+/// refs or commondir damaged) makes git look in the folders ABOVE, where another repo's table may answer the prompt
+/// (an attacker's nested-repo finding). So a folder must be shown acceptable by rules stricter than git's own:
+/// HEAD is a plain file that starts `ref: refs/` or is 40 or 64 hex digits, objects/ and refs/ can be entered,
+/// and there is no commondir. Anything else: defer.
+fn git_folder_sure(top: &Path) -> bool {
+    let dot = top.join(".git");
+    let Ok(meta) = fs::symlink_metadata(&dot) else { return false };
+    if meta.is_file() {
+        return true;
+    }
+    if !meta.is_dir() || fs::symlink_metadata(dot.join("commondir")).is_ok() {
+        return false;
+    }
+    let enter = |name: &str| fs::metadata(dot.join(name).join(".")).is_ok(); // stat of "x/." needs x to be a folder one may enter
+    if !enter("objects") || !enter("refs") {
+        return false;
+    }
+    match fs::symlink_metadata(dot.join("HEAD")) {
+        Ok(m) if m.is_file() => {}
+        _ => return false,
+    }
+    let mut head = Vec::new();
+    let Ok(file) = File::open(dot.join("HEAD")) else { return false };
+    if file.take(256).read_to_end(&mut head).is_err() {
+        return false;
+    }
+    let hex = |n: usize| head.len() >= n && head[..n].iter().all(u8::is_ascii_hexdigit) && (head.len() == n || head[n] == b'\n');
+    head.starts_with(b"ref: refs/") || hex(40) || hex(64)
+}
+
 /// Ok: silent is proven right. Err(reason): defer.
 fn decide(input: &[u8]) -> Result<(), &'static str> {
     if input.is_empty() {
@@ -535,8 +581,8 @@ fn decide(input: &[u8]) -> Result<(), &'static str> {
         Some(J::Str(cwd)) if *cwd == table.top => {}
         _ => return Err("cwd"), // another folder or a worktree: hookkit.root asks git, so Python does
     }
-    if fs::symlink_metadata(Path::new(&table.top).join(".git")).is_err() {
-        return Err("no-git");
+    if !git_folder_sure(Path::new(&table.top)) {
+        return Err("git-folder");
     }
     if !plain_path(&table.top) {
         return Err("top-path");
@@ -547,6 +593,12 @@ fn decide(input: &[u8]) -> Result<(), &'static str> {
     let prompt = text_field(&ev, "prompt")?;
     if !prompt.is_ascii() {
         return Err("non-ascii");
+    }
+    // reply reads hookkit.from_person(prompt). It cuts a block out only where the prompt holds "<" + a machine tag:
+    // then a phrase may stand in what is left, and Python, which cuts, decides. (Its other case, a prompt that
+    // starts with a machine head, leaves no text at all: no phrase, no slash, and the toll below reads no text.)
+    if MACHINE_TAGS.iter().any(|tag| prompt.contains(&format!("<{tag}"))) {
+        return Err("machine-text");
     }
     let trimmed: &[u8] = {
         let b = prompt.as_bytes();
