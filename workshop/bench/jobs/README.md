@@ -23,7 +23,7 @@ answer, every file as `.txt`: an answer committed as `.py` trips the duplicate c
 | gatefire | setup breaks a selftest first (not the session's own change), so the gate fires | check.py, 3 tests |
 | gateown | the job's own edit breaks a selftest it does not name: the gate's real case | check.py, 3 tests |
 | idle | a 65-minute pause: the handoff forced under its floor (~25k): +74% | hidden.py of tally |
-| idlebig | compact's messages, sonnet, pause at ~118k: idle_handoff's real case (`--model sonnet`) | hidden.py of tally |
+| idlebig | compact's messages, sonnet, pause at ~118k: idle_handoff's real case (`--model sonnet`): handoff -30%, SAVES (a cold resume rewrites ~115k; the note starts at 16k) | hidden.py of tally |
 | route | one message with every step: running it through leanp | hidden.py of tally |
 
 `grade.py`: the graders' helper (check, done). `selftests.py`: the floor grader (every selftest still passes).
