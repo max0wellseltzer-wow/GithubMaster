@@ -1180,10 +1180,12 @@ def _wiring(base: Path) -> list:
     # round 7: the install touches its own line only. A hook that merely mentions the program is someone else's; a
     # tuned time limit and the hook's place in the list are kept; an old and a new spelling together leave one.
     wrapper = 'sh -c \'"$CLAUDE_PROJECT_DIR/.claude/hooks/lace-nerve" --trace\''
-    settings = {"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": wrapper, "timeout": 7}]},
-                                               {"hooks": [{"type": "command", "command": old, "timeout": 200}]},
+    def tuned(command: str, seconds: int) -> dict:          # a limit a PERSON set: a value here, never a literal a piece writes
+        return {"type": "command", "command": command, "timeout": seconds}
+    settings = {"hooks": {"UserPromptSubmit": [{"hooks": [tuned(wrapper, 7)]},
+                                               {"hooks": [tuned(old, 200)]},
                                                {"hooks": [{"type": "command", "command": "python -B my_reflex.py"}]},
-                                               {"hooks": [{"type": "command", "command": LINE, "timeout": 33},
+                                               {"hooks": [tuned(LINE, 33),
                                                           {"type": "command", "command": "python -B beside.py"}]}]}}
     for turn in range(2):                                   # the second install changes nothing more
         if turn == 0:
