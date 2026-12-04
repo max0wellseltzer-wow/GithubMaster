@@ -305,13 +305,17 @@ def cloud_fault(repo: Path, remote: bool | None = None) -> list[str]:
                 "Its one line is in cloudGHM.py's docstring"]
     except ValueError:
         return ["cloud       the cloud setup's receipt (.git/cloudGHM.json) does not parse"]
+    if not isinstance(got, dict):
+        return ["cloud       the cloud setup's receipt (.git/cloudGHM.json) is not a JSON object"]
     record = Path(repo) / ".claude" / "preset.txt"
     named = (record.read_text(encoding="utf-8", errors="replace").splitlines() or [""])[0].strip() if record.is_file() else ""
     out = [f"cloud       the cloud setup applied {got.get('preset')}, and .claude/preset.txt names {named}: {got.get('told', '')}"[:300]
            ] if named and got.get("preset") != named and (got.get("preset") or not got.get("cut")) else []
     out += [f"cloud       the cloud setup was cut during '{got['cut']}' (stopped from outside, its time limit most likely): "
             "that step and every one after it did not finish. `python3 -B loadout/cloudGHM.py <folder>` runs them now"] if got.get("cut") else []
-    return out + [f"cloud       the cloud setup failed a step: {step}" for step in got.get("failed") or []]
+    why = got.get("why") if isinstance(got.get("why"), dict) else {}
+    return out + [f"cloud       the cloud setup failed a step: {step}" + (f" ({why[step]})" if why.get(step) else "")
+                  for step in got.get("failed") or []]
 
 
 def ties() -> list[tuple]:
@@ -503,6 +507,9 @@ def selftest() -> int:
                   ("a failed setup step is told", any("rtk (cargo)" in f for f in said_now))]
         (shared(repo) / "cloudGHM.json").write_text(json.dumps({"preset": "lean-talk", "failed": [], "cut": "graphify MCP"}), encoding="utf-8")
         cases += [("a setup cut during a step is told with the step", any("cut during" in f and "graphify MCP" in f for f in cloud_fault(repo, remote=True)))]
+        (shared(repo) / "cloudGHM.json").write_text(json.dumps({"preset": "lean-talk", "failed": ["rtk (cargo)"],
+                                                                 "why": {"rtk (cargo)": "no cargo"}}), encoding="utf-8")
+        cases += [("a failed step's reason is told", any("rtk (cargo) (no cargo)" in f for f in cloud_fault(repo, remote=True)))]
         (shared(repo) / "cloudGHM.json").write_text(json.dumps({"preset": "lean-talk", "failed": []}), encoding="utf-8")
         cases += [("a good receipt is silent", cloud_fault(repo, remote=True) == []),
                   ("a worktree reads its repository's receipt", cloud_fault(repo / "tree", remote=True) == [] if (repo / "tree" / ".git").exists() else True)]

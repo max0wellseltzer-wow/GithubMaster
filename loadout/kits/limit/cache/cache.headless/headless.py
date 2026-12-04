@@ -63,4 +63,5 @@ if __name__ == "__main__":
     found = shutil.which("claude")
     if not found:
         sys.exit("REFUSED: no `claude` on PATH")
-    sys.exit(subprocess.run(command(sys.argv[1:], found), env=os.environ).returncode)
+    # one run nobody pauses: a 5-minute cache write bills 1.25x input, a 1-hour one 2x (ticket 25); a set value wins
+    sys.exit(subprocess.run(command(sys.argv[1:], found), env={**os.environ, "CLAUDE_CODE_PROMPT_CACHE_TTL": os.environ.get("CLAUDE_CODE_PROMPT_CACHE_TTL") or "5m"}).returncode)

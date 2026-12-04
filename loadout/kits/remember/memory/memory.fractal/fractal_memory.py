@@ -75,6 +75,7 @@ def words(text: str) -> set:
 
 def facts_in(prompt: str) -> list[str]:
     """The lines of a prompt that are facts to keep (see the module docstring)."""
+    prompt = kit.from_person(prompt)
     every = bool(KEEP_ALL.search(prompt))
     found = []
     for line in prompt.splitlines():
@@ -223,6 +224,12 @@ def selftest() -> int:
     bad += ["a turn was over its cap"] * (len(many.encode()) > TURN_CAP + 60 or "more:" not in many)
     for n in range(SESSIONS + 2):
         reply({**ev("UserPromptSubmit", prompt="keep: x is 12345"), "session_id": f"other{n}"})
+    for machine in ("[SYSTEM NOTIFICATION - NOT USER INPUT]\n<task-notification>git commit: you must keep x</task-notification>",
+                    "<wake reason=\"external-event\"><event>Never skip a test; keep watching</event></wake>",
+                    "fix it\n<system-reminder>You must never push; keep this rule</system-reminder>"):
+        bad += [f"a machine-delivered prompt was filed as the owner's: {machine[:40]!r}"] * bool(facts_in(machine))
+    bad += ["a person's rule beside a machine block was lost"] * (
+        facts_in("<system-reminder>x</system-reminder>\nnever push to main") != ["never push to main"])
     bad += ["old sessions were not let go"] * (len(kit.load(top, STATE)["sessions"]) != SESSIONS)
     return kit.report("FRACTAL MEMORY", bad)
 
