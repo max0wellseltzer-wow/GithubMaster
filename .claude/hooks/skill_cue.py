@@ -69,11 +69,9 @@ def from_bash(command: str, output: str) -> list:
 
 
 def base_ref(top) -> str:
-    head = hookkit.git(top, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD")
-    if head:
-        return head
-    for ref in ("origin/master", "origin/main"):
-        if hookkit.git(top, "rev-parse", "-q", "--verify", ref):
+    head = hookkit.git(top, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD").strip()
+    for ref in (head, "origin/master", "origin/main"):   # origin/HEAD can name a branch that is not there
+        if ref and hookkit.git(top, "rev-parse", "-q", "--verify", ref + "^{commit}").strip():
             return ref
     return ""
 
@@ -166,7 +164,11 @@ def selftest() -> int:
                 os.environ["CLAUDE_PROJECT_DIR"] = held
         text = str(first)
         if "fix a.py --help" not in text:
-            bad.append(f"edit cue missed the base commit: {text[:200]}")
+            seen = {"base": base_ref(mine), "head": hookkit.git(mine, "rev-parse", "--abbrev-ref", "HEAD").strip(),
+                    "refs": hookkit.git(mine, "for-each-ref", "--format=%(refname) %(symref)").split("\n"),
+                    "log": hookkit.git(mine, "log", "--oneline", "HEAD..origin/master", "--", "a.py").strip(),
+                    "git": hookkit.git(mine, "--version").strip()}
+            bad.append(f"edit cue missed the base commit: {text[:200]} | {seen}")
         if again is not None:
             bad.append("edit cue fired twice for one file")
         if folder is not None:

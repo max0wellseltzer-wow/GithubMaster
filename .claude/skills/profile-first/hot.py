@@ -91,7 +91,7 @@ def selftest():
             hits = report(profile(lambda: runpy.run_path(str(t / "slow.py"), run_name="__main__")), t, 5, lines.append)
         finally:
             sys.argv = old
-        assert any(func == "rglob" and nc == 120 for nc, _, func, _ in hits), lines
+        assert any(func == "rglob" and nc >= 120 for nc, _, func, _ in hits), lines   # some Pythons count 2 per call
         assert any("slow.py" in line and "find" in line for line in lines), lines
     print("hot selftest: ok")
     return 0
