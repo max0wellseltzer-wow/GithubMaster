@@ -13,3 +13,4 @@ Do not copy these by hand: run makeGHM.py, which also refuses a taken name and p
 | `MAP.md.tmpl` | `workshop/vaults/wayfinder/<slug>/MAP.md` | `makeGHM.py map` |
 | `ticket.md.tmpl` | `workshop/vaults/wayfinder/<map>/NN-<slug>.md` | `makeGHM.py ticket` |
 | `brief.md.tmpl` | a ticket of type brief: a whole assignment for another session | `makeGHM.py ticket ... --type brief` |
+| `builder.md.tmpl` | `.git/breed/BRIEF.md`: one brief for every builder of a batch of cards | `breedGHM.py batch` |

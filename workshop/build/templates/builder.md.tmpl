@@ -1,0 +1,50 @@
+# Brief: build about {{SIZE}} pieces from their cards
+
+Made by `workshop/build/breedGHM.py batch` on {{DATE}}. Your list of cards is the batch file your prompt names; each
+line is `NNN family.name wave-NN.md -> loadout/<folder>`. Read one card with:
+
+    grep -n "^### NNN" -A9 {{CARDS}}/wave-NN.md
+
+Other builders work in parallel on OTHER cards. If you were given a git worktree, start every Bash command with
+`cd <that folder> &&` and use paths relative to it. Commit there when all your pieces pass (one commit: "Build
+cards NNN-NNN as pieces: <names>", plus a line "Not measured."). The commit runs the gate; it must say GATE OK. A
+gate fault naming a piece that is not yours: report it, do not fix it. Never push.
+
+## Before you scaffold
+
+- What exists already: `python -B workshop/build/lookGHM.py what <word>` and a grep of loadout/ for the card's key
+  word. If a piece already does most of it, build a thin front end and say "core only: front end over X" in the
+  docstring. Never copy a function body from another piece (the dupes check refuses it): import it instead.
+- The folder is the one after `->` in your batch file. `?` means a new family: pick the group by fit (find, guide,
+  limit, mirror, remember, shrink, test, watch under loadout/kits/; a PreToolUse refusal under loadout/guards/; a
+  Stop or end check under loadout/checks/) and pass `--new-family`.
+- The families there are now, and their folders:
+
+{{FAMILIES}}
+
+## For each card
+
+1. Scaffold: `python -B workshop/build/makeGHM.py piece <folder under loadout/> "<one sentence>" [--hook Event[:matcher],...] [--new-family]`.
+   No `--hook` for a plain script piece. If the folder exists already, stop on that card and report it.
+2. Fill EVERY TODO, in the docstring too: what it does, why (the card number and its two bred parents), cost every
+   session, "Measured: not measured". Stdlib only, runs under `python -S`, about 150 lines at most; state in the
+   git folder through hookkit's load/save, never in tracked files unless the card says so. Silent whenever it has
+   nothing to say. Never call a model or the network.
+3. selftest(): at least 3 checks of real behaviour, one of them a silent case; it must be able to fail.
+   `python -B <folder>/install.py --selftest` prints OK and exits 0.
+4. install.py takes ONLY `<repo>`. A plain piece ships its script with `settings_merge.place(HERE, Path(repo), "<script>.py")`.
+5. If a card cannot be built honestly in stdlib and about 150 lines, build its smallest honest core and say
+   "Builds the core only: ..." in the docstring. Never fake behaviour.
+
+## Do not touch
+
+workshop/maps/, workshop/bench/, loadout/stacks/, loadout/presets/, README.md, any card, any other piece. Do not
+run benchGHM.py --map (the lead runs it once after every batch is in). Never run benchGHM.py --armer, --startgate,
+--stack or the full bench in the foreground.
+
+## When done
+
+`python -B workshop/build/breedGHM.py check --since {{BASE}}` must print no FAILED line for your pieces.
+Report: your worktree and commit id, then one line a card: `NNN family.name -> loadout/<folder>  OK|FAILED  (core only?)`.
+If your folder already holds half-built pieces from a stopped builder (`git status --short`), finish them; do not
+start them over.

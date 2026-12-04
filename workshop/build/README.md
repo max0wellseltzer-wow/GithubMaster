@@ -35,6 +35,7 @@ Every command is run from the GithubMaster folder.
 | to close a ticket | `python -B workshop/build/makeGHM.py close <map> <NN> "<decision>"` | |
 | to check a preset before benching it | `python -B workshop/build/makeGHM.py check-preset <preset>` | |
 | to move a measured preset to `use/`, with its README row | `python -B workshop/build/makeGHM.py promote <preset> "<situation>"` | |
+| many pieces from bred cards: what is left, batches + a builder brief, proof of what builders made | `python -B workshop/build/breedGHM.py todo`, then `batch`, then `check` | `recipes/breed-to-build.md` |
 | the message that starts a new session on one ticket | `python -B workshop/build/makeGHM.py prompt <map> <NN>` | paste it into a new session |
 
 makeGHM never overwrites a file and refuses a name that is taken. A new piece is made so that it FAILS its own
@@ -55,9 +56,10 @@ selftest until every TODO is filled, so the commit gate stops a half-made piece.
 | Folder / file | Holds |
 |---|---|
 | `makeGHM.py` | the maker: `piece` (`--hook`), `stack`, `preset` (`--from`), `promote`, `map`, `ticket`, `frontier`, `close`, `prompt`, `check-preset`, `steps` |
+| `breedGHM.py` | the breeder's pipeline: `todo`, `batch`, `check`, `crosses` (recipe `breed-to-build.md`) |
 | `lookGHM.py` | the looker: `catalog`, `what`, `diff`, `unused`, `map-check`, `recipe`. Reads only |
 | `templates/` | what makeGHM fills in (its README lists each) |
-| `recipes/` | 14 ways of working, one page each: when, why, steps, a real example (its README is the index) |
+| `recipes/` | 15 ways of working, one page each: when, why, steps, a real example (its README is the index) |
 
 ## Rules that refuse you if you forget them
 

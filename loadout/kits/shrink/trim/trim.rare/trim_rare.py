@@ -84,30 +84,34 @@ def reply(ev: dict) -> dict | None:
     return kit.replace(resp, head + f"only the diff follows. Whole text: python -S -B .claude/hooks/trim_rare.py get {new}\n" + diff)
 
 
+def selftest() -> int:
+    top = kit.sandbox()
+    log = [f"tests/test_case_{n}.py::test_value_{n * 31 % 97} PASSED in 0.{n * 17 % 90 + 10}s" for n in range(40)]
+    near = log[:12] + ["tests/test_case_12.py::test_value_X FAILED expected 5 got 7 at line 88"] + log[13:30] + ["summary: 1 failed"] + log[31:]
+    other = [f"completely different build output row {n} compiled module_{n * 13} ok" for n in range(40)]
+    tool = lambda text, sid="s1", name="Bash": {"hook_event_name": "PostToolUse", "tool_name": name, "cwd": str(top),  # noqa: E731
+                                              "session_id": sid, "tool_response": {"stdout": text, "stderr": "e"}}
+    a, b, c = "\n".join(log) + "\n", "\n".join(near) + "\n", "\n".join(other) + "\n"
+    bad = ["first output was touched"] * (reply(tool(a)) is not None)
+    got = reply(tool(b))
+    text = got["hookSpecificOutput"]["updatedToolOutput"]["stdout"] if got else ""
+    bad += ["near repeat not header and diff"] * (not text.startswith("[rare]") or "+tests/test_case_12.py::test_value_X" not in text)
+    bad += ["diff not shorter"] * (len(text) >= len(b))
+    newid = hashlib.sha256(b.encode("utf-8")).hexdigest()[:12]
+    bad += ["whole output not recoverable"] * ((folder(top) / f"{newid}.txt").read_text(encoding="utf-8") != b)
+    bad += ["unlike output was touched"] * (reply(tool(c)) is not None)
+    bad += ["short output was touched"] * (reply(tool("ok\n")) is not None)
+    bad += ["another tool was touched"] * (reply(tool(b, name="Read")) is not None)
+    bad += ["stderr lost"] * (not got or got["hookSpecificOutput"]["updatedToolOutput"]["stderr"] != "e")
+    reply({"hook_event_name": "SessionStart", "cwd": str(top), "session_id": "s1", "source": "clear"})
+    bad += ["clear did not forget"] * (reply(tool(a)) is not None)
+    return kit.report("TRIM RARE", bad)
+
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["get"] and len(sys.argv) == 3:
         sys.stdout.write((folder(kit.root({})) / f"{Path(sys.argv[2]).name}.txt").read_text(encoding="utf-8"))
     elif sys.argv[1:2] == ["--selftest"]:
-        top = kit.sandbox()
-        log = [f"tests/test_case_{n}.py::test_value_{n * 31 % 97} PASSED in 0.{n * 17 % 90 + 10}s" for n in range(40)]
-        near = log[:12] + ["tests/test_case_12.py::test_value_X FAILED expected 5 got 7 at line 88"] + log[13:30] + ["summary: 1 failed"] + log[31:]
-        other = [f"completely different build output row {n} compiled module_{n * 13} ok" for n in range(40)]
-        tool = lambda text, sid="s1", name="Bash": {"hook_event_name": "PostToolUse", "tool_name": name, "cwd": str(top),  # noqa: E731
-                                                  "session_id": sid, "tool_response": {"stdout": text, "stderr": "e"}}
-        a, b, c = "\n".join(log) + "\n", "\n".join(near) + "\n", "\n".join(other) + "\n"
-        bad = ["first output was touched"] * (reply(tool(a)) is not None)
-        got = reply(tool(b))
-        text = got["hookSpecificOutput"]["updatedToolOutput"]["stdout"] if got else ""
-        bad += ["near repeat not header and diff"] * (not text.startswith("[rare]") or "+tests/test_case_12.py::test_value_X" not in text)
-        bad += ["diff not shorter"] * (len(text) >= len(b))
-        newid = hashlib.sha256(b.encode("utf-8")).hexdigest()[:12]
-        bad += ["whole output not recoverable"] * ((folder(top) / f"{newid}.txt").read_text(encoding="utf-8") != b)
-        bad += ["unlike output was touched"] * (reply(tool(c)) is not None)
-        bad += ["short output was touched"] * (reply(tool("ok\n")) is not None)
-        bad += ["another tool was touched"] * (reply(tool(b, name="Read")) is not None)
-        bad += ["stderr lost"] * (not got or got["hookSpecificOutput"]["updatedToolOutput"]["stderr"] != "e")
-        reply({"hook_event_name": "SessionStart", "cwd": str(top), "session_id": "s1", "source": "clear"})
-        bad += ["clear did not forget"] * (reply(tool(a)) is not None)
-        sys.exit(kit.report("TRIM RARE", bad))
+        sys.exit(selftest())
     else:
         kit.run(reply)
