@@ -2266,10 +2266,10 @@ def refs(repo: Path, sheet: dict) -> list[str]:
             continue
         # A question's own `reference` (one path or a list, from the sheet's folder) names the patches it is built on,
         # as keep() reads them: a long task that starts with another task's work. Without it, reference/<id>.patch.
+        alias = same.get(q["id"], q["id"])     # an id, or a patch path from here (e7 shares read-task's rent-csv.patch)
         named = q.get("reference")
         patches = ([(Path(sheet["_dir"]) / name).resolve() for name in ([named] if isinstance(named, str) else named)]
-                   if named else [(folder / (alias if alias.endswith(".patch") else f"{alias}.patch")).resolve()
-                                  for alias in [same.get(q["id"], q["id"])]])   # an id, or a patch path from here (e7 shares read-task's rent-csv.patch)
+                   if named else [(folder / (alias if alias.endswith(".patch") else f"{alias}.patch")).resolve()])
         patch = next((p for p in patches if not p.is_file()), patches[-1])
         if not patch.is_file():
             faults.append(f"{q['id']}: no reference solution ({patch.name} is not in the sheet's reference/ folder)")

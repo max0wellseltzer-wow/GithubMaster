@@ -36,7 +36,9 @@ EDIT_TOOLS = "Bash,Read,Edit,Grep,Glob"
 
 
 def env(thinking: bool = False) -> dict:
-    e = {**os.environ, "CLAUDE_CODE_DISABLE_THINKING": "1"}
+    # one run nobody pauses: a 5-minute cache write bills 1.25x input, a 1-hour one 2x (ticket 25); a set value wins
+    e = {**os.environ, "CLAUDE_CODE_DISABLE_THINKING": "1",
+         "CLAUDE_CODE_PROMPT_CACHE_TTL": os.environ.get("CLAUDE_CODE_PROMPT_CACHE_TTL") or "5m"}
     if thinking:
         e.pop("CLAUDE_CODE_DISABLE_THINKING")
     return e
@@ -85,6 +87,7 @@ def hybrid(prompt: str, more: list, check: str) -> int:
 def selftest() -> int:
     c = command("q", ["--model", "haiku", "--tools", "Bash"])
     bad = []
+    bad += ["a one-shot run is not given the 5-minute cache"] * (env().get("CLAUDE_CODE_PROMPT_CACHE_TTL") not in ("5m", os.environ.get("CLAUDE_CODE_PROMPT_CACHE_TTL")))
     bad += ["the prompt is not the -p argument"] * (c[1:3] != ["-p", "q"])
     for flag in ("--system-prompt", "--append-system-prompt", "--disable-slash-commands", "--effort"):
         bad += [f"{flag} is missing"] * (flag not in c)
