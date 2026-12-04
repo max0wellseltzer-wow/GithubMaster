@@ -20,7 +20,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm serve [--port 8765] [--lan]  the dashboard (apps/ui) in a browser or on a phone, with its JSON API
     ghm shell-integration install|remove   "Make GHM workspace" in Explorer, Finder and the Linux file managers
     ghm setup [--yes] [--link]       what the installers run: GithubMaster kept where hooks can find it, python checked
-    ghm chain list|run|save|delete|on|off   buttons: named chains of the commands above, run in one go (chainGHM.py)
+    ghm chain list|run|show|save|delete|on|off   buttons: named chains of the commands above, run in one go (chainGHM.py)
     ghm clinic [<repo>] [--only a,b] every clinician on a workspace in one go: one line each, findings under it
     ghm compile "<label>: <step>, then <step>" [--save]   one plain sentence into one checked button
     ghm console [<repo>]             a prompt to stay in: buttons by number, plain phrases, every command here
