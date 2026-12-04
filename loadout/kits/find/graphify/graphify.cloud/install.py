@@ -13,8 +13,11 @@ It finds the python graphify runs on (graph_serve's own finder) and registers on
     .mcp.json server waits "pending approval" even when enabledMcpjsonServers names it, seen 2026-11-25)
     and it wins over a project .mcp.json of the same name. No .mcp.json is ever written (they are
     edit-denied in Max's settings). ~/.claude.json is per machine: run again on each new container
---build builds each repo's graph that is missing (GithubMaster ~4 s, brain ~75 s) and hides graphify-out/
-in that clone's .git/info/exclude. Safe to run again.
+--build builds each repo's graph that is missing (GithubMaster ~4 s) and hides graphify-out/ in that clone's
+.git/info/exclude. Safe to run again. The servers are registered first and a build is stopped after BUILD_SECONDS:
+on 2026-12-03 brain's graph (25,000 files, over 5 minutes) outlasted the cloud setup's time limit, and because
+registering came after every build, the session had no server for any repo. A graph left unbuilt is built in the
+background by graphify.base's session-start hook (graph_fresh.py).
 """
 
 import json
@@ -49,18 +52,24 @@ def repos_in(folder: Path) -> list:
     return sorted(c for c in folder.iterdir() if c.is_dir() and (c / ".git").exists())
 
 
-def build(repo: Path) -> str:
+BUILD_SECONDS = 120      # per repo, in a setup script that has a time limit of its own
+
+
+def build(repo: Path, command: tuple = ("graphify", "update", ".", "--force"), seconds: int = BUILD_SECONDS) -> str:
     exclude = repo / ".git" / "info" / "exclude"
     if exclude.parent.is_dir() and "graphify-out/" not in (exclude.read_text() if exclude.is_file() else ""):
         with exclude.open("a", encoding="utf-8") as f:
             f.write("graphify-out/\n")
     if (repo / "graphify-out" / "graph.json").is_file():
         return "kept"
-    done = subprocess.run(["graphify", "update", ".", "--force"], cwd=repo, capture_output=True)
+    try:
+        done = subprocess.run(list(command), cwd=repo, capture_output=True, timeout=seconds)
+    except subprocess.TimeoutExpired:
+        return f"LEFT after {seconds} s: the session start builds it in the background"
     return "built" if (repo / "graphify-out" / "graph.json").is_file() else f"FAILED (exit {done.returncode})"
 
 
-def install(folder: Path, py: str, home: Path, do_build: bool = False) -> list:
+def install(folder: Path, py: str, home: Path, do_build: bool = False, build=build) -> list:
     folder = folder.resolve()
     repos = repos_in(folder)
     if not repos:
@@ -68,8 +77,6 @@ def install(folder: Path, py: str, home: Path, do_build: bool = False) -> list:
     said = []
     servers = {}
     for repo in repos:
-        if do_build:
-            said.append(f"graph      {repo.name}: {build(repo)}")
         name = "graphify" if repo == folder else f"graphify-{repo.name.lower()}"
         servers[name] = {"type": "stdio", "command": py,
                          "args": ["-m", "graphify.serve", (repo / "graphify-out" / "graph.json").as_posix()]}
@@ -81,7 +88,7 @@ def install(folder: Path, py: str, home: Path, do_build: bool = False) -> list:
     tmp.replace(conf)
     left = " (the tracked .mcp.json is left as it is)" if tracked(folder, ".mcp.json") else ""
     said.append(f"local      {', '.join(servers)} in {conf}{left}")
-    return said
+    return said + [f"graph      {repo.name}: {build(repo)}" for repo in repos if do_build]
 
 
 def selftest() -> int:
@@ -111,6 +118,17 @@ def selftest() -> int:
         assert set(m) == {"graphify-alpha", "graphify-beta"}, m
         assert m["graphify-beta"]["args"][-1].endswith("beta/graphify-out/graph.json")
         assert not (many / ".mcp.json").exists()               # no .mcp.json written
+        late = t / "late"                                     # the servers are registered before any graph is built
+        (late / "r").mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(late / "r")])
+        known = []
+        said = install(late, py, home, True, build=lambda repo: known.append(late.resolve().as_posix() in json.loads(
+            (home / ".claude.json").read_text())["projects"]) or "kept")
+        assert known == [True], "a build ran before its server was registered: a cut build leaves no server"
+        assert any(line.startswith("graph ") for line in said), said
+        slow = t / "slow"                                     # a build over its time is stopped and told, not waited for
+        slow.mkdir()
+        assert build(slow, [py, "-c", "import time; time.sleep(30)"], 1).startswith("LEFT"), "a build past its time was waited for"
     print("selftest ok")
     return 0
 
