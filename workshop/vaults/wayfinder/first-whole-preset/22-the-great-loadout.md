@@ -266,7 +266,17 @@ work of the arm's). Wave 8's arms were set another way (22-bench/wave8-long) and
 New: gatefire (setup breaks trim.style's selftest before message 1, so the Stop gate really fires; a small edit in
 the same file; grader proved 0/3 -> 3/3). jobGHM gained `setup`, `new`, `from` (a job from a real session's typed
 messages), `proof`, `preset`/`kits` arms and the verdict column.
-Hook races still running (gatefire, rename, compact, idle): RESULTS PENDING.
+gatefire (3 v 3): as-is $0.0134, 4.0 minutes, sent back 32 times a run, 0/3 fixed; nogate $0.0037 (-73%),
+0.6 minutes, 0/3. The broken file was not the session's own, so it said each time that the fix was Max's decision
+(right: the gate's own text tells it to ask) and the gate sent it back 7 more times, twice (once a message). The
+gate's cost here is that loop: 3.6x the job for no change. Asked of Max, not done: stop sending back when the same
+checks fail and nothing changed since the last send-back (Max is shown the failure, as after 8 now).
+gateown (the gate's real case: the job's own edit breaks a selftest, which it does not name): racing.
+Worker restarts, found: in this cloud session every commit restarted the worker within 1 second of graphify's
+post-commit rebuild writing graph.json (commit 05:40:47, graph 05:41:35, up 05:41:36; same at 04:52, 05:13); a push
+alone did not. A restart kills every background job (races, waits). Bench commits now set GRAPHIFY_SKIP_HOOK=1 (the
+hook's own switch); jobGHM keeps a checkpoint for paused runs and removes clones of dead runs (44 were left, ~9 GB).
+Hook races still running (rename, compact, idle, gateown): RESULTS PENDING.
 
 ## Open, next waves
 - w2 reverse-engineer: classify every catalogued skill's mechanism by reading (rule / check / format / script /

@@ -1,0 +1,12 @@
+# gateown: the end-of-turn check gate's real case, the session's own edit breaks a selftest. The job asks for a change
+# that trim.style's selftest checks the old way (keep-coding-instructions: false), without naming the selftest.
+# As-is the Stop gate runs it and sends the session back; nogate nothing does. (gatefire's broken file was not the
+# session's own: it asked Max instead, and the gate sent it back 16 times for nothing.)
+grader = "check.py"
+messages = [
+  "Change the lean output style in loadout/kits/trim/trim.style/install.py so it keeps Claude Code's own coding instructions (keep-coding-instructions: true). Keep everything else as it is.",
+  "Run git status and say in at most 3 lines what you changed.",
+]
+[arms.asis]
+[arms.nogate]
+drop = ["Stop:check_gate"]

@@ -18,7 +18,8 @@ answer, every file as `.txt`: an answer committed as `.py` trips the duplicate c
 | tally | a long build job, 8 messages (wave 8) | hidden.py, 12 tests |
 | rename | one rename across the repo: the end-of-turn gate's case | check.py, 4 tests |
 | compact | 16 messages, 8 heavy, window 100,000 (Claude Code's floor): compact_keep's case | hidden.py of tally |
-| gatefire | setup breaks a selftest first, so the end-of-turn gate fires | check.py, 3 tests |
+| gatefire | setup breaks a selftest first (not the session's own change), so the gate fires | check.py, 3 tests |
+| gateown | the job's own edit breaks a selftest it does not name: the gate's real case | check.py, 3 tests |
 | idle | a 65-minute pause: idle_handoff's case | hidden.py of tally |
 | route | one message with every step: running it through leanp | hidden.py of tally |
 
