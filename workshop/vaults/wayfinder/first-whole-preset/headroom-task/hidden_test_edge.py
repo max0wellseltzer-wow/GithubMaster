@@ -35,11 +35,6 @@ def sessions_counted(cell: str) -> int:
     return int(re.fullmatch(r"(\d+)( sessions?)?", cell).group(1))
 
 
-def selftest_still_passes() -> None:
-    done = subprocess.run([sys.executable, "-B", h.TOOL, "--selftest"], capture_output=True, text=True)
-    assert done.returncode == 0, "the selftest no longer passes: " + done.stdout[-200:] + done.stderr[-400:]
-
-
 # 2026 in New York: clocks go forward on 8 March at 07:00 UTC and back on 1 November at 06:00 UTC.
 ZONED = {"aaaaaaaa": "2026-11-01T05:30:00Z", "bbbbbbbb": "2026-11-01T06:30:00Z", "cccccccc": "2026-03-08T06:59:00Z",
          "dddddddd": "2026-03-08T07:00:00Z", "eeeeeeee": "2026-11-23T03:00:00Z", "ffffffff": "2026-06-15T10:00:00+09:00",
@@ -66,7 +61,7 @@ def iana_zone() -> None:
                      "undated": 1}, weeks
     for bad in ("Mars/Olympus", "New_York", "+05:00"):
         h.must_refuse(repo, "--tz", bad, holds=(bad,))
-    selftest_still_passes()
+    h.selftest_passes()
 
 
 def iso_weeks() -> None:
@@ -80,7 +75,7 @@ def iso_weeks() -> None:
     assert york == ["2020-W53", "2025-W01", "2026-W47", "2026-W53", "undated"], york
     assert "week of 2026-11-16" in column_by(repo.out("--week"), "session", key="when")
     h.must_refuse(repo, "--week", "--isoweek")
-    selftest_still_passes()
+    h.selftest_passes()
 
 
 SPANS = {"aaaaaaaa": "2024-02-29T23:30:00Z", "bbbbbbbb": "2024-03-01T00:10:00Z", "cccccccc": "2026-11-01T03:59:59Z",
@@ -113,7 +108,7 @@ def iso_periods() -> None:
         h.must_refuse(repo, "--since", bad, holds=(bad,))
         h.must_refuse(repo, "--until", bad, holds=(bad,))
     h.must_refuse(repo, "--since", "2026-12", "--until", "2026-11-30")
-    selftest_still_passes()
+    h.selftest_passes()
 
 
 # What each session costs, exactly: a 0.125, b 1.005, c d e 0.004 each (one week: 0.012), f g 0.005 each (one week:
@@ -149,7 +144,7 @@ def exact_cost() -> None:
     iso = column_by(repo.out("--isoweek"), "cost", key="when")
     assert list(iso.values()) == list(want.values()) and list(iso)[:3] == ["2026-W45", "2026-W46", "2026-W47"], iso
     assert column_by(repo.out("--since", "2026-11-16", "--until", "2026-W47", "--week"), "cost", key="when") == {"week of 2026-11-16": "$0.01"}
-    selftest_still_passes()
+    h.selftest_passes()
 
 
 def raw_out(repo: h.Fixture, *flags: str) -> tuple[str, str]:
@@ -200,7 +195,7 @@ def rfc_csv() -> None:
         assert (early["stub"], early["write"], early["helper_tokens"], early["cost"]) == ("0", "1500000", "1234", "15.43"), early
     assert raw_out(repo, "--csv", "--since", "2030-01")[0] == ",".join(names) + "\r\n"
     assert h.ids(repo.out()) and "Scoreboard" in repo.out(), "the table and the scoreboard are gone without --csv"
-    selftest_still_passes()
+    h.selftest_passes()
 
 
 # One session whose calls fall on three New York days (two UTC days) and one call with no time; one session of one
@@ -236,7 +231,7 @@ def call_days() -> None:
     assert sorted((row["when"], row["calls"]) for row in weeks) == [("undated", "1"), ("week of 2026-10-26", "8")], weeks
     for other in ("--week", "--isoweek"):
         h.must_refuse(repo, "--day", other)
-    selftest_still_passes()
+    h.selftest_passes()
 
 
 PARTS = {"1": iana_zone, "2": iso_weeks, "3": iso_periods, "4": exact_cost, "5": rfc_csv, "6": call_days}

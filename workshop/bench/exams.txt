@@ -1296,3 +1296,7 @@
 2026-12-04T07:23 | /home/user/GithubMaster/.claude/worktrees/headroom-next | haiku | 0/1 right | 0 no key | 0 no answer | 4,807,072 tokens | 858 s | $0.21 | headroom-edge-exam.toml ac7fc381e836 | arm bare
 2026-12-04T07:27 | /home/user/GithubMaster/.claude/worktrees/headroom-next | haiku | 1/1 right | 0 no key | 0 no answer | 4,398,320 tokens | 1095 s | $0.25 | headroom-edge-exam.toml ac7fc381e836 | arm bare
 2026-12-04T07:44 | /home/user/GithubMaster/.claude/worktrees/headroom-next | haiku | 0/1 right | 0 no key | 0 no answer | 7,352,887 tokens | 2109 s | $0.29 | headroom-edge-exam.toml ac7fc381e836 | arm bare
+2026-12-04T08:36 | /home/user/GithubMaster/.claude/worktrees/headroom-next | sonnet | 1/1 right | 0 no key | 0 no answer | 664,034 tokens | 81 s | $0.24 | headroom-audit-exam.toml 4799b0198f41 | arm bare
+2026-12-04T08:36 | /home/user/GithubMaster/.claude/worktrees/headroom-next | sonnet | 1/1 right | 0 no key | 0 no answer | 681,072 tokens | 86 s | $0.24 | headroom-audit-exam.toml 4799b0198f41 | arm bare
+2026-12-04T08:37 | /home/user/GithubMaster/.claude/worktrees/headroom-next | sonnet | 1/1 right | 0 no key | 0 no answer | 637,711 tokens | 92 s | $0.24 | headroom-audit-exam.toml 4799b0198f41 | arm bare
+2026-12-04T08:37 | /home/user/GithubMaster/.claude/worktrees/headroom-next | sonnet | 1/1 right | 0 no key | 0 no answer | 1,034,083 tokens | 99 s | $0.30 | headroom-audit-exam.toml 4799b0198f41 | arm bare
