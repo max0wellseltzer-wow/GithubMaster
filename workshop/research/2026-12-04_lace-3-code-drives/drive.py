@@ -12,6 +12,7 @@ Arms, on a fresh copy of each fixture (a small Python project whose tests fail):
            slash commands and no settings sources. It parses the files the model returns, writes them, and reruns
            pytest. If tests still fail it retries once with the new failure text (at most 2 model calls).
   lean     agentic, but only Read/Edit/Write/Bash/Grep/Glob, no MCP, no slash commands, no settings sources (hooks off).
+  wide     driver, but it sends every non-test text file of the project (up to 60 KB), not only what tests import.
   hybrid   driver first; if tests are still red, an agentic session on the same copy (costs added).
 Right = every test passes AND every test file is byte-identical to the fixture's (a fix may not edit a test).
 ref_hit = the fix changed every file the reference patch changes (../reference/<fixture>.patch beside fixtures/, if
@@ -33,7 +34,7 @@ import tempfile
 from pathlib import Path
 
 FILE_BLOCK = re.compile(r"^=== FILE (\S+) ===\n(.*?)^=== END ===$", re.S | re.M)
-ARMS = ("agentic", "lean", "driver", "hybrid")
+ARMS = ("agentic", "lean", "driver", "wide", "hybrid")
 BARE = ["--tools", "", "--strict-mcp-config", "--disable-slash-commands", "--setting-sources", ""]
 
 
@@ -107,10 +108,26 @@ def tokens(res: dict) -> int:
                                              "output_tokens"))
 
 
-def driver(copy: Path, model: str) -> dict:
+def whole_sources(folder: Path, max_bytes: int = 60000) -> dict[str, str]:
+    """Every text file outside tests/, smallest folders first, up to max_bytes: the whole small project."""
+    seen: dict[str, str] = {}
+    for p in sorted((q for q in folder.rglob("*") if q.is_file()), key=lambda q: (len(q.parts), str(q))):
+        rel = p.relative_to(folder)
+        if rel.parts[0] == "tests" or p.name.startswith("test_") or "__pycache__" in rel.parts or p.suffix in (".pyc",):
+            continue
+        try:
+            text = p.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        if sum(map(len, seen.values())) + len(text) <= max_bytes:
+            seen[str(rel)] = text
+    return seen
+
+
+def driver(copy: Path, model: str, wide: bool = False) -> dict:
     calls, usd, tok, failure = 0, 0.0, 0, pytest(copy)[1]
     for _ in range(2):
-        sources = imported_sources(copy)
+        sources = whole_sources(copy) if wide else imported_sources(copy)
         prompt = ("These Python tests fail. Fix the code under test, never the tests.\n\nFAILURE:\n" + failure +
                   "\n\nSOURCE:\n" + "".join(f"=== FILE {k} ===\n{v}\n=== END ===\n" for k, v in sources.items()) +
                   "\nReply with ONLY the changed files, each whole, in exactly this form:\n=== FILE <path> ===\n"
@@ -152,8 +169,8 @@ def one(arm: str, fixture: Path, model: str) -> dict:
         before = test_hashes(copy)
         start = file_hashes(copy)
         try:
-            if arm == "driver":
-                got = driver(copy, model)
+            if arm in ("driver", "wide"):
+                got = driver(copy, model, wide=arm == "wide")
             elif arm == "hybrid":                     # the driver first; an agentic session only if tests stay red
                 got = driver(copy, model)
                 if not pytest(copy)[0]:
