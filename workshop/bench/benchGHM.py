@@ -584,6 +584,9 @@ def selftests_in() -> list[tuple[str, bool]]:
     # and the hooks of GithubMaster's own Claude Code plugins (apps/<plugin>/hooks/): the caveman plugin's rules and hooks
     # are held to each other there, and config/checks.txt, which only Max edits, runs this
     plugins = sorted((G.parent / "apps").glob("*/hooks/*.py"))
+    # and this repo's own hooks and skill scripts (.claude/hooks, .claude/skills/<skill>/): they run in every session
+    # here, and nothing tested them before 2026-12-04 (skill_cue.py, ci_triage.py, hot.py, already.py were added then)
+    plugins += sorted([*(G.parent / ".claude" / "hooks").glob("*.py"), *(G.parent / ".claude" / "skills").glob("*/*.py")])
     paths = [path for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]) + plugins
              if "def selftest(" in path.read_text(encoding="utf-8", errors="replace")]
     env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}   # a session's project dir would aim a selftest's hooks at the real repo

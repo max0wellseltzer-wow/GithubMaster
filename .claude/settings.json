@@ -252,6 +252,16 @@
             "timeout": 1800
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py edit\"",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "Stop": [
@@ -413,6 +423,16 @@
             "timeout": 1800
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py bash\"",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PreCompact": [
@@ -442,6 +462,22 @@
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_start.py\"",
             "timeout": 1800
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py prompt\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/merge_queue_nudge.py\"",
+            "timeout": 10
           }
         ]
       }

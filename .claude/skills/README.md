@@ -29,6 +29,11 @@ Everything else stays in the brain repo (`skill-library/`, ~2,580 skills) and is
 | profile-first | a command is slow or "hangs": `hot.py` names where the time goes before anything is parallelized | this repo |
 | already-done | before a fix: `already.py FILE...` lists base commits and open PRs already touching those files | this repo |
 
+When they come up: `.claude/hooks/skill_cue.py` (UserPromptSubmit, PostToolUse Bash, PreToolUse Edit) adds one line
+pointing at steward, profile-first or already-done the moment each is needed, once per session;
+`merge_queue_nudge.py` does the same for merge-queue. The bench's `--selftests` (the gate and CI) runs every
+`.claude/hooks/*.py` and `.claude/skills/*/*.py` selftest.
+
 Changed from the source copies: `librarian` and `skill-shelf` paths point here (not `C:/...`), and
 `librarian/find.py` also looks for the library in a brain clone beside this repo (cloud sessions).
 `LICENSE-mattpocock-skills` is the MIT license of the mattpocock skills.

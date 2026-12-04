@@ -29,8 +29,11 @@ def profile(fn):
 def report(stats, root, n=12, out=print):
     root = str(Path(root).resolve())
     rows = []
+    real = {}
     for (file, line, func), (cc, nc, tt, ct, callers) in stats.stats.items():
-        rows.append((ct, nc, file, line, func))
+        if file not in real:    # resolved like root: macOS hands out /var as /private/var (the bench's symlinked scratch caught it)
+            real[file] = str(Path(file).resolve()) if file and not file.startswith(("<", "~")) else file
+        rows.append((ct, nc, real[file], line, func))
     total = max((r[0] for r in rows), default=0) or 1e-9
     me = str(Path(__file__).resolve())
     mine = sorted((r for r in rows if r[2].startswith(root) and r[2] != me and "/site-packages/" not in r[2]), reverse=True)[:n]
