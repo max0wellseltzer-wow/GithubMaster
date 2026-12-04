@@ -51,6 +51,7 @@ const MACHINE_TAGS: [&str; 5] = ["task-notification", "wake", "agent-message", "
 const MAX_NUMBER: usize = 300; // Python refuses a whole number of more than 4300 digits; a longer one here: defer
 const MAX_TAB: u64 = 1024 * 1024; // lace-nerve.tab: the hex of a reflexes.json of MAX_REFLEX_FILE bytes is 128 KiB
 const MAX_REFLEX_FILE: u64 = 64 * 1024; // reflex.py MAX_TABLE: a bigger reflexes.json is refused there, with a line
+const MAX_GIT_CONFIG: u64 = 64 * 1024; // nerve.py MAX_GIT_CONFIG: a bigger git config is not read, and then nothing is proven
 
 // ------------------------------------------------------------------ a strict JSON reader
 // Strict on purpose: everything it accepts, Python's json.loads accepts with the same value. What it rejects
@@ -600,28 +601,64 @@ fn marker_places_hold(top: &Path, table: &Table) -> bool {
     if !table.markers.iter().any(|m| Path::new(m).parent() == Some(fallback.as_path())) {
         return false;
     }
-    let dot = top.join(".git");
-    let Ok(meta) = fs::symlink_metadata(&dot) else { return false };
-    let now = if meta.is_dir() {
-        dot
-    } else {
-        let mut line = Vec::new();
-        let Ok(file) = File::open(&dot) else { return false };
-        if file.take(4097).read_to_end(&mut line).is_err() || line.len() > 4096 {
-            return false;
-        }
-        while matches!(line.last(), Some(b'\n' | b'\r')) {
-            line.pop();
-        }
-        let Ok(text) = std::str::from_utf8(&line) else { return false };
-        let Some(named) = text.strip_prefix("gitdir: ") else { return false };
-        if named.is_empty() || named.contains(['\n', '\r', '\0']) {
-            return false;
-        }
-        top.join(named) // an absolute path replaces top, as git reads it
-    };
+    let Some(now) = git_folder_now(top) else { return false };
     let Ok(real) = fs::canonicalize(&now) else { return false };
     table.markers.iter().any(|m| Path::new(m).parent().and_then(|dir| fs::canonicalize(dir).ok()).is_some_and(|dir| dir == real))
+}
+
+/// The folder git takes as this checkout's git folder NOW: <top>/.git when that is a folder, else the path in the
+/// `.git` file's one `gitdir: ` line. None when neither can be read so.
+fn git_folder_now(top: &Path) -> Option<PathBuf> {
+    let dot = top.join(".git");
+    let meta = fs::symlink_metadata(&dot).ok()?;
+    if meta.is_dir() {
+        return Some(dot);
+    }
+    let mut line = Vec::new();
+    let file = File::open(&dot).ok()?;
+    if file.take(4097).read_to_end(&mut line).is_err() || line.len() > 4096 {
+        return None;
+    }
+    while matches!(line.last(), Some(b'\n' | b'\r')) {
+        line.pop();
+    }
+    let text = std::str::from_utf8(&line).ok()?;
+    let named = text.strip_prefix("gitdir: ")?;
+    if named.is_empty() || named.contains(['\n', '\r', '\0']) {
+        return None;
+    }
+    Some(top.join(named)) // an absolute path replaces top, as git reads it
+}
+
+/// True only when nothing in the git folder's own config can make git name ANOTHER folder as the checkout.
+/// core.worktree in <git folder>/config, or in its config.worktree, does: `git rev-parse --show-toplevel` then gives
+/// that folder, hookkit.root with it, and Python reads THAT folder's reflexes.json while this program compared
+/// <top>'s (an attacker's finding, round 8: set after the table was written, a phrase only the other table held
+/// was passed in silence). Measured with git 2.43: the key given by -c, by ~/.gitconfig, by an included file or by
+/// the common config of a linked worktree does not move it. Stricter than git, like git_folder_sure: either file
+/// holding the word `worktree` anywhere, in any letter case (a comment, a branch's name), or being no regular
+/// file, or over MAX_GIT_CONFIG bytes: defer. A file that is not there says nothing. nerve.py unsure() is the same
+/// rule at the time the table is written.
+fn config_keeps_top(git: &Path) -> bool {
+    for name in ["config", "config.worktree"] {
+        let path = git.join(name);
+        if fs::symlink_metadata(&path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
+            continue;
+        }
+        match fs::metadata(&path) {
+            Ok(meta) if meta.is_file() && meta.len() <= MAX_GIT_CONFIG => {}
+            _ => return false, // a folder, a pipe (never opened: it would hang), a link to nowhere, too big
+        }
+        let mut data = Vec::new();
+        let Ok(file) = File::open(&path) else { return false };
+        if file.take(MAX_GIT_CONFIG + 1).read_to_end(&mut data).is_err() || data.len() as u64 > MAX_GIT_CONFIG {
+            return false;
+        }
+        if contains(&data.to_ascii_lowercase(), b"worktree") {
+            return false;
+        }
+    }
+    true
 }
 
 /// Ok: silent is proven right. Err(reason): defer.
@@ -653,6 +690,9 @@ fn decide(input: &[u8]) -> Result<(), &'static str> {
     }
     if !marker_places_hold(Path::new(&table.top), &table) {
         return Err("git-moved");
+    }
+    if !git_folder_now(Path::new(&table.top)).is_some_and(|git| config_keeps_top(&git)) {
+        return Err("git-config"); // git may name another folder as the checkout: whose table Python reads is not proven
     }
     if reflex_bytes(&Path::new(&table.top).join(".claude").join("reflexes.json"))? != table.reflexes {
         return Err("stale"); // byte for byte: every row of this table was judged from exactly these bytes

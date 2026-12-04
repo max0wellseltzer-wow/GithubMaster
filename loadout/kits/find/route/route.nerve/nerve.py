@@ -29,8 +29,9 @@ read exactly or that is idle and large.
 The table (lace-nerve.tab, beside the program, never tracked) is written here in Python, so the allowlist that
 decides which rows may fire stays in one place: reflex.py. No table is written (so every prompt is handed off)
 when a row's fate depends on more than the bytes of reflexes.json: a refused row, an ls or python row (their
-paths can change under them), a file over 64 KB, a checkout whose git folder git cannot name, or one with a backslash
-in its path (unfit: there install.py builds nothing either, since every prompt would be handed off).
+paths can change under them), a file over 64 KB, a checkout whose git folder git cannot name or whose git config
+could move it (unsure), or one with a backslash in its path (unfit). Where unfit or unsure gives a reason install.py
+builds nothing either, since every prompt would be handed off.
 The table's last line is a sum of every byte before it (seal): the program takes no table without it, so one cut
 short by a copy or a full disk is "no table" (handed off, and rewritten whole at that hand-off), never a shorter list
 of phrases to be silent about.
@@ -38,13 +39,18 @@ Three rules keep the proof small, each learned from an attacker's finding (2026-
 the native reader accepts LESS than json.loads, never more (the selftest fuzzes that through a probe build of the
 same source); the reflex file is compared byte for byte; a path is used only when pathlib would not rewrite it.
 Not defended: someone who can write in .claude/hooks/ or in the git folder. They can replace the hook itself.
+(What the git folder says about WHERE the checkout is, is still read again on every prompt: its HEAD, objects/,
+refs/, the `.git` file's line, and the word worktree in config and config.worktree. That is the proof's own ground,
+not a defence.)
 Not compared: what the interpreter prints by itself when the environment tells it to (PYTHONVERBOSE and the like).
 `--selftest` and `--soak` run from this piece's folder in GithubMaster (they need install.py and nerve.rs), not from
 an installed .claude/hooks/.
 
 What a workspace gets: nerve.py, reflex.py (from route.reflex) and hookkit.py in .claude/hooks/; the program
 .claude/hooks/lace-nerve when rustc is on PATH (a `.claude/hooks/lace-nerve*` line in .gitignore keeps it and its
-table untracked); ONE UserPromptSubmit hook that runs the program when it is there and the Python line when it is not;
+table untracked: git ignores every new file named so there, and says so in that one line; install REMOVES only the
+names it writes itself, lace-nerve, lace-nerve.exe, lace-nerve.tab and the build's lace-nerve-new, each whole);
+ONE UserPromptSubmit hook that runs the program when it is there and the Python line when it is not;
 the default .claude/reflexes.json when missing. It is wired INSTEAD of route.reflex: install refuses, before writing,
 where route.reflex's own hook is wired.
 
@@ -97,9 +103,9 @@ def table_text(top: Path) -> str | None:
     good, refused = reflex.load_table(top)
     home, fallback = kit.home(top), top / ".claude"
     markers = [home / reflex.MARKER, fallback / reflex.MARKER]
-    if read() != before or refused or home == fallback:
+    if read() != before or refused or unsure(top):
         return None                # changed while read; a refusal (a file too big or not regular is one) is a stderr line
-                                   # on every prompt; git cannot name its folder
+                                   # on every prompt; git cannot name its folder, or names another one as the checkout
     if any(row["run"][0] != "git" for row in good):
         return None                # an ls or python row is judged against files that can change without this file changing
     if any(c in str(x) for x in (top, *markers) for c in "\t\n\r") or str(Path(str(top))) != str(top) or unfit(top):
@@ -137,6 +143,47 @@ def unfit(top: Path) -> str:
     return ""
 
 
+MAX_GIT_CONFIG = 64 * 1024         # bytes of a git config file that are read; nerve.rs MAX_GIT_CONFIG
+
+
+def unsure(top: Path) -> str:
+    """Why git's side of the proof cannot be made for the checkout `top` as its git folder stands NOW; "" where it can.
+    The program is silent about the table of `top`, so it must be sure hookkit.root gives `top`:
+    - git names its own folder for it (not the .claude fallback: no repository, or one git stops on);
+    - git names `top` itself as the checkout (not a folder above it, not another one);
+    - neither `config` nor `config.worktree` in that git folder holds the word worktree. core.worktree there makes
+      `git rev-parse --show-toplevel` name ANOTHER folder, whose reflexes.json Python then reads (attack round 8:
+      set after the table was written, the program stayed silent on a phrase only that other table held). Measured
+      with git 2.43: the same key given by -c, by ~/.gitconfig, by an included file, or by the common config of a
+      linked worktree does not move it. The rule is stricter than git's: the word anywhere, in any letter case, a
+      file over MAX_GIT_CONFIG bytes, or one that is no regular file, and there is no table. nerve.rs
+      (config_keeps_top) reads the same two files again on every prompt.
+    install.py builds nothing where this gives a reason: every prompt would cost the program AND Python."""
+    home = kit.home(top)
+    if home == Path(top) / ".claude":
+        return "git names no folder of its own for this checkout (no repository here, or one git stops on)"
+    try:
+        if not os.path.samefile(kit.root({"cwd": str(top)}), top):
+            return "git names another folder as the checkout (this one is inside a repository, or core.worktree is set)"
+    except OSError:
+        return "git names a folder that cannot be compared with this checkout"
+    for name in ("config", "config.worktree"):
+        why = f"the git folder's {name} holds the word worktree, is over {MAX_GIT_CONFIG:,} bytes or is no regular file: it may move the checkout"
+        path = home / name
+        try:
+            if not os.path.lexists(path):
+                continue
+            if not path.is_file():
+                return why
+            with open(path, "rb") as fh:
+                data = fh.read(MAX_GIT_CONFIG + 1)
+        except OSError:
+            return why
+        if len(data) > MAX_GIT_CONFIG or b"worktree" in data.lower():
+            return why
+    return ""
+
+
 def own_hooks(top: Path, dest: Path) -> bool:
     """dest is the checkout's own .claude/hooks folder: with every link resolved it is still top/.claude/hooks. A clone
     can carry `.claude` or `.claude/hooks` as a link that leads out of the repo; nothing is written or removed there."""
@@ -158,7 +205,7 @@ def compile_table(top: Path, dest: Path = HERE) -> bool:
     path, text = dest / TAB, table_text(top)
     try:
         if text is None:
-            TABLE_SAID[0] = unfit(top) or "the checkout's path or its git folder cannot be written as a line of the table"
+            TABLE_SAID[0] = unfit(top) or unsure(top) or "its reflexes.json has a row whose fate hangs on more than that file's bytes"
             path.unlink(missing_ok=True)
             return False
         data = text.encode("utf-8")        # compared as bytes, and no more of the old file read than the new one holds:
@@ -634,6 +681,57 @@ def _differential(base: Path, count: int, note: list) -> list:
              lambda tops: (mend(tops), [(top / ".git" / "commondir").unlink(missing_ok=True) for top in tops]))
     step("the repo above is gone", "fix the parser", no_parent)
     step("the repo above is gone: again", "upstairs")
+
+    # core.worktree, set after the table was written, makes git name a sub folder as the checkout: Python reads THAT
+    # folder's table (round 8: the program compared this one's and was silent on a phrase only the other one held)
+    def move_tree(tops):
+        for top in tops:
+            (top / "sub" / ".claude").mkdir(parents=True, exist_ok=True)
+            (top / "sub" / reflex.TABLE).write_text(json.dumps([{"say": ["zzz"], "run": ["git", "branch", "--show-current"]}]), encoding="utf-8")
+            kit.git(top, "config", "core.worktree", str(top / "sub"))
+
+    def tree_back(tops):
+        for top in tops:
+            kit.git(top, "config", "--unset", "core.worktree")
+            shutil.rmtree(top / "sub")
+
+    def worded(tops):                                     # the word alone, in a comment: nothing moves, and it is still Python's
+        for top in tops:
+            with open(top / ".git" / "config", "ab") as out:
+                out.write(b"# WORKTREE is only a word here\n")
+
+    def unworded(tops):
+        for top in tops:
+            path = top / ".git" / "config"
+            path.write_bytes(path.read_bytes().replace(b"# WORKTREE is only a word here\n", b""))
+    step("before the checkout moves: a table", "fix the parser", json.dumps(table))
+    step("before the checkout moves: compiled", "hello")
+    step("core.worktree names a sub folder: the phrase only its table holds", "zzz", move_tree)
+    step("core.worktree names a sub folder: an ordinary prompt", "fix the parser")
+    step("core.worktree names a sub folder: a phrase of the first table", "ping")
+    step("core.worktree unset", "fix the parser", tree_back)
+    step("core.worktree unset: again", "hello")
+    step("the word worktree in a comment of the config", "fix the parser", worded)
+    step("the word in a comment: again", "hello")
+    step("the comment gone", "fix the parser", unworded)
+    step("the comment gone: again", "hello")
+
+    def move_tree_capitals(tops):                         # git reads a key in any letter case: so must whoever looks for it
+        for top in tops:
+            (top / "sub" / ".claude").mkdir(parents=True, exist_ok=True)
+            (top / "sub" / reflex.TABLE).write_text(json.dumps([{"say": ["zzz"], "run": ["git", "branch", "--show-current"]}]), encoding="utf-8")
+            with open(top / ".git" / "config", "ab") as out:
+                out.write(b"[CORE]\n\tWORKTREE = " + str(top / "sub").encode() + b"\n")
+
+    def capitals_back(tops):
+        for top in tops:
+            path = top / ".git" / "config"
+            path.write_bytes(path.read_bytes().replace(b"[CORE]\n\tWORKTREE = " + str(top / "sub").encode() + b"\n", b""))
+            shutil.rmtree(top / "sub")
+    step("CORE.WORKTREE in capitals names a sub folder: the phrase only its table holds", "zzz", move_tree_capitals)
+    step("CORE.WORKTREE in capitals: an ordinary prompt", "fix the parser")
+    step("CORE.WORKTREE in capitals: taken out", "fix the parser", capitals_back)
+    step("CORE.WORKTREE in capitals: taken out, again", "hello")
 
     # a marker that is a link to nowhere: Python sees it (lexists) and removes it
     step("a marker that is a dangling link", "fix the parser",
@@ -1141,15 +1239,23 @@ def _wiring(base: Path) -> list:
     os.chmod(carried / ".claude" / "hooks" / PROGRAM, 0o755)
     later = (HERE / "nerve.rs").stat().st_mtime + 86400
     os.utime(carried / ".claude" / "hooks" / PROGRAM, (later, later))     # newer than the source
-    (carried / ".claude" / "hooks" / "lace-nerve-new").write_bytes(script)     # names that only LOOK built here: not kept either
-    (carried / ".claude" / "hooks" / "lace-nerve-old.tmp").write_bytes(b"x")
+    (carried / ".claude" / "hooks" / NEW).write_bytes(script)                  # the build's own name: not kept either
+    theirs = ["lace-nerve-guard.sh", "lace-nerve.md", "lace-nerve-backup.py", "lace-nerve-old.tmp", "lace-nerves"]
+    for name in theirs:                                  # a person's files that only START like the program's name: theirs
+        (carried / ".claude" / "hooks" / name).write_bytes(b"mine\n")       # (round 8: install removed every one of them)
     if hasattr(os, "symlink") and os.name == "posix":
         os.symlink(base / "nowhere", carried / ".claude" / "hooks" / "lace-nerve-link")
+        theirs.append("lace-nerve-link")
     (carried / ".claude" / "hooks" / "lace-nerve-folder").mkdir()         # a folder is left where it is: nothing runs it
     made = mod.install(carried)
     strays = sorted(x.name for x in (carried / ".claude" / "hooks").iterdir() if x.name.startswith("lace-nerve") and x.name not in (PROGRAM, TAB))
-    bad += [f"install left these beside the program: {strays} (wanted only the folder)"] * (strays != ["lace-nerve-folder"])
+    bad += [f"install left these beside the program: {strays} (wanted the folder and a person's {len(theirs)} files, and none of its own names)"] * (
+        strays != sorted(["lace-nerve-folder"] + theirs))
+    bad += ["install changed a person's file that starts like the program's name"] * any(
+        (carried / ".claude" / "hooks" / name).read_bytes() != b"mine\n" for name in theirs if name != "lace-nerve-link")
     (carried / ".claude" / "hooks" / "lace-nerve-folder").rmdir()
+    for name in theirs:
+        (carried / ".claude" / "hooks" / name).unlink()
     program, tab = carried / ".claude" / "hooks" / PROGRAM, carried / ".claude" / "hooks" / TAB
     bad += [f"a program a clone carried as {name} was kept as if it had been built here" for name in PROGRAMS
             if (program.parent / name).is_file() and (program.parent / name).read_bytes() == script]
@@ -1186,6 +1292,7 @@ def _wiring(base: Path) -> list:
         return {"type": "command", "command": command, "timeout": seconds}
     settings = {"hooks": {"UserPromptSubmit": [{"hooks": [tuned(wrapper, 7)]},
                                                {"hooks": [tuned(old, 200)]},
+                                               {"matcher": "keep-me", "hooks": []},      # someone's group with no hooks: theirs
                                                {"hooks": [{"type": "command", "command": "python -B my_reflex.py"}]},
                                                {"hooks": [tuned(LINE, 33),
                                                           {"type": "command", "command": "python -B beside.py"}]}]}}
@@ -1194,8 +1301,42 @@ def _wiring(base: Path) -> list:
             (near / ".claude" / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
         mod.install(near)
         after = [[(h["command"], h.get("timeout")) for h in g["hooks"]] for g in json.loads((near / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["UserPromptSubmit"]]
-        want = [[(wrapper, 7)], [(LINE, 200)], [("python -B my_reflex.py", after[2][0][1] if len(after) > 2 else None)], [("python -B beside.py", after[3][0][1] if len(after) > 3 else None)]]
-        bad += [f"install {turn + 1} over a wrapper, a tuned old line and a second copy of the line left {after}"] * (after != want)
+        want = [[(wrapper, 7)], [(LINE, 200)], [], [("python -B my_reflex.py", after[3][0][1] if len(after) > 3 and after[3] else None)],
+                [("python -B beside.py", after[4][0][1] if len(after) > 4 and after[4] else None)]]
+        bad += [f"install {turn + 1} over a wrapper, a tuned old line, an empty group of someone's and a second copy of the line left {after}"] * (after != want)
+        kept = [g.get("matcher") for g in json.loads((near / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["UserPromptSubmit"]]
+        bad += [f"install {turn + 1} removed or changed a group that was left with no hooks: matchers {kept}"] * (kept != [None, None, "keep-me", None, None])
+    # git's side of the proof (unsure): no table, and nothing built, where git may name another folder than this one
+    sure = _repo(base / "sure")
+    bad += [f"unsure() of an ordinary checkout gave a reason: {unsure(sure)!r}"] * bool(unsure(sure))
+    (sure / "inner").mkdir()
+    bad += ["unsure() of a folder inside a checkout gave no reason"] * ("another folder" not in unsure(sure / "inner"))
+    bare = base / "bare"
+    bare.mkdir()
+    bad += ["unsure() of a folder with no repository gave no reason"] * ("no folder of its own" not in unsure(bare))
+    made = mod.install(bare)
+    said = sys.modules.get("nerve", sys.modules[__name__]).BUILD_SAID[0]     # the module install.py imported says why
+    bad += [f"install built the program where git names no folder (every prompt would be handed off): {made}, said {said!r}"] * (
+        made is not None or not said or (not unfit(bare) and "no folder of its own" not in said)      # (unfit speaks first where both do)
+        or any(x.name.startswith("lace-nerve") for x in (bare / ".claude" / "hooks").iterdir()))
+    config = sure / ".git" / "config"
+    was = config.read_bytes()
+    for label, change in (("core.worktree", lambda: kit.git(sure, "config", "core.worktree", str(sure / "inner"))),
+                          ("the word in a comment, in capitals", lambda: config.write_bytes(was + b"# WorkTree\n")),
+                          ("a config.worktree that holds it", lambda: (sure / ".git" / "config.worktree").write_bytes(b"[core]\n\tworktree = /x\n")),
+                          ("a config over the bound", lambda: config.write_bytes(was + b"#" * MAX_GIT_CONFIG)),
+                          ("a folder where config.worktree goes", lambda: (sure / ".git" / "config.worktree").mkdir())):
+        change()
+        bad += [f"unsure() gave no reason for {label}"] * (not unsure(sure))
+        bad += [f"a table was written for {label}"] * (table_text(sure) is not None)
+        extra = sure / ".git" / "config.worktree"
+        extra.rmdir() if extra.is_dir() else extra.unlink(missing_ok=True)
+        config.write_bytes(was)
+        bad += [f"after {label} was undone unsure() still gave {unsure(sure)!r}"] * bool(unsure(sure))
+    (sure / ".git" / "config.worktree").write_bytes(b"# nothing about it\n")
+    config.write_bytes(was + b"#" * (MAX_GIT_CONFIG - len(was)))
+    bad += [f"unsure() gave a reason for a config of exactly the bound and a config.worktree without the word: {unsure(sure)!r}"] * bool(unsure(sure))
+    config.write_bytes(was)
     a_folder = _repo(base / "afolder")                   # a folder passes `[ -x ]`: the line must not try to run it
     (a_folder / ".claude" / "hooks" / "lace-nerve").mkdir(parents=True)
     for name in ("nerve.py", "reflex.py", "hookkit.py"):

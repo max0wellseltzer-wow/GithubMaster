@@ -52,7 +52,11 @@ SCHEMA = "https://json.schemastore.org/claude-code-settings.json"
 CHECKS = "config/checks.txt"
 PROTECTED = "config/do-not-edit.txt"
 PYTHON_FLAGS = re.compile(r"^python(\s+-[A-Za-z]+)*\s+")
-SCRIPT_FOLDER = re.compile(r'"?[^"\s]*[\\/]([\w.+-]+\.py)"?')      # "<any folder>/x.py" -> x.py
+# "<any folder>/x.py" -> x.py. Tried once for each run of characters that are no quote and no space, from the run's
+# start (the lookbehind): without it the same run was tried again from each of its characters, and a hook command
+# of 40,000 characters with no .py in it, which a settings file a clone carries can hold, kept every installer
+# for 27 s (attack round 8). The matches are the same: a match that starts inside a run also starts at its start.
+SCRIPT_FOLDER = re.compile(r'"?(?<![^"\s])[^"\s]*[\\/]([\w.+-]+\.py)"?')
 # A hook's `timeout`, in seconds. Claude Code gives a command hook 600, and 30 on UserPromptSubmit
 # (code.claude.com/docs/en/hooks, read 2026-11-17). Every hook an installer writes gets three times that;
 # a timeout already written on a hook is kept. Running an installer again stamps a workspace made before this.
@@ -243,7 +247,8 @@ def _sound(target: Path, wrong) -> dict:
         raise SystemExit(f"REFUSED: {target} is a folder (or a pipe or a device) where settings are a file. "
                          "Nothing was written.")
     try:
-        settings = json.loads(bounded(target).decode("utf-8-sig")) if target.is_file() else {}
+        raw = bounded(target) if target.is_file() else b"{}"
+        settings = json.loads(raw.decode("utf-8-sig"))
     except (OSError, ValueError, RecursionError) as error:
         raise SystemExit(f"REFUSED: {target} does not parse ({(str(error) or type(error).__name__)[:80]}). Mend or "
                          "remove it, then run this again. Nothing was written.")
@@ -253,6 +258,16 @@ def _sound(target: Path, wrong) -> dict:
     if wrong(settings):
         raise SystemExit(f"REFUSED: in {target}, {wrong(settings)}. Mend or remove it, then run this again. "
                          "Nothing was written.")
+    # What is read must fit when it is written back, with room for what an install adds (a sixteenth of the bound,
+    # 1 MiB; an install adds kilobytes). A file that has grown into that last sixteenth is refused HERE, by every
+    # later install, with this reason and before anything is written: that is the bound doing its work, said truly.
+    # save() writes with an indent, and a file written tight can grow many times over so: one of 15.9 MB was merged,
+    # written back above the bound, and every later install then refused to read it (attack round 8). Asked here,
+    # before the first write. A file under MAX_TEXT // 128 bytes cannot grow that far (an item of two bytes becomes
+    # at most its line: MAX_DEPTH levels of indent, 130 bytes), so it is not written out to be measured.
+    if len(raw) > MAX_TEXT // 128 and len(json.dumps(settings, indent=2)) > MAX_TEXT - MAX_TEXT // 16:
+        raise SystemExit(f"REFUSED: {target} would hold more than {MAX_TEXT - MAX_TEXT // 16:,} bytes written out as an "
+                         "installer writes it, which leaves no room to add to it. Nothing was written.")
     return settings
 
 
@@ -269,10 +284,16 @@ def bounded(path: Path, most: int | None = None) -> bytes:
 
 
 def save(target: Path, settings: dict) -> None:
-    """Write the settings whole (swap_in). Refused when the `.claude` folder it is in is a link (own_file)."""
+    """Write the settings whole (swap_in). Refused when the `.claude` folder it is in is a link (own_file), and when
+    what would be written is more than this module's own reader takes (MAX_TEXT): an installer never writes a file
+    the next installer refuses to read."""
     if target.parent.name == ".claude":
         own_file(target.parent.parent, target)
-    swap_in(target, json.dumps(settings, indent=2) + "\n")
+    text = json.dumps(settings, indent=2) + "\n"
+    if len(text) > MAX_TEXT:                             # ASCII, as json.dumps writes it: characters are bytes
+        raise SystemExit(f"REFUSED: {target} would hold more than {MAX_TEXT:,} bytes, which is more than is read back. "
+                         "It was left as it is.")
+    swap_in(target, text)
 
 
 def script(group: dict) -> tuple:
@@ -358,11 +379,15 @@ PIECE_NAME = re.compile(r"[\w.+-]{1,120}")
 def find_piece(name: str, root: Path = LOADOUT) -> Path:
     """`rtk.base` -> loadout/kits/<group>/rtk/rtk.base, found at any depth, so a piece can move to another folder.
     A path (`kits/shrink/rtk/rtk.base`, as old stacks and workspaces record it) is read by its last part.
-    A name with a `+option` falls back to the piece without it. Names are unique: two hits are an error."""
+    A name with a `+option` falls back to the piece without it. Names are unique: two hits are an error.
+    Every name that is LOOKED UP is a piece's name, the fallback too: the test was once made on the name as given
+    only, so `..+x` looked up `..` (and found a folder that is no piece), `.+x` looked up `.` (223 pieces) and `+x`
+    looked up "" (a pattern pathlib refuses with another error than the callers catch; attack round 8)."""
     name = name.replace("\\", "/").rstrip("/").split("/")[-1]
-    if not PIECE_NAME.fullmatch(name) or not name.strip("."):    # "", "..", a NUL, a `*`: a name out of a stack file a clone
+    named = lambda text: bool(PIECE_NAME.fullmatch(text)) and bool(text.strip("."))     # noqa: E731
+    if not named(name):                                          # "", "..", a NUL, a `*`: a name out of a stack file a clone
         raise LookupError(f"{name!r}: not a piece's name")       # carries is looked up as a NAME, never as a pattern
-    for want in dict.fromkeys([name, name.split("+")[0]]):
+    for want in filter(named, dict.fromkeys([name, name.split("+")[0]])):
         hits = sorted(path.parent for path in root.rglob(f"{want}/install.py") if "__pycache__" not in path.parts)
         if len(hits) == 1:
             return hits[0]
@@ -452,8 +477,8 @@ def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
         removed += len(groups) - len(kept)
         if kept:
             settings["hooks"][event] = kept
-        else:
-            del settings["hooks"][event]
+        elif groups:                                     # an event THIS call emptied goes; one that was already an empty
+            del settings["hooks"][event]                 # list is someone's own key and stays (round 8: it went too)
     if removed:
         save(target, settings)
     return removed
@@ -475,7 +500,8 @@ def append_lines(path: Path, lines: list, header: str = "", repo: Path | None = 
     if have[-1] == b"":
         have.pop()                                       # the file ends with a line end, or is empty
     have = [line[:-1] if line.endswith(b"\r") else line for line in have]
-    missing = [line for line in lines if line.encode("utf-8") not in have]
+    missing = list(dict.fromkeys(line for line in lines if line.encode("utf-8") not in have))     # once each: a line given
+                                                         # twice in one call was written twice (round 8)
     if missing:
         block = ([header] if header and header.encode("utf-8") not in have else []) + missing
         lead = "\n" if data and (not data.endswith(b"\n") or have[-1]) else ""      # a blank line before the block, and never
@@ -812,6 +838,13 @@ def selftest() -> int:
         left = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]["PostToolUse"]
         if gone != 1 or left != [new, other]:
             problems.append("unhook with a matcher did not remove exactly the group on that matcher, in place")
+        (repo / ".claude/settings.json").write_text(json.dumps({"hooks": {"Stop": [], "PostToolUse": [old], "PreToolUse": [other]}}), encoding="utf-8")
+        gone = unhook(repo, "x_y.py")                    # the event it empties goes; an event that was already empty is not its own
+        left = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]
+        if gone != 1 or left != {"Stop": [], "PreToolUse": [other]}:
+            problems.append(f"unhook removed an event it did not empty, or kept the one it did: {sorted(left)}")
+        (repo / ".claude/settings.json").write_text(json.dumps({"hooks": {"PostToolUse": [old, new, other]}}), encoding="utf-8")
+        unhook(repo, "x_y.py", "Bash")
         if unhook(repo, "x_y.py") != 1 or unhook(repo, "z.py") != 1 or json.loads(
                 (repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]:
             problems.append("unhook without a matcher did not remove every group that names the script")
@@ -962,6 +995,15 @@ def selftest() -> int:
             problems[12:] = [f"wrong shapes: {tried} tried, {refusals} refused"]
         if deeper(deep[0]) or not deeper(deep) or shape({"model": deep[0][0]}) or not shape({"model": deep[0]}):
             problems.append(f"the depth limit is not {MAX_DEPTH} levels")
+        lists = lambda count: json.loads("[" * count + "]" * count)      # noqa: E731   the number itself, both sides, written out
+        if deeper(lists(64)) or not deeper(lists(65)) or MAX_DEPTH != 64:                # (round 8: 6400 passed every case above)
+            problems.append("the depth limit is not 64 levels: 64 nested lists are taken and 65 are refused")
+        repo, out = world("depth written out", ".claude")
+        for count, taken in ((63, True), (64, False), (100, False)):      # {"model": <63 lists>} is 64 levels deep with the object itself
+            (repo / ".claude/settings.json").write_text('{"model": ' + "[" * count + "]" * count + "}", encoding="utf-8")
+            heard = said(lambda: merge(repo, deny=["Read(.env)"]))
+            if heard.startswith("REFUSED") == taken:
+                problems.append(f"settings holding {count} nested lists: {heard[:60]!r}, wanted {'a merge' if taken else 'REFUSED'}")
         repo, out = world("deep", ".claude")
         for name in (".claude/settings.json", ".mcp.json"):
             (repo / name).write_text("[" * 100_000, encoding="utf-8")
@@ -1096,6 +1138,31 @@ def selftest() -> int:
             small[1] = str(error)
         if len(small[0]) != 73 or not small[1] or "72" not in small[1] or MAX_TEXT != 16 * 1024 * 1024:
             problems.append(f"the bound on a settings file does not hold at its edge: {len(small[0])} bytes read, then {small[1]!r}")
+        globals()["MAX_TEXT"], kept_bound = 4096, MAX_TEXT      # what an installer writes, its own reader takes: at every size
+        try:                                                    # near the bound, merge refuses (file untouched) or the result reads
+            verdicts = set()
+            for count in range(0, 700, 7):
+                tight = json.dumps({"permissions": {"deny": [f"R({n})" for n in range(count)]}}, separators=(",", ":"))
+                (repo / ".claude" / "settings.json").write_text(tight, encoding="utf-8")
+                heard = said(lambda: kit(kits, repo, "hookkit.py", {"Stop": ""}))      # a hook file is placed, then the settings merged
+                verdicts.add(heard.startswith("REFUSED"))
+                left = sorted(str(p.relative_to(repo).as_posix()) for p in repo.rglob("*") if p.is_file())
+                if heard.startswith("REFUSED") and ((repo / ".claude" / "settings.json").read_text(encoding="utf-8") != tight or left != [".claude/settings.json"]):
+                    problems.append(f"an install refused over a settings file of {count} deny rules changed it, or had already written: {left}")
+                (repo / ".claude" / "hooks" / "hookkit.py").unlink(missing_ok=True)      # each size starts with nothing placed
+                again = said(lambda: sound(repo))            # read back: taken, or refused for the one true reason that it is
+                if not heard.startswith("REFUSED") and (     # full (no room to add), never as a file that "does not parse"
+                        (again.startswith("REFUSED") and "leaves no room to add" not in again) or (repo / ".claude" / "settings.json").stat().st_size > 4096):
+                    problems.append(f"an install wrote a settings file of {count} deny rules that its own reader refuses "
+                                    f"({(repo / '.claude' / 'settings.json').stat().st_size:,} bytes at a bound of 4,096): {again[:90]!r}")
+            if verdicts != {True, False}:
+                problems.append(f"the sizes tried did not cross the bound: refused {sorted(verdicts)}")
+            (repo / ".claude" / "settings.json").write_text('{"x": "' + "a" * 64 + '"}', encoding="utf-8")
+            if not said(lambda: save(repo / ".claude" / "settings.json", {"x": "a" * 5000})).startswith("REFUSED") or \
+                    (repo / ".claude" / "settings.json").read_text(encoding="utf-8") != '{"x": "' + "a" * 64 + '"}':
+                problems.append("save() wrote more than the reader's bound, or changed the file it refused to write")
+        finally:
+            globals()["MAX_TEXT"] = kept_bound
         globals()["MAX_TEXT"], kept_bound = 60, MAX_TEXT
         try:
             heard = [said(lambda: sound(repo)), said(lambda: merge(repo, deny=["Read(.env)"]))]
@@ -1141,7 +1208,7 @@ def selftest() -> int:
                 os.chdir(was)
             if not heard.startswith("REFUSED"):
                 problems.append(f"repo_arg({args[0][:12]!r}...) was not refused in one line: {heard[:60]!r}")
-        for name in ("", "/", "..", ".", "\x00", "*", "kits/*", "a b"):
+        for name in ("", "/", "..", ".", "\x00", "*", "kits/*", "a b", "+x", "+", "x/+y", "..+x", ".+x", "...+x", "+rtk.base", "..+rtk.base"):
             try:
                 find_piece(name)
                 problems.append(f"find_piece({name!r}) found a piece")
@@ -1151,6 +1218,22 @@ def selftest() -> int:
                 problems.append(f"find_piece({name!r}) raised {type(error).__name__}, not LookupError")
         if find_piece("kits/shrink/rtk/rtk.base").name != "rtk.base" or find_piece("gate.base\\").name != "gate.base":
             problems.append("find_piece no longer reads a path by its last part")
+        if find_piece("rtk.base+no-such-option").name != "rtk.base":
+            problems.append("find_piece no longer falls back to the piece without its +option")
+        import time                                      # no pattern here costs more than its input: each one, on 20,000
+        for label, pattern in sorted((k, v) for k, v in globals().items() if isinstance(v, re.Pattern)):     # characters of
+            for piece_ in ("a", "/", "a/", "a.", " ", "\\", '"', '"a/', "python ", " -B", "x.py/", ".", "-", "a/ ", "\n"):     # one piece repeated
+                began, text = time.perf_counter(), piece_ * (20_000 // len(piece_))
+                pattern.sub("", text)
+                pattern.fullmatch(text)
+                if time.perf_counter() - began > 1:
+                    problems.append(f"the pattern {label} took {time.perf_counter() - began:.1f} s on 20,000 characters of {piece_!r} repeated")
+                    break
+        for one, two in (('python -B x.py --stop', 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x.py" --stop'), ("python a\\b\\x.py", "python x.py"),
+                         ("sh -c 'cd /a && python /a/x.py:9'", "sh -c 'cd /a && python x.py:9'"),
+                         ("python /a/x.pyc", "python /a/x.pyc"), ('python "/a/x.py" "/b/y.py"', "python x.py y.py"), ("python ab/x.py.py", "python x.py.py")):
+            if script({"hooks": [{"type": "command", "command": one}]}) != script({"hooks": [{"type": "command", "command": two}]}):
+                problems.append(f"script() no longer reads {one!r} as {two!r}")
         repo, out = world("r7 lines")                        # a list's lines end at "\n" and nowhere else, as git reads them
         for held, add, want in ((b"build/\n\x0c", "secret.txt", b"build/\n\x0c\n# added by me\nsecret.txt\n"),
                                 (b"secret.txt\x0cfoo\n", "secret.txt", b"secret.txt\x0cfoo\n\n# added by me\nsecret.txt\n"),
@@ -1209,7 +1292,8 @@ def selftest() -> int:
         (repo / "second").unlink(missing_ok=True)
         try:
             os.link(out / "theirs", repo / "second")
-            append_lines(repo / "second", ["b/"])
+            if append_lines(repo / "second", ["b/", "b/", "a/", "b/"]) != ["b/"]:
+                problems.append("a line given twice in one call was added twice")
             if (out / "theirs").read_bytes() != b"a/\n" or (repo / "second").read_bytes() != b"a/\n\nb/\n":
                 problems.append("a line added to a second name (hard link) of a file outside changed the file outside")
         except OSError:

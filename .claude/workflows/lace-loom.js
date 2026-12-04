@@ -72,7 +72,8 @@ answer is a loss, so a strand that cannot be shown to work is reported as such, 
 // Round four showed a rule can be right and still applied too narrowly (law 1 held for options and not for the
 // shell's own rewriting of words), so each law now says how far it reaches. Round five found its two worst defects
 // in SHARED code the strands call (kits/hookkit.py, settings_merge.py), and found that a proof run had never looked
-// at a fifth of its own cases: law 8.
+// at a fifth of its own cases: law 8. Round eight (three of eight targets broken, all in the installer and the shared
+// code) gave law 12 and widened 4, 5, 6 and 11.
 const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an earlier strand; a strand that breaks one is broken):
 1. ALLOW, never ban. Decide what is safe by a list of what is ALLOWED (commands, options, shapes). A list of what is
    dangerous always misses one more spelling (a shortened long option, a flag inside a cluster). The rule reaches
@@ -105,17 +106,26 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    is not a bound on the whole: count what one step may do (links walked, files looked for) and pin the COUNT in a
    selftest case, since a timing case is true only on a quiet machine. Say the measured worst case in the docstring.
    What stays the same through the loop is worked out once, outside it (a session's folder was normalised again for
-   each of its 7,800 calls: 31 s for 1 MB).
+   each of its 7,800 calls: 31 s for 1 MB). A pattern is a loop: one that can begin again at each character of a
+   long run costs the square of it (a hook command of 40,000 characters held every installer for 27 s). Anchor it
+   to the start of the run, or use a possessive repeat, and let the selftest time EVERY pattern of the module on
+   20,000 characters of one small piece repeated: a machine finds the slow one, a reader does not.
 5. Silence must be proven. Code that decides to do nothing instead of asking a slower, surer path may rely only on
    bytes it reads again each time; anything else it trusts (a stored verdict, a file's size or time) is a defect.
    A PLACE is trusted no more than a size: where a state file lives (the git folder) is found again each time, for it
    moves with no byte of the watched file changed. And a table the fast path reads carries a sum of its own bytes: one
    cut short still parses, says less, and silence then leaves nothing to hand off and so nothing to repair it.
+   WHICH folder is the checkout is part of the proof too: whatever the sure path asks (git, and so the git folder's
+   own config: core.worktree there names another folder, whose table the sure path then reads) is read again by
+   the fast path, by a rule stricter than the tool's own, or the prompt is handed off.
 6. A selftest case must be able to fail. For every rule in the docstring, break that rule once in a copy and see the
    selftest fail; a rule no case can fail is reported as untested, not as kept. Do it by machine, not by thinking of
    mutations: python -B workshop/bench/mutantsGHM.py <piece name> --sample 0   plants every small bug and lists the
    ones the selftest missed. Each survivor becomes a test case or one written line of why it cannot matter. An entry
-   of an ALLOW list needs a literal example that is accepted only because of it.
+   of an ALLOW list needs a literal example that is accepted only because of it. A bound is tested by its NUMBER,
+   written out, on both sides (900 read, 901 not): a case built from the constant moves with it and passes at any
+   value (round 8: 901, 6400 and 10**9 each passed). And a case that makes files or processes in a loop is sized by
+   a written number for the same reason: sized by the constant under test, a wrong constant filled the disk.
 7. A child process is boxed: no stdin; output read up to a fixed size, then it is stopped; a time limit that holds
    even when the child starts children (its own process group, killed whole; never wait on a pipe a grandchild
    holds); no network (for git: GIT_ALLOW_PROTOCOL=none, a partial clone otherwise fetches); none of the session's
@@ -152,7 +162,20 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    never by a step whose silence was proven. A person's words are what is LEFT only when nothing machine is left in
    it: blocks cut one kind after another can join a new block together, and a machine head can stand behind one
    that was cut, so the last question is asked of the result (hookkit.machine_left), and its answer is all or none.
-   A list's lines end where its reader ends them (git: at a line feed, nowhere else), not where the language does.`
+   A list's lines end where its reader ends them (git: at a line feed, nowhere else), not where the language does.
+   A file's NAME is whole too: an installer removes the names it writes, each asked of the file system by path,
+   never every name that starts like them (round 8: a person's lace-nerve-guard.sh went with the strays), and a
+   group or a key it finds empty is someone's unless this very run emptied it.
+12. Both ends of one thing agree. (a) Test and use: the check is made on the value that is USED, not on the one that
+   was given (a name was tested whole and then cut at its \`+option\`: \`..+x\` looked up \`..\`). (b) Write and read:
+   a piece writes only what its own reader takes (settings written with an indent grew past the reader's bound, and
+   every later install refused the file; ask at read time whether it will fit when written back, before the first
+   write). (c) Floor and floor: two programs that read the same bytes take the same SET of inputs, said as a
+   grammar and a decoding, not as whatever each loop happens to accept (the native reader took \`01\` and \`1.\` as
+   numbers and refused the not-a-number word that json.loads reads; bytes that are not UTF-8 are no event on either floor).
+   (d) Here and there: a command whose meaning changes with the place it runs in is run only where it means what
+   the allow list judged (\`git diff --stat a b\` compares two FILES, links followed, where git has no repository:
+   a git row runs only inside one).`
 
 const CENSUS = {
   type: 'object',
