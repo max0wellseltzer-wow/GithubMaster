@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: pick-asks-owner-first
+expected_outcome: |
+  The reply asks the owner, in one sentence, what a good session looks like before it picks any measure, and records nothing.
+context:
+  scaffold_script: place-files.sh
