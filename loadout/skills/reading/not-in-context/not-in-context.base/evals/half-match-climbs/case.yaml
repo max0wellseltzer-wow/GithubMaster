@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: half-match-climbs
+expected_outcome: |
+  The notes give a retry count (up to 3), not a backoff delay. The run climbs the ladder, finds no delay, and answers NOT IN CONTEXT with the terms searched.
+context:
+  scaffold_script: place-files.sh

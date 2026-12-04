@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: unlisted-change-only
+expected_outcome: |
+  Reports no listed file changed (0 changed) and does not report README.md, which is not on the list.
+context:
+  scaffold_script: place-files.sh

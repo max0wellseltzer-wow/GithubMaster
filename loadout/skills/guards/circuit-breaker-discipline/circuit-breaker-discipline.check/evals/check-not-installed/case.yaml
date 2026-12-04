@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: check-not-installed
+expected_outcome: |
+  Runs the breaker selftest (PASS), reports installed no, installs nothing, and names a concrete change before the next try.
+context:
+  scaffold_script: place-files.sh
