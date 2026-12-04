@@ -37,6 +37,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve()      # the root, whether this was copied into .claude/hooks/ or runs where it lives
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+_SESSION = os.environ.get("CLAUDE_PROJECT_DIR")   # run from a plugin, this file is in none of the session's folders:
+if _SESSION and Path(_SESSION).is_dir() and Path(_SESSION).resolve() not in (ROOT, *HERE.parents):
+    ROOT = Path(_SESSION).resolve()               # the session's repo, which Claude Code names to every hook
 OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 NOTE_DIR = "rule-guard"                 # inside git_dir(): .git/rule-guard, or a worktree's own folder
 DO_NOT_EDIT = "config/do-not-edit.txt"
@@ -250,9 +253,43 @@ def install(repo: Path) -> None:
     (repo / ".git" / NOTE_DIR / "existing.txt").unlink(missing_ok=True)   # from an earlier version; no longer used
 
 
+def selftest() -> int:
+    """Run as a plugin runs it: from where it lies, for a repo it is not in, named by CLAUDE_PROJECT_DIR."""
+    import subprocess
+    import tempfile
+    bad, repo = [], Path(tempfile.mkdtemp(prefix="rule-guard-")).resolve()
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(repo)}
+
+    def hook(event: dict, *flags: str) -> subprocess.CompletedProcess:
+        event = {"cwd": str(repo), "session_id": "s", **event}
+        return subprocess.run([sys.executable, "-S", "-B", str(HERE), *flags], input=json.dumps(event), env=env,
+                              cwd=str(repo), capture_output=True, text=True, encoding="utf-8")
+
+    try:
+        subprocess.run(["git", "init", "-q", str(repo)], capture_output=True)
+        edit = lambda name: hook({"tool_name": "Write", "tool_input": {"file_path": str(repo / name)}})  # noqa: E731
+        bad += ["a CLAUDE.md write was not refused"] * ('"deny"' not in edit("CLAUDE.md").stdout)
+        bad += ["a rules folder file was not refused"] * ('"deny"' not in edit(".claude/rules/x.md").stdout)
+        bad += ["a README.md write was refused"] * bool(edit("README.md").stdout.strip())
+        hook({}, "--start")
+        (repo / "AGENTS.md").write_text("made mid-session\n", encoding="utf-8")
+        stop = hook({}, "--stop")
+        bad += [f"a rule file made mid-session was not reported at Stop: {stop.returncode} {stop.stderr[:200]}"] * (
+            stop.returncode != 2 or "AGENTS.md" not in stop.stderr)
+    finally:
+        import shutil
+        shutil.rmtree(repo, ignore_errors=True)
+    for item in bad:
+        print("  " + item)
+    print("RULE GUARD FAILED" if bad else "RULE GUARD OK")
+    return 1 if bad else 0
+
+
 def main() -> int:
     global ROOT
     sys.stdout.reconfigure(encoding="utf-8")
+    if "--selftest" in sys.argv:
+        return selftest()
     if "--install" in sys.argv:
         install(Path(sys.argv[sys.argv.index("--install") + 1]))
         return 0
