@@ -7,7 +7,7 @@ builder brief, proves what the builders made, and shows which crosses are bred a
                                                                      prompt a builder) to DIR (default .git/breed/)
     python -B workshop/build/breedGHM.py check [--since REF]         every piece added since REF (default origin/master)
                                                                      and not yet committed: no TODO, selftest OK, installs
-                                                                     with only <repo>, names its card, has no twin
+                                                                     with only <repo>, names its card, has no twin, no merge() or kit() of its own
     python -B workshop/build/breedGHM.py crosses [--suggest N]       parents crossed most, and N untried crosses of two
                                                                      pieces in one group, from two families
     python -B workshop/build/breedGHM.py --selftest
@@ -214,6 +214,23 @@ def dupes(top: Path, folders: list[Path]) -> list[str]:
     return [line.strip() for line in ran.stdout.splitlines() if any(name in line for name in names)]
 
 
+LEADERS = ("merge", "kit")   # index.defs' selftest needs these two to lead settings_merge.py's references
+
+
+def shadows(top: Path, folders: list[Path]) -> list[str]:
+    """A new piece that defines merge() or kit(): it splits settings_merge's references, and index.defs' selftest
+    (merge and kit lead settings_merge.py) fails in the gate. Seen with lab.lex and index.merge. Other shared names
+    (check, load, report) are common and harmless, so only these two are refused."""
+    shared = set(LEADERS)
+    out = []
+    for piece in folders:
+        for py in sorted(piece.glob("*.py")):
+            for name in re.findall(r"^def (\w+)\(", py.read_text(encoding="utf-8", errors="replace"), re.M):
+                if name in shared and name not in ("install", "selftest", "main"):
+                    out.append(f"{py.relative_to(top).as_posix()} defines {name}(), which settings_merge's ranking needs to itself: rename it")
+    return out
+
+
 def check(top: Path, since: str = "origin/master") -> int:
     folders = new_pieces(top, since)
     card_nums = {c["name"]: c["num"] for c in cards(top / CARDS.relative_to(GM))} if (top / CARDS.relative_to(GM)).is_dir() else {}
@@ -223,14 +240,13 @@ def check(top: Path, since: str = "origin/master") -> int:
         failed += bool(bad)
         rel = piece.relative_to(top).as_posix()
         print(f"OK      {rel}" if not bad else f"FAILED  {rel}\n" + "".join(f"          {b}\n" for b in bad), end="\n" if not bad else "")
-    twins = dupes(top, folders)
-    for line in twins:
-        print(f"FAILED  twin    {line}")
-    failed += bool(twins)
-    print(f"{len(folders)} new piece(s) since {since}: {len(folders) - failed + bool(twins)} OK, {failed - bool(twins)} FAILED"
-          + (f"; {len(twins)} twin(s) naming them (the gate's dupes check refuses a commit with one)" if twins else "")
-          + (". Then: python -B workshop/bench/benchGHM.py --map, and commit (the gate runs)." if folders and not failed else ""))
-    return 1 if failed else 0
+    extra = [f"twin    {line}" for line in dupes(top, folders)] + [f"shadow  {line}" for line in shadows(top, folders)]
+    for line in extra:
+        print(f"FAILED  {line}")
+    print(f"{len(folders)} new piece(s) since {since}: {len(folders) - failed} OK, {failed} FAILED"
+          + (f"; {len(extra)} twin or shadow line(s) naming them (the gate refuses a commit with one)" if extra else "")
+          + (". Then: python -B workshop/bench/benchGHM.py --map, and commit (the gate runs)." if folders and not failed and not extra else ""))
+    return 1 if failed or extra else 0
 
 
 def crosses(loadout: Path, folder: Path = CARDS, suggest: int = 0) -> int:
@@ -309,6 +325,10 @@ def selftest() -> int:
         bad += [f"new pieces found wrong: {sorted(got)}"] * (sorted(got) != ["cache.gap", "page.fold"])
         bad += [f"a good piece was faulted: {got.get('cache.gap')}"] * bool(got.get("cache.gap"))
         poor_said = " ".join(got.get("page.fold", []))
+        (poor / "page_fold.py").write_text("def kit():\n    pass\n", encoding="utf-8")
+        shadowed = shadows(top, [good, poor])
+        bad += [f"a shared name redefined was missed or a clean piece blamed: {shadowed}"] * (
+            len(shadowed) != 1 or "page_fold.py defines kit()" not in shadowed[0])
         bad += [f"a poor piece's faults were missed: {poor_said}"] * not_all(poor_said, "TODO", "--selftest failed", "card 003")
         tried = {frozenset(c["parents"]) for c in deck_cards if c["parents"]}
         bad += ["a bred pair was not counted as tried"] * (frozenset(("trim.lines", "cache.keep")) not in tried)
