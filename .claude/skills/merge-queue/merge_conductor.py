@@ -170,7 +170,21 @@ def selftest() -> int:
         open(f"{d}/a.py", "w").write("one\nkeep\n")
         g("commit", "-qam", "remove the feature line")
         scrub = g("rev-parse", "HEAD")
+        g("checkout", "-q", "main"); g("checkout", "-qb", "sneaky")
+        open(f"{d}/plus.txt", "w").write("++ sneaky text\n")
+        open(f"{d}/name-hidden-word.txt", "w").write("x\n")
+        g("add", "."); g("commit", "-qm", "plain message")
+        sneaky = g("rev-parse", "HEAD")
+        g("checkout", "-q", "lossy"); g("checkout", "-qb", "mergefix")
+        r = subprocess.run(GIT + ["merge", "-q", "good"], cwd=d, capture_output=True, text=True)
+        open(f"{d}/a.py", "w").write("one\nkeep\nresolved with merged-only words\n")
+        g("add", "."); g("commit", "-qm", "merge")
+        mfix = g("rev-parse", "HEAD")
+        seen = qs.added_text(f"{base}..{sneaky}", d)
         checks = {
+            "forbid: a '++ text' content line is caught": "sneaky text" in seen,
+            "forbid: text in a file name is caught": "hidden-word" in seen,
+            "forbid: text only a merge resolution adds is caught": "merged-only" in qs.added_text(f"{base}..{mfix}", d),
             "forbid: a commit that removes the text passes": "new feature" not in qs.added_text(f"{old}..{scrub}", d),
             "forbid: a commit that adds the text is caught": "new feature" in qs.added_text(f"{base}..{old}", d),
             "replay: a chain that removes the text passes": replay(old, [(1, scrub)], forbid="new feature",

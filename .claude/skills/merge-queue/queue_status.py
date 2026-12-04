@@ -101,7 +101,19 @@ def blockers(repo: str, pr: dict, base: str, not_after: str | None, forbid: str 
 def plus_lines(diff: str) -> str:
     """Only the lines a diff adds. 2026-12-04: #178 removed the retired address and was blocked for it, because
     the scan read the removed lines too."""
-    return "\n".join(l[1:] for l in diff.splitlines() if l.startswith("+") and not l.startswith("+++ "))
+    out, body = [], False
+    for l in diff.splitlines():
+        if l.startswith("diff --git ") or l.startswith("diff --cc "):
+            body = False                                # a file's header: ---/+++ lines here are names, not content
+        elif l.startswith("@@"):
+            body = True
+        elif body and l.startswith("+"):
+            out.append(l[1:])
+        elif body and l.startswith(" +") and l[:2] == " +":     # --cc: added by the merge's own resolution
+            out.append(l[2:])
+        elif body and l.startswith("++"):
+            out.append(l[2:])
+    return "\n".join(out)
 
 
 def added_text(rng: str, cwd: str | None = None) -> str:
@@ -109,7 +121,8 @@ def added_text(rng: str, cwd: str | None = None) -> str:
     def g(*args: str) -> str:
         return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8",
                               errors="replace", check=True).stdout
-    return g("log", rng, "--format=%ae %ce %B") + plus_lines(g("log", rng, "-p", "--format="))
+    return (g("log", rng, "--format=%ae %ce %B") + g("log", rng, "--format=", "--name-only")
+            + plus_lines(g("log", rng, "-p", "--cc", "--format=")))
 
 
 def conflicted(out: str) -> list[str]:
