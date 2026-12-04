@@ -241,7 +241,7 @@
    "x": 780,
    "y": -60,
    "width": 340,
-   "height": 1140
+   "height": 1320
   },
   {
    "id": "guards/bigwrite/bigwrite.cap",
@@ -316,11 +316,20 @@
    "height": 70
   },
   {
+   "id": "guards/mainpush/mainpush.githook",
+   "type": "text",
+   "text": "**mainpush.githook**\nmainpush.githook: refuse a push to main or master as a plain git pre-push hook, ",
+   "x": 800,
+   "y": 720,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "guards/mainpush/mainpush.refuse",
    "type": "text",
    "text": "**mainpush.refuse**\nInstall the main-push guard (mainpush_refuse.py): `git push` to main or master i",
    "x": 800,
-   "y": 720,
+   "y": 810,
    "width": 300,
    "height": 70
   },
@@ -329,7 +338,7 @@
    "type": "text",
    "text": "**rebuild.notice**\nMake sure the owner knows: they are shown every refusal before their next messag",
    "x": 800,
-   "y": 810,
+   "y": 900,
    "width": 300,
    "height": 70
   },
@@ -338,7 +347,16 @@
    "type": "text",
    "text": "**rules.base**\nInstall rule_guard.py: sessions cannot write a CLAUDE.md-type file; protected fi",
    "x": 800,
-   "y": 900,
+   "y": 990,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "guards/secrets/secrets.githook",
+   "type": "text",
+   "text": "**secrets.githook**\nsecrets.githook: refuse a commit whose staged lines hold a private key or a clou",
+   "x": 800,
+   "y": 1080,
    "width": 300,
    "height": 70
   },
@@ -347,7 +365,7 @@
    "type": "text",
    "text": "**secrets.write**\nInstall the secret-write guard (secrets_write.py): a file edit that would put a ",
    "x": 800,
-   "y": 990,
+   "y": 1170,
    "width": 300,
    "height": 70
   },
@@ -358,7 +376,7 @@
    "x": 1180,
    "y": -60,
    "width": 340,
-   "height": 16980
+   "height": 17070
   },
   {
    "id": "kits/find/coupling/coupling.git",
@@ -2026,11 +2044,20 @@
    "height": 70
   },
   {
+   "id": "kits/watch/watch/watch.state",
+   "type": "text",
+   "text": "**watch.state**\nwatch.state: a session in a repo that starts background gates gets one line of i",
+   "x": 1200,
+   "y": 16650,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/watch/watch/watch.swallowed",
    "type": "text",
    "text": "**watch.swallowed**\nAt session start, the hooks whose errors hookkit swallowed since the last start ",
    "x": 1200,
-   "y": 16650,
+   "y": 16740,
    "width": 300,
    "height": 70
   },
@@ -2039,7 +2066,7 @@
    "type": "text",
    "text": "**watch.timeline**\nCommit timeline on demand: a sparkline of commits per day, first and last commit",
    "x": 1200,
-   "y": 16740,
+   "y": 16830,
    "width": 300,
    "height": 70
   },
@@ -2048,7 +2075,7 @@
    "type": "text",
    "text": "**watch.todos**\nA new session is told which TODO, FIXME, XXX or HACK lines the last 10 commits a",
    "x": 1200,
-   "y": 16830,
+   "y": 16920,
    "width": 300,
    "height": 70
   }
