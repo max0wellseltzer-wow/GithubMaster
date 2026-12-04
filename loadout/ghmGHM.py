@@ -798,7 +798,7 @@ def main(argv: list | None = None) -> int:
         except (Exception, SystemExit) as error:
             print(json.dumps({"error": str(error)}))
             return 1
-    passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "preset": "presets/presetGHM.py"}
+    passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py"}
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
             own_tools()[2].fresh_path()                      # in the registry only, until a new terminal
