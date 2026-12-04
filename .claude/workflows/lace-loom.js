@@ -118,7 +118,15 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    difference that is not there, or only on a busy machine. Give the time as an input where the code allows it;
    where it does not, stamp the file just before the pair that reads it, keep an edge case far enough from its line
    that the whole run cannot carry it over, and compare text with the clock-read number masked (and count how often
-   the mask was needed). Found by the commit gate under load: "idle about 120 minutes" against "121".`
+   the mask was needed). Found by the commit gate under load: "idle about 120 minutes" against "121".
+10. Proven means proven on that system. A rule about paths, links, shells or processes is a rule about ONE system until
+   it has run on the others: \`link/..\` leaves the repo on Linux and stays in it on Windows; a Windows path has a
+   drive, backslashes and letters whose case does not count. So (a) accept only what every system reads the same way
+   (a path argument is plain names joined by /, never .., a drive or a backslash), (b) keep path logic in functions
+   of TEXT and test them with both systems' spellings on every machine, (c) where a fast layer is proven on some
+   systems only, the installer builds nothing elsewhere and wires the sure path, the selftest says in capitals what
+   it did NOT run there, and that not-built mode is itself tested on every machine. Found by the repo's Windows CI:
+   all three strands failed there while five rounds of attackers on Linux had passed over it.`
 
 const CENSUS = {
   type: 'object',

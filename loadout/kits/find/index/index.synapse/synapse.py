@@ -221,13 +221,27 @@ def read_only_head(command: str) -> str:
     return " ".join(words[:2]) if ok else ""
 
 
+_DRIVE = re.compile(r"[A-Za-z]:[\\/]|\\\\")            # C:\ or C:/ or \\server: a path written the Windows way
+_FOLD = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+
+
+def _slashed(path: str, bases: tuple) -> tuple:
+    """(path, cwd, root, windows) as text, with `/` between names when any of the three is written the Windows way.
+    A transcript names files the way its own system does, which need not be the system reading it."""
+    three = (path, str(bases[0]), str(bases[1]))
+    windows = any(_DRIVE.match(x) for x in three)
+    return (*(x.replace("\\", "/") if windows else x for x in three), windows)
+
+
 def relative(path: str, bases: tuple) -> str:
-    """bases = (cwd, root). Repo-relative (to root) only when the path is under the session's cwd and under the repo; else
-    the normalised absolute path, unchanged."""
-    path = posixpath.normpath(path)
-    cwd, root = (posixpath.normpath(str(b)) for b in bases)
-    under = lambda p, base: p == base or p.startswith(base.rstrip("/") + "/")  # noqa: E731
-    return posixpath.relpath(path, root) if under(path, cwd) and under(path, root) else path
+    """bases = (cwd, root). Repo-relative (to root, names joined by `/` on every system) only when the path is under
+    the session's cwd and under the repo; else the normalised path, unchanged. Windows paths are compared without
+    regard to the case of the letters A to Z (a transcript says c:\\ where git says C:/); the name kept is the path's own."""
+    path, cwd, root, windows = _slashed(path, bases)
+    path, cwd, root = (posixpath.normpath(x) for x in (path, cwd, root))
+    same = (lambda x: x.translate(_FOLD)) if windows else (lambda x: x)        # noqa: E731   length is kept: the cut below is exact
+    under = lambda p, base: same(p) == same(base) or same(p).startswith(same(base).rstrip("/") + "/")  # noqa: E731
+    return (path[len(root.rstrip("/")) + 1:] or ".") if under(path, cwd) and under(path, root) else path
 
 
 def prompt_of(event: dict):
@@ -264,7 +278,7 @@ def calls_of(event: dict, bases: tuple) -> list:
         name, inp, got = str(block.get("name", "")), block["input"], {}
         key, weight = (EDIT_TOOLS.get(name), 3) if name in EDIT_TOOLS else (READ_TOOLS.get(name), 1)
         path = inp.get(key) if key else None
-        if isinstance(path, str) and path and (name not in ("Grep", "Glob") or posixpath.splitext(path)[1]):
+        if isinstance(path, str) and path and (name not in ("Grep", "Glob") or posixpath.splitext(_slashed(path, bases)[0])[1]):
             got[relative(path, bases)] = weight
         if name == "Bash" and isinstance(inp.get("command"), str) and bash_head(inp["command"]):
             got["$ " + bash_head(inp["command"])] = 1
@@ -958,7 +972,29 @@ def selftest() -> int:
     got = t.ask(["alpha"], 1)
     bad += [f"score is {got}, wanted {want} for x.py"] * (len(got) != 1 or got[0][1] != "x.py" or abs(got[0][0] - want) > 1e-9)
     data = json.loads(store.read_text(encoding="utf-8"))
-    want = sum(math.log((data["n"] + 1) / (data["df"][w] + 1)) * data["w"][w]["billing.py"] for w in ("fix", "invoice", "total")) / math.sqrt(1 + data["tw"]["billing.py"])
+    try:
+        want = sum(math.log((data["n"] + 1) / (data["df"][w] + 1)) * data["w"][w]["billing.py"] for w in ("fix", "invoice", "total")) / math.sqrt(1 + data["tw"]["billing.py"])
+    except KeyError as err:                  # the store names its targets some other way: say what it holds, and go on
+        want = 0.0
+        bad.append(f"the store has no {err} where billing.py was edited; its targets: {sorted(data.get('tw', {}))[:6]}")
+    # a transcript names files the way ITS system does: every case below is text, so it is the same test on every system
+    win, r = r"C:\Users\Max\repo", relative
+    for path, bases, want_rel in (
+            (win + r"\src\billing.py", (win, win), "src/billing.py"), (r"c:\users\max\REPO\a.py", (win, win), "a.py"),
+            ("C:/Users/Max/repo/a.py", (win, win), "a.py"), (win + r"\src\..\a.py", (win, win), "a.py"), (win, (win, win), "."),
+            (win + "\\", (win, win), "."), (r"C:\Windows\system.ini", (win, win), "C:/Windows/system.ini"),
+            (win + r"2\a.py", (win, win), "C:/Users/Max/repo2/a.py"), (r"D:\Users\Max\repo\a.py", (win, win), "D:/Users/Max/repo/a.py"),
+            (r"src\a.py", (win, win), "src/a.py"), (win + r"\a.py", (win + r"\sub", win), "C:/Users/Max/repo/a.py"),
+            (win + r"\sub\a.py", (win + r"\sub", win), "sub/a.py"), (win + r"\A.py", ("C:/Users/Max/repo", "c:/users/max/repo"), "A.py"),
+            (r"\\server\share\repo\a.py", (r"\\server\share\repo",) * 2, "a.py"), (r"\\server\share\other\a.py", (r"\\server\share\repo",) * 2, "//server/share/other/a.py"),
+            (win + r"\a.py", ("/home/max/repo",) * 2, "C:/Users/Max/repo/a.py"),
+            ("/r/a.py", ("/r", "/r"), "a.py"), ("/R/a.py", ("/r", "/r"), "/R/a.py"), ("/r/a\\b.py", ("/r", "/r"), "a\\b.py"), ("/r", ("/r", "/r"), "."),
+            ("/r/x/../a.py", ("/r", "/r"), "a.py"), ("/r2/a.py", ("/r", "/r"), "/r2/a.py"), ("a.py", ("/r", "/r"), "a.py"), ("/a.py", ("/", "/"), "a.py")):
+        bad += [f"relative({path!r}, {bases}) is {r(path, bases)!r}, wanted {want_rel!r}"] * (r(path, bases) != want_rel)
+    grep = lambda path, cwd: calls_of(row("Grep", {"pattern": "x", "path": path}), (cwd, cwd))[0][1]      # noqa: E731
+    bad += ["a Grep in a Windows folder with a dot in an earlier name was read as a file"] * (grep(win + r"\v1.2\src", win) != {})
+    bad += ["a Grep in one Windows file was not read as that file"] * (grep(win + r"\src\a.py", win) != {"src/a.py": 1})
+    bad += ["a Grep in a folder was read as a file, or one file was not"] * (grep("/r/v1.2/src", "/r") != {} or grep("/r/src/a.py", "/r") != {"src/a.py": 1})
     bad += [f"--json score is {as_json[:1]}, wanted {round(want, 4)}"] * (not as_json or as_json[0].get("score") != round(want, 4))
     bad += ["the --json score case cannot tell 3, 4 and 5 places apart"] * (len({round(want, 3), round(want, 4), round(want, 5)}) != 3)
 

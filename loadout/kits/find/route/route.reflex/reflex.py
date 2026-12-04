@@ -16,7 +16,8 @@ this folder; the live run below is what settles it.)
      argv list, run without a shell in the repo root, 20 s timeout, output cut to 4,000 characters (head and tail
      kept). Only an allowlist of commands may run (an allowlist of SHAPES, not a sandbox; see "Limit" below): git
      status / git diff --stat / git log / git branch with safe flags (git branch takes no names), ls with flags and
-     paths inside the repo (as the system resolves them, links first), and python -B (exactly that flag) <a .py inside the repo>
+     paths inside the repo (plain names joined by `/`, never `..`, a drive or a backslash; and still inside as the
+     system resolves them, links first), and python -B (exactly that flag) <a .py inside the repo>
      with exactly one of --selftest, --help, list, catalog, frontier. Any other row is refused at load with one line
      on stderr (at most 5 such lines a prompt, each cut to 300 characters, then one line with the count of the rest)
      and the prompt goes to the model untouched. The table is read only when it is a regular file of at most 64 KB
@@ -122,9 +123,21 @@ LS_FLAGS = re.compile(r"-[1AaCFdhlrStp]+")
 PY_ARGS = {"--selftest", "--help", "list", "catalog", "frontier"}
 
 
+_PATH = re.compile(r"\.|{0}(?:/{0})*".format(r"[A-Za-z0-9._@+,=-]*[A-Za-z0-9_@+,=-]"))
+
+
 def inside(top: Path, name: str) -> bool:
-    """`name` stays in the checkout when the SYSTEM resolves it, links first: `link/..` reads as the repo root on paper
-    (os.path.normpath), but the system follows the link and lands outside (an attacker ran a script outside the repo so)."""
+    """`name` is a path this piece will hand to a command: written plainly AND still in the checkout when the system
+    resolves it, links first.
+    Plainly (_PATH, matched whole): `.` alone, or names joined by single `/`, each made of letters, digits and
+    . _ @ + , = - and not ending in a dot. So no `..` at all, no leading `/`, no backslash, drive or colon, no `~`.
+    What `..` means is not one thing: `link/..` is the repo root on paper and to Windows (which drops it before it
+    looks at the link), and the folder OUTSIDE the repo that the link points into to Linux and macOS (an attacker ran
+    a script outside the repo so; the Windows run of this selftest then showed the two systems disagree). A name no
+    system reads two ways needs no such knowledge.
+    Resolved: a plain name can still be a link that leads out."""
+    if not isinstance(name, str) or not _PATH.fullmatch(name):
+        return False
     try:
         (top / name).resolve().relative_to(top.resolve())
     except (ValueError, OSError, RuntimeError):
@@ -1032,6 +1045,12 @@ def checks() -> list:
             got = allowed(top, run)
             bad += [f"allowed({run!r}) said {got!r}, wanted a refusal with {words!r}"] * (not isinstance(got, str) or words not in got)
     bad += ["inside() is not a plain False for a path that leaves"] * (inside(top, "../x") is not False or inside(top, "big.py") is not True)
+    # a path is written plainly or refused: the same answer on every system, whatever it makes of `..`, `\\` or `C:`
+    plain = [".", "big.py", "docs", "tools/check.py", ".claude/hooks/x.py", "a.b/c-d/e_f@1+2,3=4", ".github"]
+    odd_names = ["", "..", "../x", "link/../big.py", "x/..", "a/./b", "a/.", "./big.py", "/etc", "docs/", "a//b", "a\\b", "..\\x", "C:/x", "C:x", "c:\\x",
+                 "big.py.", "...", "~", "~/x", "a b", "\u00e9.py", "big.py\n", "big.py:s", "a\x00b", "\\\\server\\share", 5, None]
+    bad += [f"inside() took a path that is not plainly written: {x!r}" for x in odd_names if inside(top, x) is not False]
+    bad += [f"inside() refused a plain path: {x!r}" for x in plain if inside(top, x) is not True]
 
     # ---- the phrase rule at its edges: one final mark, one final please, one comma before it
     for text, want in (("status, ,please", "status,"), ("status ,please", "status"), ("status,please", "status"), ("status, please", "status"),

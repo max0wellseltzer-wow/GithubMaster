@@ -10,7 +10,8 @@ Why: Max, 2026-12-04: "the neural lace is made at least partially out of lower l
 languages because we need close access". Measured that day: the Python reflex hook spends 49.8 ms on a prompt that
 matches nothing; a native program starts in about 1 ms (nerve.py has the runs).
 What it adds to a workspace: nerve.py, reflex.py (from route.reflex) and kits/hookkit.py in .claude/hooks/; the
-program .claude/hooks/lace-nerve, built here with rustc when rustc is on PATH (not shipped: a row in
+program .claude/hooks/lace-nerve, built here with rustc when rustc is on PATH and the system is Linux or macOS
+(on Windows the Python line runs alone: nerve.unproven says why; not shipped: a row in
 loadout/README.md; without it the Python line runs and nothing is lost but the milliseconds) and its table, both
 made new by every install (a program or a table that came with a clone is replaced, or removed when nothing can
 be built here: only what this machine built is run); one line in
@@ -41,7 +42,7 @@ def install(repo: Path):
     dest = repo / ".claude" / "hooks"
     if not repo.is_dir():
         raise SystemExit(f"REFUSED: {repo} is not a folder.")
-    places = [f".claude/hooks/{name}" for name in ("nerve.py", "reflex.py", "hookkit.py", nerve.PROGRAM, nerve.TAB, nerve.NEW)]
+    places = [f".claude/hooks/{name}" for name in ("nerve.py", "reflex.py", "hookkit.py", *nerve.PROGRAMS, nerve.TAB, nerve.NEW)]
     wired = settings_merge.ready(repo, *places, ".claude/reflexes.json", ".gitignore").get("hooks", {}).get("UserPromptSubmit", [])
     if (repo / ".gitignore").is_symlink():
         raise SystemExit(f"REFUSED: {repo / '.gitignore'} is a link, and the line that keeps the built program untracked is "
@@ -60,8 +61,8 @@ def install(repo: Path):
     built = nerve.build(dest)
     if built:
         nerve.compile_table(repo, dest)                     # made new: a table that came with a clone proves nothing
-    else:
-        for name in (nerve.PROGRAM, nerve.TAB):             # not built here: what a clone carried under these names is not run
+    for name in (*nerve.PROGRAMS, nerve.TAB):                # what a clone carried under a name the wired line could run (the
+        if not built or name not in (built.name, nerve.TAB):     # program's name on either system) or read is not kept
             (dest / name).unlink(missing_ok=True)
     settings_merge.unhook(repo, "/.claude/hooks/lace-nerve")     # an earlier spelling of the line: one hook, never two
     settings_merge.merge(repo, {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": nerve.LINE}]}]})
