@@ -58,6 +58,12 @@ until it actually does merge". This is what that day taught, in the order to do 
 7. A board Max can open: `--board <file>` writes the table as Markdown.
 8. CI: `.github/workflows/ci.yml` cancels a branch's superseded run, and runs macOS on master (or a PR labelled
    `macos`) only, so PRs do not queue behind the account's few macOS runners.
+9. A batch, proven before any merge: `merge_conductor.py OWNER/REPO <PRs in order> --final <PRs whose own session
+   or Max said final> --forbid <text> [--replaces OLD=NEW] [--map-check]`. Plan only: board, gate (MERGE / SPLIT /
+   WAIT), in-memory replay of the MERGE PRs in order (rescanned for --forbid), and line coverage for each PR to
+   close as replaced; it prints the merge and close commands, never runs them. A relayed quote of Max is not
+   "final". Close a replaced PR only on COVERED: on 2026-12-04, #146 was said to be covered and was 250 lines short.
+   `--selftest` proves the gate, replay and coverage on a scratch repo.
 
 ## When it goes wrong anyway
 
