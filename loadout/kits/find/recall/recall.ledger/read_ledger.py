@@ -163,6 +163,7 @@ if __name__ == "__main__":
         event = json.loads(sys.stdin.read() or "{}")
     except ValueError:
         sys.exit(0)
+    event = event if isinstance(event, dict) else {}
     if event.get("hook_event_name") == "SessionStart":
         said = ""
         if event.get("source") in ("compact", "clear", "resume"):

@@ -143,6 +143,7 @@ def main() -> int:
         event = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
         return 0
+    event = event if isinstance(event, dict) else {}
     command = str((event.get("tool_input") or {}).get("command") or "")
     if event.get("tool_name") != "Bash" or not command:
         return 0

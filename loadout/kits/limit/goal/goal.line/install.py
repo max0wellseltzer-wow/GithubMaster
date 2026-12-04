@@ -1,6 +1,7 @@
 """Give each session one goal, said once when it is set and again after a compaction, never on every prompt.
 
     python <GithubMaster>/loadout/kits/limit/goal/goal.line/install.py <repo>
+    python install.py --selftest
 
 Deep Work's time block, for a session: one task inside the wall. The owner starts a message with
 `goal: <one line> | done: <command>`; the hook says it back once, keeps it in the checkout's git folder, puts it
@@ -34,6 +35,40 @@ def install(repo: Path) -> None:
     })
 
 
+def selftest() -> int:
+    import json
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        repo = Path(t) / "r"
+        repo.mkdir()
+        install(repo)
+        hooks = repo / ".claude" / "hooks"
+        assert sorted(p.name for p in hooks.iterdir()) == ["goal_line.py"]
+        assert (hooks / "goal_line.py").read_bytes() == (HERE / "goal_line.py").read_bytes()
+        first = (repo / ".claude" / "settings.json").read_text(encoding="utf-8")
+        found = json.loads(first)["hooks"]
+        want = {"UserPromptSubmit": "", "SessionStart": "", "PreCompact": ""}
+        assert sorted(found) == sorted(want)
+        for event, matcher in want.items():
+            assert len(found[event]) == 1 and found[event][0].get("matcher", "") == matcher, event
+            assert "goal_line.py" in found[event][0]["hooks"][0]["command"], event
+        install(repo)
+        assert (repo / ".claude" / "settings.json").read_text(encoding="utf-8") == first   # twice is safe
+        assert sorted(p.name for p in hooks.iterdir()) == ["goal_line.py"]
+        ghost = Path(t) / "ghost"
+        try:
+            install(ghost)
+        except SystemExit as e:
+            assert str(e).startswith("REFUSED"), e
+        else:
+            raise AssertionError("a path that is no folder was not refused")
+        assert not ghost.exists() and list(Path(t).iterdir()) == [repo]
+    print("selftest ok")
+    return 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     install(Path(sys.argv[1]))
     print("goal.line installed")

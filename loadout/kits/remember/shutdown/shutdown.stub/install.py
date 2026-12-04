@@ -1,6 +1,7 @@
 """End every session with a ready-to-resume note, written by a hook, and show it to the next session once.
 
     python <GithubMaster>/loadout/kits/remember/shutdown/shutdown.stub/install.py <repo>
+    python install.py --selftest
 
 Deep Work's shutdown ritual, kept on by a hook instead of by anyone's memory. At SessionEnd (which /clear also
 fires) and before a compaction it writes a stub of facts: the goal, the commits made, the files left
@@ -34,6 +35,36 @@ def install(repo: Path) -> None:
     })
 
 
+def selftest() -> int:
+    import json
+    import tempfile
+    scripts = [(HERE, "shutdown_stub.py")]
+    names = sorted(n for _, n in scripts)
+    with tempfile.TemporaryDirectory() as t:
+        ghost = Path(t) / "ghost"
+        try:
+            install(ghost)
+            raise AssertionError("a path that is no folder was not refused")
+        except SystemExit as e:
+            assert str(e).startswith("REFUSED"), e
+        assert not ghost.exists() and not any(Path(t).iterdir()), "a refused install made something"
+        repo = Path(t) / "repo"
+        repo.mkdir()
+        for _ in range(2):                                   # the second run must change nothing
+            install(repo)
+            claude = repo / ".claude"
+            assert sorted(p.name for p in (claude / "hooks").iterdir()) == names, list((claude / "hooks").iterdir())
+            for src, n in scripts:
+                assert (claude / "hooks" / n).read_bytes() == (src / n).read_bytes(), n
+            hooks = json.loads((claude / "settings.json").read_text(encoding="utf-8"))["hooks"]
+            assert {k: len(v) for k, v in hooks.items()} == {"SessionEnd": 1, "PreCompact": 1, "SessionStart": 1}, hooks
+            assert all("shutdown_stub.py" in h["command"] for v in hooks.values() for g in v for h in g["hooks"]), hooks
+    print("selftest ok")
+    return 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     install(Path(sys.argv[1]))
     print("shutdown.stub installed")

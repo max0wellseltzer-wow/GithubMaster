@@ -201,7 +201,7 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
     try:
-        told = json.loads(sys.stdin.read() or "{}")
+        told = kit.event()
         answer = reply(told, Path(os.environ.get("CLAUDE_PROJECT_DIR") or told.get("cwd") or "."))
         if answer:
             print(json.dumps(answer))

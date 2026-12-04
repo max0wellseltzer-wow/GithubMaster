@@ -93,11 +93,15 @@ def selftest() -> int:
     return 1 if bad else 0
 
 
+def _dict(event):
+    return event if isinstance(event, dict) else {}
+
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
     try:
-        answer = reply(json.loads(sys.stdin.read() or "{}"))
+        answer = reply(_dict(json.loads(sys.stdin.read() or "{}")))
         if answer:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(json.dumps(answer))

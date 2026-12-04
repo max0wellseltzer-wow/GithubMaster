@@ -1,6 +1,7 @@
 """Install the duplicate guard (dupes_guard.py): no second copy of a file, folder, function or class the repo has.
 
     python <GithubMaster>/loadout/guards/dupes/dupes.graph/install.py <repo>
+    python install.py --selftest
 
 Needs graphify.base (or graphify.base+map) installed first: what exists is read from its graph. Creates
 config/twins-allowed.txt, empty, which sessions cannot edit: a deliberate twin is one line Max adds there.
@@ -27,7 +28,7 @@ LIST = "config/twins-allowed.txt"
 
 
 def install(repo: Path) -> None:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     mcp = repo / ".mcp.json"
     if not (mcp.is_file() and "graphify" in json.loads(mcp.read_text(encoding="utf-8")).get("mcpServers", {})):
         raise SystemExit("REFUSED: dupes.graph needs graphify.base installed first.")
@@ -44,6 +45,38 @@ def install(repo: Path) -> None:
     }, [f"Edit({LIST})", f"Write({LIST})", f"Edit({FILE})", f"Write({FILE})"])
 
 
+def selftest() -> int:
+    import json
+    import tempfile
+    want = ['config/allowed-new.txt', 'config/do-not-edit.txt', 'config/twins-allowed.txt', '.claude/hooks/dupes_guard.py', '.claude/settings.json', '.mcp.json']
+    with tempfile.TemporaryDirectory() as t:
+        repo = Path(t)
+        (repo / ".mcp.json").write_text(json.dumps({"mcpServers": {"graphify": {}}}), encoding="utf-8")
+        def tree() -> dict:
+            return {str(p.relative_to(repo)): p.read_bytes() for p in sorted(repo.rglob("*")) if p.is_file()}
+        before = set(tree())
+        install(repo)
+        made = tree()
+        assert sorted(set(made) - before) == sorted(set(want) - before), sorted(made)
+        assert (repo / ".claude" / "hooks" / 'dupes_guard.py').read_text(encoding="utf-8") == (HERE / 'dupes_guard.py').read_text(encoding="utf-8")
+        hooks = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+        assert 'dupes_guard.py' in json.dumps(hooks), hooks
+        install(repo)
+        assert tree() == made, "a second run changed something"
+        ghost = repo / "ghost-dir"
+        try:
+            install(ghost)
+        except SystemExit as stop:
+            assert str(stop.code).startswith("REFUSED"), stop.code
+        else:
+            raise AssertionError("a path that is no folder was not refused")
+        assert not ghost.exists() and tree() == made
+    print("selftest ok")
+    return 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     install(Path(sys.argv[1]))
     print("dupes.graph installed")

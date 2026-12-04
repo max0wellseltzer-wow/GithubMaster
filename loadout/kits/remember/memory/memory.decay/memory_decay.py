@@ -200,7 +200,9 @@ if __name__ == "__main__":
             print(f"{len(back)} notes put back.")
         sys.exit(0)
     try:
-        reply(json.loads(sys.stdin.read() or "{}"))
+        event = json.loads(sys.stdin.read() or "{}")
+        event = event if isinstance(event, dict) else {}
+        reply(event)
     except Exception:                                        # a count lost is nothing; the session goes on
         pass
     sys.exit(0)

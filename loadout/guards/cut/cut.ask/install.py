@@ -2,6 +2,7 @@
 the owner at Claude Code's permission prompt, with a warning in alarm emojis.
 
     python <GithubMaster>/loadout/guards/cut/cut.ask/install.py <repo>
+    python install.py --selftest
 
 Why: a session that reads a request too widely can make things worse while meaning well, by deleting most of a file
 to "simplify" it or by getting a failing test to pass with a skip, a deleted assert or a deleted test file. Max,
@@ -27,6 +28,37 @@ def install(repo: Path) -> None:
     settings_merge.kit(HERE, repo, "cut_ask.py", {"UserPromptSubmit": "", "PreToolUse": "Write|Edit|MultiEdit|Bash"})
 
 
+def selftest() -> int:
+    import json
+    import tempfile
+    want = ['.claude/hooks/cut_ask.py', '.claude/hooks/hookkit.py', '.claude/settings.json']
+    with tempfile.TemporaryDirectory() as t:
+        repo = Path(t)
+        def tree() -> dict:
+            return {str(p.relative_to(repo)): p.read_bytes() for p in sorted(repo.rglob("*")) if p.is_file()}
+        before = set(tree())
+        install(repo)
+        made = tree()
+        assert sorted(set(made) - before) == sorted(set(want) - before), sorted(made)
+        assert (repo / ".claude" / "hooks" / 'cut_ask.py').read_text(encoding="utf-8") == (HERE / 'cut_ask.py').read_text(encoding="utf-8")
+        hooks = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+        assert 'cut_ask.py' in json.dumps(hooks), hooks
+        install(repo)
+        assert tree() == made, "a second run changed something"
+        ghost = repo / "ghost-dir"
+        try:
+            install(ghost)
+        except SystemExit as stop:
+            assert str(stop.code).startswith("REFUSED"), stop.code
+        else:
+            raise AssertionError("a path that is no folder was not refused")
+        assert not ghost.exists() and tree() == made
+    print("selftest ok")
+    return 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     install(Path(sys.argv[1]))
     print("cut.ask installed")

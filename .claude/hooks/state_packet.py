@@ -307,7 +307,9 @@ if __name__ == "__main__":
         print(packet(Path(sys.argv[2] if len(sys.argv) > 2 else ".")))
         sys.exit(0)
     try:
-        answer = reply(json.loads(sys.stdin.read() or "{}"), as_brief=os.environ.get("GHM_PACKET") == "brief")
+        event = json.loads(sys.stdin.read() or "{}")
+        event = event if isinstance(event, dict) else {}
+        answer = reply(event, as_brief=os.environ.get("GHM_PACKET") == "brief")
         if answer:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(json.dumps(answer))

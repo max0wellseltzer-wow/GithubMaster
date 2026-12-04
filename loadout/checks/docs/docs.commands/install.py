@@ -1,6 +1,7 @@
 """Install the docs command check (docs_commands.py): a command written in a .md file is checked when the file is written.
 
     python <GithubMaster>/loadout/checks/docs/docs.commands/install.py <repo>
+    python install.py --selftest
 
 Copies docs_commands.py and kits/hookkit.py to .claude/hooks/ and adds it as a PostToolUse hook on Edit, Write and
 MultiEdit. `/plugin` lines must be a form Claude Code takes; `python x/y.py` and `sh x/y.sh` paths must exist. At
@@ -19,6 +20,33 @@ def install(repo: Path) -> None:
     settings_merge.kit(HERE, repo, "docs_commands.py", {"PostToolUse": "Edit|Write|MultiEdit"})
 
 
+def selftest() -> int:
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as t:
+        repo = Path(t)
+        install(repo)
+        hooks = repo / ".claude" / "hooks"
+        assert sorted(p.name for p in hooks.iterdir()) == ["docs_commands.py", "hookkit.py"]
+        assert (hooks / "docs_commands.py").read_text(encoding="utf-8") == (HERE / "docs_commands.py").read_text(encoding="utf-8")
+        settings = (repo / ".claude" / "settings.json").read_text(encoding="utf-8")
+        assert settings.count("hooks/docs_commands.py") == 1 and '"PostToolUse"' in settings, settings
+        install(repo)                                                    # again: the same, not doubled
+        assert (repo / ".claude" / "settings.json").read_text(encoding="utf-8") == settings
+        assert sorted(p.name for p in hooks.iterdir()) == ["docs_commands.py", "hookkit.py"]
+        try:
+            install(repo / "ghost")
+        except SystemExit as e:
+            assert str(e).startswith("REFUSED"), e
+        else:
+            raise AssertionError("a path that is no folder was not refused")
+        assert not (repo / "ghost").exists()
+    print("selftest ok")
+    return 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     install(Path(sys.argv[1]))
     print("docs.commands installed")

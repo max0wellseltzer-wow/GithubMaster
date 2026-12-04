@@ -173,7 +173,9 @@ if __name__ == "__main__":
         print(told_as(hits) if hits else "no earlier session asked that")
         sys.exit(0)
     try:
-        said = reply(json.loads(sys.stdin.read() or "{}"))
+        event = json.loads(sys.stdin.read() or "{}")
+        event = event if isinstance(event, dict) else {}
+        said = reply(event)
         if said:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(said)

@@ -1,6 +1,7 @@
 """Install the hook-file sweep (sweep_hookfiles.py): files hooks write under .claude/ stop showing in `git status`.
 
     python <GithubMaster>/loadout/checks/sweep/sweep.hookfiles/install.py <repo>
+    python install.py --selftest
 
 Copies sweep_hookfiles.py and kits/hookkit.py to .claude/hooks/ and adds it as a Stop and a SessionStart hook.
 Untracked hook files directly in .claude/ (error-atlas.jsonl, prompts.log, *-state.json, names in GHM_HOOKFILES)
@@ -20,6 +21,33 @@ def install(repo: Path) -> None:
     settings_merge.kit(HERE, repo, "sweep_hookfiles.py", {"Stop": "", "SessionStart": ""})
 
 
+def selftest() -> int:
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as t:
+        repo = Path(t)
+        install(repo)
+        hooks = repo / ".claude" / "hooks"
+        assert sorted(p.name for p in hooks.iterdir()) == ["hookkit.py", "sweep_hookfiles.py"]
+        assert (hooks / "sweep_hookfiles.py").read_text(encoding="utf-8") == (HERE / "sweep_hookfiles.py").read_text(encoding="utf-8")
+        settings = (repo / ".claude" / "settings.json").read_text(encoding="utf-8")
+        assert settings.count("hooks/sweep_hookfiles.py") == 2 and '"Stop"' in settings and '"SessionStart"' in settings, settings
+        install(repo)                                                    # again: the same, not doubled
+        assert (repo / ".claude" / "settings.json").read_text(encoding="utf-8") == settings
+        assert sorted(p.name for p in hooks.iterdir()) == ["hookkit.py", "sweep_hookfiles.py"]
+        try:
+            install(repo / "ghost")
+        except SystemExit as e:
+            assert str(e).startswith("REFUSED"), e
+        else:
+            raise AssertionError("a path that is no folder was not refused")
+        assert not (repo / "ghost").exists()
+    print("selftest ok")
+    return 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     install(Path(sys.argv[1]))
     print("sweep.hookfiles installed")

@@ -4,6 +4,7 @@ overridden by it. Three ask rules: every `git commit`, `git push` and `claude pl
 Max's yes, in every permission mode.
 
     python <GithubMaster>/loadout/kits/limit/deny/deny.base/install.py <repo>
+    python install.py --selftest
 
 Stacks on anything; merged with any deny and ask rules already there.
 """
@@ -36,6 +37,35 @@ def install(repo: Path) -> None:
     settings_merge.merge(Path(repo).resolve(), deny=DENY, ask=ASK)
 
 
+def selftest() -> int:
+    import json
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        repo = Path(t) / "r"
+        repo.mkdir()
+        install(repo)
+        assert [p.name for p in repo.iterdir()] == [".claude"] and [p.name for p in (repo / ".claude").iterdir()] == ["settings.json"]
+        first = (repo / ".claude" / "settings.json").read_text(encoding="utf-8")
+        perms = json.loads(first)["permissions"]
+        assert "Bash(git push --force*)" in perms["deny"] and "Read(**/*.pem)" in perms["deny"]
+        assert "Bash(git commit*)" in perms["ask"] and "Bash(claude plugin*)" in perms["ask"]
+        assert not set(perms["deny"]) & set(perms["ask"])
+        install(repo)
+        assert (repo / ".claude" / "settings.json").read_text(encoding="utf-8") == first   # twice is safe
+        ghost = Path(t) / "ghost"
+        try:
+            install(ghost)
+        except SystemExit as e:
+            assert str(e).startswith("REFUSED"), e
+        else:
+            raise AssertionError("a path that is no folder was not refused")
+        assert not ghost.exists() and sorted(p.name for p in Path(t).iterdir()) == ["r"]
+    print("selftest ok")
+    return 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     install(Path(sys.argv[1]))
     print("deny.base installed")

@@ -1,6 +1,7 @@
 """The state packet: where the work stands, written by code at every reply's end, given back after a /clear.
 
     python <GithubMaster>/loadout/kits/remember/packet/packet.state/install.py <repo>
+    python install.py --selftest
 
 Copies state_packet.py to .claude/hooks/ and adds it as a Stop hook (writes the packet into the git folder) and a
 SessionStart hook (gives it back after /clear or compaction, or at a fresh start while work is uncommitted). No model
@@ -30,6 +31,38 @@ def install(repo: Path) -> None:
     settings_merge.merge(repo, {"Stop": [{"hooks": hook}], "SessionStart": [{"hooks": hook}]})
 
 
+def selftest() -> int:
+    import json
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp)
+        install(repo)
+        hooks = repo / ".claude" / "hooks"
+        assert sorted(p.name for p in hooks.iterdir()) == ['hookkit.py', 'state_packet.py']
+        assert (hooks / 'state_packet.py').read_bytes() == (HERE / 'state_packet.py').read_bytes()
+        settings = (repo / ".claude" / "settings.json").read_text()
+        wired = json.loads(settings)["hooks"]
+        assert sorted(wired) == ['SessionStart', 'Stop'], sorted(wired)
+        for event, groups in wired.items():
+            cmds = [h["command"] for g in groups for h in g["hooks"]]
+            assert len([c for c in cmds if 'state_packet.py' in c]) == 1, (event, cmds)
+        install(repo)                                          # again: same files, same settings, no second hook
+        assert (repo / ".claude" / "settings.json").read_text() == settings
+        assert sorted(p.name for p in hooks.iterdir()) == ['hookkit.py', 'state_packet.py']
+        ghost = repo / "ghost"                                 # no folder: refused, nothing made
+        try:
+            install(ghost)
+        except SystemExit as e:
+            assert str(e).startswith("REFUSED"), e
+        else:
+            raise AssertionError("a path that is no folder was accepted")
+        assert not ghost.exists() and sorted(p.name for p in repo.iterdir()) == [".claude"]
+    print("selftest ok")
+    return 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     install(Path(sys.argv[1]))
     print("packet.state installed")

@@ -1,6 +1,7 @@
 """Give a repo a long-term memory: dated notes sorted by type, added and replaced, never edited.
 
     python <GithubMaster>/loadout/kits/remember/memory/memory.base/install.py <repo>
+    python install.py --selftest
 
 Copies memory.py to .claude/hooks/ (the command, the SessionStart print and the edit guard: see its
 docstring) and writes config/memory-types.txt, which sessions cannot edit.
@@ -45,6 +46,38 @@ def install(repo: Path) -> None:
     }, [f"Edit({FILE})", f"Write({FILE})"])
 
 
+
+def selftest() -> int:
+    import json
+    import runpy
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        repo = Path(t) / "repo"
+        repo.mkdir()
+        install(repo)
+        hooks = repo / ".claude" / "hooks"
+        assert sorted(p.name for p in hooks.iterdir()) == ['memory.py'], list(hooks.iterdir())
+        assert (hooks / "memory.py").read_bytes() == (HERE / "memory.py").read_bytes()
+        cfg = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        assert sorted(cfg["hooks"]) == ['PreToolUse', 'SessionStart'], cfg["hooks"]
+        assert all("memory.py" in json.dumps(cfg["hooks"][e]) for e in cfg["hooks"]), cfg["hooks"]
+        assert "decisions = memory/decisions" in (repo / "config" / "memory-types.txt").read_text(encoding="utf-8")
+        snap = {p: p.read_bytes() for p in repo.rglob("*") if p.is_file()}
+        install(repo)                                   # safe to run again: nothing changes
+        assert {p: p.read_bytes() for p in repo.rglob("*") if p.is_file()} == snap
+        ghost = repo / "ghost"
+        try:
+            install(ghost)
+        except SystemExit as stop:
+            assert str(stop).startswith("REFUSED"), stop
+        else:
+            raise AssertionError("a path that is no folder was not refused")
+        assert not ghost.exists()
+    print("selftest ok")
+    return 0
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     install(Path(sys.argv[1]))
     print("memory.base installed")

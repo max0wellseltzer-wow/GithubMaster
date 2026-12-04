@@ -1,6 +1,7 @@
 """Install the layout guard with the project layout (the folders starts/project/project.base lays out), and wire it.
 
     python <GithubMaster>/loadout/guards/layout/layout.project/install.py <repo>
+    python install.py --selftest
 
 There is one layout guard, ../guard.py. This piece holds no guard code: it copies that file to
 .claude/hooks/session_guard.py, and the guard picks the project layout because of where it sits.
@@ -36,6 +37,37 @@ def install(repo: Path) -> None:
         "Edit(config/do-not-edit.txt)", "Write(config/do-not-edit.txt)"])
 
 
+def selftest() -> int:
+    import json
+    import tempfile
+    want = ['.claude/hooks/session_guard.py', '.claude/settings.json']
+    with tempfile.TemporaryDirectory() as t:
+        repo = Path(t)
+        def tree() -> dict:
+            return {str(p.relative_to(repo)): p.read_bytes() for p in sorted(repo.rglob("*")) if p.is_file()}
+        before = set(tree())
+        install(repo)
+        made = tree()
+        assert sorted(set(made) - before) == sorted(set(want) - before), sorted(made)
+        assert (repo / ".claude" / "hooks" / 'session_guard.py').read_text(encoding="utf-8") == (HERE.parent / 'guard.py').read_text(encoding="utf-8")
+        hooks = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+        assert 'session_guard.py' in json.dumps(hooks), hooks
+        install(repo)
+        assert tree() == made, "a second run changed something"
+        ghost = repo / "ghost-dir"
+        try:
+            install(ghost)
+        except SystemExit as stop:
+            assert str(stop.code).startswith("REFUSED"), stop.code
+        else:
+            raise AssertionError("a path that is no folder was not refused")
+        assert not ghost.exists() and tree() == made
+    print("selftest ok")
+    return 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     install(Path(sys.argv[1]))
     print("layout.project installed")
