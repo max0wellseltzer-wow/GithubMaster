@@ -336,7 +336,7 @@ presets and 42 pieces are in.
 
 Decider, for each line: the cheapest sheet and model where (a) bare has at least three sessions, (b) the sheet is not
 void (TESTS voids b3d04fd9397b, a0e042b033ff and fd814c2aa64f), and (c) bare is right some of the time but not every
-time (headroom: an answer lost would show). A run is a session through the sheet's phases (`x22GHM.runs_of`). The
+time (headroom: an answer lost would show). A run is a session through the sheet's phases (`x22GHM.phase_runs`). The
 sessions to run: the preset side and the bare side (five each, less what usage.txt already has on that sheet), and five
 removal sessions per piece (`<preset>~<piece>`, less what is there). Cost = sessions x the median bare session on that
 sheet. That is an upper bound, since the preset side is usually cheaper.

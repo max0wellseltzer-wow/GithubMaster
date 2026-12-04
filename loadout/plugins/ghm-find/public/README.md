@@ -23,7 +23,7 @@ Needs Python 3.9 or newer (found as `python3`, `python` or `py -3`; the Windows 
 |---|---|---|
 | reads.once | after a tool, at start, before a compaction | A file read again, unchanged, in the same context: one line instead of the whole file |
 | reads.search | after a tool, at start, before a compaction | A Glob or Grep asked again, with the same answer, in the same context: one line instead of the list |
-| reads.outline | before a tool | A whole read of a big file (over 400 lines) is answered with its outline and line ranges; reads with an offset |
+| reads.outline | before a tool | A whole read of a big file (over 400 lines or 16,000 bytes) is answered with its outline and line ranges, or a |
 | recall.again | at each prompt | Asked before: a session whose first prompt an earlier session here already answered is handed that answer |
 | memory.errors | after a tool, after a failed tool | The error atlas: an error this repo's sessions already fixed comes back with what fixed it |
 | coupling.git | after a tool | Editing a file names the files that usually change with it in git history |

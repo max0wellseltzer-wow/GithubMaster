@@ -77,7 +77,9 @@ def how_many(count: int) -> str:
 def read_stack(name: str, inside: tuple = ()) -> list[tuple[str, list]]:
     """The pieces of a stack in order, each with its arguments. An included stack's pieces come first."""
     path = STACKS / (name + ".txt")
-    if not path.is_file() or name in inside:
+    if name in inside:
+        raise SystemExit(f"REFUSED: stack include cycle: {' -> '.join(inside + (name,))}. Nothing was applied.")
+    if not path.is_file():
         raise SystemExit(f"REFUSED: there is no stack named {name!r} in {STACKS}. The stacks: {', '.join(stacks_here())}.")
     out = []
     for words in (shlex.split(line, comments=True) for line in path.read_text(encoding="utf-8").splitlines()):
@@ -253,7 +255,7 @@ def main(argv: list | None = None, ask=None) -> int:
         if not a.owner:
             print("\n".join(guide()))
         return 0
-    repo = a.repo.resolve()
+    repo = a.repo.expanduser().resolve()
     recorded, had_extra, had_without = chosen(repo)
     given = {piece_named(words[0]): words[1:] for words in map(shlex.split, a.extra) if words}
     extra = {**had_extra, **{piece: arguments for piece, arguments in given.items() if arguments or piece not in had_extra}}
@@ -307,6 +309,7 @@ def selftest() -> int:
     """A plan writes nothing. A person's answers install what they chose and no more. The choices are recorded
     and the update repeats them. A later --with brings back a piece left out. A misspelt piece is refused
     with the name it is near. With nobody to answer and no stack named, nothing is applied."""
+    global STACKS
     import contextlib
     import io
     import tempfile
@@ -366,6 +369,32 @@ def selftest() -> int:
         except SystemExit as refusal:
             if "rtk.base" not in str(refusal):
                 problems.append("a misspelt piece was refused without the name it is near")
+        saved = {key: os.environ.get(key) for key in ("HOME", "USERPROFILE")}   # Windows reads ~ from USERPROFILE
+        saved_stacks, cycle = STACKS, Path(tmp) / "cycle"
+        os.environ["HOME"] = os.environ["USERPROFILE"] = str(Path(tmp) / "home")
+        (Path(tmp) / "home" / "tilde" / "repo").mkdir(parents=True)
+        cycle.mkdir()
+        (cycle / "a.txt").write_text("stack b\n", encoding="utf-8")
+        (cycle / "b.txt").write_text("stack a\n", encoding="utf-8")
+        try:
+            main(["~/tilde/repo", "lean", "--plan"])
+            if (Path.cwd() / "~").exists() or "tilde" not in said.getvalue():
+                problems.append("a ~ in the folder argument was not expanded to the home folder")
+        finally:
+            for key, value in saved.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+        STACKS = cycle
+        try:
+            read_stack("a")
+            problems.append("an include cycle was read")
+        except SystemExit as refusal:
+            if "a -> b -> a" not in str(refusal) or "no stack named" in str(refusal):
+                problems.append(f"an include cycle was refused with the wrong message: {refusal}")
+        finally:
+            STACKS = saved_stacks
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("APPLY " + ("FAILED" if problems else "OK"))

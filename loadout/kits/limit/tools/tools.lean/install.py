@@ -39,7 +39,9 @@ OFF = ["NotebookEdit", "CronCreate", "CronDelete", "CronList", "ScheduleWakeup",
 # were the only tools used) and newer than OFF. Not in lean-long's own line; an arm measures them first.
 MORE = ["ListConnectors", "ListPlugins", "ListSkills", "McpTaskCheck", "ReadNotifications", "SearchMcpRegistry",
         "SearchPlugins", "SearchSkills", "SendUserFile", "ShowOnboardingRolePicker", "SuggestConnectors",
-        "SuggestPluginInstall", "SuggestSkills"]
+        "SuggestPluginInstall", "SuggestSkills",
+        # from #32 (2026-11-25, bench --unused): MCP-resource browsing, loaded at start and never called
+        "ListMcpResourcesTool", "ReadMcpResourceTool", "ReadMcpResourceDirTool"]
 # --min (ticket 22): MORE and every tool but the four the long task ever called, and ToolSearch (denying it
 # backfires). An experiment: it takes Grep, Glob, Task and Skill too, which NEVER keeps for everyone else.
 MIN = MORE + ["Grep", "Glob", "Task", "Skill", "WebSearch", "WebFetch", "Monitor", "ListAgents", "SendMessage", "TaskStop"]

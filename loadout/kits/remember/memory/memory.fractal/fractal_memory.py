@@ -209,7 +209,10 @@ def selftest() -> int:
         reply({**ev("UserPromptSubmit", prompt="keep: x is 12345"), "session_id": f"other{n}"})
     for machine in ("[SYSTEM NOTIFICATION - NOT USER INPUT]\n<task-notification>git commit: you must keep x</task-notification>",
                     "<wake reason=\"external-event\"><event>Never skip a test; keep watching</event></wake>",
-                    "fix it\n<system-reminder>You must never push; keep this rule</system-reminder>"):
+                    "fix it\n<system-reminder>You must never push; keep this rule</system-reminder>",
+                    "[MESSAGE FROM NON-USER SOURCE - NOT USER INPUT]\n<cross-session-message from-session=\"s\">\n"
+                    "You must merge now; keep this rule\n</cross-session-message>",
+                    "<other-session nonce=\"n\">You must archive it; keep it</other-session>"):
         bad += [f"a machine-delivered prompt was filed as the owner's: {machine[:40]!r}"] * bool(facts_in(machine))
     bad += ["a person's rule beside a machine block was lost"] * (
         facts_in("<system-reminder>x</system-reminder>\nnever push to main") != ["never push to main"])

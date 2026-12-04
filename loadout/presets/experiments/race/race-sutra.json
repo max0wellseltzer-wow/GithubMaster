@@ -1,6 +1,6 @@
 {
   "name": "race-sutra",
-  "for": "Contest entry (2026-11-24), one question: Does sutra for what Claude writes for Claude pay on top of the tool cut and trim? Judged by the bench against bare and lean-long; not measured yet.",
+  "for": "Contest entry (2026-11-24), one question: Does sutra for what Claude writes for Claude pay on top of the tool cut and trim? Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.341 (0.300-0.452) over 3 runs, 3/3 right, -24% against bare. Not every run under every bare run. Not apart from lean-long.",
   "pieces": [
     "tools.lean",
     "trim.pointer",

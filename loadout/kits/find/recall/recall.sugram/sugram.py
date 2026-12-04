@@ -15,7 +15,7 @@ import re
 
 import focus
 
-ROW = re.compile(r"^\|\s*([^|]{1,60}?)\s*\|\s*([^|]{8,}?)\s*\|")
+ROW = re.compile(r"^\|\s*([^|]{1,60}?)\s*\|\s*([^|]{3,}?)\s*\|")
 COINED = re.compile(r"^\W*term:\s*(.{1,60}?)\s*=\s*(.{3,}?)\W*$")
 
 

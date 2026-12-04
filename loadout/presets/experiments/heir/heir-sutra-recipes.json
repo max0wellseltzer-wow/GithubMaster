@@ -1,6 +1,6 @@
 {
   "name": "heir-sutra-recipes",
-  "for": "Contest entry of the third set (2026-11-24), built after round 1 was read. It follows race-sutra (-35%) and race-recipes (-31%): the two cheap notation and memory levers on the tool cut. One run each stood behind those leads; not measured itself.",
+  "for": "Contest entry of the third set (2026-11-24), built after round 1 was read. It follows race-sutra (-35%) and race-recipes (-31%): the two cheap notation and memory levers on the tool cut. One run each stood behind those leads. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.429 (0.429-0.429) over 1 run, 1/1 right, -4% against bare. A lead only: 1 run.",
   "pieces": [
     "tools.lean",
     "trim.pointer",

@@ -33,7 +33,7 @@ def installed(record: Path = INSTALLED) -> set:
 
 def install(repo: Path, on: list, record: Path = INSTALLED) -> list[str]:
     """Writes the switches; returns the plugins named that this machine has not installed."""
-    if not on or any("@" not in name for name in on):
+    if not on or not all(all(name.partition("@")[::2]) for name in on):   # both halves of name@marketplace must be there
         raise SystemExit("REFUSED: name each plugin to switch on as --on <plugin@marketplace>.")
     settings_merge.plugins(Path(repo).resolve(), {name: True for name in on})
     return sorted(set(on) - installed(record))
@@ -44,7 +44,7 @@ def selftest() -> int:
     bad, repo = [], Path(tempfile.mkdtemp())
     record = repo / "installed.json"
     record.write_text(json.dumps({"plugins": {"a@m": [{}]}}), encoding="utf-8")
-    for wrong in ([], ["no-marketplace"]):
+    for wrong in ([], ["no-marketplace"], ["@m"], ["a@"]):
         try:
             install(repo, wrong, record)
             bad.append(f"{wrong or 'no plugin'} was accepted")

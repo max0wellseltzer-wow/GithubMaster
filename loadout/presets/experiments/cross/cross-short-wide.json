@@ -1,6 +1,6 @@
 {
   "name": "cross-short-wide",
-  "for": "Hybrid contest entry (2026-11-24), crossed from race-short x race-wide. It tests: lean-long for runs nobody pauses: a 5-minute cache and a 300,000 compaction window, so fewer compactions and cheaper writes. Built before its parents' round 1 was read; not measured yet.",
+  "for": "Hybrid contest entry (2026-11-24), crossed from race-short x race-wide. It tests: lean-long for runs nobody pauses: a 5-minute cache and a 300,000 compaction window, so fewer compactions and cheaper writes. Built before its parents' round 1 was read. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.302 (0.203-0.323) over 3 runs, 3/3 right, -32% against bare. Every run under every bare run. Not apart from lean-long.",
   "pieces": [
     "deny.base",
     "tools.lean",

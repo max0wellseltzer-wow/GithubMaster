@@ -1,6 +1,6 @@
 {
   "name": "cross-prefix-rtk",
-  "for": "Hybrid contest entry (2026-11-24), crossed from race-prefix x race-rtk. It tests: everything that shrinks the start, plus the program that shortens every command's output. Built before its parents' round 1 was read; not measured yet.",
+  "for": "Hybrid contest entry (2026-11-24), crossed from race-prefix x race-rtk. It tests: everything that shrinks the start, plus the program that shortens every command's output. Built before its parents' round 1 was read. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.485 (0.485-0.485) over 1 run, 1/1 right, +9% against bare. A lead only: 1 run.",
   "pieces": [
     "tools.lean",
     "plugins.lean",

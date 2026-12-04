@@ -3,8 +3,9 @@
     python <GithubMaster>/loadout/kits/remember/packet/packet.state/install.py <repo>
 
 Copies state_packet.py to .claude/hooks/ and adds it as a Stop hook (writes the packet into the git folder) and a
-SessionStart hook (gives it back after /clear or compaction, or at a fresh start while work is uncommitted). No model
-writes or reads a handoff. One git call set at each reply's end; under 2 KB into the context, only when it is given.
+SessionStart hook: it gives back the packet and the handoff note's resume sections after /clear, a compaction, or at
+a fresh start with a note under a week old (the note named in <git dir>/ghm-handoff-pointer.json first). No model
+writes the packet. One git call set at each reply's end; under 2 KB into the context, only when it is given.
 Needs a git repo; outside one it does nothing. Stacks on anything, compact.base included. Safe to run again.
 """
 

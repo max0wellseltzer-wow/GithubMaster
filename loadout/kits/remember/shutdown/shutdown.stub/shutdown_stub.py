@@ -47,8 +47,9 @@ KEEP = 10                   # stubs kept; older ones are deleted
 CAP = 1500                  # bytes printed at the next start
 FILES = 15                  # uncommitted files named; past this they are counted
 COMMITS = 10
-SAID_WORDS = re.compile(r"^\W*(result|files|open|next|not done|waiting on)\b", re.I)   # what +ask looks for
-OPEN_WORDS = re.compile(r"^\W*(open|next|not done|waiting on|left|todo|still to do)\b", re.I)
+OPEN_TERMS = r"open|next|not done|waiting on|left|todo|still to do"
+SAID_WORDS = re.compile(rf"^\W*(result|files|{OPEN_TERMS})\b", re.I)   # what +ask looks for: every open word, so "Left: x" counts as said
+OPEN_WORDS = re.compile(rf"^\W*({OPEN_TERMS})\b", re.I)
 
 
 def git(*args: str) -> list[str]:
@@ -167,10 +168,18 @@ def start(event: dict) -> int:
             return 0
     except OSError:
         pass
-    text = stubs[-1].read_text(encoding="utf-8", errors="replace")
-    print(text if len(text) <= CAP else text[:CAP] + f"\n(cut; the whole stub: {stubs[-1].as_posix()})")
+    print(clip(stubs[-1].read_text(encoding="utf-8", errors="replace"), stubs[-1].as_posix()))
     seen.write_text(stubs[-1].name, encoding="utf-8")
     return 0
+
+
+def clip(text: str, where: str) -> str:
+    """The stub for a start line: CAP is bytes, cut at the last whole line inside it, with a pointer to the file."""
+    if len(text.encode("utf-8")) <= CAP:
+        return text
+    head = text.encode("utf-8")[:CAP].decode("utf-8", "ignore")
+    head = head[:head.rfind("\n") + 1] or head
+    return head.rstrip("\n") + f"\n(cut; the whole stub: {where})"
 
 
 def ask(event: dict) -> int:
@@ -276,6 +285,11 @@ def selftest() -> int:
             ask({"session_id": "ask2", "transcript_path": str(bare)})
         if said_now.getvalue():
             problems.append("+ask sent back a session that left nothing uncommitted")
+    if not SAID_WORDS.match("Left: wire the bench") or not SAID_WORDS.match("OPEN: wire the bench"):
+        problems.append("a reply that names what is left is sent back again")
+    cut = clip("é line of a stub, long enough to pass the cap\n" * 80, "x")
+    if len(cut.encode("utf-8")) > CAP or not cut.endswith("(cut; the whole stub: x)") or "\n(cut" not in cut:
+        problems.append("a stub over CAP bytes was not cut at a whole line inside CAP bytes")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SHUTDOWN STUB " + ("FAILED" if problems else "OK"))

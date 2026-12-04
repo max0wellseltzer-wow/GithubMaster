@@ -50,7 +50,7 @@ HOME = GRAPH      # the graph of the checkout this file is in: a new git worktre
 # says "ask the graph before you build", which is the map's job. GHM_MAP_CAP=<bytes> overrides (under 10,000).
 import os  # noqa: E402
 CAP = int(os.environ.get("GHM_MAP_CAP") or 900)
-NAMES = 40        # functions and classes named per file. With the doubled CAP every telling name fits (10,645 B, 2026-11-19)
+NAMES = 12        # functions and classes named per file (40 with the doubled CAP, 2026-11-19; 12 was set for an 8,000 cap; not measured at 900)
 COMMON = 3        # a name defined in this many files is in none of their lines
 SKIP = ("archived/", "graphify-out/", "scratch/", "node_modules/")
 ASK = ("`graphify query \"<words>\" --budget 600`, `graphify explain <name>`, `graphify affected <name>` (what a "
