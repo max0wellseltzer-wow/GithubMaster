@@ -107,16 +107,19 @@ def needed(piece: str) -> list[str]:
     A program an installer needs (rtk, graphify) is not a piece: the installer says that itself when it runs."""
     script = G / piece / "install.py"
     text = script.read_text(encoding="utf-8") if script.is_file() else ""
-    last = {name.rsplit("/", 1)[-1] for name in installable()}
     found = re.findall(r"needs ([\w.+]+) installed first", text) + re.findall(r'needs=\("[^"]+",\s*"([\w.+]+)"\)', text)
+    if not found:                       # most installers need nothing: skip listing every piece
+        return []
+    last = {name.rsplit("/", 1)[-1] for name in installable()}
     return [need for need in found if need in last]
 
 
 def installable() -> list[str]:
     """Every piece an install.py installs, as its path under loadout/: `<kind>/<thing>/<thing>.<variant>`, with a
     group folder or none between (`kits/<group>/<thing>/...`). A piece's folder sits in the one named for its thing."""
-    return sorted(path.parent.relative_to(G).as_posix() for path in G.rglob("install.py")
-                  if path.parent.name.split(".")[0].split("+")[0] == path.parent.parent.name)
+    from settings_merge import piece_index  # one walk of loadout/ per process, shared with find_piece
+    return sorted(folder.relative_to(G).as_posix() for folders in piece_index(G).values() for folder in folders
+                  if folder.name.split(".")[0].split("+")[0] == folder.parent.name)
 
 
 def where(piece: str) -> str:

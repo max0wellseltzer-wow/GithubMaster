@@ -187,8 +187,39 @@ def find_piece(name: str, root: Path = LOADOUT) -> Path:
     A path (`kits/shrink/rtk/rtk.base`, as old stacks and workspaces record it) is read by its last part.
     A name with a `+option` falls back to the piece without it. Names are unique: two hits are an error."""
     name = name.replace("\\", "/").rstrip("/").split("/")[-1]
+    root = Path(root)
+    for fresh in (False, True):
+        try:
+            return _find_in(name, root, piece_index(root, fresh=fresh))
+        except LookupError:
+            if fresh:
+                raise
+    raise AssertionError("unreachable")
+
+
+_INDEX: dict[Path, dict[str, list[Path]]] = {}
+
+
+def piece_index(root: Path = LOADOUT, fresh: bool = False) -> dict[str, list[Path]]:
+    """Every folder under `root` that holds an install.py, by its folder name: one walk of the tree, kept for the
+    process. find_piece walked the whole tree once per name (610 walks, ~19 s of a 35 s doctor run); a miss or a
+    hit that has since gone walks again, so a piece made or moved while the process runs is still found."""
+    root = Path(root)
+    if fresh or root not in _INDEX:
+        index: dict[str, list[Path]] = {}
+        for folder, dirs, files in os.walk(root):
+            dirs[:] = [d for d in dirs if d != "__pycache__"]
+            if "install.py" in files:
+                index.setdefault(os.path.basename(folder), []).append(Path(folder))
+        _INDEX[root] = index
+    return _INDEX[root]
+
+
+def _find_in(name: str, root: Path, index: dict[str, list[Path]]) -> Path:
     for want in dict.fromkeys([name, name.split("+")[0]]):
-        hits = sorted(path.parent for path in root.rglob(f"{want}/install.py") if "__pycache__" not in path.parts)
+        hits = sorted(index.get(want, []))
+        if any(not (hit / "install.py").is_file() for hit in hits):
+            raise LookupError(f"{name}: the index is stale")
         if len(hits) == 1:
             return hits[0]
         if len(hits) > 1:
