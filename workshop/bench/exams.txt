@@ -1302,3 +1302,4 @@
 2026-12-04T07:41 | /home/user/GithubMaster/.claude/worktrees/bench | sonnet | 0/1 right | 0 no key | 0 no answer | 917,312 tokens | 594 s | $0.33 | stub-resume-exam.toml 785de2eef83a | arm bare
 2026-12-04T07:49 | /home/user/GithubMaster/.claude/worktrees/bench | sonnet | 1/1 right | 0 no key | 0 no answer | 3,611,027 tokens | 442 s | $0.99 | long-cloud-exam.toml e421333d6a2b | arm away
 2026-12-04T07:56 | /home/user/GithubMaster/.claude/worktrees/bench | sonnet | 0/1 right | 0 no key | 0 no answer | 855,603 tokens | 843 s | $0.31 | stub-resume-exam.toml 785de2eef83a | arm stub-only
+2026-12-04T08:07 | /home/user/GithubMaster/.claude/worktrees/bench | sonnet | 1/1 right | 0 no key | 0 no answer | 3,793,684 tokens | 874 s | $0.97 | long-cloud-exam.toml e421333d6a2b | arm review
