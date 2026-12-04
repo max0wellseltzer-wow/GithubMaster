@@ -4,6 +4,7 @@
     python loadout/plugins/pluginGHM.py check [plugin]    write nothing; exit 1 if build would change a file
     python loadout/plugins/pluginGHM.py export <plugin> <folder>   a standalone copy for the public directory
     python loadout/plugins/pluginGHM.py from-stack <stack> [--name <plugin>] [--plan]   a stack as a plugin
+    python loadout/plugins/pluginGHM.py smoke [plugin]   every hook run as a plugin runs it, against a sandbox repo
     python loadout/plugins/pluginGHM.py --selftest
 
 A plugin is `loadout/plugins/<plugin>/pieces.txt` (one piece per line, as a stack names it) plus its optional
@@ -28,6 +29,13 @@ it made itself.
 Because every plugin's root is this repo, Claude Code also loads what sits at the repo root in a plugin's default
 places (a server in .mcp.json, agents/, commands/, skills/ and the rest of AUTOLOADED) into every plugin, whatever
 its entry says. `build` and `check` refuse while any is there.
+
+`smoke` runs each built hook's own command the way Claude Code runs a plugin's: CLAUDE_PLUGIN_ROOT is this repo,
+CLAUDE_PROJECT_DIR a fresh sandbox repo, HOME a fresh folder, one plain event of its kind on stdin. A hook fails
+when it raises, exits other than 0 or 2, or writes a file under loadout/ or in this repo's git folder: a plugin's
+hook must keep to the session's repo. A selftest runs where the script lies, so it cannot see that; smoke can
+(on 2026-12-04 it caught shutdown_stub writing its stub into GithubMaster's git folder). Another git command run in
+this repo at the same time can be counted as a hook's write: run it again before believing one.
 """
 
 from __future__ import annotations
@@ -41,6 +49,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -541,6 +550,8 @@ def main(argv: list) -> int:
         rest = argv[2:]
         name = rest[rest.index("--name") + 1] if "--name" in rest[:-1] else None
         return from_stack(argv[1], name, plan="--plan" in rest)
+    if argv[:1] == ["smoke"]:
+        return smoke(argv[1] if len(argv) > 1 else None)
     if argv[:1] not in (["build"], ["check"]):
         print(__doc__)
         return 2
@@ -582,6 +593,90 @@ def selftest_roots() -> list:
     finally:
         shutil.rmtree(top, ignore_errors=True)
     bad += [f"this repo's root would load into every plugin: {root_loads(ROOT)}"] * bool(root_loads(ROOT))
+    return bad
+
+
+SMOKE_EVENTS = {
+    "SessionStart": {"source": "startup"}, "UserPromptSubmit": {"prompt": "how do I add a test to this repo"},
+    "PreToolUse": {"tool_name": "Bash", "tool_input": {"command": "ls -la"}},
+    "PostToolUse": {"tool_name": "Bash", "tool_input": {"command": "ls -la"},
+                    "tool_response": {"stdout": "a\nb", "stderr": "", "interrupted": False}},
+    "PostToolUseFailure": {"tool_name": "Bash", "tool_input": {"command": "false"}, "error": "Exit code 1"},
+    "Stop": {"stop_hook_active": False}, "PreCompact": {"trigger": "auto"}, "SessionEnd": {"reason": "exit"},
+    "SubagentStart": {"agent_type": "Explore"}, "PreModelSwitch": {"model": "haiku"}}
+
+
+def smoke_hooks(plugin: str, hooks: dict, say=print) -> list:
+    """Run one plugin's hooks as Claude Code runs them, against a sandbox repo. Returns what went wrong."""
+    def stamps(root: Path) -> dict:
+        return {p: p.stat().st_mtime for p in root.rglob("*") if p.is_file()} if root.is_dir() else {}
+
+    git_dir = Path(subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True,
+                                  text=True).stdout.strip() or ROOT / ".git")
+    top = Path(tempfile.mkdtemp(prefix=f"smoke-{plugin}-"))
+    repo, home, problems = top / "repo", top / "home", []
+    try:
+        home.mkdir()
+        repo.mkdir()
+        (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
+        for step in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "first"]):
+            subprocess.run(["git", "-c", "user.name=smoke", "-c", "user.email=smoke@example.invalid", *step], cwd=repo,
+                           capture_output=True)
+        transcript = repo / ".git" / "smoke.jsonl"
+        transcript.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": "hi"}}) + "\n",
+                              encoding="utf-8")
+        before, started = {**stamps(LOADOUT), **stamps(git_dir)}, time.time() - 1
+        env = {**os.environ, "CLAUDE_PLUGIN_ROOT": str(ROOT), "CLAUDE_PROJECT_DIR": str(repo), "HOME": str(home),
+               "USERPROFILE": str(home), "GHM_NATIVE": "0"}
+        for event, groups in hooks.items():
+            for group in groups:
+                for hook in group.get("hooks", []):
+                    ev = {"session_id": "smoke", "cwd": str(repo), "hook_event_name": event,
+                          "transcript_path": str(transcript), **SMOKE_EVENTS.get(event, {})}
+                    run = subprocess.run(["bash", "-c", hook["command"]], input=json.dumps(ev), cwd=repo, env=env,
+                                         capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                         timeout=hook.get("timeout", 120))
+                    name = re.findall(r"/([\w.-]+\.(?:py|sh))", hook["command"])
+                    what = f"{plugin} {event} {name[-1] if name else hook['command'][:60]}"
+                    if "Traceback" in run.stderr or run.returncode not in (0, 2):
+                        last = (run.stderr.strip().splitlines() or [""])[-1][:160]
+                        problems.append(f"{what}: exit {run.returncode} {last}")
+        after = {**stamps(LOADOUT), **stamps(git_dir)}
+        problems += [f"{plugin}: a hook wrote {p} in GithubMaster, not in the session's repo"
+                     for p in sorted(after) if p not in before or after[p] > max(before[p], started)][:10]
+    finally:
+        shutil.rmtree(top, ignore_errors=True)
+    say(f"  {'ok' if not problems else 'FAILED':7} {plugin}")
+    return problems
+
+
+def smoke(only: str | None = None, say=print) -> int:
+    problems = []
+    for plugin in plugins():
+        built = HERE / plugin / "hooks.json"
+        if only in (None, plugin) and built.is_file():
+            problems += smoke_hooks(plugin, json.loads(built.read_text(encoding="utf-8"))["hooks"], say)
+    for item in problems:
+        say("  " + item)
+    say(f"SMOKE FAILED ({len(problems)})" if problems else "SMOKE OK")
+    return 1 if problems else 0
+
+
+def selftest_smoke() -> list:
+    """smoke_hooks sees a hook that raises and one that writes into GithubMaster; a quiet hook passes."""
+    probe = HERE / ".smoke-probe"
+    quiet = {"Stop": [{"hooks": [{"type": "command", "command": f'"{sys.executable}" -c "pass"'}]}]}
+    got = smoke_hooks("t", quiet, say=lambda *_: None)
+    bad = [f"a quiet hook failed: {got}"] * bool(got)
+    loud = {"Stop": [{"hooks": [{"type": "command", "command": f'"{sys.executable}" -c "raise SystemExit(5)"'}]},
+                     {"hooks": [{"type": "command",
+                                 "command": f'"{sys.executable}" -c "open(r\'{probe}\', \'w\')"'}]}]}
+    try:
+        found = " | ".join(smoke_hooks("t", loud, say=lambda *_: None))
+    finally:
+        probe.unlink(missing_ok=True)
+    bad += [f"a hook exiting 5 was not caught: {found}"] * ("exit 5" not in found)
+    bad += [f"a write into loadout/ was not caught: {found}"] * (".smoke-probe in GithubMaster" not in found)
     return bad
 
 
@@ -673,7 +768,7 @@ def selftest() -> int:
     bad += ["a .claude/hooks path is run"] * (command.count(".claude/hooks/") != 1)
     none, why = take("kits/nothing/here")
     bad += ["a missing piece was kept"] * (none is not None or why != "no such piece")
-    bad += selftest_roots() + selftest_from_stack() + selftest_gone() + selftest_probe()
+    bad += selftest_roots() + selftest_from_stack() + selftest_gone() + selftest_probe() + selftest_smoke()
     deny, why = take("kits/limit/deny/deny.base")
     bad += [f"a piece with deny rules was kept: {why}"] * (deny is not None)
     bad += ["a piece in two plugins passed"] * (shared({"a": ["kits/x/y"], "b": ["kits/x/y --z"]}) == [])
