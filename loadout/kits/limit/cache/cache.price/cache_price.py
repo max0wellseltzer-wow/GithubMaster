@@ -49,6 +49,8 @@ def selftest() -> int:
     text = (reply(ev("/compact now")) or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
     bad += [f"no price said: {text!r}"] * ("$0.50" not in text or "80,000" not in text)
     bad += ["spoke on a plain prompt"] * (reply(ev("fix the bug")) is not None)
+    for act in ("/mcp", "/plugin", "/reload-plugins"):
+        bad += [f"no price on {act}"] * ("$0.50" not in (reply(ev(act)) or {}).get("hookSpecificOutput", {}).get("additionalContext", ""))
     bad += ["spoke on /compactor"] * (reply(ev("/compactor")) is not None)
     bad += ["spoke on a Stop event"] * (reply(ev("/compact", "Stop")) is not None)
     (top / ".claude" / "state" / "price.json").write_text('{"fault": "no price"}', encoding="utf-8")

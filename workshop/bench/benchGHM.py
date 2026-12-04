@@ -469,7 +469,10 @@ def meter(repo: Path, runs: int = 5) -> list[str]:
                     shutil.copyfile(repo / name, work / name)
             if (repo / ".claude/hooks").is_dir():
                 shutil.copytree(repo / ".claude/hooks", work / ".claude/hooks", dirs_exist_ok=True)
-            settings = json.loads((work / ".claude/settings.json").read_text(encoding="utf-8-sig"))
+            try:
+                settings = json.loads((work / ".claude/settings.json").read_text(encoding="utf-8-sig"))
+            except (OSError, ValueError) as error:
+                return [f"REFUSED: {repo.as_posix()} has no readable .claude/settings.json ({type(error).__name__}): no hooks to meter"]
             env = dict(os.environ, CLAUDE_PROJECT_DIR=work.as_posix())
             total = 0.0
             for event, tool in METERED:

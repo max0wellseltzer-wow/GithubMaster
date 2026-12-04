@@ -73,6 +73,20 @@ def selftest() -> int:
     for wanted in ("FAULT: generated.by is empty", "FAULT: source K2", "FAULT: no '**What would kill it",
                    "WARN: stale since 2026-02-01", "WARN: UNVERIFIED"):
         problems += [] if any(wanted in line for line in got_bad) else [f"bad note missed: {wanted}"]
+    def stale_note(value: str) -> Path:
+        note = folder / f"stale-{len(list(folder.iterdir()))}.md"
+        note.write_text(good.read_text(encoding="utf-8").replace("stale_after: 2027-01-01", f"stale_after: {value}"),
+                        encoding="utf-8")
+        return note
+
+    problems += [] if lint(stale_note("2026-11-28"), today) == [] else ["stale_after == today must not be stale"]
+    problems += [] if lint(stale_note("2026-11-27"), today) == ["WARN: stale since 2026-11-27"] else ["day before today must be stale"]
+    problems += [] if lint(stale_note("2026-11-29"), today) == [] else ["stale_after tomorrow must not be stale"]
+    try:
+        got = lint(stale_note("soon"), today)
+    except ValueError:
+        got = ["crashed"]
+    problems += [] if got == ["FAULT: stale_after is not a date: soon"] else [f"malformed stale_after: {got}"]
     print("\n".join(problems) or "selftest: ok")
     return 1 if problems else 0
 

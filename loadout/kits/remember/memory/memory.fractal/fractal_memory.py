@@ -222,6 +222,10 @@ def selftest() -> int:
     bad += ["open failed"] * ("retired by" not in open_one(top, now[1]["id"]))
     many = told("h", [f"- fact {n} " + "x" * 60 for n in range(40)], TURN_CAP)
     bad += ["a turn was over its cap"] * (len(many.encode()) > TURN_CAP + 60 or "more:" not in many)
+    fit = len(many.splitlines()) - 2
+    bad += [f"skipped count not exact: {fit} fit"] * (f"(+{40 - fit} more:" not in many or fit < 1)
+    bad += ["a no-match find returned hits"] * bool(find(top, ["zzzqqq"]))
+    bad += ["a multi-word find ignored the failing word"] * bool(find(top, ["doctorGHM", "zzzqqq"]) or find(top, ["correction", "zzzqqq"]))
     for n in range(SESSIONS + 2):
         reply({**ev("UserPromptSubmit", prompt="keep: x is 12345"), "session_id": f"other{n}"})
     for machine in ("[SYSTEM NOTIFICATION - NOT USER INPUT]\n<task-notification>git commit: you must keep x</task-notification>",

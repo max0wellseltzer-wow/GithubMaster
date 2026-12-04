@@ -35,6 +35,8 @@ RUNGS = 7         # 0, a question ... 6, the whole answer
 def install(repo: Path) -> Path:
     if not PAGE.is_file():
         raise SystemExit(f"REFUSED: {PAGE} is missing")
+    if not Path(repo).is_dir():                # a mistyped path, or `--help` taken for one, is not made
+        raise SystemExit(f"REFUSED: {repo} is not a folder. Nothing was written.")
     target = Path(repo).resolve() / ".claude" / "skills" / "learn" / "SKILL.md"
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(PAGE, target)
@@ -44,6 +46,13 @@ def install(repo: Path) -> Path:
 def selftest() -> int:
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
+    ghost = repo / "no-such-folder"
+    try:
+        install(ghost)
+        bad.append("a path that is no folder was not refused")
+    except SystemExit as refusal:
+        bad += ["the refusal does not say REFUSED"] * ("REFUSED" not in str(refusal))
+    bad += ["a refused path was made anyway"] * ghost.exists()
     install(repo)
     target = install(repo)                               # twice: one skill, the same bytes
     made = sorted(p.relative_to(repo).as_posix() for p in repo.rglob("*") if p.is_file())

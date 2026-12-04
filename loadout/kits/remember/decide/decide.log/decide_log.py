@@ -51,6 +51,19 @@ def selftest() -> int:
     bad += ["file wrong"] * (body[0] != "# Decisions" or len(body) != 9 or not body[-1].endswith("use thing 6"))
     said = reply(ev("SessionStart"))["hookSpecificOutput"]["additionalContext"].splitlines()
     bad += ["not last five"] * (len(said) != 6 or "thing 2" not in said[1] or "thing 6" not in said[-1])
+    size = len((top / FILE).read_text(encoding="utf-8"))
+    for bare in ("decide:", "decide:   ", "DECIDE:"):
+        bad += [f"bare {bare!r} wrote or spoke"] * (reply(ev("UserPromptSubmit", prompt=bare)) is not None)
+    bad += ["bare decide: changed the file"] * (len((top / FILE).read_text(encoding="utf-8")) != size)
+    got = reply(ev("UserPromptSubmit", prompt="DECIDE:   keep   spaces   tidy  "))
+    bad += ["uppercase DECIDE: not recorded"] * (got is None)
+    bad += ["whitespace not squeezed"] * (not (top / FILE).read_text(encoding="utf-8").endswith(" keep spaces tidy\n"))
+    for odd in ({"hook_event_name": "UserPromptSubmit", "cwd": str(top)}, {"hook_event_name": "UserPromptSubmit",
+                "cwd": str(top), "prompt": None}, {"cwd": str(top)}):
+        try:
+            reply(odd)
+        except Exception as exc:  # noqa: BLE001
+            bad += [f"malformed event crashed: {exc!r}"]
     return kit.report("DECIDE LOG", bad)
 
 

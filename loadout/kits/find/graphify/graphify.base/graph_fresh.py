@@ -259,6 +259,7 @@ if __name__ == "__main__":
         event = {"cwd": sys.argv[-1]} if "--rebuild" in sys.argv else {} if sys.stdin.isatty() else json.load(sys.stdin)
     except ValueError:
         event = {}
+    event = event if isinstance(event, dict) else {}
     try:
         turn(Path(sys.argv[-1])) if "--rebuild" in sys.argv else aim(event)
         said = rebuild() if "--rebuild" in sys.argv else keep()

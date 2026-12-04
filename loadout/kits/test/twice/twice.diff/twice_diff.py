@@ -71,6 +71,31 @@ def selftest() -> int:
     bad += ["steady command reported as different"] * bool(diff)
     codes, diff = compare(f'"{sys.executable}" -S -B -c "import random,sys; sys.exit(random.randint(0,1)*0)" && exit 3')
     bad += ["exit code not reported"] * (codes != [3, 3])
+    count = top / "count.txt"
+    seq = top / "seq.py"
+    seq.write_text(f"import pathlib\np = pathlib.Path({str(count)!r})\nn = int(p.read_text()) + 1 if p.exists() else 1\n"
+                   "p.write_text(str(n))\nprint('same')\nprint('line' + str(n))\n", encoding="utf-8")
+    codes, diff = compare(f'"{sys.executable}" -S -B "{seq}"')
+    bad += ["diff rows not exact (a header leaked or a row lost)"] * (diff != ["- run 1: line1", "+ run 2: line2"])
+    bad += ["a duration was not masked"] * (mask("took 1.5s and 20 ms in 3 min") != ["took <duration> and <duration> in <duration>"])
+    bad += ["a hex id was not masked"] * (mask("id 3f9a1c2b7d4e5a60 end") != ["id <hex> end"])
+    bad += ["an address was not masked"] * (mask("at 0x7f3a1c") != ["at <addr>"])
+    bad += ["a short word was masked as hex"] * (mask("deadbeef 123456789012") != ["deadbeef 123456789012"])
+    code, lines = once(f'"{sys.executable}" -S -B -c "import time; time.sleep(30)"', 0.5)
+    bad += ["a timeout was not read as exit -9"] * (code != -9 or "time limit" not in " ".join(lines))
+    code, lines = once(f'"{sys.executable}" -S -B -c "import sys; sys.exit(4)"', 30)
+    bad += ["a normal exit code lost"] * (code != 4)
+    old, out = sys.argv, __import__("io").StringIO()
+    try:
+        for argv in (["x", "--runs", "1", "--", "echo", "hi"], ["x", "--runs", "3"], ["x", "--runs", "3", "--"], ["x"]):
+            sys.argv = argv
+            with __import__("contextlib").redirect_stdout(out):
+                bad += [f"main did not refuse {argv[1:]}"] * (main() != 2)
+        sys.argv = ["x", "--runs", "2", "--", "echo", "hi"]
+        with __import__("contextlib").redirect_stdout(out):
+            bad += ["main refused a good call"] * (main() != 0)
+    finally:
+        sys.argv = old
     return kit.report("TWICE DIFF", bad)
 
 

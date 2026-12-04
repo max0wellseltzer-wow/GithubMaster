@@ -121,6 +121,40 @@ def selftest() -> int:
     bad += ["untested logic not reported"] * (not {6, 7, 8} <= lines)
     bad += ["flips not counted"] * (tried != 4)
     bad += ["a failing baseline was not refused"] * (not failing[2] or failing[1] != 0)
+    (top / "n.py").write_text("def h(a, b):\n    x = a <= b\n    y = a >= b\n    z = a > b\n    w = a < b\n"
+                              "    return x, y, z, w\n\n\ndef k(a, b):\n    return a and b\n\n\ndef m(a, b):\n    return a or b\n",
+                              encoding="utf-8")
+    nsrc = (top / "n.py").read_bytes()
+    got = [(op, line) for _, op, line in sites(nsrc)]
+    bad += ["<=, >=, >, < or and/or sites not all found once"] * (sorted(got) != sorted(
+        [("<=", 2), (">=", 3), (">", 4), ("<", 5), ("and", 10), ("or", 14)]))
+    (top / "tn.py").write_text("from n import h, k, m\nassert h(1, 2) == (True, False, False, True)\n"
+                               "assert h(2, 2) == (True, True, False, False)\nassert h(3, 2) == (False, True, True, False)\n"
+                               "assert k(1, 0) == 0 and k(1, 2) == 2\n", encoding="utf-8")
+    os.chdir(top)
+    try:
+        two = flip(top / "n.py", f'"{sys.executable}" -S -B tn.py')
+        syn = (top / "s.py")
+        syn.write_text("def f(:\n", encoding="utf-8")
+        try:
+            sites(syn.read_bytes())
+            bad += ["a syntax error was not raised"]
+        except SyntaxError:
+            pass
+        try:
+            flip(syn, f'"{sys.executable}" -c "pass"')
+            bad += ["flip accepted a file with a syntax error"]
+        except SyntaxError:
+            pass
+        slow = flip(top / "n.py", f'"{sys.executable}" -S -B -c "import time; time.sleep(30)"', 1)
+    finally:
+        os.chdir(old)
+    lines2 = {(item[0], item[1]) for item in two[0]}
+    bad += ["<=/>=/>/< flips survived the tests"] * bool({(2, "<="), (3, ">="), (4, ">"), (5, "<"), (10, "and")} & lines2)
+    bad += ["untested `or` did not survive"] * ((14, "or") not in lines2)
+    bad += ["n.py not restored"] * (((top / "n.py").read_bytes() != nsrc) or bool(two[2]))
+    bad += ["a hanging baseline was not refused"] * (not slow[2] or slow[1] != 0)
+    bad += ["syntax-error file was altered"] * ((top / "s.py").read_bytes() != b"def f(:\n")
     return kit.report("MUTATE FLIP", bad)
 
 

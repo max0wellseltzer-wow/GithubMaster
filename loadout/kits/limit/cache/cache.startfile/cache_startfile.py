@@ -92,6 +92,24 @@ def selftest() -> int:
     bad += ["missed a shell write"] * (reply(ev("Bash", "s2", command="echo x >> CLAUDE.md")) is None)
     bad += ["took a shell read for a write"] * (reply(ev("Bash", "s3", command="cat CLAUDE.md")) is not None)
     bad += ["spoke on a Stop event"] * (reply({"hook_event_name": "Stop", "cwd": str(top)}) is not None)
+    (top / ".claude" / "rules" / "sub").mkdir(parents=True)
+    (top / ".claude" / "rules" / "sub" / "r.md").write_text("r\n", encoding="utf-8")
+    (top / "CLAUDE.local.md").write_text("l\n", encoding="utf-8")
+    (top / ".claude" / "settings.json").write_text(json.dumps({"hooks": {
+        "SessionStart": [{"hooks": [{"type": "command", "command": "python3 .claude/hooks/start_one.py"}]}],
+        "Stop": [{"hooks": [{"type": "command", "command": "python3 .claude/hooks/stop_one.py"}]}]}}), encoding="utf-8")
+    bad += ["start_files missed a source"] * (set(start_files(top)) != {
+        "CLAUDE.md", "CLAUDE.local.md", ".claude/rules/sub/r.md", ".claude/hooks/start_one.py"})
+    for i, name in enumerate(("CLAUDE.local.md", ".claude/rules/sub/r.md", ".claude/hooks/start_one.py")):
+        got = (reply(ev("Edit", f"d{i}", file_path=str(top / name))) or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
+        bad += [f"no warning for {name}"] * (name not in got)
+    bad += ["warned for a non-SessionStart hook file"] * (reply(ev("Edit", "d9", file_path=str(top / ".claude/hooks/stop_one.py"))) is not None)
+    bare = kit.sandbox()
+    bad += ["price fallback wrong"] * (price(bare) != "; the price is not known here (no .claude/state/price.json)")
+    (bare / "CLAUDE.md").write_text("x\n", encoding="utf-8")
+    got = (reply({"hook_event_name": "PreToolUse", "cwd": str(bare), "session_id": "q", "tool_name": "Edit",
+                  "tool_input": {"file_path": str(bare / "CLAUDE.md")}}) or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
+    bad += [f"no fallback price in warning: {got!r}"] * ("the price is not known here" not in got)
     return kit.report("CACHE STARTFILE", bad)
 
 

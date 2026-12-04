@@ -64,6 +64,17 @@ def selftest() -> int:
     bad += ["pkg/b.py missing"] * ("pkg/b.py" not in text)
     empty = Path(__import__("tempfile").mkdtemp())
     bad += ["spoke in empty folder"] * (reply({"cwd": str(empty)}) is not None)
+    top = Path(__import__("tempfile").mkdtemp())
+    ages = [0, 300, 7200, 3 * 86400, 4 * 86400, 5 * 86400, 6 * 86400, 7 * 86400]
+    for i, age in enumerate(ages):
+        (top / f"f{i}.txt").write_text("x\n", encoding="utf-8")
+        os.utime(top / f"f{i}.txt", (time.time() - age,) * 2)
+    said = reply({"hook_event_name": "SessionStart", "cwd": str(top)})
+    lines = (said or {}).get("hookSpecificOutput", {}).get("additionalContext", "").splitlines()[1:]
+    bad += [f"not exactly {SHOWN} files shown: {len(lines)}"] * (len(lines) != SHOWN)
+    bad += ["not newest first"] * ([l.split()[-1] for l in lines] != [f"f{i}.txt" for i in range(SHOWN)])
+    bad += ["day age wrong"] * (not lines or "3d ago  f3.txt" not in "\n".join(lines) or "6d ago  f6.txt" in "\n".join(lines))
+    bad += ["oldest shown past the cap"] * any("f7.txt" in l for l in lines)
     return kit.report("RECENT FILES", bad)
 
 

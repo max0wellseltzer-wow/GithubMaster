@@ -45,6 +45,38 @@ def selftest() -> int:
             ("a fresh commit with nothing held is clean", clean_count == 0 and clean_text.endswith("clean")),
             ("a stash is held", stashed_count >= 1 and "stash" in stashed_text),
         ]
+        ran = lambda path: subprocess.run([sys.executable, "-B", __file__, str(path)], capture_output=True, text=True)
+        git("stash", "drop", "-q")
+        git("branch", "-M", "main")
+        clean_run = ran(repo)
+        checks.append(("a clean repo exits 0 and says clean", clean_run.returncode == 0 and clean_run.stdout.strip().endswith("clean")))
+        (repo / "a.txt").write_text("three", encoding="utf-8")
+        dirty_text, dirty_count = block(repo)
+        checks.append(("an uncommitted change is held", dirty_count == 1 and "uncommitted   a.txt" in dirty_text))
+        dirty_run = ran(repo)
+        checks.append(("a held repo exits 1", dirty_run.returncode == 1 and "1 held item(s)" in dirty_run.stdout))
+        git("checkout", "-q", "--", "a.txt")
+        git("checkout", "-q", "-b", "side")
+        (repo / "b.txt").write_text("b", encoding="utf-8")
+        git("add", "b.txt")
+        git("commit", "-qm", "side")
+        git("checkout", "-q", "main")
+        branch_text, branch_count = block(repo)
+        checks.append(("a branch with commits main lacks is held",
+                       branch_count == 1 and "branch        side has 1 commits that main lacks" in branch_text))
+        git("branch", "-D", "side")
+        wt = Path(tempfile.mkdtemp()) / "wt-out"
+        git("worktree", "add", "-q", str(wt), "-b", "wtb")
+        wt_text, wt_count = block(repo)
+        checks.append(("an extra worktree is held", wt_count == 1 and f"worktree      {wt.resolve()}" in wt_text))
+        git("worktree", "remove", "--force", str(wt))
+        git("branch", "-D", "wtb")
+        checks.append(("held items gone: clean again", block(repo)[1] == 0))
+        # a path that is not a repo has no held work to see: it reports clean, exit 0 (pinned, see mergeGHM.held)
+        with tempfile.TemporaryDirectory() as plain:
+            plain_text, plain_count = block(Path(plain))
+            checks.append(("a non-repo path reports clean", plain_count == 0 and plain_text.endswith("clean")))
+            checks.append(("a non-repo path exits 0", ran(plain).returncode == 0))
         bad = [name for name, ok in checks if not ok]
         print("selftest:", "PASS" if not bad else "FAIL " + ", ".join(bad))
         return 1 if bad else 0

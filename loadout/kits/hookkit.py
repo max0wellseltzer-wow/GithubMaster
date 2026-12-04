@@ -86,7 +86,7 @@ def git(top, *args: str, given: dict | None = None) -> str:
     adds variables on purpose (a selftest's dated commit: {"GIT_AUTHOR_DATE": ...})."""
     env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, **(given or {})}
     try:
-        return subprocess.run(["git", *args], cwd=str(top), capture_output=True, text=True, encoding="utf-8",
+        return subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=str(top), capture_output=True, text=True, encoding="utf-8",
                               errors="replace", timeout=60, env=env).stdout
     except (OSError, subprocess.SubprocessError):
         return ""
@@ -147,7 +147,17 @@ def load(top, name: str, default=None):
 def save(top, name: str, value) -> None:
     path = home(top) / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=1), encoding="utf-8")
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(value, indent=1))
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def context(name: str, text: str) -> dict:
@@ -377,6 +387,10 @@ def selftest() -> int:
     os.environ["GIT_INDEX_FILE"] = str(top / "elsewhere")
     bad += ["a hook's GIT_INDEX_FILE reached the sandbox"] * ("README.md" not in git(top, "ls-files"))
     del os.environ["GIT_INDEX_FILE"]
+    (top / "\u00e9.py").write_text("x = 1\n", encoding="utf-8")
+    git(top, "add", "\u00e9.py")
+    bad += ["a non-ASCII path was quoted"] * ("\u00e9.py" not in git(top, "ls-files").splitlines())
+    bad += ["save left a temp file"] * any(p.name.endswith(".tmp") for p in home(top).iterdir())
     bad += ["command not read"] * (command({"tool_input": {"command": "ls"}}) != "ls")
     swallowed({"cwd": str(top), "hook_event_name": "Stop"}, ValueError("boom"))
     logged = (home(top) / ERRORS).read_text(encoding="utf-8") if (home(top) / ERRORS).is_file() else ""
