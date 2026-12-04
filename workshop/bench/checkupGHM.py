@@ -29,13 +29,9 @@ G = GM / "loadout"
 sys.path.insert(0, str(G))
 import applyGHM  # noqa: E402
 KINDS = ("starts", "guards", "checks", "kits")
-def fixture(path: Path) -> bool:
-    """A file an eval case hands to the skill it tests (`evals/<case>/files/...`): a made-up project, not GithubMaster's code."""
-    return "evals" in path.parts and "files" in path.parts[path.parts.index("evals"):]
-
-
 CODE = [p for root in (G, GM / "workshop" / "bench", GM / "workshop" / "vaults") for p in sorted(root.rglob("*.py"))
-        if "skeleton" not in p.parts and not fixture(p)]
+        if "skeleton" not in p.parts
+        and not ("evals" in p.parts and "files" in p.parts)]   # a skill eval's sample project (evals/<case>/files/): not GHM code
 def piece_dirs(kind: str) -> list[Path]:
     """A kind's piece folders: `<kind>/<thing>/<piece>`, or one group folder deeper (`kits/<group>/<thing>/<piece>`):
     a folder holding folders named for it (`deny/deny.base`) is a thing folder, and its pieces are those."""

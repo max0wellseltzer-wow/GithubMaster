@@ -12,7 +12,7 @@ Why it lives here and not in the environment's settings: until 2026-11-28 the wh
 Presets moved to loadout/presets/use/, the script still looked for presets/lean-talk.json, found nothing, and every
 cloud session ran lean-long without a word. A step here changes with the code it calls, and is tested with it.
 
-Steps, in order. Each one is told `ok` or `FAILED`; no step stops the next, and the script always exits 0, because a
+Steps, in order. Each one is told `ok` or `FAILED` (a step the setup is stopped in is told by the receipt alone); no step stops the next, and the script always exits 0, because a
 failing setup script stops the session from starting at all.
   1. tools: graphify with its MCP extra (uv), rtk (cargo, only if missing)
   2. the caveman plugins' files, switched off at user level (a preset that wants one switches it on in its repos):
@@ -24,8 +24,8 @@ failing setup script stops the session from starting at all.
      loudly, and lean-long is applied instead. No folder is ever guessed: presetGHM finds a preset by its name
   5. the preset applied --local to GithubMaster, and to <folder> (a multi-repo session starts there, and loads
      hooks only from there)
-  6. graphify's MCP server registered for <folder> and for GithubMaster itself (a one-repo session starts inside
-     the repo: on 2026-11-28 the server was registered only for <folder>, and the session had none)
+  6. graphify's MCP server registered for GithubMaster itself (a one-repo session starts inside the repo: on
+     2026-11-28 the server was registered only for <folder>, and the session had none)
   7. the cloud host's own tools no coding session calls (tools.connectors' CLOUD_UNUSED: other sessions, scheduled
      tasks, webhooks, the user's computers, Claude Docs) denied in settings.local.json of <folder> and of
      GithubMaster. The piece was written on 2026-11-28 and installed nowhere: on 2026-12-04 a session still started
@@ -33,7 +33,10 @@ failing setup script stops the session from starting at all.
      rule takes a tool's definition out of every request; never written to a tracked file
   8. the doctor's untwin(): a hook settings.local.json runs that settings.json already runs is taken out. The
      setup can run older code than the session; the doctor does the same again at every session start
-  9. a receipt (.git/cloudGHM.json): the preset applied and every step that FAILED. doctorGHM --start reads it in
+  9. graphify's MCP servers registered for <folder>, then each missing graph built, each within a time cap. Last:
+     only this step grows with the repos, and a setup stopped at its time limit loses the step it is in and all after
+ 10. a receipt (.git/cloudGHM.json): the preset applied, every step that FAILED, and, written before each step,
+     the step a cut would land in. doctorGHM --start reads it in
      every cloud session: a missing receipt (the setup never ran this file), a preset other than preset.txt's, or
      a failed step is told to the owner at the start, not left in a setup log nobody reads
 
@@ -119,12 +122,14 @@ def steps(folder: Path) -> list[tuple[str, object]]:
             (f"preset {preset} --local in {ghm.name}", [py, "-B", preset_py, "apply", preset, str(ghm), "--local"])]
     if folder.resolve() != ghm.resolve():
         out.append((f"preset {preset} --local in {folder}", [py, "-B", preset_py, "apply", preset, str(folder), "--local"]))
-    out += [(f"graphify MCP for {folder} (builds missing graphs)", [py, "-B", graph_cloud, str(folder), "--build"])]
     if folder.resolve() != ghm.resolve():
         out.append((f"graphify MCP for {ghm.name}", [py, "-B", graph_cloud, str(ghm)]))
     out += [(f"cloud host's unused tools denied in {where.name or where}", lambda where=where: cloud_cut(where))
             for where in dict.fromkeys((folder.resolve(), ghm.resolve()))]
     out.append(("twin hooks out of settings.local.json", lambda: untwin(ghm)))
+    # Last, because it is the only step whose time grows with the repos: on 2026-12-03 brain's graph (25,000 files)
+    # outlasted the setup's time limit, and the steps then after it (GithubMaster's server, the twins, the receipt) never ran.
+    out.append((f"graphify MCP for {folder} (builds missing graphs)", [py, "-B", graph_cloud, str(folder), "--build"]))
     return out
 
 
@@ -154,33 +159,46 @@ def untwin(repo: Path) -> list[str]:
     return doctorGHM.untwin(repo)
 
 
-def receipt(repo: Path, preset: str, told: str, failed: list[str], now: float, why: dict | None = None) -> Path:
+def receipt(repo: Path, preset: str, told: str, failed: list[str], now: float, why: dict | None = None, cut: str = "") -> Path:
     """Write what this setup did into the repo's git folder (never in git, shared by its worktrees). The doctor's
     cloud_fault() reads it at every session start: no receipt, a preset other than preset.txt's, or a failed step
     is told to the owner. Before this, a setup that skipped or fell back said so only in a log nobody reads.
     `why` keeps each failed step's last error line: until 2026-12-03 only the name was kept, and a failure that
-    did not come back when re-run by hand could not be traced."""
+    did not come back when re-run by hand could not be traced.
+    `cut` is the step about to run: run() writes it before each step, so a setup stopped from outside (its time
+    limit) leaves a receipt naming where. Until 2026-12-04 it left none, and the doctor said the setup never ran."""
     import json
     folder = repo / ".git"
     folder = folder if folder.is_dir() else repo
     path = folder / RECEIPT
-    path.write_text(json.dumps({"preset": preset, "told": told, "failed": failed, "why": why or {}, "at": now}, indent=1) + "\n", encoding="utf-8")
+    path.write_text(json.dumps({"preset": preset, "told": told, "failed": failed, "why": why or {}, "at": now}
+                               | ({"cut": cut} if cut else {}), indent=1) + "\n", encoding="utf-8")
     return path
 
 
-def run(folder: Path, dry: bool = False) -> int:
+def run(folder: Path, dry: bool = False, todo: list | None = None, root: Path = ROOT) -> int:
+    """`todo` and `root` are the selftest's: its own steps, and the folder that gets the receipt."""
     import time
     os.environ["PATH"] = os.pathsep.join(["/root/.local/bin", "/root/.cargo/bin", os.environ.get("PATH", "")])
-    preset, told = preset_of(ROOT)
+    if not dry:
+        try:                                           # before anything can crash: a receipt that says it began
+            receipt(root, "", "", [], time.time(), cut="its own start (reading the preset and the steps)")
+        except OSError:
+            pass
+    preset, told = preset_of(root)
     failed: list[str] = []
     why: dict[str, str] = {}
-    for what, do in steps(folder):
+    for what, do in steps(folder) if todo is None else todo:
         if do is None:
             print(what, flush=True)
             continue
         if dry:
             print(f"would       {what}: {' '.join(do) if isinstance(do, list) else 'python'}")
             continue
+        try:
+            receipt(root, preset, told, failed, time.time(), why, cut=what)
+        except OSError:
+            pass                                       # told once, by the last receipt below
         try:
             if isinstance(do, list):
                 done = subprocess.run(do, capture_output=True, text=True)
@@ -195,7 +213,7 @@ def run(folder: Path, dry: bool = False) -> int:
         why.update({what: said[0][:200]} if not ok and said else {})
     if not dry:
         try:
-            receipt(ROOT, preset, told, failed, time.time(), why)
+            receipt(root, preset, told, failed, time.time(), why)
         except OSError as error:
             print(f"FAILED      the receipt for the doctor: {error}", flush=True)
     return 0
@@ -225,7 +243,6 @@ def selftest() -> int:
         listed = [what for what, _ in steps(Path(tmp))]
         bad += ["the preset is not applied to the folder and to GithubMaster"] * (sum(w.startswith("preset ") and "--local" in w for w in listed) != 2)
         bad += ["graphify is not registered for GithubMaster itself"] * (not any(w == f"graphify MCP for {ROOT.name}" for w in listed))
-        bad += ["the twins are not taken out last"] * (listed[-1] != "twin hooks out of settings.local.json")
         cuts = [i for i, w in enumerate(listed) if w.startswith("cloud host's unused tools denied")]
         presets = [i for i, w in enumerate(listed) if w.startswith("preset ") and "--local" in w]
         bad += ["the cloud tools are not cut in the folder and in GithubMaster, after the preset"] * (len(cuts) != 2 or min(cuts) < max(presets))
@@ -248,6 +265,8 @@ def selftest() -> int:
             except ValueError:
                 bad += [f"the refusal changed the file: {planted}"] * (local.read_text(encoding="utf-8") != planted)
         local.unlink()
+        bad += ["the graphs are not built last: a long build cut by the setup's time limit takes every later step with it"
+                ] * ("builds missing graphs" not in listed[-1] or sum("builds missing graphs" in w for w in listed) != 1)
         cmds = [do for _, do in steps(Path(tmp)) if isinstance(do, list)]
         own = [i for i, c in enumerate(cmds) if c[:3] == ["claude", "plugin", "install"] and c[3] == "caveman@githubmaster"]
         added = [c for c in cmds if c[:4] == ["claude", "plugin", "marketplace", "add"] and Path(c[4]) == ROOT]
@@ -256,9 +275,23 @@ def selftest() -> int:
         ran = [arg for _, do in steps(Path(tmp)) if isinstance(do, list) for arg in do if arg.endswith(".py")]
         bad += [f"a step runs a file that is not there: {arg}" for arg in ran if not Path(arg).is_file()]
         bad += ["no step runs a GithubMaster file (the check above checked nothing)"] * (not ran)
+        # git keeps a hook's run bit; a hook committed without it is ignored by every Linux and Mac clone that
+        # did not run this setup (pre-push was, 2026-12-04: the push guard said nothing). No git, no case.
+        try:
+            kept = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-s", ".githooks"], capture_output=True, text=True).stdout
+        except OSError:
+            kept = ""
+        bad += [f"a git hook is kept in git without its run bit, so a plain clone ignores it: {line.split()[-1]}"
+                for line in kept.splitlines() if line.split() and line.split()[0] != "100755"]
         written = json.loads(receipt(repo, "lean-long", "preset      lean-long", ["x"], 5.0, {"x": "boom"}).read_text(encoding="utf-8"))
         bad += ["the receipt does not hold the preset and the failed steps"] * (written.get("preset") != "lean-long" or written.get("failed") != ["x"]
                 or written.get("why") != {"x": "boom"})
+        bad += ["a finished setup's receipt names a cut step"] * ("cut" in written)
+        seen: list = []                                    # run(): the receipt names the step being run, before it runs
+        todo = [("one", lambda: seen.append(json.loads((repo / ".git" / RECEIPT).read_text(encoding="utf-8")).get("cut"))), ("two", ["git", "--version"])]
+        run(repo, todo=todo, root=repo)
+        bad += ["while a step runs, the receipt does not name it as the one a cut would land in"] * (seen != ["one"])
+        bad += ["a setup that ran to its end still names a cut step"] * ("cut" in json.loads((repo / ".git" / RECEIPT).read_text(encoding="utf-8")))
     for line in bad:
         print("  " + line, file=sys.stderr)
     print("CLOUD SETUP " + ("FAILED" if bad else "OK"))
