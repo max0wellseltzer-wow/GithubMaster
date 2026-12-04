@@ -549,12 +549,26 @@ def selftests() -> list[tuple[str, bool]]:
     return in_scratch(selftests_in)
 
 
+def via_link(scratch: str) -> str:
+    """On POSIX, hand out the scratch folder through a symlink, the way macOS hands out /var/... as /private/var/...:
+    a piece that compares a resolved path with an unresolved one then fails here on Linux too, not only on the macOS
+    runner (coronerGHM did, 2026-12-04). Where a link cannot be made (Windows without the right), the plain folder."""
+    real, link = os.path.join(scratch, "real"), os.path.join(scratch, "via")
+    try:
+        os.mkdir(real)
+        os.symlink(real, link, target_is_directory=True)
+        return link
+    except (OSError, NotImplementedError):
+        return scratch
+
+
 def in_scratch(work):
     """work() with TMPDIR (and tempfile's own default) aimed at one folder, removed after. Selftests and the bench's
     throwaway repos are made with tempfile and most are never deleted: one --selftests run left ~237 folders in /tmp,
     a full run ~110 a minute, and a cloud container had 19,000 (1.5 GB) by 2026-11-28 against a fixed disk allowance."""
     held = (os.environ.get("TMPDIR"), tempfile.tempdir)
     with tempfile.TemporaryDirectory(prefix="ghm-scratch-", ignore_cleanup_errors=True) as scratch:
+        scratch = via_link(scratch)
         os.environ["TMPDIR"], tempfile.tempdir = scratch, scratch
         try:
             return work()

@@ -27,6 +27,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))   # the shared refusal of a non-folder
+import settings_merge  # noqa: E402
 PAGE = HERE / "SKILL.md"
 LIMIT = 2600      # bytes: read whole each time /learn is typed
 RUNGS = 7         # 0, a question ... 6, the whole answer
@@ -61,6 +63,7 @@ def selftest() -> int:
     bad += [f"the ladder's rungs are {rungs}, not 0 to {RUNGS - 1} in order"] * (rungs != [str(n) for n in range(RUNGS)])
     bad += ["the whole answer is not the last rung, or is given unasked"] * ("Only when they ask" not in text.split(f"{RUNGS - 1}. ")[1].splitlines()[0])
     bad += ["the mode cannot be left"] * ('"ship it"' not in text)
+    bad += settings_merge.unmade_repo(Path(__file__))    # `install.py --help` made ./--help/.claude/skills/learn
     for item in bad:
         print("  " + item)
     print("guide.learn FAILED" if bad else f"guide.learn OK ({len(text.encode())} bytes, {RUNGS} rungs)")
@@ -70,6 +73,4 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    print(f"guide.learn installed: {install(Path(sys.argv[1]))} (type /learn)")
+    print(f"guide.learn installed: {install(settings_merge.repo_arg(sys.argv[1:], __doc__, flags=()))} (type /learn)")
