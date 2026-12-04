@@ -26,7 +26,8 @@ HERE = Path(__file__).resolve().parent
 
 def install(repo: Path) -> str:
     if not Path(repo).is_dir():                # a mistyped path, or `--help` taken for one, is not made
-        raise SystemExit(f"REFUSED: {repo} is not a folder. Nothing was written.")
+        raise SystemExit(f"REFUSED: {repo} is not a folder. Nothing was written.\nusage:\n"
+                         + "\n".join(line for line in (__doc__ or "").splitlines() if line.startswith("    python ")))
     dest = Path(repo).resolve() / ".claude" / "bin"
     dest.mkdir(parents=True, exist_ok=True)
     target, source = dest / "leanp.py", HERE / "leanp.py"

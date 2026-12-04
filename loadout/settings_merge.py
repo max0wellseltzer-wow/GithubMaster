@@ -108,11 +108,20 @@ def save(target: Path, settings: dict) -> None:
     os.replace(whole, target)
 
 
+def usage_lines(doc: str | None) -> str:
+    """What a refusal prints after its reason: the indented `python ...` lines of a piece's docstring."""
+    lines = [line.strip() for line in (doc or "").splitlines() if line.startswith("    python ")]
+    return "\nusage: " + "\n       ".join(lines) if lines else ""
+
+
 def repo_folder(repo: Path) -> Path:
     """The repo a piece writes into. Refused when it is no folder: a mistyped path (or `--help`, taken for one) is
-    not made, so every writer below leaves nothing behind for it."""
+    not made, so every writer below leaves nothing behind for it. When the program that was run is a piece's own
+    install.py, its usage lines are printed too."""
     if not Path(repo).is_dir():
-        raise SystemExit(f"REFUSED: {repo} is not a folder. Nothing was written.")
+        ran = sys.modules.get("__main__")
+        by_hand = Path(getattr(ran, "__file__", None) or "").name == "install.py"
+        raise SystemExit(f"REFUSED: {repo} is not a folder. Nothing was written." + (usage_lines(ran.__doc__) if by_hand else ""))
     return Path(repo)
 
 
@@ -398,8 +407,7 @@ def repo_arg(args: list, doc: str | None, flags: tuple | None = None) -> Path:
     if args and not args[0].startswith("-") and Path(args[0]).is_dir() and not odd:
         return Path(args[0])
     why = f"{odd[0]} is not an option of this piece" if odd else f"{args[0]} is not a folder" if args else "no repo was given"
-    usage = [line.strip() for line in (doc or "").splitlines() if line.startswith("    python ")]
-    raise SystemExit(f"REFUSED: {why}. Nothing was written.\nusage: " + "\n       ".join(usage))
+    raise SystemExit(f"REFUSED: {why}. Nothing was written." + usage_lines(doc))
 
 
 def unmade_repo(script: Path, usage: bool = True) -> list:
@@ -411,7 +419,7 @@ def unmade_repo(script: Path, usage: bool = True) -> list:
 
     bad = []
     for args in ([], ["--help"], ["no/such"])[0 if usage else 1:]:
-        with tempfile.TemporaryDirectory() as empty:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as empty:
             done = subprocess.run([sys.executable, "-B", str(script), *args], cwd=empty, capture_output=True,
                                   encoding="utf-8", errors="replace")
             left, run = sorted(path.name for path in Path(empty).iterdir()), f"`install.py {' '.join(args)}`".replace(" `", "`")
@@ -432,9 +440,9 @@ def selftest() -> int:
         try:
             merge(repo, deny=["Read(.env)"])
             problems.append("merge made a repo that was no folder")
-        except SystemExit:
-            if repo.exists():
-                problems.append("merge refused a repo that was no folder and still made it")
+        except SystemExit as stop:
+            if repo.exists() or "usage:" in str(stop):
+                problems.append("merge refused a repo that was no folder and still made it, or printed a usage that is no piece's")
         repo.mkdir()
         nameless = merge(repo, deny=["Read(.env)"]).get("env")
         name_owner("Ada Lovelace")

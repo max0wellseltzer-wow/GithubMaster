@@ -17,7 +17,8 @@ HERE = Path(__file__).resolve().parent
 
 def install(repo: Path) -> None:
     if not Path(repo).is_dir():                # a mistyped path, or `--help` taken for one, is not made
-        raise SystemExit(f"REFUSED: {repo} is not a folder. Nothing was written.")
+        raise SystemExit(f"REFUSED: {repo} is not a folder. Nothing was written.\nusage:\n"
+                         + "\n".join(line for line in (__doc__ or "").splitlines() if line.startswith("    python ")))
     repo = Path(repo).resolve()
     hooks = repo / ".claude" / "hooks"
     hooks.mkdir(parents=True, exist_ok=True)
