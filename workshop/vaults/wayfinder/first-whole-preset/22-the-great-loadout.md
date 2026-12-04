@@ -339,6 +339,33 @@ conversation never reaches the floor (and over 100k it would pay 5x).
 Next, running: idlebig, the compact job's 16 messages on sonnet with the pause after message 10 (~118k, over the
 floor): idle_handoff's real case. RESULTS PENDING.
 
+Wave 9, second half (2026-12-04): eight more, chosen for what they make measurable.
+1. repowin (compact job, haiku, no window setting: GithubMaster's own compact.window, 300,000): $0.2691, +313%,
+   COSTS, 12/12. A haiku main session in this repo pays about 4 times: 87% of its cost is requests over 100,000.
+   Where haiku runs here: leanp (fixed: 100,000), the bench (its arms set the window), lean-reader helpers (price.py
+   over all 33 haiku helper transcripts on this machine, 168 requests: none over 100,000). So only a haiku MAIN
+   session is exposed. compact.window is not changed: that is Max's (question for him: a haiku session's window).
+2. longjob (compact job, run.long, all 16 messages as ONE `long:` message, blocks split by --- lines): $0.0575,
+   -8%, SAVES, 12/12, 3.8 minutes against 6.8. The session's own model cost $0 every run; leanp did the job.
+   With leanp's haiku window (item 1's fix) it is lean-long mode's measured case on a long job.
+3. price.py (workshop/bench): any transcript priced request by request with the price table read from the
+   installed `claude` (pricing_tiers and each model's tier). It matches total_cost_usd to the cent on 66 of 75
+   rows across 7 jobs (the 5x tier included); the other 9 are exactly the runs with a compaction and names the requests over a long-prompt line; `--as`
+   prices the same tokens as another model. What it does not find is what the transcript does not hold: the
+   compaction calls. So a haiku compaction costs ~$0.003 (asis: 2 for $0.0055 a run; leanp: 1 for $0.0029).
+   Every model's tier, read from the binary: haiku-5-5 0.1/0.5 (5x over 100k), sonnet-5-5 2/10 (read 0.1),
+   opus-5-5 4/20 (read 0.2), fable-5-2 8/40 (read 0.2); a million tokens, input/output.
+4. jobGHM score --why: each arm's requests, largest prompt, share paid over the long-prompt line and the cost
+   the transcript does not hold, from price.py. compact: nocompact 90%, repowin 87%, leanpwide 85% over the line.
+5. jobGHM: each row keeps the commit it was raced at (score names an arm whose rows mix commits); `join` sends a
+   job as one message; `kits` takes any piece (checks/gate/gate.still); `run --again` moves an arm's old rows
+   aside (a rerun silently reused them: found when a re-race printed the old table).
+6. The dupes check's verdict depends on the graph's age: graph nodes include nested functions, a file newer
+   than the graph is read for top-level names only. Commits made with GRAPHIFY_SKIP_HOOK=1 (to stop the worker
+   restarts) leave the graph old, so gate.still's nested `sent_back` passed here and failed in every race clone
+   (whose post-commit rebuilt the graph): 2 send-backs a run that were the check's, not the job's. Renamed. The
+   check is not changed (a question for Max: should top-level only be the rule both ways?).
+
 ## Open, next waves
 - w2 reverse-engineer: classify every catalogued skill's mechanism by reading (rule / check / format / script /
   workflow), bench one representative per class 5 v 5, log `reverse-log.tsv` (skill, mechanism, row, verdict,
