@@ -1,7 +1,9 @@
 # Explain exam (2026-11-28, Max: "test caveman extensively"). Ticket 20 found caveman did not shorten output on
 # build work, where no person reads a reply. These four questions ask for an explanation a person reads, then one
 # checkable fact, so a shorter reply is only a saving when the fact is still right.
-# Run from GithubMaster: python workshop/bench/benchGHM.py --exam . --questions <this file> --model sonnet --arm lean-long --arm race-lean-cave
+# Run from GithubMaster: python workshop/bench/benchGHM.py --exam . --questions <this file> --model sonnet --arm lean-long --arm sure-quality
+# Its first pair, race-lean-cave (lean-long with the caveman plugin), was left on claude/modest-cori-3b9hlj: ticket 20's
+# finals and ticket 22-cave settled caveman (off as a plugin; cave.hook micro instead).
 
 [[q]]
 id = "explain-merge"
