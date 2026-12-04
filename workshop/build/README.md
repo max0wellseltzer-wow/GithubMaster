@@ -1,4 +1,4 @@
-# Build: make new pieces, stacks, presets, maps and whole workflows
+# Build: make new pieces, stacks, presets, maps, whole workflows and workflow scripts
 
 Everything for building something NEW for GithubMaster, in one place: `makeGHM.py`, which makes the files;
 `lookGHM.py`, which only reads and says what exists and how it relates; the templates; and the recipes (the ways of
@@ -17,6 +17,7 @@ Every command is run from the GithubMaster folder.
 | which pieces nobody can get with one command (in no stack, no preset) | `python -B workshop/build/lookGHM.py unused` |
 | whether a map's tickets are well formed | `python -B workshop/build/lookGHM.py map-check [<map>]` |
 | which recipe fits | `python -B workshop/build/lookGHM.py recipe "<words>"` |
+| the saved workflow scripts (`.claude/workflows/`): name, phases, what for | `python -B workshop/build/flowGHM.py list` (also in `lookGHM.py catalog` and `what <name>`; from anywhere: `ghm run flow list`) |
 
 ## Make (writes one new file or folder, never overwrites)
 
@@ -33,6 +34,9 @@ Every command is run from the GithubMaster folder.
 | a brief for another session | `python -B workshop/build/makeGHM.py ticket <map> <slug> "<assignment>" --type brief` | `recipes/brief-another-session.md` |
 | to know what to work on next in a map | `python -B workshop/build/makeGHM.py frontier <map>` | |
 | to close a ticket | `python -B workshop/build/makeGHM.py close <map> <NN> "<decision>"` | |
+| a multi-agent workflow script, DESIGNED for you from a ramble | the Workflow tool: `{name: "githubmaster", args: {ramble: "<idea>"}}`; then again with `go: true` | `recipes/design-a-workflow.md` |
+| a workflow script by hand (`.claude/workflows/<name>.js`) | `python -B workshop/build/makeGHM.py flow <name> "<what it does>"` | fill the TODOs; `makeGHM.py steps flow` |
+| to check a workflow script before it spends a token (lint + dry run with stub agents) | `python -B workshop/build/flowGHM.py check <name> --args '<json>'` | until FLOW OK |
 | to check a preset before benching it | `python -B workshop/build/makeGHM.py check-preset <preset>` | |
 | to move a measured preset to `use/`, with its README row | `python -B workshop/build/makeGHM.py promote <preset> "<situation>"` | |
 | the message that starts a new session on one ticket | `python -B workshop/build/makeGHM.py prompt <map> <NN>` | paste it into a new session |
@@ -55,10 +59,12 @@ selftest until every TODO is filled, so the commit gate stops a half-made piece.
 | Folder / file | Holds |
 |---|---|
 | `makeGHM.py` | the maker: `piece` (`--hook`), `stack`, `preset` (`--from`), `promote`, `map`, `ticket`, `frontier`, `close`, `prompt`, `check-preset`, `steps` |
+| `flowGHM.py` | the workflow-script checker: `check` (lint, then a 0-token dry run under node with stub agents: agents per phase, schemas, loops, gates), `list` |
+| `../../.claude/workflows/` | the saved workflow scripts: `githubmaster` (designs new workflows), `ramble-forge` (a ramble to one piece), `branch-sieve` (a pre-PR review against the house rules); each `<name>.fixture.json` drives its dry run through every phase |
 | `lookGHM.py` | the looker: `catalog`, `what`, `diff`, `unused`, `map-check`, `recipe`. Reads only |
 | `templates/` | what makeGHM fills in (its README lists each) |
 | `forge/` | an idea's whole life: Max's wishes already said (`well`), a ramble's heat, the ramble-forge workflow's args, and where each forged idea is now (`forge/README.md`) |
-| `recipes/` | 14 ways of working, one page each: when, why, steps, a real example (its README is the index) |
+| `recipes/` | 16 ways of working, one page each: when, why, steps, a real example (its README is the index) |
 
 ## Rules that refuse you if you forget them
 
@@ -77,3 +83,4 @@ selftest until every TODO is filled, so the commit gate stops a half-made piece.
 
     python -B workshop/build/makeGHM.py --selftest
     python -B workshop/build/lookGHM.py --selftest
+    python -B workshop/build/flowGHM.py --selftest      (makeGHM's selftest runs it too, so the gate does)
