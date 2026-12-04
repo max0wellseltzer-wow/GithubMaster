@@ -24,6 +24,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm clinic [<repo>] [--only a,b] every clinician on a workspace in one go: one line each, findings under it
     ghm compile "<label>: <step>, then <step>" [--save]   one plain sentence into one checked button
     ghm console [<repo>]             a prompt to stay in: buttons by number, plain phrases, every command here
+    ghm spell '<a-b-c = word>'       word-math: = name, > breed, ~ shrink, ! law, ^ family, % drift, ? find (spellGHM.py)
     ghm api <name> [<args>]          one JSON document, for the apps: status, stacks, presets, pieces, programs, plan, usage, chains
     ghm run bench [...]              the bench (only where GithubMaster is a clone)
     ghm run lab <trials.txt> ...     the lab: test anything from trial files, `--list` its plug-ins (only in a clone)
@@ -814,7 +815,7 @@ def main(argv: list | None = None) -> int:
             return 1
     if word in ("chain", "clinic", "compile", "console"):
         return buttons().main(argv, DATA)
-    passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "preset": "presets/presetGHM.py"}
+    passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "preset": "presets/presetGHM.py", "spell": "spellGHM.py"}
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
             own_tools()[2].fresh_path()                      # in the registry only, until a new terminal
