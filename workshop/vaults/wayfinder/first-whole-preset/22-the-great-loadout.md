@@ -365,6 +365,18 @@ Wave 9, second half (2026-12-04): eight more, chosen for what they make measurab
    restarts) leave the graph old, so gate.still's nested `sent_back` passed here and failed in every race clone
    (whose post-commit rebuilt the graph): 2 send-backs a run that were the check's, not the job's. Renamed. The
    check is not changed (a question for Max: should top-level only be the rule both ways?).
+7. gate.still (loadout/checks/gate/gate.still, opt-in, in no preset): the gate, but when a check fails exactly as
+   it did at the last send-back (the same output, the same commit, the same bytes in every changed file) the
+   response stops and Max is shown it, instead of the same answer again. 3 v 3, haiku:
+
+   | job | as-is | gate.still | sent back (all runs) | right |
+   |---|---|---|---|---|
+   | gatefire (a change not the session's breaks a selftest: Max's decision) | $0.0134 | $0.0058, -57% | 48 -> 6 | 0/3 both (the job cannot be done by the session) |
+   | gateown (the session's own edit breaks a selftest) | $0.0038 | $0.0039, OPEN | 0 both (haiku ran the selftest itself) | 3/3 both |
+
+   It keeps the gate where the session fixes things (a fix changes the bytes, so it is sent back as before) and
+   cuts the loop where it cannot. The first race of it was spoiled by item 6 (its rows: scratch/jobs/*.r3-still-dupename).
+   Whether it replaces gate.base is Max's question 2.
 
 ## Open, next waves
 - w2 reverse-engineer: classify every catalogued skill's mechanism by reading (rule / check / format / script /
