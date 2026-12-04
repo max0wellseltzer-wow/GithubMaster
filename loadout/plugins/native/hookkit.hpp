@@ -242,6 +242,37 @@ inline Json block(const std::string& text) {
 
 // ---- the event --------------------------------------------------------------------------------------------
 inline std::string command(const Json& ev) { return ev["tool_input"]["command"].text(); }
+// hookkit.py's _cut: text without its <tag ...>...</tag> blocks, the first cut again and again until none is left.
+// One pass, as there: what is kept is collected, and after a cut only its last open.size() bytes are searched again.
+inline std::string cut_blocks(const std::string& text, const std::string& tag) {
+    static const std::string space = " \t\r\n\f\v";
+    const std::string open = "<" + tag, close = "</" + tag + ">";
+    auto ends_name = [&](const std::string& s, size_t i) {     // the name then '>' or a space
+        return i < s.size() && (s[i] == '>' || space.find(s[i]) != std::string::npos);
+    };
+    std::string kept;
+    size_t at = 0;
+    while (true) {
+        size_t seam = std::min(kept.size(), open.size()), base = kept.size() - seam, start = std::string::npos;
+        std::string head = kept.substr(base) + text.substr(at, open.size() + 1);
+        for (size_t p = 0; p < seam && start == std::string::npos; ++p)
+            if (head.compare(p, open.size(), open) == 0 && ends_name(head, p + open.size())) start = p;
+        size_t end;
+        if (start != std::string::npos) {                      // an opening tag the last cut joined together
+            if ((end = text.find(close, at)) == std::string::npos) break;
+            kept.resize(base + start);
+        } else {
+            start = text.find(open, at);
+            while (start != std::string::npos && !ends_name(text, start + open.size())) start = text.find(open, start + 1);
+            end = start == std::string::npos ? start : text.find(close, start + 1);
+            if (end == std::string::npos) break;               // no block, or an opening tag that is never closed
+            kept.append(text, at, start - at);
+        }
+        at = end + close.size();
+    }
+    return kept.append(text, at, std::string::npos);
+}
+
 // hookkit.py's from_person: a machine-delivered prompt (task notice, GitHub wake, helper's report, system reminder)
 // is no person's words, and its blocks are taken out of a person's prompt.
 inline std::string from_person(std::string text) {
@@ -251,22 +282,7 @@ inline std::string from_person(std::string text) {
     size_t lead = text.find_first_not_of(space);
     for (const char* h : heads)
         if (lead != std::string::npos && text.compare(lead, std::char_traits<char>::length(h), h) == 0) return "";
-    for (const char* tag : tags) {
-        std::string open = std::string("<") + tag, close = std::string("</") + tag + ">";
-        while (true) {                       // hookkit.py's _block: the name then '>' or a space, then its close
-            size_t start = std::string::npos, end = std::string::npos, at = 0;
-            while ((start = text.find(open, at)) != std::string::npos) {
-                size_t next = start + open.size();
-                if (next < text.size() && (text[next] == '>' || space.find(text[next]) != std::string::npos)) {
-                    end = text.find(close, start + 1);
-                    break;
-                }
-                at = start + 1;
-            }
-            if (start == std::string::npos || end == std::string::npos) break;
-            text.erase(start, end + close.size() - start);
-        }
-    }
+    for (const char* tag : tags) text = cut_blocks(text, tag);
     return text;
 }
 

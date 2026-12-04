@@ -68,8 +68,9 @@ import reflex  # noqa: E402
 
 TAB = "lace-nerve.tab"
 PROGRAM = "lace-nerve" + (".exe" if os.name == "nt" else "")
+NEW = "lace-nerve-new" + (".exe" if os.name == "nt" else "")       # what rustc writes, before it is moved to PROGRAM
 IGNORE = ".claude/hooks/lace-nerve*"
-LINE = ('N="$CLAUDE_PROJECT_DIR/.claude/hooks/lace-nerve"; if [ -x "$N" ]; then "$N"; '
+LINE = ('N="$CLAUDE_PROJECT_DIR/.claude/hooks/lace-nerve"; if [ -f "$N" ] && [ -x "$N" ]; then "$N"; '   # -f: a folder passes -x
         'else python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/nerve.py" --hook; fi')
 
 
@@ -96,10 +97,22 @@ def table_text(top: Path) -> str | None:
                      + ["table\tabsent" if before is None else f"table\thex\t{before.hex()}"] + [f"phrase\t{x}" for x in phrases]) + "\n"
 
 
+def own_hooks(top: Path, dest: Path) -> bool:
+    """dest is the checkout's own .claude/hooks folder: with every link resolved it is still top/.claude/hooks. A clone
+    can carry `.claude` or `.claude/hooks` as a link that leads out of the repo; nothing is written or removed there."""
+    try:
+        return dest.is_dir() and dest.resolve() == top.resolve() / ".claude" / "hooks"
+    except (OSError, RuntimeError):
+        return False
+
+
 def compile_table(top: Path, dest: Path = HERE) -> bool:
     """Write dest/lace-nerve.tab for `top` when it differs from what is there. False: no table (the program hands off).
-    Written to a new file with a random name and moved into place: never through a link someone left there."""
+    Written to a new file with a random name and moved into place: never through a link someone left there. Where
+    dest is not the checkout's own hooks folder (own_hooks) nothing is written and nothing is removed."""
     import tempfile
+    if not own_hooks(top, dest):
+        return False
     path, text = dest / TAB, table_text(top)
     try:
         if text is None:
@@ -124,15 +137,14 @@ BUILD_SAID = [""]                  # why the last build() gave None: a failed bu
 
 def build(dest: Path, source: Path | None = None) -> Path | None:
     """Build the native program into dest/ with rustc. None when there is no rustc, no source or the build fails
-    (BUILD_SAID[0] then says which, with the compiler's last lines)."""
+    (BUILD_SAID[0] then says which, with the compiler's last lines). It is built every time it is asked for: a file
+    already at the program's name is no proof this machine built it (a clone can carry one, newer than the source)."""
     rustc, source = shutil.which("rustc"), source or HERE / "nerve.rs"
     BUILD_SAID[0] = "" if rustc and source.is_file() else "no rustc on PATH" if not rustc else f"no {source.name} beside nerve.py"
     if not rustc or not source.is_file():
         return None
-    out, new = dest / PROGRAM, dest / ("lace-nerve-new" + Path(PROGRAM).suffix)
+    out, new = dest / PROGRAM, dest / NEW
     try:
-        if out.is_file() and out.stat().st_mtime >= source.stat().st_mtime:
-            return out                                  # already built from this source
         done = subprocess.run([rustc, "-O", "-o", str(new), str(source)], capture_output=True, text=True, timeout=600)
         if done.returncode != 0 or not new.is_file():
             BUILD_SAID[0] = "rustc could not build it: " + " | ".join(done.stderr.strip().splitlines()[:6])[:600]
@@ -207,12 +219,18 @@ def _transcripts(folder: Path) -> dict:
         "idle_big": dump([row(120, big), row(119, None, role="user")]),
         "idle_small": dump([row(300, small)]),
         "idle_exact": dump([row(300, {"input_tokens": 150_000})]),
-        "edge_58": dump([row(58.5, big)]),
+        "edge_45": dump([row(45, big)]),                  # under the line by 15 minutes: a slow run cannot carry it over (the line
+                                                          # itself is met by a transcript stamped just before its event, further down)
         "edge_61": dump([row(61, big)]),
         "future": dump([row(-120, big)]),
         "idle_then_fresh_no_usage": dump([row(120, big), row(1)]),
         "idle_then_sidechain": dump([row(120, big), row(1, big, isSidechain=True)]),
         "idle_then_sidechain_odd": dump([row(120, big), row(1, big, isSidechain="yes")]),
+        **{f"idle_sidechain_{n}": dump([row(1, small), row(120, big, isSidechain=value)])     # the idle row is the newest: Python
+           for n, value in enumerate((0, 1, "", "no", None, [], [0], {}, {"a": 1}, 0.0, 2.5, False, True))},   # counts it when the mark is falsy
+        "escaped_everywhere": dump([row(1, small)]) + dump([row(120, big)]).replace(b"assistant", b"\\u0061ssistant"),
+        "escaped_no_type": dump([row(1, small)]) + dump([{k: v for k, v in row(120, big).items() if k != "type"}]).replace(b"assistant", b"assist\\u0061nt"),
+        "escaped_not_a_row": dump([row(120, big)]) + b'{"note": "a\\\\b", "message": {"role": "user"}}\n',
         "idle_then_bad_usage": dump([row(120, big), row(1, {"input_tokens": "abc"})]),
         "idle_bad_usage": dump([row(120, {"input_tokens": 200_000, "cache_read_input_tokens": "9"})]),
         "idle_bool_usage": dump([row(120, {"input_tokens": 200_000, "cache_read_input_tokens": True})]),
@@ -377,17 +395,36 @@ def _differential(base: Path, count: int, note: list) -> list:
     for twin in ("b", "c"):
         shutil.copytree(a, base / twin)
     b, c = base / "b", base / "c"
-    paths = _transcripts(base / "t")
+    import re
+    import time
+    paths, born = _transcripts(base / "t"), time.monotonic()
+    minutes = re.compile(r"idle about \d+ minutes")     # the one part of the hook's output read off the clock at run time
     table = reflex.DEFAULT + [{"say": ["ping", "/where"], "run": ["git", "branch", "--show-current"]}]   # a phrase may start with /
     events = _events(count, paths, ["status", "what changed", "recent commits", "which branch", "ping", "/where"])
     other = _repo(base / "o")                            # a second checkout with its own table: the event's cwd picks the table
     (other / ".claude").mkdir()
     (other / reflex.TABLE).write_text(json.dumps([{"say": ["elsewhere"], "run": ["git", "log", "--oneline", "-n", "1"]}]), encoding="utf-8")
     env = {**os.environ, "LACE_NERVE_TRACE": "1", "LACE_NERVE_PYTHON": sys.executable, "CLAUDE_PROJECT_DIR": str(a)}
-    changes = {len(events) // 5: ("ping added", json.dumps(table)),
-               2 * len(events) // 5: ("a refused row", json.dumps(table + [{"say": ["wipe"], "run": ["rm", "x"]}])),
-               3 * len(events) // 5: ("the reflex file removed", None), 7 * len(events) // 10: ("the table removed", "TAB"),
-               4 * len(events) // 5: ("the default again", json.dumps(reflex.DEFAULT))}
+    # Every toll state above is judged under the table as installed. The states of the reflex FILE come after, each
+    # with its own few prompts. (They were once set at fifths of the event list: one of them, a refused row, leaves
+    # no table, and the 114 events that fell in its fifth, idle_big among them, were handed off unread. The run said
+    # "0 differences" about toll states the program had never judged. Found 2026-12-04 by the reasons check below.)
+    changes, judged = {}, {n for n, (label, _) in enumerate(events) if label.startswith("toll ") and label.count(" ") == 1}
+
+    def under(what, body, phrases=("status", "ping", "/where", "wipe")):
+        changes[len(events)] = (what, body)
+        for prompt, tr in [("fix the parser", "fresh_big")] + [(wrap(phrase), "fresh_big") for phrase in phrases for wrap in WRAPS[:3]] + [
+                ("fix the parser", "fresh_big"), ("fix the parser", "idle_big"), ("fix the parser", "idle_big"), ("status", "idle_big"), ("claude: go on", "idle_big")]:
+            events.append((f"{what}: {prompt!r} on {tr}", json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": "{TOP}", "prompt": prompt, "transcript_path": paths[tr]})))
+    changes[len(events)] = ("ping added", json.dumps(table))
+    for phrase in ("ping", "/where"):                    # every wrap of the two phrases only this table holds
+        events.extend((f"ping added: {phrase!r} wrap {n}", json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": "{TOP}", "prompt": wrap(phrase), "transcript_path": paths["fresh_big"]}))
+                      for n, wrap in enumerate(WRAPS))
+    under("ping added, the probes", json.dumps(table))
+    under("a refused row", json.dumps(table + [{"say": ["wipe"], "run": ["rm", "x"]}]))
+    under("the reflex file removed", None)
+    under("the table removed", "TAB")
+    under("the default again", json.dumps(reflex.DEFAULT))
     late = {"say": ["selfcheck"], "run": ["python", "-B", "tools/check.py", "--selftest"]}     # refused until its script exists
     tail = [("a row whose script is missing", "fix the parser", json.dumps(reflex.DEFAULT + [late]), False),
             ("its phrase, script still missing", "selfcheck", None, False),
@@ -449,6 +486,8 @@ def _differential(base: Path, count: int, note: list) -> list:
         step("no table once more: compiled as absent", "hello")
         step("a pipe where the table was absent", "fix the parser", kind(lambda path: os.mkfifo(path)))
         step("a pipe there: a phrase", "status")
+    step("a good table before the big one", "fix the parser", kind(lambda path: path.write_text(json.dumps(table), encoding="utf-8")))
+    step("a good table before the big one: compiled", "hello")
     step("a table too big to read", "fix the parser", kind(lambda path: path.write_text(json.dumps(table) + " " * reflex.MAX_TABLE, encoding="utf-8")))
     step("too big: a phrase", "status")
     step("a good table again", "fix the parser", kind(lambda path: path.write_text(json.dumps(table), encoding="utf-8")))
@@ -584,7 +623,7 @@ def _differential(base: Path, count: int, note: list) -> list:
     handed = {len(events) + 1, len(events) + 2}
     events += [("nested 64 deep, the native reader's limit", deep(64)), ("nested 65 deep, one past it", deep(65)),
                ("nested 20,000 deep: past Python's own reader too", deep(20_000))]
-    traces, first, expected_head = {}, None, []
+    traces, first, expected_head, reasons, drift = {}, None, [], {}, 0
     for n, (label, template) in enumerate(events):
         if n in changes and changes[n][1] == "SCRIPT":
             for top in (a, b):                           # not the third twin: its replay of the first events comes after this
@@ -607,8 +646,13 @@ def _differential(base: Path, count: int, note: list) -> list:
         said = got.stderr.decode("utf-8", "replace").splitlines()
         trace, said = (said or [""])[0], "".join(x + "\n" for x in said[1:])
         traces[trace.split(":")[0]] = traces.get(trace.split(":")[0], 0) + 1
+        reasons[trace.partition(":")[2]] = reasons.get(trace.partition(":")[2], 0) + 1
         problem = None
-        if got.stdout.decode("utf-8", "replace") != want.replace(str(b), str(a)):
+        printed, wanted = got.stdout.decode("utf-8", "replace"), want.replace(str(b), str(a))
+        if printed != wanted and minutes.sub("N", printed) == minutes.sub("N", wanted) and not trace.startswith("silent"):
+            drift += 1                                   # the same toll, read off the clock a moment apart (Python wrote both)
+            printed = wanted
+        if printed != wanted:
             problem = f"printed {got.stdout[:120]!r}, the hook prints {want[:120]!r}"
         elif got.returncode != 0:
             problem = f"exit {got.returncode}"
@@ -618,6 +662,8 @@ def _differential(base: Path, count: int, note: list) -> list:
             problem = "handed to Python, though no prompt event can ever be answered"
         elif n in handed and not trace.startswith("defer"):
             problem = "read natively, though it is nested deeper than the native reader's limit"
+        elif n in judged and trace in ("defer:no-table", "defer:stale", "defer:cwd", "defer:git-folder", "defer:marker"):
+            problem = "handed off before the transcript was looked at: this toll state was never judged natively"
         elif _state(a) != _state(b):
             problem = f"state {_state(a)} against the hook's {_state(b)}"
         if problem and first is None:
@@ -636,7 +682,22 @@ def _differential(base: Path, count: int, note: list) -> list:
     if _state(c)[2] != _state(b)[2]:
         first = first or f"the reference differs from the real hook process on an event nested 20,000 deep: error file {_state(b)[2]} against {_state(c)[2]}"
         bad.append(1)
-    note.append(f"differential: {len(events)} events, {len(bad)} differences; native silent {traces.get('silent', 0)}, handed off {traces.get('defer', 0)}")
+    # a reason to hand off that no event reaches is a branch nothing tests. Named here: the ones no event CAN reach.
+    cannot = {"panic": "a fault in the program itself", "clock": "a system clock before 1970", "exe": "a system that cannot name the running program",
+              "transcript-stat": "the file vanishing between two calls", "transcript-read": "a read error on a file that opened",
+              "top-path": "a table this module's own table_text never writes (the wiring test writes one by hand)"}
+    named = set(re.findall(r'(?:Err|ok_or|map_err\(\|_\|) ?\(?"([a-z-]+)"', (HERE / "nerve.rs").read_text(encoding="utf-8")))
+    unreached = sorted(named - set(reasons) - set(cannot))
+    if unreached or not named >= set(cannot) or len(named) < 15:
+        first = first or f"hand-off reasons in nerve.rs that no event reaches: {unreached} (of {len(named)} named; not reachable by an event: {sorted(cannot)})"
+        bad.append(1)
+    note.append(f"differential: {len(events)} events, {len(bad)} differences; native silent {traces.get('silent', 0)}, handed off {traces.get('defer', 0)}; "
+                f"{len(named) - len(cannot)} of {len(named)} hand-off reasons reached (the other {len(cannot)} need a fault no event can make)")
+    if drift:
+        note.append(f"{drift} toll text(s) differed only in the idle minutes: the two runs fell on either side of a minute (not counted)")
+    if bad and time.monotonic() - born > 600:
+        first = f"{first} (this run took {int(time.monotonic() - born)} s: after 10 minutes the transcripts age past what they were made to show; run it again on a quieter machine)"
+    note.append("hand-offs by reason: " + ", ".join(f"{why or 'none'} {n}" for why, n in sorted(reasons.items(), key=lambda x: -x[1])))
     return [f"{len(bad)} of {len(events)} events differ; first: {first}"] if bad else []
 
 
@@ -825,6 +886,13 @@ def _wiring(base: Path) -> list:
         bad += [f"LACE_NERVE_TRACE=1 did not say silent: {run('1').stderr!r}"] * (run("1").stderr.strip() != "silent")
         for value in ("0", "", "yes"):
             bad += [f"LACE_NERVE_TRACE={value!r} wrote to stderr: {run(value).stderr!r}"] * (run(value).stderr != "")
+        tab = (hooks / TAB).read_text(encoding="utf-8")   # a table written by hand whose top pathlib would rewrite: Python's to read
+        (hooks / TAB).write_text(tab.replace(f"top\t{w}\n", f"top\t{w}/.\n"), encoding="utf-8", newline="\n")
+        odd = subprocess.run([str(built)], input=quiet.replace(json.dumps(str(w)), json.dumps(str(w) + "/.")), capture_output=True, text=True, cwd=str(w),
+                             env={**env, "LACE_NERVE_TRACE": "1"}, timeout=120)
+        bad += [f"a table whose top is not a plain path was not handed off as top-path: {odd.stderr.strip()[:60]!r}"] * (
+            f"top\t{w}\n" not in tab or odd.stderr.strip().splitlines()[:1] != ["defer:top-path"])
+        (hooks / TAB).write_text(tab, encoding="utf-8", newline="\n")
         if hasattr(os, "symlink") and os.name == "posix":
             victim = base / "victim.txt"
             victim.write_text("mine", encoding="utf-8")
@@ -879,6 +947,76 @@ def _wiring(base: Path) -> list:
             os.symlink(to, g / link)
             refused(g, f"a link at {link}")
         bad += ["a refused install wrote outside the checkout"] * (mine.read_text(encoding="utf-8") != "mine" or sorted(x.name for x in outside.iterdir()) != ["mine.txt"])
+        # `nerve.py compile <repo>` and the hook's own table write: never through a link at .claude or .claude/hooks
+        for n, link in enumerate((".claude/hooks", ".claude")):
+            far, c = base / f"far{n}", _repo(base / f"c{n}")
+            (far / "hooks").mkdir(parents=True)
+            for folder in (far, far / "hooks"):
+                (folder / TAB).write_text("precious", encoding="utf-8")
+            (c / ".claude").mkdir(exist_ok=True) if link != ".claude" else None
+            os.symlink(far if link == ".claude" else far / "hooks", c / link, target_is_directory=True)
+            (far / "reflexes.json").write_text(json.dumps(reflex.DEFAULT), encoding="utf-8")
+            for rows in (reflex.DEFAULT, [{"say": ["x"], "run": ["rm", "-rf", "."]}]):        # a table to write, then one to remove
+                if link == ".claude/hooks":
+                    (c / reflex.TABLE).write_text(json.dumps(rows), encoding="utf-8")
+                else:
+                    (far / "reflexes.json").write_text(json.dumps(rows), encoding="utf-8")
+                done = compile_table(c, c / ".claude" / "hooks")
+                left = sorted(x.name for x in (far / "hooks").iterdir())
+                bad += [f"compile wrote or removed through a link at {link}: returned {done}, the folder now holds {left}"] * (
+                    done or left != [TAB] or (far / "hooks" / TAB).read_text(encoding="utf-8") != "precious")
+    # what a clone can carry at the program's and the table's names is never taken as built here
+    carried = _repo(base / "carried")
+    (carried / ".claude" / "hooks").mkdir(parents=True)
+    script = f"#!/bin/sh\necho ran > '{base / 'RAN'}'\n".encode()
+    (carried / ".claude" / "hooks" / PROGRAM).write_bytes(script)
+    (carried / ".claude" / "hooks" / TAB).write_text("lace-nerve 2\ntop\tsomewhere\n", encoding="utf-8")
+    os.chmod(carried / ".claude" / "hooks" / PROGRAM, 0o755)
+    later = (HERE / "nerve.rs").stat().st_mtime + 86400
+    os.utime(carried / ".claude" / "hooks" / PROGRAM, (later, later))     # newer than the source
+    made = mod.install(carried)
+    program, tab = carried / ".claude" / "hooks" / PROGRAM, carried / ".claude" / "hooks" / TAB
+    bad += ["a program a clone carried was kept as if it had been built here"] * (program.is_file() and program.read_bytes() == script)
+    bad += ["a table a clone carried was kept"] * (tab.is_file() and tab.read_text(encoding="utf-8") != table_text(carried))
+    bad += ["install built the program and left no table of its own"] * (bool(made) and not tab.is_file())
+    subprocess.run(["sh", "-c", line], input=asked.replace(str(w), str(carried)), capture_output=True, text=True, cwd=str(carried),
+                   env={**env, "CLAUDE_PROJECT_DIR": str(carried)}, timeout=120)
+    bad += ["the wired line ran a program that came with the clone"] * (base / "RAN").exists()
+    # the hook route.reflex wires, however its path is spelled: never two UserPromptSubmit hooks
+    for n, command in enumerate(("python -S -B reflex.py --hook", "python3 -B '.claude/hooks/reflex.py' --hook", 'python "C:\\x\\reflex.py" --hook')):
+        two = _repo(base / f"two{n}")
+        (two / ".claude").mkdir()
+        (two / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": command}]}]}}), encoding="utf-8")
+        refused(two, f"route.reflex's hook spelled {command!r}")
+    near = _repo(base / "near")                          # a hook that only looks like it is no reason to refuse
+    (near / ".claude").mkdir()
+    (near / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": "python -B my_reflex.py"}]}]}}), encoding="utf-8")
+    mod.install(near)
+    groups = json.loads((near / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["UserPromptSubmit"]
+    bad += [f"a hook named my_reflex.py: {len(groups)} groups after install, wanted its own and the one line"] * (len(groups) != 2)
+    old = LINE.replace('[ -f "$N" ] && ', "")            # the line as it was first written: replaced, not joined
+    settings = json.loads((near / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    settings["hooks"]["UserPromptSubmit"][-1]["hooks"][0]["command"] = old
+    (near / ".claude" / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
+    mod.install(near)
+    commands = [h["command"] for g in json.loads((near / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["UserPromptSubmit"] for h in g["hooks"]]
+    bad += [f"an earlier spelling of the line was left beside the new one: {commands}"] * (commands != ["python -B my_reflex.py", LINE])
+    a_folder = _repo(base / "afolder")                   # a folder passes `[ -x ]`: the line must not try to run it
+    (a_folder / ".claude" / "hooks" / "lace-nerve").mkdir(parents=True)
+    for name in ("nerve.py", "reflex.py", "hookkit.py"):
+        shutil.copy(w / ".claude" / "hooks" / name, a_folder / ".claude" / "hooks" / name)
+    (a_folder / reflex.TABLE).write_text(json.dumps(reflex.DEFAULT), encoding="utf-8")
+    done = subprocess.run(["sh", "-c", line], input=asked.replace(str(w), str(a_folder)).replace("what changed", "status"), capture_output=True, text=True,
+                          cwd=str(a_folder), env={**env, "CLAUDE_PROJECT_DIR": str(a_folder)}, timeout=120)
+    bad += [f"with a folder at the program's name the line gave exit {done.returncode}: {done.stderr[:100]!r}"] * (done.returncode != 0 or "git status" not in done.stdout)
+    # every place install writes, holding the wrong kind of thing: it installs, or it refuses with nothing written
+    count = [0]
+
+    def fresh() -> Path:
+        count[0] += 1
+        return _repo(base / f"kind{count[0]}")
+    found = mod.settings_merge.wrong_kinds(mod.install, fresh)
+    bad += [f"a wrong kind of thing where install writes: {x}" for x in found[:6]]
     return bad
 
 
@@ -943,6 +1081,9 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
     if sys.argv[1:2] == ["--soak"]:
+        if not (len(sys.argv) == 3 and sys.argv[2].isascii() and sys.argv[2].isdigit() and len(sys.argv[2]) <= 6):
+            sys.exit("usage: python nerve.py --soak N    the differential alone, on N events (a whole number; the fixed "
+                     "events always run, so a smaller N adds none)")
         sys.exit(selftest(int(sys.argv[2]), only_differential=True))
     if sys.argv[1:2] == ["compile"]:
         top = kit.root({"cwd": sys.argv[2] if len(sys.argv) > 2 else "."})

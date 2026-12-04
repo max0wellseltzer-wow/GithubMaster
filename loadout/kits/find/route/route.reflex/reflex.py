@@ -24,7 +24,8 @@ this folder; the live run below is what settles it.)
      most 200 characters and a `run` of at most 20 words and 400 characters. The command is boxed: no stdin, none of
      the session's GIT_* variables, every git transport switched off (a partial clone would otherwise fetch),
      stopped past 1,000,000 bytes of output or 20 s, and its whole process group is killed when it is stopped or
-     when it ends and leaves something running, so the wait never passes 20 s plus a second.
+     when it ends and leaves something running, so the wait never passes 20 s plus a second. (A listed script that
+     starts a child in a new session takes it out of that group: the answer says so. Listing a script is trust in it.)
      A prompt starting with `claude:` always goes to the model:
      neither the phrase reflex nor the idle toll touches it (and it leaves the toll marker as it was).
      The answer ends with: [lace reflex: answered by code, 0 model tokens. Start with "claude:" to send it to the model.]
@@ -42,7 +43,8 @@ this folder; the live run below is what settles it.)
      word assistant or a backslash) means no toll: an older line never stands in for it.
      Text no person typed is never blocked: the hook reads the prompt as hookkit.prompt gives it (without the task
      notices, wakes, helper reports and reminder blocks the harness delivers as prompts), and when nothing a person
-     typed is left, neither reflex acts and no marker or ledger line is written. A notice that arrived after an hour's
+     typed is left, or what is left still holds a machine tag (a notice that quotes its own closing tag, a tag
+     never closed, hookkit.machine_left), neither reflex acts and no marker or ledger line is written. A notice that arrived after an hour's
      wait would otherwise be blocked, and a machine cannot send it again (found 2026-12-04, before any session ran it).
      Known gap: when the rows after the last assistant line are bigger than 256 KB (a huge paste), no row is found
      and there is no toll. Only a regular file is read (a pipe or a device is no transcript). A phrase reflex that answers does not touch the marker. Only the last 256 KB of the transcript is read.
@@ -106,7 +108,8 @@ GRACE = 1                                           # seconds a finished command
 
 _BARE = re.compile(r"[\w./~^@{}:+,=-]+")            # a revision or a path: no shell characters, no leading dash
 _NUM = re.compile(r"-[0-9]+|-n[0-9]+|--max-count=[0-9]+")   # every pattern here is used with fullmatch: `$` also matches before a final newline
-# command prefix -> (flags allowed after it, may it take revisions/paths, may it take a number after -n)
+# command prefix -> (flags allowed after it, may it take revisions/paths). A number flag (-5, -n5, --max-count=5) is
+# allowed only where "-n" is among the flags: git log takes one, `git branch -5` is no command at all.
 GIT = {
     ("status",): ({"-s", "--short", "-b", "--branch", "--porcelain", "-uno", "--untracked-files=no", "--"}, True),
     ("diff", "--stat"): ({"--cached", "--staged", "--name-only", "--name-status", "--shortstat", "--numstat",
@@ -146,7 +149,7 @@ def allowed(top: Path, run) -> str:
                     if not (arg.isascii() and arg.isdigit()):
                         return f"git {' '.join(prefix)}: -n needs a whole number, not {arg!r}"
                     after_n = False
-                elif arg in flags or _NUM.fullmatch(arg):
+                elif arg in flags or ("-n" in flags and _NUM.fullmatch(arg)):
                     after_n = arg == "-n"
                 elif not (bare and _BARE.fullmatch(arg) and not arg.startswith(("-", "/")) and ".." not in arg.split("/")):   # not a revision, a range or a path
                     return f"git {' '.join(prefix)}: argument {arg!r} is not on the allowlist"
@@ -177,7 +180,8 @@ def allowed(top: Path, run) -> str:
 
 
 def squash(text: str) -> str:
-    """A prompt or a phrase as it is compared: lowercase, spaces collapsed, then ONE final ? . or ! dropped, then ONE
+    """A prompt or a phrase as it is compared: lowercase (str.lower, so every letter case Unicode knows), every run of
+    whitespace str.split() knows (U+00A0 and U+2003 too) made one space, then ONE final ? . or ! dropped, then ONE
     final 'please' (with the comma before it). Nothing is dropped twice: "status??" and "status;" go to the model."""
     s = " ".join(text.lower().split())
     if s[-1:] in ("?", ".", "!"):
@@ -256,8 +260,10 @@ def clean_env() -> dict:
 def execute(top: Path, run: list) -> str:
     """The command's output as text. The command is boxed: no stdin; at most MAX_OUTPUT bytes are ever held (more
     and it is stopped); TIMEOUT seconds; and it runs in its own process group, which is killed WHOLE when it is
-    stopped or when it ends and leaves a child holding its output, so nothing it started outlives the answer and
-    the wait is bounded by TIMEOUT + GRACE whatever it started."""
+    stopped or when it ends and leaves a child holding its output, so nothing it started in that group outlives
+    the answer and the wait is bounded by TIMEOUT + GRACE whatever it started. A listed script that moves a child
+    OUT of the group (a new session) is beyond a kill by group: the answer then says the output is still held and
+    something may still be running, and the wait is the same."""
     import signal
     import threading
     argv = [sys.executable if run[0] in ("python", "python3") else run[0], *run[1:]]
@@ -272,8 +278,11 @@ def execute(top: Path, run: list) -> str:
     def stop() -> None:
         try:
             os.killpg(proc.pid, signal.SIGKILL) if group else proc.kill()
-        except OSError:
-            pass
+        except OSError:                                 # no such group (it is gone, or was never made): the command itself
+            try:
+                proc.kill()
+            except OSError:
+                pass
 
     def drain(pipe, key) -> None:
         try:
@@ -300,20 +309,26 @@ def execute(top: Path, run: list) -> str:
     except subprocess.TimeoutExpired:
         late = True
         stop()
-        proc.wait()
-    until = time.monotonic() + GRACE
-    for t in readers:
-        t.join(timeout=max(0.0, until - time.monotonic()))
+        try:
+            proc.wait(timeout=GRACE)
+        except subprocess.TimeoutExpired:           # it would not die: answer anyway, the wait stays bounded
+            pass
+    until = time.monotonic() + GRACE                # ONE bound for all that follows: three quarters of it for output
+    for t in readers:                               # still arriving, the last quarter for the pipes to close
+        t.join(timeout=max(0.0, until - GRACE / 4 - time.monotonic()))
     left = any(t.is_alive() for t in readers)       # the command ended and something it started still holds its output
-    stop()                                          # the whole group, always: nothing it started outlives the answer
+    stop()                                          # the whole group, always: nothing it started in it outlives the answer
     for t in readers:
-        t.join(timeout=GRACE)                       # a pipe a live reader holds is never closed here: that would wait on it
+        t.join(timeout=max(0.0, until - time.monotonic()))   # a pipe a live reader holds is never closed here: that would wait on it
+    held = any(t.is_alive() for t in readers)       # the group is dead and the output is still held: something left the group
     if late:
         return f"(stopped: no answer within {TIMEOUT} s)"
     text = {k: b"".join(v).decode("utf-8", errors="replace").replace("\r\n", "\n") for k, v in got.items()}
     out = text["out"] + (("\n" + text["err"]) if text["err"].strip() else "")
     if flood:
         return cut(out) + f"\n(stopped: more than {MAX_OUTPUT:,} bytes of output)"
+    if held:
+        return cut(out) + "\n(it left a process holding its output after its process group was stopped: something left the group and may still be running)"
     if left:
         return cut(out) + "\n(it left a process running, which was stopped)"
     return cut(out) + (f"\n[exit {proc.returncode}]" if proc.returncode else "")
@@ -406,8 +421,9 @@ def reply(ev: dict) -> dict | None:
         print(line[:300], file=sys.stderr)
     if len(refused) > MAX_REFUSALS:
         print(f"route.reflex: {len(refused) - MAX_REFUSALS} more rows refused", file=sys.stderr)
-    if not text.strip():                                # nothing a person typed (a task notice, a wake): it cannot send
-        return None                                     # itself again, so it is never answered and never tolled
+    if not text.strip() or kit.machine_left(text):      # nothing a person typed (a task notice, a wake), or text that
+        return None                                     # still holds a machine tag (a notice that quotes its own closing
+                                                        # tag): it cannot send itself again, so never answered, never tolled
     if text.strip().lower().startswith("claude:"):      # the escape hatch: always the model, no toll either
         return None
     want = squash(text)
@@ -629,6 +645,14 @@ def checks() -> list:
         got = reply(ev(machine, transcript_path=old))
         bad += [f"text no person typed was blocked: {machine[:44]!r} -> {say(got)[:60]!r}"] * bool(got)
         bad += [f"text no person typed left a toll marker or a ledger line: {machine[:44]!r}"] * (marker.exists() or lines() != before)
+    for machine in ("<task-notification>task b1 output: saw </task-notification> in log</task-notification>",
+                    '<wake reason="x"><system-reminder>y</wake></system-reminder>', "<task-notification>never closed: status",
+                    "<WAKE>ci failed</WAKE>", "words and a stray </agent-message>"):
+        marker.unlink(missing_ok=True)
+        before = lines()
+        got = reply(ev(machine, transcript_path=old))
+        bad += [f"text that still holds a machine tag was blocked: {machine[:44]!r} -> {say(got)[:60]!r}"] * bool(got)
+        bad += [f"text that still holds a machine tag left a toll marker or a ledger line: {machine[:44]!r}"] * (marker.exists() or lines() != before)
     bad += ["a person's words beside a machine block were not tolled"] * (not blocks(old, "<system-reminder>be brief</system-reminder>fix the parser"))
     behind = reply(ev("<task-notification>done</task-notification>status"))
     bad += [f"a phrase a person typed beside a machine block was not answered: {say(behind)[:80]!r}"] * ("$ git status --short" not in say(behind))
@@ -766,6 +790,16 @@ def checks() -> list:
         spec = importlib.util.spec_from_file_location("route_reflex_install", installer)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
+        found = mod.settings_merge.wrong_kinds(mod.install, scratch)     # a folder or a pipe where it writes: whole or nothing
+        bad += [f"a wrong kind of thing where install writes: {line}" for line in found[:6]]
+        blocked = scratch()                                    # a folder where the table goes: refused whole, not installed around it
+        (blocked / TABLE).mkdir(parents=True)
+        try:
+            mod.install(blocked)
+            bad.append("install did not refuse a folder at .claude/reflexes.json")
+        except SystemExit as stop:
+            bad += [f"a folder at .claude/reflexes.json: {str(stop)[:80]!r}, hooks folder made: {(blocked / '.claude' / 'hooks').exists()}"] * (
+                not str(stop).startswith("REFUSED") or (blocked / ".claude" / "hooks").exists())
         fresh, kept = scratch(), scratch()
         (kept / ".claude").mkdir()
         mine = '[{"say": ["mine"], "run": ["git", "status"]}]\n'
@@ -846,7 +880,9 @@ def checks() -> list:
                       (["git", "log", "-n", "5"], True), (["git", "log", "-n", "5\n"], False), (["git", "log", "-n", "\u00b2"], False), (["git", "log", "-5"], True),
                       (["git", "log", "-\u0663"], False), (["git", "log", "--max-count=1"], True), (["git", "log", "--max-count=1\n"], False),
                       (["git", "log", "--output", "x"], False), (["git", "log", "-n5"], True), (["git", "log", "-n\u0663"], False),
-                      (["git", "log", "-n"], False), (["git", "log", "-n", "HEAD"], False), (["git", "log", "-n", "3", "HEAD"], True)):
+                      (["git", "log", "-n"], False), (["git", "log", "-n", "HEAD"], False), (["git", "log", "-n", "3", "HEAD"], True),
+                      (["git", "branch", "-5"], False), (["git", "status", "-n5"], False), (["git", "diff", "--stat", "--max-count=3"], False),
+                      (["git", "branch", "-n", "5"], False), (["git", "status", "-n"], False)):
         bad += [f"allowed({run!r}) says {allowed(odd, run)!r}"] * ((allowed(odd, run) == "") != fine)
     (odd / TABLE).write_text(json.dumps([{"say": ["longrun"], "run": wide(MAX_RUN)}]), encoding="utf-8")
     shown = say(reply({**ask, "prompt": "longrun"}))
@@ -892,14 +928,25 @@ def checks() -> list:
         TIMEOUT, began = 1, time.time()
         got = execute(top, ["python", "-B", "kidwait.py", "list"])
         TIMEOUT, took = 20, time.time() - began
-        bad += [f"a command whose child outlives the kill: {got!r} after {took:.1f} s"] * ("no answer within 1 s" not in got or took > 1 + GRACE + 2)
+        bad += [f"a command whose child outlives the kill: {got!r} after {took:.1f} s"] * ("no answer within 1 s" not in got or took > 1 + GRACE + 1)
         bad += ["the child of a stopped command was left running"] * (not gone(int((top / "kid.pid").read_text(encoding="utf-8"))))
         began = time.time()
         got = execute(top, ["python", "-B", "kidleave.py", "list"])
         took = time.time() - began
         bad += [f"a command that ends and leaves a child holding its output: {got!r} after {took:.1f} s"] * (
-            "left one behind" not in got or "(it left a process running, which was stopped)" not in got or took > GRACE + 3)
+            "left one behind" not in got or "(it left a process running, which was stopped)" not in got or took > GRACE + 1)
         bad += ["the child a finished command left behind was not stopped"] * (not gone(int((top / "kid.pid").read_text(encoding="utf-8"))))
+        (top / "kidflee.py").write_text("import subprocess, sys\nkid = subprocess.Popen(['sleep', '30'], start_new_session=True)\n"
+                                        "open('kid.pid', 'w').write(str(kid.pid))\nprint('one fled', flush=True)\n", encoding="utf-8")
+        began = time.time()
+        got = execute(top, ["python", "-B", "kidflee.py", "list"])
+        took, fled = time.time() - began, int((top / "kid.pid").read_text(encoding="utf-8"))
+        bad += [f"a command whose child left the process group: {got!r} after {took:.1f} s"] * (
+            "one fled" not in got or "may still be running" not in got or "which was stopped" in got or took > GRACE + 1)
+        try:
+            os.kill(fled, 9)                            # the selftest's own tidying: the hook could not reach it
+        except OSError:
+            bad.append("the child that left the group was gone already: the case tested nothing")
         (top / "kid.pid").unlink(missing_ok=True)
         got = execute(top, ["git", "status", "--short"])
         bad += [f"an ordinary command was called a leaver: {got!r}"] * ("left a process" in got)

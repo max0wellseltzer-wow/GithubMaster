@@ -94,17 +94,37 @@ def name_owner(name: str) -> str:
     return name
 
 
-def no_link(repo: Path, path: Path) -> Path:
-    """`path`, a place inside `repo`, once no folder between the two is a link. A clone can carry `.claude` or
-    `.claude/hooks` as a link that leads out of the repo, and an installer that followed it would write in
-    someone else's folder (their own ~/.claude, for one). REFUSED, before anything is written."""
+def own_file(repo: Path, path: Path) -> Path:
+    """`path`, a place inside `repo`, once it could be written as a file of the repo's own. A clone can carry any
+    name as a link, a folder or a pipe. REFUSED, before anything is written, when a folder between the two is a
+    link (an installer that followed it would write in someone else's folder: their own ~/.claude, for one) or is
+    no folder at all, and when `path`, or the temporary name swap_in writes beside it, is a folder, a pipe or a
+    device. A link at the file's own name passes: swap_in replaces it and never writes through it."""
     at = Path(repo)
     for part in Path(path).relative_to(repo).parts[:-1]:
         at = at / part
         if at.is_symlink():
             raise SystemExit(f"REFUSED: {at} is a link, and an installer writes only in the repo's own folders. "
                              "Nothing was written.")
+        if at.exists() and not at.is_dir():
+            raise SystemExit(f"REFUSED: {at} is a file where an installer needs a folder. Nothing was written.")
+    for name in (Path(path), Path(path).with_name(Path(path).name + ".tmp")):
+        if not name.is_symlink() and name.exists() and not name.is_file():
+            raise SystemExit(f"REFUSED: {name} is a folder (or a pipe or a device) where an installer writes a file. "
+                             "Nothing was written.")
     return Path(path)
+
+
+def ready(repo: Path, *paths: str) -> dict:
+    """Ask this BEFORE THE FIRST WRITE of an installer that writes more than one thing: the settings as they stand
+    (sound), once every path it will write, given from the repo's root, could be written as a file of the repo's own
+    (own_file). An installer that found the third of its files blocked after copying two left half an install
+    (attack round 5 of the neural lace: a folder at .claude/settings.json, at .gitignore, at a hook's name)."""
+    repo = Path(repo)
+    settings = sound(repo)
+    for path in paths:
+        own_file(repo, repo / path)
+    return settings
 
 
 def swap_in(target: Path, data: str | bytes) -> None:
@@ -121,30 +141,79 @@ def swap_in(target: Path, data: str | bytes) -> None:
     os.replace(whole, target)
 
 
+MAX_DEPTH = 64          # levels of nesting taken from a settings file: Claude Code's own settings go about six deep
+
+
+def deeper(value, most: int = MAX_DEPTH) -> bool:
+    """True when value is nested more than `most` levels. Walked with a list, not by calling itself: text nested a
+    thousand deep parses, and then writing it back fails half way through an install."""
+    todo = [(value, 1)]
+    while todo:
+        item, level = todo.pop()
+        if level > most:
+            return True
+        if isinstance(item, (dict, list)):
+            todo += [(inner, level + 1) for inner in (item.values() if isinstance(item, dict) else item)]
+    return False
+
+
+def shape(settings: dict) -> str:
+    """"" when every part of the settings this module edits has the shape it is edited as, else the first part that
+    does not. Settings can parse and still be no settings (`{"hooks": []}`): merge then failed with a traceback
+    AFTER place had copied the hook files in, which left half an install (attack round 5 of the neural lace)."""
+    if deeper(settings):
+        return f"it is nested more than {MAX_DEPTH} levels deep"
+    for key in ("hooks", "permissions", "env", "enabledPlugins"):
+        if not isinstance(settings.get(key, {}), dict):
+            return f"`{key}` is not an object"
+    for kind in ("deny", "ask"):
+        if not isinstance(settings.get("permissions", {}).get(kind, []), list):
+            return f"`permissions.{kind}` is not a list"
+    for event, groups in settings.get("hooks", {}).items():
+        if not isinstance(groups, list):
+            return f"`hooks.{event[:40]}` is not a list"
+        for group in groups:
+            if not isinstance(group, dict) or not isinstance(group.get("hooks", []), list):
+                return f"a group of `hooks.{event[:40]}` is not an object holding a list of hooks"
+            if not all(isinstance(hook, dict) and isinstance(hook.get("command", ""), str) for hook in group.get("hooks", [])):
+                return f"a hook of `hooks.{event[:40]}` is not an object whose command is text"
+    return ""
+
+
 def sound(repo: Path) -> dict:
-    """The workspace's settings as they stand, {} when it has none. REFUSED when the file does not parse or is
-    not an object: place and merge ask this before they write, so a damaged settings file is never written over
-    and never leaves half an install. REFUSED when it is a link: what a link points at is not the repo's to read
-    into its own settings. Read as utf-8-sig, so a file PowerShell saved with a mark still parses."""
-    target = Path(repo) / ".claude" / "settings.json"
+    """The workspace's settings as they stand, {} when it has none. REFUSED when the file does not parse, is not
+    an object, or holds a part this module edits in another shape than it is edited as (shape): place and merge
+    ask this before they write, so a damaged settings file is never written over and never leaves half an
+    install. REFUSED when it is a link: what a link points at is not the repo's to read into its own settings.
+    Read as utf-8-sig, so a file PowerShell saved with a mark still parses."""
+    return _sound(own_file(Path(repo), Path(repo) / ".claude" / "settings.json"), shape)
+
+
+def _sound(target: Path, wrong) -> dict:
     if target.is_symlink():
         raise SystemExit(f"REFUSED: {target} is a link, and settings are read only from a file of the repo's own. "
                          "Nothing was written.")
+    if target.exists() and not target.is_file():
+        raise SystemExit(f"REFUSED: {target} is a folder (or a pipe or a device) where settings are a file. "
+                         "Nothing was written.")
     try:
         settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
-    except (OSError, ValueError) as error:
-        raise SystemExit(f"REFUSED: {target} does not parse ({str(error)[:80]}). Mend or remove it, then run this "
-                         "again. Nothing was written.")
+    except (OSError, ValueError, RecursionError) as error:
+        raise SystemExit(f"REFUSED: {target} does not parse ({(str(error) or type(error).__name__)[:80]}). Mend or "
+                         "remove it, then run this again. Nothing was written.")
     if not isinstance(settings, dict):
         raise SystemExit(f"REFUSED: {target} does not hold a JSON object. Mend or remove it, then run this again. "
+                         "Nothing was written.")
+    if wrong(settings):
+        raise SystemExit(f"REFUSED: in {target}, {wrong(settings)}. Mend or remove it, then run this again. "
                          "Nothing was written.")
     return settings
 
 
 def save(target: Path, settings: dict) -> None:
-    """Write the settings whole (swap_in). Refused when the `.claude` folder it is in is a link (no_link)."""
+    """Write the settings whole (swap_in). Refused when the `.claude` folder it is in is a link (own_file)."""
     if target.parent.name == ".claude":
-        no_link(target.parent.parent, target)
+        own_file(target.parent.parent, target)
     swap_in(target, json.dumps(settings, indent=2) + "\n")
 
 
@@ -276,14 +345,15 @@ def place(piece: Path, repo: Path, *names: str) -> Path:
     """Copy a piece's files to <repo>/.claude/hooks/, where a workspace keeps its hooks and its tools. Refused
     before anything is written: a repo that is no folder (a mistyped path is not made), a file the piece lacks,
     settings that do not parse (sound: the hook could not be wired after the copy), `.claude` or `.claude/hooks`
-    that is a link (no_link). A copy already there is replaced, and so is a link at its name (swap_in): what the
-    link points at is not touched. Returns the first copy."""
+    that is a link, or a folder where one of the copies goes (own_file, asked for every name before the first is
+    copied). A copy already there is replaced, and so is a link at its name (swap_in): what the link points at is
+    not touched. Returns the first copy."""
     repo, missing = Path(repo).resolve(), [name for name in names if not (Path(piece) / name).is_file()]
     if not repo.is_dir() or missing:
         raise SystemExit(f"REFUSED: {repo} is not a folder." if not repo.is_dir() else
                          f"REFUSED: {piece} lacks {', '.join(missing)}. Nothing was written.")
-    sound(repo)
-    dest = no_link(repo, repo / ".claude" / "hooks" / names[0]).parent
+    dest = repo / ".claude" / "hooks"
+    ready(repo, *(f".claude/hooks/{name}" for name in names))
     for name in names:
         swap_in(dest / name, (Path(piece) / name).read_bytes())
     return dest / names[0]
@@ -292,6 +362,7 @@ def place(piece: Path, repo: Path, *names: str) -> Path:
 def kit(piece: Path, repo: Path, script: str, hooks: dict, args: str = "") -> Path:
     """Install a kit built on kits/hookkit.py: copy its script and hookkit beside it, then wire `hooks`
     ({event: matcher or ""}) to run the script. Returns the copied script."""
+    ready(Path(repo).resolve(), f".claude/hooks/{script}", ".claude/hooks/hookkit.py")     # both, before either is copied
     copied = place(piece, repo, script)
     place(LOADOUT / "kits", repo, "hookkit.py")
     line = f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"' + (f" {args}" if args else "")
@@ -324,9 +395,13 @@ def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
 
 def append_lines(path: Path, lines: list, header: str = "") -> list:
     """Append each line not already in the file. Returns the lines added. REFUSED when the file is a link: a clone
-    can carry `.gitignore` as a link to a file outside the repo, and an append would be written into that file."""
+    can carry `.gitignore` as a link to a file outside the repo, and an append would be written into that file.
+    REFUSED when it is a folder, a pipe or a device: there is no file to add a line to."""
     if path.is_symlink():
         raise SystemExit(f"REFUSED: {path} is a link, and lines are added only to a file of the repo's own. "
+                         "Nothing was written.")
+    if path.exists() and not path.is_file():
+        raise SystemExit(f"REFUSED: {path} is a folder (or a pipe or a device) where lines are added to a file. "
                          "Nothing was written.")
     have = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
     missing = [line for line in lines if line not in have]
@@ -378,8 +453,11 @@ def ignore(repo: Path, lines: list, by: str = "") -> list:
 
 
 def mcp_server(repo: Path, name: str, spec: dict) -> None:
-    target = Path(repo) / ".mcp.json"
-    config = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    """Name one MCP server in the repo's .mcp.json. REFUSED, with nothing written, when that file is a link, does not
+    parse, holds `mcpServers` as anything but an object, or is a folder (the same rules as the settings)."""
+    target = own_file(Path(repo), Path(repo) / ".mcp.json")
+    config = _sound(target, lambda held: "" if isinstance(held.get("mcpServers", {}), dict) and not deeper(held)
+                    else "`mcpServers` is not an object, or the file is nested too deep")
     config.setdefault("mcpServers", {})[name] = spec
     swap_in(target, json.dumps(config, indent=2) + "\n")
 
@@ -422,7 +500,7 @@ def layer(repo: Path, role: str) -> dict | None:
         raise ValueError(f"a layer is named by plain lowercase letters, not {role!r}")
     try:
         data = json.loads((Path(repo) / ".claude" / "layers" / f"{role}.json").read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
     return data if isinstance(data, dict) else None
 
@@ -453,6 +531,50 @@ def unmade_repo(script: Path) -> list:
             bad += [f"{run} was not refused (exit {done.returncode})"] * (done.returncode != 1 or "REFUSED" not in done.stderr)
             bad += [f"{run} printed no usage line"] * ("usage: python " not in done.stderr)
             bad += [f"{run} left {', '.join(left)} behind"] * bool(left)
+    return bad
+
+
+def wrong_kinds(install, fresh) -> list:
+    """For an installer's selftest: what went wrong when each place the installer writes held the wrong KIND of thing.
+    `fresh()` gives a new empty repo each call, `install(repo)` installs into it. One clean install finds the places
+    (every file that is new or changed afterwards). Then, one fresh repo each: a folder holding a file at that
+    place, a folder at the temporary name beside it, a pipe at that place (where the system has pipes), and a file
+    where each folder on the way is needed. Each run must install, or refuse (SystemExit starting REFUSED) with the
+    repo exactly as it was. A traceback, or a refusal after something was written, is a fault. The places come
+    from the installer's own run, so a file it learns to write later is covered without a new case."""
+    def tree(repo: Path) -> dict:
+        return {path.relative_to(repo).as_posix(): (path.read_bytes() if path.is_file() and not path.is_symlink() else b"<not a file>")
+                for path in sorted(repo.rglob("*")) if ".git" not in path.relative_to(repo).parts[:1] and not path.is_dir()}
+    repo = fresh()
+    before = tree(repo)
+    install(repo)
+    places = sorted(name for name, data in tree(repo).items() if before.get(name) != data)
+    folders = sorted({Path(name).parents[n].as_posix() for name in places for n in range(len(Path(name).parents) - 1)})
+    cases = [(name, "a folder") for name in places] + [(name + ".tmp", "a folder") for name in places] + [(name, "a file") for name in folders]
+    cases += [(name, "a pipe") for name in places] if hasattr(os, "mkfifo") else []
+    bad = [] if places else ["a clean install wrote nothing: there was nothing to try"]
+    for name, kind in cases:
+        repo = fresh()
+        at = repo / name
+        at.parent.mkdir(parents=True, exist_ok=True)
+        if kind == "a folder":
+            at.mkdir()
+            (at / "kept.txt").write_text("precious", encoding="utf-8")
+        elif kind == "a file":
+            at.write_text("precious", encoding="utf-8")
+        else:
+            os.mkfifo(at)
+        was = tree(repo)
+        try:
+            install(repo)
+            continue
+        except SystemExit as stop:
+            heard = str(stop)
+        except Exception as error:                     # noqa: BLE001 - any traceback at all is the fault this looks for
+            heard = f"{type(error).__name__}: {error}"
+        if not heard.startswith("REFUSED") or tree(repo) != was:
+            changed = sorted(n for n in set(was) | set(tree(repo)) if was.get(n) != tree(repo).get(n))
+            bad.append(f"{kind} at {name}: {heard[:110]!r}" + (f", and it had already written {changed[:4]}" if changed else ""))
     return bad
 
 
@@ -667,6 +789,84 @@ def selftest() -> int:
                 if not heard.startswith("REFUSED") or left != [".claude/settings.json"] \
                         or (repo / ".claude/settings.json").read_text(encoding="utf-8") != text:
                     problems.append(f"settings holding {text!r} were not refused before the first write: {heard!r}, files {left}")
+        # settings that parse and are no settings: each part of a full file is put in every wrong shape in turn, and
+        # each act must either do its work or refuse with nothing written. Never a traceback, never half an install.
+        full = {"model": "opus", "env": {"X": "1"}, "enabledPlugins": {"p@m": True}, "permissions": {"allow": ["Bash(ls)"], "deny": ["Read(.env)"], "ask": []},
+                "hooks": {"Stop": [{"matcher": "", "hooks": [{"type": "command", "command": "python -B x.py", "timeout": 5}]}],
+                          "SessionStart": [{"hooks": [{"type": "command", "command": 'python -B "/old/tool.py" --start "$CLAUDE_PROJECT_DIR"'}]}]}}
+
+        def paths(value, at=()):
+            yield at
+            for key, inner in (value.items() if isinstance(value, dict) else enumerate(value) if isinstance(value, list) else ()):
+                yield from paths(inner, at + (key,))
+
+        def swapped(value, at, new):
+            if not at:
+                return new
+            copy = dict(value) if isinstance(value, dict) else list(value)
+            copy[at[0]] = swapped(value[at[0]], at[1:], new)
+            return copy
+        deep = []
+        for _ in range(MAX_DEPTH):                     # a list nested MAX_DEPTH levels: one level more than is taken as a value
+            deep = [deep]
+        acts = {"kit": lambda r: kit(kits, r, "hookkit.py", {"Stop": ""}), "merge": lambda r: merge(r, {"Stop": [{"hooks": [{"type": "command", "command": "python -B x.py"}]}]}, deny=["Read(.env)"], ask=["Bash(git push*)"]),
+                "limits": limits, "plugins": lambda r: plugins(r, {"q@m": True}), "env": lambda r: env(r, {"Y": "2"}),
+                "start_hook": lambda r: start_hook(r, r / "tool.py"), "unhook": lambda r: unhook(r, "x.py")}
+        tried = refusals = 0
+        for at in list(paths(full))[1:]:
+            for wrong in (5, "x", [], {}, None, [5], [[]], {"a": 5}, True, deep):
+                text = json.dumps(swapped(full, at, wrong))
+                for label, act in acts.items():
+                    repo, out = world(f"shape {tried}", ".claude")
+                    (repo / ".claude/settings.json").write_text(text, encoding="utf-8")
+                    tried += 1
+                    try:
+                        act(repo)
+                        continue
+                    except SystemExit as stop:
+                        heard = str(stop)
+                    except Exception as error:         # noqa: BLE001 - any traceback at all is the fault this looks for
+                        heard = f"{type(error).__name__}: {error}"
+                    refusals += 1
+                    left = sorted(str(p.relative_to(repo).as_posix()) for p in repo.rglob("*") if p.is_file())
+                    if not heard.startswith("REFUSED") or left != [".claude/settings.json"] or (repo / ".claude/settings.json").read_text(encoding="utf-8") != text:
+                        problems.append(f"{label} on settings with {'.'.join(map(str, at))} = {str(wrong)[:20]}: {heard[:120]!r}, files {left}")
+        if not 100 < refusals < tried or len(problems) > 12:
+            problems[12:] = [f"wrong shapes: {tried} tried, {refusals} refused"]
+        if deeper(deep[0]) or not deeper(deep) or shape({"model": deep[0][0]}) or not shape({"model": deep[0]}):
+            problems.append(f"the depth limit is not {MAX_DEPTH} levels")
+        repo, out = world("deep", ".claude")
+        for name in (".claude/settings.json", ".mcp.json"):
+            (repo / name).write_text("[" * 100_000, encoding="utf-8")
+        heard = [said(lambda: kit(kits, repo, "hookkit.py", {"Stop": ""})), said(lambda: mcp_server(repo, "s", {"command": "x"}))]
+        (repo / ".mcp.json").write_text('{"mcpServers": []}', encoding="utf-8")
+        heard.append(said(lambda: mcp_server(repo, "s", {"command": "x"})))
+        if not all(h.startswith("REFUSED") for h in heard) or (repo / ".claude/hooks").exists() or (repo / ".mcp.json").read_text(encoding="utf-8") != '{"mcpServers": []}':
+            problems.append(f"settings or .mcp.json nested 100,000 deep, or mcpServers as a list, were not refused whole: {[h[:60] for h in heard]}")
+        count = [0]
+
+        def fresh() -> Path:
+            count[0] += 1
+            return world(f"kind {count[0]}")[0]
+        found = wrong_kinds(lambda r: (ready(r, ".claude/hooks/hookkit.py", ".gitignore", ".mcp.json"), kit(kits, r, "hookkit.py", {"Stop": ""}),
+                                       ignore(r, ["x"]), mcp_server(r, "s", {"command": "x"})), fresh)
+        problems += [f"the kit installer, a wrong kind of thing where it writes: {line}" for line in found[:6]]
+
+        def careless(r: Path) -> None:                 # an installer that copies first and asks afterwards: the sweep must name it
+            (r / ".claude" / "hooks").mkdir(parents=True, exist_ok=True)
+            if not (r / ".claude" / "hooks" / "first.py").exists():        # (writing to a pipe would wait for a reader for ever)
+                (r / ".claude" / "hooks" / "first.py").write_text("x", encoding="utf-8")
+            merge(r, deny=["Read(.env)"])
+        found = wrong_kinds(careless, fresh)
+        if not any("settings.json" in line and "had already written" in line for line in found):
+            problems.append(f"wrong_kinds did not name an installer that writes before it asks: {found[:3]}")
+        if links:
+            repo, out = world("mcp link")
+            (out / "victim").write_text("{}", encoding="utf-8")
+            os.symlink(out / "victim", repo / ".mcp.json")
+            heard = said(lambda: mcp_server(repo, "s", {"command": "x"}))
+            if not heard.startswith("REFUSED") or (out / "victim").read_text(encoding="utf-8") != "{}" or not (repo / ".mcp.json").is_symlink():
+                problems.append(f"a link at .mcp.json was read or written through: {heard!r}")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
