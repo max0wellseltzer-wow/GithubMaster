@@ -265,6 +265,7 @@ GHM_HOOK(undo_edit) {
     if (!fs::is_regular_file(path, e) || fs::file_size(path, e) >= 2u * 1024 * 1024) return Json();
     Json data = kit::load(top, "undo-edit.json");
     long long n = data.has("next") ? (long long)data["next"].num() : 1;
+    if (!kit::own_home(kit::home(top))) return Json();           // undo_edit.py: no copy through a `.claude` that is a link
     fs::path store = kit::home(top) / "undo-edit";
     fs::create_directories(store, e);
     kit::write_file(store / (std::to_string(n) + ".bin"), kit::read_file(path));

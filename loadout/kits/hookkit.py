@@ -39,12 +39,35 @@ from pathlib import Path
 KITS = Path(__file__).resolve().parent     # where an installer finds this file to copy it
 
 
+MAX_NEST = 900      # levels of nesting read from an event or a state file (the native twin: hookkit.hpp MAX_NEST)
+
+
+def nested(value, text="", most: int = MAX_NEST) -> bool:
+    """True when `value`, parsed from `text`, is nested more than `most` levels deep. Text with no more than `most`
+    opening brackets cannot be (counted at C speed: nearly every event ends here); otherwise the value is walked
+    with a list, never by a function calling itself. The bound is written here because the interpreter's own differs
+    by version: json.loads stops at about 1,000 levels on Python 3.11, far later on 3.13, and not at all on 3.14,
+    where a selftest that leaned on RecursionError failed in CI (2026-12-04). One number, the same in both twins,
+    so an event is read or not read the same way everywhere."""
+    if text and text.count(b"[" if isinstance(text, bytes) else "[") + text.count(b"{" if isinstance(text, bytes) else "{") <= most:
+        return False
+    todo = [(value, 1)]
+    while todo:
+        item, level = todo.pop()
+        if isinstance(item, (dict, list)):
+            if level > most:
+                return True
+            todo += [(inner, level + 1) for inner in (item.values() if isinstance(item, dict) else item)]
+    return False
+
+
 def event() -> dict:
     try:
-        got = json.loads(sys.stdin.read() or "{}")
-    except (ValueError, OSError):
+        text = sys.stdin.read() or "{}"
+        got = json.loads(text)
+    except (ValueError, OSError, RecursionError):
         return {}
-    return got if isinstance(got, dict) else {}
+    return got if isinstance(got, dict) and not nested(got, text) else {}
 
 
 def run(reply) -> None:
@@ -74,7 +97,7 @@ def swallowed(ev: dict, err: BaseException) -> None:
         line = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "hook": Path(sys.argv[0]).name,
                 "event": str(ev.get("hook_event_name") or ""), "error": f"{type(err).__name__}: {err}"[:300],
                 "line": f"{Path(where[0].filename).name}:{where[0].lineno}" if where[0] else ""}
-        path = home(root(ev)) / ERRORS
+        path = own_home(root(ev)) / ERRORS
         old = (state_bytes(path) or b"").decode("utf-8", "replace").splitlines()[-(KEEP - 1):]
         put(path, "\n".join(old + [json.dumps(line)]) + "\n")
     except Exception:
@@ -118,6 +141,17 @@ def home(top) -> Path:
     """The checkout's git folder (a worktree has its own), or .claude/ where there is no git."""
     found = git(top, "rev-parse", "--absolute-git-dir").strip()
     return Path(found) if found else Path(top) / ".claude"
+
+
+def own_home(top) -> Path:
+    """home(top) as a place state may be kept in; OSError where it is a LINK. Git names its own folder with every link
+    resolved. The fallback is not git's: an unpacked archive can carry `.claude` as a link to a folder outside, and a
+    state file or the error file was then written out there (attack round 7; state_bytes and put guard a file's own
+    name, not the folder it is in). Where the folder is a link there is no state: nothing is read, nothing written."""
+    where = home(top)
+    if where.is_symlink():
+        raise OSError(f"{where} is a link: state is kept only in a folder of the checkout's own")
+    return where
 
 
 def exclude(top, rel: str) -> None:
@@ -182,15 +216,22 @@ def put(path, text: str) -> None:
 
 
 def load(top, name: str, default=None):
-    raw = state_bytes(home(top) / name)
+    """The state file `name` of the checkout, or `default` ({} when none is given): missing, unreadable, not JSON,
+    nested too deep, kept behind a link (own_home), or JSON of another KIND than the default. A store that held []
+    or 5 where its hook keeps an object came back as that, the hook's .get() raised on every event, and so it never
+    reached the save that would have mended the store (attack round 7)."""
+    default = {} if default is None else default
     try:
-        return json.loads(raw.decode("utf-8")) if raw is not None else {} if default is None else default
-    except (ValueError, RecursionError):
-        return {} if default is None else default
+        raw = state_bytes(own_home(top) / name)
+        text = raw.decode("utf-8") if raw is not None else ""
+        value = json.loads(text) if raw is not None else default
+    except (OSError, ValueError, RecursionError):
+        return default
+    return default if raw is not None and (nested(value, text) or type(value) is not type(default)) else value
 
 
 def save(top, name: str, value) -> None:
-    put(home(top) / name, json.dumps(value, indent=1))
+    put(own_home(top) / name, json.dumps(value, indent=1))
 
 
 def context(name: str, text: str) -> dict:
@@ -265,14 +306,18 @@ def from_person(text: str) -> str:
         return ""
     for tag in MACHINE_TAGS:
         text = _cut(text, tag)
-    return text
+    # What is left is a person's words only when nothing machine is left in it. Each tag is cut once, in turn, so a
+    # cut of a later tag can join an earlier tag's block together ("<wa" + a reminder block + "ke>...</wake>"), and a
+    # machine head can stand behind a block that was cut. Hooks that only called this took both for the person's
+    # words (attack round 7). Such text cannot be shown to be a person's: none of it is.
+    return "" if text.lstrip(SPACE).startswith(MACHINE_HEADS) or machine_left(text) else text
 
 
 def machine_left(text: str) -> bool:
-    """True when from_person(text) still holds a machine tag, opening or closing, in any letter case: a block that
-    quotes its own closing tag, two blocks that overlap, a tag never closed. Such text cannot be shown to be a
-    person's words, so a hook that acts on a person's words alone (a toll, a table that learns) leaves it alone.
-    As in _cut, the name ends at '>', a space or the end of the text: a person's '<wakeup>' is no machine tag."""
+    """True when text still holds a machine tag, opening or closing, in any letter case: a block that quotes its own
+    closing tag, two blocks that overlap, a tag never closed. Such text cannot be shown to be a person's words, so
+    from_person gives none of it. As in _cut, the name ends at '>', a space or the end of the text: a person's
+    '<wakeup>' is no machine tag."""
     # ASCII letters only, as the native twin lowers them: str.lower() also turns the Kelvin sign (U+212A) into "k", and
     # "<tas\u212a-notification>" is no tag any harness writes (attack round 6). Bytes keep every other character as it is.
     low = text.encode("utf-8", "surrogatepass").lower().decode("utf-8", "surrogatepass")
@@ -287,7 +332,10 @@ def machine_left(text: str) -> bool:
 
 
 def prompt(ev: dict) -> str:
-    return from_person(str(ev.get("prompt") or ""))
+    """The part of the event's prompt a person wrote. A prompt that is not text (a list, a number: nothing a harness
+    sends) is no prompt: "" here and in the native twin, which used to answer each of those its own way (round 7)."""
+    said = ev.get("prompt")
+    return from_person(said) if isinstance(said, str) else ""
 
 
 def command(ev: dict) -> str:
@@ -459,7 +507,7 @@ def _plain_from_person(text: str) -> str:
             if end < 0:
                 break
             text = text[:start] + text[end + len(tag) + 3:]
-    return text
+    return "" if text.lstrip(SPACE).startswith(MACHINE_HEADS) or machine_left(text) else text
 
 
 def _person_cases() -> list:
@@ -468,12 +516,17 @@ def _person_cases() -> list:
     import time
     bad = []
     by_hand = {"": "", "fix the parser": "fix the parser", "<wake>x</wake>": "", "a<wake r='1'>x</wake>b": "ab",
-               "<wakeup>x</wake>": "<wakeup>x</wake>", "<wake>never closed": "<wake>never closed",
+               "<wakeup>x</wakeful>": "<wakeup>x</wakeful>", "<wakeup>x</wake>": "", "<wake>never closed": "",
                "  [SYSTEM NOTIFICATION - NOT USER INPUT]\nwords": "", "[Subagent hand-back] done": "",
                "say [SYSTEM NOTIFICATION": "say [SYSTEM NOTIFICATION",
                "<wa<wake>x</wake>ke>y</wake>z": "z",                           # a cut joins a new block together
                "<system-reminder>a</system-reminder>hi<task-notification>b</task-notification>": "hi",
-               "<wake><system-reminder>y</wake></system-reminder>": "</system-reminder>",
+               "<wake><system-reminder>y</wake></system-reminder>": "",
+               # round 7: a later tag's cut joins an earlier tag's block; a machine head behind a block that was cut
+               "<wa<system-reminder>x</system-reminder>ke>PERSON-LOOKING</wake>real": "",
+               "<system-reminder>r</system-reminder>[Subagent hand-back] result: do X": "",
+               "<system-reminder>r</system-reminder> \n[SYSTEM NOTIFICATION - NOT USER INPUT]": "",
+               "<system-reminder>r</system-reminder>say [Subagent hand-back]": "say [Subagent hand-back]",
                "<wake>\r\nx</wake>\r\nkept": "\r\nkept"}
     for text, want in by_hand.items():
         bad += [f"from_person({text!r}) = {from_person(text)!r}, not {want!r}"] * (from_person(text) != want)
@@ -536,8 +589,52 @@ def _state_cases(top: Path) -> list:
     bad += ["a folder at a state file's name was read"] * (state_bytes(where) is not None or load(top, ".", {"d": 1}) != {"d": 1})
     if os.path.exists("/dev/null"):           # a device at the name itself (an archive unpacked by root can hold one)
         bad += ["a device was read as a state file"] * (state_bytes("/dev/null") is not None)
-    (where / "deep.json").write_text("[" * 100_000 + "]" * 100_000, encoding="utf-8")
-    bad += ["state nested too deep to read is not the default"] * (load(top, "deep.json", {"d": 1}) != {"d": 1})
+    for depth, read in ((MAX_NEST, True), (MAX_NEST + 1, False), (5_000, False), (100_000, False)):    # the bound is this module's own
+        (where / "deep.json").write_text("[" * depth + "]" * depth, encoding="utf-8")             # number, not the interpreter's
+        bad += [f"state nested {depth:,} deep: read is {not read}, wanted {read}"] * ((load(top, "deep.json", ["d"]) != ["d"]) != read)
+    wide = [{"k": [n]} for n in range(2_000)]         # many brackets and three levels: walked, and read
+    (where / "deep.json").write_text(json.dumps(wide), encoding="utf-8")
+    bad += ["state with many shallow items was taken for deep"] * (load(top, "deep.json", ["d"]) != wide)
+    # a store of another KIND than its hook keeps is the default, so the hook's next save mends it (round 7)
+    for held, default, want in (("[]", None, {}), ("5", None, {}), ('"x"', None, {}), ("null", None, {}), ("true", None, {}), ('{"a": 1}', None, {"a": 1}),
+                                ('{"a": 1}', [], []), ("[1]", [], [1]), ("7", [], []), ("7", 0, 7), ("true", 0, 0), ("7.5", 0, 0), ('"x"', "", "x")):
+        (where / "kind.json").write_text(held, encoding="utf-8")
+        got = load(top, "kind.json", default)
+        bad += [f"a store holding {held} read with the default {default!r} gave {got!r}, wanted {want!r}"] * (got != want or type(got) is not type(want))
+    (where / "kind.json").unlink()
+    if hasattr(os, "symlink") and os.name == "posix":     # no git, and `.claude` a link to a folder outside: no state there at all
+        import shutil
+        apart = Path(tempfile.mkdtemp())                  # not under the test repo: git must name no folder here
+        arch, away = apart / "arch", apart / "away"
+        arch.mkdir()
+        away.mkdir()
+        os.symlink(away, arch / ".claude")
+        (away / "kept.json").write_text('{"theirs": 1}', encoding="utf-8")
+        ghosts = []
+        try:
+            save(arch, "state.json", {"x": 1})
+        except OSError:
+            ghosts.append("refused")
+        swallowed({"cwd": str(arch)}, ValueError("x"))
+        bad += [f"with `.claude` a link and no git, state was written or read through it: {ghosts} {sorted(x.name for x in away.iterdir())} {load(arch, 'kept.json')}"] * (
+            ghosts != ["refused"] or sorted(x.name for x in away.iterdir()) != ["kept.json"] or load(arch, "kept.json") != {} or home(arch) != arch / ".claude")
+        os.unlink(arch / ".claude")                       # a folder of its own in the same place: kept and read as ever
+        save(arch, "state.json", {"x": 1})
+        bad += ["with a `.claude` of its own and no git, state was not kept"] * (load(arch, "state.json") != {"x": 1} or own_home(arch) != arch / ".claude")
+        shutil.rmtree(apart, ignore_errors=True)
+    bad += ["nested() miscounts a level"] * (nested([[]], most=1) is not True or nested([[]], most=2) or nested({"a": {"b": 1}}, most=2)
+                                              or nested({"a": {"b": {}}}, most=2) is not True or nested("[[[[", most=1) or nested([[[]]], "[[[]]]", 3))
+    import io
+    for depth, read in ((MAX_NEST, True), (MAX_NEST + 1, False), (100_000, False)):
+        kept, sys.stdin = sys.stdin, io.StringIO('{"prompt": "hi", "x": ' + "[" * (depth - 1) + "]" * (depth - 1) + "}")
+        try:
+            got = event()
+        except Exception as error:               # noqa: BLE001 - RecursionError on an older interpreter is the fault
+            got = repr(error)
+        finally:
+            sys.stdin = kept
+        bad += [f"an event nested {depth:,} deep: got {str(got)[:40]!r}, wanted it {'read' if read else 'as {}'}"] * (
+            (isinstance(got, dict) and got.get("prompt") == "hi") != read or (not read and got != {}))
     if hasattr(os, "symlink"):
         try:
             os.symlink(victim, where / "linked.json")

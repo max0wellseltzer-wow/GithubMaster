@@ -358,7 +358,7 @@ fn read_nerve_table(dir: &Path) -> Option<Table> {
     }
     let text = &whole[..cut];
     let mut lines = text.split('\n');
-    if lines.next()? != "lace-nerve 3" {
+    if lines.next()? != "lace-nerve 4" {
         return None;
     }
     let (mut top, mut markers, mut reflexes, mut phrases, mut seen_table) = (None, Vec::new(), None, Vec::new(), false);
@@ -468,11 +468,17 @@ fn canonical_time(t: &str) -> Option<i64> {
 
 /// Ok: reflex.toll would return None and touch no file. Err: Python must look.
 fn toll_cannot_fire(ev: &J, table: &Table) -> Result<(), &'static str> {
-    if table.markers.iter().any(|m| fs::symlink_metadata(m).is_ok()) {
-        return Err("marker"); // toll() may unlink it: a change of state, Python's to make. The table lists both places
-                              // a marker can be: the git folder, and .claude/ for when git cannot name its folder
-    }
     let path = text_field(ev, "transcript_path")?;
+    // Each session has a marker of its own: the table's marker name with a sum of the transcript's path in it
+    // (reflex.marker_name; the same FNV-1a over the same bytes, since a path that is not plain text never gets here: a
+    // lone surrogate is no JSON this reader takes). toll() may unlink THIS session's marker: a change of state,
+    // Python's to make. Another session's marker is never touched by a prompt that is let through (reflex.sweep runs
+    // only when a toll is shown, which is never silent). The table lists both places a marker can be: the git
+    // folder, and .claude/ for when git cannot name its folder. A table name that does not end .json: Python's call.
+    let own = format!("-{:016x}.json", fnv(path.as_bytes()));
+    if table.markers.iter().any(|m| m.strip_suffix(".json").map_or(true, |stem| fs::symlink_metadata(format!("{stem}{own}")).is_ok())) {
+        return Err("marker");
+    }
     if path.is_empty() {
         return Ok(()); // Path("") is the folder ".": not a file, last_assistant returns None
     }

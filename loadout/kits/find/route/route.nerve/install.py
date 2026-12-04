@@ -62,12 +62,37 @@ def install(repo: Path):
         nerve.BUILD_SAID[0] = nerve.unfit(repo)
     if built:
         nerve.compile_table(repo, dest)                     # made new: a table that came with a clone proves nothing
-    for name in (*nerve.PROGRAMS, nerve.TAB):                # what a clone carried under a name the wired line could run (the
-        if not built or name not in (built.name, nerve.TAB):     # program's name on either system) or read is not kept
-            (dest / name).unlink(missing_ok=True)
-    settings_merge.unhook(repo, "/.claude/hooks/lace-nerve")     # an earlier spelling of the line: one hook, never two
-    settings_merge.merge(repo, {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": nerve.LINE}]}]})
+    keep = (built.name, nerve.TAB) if built else ()
+    for found in list(dest.iterdir()):                       # what a clone carried under a name the wired line could run (the
+        if found.name.startswith("lace-nerve") and found.name not in keep and (found.is_symlink() or not found.is_dir()):
+            found.unlink(missing_ok=True)                    # program's name on either system), read, or that only looks built
+    wire(repo)
     return built
+
+
+def wire(repo: Path) -> None:
+    """One hook, never two, and nothing else touched. A hook whose command IS the line, or is one of its earlier
+    spellings whole (nerve.OLD_LINES), is this piece's: the first one found is rewritten where it stands, so its place
+    in the list and a time limit someone tuned are kept, and any later one is removed. A hook whose command only
+    mentions the program's name (a wrapper, a second tool) is someone else's and is left as it is (round 7: the
+    needle given to settings_merge.unhook was part of the line wired NOW, so every install removed such hooks, reset
+    the limit and moved the hook to the end)."""
+    import nerve
+    settings = settings_merge.sound(repo)
+    groups, found = settings.get("hooks", {}).get("UserPromptSubmit", []), False
+    for group in list(groups):
+        for hook in list(group.get("hooks", [])):
+            if hook.get("command") in (nerve.LINE, *nerve.OLD_LINES):
+                if found:
+                    group["hooks"].remove(hook)
+                else:
+                    hook["command"], found = nerve.LINE, True
+                    hook.setdefault("timeout", settings_merge.limit("UserPromptSubmit", hook))
+        if found and not group.get("hooks"):
+            groups.remove(group)
+    if found:
+        settings_merge.save(Path(repo) / ".claude" / "settings.json", settings)
+    settings_merge.merge(repo, None if found else {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": nerve.LINE}]}]})
 
 
 if __name__ == "__main__":
