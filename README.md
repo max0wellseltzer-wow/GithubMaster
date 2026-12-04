@@ -42,6 +42,7 @@ Every command is run from this folder.
 | a project with its docs, tests and data folders laid out | `python loadout/starts/project/project.base/new_project.py <folder> --purpose "<one sentence>"` |
 | more pieces on a workspace that exists | `python loadout/applyGHM.py <repo> <stack>` |
 | to know whether a workspace's pieces work | `python loadout/doctorGHM.py <repo>` |
+| to know what else ails a workspace (blocked flow, dependencies, eyesight, slow hooks, recurring errors, the last session's death, sleeping worktrees, context breathing) | the clinic, below: `python loadout/<clinician>GHM.py <repo>` |
 | the programs a workspace's pieces run (rtk, graphify, Obsidian...) installed | `python loadout/readyGHM.py <repo> --install-tools` |
 | a fresh cloud container ready (the environment's setup script runs this) | `python3 -B GithubMaster/loadout/cloudGHM.py .` |
 
@@ -100,6 +101,14 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/ghmGHM.py` | `ghm`, the one command: a door into every tool below, the same on every system; also the dashboard server and JSON API the apps use |
 | `loadout/applyGHM.py` | the way in: run alone it is the guide. Installs a stack in a workspace, or brings one up to date |
 | `loadout/doctorGHM.py` | says whether a workspace's pieces are present, current and running |
+| `loadout/acupuncturistGHM.py` | the clinic: where work and usage flow is blocked (git midway, unpushed commits, a swollen start load, scratch), one needle each |
+| `loadout/pharmacistGHM.py` | the clinic: Python imports no manifest declares, declared packages nothing imports, pins vs installed |
+| `loadout/optometristGHM.py` | the clinic: files Read and Grep see badly (too tall, too wide, minified, generated, binary, mixed line endings) |
+| `loadout/physiotherapistGHM.py` | the clinic: times each hook on a probe event; per-tool-call hooks that are stiff, slow or crash |
+| `loadout/allergistGHM.py` | the clinic: the same tool error recurring across sessions, what it cost, and the kind of fix |
+| `loadout/coronerGHM.py` | the clinic: why the last session here died (cut mid-action, a limit, failing calls, a question left open, edits left uncommitted) |
+| `loadout/somnologistGHM.py` | the clinic: worktrees asleep for days, ghosts, merged or gone branches, leftover copies |
+| `loadout/pulmonologistGHM.py` | the clinic: peak context and compactions per session, the biggest single tool results, the ones swallowed again and again |
 | `loadout/skillsGHM.py` | the skill catalogue: `list`, `check` (every SKILL.md valid) and `install <repo> <name or theme>` into `<repo>/.claude/skills/` |
 | `loadout/readyGHM.py` | says whether the programs a workspace's pieces run are on this PC, warns in a banner when not, installs them |
 | `loadout/cloudGHM.py` | a cloud container's setup, kept in git (the environment's setup script is one line that runs it) |
@@ -254,6 +263,7 @@ Every word this repo coined, in one place. The six kinds are in the table above.
 | judge | the one model call in the loadout: a small model says whether a new file redoes an existing file's job |
 | doctor | says whether a workspace's pieces are present, current and running |
 | checkup | the doctor's extra checks on GithubMaster itself |
+| clinic | the doctor's seven colleagues and the acupuncturist: each examines one other body of a workspace, reads only, and names one needle (a command) per finding |
 | ties | what GithubMaster needs outside its own folder: programs and paths |
 | GHM | ends the name of a tool that belongs to GithubMaster itself |
 
@@ -338,6 +348,27 @@ runs (a twin: both run, every time) is taken out, the old file kept as `settings
 GithubMaster is not independent of the PC it is on: `--ties` reads the code and lists every program it runs
 and every outside path it names. A workspace it set up keeps working without it; only updating one, and
 the doctor itself, need GithubMaster.
+
+## The clinic
+
+The doctor asks one question: are the pieces working? Eight colleagues ask the others. Each reads only, prints
+nothing when all is well, writes each finding as `<point>  <what>  needle: <the smallest command that fixes it>`,
+and has a `--selftest`. Those marked start have a piece in `loadout/checks/<name>/<name>.base` that runs them at
+every session start (`--start`), where a finding is told once a day.
+
+| Clinician | Examines | When |
+|---|---|---|
+| acupuncturist | flow: a stale index.lock, git midway, a detached HEAD, commits on no remote, stashes, untracked bulk, CLAUDE.md and rules over budget, a start load that swelled, scratch | start |
+| coroner | the last session here: cut mid-action, a usage limit, failing calls, a question left unanswered, edits left uncommitted | start |
+| somnologist | sleep: worktrees idle for days, ghost worktrees, merged or gone branches, leftover copies under .claude/worktrees | start |
+| pharmacist | prescriptions: undeclared imports, unused dependencies, missing packages, pins that differ from what is installed | start (slow on big repos: on demand here) |
+| optometrist | eyesight: what Read and Grep see badly | on demand |
+| physiotherapist | mobility: how long each hook takes on a probe event | on demand |
+| allergist | allergies: the same error in three or more sessions, or five times in one | on demand |
+| pulmonologist | breathing: peak context, compactions, gulps over 40 KB, the same gulp in three sessions | on demand |
+
+    python loadout/<clinician>GHM.py <repo>      # e.g. python loadout/coronerGHM.py .
+    python loadout/<clinician>GHM.py --selftest
 
 ## Two sessions on one project
 
