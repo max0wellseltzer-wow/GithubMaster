@@ -17,7 +17,7 @@ range for any of these):
 
 | args | agents | stops with | about |
 |---|---|---|---|
-| `stop: "distill"` | 1 | the brief: the one thing, done-check, open questions | 0.08M |
+| `stop: "distill"` | 1 | the brief: the one thing, done-check, open questions | 0.05M (measured: 45,229) |
 | `stop: "scout"` | 2 | the brief, and what exists already | 0.15-0.2M |
 | `angles: ["lean"]` | 4 | a plan from one designer, judged with its pre-mortem | 0.3-0.45M |
 | (default) | 6 | the plan: three designs judged and grafted | 0.45M |
@@ -115,6 +115,10 @@ One run costs about: agents × (each agent's start context + its prompt + what i
   455,279 tokens and 35 tool calls; the build half (resumed, the 6 served from cache), 4 agents, 442,125 tokens and
   75 tool calls. About 0.9M tokens for one workflow designed, written, checked and stranger-tested; roughly 75k
   tokens per planning agent and 110k per building agent. Plan mode alone is half the bill: stop there when unsure.
+- Measured, 2026-12-04: `stop: "distill"` with the forge's args for `well:2` (heat and four sources), 1 agent,
+  45,229 tokens, 2 tool calls, 28 s. It read the four cited lines and reported that two did not hold the quote: the
+  well had merged different quotes that shared three words. Fixed in `forge/cycle.py` (`echo()`). A one-agent
+  canary found a bug that every dry run had passed: run the smallest live slice before the big one.
 
 ## Pattern catalog
 

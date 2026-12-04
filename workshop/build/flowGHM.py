@@ -686,6 +686,7 @@ def selftest() -> int:
     bad += ["args set go without --go"] * ("go" in made)
     sized = forge_args("x", forge=forge, stop="scout", angles=["lean"])
     bad += ["args lost --stop or --angles"] * (sized.get("stop") != "scout" or sized.get("angles") != ["lean"])
+    bad += ["near_flows matched on filler words"] * bool(near_flows("the first build I want to make with you, the one I will use the most"))
     bad += ["near_flows did not name the designer for its own words"] * (
         FLOWS.is_dir() and "githubmaster" not in near_flows("designs workflows workflow scripts ramble judged"))
     ran = {"stage": "written_and_checked", "path": ".claude/workflows/flake-hunt.js", "ramble": "find flaky tests",
@@ -730,15 +731,19 @@ def forge_args(ramble: str, notes: str | None = None, go: bool = False, forge=No
 
 def near_flows(ramble: str, folder: Path = FLOWS, need: int = 3) -> list[str]:
     """Saved workflows whose name, description or whenToUse share `need`+ words with the ramble: read them first."""
-    said = set(re.findall(r"[a-z]{4,}", ramble.lower()))
+    filler = {"want", "make", "will", "with", "your", "what", "that", "this", "them", "then", "each", "into", "from",
+              "first", "most", "sure", "pass", "args", "when", "have", "just", "they", "it", "use", "one"}
+    content = lambda s: {w for w in re.findall(r"[a-z]{4,}", s.lower()) if w not in filler}  # noqa: E731
+    said = content(ramble)
     return [name for name, f in flows(folder).items()
-            if len(said & set(re.findall(r"[a-z]{4,}", f"{name} {f['description']} {f.get('when', '')}".lower()))) >= need]
+            if len(said & content(f"{name} {f['description']} {f.get('when', '')}")) >= need]
 
 
 def forge_result(result: dict) -> dict:
     """A githubmaster result in the forge's shape: slug from the path, kind workflow, the plan as text, findings by stranger."""
     brief = dict(result.get("brief") or {})
-    brief.setdefault("slug", Path(result.get("path") or "untitled").stem)
+    said = [w for w in re.findall(r"[a-z]{4,}", (result.get("ramble") or "").lower())][:4]
+    brief.setdefault("slug", Path(result["path"]).stem if result.get("path") else "-".join(said) or "untitled")
     brief["kind"] = "workflow"
     plan = result.get("plan") or {}
     text = plan if isinstance(plan, str) else "\n".join(
