@@ -20,3 +20,4 @@ Make a map, its tickets and see its frontier with `python -B workshop/build/make
 | Map | Ends at |
 |---|---|
 | `first-whole-preset/` | the spec of one whole workflow preset, with the usage it saves measured |
+| `neural-lace/` | preset lace-one: a neural lace for Claude Code sessions, measured against bare with every run RIGHT |

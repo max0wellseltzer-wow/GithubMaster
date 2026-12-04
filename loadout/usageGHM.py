@@ -14,7 +14,8 @@ as on-command only. Thresholds are the owner's: it reports and judges nothing.
 
 Where it reads. ~/.claude/projects/<the folder's path with every other character than a letter or digit made
 '-'>/<session>.jsonl, for the repo and each of its git worktrees (CLAUDE_CONFIG_DIR moves ~/.claude), plus each
-session's helpers in <session>/subagents/*.jsonl. The transcript format is Claude Code's own and can change: a
+session's helpers in <session>/subagents/ at any depth (agent-*.jsonl; a workflow keeps its helpers in
+subagents/workflows/<run>/, beside a journal that is not a helper). The transcript format is Claude Code's own and can change: a
 line it cannot read is skipped and counted, never guessed.
 
 Per session:
@@ -158,7 +159,7 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
             said = item["attachment"]
             if str(said.get("type", "")).startswith("hook"):
                 row["hooks"] += len(str(said.get("content") or said.get("stdout") or ""))
-    for helper in sorted((path.parent / path.stem / "subagents").glob("*.jsonl")):
+    for helper in sorted((path.parent / path.stem / "subagents").rglob("agent-*.jsonl")):      # a workflow's helpers sit deeper
         row["helpers"] += 1
         for _, usage, _ in calls(read_jsonl(helper)[0]):
             row["helper_tokens"] += sum(int(usage.get(key) or 0) for key in
@@ -254,10 +255,14 @@ def selftest() -> int:
         (Path(tmp) / "abcdef1234" / "subagents").mkdir(parents=True)
         (Path(tmp) / "abcdef1234" / "subagents" / "agent-1.jsonl").write_text(
             json.dumps(call("h1", "2026-11-20T08:01:00Z", 100, 900)), encoding="utf-8")
+        deep = Path(tmp) / "abcdef1234" / "subagents" / "workflows" / "wf_1"
+        deep.mkdir(parents=True)
+        (deep / "agent-2.jsonl").write_text(json.dumps(call("h2", "2026-11-20T08:02:00Z", 200, 800)), encoding="utf-8")
+        (deep / "journal.jsonl").write_text(json.dumps(call("j1", "2026-11-20T08:03:00Z", 9, 9)), encoding="utf-8")
         row = session_row(record, {"abcdef12"})
         for key, want in (("calls", 3), ("write", 61_500), ("read", 30_000), ("cold", 1), ("rewritten", 31_000),
-                          ("goals", 1), ("back", 1), ("skills", 1), ("results", 400), ("hooks", 120), ("helpers", 1),
-                          ("helper_tokens", 1013), ("stub", True), ("unread", 1)):
+                          ("goals", 1), ("back", 1), ("skills", 1), ("results", 400), ("hooks", 120), ("helpers", 2),
+                          ("helper_tokens", 2026), ("stub", True), ("unread", 1)):       # the journal is not a helper
             if row[key] != want:
                 problems.append(f"{key}: wanted {want}, got {row[key]}")
         if share(row) != "99%":          # writes 123,000 x2 against reads 30,000 x0.05 = 1,500
