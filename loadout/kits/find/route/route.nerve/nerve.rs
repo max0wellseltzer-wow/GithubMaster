@@ -49,6 +49,7 @@ const MAX_DEPTH: usize = 64;
 // prompt without such blocks. Copied from hookkit.py; nerve.py's selftest fails when the two lists differ.
 const MACHINE_TAGS: [&str; 5] = ["task-notification", "wake", "agent-message", "system-reminder", "webhook-payload"];
 const MAX_NUMBER: usize = 300; // Python refuses a whole number of more than 4300 digits; a longer one here: defer
+const MAX_TAB: u64 = 1024 * 1024; // lace-nerve.tab: the hex of a reflexes.json of MAX_REFLEX_FILE bytes is 128 KiB
 const MAX_REFLEX_FILE: u64 = 64 * 1024; // reflex.py MAX_TABLE: a bigger reflexes.json is refused there, with a line
 
 // ------------------------------------------------------------------ a strict JSON reader
@@ -333,10 +334,31 @@ fn unhex(text: &str) -> Option<Vec<u8>> {
     b.chunks(2).map(|p| Some(((p[0] as char).to_digit(16)? * 16 + (p[1] as char).to_digit(16)?) as u8)).collect()
 }
 
+/// FNV-1a, 64 bits: nerve.py's seal(). Not a defence against a person (who can write the sum too): it tells a
+/// table that is whole from one cut short or changed by a copy, a restore or a disk.
+fn fnv(data: &[u8]) -> u64 {
+    data.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3))
+}
+
 fn read_nerve_table(dir: &Path) -> Option<Table> {
-    let text = fs::read_to_string(dir.join("lace-nerve.tab")).ok()?;
+    let path = dir.join("lace-nerve.tab");
+    if !fs::symlink_metadata(&path).ok()?.is_file() {
+        return None; // a link, a folder, a pipe (never opened: a pipe would hang)
+    }
+    let mut data = Vec::new();
+    File::open(&path).ok()?.take(MAX_TAB + 1).read_to_end(&mut data).ok()?;
+    if data.len() as u64 > MAX_TAB {
+        return None;
+    }
+    let whole = String::from_utf8(data).ok()?;
+    // the last line is `end<TAB><sum of every byte before it>`: a table without it, or with another sum, is no table
+    let cut = whole.rfind("end\t")?;
+    if !(whole[..cut].ends_with('\n') && whole[cut + 4..] == format!("{:016x}\n", fnv(whole[..cut].as_bytes()))) {
+        return None;
+    }
+    let text = &whole[..cut];
     let mut lines = text.split('\n');
-    if lines.next()? != "lace-nerve 2" {
+    if lines.next()? != "lace-nerve 3" {
         return None;
     }
     let (mut top, mut markers, mut reflexes, mut phrases, mut seen_table) = (None, Vec::new(), None, Vec::new(), false);
@@ -561,6 +583,41 @@ fn git_folder_sure(top: &Path) -> bool {
     head.starts_with(b"ref: refs/") || hex(40) || hex(64)
 }
 
+/// True only when the table lists the place hookkit.home(top) gives NOW. The table's marker places were written
+/// from the git folder as it was then; `git init --separate-git-dir`, or a `.git` file edited, moves it afterwards
+/// with no byte of reflexes.json changed (an attacker's finding, round 6). So the folder is found again on every
+/// prompt: <top>/.git when that is a folder, else the path in the `.git` file's one `gitdir: ` line. It must be
+/// there, and with every link resolved it must be the folder one of the table's markers lies in. The fallback
+/// place (<top>/.claude, where a marker lives when git cannot name its folder) must be listed as written.
+fn marker_places_hold(top: &Path, table: &Table) -> bool {
+    let fallback = top.join(".claude");
+    if !table.markers.iter().any(|m| Path::new(m).parent() == Some(fallback.as_path())) {
+        return false;
+    }
+    let dot = top.join(".git");
+    let Ok(meta) = fs::symlink_metadata(&dot) else { return false };
+    let now = if meta.is_dir() {
+        dot
+    } else {
+        let mut line = Vec::new();
+        let Ok(file) = File::open(&dot) else { return false };
+        if file.take(4097).read_to_end(&mut line).is_err() || line.len() > 4096 {
+            return false;
+        }
+        while matches!(line.last(), Some(b'\n' | b'\r')) {
+            line.pop();
+        }
+        let Ok(text) = std::str::from_utf8(&line) else { return false };
+        let Some(named) = text.strip_prefix("gitdir: ") else { return false };
+        if named.is_empty() || named.contains(['\n', '\r', '\0']) {
+            return false;
+        }
+        top.join(named) // an absolute path replaces top, as git reads it
+    };
+    let Ok(real) = fs::canonicalize(&now) else { return false };
+    table.markers.iter().any(|m| Path::new(m).parent().and_then(|dir| fs::canonicalize(dir).ok()).is_some_and(|dir| dir == real))
+}
+
 /// Ok: silent is proven right. Err(reason): defer.
 fn decide(input: &[u8]) -> Result<(), &'static str> {
     if input.is_empty() {
@@ -587,6 +644,9 @@ fn decide(input: &[u8]) -> Result<(), &'static str> {
     }
     if !plain_path(&table.top) {
         return Err("top-path");
+    }
+    if !marker_places_hold(Path::new(&table.top), &table) {
+        return Err("git-moved");
     }
     if reflex_bytes(&Path::new(&table.top).join(".claude").join("reflexes.json"))? != table.reflexes {
         return Err("stale"); // byte for byte: every row of this table was judged from exactly these bytes

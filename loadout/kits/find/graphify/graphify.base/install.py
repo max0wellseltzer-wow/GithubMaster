@@ -43,7 +43,7 @@ def install(repo: Path, build: bool = True) -> None:
     settings_merge.ignore(repo, ["graphify-out/"], "graphify.base: the graph is rebuilt, never committed")
     # .gitattributes: graphify's hook install writes it (its merge driver), at install or at a later session start
     settings_merge.allow_new(repo, [".mcp.json", ".graphifyignore", ".gitattributes"], "graphify.base")
-    settings_merge.append_lines(repo / ".graphifyignore", ARCHIVES, "# added by graphify.base: not in the graph")
+    settings_merge.append_lines(repo / ".graphifyignore", ARCHIVES, "# added by graphify.base: not in the graph", repo=repo)
     dest = repo / ".claude" / "hooks" / "graph_fresh.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "graph_fresh.py", dest)

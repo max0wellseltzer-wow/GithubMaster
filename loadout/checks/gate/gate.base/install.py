@@ -33,9 +33,10 @@ PRE_COMMIT = f'#!/bin/sh\n# Installed by gate.base --commits. The list is config
 
 def install(repo: Path, checks: list = (), commits: bool = False, by: str = "gate.base") -> None:
     repo = Path(repo).resolve()
-    dest = repo / FILE
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(HERE / "check_gate.py", dest)
+    # Asked before the first write: the two lists under config/ and the settings (attack round 6 of the neural lace:
+    # with `config` a link to a folder outside, the lists were written out there). place() never writes through a link.
+    settings_merge.ready(repo, FILE, lines=(settings_merge.CHECKS, settings_merge.PROTECTED))
+    settings_merge.place(HERE, repo, "check_gate.py")
     settings_merge.check(repo, list(checks), by)
     settings_merge.merge(repo, {"Stop": [{"hooks": [{"type": "command", "command": HOOK}]}]},
                          [f"Edit({FILE})", f"Write({FILE})"])
@@ -62,7 +63,7 @@ def install(repo: Path, checks: list = (), commits: bool = False, by: str = "gat
             if other.is_file() and other.suffix != ".sample" and not (hook.parent / other.name).exists():
                 shutil.copy(other, hook.parent / other.name)      # copy, not copyfile: a hook that loses its x bit never runs
         subprocess.run(["git", "config", "core.hooksPath", ".githooks"], cwd=repo, check=True)
-        settings_merge.append_lines(repo / ".gitattributes", [".githooks/* text eol=lf"])   # CRLF breaks a sh hook
+        settings_merge.append_lines(repo / ".gitattributes", [".githooks/* text eol=lf"], repo=repo)   # CRLF breaks a sh hook
         settings_merge.allow_new(repo, [".githooks/*", ".gitattributes"], "gate.base")
         settings_merge.merge(repo, deny=["Bash(git commit*--no-verify*)", "Bash(git commit -n*)",
                                          "Bash(git config*core.hooksPath*)"])
@@ -74,8 +75,8 @@ def add(repo: Path, script: Path, by: str, flags: str = "", needs: tuple = ()) -
     repo = Path(repo).resolve()
     if needs and not (repo / HOOKS / needs[0]).is_file():
         raise SystemExit(f"REFUSED: {by} needs {needs[1]} installed first.")
-    (repo / HOOKS).mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(script, repo / HOOKS / script.name)
+    settings_merge.ready(repo, HOOKS + script.name, FILE, lines=(settings_merge.CHECKS, settings_merge.PROTECTED))
+    settings_merge.place(Path(script).parent, repo, Path(script).name)
     install(repo, [f"python -S -B {HOOKS}{script.name}{' ' + flags if flags else ''}"], by=by)
     settings_merge.merge(repo, deny=[f"Edit({HOOKS}{script.name})", f"Write({HOOKS}{script.name})"])
 
@@ -110,6 +111,19 @@ def selftest() -> int:
             refused = False
         except SystemExit:
             refused = not (repo / ".githooks" / "pre-commit").exists()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:      # the plain install is whole or not at all,
+        count = [0]                                                           # whatever lies where it writes
+
+        def fresh() -> Path:
+            count[0] += 1
+            (Path(tmp) / str(count[0])).mkdir()
+            return Path(tmp) / str(count[0])
+        kinds = settings_merge.wrong_kinds(lambda r: install(r, ["python t.py"]), fresh)
+        for line in kinds[:6]:
+            print("  a wrong kind of thing where the gate's installer writes: " + line)
+    if kinds:
+        print("GATE INSTALL FAILED: half an install, or a write outside the repo")
+        return 1
     print("GATE INSTALL " + ("OK" if ok and refused else "FAILED: " + ("a pre-commit hook of another piece was replaced"
                                                                          if ok else "a hook git ran before --commits no longer runs")))
     return 0 if ok and refused else 1

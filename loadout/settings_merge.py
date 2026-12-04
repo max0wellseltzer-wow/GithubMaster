@@ -77,9 +77,13 @@ def owner() -> str:
     """What this PC's owner is called: GHM_OWNER when the shell or the session sets it, else the line
     name_owner() wrote, else NOBODY. A name NAME does not allow is not used."""
     try:
-        name = (os.environ.get("GHM_OWNER") or OWNER_FILE.read_text(encoding="utf-8")).strip()
-    except OSError:
+        name = os.environ.get("GHM_OWNER") or ""
+        if not name:
+            with open(OWNER_FILE, "rb") as handle:           # a name is 40 characters at most: the rest is never read,
+                name = handle.read(400).decode("utf-8")      # and bytes that are no text are no name (not a traceback
+    except (OSError, ValueError):                            # half way through an install: attack round 6)
         name = ""
+    name = name.strip()
     return name if NAME.fullmatch(name) else NOBODY
 
 
@@ -115,16 +119,53 @@ def own_file(repo: Path, path: Path) -> Path:
     return Path(path)
 
 
-def ready(repo: Path, *paths: str) -> dict:
+def ready(repo: Path, *paths: str, lines: tuple = ()) -> dict:
     """Ask this BEFORE THE FIRST WRITE of an installer that writes more than one thing: the settings as they stand
     (sound), once every path it will write, given from the repo's root, could be written as a file of the repo's own
-    (own_file). An installer that found the third of its files blocked after copying two left half an install
-    (attack round 5 of the neural lace: a folder at .claude/settings.json, at .gitignore, at a hook's name)."""
+    (own_file), and once every file it will add lines to (`lines`: .gitignore, a list under config/) could have them
+    added (addable: stricter, because the lines join what the file already holds). An installer that found the third
+    of its files blocked after copying two left half an install (attack round 5 of the neural lace: a folder at
+    .claude/settings.json, at .gitignore, at a hook's name; round 6: a .gitignore that is a link)."""
     repo = Path(repo)
     settings = sound(repo)
     for path in paths:
         own_file(repo, repo / path)
+    for path in lines:
+        addable(repo / path, repo)
     return settings
+
+
+MAX_TEXT = 16 * 1024 * 1024       # bytes of a file lines are added to: a list a person keeps is kilobytes
+
+
+def addable(path: Path, repo: Path | None = None) -> bytes:
+    """What a file that lines are added to holds now, as bytes (b"" when it is not there yet). REFUSED when it is a
+    link (what a link points at is not the repo's file to add to), a folder, a pipe or a device, when the temporary
+    name beside it is one of those, when it holds more than MAX_TEXT bytes, and, where `repo` is given, when a folder
+    between the two is a link or no folder (own_file). Never refused for WHAT the bytes are: a list saved in another
+    encoding still gets its line (attack round 6: a .gitignore that was not UTF-8 ended an install in a traceback
+    after its hook files were copied)."""
+    path = Path(path)
+    if repo is not None:
+        own_file(Path(repo), path)
+    if path.is_symlink():
+        raise SystemExit(f"REFUSED: {path} is a link, and lines are added only to a file of the repo's own. "
+                         "Nothing was added to it.")
+    for name in (path, path.with_name(path.name + ".tmp")):
+        if not name.is_symlink() and name.exists() and not name.is_file():
+            raise SystemExit(f"REFUSED: {name} is a folder (or a pipe or a device) where lines are added to a file. "
+                             "Nothing was added to it.")
+    if not path.exists():
+        return b""
+    try:
+        with open(path, "rb") as handle:
+            data = handle.read(MAX_TEXT + 1)
+    except OSError as error:
+        raise SystemExit(f"REFUSED: {path} cannot be read ({(str(error) or type(error).__name__)[:80]}). Nothing was added to it.")
+    if len(data) > MAX_TEXT:
+        raise SystemExit(f"REFUSED: {path} holds more than {MAX_TEXT:,} bytes, and no list lines are added to is that "
+                         "long. Nothing was added to it.")
+    return data
 
 
 def swap_in(target: Path, data: str | bytes) -> None:
@@ -393,24 +434,20 @@ def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
     return removed
 
 
-def append_lines(path: Path, lines: list, header: str = "") -> list:
-    """Append each line not already in the file. Returns the lines added. REFUSED when the file is a link: a clone
-    can carry `.gitignore` as a link to a file outside the repo, and an append would be written into that file.
-    REFUSED when it is a folder, a pipe or a device: there is no file to add a line to."""
-    if path.is_symlink():
-        raise SystemExit(f"REFUSED: {path} is a link, and lines are added only to a file of the repo's own. "
-                         "Nothing was written.")
-    if path.exists() and not path.is_file():
-        raise SystemExit(f"REFUSED: {path} is a folder (or a pipe or a device) where lines are added to a file. "
-                         "Nothing was written.")
-    have = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+def append_lines(path: Path, lines: list, header: str = "", repo: Path | None = None) -> list:
+    """Append each line not already in the file. Returns the lines added. REFUSED as addable says (a link, a folder,
+    a pipe, more than MAX_TEXT bytes; with `repo`, also a link among the folders on the way: without it only the
+    file's own name is looked at, so every caller that has the repo gives it). The file is written whole under a
+    new name and renamed into place (swap_in), never appended to where it lies: a `.gitignore` that is a second name
+    (a hard link) of a file outside the repo is left as it was outside, and nobody reads half a list. What the file
+    held is kept byte for byte, whatever its encoding; the lines added are UTF-8."""
+    data = addable(path, repo)
+    have = data.decode("utf-8", "surrogateescape").splitlines()
     missing = [line for line in lines if line not in have]
     if missing:
-        path.parent.mkdir(parents=True, exist_ok=True)
         block = ([header] if header and header not in have else []) + missing
         lead = "\n" if have and have[-1] else ""
-        with path.open("a", encoding="utf-8", newline="\n") as handle:
-            handle.write(lead + "\n".join(block) + "\n")
+        swap_in(Path(path), data + (lead + "\n".join(block) + "\n").encode("utf-8"))
     return missing
 
 
@@ -424,42 +461,54 @@ def name_in_readme(repo: Path, path: str, by: str = "") -> bool:
     readme = Path(repo) / rel.parent / "README.md"
     if not name or name.startswith(".") or "*" in name or not readme.is_file():
         return False
-    if name in readme.read_text(encoding="utf-8", errors="replace"):
+    try:
+        held = addable(readme, repo)
+    except (SystemExit, ValueError):          # a README that is a link, or lies behind one, or is no file of the repo's
+        return False                          # own: the line is a courtesy, and it never stops an install half way
+    if name.encode("utf-8") in held:
         return False
     append_lines(readme, [f"- `{name}{'/' if folder else ''}`: added by {by or 'a piece'}; "
-                          "that piece's docstring in GithubMaster says what it is."])
+                          "that piece's docstring in GithubMaster says what it is."], repo=repo)
     return True
 
 
 def allow_new(repo: Path, patterns: list, by: str = "") -> list:
+    addable(Path(repo) / "config" / "allowed-new.txt", repo)      # asked before the README lines below are written
     for pattern in patterns:              # what a piece registers as its own, the folder's README names
         name_in_readme(repo, pattern, by)
-    return append_lines(Path(repo) / "config" / "allowed-new.txt", patterns, "# added by " + by if by else "")
+    return append_lines(Path(repo) / "config" / "allowed-new.txt", patterns, "# added by " + by if by else "", repo)
 
 
 def check(repo: Path, commands: list, by: str = "") -> list:
     """Add commands to the check list, creating and protecting it. Returns the commands added."""
     repo = Path(repo)
+    ready(repo, lines=(CHECKS, PROTECTED))       # both lists and the settings, before the first of the three is written
     append_lines(repo / CHECKS, ["# One command per line, run from the repo root. Each must exit 0 before a session ends.",
-                                 "# Only an installer adds a line. Sessions cannot edit this file."])
-    append_lines(repo / PROTECTED, [CHECKS])
+                                 "# Only an installer adds a line. Sessions cannot edit this file."], repo=repo)
+    append_lines(repo / PROTECTED, [CHECKS], repo=repo)
     merge(repo, deny=[f"Edit({CHECKS})", f"Write({CHECKS})"])
     name_in_readme(repo, CHECKS, by or "checks/gate/gate.base")
-    return append_lines(repo / CHECKS, commands, "# added by " + by if by else "")
+    return append_lines(repo / CHECKS, commands, "# added by " + by if by else "", repo)
 
 
 def ignore(repo: Path, lines: list, by: str = "") -> list:
-    return append_lines(Path(repo) / ".gitignore", lines, "# added by " + by if by else "")
+    return append_lines(Path(repo) / ".gitignore", lines, "# added by " + by if by else "", repo)
 
 
 def mcp_server(repo: Path, name: str, spec: dict) -> None:
     """Name one MCP server in the repo's .mcp.json. REFUSED, with nothing written, when that file is a link, does not
     parse, holds `mcpServers` as anything but an object, or is a folder (the same rules as the settings)."""
-    target = own_file(Path(repo), Path(repo) / ".mcp.json")
-    config = _sound(target, lambda held: "" if isinstance(held.get("mcpServers", {}), dict) and not deeper(held)
-                    else "`mcpServers` is not an object, or the file is nested too deep")
+    config = mcp_sound(repo)
     config.setdefault("mcpServers", {})[name] = spec
-    swap_in(target, json.dumps(config, indent=2) + "\n")
+    swap_in(Path(repo) / ".mcp.json", json.dumps(config, indent=2) + "\n")
+
+
+def mcp_sound(repo: Path) -> dict:
+    """The repo's .mcp.json as it stands, {} when it has none; REFUSED as mcp_server says. An installer that names
+    a server after it has written something else asks this before its first write (beside ready)."""
+    return _sound(own_file(Path(repo), Path(repo) / ".mcp.json"),
+                  lambda held: "" if isinstance(held.get("mcpServers", {}), dict) and not deeper(held)
+                  else "`mcpServers` is not an object, or the file is nested too deep")
 
 
 def plugins(repo: Path, switches: dict) -> dict:
@@ -506,24 +555,25 @@ def layer(repo: Path, role: str) -> dict | None:
 
 
 def repo_arg(args: list, doc: str | None) -> Path:
-    """The repo an install.py was given: its first argument. Refused before anything is written: no argument, a
-    flag (`--help` is not a folder to make) or a path that is no folder. The piece's own usage lines (the indented
-    `python ...` lines of its docstring) are printed instead."""
-    if args and not args[0].startswith("-") and Path(args[0]).is_dir():
+    """The repo an install.py was given: its first argument. Refused before anything is written: no argument, an
+    empty one (pathlib reads "" as the folder the command runs in: a variable that was never set would install
+    there), a flag (`--help` is not a folder to make) or a path that is no folder. The piece's own usage lines (the
+    indented `python ...` lines of its docstring) are printed instead."""
+    if args and args[0].strip() and not args[0].startswith("-") and Path(args[0]).is_dir():
         return Path(args[0])
     usage = [line.strip() for line in (doc or "").splitlines() if line.startswith("    python ")]
-    raise SystemExit(f"REFUSED: {args[0] + ' is not a folder' if args else 'no repo was given'}. Nothing was written.\n"
+    raise SystemExit(f"REFUSED: {repr(args[0]) + ' is not a folder' if args else 'no repo was given'}. Nothing was written.\n"
                      "usage: " + "\n       ".join(usage))
 
 
 def unmade_repo(script: Path) -> list:
-    """For an install.py's selftest: what went wrong when it was run with no repo, with a flag and with a path that
-    is no folder, each from an empty folder. A refused run exits 1, prints its usage and leaves no folder behind."""
+    """For an install.py's selftest: what went wrong when it was run with no repo, with an empty one, with a flag and
+    with a path that is no folder, each from an empty folder. A refused run exits 1, prints its usage and leaves no folder behind."""
     import subprocess
     import tempfile
 
     bad = []
-    for args in ([], ["--help"], ["no/such"]):
+    for args in ([], [""], ["--help"], ["no/such"]):
         with tempfile.TemporaryDirectory() as empty:
             done = subprocess.run([sys.executable, "-B", str(script), *args], cwd=empty, capture_output=True,
                                   encoding="utf-8", errors="replace")
@@ -537,11 +587,16 @@ def unmade_repo(script: Path) -> list:
 def wrong_kinds(install, fresh) -> list:
     """For an installer's selftest: what went wrong when each place the installer writes held the wrong KIND of thing.
     `fresh()` gives a new empty repo each call, `install(repo)` installs into it. One clean install finds the places
-    (every file that is new or changed afterwards). Then, one fresh repo each: a folder holding a file at that
-    place, a folder at the temporary name beside it, a pipe at that place (where the system has pipes), and a file
-    where each folder on the way is needed. Each run must install, or refuse (SystemExit starting REFUSED) with the
-    repo exactly as it was. A traceback, or a refusal after something was written, is a fault. The places come
-    from the installer's own run, so a file it learns to write later is covered without a new case."""
+    (every file that is new or changed afterwards). Then, one fresh repo each: at that place a folder holding a file,
+    a pipe (where the system has pipes), a link to a file outside the repo, a second name (hard link) of a file
+    outside, and bytes that are no text; a folder at the temporary name beside it; and, where each folder on the way
+    is needed, a file and a link to a folder outside. Each run must install, or refuse (SystemExit starting REFUSED)
+    with the repo exactly as it was, and either way with everything OUTSIDE the repo exactly as it was. A traceback, a
+    refusal after something was written, or a byte changed outside is a fault. The places come from the installer's
+    own run, so a file it learns to write later is covered without a new case. A kind this system will not make (a
+    link without the right to make one) is NOT TRIED, and a line on stderr says so."""
+    import tempfile
+
     def tree(repo: Path) -> dict:
         return {path.relative_to(repo).as_posix(): (path.read_bytes() if path.is_file() and not path.is_symlink() else b"<not a file>")
                 for path in sorted(repo.rglob("*")) if ".git" not in path.relative_to(repo).parts[:1] and not path.is_dir()}
@@ -550,31 +605,54 @@ def wrong_kinds(install, fresh) -> list:
     install(repo)
     places = sorted(name for name, data in tree(repo).items() if before.get(name) != data)
     folders = sorted({Path(name).parents[n].as_posix() for name in places for n in range(len(Path(name).parents) - 1)})
-    cases = [(name, "a folder") for name in places] + [(name + ".tmp", "a folder") for name in places] + [(name, "a file") for name in folders]
+    cases = [(name, kind) for kind in ("a folder", "a link", "a second name", "bytes that are no text") for name in places]
+    cases += [(name + ".tmp", "a folder") for name in places]
+    cases += [(name, kind) for kind in ("a file", "a link to a folder") for name in folders]
     cases += [(name, "a pipe") for name in places] if hasattr(os, "mkfifo") else []
     bad = [] if places else ["a clean install wrote nothing: there was nothing to try"]
+    untried = set()
     for name, kind in cases:
-        repo = fresh()
-        at = repo / name
-        at.parent.mkdir(parents=True, exist_ok=True)
-        if kind == "a folder":
-            at.mkdir()
-            (at / "kept.txt").write_text("precious", encoding="utf-8")
-        elif kind == "a file":
-            at.write_text("precious", encoding="utf-8")
-        else:
-            os.mkfifo(at)
-        was = tree(repo)
-        try:
-            install(repo)
-            continue
-        except SystemExit as stop:
-            heard = str(stop)
-        except Exception as error:                     # noqa: BLE001 - any traceback at all is the fault this looks for
-            heard = f"{type(error).__name__}: {error}"
-        if not heard.startswith("REFUSED") or tree(repo) != was:
-            changed = sorted(n for n in set(was) | set(tree(repo)) if was.get(n) != tree(repo).get(n))
-            bad.append(f"{kind} at {name}: {heard[:110]!r}" + (f", and it had already written {changed[:4]}" if changed else ""))
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as outside:
+            out = Path(outside)
+            (out / "theirs.txt").write_bytes(b"precious")
+            (out / "folder").mkdir()
+            repo = fresh()
+            at = repo / name
+            at.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                if kind == "a folder":
+                    at.mkdir()
+                    (at / "kept.txt").write_text("precious", encoding="utf-8")
+                elif kind == "a file":
+                    at.write_text("precious", encoding="utf-8")
+                elif kind == "a link":
+                    at.symlink_to(out / "theirs.txt")
+                elif kind == "a second name":
+                    os.link(out / "theirs.txt", at)
+                elif kind == "a link to a folder":
+                    at.symlink_to(out / "folder", target_is_directory=True)
+                elif kind == "bytes that are no text":
+                    at.write_bytes(b"\xff\xfe\x80 precious\n")
+                else:
+                    os.mkfifo(at)
+            except (OSError, NotImplementedError):
+                untried.add(kind)
+                continue
+            was, theirs = tree(repo), tree(out)
+            try:
+                install(repo)
+                heard = ""
+            except SystemExit as stop:
+                heard = str(stop) or "it stopped and said nothing"
+            except Exception as error:                     # noqa: BLE001 - any traceback at all is the fault this looks for
+                heard = f"{type(error).__name__}: {error}"
+            if tree(out) != theirs:
+                bad.append(f"{kind} at {name}: the install changed {sorted(n for n in set(theirs) | set(tree(out)) if theirs.get(n) != tree(out).get(n))[:3]} OUTSIDE the repo")
+            if heard and (not heard.startswith("REFUSED") or tree(repo) != was):
+                changed = sorted(n for n in set(was) | set(tree(repo)) if was.get(n) != tree(repo).get(n))
+                bad.append(f"{kind} at {name}: {heard[:110]!r}" + (f", and it had already written {changed[:4]}" if changed else ""))
+    for kind in sorted(untried):
+        print(f"wrong_kinds: NOT TRIED here: {kind} (this system would not make one)", file=sys.stderr)
     return bad
 
 
@@ -848,7 +926,7 @@ def selftest() -> int:
         def fresh() -> Path:
             count[0] += 1
             return world(f"kind {count[0]}")[0]
-        found = wrong_kinds(lambda r: (ready(r, ".claude/hooks/hookkit.py", ".gitignore", ".mcp.json"), kit(kits, r, "hookkit.py", {"Stop": ""}),
+        found = wrong_kinds(lambda r: (ready(r, ".claude/hooks/hookkit.py", lines=(".gitignore",)), mcp_sound(r), kit(kits, r, "hookkit.py", {"Stop": ""}),
                                        ignore(r, ["x"]), mcp_server(r, "s", {"command": "x"})), fresh)
         problems += [f"the kit installer, a wrong kind of thing where it writes: {line}" for line in found[:6]]
 
@@ -867,6 +945,65 @@ def selftest() -> int:
             heard = said(lambda: mcp_server(repo, "s", {"command": "x"}))
             if not heard.startswith("REFUSED") or (out / "victim").read_text(encoding="utf-8") != "{}" or not (repo / ".mcp.json").is_symlink():
                 problems.append(f"a link at .mcp.json was read or written through: {heard!r}")
+        # A file lines are added to (attack round 6): its bytes are kept whatever they are, it is never appended to
+        # where it lies, a link among the folders on the way is refused before the first write, a README that is
+        # not the repo's own stops nothing, and the owner's file may hold anything.
+        repo, out = world("lines")
+        (repo / ".gitignore").write_bytes(b"\xff\xfe caf\xe9/\r\nx/")
+        added = ignore(repo, ["x/", "y/"], "kit")
+        if added != ["y/"] or (repo / ".gitignore").read_bytes() != b"\xff\xfe caf\xe9/\r\nx/\n# added by kit\ny/\n":
+            problems.append(f"lines were not added to a list that is not UTF-8, byte for byte: {added} {(repo / '.gitignore').read_bytes()!r}")
+        if ignore(repo, ["y/"], "kit") or (repo / ".gitignore.tmp").exists():
+            problems.append("a line already in a list that is not UTF-8 was added again, or the temporary name was left")
+        (out / "theirs").write_bytes(b"a/\n")
+        (repo / "second").unlink(missing_ok=True)
+        try:
+            os.link(out / "theirs", repo / "second")
+            append_lines(repo / "second", ["b/"])
+            if (out / "theirs").read_bytes() != b"a/\n" or (repo / "second").read_bytes() != b"a/\n\nb/\n":
+                problems.append("a line added to a second name (hard link) of a file outside changed the file outside")
+        except OSError:
+            print("settings_merge: NOT TRIED here: a second name (hard link) of a file outside", file=sys.stderr)
+        with open(repo / "long.txt", "wb") as handle:
+            handle.truncate(MAX_TEXT + 1)
+        heard = said(lambda: append_lines(repo / "long.txt", ["x"]))
+        with open(repo / "long.txt", "wb") as handle:
+            handle.truncate(MAX_TEXT)
+        if not heard.startswith("REFUSED") or append_lines(repo / "long.txt", ["x"]) != ["x"] or (repo / "long.txt").stat().st_size != MAX_TEXT + 3:
+            problems.append(f"the bound on a list lines are added to is not exactly MAX_TEXT: {heard[:80]!r}")
+        if links:
+            repo, out = world("lines link")
+            os.symlink(out, repo / "config", target_is_directory=True)
+            heard = [said(lambda: check(repo, ["python t.py"], "kit")), said(lambda: allow_new(repo, ["a/*"], "kit")),
+                     said(lambda: append_lines(repo / "config" / "list.txt", ["x"], repo=repo))]
+            if not all(h.startswith("REFUSED") for h in heard) or not untouched(out) or (repo / ".claude").exists():
+                problems.append(f"a list behind a link (config -> outside) was written, or something was written first: {heard} {sorted(x.name for x in out.iterdir())}")
+            repo, out = world("readme link", "config")
+            (out / "theirs.md").write_text("theirs\n", encoding="utf-8")
+            os.symlink(out / "theirs.md", repo / "config" / "README.md")
+            heard = said(lambda: (check(repo, ["python t.py"], "kit"), allow_new(repo, ["config/new.txt"], "kit")))
+            if heard or (out / "theirs.md").read_text(encoding="utf-8") != "theirs\n" or "python t.py" not in (repo / CHECKS).read_text(encoding="utf-8"):
+                problems.append(f"a README that is a link stopped check() or allow_new(), or was written through: {heard!r}")
+        repo, out = world("readme bytes", "config")
+        (repo / "config" / "README.md").write_bytes(b"# caf\xe9\n")
+        heard = said(lambda: check(repo, ["python t.py"], "kit"))
+        if heard or not (repo / "config" / "README.md").read_bytes().startswith(b"# caf\xe9\n\n- `checks.txt`"):
+            problems.append(f"a README that is not UTF-8 stopped check(), or lost its bytes: {heard!r}")
+        kept, env_name = globals()["OWNER_FILE"], os.environ.pop("GHM_OWNER", None)
+        try:
+            globals()["OWNER_FILE"] = out / "owner.txt"
+            names = []
+            for data in (b"Ada\n", b"\xff\xfe\x80\n", b"Ada" + b" " * 500 + b"\xff"):
+                (out / "owner.txt").write_bytes(data)
+                names.append(owner())
+            if names != ["Ada", NOBODY, "Ada"]:
+                problems.append(f"the owner's file: a name, bytes that are no text, a name with rubbish far behind it gave {names}")
+        except ValueError as error:
+            problems.append(f"the owner's file ended in a traceback: {error}")
+        finally:
+            globals()["OWNER_FILE"] = kept
+            if env_name is not None:
+                os.environ["GHM_OWNER"] = env_name
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))

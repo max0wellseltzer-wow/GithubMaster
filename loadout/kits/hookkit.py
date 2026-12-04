@@ -75,8 +75,8 @@ def swallowed(ev: dict, err: BaseException) -> None:
                 "event": str(ev.get("hook_event_name") or ""), "error": f"{type(err).__name__}: {err}"[:300],
                 "line": f"{Path(where[0].filename).name}:{where[0].lineno}" if where[0] else ""}
         path = home(root(ev)) / ERRORS
-        old = path.read_text(encoding="utf-8").splitlines()[-(KEEP - 1):] if path.is_file() else []
-        path.write_text("\n".join(old + [json.dumps(line)]) + "\n", encoding="utf-8")
+        old = (state_bytes(path) or b"").decode("utf-8", "replace").splitlines()[-(KEEP - 1):]
+        put(path, "\n".join(old + [json.dumps(line)]) + "\n")
     except Exception:
         pass
 
@@ -138,17 +138,59 @@ def exclude(top, rel: str) -> None:
         pass
 
 
-def load(top, name: str, default=None):
+MAX_STATE = 16 * 1024 * 1024       # bytes of one state file that are ever read
+
+
+def state_bytes(path, most: int = MAX_STATE):
+    """A state file's bytes, or None: missing, unreadable, over `most` bytes, or not a plain file of its own.
+    home() is the git folder, and .claude/ where git names none (an unpacked archive, a checkout git calls
+    "dubious"); a clone or an archive can carry anything at a name in .claude/. So the file is opened without
+    following a link and without waiting (a pipe at the name would hold the hook, and so the session, for ever),
+    it must be a regular file once open, and at most `most` bytes of it are read (a link to /dev/zero filled 8.9 GB
+    in six seconds before this: an attacker's finding, 2026-12-04)."""
+    import stat
     try:
-        return json.loads((home(top) / name).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        if not hasattr(os, "O_NOFOLLOW") and os.path.islink(path):
+            return None
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))
+        with os.fdopen(fd, "rb") as handle:
+            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+                return None
+            raw = handle.read(most + 1)
+    except OSError:
+        return None
+    return raw if len(raw) <= most else None
+
+
+def put(path, text: str) -> None:
+    """Write a state file whole: to a new file beside it, then moved into place. Never through a link someone left
+    at the name, never into a pipe, and a reader sees the old file or the new one, not half of either."""
+    import tempfile
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle, new = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as out:
+            out.write(text)
+        os.replace(new, path)
+    except OSError:
+        try:
+            os.unlink(new)
+        except OSError:
+            pass
+        raise
+
+
+def load(top, name: str, default=None):
+    raw = state_bytes(home(top) / name)
+    try:
+        return json.loads(raw.decode("utf-8")) if raw is not None else {} if default is None else default
+    except (ValueError, RecursionError):
         return {} if default is None else default
 
 
 def save(top, name: str, value) -> None:
-    path = home(top) / name
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=1), encoding="utf-8")
+    put(home(top) / name, json.dumps(value, indent=1))
 
 
 def context(name: str, text: str) -> dict:
@@ -231,7 +273,9 @@ def machine_left(text: str) -> bool:
     quotes its own closing tag, two blocks that overlap, a tag never closed. Such text cannot be shown to be a
     person's words, so a hook that acts on a person's words alone (a toll, a table that learns) leaves it alone.
     As in _cut, the name ends at '>', a space or the end of the text: a person's '<wakeup>' is no machine tag."""
-    low = text.lower()
+    # ASCII letters only, as the native twin lowers them: str.lower() also turns the Kelvin sign (U+212A) into "k", and
+    # "<tas\u212a-notification>" is no tag any harness writes (attack round 6). Bytes keep every other character as it is.
+    low = text.encode("utf-8", "surrogatepass").lower().decode("utf-8", "surrogatepass")
     for tag in MACHINE_TAGS:
         for mark in ("<" + tag, "</" + tag):
             at = low.find(mark)
@@ -435,7 +479,8 @@ def _person_cases() -> list:
         bad += [f"from_person({text!r}) = {from_person(text)!r}, not {want!r}"] * (from_person(text) != want)
     for text, want in {"hello": False, "a </wake> b": True, "<WAKE>x": True, "<wakeup": False, "</System-Reminder>": True,
                        "wake up < 5": False, "cut off <wake": True, "<wake reason": True, "<wakeup> then </wake\n": True,
-                       "</wakeful> <task-notifications>": False, "<wakeX<wake\t": True}.items():
+                       "</wakeful> <task-notifications>": False, "<wakeX<wake\t": True, "<tas\u212a-notification>": False,
+                       "\u212a <TASK-Notification>": True, "\ud800<Wake>": True, "<wa\u212ae>": False}.items():
         bad += [f"machine_left({text!r}) is not {want}"] * (machine_left(text) != want)
     rng = random.Random(5)
     bits = ["<wake", "<wake>", "</wake>", "<wa", "ke>", "ke", ">", "<", "</", " ", "\n", "\r\n", "x", "wake", "</wa", "é",
@@ -455,6 +500,69 @@ def _person_cases() -> list:
     bad += [f"from_person took {took:.1f} s on four prompts of up to 1.3 MB: its cost is not in step with the text"] * (took > 5)
     bad += [f"the four heavy prompts left {sizes}, not [240000, 0, 0, 149997]"] * (sizes != [240_000, 0, 0, 149_997])
     return bad
+
+
+def _state_cases(top: Path) -> list:
+    """State files where a clone or an archive can put anything: only a plain file is read, never waited on, never
+    past the bound; a write replaces what is at the name and goes through nothing."""
+    import threading
+    bad, where = [], home(top)
+    victim = top / "victim.txt"
+    victim.write_text('{"mine": 1}', encoding="utf-8")
+
+    def soon(what, call):                     # a call that must not wait: one that does is reported, not waited for
+        box = []
+        worker = threading.Thread(target=lambda: box.append(call()), daemon=True)
+        worker.start()
+        worker.join(10)
+        if worker.is_alive():
+            bad.append(f"{what}: still waiting after 10 seconds")
+            return None
+        return box[0]
+    (where / "big.json").write_text('{"a": "' + "x" * 100 + '"}', encoding="utf-8")
+    size = (where / "big.json").stat().st_size
+    bad += ["a state file of exactly the bound was not read"] * (state_bytes(where / "big.json", size) is None)
+    bad += ["a state file one byte over the bound was read"] * (state_bytes(where / "big.json", size - 1) is not None)
+    import tracemalloc
+    with open(where / "vast.json", "wb") as out:          # 64 MB (a hole where the system has them): refused after the bound and
+        out.seek(64 * 1024 * 1024)                        # one byte were read, not after the whole file was
+        out.write(b" ")
+    tracemalloc.start()
+    got = state_bytes(where / "vast.json", 1024)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    (where / "vast.json").unlink()
+    bad += [f"a state file far over the bound: read {got is not None}, {peak:,} bytes held where 1,025 are read"] * (got is not None or peak > 1024 * 1024)
+    bad += ["a folder at a state file's name was read"] * (state_bytes(where) is not None or load(top, ".", {"d": 1}) != {"d": 1})
+    if os.path.exists("/dev/null"):           # a device at the name itself (an archive unpacked by root can hold one)
+        bad += ["a device was read as a state file"] * (state_bytes("/dev/null") is not None)
+    (where / "deep.json").write_text("[" * 100_000 + "]" * 100_000, encoding="utf-8")
+    bad += ["state nested too deep to read is not the default"] * (load(top, "deep.json", {"d": 1}) != {"d": 1})
+    if hasattr(os, "symlink"):
+        try:
+            os.symlink(victim, where / "linked.json")
+        except OSError:
+            pass
+        else:
+            bad += ["a state file that is a link was read"] * (load(top, "linked.json", {"d": 1}) != {"d": 1})
+            save(top, "linked.json", {"new": 1})
+            bad += ["save wrote through a link at the state file's name"] * (
+                victim.read_text(encoding="utf-8") != '{"mine": 1}' or (where / "linked.json").is_symlink() or load(top, "linked.json") != {"new": 1})
+            if os.path.exists("/dev/zero"):
+                os.symlink("/dev/zero", where / "endless.json")
+                bad += ["a state file that is a link to an endless device was read"] * (soon("load of a link to /dev/zero", lambda: load(top, "endless.json", {"d": 1})) != {"d": 1})
+            (where / ERRORS).unlink(missing_ok=True)
+            os.symlink(victim, where / ERRORS)
+            swallowed({"cwd": str(top), "hook_event_name": "Stop"}, ValueError("through a link"))
+            bad += ["the error file was written through a link, or the error was lost"] * (
+                victim.read_text(encoding="utf-8") != '{"mine": 1}' or "through a link" not in (state_bytes(where / ERRORS) or b"").decode())
+    if hasattr(os, "mkfifo"):
+        os.mkfifo(where / "pipe.json")
+        bad += ["a pipe at a state file's name was read"] * (soon("load of a pipe", lambda: load(top, "pipe.json", {"d": 1})) != {"d": 1})
+        soon("save over a pipe", lambda: save(top, "pipe.json", {"new": 2}))
+        bad += ["save did not replace a pipe at the state file's name"] * (load(top, "pipe.json") != {"new": 2})
+    left = sorted(x.name for x in where.iterdir() if x.name.endswith(".tmp"))
+    return bad + [f"a temporary file was left in the state folder: {left}"] * bool(left)
 
 
 def selftest() -> int:
@@ -493,7 +601,7 @@ def selftest() -> int:
         {"type": "tool_use", "name": "Bash", "input": {"command": "ls"}}]}}) + "\nnot json\n", encoding="utf-8")
     got = list(tool_uses(transcript({"transcript_path": str(top / "t.jsonl")})))
     bad += [f"tool_uses read {got}"] * (got != [(0, "Bash", {"command": "ls"})])
-    bad += _person_cases()
+    bad += _person_cases() + _state_cases(top)
     return report("HOOKKIT", bad)
 
 

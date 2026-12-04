@@ -55,6 +55,7 @@ def selftest() -> int:
     ran = subprocess.run([sys.executable, "-I", "-B", str(dest), "--selftest"], capture_output=True, encoding="utf-8")
     last = (ran.stdout.strip().splitlines() or [""])[-1]
     bad += [f"the installed synapse.py selftest did not pass: {last!r} {ran.stderr[-200:]!r}"] * (ran.returncode != 0 or not last.startswith("SYNAPSE OK"))
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, an empty one, a flag, no folder: refused, nothing left behind
     found = settings_merge.wrong_kinds(install, lambda: Path(tempfile.mkdtemp()))     # a folder or a pipe where it writes: whole or nothing
     bad += [f"a wrong kind of thing where install writes: {line}" for line in found[:6]]
     for item in bad:
@@ -66,6 +67,4 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    if len(sys.argv) != 2:
-        raise SystemExit(__doc__)
-    print(install(Path(sys.argv[1])))
+    print(install(settings_merge.repo_arg(sys.argv[1:], __doc__)))

@@ -32,7 +32,9 @@ sys.path[:0] = [str(G), str(HERE)]
 import settings_merge  # noqa: E402   merge, place, ignore: never write settings by hand
 
 
-REFLEX_HOOK = re.compile(r"""(?:^|[\s"'/\\])reflex\.py(?:[\s"']|$)""")       # route.reflex's hook, however its path is spelled
+# route.reflex's hook, however its path is spelled and whatever follows it: the file name reflex.py with no character
+# of a file name on either side (round 6: a list of what may FOLLOW the name missed `reflex.py;` and `reflex.py)`).
+REFLEX_HOOK = re.compile(r"(?<![\w.-])reflex\.py(?![\w.-])")
 
 
 def install(repo: Path):
@@ -43,10 +45,7 @@ def install(repo: Path):
     if not repo.is_dir():
         raise SystemExit(f"REFUSED: {repo} is not a folder.")
     places = [f".claude/hooks/{name}" for name in ("nerve.py", "reflex.py", "hookkit.py", *nerve.PROGRAMS, nerve.TAB, nerve.NEW)]
-    wired = settings_merge.ready(repo, *places, ".claude/reflexes.json", ".gitignore").get("hooks", {}).get("UserPromptSubmit", [])
-    if (repo / ".gitignore").is_symlink():
-        raise SystemExit(f"REFUSED: {repo / '.gitignore'} is a link, and the line that keeps the built program untracked is "
-                         "added only to a file of the repo's own. Nothing was written.")
+    wired = settings_merge.ready(repo, *places, ".claude/reflexes.json", lines=(".gitignore",)).get("hooks", {}).get("UserPromptSubmit", [])
     if any(REFLEX_HOOK.search(hook.get("command", "")) for group in wired for hook in group.get("hooks", [])):
         raise SystemExit("REFUSED: route.reflex's own hook is wired in this workspace. route.nerve runs that same hook behind "
                          "a native first layer: take route.reflex out of the stack or preset and install route.nerve alone. "
@@ -58,7 +57,9 @@ def install(repo: Path):
     if not (table.exists() or table.is_symlink()):          # a link that points nowhere is not "missing"
         table.write_text(json.dumps(nerve.reflex.DEFAULT, indent=1) + "\n", encoding="utf-8")
     settings_merge.ignore(repo, [nerve.IGNORE], by="route.nerve")
-    built = nerve.build(dest)
+    built = None if nerve.unfit(repo) else nerve.build(dest)     # where it could never be silent it is not built
+    if nerve.unfit(repo):
+        nerve.BUILD_SAID[0] = nerve.unfit(repo)
     if built:
         nerve.compile_table(repo, dest)                     # made new: a table that came with a clone proves nothing
     for name in (*nerve.PROGRAMS, nerve.TAB):                # what a clone carried under a name the wired line could run (the
@@ -73,7 +74,7 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         import nerve
         sys.exit(nerve.selftest())
-    made = install(Path(sys.argv[1]))
+    made = install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     import nerve
     print("route.nerve installed: " + (f"native program {made.name} built and wired" if made else
                                        f"{nerve.BUILD_SAID[0]}, so the Python line is wired (the same hook, without the native layer)"))

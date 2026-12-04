@@ -38,9 +38,9 @@ def install(repo: Path, skills: list, library: Path = LIBRARY) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "skills_start.py", dest)
     settings_merge.append_lines(repo / FILE, ["# One skill name per line, from the library named below. Named to every session here.",
-                                              f"# {settings_merge.owner()} adds a line; a stack adds one with --skill. Sessions cannot edit this file."])
-    settings_merge.append_lines(repo / FILE, [f"library = {library.as_posix()}", *skills])
-    settings_merge.append_lines(repo / "config" / "do-not-edit.txt", [FILE])
+                                              f"# {settings_merge.owner()} adds a line; a stack adds one with --skill. Sessions cannot edit this file."], repo=repo)
+    settings_merge.append_lines(repo / FILE, [f"library = {library.as_posix()}", *skills], repo=repo)
+    settings_merge.append_lines(repo / "config" / "do-not-edit.txt", [FILE], repo=repo)
     settings_merge.allow_new(repo, [FILE], "skills.base")
     settings_merge.merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": HOOK}]}]},
                          [f"Edit({FILE})", f"Write({FILE})"])

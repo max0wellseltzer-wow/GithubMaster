@@ -19,7 +19,9 @@ The one rule (nerve.rs has it line by line). The native program never answers a 
 nothing, ONLY when it has shown that reflex.reply would print nothing and change no file, or it runs
 `python -S -B nerve.py --hook` with the same bytes and passes the result through. Anything unusual is handed off:
 stdin that is not plain ASCII, JSON its strict reader refuses, a folder that is not the one its table was made for,
-a `.git` folder it cannot show git will accept (git would then answer from a repo in a folder above),
+a `.git` folder it cannot show git will accept (git would then answer from a repo in a folder above), a git folder
+that is not where the table's marker places lie (found again on every prompt: `git init --separate-git-dir` moves it
+with no byte of the reflex file changed),
 a .claude/reflexes.json that differs by one byte from the copy in its table or is not a regular file, no table, a
 prompt equal to a phrase,
 the idle-toll marker, a transcript path pathlib would rewrite, a transcript whose last assistant row it cannot
@@ -27,7 +29,11 @@ read exactly or that is idle and large.
 The table (lace-nerve.tab, beside the program, never tracked) is written here in Python, so the allowlist that
 decides which rows may fire stays in one place: reflex.py. No table is written (so every prompt is handed off)
 when a row's fate depends on more than the bytes of reflexes.json: a refused row, an ls or python row (their
-paths can change under them), a file over 64 KB, or a checkout whose git folder git cannot name.
+paths can change under them), a file over 64 KB, a checkout whose git folder git cannot name, or one with a backslash
+in its path (unfit: there install.py builds nothing either, since every prompt would be handed off).
+The table's last line is a sum of every byte before it (seal): the program takes no table without it, so one cut
+short by a copy or a full disk is "no table" (handed off, and rewritten whole at that hand-off), never a shorter list
+of phrases to be silent about.
 Three rules keep the proof small, each learned from an attacker's finding (2026-12-04) and each with its own test:
 the native reader accepts LESS than json.loads, never more (the selftest fuzzes that through a probe build of the
 same source); the reflex file is compared byte for byte; a path is used only when pathlib would not rewrite it.
@@ -95,11 +101,31 @@ def table_text(top: Path) -> str | None:
                                    # on every prompt; git cannot name its folder
     if any(row["run"][0] != "git" for row in good):
         return None                # an ls or python row is judged against files that can change without this file changing
-    if any(c in str(x) for x in (top, *markers) for c in "\t\n\r") or str(Path(str(top))) != str(top):
+    if any(c in str(x) for x in (top, *markers) for c in "\t\n\r") or str(Path(str(top))) != str(top) or unfit(top):
         return None
     phrases = sorted({x for row in good for x in row["say"] if x and x.isascii()})     # an ASCII prompt never equals another
-    return "\n".join(["lace-nerve 2", f"top\t{top}"] + [f"marker\t{m}" for m in dict.fromkeys(markers)]
-                     + ["table\tabsent" if before is None else f"table\thex\t{before.hex()}"] + [f"phrase\t{x}" for x in phrases]) + "\n"
+    return seal("\n".join(["lace-nerve 3", f"top\t{top}"] + [f"marker\t{m}" for m in dict.fromkeys(markers)]
+                          + ["table\tabsent" if before is None else f"table\thex\t{before.hex()}"] + [f"phrase\t{x}" for x in phrases]) + "\n")
+
+
+def seal(body: str) -> str:
+    """`body` with the table's last line: `end`, a tab, and a sum of every byte before it (FNV-1a, 64 bits; nerve.rs
+    fnv). The program takes no table without it: one cut short after its `table` line by a copy, a restore or a full
+    disk still parsed, its phrases gone, and the program was then silent on a phrase with nothing left to hand off
+    and so nothing to rewrite the table (attack round 6). A sum, not a signature: a person who writes in
+    .claude/hooks/ writes the sum too."""
+    total = 0xcbf29ce484222325
+    for byte in body.encode("utf-8"):
+        total = ((total ^ byte) * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF
+    return body + f"end\t{total:016x}\n"
+
+
+def unfit(top: Path) -> str:
+    """Why the native program could never be silent in the checkout `top`; "" where it can be. nerve.rs hands a path
+    with a backslash in it to Python (plain_path: pathlib and the system read it two ways on Windows), so in a folder
+    named that way (legal on Linux and macOS) every prompt would cost the program AND Python. There no table is
+    written and install.py builds nothing: the same hook runs as Python alone."""
+    return "a backslash in the checkout's path, which the native program hands to Python every time" if "\\" in str(top) else ""
 
 
 def own_hooks(top: Path, dest: Path) -> bool:
@@ -123,11 +149,12 @@ def compile_table(top: Path, dest: Path = HERE) -> bool:
         if text is None:
             path.unlink(missing_ok=True)
             return False
-        if path.is_symlink() or not path.is_file() or path.read_text(encoding="utf-8") != text:
+        data = text.encode("utf-8")        # compared as bytes, and no more of the old file read than the new one holds:
+        if kit.state_bytes(path, len(data)) != data:     # a table that is no text is replaced, not a traceback (round 6)
             handle, name = tempfile.mkstemp(dir=dest, prefix="lace-nerve-", suffix=".tmp")
             try:
-                with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as out:
-                    out.write(text)
+                with os.fdopen(handle, "wb") as out:
+                    out.write(data)
                 os.replace(name, path)
             except OSError:
                 Path(name).unlink(missing_ok=True)
@@ -592,6 +619,32 @@ def _differential(base: Path, count: int, note: list) -> list:
          lambda tops: [os.symlink("nowhere", top / ".git" / reflex.MARKER) for top in tops] if hasattr(os, "symlink") else None)
     step("after the dangling marker", "fix the parser")
 
+    # the git folder moves after the table was written: hookkit.home is a new place, the table lists the old one, and
+    # no byte of reflexes.json changed (an attacker's finding, round 6)
+    def move_git(tops):
+        for top in tops:
+            away_to = top.with_name(top.name + "-git")
+            kit.git(top, "init", "-q", "--separate-git-dir", str(away_to))
+            (away_to / reflex.MARKER).write_text("{}", encoding="utf-8")
+
+    def move_back(tops):
+        for top in tops:
+            (top / ".git").unlink()
+            top.with_name(top.name + "-git").rename(top / ".git")
+            kit.git(top, "config", "--unset", "core.worktree")
+            (top / ".git" / reflex.MARKER).write_text("{}", encoding="utf-8")
+    step("the git folder moved away, a marker in its new place", "hi", move_git)
+    step("the git folder moved away: again", "hi")
+    step("the git folder moved away: a phrase", "status")
+    step("the git folder moved back, a marker there", "hi", move_back)
+    step("the git folder moved back: again", "hi")
+    step("a .git file that names no folder", "hi", lambda tops: [((top / ".git").rename(top / ".git-away"),
+                                                                    (top / ".git").write_text("gitdir: nowhere\n", encoding="utf-8")) for top in tops])
+    step("a .git file that names no folder: mended", "hi", lambda tops: [((top / ".git").unlink(), (top / ".git-away").rename(top / ".git")) for top in tops])
+    step("after the git folder's moves", "fix the parser")
+    if os.path.exists("/proc/self/mem"):                 # a file that opens and cannot be read (Linux)
+        step("a transcript that opens and cannot be read", "fix the parser", transcript_path="/proc/self/mem")
+
     # the edges of the toll, written the moment before they are judged
     def idle(seconds, usage):
         def change(tops):
@@ -699,15 +752,17 @@ def _differential(base: Path, count: int, note: list) -> list:
         bad.append(1)
     # a reason to hand off that no event reaches is a branch nothing tests. Named here: the ones no event CAN reach.
     cannot = {"panic": "a fault in the program itself", "clock": "a system clock before 1970", "exe": "a system that cannot name the running program",
-              "transcript-stat": "the file vanishing between two calls", "transcript-read": "a read error on a file that opened",
-              "top-path": "a table this module's own table_text never writes (the wiring test writes one by hand)"}
+              "transcript-stat": "the file vanishing between two calls",
+              "top-path": "a table this module's own table_text never writes (unfit; the wiring test writes one by hand)"}
+    if not os.path.exists("/proc/self/mem"):
+        cannot["transcript-read"] = "a read error on a file that opened (this system has no /proc/self/mem to make one with)"
     named = set(re.findall(r'(?:Err|ok_or|map_err\(\|_\|) ?\(?"([a-z-]+)"', (HERE / "nerve.rs").read_text(encoding="utf-8")))
     unreached = sorted(named - set(reasons) - set(cannot))
     if unreached or not named >= set(cannot) or len(named) < 15:
         first = first or f"hand-off reasons in nerve.rs that no event reaches: {unreached} (of {len(named)} named; not reachable by an event: {sorted(cannot)})"
         bad.append(1)
     note.append(f"differential: {len(events)} events, {len(bad)} differences; native silent {traces.get('silent', 0)}, handed off {traces.get('defer', 0)}; "
-                f"{len(named) - len(cannot)} of {len(named)} hand-off reasons reached (the other {len(cannot)} need a fault no event can make)")
+                f"{len(named) - len(cannot)} of {len(named)} hand-off reasons reached (the other {len(cannot)} are not reached by an event here: {', '.join(sorted(cannot))})")
     if drift:
         note.append(f"{drift} toll text(s) differed only in the idle minutes: the two runs fell on either side of a minute (not counted)")
     if bad and time.monotonic() - born > 600:
@@ -902,7 +957,21 @@ def _wiring(base: Path) -> list:
         for value in ("0", "", "yes"):
             bad += [f"LACE_NERVE_TRACE={value!r} wrote to stderr: {run(value).stderr!r}"] * (run(value).stderr != "")
         tab = (hooks / TAB).read_text(encoding="utf-8")   # a table written by hand whose top pathlib would rewrite: Python's to read
-        (hooks / TAB).write_text(tab.replace(f"top\t{w}\n", f"top\t{w}/.\n"), encoding="utf-8", newline="\n")
+        body = tab[:tab.rindex("end\t")]
+        bad += ["the table does not end with its own sum"] * (seal(body) != tab)
+        lines = body.splitlines(keepends=True)
+        cuts = {"cut short after its table line": "".join(lines[:next(n for n, x in enumerate(lines) if x.startswith("table\t")) + 1]),
+                "cut in the middle of a phrase": tab[:tab.index("phrase\t") + 9], "without its last line": body,
+                "with a sum that is not its own": seal(body.replace("phrase\tstatus\n", "")).replace(body.replace("phrase\tstatus\n", ""), body),
+                "with a line after its last": tab + "phrase\tx\n", "that is no text": tab.encode("utf-8")[:40] + b"\xff\xfe" + tab.encode("utf-8")[40:]}
+        asked = quiet.replace("fix the parser", "status")
+        for label, text in cuts.items():
+            (hooks / TAB).write_bytes(text if isinstance(text, bytes) else text.encode("utf-8"))
+            got = subprocess.run([str(built)], input=asked, capture_output=True, text=True, cwd=str(w), env={**env, "LACE_NERVE_TRACE": "1"}, timeout=120)
+            bad += [f"a table {label} was not handed off as no-table, or the phrase went unanswered: {got.stderr.strip()[:60]!r} {got.stdout[:60]!r}"] * (
+                got.stderr.strip().splitlines()[:1] != ["defer:no-table"] or "block" not in got.stdout)
+            bad += [f"a table {label} was not replaced by a whole one at the hand-off"] * ((hooks / TAB).read_bytes() != tab.encode("utf-8"))
+        (hooks / TAB).write_text(seal(body.replace(f"top\t{w}\n", f"top\t{w}/.\n")), encoding="utf-8", newline="\n")
         odd = subprocess.run([str(built)], input=quiet.replace(json.dumps(str(w)), json.dumps(str(w) + "/.")), capture_output=True, text=True, cwd=str(w),
                              env={**env, "LACE_NERVE_TRACE": "1"}, timeout=120)
         bad += [f"a table whose top is not a plain path was not handed off as top-path: {odd.stderr.strip()[:60]!r}"] * (
@@ -918,6 +987,27 @@ def _wiring(base: Path) -> list:
             bad += ["the table was not rewritten after the reflex file changed"] * (run("1").stderr.strip() != "silent")
             left = [x.name for x in hooks.iterdir() if x.name.endswith(".tmp") and x.name != "lace-nerve.tmp"]
             bad += [f"a temporary file was left behind: {left}"] * bool(left)
+    if os.name == "posix":                               # a folder name with a backslash: the program could never be silent there
+        odd_top = _repo(base / "back\\slash")
+        got = mod.install(odd_top)
+        said = sys.modules.get("nerve", sys.modules[__name__]).BUILD_SAID[0]      # the module install.py imported says why
+        left = sorted(x.name for x in (odd_top / ".claude" / "hooks").iterdir() if x.name.startswith("lace-nerve"))
+        bad += [f"in a folder with a backslash in its name the program or its table was kept: {got} {left} {said!r}"] * bool(got or left or "backslash" not in said)
+        bad += ["a table was written for a folder the program hands off every time"] * (table_text(odd_top) is not None)
+        line = json.loads((odd_top / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"]
+        done = subprocess.run(["sh", "-c", line], input=json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": str(odd_top), "prompt": "what changed"}),
+                              capture_output=True, text=True, cwd=str(odd_top), env={**env, "CLAUDE_PROJECT_DIR": str(odd_top)}, timeout=120)
+        bad += [f"in a folder with a backslash in its name the wired line did not answer: {done.stdout[:80]!r} {done.stderr[:120]!r}"] * ("untracked.txt" not in done.stdout)
+    u = _repo(base / "u")                                # an old table that is no text (a clone can carry one): replaced, never a traceback
+    (u / ".claude" / "hooks").mkdir(parents=True)
+    (u / ".claude" / "hooks" / TAB).write_bytes(b"\xff\xfe\x80 no table\n")
+    try:
+        whole = mod.install(u)
+        text = table_text(u)
+        bad += ["an old table that is no text was kept"] * bool(whole and (text is None or (u / ".claude" / "hooks" / TAB).read_bytes() != text.encode("utf-8")))
+        bad += ["an old table that is no text was left where no program was built"] * (not whole and (u / ".claude" / "hooks" / TAB).exists())
+    except Exception as error:                           # noqa: BLE001 - the traceback is the fault
+        bad.append(f"an old table that is no text ended the install: {type(error).__name__}: {error}")
     r = _repo(base / "r")                                # route.reflex's own hook is wired here: refuse before writing
     (r / ".claude").mkdir()
     (r / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"UserPromptSubmit": [{"hooks": [
@@ -928,6 +1018,11 @@ def _wiring(base: Path) -> list:
     except SystemExit as stop:
         bad += [f"the refusal does not say why: {stop}"] * ("route.reflex" not in str(stop))
     bad += ["the refused install wrote files"] * (r / ".claude" / "hooks").exists()
+    for line, is_reflex in (("python -S -B .claude/hooks/reflex.py;", True), ("(python .claude/hooks/reflex.py)", True), ("python reflex.py|cat", True),
+                            ("python reflex.py&", True), ("python reflex.py>log", True), ("reflex.py", True), ("python C:\\x\\reflex.py", True),
+                            ("python myreflex.py", False), ("python reflex.pyc", False), ("python reflex.py.bak", False), ("python pre-reflex.py", False),
+                            ("python x/reflex_py", False), (LINE, False)):
+        bad += [f"the hook line {line!r} was {'not ' if is_reflex else ''}read as route.reflex's own hook"] * (bool(mod.REFLEX_HOOK.search(line)) != is_reflex)
 
     def refused(repo: Path, why: str) -> None:           # REFUSED before the first write: nothing new in the checkout
         before = sorted(str(x.relative_to(repo)) for x in repo.rglob("*") if ".git/" not in x.as_posix() + "/")
@@ -1035,6 +1130,7 @@ def _wiring(base: Path) -> list:
     def fresh() -> Path:
         count[0] += 1
         return _repo(base / f"kind{count[0]}")
+    bad += mod.settings_merge.unmade_repo(HERE / "install.py")      # no repo, an empty one, a flag, no folder: refused
     found = mod.settings_merge.wrong_kinds(mod.install, fresh)
     bad += [f"a wrong kind of thing where install writes: {x}" for x in found[:6]]
     return bad

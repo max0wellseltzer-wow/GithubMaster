@@ -33,7 +33,7 @@ def install(repo: Path, dest: str) -> None:
             text = template.read_text(encoding="utf-8").replace("PROJOWNER", settings_merge.owner())
             (folder / template.name).write_text(text, encoding="utf-8", newline="\n")
     if (repo / "VAULT.md").is_file():
-        settings_merge.append_lines(repo / "VAULT.md", [VAULT_LINE])
+        settings_merge.append_lines(repo / "VAULT.md", [VAULT_LINE], repo=repo)
     settings_merge.allow_new(repo, [dest.rstrip("/") + "/*"], "templates.base")
 
 
