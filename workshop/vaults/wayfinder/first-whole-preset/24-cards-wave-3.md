@@ -11,7 +11,7 @@ No card in this wave cuts billed tokens by a measured amount against bare. None 
 ## Part A: Max's five decisions
 | # | Decision | Done? | Number or reason |
 |---|---|---|---|
-| 1 | `budget.meter` floor: warm price never more than 10% above the next request's billed input side | done, floor NOT met | `budget_meter.py --check` on this session's transcript (the only one here): 381 pairs, 53 broke it (13.9%), median ratio 0.92, worst 2.92; one model (fable-5-2) |
+| 1 | `budget.meter` floor: warm price never more than 10% above the next request's billed input side | done, floor NOT met | `budget_meter.py --check` on this session's transcript (the only one here); recheck 2026-12-04 on this container's 9 transcripts of 20+ lines: 1 usable, 13 of 266 pairs broke (4.9%), see Single point of failure: 381 pairs, 53 broke it (13.9%), median ratio 0.92, worst 2.92; one model (fable-5-2) |
 | 2 | `--armer` kill test replaced | done | benchGHM docstring and ticket 19 (dated line; the 2026-11-24 wording kept) |
 | 3 | Layer contract: price layer built, shared reader | done | `budget.meter` writes `.claude/layers/price.json` (state file kept); `settings_merge.layer(repo, role)` with selftest |
 | 4 | API key for api.anthropic.com, one real count | not done | `ANTHROPIC_API_KEY` is not set in this shell; nothing was run |
@@ -48,6 +48,8 @@ State before = from ticket 19 "Built so far" and `22-cards.md`. Piece path or wh
 - Nothing else was repaired here. No bug turned up in the code this round.
 
 ## Single point of failure
+Recheck 2026-12-04 (command: `python3 loadout/kits/limit/budget/budget.meter/budget_meter.py --check <transcript>` over every `~/.claude/projects/**/*.jsonl` in this container, turns under 20 lines skipped by line count): 12 transcripts found, 3 skipped as tiny, 9 run. 8 of the 9 are subagent transcripts and hold 0 main-thread requests, so they price nothing. Only 2 transcripts gave requests: one long session with 267 requests, 266 pairs priced, 13 broke the 10% floor (4.9%), median ratio 0.90, worst 1.36; and one with 1 request, 0 pairs. Pooled rate is therefore the same 13/266 = 4.9% (one usable transcript, one model family). Verdict: the 13.9% was not reproduced (4.9% here), the two rates differ by almost 3x between sessions, and the sample is still effectively one transcript. The floor is still unproven either way: not enough independent transcripts here to settle it.
+
 The meter floor. On the one transcript here, 13.9% of next requests break the 10% floor, and the median is 0.92. The number moves with the model mix and the size of tool results, and only one model family was measured. It is a lead, not a verdict.
 
 ## Next decider
