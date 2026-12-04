@@ -11,8 +11,8 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `starts/seed/seed.base` | seed - start a repo that needs nothing afterwards. | an empty folder |  |
 | `checks/assay/assay.count` | Install the assay.count hook (assay_count.py): warns for a test function that has no assert. | not benched yet: run the full bench |  |
 | `checks/assay/assay.flip` | Install the assay.flip script (assay_flip.py): flips one comparison in a source copy and reports KILLED or SURVIVED. | not benched yet: run the full bench |  |
-| `checks/assay/assay.order` | Install the assay.order hook (assay_order.py): reruns changed tests in reverse order after a green run. | not benched yet: run the full bench |  |
-| `checks/assay/assay.slow` | assay.slow: keeps seconds per test from pytest --durations, so the slowest show first (card 287; bred from tests.prefetch x cheapest-falsifier-first). | not benched yet: run the full bench |  |
+| `checks/assay/assay.order` | Install the assay.order hook (assay_order.py): reruns changed tests in reverse order after a green run. | not benched yet: run the full bench | proven |
+| `checks/assay/assay.slow` | assay.slow: keeps seconds per test from pytest --durations, so the slowest show first (card 287; bred from tests.prefetch x cheapest-falsifier-first). | not benched yet: run the full bench | proven |
 | `checks/claims/claims.ahead` | claims.ahead: Flags outcome claims made before any tool result in the turn. | not benched yet: run the full bench |  |
 | `checks/claims/claims.answers` | Install the answer check (claims_answers.py): a question the owner asked this turn is not left unanswered. | not benched yet: run the full bench | orbit |
 | `checks/claims/claims.carry` | claims.carry: Quote a claim together with its limit, or NO LIMIT. | not benched yet: run the full bench |  |
@@ -27,14 +27,14 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/doctor/doctor.base` | Install the doctor at session start: a workspace says for itself when one of its pieces is not working. |  | max |
 | `checks/dupes/dupes.clones` | Install the duplicate check (dupes_check.py): a session cannot end with something new that exists twice. | dupes.graph | full, guarded, judged, knowing, max, project |
 | `checks/dupes/dupes.hooks` | dupes.hooks: nothing to install into a repo's settings; run the check. |  |  |
-| `checks/dusk/dusk.branch` | dusk.branch: notes the branch and commit a session ended on; says at the next start if the repo moved. | not benched yet: run the full bench |  |
-| `checks/dusk/dusk.dirty` | dusk.dirty: names the files left uncommitted when a session ends; the next session reads one line about them. | not benched yet: run the full bench |  |
-| `checks/dusk/dusk.exitkind` | Install the dusk.exitkind hook (dusk_exitkind.py): writes a handoff sized by how the session ended. | not benched yet: run the full bench |  |
+| `checks/dusk/dusk.branch` | dusk.branch: notes the branch and commit a session ended on; says at the next start if the repo moved. | not benched yet: run the full bench | dusk |
+| `checks/dusk/dusk.dirty` | dusk.dirty: names the files left uncommitted when a session ends; the next session reads one line about them. | not benched yet: run the full bench | dusk |
+| `checks/dusk/dusk.exitkind` | Install the dusk.exitkind hook (dusk_exitkind.py): writes a handoff sized by how the session ended. | not benched yet: run the full bench | dusk |
 | `checks/dusk/dusk.fingerprint` | dusk.fingerprint: records hashes of settings, hook files and CLAUDE.md at session end; names what changed at start. | not benched yet: run the full bench |  |
-| `checks/dusk/dusk.leaks` | dusk.leaks: lists the background processes a session left running when it ends. | not benched yet: run the full bench |  |
-| `checks/dusk/dusk.promises` | dusk.promises: keeps the promises the last reply made, and shows up to three at the next start. | not benched yet: run the full bench |  |
+| `checks/dusk/dusk.leaks` | dusk.leaks: lists the background processes a session left running when it ends. | not benched yet: run the full bench | dusk |
+| `checks/dusk/dusk.promises` | dusk.promises: keeps the promises the last reply made, and shows up to three at the next start. | not benched yet: run the full bench | dusk |
 | `checks/dusk/dusk.rotate` | dusk.rotate: keeps the scratch folders small at session end (card 276). | not benched yet: run the full bench |  |
-| `checks/dusk/dusk.weight` | dusk.weight: records how many bytes the start loads each session; speaks only when that grows over a week. | not benched yet: run the full bench |  |
+| `checks/dusk/dusk.weight` | dusk.weight: records how many bytes the start loads each session; speaks only when that grows over a week. | not benched yet: run the full bench | dusk |
 | `checks/gate/gate.base` | Install the gate (check_gate.py): the commands in config/checks.txt must pass before a session ends. |  | guarded, judged, project |
 | `checks/guard/guard.canary` | guard.canary: proves one guard still refuses the bad input it exists for, in a copy of the workspace (canary.py). | not benched yet: run the full bench |  |
 | `checks/guard/guard.sentinel` | guard.sentinel: feeds a fake key to every guard hook and names each guard that lets it through (sentinel.py). | not benched yet: run the full bench |  |
@@ -50,7 +50,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/nap/nap.timings` | Install the nap.timings script (nap_timings.py): lists each hook's median ms and stdout bytes. | not benched yet: run the full bench |  |
 | `checks/rebuild/rebuild.island` | Install the island check (island_check.py): new code that uses nothing the repo had is reported as a rebuild. | dupes.graph | full, guarded, judged, knowing, max, project |
 | `checks/rebuild/rebuild.judge` | Install the judge (judge_check.py): a small model says whether a new code file redoes an existing one. | dupes.graph | judged |
-| `checks/rerun/rerun.pair` | rerun.pair: at Stop, reruns each test that failed last time once and labels it REAL or FLAKY (card 288; bred from tests.lastfail x lift.second). | not benched yet: run the full bench |  |
+| `checks/rerun/rerun.pair` | rerun.pair: at Stop, reruns each test that failed last time once and labels it REAL or FLAKY (card 288; bred from tests.lastfail x lift.second). | not benched yet: run the full bench | proven |
 | `checks/review/review.diff` | Install the diff review check (review_diff.py): 20 or more lines written since the last independent review, and the session is sent back once to have a fresh helper review the diff. | not benched yet: run the full bench |  |
 | `checks/sweep/sweep.hookfiles` | Install the hook-file sweep (sweep_hookfiles.py): files hooks write under .claude/ stop showing in `git status`. | not benched yet: run the full bench | orbit |
 | `checks/sweep/sweep.project` | Install the stray-file check (stray_check.py): no new file outside the layout when a session ends. | layout.project | guarded, judged, project |
@@ -60,10 +60,10 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `guards/cut/cut.ask` | Install cut.ask (cut_ask.py): an edit that cuts a large part of an existing file, or weakens a test, is put to the owner at Claude Code's permission prompt, with a warning in alarm emojis. | not benched yet: run the full bench | safe |
 | `guards/dupes/dupes.graph` | Install the duplicate guard (dupes_guard.py): no second copy of a file, folder, function or class the repo has. | graphify.base | full, guarded, judged, knowing, max, project, toolbox |
 | `guards/envdump/envdump.refuse` | Install the env-dump guard (envdump_refuse.py): a shell command that would print secrets is refused. | not benched yet: run the full bench | safe |
-| `guards/guard/guard.curlpipe` | guard.curlpipe: refuses a download that is run unread: piped into a shell or interpreter (guard_curlpipe.py). | not benched yet: run the full bench |  |
-| `guards/guard/guard.forcepush` | guard.forcepush: refuses a git push that rewrites or deletes remote history on any branch (guard_forcepush.py). | not benched yet: run the full bench |  |
-| `guards/guard/guard.rmroot` | guard.rmroot: refuses a rm, mv or find -delete that lands on the root, home, or outside the checkout (guard_rmroot.py). | not benched yet: run the full bench |  |
-| `guards/guard/guard.running` | guard.running: refuses a Bash kill, pkill, systemctl stop or crontab -r that would stop live work (guard_running.py). | not benched yet: run the full bench |  |
+| `guards/guard/guard.curlpipe` | guard.curlpipe: refuses a download that is run unread: piped into a shell or interpreter (guard_curlpipe.py). | not benched yet: run the full bench | shellguard |
+| `guards/guard/guard.forcepush` | guard.forcepush: refuses a git push that rewrites or deletes remote history on any branch (guard_forcepush.py). | not benched yet: run the full bench | shellguard |
+| `guards/guard/guard.rmroot` | guard.rmroot: refuses a rm, mv or find -delete that lands on the root, home, or outside the checkout (guard_rmroot.py). | not benched yet: run the full bench | shellguard |
+| `guards/guard/guard.running` | guard.running: refuses a Bash kill, pkill, systemctl stop or crontab -r that would stop live work (guard_running.py). | not benched yet: run the full bench | shellguard |
 | `guards/herdr/herdr.verbs` | Install the herdr guard (herdr_guard.py): through hc a session may run guarded Claude helpers and nothing else. |  | full, guarded, judged, knowing, lean, max, project, recall, swarm, talk |
 | `guards/layout/layout.project` | Install the layout guard with the project layout (the folders starts/project/project.base lays out), and wire it. |  | guarded, judged, project |
 | `guards/loop/loop.cycle` | Refuse, once, an edit that would put a file back a third time into content it already held: a session going in a circle. |  | guarded, judged, max, project, quality |
@@ -155,7 +155,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/recall/recall.recency` | recall.recency: card 204. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.seen` | recall.seen: seen.py searches this session's chunk store and prints the chunk and the turn it entered. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.situate` | recall.focus with situated sections: each section is ranked with the line that says where it sits (its path, the heading chain above it, the def or class it is in), and is added under that line, so a passage that never names its own topic is still found by the words of its file and headings. |  |  |
-| `kits/find/recall/recall.stale` | recall.stale: copies stale.py to <repo>/.claude/hooks/ so it can be run from there. | not benched yet: run the full bench |  |
+| `kits/find/recall/recall.stale` | recall.stale: copies recall_stale.py to <repo>/.claude/hooks/ so it can be run from there. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.sugram` | recall.focus over notes kept short: a section is ranked with the definitions of the coined terms it uses written after it, so a question that describes an idea in plain words finds the note that only names it; the passage added to the session stays as short as it was written. |  |  |
 | `kits/find/recall/recall.symbolcheck` | recall.symbolcheck: copies symbolcheck.py to .claude/hooks/, where a session or a person can run it. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.testcopy` | recall.testcopy: card 206. | not benched yet: run the full bench |  |
@@ -168,10 +168,10 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/route/route.cardpatch` | route.cardpatch: A helper returns a patch to the card index; a script applies it after checking the paths it names exist. | not benched yet: run the full bench |  |
 | `kits/find/route/route.cheapfirst` | route.cheapfirst: classifies a prompt by its verbs and prints one line naming the ladder's setting for that kind. | not benched yet: run the full bench |  |
 | `kits/find/route/route.cwdpin` | route.cwdpin: rewrites the relative paths in a Task brief to absolute ones under the session's folder, when they exist. | not benched yet: run the full bench |  |
-| `kits/find/route/route.delegid` | route.delegid: stamps each Task spawn with an id, logs it, and adds [d:<id>] to the brief. | not benched yet: run the full bench |  |
+| `kits/find/route/route.delegid` | route.delegid: stamps each Task spawn with an id, logs it, and adds [d:<id>] to the brief. | not benched yet: run the full bench | helpers |
 | `kits/find/route/route.dispatch` | Names one preset for a task from a table of rules, before the first request. | not benched yet: run the full bench |  |
-| `kits/find/route/route.dupspawn` | route.dupspawn: refuses a Task whose brief, with ids and spaces removed, was already sent this session. | not benched yet: run the full bench |  |
-| `kits/find/route/route.echo` | route.echo: prints one line when a subagent's report runs over the `at most N lines` its brief set. | not benched yet: run the full bench |  |
+| `kits/find/route/route.dupspawn` | route.dupspawn: refuses a Task whose brief, with ids and spaces removed, was already sent this session. | not benched yet: run the full bench | helpers |
+| `kits/find/route/route.echo` | route.echo: prints one line when a subagent's report runs over the `at most N lines` its brief set. | not benched yet: run the full bench | helpers |
 | `kits/find/route/route.fanout` | route.fanout: Counts the live subagents and refuses a spawn once six are running. | not benched yet: run the full bench |  |
 | `kits/find/route/route.handoff` | route.handoff: before a compaction writes scratch/route/handoff.md (model, open subagents, files given), at most 800 bytes; after one, shows it. | not benched yet: run the full bench |  |
 | `kits/find/route/route.helpcost` | route.helpcost: A wrapper records a helper's usage as a ledger line, or exits non-zero. | not benched yet: run the full bench |  |
@@ -182,9 +182,9 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/route/route.reader` | route.reader: Past N distinct files read in a task, it tells the lead once to hand the rest to a helper. | not benched yet: run the full bench |  |
 | `kits/find/route/route.readonce` | route.readonce: tells a Task worker which files in its brief the lead already read this session, so it need not read them again. | not benched yet: run the full bench |  |
 | `kits/find/route/route.resumepin` | route.resumepin: on a resumed session, says the cost-rate ratio when the model's price moved by 20% or more. | not benched yet: run the full bench |  |
-| `kits/find/route/route.retrylimit` | route.retrylimit: counts failed reports per job and says stop and ask at the third. | not benched yet: run the full bench |  |
-| `kits/find/route/route.returncap` | route.returncap: saves a subagent report over 3,000 bytes whole to scratch/route/returns and hands the parent its head. | not benched yet: run the full bench |  |
-| `kits/find/route/route.rolecard` | route.rolecard: adds the per-role card from route/roles.toml to a Task brief that names the role; `route_rolecard.py <role>` prints it. | not benched yet: run the full bench |  |
+| `kits/find/route/route.retrylimit` | route.retrylimit: counts failed reports per job and says stop and ask at the third. | not benched yet: run the full bench | helpers |
+| `kits/find/route/route.returncap` | route.returncap: saves a subagent report over 3,000 bytes whole to scratch/route/returns and hands the parent its head. | not benched yet: run the full bench | helpers |
+| `kits/find/route/route.rolecard` | route.rolecard: adds the per-role card from route/roles.toml to a Task brief that names the role; `route_rolecard.py <role>` prints it. | not benched yet: run the full bench | helpers |
 | `kits/find/route/route.scopefence` | route.scopefence: flags a write by a subagent outside the paths its delegation row named; exits as a refusal in strict mode. | not benched yet: run the full bench |  |
 | `kits/find/route/route.stamp` | route.stamp: Records the model and effort at each session start, and says one line when a resumed session differs. | not benched yet: run the full bench |  |
 | `kits/find/route/route.stoploss` | route.stoploss: tells one subagent once when its tool-result bytes pass its cap (60,000). | not benched yet: run the full bench |  |
@@ -212,16 +212,16 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/budget/budget.thermostat` | What should happen as the next turn's price rises: nothing under a band, a hint inside it, seal-and-/clear above it. | not benched yet: run the full bench |  |
 | `kits/limit/budget/budget.tide` | budget.tide: after a pause longer than the cache's lifetime, price re-reading the context against a fresh start. | not benched yet: run the full bench |  |
 | `kits/limit/budget/budget.window` | Tell a session, once, when this PC's five-hour usage window is near its own largest, and when it resets. |  |  |
-| `kits/limit/cache/cache.blame` | cache.blame: names the start source and lines that changed since the last start. | not benched yet: run the full bench |  |
+| `kits/limit/cache/cache.blame` | cache.blame: names the start source and lines that changed since the last start. | not benched yet: run the full bench | cachewatch |
 | `kits/limit/cache/cache.churn` | cache.churn: counts changes per start source over the last N starts, top 5. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.clock` | cache.clock: finds dates, times, pids and uuids that a SessionStart hook prints into the start. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.depth` | cache.depth: saves each start's source dump so the first differing byte and kept share can be read. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.fence` | cache.fence: warns when an Edit or Write changes a start file above its `<!-- volatile below -->` marker. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.freeze` | Have a session well under way ask before it edits a file its prompt prefix is made of (settings, CLAUDE.md, skills). |  |  |
-| `kits/limit/cache/cache.gap` | cache.gap: Says once a prompt starts after the prompt cache window has lapsed since the last Stop. | not benched yet: run the full bench |  |
+| `kits/limit/cache/cache.gap` | cache.gap: Says once a prompt starts after the prompt cache window has lapsed since the last Stop. | not benched yet: run the full bench | cachewatch |
 | `kits/limit/cache/cache.handoff` | Have a session write its handoff before the prompt cache is lost, and at the size where it would be compacted. |  | handoff |
 | `kits/limit/cache/cache.headless` | cache.headless: Wraps `claude -p` with the flag that leaves per-machine prompt sections out (card 016). | not benched yet: run the full bench |  |
-| `kits/limit/cache/cache.hookbytes` | cache.hookbytes: Adds up the bytes each hook injects into a session transcript, split into stable and changing. | not benched yet: run the full bench |  |
+| `kits/limit/cache/cache.hookbytes` | cache.hookbytes: Adds up the bytes each hook injects into a session transcript, split into stable and changing. | not benched yet: run the full bench | cachewatch |
 | `kits/limit/cache/cache.keep` | Have /model ask, with the cost, before a mid-session switch empties a warm prompt cache. |  | full, knowing, max, recall, savers, swarm |
 | `kits/limit/cache/cache.knee` | cache.knee: Finds the start size past which the cache-read figure falls below half its best, from the proof log. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.lint` | Find the text a session is told at its start that changes from one start to the next, and so breaks the prompt cache. |  | meters, top5 |
@@ -234,7 +234,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/cache/cache.proof` | cache.proof: logs a sha per start chunk and the cache-read figure, so a cache miss can be tied to a chunk. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.rerun` | cache.rerun: runs each allowed SessionStart hook twice and names those whose output differs. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.resetlog` | cache.resetlog: Logs the bytes of the start set before and after each compaction, to show what a compaction cost the cache. | not benched yet: run the full bench |  |
-| `kits/limit/cache/cache.resume` | cache.resume: Says once when a resumed or cleared session starts with a different start set from the first start. | not benched yet: run the full bench |  |
+| `kits/limit/cache/cache.resume` | cache.resume: Says once when a resumed or cleared session starts with a different start set from the first start. | not benched yet: run the full bench | cachewatch |
 | `kits/limit/cache/cache.siblings` | cache.siblings: Counts how many of the last 10 subagent briefs share their first 2 KB, and prints that share. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.startfile` | cache.startfile: Warn once a file a session before an edit rewrites a file loaded at start. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.stub` | cache.stub: Moves the long sections of a start file into docs/ and leaves a one-line pointer in their place. | not benched yet: run the full bench |  |
@@ -311,12 +311,12 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/dawn/dawn.verify` | dawn.verify: strikes handoff paths and shas that are gone from the checkout (card 274). | not benched yet: run the full bench |  |
 | `kits/remember/decide/decide.log` | A prompt 'decide: <text>' appends a dated line to docs/decisions.md; new sessions are shown the last five. | not benched yet: run the full bench | plain |
 | `kits/remember/drift/drift.carry` | drift.carry: carries the open drifted claims from the session ledger into HANDOFF.md, shown at the next start (card 246). | not benched yet: run the full bench |  |
-| `kits/remember/handoff/handoff.ask` | handoff.ask: a hook that the questions the last session left open. | not benched yet: run the full bench |  |
-| `kits/remember/handoff/handoff.census` | handoff.census: counts the paths and sha tokens a handoff names, and says which are missing on disk (card 241). | not benched yet: run the full bench |  |
+| `kits/remember/handoff/handoff.ask` | handoff.ask: a hook that the questions the last session left open. | not benched yet: run the full bench | handoffs |
+| `kits/remember/handoff/handoff.census` | handoff.census: counts the paths and sha tokens a handoff names, and says which are missing on disk (card 241). | not benched yet: run the full bench | handoffs |
 | `kits/remember/handoff/handoff.clock` | handoff.clock: rewrites relative day words in a handoff to calendar dates, by hand. | not benched yet: run the full bench |  |
 | `kits/remember/handoff/handoff.hash` | handoff.hash: stamps each file a handoff names with a short hash, and lists the ones changed since. | not benched yet: run the full bench |  |
 | `kits/remember/handoff/handoff.pins` | handoff.pins: a summary's block that copies a repo file becomes a pointer to that file's lines. | not benched yet: run the full bench |  |
-| `kits/remember/handoff/handoff.redact` | handoff.redact: masks secret-looking keys in a handoff before it is kept. | not benched yet: run the full bench |  |
+| `kits/remember/handoff/handoff.redact` | handoff.redact: masks secret-looking keys in a handoff before it is kept. | not benched yet: run the full bench | handoffs |
 | `kits/remember/handoff/handoff.size` | handoff.size: sums the bytes of the files a handoff names, and lists the largest to drop until under a cap (card 242). | not benched yet: run the full bench |  |
 | `kits/remember/memory/memory.base` | Give a repo a long-term memory: dated notes sorted by type, added and replaced, never edited. |  | full, knowing, max, memory-lab |
 | `kits/remember/memory/memory.boxes` | memory.boxes: Moves memory lines between boxes by what transcripts show was used or worked out again. | not benched yet: run the full bench |  |
@@ -410,7 +410,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/test/chaos/chaos.env` | Give a repo's sessions a tool that finds what a command quietly depends on: time zone, locale, hash seed, cwd, HOME. | not benched yet: run the full bench |  |
 | `kits/test/deep/deep.check` | The deep check: at a stop, the tests of the changed Python files are run twice (twice.diff) and against flipped operators (mutate.flip); what they miss sends the session back once. | not benched yet: run the full bench |  |
 | `kits/test/falsify/falsify.chain` | Install the falsify.chain script (falsify_chain.py): prints the gap queue, falsifier-backed gaps first. | not benched yet: run the full bench |  |
-| `kits/test/falsify/falsify.cheap` | Install the falsify.cheap hook (falsify_cheap.py): names the failing tests from the last run, cheapest first. | not benched yet: run the full bench |  |
+| `kits/test/falsify/falsify.cheap` | Install the falsify.cheap hook (falsify_cheap.py): names the failing tests from the last run, cheapest first. | not benched yet: run the full bench | proven |
 | `kits/test/flaky/flaky.vote` | flaky.vote: runs one claim's test three times and prints 3/3 down to 0/3 (card 289; bred from lift.numbers x claims.tests). | not benched yet: run the full bench |  |
 | `kits/test/golden/golden.snap` | Give a repo golden snapshots: a command's output stored in tests/golden/, rechecked before every session end. | not benched yet: run the full bench |  |
 | `kits/test/lab/lab.cagewright` | lab.cagewright: Holds a BINDING block to its form: a named KILL, at most three restrictions, an ANCHOR that is no restriction's target. | not benched yet: run the full bench |  |
@@ -452,13 +452,13 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/test/lift/lift.numbers` | lift.numbers: at Stop, list the numbers in the last reply that no tool result of this session shows; send it back once. | not benched yet: run the full bench |  |
 | `kits/test/lift/lift.reach` | lift.reach: after an edit, runs only the test files that import the edited module, and reports the result. | not benched yet: run the full bench |  |
 | `kits/test/lift/lift.second` | lift.second: at Stop, write a diff-and-ask packet by code and send the session once to a cheap second reader. | not benched yet: run the full bench |  |
-| `kits/test/lift/lift.skips` | lift.skips: at Stop, says when skip and xfail marks rose since the last run (card 293; bred from tests.syntax x five-bin-test-triage). | not benched yet: run the full bench |  |
+| `kits/test/lift/lift.skips` | lift.skips: at Stop, says when skip and xfail marks rose since the last run (card 293; bred from tests.syntax x five-bin-test-triage). | not benched yet: run the full bench | proven |
 | `kits/test/lift/lift.snapshot` | lift.snapshot: saves which tests pass and shows what stopped passing since (card 295; bred from lift.marks x falsifier-view). | not benched yet: run the full bench |  |
 | `kits/test/lift/lift.softgap` | lift.softgap: at Stop, a soft word with no test result beside it sends the session back once to name the gap. | not benched yet: run the full bench |  |
 | `kits/test/lift/lift.spark` | lift.spark: the five SPARK standing behaviours in the cached start, text only. | not benched yet: run the full bench |  |
 | `kits/test/lift/lift.stale` | lift.stale: at session start, names the passing claims whose file changed since the claim pinned it (card 291; bred from claims.tests x ack-hash-falsifier-count). | not benched yet: run the full bench |  |
 | `kits/test/lift/lift.tests` | lift.tests: at Stop, run the workspace's one test command; a failure sends the session back with the trimmed evidence. | not benched yet: run the full bench |  |
-| `kits/test/lift/lift.todo` | lift.todo: blocks a Stop while the changed lines still hold TODO, a bare pass body or NotImplementedError. | not benched yet: run the full bench |  |
+| `kits/test/lift/lift.todo` | lift.todo: blocks a Stop while the changed lines still hold TODO, a bare pass body or NotImplementedError. | not benched yet: run the full bench | proven |
 | `kits/test/lift/lift.triage` | lift.triage: `triage.py <file>` lists every numeric claim in a file by code, with the five-bin sheet for a second reader. | not benched yet: run the full bench |  |
 | `kits/test/mutate/mutate.flip` | Give a repo's sessions a tool that finds logic its tests do not check, by flipping operators one at a time. | not benched yet: run the full bench |  |
 | `kits/test/proof/proof.assay` | proof.assay: Re-checks three random cited path:line marks of an answer and prints how many quoted texts are really there. | not benched yet: run the full bench |  |

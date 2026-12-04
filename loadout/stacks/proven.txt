@@ -1,0 +1,9 @@
+# Tests that prove something: an unchanged test that flips, a test order that matters, a slow test named, a
+# claim checked by the cheapest test that could prove it false, and no TODO left in changed lines. Bred pieces,
+# cards 281-298; not measured.
+checks/assay/assay.order
+checks/assay/assay.slow
+kits/test/falsify/falsify.cheap
+checks/rerun/rerun.pair
+kits/test/lift/lift.todo
+kits/test/lift/lift.skips

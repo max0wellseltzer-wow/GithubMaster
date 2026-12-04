@@ -1380,7 +1380,7 @@
   {
    "id": "kits/find/recall/recall.stale",
    "type": "text",
-   "text": "**recall.stale**\nrecall.stale: copies stale.py to <repo>/.claude/hooks/ so it can be run from the",
+   "text": "**recall.stale**\nrecall.stale: copies recall_stale.py to <repo>/.claude/hooks/ so it can be run f",
    "x": 1200,
    "y": 7560,
    "width": 300,

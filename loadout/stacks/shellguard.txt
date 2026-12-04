@@ -1,0 +1,6 @@
+# The shell commands that cannot be taken back are refused before they run: rm on a root, curl piped to a
+# shell, a force-push, a second copy of a running server. Bred pieces, cards 302-306; not measured.
+guards/guard/guard.rmroot
+guards/guard/guard.curlpipe
+guards/guard/guard.forcepush
+guards/guard/guard.running

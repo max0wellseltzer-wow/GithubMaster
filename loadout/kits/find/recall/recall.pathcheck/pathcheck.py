@@ -5,7 +5,7 @@
 
 Card 216 (recall.pathcheck), bred from memory.graph (which note names which thing) x recall.edges (the links a note
 holds): a path in a note that no longer exists is a dead link that no one sees. A path-like word is one with a
-slash (`loadout/x/y.py`) or a file name with a known extension (`install.py`); a URL is skipped. Each word is tested
+slash (`folder/file.py`) or a file name with a known extension (`install.py`); a URL is skipped. Each word is tested
 with os.path.exists from the repo root, so a bare file name is only found if it sits at the root. Read only.
 Cost every session: 0 at start; it runs when someone runs it. Measured: not measured.
 """

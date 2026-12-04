@@ -1,0 +1,8 @@
+# Before a session ends: what it leaves behind is named, once. Uncommitted files, promises not kept, a branch
+# not pushed, processes still running, and what the start files weigh. Bred pieces, cards 261-277; not measured.
+checks/dusk/dusk.dirty
+checks/dusk/dusk.promises
+checks/dusk/dusk.branch
+checks/dusk/dusk.leaks
+checks/dusk/dusk.exitkind
+checks/dusk/dusk.weight
