@@ -745,7 +745,8 @@ def selftest() -> int:
             bad += [f"pattern {shape}'s fixture leaves a phase with no agent"] * bool(got and {
                 c["phase"] for c in got["calls"]} != set(re.findall(r"title: '([^']+)'", flowGHM.meta_block(filled) or "")))
             bad += [f"pattern {shape}, filled in, with its fixture: {m}" for level, m in
-                    flowGHM.lint(filled) + found + flowGHM.prompt_holes(got) + flowGHM.coverage(filled, got) if level != "NOTE"]
+                    flowGHM.lint(filled) + found + flowGHM.prompt_holes(got) + flowGHM.coverage(filled, got)
+                    + flowGHM.chaos(filled, fixed["args"], fixed["stubs"], got) if level != "NOTE"]
         bad += ["an unknown pattern was allowed"] * runs("flow", "shape-x", "x", "--pattern", "nope")
         bad += ["a bad workflow name was allowed"] * runs("flow", "Doubt Sieve", "x")
         with contextlib.redirect_stdout(io.StringIO()):
