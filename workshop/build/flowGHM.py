@@ -155,7 +155,9 @@ async function pipeline(items, ...stages) {
 function phase(t) { current = t; phases.push(t) }
 function log(m) { logs.push(String(m)) }
 async function workflow() { calls.push({ label: 'workflow()', phase: current || '', schema: false, bytes: 0 }); return null }
-const budget = { total: null, spent: () => 0, remaining: () => Infinity }
+const B = input.budget || null              // a fixture's {total, spent}: steers a script's budget branches
+const budget = B ? { total: B.total, spent: () => B.spent || 0, remaining: () => B.total - (B.spent || 0) }
+               : { total: null, spent: () => 0, remaining: () => Infinity }
 const body = input.script.replace(/^\s*export\s+const\s+meta\s*=/m, 'const meta =')
 const Async = Object.getPrototypeOf(async function () {}).constructor
 let fn
@@ -313,12 +315,12 @@ def lint(text: str) -> list[tuple[str, str]]:
     return out
 
 
-def dry_run(text: str, args, stubs: dict | None = None, kill_at: int | None = None) -> tuple[list[tuple[str, str]], dict | None]:
+def dry_run(text: str, args, stubs: dict | None = None, kill_at: int | None = None, budget: dict | None = None) -> tuple[list[tuple[str, str]], dict | None]:
     node = shutil.which("node")
     if not node:
         return [("NOTE", "node is not on PATH: the dry run was skipped")], None
     try:
-        done = subprocess.run([node, "-e", HARNESS], input=json.dumps({"script": text, "args": args, "stubs": stubs or {}, "killAt": kill_at}),
+        done = subprocess.run([node, "-e", HARNESS], input=json.dumps({"script": text, "args": args, "stubs": stubs or {}, "killAt": kill_at, "budget": budget}),
                               capture_output=True, text=True, timeout=20)
     except subprocess.TimeoutExpired:
         return [("ERROR", "the dry run took over 20 s: a loop that awaits nothing never ends")], None
@@ -489,7 +491,7 @@ def check(path: str, args_json: str | None = None, stubs_path: str | None = None
         except (OSError, json.JSONDecodeError) as bad:
             raise SystemExit(f"REFUSED: --stubs {stubs_path}: {bad}")
     found = lint(text)
-    more, got = dry_run(text, args, stubs)
+    more, got = dry_run(text, args, stubs, budget=fixed.get("budget") if fixed else None)
     found += more + prompt_holes(got) + coverage(text, got) + chaos(text, args, stubs, got) + resume_probe(text, args, stubs) + scale(got)
     for level, message in found:
         print(f"{level:5} {message}")
@@ -624,11 +626,19 @@ def selftest() -> int:
         bad += [f"{flow.name}: {m}" for level, m in lint(text) if level == "ERROR"]
         fixed = fixture(flow)
         if fixed and shutil.which("node"):
-            found, got = dry_run(text, fixed.get("args"), fixed.get("stubs"))
+            found, got = dry_run(text, fixed.get("args"), fixed.get("stubs"), budget=fixed.get("budget"))
             found += chaos(text, fixed.get("args"), fixed.get("stubs"), got)
             bad += [f"{flow.name} with its fixture: {m}" for level, m in found + prompt_holes(got) + coverage(text, got)
                     if level != "NOTE"]
     bad += ["flows() does not find the designer by its meta name"] * (FLOWS.is_dir() and "githubmaster" not in flows())
+    designer = FLOWS / "githubmaster.js"
+    if designer.is_file() and shutil.which("node"):           # the budget branch, which no fixture reaches by itself
+        text, fixed = designer.read_text(encoding="utf-8"), fixture(designer) or {}
+        _, low = dry_run(text, fixed.get("args"), fixed.get("stubs"), budget={"total": 600000, "spent": 300000})
+        _, high = dry_run(text, fixed.get("args"), fixed.get("stubs"), budget={"total": 5000000, "spent": 300000})
+        bad += ["githubmaster did not stop at the plan with ~300k left: " + str(low and low.get("logs", [])[-1:])] * (
+            not low or not any(m.startswith("budget:") for m in low.get("logs", [])) or "Write" in low.get("phases", []))
+        bad += ["githubmaster stopped with a budget large enough to build"] * (not high or "Write" not in high.get("phases", []))
     forge = _forge()
     made = forge_args("I really need a guard that stops rebuilds. Maybe a counter too.", forge=forge)
     bad += [f"args lost the ramble's heat: {made.get('heat')}"] * ([h["mark"] for h in made["heat"]] != ["hot", "tentative"])
