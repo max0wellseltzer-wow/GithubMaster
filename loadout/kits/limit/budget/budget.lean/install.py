@@ -59,6 +59,7 @@ def selftest() -> int:
         bad += ["the repo's own effort was overwritten"] * (s["env"]["CLAUDE_CODE_EFFORT_LEVEL"] != "high")
         bad += ["thinking was turned off (the hybrid keeps it on)"] * ("CLAUDE_CODE_DISABLE_THINKING" in s["env"])
         bad += ["the lean rule is not written"] * (not (repo / ".claude/rules/lean.md").read_text().startswith("Work lean"))
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for b in bad:
         print("  " + b)
     print("BUDGET LEAN FAILED" if bad else "BUDGET LEAN OK (merged, kept the repo's own values, idempotent, rule written)")
@@ -68,5 +69,5 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("budget.lean installed")
