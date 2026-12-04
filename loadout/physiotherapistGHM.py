@@ -253,9 +253,10 @@ def selftest() -> int:
             cases.append(("a SessionStart hook is skipped and listed", len(skipped) == 1 and "SessionStart" in skipped[0]
                           and all(r["event"] != "SessionStart" for r in rows)))
             cases.append(("the table is slowest first", [r["ms"] for r in rows] == sorted((r["ms"] for r in rows), reverse=True)))
-            cases.append(("heavy needs the Bash total over HEAVY_MS", "heavy" not in names))
-            global HEAVY_MS
-            old, HEAVY_MS = HEAVY_MS, 300
+            global HEAVY_MS                # the hooks here sleep 400 ms and start python three times: on a slow machine that is
+            old, HEAVY_MS = HEAVY_MS, 10 ** 9      # over 600 ms by itself (CI, macOS, 2026-12-04), so the limit is set, not assumed
+            cases.append(("heavy needs the Bash total over HEAVY_MS", not any(l.startswith("heavy") for l in findings(rows))))
+            HEAVY_MS = 300
             cases.append(("heavy is found when the Bash total is over it", any(l.startswith("heavy") for l in findings(rows))))
             HEAVY_MS = old
             rows_all, skipped_all = measure(repo, everything=True)
