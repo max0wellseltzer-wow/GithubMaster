@@ -4,6 +4,10 @@ What this page holds: one Claude Code cloud session (the "neural lace" session) 
 the one finding that is new to this repo. Tool: `roundtrips.py` in this folder (standard library only):
 `python -I -B roundtrips.py <session>.jsonl --read-weight 0.05`.
 
+For a session's bill turn by turn (token kinds, cache breaks, hook bytes, dollars) use the existing
+`loadout/kits/limit/budget/budget.bill/bill.py --turns`. `roundtrips.py` adds only what that does not: whether each call
+was finding, acting, waiting or talking, and whether a find call was chained to the one before or free to batch.
+
 ## Numbers (from the transcript's own `usage` fields)
 
 | What | Value |

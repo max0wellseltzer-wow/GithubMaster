@@ -154,6 +154,9 @@ const PROOF = {
   required: ['strands'],
 }
 
+// A blocked field is often filled with a caveat ("Not blocked; ...", "none for the design"): it stops work only when
+// it does not begin by saying there is no block. (2026-12-04: all 5 designs were killed unjudged by such notes.)
+const stuck = b => !!(b && String(b).trim()) && !/^\W*(none|no\b|n\/a|not blocked|nothing|not built|empty)/i.test(String(b))
 const out = { stage: 'survey', sites: [], dropped: [], strands: [], built: [], proof: [], blocked: [] }
 
 // ---- Survey: where the model work goes, and what lace already exists ----
@@ -183,7 +186,7 @@ ${LAYER_TEXT}`,
     { label: 'inventory', phase: 'Survey', schema: INVENTORY, effort: 'low' }),
 ])
 if (!survey) throw new Error('survey returned nothing')
-if (survey.blocked) return Object.assign(out, { blocked: [`survey: ${survey.blocked}`] })
+if (stuck(survey.blocked)) return Object.assign(out, { blocked: [`survey: ${survey.blocked}`] })
 const have = (inventory && inventory.existing) || []
 if (!inventory) log('inventory returned nothing: designers will search for duplicates themselves')
 
@@ -227,11 +230,13 @@ prompt cache); its doneCheck is a command, not an opinion. The smallest strand t
       names.add(d.name)
       return { site: s, design: d }
     }),
-  c => c.design.blocked ? Object.assign(c, { verdict: { verdict: 'KILL', reasons: [`designer blocked: ${c.design.blocked}`], amendment: '' } })
+  c => stuck(c.design.blocked) && !(c.design.mechanism && c.design.doneCheck)
+    ? Object.assign(c, { verdict: { verdict: 'KILL', reasons: [`designer blocked: ${c.design.blocked}`], amendment: '' } })
     : agent(`${RULES}
 
 Your one job: try to REFUTE this lace strand. You did not design it. Prefer running a command to reasoning.
 Strand: ${JSON.stringify(c.design)}
+(Its "blocked" field holds the designer's caveats, not a verdict: weigh them, they do not decide.)
 The site it claims to serve: ${JSON.stringify(c.site)}
 Kill it if any holds: it loses correctness the model gave; its rent is near or above its saving; it breaks the
 prompt cache; an existing piece already does it (search: lookGHM.py, fractal.py find); its saving rests on nothing
@@ -261,8 +266,8 @@ lace-${c.design.name} in your worktree. Do not push or merge.`,
   { label: `build:${c.design.name}`, phase: 'Build', schema: BUILT, effort: E.build, isolation: 'worktree' })
   .then(b => b && Object.assign({ name: c.design.name }, b)))
 out.built = built.filter(Boolean)
-out.built.filter(b => b.blocked).forEach(b => out.blocked.push(`build ${b.name}: ${b.blocked}`))
-const ready = out.built.filter(b => !b.blocked)
+out.built.filter(b => stuck(b.blocked)).forEach(b => out.blocked.push(`build ${b.name}: ${b.blocked}`))
+const ready = out.built.filter(b => !stuck(b.blocked))
 if (!ready.length) return Object.assign(out, { next: 'no strand built: see blocked' })
 
 // ---- Prove: fresh eyes run every check and measure ----
