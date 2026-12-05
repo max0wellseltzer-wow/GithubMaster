@@ -66,7 +66,6 @@ settings, by more than one measure.
 - [Every saver saved](23-every-saver-saved.md): every technique from the handoffs and tickets 01-22 in one table, by verdict, with its install command; 34 pieces no command installed are in five new stacks (rhythm, meters, quality, memory-lab, toolbox).
 - [24-lead-helpers-measured](24-lead-helpers-measured.md): lead-helpers does not pay as shipped (-1% vs bare, 0 helpers in 6 runs): moved to experiments/helpers/; several folders -> lean-long (-29%)
 - [REPAY under compaction](26-repay-under-compaction.md): a task that compacts 5-9 times; compact.indra saves 19%; the read ledger costs (its recall feeds the next compaction).
-
 - [17 the contest](17-the-contest.md) (resulted; its status line still says "open", which is stale): clean contest on 2026-11-24, 82 runs, 36 arms, sonnet, wide task, cloud. race-short median $0.267 against bare $0.447 (-40%, 5 of 5 right); lean-long $0.299 (-33%). Records: RECEIPT for both, with ranges that touch. Re-read today with benchGHM's rule of 2026-11-27 (dealt chance, `--rent`): race-short 0.0001 and lean-long 0.0 against a 0.05 bar, so both are still RECEIPT. Round 1 rows on the two sheets with the hidden test are void (TESTS.md).
 - [18 the stackable brief](18-the-stackable-brief.md) (answered): Max answered its eight questions on 2026-11-24 (at the end of the ticket). Records: grilling, no number.
 - [19 small experiments](19-small-experiments.md) (run 2026-11-24): 22 small live experiments, about $1.16 in all. Records: leads, none a bench result; "worth a real piece next": `sugram`, the concise tool shape, the tool cut.
@@ -84,6 +83,7 @@ settings, by more than one measure.
 - [22-the-x-stacks](22-the-x-stacks.md) (measured 2026-11-25): x-apex -65% against bare on the wide task, sonnet, 4 of 4 right. Records: winner; its own Next re-runs it on haiku and the long task, so a lead.
 - 22-cave (2026-11-27): caveman by hook (`cave.hook micro`), never the plugin always on: in `lean-long` itself
   (Max, option A) and stack `lean-cave`.
+- [One open session](36-one-open-session.md): `chain_exam.py --live` runs a test as one open session, not a `--resume` per turn (which re-fired start hooks every turn); the 11-29 reply-style rerun gives the same verdict: lean-long stands.
 
 Two records that disagree with the code, found by ticket 25 (not fixed here, they are in other tickets):
 - The receipt rule. benchGHM's `--rent` replaced "every run without costs more than every run with" by a dealt-chance test on 2026-11-27 (the docstring of `rent` in benchGHM.py: Max, 2026-11-27: "Yes replace that rule"). TESTS.md `[rule-win]`, tickets 16, 17, 21, 23 and 23-every-saver still state the old rule.
