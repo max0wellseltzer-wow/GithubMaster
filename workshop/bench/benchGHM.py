@@ -714,6 +714,8 @@ def selftests_in() -> list[tuple[str, bool]]:
     for tool, label in (("retireGHM", "bench retire"), ("stampGHM", "bench stamp"), ("heardGHM", "bench heard")):
         out.append((f"{label} ({tool})", subprocess.run([sys.executable, "-B", str(here / f"{tool}.py"), "--selftest"],
                                                         capture_output=True, **ALONE).returncode == 0))
+    out.append(("bench yield (yieldGHM)", subprocess.run([sys.executable, "-B", str(here / "yieldGHM.py"), "--selftest"],
+                                                       capture_output=True, **ALONE).returncode == 0))
     out.append(("bench trim (trimGHM)", subprocess.run([sys.executable, "-B", str(here / "trimGHM.py"), "--selftest"],
                                                      capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup constitution", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
